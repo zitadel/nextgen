@@ -680,7 +680,7 @@
       "flags": [
         {
           "name": "schema",
-          "description": "(required) The ID of the schema that defines the content of `attributes`: the `id` that `publishSchema` (`POST…",
+          "description": "(required) The ID of the schema that defines the content of `attributes`: the `id` that `publishSchema` (`POST\u2026",
           "type": "option",
           "helpGroup": "REQUIRED FIELD"
         },
@@ -934,7 +934,7 @@
       "flags": [
         {
           "name": "schema",
-          "description": "The ID of the schema the user follows after this patch: the `id` that `publishSchema` (`POST /schemas`)…",
+          "description": "The ID of the schema the user follows after this patch: the `id` that `publishSchema` (`POST /schemas`)\u2026",
           "type": "option",
           "helpGroup": "OPTIONAL FIELD"
         },
@@ -2324,7 +2324,7 @@
         },
         {
           "name": "subject-claim",
-          "description": "The claim (a named piece of user data the provider returns) that carries the provider's stable subject…",
+          "description": "The claim (a named piece of user data the provider returns) that carries the provider's stable subject\u2026",
           "type": "option",
           "helpGroup": "OPTIONAL FIELD"
         },
@@ -2337,7 +2337,7 @@
         },
         {
           "name": "verified-claims",
-          "description": "Repeatable verified_claims entry: key=value for a string, key:=value for JSON. Maps a verifiable user schema property to its verification source: a claim name (read the claim) or the…",
+          "description": "Repeatable verified_claims entry: key=value for a string, key:=value for JSON. Maps a verifiable user schema property to its verification source: a claim name (read the claim) or the\u2026",
           "type": "option",
           "multiple": true,
           "helpGroup": "OPTIONAL FIELD"
@@ -2366,7 +2366,7 @@
         },
         {
           "name": "oidc-id-token-mapping",
-          "description": "Read user claims from the id_token instead of the userinfo endpoint, for providers that populate only the…",
+          "description": "Read user claims from the id_token instead of the userinfo endpoint, for providers that populate only the\u2026",
           "type": "boolean",
           "allowNo": true,
           "helpGroup": "OIDC FIELD"
@@ -2391,7 +2391,7 @@
         },
         {
           "name": "oidc-client-id",
-          "description": "(required with oidc.*) Either a literal, when all environments use the same client, or a `${{ NAME }}` reference to a variable, when…",
+          "description": "(required with oidc.*) Either a literal, when all environments use the same client, or a `${{ NAME }}` reference to a variable, when\u2026",
           "type": "option",
           "helpGroup": "OIDC FIELD"
         },
@@ -3111,7 +3111,7 @@
       "flags": [
         {
           "name": "release",
-          "description": "Test the policies a release pins (rel_…) instead of the files in .zitadel/policies/.",
+          "description": "Test the policies a release pins (rel_\u2026) instead of the files in .zitadel/policies/.",
           "type": "option"
         },
         {
@@ -3144,6 +3144,79 @@
         },
         {
           "command": "policy test --json"
+        }
+      ]
+    },
+    {
+      "id": "application create",
+      "group": "Sign-in",
+      "description": "Register an application and its first OIDC client on the project.",
+      "args": [],
+      "flags": [
+        {
+          "name": "name",
+          "description": "Product name for the Application.",
+          "type": "option"
+        },
+        {
+          "name": "preset",
+          "description": "Client kind (website backend, browser-only, or installed app).",
+          "type": "option",
+          "options": [
+            "web",
+            "spa",
+            "native"
+          ]
+        },
+        {
+          "name": "redirect-uri",
+          "description": "Sign-in callback URL (repeatable).",
+          "type": "option",
+          "multiple": true
+        },
+        {
+          "name": "origin",
+          "description": "Allowed browser origin; spa only (repeatable).",
+          "type": "option",
+          "multiple": true
+        },
+        {
+          "name": "application-env-file",
+          "description": "Write credentials to this file after create.",
+          "type": "option"
+        },
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "env",
+          "char": "e",
+          "description": "Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.",
+          "type": "option"
+        },
+        {
+          "name": "env-file",
+          "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        }
+      ],
+      "examples": [
+        {
+          "command": "application create --name \"Acme Dashboard\" --preset web --redirect-uri http://localhost:3000/auth/callback"
+        },
+        {
+          "command": "application create --name Boards --preset spa --redirect-uri http://localhost:5173/callback --origin http://localhost:5173"
+        },
+        {
+          "command": "application create --name Tunes --preset native --redirect-uri com.acme.tunes:/callback"
         }
       ]
     },
@@ -3266,76 +3339,6 @@
         },
         {
           "command": "application list --filter slug=equals:<value> --sort slug:desc"
-        }
-      ]
-    },
-    {
-      "id": "application create",
-      "group": "Sign-in",
-      "description": "Register an application and its first OIDC client on the project.",
-      "args": [],
-      "flags": [
-        {
-          "name": "name",
-          "description": "Product name for the Application.",
-          "type": "option"
-        },
-        {
-          "name": "preset",
-          "description": "Client kind (website backend, browser-only, or installed app).",
-          "type": "option",
-          "options": [
-            "web",
-            "spa",
-            "native"
-          ]
-        },
-        {
-          "name": "redirect-uri",
-          "description": "Sign-in callback URL (repeatable).",
-          "type": "option",
-          "multiple": true
-        },
-        {
-          "name": "origin",
-          "description": "Allowed browser origin; spa only (repeatable).",
-          "type": "option",
-          "multiple": true
-        },
-        {
-          "name": "application-env-file",
-          "description": "Write credentials to this file after create.",
-          "type": "option"
-        },
-        {
-          "name": "server",
-          "char": "s",
-          "description": "Override the resolved server URL.",
-          "type": "option"
-        },
-        {
-          "name": "env",
-          "char": "e",
-          "description": "Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.",
-          "type": "option"
-        },
-        {
-          "name": "env-file",
-          "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
-          "type": "option"
-        },
-        {
-          "name": "dry-run",
-          "description": "Preview without mutating files or the platform.",
-          "type": "boolean"
-        }
-      ],
-      "examples": [
-        {
-          "command": "application create --name \"Acme Dashboard\" --preset web --redirect-uri http://localhost:3000/auth/callback"
-        },
-        {
-          "command": "application create --name Acme --preset web --redirect-uri http://localhost:3000/callback --application-env-file .env.local"
         }
       ]
     },
@@ -4446,7 +4449,7 @@
       "args": [
         {
           "name": "target",
-          "description": "What to pull: 'latest' (the live release), a release id (rel_…), or a deployment id (dep_…)."
+          "description": "What to pull: 'latest' (the live release), a release id (rel_\u2026), or a deployment id (dep_\u2026)."
         }
       ],
       "flags": [
@@ -5136,7 +5139,7 @@
       "flags": [
         {
           "name": "tag",
-          "description": "Only the operations of this part of the API (Users, Teams, …).",
+          "description": "Only the operations of this part of the API (Users, Teams, \u2026).",
           "type": "option"
         },
         {
