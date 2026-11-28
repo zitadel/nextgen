@@ -22,8 +22,22 @@ function clientReferences(): Plugin {
     name: "client-references",
     enforce: "post",
     transform(code) {
-      if (!/^\s*["']use client["']/.test(code)) return null;
-      const names = [...code.matchAll(/^export function (\w+)/gm)].map((match) => match[1]);
+      if (!/^\s*["']use client["']/.test(code)) {
+        return null;
+      }
+      const names = this.parse(code).body.flatMap((node) => {
+        if (node.type !== "ExportNamedDeclaration") {
+          return [];
+        }
+        if (node.declaration?.type === "FunctionDeclaration" && node.declaration.id) {
+          return [node.declaration.id.name];
+        }
+        return node.specifiers.map((specifier) => {
+          return specifier.exported.type === "Identifier"
+            ? specifier.exported.name
+            : specifier.exported.value;
+        });
+      });
       return names
         .map(
           (name) =>

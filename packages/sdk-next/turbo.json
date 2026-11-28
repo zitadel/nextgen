@@ -13,9 +13,12 @@
         "@zitadel/client-sdk-contract#typecheck"
       ]
     },
-    // src/components.ts re-exports the sdk-react wrappers, so tsc reads its
-    // built dist; sdk-react's build waits for components and sdk-core.
+    // src/components.ts re-exports the sdk-react wrappers, so the declaration
+    // pass reads its built dist; sdk-react's build waits for components and sdk-core.
     "build": {
+      "dependsOn": ["@zitadel/sdk-react#build"]
+    },
+    "dev": {
       "dependsOn": ["@zitadel/sdk-react#build"]
     },
     "test": {
