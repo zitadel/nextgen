@@ -26,10 +26,28 @@ function clientReferences(): Plugin {
         return null;
       }
       const names = this.parse(code).body.flatMap((node) => {
+        if (node.type === "ExportDefaultDeclaration") {
+          return ["default"];
+        }
+        if (node.type === "ExportAllDeclaration") {
+          if (!node.exported) {
+            throw new Error('a "use client" module cannot use `export *`: its names are unknown');
+          }
+          return [node.exported.type === "Identifier" ? node.exported.name : node.exported.value];
+        }
         if (node.type !== "ExportNamedDeclaration") {
           return [];
         }
-        if (node.declaration?.type === "FunctionDeclaration" && node.declaration.id) {
+        if (node.declaration?.type === "VariableDeclaration") {
+          return node.declaration.declarations.flatMap((declarator) => {
+            return declarator.id.type === "Identifier" ? [declarator.id.name] : [];
+          });
+        }
+        if (
+          (node.declaration?.type === "FunctionDeclaration" ||
+            node.declaration?.type === "ClassDeclaration") &&
+          node.declaration.id
+        ) {
           return [node.declaration.id.name];
         }
         return node.specifiers.map((specifier) => {
@@ -39,10 +57,12 @@ function clientReferences(): Plugin {
         });
       });
       return names
-        .map(
-          (name) =>
-            `export function ${name}() { throw new Error("${name} is a client reference and cannot be called on the server"); }`,
-        )
+        .map((name, index) => {
+          return [
+            `function reference${index}() { throw new Error(${JSON.stringify(`${name} is a client reference and cannot be called on the server`)}); }`,
+            `export { reference${index} as ${JSON.stringify(name)} };`,
+          ].join("\n");
+        })
         .join("\n");
     },
   };

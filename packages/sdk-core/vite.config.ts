@@ -36,6 +36,7 @@ export default defineConfig({
       },
       output: {
         preserveModules: true,
+        preserveModulesRoot: "src",
         entryFileNames: `[name]${extension}`,
         chunkFileNames: `[name]-[hash]${extension}`,
         minify: {
