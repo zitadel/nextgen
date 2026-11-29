@@ -1,3 +1,4 @@
+import { playwright } from "@vitest/browser-playwright";
 import angular from "@analogjs/vite-plugin-angular";
 import linkerPlugin from "@angular/compiler-cli/linker/babel";
 import { transformAsync } from "@babel/core";
@@ -5,6 +6,8 @@ import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vitest/config";
 
 import { baseTest, edgeProject, edgeSpecs } from "@zitadel/vitest-config";
+
+import { renderServerMarkup } from "./src/__tests__/server-render.command";
 
 /**
  * Finishes the partially compiled Angular code in the edge project, the step
@@ -32,43 +35,47 @@ function angularLinker(): Plugin {
   };
 }
 
-// The edge spec loads the built package, as a consumer's app does.
 const alias = {
   "@zitadel/sdk-angular": fileURLToPath(new URL("./dist/index.js", import.meta.url)),
 };
 
-// The analog plugin compiles the Angular components so specs can render them
-// through TestBed; it reads `tsconfig.spec.json` (the lib config plus the specs)
-// so the spec files are part of its TypeScript program. `src/test-setup.ts`
-// boots the Angular testing environment.
 export default defineConfig({
   cacheDir: ".vitest",
   test: {
     ...baseTest,
+    globalSetup: ["@zitadel/vitest-config/server-build"],
     name: "@zitadel/sdk-angular",
     projects: [
       {
-        cacheDir: ".vitest/jsdom",
+        cacheDir: ".vitest/browser",
         plugins: [
           angular({
             tsconfig: fileURLToPath(new URL("./tsconfig.spec.json", import.meta.url)),
           }),
         ],
         test: {
-          name: "jsdom",
+          name: "browser",
           globals: true,
-          environment: "jsdom",
-          // The analog plugin defaults the pool to `vmThreads`, whose jsdom context
-          // lacks web-stream globals (`TransformStream`) that MSW needs to serve the
-          // mock Flow API. The suite is zoneless, so Vitest's default `forks` pool
-          // runs it as-is.
-          pool: "forks",
           setupFiles: ["src/test-setup.ts"],
           include: ["src/**/*.{test,spec}.{ts,tsx}"],
-          exclude: [edgeSpecs],
+          exclude: [edgeSpecs, "src/public-api.spec.ts"],
+          browser: {
+            enabled: true,
+            provider: playwright(),
+            headless: true,
+            instances: [{ browser: "chromium" }],
+            commands: { renderServer: (_context, template) => renderServerMarkup(template) },
+          },
         },
       },
-      // Runs the edge specs in the edge-runtime VM; see edgeProject in vitest.shared.mjs.
+      {
+        cacheDir: ".vitest/node",
+        test: {
+          name: "node",
+          globals: true,
+          include: ["src/public-api.spec.ts"],
+        },
+      },
       edgeProject({
         root: import.meta.dirname,
         alias,

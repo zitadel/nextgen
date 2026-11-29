@@ -1,36 +1,49 @@
+import { playwright } from "@vitest/browser-playwright";
 import solid from "vite-plugin-solid";
 import { defineConfig } from "vitest/config";
+
+import { renderServerLogin } from "./src/server-markup.node";
 
 import { baseTest, edgeProject, edgeSpecs } from "@zitadel/vitest-config";
 
 /**
  * Three projects in one config, one per way Solid compiles the wrappers:
  *
- * - `dom` (jsdom): compiled for the browser, as a client-only Solid app runs
+ * - `browser` (Chromium): compiled for the browser, as a client-only Solid app runs
  *   them.
  * - `ssr` (node): `*.ssr.spec.tsx` is compiled for the server with
  *   `vite-plugin-solid({ ssr: true })`, as a server-rendering app runs them.
- * - `hydrate` (jsdom): `*.hydrate.spec.tsx` is compiled for hydration
+ * - `hydrate` (Chromium): `*.hydrate.spec.tsx` is compiled for hydration
  *   (`hydratable`) and takes its server markup from the server compile of the
- *   same wrappers.
+ *   same wrappers, which runs in Node (`renderServerLogin`).
  */
 export default defineConfig({
   cacheDir: ".vitest",
   test: {
     ...baseTest,
+    globalSetup: ["@zitadel/vitest-config/server-build"],
     name: "@zitadel/sdk-solid",
     projects: [
       {
-        // Each project is its own Vite instance, so each gets its own cacheDir.
-        cacheDir: ".vitest/dom",
+        cacheDir: ".vitest/browser",
         plugins: [solid()],
         test: {
-          name: "dom",
+          name: "browser",
           globals: true,
-          environment: "jsdom",
           setupFiles: ["src/test-setup.ts"],
           include: ["src/**/*.{test,spec}.{ts,tsx}"],
-          exclude: ["src/**/*.ssr.spec.tsx", "src/**/*.hydrate.spec.tsx", edgeSpecs],
+          exclude: [
+            "src/**/*.ssr.spec.tsx",
+            "src/**/*.hydrate.spec.tsx",
+            "src/package-manifest.node.spec.ts",
+            edgeSpecs,
+          ],
+          browser: {
+            enabled: true,
+            provider: playwright(),
+            headless: true,
+            instances: [{ browser: "chromium" }],
+          },
         },
       },
       {
@@ -40,7 +53,7 @@ export default defineConfig({
           name: "ssr",
           globals: true,
           environment: "node",
-          include: ["src/**/*.ssr.spec.tsx"],
+          include: ["src/**/*.ssr.spec.tsx", "src/package-manifest.node.spec.ts"],
         },
       },
       {
@@ -49,15 +62,19 @@ export default defineConfig({
         test: {
           name: "hydrate",
           globals: true,
-          environment: "jsdom",
           setupFiles: ["src/test-setup.ts"],
           include: ["src/**/*.hydrate.spec.tsx"],
+          browser: {
+            enabled: true,
+            provider: playwright(),
+            headless: true,
+            instances: [{ browser: "chromium" }],
+            commands: { renderServerLogin: (_context, props) => renderServerLogin(props) },
+          },
         },
       },
-      // Runs the edge specs in the edge-runtime VM; see edgeProject in vitest.shared.mjs.
       edgeProject({
         root: import.meta.dirname,
-        // Solid ships its server build under `worker`.
         conditions: ["worker"],
         plugins: [solid({ ssr: true })],
       }),

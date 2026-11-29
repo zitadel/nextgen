@@ -22,7 +22,7 @@
       "dependsOn": ["@zitadel/sdk-react#build"]
     },
     "test": {
-      "dependsOn": [
+      "dependsOn": ["install-browsers", 
         "build",
         "@zitadel/server-sdk-contract#typecheck",
         "@zitadel/client-sdk-contract#typecheck"

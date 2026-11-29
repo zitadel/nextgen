@@ -1,5 +1,6 @@
+import "@angular/compiler";
 import { setupTestBed } from "@analogjs/vitest-angular/setup-testbed";
-import { serveMockFlowApi } from "@zitadel/api-mock/vitest";
+import { serveMockFlowApi } from "@zitadel/api-mock/vitest-browser";
 
 // Serves the mock Flow API (`@zitadel/api-mock`) to every spec, so a mounted
 // widget talks to the same handlers the components suite and Storybook use

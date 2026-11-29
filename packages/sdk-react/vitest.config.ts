@@ -1,3 +1,4 @@
+import { playwright } from "@vitest/browser-playwright";
 import { defineConfig } from "vitest/config";
 
 import { baseTest, edgeProject, edgeSpecs } from "@zitadel/vitest-config";
@@ -24,18 +25,31 @@ export default defineConfig({
     dangerouslyIgnoreUnhandledErrors: true,
     projects: [
       {
-        cacheDir: ".vitest/jsdom",
+        cacheDir: ".vitest/browser",
         resolve: { conditions: ["browser"] },
         test: {
-          name: "jsdom",
+          name: "browser",
           globals: true,
-          environment: "jsdom",
           setupFiles: ["src/test-setup.ts"],
           include: ["src/**/*.{test,spec}.{ts,tsx}"],
-          exclude: [edgeSpecs],
+          exclude: [edgeSpecs, "src/package-manifest.node.spec.ts", "src/index.ssr.spec.tsx"],
+          browser: {
+            enabled: true,
+            provider: playwright(),
+            headless: true,
+            instances: [{ browser: "chromium" }],
+          },
         },
       },
-      // Runs the edge specs in the edge-runtime VM; see edgeProject in vitest.shared.mjs.
+      {
+        cacheDir: ".vitest/node",
+        resolve: { conditions: ["browser"] },
+        test: {
+          name: "node",
+          globals: true,
+          include: ["src/package-manifest.node.spec.ts", "src/index.ssr.spec.tsx"],
+        },
+      },
       edgeProject({ root: import.meta.dirname }),
     ],
   },

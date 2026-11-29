@@ -1,5 +1,5 @@
 import { cleanup } from "@testing-library/react";
-import { serveMockFlowApi } from "@zitadel/api-mock/vitest";
+import { serveMockFlowApi } from "@zitadel/api-mock/vitest-browser";
 import { afterEach } from "vitest";
 
 // Serves the mock Flow API (`@zitadel/api-mock`) to every spec, so a mounted

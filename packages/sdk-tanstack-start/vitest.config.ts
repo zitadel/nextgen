@@ -1,3 +1,4 @@
+import { playwright } from "@vitest/browser-playwright";
 import { defineConfig } from "vitest/config";
 
 import { baseTest, edgeProject, edgeSpecs } from "@zitadel/vitest-config";
@@ -6,7 +7,7 @@ import { baseTest, edgeProject, edgeSpecs } from "@zitadel/vitest-config";
  * Two projects in one config:
  *
  * - `server` (node): the request middleware and the rest of the server code.
- * - `react` (jsdom): the `/components` widgets, server-rendered and then hydrated.
+ * - `browser` (Chromium): the `/components` widgets, server-rendered and then hydrated.
  *   `resolve.conditions: ['browser']` resolves the browser build of
  *   `@lit/react`, which binds props and listeners on the client the way a real
  *   app's bundle does; its default Node build only renders.
@@ -18,7 +19,6 @@ export default defineConfig({
     name: "@zitadel/sdk-tanstack-start",
     projects: [
       {
-        // Each project is its own Vite instance, so each gets its own cacheDir.
         cacheDir: ".vitest/server",
         test: {
           name: "server",
@@ -29,16 +29,20 @@ export default defineConfig({
         },
       },
       {
-        cacheDir: ".vitest/react",
+        cacheDir: ".vitest/browser",
         resolve: { conditions: ["browser"] },
         test: {
-          name: "react",
+          name: "browser",
           globals: true,
-          environment: "jsdom",
           include: ["src/**/components.test.tsx"],
+          browser: {
+            enabled: true,
+            provider: playwright(),
+            headless: true,
+            instances: [{ browser: "chromium" }],
+          },
         },
       },
-      // Runs the edge specs in the edge-runtime VM; see edgeProject in vitest.shared.mjs.
       edgeProject({ root: import.meta.dirname }),
     ],
   },
