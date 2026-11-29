@@ -2,11 +2,13 @@ import { defineConfig } from "vitest/config";
 
 import { baseTest, edgeProject, edgeSpecs } from "@zitadel/vitest-config";
 
+import pkg from "./package.json" with { type: "json" };
+
 export default defineConfig({
   cacheDir: ".vitest",
   test: {
     ...baseTest,
-    name: "@zitadel/sdk-qwik-router",
+    name: pkg.name,
     projects: [
       {
         cacheDir: ".vitest/node",
@@ -19,7 +21,9 @@ export default defineConfig({
         },
       },
       // Runs the edge specs in the edge-runtime VM; see edgeProject in vitest.shared.mjs.
-      edgeProject({ root: import.meta.dirname }),
+      edgeProject({
+        root: import.meta.dirname,
+      }),
     ],
   },
 });
