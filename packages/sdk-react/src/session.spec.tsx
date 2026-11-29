@@ -1,5 +1,6 @@
 import { act, render, renderHook, waitFor } from "@testing-library/react";
 import { _resetConfigForTesting, configureZitadel, type ZitadelProject } from "@zitadel/api/config";
+import { applySession } from "@zitadel/api-mock";
 import { _resetSessionStoresForTesting } from "@zitadel/sdk-core/session";
 import { StrictMode } from "react";
 import { renderToString } from "react-dom/server";
@@ -10,6 +11,17 @@ import { useSession } from "./index";
 function Status({ project }: { project: ZitadelProject }) {
   return <span>{useSession({ project }).status}</span>;
 }
+
+function Name({ project }: { project: ZitadelProject }) {
+  const { session } = useSession({ project });
+  return <span>{session?.display ?? "…"}</span>;
+}
+
+const BOB = {
+  project_id: "proj-1",
+  user_id: "user-1",
+  user: { user_id: "user-1", identifier: "bob@example.com", display: "Bob" },
+};
 
 beforeEach(() => {
   _resetConfigForTesting();
@@ -58,6 +70,42 @@ describe("useSession()", () => {
     expect(snapshot).toMatchObject({ status: "unauthenticated" });
     expect(first.result.current.status).toBe("unauthenticated");
     expect(second.result.current.status).toBe("unauthenticated");
+  });
+
+  it("renders loading, then the signed-in user the mock answers", async () => {
+    applySession(BOB);
+    const project = configureZitadel({ projectId: "proj-1" });
+
+    const { result } = renderHook(() => useSession({ project }));
+
+    expect(result.current).toMatchObject({ status: "loading", session: null, error: null });
+    await waitFor(() => expect(result.current.status).toBe("authenticated"));
+    expect(result.current.session).toMatchObject({ userId: "user-1", display: "Bob" });
+  });
+
+  it("shows the signed-in user in every component of the same project", async () => {
+    applySession(BOB);
+    const project = configureZitadel({ projectId: "proj-1" });
+
+    const { findAllByText } = render(
+      <StrictMode>
+        <Name project={project} />
+        <Name project={project} />
+        <Name project={project} />
+      </StrictMode>,
+    );
+
+    expect(await findAllByText("Bob")).toHaveLength(3);
+  });
+
+  it("reads a session of another project as signed out", async () => {
+    applySession({ ...BOB, project_id: "proj-other" });
+    const project = configureZitadel({ projectId: "proj-1" });
+
+    const { result } = renderHook(() => useSession({ project }));
+
+    await waitFor(() => expect(result.current.status).toBe("unauthenticated"));
+    expect(result.current.session).toBeNull();
   });
 
   it("renders the loading status on the server", () => {

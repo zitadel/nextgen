@@ -62,6 +62,7 @@ import {
 } from "./flow-machine.js";
 import { SsoIdentityStore } from "./lib/sso-identities.js";
 import { AuthnStore, type PasskeyProof } from "./lib/authn/index.js";
+import { clearSession, currentSession } from "./session.js";
 
 export type CapturedRequest =
   | { kind: "createFlow"; body: CreateFlowBody }
@@ -299,6 +300,7 @@ export function setupMockHandlers(
     // that a previous test signed up through a provider, which would turn the
     // next first-time sign-in into a straight sign-in.
     ssoIdentities.clear();
+    clearSession();
   }
 
   /** A new walk; a step error parked on the previous one does not carry over. */
@@ -708,12 +710,15 @@ export function setupMockHandlers(
     // The session endpoints `<zitadel-session>` and `<zitadel-logout>` read on
     // mount and on sign-out. In-process there is no session cookie to present,
     // so all of them answer the contract's 401 for a signed-out browser.
-    http.get("*/sessions/me", () =>
-      HttpResponse.json(
-        { code: "auth.unauthorized", message: "no session cookie" },
-        { status: 401, headers: { "Cache-Control": "private, no-store" } },
-      ),
-    ),
+    http.get("*/sessions/me", () => {
+      const session = currentSession();
+      return session
+        ? HttpResponse.json(session, { headers: { "Cache-Control": "private, no-store" } })
+        : HttpResponse.json(
+            { code: "auth.unauthorized", message: "no session cookie" },
+            { status: 401, headers: { "Cache-Control": "private, no-store" } },
+          );
+    }),
     http.get("*/sessions/me/csrf", () =>
       HttpResponse.json(
         { code: "auth.unauthorized", message: "no session cookie" },
