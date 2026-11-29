@@ -113,13 +113,18 @@ function exportedNames(program: Program): string[] {
  *
  * @param code - The JavaScript of a module.
  * @returns The replacement module, or `null` when the module is not a client module.
- * @throws An `Error` when the module uses `export *` (see {@link exportedNames}).
+ * @throws An `Error` when the module does not parse, so a broken client module fails the test run
+ * instead of running unstubbed, and when it uses `export *` (see {@link exportedNames}).
  */
 export function clientReferenceModule(code: string): string | null {
   if (!code.includes("use client")) {
     return null;
   }
-  const program = parseSync("module.js", code).program;
+  const { program, errors } = parseSync("module.js", code);
+  const [error] = errors;
+  if (error) {
+    throw new Error(`a module that mentions "use client" does not parse: ${error.message}`);
+  }
   if (!isClientModule(program)) {
     return null;
   }
@@ -141,7 +146,9 @@ export function clientReferenceModule(code: string): string | null {
  * Next compiles such a module, on the server, into references that throw when called, and runs
  * the real module only in the client graph. Vitest has one graph, where the real module would run
  * against the server build of React, which has no `createContext`. This plugin swaps each such
- * module for its references (see {@link clientReferenceModule}).
+ * module for its references (see {@link clientReferenceModule}). It reads only the package's own
+ * modules: dependencies under `node_modules` are never client modules of this package, and parsing
+ * them (React's server build mentions "use client" in its messages) would only cost time.
  *
  * @returns The Vite plugin for the edge project.
  */
@@ -149,15 +156,22 @@ export function clientReferences(): Plugin {
   return {
     name: "client-references",
     enforce: "post",
-    transform(code) {
-      const replacement = clientReferenceModule(code);
-      if (replacement === null) {
-        return null;
-      }
-      return {
-        code: replacement,
-        map: null,
-      };
+    transform: {
+      filter: {
+        id: {
+          exclude: /\/node_modules\//,
+        },
+      },
+      handler(code) {
+        const replacement = clientReferenceModule(code);
+        if (replacement === null) {
+          return null;
+        }
+        return {
+          code: replacement,
+          map: null,
+        };
+      },
     },
   };
 }

@@ -70,6 +70,12 @@ describe("clientReferenceModule", () => {
     }).toThrow('a "use client" module cannot use `export *`: its names are unknown');
   });
 
+  it("fails on a module that mentions the directive but does not parse", () => {
+    expect(() => {
+      return clientReferenceModule('"use client";\nexport const a = ;');
+    }).toThrow('a module that mentions "use client" does not parse');
+  });
+
   it("empties a client module without exports so its code never runs", () => {
     expect(clientReferenceModule('"use client";\ncustomElements.define("a-b", class {});')).toBe(
       "export {};",
