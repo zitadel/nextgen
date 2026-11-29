@@ -45,9 +45,8 @@ change needs a changeset, and the whole train versions together.
   key or text;** use Zitadel. The one exception is the `/__nextgen` proxy path.
 - **Give a server SDK and `sdk-core` the same `vite.config.ts`** as the others built
   with it; it reads the entries and externals from `package.json`, so never edit one copy.
-- **Keep `sdk-next` on its per-file `tsc` build**: bundlers merge `"use client"`
-  modules into shared chunks and strip the directive; re-test the App Router
-  client/server split before moving it.
+- **Keep `preserveModules` and `preserveModulesRoot: "src"` in that config**: one file per
+  source file, at its `src` path, keeps each `"use client"` directive, as the App Router needs.
 - **The same-origin proxy is the shared concept**: every SDK fronts the API
   through `/__nextgen/*` on the app's own origin
   ([ADR 036](../docs/adrs/036-api-credential-planes.md), ADR 005). Server SDKs
