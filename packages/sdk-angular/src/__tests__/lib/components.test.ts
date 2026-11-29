@@ -7,6 +7,7 @@ import type {
 import { Component } from "@angular/core";
 import { bootstrapApplication, provideClientHydration } from "@angular/platform-browser";
 import { render, waitFor } from "@testing-library/angular";
+import { applyTerminalResume } from "@zitadel/api-mock";
 import { _resetConfigForTesting, configureZitadel } from "@zitadel/api/config";
 import { businessLocales as componentsBusinessLocales } from "@zitadel/components";
 import {
@@ -366,6 +367,37 @@ describe("hydrating a server-rendered login", () => {
       expect(titleOf(document.querySelector(widgetTags.login))).toBe("Create your account"),
     );
     expect(globalProject.projectId).toBe("proj-global");
+  });
+
+  it("runs onFlowComplete for a flow that finished before the callbacks attached", async () => {
+    applyTerminalResume();
+    configureZitadel({
+      projectId: "proj-global",
+      proxyPath: "/__nextgen",
+    });
+    const completed: unknown[] = [];
+    const template = `<zitadel-auth-login resumeFlowId="flow_123" (flowComplete)="record($event)" />`;
+    const html = await commands.renderServer(template);
+    const host = document.body;
+    host.innerHTML = html
+      .slice(html.indexOf("<body"), html.indexOf("</body>"))
+      .replace(/^<body[^>]*>/, "");
+
+    @Component({
+      selector: "app-root",
+      standalone: true,
+      imports: [ZitadelLogin],
+      template,
+    })
+    class Root {
+      record(detail: unknown): void {
+        completed.push(detail);
+      }
+    }
+    await bootstrapApplication(Root, { providers: [provideClientHydration()] });
+
+    await waitFor(() => expect(completed).toHaveLength(1));
+    expect(completed[0]).toBeTruthy();
   });
 
   it("shows the register step on a client-only render", async () => {

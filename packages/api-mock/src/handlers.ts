@@ -63,6 +63,7 @@ import {
 import { SsoIdentityStore } from "./lib/sso-identities.js";
 import { AuthnStore, type PasskeyProof } from "./lib/authn/index.js";
 import { clearSession, currentSession } from "./session.js";
+import { clearTerminalResume, resumesTerminal } from "./resumed-flow.js";
 
 export type CapturedRequest =
   | { kind: "createFlow"; body: CreateFlowBody }
@@ -301,6 +302,7 @@ export function setupMockHandlers(
     // next first-time sign-in into a straight sign-in.
     ssoIdentities.clear();
     clearSession();
+    clearTerminalResume();
   }
 
   /** A new walk; a step error parked on the previous one does not carry over. */
@@ -443,16 +445,21 @@ export function setupMockHandlers(
     return { ...response, step: { ...response.step, error } };
   }
 
-  async function renderCurrentStep(): Promise<CreateFlow201> {
+  function stepFixtureInput() {
     const snapshot = actor.getSnapshot();
     const userHandle = snapshot.context.capturedFields.email ?? "";
-    const input = {
+    return {
       flowId: FLOW_ID,
       sessionToken: snapshot.context.sessionToken,
       capturedEmail: snapshot.context.capturedFields.email,
       registeredCredentials: authn.getByUser(userHandle),
       iss,
     };
+  }
+
+  async function renderCurrentStep(): Promise<CreateFlow201> {
+    const snapshot = actor.getSnapshot();
+    const input = stepFixtureInput();
     const step = snapshot.value as FlowStepName | "idle";
     switch (step) {
       case "register":
@@ -678,6 +685,9 @@ export function setupMockHandlers(
     }),
     getGetFlowStepMockHandler(async ({ params }) => {
       captured.push({ kind: "getFlowStep", flowId: String(params.flowId) });
+      if (resumesTerminal()) {
+        return withBranding(await doneStep(stepFixtureInput()));
+      }
       const response = await currentResponse();
       // As on the server, only GET prepares the announced signup challenge.
       if (response.step.gates.signup_pow) {

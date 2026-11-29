@@ -5,6 +5,7 @@ import type {
 } from "@zitadel/components";
 
 import { render, waitFor } from "@testing-library/vue";
+import { applyTerminalResume } from "@zitadel/api-mock";
 import { _resetConfigForTesting, configureZitadel } from "@zitadel/api/config";
 import { businessLocales as componentsBusinessLocales } from "@zitadel/components";
 import {
@@ -349,6 +350,35 @@ describe("hydrating a server-rendered login", () => {
 
     await waitFor(() => expect(rendered.shadowRoot?.textContent).toContain("Sign in"));
     expect(widgetIn(host, widgetTags.login)).toBe(rendered);
+    host.remove();
+  });
+
+  it("runs onFlowComplete for a flow that finished before the callbacks attached", async () => {
+    applyTerminalResume();
+    const globalProject = configureZitadel({
+      projectId: "proj-global",
+      proxyPath: "https://flow.test.invalid",
+    });
+    const completed: unknown[] = [];
+    const app = () =>
+      createSSRApp({
+        render: () =>
+          h(ZitadelLogin, {
+            project: globalProject,
+            resumeFlowId: "flow_123",
+            onFlowComplete: (detail: unknown) => {
+              completed.push(detail);
+            },
+          }),
+      });
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    host.innerHTML = await renderToString(app());
+
+    app().mount(host);
+
+    await waitFor(() => expect(completed).toHaveLength(1));
+    expect(completed[0]).toBeTruthy();
     host.remove();
   });
 

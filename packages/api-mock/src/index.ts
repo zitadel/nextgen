@@ -34,6 +34,7 @@ import type { SetupWorker } from "msw/browser";
 
 import { applyBranding, clearBranding } from "./branding.js";
 import { applyPasskey, clearPasskey } from "./passkey.js";
+import { applyTerminalResume, clearTerminalResume } from "./resumed-flow.js";
 import { applySession, clearSession } from "./session.js";
 import { applySsoProviders, clearSsoProviders } from "./sso-providers.js";
 import { setupMockHandlers, type CapturedRequest, type MockHandle } from "./handlers.js";
@@ -75,6 +76,8 @@ export {
   clearPasskey,
   applySession,
   clearSession,
+  applyTerminalResume,
+  clearTerminalResume,
   setupMockHandlers,
 };
 export type { MockSsoProvider } from "./sso-providers.js";

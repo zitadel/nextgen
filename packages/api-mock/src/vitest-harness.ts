@@ -10,6 +10,7 @@ import { afterAll, beforeAll, beforeEach } from "vitest";
 import { clearBranding } from "./branding.js";
 import { setupMockHandlers, type MockHandle } from "./handlers.js";
 import { clearPasskey } from "./passkey.js";
+import { clearTerminalResume } from "./resumed-flow.js";
 import { clearSession } from "./session.js";
 import { clearSsoProviders } from "./sso-providers.js";
 
@@ -49,6 +50,7 @@ export function registerMockFlowApi(
     clearSsoProviders();
     clearPasskey();
     clearSession();
+    clearTerminalResume();
   });
 
   afterAll(async () => {

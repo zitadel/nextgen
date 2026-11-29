@@ -1,4 +1,5 @@
 import { render, waitFor } from "@solidjs/testing-library";
+import { applyTerminalResume } from "@zitadel/api-mock";
 import { _resetConfigForTesting, configureZitadel } from "@zitadel/api/config";
 import { hydrate } from "solid-js/web";
 import { commands } from "vitest/browser";
@@ -86,6 +87,40 @@ describe("hydrating a server-rendered login", () => {
     );
 
     await waitFor(() => expect(stepTitle(rendered)).toBe("Create your account"));
+    dispose();
+    host.remove();
+  });
+
+  it("runs onFlowComplete for a flow that finished before the callbacks attached", async () => {
+    applyTerminalResume();
+    const globalProject = configureZitadel({
+      projectId: "proj-global",
+      proxyPath: "https://flow.test.invalid",
+    });
+    const completed: unknown[] = [];
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    host.innerHTML = await commands.renderServerLogin({
+      project: globalProject,
+      resumeFlowId: "flow_123",
+    });
+
+    Object.assign(window, { _$HY: { events: [], completed: new WeakSet(), r: {} } });
+    const dispose = hydrate(
+      () => (
+        <ZitadelLogin
+          project={globalProject}
+          resumeFlowId="flow_123"
+          onFlowComplete={(detail) => {
+            completed.push(detail);
+          }}
+        />
+      ),
+      host,
+    );
+
+    await waitFor(() => expect(completed).toHaveLength(1));
+    expect(completed[0]).toBeTruthy();
     dispose();
     host.remove();
   });

@@ -6,6 +6,7 @@ import type {
 
 import manifestJson from "../../package.json";
 import { $, createSignal, render, type Signal } from "@qwik.dev/core";
+import { applyTerminalResume } from "@zitadel/api-mock";
 import { businessLocales as componentsBusinessLocales } from "@zitadel/components";
 import {
   ZITADEL_LOGIN_EVENT_HANDLERS,
@@ -261,6 +262,28 @@ describe("ZitadelLogin", () => {
     expect(el).not.toBeNull();
     expect(consumerRef.value).toBe(el);
     expect(consumerRef.value?.tagName.toLowerCase()).toBe(widgetTags.login);
+  });
+
+  it("runs onFlowComplete for a flow that finished before the callbacks attached", async () => {
+    applyTerminalResume();
+    const globalProject = configureZitadel({
+      projectId: "proj-global",
+      proxyPath: "https://flow.test.invalid",
+    });
+    const completed: unknown[] = [];
+    const host = await renderWidget(
+      <ZitadelLogin
+        project={globalProject}
+        resumeFlowId="flow_123"
+        onFlowComplete$={$((detail: unknown) => {
+          completed.push(detail);
+        })}
+      />,
+    );
+
+    await expect.poll(() => completed).toHaveLength(1);
+    expect(completed[0]).toBeTruthy();
+    host.remove();
   });
 });
 
