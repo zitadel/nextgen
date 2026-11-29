@@ -52,7 +52,7 @@ export default defineConfig({
       },
       output: {
         // One output file per source file, under the same path as in src, so each
-        // "use client" module keeps its directive as the App Router needs.
+        // "use client" module keeps its directive, as React server components need.
         preserveModules: true,
         preserveModulesRoot: "src",
         entryFileNames: `[name]${extension}`,

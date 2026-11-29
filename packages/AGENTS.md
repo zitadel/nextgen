@@ -46,7 +46,8 @@ change needs a changeset, and the whole train versions together.
 - **Give a server SDK and `sdk-core` the same `vite.config.ts`** as the others built
   with it; it reads the entries and externals from `package.json`, so never edit one copy.
 - **Keep `preserveModules` and `preserveModulesRoot: "src"` in that config**: one file per
-  source file, at its `src` path, keeps each `"use client"` directive, as the App Router needs.
+  source file, at its `src` path, keeps each `"use client"` directive, as React server
+  components need.
 - **The same-origin proxy is the shared concept**: every SDK fronts the API
   through `/__nextgen/*` on the app's own origin
   ([ADR 036](../docs/adrs/036-api-credential-planes.md), ADR 005). Server SDKs
