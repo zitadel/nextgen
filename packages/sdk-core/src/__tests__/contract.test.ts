@@ -485,6 +485,65 @@ describe("edge project declarations", () => {
  * the edge to that package's `typecheck`, without which a contract edit leaves
  * its cached test results in place.
  */
+/**
+ * The spec of each widget SDK that carries the early-event case: a flow that finished before the
+ * framework attached its callbacks. Read by the guard below and declared as a test input.
+ */
+const EARLY_EVENT_SPECS = [
+  "sdk-react/src/__tests__/index.test.tsx",
+  "sdk-vue/src/__tests__/components.test.ts",
+  "sdk-angular/src/__tests__/lib/components.test.ts",
+  "sdk-svelte/src/__tests__/index.test.ts",
+  "sdk-solid/src/__tests__/index.hydrate.test.tsx",
+  "sdk-qwik/src/__tests__/index.test.tsx",
+] as const;
+
+/**
+ * The early-event guard.
+ *
+ * A widget that resumes a finished flow emits its terminal event as soon as it upgrades, which is
+ * before a framework whose listeners attach lazily has any. `sdk-qwik` buffers those events for
+ * that reason (`early-events.ts`), and it is the only SDK that needs to: the others bind their
+ * callbacks in the hydration pass that upgrades the element. That is a claim about every SDK, so
+ * every SDK carries the case, and a second buffer appearing means a second SDK found the race.
+ */
+describe("a flow that finishes before the callbacks attach", () => {
+  const packagesDir = `${PACKAGES_ROOT}/`;
+  const read = (path: string): string => readFileSync(`${packagesDir}${path}`, "utf8");
+
+  const TITLE = "runs onFlowComplete for a flow that finished before the callbacks attached";
+
+  it.each(EARLY_EVENT_SPECS)("%s covers it", (path) => {
+    expect(read(path)).toContain(TITLE);
+  });
+
+  it("covers every SDK that implements the widgets itself", () => {
+    const implementors = readdirSync(packagesDir).filter((dir) => {
+      if (!dir.startsWith("sdk-") || !existsSync(`${packagesDir}${dir}/package.json`)) {
+        return false;
+      }
+      const deps: Record<string, string> =
+        JSON.parse(read(`${dir}/package.json`)).dependencies ?? {};
+      return (
+        deps["@zitadel/components"] !== undefined &&
+        !Object.keys(deps).some((dep) =>
+          /^@zitadel\/sdk-(react|vue|svelte|solid|qwik|angular)$/.test(dep),
+        )
+      );
+    });
+    expect(implementors.sort()).toEqual(
+      [...new Set(EARLY_EVENT_SPECS.map((path) => path.slice(0, path.indexOf("/"))))].sort(),
+    );
+  });
+
+  it("buffers the early events in sdk-qwik alone", () => {
+    const buffering = readdirSync(packagesDir).filter(
+      (dir) => dir.startsWith("sdk-") && existsSync(`${packagesDir}${dir}/src/early-events.ts`),
+    );
+    expect(buffering).toEqual(["sdk-qwik"]);
+  });
+});
+
 describe("SDK specs ↔ the contract packages", () => {
   const packagesDir = `${PACKAGES_ROOT}/`;
   const read = (path: string): string => readFileSync(`${packagesDir}${path}`, "utf8");
@@ -611,7 +670,9 @@ describe("SDK specs ↔ the contract packages", () => {
     const inputs = (tasksOf("sdk-core").test?.inputs ?? [])
       .filter((input) => /\.(spec|test)\.tsx?$/.test(input))
       .map((input) => input.replace("$TURBO_ROOT$/packages/", ""));
-    expect(inputs.sort()).toEqual([...new Set(specs.map(([path]) => path))].sort());
+    expect(inputs.sort()).toEqual(
+      [...new Set([...specs.map(([path]) => path), ...EARLY_EVENT_SPECS])].sort(),
+    );
   });
 });
 

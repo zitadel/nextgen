@@ -30,6 +30,7 @@
         "$TURBO_ROOT$/packages/sdk-svelte/src/__tests__/index.ssr.test.ts",
         "$TURBO_ROOT$/packages/sdk-solid/src/__tests__/index.test.tsx",
         "$TURBO_ROOT$/packages/sdk-solid/src/__tests__/index.ssr.test.tsx",
+        "$TURBO_ROOT$/packages/sdk-solid/src/__tests__/index.hydrate.test.tsx",
         "$TURBO_ROOT$/packages/sdk-qwik/src/__tests__/index.test.tsx",
         "$TURBO_ROOT$/packages/sdk-qwik/src/__tests__/index.ssr.test.tsx",
         "$TURBO_ROOT$/packages/sdk-react/src/index.tsx",
