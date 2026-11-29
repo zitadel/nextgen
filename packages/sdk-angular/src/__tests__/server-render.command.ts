@@ -1,0 +1,34 @@
+import { fileURLToPath } from "node:url";
+import angular from "@analogjs/vite-plugin-angular";
+import { recordServerBuild } from "@zitadel/vitest-config/server-build";
+import { createServer, type ViteDevServer } from "vite";
+
+import type * as ServerRender from "./server-render";
+
+let server: Promise<ViteDevServer> | undefined;
+
+/**
+ * The Vite server that compiles the Angular server render, started on first use. Analog compiles
+ * the components through the spec program, as the browser specs do.
+ */
+function serverBuild(): Promise<ViteDevServer> {
+  server ??= createServer({
+    configFile: false,
+    logLevel: "silent",
+    plugins: [
+      angular({ tsconfig: fileURLToPath(new URL("../../tsconfig.spec.json", import.meta.url)) }),
+    ],
+    server: { middlewareMode: true, hmr: false, watch: null },
+    appType: "custom",
+  }).then(recordServerBuild);
+  return server;
+}
+
+/** Renders the template to a server document, for a browser spec to hydrate. */
+export async function renderServerMarkup(template: string): Promise<string> {
+  const vite = await serverBuild();
+  const { renderServer } = (await vite.ssrLoadModule("/src/__tests__/server-render.ts")) as {
+    renderServer: typeof ServerRender.renderServer;
+  };
+  return renderServer(template);
+}

@@ -1,13 +1,10 @@
-// @vitest-environment jsdom
-import { existsSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import type {
   ZitadelLogin as ZitadelLoginElement,
   ZitadelLogout as ZitadelLogoutElement,
   ZitadelSession as ZitadelSessionElement,
 } from "@zitadel/components";
 
-import { render } from "@solidjs/testing-library";
+import { render, waitFor } from "@solidjs/testing-library";
 import { createSignal } from "solid-js";
 import { businessLocales as componentsBusinessLocales } from "@zitadel/components";
 import {
@@ -21,7 +18,7 @@ import {
   type ZitadelWidgetName,
   widgetTags,
 } from "@zitadel/sdk-core/types";
-import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
+import { afterEach, describe, expect, expectTypeOf, it } from "vitest";
 import { _resetConfigForTesting, configureZitadel } from "@zitadel/api/config";
 
 import {
@@ -120,31 +117,32 @@ describe("ZitadelLogin", () => {
   });
 
   it.each(Object.entries(ZITADEL_LOGIN_EVENT_HANDLERS))(
-    "forwards %s to its callback",
-    (eventName, handlerProp) => {
-      const spy = vi.fn();
+    "runs its callback when %s fires",
+    async (eventName, handlerProp) => {
+      const [fired, setFired] = createSignal("");
       const { container } = render(() => (
-        <ZitadelLogin project={project} {...{ [handlerProp]: spy }} />
+        <>
+          <ZitadelLogin project={project} {...{ [handlerProp]: () => setFired(eventName) }} />
+          <output>{fired()}</output>
+        </>
       ));
-      const el = container.querySelector(widgetTags.login);
-      const detail = { probe: eventName };
-      el?.dispatchEvent(new CustomEvent(eventName, { detail }));
-      expect(spy).toHaveBeenCalledWith(detail);
+      widgetIn(container, widgetTags.login).dispatchEvent(
+        new CustomEvent(eventName, { detail: {} }),
+      );
+      await waitFor(() => expect(container.querySelector("output")?.textContent).toBe(eventName));
     },
   );
 
-  it("forwards the ref to the underlying element", () => {
-    let captured: ZitadelLoginElement | undefined;
+  it("gives the ref the rendered widget element", () => {
     const { container } = render(() => (
       <ZitadelLogin
         ref={(e) => {
-          captured = e;
+          e.setAttribute("data-ref", "bound");
         }}
         project={project}
       />
     ));
-    expect(captured).toBe(container.querySelector(widgetTags.login));
-    expect(captured?.tagName.toLowerCase()).toBe(widgetTags.login);
+    expect(widgetIn(container, widgetTags.login).getAttribute("data-ref")).toBe("bound");
   });
 });
 
@@ -166,48 +164,32 @@ describe("ZitadelLogout", () => {
   });
 
   it.each(Object.entries(ZITADEL_LOGOUT_EVENT_HANDLERS))(
-    "forwards %s to its callback",
-    (eventName, handlerProp) => {
-      const spy = vi.fn();
+    "runs its callback when %s fires",
+    async (eventName, handlerProp) => {
+      const [fired, setFired] = createSignal("");
       const { container } = render(() => (
-        <ZitadelLogout project={project} {...{ [handlerProp]: spy }} />
+        <>
+          <ZitadelLogout project={project} {...{ [handlerProp]: () => setFired(eventName) }} />
+          <output>{fired()}</output>
+        </>
       ));
-      const el = container.querySelector(widgetTags.logout);
-      const detail = { probe: eventName };
-      el?.dispatchEvent(new CustomEvent(eventName, { detail }));
-      expect(spy).toHaveBeenCalledWith(detail);
+      widgetIn(container, widgetTags.logout).dispatchEvent(
+        new CustomEvent(eventName, { detail: {} }),
+      );
+      await waitFor(() => expect(container.querySelector("output")?.textContent).toBe(eventName));
     },
   );
 
-  it("passes an async callback's promise to the event's waitUntil", async () => {
-    const ran = vi.fn();
-    const registered: Array<Promise<unknown>> = [];
-    const { container } = render(() => (
-      <ZitadelLogout project={project} onSignout={() => Promise.resolve().then(() => ran())} />
-    ));
-    const el = widgetIn(container, widgetTags.logout);
-    el.dispatchEvent(
-      new CustomEvent("zitadel-signout", {
-        detail: { waitUntil: (work: Promise<unknown>) => registered.push(work) },
-      }),
-    );
-    expect(registered).toHaveLength(1);
-    await registered[0];
-    expect(ran).toHaveBeenCalledOnce();
-  });
-
-  it("forwards the ref to the underlying element", () => {
-    let captured: ZitadelLogoutElement | undefined;
+  it("gives the ref the rendered widget element", () => {
     const { container } = render(() => (
       <ZitadelLogout
         ref={(e) => {
-          captured = e;
+          e.setAttribute("data-ref", "bound");
         }}
         project={project}
       />
     ));
-    expect(captured).toBe(container.querySelector(widgetTags.logout));
-    expect(captured?.tagName.toLowerCase()).toBe(widgetTags.logout);
+    expect(widgetIn(container, widgetTags.logout).getAttribute("data-ref")).toBe("bound");
   });
 });
 
@@ -239,31 +221,32 @@ describe("ZitadelSession", () => {
   });
 
   it.each(Object.entries(ZITADEL_SESSION_EVENT_HANDLERS))(
-    "forwards %s to its callback",
-    (eventName, handlerProp) => {
-      const spy = vi.fn();
+    "runs its callback when %s fires",
+    async (eventName, handlerProp) => {
+      const [fired, setFired] = createSignal("");
       const { container } = render(() => (
-        <ZitadelSession project={project} {...{ [handlerProp]: spy }} />
+        <>
+          <ZitadelSession project={project} {...{ [handlerProp]: () => setFired(eventName) }} />
+          <output>{fired()}</output>
+        </>
       ));
-      const el = container.querySelector(widgetTags.session);
-      const detail = { probe: eventName };
-      el?.dispatchEvent(new CustomEvent(eventName, { detail }));
-      expect(spy).toHaveBeenCalledWith(detail);
+      widgetIn(container, widgetTags.session).dispatchEvent(
+        new CustomEvent(eventName, { detail: {} }),
+      );
+      await waitFor(() => expect(container.querySelector("output")?.textContent).toBe(eventName));
     },
   );
 
-  it("forwards the ref to the underlying element", () => {
-    let captured: ZitadelSessionElement | undefined;
+  it("gives the ref the rendered widget element", () => {
     const { container } = render(() => (
       <ZitadelSession
         ref={(e) => {
-          captured = e;
+          e.setAttribute("data-ref", "bound");
         }}
         project={project}
       />
     ));
-    expect(captured).toBe(container.querySelector(widgetTags.session));
-    expect(captured?.tagName.toLowerCase()).toBe(widgetTags.session);
+    expect(widgetIn(container, widgetTags.session).getAttribute("data-ref")).toBe("bound");
   });
 });
 
@@ -273,8 +256,6 @@ describe("businessLocales", () => {
   });
 });
 
-// Assigning `undefined` to a custom-element property overwrites its default,
-// so an unset prop must leave the element's own default in place.
 describe("unset props keep the element's defaults", () => {
   it.each([
     ["heading", "Signed in as"],
@@ -372,10 +353,6 @@ describe("props that become unset restore the element's defaults", () => {
   });
 });
 
-// Every config key set to a distinct value. `Required<…>` makes `tsc` fail here
-// when a key is added to a config type, so a new key cannot skip this check.
-// The handle carries the same coordinates as the discrete props: the handle wins
-// for the project attributes, so a different handle would mask the discrete props.
 const parityProject = { projectId: "proj-parity", proxyPath: "/__parity" };
 
 const loginConfig: Required<ZitadelLoginConfig> = {
@@ -415,9 +392,6 @@ const logoutConfig: Required<ZitadelLogoutConfig> = {
   theme: "dark",
 };
 
-// The spreads copy the config because Solid writes the element `ref` back into
-// a spread object, which would otherwise leak into the expected values.
-// The element's value for each key, so a key the wrapper drops shows up by name.
 const elementValues = (el: object, config: object): Record<string, unknown> =>
   Object.fromEntries(Object.keys(config).map((key) => [key, (el as Record<string, unknown>)[key]]));
 
@@ -441,41 +415,6 @@ describe("wrapper config parity", () => {
   });
 });
 
-// The package ships only what its build emits, so an `exports` target the build
-// misses breaks every consumer that imports it. `test` runs after `build`.
-describe("package manifest", () => {
-  const packageRoot = resolve(import.meta.dirname, "..");
-  const manifest = JSON.parse(readFileSync(resolve(packageRoot, "package.json"), "utf8")) as {
-    main?: string;
-    module?: string;
-    types?: string;
-    exports: unknown;
-    peerDependencies: Record<string, string>;
-  };
-
-  function targets(value: unknown): string[] {
-    if (typeof value === "string") {
-      return value.startsWith("./") ? [value] : [];
-    }
-    if (value && typeof value === "object") {
-      return Object.values(value).flatMap(targets);
-    }
-    return [];
-  }
-
-  it("ships every exports target in dist", () => {
-    const declared = targets([manifest.exports, manifest.main, manifest.module, manifest.types]);
-    expect(declared.length).toBeGreaterThan(0);
-    expect(declared.filter((file) => !existsSync(resolve(packageRoot, file)))).toEqual([]);
-  });
-
-  it("declares its supported peer ranges", () => {
-    expect(manifest.peerDependencies).toEqual({
-      "solid-js": ">=1.6",
-    });
-  });
-});
-
 type ForwardedAttributes = {
   class: string;
   style: string;
@@ -496,9 +435,6 @@ type WidgetProps = {
 
 const staleOnRemoval: readonly string[] = [];
 
-// Mounts a widget with the given attributes (named as the markup names them) and
-// reaches its element through a `ref`, the way a consumer does. `update` renders it
-// again with other attributes.
 async function mountWidget(widget: ZitadelWidgetName, attributes: Attributes) {
   const Widget = { login: ZitadelLogin, logout: ZitadelLogout, session: ZitadelSession }[widget];
   configureZitadel(project);

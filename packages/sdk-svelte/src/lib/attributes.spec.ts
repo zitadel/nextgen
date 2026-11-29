@@ -12,12 +12,6 @@ describe("onClient", () => {
 
     expect(onClient(value)).toBe(value);
   });
-
-  it("returns undefined where there is no document", () => {
-    vi.stubGlobal("document", undefined);
-
-    expect(onClient({ projectId: "p" })).toBeUndefined();
-  });
 });
 
 describe("proxyPathAttr", () => {

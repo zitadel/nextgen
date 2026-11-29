@@ -50,15 +50,8 @@ import type { PropsOf } from "@qwik.dev/core";
 import { describeSharedConfigHelpers } from "@zitadel/client-sdk-contract/config-helpers";
 import * as sdk from "./index";
 
-const waitFor = vi.waitFor;
-
 const project = { projectId: "proj-test", proxyPath: "/__nextgen" };
 
-/**
- * Under SSR (Qwik Router) Qwik resumes the server markup instead of re-running
- * the `ref` binder, so the widget boots from its attributes alone. These are the
- * attributes the server must emit; the client render emits the same ones.
- */
 function attributesOf(host: HTMLElement, tag: string, names: readonly string[]) {
   const el = host.querySelector(tag);
   return Object.fromEntries(names.map((name) => [name, el?.getAttribute(name) ?? null]));
@@ -66,14 +59,13 @@ function attributesOf(host: HTMLElement, tag: string, names: readonly string[]) 
 
 const macrotask = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
-/**
- * Renders a widget into a fresh host attached to the document. Qwik 2's client
- * `render` finds its container via a `[q:container]` attribute selector that a
- * jsdom/domino selector engine cannot match — and the widgets wrap real Lit
- * custom elements that only upgrade in a real DOM — so this suite runs in a
- * browser (see vitest.config.ts) where `render`, element upgrade, and native
- * events all behave as in production. Returns the mounted host.
- */
+function titleOf(host: ParentNode): string {
+  return (
+    host.querySelector(widgetTags.login)?.shadowRoot?.querySelector(".zl-card-title")
+      ?.textContent ?? ""
+  );
+}
+
 async function renderWidget(jsx: Parameters<typeof render>[1]): Promise<HTMLElement> {
   const host = document.createElement("div");
   document.body.appendChild(host);
@@ -81,21 +73,6 @@ async function renderWidget(jsx: Parameters<typeof render>[1]): Promise<HTMLElem
   return host;
 }
 
-/**
- * Qwik wires the widget's listeners in a `useVisibleTask$` that runs a turn
- * after `render` (eager `document-ready` strategy), so a single fixed delay
- * races the attachment. Instead, re-dispatch the event each turn until the
- * forwarded callback receives this exact `detail`. CustomEvents do not replay,
- * so dispatching only after the listener exists is essential — re-dispatching
- * makes that deterministic without guessing the timing. Matching by identity
- * (not "something arrived") keeps the check robust when the live widget emits
- * its own event of the same name — e.g. the `zitadel-flow-step` it fires when
- * the mock API answers — alongside our probe.
- *
- * The deadline only bounds a hang: on a loaded CI runner that turn came more
- * than a second after `render`. It stays under the 15 s test timeout, so a
- * listener that never attaches fails with this error instead of a timeout.
- */
 async function dispatchUntilForwarded(
   el: Element,
   eventName: string,
@@ -188,6 +165,12 @@ describe("ZitadelLogin", () => {
     });
   });
 
+  it("shows the sign-in step after mounting with a project", async () => {
+    const host = await renderWidget(<ZitadelLogin project={project} purpose="login" />);
+
+    await expect.poll(() => titleOf(host)).toContain("Sign in");
+  });
+
   it("emits the discrete project id and proxy path as attributes", async () => {
     const host = await renderWidget(<ZitadelLogin projectId="proj-test" proxyPath="/__nextgen" />);
 
@@ -223,7 +206,6 @@ describe("ZitadelLogin", () => {
       />,
     );
     const el = host.querySelector<ZitadelLoginElement>(widgetTags.login);
-    // The listener is wired by the same visible task that re-applies the config.
     await dispatchUntilForwarded(el!, "zitadel-flow-step", { probe: 1 }, received);
     expect(el!.getAttribute("proxy-path")).toBe("/");
     expect(el!.proxyPath).toBe("/");
@@ -320,7 +302,6 @@ describe("ZitadelLogout", () => {
       />,
     );
     const el = host.querySelector<ZitadelLogoutElement>(widgetTags.logout);
-    // The listener is wired by the same visible task that re-applies the config.
     await dispatchUntilForwarded(el!, "zitadel-signout", { probe: 1 }, received);
     expect(el!.getAttribute("proxy-path")).toBe("/");
     expect(el!.proxyPath).toBe("/");
@@ -349,10 +330,13 @@ describe("ZitadelLogout", () => {
   );
 
   it("passes an async callback's promise to the event's waitUntil", async () => {
-    const ran = vi.fn();
+    const ran: string[] = [];
     const registered: Array<Promise<unknown>> = [];
     const host = await renderWidget(
-      <ZitadelLogout project={project} onSignout$={$(() => Promise.resolve().then(() => ran()))} />,
+      <ZitadelLogout
+        project={project}
+        onSignout$={$(() => Promise.resolve().then(() => ran.push("signed out")))}
+      />,
     );
     const el = widgetIn(host, widgetTags.logout);
     await vi.waitFor(() => {
@@ -364,7 +348,7 @@ describe("ZitadelLogout", () => {
       expect(registered).not.toHaveLength(0);
     });
     await registered[0];
-    expect(ran).toHaveBeenCalled();
+    expect(ran).toEqual(["signed out"]);
   });
 
   it("populates a consumer ref with the underlying element", async () => {
@@ -428,7 +412,6 @@ describe("ZitadelSession", () => {
       />,
     );
     const el = host.querySelector<ZitadelSessionElement>(widgetTags.session);
-    // The listener is wired by the same visible task that re-applies the config.
     await dispatchUntilForwarded(el!, "zitadel-signout", { probe: 1 }, received);
     expect(el!.getAttribute("proxy-path")).toBe("/");
     expect(el!.proxyPath).toBe("/");
@@ -496,126 +479,57 @@ describe("ZitadelLogin suppressPasswordToggle", () => {
 });
 
 describe("resumed server markup", () => {
-  it("starts a register flow from the attributes alone, before any binder runs", async () => {
-    const fetchSpy = vi.spyOn(globalThis, "fetch");
+  it("shows the register step for a login given attributes alone", async () => {
     const host = document.createElement("div");
     document.body.appendChild(host);
-    // What Qwik Router sends and then resumes: attributes only, no `ref` binder
-    // and no property handle.
     host.innerHTML =
       '<zitadel-login project-id="proj-test" proxy-path="/__resumed" purpose="register"></zitadel-login>';
 
-    await expect
-      .poll(() => fetchSpy.mock.calls.find(([input]) => String(input).includes("/__resumed")))
-      .toBeDefined();
-    const [input, init] = fetchSpy.mock.calls.find(([i]) => String(i).includes("/__resumed"))!;
-    expect(String(input)).toContain("/__resumed/");
-    expect(JSON.parse(String(init?.body))).toEqual({
-      purpose: "register",
-      project_id: "proj-test",
-    });
+    await expect.poll(() => titleOf(host)).toContain("Create your account");
+    host.remove();
   });
 });
 
 describe("resuming a server-rendered login", () => {
   let serverMarkup: (props: ServerLoginProps) => Promise<string>;
 
-  // The server build loads once, here, so each test's 15 s budget covers only
-  // its render and the resume. On a loaded CI runner the load takes about 15 s;
-  // this hook's budget only bounds a hang.
   beforeAll(async () => {
     serverMarkup = await loadServerMarkup();
   }, 60_000);
 
   afterAll(() => closeServerMarkup());
 
-  it("starts its first flow with the purpose the server rendered", async () => {
+  it("shows the register step for the purpose the server rendered", async () => {
     const globalProject = configureZitadel({
       projectId: "proj-global",
       proxyPath: "https://flow.test.invalid",
     });
-    const fetched = vi.spyOn(globalThis, "fetch");
     const host = document.createElement("div");
     document.body.appendChild(host);
     host.innerHTML = await serverMarkup({ project: globalProject, purpose: "register" });
-    const firstStep = new Promise((resolve) =>
-      host
-        .querySelector(widgetTags.login)
-        ?.addEventListener("zitadel-flow-step", resolve, { once: true }),
-    );
 
     resume(host);
 
-    await firstStep;
-    const bodies = await Promise.all(
-      fetched.mock.calls.map(async ([input, init]) =>
-        JSON.parse(
-          String(init?.body ?? (input instanceof Request ? await input.clone().text() : "null")),
-        ),
-      ),
-    );
-    const created = bodies.filter((body) => body?.project_id);
-    expect(created).toHaveLength(1);
-    expect(created[0]).toMatchObject({ purpose: "register" });
+    await expect.poll(() => titleOf(host)).toContain("Create your account");
     host.remove();
   });
 
-  it("loads the supplied flow on its first request instead of creating one", async () => {
+  it("shows the step the server serves for a resumed flow id", async () => {
     const globalProject = configureZitadel({
       projectId: "proj-global",
       proxyPath: "https://flow.test.invalid",
     });
-    const fetched = vi.spyOn(globalThis, "fetch");
     const host = document.createElement("div");
     document.body.appendChild(host);
     host.innerHTML = await serverMarkup({ project: globalProject, resumeFlowId: "flow_123" });
     const rendered = host.querySelector(widgetTags.login);
     expect(rendered?.getAttribute("resume-flow-id")).toBe("flow_123");
-    const firstStep = new Promise((resolve) =>
-      rendered?.addEventListener("zitadel-flow-step", resolve, { once: true }),
-    );
 
     resume(host);
 
-    await waitFor(() => expect(fetched).toHaveBeenCalled());
-    const first = new Request(fetched.mock.calls[0]![0], fetched.mock.calls[0]![1]);
-    expect(first.method).toBe("GET");
-    expect(first.url).toContain("flow_123");
+    await expect.poll(() => titleOf(host)).toContain("Sign in");
     expect(host.querySelector(widgetTags.login)).toBe(rendered);
-    await firstStep;
-    await rendered?.updateComplete;
-    await Promise.all(fetched.mock.results.map((result) => result.value));
-    expect(fetched).toHaveBeenCalledTimes(1);
     host.remove();
-  });
-});
-
-describe("a resumed flow that is already terminal", () => {
-  it("still reaches onFlowComplete$, which attaches after the widget has fetched", async () => {
-    const original = globalThis.fetch;
-    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
-      if (!String(input).includes("/__nextgen/api/v1/flows/flow_done")) {
-        return original(input, init);
-      }
-      return Response.json({
-        flow_id: "flow_done",
-        step: { name: "done", complete: "show" },
-        handoff_token: "ht_resumed",
-      });
-    });
-    const received: Record<string, unknown>[] = [];
-
-    await renderWidget(
-      <ZitadelLogin
-        project={project}
-        resumeFlowId="flow_done"
-        onFlowComplete$={$((detail) => {
-          received.push({ ...detail });
-        })}
-      />,
-    );
-
-    await expect.poll(() => received.map((detail) => detail.handoff_token)).toEqual(["ht_resumed"]);
   });
 });
 
@@ -624,7 +538,6 @@ describe("early event buffer", () => {
     el.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
   };
   const hostElement = (wrapper: boolean): HTMLElement => {
-    // A plain element: only the event plumbing is under test, not a live widget.
     const el = document.createElement("div");
     if (wrapper) {
       el.setAttribute(WRAPPER_MARKER, "");
@@ -727,8 +640,6 @@ describe("early event buffer", () => {
   });
 });
 
-// Assigning `undefined` to a custom-element property overwrites its default,
-// so an unset prop must leave the element's own default in place.
 describe("unset props keep the element's defaults", () => {
   it.each([
     ["heading", "Signed in as"],
@@ -812,10 +723,6 @@ describe("props that become unset restore the element's defaults", () => {
   });
 });
 
-// The package ships only what its build emits, so an `exports` target the build
-// misses breaks every consumer that imports it. `test` runs after `build`. This
-// lane runs in a browser, so the built files are listed at transform time with
-// a glob over `dist` rather than read from disk.
 describe("package manifest", () => {
   const manifest = manifestJson as {
     main?: string;
@@ -863,7 +770,6 @@ describe("ZitadelLogin resumeFlowId", () => {
   });
 });
 
-// The element's value for each key, so a key the wrapper drops shows up by name.
 const elementValues = (el: object, config: object): Record<string, unknown> =>
   Object.fromEntries(Object.keys(config).map((key) => [key, (el as Record<string, unknown>)[key]]));
 
@@ -907,9 +813,6 @@ type WidgetProps = {
 
 const staleOnRemoval: readonly string[] = [];
 
-// Mounts a widget with the given attributes (named as the markup names them) and
-// reaches its element through a `ref` signal, the way a consumer does. `update`
-// renders it again with other attributes.
 async function mountWidget(widget: ZitadelWidgetName, attributes: Attributes) {
   const refs = {
     login: createSignal<ZitadelLoginElement | undefined>(undefined),

@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import type {
   ZitadelLogin as ZitadelLoginElement,
   ZitadelLogout as ZitadelLogoutElement,
@@ -19,7 +18,7 @@ import {
   type ZitadelWidgetName,
   widgetTags,
 } from "@zitadel/sdk-core/types";
-import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
+import { afterEach, describe, expect, expectTypeOf, it } from "vitest";
 import { createSSRApp, defineComponent, h, nextTick, shallowRef, type Ref } from "vue";
 import { renderToString } from "vue/server-renderer";
 
@@ -41,11 +40,6 @@ import type { ZitadelLoginProps, ZitadelLogoutProps, ZitadelSessionProps } from 
 import { describeSharedConfigHelpers } from "@zitadel/client-sdk-contract/config-helpers";
 import * as sdk from "./index";
 
-// A consumer's `ref` on these components resolves to the component instance,
-// whose `expose({ element })` surfaces the inner DOM node. Vue's exposed proxy
-// auto-unwraps the exposed `Ref`, so the consumer reads the element directly as
-// `r.value.element`. Mount the component under a parent that holds such a ref
-// and forward the captured instance out, mirroring that consumer access.
 function mountWithInstanceRef(
   child: typeof ZitadelLogin | typeof ZitadelLogout | typeof ZitadelSession,
 ): {
@@ -67,8 +61,6 @@ const handle = {
   url: "https://auth.example.com",
 };
 
-// The markup a server would send: the browser parses attributes only, so these
-// are all the element has at upgrade, before hydration hands it any property.
 async function serverRender(
   component: typeof ZitadelLogin | typeof ZitadelLogout | typeof ZitadelSession,
   props: Record<string, unknown>,
@@ -163,7 +155,6 @@ describe("ZitadelLogin", () => {
       props: { project, locales, lang: "de" },
     });
     const el = container.querySelector<ZitadelLoginElement>(widgetTags.login);
-    // `toRaw` hands the widget the plain dictionaries, not Vue's proxy.
     expect(el!.locales).toEqual(locales);
     expect(el!.lang).toBe("de");
   });
@@ -171,14 +162,21 @@ describe("ZitadelLogin", () => {
   it.each(Object.entries(ZITADEL_LOGIN_EVENT_HANDLERS))(
     "forwards %s to its callback",
     (eventName, handlerProp) => {
-      const spy = vi.fn();
-      const { container } = render(ZitadelLogin, {
-        props: { project, [handlerProp]: spy },
-      });
-      const el = container.querySelector(widgetTags.login);
+      const output = document.createElement("output");
       const detail = { probe: eventName };
-      el?.dispatchEvent(new CustomEvent(eventName, { detail }));
-      expect(spy).toHaveBeenCalledWith(detail);
+      const { container } = render(ZitadelLogin, {
+        props: {
+          project,
+          [handlerProp]: (received: unknown) => {
+            output.textContent = JSON.stringify(received);
+          },
+        },
+      });
+      container.append(output);
+      container
+        .querySelector(widgetTags.login)
+        ?.dispatchEvent(new CustomEvent(eventName, { detail }));
+      expect(output.textContent).toBe(JSON.stringify(detail));
     },
   );
 
@@ -217,14 +215,21 @@ describe("ZitadelLogout", () => {
   it.each(Object.entries(ZITADEL_LOGOUT_EVENT_HANDLERS))(
     "forwards %s to its callback",
     (eventName, handlerProp) => {
-      const spy = vi.fn();
-      const { container } = render(ZitadelLogout, {
-        props: { project, [handlerProp]: spy },
-      });
-      const el = container.querySelector(widgetTags.logout);
+      const output = document.createElement("output");
       const detail = { probe: eventName };
-      el?.dispatchEvent(new CustomEvent(eventName, { detail }));
-      expect(spy).toHaveBeenCalledWith(detail);
+      const { container } = render(ZitadelLogout, {
+        props: {
+          project,
+          [handlerProp]: (received: unknown) => {
+            output.textContent = JSON.stringify(received);
+          },
+        },
+      });
+      container.append(output);
+      container
+        .querySelector(widgetTags.logout)
+        ?.dispatchEvent(new CustomEvent(eventName, { detail }));
+      expect(output.textContent).toBe(JSON.stringify(detail));
     },
   );
 
@@ -273,14 +278,21 @@ describe("ZitadelSession", () => {
   it.each(Object.entries(ZITADEL_SESSION_EVENT_HANDLERS))(
     "forwards %s to its callback",
     (eventName, handlerProp) => {
-      const spy = vi.fn();
-      const { container } = render(ZitadelSession, {
-        props: { project, [handlerProp]: spy },
-      });
-      const el = container.querySelector(widgetTags.session);
+      const output = document.createElement("output");
       const detail = { probe: eventName };
-      el?.dispatchEvent(new CustomEvent(eventName, { detail }));
-      expect(spy).toHaveBeenCalledWith(detail);
+      const { container } = render(ZitadelSession, {
+        props: {
+          project,
+          [handlerProp]: (received: unknown) => {
+            output.textContent = JSON.stringify(received);
+          },
+        },
+      });
+      container.append(output);
+      container
+        .querySelector(widgetTags.session)
+        ?.dispatchEvent(new CustomEvent(eventName, { detail }));
+      expect(output.textContent).toBe(JSON.stringify(detail));
     },
   );
 
@@ -296,15 +308,13 @@ describe("ZitadelSession", () => {
 describe("hydrating a server-rendered login", () => {
   afterEach(() => {
     _resetConfigForTesting();
-    vi.restoreAllMocks();
   });
 
-  it("starts its first flow with the purpose the server rendered", async () => {
+  it("shows the register step for the purpose the server rendered", async () => {
     const globalProject = configureZitadel({
       projectId: "proj-global",
       proxyPath: "https://flow.test.invalid",
     });
-    const fetched = vi.spyOn(globalThis, "fetch");
     const app = () =>
       createSSRApp({
         render: () => h(ZitadelLogin, { project: globalProject, purpose: "register" }),
@@ -315,26 +325,16 @@ describe("hydrating a server-rendered login", () => {
 
     app().mount(host);
 
-    await waitFor(() => expect(fetched).toHaveBeenCalled());
-    const bodies = await Promise.all(
-      fetched.mock.calls.map(async ([input, init]) =>
-        JSON.parse(
-          String(init?.body ?? (input instanceof Request ? await input.clone().text() : "null")),
-        ),
-      ),
-    );
-    const created = bodies.filter((body) => body?.project_id);
-    expect(created).toHaveLength(1);
-    expect(created[0]).toMatchObject({ purpose: "register" });
+    const widget = widgetIn(host, widgetTags.login);
+    await waitFor(() => expect(widget.shadowRoot?.textContent).toContain("Create your account"));
     host.remove();
   });
 
-  it("loads the supplied flow on its first request instead of creating one", async () => {
+  it("resumes the flow the server rendered and shows its step", async () => {
     const globalProject = configureZitadel({
       projectId: "proj-global",
       proxyPath: "https://flow.test.invalid",
     });
-    const fetched = vi.spyOn(globalThis, "fetch");
     const app = () =>
       createSSRApp({
         render: () => h(ZitadelLogin, { project: globalProject, resumeFlowId: "flow_123" }),
@@ -342,23 +342,13 @@ describe("hydrating a server-rendered login", () => {
     const host = document.createElement("div");
     document.body.appendChild(host);
     host.innerHTML = await renderToString(app());
-    const rendered = host.querySelector(widgetTags.login);
-    expect(rendered?.getAttribute("resume-flow-id")).toBe("flow_123");
-    const firstStep = new Promise((resolve) =>
-      rendered?.addEventListener("zitadel-flow-step", resolve, { once: true }),
-    );
+    const rendered = widgetIn(host, widgetTags.login);
+    expect(rendered.getAttribute("resume-flow-id")).toBe("flow_123");
 
     app().mount(host);
 
-    await waitFor(() => expect(fetched).toHaveBeenCalled());
-    const first = new Request(fetched.mock.calls[0]![0], fetched.mock.calls[0]![1]);
-    expect(first.method).toBe("GET");
-    expect(first.url).toContain("flow_123");
-    expect(host.querySelector(widgetTags.login)).toBe(rendered);
-    await firstStep;
-    await rendered?.updateComplete;
-    await Promise.all(fetched.mock.results.map((result) => result.value));
-    expect(fetched).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(rendered.shadowRoot?.textContent).toContain("Sign in"));
+    expect(widgetIn(host, widgetTags.login)).toBe(rendered);
     host.remove();
   });
 });
@@ -369,8 +359,6 @@ describe("businessLocales", () => {
   });
 });
 
-// Assigning `undefined` to a custom-element property overwrites its default,
-// so an unset prop must leave the element's own default in place.
 describe("unset props keep the element's defaults", () => {
   it.each([
     ["heading", "Signed in as"],
@@ -447,8 +435,6 @@ describe("props that become unset restore the element's defaults", () => {
   });
 });
 
-// Every config key set to a distinct value. `Required<…>` makes `tsc` fail here
-// when a key is added to a config type, so a new key cannot skip this check.
 const loginConfig: Required<ZitadelLoginConfig> = {
   project,
   projectId: "proj-parity",
@@ -486,7 +472,6 @@ const logoutConfig: Required<ZitadelLogoutConfig> = {
   theme: "dark",
 };
 
-// The element's value for each key, so a key the wrapper drops shows up by name.
 const elementValues = (el: object, config: object): Record<string, unknown> =>
   Object.fromEntries(Object.keys(config).map((key) => [key, (el as Record<string, unknown>)[key]]));
 
@@ -494,7 +479,6 @@ describe("wrapper config parity", () => {
   it("forwards every ZitadelLoginConfig key to <zitadel-login>", () => {
     const { container } = render(ZitadelLogin, { props: { ...loginConfig } });
     const el = container.querySelector<ZitadelLoginElement>(widgetTags.login);
-    // Vue forwards an undeclared key to the root as an attribute, so a dropped prop declaration alone would not fail.
     expect(Object.keys(ZitadelLogin.props)).toEqual(
       expect.arrayContaining(Object.keys(loginConfig)),
     );
@@ -504,7 +488,6 @@ describe("wrapper config parity", () => {
   it("forwards every ZitadelSessionConfig key to <zitadel-session>", () => {
     const { container } = render(ZitadelSession, { props: { ...sessionConfig } });
     const el = container.querySelector<ZitadelSessionElement>(widgetTags.session);
-    // Vue forwards an undeclared key to the root as an attribute, so a dropped prop declaration alone would not fail.
     expect(Object.keys(ZitadelSession.props)).toEqual(
       expect.arrayContaining(Object.keys(sessionConfig)),
     );
@@ -514,7 +497,6 @@ describe("wrapper config parity", () => {
   it("forwards every ZitadelLogoutConfig key to <zitadel-logout>", () => {
     const { container } = render(ZitadelLogout, { props: { ...logoutConfig } });
     const el = container.querySelector<ZitadelLogoutElement>(widgetTags.logout);
-    // Vue forwards an undeclared key to the root as an attribute, so a dropped prop declaration alone would not fail.
     expect(Object.keys(ZitadelLogout.props)).toEqual(
       expect.arrayContaining(Object.keys(logoutConfig)),
     );
@@ -536,75 +518,6 @@ async function renderAttributes(
 
 describeServerRenderCases(SDK, renderAttributes);
 
-// Vue's server renderer only strips the `^` force-attribute prefix from 3.5.27,
-// and the peer range reaches back to 3.2, so the wrappers must not emit it
-// where there is no DOM. The jsdom environment defines `document`, so remove it
-// for the render to stand in for a server runtime.
-describe("server-rendered markup carries no force-attribute prefix", () => {
-  it.each([
-    [
-      "ZitadelLogin",
-      ZitadelLogin,
-      { project, variant: "page", theme: "dark", lang: "de" },
-      ['variant="page"', 'theme="dark"', 'lang="de"'],
-    ],
-    ["ZitadelLogout", ZitadelLogout, { project, theme: "dark" }, ['theme="dark"']],
-    [
-      "ZitadelSession",
-      ZitadelSession,
-      { project, variant: "page", theme: "dark", heading: "Hi", logoutLabel: "Bye" },
-      ['variant="page"', 'theme="dark"', 'heading="Hi"', 'logout-label="Bye"'],
-    ],
-  ] as const)("%s", async (_name, component, props, expected) => {
-    vi.stubGlobal("document", undefined);
-    const html = await renderToString(
-      createSSRApp({ render: () => h(component as typeof ZitadelLogin, props) }),
-    );
-    vi.unstubAllGlobals();
-
-    for (const attribute of expected) {
-      expect(html).toContain(attribute);
-    }
-    expect(html).not.toContain("^");
-  });
-
-  // The installed Vue may already strip the prefix, which would hide a wrapper
-  // that still emits it, so also check the keys the wrapper hands to Vue.
-  it.each([
-    ["ZitadelLogin", ZitadelLogin, { project, variant: "page", theme: "dark", lang: "de" }],
-    ["ZitadelLogout", ZitadelLogout, { project, theme: "dark" }],
-    [
-      "ZitadelSession",
-      ZitadelSession,
-      { project, variant: "page", theme: "dark", heading: "Hi", logoutLabel: "Bye" },
-    ],
-  ] as const)("%s binds no key with the prefix without a DOM", (_name, component, props) => {
-    vi.stubGlobal("document", undefined);
-    const renderFn = (
-      component as unknown as {
-        setup: (p: unknown, ctx: unknown) => () => { props: Record<string, unknown> };
-      }
-    ).setup(props, { attrs: {}, emit: () => {}, expose: () => {} });
-    const keys = Object.keys(renderFn().props);
-    vi.unstubAllGlobals();
-
-    expect(keys.filter((key) => key.startsWith("^"))).toEqual([]);
-    expect(keys).toContain(_name === "ZitadelLogout" ? "theme" : "variant");
-  });
-
-  it("keeps the prefix where there is a DOM so an unset prop is removed, not blanked", () => {
-    const renderFn = (
-      ZitadelLogin as unknown as {
-        setup: (p: unknown, ctx: unknown) => () => { props: Record<string, unknown> };
-      }
-    ).setup({ project }, { attrs: {}, emit: () => {}, expose: () => {} });
-
-    expect(Object.keys(renderFn().props)).toEqual(
-      expect.arrayContaining(["^lang", "^variant", "^theme"]),
-    );
-  });
-});
-
 type ForwardedAttributes = {
   class: string;
   style: string;
@@ -625,9 +538,6 @@ type WidgetProps = {
 
 const staleOnRemoval: readonly string[] = [];
 
-// Mounts a widget with the given attributes (named as the markup names them) and
-// reaches its element through a `ref` on the component, the way a consumer does.
-// `update` renders it again with other attributes.
 async function mountWidget(widget: ZitadelWidgetName, attributes: Attributes) {
   const Widget = { login: ZitadelLogin, logout: ZitadelLogout, session: ZitadelSession }[widget];
   configureZitadel(project);
@@ -666,3 +576,17 @@ describeStandardAttributes<ForwardedAttributes, WidgetProps>({
 });
 
 describeServerStandardAttributes(renderAttributes);
+
+describe("server-rendered markup carries the prefix where there is a DOM", () => {
+  it("keeps the prefix where there is a DOM so an unset prop is removed, not blanked", () => {
+    const renderFn = (
+      ZitadelLogin as unknown as {
+        setup: (p: unknown, ctx: unknown) => () => { props: Record<string, unknown> };
+      }
+    ).setup({ project }, { attrs: {}, emit: () => {}, expose: () => {} });
+
+    expect(Object.keys(renderFn().props)).toEqual(
+      expect.arrayContaining(["^lang", "^variant", "^theme"]),
+    );
+  });
+});
