@@ -30,7 +30,8 @@ export default defineConfig({
     lib: {
       entry: Object.fromEntries(
         names.map((name) => {
-          return [name, `src/${name}.ts`];
+          // No extension, so Vite resolves `.ts` and `.tsx` entries alike.
+          return [name, `src/${name}`];
         }),
       ),
       formats: ["es"],

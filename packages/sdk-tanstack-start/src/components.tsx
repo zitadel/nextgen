@@ -44,7 +44,7 @@ export { businessLocales } from "@zitadel/components";
  * so under a strict package manager it cannot import `@zitadel/sdk-react` to type them.
  *
  * The list is explicit, because nothing in the public API is re-exported by barrel. It must
- * also never become `export type * from "@zitadel/sdk-react"`: tsup's declaration bundler
+ * also never become `export type * from "@zitadel/sdk-react"`: a declaration bundler such as tsup's
  * rewrites `export type * from` into a plain `export *`, which would declare sdk-react's
  * runtime exports (such as `configureZitadel`) on this entry without shipping them. The test
  * in `components.test.tsx` fails when a name listed here is not exported by sdk-react.
