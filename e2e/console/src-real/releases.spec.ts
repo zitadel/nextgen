@@ -3,6 +3,7 @@ import { expect, test } from "@zitadel/testing/playwright";
 import {
   addPrimaryOrigin,
   createDistinctRelease,
+  createOAuthRelease,
   createRelease,
   deployToPrimary,
 } from "../support/api";
@@ -210,5 +211,36 @@ test("redeploys a release from its row", async ({ page, zitadel, seed }) => {
   // rather than claiming a redeploy, and the row stays.
   await expect(page.getByText(/already live on the primary origins/)).toBeVisible();
   await expect(row.getByText("live")).toBeVisible();
+  await expectNoErrorBoundary(page);
+});
+
+test("reads a deployed release's OAuth switch and gives its origin an issuer URL", async ({
+  page,
+  zitadel,
+  seed,
+}) => {
+  await signIn(page, zitadel, await seed.user());
+  // What the unit specs stub: the `oauth` pointer the server pins, the
+  // settings revision behind it, and the live deployment's targets.
+  const release = await createOAuthRelease(zitadel, `e2e oauth ${Date.now()}`);
+  const origin = `https://${Date.now()}.e2e.acme.test`;
+  await deployToPrimary(zitadel, release.id, origin);
+  const projectId = zitadel.handle.projectId;
+
+  await page.goto(`/releases/${release.id}?project=${projectId}`);
+  await expect(page.getByText("OAuth authorization server").locator("..")).toContainText("On");
+
+  await page.goto(`/project/general?project=${projectId}`);
+  const row = page
+    .getByRole("region", { name: "Origins" })
+    .getByRole("listitem")
+    .filter({ hasText: origin });
+  await expect(row.getByText(`${origin}/__nextgen/oauth/${projectId}`)).toBeVisible();
+  await expect(
+    row.getByRole("link", { name: `Open OAuth metadata for ${origin}` }),
+  ).toHaveAttribute(
+    "href",
+    `${origin}/.well-known/oauth-authorization-server/__nextgen/oauth/${projectId}`,
+  );
   await expectNoErrorBoundary(page);
 });

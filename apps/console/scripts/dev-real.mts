@@ -547,14 +547,16 @@ if (!claimMode && !(await seedVariables())) {
 }
 
 /**
- * Two releases pinning the project's configuration, and their deployments, so
- * the release and deployment screens render against real data: one built from
- * a clean tree with a message, pinning the newest revision of every user
- * schema and login flow seeded above, the identity provider connection and a
+ * Releases pinning the project's configuration, and their deployments, so the
+ * release and deployment screens render against real data: one built from a
+ * clean tree with a message, pinning the newest revision of every user schema
+ * and login flow seeded above, the identity provider connection and a
  * branding revision; one from a dirty tree without a message, pinning the
- * flows and the schemas they sign into. Releases are otherwise only ever built
- * by the CLI from a repository. Best-effort, like the rest: a failure costs
- * the screens their rows, not the instance, and the warning says why.
+ * flows and the schemas they sign into; and that one again with OAuth on. The
+ * build that publishes the OAuth settings makes a release of its own too.
+ * Releases are otherwise only ever built by the CLI from a repository.
+ * Best-effort, like the rest: a failure costs the screens their rows, not the
+ * instance, and the warning says why.
  */
 async function seedReleases(): Promise<string | null> {
   const headers = { authorization: `Bearer ${projectSecret}`, "content-type": "application/json" };
@@ -636,6 +638,27 @@ async function seedReleases(): Promise<string | null> {
       targets: ["https://acme-k3x9v2-acmeinc.vercel.app"],
       ttl: "P7D",
     });
+    // The second release again with the OAuth authorization server on, live
+    // on the primary origins, so the origins show their issuer URLs and a
+    // deploy or rollback to the second release warns that OAuth goes off.
+    // OAuth settings are published only by a build. A primary origin added
+    // after it has no live deployment.
+    const built = await post<{ pointers: { kind: string; revision_id: string }[] }>(
+      "/releases/build",
+      { bundle: { oauth: { enabled: true } } },
+    );
+    const oauth = built.pointers.find((pointer) => pointer.kind === "oauth");
+    if (oauth === undefined) throw new Error("the OAuth build pinned no OAuth settings");
+    const third = await post<{ id: string }>("/releases", {
+      pointers: [
+        ...flowSchemaPointers,
+        ...flowPointers,
+        { kind: "oauth", revision_id: oauth.revision_id },
+      ],
+      message: "Turn on the OAuth authorization server",
+    });
+    await post("/deployments", { release_id: third.id, targets: "primary" });
+    await post(origins, { pattern: "https://staging.acme.com", kind: "primary" });
     return null;
   } catch (error) {
     return error instanceof Error ? error.message : String(error);
