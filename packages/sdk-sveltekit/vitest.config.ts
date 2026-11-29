@@ -14,7 +14,7 @@ export default defineConfig({
           name: "node",
           globals: true,
           environment: "node",
-          include: ["src/**/*.{test,spec}.{ts,tsx}"],
+          include: ["src/**/*.test.{ts,tsx}"],
           exclude: [edgeSpecs],
         },
       },

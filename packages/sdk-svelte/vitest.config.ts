@@ -11,7 +11,7 @@ import { renderServerLogin } from "./src/server-markup.node";
  *
  * - `browser` (Chromium): the components compiled for the browser, mounted and
  *   hydrated with Svelte's browser build.
- * - `ssr` (node): `*.ssr.spec.ts` renders the components with `svelte/server`,
+ * - `ssr` (node): `*.ssr.test.ts` renders the components with `svelte/server`,
  *   which the plugin compiles for the server, without the `browser` condition.
  */
 export default defineConfig({
@@ -31,13 +31,13 @@ export default defineConfig({
           name: "browser",
           globals: true,
           setupFiles: ["src/test-setup.ts"],
-          include: ["src/**/*.{test,spec}.ts"],
+          include: ["src/**/*.test.ts"],
           exclude: [
             ...configDefaults.exclude,
             ".svelte-kit/**",
-            "src/**/*.ssr.spec.ts",
-            "src/package-manifest.node.spec.ts",
-            "src/lib/attributes.ssr.spec.ts",
+            "src/__tests__/**/*.ssr.test.ts",
+            "src/__tests__/package-manifest.node.test.ts",
+            "src/__tests__/lib/attributes.ssr.test.ts",
             edgeSpecs,
           ],
           browser: {
@@ -56,10 +56,14 @@ export default defineConfig({
           name: "ssr",
           globals: true,
           environment: "node",
-          include: ["src/**/*.ssr.spec.ts", "src/package-manifest.node.spec.ts"],
+          include: [
+            "src/__tests__/**/*.ssr.test.ts",
+            "src/__tests__/package-manifest.node.test.ts",
+          ],
           exclude: [...configDefaults.exclude, ".svelte-kit/**"],
         },
       },
+      // Runs the edge specs in the edge-runtime VM; see edgeProject in vitest.shared.mjs.
       edgeProject({
         root: import.meta.dirname,
         polyfilledPackages: ["svelte"],

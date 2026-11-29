@@ -11,9 +11,9 @@ import { baseTest, edgeProject, edgeSpecs } from "@zitadel/vitest-config";
  *
  * - `browser` (Chromium): compiled for the browser, as a client-only Solid app runs
  *   them.
- * - `ssr` (node): `*.ssr.spec.tsx` is compiled for the server with
+ * - `ssr` (node): `*.ssr.test.tsx` is compiled for the server with
  *   `vite-plugin-solid({ ssr: true })`, as a server-rendering app runs them.
- * - `hydrate` (Chromium): `*.hydrate.spec.tsx` is compiled for hydration
+ * - `hydrate` (Chromium): `*.hydrate.test.tsx` is compiled for hydration
  *   (`hydratable`) and takes its server markup from the server compile of the
  *   same wrappers, which runs in Node (`renderServerLogin`).
  */
@@ -31,11 +31,11 @@ export default defineConfig({
           name: "browser",
           globals: true,
           setupFiles: ["src/test-setup.ts"],
-          include: ["src/**/*.{test,spec}.{ts,tsx}"],
+          include: ["src/**/*.test.{ts,tsx}"],
           exclude: [
-            "src/**/*.ssr.spec.tsx",
-            "src/**/*.hydrate.spec.tsx",
-            "src/package-manifest.node.spec.ts",
+            "src/__tests__/**/*.ssr.test.tsx",
+            "src/__tests__/**/*.hydrate.test.tsx",
+            "src/__tests__/package-manifest.node.test.ts",
             edgeSpecs,
           ],
           browser: {
@@ -53,7 +53,10 @@ export default defineConfig({
           name: "ssr",
           globals: true,
           environment: "node",
-          include: ["src/**/*.ssr.spec.tsx", "src/package-manifest.node.spec.ts"],
+          include: [
+            "src/__tests__/**/*.ssr.test.tsx",
+            "src/__tests__/package-manifest.node.test.ts",
+          ],
         },
       },
       {
@@ -63,7 +66,7 @@ export default defineConfig({
           name: "hydrate",
           globals: true,
           setupFiles: ["src/test-setup.ts"],
-          include: ["src/**/*.hydrate.spec.tsx"],
+          include: ["src/__tests__/**/*.hydrate.test.tsx"],
           browser: {
             enabled: true,
             provider: playwright(),
@@ -73,6 +76,7 @@ export default defineConfig({
           },
         },
       },
+      // Runs the edge specs in the edge-runtime VM; see edgeProject in vitest.shared.mjs.
       edgeProject({
         root: import.meta.dirname,
         conditions: ["worker"],

@@ -76,10 +76,11 @@ export default defineConfig({
         test: {
           name: "node",
           globals: true,
-          include: ["src/**/*.{test,spec}.{ts,tsx}"],
+          include: ["src/**/*.test.{ts,tsx}"],
           exclude: [edgeSpecs, ...domSpecs],
         },
       },
+      // Runs the edge specs in the edge-runtime VM; see edgeProject in vitest.shared.mjs.
       edgeProject({
         root: import.meta.dirname,
         conditions: ["react-server", "edge-light"],

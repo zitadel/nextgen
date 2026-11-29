@@ -14,7 +14,7 @@ export default defineConfig({
         test: {
           name: "browser",
           globals: true,
-          include: ["src/contract-elements.spec.ts"],
+          include: ["src/__tests__/contract-elements.test.ts"],
           exclude: [edgeSpecs],
           browser: {
             enabled: true,
@@ -30,10 +30,11 @@ export default defineConfig({
           name: "node",
           globals: true,
           environment: "node",
-          include: ["src/**/*.{test,spec}.{ts,tsx}"],
-          exclude: [edgeSpecs, "src/contract-elements.spec.ts"],
+          include: ["src/**/*.test.{ts,tsx}"],
+          exclude: [edgeSpecs, "src/__tests__/contract-elements.test.ts"],
         },
       },
+      // Runs the edge specs in the edge-runtime VM; see edgeProject in vitest.shared.mjs.
       edgeProject({ root: import.meta.dirname }),
     ],
   },
