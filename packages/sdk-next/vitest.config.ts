@@ -59,6 +59,7 @@ export default defineConfig({
         test: {
           name: "browser",
           globals: true,
+          setupFiles: ["src/test-setup.ts"],
           include: [...domSpecs],
           exclude: [edgeSpecs],
           browser: {

@@ -3,7 +3,7 @@ import * as sdkReact from "@zitadel/sdk-react";
 import { act, createElement, createRef, type ElementType } from "react";
 import { createRoot, hydrateRoot, type Root } from "react-dom/client";
 import { renderToString } from "react-dom/server";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as tanstackReact from "../components";
 import { ZitadelLogin, ZitadelLogout, ZitadelSession } from "../components";
@@ -38,6 +38,13 @@ async function settle(): Promise<void> {
   });
 }
 
+function titleOf(root: ParentNode): string {
+  return (
+    root.querySelector(widgetTags.login)?.shadowRoot?.querySelector(".zl-card-title")
+      ?.textContent ?? ""
+  );
+}
+
 const register = () =>
   createElement(ZitadelLogin, { project, purpose: "register", variant: "page" });
 
@@ -59,6 +66,32 @@ describe("@zitadel/sdk-tanstack-start/components", () => {
 
     const element = container.querySelector(widgetTags.login);
     expect([element?.purpose, element?.variant]).toEqual(["register", "page"]);
+  });
+
+  it("renders no step from the server markup before hydration", async () => {
+    container.innerHTML = renderToString(register());
+    await settle();
+
+    expect(titleOf(container)).not.toContain("Create your account");
+  });
+
+  it("shows the register step once hydrated", async () => {
+    container.innerHTML = renderToString(register());
+    await act(async () => {
+      root = hydrateRoot(container, register());
+    });
+    await settle();
+
+    await vi.waitFor(() => expect(titleOf(container)).toContain("Create your account"));
+  });
+
+  it("shows the register step on a client-only render", async () => {
+    await act(async () => {
+      root = createRoot(container);
+      root.render(register());
+    });
+
+    await vi.waitFor(() => expect(titleOf(container)).toContain("Create your account"));
   });
 
   it.each([

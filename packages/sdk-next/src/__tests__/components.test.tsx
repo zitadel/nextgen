@@ -1,4 +1,4 @@
-import { act } from "@testing-library/react";
+import { act, render, waitFor } from "@testing-library/react";
 import * as ui from "@zitadel/sdk-react";
 import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
@@ -32,6 +32,36 @@ describe("the components entry", () => {
     expect(element).toHaveProperty("locales", locales);
     expect(element?.getAttribute("locales")).toBeNull();
     container.remove();
+  });
+
+  it("shows the register step once hydrated", async () => {
+    const project = configureZitadel({ projectId: "proj-1", proxyPath: "/__nextgen" });
+    const widget = <ZitadelLogin project={project} purpose="register" />;
+    const container = document.createElement("div");
+    container.innerHTML = renderToString(widget);
+    document.body.append(container);
+
+    await act(async () => {
+      hydrateRoot(container, widget);
+    });
+
+    await waitFor(() =>
+      expect(container.querySelector("zitadel-login")?.shadowRoot?.textContent).toContain(
+        "Create your account",
+      ),
+    );
+    container.remove();
+  });
+
+  it("shows the register step on a client-only render", async () => {
+    const project = configureZitadel({ projectId: "proj-1", proxyPath: "/__nextgen" });
+    const { container } = render(<ZitadelLogin project={project} purpose="register" />);
+
+    await waitFor(() =>
+      expect(container.querySelector("zitadel-login")?.shadowRoot?.textContent).toContain(
+        "Create your account",
+      ),
+    );
   });
 });
 

@@ -482,6 +482,45 @@ describe("hydrating a server-rendered login", () => {
     await unmount(app);
     host.remove();
   });
+
+  it("shows the register step once hydrated", async () => {
+    const globalProject = configureZitadel({
+      projectId: "proj-global",
+      proxyPath: "https://flow.test.invalid",
+    });
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    host.innerHTML = await commands.renderServerLogin({
+      project: globalProject,
+      purpose: "register",
+    });
+
+    const app = hydrate(ZitadelLogin, {
+      target: host,
+      props: { project: globalProject, purpose: "register" },
+    });
+
+    const widget = widgetIn(host, widgetTags.login);
+    await waitFor(() => expect(widget.shadowRoot?.textContent).toContain("Create your account"));
+    await unmount(app);
+    host.remove();
+  });
+
+  it("shows the register step on a client-only render", async () => {
+    const globalProject = configureZitadel({
+      projectId: "proj-global",
+      proxyPath: "https://flow.test.invalid",
+    });
+    const { container } = render(ZitadelLogin, {
+      props: { project: globalProject, purpose: "register" },
+    });
+
+    await waitFor(() =>
+      expect(widgetIn(container, widgetTags.login).shadowRoot?.textContent).toContain(
+        "Create your account",
+      ),
+    );
+  });
 });
 
 type ForwardedAttributes = {

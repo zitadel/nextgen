@@ -1,4 +1,4 @@
-import { waitFor } from "@solidjs/testing-library";
+import { render, waitFor } from "@solidjs/testing-library";
 import { _resetConfigForTesting, configureZitadel } from "@zitadel/api/config";
 import { hydrate } from "solid-js/web";
 import { commands } from "vitest/browser";
@@ -64,5 +64,44 @@ describe("hydrating a server-rendered login", () => {
     expect(host.querySelector(widgetTags.login)).toBe(rendered);
     dispose();
     host.remove();
+  });
+
+  it("shows the register step once hydrated", async () => {
+    const globalProject = configureZitadel({
+      projectId: "proj-global",
+      proxyPath: "https://flow.test.invalid",
+    });
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    host.innerHTML = await commands.renderServerLogin({
+      project: globalProject,
+      purpose: "register",
+    });
+    const rendered = host.querySelector(widgetTags.login);
+
+    Object.assign(window, { _$HY: { events: [], completed: new WeakSet(), r: {} } });
+    const dispose = hydrate(
+      () => <ZitadelLogin project={globalProject} purpose="register" />,
+      host,
+    );
+
+    await waitFor(() => expect(stepTitle(rendered)).toBe("Create your account"));
+    dispose();
+    host.remove();
+  });
+
+  it("shows the register step on a client-only render", async () => {
+    const globalProject = configureZitadel({
+      projectId: "proj-global",
+      proxyPath: "https://flow.test.invalid",
+    });
+    const { container, unmount } = render(() => (
+      <ZitadelLogin project={globalProject} purpose="register" />
+    ));
+
+    await waitFor(() =>
+      expect(stepTitle(container.querySelector(widgetTags.login))).toBe("Create your account"),
+    );
+    unmount();
   });
 });

@@ -2444,6 +2444,9 @@ importers:
       '@zitadel/api':
         specifier: workspace:*
         version: link:../api
+      '@zitadel/api-mock':
+        specifier: workspace:*
+        version: link:../api-mock
       '@zitadel/client-sdk-contract':
         specifier: workspace:*
         version: link:../client-sdk-contract
@@ -2966,6 +2969,9 @@ importers:
       '@zitadel/api':
         specifier: workspace:*
         version: link:../api
+      '@zitadel/api-mock':
+        specifier: workspace:*
+        version: link:../api-mock
       '@zitadel/server-sdk-contract':
         specifier: workspace:*
         version: link:../server-sdk-contract

@@ -341,6 +341,46 @@ describe("hydrating a server-rendered login", () => {
     await waitFor(() => expect(titleOf(host.querySelector(widgetTags.login))).toBe("Sign in"));
     expect(host.querySelector(widgetTags.login)).toBe(rendered);
   });
+
+  it("shows the register step once hydrated", async () => {
+    const globalProject = configureZitadel({
+      projectId: "proj-global",
+      proxyPath: "/__nextgen",
+    });
+    const template = `<zitadel-auth-login purpose="register" />`;
+    const html = await commands.renderServer(template);
+    document.body.innerHTML = html
+      .slice(html.indexOf("<body"), html.indexOf("</body>"))
+      .replace(/^<body[^>]*>/, "");
+
+    @Component({
+      selector: "app-root",
+      standalone: true,
+      imports: [ZitadelLogin],
+      template,
+    })
+    class Root {}
+    await bootstrapApplication(Root, { providers: [provideClientHydration()] });
+
+    await waitFor(() =>
+      expect(titleOf(document.querySelector(widgetTags.login))).toBe("Create your account"),
+    );
+    expect(globalProject.projectId).toBe("proj-global");
+  });
+
+  it("shows the register step on a client-only render", async () => {
+    configureZitadel({
+      projectId: "proj-global",
+      proxyPath: "/__nextgen",
+    });
+    const { container } = await render(ZitadelLogin, {
+      inputs: { purpose: "register" },
+    });
+
+    await waitFor(() =>
+      expect(titleOf(container.querySelector(widgetTags.login))).toBe("Create your account"),
+    );
+  });
 });
 
 describe("businessLocales", () => {

@@ -310,6 +310,33 @@ describe("hydrating a server-rendered login", () => {
     expect(host.querySelector(widgetTags.login)).toBe(rendered);
     host.remove();
   });
+
+  it("shows the register step once hydrated", async () => {
+    const globalProject = configureZitadel({
+      projectId: "proj-global",
+      proxyPath: "https://flow.test.invalid",
+    });
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    host.innerHTML = renderToString(<ZitadelLogin project={globalProject} purpose="register" />);
+
+    await act(async () => {
+      hydrateRoot(host, <ZitadelLogin project={globalProject} purpose="register" />);
+    });
+
+    await waitFor(() => expect(titleOf(host)).toContain("Create your account"));
+    host.remove();
+  });
+
+  it("shows the register step on a client-only render", async () => {
+    const globalProject = configureZitadel({
+      projectId: "proj-global",
+      proxyPath: "https://flow.test.invalid",
+    });
+    const { container } = render(<ZitadelLogin project={globalProject} purpose="register" />);
+
+    await waitFor(() => expect(titleOf(container)).toContain("Create your account"));
+  });
 });
 
 describe("a login with a keyed project handle", () => {
