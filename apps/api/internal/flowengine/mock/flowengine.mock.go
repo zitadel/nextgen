@@ -823,18 +823,18 @@ func (m *MockCompletionPolicy) EXPECT() *MockCompletionPolicyMockRecorder {
 }
 
 // CheckCompletion mocks base method.
-func (m *MockCompletionPolicy) CheckCompletion(ctx context.Context, in flowengine.CompletionCheckInput) (*domain.FlowStepFailure, error) {
+func (m *MockCompletionPolicy) CheckCompletion(ctx context.Context, state *flowengine.State) (*domain.FlowStepFailure, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "CheckCompletion", ctx, in)
+	ret := m.ctrl.Call(m, "CheckCompletion", ctx, state)
 	ret0, _ := ret[0].(*domain.FlowStepFailure)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // CheckCompletion indicates an expected call of CheckCompletion.
-func (mr *MockCompletionPolicyMockRecorder) CheckCompletion(ctx, in any) *MockCompletionPolicyCheckCompletionCall {
+func (mr *MockCompletionPolicyMockRecorder) CheckCompletion(ctx, state any) *MockCompletionPolicyCheckCompletionCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CheckCompletion", reflect.TypeOf((*MockCompletionPolicy)(nil).CheckCompletion), ctx, in)
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CheckCompletion", reflect.TypeOf((*MockCompletionPolicy)(nil).CheckCompletion), ctx, state)
 	return &MockCompletionPolicyCheckCompletionCall{Call: call}
 }
 
@@ -850,13 +850,13 @@ func (c *MockCompletionPolicyCheckCompletionCall) Return(arg0 *domain.FlowStepFa
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockCompletionPolicyCheckCompletionCall) Do(f func(context.Context, flowengine.CompletionCheckInput) (*domain.FlowStepFailure, error)) *MockCompletionPolicyCheckCompletionCall {
+func (c *MockCompletionPolicyCheckCompletionCall) Do(f func(context.Context, *flowengine.State) (*domain.FlowStepFailure, error)) *MockCompletionPolicyCheckCompletionCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockCompletionPolicyCheckCompletionCall) DoAndReturn(f func(context.Context, flowengine.CompletionCheckInput) (*domain.FlowStepFailure, error)) *MockCompletionPolicyCheckCompletionCall {
+func (c *MockCompletionPolicyCheckCompletionCall) DoAndReturn(f func(context.Context, *flowengine.State) (*domain.FlowStepFailure, error)) *MockCompletionPolicyCheckCompletionCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }

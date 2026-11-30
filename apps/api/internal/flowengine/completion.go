@@ -13,15 +13,8 @@ import (
 type CompletionPolicy interface {
 	// CheckCompletion returns nil to let the flow complete, or the step
 	// error, an `error.*` catalog key, that holds it on its current step.
-	CheckCompletion(ctx context.Context, in CompletionCheckInput) (*domain.FlowStepFailure, error)
-}
-
-// CompletionCheckInput names the flow about to complete. State is still on
-// the step the flow completes from.
-type CompletionCheckInput struct {
-	ProjectID string
-	AttemptID string
-	State     *State
+	// The state is still on the step the flow completes from.
+	CheckCompletion(ctx context.Context, state *State) (*domain.FlowStepFailure, error)
 }
 
 // completeFlow is the one point where a flow completes: every route onto a
@@ -30,11 +23,7 @@ type CompletionCheckInput struct {
 // holds the flow on its current step.
 func (r *Runtime) completeFlow(pc *processCtx, resolved domain.FlowResolvedFields, next route) (StepResult, error) {
 	if r.completion != nil {
-		refusal, err := r.completion.CheckCompletion(pc.ctx, CompletionCheckInput{
-			ProjectID: pc.state.ProjectID,
-			AttemptID: pc.state.AuthAttemptID,
-			State:     pc.state,
-		})
+		refusal, err := r.completion.CheckCompletion(pc.ctx, pc.state)
 		if err != nil {
 			return StepResult{}, fmt.Errorf("flow state machine: check completion: %w", err)
 		}

@@ -231,11 +231,7 @@ func (s *flowService) Start(ctx context.Context, req StartFlowRequest) (res flow
 		}
 	}
 
-	result, err := s.stateMachine.Start(ctx, in)
-	if err != nil {
-		return flowengine.StepResult{}, err
-	}
-	return result, nil
+	return s.stateMachine.Start(ctx, in)
 }
 
 // joinAuthRequest puts the request into the chain of the authorization
@@ -275,11 +271,7 @@ func (s *flowService) Submit(ctx context.Context, req SubmitFlowRequest) (res fl
 		in.SSOProvider = &flowengine.SSOProviderRef{ID: *req.SSOProviderID}
 	}
 	in.SSOReturn = req.SSOReturn
-	result, err := s.stateMachine.Process(ctx, defs, req.State, in)
-	if err != nil {
-		return flowengine.StepResult{}, err
-	}
-	return result, nil
+	return s.stateMachine.Process(ctx, defs, req.State, in)
 }
 
 func (s *flowService) GetStep(ctx context.Context, req GetFlowStepRequest) (res flowengine.StepResult, err error) {

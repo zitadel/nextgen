@@ -194,7 +194,7 @@ Inside `internal/flowengine`, by file:
 | Ceremonies | `challenge.go`, `passkey.go`, `sso.go` | two-phase proofs through a table of one declaration per method; passkey parameters; the external identity provider round trip |
 | Outcomes | `on_success.go` | a table of one handler per `on_success` value, such as creating the user |
 | Completion | `completion.go` | `completeFlow`, which every route onto a terminal step passes and the only caller of `Handoff`; an optional `CompletionPolicy` may refuse, and nothing wires one yet |
-| Sign-up gate | `signup_gate.go` | marks a step `SignupRequired` when submitting it can create a user |
+| Sign-up gate | `signup_gate.go` | marks a step `SignupRequired` when its next submit spends the sign-up proof |
 | Rendering | `render.go` | builds the client-facing `Step`: fields, actions, identifier, pending challenge, errors |
 
 Each test file is named after the concern it covers; `*_internal_test.go`

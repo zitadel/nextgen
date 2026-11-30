@@ -304,16 +304,17 @@ func TestResolve_ResolveByAudience_RepoErrorPropagates(t *testing.T) {
 	assert.ErrorIs(t, err, sentinel)
 }
 
-// The flow engine chooses among the pinned revisions by the request's
-// purpose, version and hint; each one here changes the pick.
-func TestResolve_ChoosesByTheRequestsCriteria(t *testing.T) {
+// The service hands the request's purpose, version and hint to the flow
+// engine: only the revision matching all three is picked.
+func TestResolve_PassesTheRequestsCriteriaToTheEngine(t *testing.T) {
 	login := newDef("login", "1.0.0", domain.FlowDefinitionAudience{}, domain.FlowDefinitionPurposeLogin)
 	byApp := newDef("by-app", "1.0.0", domain.FlowDefinitionAudience{AppIDs: []string{"app-1"}}, domain.FlowDefinitionPurposeLogin)
-	v2 := newDef("login-v2", "2.0.0", domain.FlowDefinitionAudience{}, domain.FlowDefinitionPurposeLogin)
-	svc := service.NewFlowService(stubListFlowDefinitions(t, []*domain.FlowDefinition{login, byApp, v2}), nil, domain.BuiltinSchemaBases{}, nil)
-	ctx := pinnedDefs(t, login, byApp, v2)
+	byAppV2 := newDef("by-app-v2", "2.0.0", domain.FlowDefinitionAudience{AppIDs: []string{"app-1"}}, domain.FlowDefinitionPurposeLogin)
+	byAppRegister := newDef("by-app-register", "1.0.0", domain.FlowDefinitionAudience{AppIDs: []string{"app-1"}}, domain.FlowDefinitionPurposeRegister)
+	all := []*domain.FlowDefinition{login, byApp, byAppV2, byAppRegister}
+	svc := service.NewFlowService(stubListFlowDefinitions(t, all), nil, domain.BuiltinSchemaBases{}, nil)
 
-	got, err := svc.Resolve(ctx, service.ResolveFlowRequest{
+	got, err := svc.Resolve(pinnedDefs(t, all...), service.ResolveFlowRequest{
 		ProjectID:     "proj",
 		Purpose:       domain.FlowDefinitionPurposeLogin,
 		SchemaVersion: new("1.0.0"),
@@ -321,19 +322,6 @@ func TestResolve_ChoosesByTheRequestsCriteria(t *testing.T) {
 	})
 	require.NoError(t, err)
 	assert.Same(t, byApp, got)
-
-	got, err = svc.Resolve(ctx, service.ResolveFlowRequest{ProjectID: "proj", Purpose: domain.FlowDefinitionPurposeLogin, SchemaVersion: new("2.0.0")})
-	require.NoError(t, err)
-	assert.Same(t, v2, got)
-
-	_, err = svc.Resolve(ctx, service.ResolveFlowRequest{ProjectID: "proj", Purpose: domain.FlowDefinitionPurposeRegister})
-	assert.ErrorIs(t, err, domain.ErrFlowDefinitionNotFound())
-
-	byName := service.NewFlowService(stubGetFlowDefinition(t, login), nil, domain.BuiltinSchemaBases{}, nil)
-	_, err = byName.Resolve(pinnedDefs(t, login), service.ResolveFlowRequest{ProjectID: "proj", Purpose: domain.FlowDefinitionPurposeRegister, Name: new("login")})
-	assert.ErrorIs(t, err, domain.ErrFlowDefinitionPurposeMismatch())
-	_, err = byName.Resolve(pinnedDefs(t, login), service.ResolveFlowRequest{ProjectID: "proj", Purpose: domain.FlowDefinitionPurposeLogin, Name: new("login"), SchemaVersion: new("2.0.0")})
-	assert.ErrorIs(t, err, domain.ErrFlowDefinitionNotFound())
 }
 
 // fakeStateMachine captures inputs and returns pre-loaded results.

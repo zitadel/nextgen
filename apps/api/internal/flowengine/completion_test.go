@@ -232,9 +232,9 @@ func TestCompletion_ProceedCompletes(t *testing.T) {
 	w.authAttemptService.EXPECT().SubmitPassword(gomock.Any(), gomock.Any()).Return(nil)
 	policy := flowenginemock.NewMockCompletionPolicy(w.mock)
 	policy.EXPECT().
-		CheckCompletion(gomock.Any(), gomock.Cond(func(in flowengine.CompletionCheckInput) bool {
-			return in.ProjectID == testProjectID && in.AttemptID == "att_1" &&
-				in.State.CurrentStep == "credentials" && in.State.CollectedData.UserID == "user_alice"
+		CheckCompletion(gomock.Any(), gomock.Cond(func(state *flowengine.State) bool {
+			return state.ProjectID == testProjectID && state.AuthAttemptID == "att_1" &&
+				state.CurrentStep == "credentials" && state.CollectedData.UserID == "user_alice"
 		})).
 		Return(nil, nil)
 	w.withCompletion(policy)

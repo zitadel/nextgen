@@ -458,9 +458,6 @@ type processCtx struct {
 // Process advances the flow one step by dispatching the submission to
 // the handler for its action kind (see [actionKindHandlers]).
 func (r *Runtime) Process(ctx context.Context, defs Definitions, state *State, in SubmitInput) (StepResult, error) {
-	if defs == nil || state == nil {
-		return StepResult{}, fmt.Errorf("%w: process without definition or state", domain.ErrFlowIntegrity())
-	}
 	def, err := ActiveDefinition(ctx, defs, state)
 	if err != nil {
 		return StepResult{}, err

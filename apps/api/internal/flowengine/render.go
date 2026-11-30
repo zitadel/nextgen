@@ -12,9 +12,6 @@ import (
 // only when it resolves a parked SSO identity, the one render the handler
 // re-seals.
 func (r *Runtime) Render(ctx context.Context, defs Definitions, state *State) (StepResult, error) {
-	if defs == nil || state == nil {
-		return StepResult{}, fmt.Errorf("%w: render without definition or state", domain.ErrFlowIntegrity())
-	}
 	def, err := ActiveDefinition(ctx, defs, state)
 	if err != nil {
 		return StepResult{}, err
