@@ -3,6 +3,10 @@
     ".": {
       "source": "src/index.tsx",
       "kind": "ui",
+      "session": {
+        "name": "createSession",
+        "why": "Solid primitives are named create*, and createSession returns a store that the session subscription updates, so reading session.status in JSX stays reactive."
+      },
       "extras": []
     }
   }

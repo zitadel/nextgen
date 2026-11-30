@@ -412,6 +412,19 @@ export type {
  */
 export { businessLocales } from "@zitadel/components";
 
+export { getSession, sessionStore } from "@zitadel/sdk-core/session";
+export type {
+  ZitadelClientSession,
+  ZitadelSessionError,
+  ZitadelSessionErrorCode,
+  ZitadelSessionSnapshot,
+  ZitadelSessionStatus,
+  ZitadelSessionStore,
+  ZitadelSessionStoreOptions,
+} from "@zitadel/sdk-core/session";
+export { createSession } from "./session.js";
+export type { ZitadelSessionResult } from "./session.js";
+
 /**
  * Renders the `<zitadel-login>` sign-in flow widget.
  *
