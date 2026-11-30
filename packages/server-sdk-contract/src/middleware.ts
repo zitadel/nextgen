@@ -147,6 +147,7 @@ function expectCopied(headers: Headers, token: string): void {
   expect(copied).toMatch(new RegExp(`^${SESSION}=${token};`));
   expect(copied).toMatch(/; Path=\/(;|$)/i);
   expect(copied).toMatch(/; Max-Age=[1-9]\d*(;|$)/i);
+  expect(copied).not.toMatch(/; Domain=/i);
   expect(copied).toMatch(/; HttpOnly(;|$)/i);
   expect(copied).toMatch(/; SameSite=Lax(;|$)/i);
 }
@@ -376,7 +377,7 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
       expect(served.auth).toMatchObject({ isAuthenticated: true, session: { token: bearer } });
     });
 
-    it("token with no sub claim is treated as unauthenticated", async () => {
+    it("token with no sub claim is redirected to login on a protected route", async () => {
       const sign = signer();
       const token = sign({ sub: undefined });
 
@@ -387,19 +388,7 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
       );
 
       expect(served.status).toBe(302);
-    });
-
-    it("token with no sub claim is rejected on a protected route", async () => {
-      const sign = signer();
-      const token = sign({ sub: undefined });
-
-      const served = await serve(
-        `${ORIGIN}/admin`,
-        { headers: { cookie: `${SESSION}=${token}` } },
-        OPTIONS,
-      );
-
-      expect(served.headers.get("location")).toContain("/login");
+      expect(new URL(served.headers.get("location") ?? "", ORIGIN).pathname).toBe("/login");
     });
 
     it("token with no sub claim continues as unauthenticated on a public route", async () => {
@@ -637,6 +626,9 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
       );
 
       expect(calls[0]?.headers.get("cookie")).toBe("_zflow=f");
+      expect(calls.map((call) => call.headers.get("cookie") ?? "").join("; ")).not.toContain(
+        "other",
+      );
     });
 
     // A session kept under the shared name before ADR 073 reaches the backend
@@ -763,6 +755,8 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
       ["/profile?signed=1", "http://localhost:3000/profile?signed=1"],
       ["http://localhost:3000/profile", "http://localhost:3000/profile"],
       ["http://internal:4000/profile", "http://localhost:3000/profile"],
+      ["//evil.example/x", "http://localhost:3000/x"],
+      ["/\\evil.example/x", "http://localhost:3000/x"],
     ])("forwards an upstream Location %s onto this app as %s", async (location, expected) => {
       captureFetch(() => new Response(null, { status: 303, headers: { location } }));
 
@@ -941,6 +935,7 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
       );
 
       expect(served.status).toBe(302);
+      expect(new URL(served.headers.get("location") ?? "", ORIGIN).pathname).toBe("/login");
     });
 
     it("keeps an anonymous session's cookie, since its sign-in may still complete", async () => {
@@ -979,6 +974,7 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
       );
 
       expect(served.status).toBe(302);
+      expect(new URL(served.headers.get("location") ?? "", ORIGIN).pathname).toBe("/login");
     });
 
     // A handler that leaves an opaque session to the page off a protected route
