@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { CodeFile, RowList } from "./blocks";
 import type { FeatureSlug } from "./platform";
-import { UserModelFrame } from "./user-model-frame";
+import { SchemaDiff } from "./schema-diff-frame";
 
 // What each feature page shows under the hood, or a planned one in Where it
 // stands (feature-story.tsx): one real
@@ -274,10 +274,10 @@ export const HOODS: Record<FeatureSlug, Hood> = {
     ),
   },
   "user-management": {
-    // The page's own picture, at rest: the front page shows what the page
-    // shows (AGENTS.md).
-    line: "Each kind of user is a schema in your repo. These are a project's two, as a recorded run left them.",
-    artifact: <UserModelFrame animate={false} />,
+    // The page's own picture's first pane: the front page shows what the
+    // page shows (AGENTS.md).
+    line: "Your user model is a JSON Schema in your repo. This is a recorded commit that adds the company and makes it required.",
+    artifact: <SchemaDiff />,
   },
   releases: {
     line: "A release is a snapshot of .zitadel/ in your repo, built from a commit. These are the files it pins, as the docs list them.",

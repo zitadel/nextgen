@@ -68,6 +68,17 @@ const loginAfterFlowChange: Page = { url: login.url, screens: [signInWithPasswor
 // The Identity pages' before and after, each the change its recorded run
 // deployed (showcase/runs.ts), drawn as default.liquid draws it.
 
+// Sign-up once the company is required: the property's name made readable
+// is its label (the docs' Collect a new field at sign-up), required as the
+// schema makes it, and marked as the change (User management's picture).
+export const registrationWithRequiredCompany = {
+  before: registration,
+  after: {
+    url: registration.url,
+    screens: [{ ...register, fields: [email, { label: "Company", required: true, marked: true }] }],
+  },
+} satisfies { before: Page; after: Page };
+
 // Sign-in once passkeys are offered: the passkey action, not primary, is a
 // secondary button under the action (identifier.action.passkey).
 export const loginWithPasskeys = {

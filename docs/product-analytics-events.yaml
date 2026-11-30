@@ -149,7 +149,6 @@ properties:
       - team_list
       - application_publish
       - oauth_enable
-      - schema_list
     description: >-
       What a copy button copied, never its text: the CLI command it runs
       (`start`, `setup`, `dry_run` for `deploy --dry-run`, `deploy`,
@@ -157,7 +156,7 @@ properties:
       for any `event list`, `auth_method` for any `auth-method` command,
       `invitation_create`, `invitation_list`, `team_create`, `team_list`,
       `application_publish` for `api publishApplication`, `oauth_enable` for
-      `settings oauth enable`, `schema_list`), `dev` for the app's dev server, `skills` for the coding
+      `settings oauth enable`), `dev` for the app's dev server, `skills` for the coding
       agents' skills, `ask` for an ask for your agent (the front page's start
       window types through several; it is whichever it shows),
       `agent_prompt` for the front page's prompt that has your agent set

@@ -111,6 +111,8 @@ export type Story = {
   file?: string;
   picture: ReactNode;
   link?: { href: string; label: string };
+  /** The words over a full-width picture, not beside it: a wide picture of several panes. */
+  stacked?: boolean;
 };
 
 /** The way on from a front-page story: its feature's page, by the feature's name. */
@@ -160,7 +162,8 @@ const STORIES: readonly Story[] = [
 ];
 
 /**
- * A story as a row: its words on the left, the picture beside them, or from
+ * A story as a row: its words on the left, the picture beside them (or, when
+ * `stacked`, the words over a full-width picture), or from
  * a laptop up with `flip` the picture on the left, so the front page's rows
  * zig-zag; under the words on a phone either way. The words keep three
  * levels: the heading, an `h2` where the story leads its page (`lead`), else
@@ -181,12 +184,14 @@ export function StoryRow({
   return (
     <div
       className={`grid items-center gap-10 lg:gap-16 ${
-        flip
-          ? "lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]"
-          : "lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]"
+        story.stacked
+          ? "lg:gap-12"
+          : flip
+            ? "lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]"
+            : "lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]"
       }`}
     >
-      <div className="flex min-w-0 flex-col">
+      <div className={`flex min-w-0 flex-col ${story.stacked ? "max-w-3xl" : ""}`}>
         <Heading
           id={lead ? "story-title" : undefined}
           className={`text-balance font-heading text-text-primary tracking-[-0.01em] ${

@@ -1,13 +1,13 @@
 import {
   acmeDeployCommand,
   acmeSsoCommand,
+  companyDeployCommand,
   danaSignInsCommand,
   deploymentHistoryCommand,
+  dryRunCommand,
   googleDeployCommand,
   googleSsoCommand,
-  partnerDeployCommand,
   passkeyDeployCommand,
-  schemaListCommand,
   setupCommand,
 } from "../commands";
 import {
@@ -123,28 +123,21 @@ export const googleRuns: readonly Run[] = [
 // its server from the same commit, against a local server it started
 // (`start --runtime binary`), in a new Next.js app's folder set up with
 // `setup --framework next --server local --skip-install --non-interactive`,
-// on a terminal 100 columns wide without colour, in this order: a partner
-// user type added beside setup's (.zitadel/schemas/partner.json, in
-// showcase/user-model.ts) with a flow of its own scoped away from the
-// project default (.zitadel/flows/partner-login.json), committed, dry-run and
-// deployed; the user types listed; a made-up partner, Sam, created; a region
-// added to the partner type and deployed; Sam moved to that revision, first
-// with --dry-run.
+// on a terminal 100 columns wide without colour, in this order: the company
+// added to setup's user schema and required, and the sign-up step asking for
+// it, committed (its diff in showcase/company-diff.ts), dry-run and deployed.
 
-// The partner type's deploy, its last word, and the user types listed: the
-// table as the terminal drew it, its header first, without its rule.
-export const partnerRuns: readonly Run[] = [
+// The dry run's last word and the deploy's.
+export const companyRuns: readonly Run[] = [
   {
-    command: partnerDeployCommand,
-    output: ["Release sha256:188f03d072d5 is now live on http://localhost:3000."],
+    command: dryRunCommand,
+    output: [
+      "Would deploy 4 resources (dry run) · project proj_01M8QB197MHYTXTGTZSMQKZNAA on localhost:8080",
+    ],
   },
   {
-    command: schemaListCommand,
-    output: [
-      "  id                               objectType   kind          created_at",
-      "  sch_01M8Q770EAPDA7EWMS3MRRR8J9   partner      user-schema   2026-11-30T21:54:11Z",
-      "  sch_01M8Q760GKSN1B0Z25H6E8NB2R   human-user   user-schema   2026-11-30T21:53:38Z",
-    ],
+    command: companyDeployCommand,
+    output: ["Release sha256:ba0a0a247eaf is now live on http://localhost:3000."],
   },
 ];
 

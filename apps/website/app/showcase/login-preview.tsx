@@ -83,6 +83,7 @@ function Card({
               placeholder={field.placeholder}
               autocomplete="off"
               required={field.required}
+              data-marked={field.marked || undefined}
             />
           ))}
         </div>

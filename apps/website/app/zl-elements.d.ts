@@ -15,7 +15,7 @@ declare module "react" {
       "zl-card": Atom<Pick<ZlCard, "compact">>;
       "zl-field": Atom<
         Pick<ZlField, "label" | "type" | "placeholder" | "autocomplete" | "required">
-      >;
+      > & { "data-marked"?: boolean };
       "zl-button": Atom<Pick<ZlButton, "hierarchy" | "size" | "type" | "label" | "block">>;
       // `label-format` is the attribute of `labelFormat`, which React sets as
       // an attribute: the property has another name.

@@ -44,7 +44,14 @@ export type Artifact = {
 export type Screen = {
   title: string;
   subtitle?: string;
-  fields: { label: string; type?: ZlField["type"]; placeholder?: string; required?: boolean }[];
+  /** `marked`: ringed by the site as the field a change added, not part of the login. */
+  fields: {
+    label: string;
+    type?: ZlField["type"];
+    placeholder?: string;
+    required?: boolean;
+    marked?: boolean;
+  }[];
   action: string;
   providers?: readonly SsoProvider[];
   secondary?: string;

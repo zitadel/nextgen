@@ -23,8 +23,7 @@ import {
   skillsCommand,
   startCommand,
   teamCreateCommand,
-  partnerDeployCommand,
-  schemaListCommand,
+  companyDeployCommand,
   teamDuplicateCommand,
   teamListCommand,
 } from "./commands";
@@ -81,8 +80,7 @@ export type Snippet =
   | "team_create"
   | "team_list"
   | "application_publish"
-  | "oauth_enable"
-  | "schema_list";
+  | "oauth_enable";
 
 const SNIPPETS = new Map<string, Snippet>([
   [startCommand, "start"],
@@ -98,8 +96,7 @@ const SNIPPETS = new Map<string, Snippet>([
   [acmeSsoCommand, "auth_method"],
   [acmeDeployCommand, "deploy"],
   [danaSignInsCommand, "event_list"],
-  [partnerDeployCommand, "deploy"],
-  [schemaListCommand, "schema_list"],
+  [companyDeployCommand, "deploy"],
   [passkeyDeployCommand, "deploy"],
   [googleSsoCommand, "auth_method"],
   [googleDeployCommand, "deploy"],

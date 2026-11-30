@@ -135,6 +135,14 @@
   transition: box-shadow 500ms ease;
 }
 
+.preview :global(zl-field[data-marked]) {
+  display: block;
+  border-radius: var(--zl-radius-md);
+  box-shadow:
+    0 0 0 4px var(--zl-card),
+    0 0 0 5px color-mix(in srgb, var(--zl-foreground) 60%, transparent);
+}
+
 .preview :global(zl-sso-providers[data-marked]) {
   box-shadow:
     0 0 0 3px var(--zl-card),

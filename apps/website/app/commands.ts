@@ -110,7 +110,6 @@ export const invitationListCommand = "npx @zitadel/cli@latest invitation list";
 export const oauthEnableCommand = "npx @zitadel/cli@latest settings oauth enable";
 export const oauthDeployCommand = `npx @zitadel/cli@latest deploy -m 'Let the admin dashboard sign in through the app'`;
 
-// What User management's recorded run ran (showcase/runs.ts), as it ran
-// them: the partner user type deployed, and the user types listed.
-export const partnerDeployCommand = `npx @zitadel/cli@latest deploy -m "Add a partner user type with its own fields"`;
-export const schemaListCommand = "npx @zitadel/cli@latest schema list";
+// What User management's recorded run ran (showcase/runs.ts), as it ran it:
+// the required company deployed, after `dryRunCommand`.
+export const companyDeployCommand = `npx @zitadel/cli@latest deploy -m "Require the company at sign-up"`;
