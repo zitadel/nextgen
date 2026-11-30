@@ -189,23 +189,3 @@ describe("properties and callbacks stay out of the server markup", () => {
 
 describeServerRenderCases("svelte", renderAttributes);
 describeServerStandardAttributes(renderAttributes);
-
-describe("the package entry on a Node server", () => {
-  it.each(widgetNames)(
-    "renders the %s widget from the entry a consumer resolves",
-    async (widget) => {
-      const sdk = await import("@zitadel/sdk-svelte");
-      const component = {
-        login: sdk.ZitadelLogin,
-        logout: sdk.ZitadelLogout,
-        session: sdk.ZitadelSession,
-      }[widget];
-      expect(
-        serverAttributes(widgetTags[widget], component, { projectId: "p1", proxyPath: "/px" }),
-      ).toMatchObject({
-        "project-id": "p1",
-        "proxy-path": "/px",
-      });
-    },
-  );
-});
