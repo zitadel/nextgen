@@ -1,4 +1,10 @@
-import { Component, EnvironmentInjector, inject, runInInjectionContext } from "@angular/core";
+import {
+  ApplicationRef,
+  Component,
+  EnvironmentInjector,
+  inject,
+  runInInjectionContext,
+} from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { render, screen, waitFor } from "@testing-library/angular";
 import { applySession } from "@zitadel/api-mock";
@@ -82,6 +88,24 @@ describe("injectSession()", () => {
     expect(result.session()).toMatchObject({ userId: "user-1", display: "Bob" });
     expect(result.isRefreshing()).toBe(false);
     expect(result.error()).toBeNull();
+  });
+
+  it("stays loading until the first render, so the server markup and the first render match", () => {
+    const project = configureZitadel({ projectId: "proj-1" });
+    const result = TestBed.runInInjectionContext(() => injectSession({ project }));
+
+    expect(result.status()).toBe("loading");
+  });
+
+  it("reports a missing project as an error, never as signed out", async () => {
+    const result = TestBed.runInInjectionContext(() => injectSession());
+
+    await waitFor(() => {
+      TestBed.inject(ApplicationRef).tick();
+      expect(result.status()).toBe("error");
+    });
+    expect(result.error()).toMatchObject({ code: "session.no_project" });
+    expect(result.session()).toBeNull();
   });
 
   it("stops updating once its owner is destroyed", async () => {

@@ -1,4 +1,4 @@
-import { computed, DestroyRef, inject, signal, type Signal } from "@angular/core";
+import { afterNextRender, computed, DestroyRef, inject, signal, type Signal } from "@angular/core";
 import {
   type ZitadelSessionSnapshot,
   type ZitadelSessionStoreOptions,
@@ -110,18 +110,16 @@ export type ZitadelSessionResult = {
 export function injectSession(options: ZitadelSessionStoreOptions = {}): ZitadelSessionResult {
   const store = sessionStore(options);
   const snapshot = signal(store.getServerSnapshot());
-  let destroyed = false;
-  const unsubscribe = store.subscribe(() => snapshot.set(store.getSnapshot()));
-  // A shared read that already has an answer does not notify a new subscriber, so catch up after
-  // the first render, which keeps that render equal to the server markup.
-  queueMicrotask(() => {
-    if (!destroyed) {
-      snapshot.set(store.getSnapshot());
-    }
+  let unsubscribe: (() => void) | undefined;
+  // The subscription starts after the first browser render, so the server markup and the first
+  // render are both `loading`. A shared read that already has an answer does not notify a new
+  // subscriber, so the snapshot is read again once the subscription exists.
+  afterNextRender(() => {
+    unsubscribe = store.subscribe(() => snapshot.set(store.getSnapshot()));
+    snapshot.set(store.getSnapshot());
   });
   inject(DestroyRef).onDestroy(() => {
-    destroyed = true;
-    unsubscribe();
+    unsubscribe?.();
   });
   return {
     status: computed(() => snapshot().status),
