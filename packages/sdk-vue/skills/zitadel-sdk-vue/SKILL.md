@@ -78,8 +78,13 @@ Logout and the signed-in session card take the same `:project` handle:
 - For your own UI (navigation, account menus, route guards), read who is
   signed in with the `useSession()` composable, passing the same `project`. It
   returns `status`, `session`, `error` and `isRefreshing` as refs, plus
-  `refresh()`. It asks the server: treat its `error` state as unknown, never as
-  signed out, and keep no auth state of your own. The README has its states.
+  `refresh()`. It reads in the browser only: on a server and during hydration
+  it is `loading`, which is unknown, not signed out, and its `error` status
+  means no answer yet, so never redirect to sign-in on `error` and keep no
+  auth state of your own. To update in place after sign-in or sign-out, call
+  `refresh()` from the widget's flow-complete and sign-out callbacks
+  (`@flowComplete`, `@signout`). The README has the options, the result fields
+  and the statuses.
 
 ## Widget props and events
 
