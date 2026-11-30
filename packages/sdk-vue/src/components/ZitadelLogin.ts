@@ -236,7 +236,7 @@ const Base = defineComponent({
      *
      * @example
      * ```html
-     * <ZitadelLogin :project="project" @flow-complete="adoptSession" />
+     * <ZitadelLogin :project="project" @flowComplete="adoptSession" />
      * ```
      */
     onFlowComplete: {
