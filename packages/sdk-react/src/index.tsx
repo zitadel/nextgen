@@ -348,8 +348,8 @@ export type ZitadelLoginProps = ZitadelLoginWidgetProps &
  * The publishable key of a project handle is browser-safe, so it is written as the
  * `publishable-key` attribute and the element's first request carries it.
  *
- * Only this SDK exports session helpers (`useSession`, `getSession` and `sessionStore`). Other
- * SDKs read the session through the helpers of `@zitadel/sdk-core/session`.
+ * Every UI SDK exports the same session helpers (`useSession`, `getSession` and `sessionStore`);
+ * the shared read lives in `@zitadel/sdk-core/session`.
  *
  *
  * A forwarded `ref` resolves to the underlying `<zitadel-login>` element, so the upgraded web
