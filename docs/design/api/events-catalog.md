@@ -150,6 +150,7 @@ event's payload equals its `correlation_id`.
 - A credential or an identity of a user: `auth.factor.password.set`,
   `auth.factor.passkey.enrolled`, `idp.identity_link.created`.
 - A grant to a user: `authz.granted`, `authz.revoked`.
+- A user's membership of a team: `team.membership.updated`.
 
 An event of these types that concerns no user leaves it empty: an anonymous
 session, a check before the identifier resolved, a grant to a team or a key.
@@ -206,6 +207,7 @@ tracked below.
 | `CreateTeam` | `team.created` | `admin` | `team` | `name` |
 | `UpdateTeam` | `team.updated` | `admin` | `team` | delta: `name` |
 | `DeactivateTeam` (when status changed) | `team.deactivated` | `admin` | `team` | _(empty)_ |
+| `createTeamMembership` / `deleteTeamMembership` (when the membership changed) | `team.membership.updated` | `admin` | `team` | `user_id`, `team_id`, `status` |
 | `CreateToken` / session mint / `GenerateJWE` / authorization code redemption (`RedeemCode`) | `auth.token.issued` | `auth` | `token` | `scopes[]`, `client_id` (code redemption only) |
 | `DeleteTokenByID` / `RevokeToken` | `auth.token.revoked` | `auth` | `token` | _(empty)_ |
 | Session delete token peers (`DeleteTokensBySessionID`; token ids unavailable) | `auth.token.revoked` | `auth` | `token` | _(empty; `session_id` column set, `entity_id` empty)_ |
@@ -289,7 +291,7 @@ Types planned but not yet emitted by a live producer. Follow-up issues:
 | `event_type` | Follow-up |
 |--------------|-----------|
 | `user.deactivated` | [#878](https://github.com/zitadel/nextgen/issues/878) per-row emit from team cascade / UserService.Deactivate — `reason` enum; no primary-id echo |
-| `team.membership.updated` | [#879](https://github.com/zitadel/nextgen/issues/879) membership + claim CompleteClaim path — join ids + status |
+| `team.membership.updated` from user creation with a team, the personal team and claim Complete | [#879](https://github.com/zitadel/nextgen/issues/879): these paths write memberships and emit nothing yet; the membership API emits it (Path B) |
 | `claim.challenge_created` / `claim.completed` | [#880](https://github.com/zitadel/nextgen/issues/880) claim lifecycle emitters |
 | `session.expired` | [#881](https://github.com/zitadel/nextgen/issues/881) session reaper |
 | `preview.expired` | [#2280](https://github.com/zitadel/nextgen/issues/2280) preview expiry sweep |

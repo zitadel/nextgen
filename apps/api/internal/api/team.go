@@ -69,6 +69,50 @@ func (h *Handler) DeactivateTeam(ctx context.Context, params api.DeactivateTeamP
 	return &api.DeactivateTeamNoContent{}, nil
 }
 
+func (h *Handler) CreateTeamMembership(ctx context.Context, req *api.CreateTeamMembershipRequest, params api.CreateTeamMembershipParams) (api.CreateTeamMembershipRes, error) {
+	// opDelete, for its project.admin check: a membership in the team that
+	// owns the project, or in a team with an admin grant, carries admin, so
+	// an editor adding one could raise its own role.
+	projectID, err := h.requireResourceAccess(ctx, string(params.TeamID), teamAccess, opDelete)
+	if err != nil {
+		if errors.Is(err, errResourceGone) {
+			return nil, domain.ErrTeamNotFound()
+		}
+		return nil, err
+	}
+	membership, err := h.teamService.AddMember(ctx, service.AddTeamMemberInput{
+		ProjectID: projectID,
+		TeamID:    string(params.TeamID),
+		UserID:    string(req.UserID),
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &api.TeamMembership{
+		TeamID:    membership.TeamID,
+		UserID:    membership.UserID,
+		Status:    api.TeamMembershipStatus(membership.Status),
+		CreatedAt: membership.CreatedAt,
+		UpdatedAt: membership.UpdatedAt,
+	}, nil
+}
+
+func (h *Handler) DeleteTeamMembership(ctx context.Context, params api.DeleteTeamMembershipParams) (api.DeleteTeamMembershipRes, error) {
+	// opDelete, for its project.admin check, as every removal asks. An unknown
+	// team is a 404 here, not the idempotent 204 of deactivateTeam.
+	projectID, err := h.requireResourceAccess(ctx, string(params.TeamID), teamAccess, opDelete)
+	if err != nil {
+		if errors.Is(err, errResourceGone) {
+			return nil, domain.ErrTeamNotFound()
+		}
+		return nil, err
+	}
+	if err := h.teamService.RemoveMember(ctx, projectID, string(params.TeamID), string(params.UserID)); err != nil {
+		return nil, err
+	}
+	return &api.DeleteTeamMembershipNoContent{}, nil
+}
+
 func (h *Handler) QueryTeams(ctx context.Context, req *api.QueryTeamsRequest, params api.QueryTeamsParams) (api.QueryTeamsRes, error) {
 	projectID := listProjectID(ctx, params.ProjectID)
 	ctx, _, err := h.requireProjectListAccess(ctx, projectID, teamAccess, domain.ResourceKindTeam)
@@ -142,6 +186,8 @@ func teamErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 	case domain.ErrTeamPermissionDenied().Code:
 		return errorResponseWithStatusCode(http.StatusForbidden, err)
 	case domain.ErrTeamAlreadyExists().Code:
+		return errorResponseWithStatusCode(http.StatusConflict, err)
+	case domain.ErrTeamUserNotActive().Code:
 		return errorResponseWithStatusCode(http.StatusConflict, err)
 	// Conflict, not forbidden: the caller has the permission, the team's
 	// current state is what refuses.

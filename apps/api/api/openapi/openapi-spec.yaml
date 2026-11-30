@@ -270,6 +270,10 @@ paths:
     $ref: endpoints/teams/query/methods.yaml
   /teams/{team_id}:
     $ref: endpoints/teams/by_id/methods.yaml
+  /teams/{team_id}/memberships:
+    $ref: endpoints/teams/by_id/memberships/methods.yaml
+  /teams/{team_id}/memberships/{user_id}:
+    $ref: endpoints/teams/by_id/memberships/by_id/methods.yaml
   /search:
     $ref: endpoints/search/methods.yaml
   /branding:
@@ -446,6 +450,8 @@ webhooks:
     $ref: endpoints/events/webhooks/team-created.yaml
   team.deactivated:
     $ref: endpoints/events/webhooks/team-deactivated.yaml
+  team.membership.updated:
+    $ref: endpoints/events/webhooks/team-membership-updated.yaml
   team.updated:
     $ref: endpoints/events/webhooks/team-updated.yaml
   user.create.failed:

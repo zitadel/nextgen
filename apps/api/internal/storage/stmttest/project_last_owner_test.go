@@ -5,7 +5,9 @@ package stmttest
 import (
 	"context"
 	"slices"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -139,4 +141,94 @@ func TestProjectStatements_LockProject(t *testing.T) {
 		})
 		assert.ErrorIs(t, err, new(database.NoRowFoundError))
 	})
+}
+
+// A second removal waits for the first to commit, so its last-owner read sees
+// what the first one changed.
+func TestProjectStatements_LockProjectMakesASecondLockWait(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		if d.name == "spanner" {
+			t.Skip("spanner aborts and retries one of two conflicting transactions instead of making it wait")
+		}
+		projectID := ensureProject(t, d.stmts)
+		err := waitsForCommit(t, d,
+			func(ctx context.Context, stmts service.AllStatements) error { return stmts.LockProject(ctx, projectID) },
+			func(ctx context.Context) error {
+				return d.pool.Transaction(ctx, func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
+					return tx.Statements().LockProject(ctx, projectID)
+				})
+			})
+		require.NoError(t, err)
+	})
+}
+
+// Deleting a user while another transaction makes the user's membership
+// active again leaves no edge behind: the delete waits for that membership
+// row, then removes the edge the other transaction committed. A leftover edge
+// would count the deleted user as an owner.
+func TestUserStatements_DeleteWaitsForAMembershipBeingReactivated(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		if d.name == "spanner" {
+			t.Skip("spanner aborts and retries one of two conflicting transactions instead of making it wait")
+		}
+		home, schemaURL := ensureUserTestProject(t, d.stmts)
+		suffix := uniqueSuffix(t)
+		userID := "usr-delete-race-" + suffix
+		teamID := "team-delete-race-" + suffix
+		require.NoError(t, d.stmts.CreateUser(t.Context(), newTestUser(t, home, schemaURL, userID, userID+"@example.com", "race")))
+		require.NoError(t, d.stmts.CreateTeam(t.Context(), &domain.Team{ProjectID: home, ID: teamID, Name: "race"}))
+		require.NoError(t, d.stmts.CreateTeamMembership(t.Context(), &domain.TeamMembership{
+			ProjectID: home, TeamID: teamID, UserID: userID, Status: domain.MembershipStatusRemoved,
+		}))
+
+		err := waitsForCommit(t, d,
+			func(ctx context.Context, stmts service.AllStatements) error {
+				return stmts.UpdateTeamMembershipStatus(ctx, home, teamID, userID, domain.MembershipStatusActive)
+			},
+			func(ctx context.Context) error { return d.stmts.DeleteUserByID(ctx, home, userID) })
+		require.NoError(t, err)
+
+		edges, err := d.stmts.ListAuthzMembershipEdgesByMember(t.Context(), home, domain.AuthzMemberTypeUser, userID)
+		require.NoError(t, err)
+		assert.Empty(t, edges, "the deleted user keeps no membership edge")
+	})
+}
+
+// waitsForCommit runs hold in a transaction that stays open, starts contender,
+// and fails when contender returns within 200ms. Then it commits and returns
+// contender's error. A slow runner can only make the timer miss a wait.
+func waitsForCommit(t *testing.T, d dialect, hold func(context.Context, service.AllStatements) error, contender func(context.Context) error) error {
+	t.Helper()
+	var once sync.Once
+	held := make(chan struct{})
+	release := make(chan struct{})
+	holdErr := make(chan error, 1)
+	go func() {
+		holdErr <- d.pool.Transaction(context.Background(), func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
+			if err := hold(ctx, tx.Statements()); err != nil {
+				return err
+			}
+			once.Do(func() { close(held) })
+			<-release
+			return nil
+		})
+	}()
+	select {
+	case <-held:
+	case err := <-holdErr:
+		t.Fatalf("the holding transaction ended before it held its rows: %v", err)
+	}
+
+	contenderErr := make(chan error, 1)
+	go func() { contenderErr <- contender(context.Background()) }()
+	select {
+	case err := <-contenderErr:
+		t.Errorf("the contender returned while the transaction was open: %v", err)
+		contenderErr <- err
+	case <-time.After(200 * time.Millisecond):
+	}
+
+	close(release)
+	require.NoError(t, <-holdErr)
+	return <-contenderErr
 }

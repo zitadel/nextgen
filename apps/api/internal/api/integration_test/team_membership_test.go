@@ -1,0 +1,135 @@
+//go:build postgres_integration || spanner_integration || sqlite_integration
+
+package integration_test
+
+import (
+	"context"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
+	api "go.zitadel.com/zitadel/v5/api"
+)
+
+// A member of the team that owns a project is that project's admin, so adding
+// a user to the team lets their session read the project, and removing them
+// takes that away again.
+func TestTeamMembership(t *testing.T) {
+	t.Parallel()
+	f := newLastOwnerFixture(t)
+	team := createLastOwnerTeam(t, f.platform.ID)
+	cleanupPlatformTeam(t, f.platform.ID, team.ID)
+	addTeamMember(t, f.platformClient, team.ID, platformMember(t, f.platform.ID))
+	harness.SeedOwningTeam(t, f.customer.ID, team.ID)
+
+	userID := platformMember(t, f.platform.ID)
+	member, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
+	require.NoError(t, err)
+	member.SetSessionToken(platformSessionCookie(t, userID).Value)
+	readsProject := func(t *testing.T) bool {
+		t.Helper()
+		resp, err := member.GetProject(t.Context(), api.GetProjectParams{ProjectID: api.ProjectID(f.customer.ID)})
+		require.NoError(t, err)
+		_, ok := resp.(*api.ProjectDetailResponse)
+		return ok
+	}
+	require.False(t, readsProject(t), "not a member yet")
+
+	added := addTeamMember(t, f.platformClient, team.ID, userID)
+	assert.Equal(t, team.ID, added.TeamID)
+	assert.Equal(t, userID, added.UserID)
+	assert.Equal(t, api.TeamMembershipStatusActive, added.Status)
+	assert.True(t, readsProject(t), "a member of the owning team reads the project")
+
+	again := addTeamMember(t, f.platformClient, team.ID, userID)
+	assert.Equal(t, added, again, "adding an active member changes nothing")
+
+	removeTeamMember(t, f.platformClient, team.ID, userID)
+	assert.False(t, readsProject(t), "a removed member no longer reads the project")
+	removeTeamMember(t, f.platformClient, team.ID, userID)
+
+	readded := addTeamMember(t, f.platformClient, team.ID, userID)
+	assert.Equal(t, added.CreatedAt, readded.CreatedAt, "adding the user again keeps created_at")
+	assert.True(t, readsProject(t))
+}
+
+func TestTeamMembershipRefusals(t *testing.T) {
+	t.Parallel()
+
+	t.Run("a deactivated team takes no member and removes as a no-op", func(t *testing.T) {
+		t.Parallel()
+		f := newLastOwnerFixture(t)
+		team := createLastOwnerTeam(t, f.platform.ID)
+		cleanupPlatformTeam(t, f.platform.ID, team.ID)
+		userID := platformMember(t, f.platform.ID)
+		addTeamMember(t, f.platformClient, team.ID, userID)
+		deactivated, err := f.platformClient.DeactivateTeam(t.Context(), api.DeactivateTeamParams{TeamID: api.TeamID(team.ID)})
+		require.NoError(t, err)
+		require.IsType(t, &api.DeactivateTeamNoContent{}, deactivated, helpers.MustMarshal(t, deactivated))
+
+		resp, err := f.platformClient.CreateTeamMembership(t.Context(),
+			&api.CreateTeamMembershipRequest{UserID: api.UserID(platformMember(t, f.platform.ID))},
+			api.CreateTeamMembershipParams{TeamID: api.TeamID(team.ID)})
+		require.NoError(t, err)
+		notFound, ok := resp.(*api.CreateTeamMembershipNotFound)
+		require.True(t, ok, helpers.MustMarshal(t, resp))
+		assert.Equal(t, api.ErrorCode("team.team_not_found"), notFound.Code)
+
+		removeTeamMember(t, f.platformClient, team.ID, userID)
+	})
+
+	t.Run("a user who is not active is refused", func(t *testing.T) {
+		t.Parallel()
+		f := newLastOwnerFixture(t)
+		team := createLastOwnerTeam(t, f.platform.ID)
+		cleanupPlatformTeam(t, f.platform.ID, team.ID)
+		userID := platformMember(t, f.platform.ID)
+		require.NoError(t, harness.EnsureServiceDB(t).Statements().DeactivateUser(t.Context(), f.platform.ID, userID))
+
+		resp, err := f.platformClient.CreateTeamMembership(t.Context(),
+			&api.CreateTeamMembershipRequest{UserID: api.UserID(userID)},
+			api.CreateTeamMembershipParams{TeamID: api.TeamID(team.ID)})
+		require.NoError(t, err)
+		conflict, ok := resp.(*api.CreateTeamMembershipConflict)
+		require.True(t, ok, helpers.MustMarshal(t, resp))
+		assert.Equal(t, api.ErrorCode("team.user_not_active"), conflict.Code)
+	})
+}
+
+func addTeamMember(t *testing.T, client *helpers.ApiClient, teamID, userID string) *api.TeamMembership {
+	t.Helper()
+	resp, err := client.CreateTeamMembership(t.Context(),
+		&api.CreateTeamMembershipRequest{UserID: api.UserID(userID)},
+		api.CreateTeamMembershipParams{TeamID: api.TeamID(teamID)})
+	require.NoError(t, err)
+	membership, ok := resp.(*api.TeamMembership)
+	require.True(t, ok, helpers.MustMarshal(t, resp))
+	return membership
+}
+
+func removeTeamMember(t *testing.T, client *helpers.ApiClient, teamID, userID string) {
+	t.Helper()
+	resp, err := client.DeleteTeamMembership(t.Context(), api.DeleteTeamMembershipParams{TeamID: api.TeamID(teamID), UserID: api.UserID(userID)})
+	require.NoError(t, err)
+	require.IsType(t, &api.DeleteTeamMembershipNoContent{}, resp, helpers.MustMarshal(t, resp))
+}
+
+// platformMember creates a user of the shared platform project and removes
+// them at the end of the test.
+func platformMember(t *testing.T, platformID string) string {
+	t.Helper()
+	userID := harness.CreateUserWithTeam(t, platformID)
+	cleanupPlatformUserAndTeam(t, userID)
+	return userID
+}
+
+// cleanupPlatformTeam deactivates a team of the shared platform project at the
+// end of the test.
+func cleanupPlatformTeam(t *testing.T, platformID, teamID string) {
+	t.Helper()
+	t.Cleanup(func() {
+		_, _ = harness.EnsureServiceDB(t).Statements().DeactivateTeam(context.Background(), platformID, teamID)
+	})
+}

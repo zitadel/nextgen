@@ -434,6 +434,22 @@ type Handler interface {
 	//
 	// POST /teams
 	CreateTeam(ctx context.Context, req *CreateTeamRequest, params CreateTeamParams) (CreateTeamRes, error)
+	// CreateTeamMembership implements createTeamMembership operation.
+	//
+	// Adds an existing user of the team's project to the team as an active member.
+	//
+	// The caller needs the `admin` role on the team's project: a member of a team that owns a project, or
+	// that holds a grant, gets that team's role.
+	//
+	// The request is idempotent. Adding a user who is already an active member answers `201` with the
+	// membership and changes nothing. Adding a user who was removed makes the membership active again and
+	// keeps its `created_at`. Each change sends a `team.membership.updated` event.
+	//
+	// The team must be active: a deactivated team answers `404 team.team_not_found`. A user who is not
+	// active is refused with `409 team.user_not_active`: reactivate the user first.
+	//
+	// POST /teams/{team_id}/memberships
+	CreateTeamMembership(ctx context.Context, req *CreateTeamMembershipRequest, params CreateTeamMembershipParams) (CreateTeamMembershipRes, error)
 	// CreateUser implements createUser operation.
 	//
 	// Creates a user whose attributes satisfy the user schema named in the request.
@@ -487,6 +503,23 @@ type Handler interface {
 	//
 	// DELETE /grants/{grant_id}
 	DeleteGrant(ctx context.Context, params DeleteGrantParams) (DeleteGrantRes, error)
+	// DeleteTeamMembership implements deleteTeamMembership operation.
+	//
+	// Removes a user from a team, and revokes the user's grants that are limited to that team.
+	//
+	// The caller needs the `admin` role on the team's project. The user keeps their sessions and tokens,
+	// but they no longer carry the team's roles.
+	//
+	// The request is idempotent. Removing a user who is not a member, or who was already removed, answers
+	// `204` and changes nothing. A change sends a `team.membership.updated` event, and an `authz.revoked`
+	// event for each revoked grant.
+	//
+	// Removing the last active member of a team that owns a project is refused with `409 proj.last_owner`,
+	// which names those projects: add another member to the team with `createTeamMembership`
+	// (`POST /teams/{team_id}/memberships`), then try again.
+	//
+	// DELETE /teams/{team_id}/memberships/{user_id}
+	DeleteTeamMembership(ctx context.Context, params DeleteTeamMembershipParams) (DeleteTeamMembershipRes, error)
 	// DeleteUser implements deleteUser operation.
 	//
 	// Deletes a user, removes them from every team they belong to, and revokes every grant they hold, on
