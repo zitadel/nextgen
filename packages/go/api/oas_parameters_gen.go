@@ -601,6 +601,11 @@ type ListEventsParams struct {
 	SessionID OptString `json:",omitempty,omitzero"`
 	// Only events of this login flow ID.
 	FlowID OptString `json:",omitempty,omitzero"`
+	// Only events of this chain: the requests that one sign-in, invitation or project claim took, whoever
+	// sent them. Read the ID from the `correlation_id` of an event in the chain. Events recorded by a
+	// server version before this filter existed are not matched; they leave the list as retention removes
+	// them.
+	CorrelationID OptString `json:",omitempty,omitzero"`
 	// Only events of this HTTP request ID.
 	RequestID OptString `json:",omitempty,omitzero"`
 	// Only events with this device fingerprint ID.
@@ -1007,6 +1012,14 @@ type PublishSchemaParams struct {
 	// The team ID: the `id` that `createTeam` (`POST /teams`) or `queryTeams` (`POST /teams/query`)
 	// returns.
 	TeamID OptTeamID `json:",omitempty,omitzero"`
+}
+
+// QueryApplicationsParams is parameters of queryApplications operation.
+type QueryApplicationsParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
+	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// `ZITADEL_PROJECT_ID`.
+	ProjectID ProjectID
 }
 
 // QueryGrantsParams is parameters of queryGrants operation.

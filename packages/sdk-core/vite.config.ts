@@ -1,42 +1,93 @@
-import { resolve } from "node:path";
-// `defineConfig` comes from `vitest/config` (not `vite`) so the `test` field
-// typechecks: Vitest 4 no longer augments Vite's own `UserConfig` with `test`.
-import { defineConfig } from "vitest/config";
+import dts from "unplugin-dts/vite";
+import { defineConfig } from "vite";
 
-import { baseTest, edgeProject, edgeSpecs } from "@zitadel/vitest-config";
+import pkg from "./package.json" with { type: "json" };
+
+// Every `exports` entry with an `import` target is a build entry; a types-only entry
+// (sdk-next's `./jsx`) has none and is copied by the declaration pass instead.
+const targets = Object.values(pkg.exports).flatMap((target) => {
+  return "import" in target ? [target.import] : [];
+});
+const names = targets.map((target) => {
+  return target.replace(/^\.\/dist\/|\.m?js$/g, "");
+});
+const esmOnly = targets.every((target) => {
+  return target.endsWith(".mjs");
+});
+const extension = esmOnly ? ".mjs" : ".js";
+const manifest: {
+  dependencies?: Record<string, string>;
+  peerDependencies?: Record<string, string>;
+} = pkg;
+const dependencies = Object.keys({
+  ...manifest.dependencies,
+  ...manifest.peerDependencies,
+});
 
 export default defineConfig({
-  root: import.meta.dirname,
-  cacheDir: ".vitest",
   build: {
-    emptyOutDir: false,
+    sourcemap: true,
     lib: {
-      entry: {
-        index: resolve(import.meta.dirname, "src/index.ts"),
-        types: resolve(import.meta.dirname, "src/types.ts"),
-        jwt: resolve(import.meta.dirname, "src/jwt.ts"),
-        middleware: resolve(import.meta.dirname, "src/middleware.ts"),
-        session: resolve(import.meta.dirname, "src/session.ts"),
-      },
-      formats: ["es" as const],
+      entry: Object.fromEntries(
+        names.map((name) => {
+          // No extension, so Vite resolves `.ts` and `.tsx` entries alike.
+          return [name, `src/${name}`];
+        }),
+      ),
+      formats: ["es"],
     },
-  },
-  test: {
-    ...baseTest,
-    name: "@zitadel/sdk-core",
-    projects: [
-      {
-        cacheDir: ".vitest/node",
-        test: {
-          name: "node",
-          globals: true,
-          environment: "node",
-          include: ["src/**/*.{test,spec}.{ts,tsx}"],
-          exclude: [edgeSpecs],
+    rolldownOptions: {
+      external: (id) => {
+        return dependencies.some((name) => {
+          return id === name || id.startsWith(`${name}/`);
+        });
+      },
+      onwarn: (warning, warn) => {
+        // Rolldown reports every "use client" directive, even the ones
+        // preserveModules keeps at the top of their own file.
+        if (warning.code !== "PLUGIN_TIMINGS" && warning.code !== "MODULE_LEVEL_DIRECTIVE") {
+          throw new Error(warning.message);
+        }
+        warn(warning);
+      },
+      output: {
+        // One output file per source file, under the same path as in src, so each
+        // "use client" module keeps its directive, as React server components need.
+        preserveModules: true,
+        preserveModulesRoot: "src",
+        entryFileNames: `[name]${extension}`,
+        chunkFileNames: `[name]-[hash]${extension}`,
+        minify: {
+          compress: {
+            keepNames: {
+              function: true,
+              class: true,
+            },
+          },
+          mangle: {
+            keepNames: true,
+          },
+          codegen: {
+            removeWhitespace: true,
+          },
         },
       },
-      // Runs the edge specs in the edge-runtime VM; see edgeProject in vitest.shared.mjs.
-      edgeProject({}),
-    ],
+    },
   },
+  plugins: [
+    dts({
+      tsconfigPath: "./tsconfig.lib.json",
+      // Copies hand-written declarations such as sdk-next's src/jsx.d.ts.
+      copyDtsFiles: true,
+      afterDiagnostic: (diagnostics) => {
+        if (diagnostics.length > 0) {
+          throw new Error("the declarations have type errors");
+        }
+      },
+      outDirs: {
+        dir: "dist",
+        moduleFormat: extension === ".mjs" ? "esm" : undefined,
+      },
+    }),
+  ],
 });

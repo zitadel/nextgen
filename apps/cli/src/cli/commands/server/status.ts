@@ -6,7 +6,7 @@ import { isCancellation } from "@/lib/errors";
 import { LocalRuntime, ZitadelRuntime } from "@/lib/server";
 import { CommandGroups } from "@/cli/commands/groups";
 import type { CommandResult, Connection, MetaOptions } from "@/cli/core";
-import type { GlobalOptions } from "@/cli/core/types";
+import type { GlobalOptions } from "@/cli/core";
 import { resolveCwd } from "@/lib/paths";
 import {
   Guidance,
@@ -44,8 +44,9 @@ type ProjectStatus =
       issuer?: string;
       /**
        * Whether the project is attached to a team, from the local
-       * `.zitadel/secret`. Omitted entirely off the cloud, where there is
-       * nothing to attach and the field would only invite agents to act on it.
+       * `.zitadel/secret`, confirmed with the server when the record names
+       * none. Omitted entirely off the cloud, where there is nothing to attach
+       * and the field would only invite agents to act on it.
        */
       claim?: ClaimState;
     };
@@ -75,6 +76,8 @@ type ProjectStatus =
  * project. It is gated on the server in `zitadel.json`, not on the run's
  * source: `status --server local` rewrites the source for the health probe but
  * does not move the project, so the source would answer the wrong question.
+ * A record that says unclaimed is checked with that server
+ * ({@link Claim.confirmed}), so a claim made from another machine shows.
  *
  * @param cwd - The directory whose project is read.
  * @param issuer - The issuer to report for a configured project.
@@ -82,6 +85,7 @@ type ProjectStatus =
  * @param named - Set when the run named an environment other than the default
  * development one, or a file: its project is whatever it resolves, never
  * setup's.
+ * @param signal - Cancels the claim check with the server.
  * @returns The project's lifecycle and what the status shows for it.
  */
 async function projectStatus(
@@ -89,6 +93,7 @@ async function projectStatus(
   issuer: string | undefined,
   resolvedProjectId: string | undefined,
   named: { name: string; envFile?: string } | undefined,
+  signal: AbortSignal,
 ): Promise<ProjectStatus> {
   if (!(await Project.at(cwd).hasConfig())) {
     return {
@@ -122,19 +127,18 @@ async function projectStatus(
 
   const projectId =
     resolvedProjectId ?? String(config.data.project ?? secret?.data.project_id ?? "");
-  const claim =
-    secret !== undefined && projectId === secret.data.project_id
-      ? Claim.state({
-          secret: secret.data,
-          cloud: ZitadelRuntime.fromUrl(config.server ?? ZitadelRuntime.DEFAULT).isCloud(),
-        })
-      : ({ kind: "not-applicable" } as const);
-  return {
-    lifecycle: "configured",
-    project_id: projectId,
-    issuer,
-    ...(claim.kind === "not-applicable" ? {} : { claim }),
-  };
+  if (secret === undefined || projectId !== secret.data.project_id) {
+    return { lifecycle: "configured", project_id: projectId, issuer };
+  }
+  const claim = await Claim.confirmed({
+    secret: secret.data,
+    server: config.server ?? ZitadelRuntime.DEFAULT,
+    signal,
+  });
+  if (claim.kind === "not-applicable") {
+    return { lifecycle: "configured", project_id: projectId, issuer };
+  }
+  return { lifecycle: "configured", project_id: projectId, issuer, claim };
 }
 
 type UserPresence = "none" | "some" | "unknown";
@@ -188,6 +192,39 @@ async function detectUserPresence(connect: () => Promise<Connection>): Promise<U
 }
 
 /**
+ * The next action that nudges toward claiming, for a project's claim state.
+ *
+ * @param claim - The project's claim state, if it has one.
+ * @param suggest - Builds the suggested commands the nudges quote.
+ * @returns The nudge, or nothing when the claim needs no action.
+ */
+function claimNudges(claim: ClaimState | undefined, suggest: Suggest): string[] {
+  if (claim?.kind === "attached" && claim.recorded === false) {
+    return [
+      `Team ${claim.team_id} owns this project, but .zitadel/secret does not record it. Run ${suggest({ id: "claim" })} to record it.`,
+    ];
+  }
+  if (claim?.kind !== "detached") {
+    return [];
+  }
+  if (claim.claimable) {
+    if (claim.deadline === undefined) {
+      return [Claim.nudge(suggest({ id: "claim" }), undefined)];
+    }
+    return [Claim.nudge(suggest({ id: "claim" }), new Date(claim.deadline))];
+  }
+  return [
+    Claim.windowClosedNudge(
+      suggest({ id: "claim" }),
+      suggest({
+        id: "setup",
+        flags: { cwd: Claim.FRESH_DIRECTORY },
+      }),
+    ),
+  ];
+}
+
+/**
  * The prose next steps for the project's journey stage.
  *
  * The claim nudge is additive to the journey staging rather than a stage of its
@@ -223,25 +260,7 @@ function nextActionsFor(
   if (project.lifecycle !== "configured") {
     return [];
   }
-  const claim =
-    project.claim?.kind === "detached"
-      ? project.claim.claimable
-        ? [
-            Claim.nudge(
-              suggest({ id: "claim" }),
-              project.claim.deadline === undefined ? undefined : new Date(project.claim.deadline),
-            ),
-          ]
-        : [
-            Claim.windowClosedNudge(
-              suggest({ id: "claim" }),
-              suggest({
-                id: "setup",
-                flags: { cwd: Claim.FRESH_DIRECTORY },
-              }),
-            ),
-          ]
-      : [];
+  const claim = claimNudges(project.claim, suggest);
   if (users === "none") {
     return [Guidance.verifyLogin(project.issuer), ...claim];
   }
@@ -317,7 +336,10 @@ function nextCommandsFor(
     );
   } else {
     commands.push(suggest({ id: "doctor" }));
-    if (project.claim?.kind === "detached") {
+    if (
+      project.claim?.kind === "detached" ||
+      (project.claim?.kind === "attached" && project.claim.recorded === false)
+    ) {
       commands.push(suggest({ id: "claim" }));
     }
     if (users === "none") {
@@ -397,6 +419,7 @@ export default class Status extends Telemetered(ProjectCommand) {
             envFile: this.environment.envFile,
           }
         : undefined,
+      this.signal,
     );
     this.ui.ranAgainst(
       project.lifecycle === "configured" ? project.project_id : undefined,
