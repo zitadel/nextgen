@@ -5,6 +5,13 @@ import { isObject, parseJsonObject, setTopLevelJsonKey } from "@/lib/json";
 import { ManagedFile } from "@/lib/orca/managed-file";
 import type { PatchContext } from "@/lib/orca/patchers/types";
 import type { WiringVerdict } from "@/lib/orca/patchers/rule/file-writer/types";
+import {
+  AUTHORIZATION_SERVER_METADATA_PATH,
+  METADATA_PROXY_PATH,
+  PROXY_OAUTH_MARKER,
+  refusalStatements,
+  refusedResponseStatements,
+} from "@/lib/orca/patchers/rule/oauth-route";
 import { PROXY_PATH } from "@/lib/orca/patchers/rule/proxy";
 import {
   assertNoUnreviewedProjectSecretProxy,
@@ -314,6 +321,7 @@ export function appTemplateHtml(ctx: PatchContext): string {
  */
 export function proxyConfTemplate(): string {
   return `${ManagedFile.MARKER}
+/* ${PROXY_OAUTH_MARKER} */
 const { readFileSync, existsSync } = require("node:fs");
 
 function loadEnvLocal() {
@@ -345,8 +353,28 @@ ${EXCHANGE_ONLY_BEARER}
 
 ${SESSION_COOKIE_FUNCTIONS}
 
+/** The forwarded headers the server reads, set on every request the proxy sends. */
+function forwardOAuthHeaders(proxyReq) {
+  proxyReq.setHeader("x-forwarded-prefix", "${PROXY_PATH}");
+  proxyReq.setHeader("x-zitadel-login-path", "/login");
+}
+
+/** Answers an OAuth path that is not this app's own issuer with the server's own 404. */
+function refuseOAuth(req, res) {
+  const projectId = process.env.ZITADEL_PROJECT_ID ?? env.ZITADEL_PROJECT_ID;
+  ${refusalStatements("  ")}
+  if (!refused) {
+    return undefined;
+  }
+  ${refusedResponseStatements("  ")}
+}
+
 function stripPrefix(path) {
   return path.replace(/^\\${PROXY_PATH}/, "").replace(/^(?!\\/)/, "/");
+}
+
+function stripMetadataPrefix(path) {
+  return path.replace("${METADATA_PROXY_PATH}", "${AUTHORIZATION_SERVER_METADATA_PATH}");
 }
 
 module.exports = {
@@ -356,7 +384,17 @@ module.exports = {
     xfwd: true,
     pathRewrite: stripPrefix,
     rewrite: stripPrefix,
+    bypass: refuseOAuth,
 ${SESSION_COOKIE_HOOKS}  },
+  "${METADATA_PROXY_PATH}": {
+    target: server,
+    changeOrigin: true,
+    xfwd: true,
+    pathRewrite: stripMetadataPrefix,
+    rewrite: stripMetadataPrefix,
+    bypass: refuseOAuth,
+    configure: (proxy) => proxy.on("proxyReq", forwardOAuthHeaders),
+  },
 };
 `;
 }
@@ -429,11 +467,13 @@ const SESSION_COOKIE_HOOKS_V1 = `    onProxyReq: (proxyReq) => {
 const SESSION_COOKIE_HOOKS = `    onProxyReq: (proxyReq, req) => {
       setBearer(proxyReq);
       forwardSessionCookie(proxyReq, req);
+      forwardOAuthHeaders(proxyReq);
     },
     onProxyRes: renameSessionCookie,
     configure: (proxy) => {
       proxy.on("proxyReq", setBearer);
       proxy.on("proxyReq", forwardSessionCookie);
+      proxy.on("proxyReq", forwardOAuthHeaders);
       proxy.on("proxyRes", renameSessionCookie);
     },
 `;
@@ -473,6 +513,11 @@ export function proxyConfEdit(): (source: string | undefined) => string {
       return proxyConfTemplate();
     }
     return withLfLineEnds(source, (text) => {
+      // A managed file from before the OAuth routing is replaced whole: the CLI wrote it, and the
+      // template carries every hook it had, the session-cookie ones included.
+      if (text.includes(ManagedFile.MARKER) && !text.includes(PROXY_OAUTH_MARKER)) {
+        return proxyConfTemplate();
+      }
       if (text.includes(ManagedFile.MARKER) && text.includes(LEGACY_UNCONDITIONAL_BEARER)) {
         return forwardAppOrigin(text.replace(LEGACY_UNCONDITIONAL_BEARER, EXCHANGE_ONLY_BEARER));
       }

@@ -1,5 +1,5 @@
 import type { FileOp } from "@/lib/orca/patchers/rule/file-writer/types";
-import type { DevelopmentServerUrl, PatchContext, PatchView } from "@/lib/orca/patchers/types";
+import type { PatchContext, PatchView } from "@/lib/orca/patchers/types";
 import { AbstractRulePatcher } from "@/lib/orca/patchers/rule/base";
 import { PUBLIC_PROJECT_ID_VARIABLE } from "@/lib/orca/patchers/rule/public-project-id";
 import {
@@ -9,10 +9,8 @@ import {
 } from "@/lib/orca/patchers/rule/root-component";
 import {
   type ViteSupport,
-  buildViteApiPrefixOp,
+  buildViteProxyFileOp,
   buildViteProxyOp,
-  buildViteServerAddressOp,
-  buildViteSessionCookieOp,
 } from "@/lib/orca/patchers/rule/vite-support";
 import { appTemplate } from "./templates";
 
@@ -45,20 +43,12 @@ export class ReactPatcher extends AbstractRulePatcher implements ViteSupport {
     return framework === "react";
   }
 
-  viteProxyOp(devPort: number, server: string, previousPort?: number): FileOp {
-    return buildViteProxyOp(devPort, server, previousPort);
+  viteProxyOp(devPort: number, previousPort?: number): FileOp {
+    return buildViteProxyOp(devPort, previousPort);
   }
 
-  viteSessionCookieOp(): FileOp {
-    return buildViteSessionCookieOp();
-  }
-
-  viteApiPrefixOp(): FileOp {
-    return buildViteApiPrefixOp();
-  }
-
-  viteServerAddressOp(override?: DevelopmentServerUrl): FileOp {
-    return buildViteServerAddressOp(override);
+  viteProxyFileOp(server: string): FileOp {
+    return buildViteProxyFileOp(server);
   }
 
   protected override async preflight(_ctx: PatchContext, cwd: string): Promise<void> {
@@ -66,16 +56,17 @@ export class ReactPatcher extends AbstractRulePatcher implements ViteSupport {
   }
 
   protected devPortOps(ctx: PatchContext, previousPort: number | undefined): FileOp[] {
-    return [this.viteProxyOp(ctx.framework.devPort, ctx.server, previousPort)];
+    return [
+      this.viteProxyOp(ctx.framework.devPort, previousPort),
+      this.viteProxyFileOp(ctx.server),
+    ];
   }
 
   protected routeOps(ctx: PatchContext): FileOp[] {
     return [
       { kind: "write", path: ROOT.path, contents: appTemplate(ctx) },
-      this.viteProxyOp(ctx.framework.devPort, ctx.server),
-      this.viteSessionCookieOp(),
-      this.viteApiPrefixOp(),
-      this.viteServerAddressOp(this.developmentServerUrl(ctx)),
+      this.viteProxyOp(ctx.framework.devPort),
+      this.viteProxyFileOp(ctx.server),
       // Vite only exposes VITE_-prefixed vars to client code (import.meta.env).
       {
         kind: "merge-env",

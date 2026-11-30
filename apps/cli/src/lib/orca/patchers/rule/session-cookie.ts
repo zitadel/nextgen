@@ -251,21 +251,6 @@ const RENAME_BODY_V1 = [
   "}",
 ];
 
-/** The statements {@link viteSessionCookieStatements} produced before ADR 083. */
-export function viteSessionCookieStatementsV1(): string[] {
-  return [
-    ...EXPLANATION_V1,
-    VITE_PROJECT_ID,
-    ...APP_COOKIE_V1,
-    'proxy.on("proxyReq", (proxyReq) => {',
-    ...nested(FORWARD_BODY_V1),
-    "});",
-    'proxy.on("proxyRes", (proxyRes) => {',
-    ...nested(RENAME_BODY_V1),
-    "});",
-  ];
-}
-
 /** The statements {@link proxyConfSessionCookieStatements} produced before ADR 083. */
 export function proxyConfSessionCookieStatementsV1(): string[] {
   return [

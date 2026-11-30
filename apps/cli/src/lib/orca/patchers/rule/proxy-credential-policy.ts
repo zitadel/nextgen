@@ -1,6 +1,7 @@
 import { API_PREFIX } from "@/lib/backend/transport";
 
 import { ZitadelError } from "@/lib/errors";
+import { PROXY_OAUTH_MARKER } from "./oauth-route";
 import { PROXY_PATH } from "./proxy";
 
 /**
@@ -13,15 +14,16 @@ export const PROXY_CREDENTIAL_POLICY_MARKER = "zitadel:proxy:v3";
 export const PROXY_CREDENTIAL_POLICY_V2_MARKER = "zitadel:proxy:v2";
 
 /**
- * The marker of a Vite `/__nextgen` entry whose target reads `ZITADEL_URL`,
- * falling back to the address setup wrote: v3's credential policy, plus the
- * address from the environment. Angular's proxy stays on v3.
+ * The marker of a `/__nextgen` entry written into the Vite config before the proxy moved to its own
+ * file: v3's credential policy, plus the address from the environment. Only the CLI reads it, to
+ * remove that entry.
  */
-export const PROXY_ADDRESS_MARKER = "zitadel:proxy:v4";
+const PROXY_ADDRESS_MARKER = "zitadel:proxy:v4";
 
 /** Whether `source` carries the credential-policy marker of any version. */
 export function hasProxyCredentialPolicyMarker(source: string): boolean {
   return (
+    source.includes(PROXY_OAUTH_MARKER) ||
     source.includes(PROXY_ADDRESS_MARKER) ||
     source.includes(PROXY_CREDENTIAL_POLICY_MARKER) ||
     source.includes(PROXY_CREDENTIAL_POLICY_V2_MARKER)
