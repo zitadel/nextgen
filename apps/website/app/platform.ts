@@ -153,12 +153,12 @@ export const FEATURES: readonly Feature[] = [
     slug: "oauth-server",
     group: "Access",
     name: "OAuth server",
-    title: "Be the sign-in your APIs trust.",
-    line: "Zitadel issues and checks the tokens for your APIs and the apps your partners build.",
-    metaTitle: "OAuth authorization server for your APIs — Zitadel",
+    title: "An OAuth server at your app's own address.",
+    line: "Turn it on with one switch, and declare your other apps as its clients, each in a file in your repo.",
+    metaTitle: "OAuth authorization server at your app's own domain — Zitadel",
     description:
-      "Zitadel issues the tokens for your APIs and your partners' apps, as an OAuth authorization server at your app's own origin.",
-    related: ["agent-identity", "permissions"],
+      "Turn on an OAuth authorization server at your app's own address with one switch, and declare your other apps as its clients, each in a file in your repo.",
+    related: ["embedded-login", "agent-identity"],
   },
   {
     slug: "agent-identity",

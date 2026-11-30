@@ -135,17 +135,18 @@ const CREATE_TEAM = `{ "name": "Acme" }
   "updated_at": "…"
 }`;
 
-// A project's authorization server metadata (RFC 8414), as the server builds
-// it (apps/api/internal/oauth/metadata.go, factory.go): the issuer at the
-// app's origin, the endpoints a client calls on the server's own public base
-// (cut to …), with the origin and project ID of the server's tests
-// (oauth_metadata_test.go, cmd/server/mux_test.go).
+// A project's authorization server metadata (RFC 8414), as the docs give it
+// once the switch is live (apps/docs/content/docs/guides/enable-oauth.mdx,
+// Check it works; built by apps/api/internal/oauth/metadata.go): the issuer
+// at the app's origin under the SDK proxy's path, the endpoints a client
+// calls on Zitadel's own URL, with the docs' placeholders.
 const OAUTH_METADATA = `{
-  "issuer": "https://app.example.com/oauth/proj_123",
+  "issuer":
+    "https://app.example.com/__nextgen/oauth/<project-id>",
   "authorization_endpoint":
-    "https://app.example.com/oauth/proj_123/authorize",
-  "token_endpoint": "…/oauth/proj_123/token",
-  "jwks_uri": "…/oauth/proj_123/jwks",
+    "https://app.example.com/__nextgen/oauth/<project-id>/authorize",
+  "token_endpoint": "<zitadel-url>/oauth/<project-id>/token",
+  "jwks_uri": "<zitadel-url>/oauth/<project-id>/jwks",
   "response_types_supported": ["code"],
   "response_modes_supported": ["query"],
   "grant_types_supported": ["authorization_code"],
@@ -179,7 +180,7 @@ export const HOODS: Record<FeatureSlug, Hood> = {
     artifact: <CodeFile title="POST /api/v1/teams" code={CREATE_TEAM} />,
   },
   "oauth-server": {
-    line: "Each project is an OAuth authorization server at your app's own origin. This is the metadata it serves for clients to find it, as the server builds it: the authorization code grant with PKCE, for confidential clients.",
+    line: "Each project's authorization server has your app's own address as its issuer. This is the metadata it serves once the switch is live, as the docs give it: the authorization code flow with PKCE, for apps that keep a secret on their server.",
     artifact: <CodeFile title="/.well-known/oauth-authorization-server" code={OAUTH_METADATA} />,
   },
   scim: {
