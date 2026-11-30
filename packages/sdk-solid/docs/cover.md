@@ -13,6 +13,10 @@ button without building any of the screens yourself.
   where a visitor ends their session.
 - {@link ZitadelSession} renders the "signed in as" card (`<zitadel-session>`)
   with a sign-out action. Use it after sign-in to show who is signed in.
+- {@link createSession} tells your own components whether a user is signed in
+  and who, for header navigation, account menus and route guards.
+- {@link sessionStore} and {@link getSession} read the same session outside
+  components, for a route guard or loader.
 - {@link configureZitadel} creates the {@link ZitadelProject} handle (project
   id and proxy path) that you pass to the components as `project`.
 - {@link getZitadelConfig} and {@link getApi} read back the configuration and
@@ -69,3 +73,4 @@ configuration arrives shows an error instead of the flow.
   has installation, the full prop and event tables and the proxy notes.
 - Start with {@link ZitadelLogin}, then {@link ZitadelSession} and
   {@link ZitadelLogout}, and {@link configureZitadel} for the project handle.
+  Use {@link createSession} for your own UI.

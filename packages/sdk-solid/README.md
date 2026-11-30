@@ -78,18 +78,31 @@ When your callback for `zitadel-flow-complete`, `zitadel-flow-redirect` or `zita
 
 ## Reading the session in your own UI
 
-Only `@zitadel/sdk-react` exports session helpers (`useSession`, `getSession` and `sessionStore`); this SDK does not re-export them. Import the same helpers from `@zitadel/sdk-core/session`, which this package depends on, and bind the shared store with a signal and `onMount`. On a server the store reads nothing and stays `loading`, so read the session there through the server SDK of your meta-framework. `snapshot` holds `status` (`loading`, `authenticated`, `unauthenticated` or `error`) and `session` (`userId`, `identifier`, `identifierProperty` and `display`, never a token); `store.refresh()` reads again, for example from a flow-complete or sign-out handler. For a single read, `getSession({ projectId, proxyPath })` resolves to `{ isAuthenticated, session }`.
+`createSession()` tells your own components (header navigation, account menus, route guards) whether a user is signed in, and who. When the first component using it mounts, it asks the server with the same `GET /sessions/me` read the `ZitadelSession` card performs; every mounted component using the same project shares that read, and once the last one is disposed, the next mount reads again.
 
-```ts
-import { createSignal, onCleanup, onMount } from "solid-js";
-import { sessionStore } from "@zitadel/sdk-core/session";
+```tsx
+import { createSession } from '@zitadel/sdk-solid';
+import { Show } from 'solid-js';
 
-const store = sessionStore({ project });
-const [snapshot, setSnapshot] = createSignal(store.getServerSnapshot());
-onMount(() => {
-  onCleanup(store.subscribe(() => setSnapshot(store.getSnapshot())));
-});
+export function AccountMenu() {
+  const session = createSession({ project });
+  return (
+    <Show when={session.status !== 'loading'}>
+      <Show when={session.status !== 'error'} fallback={<span role="alert">Session unavailable</span>}>
+        <Show when={session.status === 'authenticated'} fallback={<a href="/login">Sign in</a>}>
+          <a href="/profile">{session.session?.display ?? session.session?.identifier ?? 'Account'}</a>
+        </Show>
+      </Show>
+    </Show>
+  );
+}
 ```
+
+`status` is `loading`, then the server's answer, `authenticated` or `unauthenticated`. `error` means there is no answer yet: `error.code` is `session.no_project` when no project id is known (a misconfiguration, not a signed-out visitor) or `session.read_failed` when the read failed, often a misrouted proxy. `session` holds `userId`, `identifier`, `identifierProperty` and `display`, never a token. The result is reactive when you read it by property access (`session.status`), so do not destructure it. The hook takes the widgets' `project`, `projectId` and `proxyPath`, and falls back to `configureZitadel(...)`. On a server, and while hydrating, it returns `loading` and reads nothing.
+
+Sign-in and sign-out navigate, so the next page reads the session again. To update in place, call the hook's `refresh()` from `onFlowComplete` or `onSignout`: it resolves with the new snapshot and never rejects. While it runs, `isRefreshing` is `true` and the last answer stays; a refresh that fails keeps it too and sets `error` beside it.
+
+Outside components, `sessionStore({ project })` returns the same shared read: `settled()` resolves with the first answer, for a route guard or loader, and `refresh()` reads again. `getSession({ projectId, proxyPath })` makes a single read that resolves to `{ isAuthenticated, session }`.
 
 ## Standard HTML attributes
 

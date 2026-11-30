@@ -66,6 +66,12 @@ import { ZitadelLogout, ZitadelSession } from '@zitadel/sdk-solid';
 The widget's events reach you as the callbacks listed under Widget props and
 events.
 
+For your own UI (navigation, account menus, route guards), read who is signed
+in with the `createSession()` primitive, passing the same `project`, and read
+its fields by property access (`session.status`) so they stay reactive. It asks
+the server: treat its `error` state as unknown, never as signed out, and keep
+no auth state of your own. The README has its states.
+
 **Same-origin proxy.** The widgets call `${proxyPath}/…` same-origin
 (default `/__nextgen`). For local development the CLI dev proxy covers this;
 you can also skip the proxy and point `proxyPath` straight at the backend
@@ -126,8 +132,9 @@ and the package version move independently.
 
 Exported surface (discover-first, confirm against the types above):
 `configureZitadel`, `getApi`, `getZitadelConfig`, the `ZitadelLogin` /
-`ZitadelLogout` / `ZitadelSession` components, `businessLocales`, and the
-`ZitadelConfig` / `ZitadelProject` types.
+`ZitadelLogout` / `ZitadelSession` components, `createSession`, `getSession`,
+`sessionStore`, `businessLocales`, and the `ZitadelConfig` / `ZitadelProject`
+and session types.
 
 ## Gotchas
 

@@ -8,7 +8,7 @@ import { File, Files } from "fumadocs-ui/components/files";
 import { Step, Steps } from "fumadocs-ui/components/steps";
 import { Tab, Tabs } from "fumadocs-ui/components/tabs";
 
-The Solid SDK (`@zitadel/sdk-solid`) is the single-page-app wrapper for the shared Zitadel login and logout components. It exports `ZitadelLogin`, `ZitadelLogout` and `ZitadelSession` as Solid components.
+The Solid SDK (`@zitadel/sdk-solid`) is the single-page-app wrapper for the shared Zitadel login and logout components. It exports `ZitadelLogin`, `ZitadelLogout` and `ZitadelSession` as Solid components, and `createSession` to read the session in your own UI.
 
 <Callout title="SPA proxy requirement" type="warn">
   A Solid single-page app has no server of its own. In development, the CLI configures a Vite proxy for `/__nextgen/*`. Production needs a same-origin proxy for `/__nextgen/*` that adds the project secret to the session exchange, and to no other call, and only to a request from your own site. The session exchange is the call that turns a completed sign-in into a session. See [SPAs in production](/docs/sdks/proxy#spas-in-production).
@@ -129,6 +129,10 @@ Each component event reaches the callback in the last column. The callback recei
 ```tsx
 <ZitadelLogin project={project} class="login" data-testid="login" aria-label="Sign in" />
 ```
+
+## Session helpers
+
+This SDK exports `createSession`, `getSession` and `sessionStore`. `createSession` reads whether a user is signed in, and who, in your own components. Read its fields by property access, such as `session.status`, so they stay reactive. The [package README](https://github.com/zitadel/nextgen/blob/main/packages/sdk-solid/README.md) describes them.
 
 ## How requests reach Zitadel
 
