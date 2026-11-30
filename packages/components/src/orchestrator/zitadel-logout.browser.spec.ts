@@ -14,9 +14,8 @@ import type { ZitadelLogout } from "./zitadel-logout.js";
  * `@zitadel/api` (`DELETE /sessions/me`). We swap `globalThis.fetch` for a
  * lightweight stub (rather than running `msw/browser`) because vitest's
  * browser provider does not register a service worker out of the box. The
- * one-shot `GET /sessions/me` identity fetch runs against the unreachable
- * `API_BASE` and fails silently, which is fine — these tests don't assert
- * identity.
+ * stub answers the one-shot `GET /sessions/me` with a signed-in session, since
+ * the element renders only for a signed-in visitor.
  */
 const API_BASE = "https://logout.test.invalid";
 
@@ -54,6 +53,13 @@ describe("<zitadel-logout> open/close (chromium)", () => {
     host = document.createElement("div");
     document.body.appendChild(host);
     originalFetch = globalThis.fetch;
+    globalThis.fetch = (async () =>
+      Response.json({
+        session_id: "sess_test",
+        project_id: "test",
+        user_id: "user_test",
+        user: { user_id: "user_test", identifier: "alice@acme.com" },
+      })) as unknown as typeof fetch;
   });
 
   afterEach(() => {
