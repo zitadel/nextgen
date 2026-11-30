@@ -100,7 +100,7 @@ rules never apply to a password change.
   ```
 
   Without the file, `keep` is 0 and the list is empty. `zitadel settings
-  pinning` writes it.
+  pinning` writes it. The file's path and the command are to be confirmed.
 - A new list is taken only from the previous deployment and its own list,
   newest first, up to `keep`. It never reaches further back.
 - So `keep: 0` is a permanent cut: no deployment before it can be pinned
