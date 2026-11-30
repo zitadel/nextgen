@@ -1,4 +1,4 @@
-import type { ServerLoginProps } from "./server-markup.node";
+import type { ServerLoginProps } from "./__tests__/server-markup.node";
 
 declare module "vitest/browser" {
   interface BrowserCommands {

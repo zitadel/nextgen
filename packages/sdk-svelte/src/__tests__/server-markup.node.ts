@@ -2,7 +2,7 @@ import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { recordServerBuild } from "@zitadel/vitest-config/server-build";
 import { createServer, type ViteDevServer } from "vite";
 
-import type ZitadelLogin from "./lib/ZitadelLogin.svelte";
+import type ZitadelLogin from "../lib/ZitadelLogin.svelte";
 
 /**
  * The props a hydration spec renders the server markup with.

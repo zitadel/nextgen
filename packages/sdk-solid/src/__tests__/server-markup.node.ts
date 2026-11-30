@@ -43,6 +43,6 @@ export async function renderServerLogin(props: ServerLoginProps): Promise<string
   }
   const solidJs = (await vite.ssrLoadModule("solid-js")) as typeof import("solid-js");
   const web = (await vite.ssrLoadModule("solid-js/web")) as typeof import("solid-js/web");
-  const sdk = (await vite.ssrLoadModule("/src/index.tsx")) as typeof import("./index");
+  const sdk = (await vite.ssrLoadModule("/src/index.tsx")) as typeof import("../index");
   return web.renderToString(() => solidJs.createComponent(sdk.ZitadelLogin, props));
 }

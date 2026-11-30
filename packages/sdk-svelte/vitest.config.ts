@@ -4,7 +4,7 @@ import { configDefaults, defineConfig } from "vitest/config";
 
 import { baseTest, edgeProject, edgeSpecs } from "@zitadel/vitest-config";
 
-import { renderServerLogin } from "./src/server-markup.node";
+import { renderServerLogin } from "./src/__tests__/server-markup.node";
 
 /**
  * Two projects in one config:
