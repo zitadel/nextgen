@@ -122,6 +122,11 @@ const NOT_CALLED: Readonly<Record<string, string>> = {
   // listing (`idp revisions <id>`) and inventing verbs for one resource is
   // what ADR 064 §4 rules out, so these wait for that shape to be decided.
   listIdpRevisions: "sub-resource listing; the CLI has no grammar for it yet (ADR 063)",
+  // Declared applications are written under `.zitadel/applications/` by
+  // `application create` and shipped by `deploy` (ADR 082 §3); the CLI does
+  // not call `publishApplication`.
+  publishApplication:
+    "declared applications: `application create` writes `.zitadel/applications/` (ADR 082 §3)",
   getApplicationRevision:
     "reads one revision by revision id; same grammar question as `listIdpRevisions`",
   // Policies are written from .zitadel/policies/ by `deploy` (ADR 066).
@@ -210,9 +215,6 @@ const STANDALONE: Readonly<Record<string, readonly string[]>> = {
   // An invitation is made, read and cancelled but never updated, and `create`
   // asks questions the registry's create does not (ADR 086 §8).
   invitations: ["invitation/create", "invitation/list", "invitation/get", "invitation/cancel"],
-  // List/get come from the registry; create is hand-written and reaches
-  // `publishApplication` through ApplicationService (#3294).
-  applications: ["application/create"],
 };
 
 /**
@@ -289,7 +291,6 @@ const standaloneCommandOperations = async (): Promise<ReadonlyMap<string, Readon
     variables: ["services/variable.ts", "services/deployment.ts", "services/origin.ts"],
     previews: ["services/preview.ts", "services/origin.ts"],
     invitations: ["services/invitation.ts"],
-    applications: ["services/application.ts"],
   };
   return new Map(
     await Promise.all(

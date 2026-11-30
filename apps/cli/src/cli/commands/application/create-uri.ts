@@ -11,25 +11,25 @@ import { PRESET_PROFILES, type Preset } from "./create-preset";
 const CUSTOM = "__custom__" as const;
 
 /** How a redirect URI that fails the preset's rules is refused. */
-export const REDIRECT_URI_INVALID_REFUSAL = {
+const REDIRECT_URI_INVALID_REFUSAL = {
   message: "{problem}",
   hint: "Fix --redirect-uri and run again.",
 } as const satisfies Refusal;
 
 /** How a duplicate redirect URI is refused. */
-export const REDIRECT_URI_DUPLICATE_REFUSAL = {
+const REDIRECT_URI_DUPLICATE_REFUSAL = {
   message: "That redirect URI is already listed",
   hint: "Pass each --redirect-uri only once.",
 } as const satisfies Refusal;
 
 /** How a missing redirect URI list is refused. */
-export const REDIRECT_URI_MISSING_REFUSAL = {
+const REDIRECT_URI_MISSING_REFUSAL = {
   message: "Missing required flag --redirect-uri (repeat for more)",
   hint: "Pass at least one --redirect-uri.",
 } as const satisfies Refusal;
 
 /** How an origin that fails validation is refused. */
-export const ORIGIN_INVALID_REFUSAL = {
+const ORIGIN_INVALID_REFUSAL = {
   message: "{problem}",
   hint: "Fix --origin and run again.",
 } as const satisfies Refusal;
@@ -60,7 +60,7 @@ function isPrivateUseScheme(scheme: string): boolean {
  * @param preset - The client kind.
  * @returns Why it is refused, or undefined when it is fine.
  */
-export function redirectUriProblem(value: string, preset: Preset): string | undefined {
+function redirectUriProblem(value: string, preset: Preset): string | undefined {
   const trimmed = value.trim();
   if (trimmed === "") {
     return "Enter a sign-in callback URL";
@@ -112,7 +112,7 @@ export function redirectUriProblem(value: string, preset: Preset): string | unde
  * @param value - A URI that already passed {@link redirectUriProblem}.
  * @returns The normalized URI.
  */
-export function normalizeRedirectUri(value: string): string {
+function normalizeRedirectUri(value: string): string {
   const trimmed = value.trim();
   const colon = trimmed.indexOf(":");
   const scheme = trimmed.slice(0, Math.max(colon, 0)).toLowerCase();
@@ -130,7 +130,7 @@ export function normalizeRedirectUri(value: string): string {
  * @param value - The origin as typed.
  * @returns Why it is refused, or undefined when it is fine.
  */
-export function originProblem(value: string): string | undefined {
+function originProblem(value: string): string | undefined {
   const trimmed = value.trim();
   if (trimmed === "") {
     return "Enter an allowed origin";
@@ -178,7 +178,7 @@ export const ORIGIN = {
 } as const satisfies Refused<string>;
 
 /** Options for {@link askSuggestedValue}. */
-export type SuggestedValueAsk = Readonly<{
+type SuggestedValueAsk = Readonly<{
   name: string;
   message: string;
   flag: string;
@@ -199,7 +199,7 @@ export type SuggestedValueAsk = Readonly<{
  * @param opts - Suggestions, validation, and messages.
  * @returns The chosen, normalized value.
  */
-export async function askSuggestedValue(ask: Questions, opts: SuggestedValueAsk): Promise<string> {
+async function askSuggestedValue(ask: Questions, opts: SuggestedValueAsk): Promise<string> {
   const suggestions = opts.suggestions;
   const placeholder = suggestions[0] ?? "";
   const picked = await ask.select({

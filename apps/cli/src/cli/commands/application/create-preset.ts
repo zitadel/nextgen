@@ -12,12 +12,9 @@ export const PRESET_IDS = ["web", "spa", "native"] as const;
 export type Preset = (typeof PRESET_IDS)[number];
 
 /** Kind-menu choice that opens the Help me choose wizard; never a `--preset`. */
-export const HELP = "help" as const;
+const HELP = "help" as const;
 
-export type KindChoice = Preset | typeof HELP;
-
-/** Presets that are listed but not yet creatable. */
-export const COMING_SOON_PRESETS = ["spa", "native"] as const satisfies readonly Preset[];
+type KindChoice = Preset | typeof HELP;
 
 /** What {@link ApplicationCreate} settles before a dry run or a write. */
 export type Intended = Readonly<{
@@ -96,7 +93,7 @@ export function secretVariableFromSlug(slug: string): string {
  * @param cwd - The project directory.
  * @returns The suggested preset, or `web` when nothing matches.
  */
-export async function sniffPreset(cwd: string): Promise<Preset> {
+async function sniffPreset(cwd: string): Promise<Preset> {
   try {
     const raw = await readFile(join(cwd, "package.json"), "utf8");
     const pkg = JSON.parse(raw) as {
@@ -194,7 +191,7 @@ export async function askPreset(deps: AskPresetDeps): Promise<Preset> {
  * @returns `web` when the answers map to a website with a backend.
  * @throws When the answers would pick spa or native.
  */
-export async function helpMeChoose(deps: Pick<AskPresetDeps, "ask" | "say">): Promise<Preset> {
+async function helpMeChoose(deps: Pick<AskPresetDeps, "ask" | "say">): Promise<Preset> {
   const where = await deps.ask.select({
     name: "sign-in surface",
     message: "Does sign-in run in a browser, or as an installed app?",
