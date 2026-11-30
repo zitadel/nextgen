@@ -12,8 +12,12 @@ describe("proxyConfEdit", () => {
 
   it("requires zitadel.js with the setup address as the fallback", () => {
     expect(proxyConfSource(SERVER)).toContain(
-      `require("./zitadel.js").zitadelProxy(process.env, "${SERVER}")`,
+      `loadZitadel().zitadelProxy(process.env, "${SERVER}")`,
     );
+  });
+
+  it("names the ES module problem when zitadel.js cannot be required", () => {
+    expect(proxyConfSource(SERVER)).toContain('package.json must not set "type": "commonjs"');
   });
 
   it("replaces a managed proxy file", () => {

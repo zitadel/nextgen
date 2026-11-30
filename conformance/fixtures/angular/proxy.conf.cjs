@@ -5,4 +5,11 @@ for (const file of [".env.development.local", ".env.development", ".env.local", 
     process.loadEnvFile(file);
   }
 }
-module.exports = require("./zitadel.js").zitadelProxy(process.env, "http://localhost:8318");
+function loadZitadel() {
+  try {
+    return require("./zitadel.js");
+  } catch (error) {
+    throw new Error("zitadel.js could not be loaded: " + error.message + '. It is an ES module, so package.json must not set "type": "commonjs".');
+  }
+}
+module.exports = loadZitadel().zitadelProxy(process.env, "http://localhost:8318");

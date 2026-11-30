@@ -70,10 +70,12 @@ function isSameOrigin(req) {
   }
 }
 
+function isExchange(req, path) {
+  return req.method === "POST" && EXCHANGE_PATHS.includes(path.split("?")[0]);
+}
+
 function attachSecret(req, path, secret) {
-  const pathname = path.split("?")[0];
-  const isExchange = req.method === "POST" && EXCHANGE_PATHS.includes(pathname);
-  if (isExchange && isSameOrigin(req) && !req.headers.authorization) {
+  if (isExchange(req, path) && isSameOrigin(req) && !req.headers.authorization) {
     req.headers.authorization = `Bearer ${secret}`;
   }
 }
@@ -167,6 +169,16 @@ function notFound(res) {
   return false;
 }
 
+const SECRET_MISSING =
+  "ZITADEL_PROJECT_SECRET is not set; add it to .env.local (zitadel setup writes it).";
+
+function misconfigured(res, message) {
+  res.statusCode = 500;
+  res.setHeader("content-type", "application/json");
+  res.end(JSON.stringify({ error: "server_error", error_description: message }));
+  return false;
+}
+
 function entry(target, prefix, rewrite, settings) {
   return {
     target,
@@ -177,10 +189,17 @@ function entry(target, prefix, rewrite, settings) {
       if (!isUnder(req.url.split("?")[0], prefix)) {
         return notFoundPlain(res);
       }
+      if (settings.urlProblem) {
+        return misconfigured(res, settings.urlProblem);
+      }
       if (refusesOAuth(req.url, prefix, settings.projectId)) {
         return notFound(res);
       }
-      forwardRequest(req, rewrite(req.url), settings);
+      const upstream = rewrite(req.url);
+      if (!settings.secret && isExchange(req, upstream) && isSameOrigin(req)) {
+        return misconfigured(res, SECRET_MISSING);
+      }
+      forwardRequest(req, upstream, settings);
       return undefined;
     },
     configure: (proxy) => {
@@ -198,25 +217,34 @@ function rewriteMetadataPath(path) {
   return path.replace(METADATA_PATH, ISSUER_PATH);
 }
 
-export function zitadelProxy(env, fallbackUrl) {
-  const url = env.ZITADEL_URL || fallbackUrl;
+function urlProblemOf(url) {
   if (!url) {
-    throw new Error("ZITADEL_URL is not set; add it to .env.local (zitadel setup writes it).");
+    return "ZITADEL_URL is not set; add it to .env.local (zitadel setup writes it).";
   }
   if (!URL.canParse(url) || !["http:", "https:"].includes(new URL(url).protocol)) {
-    throw new Error(`ZITADEL_URL is not an http(s) URL: ${url}`);
+    return `ZITADEL_URL is not an http(s) URL: ${url}`;
   }
   const parsed = new URL(url);
   if (parsed.pathname !== "/" || parsed.search !== "" || parsed.hash !== "") {
-    throw new Error(`ZITADEL_URL must be an origin with no path, query or fragment: ${url}`);
+    return `ZITADEL_URL must be an origin with no path, query or fragment: ${url}`;
   }
-  if (!env.ZITADEL_PROJECT_SECRET) {
-    throw new Error(
-      "ZITADEL_PROJECT_SECRET is not set; add it to .env.local (zitadel setup writes it).",
-    );
-  }
-  const settings = { secret: env.ZITADEL_PROJECT_SECRET, projectId: env.ZITADEL_PROJECT_ID };
-  const target = new URL(url).origin;
+  return undefined;
+}
+
+/**
+ * Builds the two proxy entries. It never throws: Vite evaluates the config for every
+ * command, so a missing or bad variable is answered per request, with a 500 that names
+ * it, and `vite build` loads the config regardless.
+ */
+export function zitadelProxy(env, fallbackUrl) {
+  const url = env.ZITADEL_URL || fallbackUrl;
+  const urlProblem = urlProblemOf(url);
+  const settings = {
+    secret: env.ZITADEL_PROJECT_SECRET || undefined,
+    projectId: env.ZITADEL_PROJECT_ID,
+    urlProblem,
+  };
+  const target = urlProblem ? "http://localhost" : new URL(url).origin;
   return {
     [PROXY_PATH]: entry(target, PROXY_PATH, rewriteProxyPath, settings),
     [METADATA_PATH]: entry(target, METADATA_PATH, rewriteMetadataPath, settings),

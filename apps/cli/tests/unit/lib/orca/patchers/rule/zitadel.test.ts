@@ -34,8 +34,11 @@ function aResponse(): ServerResponse {
   return new ServerResponse(aRequest("/"));
 }
 
-function aProxyResponse(setCookie: string[]) {
-  return { headers: { "set-cookie": setCookie } as Record<string, string | string[] | undefined> };
+function aProxyResponse(setCookie: string[]): {
+  headers: Record<string, string | string[] | undefined>;
+} {
+  const headers: Record<string, string | string[] | undefined> = { "set-cookie": setCookie };
+  return { headers };
 }
 
 const entries = zitadelProxy(SETTINGS);
@@ -56,16 +59,37 @@ function responseHookOf(proxyEntry: (typeof entries)["/__nextgen"]) {
 const respond = responseHookOf(entry);
 
 describe("zitadelProxy", () => {
-  it("throws when ZITADEL_URL is not set", () => {
-    expect(() => zitadelProxy({ ...SETTINGS, ZITADEL_URL: undefined })).toThrowError(
-      /ZITADEL_URL is not set/,
-    );
+  it("loads its entries without a secret or a URL, so vite build can read the config", () => {
+    expect(Object.keys(zitadelProxy({}))).toEqual([
+      "/__nextgen",
+      "/.well-known/oauth-authorization-server/__nextgen",
+    ]);
   });
 
-  it("throws when ZITADEL_PROJECT_SECRET is not set", () => {
-    expect(() => zitadelProxy({ ...SETTINGS, ZITADEL_PROJECT_SECRET: undefined })).toThrowError(
-      /ZITADEL_PROJECT_SECRET is not set/,
-    );
+  it("answers 500 for a request when ZITADEL_URL is not set", () => {
+    const broken = zitadelProxy({ ...SETTINGS, ZITADEL_URL: undefined })["/__nextgen"];
+    const res = aResponse();
+
+    expect(broken.bypass(aRequest("/__nextgen/api/v1/users/me"), res, broken)).toBe(false);
+    expect(res.statusCode).toBe(500);
+  });
+
+  it("answers 500 for the sign-in exchange when ZITADEL_PROJECT_SECRET is not set", () => {
+    const broken = zitadelProxy({ ...SETTINGS, ZITADEL_PROJECT_SECRET: undefined })["/__nextgen"];
+    const res = aResponse();
+
+    expect(
+      broken.bypass(aRequest("/__nextgen/api/v1/sessions/exchange", {}, "POST"), res, broken),
+    ).toBe(false);
+    expect(res.statusCode).toBe(500);
+  });
+
+  it("lets other requests through when ZITADEL_PROJECT_SECRET is not set", () => {
+    const broken = zitadelProxy({ ...SETTINGS, ZITADEL_PROJECT_SECRET: undefined })["/__nextgen"];
+
+    expect(
+      broken.bypass(aRequest("/__nextgen/api/v1/users/me"), aResponse(), broken),
+    ).toBeUndefined();
   });
 
   it("forwards to the origin of ZITADEL_URL", () => {
@@ -117,10 +141,35 @@ describe("zitadelProxy", () => {
     ).toBe(false);
   });
 
-  it("refuses a ZITADEL_URL that has a path", () => {
-    expect(() =>
-      zitadelProxy({ ...SETTINGS, ZITADEL_URL: "https://zitadel.example.com/zitadel" }),
-    ).toThrowError(/must be an origin with no path/);
+  it("answers 500 for a ZITADEL_URL that has a path, rather than forwarding to its origin", () => {
+    const pathed = zitadelProxy({
+      ...SETTINGS,
+      ZITADEL_URL: "https://zitadel.example.com/zitadel",
+    })["/__nextgen"];
+    const res = aResponse();
+
+    expect(pathed.bypass(aRequest("/__nextgen/api/v1/users/me"), res, pathed)).toBe(false);
+    expect(res.statusCode).toBe(500);
+  });
+
+  it("answers 500 for a ZITADEL_URL with a query", () => {
+    const queried = zitadelProxy({ ...SETTINGS, ZITADEL_URL: "https://zitadel.example.com/?x=1" })[
+      "/__nextgen"
+    ];
+    const res = aResponse();
+
+    expect(queried.bypass(aRequest("/__nextgen/api/v1/users/me"), res, queried)).toBe(false);
+    expect(res.statusCode).toBe(500);
+  });
+
+  it("answers 500 for a ZITADEL_URL that is not an http(s) URL", () => {
+    const ftp = zitadelProxy({ ...SETTINGS, ZITADEL_URL: "ftp://zitadel.example.com" })[
+      "/__nextgen"
+    ];
+    const res = aResponse();
+
+    expect(ftp.bypass(aRequest("/__nextgen/api/v1/users/me"), res, ftp)).toBe(false);
+    expect(res.statusCode).toBe(500);
   });
 
   it("rewrites the metadata path to the issuer's metadata on the server", () => {
@@ -176,6 +225,17 @@ describe("zitadelProxy", () => {
     expect(req.headers.cookie).toBe("__Host-zitadel_session=mine");
   });
 
+  it("passes the cookies through when no project is configured", () => {
+    const unscoped = zitadelProxy({ ...SETTINGS, ZITADEL_PROJECT_ID: undefined })["/__nextgen"];
+    const req = aRequest("/__nextgen/api/v1/users/me", {
+      cookie: "__Host-zitadel_session_proj_app=mine; theme=dark",
+    });
+
+    unscoped.bypass(req, aResponse(), unscoped);
+
+    expect(req.headers.cookie).toBe("__Host-zitadel_session_proj_app=mine; theme=dark");
+  });
+
   it("names a local plain-http session cookie without the __Host- prefix", () => {
     const proxyRes = aProxyResponse(["zitadel_session=abc; Path=/; HttpOnly"]);
     respond(proxyRes, aRequest("/", { "x-forwarded-proto": "http", host: "localhost:3000" }));
@@ -205,12 +265,6 @@ describe("zitadelProxy", () => {
     const fallback = zitadelProxy({ ...SETTINGS, ZITADEL_URL: "" }, "https://fallback.example.com");
 
     expect(fallback["/__nextgen"].target).toBe("https://fallback.example.com");
-  });
-
-  it("names the variable when ZITADEL_URL is not an http(s) URL", () => {
-    expect(() =>
-      zitadelProxy({ ...SETTINGS, ZITADEL_URL: "ftp://zitadel.example.com" }),
-    ).toThrowError(/ZITADEL_URL is not an http\(s\) URL/);
   });
 
   it("refuses another project's OAuth path reached through dot segments after the prefix", () => {
@@ -320,11 +374,5 @@ describe("zitadelProxy", () => {
     expect(proxyRes.headers["set-cookie"]).toEqual([
       "__Host-zitadel_session_proj_app=; Path=/; HttpOnly; SameSite=Lax; Secure",
     ]);
-  });
-
-  it("refuses a ZITADEL_URL with a query", () => {
-    expect(() =>
-      zitadelProxy({ ...SETTINGS, ZITADEL_URL: "https://zitadel.example.com/?x=1" }),
-    ).toThrowError(/must be an origin with no path/);
   });
 });
