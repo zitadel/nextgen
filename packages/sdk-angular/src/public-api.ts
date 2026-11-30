@@ -7,6 +7,18 @@ import "@zitadel/components";
 export { ZitadelLogin } from "./lib/zitadel-login.component.js";
 export { ZitadelLogout } from "./lib/zitadel-logout.component.js";
 export { ZitadelSession } from "./lib/zitadel-session.component.js";
+export { injectSession } from "./lib/inject-session.js";
+export type { ZitadelSessionResult } from "./lib/inject-session.js";
+export { getSession, sessionStore } from "@zitadel/sdk-core/session";
+export type {
+  ZitadelClientSession,
+  ZitadelSessionError,
+  ZitadelSessionErrorCode,
+  ZitadelSessionSnapshot,
+  ZitadelSessionStatus,
+  ZitadelSessionStore,
+  ZitadelSessionStoreOptions,
+} from "@zitadel/sdk-core/session";
 export type {
   ZitadelLoginProps,
   ZitadelLogoutProps,
