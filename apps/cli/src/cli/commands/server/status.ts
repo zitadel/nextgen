@@ -133,7 +133,6 @@ async function projectStatus(
       ? await Claim.confirmed({
           secret: secret.data,
           server,
-          cloud: ZitadelRuntime.fromUrl(server).isCloud(),
           signal,
         })
       : ({ kind: "not-applicable" } as const);

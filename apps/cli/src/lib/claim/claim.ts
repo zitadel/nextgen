@@ -43,8 +43,8 @@ type ClaimRecord = Pick<ProjectSecretData, "claimed_at" | "team_id"> & { created
 type ClaimInput = Readonly<{
   /** The project's local secret, or the part of it that exists. */
   secret: ClaimRecord;
-  /** Whether the server the project lives on is the Zitadel cloud. */
-  cloud: boolean;
+  /** The server the project lives on, from `zitadel.json`. */
+  server: string;
 }>;
 
 /** What {@link Claim.confirmed} reads a claim from, and asks the server with. */
@@ -53,8 +53,6 @@ type ConfirmInput = Readonly<{
   secret: ClaimRecord & Pick<ProjectSecretData, "project_id" | "project_secret">;
   /** The server the project lives on, from `zitadel.json`. */
   server: string;
-  /** Whether that server is the Zitadel cloud. */
-  cloud: boolean;
   /** Cancels the request. */
   signal: AbortSignal;
 }>;
@@ -87,7 +85,7 @@ export class Claim {
   /**
    * Decides the attachment state of a project from the local record alone.
    *
-   * @param input - The project's secret, and whether it lives on the cloud.
+   * @param input - The project's secret, and the server it lives on.
    * @returns The state.
    */
   static state(input: ClaimInput): ClaimState {
@@ -116,7 +114,7 @@ export class Claim {
    * answer keep the local answer, so `status` and `doctor` still work offline.
    * Cancelling is not a fallback: the person asked the command to stop.
    *
-   * @param input - The project's secret, its server, and whether that is the cloud.
+   * @param input - The project's secret, and the server it lives on.
    * @returns The state, confirmed with the server when it answered.
    * @throws {Error} Only when the run was cancelled.
    */
@@ -317,11 +315,11 @@ export class Claim {
    * answers, `doctor --fix` writes the answer into the record, and `zitadel
    * claim` turns the resulting `409` into a clean skip rather than an error.
    *
-   * @param input - The project's secret, and whether it lives on the cloud.
+   * @param input - The project's secret, and the server it lives on.
    * @returns The state.
    */
   private static classify(input: ClaimInput): ClaimState {
-    if (!input.cloud) {
+    if (!ZitadelRuntime.fromUrl(input.server).isCloud()) {
       return { kind: "not-applicable" };
     }
     if (Claim.isAttached(input.secret)) {

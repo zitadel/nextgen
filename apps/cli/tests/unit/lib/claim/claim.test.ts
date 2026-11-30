@@ -23,9 +23,15 @@ function claimState(input: Parameters<typeof Claim.state>[0]): ReturnType<typeof
 const ATTACHED = { claimed_at: "2026-08-01T10:00:00.000Z", team_id: "team-001" };
 const DETACHED = {};
 
+/** The Zitadel cloud, where the claim nudges apply. */
+const CLOUD = "https://preview.zitadel.com";
+
+/** A local server, where they do not. */
+const LOCAL = "http://localhost:8080";
+
 describe("claim state", () => {
   it("reads an attached project from the local secret", () => {
-    expect(claimState({ secret: ATTACHED, cloud: true })).toEqual({
+    expect(claimState({ secret: ATTACHED, server: CLOUD })).toEqual({
       kind: "attached",
       team_id: "team-001",
       claimed_at: "2026-08-01T10:00:00.000Z",
@@ -35,7 +41,7 @@ describe("claim state", () => {
   // Without a creation time the window cannot be classified, so the state is
   // lenient (claimable, no deadline): the server enforces, the CLI advises.
   it("reads a project with neither field as detached and claimable", () => {
-    expect(claimState({ secret: DETACHED, cloud: true })).toEqual({
+    expect(claimState({ secret: DETACHED, server: CLOUD })).toEqual({
       kind: "detached",
       claimable: true,
     });
@@ -43,14 +49,14 @@ describe("claim state", () => {
 
   it("classifies the claim window from the recorded creation time", () => {
     const recent = new Date(Date.now() - 60_000).toISOString();
-    expect(claimState({ secret: { created_at: recent }, cloud: true })).toEqual({
+    expect(claimState({ secret: { created_at: recent }, server: CLOUD })).toEqual({
       kind: "detached",
       claimable: true,
       deadline: Claim.deadline(recent).toISOString(),
     });
 
     const stale = "2026-01-01T00:00:00.000Z";
-    expect(claimState({ secret: { created_at: stale }, cloud: true })).toEqual({
+    expect(claimState({ secret: { created_at: stale }, server: CLOUD })).toEqual({
       kind: "detached",
       claimable: false,
       deadline: Claim.deadline(stale).toISOString(),
@@ -61,14 +67,14 @@ describe("claim state", () => {
   // half-written record is not an attachment, so the nudge stays and the
   // command can still recover the real answer from the platform.
   it("treats a half-written record as detached", () => {
-    expect(claimState({ secret: { team_id: "team-001" }, cloud: true })).toEqual({
+    expect(claimState({ secret: { team_id: "team-001" }, server: CLOUD })).toEqual({
       kind: "detached",
       claimable: true,
     });
     expect(
       claimState({
         secret: { claimed_at: ATTACHED.claimed_at },
-        cloud: true,
+        server: CLOUD,
       }),
     ).toEqual({ kind: "detached", claimable: true });
   });
@@ -77,8 +83,8 @@ describe("claim state", () => {
   // host a claim: this classifier is offline by design, and only `setup`
   // (online anyway) probes the local server's runtime document to nudge.
   it("is not applicable off the cloud, attached or not", () => {
-    expect(claimState({ secret: DETACHED, cloud: false })).toEqual({ kind: "not-applicable" });
-    expect(claimState({ secret: ATTACHED, cloud: false })).toEqual({ kind: "not-applicable" });
+    expect(claimState({ secret: DETACHED, server: LOCAL })).toEqual({ kind: "not-applicable" });
+    expect(claimState({ secret: ATTACHED, server: LOCAL })).toEqual({ kind: "not-applicable" });
   });
 });
 
@@ -101,7 +107,6 @@ describe("confirmed claim state", () => {
 
     const state = await Claim.confirmed({
       ...REMOTE,
-      cloud: true,
       signal: new AbortController().signal,
     });
 
@@ -122,7 +127,6 @@ describe("confirmed claim state", () => {
 
     const state = await Claim.confirmed({
       ...REMOTE,
-      cloud: true,
       signal: new AbortController().signal,
     });
 
@@ -137,7 +141,6 @@ describe("confirmed claim state", () => {
 
     const state = await Claim.confirmed({
       ...REMOTE,
-      cloud: true,
       signal: new AbortController().signal,
     });
 
@@ -154,7 +157,6 @@ describe("confirmed claim state", () => {
     const state = await Claim.confirmed({
       ...REMOTE,
       secret: { ...REMOTE.secret, ...ATTACHED },
-      cloud: true,
       signal: new AbortController().signal,
     });
 
@@ -170,7 +172,7 @@ describe("confirmed claim state", () => {
 
     const state = await Claim.confirmed({
       ...REMOTE,
-      cloud: false,
+      server: LOCAL,
       signal: new AbortController().signal,
     });
 
@@ -189,7 +191,6 @@ describe("confirmed claim state", () => {
       const state = await Claim.confirmed({
         ...REMOTE,
         server,
-        cloud: true,
         signal: new AbortController().signal,
       });
 
@@ -201,9 +202,9 @@ describe("confirmed claim state", () => {
     const cancelled = new AbortController();
     cancelled.abort(new ZitadelError("E_CANCELLED", "cancelled"));
 
-    await expect(
-      Claim.confirmed({ ...REMOTE, cloud: true, signal: cancelled.signal }),
-    ).rejects.toMatchObject({ code: "E_CANCELLED" });
+    await expect(Claim.confirmed({ ...REMOTE, signal: cancelled.signal })).rejects.toMatchObject({
+      code: "E_CANCELLED",
+    });
   });
 });
 

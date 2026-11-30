@@ -151,7 +151,6 @@ export class ClaimCheck implements SanityCheck {
       const state = await Claim.confirmed({
         secret: secret.data,
         server,
-        cloud: ZitadelRuntime.fromUrl(server).isCloud(),
         signal: ctx.signal,
       });
       return { secret, state };
