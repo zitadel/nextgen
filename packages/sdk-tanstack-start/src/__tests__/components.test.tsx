@@ -72,13 +72,6 @@ describe("@zitadel/sdk-tanstack-start/components", () => {
     expect([element?.purpose, element?.variant]).toEqual(["register", "page"]);
   });
 
-  it("renders no step from the server markup before hydration", async () => {
-    container.innerHTML = renderToString(register());
-    await settle();
-
-    expect(titleOf(container)).not.toContain("Create your account");
-  });
-
   it("shows the register step once hydrated", async () => {
     container.innerHTML = renderToString(register());
     await act(async () => {

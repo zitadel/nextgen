@@ -31,8 +31,10 @@ describe("@zitadel/sdk-solid-start/components", () => {
   });
 
   it("declares the solid export condition on its package entry", () => {
-    const entries = manifest.exports as Record<string, Record<string, string>>;
-    expect(entries["./components"]?.solid).toBe(entries["./components"]?.import);
+    const entry = (manifest.exports as Record<string, Record<string, string>>)["./components"];
+
+    expect(entry?.import).toBeDefined();
+    expect(entry?.solid).toBe(entry?.import);
   });
 });
 
