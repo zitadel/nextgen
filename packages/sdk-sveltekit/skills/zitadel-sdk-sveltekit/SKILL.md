@@ -144,3 +144,5 @@ names and defaults against the installed version rather than assuming.
   `src/app.d.ts` must keep the `App` namespace with a `Locals` interface.
 - **Client-side navigation skips the hook.** Without a `+page.server.ts` guard,
   only the `ZitadelSession` card sends a signed-out visitor away.
+
+- Reading who is signed in from components: `zitadelSession` from `@zitadel/sdk-sveltekit/components` returns the session status, the user and `refresh()`, shared across the page; see the package README.
