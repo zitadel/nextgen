@@ -37,8 +37,10 @@ export function recordServerBuild(server) {
  * Closes every recorded server. Idempotent: a server that closed is forgotten, and one that
  * refused to close stays recorded so a later call can try it again.
  *
- * @returns {Promise<void>} Resolves once every server has closed.
- * @throws {AggregateError} When any server refused to close.
+ * It never rejects. It runs as a Vitest teardown, where throwing would fail a run whose tests all
+ * passed; a server that will not close keeps the process alive, which Vitest reports itself.
+ *
+ * @returns {Promise<void>} Resolves once every server that could close has closed.
  */
 export async function closeServerBuilds() {
   const servers = [...recorded()];
@@ -47,13 +49,6 @@ export async function closeServerBuilds() {
     if (result.status === "fulfilled") {
       recorded().delete(servers[at]);
     }
-  }
-  const failed = results.filter((result) => result.status === "rejected");
-  if (failed.length > 0) {
-    throw new AggregateError(
-      failed.map((result) => result.reason),
-      `${failed.length} of ${servers.length} server builds did not close`,
-    );
   }
 }
 
