@@ -8073,7 +8073,7 @@
       "declarations": [
         {
           "kind": "class",
-          "description": "The signed-in identity and the sign-out call shared by `<zitadel-session>`\nand `<zitadel-logout>`: one `GET /sessions/me` once a project is resolvable,\nand `DELETE /sessions/me` that fires `zitadel-signout` on success. A visitor\nthe backend says has no session is `signed-out`, so the host can stop\noffering a sign-out to nobody; any other failure keeps the host's surface\nand sets `errorMessage`.",
+          "description": "The signed-in identity and the sign-out call shared by `<zitadel-session>`\nand `<zitadel-logout>`: one `GET /sessions/me` once a project is resolvable,\nand `DELETE /sessions/me` that fires `zitadel-signout` on success.",
           "name": "SessionController",
           "members": [
             {
@@ -8118,14 +8118,6 @@
             },
             {
               "kind": "field",
-              "name": "state",
-              "type": {
-                "text": "SessionState"
-              },
-              "default": "\"unknown\""
-            },
-            {
-              "kind": "field",
               "name": "identityRequested",
               "type": {
                 "text": "boolean"
@@ -8141,6 +8133,16 @@
               },
               "privacy": "private",
               "readonly": true,
+              "parameters": [
+                {
+                  "description": "Returns the host's project and API handle, throwing while no\nproject is resolvable.",
+                  "name": "resolve"
+                },
+                {
+                  "description": "Runs after the identity fetch resolves or fails.",
+                  "name": "onIdentitySettled"
+                }
+              ],
               "default": "host"
             },
             {
@@ -8216,7 +8218,7 @@
                   }
                 }
               ],
-              "description": "Revokes the session in the host's project with credentials; the server\nclears the cookie. Fires `zitadel-signout` (after `onRevoked`) and resolves\n`true` on success. The backend answering that there is no session (see\nisNoSession) means it is already gone, which is what signing out\nasks for, so it succeeds the same way. Any other failure, a gateway's 401\nor 404 included, revoked nothing: it sets `errorMessage` and resolves\n`false`. The revoke is sent whatever the identity read found, since the\ncookie may have changed since: one of another project that the server\nrefuses to revoke leaves nobody signed in here, so sign-out completes and\nthe other project's session stays."
+              "description": "Revokes the session in the host's project with credentials; the server\nclears the cookie. Fires `zitadel-signout` (after `onRevoked`) and resolves\n`true` on success; on failure sets `errorMessage` and resolves `false`.\nThe revoke is sent whatever the identity read found, since the cookie may\nhave changed since: a session that is already gone, or one of another\nproject that the server refuses to revoke, leaves nobody signed in here, so\nsign-out completes and the other project's session stays."
             },
             {
               "kind": "method",
@@ -10484,7 +10486,7 @@
       "declarations": [
         {
           "kind": "class",
-          "description": "`<zitadel-logout>` — orchestrator-tier element that lets the signed-in user\nsign out without touching the flow API.\n\nReads the user's identity from the typed `getMySession` operation\n(`GET /sessions/me`, credentialed) — the same source as `<zitadel-session>`,\nso both signed-in surfaces stay consistent and work against the real backend.\nThe avatar/preview show `name`, then `email`, then the always-present\n`user_id`. NOTE: the current server response includes only the `user_id`, so\nthe avatar falls back to the id until the backend returns a human-readable\n`name`/`email`.\n\nIt renders an avatar trigger with a dropdown that exposes a \"Sign out\"\naction, and calls the typed `revokeMySession` operation in `@zitadel/api`\n(`DELETE /sessions/me`). The server clears the session cookie via\n`Set-Cookie: Max-Age=0`; on success (the backend's no-session answer counts,\nthe session is already gone) the element fires `zitadel-signout` and\noptionally navigates to `post-sign-out-url`.\n\nThe element renders only for a signed-in visitor. While `GET /sessions/me`\nis in flight, when it answers that there is no session, and when the session\ncould not be read at all (a network error, a 5xx, a gateway's page), it\nrenders nothing (no avatar, no projected template) and does not navigate,\nsince the menu sits in an app's own chrome, often on public pages.\n\n## Template-slot mode\n\nWhen the consumer projects a `<template>` child the element renders the\ntemplate's clone into its light DOM with `{{display}}`, `{{identifier}}`,\nand `{{initial}}` substituted (`{{name}}` and `{{email}}` fill as legacy\naliases of the first two). Any element with `data-action=\"logout\"` inside\nthe cloned template triggers the sign-out flow. This mirrors the\nplaceholder element's contract so existing markup keeps working.\n\nDefault styles consume the `--zl-*` design tokens so tenant branding\napplies automatically.",
+          "description": "`<zitadel-logout>` — orchestrator-tier element that lets the signed-in user\nsign out without touching the flow API.\n\nReads the user's identity from the typed `getMySession` operation\n(`GET /sessions/me`, credentialed) — the same source as `<zitadel-session>`,\nso both signed-in surfaces stay consistent and work against the real backend.\nThe avatar/preview show `name`, then `email`, then the always-present\n`user_id`. NOTE: the current server response includes only the `user_id`, so\nthe avatar falls back to the id until the backend returns a human-readable\n`name`/`email`.\n\nIt renders an avatar trigger with a dropdown that exposes a \"Sign out\"\naction, and calls the typed `revokeMySession` operation in `@zitadel/api`\n(`DELETE /sessions/me`). The server clears the session cookie via\n`Set-Cookie: Max-Age=0`; on success the element fires `zitadel-signout`\nand optionally navigates to `post-sign-out-url`.\n\nIt renders only once `GET /sessions/me` names a user: while the request is\nin flight, and when there is no session or it cannot be read, it renders\nnothing.\n\n## Template-slot mode\n\nWhen the consumer projects a `<template>` child the element renders the\ntemplate's clone into its light DOM with `{{display}}`, `{{identifier}}`,\nand `{{initial}}` substituted (`{{name}}` and `{{email}}` fill as legacy\naliases of the first two). Any element with `data-action=\"logout\"` inside\nthe cloned template triggers the sign-out flow. This mirrors the\nplaceholder element's contract so existing markup keeps working.\n\nDefault styles consume the `--zl-*` design tokens so tenant branding\napplies automatically.",
           "name": "ZitadelLogout",
           "members": [
             {

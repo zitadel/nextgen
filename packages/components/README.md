@@ -331,9 +331,11 @@ identity from `getMySession` (`GET /sessions/me`) — the same source as
 `<zitadel-session>` — calls `revokeMySession` (`DELETE /sessions/me`) through
 the SDK handle, and clears the session. The read and the revoke name the
 handle's project: a session of another project on the same host, such as the
-Console's on `localhost`, shows no identity and stays signed in. A session that
-already ended, in another tab or by expiring, signs out without an error. Uses
-the same token adoption as `<zitadel-login>` (`applyBaseTokens`).
+Console's on `localhost`, is left signed in. A session that already ended, in
+another tab or by expiring, signs out without an error. It renders only once
+the read names a user: while it loads, and when there is no session or it
+cannot be read, it renders nothing. Uses the same token adoption as
+`<zitadel-login>` (`applyBaseTokens`).
 
 | Property | Type | Notes |
 | --- | --- | --- |
@@ -342,15 +344,6 @@ the same token adoption as `<zitadel-login>` (`applyBaseTokens`).
 
 Supports a light-DOM `<template>` slot for a fully custom menu; default UI is
 the avatar trigger + dropdown.
-
-The element renders only for a signed-in visitor. While the session loads,
-when the backend answers that there is no session (or names no user), and when
-the session cannot be read at all (a network error, a 5xx, a gateway's page),
-it renders nothing (no avatar, no projected template) and stays on the page:
-the menu sits in an app's own chrome. A sign-out the backend answers with "no
-session" counts as done, since the session is already gone; "no session" means
-the backend's own answer, `401` with `auth.unauthorized` or `404` with
-`sess.not_found`. Any other failed sign-out keeps the menu and shows the error.
 
 ### `<zl-field>`
 

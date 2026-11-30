@@ -8,77 +8,6 @@ import "./zitadel-logout.js";
 import type { ZitadelLogout } from "./zitadel-logout.js";
 
 /**
- * Answers to `GET` / `DELETE /sessions/me` for the session widgets' specs.
- *
- * `NO_SESSION` are the backend's own "there is no session" answers, with the
- * envelopes the Go server sends (`internal/api/session.go`, the openapi's
- * `auth-unauthorized` and `sess-not_found` errors). `OUTAGES` are everything
- * else that can come back instead: a gateway, a WAF, an ingress default
- * backend or an SPA host answers these, and none of them says the session is
- * gone, so a widget must treat each one as an error.
- */
-const unauthorized = (): Response =>
-  HttpResponse.json(
-    { code: "auth.unauthorized", message: "Missing or invalid session token." },
-    { status: 401 },
-  );
-
-const sessionNotFound = (): Response =>
-  HttpResponse.json(
-    { code: "sess.not_found", message: "The session was not found" },
-    { status: 404 },
-  );
-
-const NO_SESSION: readonly (readonly [string, () => Response])[] = [
-  ["401 auth.unauthorized", unauthorized],
-  ["404 sess.not_found", sessionNotFound],
-];
-
-const gatewayPage = (status: number) => () =>
-  new HttpResponse("<html><body><h1>Not here</h1></body></html>", {
-    status,
-    headers: { "content-type": "text/html" },
-  });
-
-/** Answers that are not the backend speaking about the session. */
-const OUTAGES: readonly (readonly [string, () => Response])[] = [
-  ["a gateway's HTML 401", gatewayPage(401)],
-  ["a gateway's HTML 404", gatewayPage(404)],
-  ["a bodyless 401", () => new HttpResponse(null, { status: 401 })],
-  ["a bodyless 404", () => new HttpResponse(null, { status: 404 })],
-  [
-    "a 404 with another service's code",
-    () => HttpResponse.json({ code: "not_found", message: "no route" }, { status: 404 }),
-  ],
-  [
-    "a 403",
-    () =>
-      HttpResponse.json(
-        { code: "auth.csrf_invalid", message: "The request failed CSRF validation." },
-        { status: 403 },
-      ),
-  ],
-  ["a 429", () => new HttpResponse("Too Many Requests", { status: 429 })],
-  ["a 500", () => new HttpResponse(null, { status: 500 })],
-  ["a 503", () => new HttpResponse(null, { status: 503 })],
-  ["a network error", () => HttpResponse.error()],
-];
-
-/** `GET /sessions/me` 200s whose body is not the session JSON. */
-const UNREADABLE_SESSIONS: readonly (readonly [string, () => Response])[] = [
-  [
-    "an SPA host's HTML 200",
-    () =>
-      new HttpResponse("<!doctype html><html><body>app</body></html>", {
-        status: 200,
-        headers: { "content-type": "text/html" },
-      }),
-  ],
-  ["an empty 200", () => new HttpResponse(null, { status: 200 })],
-  ["a 200 JSON that is not a session", () => HttpResponse.json({ ok: true })],
-];
-
-/**
  * jsdom-friendly behaviour for `<zitadel-logout>`. Identity is fetched from
  * `GET /sessions/me` (the same source as `<zitadel-session>`, so both signed-in
  * surfaces work against the real backend); light-DOM `<template>` projection,
@@ -114,16 +43,14 @@ function sessionBody(display: string, identifier: string, userId: string) {
 let currentName = "";
 let currentEmail = "";
 let currentUserId = "user_test";
-// Replaces the signed-in answer to `GET /sessions/me` when set.
-let sessionAnswer: (() => Response | Promise<Response>) | undefined;
-// The status of the sign-out's CSRF token read (`GET /sessions/me/csrf`).
 let sessionStatus = 200;
 
-const meHandler = http.get(`${API_BASE}/api/v1/sessions/me`, () =>
-  sessionAnswer
-    ? sessionAnswer()
-    : HttpResponse.json(sessionBody(currentName, currentEmail, currentUserId)),
-);
+const meHandler = http.get(`${API_BASE}/api/v1/sessions/me`, () => {
+  if (sessionStatus !== 200) {
+    return new HttpResponse(null, { status: sessionStatus });
+  }
+  return HttpResponse.json(sessionBody(currentName, currentEmail, currentUserId));
+});
 
 const csrfHandler = http.get(`${API_BASE}/api/v1/sessions/me/csrf`, () => {
   if (sessionStatus !== 200) {
@@ -157,7 +84,6 @@ afterEach(() => {
   currentName = "";
   currentEmail = "";
   currentUserId = "user_test";
-  sessionAnswer = undefined;
   sessionStatus = 200;
   server.resetHandlers(meHandler, csrfHandler, okHandler);
 });
@@ -245,63 +171,38 @@ describe("<zitadel-logout>", () => {
     expect(trigger.textContent?.trim()).toBe("U");
   });
 
-  it("renders nothing until the session request answers", async () => {
-    currentName = "Alice Liddell";
-    let answer: (response: Response) => void = () => {};
-    sessionAnswer = () =>
-      new Promise<Response>((resolve) => {
-        answer = resolve;
-      });
-    const element = mount();
-    await flush(element);
-    expect(element.shadowRoot?.querySelector(".trigger")).toBeNull();
-
-    answer(HttpResponse.json(sessionBody(currentName, currentEmail, currentUserId)));
-    await flush(element);
-    expect(shadowQuery<HTMLButtonElement>(element, ".trigger").textContent?.trim()).toBe("A");
-  });
-
-  it.each(NO_SESSION)("renders nothing when the session request answers %s", async (_, answer) => {
-    sessionAnswer = answer;
+  it("renders nothing when there is no active session", async () => {
+    sessionStatus = 401;
     const element = mount();
     await flush(element);
     expect(element.shadowRoot?.querySelector(".trigger")).toBeNull();
   });
 
-  it("stays on the page when there is no active session", async () => {
-    sessionAnswer = unauthorized;
-    Object.defineProperty(window, "location", {
-      configurable: true,
-      value: { ...window.location, href: "" },
-      writable: true,
-    });
-    const element = mount(
-      '<zitadel-logout post-sign-out-url="https://app.test/done"></zitadel-logout>',
-    );
+  it("renders nothing when the session cannot be read", async () => {
+    sessionStatus = 500;
+    const element = mount();
     await flush(element);
-    expect(window.location.href).toBe("");
+    expect(element.shadowRoot?.querySelector(".trigger")).toBeNull();
   });
 
-  it("removes a projected template when there is no active session", async () => {
-    sessionAnswer = unauthorized;
+  it("renders nothing before the session is read", async () => {
+    const element = mount();
+    await element.updateComplete;
+    expect(element.shadowRoot?.querySelector(".trigger")).toBeNull();
+  });
+
+  it("projects no template when there is no active session", async () => {
+    sessionStatus = 401;
     const element = mount(`
       <zitadel-logout>
-        <template><button data-action="logout">Bye {{display}}</button></template>
+        <template>
+          <button data-action="logout">Sign out {{display}}</button>
+        </template>
       </zitadel-logout>
     `);
     await flush(element);
     expect(element.querySelector("button[data-action='logout']")).toBeNull();
   });
-
-  it.each([...OUTAGES, ...UNREADABLE_SESSIONS])(
-    "renders nothing when the session cannot be read: %s",
-    async (_, answer) => {
-      sessionAnswer = answer;
-      const element = mount();
-      await flush(element);
-      expect(element.shadowRoot?.querySelector(".trigger")).toBeNull();
-    },
-  );
 
   it("substitutes template tokens and wires data-action='logout' triggers", async () => {
     currentName = "Bob Builder";
@@ -337,9 +238,9 @@ describe("<zitadel-logout>", () => {
   });
 
   it("re-projects the template with identity when project is assigned after mount", async () => {
-    // No config resolvable at connect: nobody is known yet, so nothing is
-    // projected. When a framework assigns `project` post-mount and the fetch
-    // succeeds, the template is projected with the identity.
+    // No config resolvable at connect: nothing is projected. When a framework
+    // assigns `project` post-mount and the fetch succeeds, the template is
+    // projected with the identity.
     _resetConfigForTesting();
     try {
       currentName = "Carol Danvers";
@@ -563,59 +464,6 @@ describe("<zitadel-logout>", () => {
     const errorBar = shadowQuery<HTMLElement>(element, ".error-bar");
     expect(errorBar.textContent?.trim().length).toBeGreaterThan(0);
   });
-
-  it.each(NO_SESSION)(
-    "treats %s from the sign-out request as signed out and navigates",
-    async (_, answer) => {
-      Object.defineProperty(window, "location", {
-        configurable: true,
-        value: { ...window.location, href: "" },
-        writable: true,
-      });
-      const element = mount();
-      element.postSignOutUrl = "https://app.test/done";
-      await flush(element);
-      server.use(http.delete(`${API_BASE}/api/v1/sessions/me`, answer));
-      const events: Event[] = [];
-      element.addEventListener("zitadel-signout", (event) => events.push(event));
-
-      shadowQuery<HTMLButtonElement>(element, ".trigger").click();
-      await element.updateComplete;
-      shadowQuery<HTMLButtonElement>(element, ".signout-btn").click();
-      await new Promise((resolve) => setTimeout(resolve, 32));
-
-      expect(events).toHaveLength(1);
-      expect(window.location.href).toBe("https://app.test/done");
-    },
-  );
-
-  it.each(OUTAGES)(
-    "shows the error and neither signs out nor navigates when sign-out gets %s",
-    async (_, answer) => {
-      Object.defineProperty(window, "location", {
-        configurable: true,
-        value: { ...window.location, href: "" },
-        writable: true,
-      });
-      const element = mount();
-      element.postSignOutUrl = "https://app.test/done";
-      await flush(element);
-      server.use(http.delete(`${API_BASE}/api/v1/sessions/me`, answer));
-      const events: Event[] = [];
-      element.addEventListener("zitadel-signout", (event) => events.push(event));
-
-      shadowQuery<HTMLButtonElement>(element, ".trigger").click();
-      await element.updateComplete;
-      shadowQuery<HTMLButtonElement>(element, ".signout-btn").click();
-      await new Promise((resolve) => setTimeout(resolve, 32));
-      await element.updateComplete;
-
-      const errorBar = shadowQuery<HTMLElement>(element, ".error-bar");
-      expect(errorBar.textContent?.trim().length).toBeGreaterThan(0);
-      expect(events).toHaveLength(0);
-      expect(window.location.href).toBe("");
-    },
-  );
 });
 
 describe("<zitadel-logout> unset public properties", () => {

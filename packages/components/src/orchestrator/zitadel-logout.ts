@@ -26,15 +26,12 @@ import "../atoms/zl-icon.js";
  * It renders an avatar trigger with a dropdown that exposes a "Sign out"
  * action, and calls the typed `revokeMySession` operation in `@zitadel/api`
  * (`DELETE /sessions/me`). The server clears the session cookie via
- * `Set-Cookie: Max-Age=0`; on success (the backend's no-session answer counts,
- * the session is already gone) the element fires `zitadel-signout` and
- * optionally navigates to `post-sign-out-url`.
+ * `Set-Cookie: Max-Age=0`; on success the element fires `zitadel-signout`
+ * and optionally navigates to `post-sign-out-url`.
  *
- * The element renders only for a signed-in visitor. While `GET /sessions/me`
- * is in flight, when it answers that there is no session, and when the session
- * could not be read at all (a network error, a 5xx, a gateway's page), it
- * renders nothing (no avatar, no projected template) and does not navigate,
- * since the menu sits in an app's own chrome, often on public pages.
+ * It renders only once `GET /sessions/me` names a user: while the request is
+ * in flight, and when there is no session or it cannot be read, it renders
+ * nothing.
  *
  * ## Template-slot mode
  *
@@ -265,9 +262,7 @@ export class ZitadelLogout extends ZitadelConfigured {
    */
   private projectTemplate(): void {
     if (!this.templateMode || !this.pendingTemplate) return;
-    if (this.session.state !== "signed-in") {
-      // Nobody to name or sign out: drop the control instead of filling it
-      // with blanks.
+    if (!this.session.userId) {
       this.projectedContainer?.remove();
       this.projectedContainer = null;
       return;
@@ -353,10 +348,7 @@ export class ZitadelLogout extends ZitadelConfigured {
   }
 
   override render() {
-    // Only a signed-in visitor has an avatar and a sign-out: while the identity
-    // loads, when there is no session, and when it could not be read, nothing
-    // renders, so an empty avatar never shows.
-    if (this.session.state !== "signed-in") {
+    if (!this.session.userId) {
       return nothing;
     }
     if (this.templateMode) {
