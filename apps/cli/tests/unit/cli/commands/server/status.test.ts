@@ -17,8 +17,8 @@ import { stripAnsi } from "@tests/helpers/run-cli";
 it.beforeEach(({ server }) => {
   server.use(http.post("*/users/query", () => HttpResponse.error()));
   server.use(
-    http.get("*/projects/:project_id/claim", () => {
-      return HttpResponse.json({ status: "unclaimed" });
+    http.get("*/projects/:project_id", () => {
+      return HttpResponse.json({ owning_team_id: null });
     }),
   );
 });
@@ -221,12 +221,8 @@ describe("status command", () => {
     async function claimedElsewhere(cwd: string, server: SetupServer): Promise<Envelope> {
       await configuredProject(cwd);
       server.use(
-        http.get("*/projects/proj-001/claim", () => {
-          return HttpResponse.json({
-            status: "claimed",
-            team_id: "team-002",
-            claimed_at: "2026-01-03T00:00:00Z",
-          });
+        http.get("*/projects/proj-001", () => {
+          return HttpResponse.json({ owning_team_id: "team-002" });
         }),
       );
       return parseJson((await status(cwd)).stdout) as Envelope;
@@ -238,7 +234,6 @@ describe("status command", () => {
       expect(json.data.project.claim).toEqual({
         kind: "attached",
         team_id: "team-002",
-        claimed_at: "2026-01-03T00:00:00Z",
         recorded: false,
       });
     });
@@ -270,7 +265,7 @@ describe("status command", () => {
   }) => {
     await configuredProject(cwd);
     server.use(
-      http.get("*/projects/proj-001/claim", () => {
+      http.get("*/projects/proj-001", () => {
         return HttpResponse.error();
       }),
     );

@@ -63,20 +63,18 @@ describe("claim state", () => {
     });
   });
 
-  // Mirrors the predicate `zitadel claim` uses before it decides to skip: a
-  // half-written record is not an attachment, so the nudge stays and the
-  // command can still recover the real answer from the platform.
-  it("treats a half-written record as detached", () => {
+  it("reads a team without a claim time as attached", () => {
     expect(claimState({ secret: { team_id: "team-001" }, server: CLOUD })).toEqual({
+      kind: "attached",
+      team_id: "team-001",
+    });
+  });
+
+  it("reads a claim time without a team as detached", () => {
+    expect(claimState({ secret: { claimed_at: ATTACHED.claimed_at }, server: CLOUD })).toEqual({
       kind: "detached",
       claimable: true,
     });
-    expect(
-      claimState({
-        secret: { claimed_at: ATTACHED.claimed_at },
-        server: CLOUD,
-      }),
-    ).toEqual({ kind: "detached", claimable: true });
   });
 
   // Local stays not-applicable even though a bootstrapped local server can
@@ -95,12 +93,12 @@ const REMOTE = {
 } as const;
 
 /** A claimed answer from the server, for a project the record calls unclaimed. */
-const CLAIMED = { status: "claimed", team_id: "team-002", claimed_at: "2026-01-03T00:00:00Z" };
+const CLAIMED = { owning_team_id: "team-002" };
 
 describe("confirmed claim state", () => {
   it("takes the server's owning team over a record that says unclaimed", async ({ server }) => {
     server.use(
-      http.get("*/projects/proj-001/claim", () => {
+      http.get("*/projects/proj-001", () => {
         return HttpResponse.json(CLAIMED);
       }),
     );
@@ -113,15 +111,14 @@ describe("confirmed claim state", () => {
     expect(state).toEqual({
       kind: "attached",
       team_id: "team-002",
-      claimed_at: "2026-01-03T00:00:00Z",
       recorded: false,
     });
   });
 
   it("keeps the record when the server says unclaimed", async ({ server }) => {
     server.use(
-      http.get("*/projects/proj-001/claim", () => {
-        return HttpResponse.json({ status: "unclaimed" });
+      http.get("*/projects/proj-001", () => {
+        return HttpResponse.json({ owning_team_id: null });
       }),
     );
 
@@ -137,7 +134,7 @@ describe("confirmed claim state", () => {
     ["refuses the secret", () => HttpResponse.json({ code: "auth.unauthorized" }, { status: 401 })],
     ["cannot be reached", () => HttpResponse.error()],
   ] as const)("keeps the record when the server %s", async ([, answer], { server }) => {
-    server.use(http.get("*/projects/proj-001/claim", answer));
+    server.use(http.get("*/projects/proj-001", answer));
 
     const state = await Claim.confirmed({
       ...REMOTE,
@@ -149,7 +146,7 @@ describe("confirmed claim state", () => {
 
   it("keeps an attached record whatever the server would say", async ({ server }) => {
     server.use(
-      http.get("*/projects/proj-001/claim", () => {
+      http.get("*/projects/proj-001", () => {
         return HttpResponse.json(CLAIMED);
       }),
     );
@@ -165,7 +162,7 @@ describe("confirmed claim state", () => {
 
   it("stays not applicable off the cloud, whatever the server would say", async ({ server }) => {
     server.use(
-      http.get("*/projects/proj-001/claim", () => {
+      http.get("*/projects/proj-001", () => {
         return HttpResponse.json(CLAIMED);
       }),
     );
@@ -183,7 +180,7 @@ describe("confirmed claim state", () => {
     "asks nothing of %s, keeping the record",
     async (server, { server: msw }) => {
       msw.use(
-        http.get("*/projects/proj-001/claim", () => {
+        http.get("*/projects/proj-001", () => {
           return HttpResponse.json(CLAIMED);
         }),
       );
@@ -214,7 +211,7 @@ describe("attachment predicate", () => {
   it("answers from the record alone, ignoring the server", () => {
     expect(Claim.isAttached(ATTACHED)).toBe(true);
     expect(Claim.isAttached(DETACHED)).toBe(false);
-    expect(Claim.isAttached({ team_id: "team-001" })).toBe(false);
+    expect(Claim.isAttached({ team_id: "team-001" })).toBe(true);
     expect(Claim.isAttached({ claimed_at: ATTACHED.claimed_at })).toBe(false);
   });
 });

@@ -1,6 +1,6 @@
 import pTimeout from "p-timeout";
 
-import { ClaimService, createZitadelClient } from "@/lib/backend";
+import { createZitadelClient, ProjectService } from "@/lib/backend";
 import { isCancellation } from "@/lib/errors";
 import type { ProjectSecretData } from "@/lib/project";
 import { Runtime } from "@/lib/runtime";
@@ -20,7 +20,7 @@ export type ClaimState =
    * `recorded: false` marks a team the server confirmed that the local record
    * does not name ({@link Claim.confirmed}); running `claim` writes it down.
    */
-  | { kind: "attached"; team_id: string; claimed_at: string; recorded?: false }
+  | { kind: "attached"; team_id: string; claimed_at?: string; recorded?: false }
   /**
    * `claimable` classifies the claim window from the locally recorded
    * creation time: once it has passed, nudges switch to reconciliation
@@ -123,7 +123,7 @@ export class Claim {
     if (local.kind !== "detached" || !ZitadelRuntime.fromUrl(input.server).isCloudOrigin()) {
       return local;
     }
-    const service = new ClaimService(
+    const service = new ProjectService(
       createZitadelClient({
         userAgent: Runtime.current().userAgent(),
         baseUrl: input.server,
@@ -131,17 +131,15 @@ export class Claim {
         signal: input.signal,
         timeoutMs: Claim.CONFIRM_TIMEOUT_MS,
       }),
-      input.secret.project_id,
     );
     try {
-      const claim = await pTimeout(service.current(), {
+      const project = await pTimeout(service.get(input.secret.project_id), {
         milliseconds: Claim.CONFIRM_TIMEOUT_MS + 250,
       });
-      if (claim.status === "claimed") {
+      if (project.owning_team_id) {
         return {
           kind: "attached",
-          team_id: claim.team_id,
-          claimed_at: claim.claimed_at,
+          team_id: project.owning_team_id,
           recorded: false,
         };
       }
@@ -157,21 +155,21 @@ export class Claim {
   /**
    * Whether the local record says a team owns this project.
    *
-   * Both fields or neither: a half-written record is not an attachment, and
-   * treating it as one would hand callers a `team_id` with no idea when it
-   * landed. Shared with `zitadel claim`, which asks the same question before it
+   * The team alone decides: `claimed_at` is recorded when the claim was made
+   * on this machine, but a team learned from the server comes without it.
+   * Shared with `zitadel claim`, which asks the same question before it
    * decides to skip, so the two cannot drift as the record grows fields.
    *
    * Deliberately separate from {@link Claim.state}: the command must answer this
    * on any server, while the nudges only ask it on the cloud.
    *
    * @param secret - The record, or the part of it that exists.
-   * @returns Whether both fields are present.
+   * @returns Whether the record names a team.
    */
   static isAttached(
     secret: Pick<ProjectSecretData, "claimed_at" | "team_id">,
-  ): secret is { claimed_at: string; team_id: string } {
-    return Boolean(secret.claimed_at && secret.team_id);
+  ): secret is { claimed_at?: string; team_id: string } {
+    return Boolean(secret.team_id);
   }
 
   /**
@@ -296,7 +294,7 @@ export class Claim {
    * **Why no network call.** This is the offline half: it reads
    * `.zitadel/secret` alone, so it is instant and works without a network.
    * {@link Claim.confirmed} wraps it for `status` and `doctor`, asking the
-   * server (`getProjectClaim`) only when the record names no team. `zitadel
+   * server (`getProject`) only when the record names no team. `zitadel
    * claim` reads the record the same way before it decides to skip.
    *
    * **Why cloud only.** Claiming attaches a project to a team on the platform
@@ -323,6 +321,9 @@ export class Claim {
       return { kind: "not-applicable" };
     }
     if (Claim.isAttached(input.secret)) {
+      if (input.secret.claimed_at === undefined) {
+        return { kind: "attached", team_id: input.secret.team_id };
+      }
       return {
         kind: "attached",
         team_id: input.secret.team_id,

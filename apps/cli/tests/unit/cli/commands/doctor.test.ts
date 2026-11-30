@@ -269,8 +269,8 @@ const it = test.extend<{
  */
 function answersUnclaimed(server: SetupServer): void {
   server.use(
-    http.get("*/projects/:project_id/claim", () => {
-      return HttpResponse.json({ status: "unclaimed" });
+    http.get("*/projects/:project_id", () => {
+      return HttpResponse.json({ owning_team_id: null });
     }),
   );
 }

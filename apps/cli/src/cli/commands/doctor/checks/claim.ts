@@ -122,9 +122,7 @@ export class ClaimCheck implements SanityCheck {
     if (read === undefined || read.state.kind !== "attached" || read.state.recorded !== false) {
       return;
     }
-    await read.secret
-      .with({ claimed_at: read.state.claimed_at, team_id: read.state.team_id })
-      .write();
+    await read.secret.with({ team_id: read.state.team_id }).write();
   }
 
   /**

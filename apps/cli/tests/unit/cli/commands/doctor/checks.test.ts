@@ -2703,8 +2703,8 @@ describe("ProjectMatchCheck", () => {
 describe("ClaimCheck", () => {
   it.beforeEach(({ server }) => {
     server.use(
-      http.get("*/projects/:project_id/claim", () => {
-        return HttpResponse.json({ status: "unclaimed" });
+      http.get("*/projects/:project_id", () => {
+        return HttpResponse.json({ owning_team_id: null });
       }),
     );
   });
@@ -2741,12 +2741,8 @@ describe("ClaimCheck", () => {
   describe("for a project claimed from another machine", () => {
     it.beforeEach(({ server }) => {
       server.use(
-        http.get(`*/projects/${PROJECT_ID}/claim`, () => {
-          return HttpResponse.json({
-            status: "claimed",
-            team_id: "team-002",
-            claimed_at: "2026-01-03T00:00:00Z",
-          });
+        http.get(`*/projects/${PROJECT_ID}`, () => {
+          return HttpResponse.json({ owning_team_id: "team-002" });
         }),
       );
     });
@@ -2770,7 +2766,6 @@ describe("ClaimCheck", () => {
 
       expect(await readJson(dir, SECRET_FILE)).toMatchObject({
         team_id: "team-002",
-        claimed_at: "2026-01-03T00:00:00Z",
       });
     });
 
@@ -2799,9 +2794,9 @@ describe("ClaimCheck", () => {
       await aNextProject(dir);
       const asked: string[] = [];
       server.use(
-        http.get(`*/projects/${PROJECT_ID}/claim`, ({ request }) => {
+        http.get(`*/projects/${PROJECT_ID}`, ({ request }) => {
           asked.push(request.url);
-          return HttpResponse.json({ status: "unclaimed" });
+          return HttpResponse.json({ owning_team_id: null });
         }),
       );
 
@@ -2814,7 +2809,7 @@ describe("ClaimCheck", () => {
   it("warns from the local record when the server cannot say", async ({ dir, server }) => {
     await aNextProject(dir);
     server.use(
-      http.get(`*/projects/${PROJECT_ID}/claim`, () => {
+      http.get(`*/projects/${PROJECT_ID}`, () => {
         return HttpResponse.error();
       }),
     );
