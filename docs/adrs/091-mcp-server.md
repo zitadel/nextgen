@@ -242,6 +242,19 @@ Connect**, which MCP does not need: public clients with PKCE, `resource` with
 one API as the token's audience, rotating refresh tokens, the consent step and
 its stored consents, protected-resource metadata, and registration.
 
+Most of these were built once, as a prototype that was closed unmerged and is
+kept as a reference:
+[#2451](https://github.com/zitadel/nextgen/pull/2451) has the platform
+project's issuer, a built-in `zitadel` application with a first-party `cli`
+client, sign-in and consent through the console's login, client ID metadata
+documents and dynamic registration, a token with one API as its audience,
+rotating refresh tokens, a person's token on every operation but the app
+plane, and a `/mcp` stub that answers `401` with its resource metadata. The
+design note in [#2860](https://github.com/zitadel/nextgen/pull/2860) reads it
+against the OAuth epic and puts Zitadel's own clients in its step 6. Public
+clients are being built again in
+[#3409](https://github.com/zitadel/nextgen/pull/3409).
+
 ### 9. Customers' MCP servers
 
 As ADR 082 §10 has it: the MCP server is an API of an application, the SDK
