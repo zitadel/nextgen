@@ -74,11 +74,11 @@ export const FEATURES: readonly Feature[] = [
     group: "Identity",
     name: "Passkeys & passwords",
     title: "Sign-in your users finish.",
-    line: "Passkeys, passwords and the accounts people already have, on screens in your app.",
-    metaTitle: "Authentication with passkeys, passwords and social sign-in — Zitadel",
+    line: "Passkeys and passwords on screens in your app, with the password rules in your repo.",
+    metaTitle: "Passkey and password authentication — Zitadel",
     description:
-      "Passkeys, passwords and the accounts people already have, on sign-in screens in your app that your agent sets up and changes.",
-    related: ["embedded-login", "social-login"],
+      "Passkeys and passwords on sign-in screens in your app, with a password policy in your repo that your agent sets up and changes.",
+    related: ["social-login", "embedded-login"],
   },
   {
     slug: "social-login",

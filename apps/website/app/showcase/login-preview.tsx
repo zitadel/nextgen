@@ -2,7 +2,12 @@
 
 import { type CSSProperties, useEffect, useId, useRef, useState } from "react";
 import { Logo } from "../logo";
-import { baseProperties, lightProperties } from "./brand-tokens";
+import {
+  type BrandChoice,
+  baseProperties,
+  lightProperties,
+  paintedProperties,
+} from "./brand-tokens";
 import styles from "./login-preview.module.css";
 import { usePageLight } from "../theme-toggle";
 import { useSeen } from "./motion";
@@ -36,8 +41,8 @@ const CONTINUE_WITH = "Continue with {name}";
  * A step of the login as the default template renders it, in its English copy
  * (packages/components/src/orchestrator): the header, the fields, the action,
  * the identity providers right under it with no rule between (default.liquid
- * passes the atom no divider), and the line under them. The action calls
- * `onAction`.
+ * passes the atom no divider), a secondary action under them, such as the
+ * passkey's, and the line under them all. The action calls `onAction`.
  */
 function Card({ screen, onAction }: { screen: Screen; onAction?: () => void }) {
   return (
@@ -76,6 +81,15 @@ function Card({ screen, onAction }: { screen: Screen; onAction?: () => void }) {
         {screen.providers && (
           <zl-sso-providers providers={screen.providers} label-format={CONTINUE_WITH} />
         )}
+        {screen.secondary && (
+          <zl-button
+            hierarchy="secondary"
+            size="medium"
+            type="button"
+            label={screen.secondary}
+            block
+          />
+        )}
         {screen.nav && (
           <p className="zl-card-nav">
             {screen.nav.lead}
@@ -97,8 +111,9 @@ function Card({ screen, onAction }: { screen: Screen; onAction?: () => void }) {
  * `before`'s, stacks in one place and only the shown one is visible: the
  * frame keeps the tallest one's height, so nothing below it moves while the
  * visitor switches or walks. `showResult` picks `screens` over `before`.
- * It paints in the design system's own look, its light side following the
- * page's (theme.ts). The
+ * `choice` sets the --zl-* properties the brand step's visitor picked
+ * (without one, the design system's own look); `light` picks its light side,
+ * which otherwise follows the page's (theme.ts). The
  * atoms load once the first preview nears the viewport; until then, and if
  * they cannot load, it says so instead, at `reserve`'s height when given (a
  * CSS length, the tallest screen's), so nothing around it moves when they
@@ -110,6 +125,8 @@ export function LoginPreview({
   showResult = true,
   index = 0,
   onAdvance,
+  choice,
+  light,
   reserve,
 }: {
   screens: Screen[];
@@ -117,6 +134,8 @@ export function LoginPreview({
   showResult?: boolean;
   index?: number;
   onAdvance?: () => void;
+  choice?: BrandChoice;
+  light?: boolean;
   reserve?: string;
 }) {
   const [layers, setLayers] = useState<Layers>();
@@ -176,7 +195,8 @@ export function LoginPreview({
     ...(reserve && { minHeight: reserve }),
     ...(layers && {
       ...layers.dark,
-      ...(pageLight && layers.light),
+      ...((light ?? pageLight) && layers.light),
+      ...(choice && paintedProperties(choice)),
     }),
   } as CSSProperties;
   const flows = [

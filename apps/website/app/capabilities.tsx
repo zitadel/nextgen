@@ -5,21 +5,21 @@ import { HOODS } from "./hoods";
 import { FEATURE_GROUPS, FEATURES, type Feature, type FeatureGroup, featurePath } from "./platform";
 import { BrowserFrame } from "./showcase/browser-frame";
 import { LoginFlow } from "./showcase/login-preview";
-import { login } from "./showcase/sessions";
+import { loginWithPasskeys } from "./showcase/sessions";
 import { PlannedTag } from "./sections";
 import { SEGMENTS } from "./window";
 
 /**
  * What to see of a feature: the window its page shows under the hood
  * (hoods.tsx); for Passkeys & passwords, the login itself, live
- * (login-preview.tsx), the page setup serves in the recorded session
+ * (login-preview.tsx), once it offers passkeys, as its page's story shows it
  * (showcase/sessions.ts).
  */
 function Shown({ feature }: { feature: Feature }) {
   if (feature.slug === "passkeys-and-passwords") {
     return (
-      <BrowserFrame url={login.url} showResult>
-        <LoginFlow screens={login.screens} />
+      <BrowserFrame url={loginWithPasskeys.after.url} showResult>
+        <LoginFlow screens={loginWithPasskeys.after.screens} />
       </BrowserFrame>
     );
   }
