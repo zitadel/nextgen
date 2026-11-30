@@ -2776,8 +2776,8 @@ describe("ClaimCheck", () => {
 
     it("passes once --fix has recorded it", async ({ dir }) => {
       await aNextProject(dir);
-
       await new ClaimCheck().fix(aCheckContext(dir));
+
       const outcome = await new ClaimCheck().run(aCheckContext(dir));
 
       expect(outcome).toMatchObject({
