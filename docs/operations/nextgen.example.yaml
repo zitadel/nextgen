@@ -144,3 +144,12 @@ oauth:
   # How long a verifier may cache a project's JWKS (Cache-Control max-age).
   # Env: NEXTGEN_OAUTH_JWKS_MAX_AGE.
   jwks_max_age: 5m
+
+# The MCP endpoint at /mcp (experimental, ADR 091): the API's operations as
+# tools for an AI agent, called with a project secret as the bearer. Env:
+# NEXTGEN_MCP_ENABLED.
+mcp:
+  enabled: false
+  # Also offer the operations that create, change or delete; without it every
+  # tool only reads. Env: NEXTGEN_MCP_ALLOW_WRITES.
+  allow_writes: false

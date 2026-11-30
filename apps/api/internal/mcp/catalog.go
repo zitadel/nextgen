@@ -1,0 +1,391 @@
+package mcp
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"regexp"
+	"slices"
+	"strings"
+)
+
+// operation is one operation of the API as the OpenAPI document declares it,
+// with what decides whether it is a tool and how a call becomes a request.
+type operation struct {
+	id      string
+	method  string
+	path    string
+	summary string
+	// path and query are the parameters a call names; header and cookie
+	// parameters are not arguments.
+	pathParams  []parameter
+	queryParams []parameter
+	// body is the JSON request body, nil when the operation takes none.
+	body *requestBody
+	// secret says a project secret authenticates it: its security names the
+	// oauth2 scheme. An operation only a session cookie authenticates, and one
+	// that needs no credential, is not an operator's.
+	secret bool
+	// cookie says it reads a cookie parameter, state only a browser carries.
+	cookie        bool
+	readOnly      bool
+	destructive   bool
+	returnsSecret bool
+	appPlane      bool
+}
+
+type parameter struct {
+	name        string
+	required    bool
+	description string
+	schema      any
+}
+
+type requestBody struct {
+	required bool
+	schema   any
+}
+
+// document is the slice of a dereferenceable OpenAPI document the catalog
+// reads. Schemas stay generic JSON: they are copied into tool input schemas,
+// never interpreted here.
+type document struct {
+	Paths      map[string]map[string]json.RawMessage `json:"paths"`
+	Components struct {
+		Schemas    map[string]any           `json:"schemas"`
+		Parameters map[string]documentParam `json:"parameters"`
+	} `json:"components"`
+}
+
+type documentParam struct {
+	Ref         string `json:"$ref"`
+	Name        string `json:"name"`
+	In          string `json:"in"`
+	Required    bool   `json:"required"`
+	Description string `json:"description"`
+	Schema      any    `json:"schema"`
+}
+
+type documentOperation struct {
+	OperationID string                `json:"operationId"`
+	Summary     string                `json:"summary"`
+	Security    []map[string][]string `json:"security"`
+	Parameters  []documentParam       `json:"parameters"`
+	RequestBody *struct {
+		Required bool `json:"required"`
+		Content  map[string]struct {
+			Schema any `json:"schema"`
+		} `json:"content"`
+	} `json:"requestBody"`
+	ReadOnly      bool   `json:"x-zitadel-read-only"`
+	Destructive   bool   `json:"x-zitadel-destructive"`
+	ReturnsSecret bool   `json:"x-zitadel-returns-secret"`
+	Plane         string `json:"x-zitadel-plane"`
+}
+
+// methods are the HTTP methods an operation is declared under, in the order
+// the tools of one path are listed.
+var methods = []string{http.MethodGet, http.MethodPut, http.MethodPost, http.MethodDelete, http.MethodPatch}
+
+const (
+	schemaRefPrefix    = "#/components/schemas/"
+	parameterRefPrefix = "#/components/parameters/"
+	defsRefPrefix      = "#/$defs/"
+)
+
+// catalog is every operation of an OpenAPI document, and the component
+// schemas their input schemas refer to.
+type catalog struct {
+	operations []operation
+	schemas    map[string]any
+}
+
+// readCatalog reads the operations of an OpenAPI document. The order is the
+// document's: by path as the bundle sorts them, then by method.
+func readCatalog(r io.Reader) (*catalog, error) {
+	var doc document
+	if err := json.NewDecoder(r).Decode(&doc); err != nil {
+		return nil, fmt.Errorf("decode the OpenAPI document: %w", err)
+	}
+	paths := make([]string, 0, len(doc.Paths))
+	for path := range doc.Paths {
+		paths = append(paths, path)
+	}
+	slices.Sort(paths)
+
+	c := &catalog{schemas: doc.Components.Schemas}
+	for _, path := range paths {
+		item := doc.Paths[path]
+		var shared []documentParam
+		if raw, ok := item["parameters"]; ok {
+			if err := json.Unmarshal(raw, &shared); err != nil {
+				return nil, fmt.Errorf("decode the parameters of %s: %w", path, err)
+			}
+		}
+		for _, method := range methods {
+			raw, ok := item[strings.ToLower(method)]
+			if !ok {
+				continue
+			}
+			var declared documentOperation
+			if err := json.Unmarshal(raw, &declared); err != nil {
+				return nil, fmt.Errorf("decode %s %s: %w", method, path, err)
+			}
+			op, err := newOperation(method, path, declared, shared, doc.Components.Parameters)
+			if err != nil {
+				return nil, err
+			}
+			c.operations = append(c.operations, op)
+		}
+	}
+	return c, nil
+}
+
+func newOperation(method, path string, declared documentOperation, shared []documentParam, components map[string]documentParam) (operation, error) {
+	op := operation{
+		id:            declared.OperationID,
+		method:        method,
+		path:          path,
+		summary:       declared.Summary,
+		readOnly:      method == http.MethodGet || declared.ReadOnly,
+		destructive:   method == http.MethodDelete || declared.Destructive,
+		returnsSecret: declared.ReturnsSecret,
+		appPlane:      declared.Plane == "app",
+	}
+	if op.id == "" {
+		return operation{}, fmt.Errorf("%s %s has no operationId", method, path)
+	}
+	for _, requirement := range declared.Security {
+		if _, ok := requirement["oauth2"]; ok {
+			op.secret = true
+		}
+	}
+	for _, param := range append(slices.Clone(shared), declared.Parameters...) {
+		if name, ok := strings.CutPrefix(param.Ref, parameterRefPrefix); ok {
+			resolved, found := components[name]
+			if !found {
+				return operation{}, fmt.Errorf("%s refers to the parameter %s, which the document lacks", op.id, name)
+			}
+			param = resolved
+		}
+		p := parameter{name: param.Name, required: param.Required, description: param.Description, schema: param.Schema}
+		switch param.In {
+		case "path":
+			op.pathParams = append(op.pathParams, p)
+		case "query":
+			op.queryParams = append(op.queryParams, p)
+		case "cookie":
+			op.cookie = true
+		}
+	}
+	if declared.RequestBody != nil {
+		if media, ok := declared.RequestBody.Content["application/json"]; ok {
+			op.body = &requestBody{required: declared.RequestBody.Required, schema: media.Schema}
+		}
+	}
+	return op, nil
+}
+
+// offered reports whether an operation can be a tool at all: a project secret
+// authenticates it, it needs nothing only a browser carries, an operator has a
+// use for it, and its response holds no credential (ADR 091 §4).
+func (op operation) offered() bool {
+	return op.secret && !op.cookie && !op.appPlane && !op.returnsSecret
+}
+
+// bodyArgument is the argument a tool takes its JSON body under.
+const bodyArgument = "body"
+
+// projectArgument is the parameter a call may leave out: the credential's
+// project stands in for it.
+const projectArgument = "project_id"
+
+const projectDefault = "Defaults to the project the credential belongs to."
+
+// inputSchema is the JSON Schema of a tool's arguments: the path and query
+// parameters by name and the JSON body as "body". The component schemas it
+// refers to travel in its $defs, so the schema stands alone. Every description
+// is cut to its first sentence and every example is dropped: a client holds
+// the whole list in an agent's context, and the API validates the call anyway.
+func (c *catalog) inputSchema(op operation) (map[string]any, error) {
+	defs := map[string]any{}
+	properties := map[string]any{}
+	var required []string
+	for _, param := range append(slices.Clone(op.pathParams), op.queryParams...) {
+		if param.name == bodyArgument {
+			return nil, fmt.Errorf("%s has a parameter called %s, which its tool keeps for the body", op.id, bodyArgument)
+		}
+		property, err := c.property(param.schema, defs)
+		if err != nil {
+			return nil, fmt.Errorf("%s, parameter %s: %w", op.id, param.name, err)
+		}
+		description := firstSentence(param.description)
+		if param.name == projectArgument {
+			description = projectDefault
+		} else if param.required {
+			required = append(required, param.name)
+		}
+		if description != "" {
+			property["description"] = description
+		}
+		properties[param.name] = property
+	}
+	if op.body != nil {
+		property, err := c.property(op.body.schema, defs)
+		if err != nil {
+			return nil, fmt.Errorf("%s, body: %w", op.id, err)
+		}
+		properties[bodyArgument] = property
+	}
+	schema := map[string]any{
+		"type":                 "object",
+		"properties":           properties,
+		"additionalProperties": false,
+	}
+	if len(required) > 0 {
+		schema["required"] = required
+	}
+	if len(defs) > 0 {
+		schema["$defs"] = defs
+	}
+	return schema, nil
+}
+
+// property copies a schema for a tool's input schema, with the component
+// schemas it reaches collected into defs. A parameter's schema is an object or
+// absent; anything else is a document this cannot read.
+func (c *catalog) property(schema any, defs map[string]any) (map[string]any, error) {
+	if schema == nil {
+		return map[string]any{}, nil
+	}
+	copied, err := c.rewrite(schema, defs)
+	if err != nil {
+		return nil, err
+	}
+	object, ok := copied.(map[string]any)
+	if !ok {
+		return nil, fmt.Errorf("its schema is %T, not an object", copied)
+	}
+	return object, nil
+}
+
+// droppedKeyword reports a keyword left out of a tool's input schema: examples weigh much
+// and constrain nothing, and vendor extensions mean nothing to a client.
+func droppedKeyword(keyword string) bool {
+	return keyword == "example" || keyword == "examples" || strings.HasPrefix(keyword, "x-")
+}
+
+// rewrite copies a schema node: a reference to a component schema becomes a
+// reference into $defs, and the component is copied there the first time it is
+// met, which is what ends a schema that refers to itself.
+func (c *catalog) rewrite(node any, defs map[string]any) (any, error) {
+	switch value := node.(type) {
+	case []any:
+		copied := make([]any, len(value))
+		for i, item := range value {
+			rewritten, err := c.rewrite(item, defs)
+			if err != nil {
+				return nil, err
+			}
+			copied[i] = rewritten
+		}
+		return copied, nil
+	case map[string]any:
+		copied := make(map[string]any, len(value))
+		for keyword, item := range value {
+			if droppedKeyword(keyword) {
+				continue
+			}
+			if keyword == "description" {
+				if text, ok := item.(string); ok {
+					copied[keyword] = firstSentence(text)
+					continue
+				}
+			}
+			if keyword == "$ref" {
+				ref, _ := item.(string)
+				name, ok := strings.CutPrefix(ref, schemaRefPrefix)
+				if !ok {
+					return nil, fmt.Errorf("the reference %q is not to a component schema", ref)
+				}
+				if err := c.define(name, defs); err != nil {
+					return nil, err
+				}
+				copied[keyword] = defsRefPrefix + name
+				continue
+			}
+			rewritten, err := c.rewrite(item, defs)
+			if err != nil {
+				return nil, err
+			}
+			copied[keyword] = rewritten
+		}
+		return copied, nil
+	default:
+		return node, nil
+	}
+}
+
+// define copies a component schema into defs, once.
+func (c *catalog) define(name string, defs map[string]any) error {
+	if _, ok := defs[name]; ok {
+		return nil
+	}
+	component, ok := c.schemas[name]
+	if !ok {
+		return fmt.Errorf("the document lacks the schema %s", name)
+	}
+	// Held before the copy, so a schema that reaches itself finds its name
+	// taken and stops.
+	defs[name] = nil
+	rewritten, err := c.rewrite(component, defs)
+	if err != nil {
+		return err
+	}
+	defs[name] = rewritten
+	return nil
+}
+
+var (
+	paragraphBreak = regexp.MustCompile(`\n\s*\n`)
+	whitespace     = regexp.MustCompile(`\s+`)
+	// A code span's or a link's full stops end no sentence.
+	maskedSpan = regexp.MustCompile("`[^`]*`|\\[[^\\]]*\\]\\([^)]*\\)")
+	// A sentence ends at a full stop, question or exclamation mark, and any
+	// closing quote or bracket, followed by a space and something other than a
+	// lower-case letter.
+	sentenceEnd = regexp.MustCompile(`[.!?]["'’”)\]]*( +)[^a-z ]`)
+	// An abbreviation's full stop ends no sentence either.
+	abbreviation = regexp.MustCompile(`\b(?:[Ee]\.g|[Ii]\.e|[Cc]f|[Vv]s|[Aa]pprox|[Ii]ncl)$`)
+)
+
+// firstSentence is the first sentence of a Markdown description's first
+// paragraph, as the docs read it (apps/docs/lib/description.ts): the spec's
+// descriptions run to paragraphs, and the first sentence says on its own what
+// a field is (api/openapi/AGENTS.md).
+func firstSentence(markdown string) string {
+	paragraph := paragraphBreak.Split(strings.TrimSpace(markdown), 2)[0]
+	paragraph = strings.TrimSpace(whitespace.ReplaceAllString(paragraph, " "))
+	masked := maskedSpan.ReplaceAllStringFunc(paragraph, func(span string) string {
+		return strings.Map(func(r rune) rune {
+			if r == '.' || r == '!' || r == '?' {
+				return 'X'
+			}
+			return r
+		}, span)
+	})
+	for from := 0; ; {
+		match := sentenceEnd.FindStringSubmatchIndex(masked[from:])
+		if match == nil {
+			return paragraph
+		}
+		// match[2] is where the space after the sentence starts; the mark
+		// itself sits at match[0].
+		mark, end := from+match[0], from+match[2]
+		if !abbreviation.MatchString(masked[:mark]) {
+			return paragraph[:end]
+		}
+		from = end
+	}
+}

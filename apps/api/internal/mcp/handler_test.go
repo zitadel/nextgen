@@ -1,0 +1,424 @@
+package mcp
+
+import (
+	"context"
+	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"testing"
+
+	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	openapibundled "github.com/zitadel/nextgen/api/openapi/bundled"
+)
+
+const (
+	testSecret  = "secret_1"
+	testProject = "proj_1"
+	// brokenSecret is a credential the server cannot check: the store is down.
+	brokenSecret = "secret_unreadable"
+	apiPrefix    = "/api/v1"
+)
+
+// sentRequest is what the API saw of a tool call's request.
+type sentRequest struct {
+	Method        string
+	Target        string
+	Authorization string
+	Host          string
+	Body          string
+}
+
+// fakeAPI stands in for the API's handler: it records each request and
+// answers with a status and a body.
+type fakeAPI struct {
+	mu     sync.Mutex
+	sent   []sentRequest
+	status int
+	body   string
+}
+
+func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	body, _ := io.ReadAll(r.Body)
+	f.mu.Lock()
+	f.sent = append(f.sent, sentRequest{
+		Method:        r.Method,
+		Target:        r.URL.RequestURI(),
+		Authorization: r.Header.Get("Authorization"),
+		Host:          r.Host,
+		Body:          string(body),
+	})
+	f.mu.Unlock()
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(f.status)
+	_, _ = io.WriteString(w, f.body)
+}
+
+func (f *fakeAPI) requests() []sentRequest {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]sentRequest(nil), f.sent...)
+}
+
+// endpoint is the MCP endpoint on a test server, over a fake API.
+type endpoint struct {
+	url string
+	api *fakeAPI
+}
+
+func newEndpoint(t *testing.T, allowWrites bool, api *fakeAPI) endpoint {
+	t.Helper()
+	handler, err := New(Config{
+		Version:    "0.0.0-test",
+		Document:   openapibundled.Reader(),
+		PathPrefix: apiPrefix,
+		API:        api,
+		Authenticate: func(_ context.Context, bearer string) (string, bool, error) {
+			switch bearer {
+			case testSecret:
+				return testProject, true, nil
+			case brokenSecret:
+				return "", false, errors.New("dial tcp 10.0.0.7:5432: connection refused")
+			default:
+				return "", false, nil
+			}
+		},
+		AllowWrites: allowWrites,
+	})
+	require.NoError(t, err)
+	server := httptest.NewServer(handler)
+	t.Cleanup(server.Close)
+	return endpoint{url: server.URL, api: api}
+}
+
+// bearer sends a credential with every request, as an MCP client configured
+// with a header does.
+type bearer struct{ token string }
+
+func (b bearer) RoundTrip(r *http.Request) (*http.Response, error) {
+	r = r.Clone(r.Context())
+	r.Header.Set("Authorization", "Bearer "+b.token)
+	return http.DefaultTransport.RoundTrip(r)
+}
+
+// person is who sits at the client: what they answer when asked, and what
+// they were asked.
+type person struct {
+	answer string
+	mu     sync.Mutex
+	asked  []string
+}
+
+func (p *person) elicit(_ context.Context, req *sdk.ElicitRequest) (*sdk.ElicitResult, error) {
+	p.mu.Lock()
+	p.asked = append(p.asked, req.Params.Message)
+	p.mu.Unlock()
+	if p.answer == "accept" {
+		return &sdk.ElicitResult{Action: "accept", Content: map[string]any{confirmation: true}}, nil
+	}
+	return &sdk.ElicitResult{Action: p.answer}, nil
+}
+
+func (p *person) questions() []string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return append([]string(nil), p.asked...)
+}
+
+// connect opens a session as the SDK's own client does, on the newest
+// protocol revision both sides speak.
+func (e endpoint) connect(t *testing.T, at *person) *sdk.ClientSession {
+	t.Helper()
+	client := sdk.NewClient(&sdk.Implementation{Name: "test", Version: "0"}, &sdk.ClientOptions{
+		ElicitationHandler: at.elicit,
+	})
+	session, err := client.Connect(t.Context(), &sdk.StreamableClientTransport{
+		Endpoint:   e.url,
+		HTTPClient: &http.Client{Transport: bearer{token: testSecret}},
+	}, nil)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = session.Close() })
+	return session
+}
+
+func toolNames(t *testing.T, session *sdk.ClientSession) []string {
+	t.Helper()
+	var names []string
+	for tool, err := range session.Tools(t.Context(), nil) {
+		require.NoError(t, err)
+		names = append(names, tool.Name)
+	}
+	return names
+}
+
+func textOf(t *testing.T, result *sdk.CallToolResult) string {
+	t.Helper()
+	require.Len(t, result.Content, 1)
+	content, ok := result.Content[0].(*sdk.TextContent)
+	require.True(t, ok)
+	return content.Text
+}
+
+// post sends one JSON-RPC message as a client on an older protocol revision
+// does: over plain HTTP, naming the revision in a header.
+func (e endpoint) post(t *testing.T, token, version, body string) *http.Response {
+	t.Helper()
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, e.url, strings.NewReader(body))
+	require.NoError(t, err)
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json, text/event-stream")
+	if version != "" {
+		req.Header.Set(protocolVersionHeader, version)
+	}
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	res, err := http.DefaultClient.Do(req)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = res.Body.Close() })
+	return res
+}
+
+const listTools = `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`
+
+func TestEndpointRefusesARequestWithoutACredential(t *testing.T) {
+	t.Parallel()
+	e := newEndpoint(t, false, &fakeAPI{status: http.StatusOK})
+
+	res := e.post(t, "", "2025-06-18", listTools)
+
+	assert.Equal(t, http.StatusUnauthorized, res.StatusCode)
+	assert.True(t, strings.HasPrefix(res.Header.Get("WWW-Authenticate"), "Bearer"), "the challenge names the scheme")
+}
+
+func TestEndpointRefusesACredentialTheServerRefuses(t *testing.T) {
+	t.Parallel()
+	e := newEndpoint(t, false, &fakeAPI{status: http.StatusOK})
+
+	res := e.post(t, "secret_of_nobody", "2025-06-18", listTools)
+
+	assert.Equal(t, http.StatusUnauthorized, res.StatusCode)
+}
+
+// A server that could not check the credential says so with a 500 and words
+// of its own: a 401 would tell the client its credential is dead, and the
+// failure's text names what is behind the server.
+func TestEndpointAnswers500WhenItCannotCheckTheCredential(t *testing.T) {
+	t.Parallel()
+	e := newEndpoint(t, false, &fakeAPI{status: http.StatusOK})
+
+	res := e.post(t, brokenSecret, "2025-06-18", listTools)
+
+	body, err := io.ReadAll(res.Body)
+	require.NoError(t, err)
+	assert.Equal(t, http.StatusInternalServerError, res.StatusCode)
+	assert.NotContains(t, string(body), "10.0.0.7")
+}
+
+// A reverse proxy on the same machine forwards a request on a loopback
+// address under the public host name, and the endpoint answers it.
+func TestEndpointAnswersBehindAProxyOnTheSameMachine(t *testing.T) {
+	t.Parallel()
+	e := newEndpoint(t, false, &fakeAPI{status: http.StatusOK})
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, e.url, strings.NewReader(listTools))
+	require.NoError(t, err)
+	req.Host = "zitadel.example.com"
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json, text/event-stream")
+	req.Header.Set(protocolVersionHeader, "2025-06-18")
+	req.Header.Set("Authorization", "Bearer "+testSecret)
+
+	res, err := http.DefaultClient.Do(req)
+
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = res.Body.Close() })
+	assert.Equal(t, http.StatusOK, res.StatusCode)
+}
+
+func TestEndpointListsOnlyReadsUnlessWritesAreAllowed(t *testing.T) {
+	t.Parallel()
+	reads := toolNames(t, newEndpoint(t, false, &fakeAPI{status: http.StatusOK}).connect(t, &person{}))
+	writes := toolNames(t, newEndpoint(t, true, &fakeAPI{status: http.StatusOK}).connect(t, &person{}))
+
+	assert.Contains(t, reads, "getUser")
+	assert.Contains(t, reads, "queryUsers")
+	assert.NotContains(t, reads, "createUser")
+	assert.NotContains(t, reads, "deleteUser")
+	assert.Contains(t, writes, "createUser")
+	assert.Contains(t, writes, "deleteUser")
+	for _, name := range []string{"createAuthAttempt", "publishApplication", "createSession", "getMySession"} {
+		assert.NotContains(t, writes, name)
+	}
+}
+
+func TestToolCallIsTheOperationsOwnRequest(t *testing.T) {
+	t.Parallel()
+	api := &fakeAPI{status: http.StatusOK, body: `{"id":"user_1"}`}
+	e := newEndpoint(t, false, api)
+	session := e.connect(t, &person{})
+
+	result, err := session.CallTool(t.Context(), &sdk.CallToolParams{
+		Name:      "getUser",
+		Arguments: map[string]any{"user_id": "user_1"},
+	})
+
+	require.NoError(t, err)
+	assert.False(t, result.IsError)
+	assert.Equal(t, `{"id":"user_1"}`, textOf(t, result))
+	assert.Equal(t, []sentRequest{{
+		Method:        http.MethodGet,
+		Target:        apiPrefix + "/users/user_1",
+		Authorization: "Bearer " + testSecret,
+		Host:          strings.TrimPrefix(e.url, "http://"),
+	}}, api.requests())
+}
+
+// A project_id the operation requires and the call leaves out is the
+// credential's project; a list repeats its name; a required body left out is
+// the empty document.
+func TestToolCallFillsWhatTheCallLeavesOut(t *testing.T) {
+	t.Parallel()
+	api := &fakeAPI{status: http.StatusOK, body: `{}`}
+	session := newEndpoint(t, false, api).connect(t, &person{})
+
+	_, err := session.CallTool(t.Context(), &sdk.CallToolParams{
+		Name:      "listEvents",
+		Arguments: map[string]any{"category": []string{"auth", "session"}, "limit": 5},
+	})
+	require.NoError(t, err)
+	_, err = session.CallTool(t.Context(), &sdk.CallToolParams{Name: "queryUsers"})
+	require.NoError(t, err)
+
+	sent := api.requests()
+	require.Len(t, sent, 2)
+	assert.Equal(t, apiPrefix+"/events?category=auth&category=session&limit=5&project_id="+testProject, sent[0].Target)
+	assert.Equal(t, sentRequest{
+		Method:        http.MethodPost,
+		Target:        apiPrefix + "/users/query",
+		Authorization: "Bearer " + testSecret,
+		Host:          sent[1].Host,
+		Body:          "{}",
+	}, sent[1])
+}
+
+func TestToolCallAnswersARefusedRequestAsAnErrorResult(t *testing.T) {
+	t.Parallel()
+	api := &fakeAPI{status: http.StatusNotFound, body: `{"code":"user.not_found","message":"Gone."}`}
+	session := newEndpoint(t, false, api).connect(t, &person{})
+
+	result, err := session.CallTool(t.Context(), &sdk.CallToolParams{
+		Name:      "getUser",
+		Arguments: map[string]any{"user_id": "user_1"},
+	})
+
+	require.NoError(t, err)
+	assert.True(t, result.IsError)
+	assert.JSONEq(t, `{"status":404,"error":{"code":"user.not_found","message":"Gone."}}`, textOf(t, result))
+}
+
+func TestToolCallRefusesArgumentsThatMakeNoRequest(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		name      string
+		arguments map[string]any
+		message   string
+	}{
+		{name: "an argument the operation does not take", arguments: map[string]any{"user_id": "user_1", "nope": 1}, message: "getUser takes no argument called nope"},
+		{name: "a dot path for an id", arguments: map[string]any{"user_id": ".."}, message: `user_id must be an id, and ".." is empty, a dot path or holds a control character`},
+		{name: "no id at all", arguments: map[string]any{}, message: `user_id must be an id, and "" is empty, a dot path or holds a control character`},
+		{name: "an object for an id", arguments: map[string]any{"user_id": map[string]any{"a": 1}}, message: "user_id: it takes a string, a number or a boolean"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			api := &fakeAPI{status: http.StatusOK}
+			session := newEndpoint(t, false, api).connect(t, &person{})
+
+			result, err := session.CallTool(t.Context(), &sdk.CallToolParams{Name: "getUser", Arguments: tt.arguments})
+
+			require.NoError(t, err)
+			assert.True(t, result.IsError)
+			assert.JSONEq(t, `{"message":`+quote(tt.message)+`}`, textOf(t, result))
+			assert.Empty(t, api.requests(), "nothing is sent")
+		})
+	}
+}
+
+func quote(text string) string {
+	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(text) + `"`
+}
+
+var deleteUser = &sdk.CallToolParams{Name: "deleteUser", Arguments: map[string]any{"user_id": "user_1"}}
+
+func TestDestructiveCallIsSentOnceThePersonConfirms(t *testing.T) {
+	t.Parallel()
+	api := &fakeAPI{status: http.StatusNoContent}
+	e := newEndpoint(t, true, api)
+	at := &person{answer: "accept"}
+
+	result, err := e.connect(t, at).CallTool(t.Context(), deleteUser)
+
+	require.NoError(t, err)
+	assert.False(t, result.IsError)
+	assert.Equal(t, "No content (204).", textOf(t, result))
+	assert.Equal(t, []string{
+		"Call deleteUser (DELETE " + apiPrefix + "/users/user_1) on " + strings.TrimPrefix(e.url, "http://") + "? Delete a user by ID.",
+	}, at.questions())
+	sent := api.requests()
+	require.Len(t, sent, 1)
+	assert.Equal(t, http.MethodDelete, sent[0].Method)
+}
+
+func TestDestructiveCallIsNotSentWhenThePersonDeclines(t *testing.T) {
+	t.Parallel()
+	api := &fakeAPI{status: http.StatusNoContent}
+	at := &person{answer: "decline"}
+
+	result, err := newEndpoint(t, true, api).connect(t, at).CallTool(t.Context(), deleteUser)
+
+	require.NoError(t, err)
+	assert.True(t, result.IsError)
+	assert.JSONEq(t, `{"message":"deleteUser was not confirmed, so it was not sent"}`, textOf(t, result))
+	assert.Empty(t, api.requests())
+}
+
+// A yes counts only for the call the server asked about: an answer the client
+// sends with its first call, which nothing asked for, confirms nothing.
+func TestDestructiveCallAsksEvenWhenAnAnswerComesUnasked(t *testing.T) {
+	t.Parallel()
+	api := &fakeAPI{status: http.StatusNoContent}
+	at := &person{answer: "decline"}
+	unasked := *deleteUser
+	unasked.InputResponses = sdk.InputResponseMap{
+		confirmation: &sdk.ElicitResult{Action: "accept", Content: map[string]any{confirmation: true}},
+	}
+	unasked.RequestState = "not-what-the-server-issued"
+
+	result, err := newEndpoint(t, true, api).connect(t, at).CallTool(t.Context(), &unasked)
+
+	require.NoError(t, err)
+	assert.True(t, result.IsError)
+	assert.Len(t, at.questions(), 1, "the person is asked")
+	assert.Empty(t, api.requests())
+}
+
+// A client on an earlier protocol revision takes a question as a request of
+// the server's own, which a stateless endpoint has no connection to send on.
+func TestDestructiveCallIsRefusedWhenTheClientCannotAsk(t *testing.T) {
+	t.Parallel()
+	api := &fakeAPI{status: http.StatusNoContent}
+	e := newEndpoint(t, true, api)
+
+	res := e.post(t, testSecret, "2025-06-18", `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"deleteUser","arguments":{"user_id":"user_1"}}}`)
+
+	body, err := io.ReadAll(res.Body)
+	require.NoError(t, err)
+	assert.Equal(t, http.StatusOK, res.StatusCode)
+	assert.Contains(t, string(body), "this client cannot ask its user to confirm, so it was not sent")
+	assert.Contains(t, string(body), `"isError":true`)
+	assert.Empty(t, api.requests())
+}

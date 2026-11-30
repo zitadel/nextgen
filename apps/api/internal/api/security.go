@@ -125,6 +125,26 @@ func (s SecurityHandler) HandleSessionCookie(ctx context.Context, operationName 
 	return ctx, nil
 }
 
+// ProjectOfSecret says which project a project secret belongs to, for a
+// surface outside the generated server that takes the same credential: the
+// MCP endpoint, which then sends it on with each operation's own request. ok
+// is false for a credential HandleOAuth2 refuses. err is a server that could
+// not decide, which is never a refusal.
+func (s SecurityHandler) ProjectOfSecret(ctx context.Context, bearer string) (projectID string, ok bool, err error) {
+	authenticated, err := s.HandleOAuth2(ctx, "", api.OAuth2{Token: bearer})
+	if errors.Is(err, ogenerrors.ErrSecurityRequirementIsNotSatisfied) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, err
+	}
+	scope, found := GetScopeContext(authenticated)
+	if !found {
+		return "", false, nil
+	}
+	return scope.ProjectID, true, nil
+}
+
 var _ api.SecurityHandler = (*SecurityHandler)(nil)
 
 // isRejectedToken reports whether a failed IntrospectToken judged the presented

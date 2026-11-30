@@ -66,6 +66,25 @@ with `=`: `--seed false` is refused.
 | `oauth.enabled`      | `NEXTGEN_OAUTH_ENABLED`      | `false` | Serves the OAuth 2.0 authorization server: a project's [RFC 8414](https://www.rfc-editor.org/rfc/rfc8414) metadata at `/.well-known/oauth-authorization-server/oauth/<project_id>` and its endpoints under `/oauth/<project_id>`. A project's issuer answers only once the release deployed to that origin carries `oauth: { "enabled": true }`, except the JWKS at `/oauth/<project_id>/jwks`, which every existing project serves so tokens stay verifiable after a release turns OAuth off; with the switch off, those paths answer like any other path nothing serves. |
 | `oauth.jwks_max_age` | `NEXTGEN_OAUTH_JWKS_MAX_AGE` | `5m`    | How long a verifier may cache a project's JWKS at `/oauth/<project_id>/jwks`, sent as its `Cache-Control` max-age in whole seconds. Must be `0` or at least `1s`; a number needs a unit, such as `300s`. |
 
+## MCP
+
+Experimental. The endpoint serves the API's operations to an AI agent as
+[Model Context Protocol](https://modelcontextprotocol.io) tools, one tool per
+operation ([ADR 091](../adrs/091-mcp-server.md)).
+
+| YAML key           | Environment                | Default | Description |
+| ------------------ | -------------------------- | ------- | ----------- |
+| `mcp.enabled`      | `NEXTGEN_MCP_ENABLED`      | `false` | Serves the MCP endpoint at `/mcp`, over streamable HTTP without sessions. A client sends a project secret as `Authorization: Bearer`, the credential the API takes, and each tool call is that operation's own request with it. |
+| `mcp.allow_writes` | `NEXTGEN_MCP_ALLOW_WRITES` | `false` | Also offers the operations that create, change or delete. Without it every tool only reads. A project secret is the whole project and names no person, so turn this on for a server a developer builds against, not one that serves users. |
+
+- An operation an application's backend calls while a user signs in, and one
+  whose response carries a credential, is never a tool.
+- A tool that deletes, revokes or rolls back asks the person at the client to
+  confirm first. A client that speaks a protocol revision before `2026-07-28`
+  cannot be asked, and gets an error result that says nothing was sent.
+- Connect a client that sends a header, for example
+  `claude mcp add --transport http zitadel http://localhost:8080/mcp --header "Authorization: Bearer $ZITADEL_PROJECT_SECRET"`.
+
 ## Database
 
 Configure exactly one dialect under `database:`, or omit it for the local

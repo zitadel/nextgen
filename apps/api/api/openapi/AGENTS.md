@@ -134,8 +134,8 @@ no command answers to.
 
 - Every `GET` only reads; a `POST` that searches or evaluates and changes
   nothing says so with `x-zitadel-read-only: true` after its `x-zitadel-cli`.
-- The CLI's MCP server offers only read-only operations unless it is started
-  with `--allow-writes` ([ADR 091](../../../../docs/adrs/091-mcp-server.md)).
+- The server's MCP endpoint offers only read-only operations unless
+  `mcp.allow_writes` is set ([ADR 091](../../../../docs/adrs/091-mcp-server.md)).
 
 ## Application operations — `x-zitadel-plane`
 
@@ -144,13 +144,13 @@ no command answers to.
   says so with `x-zitadel-plane: app`
   ([ADR 036](../../../../docs/adrs/036-api-credential-planes.md)).
 - `app` is the only value; an operation that says nothing is an operator's.
-  The MCP server offers no `app` operation.
+  The MCP endpoint offers no `app` operation.
 
 ## Operations that return a credential — `x-zitadel-returns-secret`
 
 - An operation whose response carries a secret the server shows once, or a
   token that signs a caller in, says so with `x-zitadel-returns-secret: true`.
-- The MCP server offers no such operation, so no credential enters a model's
+- The MCP endpoint offers no such operation, so no credential enters a model's
   context.
 
 ## Descriptions — the first sentence stands alone

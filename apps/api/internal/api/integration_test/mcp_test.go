@@ -1,0 +1,147 @@
+//go:build postgres_integration || spanner_integration || sqlite_integration
+
+package integration_test
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/zitadel/nextgen/api/client"
+	openapibundled "github.com/zitadel/nextgen/api/openapi/bundled"
+	internalapi "github.com/zitadel/nextgen/internal/api"
+	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
+	"github.com/zitadel/nextgen/internal/api/middleware"
+	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/mcp"
+)
+
+// projectSecret sends a project's secret with every request, as an MCP
+// client configured with a header does.
+type projectSecret struct{ secret string }
+
+func (p projectSecret) RoundTrip(r *http.Request) (*http.Response, error) {
+	r = r.Clone(r.Context())
+	r.Header.Set("Authorization", "Bearer "+p.secret)
+	return http.DefaultTransport.RoundTrip(r)
+}
+
+// newMCPServer mounts the MCP endpoint over the API as mcp.enabled does: a
+// tool call is the operation's own request to the API's handler, whose every
+// answer is checked against the spec.
+func newMCPServer(t *testing.T) *httptest.Server {
+	t.Helper()
+	handler, err := mcp.New(mcp.Config{
+		Version:    "0.0.0-test",
+		Document:   openapibundled.Reader(),
+		PathPrefix: client.PathPrefix,
+		API: harness.SpecChecked(t,
+			internalapi.WithSessionStateNoStore(internalapi.WithCSRFRequest(harness.EnsureAPIServers(t).API))),
+		Authenticate: harness.EnsureSecurityHandler(t).ProjectOfSecret,
+	})
+	require.NoError(t, err)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		handler.ServeHTTP(w, r.WithContext(middleware.WithCorrelation(r.Context())))
+	}))
+	t.Cleanup(server.Close)
+	return server
+}
+
+func connectMCP(t *testing.T, server *httptest.Server, project *domain.Project) *sdk.ClientSession {
+	t.Helper()
+	session, err := sdk.NewClient(&sdk.Implementation{Name: "test", Version: "0"}, nil).Connect(t.Context(),
+		&sdk.StreamableClientTransport{
+			Endpoint:   server.URL,
+			HTTPClient: &http.Client{Transport: projectSecret{secret: harness.ProjectSecret(t, project)}},
+		}, nil)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = session.Close() })
+	return session
+}
+
+func mcpText(t *testing.T, result *sdk.CallToolResult) string {
+	t.Helper()
+	require.Len(t, result.Content, 1)
+	content, ok := result.Content[0].(*sdk.TextContent)
+	require.True(t, ok)
+	return content.Text
+}
+
+// TestMCPEndpoint calls the API's operations as tools with a project's
+// secret: the endpoint takes the credential the API takes, and a call answers
+// what the same request answers over HTTP.
+func TestMCPEndpoint(t *testing.T) {
+	t.Parallel()
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	require.NoError(t, err)
+	server := newMCPServer(t)
+	session := connectMCP(t, server, project)
+
+	t.Run("a call that names no project reads the credential's own", func(t *testing.T) {
+		result, err := session.CallTool(t.Context(), &sdk.CallToolParams{Name: "getProject"})
+		require.NoError(t, err)
+		require.False(t, result.IsError, mcpText(t, result))
+
+		var read struct {
+			ID string `json:"id"`
+		}
+		require.NoError(t, json.Unmarshal([]byte(mcpText(t, result)), &read))
+		assert.Equal(t, project.ID, read.ID)
+	})
+
+	t.Run("a read the spec marks on a POST is a tool", func(t *testing.T) {
+		result, err := session.CallTool(t.Context(), &sdk.CallToolParams{Name: "queryUsers"})
+		require.NoError(t, err)
+		require.False(t, result.IsError, mcpText(t, result))
+		assert.Contains(t, mcpText(t, result), `"users"`)
+	})
+
+	t.Run("a request the API refuses is an error result with the API's error", func(t *testing.T) {
+		result, err := session.CallTool(t.Context(), &sdk.CallToolParams{
+			Name:      "getUser",
+			Arguments: map[string]any{"user_id": "user_01JZ8Y3V4Q0K7N2M5P6R8S9T0W"},
+		})
+		require.NoError(t, err)
+		assert.True(t, result.IsError)
+		assert.Contains(t, mcpText(t, result), `"status":404`)
+	})
+
+	t.Run("another project is out of the credential's reach", func(t *testing.T) {
+		other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		require.NoError(t, err)
+
+		result, err := session.CallTool(t.Context(), &sdk.CallToolParams{
+			Name:      "getProject",
+			Arguments: map[string]any{"project_id": other.ID},
+		})
+		require.NoError(t, err)
+		assert.True(t, result.IsError, mcpText(t, result))
+	})
+
+	t.Run("no tool writes unless the server allows writes", func(t *testing.T) {
+		for tool, err := range session.Tools(t.Context(), nil) {
+			require.NoError(t, err)
+			assert.True(t, tool.Annotations.ReadOnlyHint, tool.Name)
+		}
+	})
+
+	t.Run("a credential the API refuses is refused with 401", func(t *testing.T) {
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, server.URL,
+			strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`))
+		require.NoError(t, err)
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Accept", "application/json, text/event-stream")
+		req.Header.Set("Authorization", "Bearer not-a-secret")
+
+		res, err := harness.EnsureHttpClient(t).Do(req)
+		require.NoError(t, err)
+		defer func() { _ = res.Body.Close() }()
+		assert.Equal(t, http.StatusUnauthorized, res.StatusCode)
+	})
+}

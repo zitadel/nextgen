@@ -13,6 +13,7 @@ import (
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/httputil"
 	"github.com/zitadel/nextgen/internal/instrumentation"
+	"github.com/zitadel/nextgen/internal/mcp"
 	"github.com/zitadel/nextgen/internal/oauth"
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/serviceping"
@@ -33,6 +34,8 @@ type Config struct {
 	Events          EventsConfig           `mapstructure:"events"`
 	// OAuth switches the OAuth 2.0 authorization server on (ADR 081).
 	OAuth OAuthConfig `mapstructure:"oauth"`
+	// MCP switches the MCP endpoint on (ADR 091).
+	MCP MCPConfig `mapstructure:"mcp"`
 	// HTTPClient configures the hardened egress client used for every fetch
 	// of a URL a platform user can inject (see the egress-policy ADR).
 	HTTPClient httputil.ClientConfig `mapstructure:"httpclient"`
@@ -75,6 +78,19 @@ func (c OAuthConfig) Validate() error {
 		return fmt.Errorf("oauth.jwks_max_age %s must be 0 or at least 1s; a number needs a unit, such as 300s", c.JWKSMaxAge)
 	}
 	return nil
+}
+
+// MCPConfig configures the MCP endpoint, which serves the API's operations to
+// an AI agent as tools (ADR 091).
+type MCPConfig struct {
+	// Enabled mounts the endpoint at mcp.Path. Off by default: it is
+	// experimental.
+	Enabled bool `mapstructure:"enabled"`
+	// AllowWrites also offers the operations that create, change or delete.
+	// Off by default, so an agent only reads. The credential is a project
+	// secret, which is the whole project and names no person: turn this on
+	// for a server a developer builds against, not one that serves users.
+	AllowWrites bool `mapstructure:"allow_writes"`
 }
 
 // EventsConfig configures audit event retention and deployment export sinks.
@@ -261,6 +277,7 @@ func (c ServerConfig) Validate() error {
 	reserved := map[string]string{
 		oauth.Prefix:   "the OAuth server",
 		"/.well-known": "the OAuth server metadata",
+		mcp.Path:       "the MCP endpoint",
 	}
 	for _, prefix := range api.IDPCallbackPathPrefixes() {
 		reserved[prefix] = "the sign-in provider callback"
