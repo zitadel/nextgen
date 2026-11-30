@@ -107,11 +107,11 @@ export const FEATURES: readonly Feature[] = [
     group: "B2B",
     name: "Teams",
     title: "Give every customer its own team.",
-    line: "Each customer gets its own members, admins, sign-in and brand, all inside one project.",
+    line: "Each customer is a team inside your one project, with its own people.",
     // The one place "organizations" stays: the word people search for.
     metaTitle: "Teams for B2B SaaS: multi-tenant organizations — Zitadel",
     description:
-      "Give every customer of your B2B app its own team, with its members, admins, sign-in and brand, all inside one project.",
+      "Give every customer of your B2B app its own team inside one project: a name only it has, its own people, and a record that stays when it leaves.",
     related: ["single-sign-on", "permissions"],
   },
   {

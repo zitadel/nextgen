@@ -1,73 +1,71 @@
-import { NumberedCommands } from "../../blocks";
-import {
-  appPath,
-  teamCreateCommand,
-  teamDeactivateCommand,
-  teamGetCommand,
-  teamListCommand,
-} from "../../commands";
-import { FeaturePage, featureMetadata } from "../../feature-page";
+import { TeamsPicture } from "../../feature-pictures";
+import { FeatureStoryPage, featureMetadata } from "../../feature-story";
 import { HOODS } from "../../hoods";
+import { teamsRuns } from "../../showcase/runs";
 
 export const metadata = featureMetadata("teams");
 
+// The story is the recorded run (showcase/runs.ts): Acme's team created, a
+// second team called "acme" refused, and the one team listed; its result says
+// only that. What a team is today comes from the API
+// (apps/api/api/openapi/endpoints/teams): a name unique in the project
+// whatever its case, and a deactivate that ends its memberships, deactivates
+// the users it owns and leaves it readable. A team has no admins, sign-in or
+// brand of its own (those belong to the project), and nobody can be invited
+// into one yet (apps/docs/content/docs/concepts/access-and-memberships.mdx),
+// so none of that is claimed. Coming next is the roadmap's
+// (choose-version/features.ts): delegated administration, and user groups
+// built on teams.
 export default function TeamsPage() {
   return (
-    <FeaturePage
+    <FeatureStoryPage
       slug="teams"
       content={{
-        points: [
-          "A team for each customer, in your project, with a name no other customer has.",
-          "Each customer's own members and admins, its own sign-in and its own brand.",
-          "A customer that leaves is deactivated, and its team stays on record for your audit.",
-        ],
+        story: {
+          title: "Your app just signed its first business customer.",
+          ask: "Give Acme its own team.",
+          result:
+            "Acme is a team in your project now, and its name is Acme's alone: a second team called acme was refused.",
+          runs: teamsRuns,
+          picture: <TeamsPicture />,
+        },
         asks: [
           {
-            ask: "Give each customer its own team and admins.",
-            reply:
-              "Done. Each customer has its own team now, and its admins look after their own people.",
-          },
-          {
-            ask: "Which customers do we have?",
-            reply: "Here's every customer, with when each one was created.",
+            ask: "Who's in Acme's team?",
+            outcome: "The people who belong to Acme, from your project's users.",
           },
           {
             ask: "Acme left. Turn off their team.",
-            reply: "Acme's team is off. Its history stays on record for your audit.",
+            outcome:
+              "Its memberships end, the users it owns are deactivated, and the team stays on record.",
           },
         ],
+        points: [
+          "A team for each customer, inside your one project.",
+          "A name only that customer has, whatever its case.",
+          "A team that leaves is switched off, not erased.",
+        ],
         hood: HOODS.teams,
-        tryIt: {
-          line: "Run them in your app's folder, once setup has run.",
-          content: (
-            <div className="max-w-3xl">
-              <NumberedCommands
-                title={appPath}
-                steps={[
-                  { label: "Create a team for a customer", command: teamCreateCommand },
-                  { label: "See your customers' teams", command: teamListCommand },
-                  { label: "Read one team", command: teamGetCommand },
-                  { label: "Deactivate a customer's team", command: teamDeactivateCommand },
-                ]}
-                placement="try_it"
-              />
-            </div>
-          ),
+        next: ["Your customers administer their own people.", "Groups of users, built on teams."],
+        docs: {
+          title: "Teams API",
+          line: "The reference in the docs: create, list, read, rename and deactivate a team.",
+          href: "/docs/reference/api/teams",
         },
         questions: [
           {
-            question: "Is each team a project of its own?",
+            question: "Is each customer a project of its own?",
             answer:
               "No. Each customer is a team inside your one project, so one deploy reaches every customer.",
           },
           {
             question: "Can two customers have the same name?",
-            answer: "No. A team's name is unique in the project, ignoring case.",
+            answer: "No. A team's name is unique in the project, whatever its case.",
           },
           {
             question: "What happens when a customer leaves?",
             answer:
-              "Deactivate its team. The team stays on record with its history, for your audit.",
+              "Deactivate its team. Its memberships end, the users it owns are deactivated, and the team stays readable.",
           },
         ],
       }}
