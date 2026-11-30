@@ -14,12 +14,23 @@ function isLocalHost(host) {
   }
 }
 
+function encodeProjectId(projectId) {
+  return [...new TextEncoder().encode(projectId)]
+    .map((byte) => {
+      const char = String.fromCharCode(byte);
+      return /[A-Za-z0-9_-]/.test(char)
+        ? char
+        : `%${byte.toString(16).toUpperCase().padStart(2, "0")}`;
+    })
+    .join("");
+}
+
 function cookieName(req, projectId) {
   const proto = req.headers["x-forwarded-proto"] ?? (req.socket.encrypted ? "https" : "http");
   const host = req.headers["x-forwarded-host"] ?? req.headers.host ?? "";
   const prefix =
     proto === "http" && isLocalHost(host) ? "zitadel_session" : "__Host-zitadel_session";
-  return `${prefix}_${encodeURIComponent(projectId)}`;
+  return `${prefix}_${encodeProjectId(projectId)}`;
 }
 
 function isSessionCookie(cookie) {
@@ -38,63 +49,67 @@ function parseCookies(header) {
     .filter((cookie) => cookie !== "");
 }
 
+function firstForwarded(value) {
+  return value?.split(",")[0]?.trim() || undefined;
+}
+
 function isSameOrigin(req) {
   const site = req.headers["sec-fetch-site"];
   if (site !== undefined) {
     return site === "same-origin";
   }
   const origin = req.headers.origin;
+  if (origin === undefined) {
+    return true;
+  }
+  const host = firstForwarded(req.headers["x-forwarded-host"]) ?? req.headers.host;
   try {
-    return origin !== undefined && new URL(origin).host === req.headers.host;
+    return host !== undefined && new URL(origin).host === host;
   } catch {
     return false;
   }
 }
 
-function attachSecret(proxyReq, req, secret) {
-  const pathname = proxyReq.path.split("?")[0];
-  const isExchange = proxyReq.method === "POST" && EXCHANGE_PATHS.includes(pathname);
-  if (isExchange && isSameOrigin(req) && !proxyReq.getHeader("authorization")) {
-    proxyReq.setHeader("authorization", `Bearer ${secret}`);
+function attachSecret(req, path, secret) {
+  const pathname = path.split("?")[0];
+  const isExchange = req.method === "POST" && EXCHANGE_PATHS.includes(pathname);
+  if (isExchange && isSameOrigin(req) && !req.headers.authorization) {
+    req.headers.authorization = `Bearer ${secret}`;
   }
 }
 
-function forwardSessionCookie(proxyReq, req, projectId) {
+function forwardSessionCookie(req, projectId) {
   const name = cookieName(req, projectId);
-  const cookies = parseCookies(proxyReq.getHeader("cookie"));
+  const cookies = parseCookies(req.headers.cookie);
   const own = cookies.find((cookie) => cookie.startsWith(`${name}=`));
   const others = cookies.filter((cookie) => !isSessionCookie(cookie));
   const next = own ? [...others, `__Host-zitadel_session=${own.slice(name.length + 1)}`] : others;
   if (next.length > 0) {
-    proxyReq.setHeader("cookie", next.join("; "));
+    req.headers.cookie = next.join("; ");
   } else {
-    proxyReq.removeHeader("cookie");
+    delete req.headers.cookie;
   }
 }
 
-function forwardRequest(proxyReq, req, settings) {
-  if (forwardedRequests.has(proxyReq)) {
+function forwardRequest(req, path, settings) {
+  if (forwardedRequests.has(req)) {
     return;
   }
-  forwardedRequests.add(proxyReq);
-  proxyReq.setHeader("x-forwarded-prefix", PROXY_PATH);
-  proxyReq.setHeader("x-zitadel-login-path", "/login");
-  attachSecret(proxyReq, req, settings.secret);
+  forwardedRequests.add(req);
+  req.headers["x-forwarded-prefix"] = PROXY_PATH;
+  req.headers["x-zitadel-login-path"] = "/login";
+  attachSecret(req, path, settings.secret);
   if (settings.projectId) {
-    forwardSessionCookie(proxyReq, req, settings.projectId);
+    forwardSessionCookie(req, settings.projectId);
   }
 }
 
 function renameSessionCookie(setCookie, name) {
   const [pair, ...attributes] = setCookie.split(";").map((part) => part.trim());
+  const equals = pair.indexOf("=");
+  const value = equals === -1 ? "=" : pair.slice(equals);
   const kept = attributes.filter((part) => /^(max-age|expires)=/i.test(part));
-  const parts = [
-    `${name}${pair.slice(pair.indexOf("="))}`,
-    "Path=/",
-    ...kept,
-    "HttpOnly",
-    "SameSite=Lax",
-  ];
+  const parts = [`${name}${value}`, "Path=/", ...kept, "HttpOnly", "SameSite=Lax"];
   return (name.startsWith("__Host-") ? [...parts, "Secure"] : parts).join("; ");
 }
 
@@ -158,17 +173,17 @@ function entry(target, prefix, rewrite, settings) {
     changeOrigin: true,
     xfwd: true,
     rewrite,
-    pathRewrite: rewrite,
     bypass: (req, res) => {
       if (!isUnder(req.url.split("?")[0], prefix)) {
         return notFoundPlain(res);
       }
-      return refusesOAuth(req.url, prefix, settings.projectId) ? notFound(res) : undefined;
+      if (refusesOAuth(req.url, prefix, settings.projectId)) {
+        return notFound(res);
+      }
+      forwardRequest(req, rewrite(req.url), settings);
+      return undefined;
     },
-    onProxyReq: (proxyReq, req) => forwardRequest(proxyReq, req, settings),
-    onProxyRes: (proxyRes, req) => rewriteSetCookies(proxyRes, req, settings.projectId),
     configure: (proxy) => {
-      proxy.on("proxyReq", (proxyReq, req) => forwardRequest(proxyReq, req, settings));
       proxy.on("proxyRes", (proxyRes, req) => rewriteSetCookies(proxyRes, req, settings.projectId));
     },
   };
@@ -191,8 +206,9 @@ export function zitadelProxy(env, fallbackUrl) {
   if (!URL.canParse(url) || !["http:", "https:"].includes(new URL(url).protocol)) {
     throw new Error(`ZITADEL_URL is not an http(s) URL: ${url}`);
   }
-  if (new URL(url).pathname !== "/") {
-    throw new Error(`ZITADEL_URL must be an origin without a path: ${url}`);
+  const parsed = new URL(url);
+  if (parsed.pathname !== "/" || parsed.search !== "" || parsed.hash !== "") {
+    throw new Error(`ZITADEL_URL must be an origin with no path, query or fragment: ${url}`);
   }
   if (!env.ZITADEL_PROJECT_SECRET) {
     throw new Error(
