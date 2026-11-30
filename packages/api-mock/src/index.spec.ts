@@ -13,8 +13,12 @@ import type { MockHandle } from "./handlers.js";
 import {
   applyBranding,
   applyPasskey,
+  applySession,
+  applyTerminalResume,
   clearBranding,
   clearPasskey,
+  clearSession,
+  clearTerminalResume,
   PASSWORD_FIELD,
   setupMockHandlers,
 } from "./index.js";
@@ -62,6 +66,8 @@ beforeEach(() => {
   // The passkey offer is a module-level overlay like branding; clear it so a
   // test that enables it cannot leak the action into the next test's flow.
   clearPasskey();
+  clearSession();
+  clearTerminalResume();
 });
 
 afterEach(() => {
@@ -1205,5 +1211,77 @@ describe("passkey overlay", () => {
 
     const start = await createFlow(client, { purpose: "login", project_id: PROJECT_ID });
     expect(start.step.actions?.some((a) => a.name === "passkey")).toBe(false);
+  });
+});
+
+describe("a flow read that answers with its terminal step", () => {
+  test("carries the branding every other response carries", async () => {
+    applyBranding({ layout: "split", logo_url: "https://logo.example/img.svg" });
+    const start = await createFlow(client, { purpose: "login", project_id: PROJECT_ID });
+    applyTerminalResume();
+
+    const resumed = await getFlowStep(client, start.id);
+
+    expect(resumed.step.name).toBe("done");
+    expect(resumed.branding).toMatchObject({
+      layout: "split",
+      logo_url: "https://logo.example/img.svg",
+    });
+  });
+
+  test("hands off the user the flow captured, not a placeholder", async () => {
+    const start = await createFlow(client, { purpose: "login", project_id: PROJECT_ID });
+    await submitFlowStep(client, start.id, {
+      action: "submit",
+      fields: { email: "alice@example.com" },
+    });
+    applyTerminalResume();
+
+    const resumed = await getFlowStep(client, start.id);
+
+    expect(resumed.handoff_token).toBeDefined();
+    expect(decodeJwtPayload(resumed.handoff_token as string).sub).toBe("alice@example.com");
+  });
+
+  test("consumes a parked step error instead of leaving it for the next response", async () => {
+    const id = mock.returnFromProvider({
+      provider: "google",
+      email: "alice@example.com",
+      error: "access_denied",
+    });
+    applyTerminalResume();
+
+    const resumed = await getFlowStep(client, id);
+    expect(resumed.step.error).toBe("error.sso_cancelled");
+
+    clearTerminalResume();
+    const next = await getFlowStep(client, id);
+    expect(next.step.error).toBeUndefined();
+  });
+});
+
+describe("a seeded session", () => {
+  test("answers the read with the signed-in session", async () => {
+    applySession({
+      project_id: PROJECT_ID,
+      user_id: "user-1",
+      user: { user_id: "user-1", identifier: "alice@example.com", display: "Alice" },
+    });
+
+    const response = await fetch("http://localhost/api/v1/sessions/me");
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({
+      project_id: PROJECT_ID,
+      user_id: "user-1",
+    });
+  });
+
+  test("answers the read as the server does for a session that is not active", async () => {
+    applySession({ project_id: PROJECT_ID, user_id: "user-1", state: "expired" });
+
+    const response = await fetch("http://localhost/api/v1/sessions/me");
+
+    expect(response.status).toBe(401);
   });
 });

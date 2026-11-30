@@ -9,7 +9,8 @@
  * The session type is the wire model of the read itself (`GetMySession200`), so a field a session
  * reader maps — `user_id`, `project_id` and the client-safe `user` identity — is the field the
  * server would send. `project_id` matters: a reader counts a session of another project as signed
- * out, so a test seeds the project it configured.
+ * out, so a test seeds the project it configured. A `state` other than `active` is answered with
+ * the contract's 401, as the server answers a session it will not hold a user to.
  */
 import type { GetMySession200 } from "@zitadel/api/generated/model";
 
@@ -35,12 +36,6 @@ const BASELINE = {
 let current: GetMySession200 | null = null;
 
 export function applySession(session: MockSession | null | undefined): void {
-  if (session && session.state !== undefined && session.state !== "active") {
-    throw new Error(
-      `applySession: a ${session.state} session is not a signed-in state the read answers with; ` +
-        "leave it unset, or clear the session for a signed-out read",
-    );
-  }
   current = session ? { ...BASELINE, ...session } : null;
 }
 

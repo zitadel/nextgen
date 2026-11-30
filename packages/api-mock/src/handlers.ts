@@ -435,7 +435,11 @@ export function setupMockHandlers(
    * applied: branding on every response, identity providers on the steps that
    * can start a sign-in. Both are off unless a caller opted in.
    */
-  function withStepError(response: CreateFlow201): CreateFlow201 {
+  /**
+   * Attaches a parked step error to a response and consumes it, so the next response does not
+   * carry it again. Every path that answers a caller goes through it exactly once.
+   */
+  function takeStepError(response: CreateFlow201): CreateFlow201 {
     const error = pendingStepError;
     if (!error) {
       return response;
@@ -445,16 +449,17 @@ export function setupMockHandlers(
   }
 
   async function currentResponse(): Promise<CreateFlow201> {
-    return withStepError(withOverlays(await renderCurrentStep()));
+    return takeStepError(withOverlays(await renderCurrentStep()));
   }
 
   /**
    * The response a read of a flow answers with while {@link resumesTerminal} holds: the `done`
-   * step, through the same overlays and the same parked-error handling as any other response, so a
-   * terminal read cannot leave an error behind for the next one.
+   * step, branded like every other response and through the same parked-error handling, so a
+   * terminal read cannot leave an error behind for the next one. The overlays that offer a way to
+   * start a sign-in are not applied: the flow it would start has already finished.
    */
   async function terminalResponse(): Promise<CreateFlow201> {
-    return withStepError(withOverlays(await doneStep(stepFixtureInput())));
+    return takeStepError(withBranding(await doneStep(stepFixtureInput())));
   }
 
   function stepFixtureInput(snapshot = actor.getSnapshot()) {
@@ -730,7 +735,9 @@ export function setupMockHandlers(
     // so all of them answer the contract's 401 for a signed-out browser.
     http.get("*/sessions/me", () => {
       const session = currentSession();
-      return session
+      // A session the server would not hold a user to reads like no session at all: the contract
+      // answers both with the same 401.
+      return session?.state === "active"
         ? HttpResponse.json(session, { headers: { "Cache-Control": "private, no-store" } })
         : HttpResponse.json(
             { code: "auth.unauthorized", message: "no session cookie" },
