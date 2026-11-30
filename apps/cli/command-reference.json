@@ -5102,6 +5102,61 @@
       ]
     },
     {
+      "id": "mcp",
+      "group": "API and events",
+      "description": "Serve the Zitadel API to an AI agent as MCP tools.\n\nAn MCP client starts the command as a stdio server, which calls the API with this project's server and project secret. Each tool is one operation, named by its operationId and typed by its schema. The tools only read unless --allow-writes, which serves the development environment only; a tool that deletes, revokes or rolls back asks the person at the client first. With --dry-run, a call that writes answers with its request instead of sending it.\n\nExperimental: its tools and flags may change.",
+      "args": [],
+      "flags": [
+        {
+          "name": "allow-writes",
+          "description": "Also offer the operations that create, change or delete. Development environment only.",
+          "type": "boolean"
+        },
+        {
+          "name": "tag",
+          "description": "Only the operations of this part of the API (Users, Teams, …), as the api ls command lists them. Repeatable.",
+          "type": "option",
+          "multiple": true
+        },
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "env",
+          "char": "e",
+          "description": "Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.",
+          "type": "option"
+        },
+        {
+          "name": "env-file",
+          "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        }
+      ],
+      "examples": [
+        {
+          "command": "mcp"
+        },
+        {
+          "command": "mcp --tag Users --tag Teams"
+        },
+        {
+          "command": "mcp --allow-writes"
+        },
+        {
+          "command": "mcp --allow-writes --dry-run"
+        }
+      ]
+    },
+    {
       "id": "resources",
       "group": "API and events",
       "description": "List the resources this CLI manages.\n\nShows what can be done to each.",
