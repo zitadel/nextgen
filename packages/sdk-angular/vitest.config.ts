@@ -17,9 +17,6 @@ import { renderServerMarkup } from "./src/__tests__/server-render.command";
  *
  * `@babel/core` is pinned exactly to the version `@angular/compiler-cli` pins,
  * so the linker plugin is typed against the Babel that runs it.
- *
- * The project that renders through a framework's server build boots it on first use, which
- * outruns the default per-test budget on a cold machine, so that project raises `testTimeout`.
  */
 function angularLinker(): Plugin {
   return {
@@ -42,6 +39,10 @@ const alias = {
   "@zitadel/sdk-angular": fileURLToPath(new URL("./dist/index.js", import.meta.url)),
 };
 
+/**
+ * The browser project renders through the Angular server build, which it boots on first use, and
+ * a cold boot outruns the default per-test budget, so that project raises `testTimeout`.
+ */
 export default defineConfig({
   cacheDir: ".vitest",
   test: {

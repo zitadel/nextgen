@@ -640,4 +640,8 @@ async function renderAttributes(
   return attributesOf(html, widgetTags[widget]);
 }
 
+afterEach(() => {
+  _resetConfigForTesting();
+});
+
 describeServerRenderCases(SDK, renderAttributes);

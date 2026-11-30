@@ -517,7 +517,9 @@ describe("a flow that finishes before the callbacks attach", () => {
     const spec = read(path);
 
     expect(spec).toContain(TITLE);
-    expect(spec).not.toMatch(/\b(it|test|describe)\.skip\b/);
+    expect(spec).not.toMatch(
+      /\b(?:x(?:it|describe)\b|(?:it|test|describe)\.(?:skip|skipIf|todo)\b)/,
+    );
   });
 
   it("covers every SDK that implements the widgets itself", () => {

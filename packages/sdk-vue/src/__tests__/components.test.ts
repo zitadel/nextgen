@@ -27,6 +27,7 @@ import { renderToString } from "vue/server-renderer";
 import ZitadelLogin from "../components/ZitadelLogin";
 import ZitadelLogout from "../components/ZitadelLogout";
 import ZitadelSession from "../components/ZitadelSession";
+import { widgetHandlers } from "../components/events";
 import { businessLocales } from "../index";
 
 import {
@@ -106,6 +107,28 @@ describe("the exported props types describe what the components accept", () => {
 
     expectTypeOf<keyof ZitadelSessionProps>().toExtend<keyof Accepted>();
     expectTypeOf<ZitadelSessionProps>().toExtend<Accepted>();
+  });
+});
+
+describe("widgetHandlers", () => {
+  it("runs a .once handler once even when the listener is a new function each render", () => {
+    const attrs: Record<string, unknown> = {};
+    const handlerFor = widgetHandlers(attrs);
+    const calls: string[] = [];
+
+    attrs.onSignoutOnce = () => calls.push("first");
+    handlerFor<unknown>("onSignout", undefined)?.({});
+    attrs.onSignoutOnce = () => calls.push("second");
+    handlerFor<unknown>("onSignout", undefined)?.({});
+
+    expect(calls).toEqual(["first"]);
+  });
+
+  it("prefers the declared prop over the once listener", () => {
+    const attrs: Record<string, unknown> = { onSignoutOnce: () => undefined };
+    const declared = () => undefined;
+
+    expect(widgetHandlers(attrs)<unknown>("onSignout", declared)).toBe(declared);
   });
 });
 
