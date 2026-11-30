@@ -20,9 +20,9 @@
 
 ## TL;DR
 
-- Zitadel's MCP server is **an endpoint of the Go server**, `/mcp`, off unless
-  `mcp.enabled` is set. A developer already runs the server locally, so the
-  same endpoint is the local one, the self-hosted one and the cloud's.
+- Zitadel's MCP server is **an endpoint of the Go server**, `/mcp`, on unless
+  `mcp.enabled` turns it off. A developer already runs the server locally, so
+  the same endpoint is the local one, the self-hosted one and the cloud's.
 - A tool is **one operation of the API**, generated at start from the OpenAPI
   document the binary embeds. A tool call is that operation's own request,
   made in-process against the API's handler with the caller's credential, so
@@ -38,6 +38,8 @@
   is never a tool.
 - The MCP servers **customers build** are the other half: Zitadel protects
   them as their authorization server (ADR 082 §10), on the same OAuth pieces.
+- **Agent Skills** over MCP's Skills extension are wanted on the same
+  endpoint, and not built yet (§10).
 
 ## Context
 
@@ -69,9 +71,21 @@ Zitadel can be the authorization server of the MCP servers they build (#375).
 
 ### 1. The MCP server is an endpoint of the server
 
-`/mcp` is mounted by the Go server when `mcp.enabled` is set
-([`internal/mcp`](../../apps/api/internal/mcp)). It is experimental and off by
-default.
+`/mcp` is mounted by the Go server unless `mcp.enabled` is `false`
+([`internal/mcp`](../../apps/api/internal/mcp)). It is experimental, in that
+its tools may change, and on by default.
+
+- **On by default, because it opens nothing.** A caller needs the credential
+  the API takes, and a tool is a request the same credential can already
+  send. Reading only (§5), the endpoint offers less than the API does. A
+  switch that defaults to off would only keep agents out of servers whose
+  operators never heard of it.
+- **It costs a server nothing until it is used.** The credential is checked
+  before the protocol's library reads a byte, and the tools are built on the
+  first request the server accepts, not at start: reading the document takes
+  about 50 ms, which a server no agent connects to never pays. A document
+  that cannot become tools fails this endpoint with `500`, and the API serves
+  on.
 
 - **One implementation.** A local server (`zitadel start`), a self-hosted one
   and the cloud serve the same endpoint. There is no second server in the CLI.
@@ -83,9 +97,9 @@ default.
 
 ### 2. A tool call is the operation's own request
 
-- Tools are read from the embedded OpenAPI document when the server starts.
-  Nothing is generated into the repository, and a document the server cannot
-  turn into tools stops the start.
+- Tools are read from the embedded OpenAPI document, on first use (§1).
+  Nothing is generated into the repository, and the package's tests build
+  every tool from the same document the binary embeds.
 - A tool is named by its `operationId`. Its arguments are the path and query
   parameters by name and the JSON body as `body`. Its input schema is the
   spec's, with the component schemas it refers to in its own `$defs`.
@@ -101,6 +115,8 @@ default.
   body left out is the empty document, as on the CLI's `api` command.
 - An argument the operation does not take, and a path value that is empty, a
   dot path or holds a control character, is refused before anything is sent.
+  A slash in a path value is escaped, so a call cannot name another
+  operation's path.
 
 ### 3. One tool per operation, and the list has a budget
 
@@ -217,12 +233,36 @@ the mock server and probes of
 [#466](https://github.com/zitadel/nextgen/pull/466) become the end-to-end
 lane. This closes #375.
 
+### 10. Skills on the same endpoint
+
+The endpoint will also serve [Agent Skills](https://agentskills.io/specification)
+through MCP's
+[Skills extension](https://modelcontextprotocol.io/extensions/skills/overview)
+(`io.modelcontextprotocol/skills`, SEP-2640). A client that connects then
+learns how to work with Zitadel from the server it talks to, at the version it
+talks to, without a separate install. It is wanted and not built.
+
+- **What it takes.** The server declares the `resources` capability and the
+  extension in `server/discover`, answers `skills/list` and `skills/get`, and
+  serves each skill's `SKILL.md` and supporting files through
+  `resources/read`, under the `skill://` scheme.
+- **A skill ships in the binary.** A host follows a skill, and must follow
+  nothing a project stores (§7). So no skill is read from a project's data,
+  and a project cannot add one.
+- **The repository already has the skills**: the CLI's (`zitadel-cli`) and one
+  per SDK. Which of them a server serves is open question 8.
+- **The library does not carry it yet.** The Go SDK at v1.9.0 has no support
+  for the extension, whose own page says SDK and host support is still being
+  implemented. It is built on the library's resources, or waits for it.
+
 ## Sequence
 
 1. `/mcp` on the server with a project secret, and the rules of §2 to §7.
 2. The OAuth pieces of §8.
 3. A person's token on `/mcp`, on the platform project's issuer.
 4. Customers' MCP servers.
+5. Skills on the endpoint (§10). It depends on none of 2 to 4, and can move
+   ahead of them.
 
 ## Consequences
 
@@ -250,8 +290,8 @@ lane. This closes #375.
 
 ## Open questions
 
-1. Does `zitadel start` turn the endpoint on for the local server, with
-   writes, and does `setup` write the client's configuration?
+1. Does `zitadel start` allow writes on the local server, and does `setup`
+   write the client's configuration?
 2. Does a `PATCH` whose `null` removes ask, on `zitadel api` and here?
 3. A lint that makes every operation a project secret authenticates declare
    its plane, and that fails on a response field holding a credential whose
@@ -260,10 +300,13 @@ lane. This closes #375.
    to a few generic tools?
 5. Does an event say that its request came through the endpoint, and from
    which client?
-6. Where do the cloud's routing rules for `/mcp` live, and when does the
-   cloud turn the endpoint on?
+6. Where do the cloud's routing rules for `/mcp` live? The endpoint is on
+   in the cloud's server too, and nothing routes the path to it yet.
 7. Is the confirmation's state keyed by the credential once the credential
    is a person's token, or by a key of the server's?
+8. Which skills does the server serve (§10): the CLI's and the SDKs' as they
+   are, which assume a shell and a project directory, or ones written for an
+   agent that holds only the endpoint's tools?
 
 ## Rejected alternatives
 
@@ -288,12 +331,16 @@ lane. This closes #375.
   documents; and a secret shown once and then redacted is lost.
 - **Sessions and server-sent events.** They would let an older client be
   asked, and need a connection held open and state kept between requests.
+- **Off by default.** It mirrors `oauth.enabled`, which is off because the
+  OAuth server is unfinished and opens new endpoints to callers without a
+  credential. This endpoint does neither (§1).
 
 ## Non-goals
 
 - Agent identity, delegation chains and an agent's own permissions (#288).
 - Token exchange and MCP's enterprise-managed authorization (ADR 082 §11).
-- Prompts, resources and sampling over MCP: tools only.
+- Prompts and sampling over MCP, and resources beyond what skills need
+  (§10).
 
 ## Documentation impact
 
