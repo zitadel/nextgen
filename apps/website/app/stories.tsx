@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
+import { AskOrCommand } from "./ask-or-command";
 import { Ask, Runs } from "./blocks";
+import { CommandWords } from "./command-line";
 import { type FeatureSlug, featureOf, featurePath } from "./platform";
 import { Unbroken } from "./sections";
 import { acmeSsoRuns, danaSignInsRun, historyRun, type Run, setupRun } from "./showcase/runs";
@@ -95,10 +97,9 @@ export function Deployments() {
 /**
  * A moment you reach for your agent, as How it works and a feature page's
  * lead tell it (feature-story.tsx): the moment as its heading, the ask as a
- * person types it and what came of it, a figure where one was measured, what
- * your agent ran (showcase/runs.ts) in a fold with its first command on one
- * quiet line, a way on (`link`), and the picture of what it changed or found
- * beside it. The result says only what the run shows, and only where the
+ * person types it or the command your agent ran for it (ask-or-command.tsx),
+ * what came of it, what your agent ran (showcase/runs.ts) in a fold, a way on
+ * (`link`), and the picture of what it changed or found beside it. The result says only what the run shows, and only where the
  * picture can't: the front page leaves it out where the picture says it. A
  * change your agent makes with no command, such as a stylesheet's, names its
  * `file` on the quiet line instead, with no runs and no fold.
@@ -106,7 +107,6 @@ export function Deployments() {
 export type Story = {
   title: string;
   ask: string;
-  figure?: { value: string; caption: string };
   result?: string;
   runs: readonly Run[];
   file?: string;
@@ -125,22 +125,13 @@ const STORIES: readonly Story[] = [
   {
     title: "Your app needs sign-in.",
     ask: "Add sign-in to my app.",
-    // Measured on 2026-11-24 with CLI 0.9.0 for the login video: a cold
-    // start 8.4 s, setup 21.1 s and the app's dev server 3.6 s, the build
-    // clock at 0:36.1 when the app showed "Signed in". That run started in
-    // an existing app, not an empty folder. The picture is the result, so
-    // there is no result line.
-    figure: {
-      value: "36 s",
-      caption: "from the first command to signed in, in a recorded run",
-    },
+    // The picture is the result: the login, signed in.
     runs: [setupRun],
     link: featureLink("embedded-login"),
     picture: <SignInFrame />,
   },
   {
-    // Nobody measured this one, so it has no figure; the login's before and
-    // after is the result.
+    // The login's before and after is the result.
     title: "Your first big customer wants its own single sign-on.",
     ask: "Connect Acme's single sign-on.",
     runs: acmeSsoRuns,
@@ -166,8 +157,7 @@ const STORIES: readonly Story[] = [
  * a laptop up with `flip` the picture on the left, so the front page's rows
  * zig-zag; under the words on a phone either way. The words keep three
  * levels: the heading, an `h2` where the story leads its page (`lead`), else
- * an `h3`; the ask with its command under it and the result, with the figure
- * and its caption as one unit between them; and a quiet footer of the fold,
+ * an `h3`; the ask or its command, and the result; and a quiet footer of the fold,
  * closed and in the HTML without script, and the way on. `brief`, as the
  * front page tells them, leaves the fold out: the way on leads to the
  * feature's page, where the whole run is.
@@ -205,35 +195,29 @@ export function StoryRow({
         >
           <Unbroken text={story.title} />
         </Heading>
-        <p className="mt-4">
-          <Ask ask={story.ask} />
-        </p>
-        {/* The command your agent ran first, as it ran it, cut off at the
-            column's edge: the fold shows it whole. No copy button, since a
-            recorded command carries that run's names and IDs. */}
-        <p className="mt-1.5 truncate font-mono text-[0.6875rem] text-text-muted leading-5">
-          {story.file ?? (
-            <>
-              <span aria-hidden="true" className="select-none">
-                ${" "}
-              </span>
-              {story.runs[0]?.command}
-            </>
-          )}
-        </p>
-        {story.figure && (
-          <p className="mt-8 flex flex-col gap-1">
-            <span className="font-heading text-5xl text-text-primary leading-none tracking-[-0.02em]">
-              {story.figure.value}
-            </span>
-            <span className="text-pretty text-sm text-text-muted leading-6">
-              {story.figure.caption}
-            </span>
-          </p>
+        {story.file || !story.runs[0] ? (
+          <>
+            <p className="mt-4">
+              <Ask ask={story.ask} />
+            </p>
+            {/* A change with no command names its file on a quiet line. */}
+            {story.file && (
+              <p className="mt-1.5 truncate font-mono text-[0.6875rem] text-text-muted leading-5">
+                {story.file}
+              </p>
+            )}
+          </>
+        ) : (
+          // The ask, or the command your agent ran first, as the page's
+          // Prompt / CLI choice shows them.
+          <AskOrCommand
+            ask={<Ask ask={story.ask} />}
+            command={<CommandWords command={story.runs[0].command} slashes />}
+          />
         )}
         {story.result && (
           <p
-            className={`${story.figure ? "mt-6" : "mt-4"} text-pretty text-base text-text-secondary leading-7 md:text-lg md:leading-8`}
+            className={`mt-4 text-pretty text-base text-text-secondary leading-7 md:text-lg md:leading-8`}
           >
             <Unbroken text={story.result} />
           </p>

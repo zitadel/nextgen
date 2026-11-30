@@ -1,8 +1,9 @@
 "use client";
 
-import { type KeyboardEvent, type ReactNode, useId, useRef, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useId, useRef } from "react";
 import { type Placement, type Snippet, type Tab, trackEvent } from "./analytics";
 import { CopyButton } from "./copy-button";
+import { setStartMode, useStartMode } from "./start-mode";
 import { SEGMENTS, segment, WINDOW_INSET, Window } from "./window";
 
 /** A tab of the start window: its name, and what its copy button copies. */
@@ -17,7 +18,9 @@ export type StartTab = {
  * server renders, so its commands come coloured and no highlighting runs
  * here. The tabs follow the tab pattern: the arrow keys, Home and End move
  * between them. Both panels are in the page; choosing one reports
- * `selected_tab` with `placement` (analytics.ts).
+ * `selected_tab` with `placement` (analytics.ts). The chosen tab is the
+ * page's one choice of agent or terminal (start-mode.ts), so the stories'
+ * Prompt / CLI switches follow it, and it follows them.
  */
 export function StartTabs({
   title,
@@ -32,7 +35,11 @@ export function StartTabs({
   panels: readonly ReactNode[];
   placement: Placement;
 }) {
-  const [active, setActive] = useState(0);
+  const mode = useStartMode();
+  const active = Math.max(
+    0,
+    tabs.findIndex((tab) => tab.id === mode),
+  );
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const id = useId();
   const current = tabs[active] ?? tabs[0];
@@ -43,7 +50,7 @@ export function StartTabs({
       return;
     }
     if (index !== active) {
-      setActive(index);
+      setStartMode(tab.id);
       trackEvent("selected_tab", { tab: tab.id, placement });
     }
     if (focus) {
