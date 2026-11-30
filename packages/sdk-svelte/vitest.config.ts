@@ -11,7 +11,7 @@ import { renderServerLogin } from "./src/server-markup.node";
  *
  * - `browser` (Chromium): the components compiled for the browser, mounted and
  *   hydrated with Svelte's browser build.
- * - `ssr` (node): `*.ssr.test.ts` renders the components with `svelte/server`,
+ * - `node`: `*.ssr.test.ts` renders the components with `svelte/server`,
  *   which the plugin compiles for the server, without the `browser` condition.
  */
 export default defineConfig({
@@ -50,10 +50,10 @@ export default defineConfig({
         },
       },
       {
-        cacheDir: ".vitest/ssr",
+        cacheDir: ".vitest/node",
         plugins: [svelte()],
         test: {
-          name: "ssr",
+          name: "node",
           globals: true,
           environment: "node",
           include: [

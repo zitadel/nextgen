@@ -19,7 +19,7 @@ import {
  *   match, and the widgets wrap real Lit custom elements that only upgrade in a
  *   real DOM, so a browser is the only environment where `render`, element
  *   upgrade, and native custom events behave as they do in production.
- * - `ssr` (node): `*.ssr.test.tsx` imports the component source (`./index`) and
+ * - `node`: `*.ssr.test.tsx` imports the component source (`./index`) and
  *   renders it with `renderToString`, as Qwik Router does on the server. It
  *   checks the markup the components write.
  */
@@ -64,10 +64,10 @@ export default defineConfig({
         },
       },
       {
-        cacheDir: ".vitest/ssr",
+        cacheDir: ".vitest/node",
         plugins: [qwikVite()],
         test: {
-          name: "ssr",
+          name: "node",
           globals: true,
           environment: "node",
           include: ["src/__tests__/**/*.ssr.test.tsx"],

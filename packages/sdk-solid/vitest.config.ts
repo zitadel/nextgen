@@ -11,7 +11,7 @@ import { baseTest, edgeProject, edgeSpecs } from "@zitadel/vitest-config";
  *
  * - `browser` (Chromium): compiled for the browser, as a client-only Solid app runs
  *   them.
- * - `ssr` (node): `*.ssr.test.tsx` is compiled for the server with
+ * - `node`: `*.ssr.test.tsx` is compiled for the server with
  *   `vite-plugin-solid({ ssr: true })`, as a server-rendering app runs them.
  * - `hydrate` (Chromium): `*.hydrate.test.tsx` is compiled for hydration
  *   (`hydratable`) and takes its server markup from the server compile of the
@@ -47,10 +47,10 @@ export default defineConfig({
         },
       },
       {
-        cacheDir: ".vitest/ssr",
+        cacheDir: ".vitest/node",
         plugins: [solid({ ssr: true })],
         test: {
-          name: "ssr",
+          name: "node",
           globals: true,
           environment: "node",
           include: [
