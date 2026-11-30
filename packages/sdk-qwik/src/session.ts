@@ -54,8 +54,7 @@ export type ZitadelSessionResult = ZitadelSessionSnapshot & {
  * component. The stock login widget sets the session cookie only when post-sign-in-url is set,
  * after its flow-complete event, so a refresh inside the flow-complete handler reads the previous
  * state; read the session after the next page load instead. The zero-argument form reads the
- * project that configureZitadel() set up in this browser page; in Qwik Router, pass project or
- * projectId, because a route's configureZitadel() call does not run in the browser.
+ * project that configureZitadel() set up in this browser page.
  *
  * @example
  * ```tsx
