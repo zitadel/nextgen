@@ -10,6 +10,18 @@ export { default as ZitadelSession } from "./ZitadelSession.svelte";
 export { configureZitadel, getApi, getZitadelConfig } from "@zitadel/sdk-core/config";
 export type { ZitadelConfig, ZitadelProject } from "@zitadel/sdk-core/config";
 export * from "./types";
+export { getSession, sessionStore } from "@zitadel/sdk-core/session";
+export type {
+  ZitadelClientSession,
+  ZitadelSessionError,
+  ZitadelSessionErrorCode,
+  ZitadelSessionSnapshot,
+  ZitadelSessionStatus,
+  ZitadelSessionStore,
+  ZitadelSessionStoreOptions,
+} from "@zitadel/sdk-core/session";
+export { zitadelSession } from "./session";
+export type { ZitadelSessionResult } from "./session";
 
 /*
  * Re-exported so scaffolded apps can wire the business copy overlay without a
