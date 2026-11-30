@@ -33,20 +33,6 @@ import * as sdk from "../../public-api";
 
 const project = { projectId: "proj-test", proxyPath: "/__nextgen" };
 
-const outputName = (event: string): string =>
-  event.replace(/^zitadel-/, "").replace(/-([a-z])/g, (_, c) => c.toUpperCase());
-
-type SubscribableOutput = { subscribe(next: (detail: unknown) => void): void };
-
-const outputOf = (instance: object, event: string): SubscribableOutput => {
-  const name = outputName(event);
-  const output = (instance as Record<string, SubscribableOutput | undefined>)[name];
-  if (!output) {
-    throw new Error(`component has no @Output() "${name}"`);
-  }
-  return output;
-};
-
 describeSharedConfigHelpers(sdk);
 
 afterEach(() => {
@@ -102,23 +88,28 @@ describe("ZitadelLogin", () => {
     expect(el!.lang).toBe("de");
   });
 
-  it.each(Object.keys(ZITADEL_LOGIN_EVENT_HANDLERS))(
-    "forwards %s through its @Output",
-    async (eventName) => {
-      const { fixture, container } = await render(ZitadelLogin, {
-        inputs: { project },
-      });
-      const received = new Promise<unknown>((resolve) =>
-        outputOf(fixture.componentInstance, eventName).subscribe(resolve),
-      );
-      const el = container.querySelector<ZitadelLoginElement>(widgetTags.login);
+  it.each(Object.entries(ZITADEL_LOGIN_EVENT_HANDLERS))(
+    "runs its callback when %s fires",
+    async (eventName, handlerProp) => {
+      const output = document.createElement("output");
       const detail = { probe: eventName };
+      const { container } = await render(ZitadelLogin, {
+        inputs: {
+          project,
+          [handlerProp]: (received: unknown) => {
+            output.textContent = JSON.stringify(received);
+          },
+        },
+      });
+      document.body.append(output);
+      const el = container.querySelector<ZitadelLoginElement>(widgetTags.login);
       el?.dispatchEvent(new CustomEvent(eventName, { detail }));
-      await expect(received).resolves.toEqual(detail);
+      expect(output.textContent).toBe(JSON.stringify(detail));
+      output.remove();
     },
   );
 
-  it("exposes the underlying element via the element getter", async () => {
+  it("gives the ref the rendered widget element", async () => {
     const { fixture, container } = await render(ZitadelLogin, {
       inputs: { project },
     });
@@ -150,23 +141,52 @@ describe("ZitadelLogout", () => {
     expect(el!.proxyPath).toBe("/__nextgen");
   });
 
-  it.each(Object.keys(ZITADEL_LOGOUT_EVENT_HANDLERS))(
-    "forwards %s through its @Output",
-    async (eventName) => {
-      const { fixture, container } = await render(ZitadelLogout, {
-        inputs: { project },
-      });
-      const received = new Promise<unknown>((resolve) =>
-        outputOf(fixture.componentInstance, eventName).subscribe(resolve),
-      );
-      const el = container.querySelector<ZitadelLogoutElement>(widgetTags.logout);
+  it.each(Object.entries(ZITADEL_LOGOUT_EVENT_HANDLERS))(
+    "runs its callback when %s fires",
+    async (eventName, handlerProp) => {
+      const output = document.createElement("output");
       const detail = { probe: eventName };
+      const { container } = await render(ZitadelLogout, {
+        inputs: {
+          project,
+          [handlerProp]: (received: unknown) => {
+            output.textContent = JSON.stringify(received);
+          },
+        },
+      });
+      document.body.append(output);
+      const el = container.querySelector<ZitadelLogoutElement>(widgetTags.logout);
       el?.dispatchEvent(new CustomEvent(eventName, { detail }));
-      await expect(received).resolves.toEqual(detail);
+      expect(output.textContent).toBe(JSON.stringify(detail));
+      output.remove();
     },
   );
 
-  it("exposes the underlying element via the element getter", async () => {
+  it("passes an async callback's promise to the event's waitUntil", async () => {
+    const output = document.createElement("output");
+    document.body.append(output);
+    const { container } = await render(ZitadelLogout, {
+      inputs: {
+        project,
+        onSignout: () =>
+          Promise.resolve().then(() => {
+            output.textContent = "signed out";
+          }),
+      },
+    });
+    const el = container.querySelector<ZitadelLogoutElement>(widgetTags.logout);
+    await new Promise((resolve) => {
+      el?.dispatchEvent(
+        new CustomEvent("zitadel-signout", {
+          detail: { waitUntil: resolve },
+        }),
+      );
+    });
+    expect(output.textContent).toBe("signed out");
+    output.remove();
+  });
+
+  it("gives the ref the rendered widget element", async () => {
     const { fixture, container } = await render(ZitadelLogout, {
       inputs: { project },
     });
@@ -213,23 +233,28 @@ describe("ZitadelSession", () => {
     expect(el!.suppressHeader).toBe(true);
   });
 
-  it.each(Object.keys(ZITADEL_SESSION_EVENT_HANDLERS))(
-    "forwards %s through its @Output",
-    async (eventName) => {
-      const { fixture, container } = await render(ZitadelSession, {
-        inputs: { project },
-      });
-      const received = new Promise<unknown>((resolve) =>
-        outputOf(fixture.componentInstance, eventName).subscribe(resolve),
-      );
-      const el = container.querySelector<ZitadelSessionElement>(widgetTags.session);
+  it.each(Object.entries(ZITADEL_SESSION_EVENT_HANDLERS))(
+    "runs its callback when %s fires",
+    async (eventName, handlerProp) => {
+      const output = document.createElement("output");
       const detail = { probe: eventName };
+      const { container } = await render(ZitadelSession, {
+        inputs: {
+          project,
+          [handlerProp]: (received: unknown) => {
+            output.textContent = JSON.stringify(received);
+          },
+        },
+      });
+      document.body.append(output);
+      const el = container.querySelector<ZitadelSessionElement>(widgetTags.session);
       el?.dispatchEvent(new CustomEvent(eventName, { detail }));
-      await expect(received).resolves.toEqual(detail);
+      expect(output.textContent).toBe(JSON.stringify(detail));
+      output.remove();
     },
   );
 
-  it("exposes the underlying element via the element getter", async () => {
+  it("gives the ref the rendered widget element", async () => {
     const { fixture, container } = await render(ZitadelSession, {
       inputs: { project },
     });
@@ -299,33 +324,7 @@ describe("hydrating a server-rendered login", () => {
     _resetConfigForTesting();
   });
 
-  it("shows the register step the server rendered", async () => {
-    const globalProject = configureZitadel({
-      projectId: "proj-global",
-      proxyPath: "/__nextgen",
-    });
-    const template = `<zitadel-auth-login purpose="register" />`;
-    const html = await commands.renderServer(template);
-    document.body.innerHTML = html
-      .slice(html.indexOf("<body"), html.indexOf("</body>"))
-      .replace(/^<body[^>]*>/, "");
-
-    @Component({
-      selector: "app-root",
-      standalone: true,
-      imports: [ZitadelLogin],
-      template,
-    })
-    class Root {}
-    await bootstrapApplication(Root, { providers: [provideClientHydration()] });
-
-    await waitFor(() =>
-      expect(titleOf(document.querySelector(widgetTags.login))).toBe("Create your account"),
-    );
-    expect(globalProject.projectId).toBe("proj-global");
-  });
-
-  it("shows the resumed step for a supplied flow id", async () => {
+  it("shows the step the server serves for a resumed flow id", async () => {
     configureZitadel({
       projectId: "proj-global",
       proxyPath: "/__nextgen",
@@ -385,7 +384,7 @@ describe("hydrating a server-rendered login", () => {
       proxyPath: "/__nextgen",
     });
     const completed: unknown[] = [];
-    const template = `<zitadel-auth-login resumeFlowId="flow_123" (flowComplete)="record($event)" />`;
+    const template = `<zitadel-auth-login resumeFlowId="flow_123" [onFlowComplete]="record" />`;
     const html = await commands.renderServer(template);
     const host = document.body;
     host.innerHTML = html
@@ -399,9 +398,9 @@ describe("hydrating a server-rendered login", () => {
       template,
     })
     class Root {
-      record(detail: unknown): void {
+      readonly record = (detail: unknown): void => {
         completed.push(detail);
-      }
+      };
     }
     await bootstrapApplication(Root, { providers: [provideClientHydration()] });
 

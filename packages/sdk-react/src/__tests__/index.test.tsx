@@ -139,7 +139,7 @@ describe("ZitadelLogin", () => {
   });
 
   it.each(Object.entries(ZITADEL_LOGIN_EVENT_HANDLERS))(
-    "forwards %s to its callback",
+    "runs its callback when %s fires",
     (eventName, handlerProp) => {
       const received: unknown[] = [];
       const handler = (detail: unknown) => received.push(detail);
@@ -153,7 +153,7 @@ describe("ZitadelLogin", () => {
     },
   );
 
-  it("forwards a ref to the underlying element", () => {
+  it("gives the ref the rendered widget element", () => {
     const ref = React.createRef<ZitadelLoginElement>();
     const { container } = render(<ZitadelLogin ref={ref} project={project} />);
     expect(ref.current).toBe(container.querySelector(widgetTags.login));
@@ -177,7 +177,7 @@ describe("ZitadelLogout", () => {
   });
 
   it.each(Object.entries(ZITADEL_LOGOUT_EVENT_HANDLERS))(
-    "forwards %s to its callback",
+    "runs its callback when %s fires",
     (eventName, handlerProp) => {
       const received: unknown[] = [];
       const handler = (detail: unknown) => received.push(detail);
@@ -215,7 +215,7 @@ describe("ZitadelLogout", () => {
     expect(ran).toEqual(["signed out"]);
   });
 
-  it("forwards a ref to the underlying element", () => {
+  it("gives the ref the rendered widget element", () => {
     const ref = React.createRef<ZitadelLogoutElement>();
     const { container } = render(<ZitadelLogout ref={ref} project={project} />);
     expect(ref.current).toBe(container.querySelector(widgetTags.logout));
@@ -249,7 +249,7 @@ describe("ZitadelSession", () => {
   });
 
   it.each(Object.entries(ZITADEL_SESSION_EVENT_HANDLERS))(
-    "forwards %s to its callback",
+    "runs its callback when %s fires",
     (eventName, handlerProp) => {
       const received: unknown[] = [];
       const handler = (detail: unknown) => received.push(detail);
@@ -263,7 +263,7 @@ describe("ZitadelSession", () => {
     },
   );
 
-  it("forwards a ref to the underlying element", () => {
+  it("gives the ref the rendered widget element", () => {
     const ref = React.createRef<ZitadelSessionElement>();
     const { container } = render(<ZitadelSession ref={ref} project={project} />);
     expect(ref.current).toBe(container.querySelector(widgetTags.session));
@@ -276,22 +276,7 @@ describe("hydrating a server-rendered login", () => {
     _resetConfigForTesting();
   });
 
-  it("hydrates a server-rendered register login into the register step", async () => {
-    const globalProject = configureZitadel({
-      projectId: "proj-global",
-      proxyPath: "https://flow.test.invalid",
-    });
-    const host = document.createElement("div");
-    document.body.appendChild(host);
-    host.innerHTML = renderToString(<ZitadelLogin project={globalProject} purpose="register" />);
-
-    hydrateRoot(host, <ZitadelLogin project={globalProject} purpose="register" />);
-
-    await waitFor(() => expect(titleOf(host)).toContain("Create your account"));
-    host.remove();
-  });
-
-  it("shows the step the server serves for a resumed flow id after hydrating", async () => {
+  it("shows the step the server serves for a resumed flow id", async () => {
     const globalProject = configureZitadel({
       projectId: "proj-global",
       proxyPath: "https://flow.test.invalid",

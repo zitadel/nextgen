@@ -7,6 +7,7 @@ import type {
   ZitadelFlowErrorDetail,
   ZitadelFlowInputDetail,
   ZitadelFlowStepDetail,
+  ZitadelLoginHandlers,
 } from "@zitadel/sdk-core/types";
 
 import { standardAttributes, widgetTags } from "@zitadel/sdk-core/types";
@@ -18,6 +19,7 @@ import { defineComponent, h, type PropType, ref, toRaw } from "vue";
 import "@zitadel/components";
 
 import type { WithZitadelWidgetAttributes } from "../types.js";
+import { withDetail } from "./events";
 import { forceAttr, proxyPathAttr } from "./forceAttr";
 
 /**
@@ -191,25 +193,90 @@ const Base = defineComponent({
      * @defaultValue false
      */
     suppressPasswordToggle: { type: Boolean, default: undefined },
+    /**
+     * The callback that runs with the {@link ZitadelFlowStepDetail} each time the flow enters a
+     * step, the first one included.
+     *
+     * A template binds it as the listener `@flow-step="onStep"`, which Vue hands the component as
+     * this prop. The widget does not wait for what the callback returns, because this event's
+     * detail carries no `waitUntil`.
+     *
+     * @example
+     * ```html
+     * <ZitadelLogin :project="project" @flow-step="onStep" />
+     * ```
+     */
+    onFlowStep: {
+      type: Function as PropType<ZitadelLoginHandlers["onFlowStep"]>,
+      default: undefined,
+    },
+    /**
+     * The callback that runs with the {@link ZitadelFlowInputDetail} when the user changes a field.
+     *
+     * It runs for every field of a step, the password field included, where the value is the
+     * plain-text password, so never log or persist it. The widget still owns the form: the callback
+     * cannot change or cancel the edit, and the widget does not wait for what it returns.
+     *
+     * @example
+     * ```html
+     * <ZitadelLogin :project="project" @flow-input="onInput" />
+     * ```
+     */
+    onFlowInput: {
+      type: Function as PropType<ZitadelLoginHandlers["onFlowInput"]>,
+      default: undefined,
+    },
+    /**
+     * The callback that runs with the {@link ZitadelFlowCompleteDetail} when the flow succeeds.
+     *
+     * The component registers whatever the callback returns on the detail's `waitUntil`, so an
+     * `async` callback finishes, for at most two seconds, before the widget navigates to
+     * {@link ZitadelLoginProps.postSignInUrl}. Work the callback starts after it returns still
+     * needs `waitUntil` by hand.
+     *
+     * @example
+     * ```html
+     * <ZitadelLogin :project="project" @flow-complete="adoptSession" />
+     * ```
+     */
+    onFlowComplete: {
+      type: Function as PropType<ZitadelLoginHandlers["onFlowComplete"]>,
+      default: undefined,
+    },
+    /**
+     * The callback that runs with the {@link ZitadelFlowRedirectDetail} when the widget is about to
+     * hand the browser to an identity provider.
+     *
+     * Nobody is signed in yet at this point. The component registers whatever the callback returns
+     * on the detail's `waitUntil`, so an `async` callback delays the navigation, for at most two
+     * seconds.
+     *
+     * @example
+     * ```html
+     * <ZitadelLogin :project="project" @flow-redirect="onRedirect" />
+     * ```
+     */
+    onFlowRedirect: {
+      type: Function as PropType<ZitadelLoginHandlers["onFlowRedirect"]>,
+      default: undefined,
+    },
+    /**
+     * The callback that runs with the {@link ZitadelFlowErrorDetail} when the flow fails.
+     *
+     * Use it to log the failure or to show your own message beside the widget. The widget does not
+     * wait for what the callback returns, because this event's detail carries no `waitUntil`.
+     *
+     * @example
+     * ```html
+     * <ZitadelLogin :project="project" @flow-error="console.error" />
+     * ```
+     */
+    onFlowError: {
+      type: Function as PropType<ZitadelLoginHandlers["onFlowError"]>,
+      default: undefined,
+    },
   },
-  /**
-   * The events that the component re-emits from the widget, each with the `detail` of the matching
-   * `zitadel-*` event as its payload.
-   *
-   * The `flowStep` event carries a {@link ZitadelFlowStepDetail} when the flow enters a step.
-   * The `flowInput` event carries a {@link ZitadelFlowInputDetail} when the user changes a field.
-   * The `flowComplete` event carries a {@link ZitadelFlowCompleteDetail} when the flow succeeds.
-   * The `flowRedirect` event carries a {@link ZitadelFlowRedirectDetail} when the widget is about
-   * to navigate away. The `flowError` event carries a {@link ZitadelFlowErrorDetail} when the flow
-   * fails.
-   *
-   * A handler may return a promise, but the component emits an event and cannot capture a return
-   * value, so nothing waits for it. To delay the navigation, call `waitUntil(promise)` on the
-   * event detail inside the handler: the widget then waits for it, for at most two seconds, before
-   * it navigates. Only the `flowComplete` and `flowRedirect` details carry `waitUntil`.
-   */
-  emits: ["flowStep", "flowInput", "flowComplete", "flowRedirect", "flowError"],
-  setup(props, { attrs, emit, expose }) {
+  setup(props, { attrs, expose }) {
     // Template ref to the rendered Lit element. Exposed so a consumer's
     // component `ref` (which resolves to this instance) can reach the DOM node.
     const element = ref<ZitadelLoginElement | null>(null);
@@ -255,21 +322,15 @@ const Base = defineComponent({
         [`${attr}theme`]: props.theme,
         "suppress-header": props.suppressHeader ? "" : undefined,
         "suppress-password-toggle": props.suppressPasswordToggle ? "" : undefined,
-        onZitadelFlowStep: (event: CustomEvent<ZitadelFlowStepDetail>) => {
-          emit("flowStep", event.detail);
-        },
-        onZitadelFlowInput: (event: CustomEvent<ZitadelFlowInputDetail>) => {
-          emit("flowInput", event.detail);
-        },
-        onZitadelFlowComplete: (event: CustomEvent<ZitadelFlowCompleteDetail>) => {
-          emit("flowComplete", event.detail);
-        },
-        onZitadelFlowRedirect: (event: CustomEvent<ZitadelFlowRedirectDetail>) => {
-          emit("flowRedirect", event.detail);
-        },
-        onZitadelFlowError: (event: CustomEvent<ZitadelFlowErrorDetail>) => {
-          emit("flowError", event.detail);
-        },
+        // The callbacks are props, not an `emits` list: `withDetail` hands the
+        // detail to the callback and registers what it returns on the detail's
+        // `waitUntil`, which an `emit` cannot do because it drops the handler's
+        // return value.
+        onZitadelFlowStep: (event: Event) => withDetail(event, props.onFlowStep),
+        onZitadelFlowInput: (event: Event) => withDetail(event, props.onFlowInput),
+        onZitadelFlowComplete: (event: Event) => withDetail(event, props.onFlowComplete),
+        onZitadelFlowRedirect: (event: Event) => withDetail(event, props.onFlowRedirect),
+        onZitadelFlowError: (event: Event) => withDetail(event, props.onFlowError),
       });
     };
   },
@@ -283,10 +344,22 @@ const Base = defineComponent({
  * `zitadel-login` as a Vue component and no `compilerOptions.isCustomElement` setting is needed.
  *
  * Pass the project handle from {@link configureZitadel} as `project`, or the discrete `project-id`
- * and `proxy-path` props. The handle wins when both are present. The widget events are re-emitted
- * with their detail as `flowStep`, `flowInput`, `flowComplete`, `flowRedirect` and `flowError`. The
- * component accepts the standard HTML attributes as described by {@link ZitadelLoginProps} and
- * passes only those to the element.
+ * and `proxy-path` props. The handle wins when both are present. The component accepts the
+ * standard HTML attributes as described by {@link ZitadelLoginProps} and passes only those to the
+ * element.
+ *
+ * The widget's events reach the app as the callbacks `onFlowStep`, `onFlowInput`,
+ * `onFlowComplete`, `onFlowRedirect` and `onFlowError`, each with the `detail` of the matching
+ * `zitadel-*` event: a {@link ZitadelFlowStepDetail} when the flow enters a step, a
+ * {@link ZitadelFlowInputDetail} when the user changes a field, a
+ * {@link ZitadelFlowCompleteDetail} when the flow succeeds, a {@link ZitadelFlowRedirectDetail}
+ * when the widget is about to navigate away, and a {@link ZitadelFlowErrorDetail} when the flow
+ * fails. A template writes them as listeners, `@flow-error="onError"`, which Vue hands the
+ * component as the `onFlowError` prop; a render function passes the `onFlowError` prop itself.
+ * The component declares no `emits`, so the callback is called directly and what it returns is
+ * registered on the detail's `waitUntil`: an `async` handler finishes before the widget navigates,
+ * for at most two seconds. Only the `onFlowComplete` and `onFlowRedirect` details carry
+ * `waitUntil`; a promise returned from the others is ignored, as it is in every other SDK.
  *
  * On the server, and on edge runtimes where the element is not defined, the component renders the
  * tag with its `project-id` and `proxy-path` attributes and nothing inside. The flow itself renders

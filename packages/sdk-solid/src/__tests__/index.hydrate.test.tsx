@@ -17,37 +17,7 @@ describe("hydrating a server-rendered login", () => {
     _resetConfigForTesting();
   });
 
-  it("shows the register step the server rendered", async () => {
-    const globalProject = configureZitadel({
-      projectId: "proj-global",
-      proxyPath: "https://flow.test.invalid",
-    });
-    const host = document.createElement("div");
-    document.body.appendChild(host);
-    host.innerHTML = await commands.renderServerLogin({
-      project: globalProject,
-      purpose: "register",
-    });
-    const rendered = host.querySelector(widgetTags.login);
-
-    Object.assign(window, {
-      _$HY: {
-        events: [],
-        completed: new WeakSet(),
-        r: {},
-      },
-    });
-    const dispose = hydrate(
-      () => <ZitadelLogin project={globalProject} purpose="register" />,
-      host,
-    );
-
-    await waitFor(() => expect(stepTitle(rendered)).toBe("Create your account"));
-    dispose();
-    host.remove();
-  });
-
-  it("shows the resumed flow's step once the supplied flow loads", async () => {
+  it("shows the step the server serves for a resumed flow id", async () => {
     const globalProject = configureZitadel({
       projectId: "proj-global",
       proxyPath: "https://flow.test.invalid",

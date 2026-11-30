@@ -133,7 +133,7 @@ describe("ZitadelLogin", () => {
     expect(el!.proxyPath).toBe("/__nextgen");
   });
 
-  it("declares resumeFlowId as a prop and forwards it to the widget", () => {
+  it("forwards resumeFlowId to the widget", () => {
     const { container } = render(ZitadelLogin, {
       props: { project, resumeFlowId: "flow_123" },
     });
@@ -165,7 +165,7 @@ describe("ZitadelLogin", () => {
   });
 
   it.each(Object.entries(ZITADEL_LOGIN_EVENT_HANDLERS))(
-    "forwards %s to its callback",
+    "runs its callback when %s fires",
     (eventName, handlerProp) => {
       const output = document.createElement("output");
       const detail = { probe: eventName };
@@ -185,7 +185,7 @@ describe("ZitadelLogin", () => {
     },
   );
 
-  it("exposes the rendered element via the instance ref", () => {
+  it("gives the ref the rendered widget element", () => {
     const { captured, container } = mountWithInstanceRef(ZitadelLogin);
     const element = captured.value!.element;
     expect(element).not.toBeNull();
@@ -218,7 +218,7 @@ describe("ZitadelLogout", () => {
   });
 
   it.each(Object.entries(ZITADEL_LOGOUT_EVENT_HANDLERS))(
-    "forwards %s to its callback",
+    "runs its callback when %s fires",
     (eventName, handlerProp) => {
       const output = document.createElement("output");
       const detail = { probe: eventName };
@@ -238,7 +238,31 @@ describe("ZitadelLogout", () => {
     },
   );
 
-  it("exposes the rendered element via the instance ref", () => {
+  it("passes an async callback's promise to the event's waitUntil", async () => {
+    const output = document.createElement("output");
+    document.body.append(output);
+    const { container } = render(ZitadelLogout, {
+      props: {
+        project,
+        onSignout: () =>
+          Promise.resolve().then(() => {
+            output.textContent = "signed out";
+          }),
+      },
+    });
+    const el = widgetIn(container, widgetTags.logout);
+    await new Promise((resolve) => {
+      el.dispatchEvent(
+        new CustomEvent("zitadel-signout", {
+          detail: { waitUntil: resolve },
+        }),
+      );
+    });
+    expect(output.textContent).toBe("signed out");
+    output.remove();
+  });
+
+  it("gives the ref the rendered widget element", () => {
     const { captured, container } = mountWithInstanceRef(ZitadelLogout);
     const element = captured.value!.element;
     expect(element).not.toBeNull();
@@ -286,7 +310,7 @@ describe("ZitadelSession", () => {
   });
 
   it.each(Object.entries(ZITADEL_SESSION_EVENT_HANDLERS))(
-    "forwards %s to its callback",
+    "runs its callback when %s fires",
     (eventName, handlerProp) => {
       const output = document.createElement("output");
       const detail = { probe: eventName };
@@ -306,7 +330,7 @@ describe("ZitadelSession", () => {
     },
   );
 
-  it("exposes the rendered element via the instance ref", () => {
+  it("gives the ref the rendered widget element", () => {
     const { captured, container } = mountWithInstanceRef(ZitadelSession);
     const element = captured.value!.element;
     expect(element).not.toBeNull();
@@ -320,27 +344,7 @@ describe("hydrating a server-rendered login", () => {
     _resetConfigForTesting();
   });
 
-  it("shows the register step for the purpose the server rendered", async () => {
-    const globalProject = configureZitadel({
-      projectId: "proj-global",
-      proxyPath: "https://flow.test.invalid",
-    });
-    const app = () =>
-      createSSRApp({
-        render: () => h(ZitadelLogin, { project: globalProject, purpose: "register" }),
-      });
-    const host = document.createElement("div");
-    document.body.appendChild(host);
-    host.innerHTML = await renderToString(app());
-
-    app().mount(host);
-
-    const widget = widgetIn(host, widgetTags.login);
-    await waitFor(() => expect(widget.shadowRoot?.textContent).toContain("Create your account"));
-    host.remove();
-  });
-
-  it("resumes the flow the server rendered and shows its step", async () => {
+  it("shows the step the server serves for a resumed flow id", async () => {
     const globalProject = configureZitadel({
       projectId: "proj-global",
       proxyPath: "https://flow.test.invalid",

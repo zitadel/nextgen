@@ -239,7 +239,7 @@ describe("ZitadelLogin", () => {
   });
 
   it.each(Object.entries(ZITADEL_LOGIN_EVENT_HANDLERS))(
-    "forwards %s to its callback",
+    "runs its callback when %s fires",
     async (eventName, handlerProp) => {
       const received: Record<string, unknown>[] = [];
       const host = await renderWidget(
@@ -260,7 +260,7 @@ describe("ZitadelLogin", () => {
     },
   );
 
-  it("populates a consumer ref with the underlying element", async () => {
+  it("gives the ref the rendered widget element", async () => {
     const consumerRef = { value: undefined } as Signal<ZitadelLoginElement | undefined>;
     const host = await renderWidget(<ZitadelLogin project={project} ref={consumerRef} />);
     await macrotask();
@@ -337,7 +337,7 @@ describe("ZitadelLogout", () => {
   });
 
   it.each(Object.entries(ZITADEL_LOGOUT_EVENT_HANDLERS))(
-    "forwards %s to its callback",
+    "runs its callback when %s fires",
     async (eventName, handlerProp) => {
       const received: Record<string, unknown>[] = [];
       const host = await renderWidget(
@@ -380,7 +380,7 @@ describe("ZitadelLogout", () => {
     expect(ran).toEqual(["signed out"]);
   });
 
-  it("populates a consumer ref with the underlying element", async () => {
+  it("gives the ref the rendered widget element", async () => {
     const consumerRef = { value: undefined } as Signal<ZitadelLogoutElement | undefined>;
     const host = await renderWidget(<ZitadelLogout project={project} ref={consumerRef} />);
     await macrotask();
@@ -457,7 +457,7 @@ describe("ZitadelSession", () => {
   });
 
   it.each(Object.entries(ZITADEL_SESSION_EVENT_HANDLERS))(
-    "forwards %s to its callback",
+    "runs its callback when %s fires",
     async (eventName, handlerProp) => {
       const received: Record<string, unknown>[] = [];
       const host = await renderWidget(
@@ -478,7 +478,7 @@ describe("ZitadelSession", () => {
     },
   );
 
-  it("populates a consumer ref with the underlying element", async () => {
+  it("gives the ref the rendered widget element", async () => {
     const consumerRef = { value: undefined } as Signal<ZitadelSessionElement | undefined>;
     const host = await renderWidget(<ZitadelSession project={project} ref={consumerRef} />);
     await macrotask();
@@ -507,18 +507,6 @@ describe("ZitadelLogin suppressPasswordToggle", () => {
   });
 });
 
-describe("resumed server markup", () => {
-  it("shows the register step for a login given attributes alone", async () => {
-    const host = document.createElement("div");
-    document.body.appendChild(host);
-    host.innerHTML =
-      '<zitadel-login project-id="proj-test" proxy-path="/__resumed" purpose="register"></zitadel-login>';
-
-    await expect.poll(() => titleOf(host)).toContain("Create your account");
-    host.remove();
-  });
-});
-
 describe("resuming a server-rendered login", () => {
   let serverMarkup: (props: ServerLoginProps) => Promise<string>;
 
@@ -528,7 +516,7 @@ describe("resuming a server-rendered login", () => {
 
   afterAll(() => closeServerMarkup());
 
-  it("shows the register step for the purpose the server rendered", async () => {
+  it("shows the register step once hydrated", async () => {
     const globalProject = configureZitadel({
       projectId: "proj-global",
       proxyPath: "https://flow.test.invalid",

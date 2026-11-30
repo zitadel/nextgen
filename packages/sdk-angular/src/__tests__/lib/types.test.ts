@@ -1,8 +1,11 @@
 import type { InputSignalWithTransform, Type } from "@angular/core";
 import type {
   ZitadelLoginConfig,
+  ZitadelLoginHandlers,
   ZitadelLogoutConfig,
+  ZitadelLogoutHandlers,
   ZitadelSessionConfig,
+  ZitadelSessionHandlers,
 } from "@zitadel/sdk-core/types";
 
 import { describe, expect, expectTypeOf, it } from "vitest";
@@ -26,6 +29,16 @@ type InputsOf<Instance> = {
     ? Written
     : never;
 };
+
+/**
+ * One object type with the keys, modifiers and value types of an intersection.
+ *
+ * The Props types are the shared config intersected with the shared handlers, and an intersection
+ * is not the identical type to the single mapped object that `InputsOf` builds, even when both
+ * describe the same keys. Flattening one side makes the equality assertions below compare what
+ * they are about: the names, the optionality and the types.
+ */
+type Flattened<Props> = { [K in keyof Props]: Props[K] };
 
 /**
  * Every key of a props type, as an object that fails to compile when a key is missing or extra.
@@ -62,6 +75,11 @@ const loginKeys: KeysOf<ZitadelLoginProps> = {
   resumeFlowId: true,
   locales: true,
   lang: true,
+  onFlowStep: true,
+  onFlowInput: true,
+  onFlowComplete: true,
+  onFlowRedirect: true,
+  onFlowError: true,
 };
 
 const logoutKeys: KeysOf<ZitadelLogoutProps> = {
@@ -70,6 +88,7 @@ const logoutKeys: KeysOf<ZitadelLogoutProps> = {
   proxyPath: true,
   postSignOutUrl: true,
   theme: true,
+  onSignout: true,
 };
 
 const sessionKeys: KeysOf<ZitadelSessionProps> = {
@@ -82,7 +101,31 @@ const sessionKeys: KeysOf<ZitadelSessionProps> = {
   variant: true,
   theme: true,
   suppressHeader: true,
+  onSignout: true,
 };
+
+describe("the exported props types describe what the components accept", () => {
+  it("ZitadelLoginProps is accepted by ZitadelLogin", () => {
+    type Accepted = InputsOf<ZitadelLogin>;
+
+    expectTypeOf<keyof ZitadelLoginProps>().toExtend<keyof Accepted>();
+    expectTypeOf<ZitadelLoginProps>().toExtend<Accepted>();
+  });
+
+  it("ZitadelLogoutProps is accepted by ZitadelLogout", () => {
+    type Accepted = InputsOf<ZitadelLogout>;
+
+    expectTypeOf<keyof ZitadelLogoutProps>().toExtend<keyof Accepted>();
+    expectTypeOf<ZitadelLogoutProps>().toExtend<Accepted>();
+  });
+
+  it("ZitadelSessionProps is accepted by ZitadelSession", () => {
+    type Accepted = InputsOf<ZitadelSession>;
+
+    expectTypeOf<keyof ZitadelSessionProps>().toExtend<keyof Accepted>();
+    expectTypeOf<ZitadelSessionProps>().toExtend<Accepted>();
+  });
+});
 
 describe("the Props types equal the component inputs", () => {
   it.each([
@@ -96,12 +139,14 @@ describe("the Props types equal the component inputs", () => {
     expect(names).toEqual(Object.keys(keys).sort());
   });
 
-  it("types the inputs of each component as its shared config", () => {
-    expectTypeOf<ZitadelLoginProps>().toEqualTypeOf<ZitadelLoginConfig>();
-    expectTypeOf<ZitadelLogoutProps>().toEqualTypeOf<ZitadelLogoutConfig>();
-    expectTypeOf<ZitadelSessionProps>().toEqualTypeOf<ZitadelSessionConfig>();
-    expectTypeOf<InputsOf<ZitadelLogin>>().toEqualTypeOf<ZitadelLoginProps>();
-    expectTypeOf<InputsOf<ZitadelLogout>>().toEqualTypeOf<ZitadelLogoutProps>();
-    expectTypeOf<InputsOf<ZitadelSession>>().toEqualTypeOf<ZitadelSessionProps>();
+  it("types the inputs of each component as its shared config and callbacks", () => {
+    expectTypeOf<ZitadelLoginProps>().toEqualTypeOf<ZitadelLoginConfig & ZitadelLoginHandlers>();
+    expectTypeOf<ZitadelLogoutProps>().toEqualTypeOf<ZitadelLogoutConfig & ZitadelLogoutHandlers>();
+    expectTypeOf<ZitadelSessionProps>().toEqualTypeOf<
+      ZitadelSessionConfig & ZitadelSessionHandlers
+    >();
+    expectTypeOf<InputsOf<ZitadelLogin>>().toEqualTypeOf<Flattened<ZitadelLoginProps>>();
+    expectTypeOf<InputsOf<ZitadelLogout>>().toEqualTypeOf<Flattened<ZitadelLogoutProps>>();
+    expectTypeOf<InputsOf<ZitadelSession>>().toEqualTypeOf<Flattened<ZitadelSessionProps>>();
   });
 });

@@ -126,7 +126,7 @@ describe("ZitadelLogin", () => {
   });
 
   it.each(Object.entries(ZITADEL_LOGIN_EVENT_HANDLERS))(
-    "forwards %s to its callback",
+    "runs its callback when %s fires",
     (eventName, handlerProp) => {
       const output = document.createElement("output");
       const detail = { probe: eventName };
@@ -147,7 +147,7 @@ describe("ZitadelLogin", () => {
     },
   );
 
-  it("exposes the underlying element via getElement()", () => {
+  it("gives the ref the rendered widget element", () => {
     const { component, container } = render(ZitadelLogin, {
       props: { project, purpose: "login" },
     });
@@ -175,7 +175,7 @@ describe("ZitadelLogout", () => {
   });
 
   it.each(Object.entries(ZITADEL_LOGOUT_EVENT_HANDLERS))(
-    "forwards %s to its callback",
+    "runs its callback when %s fires",
     (eventName, handlerProp) => {
       const output = document.createElement("output");
       const detail = { probe: eventName };
@@ -220,7 +220,7 @@ describe("ZitadelLogout", () => {
     output.remove();
   });
 
-  it("exposes the underlying element via getElement()", () => {
+  it("gives the ref the rendered widget element", () => {
     const { component, container } = render(ZitadelLogout, {
       props: { project },
     });
@@ -263,7 +263,7 @@ describe("ZitadelSession", () => {
   });
 
   it.each(Object.entries(ZITADEL_SESSION_EVENT_HANDLERS))(
-    "forwards %s to its callback",
+    "runs its callback when %s fires",
     (eventName, handlerProp) => {
       const output = document.createElement("output");
       const detail = { probe: eventName };
@@ -284,7 +284,7 @@ describe("ZitadelSession", () => {
     },
   );
 
-  it("exposes the underlying element via getElement()", () => {
+  it("gives the ref the rendered widget element", () => {
     const { component, container } = render(ZitadelSession, {
       props: { project },
     });
@@ -443,7 +443,7 @@ describe("hydrating a server-rendered login", () => {
     _resetConfigForTesting();
   });
 
-  it("shows the register step for the purpose the server rendered", async () => {
+  it("shows the register step once hydrated", async () => {
     const globalProject = configureZitadel({
       projectId: "proj-global",
       proxyPath: "https://flow.test.invalid",
@@ -468,7 +468,7 @@ describe("hydrating a server-rendered login", () => {
     host.remove();
   });
 
-  it("resumes the flow the server rendered and shows its step", async () => {
+  it("shows the step the server serves for a resumed flow id", async () => {
     const globalProject = configureZitadel({
       projectId: "proj-global",
       proxyPath: "https://flow.test.invalid",
@@ -520,29 +520,6 @@ describe("hydrating a server-rendered login", () => {
 
     await waitFor(() => expect(completed).toHaveLength(1));
     expect(completed[0]).toBeTruthy();
-    await unmount(app);
-    host.remove();
-  });
-
-  it("shows the register step once hydrated", async () => {
-    const globalProject = configureZitadel({
-      projectId: "proj-global",
-      proxyPath: "https://flow.test.invalid",
-    });
-    const host = document.createElement("div");
-    document.body.appendChild(host);
-    host.innerHTML = await commands.renderServerLogin({
-      project: globalProject,
-      purpose: "register",
-    });
-
-    const app = hydrate(ZitadelLogin, {
-      target: host,
-      props: { project: globalProject, purpose: "register" },
-    });
-
-    const widget = widgetIn(host, widgetTags.login);
-    await waitFor(() => expect(widget.shadowRoot?.textContent).toContain("Create your account"));
     await unmount(app);
     host.remove();
   });

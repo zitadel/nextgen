@@ -1,45 +1,39 @@
 import type { ElementRef } from "@angular/core";
 import type { ZitadelLogout as ZitadelLogoutElement } from "@zitadel/components";
-import type { ZitadelSignoutDetail } from "@zitadel/sdk-core/types";
+import type { ZitadelLogoutHandlers } from "@zitadel/sdk-core/types";
 
-import {
-  Component,
-  computed,
-  CUSTOM_ELEMENTS_SCHEMA,
-  input,
-  output,
-  viewChild,
-} from "@angular/core";
+import { Component, computed, CUSTOM_ELEMENTS_SCHEMA, input, viewChild } from "@angular/core";
 
 import type { ZitadelProject } from "@zitadel/sdk-core/config";
 
 import "@zitadel/components";
+
+import { withDetail } from "./events";
 
 /**
  * Renders the sign-out widget inside an Angular template.
  *
  * The component wraps the `<zitadel-logout>` widget and has the selector `zitadel-auth-logout`. Use
  * it where a user ends their session. The inputs and the server-render behavior are the same as for
- * {@link ZitadelLogin}. The widget fires `zitadel-signout`, and the component re-emits its
- * detail on {@link ZitadelLogout.signout}. The underlying element is reachable through
- * {@link ZitadelLogout.element}.
+ * {@link ZitadelLogin}. The widget fires `zitadel-signout`, and the component hands its detail to
+ * the callback input {@link ZitadelLogout.onSignout}, so a template binds `[onSignout]="fn"` and
+ * not an output. The underlying element is reachable through {@link ZitadelLogout.element}.
  *
- * A handler may return a promise, but the component emits an output and cannot capture a return
- * value, so nothing waits for it. To delay the navigation, call `waitUntil(promise)` on the
- * event detail inside the handler: the widget then waits for it, for at most two seconds, before
- * it navigates. Only the `signout` detail carries `waitUntil`.
+ * The callback is an input, not an output, because an output drops whatever its subscribers return.
+ * The component registers the callback's return value on the event detail's `waitUntil` instead: an
+ * `async` handler finishes before the widget navigates, for at most two seconds, and no handler has
+ * to call `waitUntil` by hand.
  *
  * The standard HTML attributes (`class`, `style`, `id`, `data-*` and `aria-*`) belong to the
  * `zitadel-auth-logout` host element, not to the widget inside it, so a host `id` or `class` lands on the host and
  * not on the `zitadel-logout` element.
  *
- * Every input is a signal input declared with `input()`, and the event is an output declared with
- * `output()`, so the component needs Angular 19 or later. The inputs are exactly the keys of
- * {@link ZitadelLogoutProps}.
+ * Every input, the callback included, is a signal input declared with `input()`, so the component
+ * needs Angular 19 or later. The inputs are exactly the keys of {@link ZitadelLogoutProps}.
  *
  * @example
  * ```html
- * <zitadel-auth-logout [project]="project" postSignOutUrl="/login" (signout)="onSignout($event)" />
+ * <zitadel-auth-logout [project]="project" postSignOutUrl="/login" [onSignout]="onSignout" />
  * ```
  */
 @Component({
@@ -57,7 +51,7 @@ import "@zitadel/components";
     [attr.publishable-key]="project()?.publishableKey ?? null"
     [attr.post-sign-out-url]="postSignOutUrl() || null"
     [attr.theme]="theme() ?? null"
-    (zitadel-signout)="onSignout($event)"
+    (zitadel-signout)="forwardSignout($event)"
   ></zitadel-logout>`,
 })
 export class ZitadelLogout {
@@ -109,9 +103,10 @@ export class ZitadelLogout {
   /**
    * The URL the widget navigates to after sign-out.
    *
-   * Unset leaves navigation to your `signout` handler, so use it when the destination is static.
-   * Navigation waits for any promise registered through `waitUntil` on the event detail. It is
-   * written as the `post-sign-out-url` attribute.
+   * Unset leaves navigation to your {@link ZitadelLogout.onSignout} callback, so use it when the
+   * destination is static. Navigation waits for what that callback returns, and for any promise
+   * registered through `waitUntil` on the event detail. It is written as the `post-sign-out-url`
+   * attribute.
    *
    * @example
    * ```html
@@ -132,17 +127,20 @@ export class ZitadelLogout {
    */
   readonly theme = input<"light" | "dark" | "auto">();
   /**
-   * Emits the `zitadel-signout` detail when the user signs out.
+   * The callback the component runs with the `zitadel-signout` detail when the user signs out.
    *
-   * Use it to clear your own app state. The detail carries `waitUntil(promise)`: call it to make
-   * the widget wait for your asynchronous work before it navigates to the post-sign-out URL.
+   * Use it to clear your own app state. It is an input and not an output, so bind the function
+   * itself and not a call: `[onSignout]="onSignout"`. The component registers whatever the callback
+   * returns on the detail's `waitUntil`, so an `async` callback finishes, for at most two seconds,
+   * before the widget navigates to the post-sign-out URL. Extra work that the callback starts later
+   * still needs `waitUntil` by hand.
    *
    * @example
    * ```html
-   * <zitadel-auth-logout (signout)="onSignout($event)" />
+   * <zitadel-auth-logout [onSignout]="onSignout" />
    * ```
    */
-  readonly signout = output<ZitadelSignoutDetail>();
+  readonly onSignout = input<ZitadelLogoutHandlers["onSignout"]>();
 
   /**
    * The value of the `proxy-path` attribute: the handle's path, else the discrete input.
@@ -170,15 +168,14 @@ export class ZitadelLogout {
   }
 
   /**
-   * Re-emits a `zitadel-signout` DOM event's detail on {@link ZitadelLogout.signout}.
+   * Hands a `zitadel-signout` DOM event's detail to {@link ZitadelLogout.onSignout}, and registers
+   * what the callback returns on the detail's `waitUntil`.
    *
    * The template calls it, so you do not. It is public only because Angular templates read it.
    *
    * @param event - The DOM event; anything that is not a `CustomEvent` is ignored.
    */
-  onSignout(event: Event): void {
-    if (event instanceof CustomEvent) {
-      this.signout.emit(event.detail);
-    }
+  forwardSignout(event: Event): void {
+    withDetail(event, this.onSignout());
   }
 }
