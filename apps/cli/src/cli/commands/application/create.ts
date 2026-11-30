@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { access } from "node:fs/promises";
 import { join } from "node:path";
 
 import { Flags } from "@oclif/core";
@@ -8,43 +7,40 @@ import { META_SCHEMA_DIR } from "@zitadel/config/meta-schemas";
 import { z } from "zod";
 
 import { CommandGroups } from "@/cli/commands/groups";
-import { ChangeCommand } from "@/cli/commands/bases";
 import type { Admitted, CommandResult } from "@/cli/core";
+import { EnvironmentCommand } from "@/cli/core/environment-command";
 import { dryRunResult } from "@/cli/core/crud/shared";
 import { filled, reads, type Refused } from "@/cli/core/flags";
 import { refuseOutsideProject } from "@/cli/core/not-a-project";
+import { Previewable } from "@/cli/core/previewable";
 import { Promptable } from "@/cli/core/promptable";
 import { type Refusal, refusalError } from "@/cli/core/refusal";
 import { Telemetered } from "@/cli/telemetry/telemetered";
+import type { ServerAddresses } from "@/lib/environment";
+import { pathExists } from "@/lib/fs";
 import { MetaSchemas } from "@/lib/meta-schemas";
+import { ZitadelRuntime } from "@/lib/server";
 import { WHAT_CHANGED } from "@/lib/suggestion";
 import { escapeControlCharacters } from "@/lib/terminal-text";
 import {
   Application,
   CONFIG_DIRECTORIES,
   DiskStore,
-  OAuthSettings,
+  ensureOauthEnabled,
   ZitadelConfig,
 } from "@/lib/zitadel";
 
 import {
   askPreset,
   clientKindLabel,
-  declaredPreviewBody,
+  declaredApplicationBody,
   type Intended,
   PRESET_IDS,
   type Preset,
-  PRESET_PROFILES,
+  refuseComingSoon,
   secretVariableFromSlug,
 } from "./create-preset";
-import {
-  askOrigins,
-  askRedirects,
-  ORIGIN,
-  REDIRECT_URI,
-  validatedOrigins,
-  validatedRedirects,
-} from "./create-uri";
+import { askRedirects, ORIGIN, REDIRECT_URI, validatedRedirects } from "./create-uri";
 
 /** The longest product name the API stores. */
 const NAME_MAX = 256;
@@ -75,11 +71,10 @@ const EMPTY_SLUG_REFUSAL = {
   hint: "Pass a product name that includes a letter or digit.",
 } as const satisfies Refusal;
 
-/** How `--origin` with web or native is refused. */
-const ORIGIN_PRESET_REFUSAL = {
-  message:
-    "--origin only applies to browser-only apps (--preset spa). Remove it for --preset {preset}; other presets don't call Zitadel from the browser",
-  hint: "Drop --origin, or wait until --preset spa is available.",
+/** How `--origin` is refused while spa is Coming soon. */
+const ORIGIN_COMING_SOON_REFUSAL = {
+  message: "--origin is not used for --preset web. Origins are coming soon with --preset spa.",
+  hint: "Drop --origin. Pass --redirect-uri for the website callback, or wait for --preset spa.",
 } as const satisfies Refusal;
 
 /** How a declared-app path/slug conflict is refused. */
@@ -87,13 +82,6 @@ const DECLARED_SLUG_REFUSAL = {
   message:
     "Slug {slug} already has a declared application at {path}. Edit that file and deploy, or choose another name.",
   hint: "Pick another product name, or change the declared file and deploy.",
-} as const satisfies Refusal;
-
-/** How spa/native are refused until unlocked. */
-const COMING_SOON_PRESET_REFUSAL = {
-  message:
-    "--preset {preset} is coming soon. Use --preset web for a website with a backend (confidential client, secret + PKCE).",
-  hint: "Pass --preset web, or run without --non-interactive and pick Website with a backend.",
 } as const satisfies Refusal;
 
 /** How a missing ZITADEL_ISSUER is refused before questions or a dry run. */
@@ -108,16 +96,18 @@ const MISSING_FLAGS_REFUSAL = {
   hint: "Pass every required flag, or run without --non-interactive to be asked.",
 } as const satisfies Refusal;
 
-/** Editor `$schema` pointer for a declared application file. */
-const APPLICATION_SCHEMA_REF = "../meta/application.json";
-
 /**
  * `zitadel application create` — declare a confidential web Application under
  * `.zitadel/applications/` and point its secret at a project variable. The
  * next steps are `variable set … --secret`, then preview and deploy. Spa and
  * native are listed as Coming soon.
+ *
+ * Local files only: takes `--env` / `--env-file` for issuer and project id,
+ * not `--server`.
  */
-export default class ApplicationCreate extends Telemetered(Promptable(ChangeCommand)) {
+export default class ApplicationCreate extends Telemetered(
+  Promptable(Previewable(EnvironmentCommand)),
+) {
   static override description =
     "Declare a web Application and confidential Client in the project (then set the secret and deploy).";
   static override group = CommandGroups.signIn;
@@ -146,7 +136,16 @@ export default class ApplicationCreate extends Telemetered(Promptable(ChangeComm
   };
 
   /**
-   * Says what would be written locally, without writing.
+   * Local filesystem only: no remote `--server`. Environment flags still load
+   * `.env` / `--env-file` for issuer, project id, and meta.source.
+   */
+  protected override servers(): ServerAddresses {
+    return ZitadelRuntime;
+  }
+
+  /**
+   * Says what would be written locally, without writing. Omits `client_id`
+   * and `secret` — those are minted only on a real write.
    *
    * @param input - The flags of the run.
    * @returns The dry run's envelope.
@@ -158,23 +157,12 @@ export default class ApplicationCreate extends Telemetered(Promptable(ChangeComm
     );
     const intended = await this.intended(flags);
     const path = applicationPath(intended.slug);
-    const preview = declaredPreviewBody(intended);
-    const webClient = preview.clients[0];
     return dryRunResult({
       verb: "create",
       topic: "application",
       body: {
         path,
-        application: {
-          ...preview,
-          clients: [
-            {
-              ...webClient,
-              client_id: intended.clientId,
-              secret: `\${{ ${intended.secretVariable} }}`,
-            },
-          ],
-        },
+        application: declaredApplicationBody(intended),
         secret_variable: intended.secretVariable,
       },
       next: await this.realRun(),
@@ -198,6 +186,7 @@ export default class ApplicationCreate extends Telemetered(Promptable(ChangeComm
     const projectId = this.environment.require("ZITADEL_PROJECT_ID");
     const origin = this.requireIssuer().replace(/\/$/, "");
     const oauthIssuer = `${origin}/__nextgen/oauth/${projectId}`;
+    const clientId = randomUUID();
 
     const store = new DiskStore(this.cwd);
     const config = (await ZitadelConfig.loadKinds(store, ["applications", "oauth"]))
@@ -206,21 +195,10 @@ export default class ApplicationCreate extends Telemetered(Promptable(ChangeComm
 
     const document = Application.create({
       path,
-      body: {
-        $schema: APPLICATION_SCHEMA_REF,
-        slug: intended.slug,
-        name: intended.name,
-        clients: [
-          {
-            slug: "web",
-            type: "confidential",
-            client_id: intended.clientId,
-            secret: `\${{ ${intended.secretVariable} }}`,
-            grant_types: ["authorization_code"],
-            redirect_uris: [...intended.redirectUris],
-          },
-        ],
-      },
+      body: declaredApplicationBody(intended, {
+        clientId,
+        secretVariable: intended.secretVariable,
+      }),
     });
 
     const appChange = config.applications.put(document);
@@ -231,9 +209,9 @@ export default class ApplicationCreate extends Telemetered(Promptable(ChangeComm
     const afterApp = (await ZitadelConfig.loadKinds(store, ["applications", "oauth"]))
       .refuseBroken(store)
       .refuseSecondOAuth();
-    const oauthWritten = await this.ensureOauthEnabled(store, afterApp);
-    const oauthEnabledNow = oauthWritten.length > 0;
-    written.push(...oauthWritten);
+    const oauth = await ensureOauthEnabled(store, afterApp, false);
+    const oauthEnabledNow = oauth.switched;
+    written.push(...oauth.written);
 
     const meta = MetaSchemas.of(this.cliVersion).only((file) => {
       return (
@@ -276,7 +254,7 @@ export default class ApplicationCreate extends Telemetered(Promptable(ChangeComm
           slug: intended.slug,
         },
         client: {
-          id: intended.clientId,
+          id: clientId,
           slug: "web",
           preset: intended.preset,
           type: "confidential",
@@ -292,10 +270,10 @@ export default class ApplicationCreate extends Telemetered(Promptable(ChangeComm
         sections: [],
         lines: [
           `Saved              ${escapeControlCharacters(path)}`,
-          `Client             ${escapeControlCharacters(intended.clientId)}  ${clientKindLabel("confidential")}`,
+          `Client             ${escapeControlCharacters(clientId)}  ${clientKindLabel()}`,
           "",
           `OAuth issuer       ${escapeControlCharacters(oauthIssuer)}`,
-          `Client ID          ${escapeControlCharacters(intended.clientId)}`,
+          `Client ID          ${escapeControlCharacters(clientId)}`,
           `Sign-in callback   ${intended.redirectUris.map((uri) => escapeControlCharacters(uri)).join(", ")}`,
           "",
           oauthNote,
@@ -320,28 +298,6 @@ export default class ApplicationCreate extends Telemetered(Promptable(ChangeComm
   }
 
   /**
-   * Turns the local oauth switch on when it is off (or missing).
-   *
-   * @param store - The project store.
-   * @param config - Loaded applications + oauth config.
-   * @returns Paths written for the oauth settings file.
-   */
-  private async ensureOauthEnabled(
-    store: DiskStore,
-    config: ZitadelConfig,
-  ): Promise<readonly string[]> {
-    const existing = config.oauth.all[0];
-    const edit = existing === undefined ? undefined : existing.withEnabled(true);
-    const document = edit?.document ?? OAuthSettings.enabled();
-    const switched = edit?.changed !== false;
-    if (!switched) {
-      return [];
-    }
-    const change = config.oauth.put(document);
-    return change.save(store);
-  }
-
-  /**
    * The environment's `ZITADEL_ISSUER`, or a refusal when it is missing.
    *
    * @returns The raw issuer value.
@@ -355,9 +311,10 @@ export default class ApplicationCreate extends Telemetered(Promptable(ChangeComm
   }
 
   /**
-   * Settles name, preset, redirects and ids the same way for a dry run and a
-   * real run. Non-interactive missing required flags are listed once. Checks
-   * that need no answer (issuer) run before the first question.
+   * Settles name, preset, and redirects the same way for a dry run and a real
+   * run. Non-interactive missing required flags are listed once. Checks that
+   * need no answer (issuer) run before the first question. Does not mint
+   * `client_id` — that happens only in {@link apply}.
    *
    * @param flags - The flags the command was given.
    * @returns The settled inputs.
@@ -368,6 +325,10 @@ export default class ApplicationCreate extends Telemetered(Promptable(ChangeComm
 
     const originsGiven = flags.origin ?? [];
     const redirectsGiven = flags.redirectUri ?? [];
+
+    if (originsGiven.length > 0) {
+      throw refusalError(ORIGIN_COMING_SOON_REFUSAL, {});
+    }
 
     if (this.nonInteractive) {
       const missing: string[] = [];
@@ -387,46 +348,32 @@ export default class ApplicationCreate extends Telemetered(Promptable(ChangeComm
 
     const { name, slug } = await this.settleNameAndSlug(flags.name);
 
-    const preset =
-      flags.preset ??
-      (await askPreset({
-        ask: this.ask,
-        say: (text) => {
-          this.ui.say(text);
-        },
-        cwd: this.cwd,
-        retry: this.suggest({
-          id: "application:create",
-          flags: { preset: "web" },
-        }),
-      }));
-
-    this.refuseComingSoon(preset);
-
-    if (originsGiven.length > 0 && preset !== "spa") {
-      throw refusalError(ORIGIN_PRESET_REFUSAL, { preset });
+    if (flags.preset !== undefined) {
+      refuseComingSoon(flags.preset);
     }
+    const preset: "web" =
+      flags.preset !== undefined
+        ? "web"
+        : await askPreset({
+            ask: this.ask,
+            say: (text) => {
+              this.ui.say(text);
+            },
+            retry: this.suggest({
+              id: "application:create",
+              flags: { preset: "web" },
+            }),
+          });
 
     const redirectUris =
-      redirectsGiven.length > 0
-        ? validatedRedirects(redirectsGiven, preset)
-        : await askRedirects(this.ask, preset);
-
-    const origins =
-      preset !== "spa"
-        ? []
-        : originsGiven.length > 0
-          ? validatedOrigins(originsGiven)
-          : await askOrigins(this.ask, redirectUris[0]);
+      redirectsGiven.length > 0 ? validatedRedirects(redirectsGiven) : await askRedirects(this.ask);
 
     return {
       name,
       slug,
       preset,
       redirectUris,
-      origins,
       secretVariable: secretVariableFromSlug(slug),
-      clientId: randomUUID(),
     };
   }
 
@@ -482,17 +429,6 @@ export default class ApplicationCreate extends Telemetered(Promptable(ChangeComm
 
     return tryName(fromFlag);
   }
-
-  /**
-   * Refuses spa/native until those presets are unlocked.
-   *
-   * @param preset - The settled preset.
-   */
-  private refuseComingSoon(preset: Preset): void {
-    if (PRESET_PROFILES[preset].comingSoon) {
-      throw refusalError(COMING_SOON_PRESET_REFUSAL, { preset });
-    }
-  }
 }
 
 /**
@@ -503,19 +439,4 @@ export default class ApplicationCreate extends Telemetered(Promptable(ChangeComm
  */
 function applicationPath(slug: string): string {
   return `${CONFIG_DIRECTORIES.applications}/${slug}.json`;
-}
-
-/**
- * Whether a path exists on disk.
- *
- * @param absolute - Absolute filesystem path.
- * @returns True when the path is reachable.
- */
-async function pathExists(absolute: string): Promise<boolean> {
-  try {
-    await access(absolute);
-    return true;
-  } catch {
-    return false;
-  }
 }

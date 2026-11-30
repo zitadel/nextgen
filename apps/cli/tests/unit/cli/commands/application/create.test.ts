@@ -11,9 +11,6 @@ import { aProjectDirectory } from "@tests/helpers/platform-project";
 import { parseJson, printing, runCommand } from "@tests/helpers/run-cli";
 import { asTerminal } from "@tests/fixtures/terminal";
 
-/** The server flag value (local declare does not call it). */
-const SERVER = "https://api.zitadel.example";
-
 /** A project directory with ZITADEL_ISSUER set for the OAuth AS URL. */
 async function anApp(dirs: string[]): Promise<string> {
   const cwd = await aProjectDirectory("zitadel-application-create-", {
@@ -38,8 +35,6 @@ function webFlags(cwd: string, ...extra: string[]): string[] {
     "--json",
     "--cwd",
     cwd,
-    "--server",
-    SERVER,
   ];
 }
 
@@ -60,8 +55,6 @@ async function createRefusal(cwd: string, flags: string[]): Promise<unknown> {
         "--json",
         "--cwd",
         cwd,
-        "--server",
-        SERVER,
       ]);
     } catch {
       // Command exits non-zero; stdout still holds the JSON envelope.
@@ -134,6 +127,10 @@ describe("application create flags", () => {
   it("does not expose --application-env-file", () => {
     expect(ApplicationCreate.flags).not.toHaveProperty("application-env-file");
     expect(ApplicationCreate.flags).not.toHaveProperty("applicationEnvFile");
+  });
+
+  it("does not take --server", () => {
+    expect(ApplicationCreate.flags).not.toHaveProperty("server");
   });
 });
 
@@ -238,7 +235,7 @@ describe("application create --non-interactive", () => {
         "--preset",
         "native",
         "--redirect-uri",
-        "com.acme.tunes:/callback",
+        "http://127.0.0.1/callback",
       ]),
     ).toMatchObject({
       code: "E_VALIDATION",
@@ -262,7 +259,7 @@ describe("application create --non-interactive", () => {
       ]),
     ).toMatchObject({
       code: "E_VALIDATION",
-      message: expect.stringContaining("--origin only applies"),
+      message: expect.stringContaining("--origin is not used"),
     });
   });
 
@@ -326,10 +323,19 @@ describe("application create --non-interactive", () => {
     });
   });
 
-  it("writes nothing on --dry-run", async () => {
+  it("writes nothing on --dry-run and omits client_id", async () => {
     const cwd = await anApp(dirs);
 
-    await createJson(cwd, "--dry-run");
+    const envelope = (await createJson(cwd, "--dry-run")) as {
+      data: {
+        body: {
+          application: { clients: { client_id?: string; secret?: string }[] };
+        };
+      };
+    };
+
+    expect(envelope.data.body.application.clients[0]?.client_id).toBeUndefined();
+    expect(envelope.data.body.application.clients[0]?.secret).toBeUndefined();
 
     await expect(
       readFile(join(cwd, ".zitadel/applications/acme-dashboard.json")),
@@ -348,12 +354,7 @@ describe("application create, run by a person", () => {
     );
 
     await asTerminal(() => {
-      return runCommand(ApplicationCreate, "application:create", [
-        "--cwd",
-        cwd,
-        "--server",
-        SERVER,
-      ]);
+      return runCommand(ApplicationCreate, "application:create", ["--cwd", cwd]);
     });
 
     expect(talk.asked()).toEqual([
@@ -382,12 +383,7 @@ describe("application create, run by a person", () => {
     );
 
     await asTerminal(() => {
-      return runCommand(ApplicationCreate, "application:create", [
-        "--cwd",
-        cwd,
-        "--server",
-        SERVER,
-      ]);
+      return runCommand(ApplicationCreate, "application:create", ["--cwd", cwd]);
     });
 
     const written = JSON.parse(
@@ -395,4 +391,5 @@ describe("application create, run by a person", () => {
     ) as { clients: { slug: string; type: string }[] };
     expect(written.clients[0]).toMatchObject({ slug: "web", type: "confidential" });
   });
+
 });

@@ -1,8 +1,6 @@
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
-
 import { webApplication } from "@zitadel/config/application-presets";
 
+import { type Refusal, refusalError } from "@/cli/core/refusal";
 import type { SuggestedCommand } from "@/lib/suggestion";
 import type { Questions } from "@/lib/ui";
 
@@ -16,17 +14,24 @@ const HELP = "help" as const;
 
 type KindChoice = Preset | typeof HELP;
 
-/** What {@link ApplicationCreate} settles before a dry run or a write. */
+/** How spa/native are refused until unlocked. */
+export const COMING_SOON_PRESET_REFUSAL = {
+  message:
+    "--preset {preset} is coming soon. Use --preset web for a website with a backend (confidential client, secret + PKCE).",
+  hint: "Pass --preset web, or run without --non-interactive and pick Website with a backend.",
+} as const satisfies Refusal;
+
+/**
+ * What {@link ApplicationCreate} settles before a dry run or a write. Web only
+ * while spa/native are Coming soon; `client_id` is minted only on apply.
+ */
 export type Intended = Readonly<{
   name: string;
   slug: string;
-  preset: Preset;
+  preset: "web";
   redirectUris: readonly [string, ...string[]];
-  origins: readonly string[];
   /** Project variable the confidential web client's secret references. */
   secretVariable: string;
-  /** Opaque OAuth client_id written into the declared document. */
-  clientId: string;
 }>;
 
 /** One preset's labels and redirect suggestions. */
@@ -35,8 +40,6 @@ export type PresetProfile = Readonly<{
   label: string;
   hint: string;
   redirectSuggestions: readonly [string, ...string[]];
-  clientType: "confidential" | "public";
-  wantsOrigins: boolean;
   /** When true, the kind menu lists it disabled and `--preset` refuses. */
   comingSoon: boolean;
 }>;
@@ -51,8 +54,6 @@ export const PRESET_PROFILES: Readonly<Record<Preset, PresetProfile>> = {
       "http://localhost:3000/auth/callback",
       "http://localhost:3000/api/auth/callback/zitadel",
     ],
-    clientType: "confidential",
-    wantsOrigins: false,
     comingSoon: false,
   },
   spa: {
@@ -60,8 +61,6 @@ export const PRESET_PROFILES: Readonly<Record<Preset, PresetProfile>> = {
     label: "Browser-only app",
     hint: "Coming soon",
     redirectSuggestions: ["http://localhost:5173/callback"],
-    clientType: "public",
-    wantsOrigins: true,
     comingSoon: true,
   },
   native: {
@@ -69,8 +68,6 @@ export const PRESET_PROFILES: Readonly<Record<Preset, PresetProfile>> = {
     label: "Mobile or desktop app",
     hint: "Coming soon",
     redirectSuggestions: ["com.acme.tunes:/callback", "http://127.0.0.1/callback"],
-    clientType: "public",
-    wantsOrigins: false,
     comingSoon: true,
   },
 };
@@ -85,78 +82,27 @@ export function secretVariableFromSlug(slug: string): string {
   return `${slug.replaceAll("-", "_").toUpperCase()}_WEB_CLIENT_SECRET`;
 }
 
-/**
- * A lightweight sniff of `package.json` for a preset highlight. Never skips
- * the kind question; never selects Help me choose. Coming-soon presets fall
- * back to `web` so a disabled option is never the initial value.
- *
- * @param cwd - The project directory.
- * @returns The suggested preset, or `web` when nothing matches.
- */
-async function sniffPreset(cwd: string): Promise<Preset> {
-  try {
-    const raw = await readFile(join(cwd, "package.json"), "utf8");
-    const pkg = JSON.parse(raw) as {
-      dependencies?: Record<string, string>;
-      devDependencies?: Record<string, string>;
-      scripts?: Record<string, string>;
-    };
-    const names = new Set([
-      ...Object.keys(pkg.dependencies ?? {}),
-      ...Object.keys(pkg.devDependencies ?? {}),
-    ]);
-    const scripts = Object.values(pkg.scripts ?? {}).join(" ");
-    if (
-      names.has("next") ||
-      names.has("nuxt") ||
-      names.has("@remix-run/react") ||
-      names.has("@remix-run/node") ||
-      /\brails\b/.test(scripts)
-    ) {
-      return "web";
-    }
-    if (
-      names.has("electron") ||
-      names.has("@tauri-apps/api") ||
-      names.has("react-native") ||
-      names.has("expo") ||
-      names.has("vite") ||
-      names.has("react") ||
-      names.has("vue") ||
-      names.has("@angular/core")
-    ) {
-      // spa/native are Coming soon — highlight web instead of a disabled option.
-      return "web";
-    }
-  } catch {
-    // No package.json or unreadable — keep the default highlight.
-  }
-  return "web";
-}
-
 /** Dependencies for asking which preset to use. */
 export type AskPresetDeps = Readonly<{
   ask: Questions;
   say: (text: string) => void;
-  cwd: string;
   retry: SuggestedCommand;
 }>;
 
 /**
  * Asks which client kind to create, including Help me choose. Spa and native
- * are listed as Coming soon (disabled).
+ * are listed as Coming soon (disabled). Always highlights web.
  *
- * @param deps - Asker, cwd for sniff, and the retry suggestion.
- * @returns The resolved preset (never `help`; never a Coming-soon preset).
+ * @param deps - Asker and the retry suggestion.
+ * @returns `web` (Help me choose refuses spa/native in place).
  */
-export async function askPreset(deps: AskPresetDeps): Promise<Preset> {
-  const sniffed = await sniffPreset(deps.cwd);
+export async function askPreset(deps: AskPresetDeps): Promise<"web"> {
   const choice = await deps.ask.select({
     name: "preset",
     message: "What are you connecting first?",
     flag: "--preset",
     retry: deps.retry,
-    initialValue: sniffed,
+    initialValue: "web",
     options: [
       ...PRESET_IDS.map((value) => {
         const profile = PRESET_PROFILES[value];
@@ -175,7 +121,8 @@ export async function askPreset(deps: AskPresetDeps): Promise<Preset> {
     ],
   });
   if (choice !== HELP) {
-    return choice;
+    refuseComingSoon(choice);
+    return "web";
   }
   const preset = await helpMeChoose(deps);
   deps.say(`Using preset: ${PRESET_PROFILES[preset].label} (--preset ${preset})`);
@@ -183,15 +130,25 @@ export async function askPreset(deps: AskPresetDeps): Promise<Preset> {
 }
 
 /**
+ * Refuses spa/native until those presets are unlocked.
+ *
+ * @param preset - The settled or chosen preset.
+ */
+export function refuseComingSoon(preset: Preset): void {
+  if (PRESET_PROFILES[preset].comingSoon) {
+    throw refusalError(COMING_SOON_PRESET_REFUSAL, { preset });
+  }
+}
+
+/**
  * Taxonomy B: browser vs installed, then whether a server keeps a secret.
- * Paths that would map to spa or native throw so the caller can refuse
- * Coming soon (the kind menu already disables those options).
+ * Paths that map to spa or native refuse Coming soon in place — never return
+ * a Coming-soon preset for the caller to announce then refuse.
  *
  * @param deps - Asker and say.
  * @returns `web` when the answers map to a website with a backend.
- * @throws When the answers would pick spa or native.
  */
-async function helpMeChoose(deps: Pick<AskPresetDeps, "ask" | "say">): Promise<Preset> {
+async function helpMeChoose(deps: Pick<AskPresetDeps, "ask" | "say">): Promise<"web"> {
   const where = await deps.ask.select({
     name: "sign-in surface",
     message: "Does sign-in run in a browser, or as an installed app?",
@@ -209,7 +166,7 @@ async function helpMeChoose(deps: Pick<AskPresetDeps, "ask" | "say">): Promise<P
     ],
   });
   if (where === "installed") {
-    return "native";
+    refuseComingSoon("native");
   }
   deps.say(
     "The sign-in callback is the URL users return to after signing in. Choose Yes if server code receives it, e.g. a Next.js route handler or Express route. Choose No if browser code receives it, even if you also have a separate API.",
@@ -230,30 +187,53 @@ async function helpMeChoose(deps: Pick<AskPresetDeps, "ask" | "say">): Promise<P
       },
     ],
   });
-  return keepsSecret === "yes" ? "web" : "spa";
+  if (keepsSecret === "no") {
+    refuseComingSoon("spa");
+  }
+  return "web";
 }
 
+/** Editor `$schema` pointer for a declared application file. */
+export const APPLICATION_SCHEMA_REF = "../meta/application.json";
+
 /**
- * The declared application body for a dry run (web confidential, without
- * client_id / secret — those are minted only on a real write).
+ * The declared application document for preview or apply. Preview omits
+ * `client_id` and `secret` (minted only on a real write); apply passes both.
  *
  * @param intended - The settled inputs.
+ * @param write - Opaque client id and secret variable for a real write.
  * @returns The application document shape a release declares.
  */
-export function declaredPreviewBody(intended: Intended): ReturnType<typeof webApplication> {
-  return webApplication({
+export function declaredApplicationBody(
+  intended: Intended,
+  write?: { clientId: string; secretVariable: string },
+): ReturnType<typeof webApplication> & { $schema: string } {
+  const base = webApplication({
     slug: intended.slug,
     name: intended.name,
     redirectUris: [...intended.redirectUris] as [string, ...string[]],
   });
+  const client = base.clients[0];
+  return {
+    $schema: APPLICATION_SCHEMA_REF,
+    ...base,
+    clients: [
+      write === undefined
+        ? client
+        : {
+            ...client,
+            client_id: write.clientId,
+            secret: `\${{ ${write.secretVariable} }}`,
+          },
+    ],
+  };
 }
 
 /**
- * How the client type is named on the success summary.
+ * How the confidential client type is named on the success summary.
  *
- * @param clientType - confidential or public.
  * @returns The parenthetical label.
  */
-export function clientKindLabel(clientType: "confidential" | "public"): string {
-  return clientType === "confidential" ? "(confidential)" : "(public · PKCE · no secret)";
+export function clientKindLabel(): string {
+  return "(confidential)";
 }

@@ -342,8 +342,8 @@ Declare a web Application and confidential Client in the project (then set the s
 
 ```
 USAGE
-  $ zitadel application create [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color] [-e
-    <value>] [--env-file <value>] [--dry-run] [--telemetry] [--name <value>] [--preset web|spa|native] [--redirect-uri
+  $ zitadel application create [--json] [-c <value>] [--input <value>] [-n] [-v] [--debug] [--color] [-e <value>]
+    [--env-file <value>] [--dry-run] [--telemetry] [--name <value>] [--preset web|spa|native] [--redirect-uri
     <value>...] [--origin <value>...]
 
 FLAGS
@@ -351,7 +351,6 @@ FLAGS
   -e, --env=<value>              Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
                                  platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
   -n, --non-interactive          Disable prompts. Required when scripting or running as an agent.
-  -s, --server=<value>           Override the resolved server URL.
   -v, --verbose                  Verbose logging.
       --[no-]color               Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored
                                  too.

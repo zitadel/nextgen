@@ -194,8 +194,7 @@ nothing; `data.skills` and `data.directories` say what it added where.
   `application get <id>` read the project's applications and each OAuth
   client's `client_id`. `declared: true` marks an application a release
   declares from `.zitadel/applications/`; `declared: false` marks one registered
-  through the API (including `application create`). Neither command returns a
-  client secret.
+  through the API. Neither command returns a client secret.
 - **Origins.** `zitadel origin add <url> --kind primary|preview`, `origin list`
   and `origin rm <url>` manage the URLs a project serves: a `primary` origin is
   where the app is served, a `preview` pattern (it may hold a `*`) is where
@@ -221,16 +220,18 @@ nothing; `data.skills` and `data.directories` say what it added where.
   otherwise `warnings` says to `deploy`.
 - **Applications.** `zitadel application create` declares a confidential **web**
   Application under `.zitadel/applications/<slug>.json` (local project config;
-  not `POST /applications`). Needs `--name`, `--preset web`, and at least one
-  `--redirect-uri` (repeat for more). `--preset spa` and `--preset native` are
-  **Coming soon** (listed disabled in the kind menu; non-interactive they refuse
-  with `E_VALIDATION`). Non-interactive, every required flag must be present;
-  missing ones are listed in one `E_VALIDATION`. Interactively, the kind menu
-  includes Help me choose (two questions); paths that would pick spa/native
-  refuse Coming soon. A `package.json` sniff may highlight web but never skips
-  the question. Redirect prompts offer kind-based suggestions plus Custom….
-  The written client is confidential (`web`), with a minted opaque `client_id`
-  (not slug-derived; not a reserved `client_*` / `dcr_*` id) and
+  not `POST /applications`). It takes `--env` / `--env-file` for
+  `ZITADEL_ISSUER` and `ZITADEL_PROJECT_ID`, not `--server`. Needs `--name`,
+  `--preset web`, and at least one `--redirect-uri` (repeat for more).
+  `--origin` is refused until `--preset spa` unlocks. `--preset spa` and
+  `--preset native` are **Coming soon** (listed disabled in the kind menu;
+  non-interactive they refuse with `E_VALIDATION`). Non-interactive, every
+  required flag must be present; missing ones are listed in one `E_VALIDATION`.
+  Interactively, the kind menu includes Help me choose (two questions); answers
+  that map to spa/native refuse Coming soon in place (never announce then
+  refuse). Redirect prompts offer web suggestions plus Custom…. The written
+  client is confidential (`web`), with an opaque `client_id` minted only on a
+  real write (dry-run omits `client_id` and `secret`) and
   `secret: ${{ <SLUG>_WEB_CLIENT_SECRET }}`. If local OAuth/AS settings are off
   or missing, create enables them in `.zitadel/oauth/` (takes effect on deploy).
   Success shows the file path, OAuth issuer
@@ -430,8 +431,8 @@ Each invocation prints one JSON object:
 - `--dry-run` is taken only by a command that changes something, and `--force` only by one
   that asks consent; any other command refuses either as an unknown flag.
 - `--server` is taken only by a command that reads a server: `start`, `stop`, `reset`, `logs`,
-  `tests add`, `skills add`, `upgrade`, `eject`, `branding eject` and `settings oauth enable`
-  refuse it as an unknown flag.
+  `tests add`, `skills add`, `upgrade`, `eject`, `branding eject`, `settings oauth enable`
+  and `application create` refuse it as an unknown flag.
 - A dry run (`--dry-run`) answers `ok` with `data.dry_run: true` and a headline
   ending in `(dry run)` as `data.title`, never `skipped`, and `next_commands` holds
   the real command to run.
