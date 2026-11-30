@@ -2,9 +2,9 @@ import { signupGate, validSignupProof } from "./fixtures/signup-pow.js";
 /**
  * MSW handler factory for the mock Flow API.
  *
- * Drives an xstate `flowMachine` actor. `POST /flow` resets the actor and
- * starts a new walk; `POST /flow/{id}/submit` advances the actor and returns
- * the matching step fixture; `GET /flow/{id}` re-renders the current step;
+ * Drives an xstate `flowMachine` actor. `POST /flows` resets the actor and
+ * starts a new walk; `POST /flows/{flow_id}/submit` advances the actor and returns
+ * the matching step fixture; `GET /flows/{flow_id}` re-renders the current step;
  * `GET /__nextgen/idp/callback` (and `/idp/callback`) is the provider's return.
  *
  * Branding is applied by `withBranding` (overlay set via `applyBranding`).
@@ -12,20 +12,19 @@ import { signupGate, validSignupProof } from "./fixtures/signup-pow.js";
  * returned by `setupMockHandlers()`.
  *
  * Each call to `setupMockHandlers()` creates an isolated closure — `actor`,
- * `captured`, and `iss` are local to that invocation. Callers own their own
- * `reset` and `getCaptured` references, so parallel test suites never share
- * state even when running in the same worker.
+ * `captured`, and `iss` are local to that invocation, and callers own their own
+ * `reset` and `getCaptured` references. The overlays are not: branding, SSO
+ * providers, the passkey offer, a seeded session and the terminal resume are
+ * module-level and shared by every handle in the process, which is why the
+ * vitest harness clears all five before each test.
  */
-import {
-  getCreateFlowMockHandler,
-  getExchangeHandoffResponseMock,
-  getGetFlowStepMockHandler,
-} from "@zitadel/api/generated/endpoints/zitadelNextGen.msw";
+import { getGetFlowStepMockHandler } from "@zitadel/api/generated/endpoints/zitadelNextGen.msw";
 import type {
   CreateFlow201,
   CreateFlow201StepPurpose,
   CreateFlowBody,
   CreateFlowBodyPurpose,
+  ExchangeHandoff200,
   ExchangeHandoffBody,
   SubmitFlowStepBody,
 } from "@zitadel/api/generated/model";
@@ -62,6 +61,8 @@ import {
 } from "./flow-machine.js";
 import { SsoIdentityStore } from "./lib/sso-identities.js";
 import { AuthnStore, type PasskeyProof } from "./lib/authn/index.js";
+import { clearSession, currentSession } from "./session.js";
+import { clearTerminalResume, resumesTerminal } from "./resumed-flow.js";
 
 export type CapturedRequest =
   | { kind: "createFlow"; body: CreateFlowBody }
@@ -174,6 +175,91 @@ function returnTargetRefusal(
 }
 
 /**
+ * Why a create-flow `redirect_uri` is refused, or null when it is not.
+ *
+ * The engine (`internal/api/flow.go`) refuses it next to `auth_request_id`,
+ * whose authorization request already carries the client's registered redirect
+ * URI, and without an `Origin` header. It takes the origin as the header's
+ * scheme and authority as written, a default port included, as the engine
+ * does, and resolves a path such as `/dashboard` against it, parses the result with `httputil.ParseRedirectTarget`,
+ * ported as `parseRedirectTarget`, and binds it to the origin. A client that
+ * sends a target the server would refuse must fail here as it would there.
+ *
+ * @param request - The create-flow request, whose `Origin` header the target
+ *   is bound to.
+ * @param body - The create-flow body carrying `redirect_uri`.
+ * @returns The refusal message, or null when the target is accepted or absent.
+ */
+function redirectUriRefusal(request: Request, body: CreateFlowBody): string | null {
+  const rawTarget = body.redirect_uri;
+  if (rawTarget === undefined || rawTarget === null) {
+    return null;
+  }
+  if (body.auth_request_id !== undefined && body.auth_request_id !== null) {
+    return "redirect_uri cannot be sent with auth_request_id";
+  }
+  // Read as written, not through `new URL(...).origin`, which drops a default
+  // port the engine keeps: `https://app.test:443` is not `https://app.test`.
+  const origin = /^([a-z][a-z0-9+.-]*):\/\/([^/?#]+)/i.exec(request.headers.get("origin") ?? "");
+  const scheme = origin?.[1];
+  const authority = origin?.[2];
+  if (scheme === undefined || authority === undefined) {
+    return "redirect_uri needs a request origin";
+  }
+  const requestOrigin = `${scheme.toLowerCase()}://${authority}`;
+  // A path is a page on the request origin. "//host" names a host, not a
+  // path, so it stays as written and the parser refuses it.
+  const target =
+    rawTarget.startsWith("/") && !rawTarget.startsWith("//")
+      ? requestOrigin + rawTarget
+      : rawTarget;
+  let parsed: RedirectTarget;
+  try {
+    parsed = parseRedirectTarget(target);
+  } catch (error) {
+    if (error instanceof RedirectTargetError) {
+      return `redirect_uri ${JSON.stringify(rawTarget)} is ${error.message}`;
+    }
+    throw error;
+  }
+  if (parsed.origin.toLowerCase() !== requestOrigin.toLowerCase()) {
+    return `redirect_uri ${JSON.stringify(rawTarget)} is not on the request origin ${JSON.stringify(requestOrigin)}`;
+  }
+  return null;
+}
+
+/**
+ * The spec's project-id pattern, written out. This file runs in the browser
+ * (Storybook, the docs' live examples), and importing it from orval's zod
+ * module would build every schema there, whose `new Function` probe a strict
+ * CSP reports as an eval. Keep validators out of the handlers' import graph.
+ */
+const PROJECT_ID = /^[a-zA-Z0-9_-]+$/;
+
+/**
+ * The session an in-process exchange answers with: active, with the verified
+ * factor a completed sign-in leaves, and ids in the spec's patterns. The
+ * project is the one the request names, when it is a valid project id.
+ */
+function exchangedSession(projectId: string | undefined): ExchangeHandoff200 {
+  const created = new Date();
+  const expires = new Date(created.getTime() + 3600 * 1000);
+  return {
+    session: {
+      session_id: "sess_mock",
+      project_id: projectId && PROJECT_ID.test(projectId) ? projectId : "proj_mock",
+      state: "active",
+      user_id: "user_mock",
+      factors: [{ method: "password", verified_at: created.toISOString() }],
+      assurance_levels: [],
+      created_at: created.toISOString(),
+      expires_at: expires.toISOString(),
+    },
+    session_token: "mock-session-token",
+  };
+}
+
+/**
  * Build the MSW handlers. Each call creates an independent closure (actor,
  * captured log, iss) so parallel test suites never share state. Callers
  * should hold onto the returned `reset` and `getCaptured` references instead
@@ -239,19 +325,20 @@ export function setupMockHandlers(
   }
 
   /**
-   * The engine's email lookup on a typed submit, when the caller opted in: it
-   * moves the flow to the other purpose only when the email says the visitor
-   * picked the wrong one.
+   * The engine's email lookup on a typed submit or a passkey sign-up, when the
+   * caller opted in: it moves the flow to the other purpose only when the
+   * email says the visitor picked the wrong one.
    */
   function accountOutcome(
     before: FlowStepName | "idle",
     action: string,
     email: string | undefined,
   ): "user_not_found" | "user_already_exists" | undefined {
-    if (!routesByAccount || action !== "submit" || !email) return undefined;
+    if (!routesByAccount || !email) return undefined;
     const known = authn.hasAccount(email);
-    if (before === "identifier" && !known) return "user_not_found";
-    if (before === "register" && known) return "user_already_exists";
+    if (action === "submit" && before === "identifier" && !known) return "user_not_found";
+    const signsUp = action === "submit" || action === "passkey_register";
+    if (signsUp && before === "register" && known) return "user_already_exists";
     return undefined;
   }
 
@@ -267,6 +354,8 @@ export function setupMockHandlers(
     // that a previous test signed up through a provider, which would turn the
     // next first-time sign-in into a straight sign-in.
     ssoIdentities.clear();
+    clearSession();
+    clearTerminalResume();
   }
 
   /** A new walk; a step error parked on the previous one does not carry over. */
@@ -333,7 +422,7 @@ export function setupMockHandlers(
    * has no `id_token` either, so an `email` query parameter stands in for its
    * email claim, falling back to the address the flow already captured.
    * Either way the browser goes back with `303` to the `return_target` of the
-   * `sso` submission, where `GET /flow/{id}` shows the result.
+   * `sso` submission, where `GET /flows/{flow_id}` shows the result.
    */
   function idpCallback({ request }: { request: Request }): Response {
     const noStore = { "Cache-Control": "private, no-store" };
@@ -362,13 +451,6 @@ export function setupMockHandlers(
   }
 
   /**
-   * Build the response shape for the current machine state.
-   *
-   * Reads `capturedFields.email` from the actor snapshot to look up the user's
-   * registered credentials in `authn`, then selects and renders the matching
-   * step fixture. Called after every state transition and on `GET /flow/{id}`.
-   */
-  /**
    * The non-branding overlays: identity providers and the passkey offer on the
    * steps that can start a sign-in. Branding is applied per-step inside
    * `renderCurrentStep`; these are applied to every outgoing response. An error
@@ -395,12 +477,10 @@ export function setupMockHandlers(
   }
 
   /**
-   * The current step as a wire response, with the module-level overlays
-   * applied: branding on every response, identity providers on the steps that
-   * can start a sign-in. Both are off unless a caller opted in.
+   * Attaches a parked step error to a response and consumes it, so the next response does not
+   * carry it again. Every path that answers a caller goes through it exactly once.
    */
-  async function currentResponse(): Promise<CreateFlow201> {
-    const response = withOverlays(await renderCurrentStep());
+  function takeStepError(response: CreateFlow201): CreateFlow201 {
     const error = pendingStepError;
     if (!error) {
       return response;
@@ -409,16 +489,54 @@ export function setupMockHandlers(
     return { ...response, step: { ...response.step, error } };
   }
 
-  async function renderCurrentStep(): Promise<CreateFlow201> {
-    const snapshot = actor.getSnapshot();
+  /**
+   * The current step as a wire response, with the module-level overlays
+   * applied: branding on every response, identity providers on the steps that
+   * can start a sign-in. Both are off unless a caller opted in.
+   */
+  async function currentResponse(): Promise<CreateFlow201> {
+    return takeStepError(withOverlays(await renderCurrentStep()));
+  }
+
+  /**
+   * The response a read of a flow answers with while {@link resumesTerminal} holds: the `done`
+   * step, branded like every other response and through the same parked-error handling, so a
+   * terminal read cannot leave an error behind for the next one. The overlays that offer a way to
+   * start a sign-in are not applied: the flow it would start has already finished.
+   */
+  async function terminalResponse(): Promise<CreateFlow201> {
+    return takeStepError(withBranding(await doneStep(stepFixtureInput())));
+  }
+
+  /**
+   * The input every step fixture renders from: the flow id, the session token and whatever the
+   * walk has captured so far.
+   *
+   * @param snapshot - The machine state to read; defaults to the actor's current one, so a caller
+   *   that has not taken a snapshot sees the state as it is now.
+   * @returns The fixture input for that state.
+   */
+  function stepFixtureInput(snapshot = actor.getSnapshot()) {
     const userHandle = snapshot.context.capturedFields.email ?? "";
-    const input = {
+    return {
       flowId: FLOW_ID,
       sessionToken: snapshot.context.sessionToken,
       capturedEmail: snapshot.context.capturedFields.email,
       registeredCredentials: authn.getByUser(userHandle),
       iss,
     };
+  }
+
+  /**
+   * Build the response shape for the current machine state.
+   *
+   * Reads `capturedFields.email` from the actor snapshot to look up the user's
+   * registered credentials in `authn`, then selects and renders the matching
+   * step fixture. Called after every state transition and on `GET /flows/{flow_id}`.
+   */
+  async function renderCurrentStep(): Promise<CreateFlow201> {
+    const snapshot = actor.getSnapshot();
+    const input = stepFixtureInput(snapshot);
     const step = snapshot.value as FlowStepName | "idle";
     switch (step) {
       case "register":
@@ -451,17 +569,23 @@ export function setupMockHandlers(
   }
 
   const handlers: RequestHandler[] = [
-    getCreateFlowMockHandler(async ({ request }) => {
+    // Hand-written rather than the generated wrapper: that one answers 201
+    // with whatever it is given, and the refusal below is a 400.
+    http.post("*/flows", async ({ request }) => {
       const body = (await request.clone().json()) as CreateFlowBody;
       captured.push({ kind: "createFlow", body });
+      const refusal = redirectUriRefusal(request, body);
+      if (refusal !== null) {
+        return HttpResponse.json({ code: "req.invalid", message: refusal }, { status: 400 });
+      }
       startFlow(body.purpose);
-      return currentResponse();
+      return HttpResponse.json(await currentResponse(), { status: 201 });
     }),
     // Hand-written rather than the generated wrapper: that one answers 200
     // with whatever it is given, and the refusal below is a 400.
-    http.post("*/flow/:id/submit", async ({ params, request }) => {
+    http.post("*/flows/:flow_id/submit", async ({ params, request }) => {
       const ok = (step: CreateFlow201) => HttpResponse.json(step, { status: 200 });
-      const flowId = String(params.id);
+      const flowId = String(params.flow_id);
       const body = (await request.clone().json()) as SubmitFlowStepBody;
       captured.push({ kind: "submitFlowStep", flowId, body });
       const delayed = submitDelay;
@@ -643,8 +767,8 @@ export function setupMockHandlers(
       );
     }),
     getGetFlowStepMockHandler(async ({ params }) => {
-      captured.push({ kind: "getFlowStep", flowId: String(params.id) });
-      const response = await currentResponse();
+      captured.push({ kind: "getFlowStep", flowId: String(params.flowId) });
+      const response = resumesTerminal() ? await terminalResponse() : await currentResponse();
       // As on the server, only GET prepares the announced signup challenge.
       if (response.step.gates.signup_pow) {
         response.step.gates = {
@@ -671,17 +795,40 @@ export function setupMockHandlers(
           { status: 503 },
         );
       }
-      return HttpResponse.json(getExchangeHandoffResponseMock());
+      return HttpResponse.json(exchangedSession(projectId));
     }),
     // The session endpoints `<zitadel-session>` and `<zitadel-logout>` read on
-    // mount and on sign-out. In-process there is no session cookie to present,
-    // so all of them answer the contract's 401 for a signed-out browser.
-    http.get("*/sessions/me", () =>
-      HttpResponse.json(
-        { code: "auth.unauthorized", message: "Missing or invalid session token." },
-        { status: 401, headers: { "Cache-Control": "private, no-store" } },
-      ),
-    ),
+    // mount and on sign-out. In-process there is no session cookie to present, so
+    // `GET /sessions/me` answers the session `applySession` seeded, or the contract's
+    // 401 without one; the CSRF read and the sign-out always answer 401.
+    http.get("*/sessions/me", ({ request }) => {
+      const session = currentSession();
+      const headers = { "Cache-Control": "private, no-store" };
+      // A session the server would not hold a user to reads like no session at all: the contract
+      // answers both with the same 401.
+      if (session?.state !== "active") {
+        return HttpResponse.json(
+          { code: "auth.unauthorized", message: "no session cookie" },
+          { status: 401, headers },
+        );
+      }
+      // As the server does (`refuseForProject` in server.ts): a malformed project id is a bad
+      // request, and a session of another project is refused rather than handed over.
+      const projectId = new URL(request.url).searchParams.get("project_id");
+      if (projectId !== null && !/^[a-zA-Z0-9_-]+$/.test(projectId)) {
+        return HttpResponse.json(
+          { code: "req.invalid", message: "project_id is not a valid project id." },
+          { status: 400, headers },
+        );
+      }
+      if (projectId !== null && projectId !== session.project_id) {
+        return HttpResponse.json(
+          { code: "sess.project_mismatch", message: "The session belongs to a different project." },
+          { status: 403, headers },
+        );
+      }
+      return HttpResponse.json(session, { headers });
+    }),
     http.get("*/sessions/me/csrf", () =>
       HttpResponse.json(
         { code: "auth.unauthorized", message: "no session cookie" },
@@ -690,7 +837,7 @@ export function setupMockHandlers(
     ),
     http.delete("*/sessions/me", () =>
       HttpResponse.json(
-        { code: "auth.unauthorized", message: "Missing or invalid session token." },
+        { code: "auth.unauthorized", message: "no session cookie" },
         { status: 401 },
       ),
     ),

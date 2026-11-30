@@ -23,6 +23,27 @@ They land in `.agents/skills/`, and in `.claude/skills/` for Claude Code. Run it
 again after updating the CLI to keep them in step. To install them from the
 repository's `main` instead, run `npx skills add zitadel/nextgen --full-depth`.
 
+## Ask your agent
+
+With the skills installed, ask in plain words. Each ask below is one the CLI can carry out today; the linked guide shows the commands the agent runs, so you can check its work or run them yourself.
+
+| Ask | Guide |
+| --- | --- |
+| Add sign-in to my app. | [Quickstart](/docs/get-started/quickstart), [Add Zitadel to an existing app](/docs/get-started/existing-app) |
+| Add passkeys. | [Enable passkeys](/docs/guides/sign-in-methods#enable-passkeys) |
+| Make the login match our brand. | [Customize the login design](/docs/guides/customize-design#style-the-login-from-your-app) |
+| Ask for the company at sign-up. | [Edit the login flow](/docs/guides/edit-login-flow#collect-a-new-field-at-sign-up) |
+| Connect Acme's OpenID Connect single sign-on. | [Connect any other OpenID Connect provider](/docs/guides/social-sign-in#connect-any-other-openid-connect-provider) |
+| Require 16-character passwords. | [Set the password policy](/docs/guides/password-policy), [Test a policy](/docs/guides/test-policies) |
+| Give alex@example.com read-only access to the project. | [Manage project access](/docs/guides/manage-project-access) |
+| Show me what the next deploy changes. | [Deploy](/docs/guides/deploy#deploy-your-configuration) |
+| Roll back the last deploy. | [Roll back a deploy](/docs/guides/deploy#roll-back-a-deploy) |
+| Why couldn't dana@example.com sign in? | [Find out why a user could not sign in](/docs/guides/investigate-with-events#find-out-why-a-user-could-not-sign-in) |
+| Which requests failed this morning? | [List the requests that failed](/docs/guides/investigate-with-events#list-the-requests-that-failed) |
+| Who changed the password policy? | [Find out who changed the configuration](/docs/guides/investigate-with-events#find-out-who-changed-the-configuration) |
+
+A change to sign-in is a file under `.zitadel/`, so it reaches users only when it is deployed. Ask the agent to show you `deploy --dry-run` and to commit the change before it deploys; the diff is your review.
+
 ## Invocation contract
 
 Always pass:
@@ -48,7 +69,7 @@ Every envelope includes:
 - `source`
 - `status`: `ok`, `skipped`, or `error`
 
-`ok` responses include command-specific `data` and a `warnings` list. `skipped` is a deliberate no-op, not a failure, with a stable `reason` such as `already-claimed`. `error` responses include `code`, `message`, and usually a `hint`. Prefer `next_commands` over prose hints: it sits inside `data` on `ok` responses and at the top level on `skipped` and `error` responses.
+`ok` responses include command-specific `data` and a `warnings` list. `skipped` is a no-op, not a failure: nothing was done because a person declined or there was nothing to do, with a stable `reason` such as `already-claimed`. A dry run answers `ok` with `data.dry_run: true` and a headline ending in "(dry run)". `error` responses include `code`, `message`, and usually a `hint`. Prefer `next_commands` over prose hints: it sits inside `data` on `ok` responses and at the top level on `skipped` and `error` responses.
 
 ## Read the results
 
@@ -80,6 +101,8 @@ Summarize commands run, JSON statuses, files changed, browser steps completed, a
 ```
 
 The run worked when `setup` returned `status: ok` and the browser loop ends on the signed-in page, with the profile showing the user you registered.
+
+To keep that proof as a test in the app, write it with `@zitadel/testing`, which boots its own Zitadel server and seeds the users ([Test your app's sign-in](/docs/guides/test-your-app)).
 
 ## Stable UI proof
 

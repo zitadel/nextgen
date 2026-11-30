@@ -15,9 +15,9 @@ import (
 )
 
 var allowedGrantRelations = map[string]struct{}{
-	"viewer": {},
-	"editor": {},
-	"admin":  {},
+	domain.ProjectRoleViewer: {},
+	domain.ProjectRoleEditor: {},
+	domain.ProjectRoleAdmin:  {},
 }
 
 // isManagedGrant is the class this HTTP API may Get or Revoke: the system
@@ -82,14 +82,12 @@ func (s *GrantService) Create(ctx context.Context, input CreateGrantInput) (_ *G
 	}
 	// An unclaimed project has no owner who may share it (ADR 053 §2, ADR 054 §4 amendments).
 	// The platform project granting on itself and servers without a platform project are unaffected.
-	if s.platformProjectID != "" && input.ProjectID != s.platformProjectID {
-		claimed, err := projectIsClaimed(ctx, s.v2Pool.Statements(), input.ProjectID)
-		if err != nil {
-			return nil, err
-		}
-		if !claimed {
-			return nil, domain.ErrGrantProjectUnclaimed()
-		}
+	claimed, err := projectIsClaimedOrExempt(ctx, s.v2Pool.Statements(), s.platformProjectID, input.ProjectID)
+	if err != nil {
+		return nil, err
+	}
+	if !claimed {
+		return nil, domain.ErrGrantProjectUnclaimed()
 	}
 	if input.Identifier != "" {
 		return s.createByIdentifier(ctx, input)
@@ -159,6 +157,11 @@ func (s *GrantService) commitGrant(ctx context.Context, input CreateGrantInput, 
 }
 
 func (s *GrantService) writeGrant(ctx context.Context, stmts AllStatements, input CreateGrantInput, principalType domain.AuthzPrincipalType, principalID string) (*domain.AuthzAssignment, error) {
+	// Waits out an accept's read-then-write in WriteUserGrant, which holds
+	// this lock, so the two never race on the unique binding.
+	if err := stmts.LockProject(ctx, input.ProjectID); err != nil {
+		return nil, err
+	}
 	asgn := &domain.AuthzAssignment{
 		ProjectID:     input.ProjectID,
 		CatalogID:     domain.SystemCatalogID,
@@ -180,6 +183,59 @@ func (s *GrantService) writeGrant(ctx context.Context, stmts AllStatements, inpu
 		return nil, err
 	}
 	return asgn, nil
+}
+
+// WriteUserGrant gives userID relation on the project inside the caller's
+// transaction, for invitation acceptance (ADR 086 §4), which has refused a
+// user with any access already. A leftover grant of the same relation, which
+// for such a user can only be expired, is revoked first: it still holds the
+// unique binding, and a unique violation would abort a Postgres transaction.
+func (s *GrantService) WriteUserGrant(ctx context.Context, stmts AllStatements, projectID, userID, relation string) (err error) {
+	ctx, end := startSpan(ctx, "GrantService.WriteUserGrant")
+	defer end(&err)
+
+	if _, ok := allowedGrantRelations[relation]; !ok {
+		return domain.ErrGrantInvalid().WithDetails("relation must be viewer, editor, or admin")
+	}
+	// The same active, platform-homed principal check as Create.
+	home, err := s.resolvePrincipalHome(ctx, stmts, domain.AuthzPrincipalTypeUser, userID)
+	if err != nil {
+		return err
+	}
+	if err := s.loadPrincipal(ctx, stmts, home, domain.AuthzPrincipalTypeUser, userID); err != nil {
+		return err
+	}
+	// Every assignment the user holds on the project, expired ones included.
+	held, err := stmts.ListAuthzAssignments(ctx, projectID, domain.AuthzPrincipalTypeUser, userID, false)
+	if err != nil {
+		return err
+	}
+	// Any unrevoked managed, direct grant of the same relation holds the unique
+	// binding the write targets, so clear it first, without comparing expiry to
+	// this clock: the refusal compared it to the database's. Delegated rows sit
+	// outside that binding.
+	for _, asgn := range held {
+		if !isManagedGrant(asgn) || asgn.DelegationID != nil || asgn.Relation != relation {
+			continue
+		}
+		if err := stmts.RevokeAuthzAssignment(ctx, projectID, asgn.ID); err != nil {
+			// An administrator revoked it since the read: already cleared.
+			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+				continue
+			}
+			return err
+		}
+		if err := emitManagedGrant(ctx, stmts, domain.EventTypeAuthzRevoked, asgn, domain.AuthzRevokedPayload{
+			PrincipalType: asgn.PrincipalType.String(),
+			PrincipalID:   asgn.PrincipalID,
+			Relation:      asgn.Relation,
+		}); err != nil {
+			return err
+		}
+	}
+	// No active grant left: write a permanent one and emit authz.granted.
+	_, err = s.writeGrant(ctx, stmts, CreateGrantInput{ProjectID: projectID, Relation: relation}, domain.AuthzPrincipalTypeUser, userID)
+	return err
 }
 
 func mapGrantWriteError(err error) error {
@@ -422,6 +478,9 @@ func emitManagedGrant(ctx context.Context, stmts EventStatements, typ domain.Eve
 	ev := audit.WithEntity(audit.FromContext(ctx, typ, domain.EventCategoryAdmin), "authz_assignment", a.ID)
 	ev.ProjectID = a.ProjectID
 	ev.TeamID = nil
+	if userID := a.PrincipalUserID(); userID != "" {
+		ev.UserID = &userID
+	}
 	ev, err := audit.WithPayload(ev, payload)
 	if err != nil {
 		return err

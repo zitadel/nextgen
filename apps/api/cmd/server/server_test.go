@@ -18,6 +18,7 @@ import (
 	"github.com/zitadel/passwap/bcrypt"
 
 	"github.com/zitadel/nextgen/internal/audit"
+	"github.com/zitadel/nextgen/internal/crypto"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/instrumentation"
 	"github.com/zitadel/nextgen/internal/instrumentation/zlog"
@@ -245,14 +246,14 @@ func TestLoadConfigDefaultsToArgon2id(t *testing.T) {
 	require.NoError(t, err)
 
 	const password = "Passw0rd!"
-	encoded, err := hasher.Hash(password)
+	encoded, err := hasher.Hash(t.Context(), password)
 	require.NoError(t, err)
 	assert.True(t, strings.HasPrefix(encoded, argon2.Prefix), "default hasher should produce argon2id, got %q", encoded)
 
 	// Pre-existing bcrypt hash still verifies and is rehashed to argon2id.
 	legacy, err := bcrypt.New(10, nil).Hash(password)
 	require.NoError(t, err)
-	rehashed, err := hasher.VerifyAndRehash(legacy, password)
+	rehashed, err := hasher.VerifyAndRehash(t.Context(), legacy, password)
 	require.NoError(t, err)
 	assert.True(t, strings.HasPrefix(rehashed, argon2.Prefix), "bcrypt hash should rehash to argon2id, got %q", rehashed)
 }
@@ -370,7 +371,7 @@ func TestRunLogsTheErrorItReturns(t *testing.T) {
 	// waited on until go test's own timeout.
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
-	err = run(ctx, cfg, nil, false)
+	err = run(ctx, cfg, nil, phases{seed: true, serve: true})
 	require.ErrorContains(t, err, "failed to bootstrap platform project")
 
 	var runError map[string]any
@@ -384,4 +385,112 @@ func TestRunLogsTheErrorItReturns(t *testing.T) {
 	require.NotNil(t, runError, "no \"run error\" record in:\n%s", records.String())
 	assert.Equal(t, "ERROR", runError["level"])
 	assert.Equal(t, err.Error(), runError["err"])
+}
+
+// oauth.enabled is off unless the environment or the file turns it on.
+func TestLoadConfigOAuthEnabled(t *testing.T) {
+	emptyConfig := func(t *testing.T) string {
+		t.Helper()
+		configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
+		require.NoError(t, os.WriteFile(configPath, nil, 0o600))
+		return configPath
+	}
+
+	t.Run("defaults to off", func(t *testing.T) {
+		t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+		cfg, err := loadConfig(emptyConfig(t))
+		require.NoError(t, err)
+		assert.False(t, cfg.OAuth.Enabled)
+	})
+
+	t.Run("is set from the environment", func(t *testing.T) {
+		t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+		t.Setenv("NEXTGEN_OAUTH_ENABLED", "true")
+		cfg, err := loadConfig(emptyConfig(t))
+		require.NoError(t, err)
+		assert.True(t, cfg.OAuth.Enabled)
+	})
+
+	t.Run("is set from yaml", func(t *testing.T) {
+		t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+		configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
+		require.NoError(t, os.WriteFile(configPath, []byte("oauth:\n  enabled: true\n"), 0o600))
+		cfg, err := loadConfig(configPath)
+		require.NoError(t, err)
+		assert.True(t, cfg.OAuth.Enabled)
+	})
+}
+
+// oauth.jwks_max_age is ADR 039's default propagation window unless the
+// environment or the file sets it, and a negative one fails the start.
+func TestLoadConfigOAuthJWKSMaxAge(t *testing.T) {
+	emptyConfig := func(t *testing.T) string {
+		t.Helper()
+		configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
+		require.NoError(t, os.WriteFile(configPath, nil, 0o600))
+		return configPath
+	}
+
+	t.Run("defaults to five minutes", func(t *testing.T) {
+		t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+		cfg, err := loadConfig(emptyConfig(t))
+		require.NoError(t, err)
+		assert.Equal(t, 5*time.Minute, cfg.OAuth.JWKSMaxAge)
+	})
+
+	t.Run("is set from the environment", func(t *testing.T) {
+		t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+		t.Setenv("NEXTGEN_OAUTH_JWKS_MAX_AGE", "90s")
+		cfg, err := loadConfig(emptyConfig(t))
+		require.NoError(t, err)
+		assert.Equal(t, 90*time.Second, cfg.OAuth.JWKSMaxAge)
+	})
+
+	t.Run("is set from yaml", func(t *testing.T) {
+		t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+		configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
+		require.NoError(t, os.WriteFile(configPath, []byte("oauth:\n  jwks_max_age: 1h\n"), 0o600))
+		cfg, err := loadConfig(configPath)
+		require.NoError(t, err)
+		assert.Equal(t, time.Hour, cfg.OAuth.JWKSMaxAge)
+	})
+}
+
+func TestOAuthConfigValidate(t *testing.T) {
+	assert.NoError(t, OAuthConfig{JWKSMaxAge: 0}.Validate(), "zero: verifiers revalidate every time")
+	assert.NoError(t, OAuthConfig{JWKSMaxAge: time.Minute}.Validate())
+	assert.NoError(t, OAuthConfig{JWKSMaxAge: time.Second}.Validate())
+	for _, maxAge := range []time.Duration{-time.Second, 300, 999 * time.Millisecond} {
+		err := OAuthConfig{JWKSMaxAge: maxAge}.Validate()
+		require.Error(t, err, "%s", maxAge)
+		assert.Contains(t, err.Error(), "oauth.jwks_max_age")
+	}
+}
+
+// The hashing bound is on by default and every field is left at zero, which
+// the limiter resolves itself: one hash per CPU, a budget from the process's
+// memory limit, a second's wait before a refusal.
+func TestLoadConfigDefaultsHashConcurrency(t *testing.T) {
+	configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
+	require.NoError(t, os.WriteFile(configPath, nil, 0o600))
+
+	cfg, err := loadConfig(configPath)
+	require.NoError(t, err)
+
+	assert.Equal(t, crypto.HashConcurrencyConfig{}, cfg.PasswordHasher.Concurrency)
+}
+
+// The keys are multi-word and reach the struct through their mapstructure
+// tags, from a file and from the environment alike.
+func TestLoadConfigHashConcurrencyOverrides(t *testing.T) {
+	t.Setenv("NEXTGEN_PASSWORD_HASHER_CONCURRENCY_MAX_WAIT", "250ms")
+	configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
+	require.NoError(t, os.WriteFile(configPath, []byte("password_hasher:\n  concurrency:\n    max_operations: 3\n    memory_budget: 1048576\n"), 0o600))
+
+	cfg, err := loadConfig(configPath)
+	require.NoError(t, err)
+
+	assert.Equal(t, 3, cfg.PasswordHasher.Concurrency.MaxOperations)
+	assert.Equal(t, int64(1<<20), cfg.PasswordHasher.Concurrency.MemoryBudget)
+	assert.Equal(t, 250*time.Millisecond, cfg.PasswordHasher.Concurrency.MaxWait)
 }

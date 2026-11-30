@@ -4803,6 +4803,14 @@
         },
         {
           "kind": "js",
+          "name": "brandingDeclarations",
+          "declaration": {
+            "name": "brandingDeclarations",
+            "module": "./orchestrator/index.js"
+          }
+        },
+        {
+          "kind": "js",
           "name": "buildBrandingStylesheet",
           "declaration": {
             "name": "buildBrandingStylesheet",
@@ -4886,30 +4894,6 @@
           "name": "en",
           "declaration": {
             "name": "en",
-            "module": "./orchestrator/index.js"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "de",
-          "declaration": {
-            "name": "de",
-            "module": "./orchestrator/index.js"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "it",
-          "declaration": {
-            "name": "it",
-            "module": "./orchestrator/index.js"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "builtinLocales",
-          "declaration": {
-            "name": "builtinLocales",
             "module": "./orchestrator/index.js"
           }
         },
@@ -5730,6 +5714,71 @@
     },
     {
       "kind": "javascript-module",
+      "path": "src/locales.ts",
+      "declarations": [
+        {
+          "kind": "variable",
+          "name": "builtinLocales",
+          "type": {
+            "text": "Readonly<Record<string, Locale>>"
+          },
+          "default": "{ en, de, it }",
+          "description": "Every built-in dictionary, by primary language subtag."
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "businessLocales",
+          "declaration": {
+            "name": "businessLocales",
+            "module": "./orchestrator/locales/business.js"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "de",
+          "declaration": {
+            "name": "de",
+            "module": "src/locales.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "en",
+          "declaration": {
+            "name": "en",
+            "module": "src/locales.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "it",
+          "declaration": {
+            "name": "it",
+            "module": "src/locales.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "Locale",
+          "declaration": {
+            "name": "Locale",
+            "module": "src/locales.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "builtinLocales",
+          "declaration": {
+            "name": "builtinLocales",
+            "module": "src/locales.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
       "path": "src/manifest.ts",
       "declarations": [],
       "exports": []
@@ -5804,6 +5853,31 @@
           "declaration": {
             "name": "AtomManifest",
             "module": "./manifest.js"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/orchestrator/__fixtures__/sanitiser-cases.ts",
+      "declarations": [
+        {
+          "kind": "variable",
+          "name": "SANITISER_CASES",
+          "type": {
+            "text": "ReadonlyArray<[string, string, string]>"
+          },
+          "default": "[ [ \"keeps atoms with their attributes and text\", `<zl-page-shell data-zl-template-root><h1 class=\"zl-card-title\">Sign in</h1><zl-field name=\"email\" label=\"Email\" type=\"email\" required></zl-field></zl-page-shell>`, `<zl-page-shell data-zl-template-root=\"\"><h1 class=\"zl-card-title\">Sign in</h1><zl-field name=\"email\" label=\"Email\" type=\"email\" required=\"\"></zl-field></zl-page-shell>`, ], [ \"keeps the test id on an atom\", `<zl-button action=\"submit\" data-testid=\"zitadel-action-submit\"></zl-button>`, `<zl-button action=\"submit\" data-testid=\"zitadel-action-submit\"></zl-button>`, ], [ \"keeps data-* and aria-* attributes\", `<div data-theme=\"dark\" data-testid=\"login\" aria-label=\"Login\" aria-live=\"polite\">x</div>`, `<div data-theme=\"dark\" data-testid=\"login\" aria-label=\"Login\" aria-live=\"polite\">x</div>`, ], [ \"keeps inline formatting and its text\", `<p><b>Note:</b> use your <i>work</i> email, <code>name@example.com</code></p>`, `<p><b>Note:</b> use your <i>work</i> email, <code>name@example.com</code></p>`, ], [ \"keeps the attributes a list and a link have by default\", `<ol start=\"3\" reversed><li value=\"2\">x</li></ol><a href=\"/f\" hreflang=\"de\">a</a>`, `<ol start=\"3\" reversed=\"\"><li value=\"2\">x</li></ol><a href=\"/f\" hreflang=\"de\">a</a>`, ], [ \"keeps a table\", `<table><tr><td colspan=\"2\">Cell</td></tr></table>`, `<table><tbody><tr><td colspan=\"2\">Cell</td></tr></tbody></table>`, ], [ \"keeps an image with its size\", `<img src=\"https://cdn.example.com/logo.svg\" width=\"120\" height=\"40\" alt=\"\" loading=\"lazy\">`, `<img src=\"https://cdn.example.com/logo.svg\" width=\"120\" height=\"40\" alt=\"\" loading=\"lazy\">`, ], [ \"keeps the text of a raw button or form, not the controls\", `<button>Continue</button><form><input name=\"i\">Fields</form>`, `ContinueFields`, ], [ \"strips scripts, styles, frames and their content\", `<div>safe</div><script>alert(1)</script><style>:host{}</style><iframe src=\"https://evil.example.com\">x</iframe>`, `<div>safe</div>`, ], [ \"strips event handlers and javascript: links\", `<img src=\"x\" onerror=\"alert(1)\"><a href=\"javascript:alert(1)\" data-action=\"recover\">Reset</a>`, `<img src=\"x\"><a data-action=\"recover\">Reset</a>`, ], [ \"drops an element it does not know, with its content\", `<p>a</p><my-note>Contact support</my-note>`, `<p>a</p>`, ], [ \"strips javascript: links an atom would render\", `<zl-pill href=\"javascript:alert(1)\">x</zl-pill><zl-field name=\"p\" label=\"x\" forgot-password-href=\" java\\tscript:alert(1)\"></zl-field>`, `<zl-pill>x</zl-pill><zl-field name=\"p\" label=\"x\"></zl-field>`, ], [ \"strips data: links an atom would render, but keeps a data: image\", `<zl-pill href=\"data:text/html,x\">x</zl-pill><img src=\"data:image/png;base64,AAAA\" alt=\"\">`, `<zl-pill>x</zl-pill><img src=\"data:image/png;base64,AAAA\" alt=\"\">`, ], [ \"strips a srcset with a script URL\", `<img src=\"a.png\" srcset=\"javascript:alert(1) 1x, b.png 2x\" alt=\"\">`, `<img src=\"a.png\" alt=\"\">`, ], [ \"drops an is attribute but keeps its element, whatever else it carries\", `<p is=\"x-p\" xmlns=\"urn:x\" data-k=\"v\" xlink:href=\"#a\">t</p><sup is=\"x-s\">s</sup>`, `<p data-k=\"v\">t</p><sup>s</sup>`, ], [ \"keeps text that only looks like a script URL\", `<p title=\"javascript:void\" data-x=\"javascript:1\">x</p>`, `<p title=\"javascript:void\" data-x=\"javascript:1\">x</p>`, ], [ \"drops embedded content with its fallback text\", `<p>a</p><object data=\"https://evil.example/x\"><embed src=\"https://evil.example/y\">text</object>`, `<p>a</p>`, ], ...[ `<svg><a href=\"javascript:alert(1)\"><text>x</text></a></svg>`, `<math><mtext><table><mglyph><style><img src=x onerror=alert(1)></style></mglyph></table></mtext></math>`, `<noscript><p>n</p></noscript>`, `<marquee>m</marquee>`, `<details><summary>s</summary>d</details>`, `<video src=\"https://evil.example/v\"></video>`, `<select><option>o</option></select>`, `<template><p>t</p></template>`, `<font>f</font><center>c</center>`, ].map((input): [string, string, string] => [ `drops ${input.slice(0, input.indexOf(\">\") + 1)} with its content`, `<p>a</p>${input}`, `<p>a</p>`, ]), ...[\"name\", \"title\", \"id\", \"action\", \"method\", \"length\", \"location\", \"body\", \"domain\"].map( (value): [string, string, string] => [ `keeps a field named \"${value}\" that collides with a DOM property (#2532)`, `<zl-field name=\"${value}\" label=\"x\"></zl-field>`, `<zl-field name=\"${value}\" label=\"x\"></zl-field>`, ], ), ]",
+          "description": "Template markup and what both sanitisers make of it, exactly: the native one\nand DOMPurify, which Safari loads."
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "SANITISER_CASES",
+          "declaration": {
+            "name": "SANITISER_CASES",
+            "module": "src/orchestrator/__fixtures__/sanitiser-cases.ts"
           }
         }
       ]
@@ -5915,9 +5989,9 @@
           },
           "parameters": [
             {
-              "name": "api",
+              "name": "client",
               "type": {
-                "text": "ZitadelApi"
+                "text": "ZitadelClient"
               }
             },
             {
@@ -5938,9 +6012,9 @@
           },
           "parameters": [
             {
-              "name": "api",
+              "name": "client",
               "type": {
-                "text": "ZitadelApi"
+                "text": "ZitadelClient"
               }
             },
             {
@@ -5967,9 +6041,9 @@
           },
           "parameters": [
             {
-              "name": "api",
+              "name": "client",
               "type": {
-                "text": "ZitadelApi"
+                "text": "ZitadelClient"
               }
             },
             {
@@ -5990,9 +6064,9 @@
           },
           "parameters": [
             {
-              "name": "api",
+              "name": "client",
               "type": {
-                "text": "ZitadelApi"
+                "text": "ZitadelClient"
               }
             },
             {
@@ -6008,7 +6082,7 @@
               }
             }
           ],
-          "description": "Exchange a terminal-flow `handoff_token` for an authenticated session.\nThe server sets the HttpOnly session cookie on success.\n\nUses the generated `exchangeHandoff` client which handles the\n`project_id` query parameter via ExchangeHandoffParams."
+          "description": "Exchange a terminal-flow `handoff_token` for an authenticated session.\nThe server sets the HttpOnly session cookie on success.\n\nUses the generated `exchangeHandoff`, which handles the\n`project_id` query parameter via ExchangeHandoffParams."
         },
         {
           "kind": "function",
@@ -6020,9 +6094,9 @@
           },
           "parameters": [
             {
-              "name": "api",
+              "name": "client",
               "type": {
-                "text": "ZitadelApi"
+                "text": "ZitadelClient"
               }
             },
             {
@@ -6044,9 +6118,9 @@
           },
           "parameters": [
             {
-              "name": "api",
+              "name": "client",
               "type": {
-                "text": "ZitadelApi"
+                "text": "ZitadelClient"
               }
             },
             {
@@ -6168,6 +6242,30 @@
         },
         {
           "kind": "function",
+          "name": "brandingDeclarations",
+          "return": {
+            "type": {
+              "text": "Record<string, string>"
+            }
+          },
+          "parameters": [
+            {
+              "name": "branding",
+              "type": {
+                "text": "Branding | undefined"
+              }
+            },
+            {
+              "name": "side",
+              "type": {
+                "text": "ResolvableSide"
+              }
+            }
+          ],
+          "description": "The `--zl-*` values one side of a revision paints, as buildBrandingStylesheet\nemits them for that side: the shared type and shape, the side's palette over it.\nFor a host that sets them on an element's `style` rather than adopting a sheet."
+        },
+        {
+          "kind": "function",
           "name": "applyBaseTokens",
           "return": {
             "type": {
@@ -6233,6 +6331,14 @@
           "name": "buildBrandingStylesheet",
           "declaration": {
             "name": "buildBrandingStylesheet",
+            "module": "src/orchestrator/branding-to-tokens.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "brandingDeclarations",
+          "declaration": {
+            "name": "brandingDeclarations",
             "module": "src/orchestrator/branding-to-tokens.ts"
           }
         },
@@ -6548,6 +6654,14 @@
         },
         {
           "kind": "js",
+          "name": "brandingDeclarations",
+          "declaration": {
+            "name": "brandingDeclarations",
+            "module": "./branding-to-tokens.js"
+          }
+        },
+        {
+          "kind": "js",
           "name": "buildBrandingStylesheet",
           "declaration": {
             "name": "buildBrandingStylesheet",
@@ -6612,30 +6726,6 @@
         },
         {
           "kind": "js",
-          "name": "de",
-          "declaration": {
-            "name": "de",
-            "module": "./locales/index.js"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "it",
-          "declaration": {
-            "name": "it",
-            "module": "./locales/index.js"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "builtinLocales",
-          "declaration": {
-            "name": "builtinLocales",
-            "module": "./locales/index.js"
-          }
-        },
-        {
-          "kind": "js",
           "name": "businessLocales",
           "declaration": {
             "name": "businessLocales",
@@ -6679,7 +6769,7 @@
           "name": "createSanitiser",
           "declaration": {
             "name": "createSanitiser",
-            "module": "./sanitiser.js"
+            "module": "./sanitiser/index.js"
           }
         },
         {
@@ -6889,19 +6979,11 @@
       "path": "src/orchestrator/liquid.ts",
       "declarations": [
         {
-          "kind": "variable",
-          "name": "TEMPLATE_NAMES",
-          "type": {
-            "text": "{\n  default: \"default\",\n}"
-          },
-          "default": "{ default: \"default\", }"
-        },
-        {
           "kind": "function",
           "name": "createLiquidEngine",
           "return": {
             "type": {
-              "text": "Liquid"
+              "text": ""
             }
           },
           "parameters": [
@@ -6909,9 +6991,71 @@
               "name": "options",
               "type": {
                 "text": "CreateLiquidOptions"
+              },
+              "description": "The locale and any extra templates."
+            }
+          ],
+          "description": "Creates the engine. LiquidJS loads here, with a dynamic import, so it stays\nout of the bundle of a page until a widget renders."
+        },
+        {
+          "kind": "function",
+          "name": "stepTexts",
+          "return": {
+            "type": {
+              "text": "StepTexts"
+            }
+          },
+          "parameters": [
+            {
+              "name": "texts",
+              "type": {
+                "text": "StepTexts"
+              }
+            },
+            {
+              "name": "fields",
+              "type": {
+                "text": "readonly CreateFlow201StepFieldsItem[]"
+              }
+            },
+            {
+              "name": "locale",
+              "type": {
+                "text": "Locale"
               }
             }
-          ]
+          ],
+          "description": "A step's texts as the template renders them. A step that collects an\nidentifier other than an email address (a schema whose `x-identifier` is\n`employee_number`, say) describes itself with the\n`<step>.description.custom_identifier` variant where the locale has one,\nsince the plain sentence may name the email: \"Enter your email to continue\"\nabove an \"Employee number\" field. The variant replaces the `.sso` one too:\na provider sentence may name the email as well, and leaving the providers\nout of the subtitle is the smaller loss, as they show on the step anyway."
+        },
+        {
+          "kind": "function",
+          "name": "stepNotice",
+          "return": {
+            "type": {
+              "text": "string"
+            }
+          },
+          "parameters": [
+            {
+              "name": "notice",
+              "type": {
+                "text": "string"
+              }
+            },
+            {
+              "name": "fields",
+              "type": {
+                "text": "readonly CreateFlow201StepFieldsItem[]"
+              }
+            },
+            {
+              "name": "locale",
+              "type": {
+                "text": "Locale"
+              }
+            }
+          ],
+          "description": "The key a step's `notice` renders with. Like stepTexts, a step that\ncollects an identifier other than an email address asks for the\n`notice.<reason>.custom_identifier` variant where the locale has one: the\nregister step a sign-in moved to sign-up says the email had no account, and\npoints at an email field it does not show.\n\nA step that does not collect the identifier, such as the password step a\nsign-up moves to sign-in, cannot tell: `step.identifier` carries no type.\nIts notices are worded for any identifier instead."
         },
         {
           "kind": "function",
@@ -6941,17 +7085,25 @@
       "exports": [
         {
           "kind": "js",
-          "name": "TEMPLATE_NAMES",
+          "name": "createLiquidEngine",
           "declaration": {
-            "name": "TEMPLATE_NAMES",
+            "name": "createLiquidEngine",
             "module": "src/orchestrator/liquid.ts"
           }
         },
         {
           "kind": "js",
-          "name": "createLiquidEngine",
+          "name": "stepTexts",
           "declaration": {
-            "name": "createLiquidEngine",
+            "name": "stepTexts",
+            "module": "src/orchestrator/liquid.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "stepNotice",
+          "declaration": {
+            "name": "stepNotice",
             "module": "src/orchestrator/liquid.ts"
           }
         },
@@ -6975,7 +7127,8 @@
           "type": {
             "text": "Readonly<Record<string, Partial<Locale>>>"
           },
-          "default": "{ en: { \"identifier.field.email\": \"Work email\", \"identifier.field.email.placeholder\": \"you@company.com\", \"collect-credentials.field.email\": \"Work email\", \"collect-credentials.field.email.placeholder\": \"you@company.com\", \"collect-passkey-email.field.email\": \"Work email\", \"collect-passkey-email.field.email.placeholder\": \"you@company.com\", \"register.field.email\": \"Work email\", \"register.field.email.placeholder\": \"you@company.com\", }, de: { \"identifier.field.email\": \"Geschäftliche E-Mail\", \"identifier.field.email.placeholder\": \"du@unternehmen.com\", \"collect-credentials.field.email\": \"Geschäftliche E-Mail\", \"collect-credentials.field.email.placeholder\": \"du@unternehmen.com\", \"collect-passkey-email.field.email\": \"Geschäftliche E-Mail\", \"collect-passkey-email.field.email.placeholder\": \"du@unternehmen.com\", \"register.field.email\": \"Geschäftliche E-Mail\", \"register.field.email.placeholder\": \"du@unternehmen.com\", }, it: { \"identifier.field.email\": \"E-mail aziendale\", \"identifier.field.email.placeholder\": \"tu@azienda.com\", \"collect-credentials.field.email\": \"E-mail aziendale\", \"collect-credentials.field.email.placeholder\": \"tu@azienda.com\", \"collect-passkey-email.field.email\": \"E-mail aziendale\", \"collect-passkey-email.field.email.placeholder\": \"tu@azienda.com\", \"register.field.email\": \"E-mail aziendale\", \"register.field.email.placeholder\": \"tu@azienda.com\", }, }"
+          "default": "{ en: { \"identifier.field.email\": \"Work email\", \"identifier.field.email.placeholder\": \"you@company.com\", \"collect-credentials.field.email\": \"Work email\", \"collect-credentials.field.email.placeholder\": \"you@company.com\", \"collect-passkey-email.field.email\": \"Work email\", \"collect-passkey-email.field.email.placeholder\": \"you@company.com\", \"register.field.email\": \"Work email\", \"register.field.email.placeholder\": \"you@company.com\", }, de: { \"identifier.field.email\": \"Geschäftliche E-Mail\", \"identifier.field.email.placeholder\": \"du@unternehmen.com\", \"collect-credentials.field.email\": \"Geschäftliche E-Mail\", \"collect-credentials.field.email.placeholder\": \"du@unternehmen.com\", \"collect-passkey-email.field.email\": \"Geschäftliche E-Mail\", \"collect-passkey-email.field.email.placeholder\": \"du@unternehmen.com\", \"register.field.email\": \"Geschäftliche E-Mail\", \"register.field.email.placeholder\": \"du@unternehmen.com\", }, it: { \"identifier.field.email\": \"E-mail aziendale\", \"identifier.field.email.placeholder\": \"tu@azienda.com\", \"collect-credentials.field.email\": \"E-mail aziendale\", \"collect-credentials.field.email.placeholder\": \"tu@azienda.com\", \"collect-passkey-email.field.email\": \"E-mail aziendale\", \"collect-passkey-email.field.email.placeholder\": \"tu@azienda.com\", \"register.field.email\": \"E-mail aziendale\", \"register.field.email.placeholder\": \"tu@azienda.com\", }, }",
+          "description": "The business copy overlay: the dictionary entries that frame the sign-in form for a business\naudience, for example \"Work email\" where the built-in copy says \"Email\".\n\nThe built-in dictionaries are neutral so that the default UI fits any audience. A product that\nserves businesses spreads this overlay on top of the matching built-in dictionary and passes the\nresult through the `locales` property of a widget. Each entry carries only the keys it changes,\nso it is not meant to stand alone as a dictionary, and it is exempt from the key-parity check\nthat guards the full built-in dictionaries.\n\nEvery SDK re-exports this value, so an app never needs a direct dependency on\n`@zitadel/components`, which strict package managers refuse to resolve from an app that does not\ndeclare it. On edge runtimes the components package resolves to a build without elements that\nstill carries this data, so it is safe to import everywhere."
         }
       ],
       "exports": [
@@ -6999,7 +7152,7 @@
           "type": {
             "text": "Locale"
           },
-          "default": "{ // ═══════════════════════════════════════════════════════════════════════════ // Step: identifier (E-Mail-Eingabe — erster Bildschirm) // ═══════════════════════════════════════════════════════════════════════════ \"identifier.title\": \"Anmelden\", \"identifier.description\": \"Gib deine E-Mail-Adresse ein, um fortzufahren\", \"identifier.field.email\": \"E-Mail\", \"identifier.field.email.placeholder\": \"du@beispiel.de\", \"identifier.field.password\": \"Passwort\", \"identifier.action.submit\": \"Anmelden\", \"identifier.action.continue\": \"Weiter\", \"identifier.action.passkey\": \"Mit Passkey anmelden\", \"identifier.action.register.lead\": \"Noch kein Konto? \", \"identifier.action.register.link\": \"Registrieren\", // ═══════════════════════════════════════════════════════════════════════════ // Step: authenticate (Passwort-Eingabe — Anmeldefluss) // ═══════════════════════════════════════════════════════════════════════════ \"authenticate.title\": \"Anmelden\", \"authenticate.description\": \"Gib dein Passwort ein\", \"authenticate.field.password\": \"Passwort\", \"authenticate.action.submit\": \"Anmelden\", // ═══════════════════════════════════════════════════════════════════════════ // Step: choose-register (Registrierungspfad-Auswahl — keine Felder) // ═══════════════════════════════════════════════════════════════════════════ \"choose-register.title\": \"Konto erstellen\", \"choose-register.description\": \"Wähle, wie du dich registrieren möchtest\", \"choose-register.action.register-with-password\": \"Mit Passwort registrieren\", \"choose-register.action.register-with-passkey\": \"Mit Passkey registrieren\", // ═══════════════════════════════════════════════════════════════════════════ // Step: collect-credentials (E-Mail + Passwort — Passwort-Registrierung) // ═══════════════════════════════════════════════════════════════════════════ \"collect-credentials.title\": \"Konto erstellen\", \"collect-credentials.description\": \"Richte E-Mail und Passwort ein\", \"collect-credentials.field.email\": \"E-Mail\", \"collect-credentials.field.email.placeholder\": \"du@beispiel.de\", \"collect-credentials.field.password\": \"Passwort\", \"collect-credentials.action.submit\": \"Registrieren\", // ═══════════════════════════════════════════════════════════════════════════ // Step: register-password (Passwort-Eingabe — Registrierungspfad) // Standard-Login-Flow: register → register-password → passkey-upsell → done // ═══════════════════════════════════════════════════════════════════════════ \"register-password.title\": \"Passwort erstellen\", \"register-password.description\": \"Wähle ein sicheres Passwort für dein Konto\", \"register-password.field.password\": \"Passwort\", \"register-password.action.submit\": \"Registrieren\", \"register-password.action.back\": \"Zurück\", // ═══════════════════════════════════════════════════════════════════════════ // Step: passkey-upsell (Passkey-Angebot — nach Registrierung) // ═══════════════════════════════════════════════════════════════════════════ \"passkey-upsell.title\": \"Nächstes Mal schneller anmelden\", \"passkey-upsell.description\": \"Kein Passwort mehr nötig.\", \"passkey-upsell.description.line1\": \"Kein Passwort mehr nötig.\", \"passkey-upsell.description.line2\": \"Melde dich mit Face ID, Touch ID oder PIN an.\", \"passkey-upsell.action.passkey_register\": \"Passkey einrichten\", \"passkey-upsell.action.skip\": \"Vorerst überspringen\", \"passkey-upsell.action.setup\": \"Passkey einrichten\", // ═══════════════════════════════════════════════════════════════════════════ // Step: collect-passkey-email (nur E-Mail — Passkey-only-Registrierung) // ═══════════════════════════════════════════════════════════════════════════ \"collect-passkey-email.title\": \"Konto erstellen\", \"collect-passkey-email.description\": \"Gib deine E-Mail-Adresse ein, um einen Passkey einzurichten\", \"collect-passkey-email.field.email\": \"E-Mail\", \"collect-passkey-email.field.email.placeholder\": \"du@beispiel.de\", \"collect-passkey-email.action.submit\": \"Weiter\", // ═══════════════════════════════════════════════════════════════════════════ // Step: passkey-enroll (Passkey-Zeremonie — Passkey-only-Pfad) // ═══════════════════════════════════════════════════════════════════════════ \"passkey-enroll.title\": \"Passkey einrichten\", \"passkey-enroll.description\": \"Verwende Face ID, Touch ID oder die Geräte-PIN, um einen Passkey zu erstellen.\", \"passkey-enroll.action.passkey_register\": \"Passkey einrichten\", // ═══════════════════════════════════════════════════════════════════════════ // Step: done (Terminal — Anmeldebestätigung) // ═══════════════════════════════════════════════════════════════════════════ \"done.title\": \"Du bist angemeldet\", \"done.description\": \"\", // --- Step-Name-Aliase für den Standard-Login-Flow --- \"password.title\": \"Anmelden\", \"password.description\": \"Gib dein Passwort ein\", \"password.description.sso\": \"Gib dein Passwort ein oder fahre mit deinem Anmeldeanbieter fort\", \"password.field.password\": \"Passwort\", \"password.action.signin\": \"Anmelden\", \"password.action.passkey\": \"Mit Passkey anmelden\", \"password.action.back\": \"Zurück\", \"password.action.register.lead\": \"Noch kein Konto? \", \"password.action.register.link\": \"Registrieren\", \"register.title\": \"Konto erstellen\", // Leer per Design — die Registrierungskarte hat keine Unterzeile. \"register.description\": \"Gib deine Daten ein, um loszulegen\", \"register.field.email\": \"E-Mail\", \"register.field.email.placeholder\": \"du@beispiel.de\", \"register.field.password\": \"Passwort\", \"register.field.givenName\": \"Vorname\", \"register.field.familyName\": \"Nachname\", \"register.field.companyName\": \"Firmenname\", // Natives <input type=\"date\"> lokalisiert sein Anzeigeformat anhand der Sprache // des Nutzers und übermittelt ISO YYYY-MM-DD – kein Platzhalter-/Format-Hinweis nötig. \"register.field.dateOfBirth\": \"Geburtsdatum\", \"register.field.country\": \"Land\", \"register.field.country.placeholder\": \"Land auswählen\", \"register.field.terms\": \"Ich stimme den Nutzungsbedingungen zu\", \"register.action.password\": \"Mit Passwort fortfahren\", \"register.action.passkey\": \"Weiter mit Passkey\", \"register.action.submit\": \"Registrieren\", \"register.action.back\": \"Zurück\", \"register.action.sign_in.lead\": \"Bereits ein Konto? \", \"register.action.sign_in.link\": \"Anmelden\", \"complete.title\": \"Du bist angemeldet\", \"signed-in.continue\": \"Weiter\", \"signed-in.logout\": \"Abmelden\", // --- Passkey-Anmeldung --- \"passkey-login.title\": \"Mit Passkey anmelden\", // --- Step: passkey-first (Einstiegsschritt des Passkey-first-Presets) --- \"passkey-first.title\": \"Anmelden\", \"passkey-first.description\": \"Verwende deinen Passkey, um fortzufahren\", \"passkey-first.action.passkey\": \"Weiter mit Passkey\", \"passkey-first.action.email_fallback\": \"Stattdessen E-Mail verwenden\", // --- Passwort-Wiederherstellung --- \"recover.title\": \"E-Mail prüfen\", \"recover.description\": \"Wir haben einen Link zum Zurücksetzen des Passworts an deine E-Mail-Adresse gesendet.\", \"recover.action.back\": \"Zurück zur Anmeldung\", // --- Gemeinsame Aktionen --- \"submit.continue\": \"Weiter\", \"submit.signin\": \"Anmelden\", \"action.forgot_password\": \"Passwort vergessen?\", \"action.show_password\": \"Passwort anzeigen\", \"action.cancel\": \"Abbrechen\", // Generische Rückfalloption für den von der Engine injizierten // `<step>.action.back`-Schlüssel (siehe INJECTED_KEY_FALLBACKS in liquid.ts). \"action.back\": \"Zurück\", \"action.use_another_account\": \"Anderes Konto verwenden\", // --- SSO --- \"sso.continue_with\": \"Weiter mit {name}\", \"sso.divider\": \"oder\", \"register-sso.title\": \"Konto fertig einrichten\", \"register-sso.description\": \"Wir brauchen noch ein paar Angaben\", \"register-sso.field.email\": \"E-Mail\", \"register-sso.action.submit\": \"Konto erstellen\", \"sso-conflict.title\": \"Sie haben bereits ein Konto\", \"sso-conflict.description\": \"Melden Sie sich wie gewohnt an, um fortzufahren\", \"sso-conflict.field.password\": \"Passwort\", \"sso-conflict.action.submit\": \"Anmelden\", \"sso-conflict.action.passkey\": \"Passkey verwenden\", \"sso-conflict.action.sign_in\": \"Zurück zur Anmeldung\", \"sso.redirect.title\": \"Weiterleitung zum Anbieter…\", // --- Passkey-Vorgang --- \"passkey.pending.status\": \"Warten auf deinen Passkey…\", // --- Passkey-Fehler --- \"error.passkey_cancelled\": \"Die Passkey-Abfrage wurde vorzeitig geschlossen.\", \"error.passkey_timeout\": \"Die Passkey-Anfrage hat zu lange gedauert. Bitte versuche es erneut.\", \"error.passkey_not_registered\": \"Dieser Passkey ist nicht registriert. Bitte melde dich mit E-Mail und Passwort an.\", \"error.passkey_setup_failed\": \"Passkey-Registrierung wurde nicht abgeschlossen. Bitte versuche es erneut.\", \"error.passkey_unsupported\": \"Dieses Gerät unterstützt keine Passkeys\", \"error.passkey_failed\": \"Etwas ist schiefgelaufen. Bitte versuche es erneut.\", \"error.passkey_invalid\": \"Dieser Passkey konnte nicht bestätigt werden. Bitte versuche es erneut.\", \"error.sso_creation_disabled\": \"Für diese Anmeldung gibt es kein Konto, und mit diesem Anbieter können keine neuen Konten erstellt werden.\", \"error.flow_restart_required\": \"Ihre Anmeldung konnte nicht fortgesetzt werden. Bitte beginnen Sie erneut.\", \"error.passkey_registration_invalid\": \"Der neue Passkey konnte nicht bestätigt werden. Bitte registriere ihn erneut.\", \"error.sso_user_schema_mismatch\": \"Dieses Konto kann sich nicht mit diesem Anbieter anmelden. Bitte versuche eine andere Anmeldeart oder wende dich an deine Administration.\", \"error.sso_unavailable\": \"Dieser Anmeldeanbieter ist gerade nicht verfügbar. Bitte wähle eine andere Anmeldemethode.\", \"error.sso_verified_unique_value_changed\": \"Dein Anmeldeanbieter hat diesen Wert bestätigt, daher kann er hier nicht geändert werden.\", \"error.sso_user_invalid\": \"Einige Angaben passen nicht zusammen. Bitte prüfe sie und versuche es erneut.\", \"error.sso_user_cannot_be_created\": \"Mit dieser Anmeldemethode können wir dein Konto nicht erstellen. Bitte wende dich an den Support.\", \"error.user_already_exists\": \"Ein Konto mit diesen Angaben existiert bereits.\", \"error.user_not_found\": \"Wir konnten kein Konto mit diesen Angaben finden.\", \"error.sso_user_not_found\": \"Für diese Anmeldung gibt es noch kein Konto.\", \"error.outcome_unhandled\": \"Dieser Schritt konnte nicht fortgesetzt werden. Bitte versuche es erneut.\", \"error.sign_in_first\": \"Bitte melde dich zuerst bei deinem Konto an.\", \"error.signup_check_failed\": \"Wir konnten dein Konto nicht erstellen. Bitte versuche es erneut.\", \"error.signup_rate_limited\": \"Zu viele Versuche. Bitte warte eine Minute und versuche es dann erneut.\", \"error.signup_secure_connection\": \"Für ein neues Konto ist eine sichere Verbindung nötig. Öffne diese Seite mit https://.\", // --- Hinweise: warum der Ablauf von selbst zwischen Anmelden und Registrieren wechselt --- \"notice.user_not_found\": \"Zu dieser E-Mail-Adresse haben wir kein Konto gefunden. Du kannst jetzt eins erstellen. Vertippt? Korrigiere sie im E-Mail-Feld unten.\", \"notice.user_already_exists\": \"Zu dieser E-Mail-Adresse gibt es schon ein Konto. Melde dich an, um fortzufahren.\", \"notice.sso_user_not_found\": \"Für diese Anmeldung gibt es noch kein Konto. Du kannst jetzt eins erstellen.\", // --- Feld- / Formularfehler --- \"error.email_required\": \"Bitte gib eine E-Mail-Adresse ein\", \"error.email_invalid\": \"Bitte gib eine gültige E-Mail-Adresse ein\", \"error.password_required\": \"Bitte gib ein Passwort ein\", \"error.password_incorrect\": \"Falsche E-Mail oder falsches Passwort.\", \"error.email_exists\": \"Ein Konto mit dieser E-Mail-Adresse existiert bereits.\", \"error.invalid_credentials\": \"Falsche E-Mail oder falsches Passwort.\", \"error.required\": \"Dieses Feld ist erforderlich.\", // --- Generische Feldregel-Fallbacks ({0} = Feldbezeichnung) --- \"error.field_required\": \"{0} ist erforderlich.\", \"error.field_format\": \"Bitte gib einen gültigen Wert für {0} ein.\", \"error.field_min_length\": \"{0} ist zu kurz.\", \"error.field_max_length\": \"{0} ist zu lang.\", \"error.field_min_length_value\": \"{0} muss mindestens {1} Zeichen lang sein.\", \"error.field_max_length_value\": \"{0} darf höchstens {1} Zeichen lang sein.\", \"error.field_invalid\": \"Bitte überprüfe {0}.\", // --- Feldhinweise aus Validierungsregeln ({0} = Grenzwert der Regel) --- \"hint.field_min_length\": \"Mindestens {0} Zeichen.\", // --- Formular-Alerts --- \"error.sign_in_server.title\": \"Anmeldung konnte nicht abgeschlossen werden.\", \"error.sign_in_server.body\": \"Bitte versuche es in einigen Minuten erneut\", \"error.sso_cancelled.title\": \"Anmeldung abgebrochen\", \"error.sso_cancelled.body\": \"Du hast die Anmeldung beim Anbieter abgebrochen, oder er hat die Anfrage abgelehnt. Versuche es erneut oder nutze eine andere Methode.\", \"error.sso_failed.title\": \"Anmeldung fehlgeschlagen\", \"error.sso_failed.body\": \"Die Anmeldung konnte nicht abgeschlossen werden. Bitte versuche es erneut.\", \"error.more_info\": \"Weitere Informationen\", }"
+          "default": "{ // ═══════════════════════════════════════════════════════════════════════════ // Step: identifier (E-Mail-Eingabe — erster Bildschirm) // ═══════════════════════════════════════════════════════════════════════════ \"identifier.title\": \"Anmelden\", \"identifier.description\": \"Gib deine E-Mail-Adresse ein, um fortzufahren\", \"identifier.description.custom_identifier\": \"Gib deine Daten ein, um fortzufahren\", \"identifier.field.email\": \"E-Mail\", \"identifier.field.email.placeholder\": \"du@beispiel.de\", \"identifier.field.password\": \"Passwort\", \"identifier.action.submit\": \"Anmelden\", \"identifier.action.continue\": \"Weiter\", \"identifier.action.passkey\": \"Mit Passkey anmelden\", \"identifier.action.register.lead\": \"Noch kein Konto? \", \"identifier.action.register.link\": \"Registrieren\", // ═══════════════════════════════════════════════════════════════════════════ // Step: authenticate (Passwort-Eingabe — Anmeldefluss) // ═══════════════════════════════════════════════════════════════════════════ \"authenticate.title\": \"Anmelden\", \"authenticate.description\": \"Gib dein Passwort ein\", \"authenticate.field.password\": \"Passwort\", \"authenticate.action.submit\": \"Anmelden\", // ═══════════════════════════════════════════════════════════════════════════ // Step: choose-register (Registrierungspfad-Auswahl — keine Felder) // ═══════════════════════════════════════════════════════════════════════════ \"choose-register.title\": \"Konto erstellen\", \"choose-register.description\": \"Wähle, wie du dich registrieren möchtest\", \"choose-register.action.register-with-password\": \"Mit Passwort registrieren\", \"choose-register.action.register-with-passkey\": \"Mit Passkey registrieren\", // ═══════════════════════════════════════════════════════════════════════════ // Step: collect-credentials (E-Mail + Passwort — Passwort-Registrierung) // ═══════════════════════════════════════════════════════════════════════════ \"collect-credentials.title\": \"Konto erstellen\", \"collect-credentials.description\": \"Richte E-Mail und Passwort ein\", \"collect-credentials.field.email\": \"E-Mail\", \"collect-credentials.field.email.placeholder\": \"du@beispiel.de\", \"collect-credentials.field.password\": \"Passwort\", \"collect-credentials.action.submit\": \"Registrieren\", // ═══════════════════════════════════════════════════════════════════════════ // Step: register-password (Passwort-Eingabe — Registrierungspfad) // Standard-Login-Flow: register → register-password → passkey-upsell → done // ═══════════════════════════════════════════════════════════════════════════ \"register-password.title\": \"Passwort erstellen\", \"register-password.description\": \"Wähle ein sicheres Passwort für dein Konto\", \"register-password.field.password\": \"Passwort\", \"register-password.action.submit\": \"Registrieren\", \"register-password.action.back\": \"Zurück\", // ═══════════════════════════════════════════════════════════════════════════ // Step: passkey-upsell (Passkey-Angebot — nach Registrierung) // ═══════════════════════════════════════════════════════════════════════════ \"passkey-upsell.title\": \"Nächstes Mal schneller anmelden\", \"passkey-upsell.description\": \"Kein Passwort mehr nötig.\", \"passkey-upsell.description.line1\": \"Kein Passwort mehr nötig.\", \"passkey-upsell.description.line2\": \"Melde dich mit Face ID, Touch ID oder PIN an.\", \"passkey-upsell.action.passkey_register\": \"Passkey einrichten\", \"passkey-upsell.action.skip\": \"Vorerst überspringen\", \"passkey-upsell.action.setup\": \"Passkey einrichten\", // ═══════════════════════════════════════════════════════════════════════════ // Step: collect-passkey-email (nur E-Mail — Passkey-only-Registrierung) // ═══════════════════════════════════════════════════════════════════════════ \"collect-passkey-email.title\": \"Konto erstellen\", \"collect-passkey-email.description\": \"Gib deine E-Mail-Adresse ein, um einen Passkey einzurichten\", \"collect-passkey-email.field.email\": \"E-Mail\", \"collect-passkey-email.field.email.placeholder\": \"du@beispiel.de\", \"collect-passkey-email.action.submit\": \"Weiter\", // ═══════════════════════════════════════════════════════════════════════════ // Step: passkey-enroll (Passkey-Zeremonie — Passkey-only-Pfad) // ═══════════════════════════════════════════════════════════════════════════ \"passkey-enroll.title\": \"Passkey einrichten\", \"passkey-enroll.description\": \"Verwende Face ID, Touch ID oder die Geräte-PIN, um einen Passkey zu erstellen.\", \"passkey-enroll.action.passkey_register\": \"Passkey einrichten\", // ═══════════════════════════════════════════════════════════════════════════ // Step: done (Terminal — Anmeldebestätigung) // ═══════════════════════════════════════════════════════════════════════════ \"done.title\": \"Du bist angemeldet\", \"done.description\": \"\", // --- Step-Name-Aliase für den Standard-Login-Flow --- \"password.title\": \"Anmelden\", \"password.description\": \"Gib dein Passwort ein\", \"password.description.sso\": \"Gib dein Passwort ein oder fahre mit deinem Anmeldeanbieter fort\", \"password.field.password\": \"Passwort\", \"password.action.signin\": \"Anmelden\", \"password.action.passkey\": \"Mit Passkey anmelden\", \"password.action.back\": \"Zurück\", \"password.action.register.lead\": \"Noch kein Konto? \", \"password.action.register.link\": \"Registrieren\", \"register.title\": \"Konto erstellen\", // Leer per Design — die Registrierungskarte hat keine Unterzeile. \"register.description\": \"Gib deine Daten ein, um loszulegen\", \"register.field.email\": \"E-Mail\", \"register.field.email.placeholder\": \"du@beispiel.de\", \"register.field.password\": \"Passwort\", \"register.field.givenName\": \"Vorname\", \"register.field.familyName\": \"Nachname\", \"register.field.companyName\": \"Firmenname\", // Natives <input type=\"date\"> lokalisiert sein Anzeigeformat anhand der Sprache // des Nutzers und übermittelt ISO YYYY-MM-DD – kein Platzhalter-/Format-Hinweis nötig. \"register.field.dateOfBirth\": \"Geburtsdatum\", \"register.field.country\": \"Land\", \"register.field.country.placeholder\": \"Land auswählen\", \"register.field.terms\": \"Ich stimme den Nutzungsbedingungen zu\", \"register.action.password\": \"Mit Passwort fortfahren\", \"register.action.passkey\": \"Weiter mit Passkey\", \"register.action.submit\": \"Registrieren\", \"register.action.back\": \"Zurück\", \"register.action.sign_in.lead\": \"Bereits ein Konto? \", \"register.action.sign_in.link\": \"Anmelden\", \"complete.title\": \"Du bist angemeldet\", \"signed-in.continue\": \"Weiter\", \"signed-in.logout\": \"Abmelden\", // --- Passkey-Anmeldung --- \"passkey-login.title\": \"Mit Passkey anmelden\", // --- Step: passkey-first (Einstiegsschritt des Passkey-first-Presets) --- \"passkey-first.title\": \"Anmelden\", \"passkey-first.description\": \"Verwende deinen Passkey, um fortzufahren\", \"passkey-first.action.passkey\": \"Weiter mit Passkey\", \"passkey-first.action.email_fallback\": \"Auf andere Weise anmelden\", // --- Passwort-Wiederherstellung --- \"recover.title\": \"E-Mail prüfen\", \"recover.description\": \"Wir haben einen Link zum Zurücksetzen des Passworts an deine E-Mail-Adresse gesendet.\", \"recover.action.back\": \"Zurück zur Anmeldung\", // --- Gemeinsame Aktionen --- \"submit.continue\": \"Weiter\", \"submit.signin\": \"Anmelden\", \"action.forgot_password\": \"Passwort vergessen?\", \"action.show_password\": \"Passwort anzeigen\", \"action.cancel\": \"Abbrechen\", // Generische Rückfalloption für den von der Engine injizierten // `<step>.action.back`-Schlüssel (siehe INJECTED_KEY_FALLBACKS in liquid.ts). \"action.back\": \"Zurück\", \"action.use_another_account\": \"Anderes Konto verwenden\", // --- SSO --- \"sso.continue_with\": \"Weiter mit {name}\", \"sso.divider\": \"oder\", \"register-sso.title\": \"Konto fertig einrichten\", \"register-sso.description\": \"Wir brauchen noch ein paar Angaben\", \"register-sso.field.email\": \"E-Mail\", \"register-sso.action.submit\": \"Konto erstellen\", \"sso-conflict.title\": \"Sie haben bereits ein Konto\", \"sso-conflict.description\": \"Melden Sie sich wie gewohnt an, um fortzufahren\", \"sso-conflict.field.password\": \"Passwort\", \"sso-conflict.action.submit\": \"Anmelden\", \"sso-conflict.action.passkey\": \"Passkey verwenden\", \"sso-conflict.action.sign_in\": \"Zurück zur Anmeldung\", \"sso.redirect.title\": \"Weiterleitung zum Anbieter…\", // --- Passkey-Vorgang --- \"passkey.pending.status\": \"Warten auf deinen Passkey…\", // --- Passkey-Fehler --- \"error.passkey_cancelled\": \"Die Passkey-Abfrage wurde vorzeitig geschlossen.\", \"error.passkey_timeout\": \"Die Passkey-Anfrage hat zu lange gedauert. Bitte versuche es erneut.\", \"error.passkey_not_registered\": \"Dieser Passkey ist nicht registriert. Bitte melde dich auf andere Weise an.\", \"error.passkey_setup_failed\": \"Passkey-Registrierung wurde nicht abgeschlossen. Bitte versuche es erneut.\", \"error.passkey_unsupported\": \"Dieses Gerät unterstützt keine Passkeys\", \"error.passkey_failed\": \"Etwas ist schiefgelaufen. Bitte versuche es erneut.\", \"error.passkey_invalid\": \"Dieser Passkey konnte nicht bestätigt werden. Bitte versuche es erneut.\", \"error.sso_creation_disabled\": \"Für diese Anmeldung gibt es kein Konto, und mit diesem Anbieter können keine neuen Konten erstellt werden.\", \"error.flow_restart_required\": \"Ihre Anmeldung konnte nicht fortgesetzt werden. Bitte beginnen Sie erneut.\", \"error.passkey_registration_invalid\": \"Der neue Passkey konnte nicht bestätigt werden. Bitte registriere ihn erneut.\", \"error.sso_user_schema_mismatch\": \"Dieses Konto kann sich nicht mit diesem Anbieter anmelden. Bitte versuche eine andere Anmeldeart oder wende dich an deine Administration.\", \"error.sso_unavailable\": \"Dieser Anmeldeanbieter ist gerade nicht verfügbar. Bitte wähle eine andere Anmeldemethode.\", \"error.sso_verified_unique_value_changed\": \"Dein Anmeldeanbieter hat diesen Wert bestätigt, daher kann er hier nicht geändert werden.\", \"error.sso_user_invalid\": \"Einige Angaben passen nicht zusammen. Bitte prüfe sie und versuche es erneut.\", \"error.sso_user_cannot_be_created\": \"Mit dieser Anmeldemethode können wir dein Konto nicht erstellen. Bitte wende dich an den Support.\", \"error.user_already_exists\": \"Ein Konto mit diesen Angaben existiert bereits.\", \"error.user_not_found\": \"Wir konnten kein Konto mit diesen Angaben finden.\", \"error.sso_user_not_found\": \"Für diese Anmeldung gibt es noch kein Konto.\", \"error.outcome_unhandled\": \"Dieser Schritt konnte nicht fortgesetzt werden. Bitte versuche es erneut.\", \"error.sign_in_first\": \"Bitte melde dich zuerst bei deinem Konto an.\", \"error.signup_check_failed\": \"Wir konnten dein Konto nicht erstellen. Bitte versuche es erneut.\", \"error.signup_rate_limited\": \"Zu viele Versuche. Bitte warte eine Minute und versuche es dann erneut.\", \"error.signup_secure_connection\": \"Für ein neues Konto ist eine sichere Verbindung nötig. Öffne diese Seite mit https://.\", // --- Hinweise: warum der Ablauf von selbst zwischen Anmelden und Registrieren wechselt --- \"notice.user_not_found\": \"Zu dieser E-Mail-Adresse haben wir kein Konto gefunden. Du kannst jetzt eins erstellen. Vertippt? Korrigiere sie im E-Mail-Feld unten.\", \"notice.user_not_found.custom_identifier\": \"Zu diesen Angaben haben wir kein Konto gefunden. Du kannst jetzt eins erstellen. Vertippt? Korrigiere sie unten.\", \"notice.user_already_exists\": \"Ein Konto mit diesen Angaben existiert bereits. Melde dich an, um fortzufahren.\", \"notice.sso_user_not_found\": \"Für diese Anmeldung gibt es noch kein Konto. Du kannst jetzt eins erstellen.\", // --- Feld- / Formularfehler --- \"error.email_required\": \"Bitte gib eine E-Mail-Adresse ein\", \"error.email_invalid\": \"Bitte gib eine gültige E-Mail-Adresse ein\", \"error.password_required\": \"Bitte gib ein Passwort ein\", \"error.password_incorrect\": \"Falsches Passwort.\", \"error.email_exists\": \"Ein Konto mit dieser E-Mail-Adresse existiert bereits.\", \"error.invalid_credentials\": \"Falsches Passwort.\", \"error.required\": \"Dieses Feld ist erforderlich.\", // --- Generische Feldregel-Fallbacks ({0} = Feldbezeichnung) --- \"error.field_required\": \"{0} ist erforderlich.\", \"error.field_format\": \"Bitte gib einen gültigen Wert für {0} ein.\", \"error.field_min_length\": \"{0} ist zu kurz.\", \"error.field_max_length\": \"{0} ist zu lang.\", \"error.field_min_length_value\": \"{0} muss mindestens {1} Zeichen lang sein.\", \"error.field_max_length_value\": \"{0} darf höchstens {1} Zeichen lang sein.\", \"error.field_invalid\": \"Bitte überprüfe {0}.\", // --- Feldhinweise aus Validierungsregeln ({0} = Grenzwert der Regel) --- \"hint.field_min_length\": \"Mindestens {0} Zeichen.\", // --- Formular-Alerts --- \"error.sign_in_server.title\": \"Anmeldung konnte nicht abgeschlossen werden.\", \"error.sign_in_server.body\": \"Bitte versuche es in einigen Minuten erneut\", \"error.sso_cancelled.title\": \"Anmeldung abgebrochen\", \"error.sso_cancelled.body\": \"Du hast die Anmeldung beim Anbieter abgebrochen, oder er hat die Anfrage abgelehnt. Versuche es erneut oder nutze eine andere Methode.\", \"error.sso_failed.title\": \"Anmeldung fehlgeschlagen\", \"error.sso_failed.body\": \"Die Anmeldung konnte nicht abgeschlossen werden. Bitte versuche es erneut.\", \"error.more_info\": \"Weitere Informationen\", }"
         }
       ],
       "exports": [
@@ -7023,8 +7176,8 @@
           "type": {
             "text": "Record<string, string>"
           },
-          "default": "{ // ═══════════════════════════════════════════════════════════════════════════ // Step: identifier (email entry — first screen) // ═══════════════════════════════════════════════════════════════════════════ \"identifier.title\": \"Sign in\", \"identifier.description\": \"Enter your email to continue\", \"identifier.field.email\": \"Email\", \"identifier.field.email.placeholder\": \"you@example.com\", \"identifier.field.password\": \"Password\", \"identifier.action.submit\": \"Sign in\", \"identifier.action.continue\": \"Continue\", \"identifier.action.passkey\": \"Sign in with a passkey\", \"identifier.action.register.lead\": \"Don't have an account? \", \"identifier.action.register.link\": \"Sign up\", // ═══════════════════════════════════════════════════════════════════════════ // Step: authenticate (password entry — sign-in flow) // ═══════════════════════════════════════════════════════════════════════════ \"authenticate.title\": \"Sign in\", \"authenticate.description\": \"Enter your password\", \"authenticate.field.password\": \"Password\", \"authenticate.action.submit\": \"Sign in\", // ═══════════════════════════════════════════════════════════════════════════ // Step: choose-register (registration path selection — no fields) // ═══════════════════════════════════════════════════════════════════════════ \"choose-register.title\": \"Create your account\", \"choose-register.description\": \"Choose how you'd like to sign up\", \"choose-register.action.register-with-password\": \"Sign up with password\", \"choose-register.action.register-with-passkey\": \"Sign up with passkey\", // ═══════════════════════════════════════════════════════════════════════════ // Step: collect-credentials (email + password — password registration) // ═══════════════════════════════════════════════════════════════════════════ \"collect-credentials.title\": \"Create your account\", \"collect-credentials.description\": \"Set up your email and password\", \"collect-credentials.field.email\": \"Email\", \"collect-credentials.field.email.placeholder\": \"you@example.com\", \"collect-credentials.field.password\": \"Password\", // No static password rule hint: the template builds it from the field's own // `validation.min_length` (`fieldRuleHint`, \"hint.field_min_length\"), which // the server sets from the project's password policy. \"collect-credentials.action.submit\": \"Sign up\", // ═══════════════════════════════════════════════════════════════════════════ // Step: register-password (password entry — registration path) // Default login flow: register → register-password → passkey-upsell → done // ═══════════════════════════════════════════════════════════════════════════ \"register-password.title\": \"Create your password\", \"register-password.description\": \"Choose a secure password for your account\", \"register-password.field.password\": \"Password\", \"register-password.action.submit\": \"Sign up\", \"register-password.action.back\": \"Back\", // ═══════════════════════════════════════════════════════════════════════════ // Step: passkey-upsell (passkey enrollment offer — after registration) // ═══════════════════════════════════════════════════════════════════════════ \"passkey-upsell.title\": \"Sign in faster next time\", \"passkey-upsell.description\": \"No password needed ever again.\", \"passkey-upsell.description.line1\": \"No password needed ever again.\", \"passkey-upsell.description.line2\": \"Sign in with Face ID, Touch ID, or PIN.\", \"passkey-upsell.action.passkey_register\": \"Set up passkey\", \"passkey-upsell.action.skip\": \"Skip for now\", // Setup-passkey copy — kept for backward compat. \"passkey-upsell.action.setup\": \"Set up passkey\", // ═══════════════════════════════════════════════════════════════════════════ // Step: collect-passkey-email (email only — passkey-only registration) // ═══════════════════════════════════════════════════════════════════════════ \"collect-passkey-email.title\": \"Create your account\", \"collect-passkey-email.description\": \"Enter your email to set up a passkey\", \"collect-passkey-email.field.email\": \"Email\", \"collect-passkey-email.field.email.placeholder\": \"you@example.com\", \"collect-passkey-email.action.submit\": \"Continue\", // ═══════════════════════════════════════════════════════════════════════════ // Step: passkey-enroll (mandatory passkey ceremony — passkey-only path) // ═══════════════════════════════════════════════════════════════════════════ \"passkey-enroll.title\": \"Set up your passkey\", \"passkey-enroll.description\": \"Use Face ID, Touch ID, or your device PIN to create a passkey.\", \"passkey-enroll.action.passkey_register\": \"Set up passkey\", // ═══════════════════════════════════════════════════════════════════════════ // Step: done (terminal — signed-in confirmation) // ═══════════════════════════════════════════════════════════════════════════ \"done.title\": \"You're signed in\", \"done.description\": \"\", // --- Step-name aliases used by the default login flow --- \"password.title\": \"Sign in\", \"password.description\": \"Enter your password\", \"password.description.sso\": \"Enter your password or continue with your sign-in provider\", \"password.field.password\": \"Password\", \"password.action.signin\": \"Sign in\", \"password.action.passkey\": \"Sign in with a passkey\", \"password.action.back\": \"Back\", \"password.action.register.lead\": \"Don't have an account? \", \"password.action.register.link\": \"Sign up\", \"register.title\": \"Create your account\", \"register.description\": \"Enter your details to get started\", \"register.field.email\": \"Email\", \"register.field.email.placeholder\": \"you@example.com\", \"register.field.password\": \"Password\", \"register.field.givenName\": \"Given name\", \"register.field.familyName\": \"Family name\", \"register.field.companyName\": \"Company name\", // Native <input type=\"date\"> localizes its own display format to the user's // locale and submits ISO YYYY-MM-DD — no placeholder/help format hint needed. \"register.field.dateOfBirth\": \"Date of birth\", \"register.field.country\": \"Country\", \"register.field.country.placeholder\": \"Select your country\", \"register.field.terms\": \"I agree to the terms of service\", \"register.action.password\": \"Continue with password\", \"register.action.passkey\": \"Continue with a passkey\", \"register.action.submit\": \"Sign up\", \"register.action.back\": \"Back\", \"register.action.sign_in.lead\": \"Already have an account? \", \"register.action.sign_in.link\": \"Sign in\", \"complete.title\": \"You're signed in\", \"signed-in.continue\": \"Continue\", \"signed-in.logout\": \"Sign out\", // --- Passkey login --- \"passkey-login.title\": \"Sign in with your passkey\", // --- Step: passkey-first (entry step of the passkey-first preset) --- \"passkey-first.title\": \"Sign in\", \"passkey-first.description\": \"Use your passkey to continue\", \"passkey-first.action.passkey\": \"Continue with passkey\", \"passkey-first.action.email_fallback\": \"Use email instead\", // --- Password recovery --- \"recover.title\": \"Check your email\", \"recover.description\": \"We sent a password reset link to your email address.\", \"recover.action.back\": \"Back to sign in\", // --- Shared actions --- \"submit.continue\": \"Continue\", \"submit.signin\": \"Sign in\", \"action.forgot_password\": \"Forgot password?\", // The password toggle's name, the same in both states: `aria-pressed` // carries whether the password is shown. \"action.show_password\": \"Show password\", \"action.cancel\": \"Cancel\", // Generic fallback for the engine-injected `<step>.action.back` key on // custom step names (see INJECTED_KEY_FALLBACKS in liquid.ts). \"action.back\": \"Back\", // Beside the account a step signs in to (`step.identifier`): goes back to // the step that collects the identifier. \"action.use_another_account\": \"Use another account\", // --- SSO --- \"sso.redirect.title\": \"Redirecting to your provider…\", // `{name}` is replaced with the provider's own name by <zl-sso-providers>, // so one key covers every vendor the project enables. \"sso.continue_with\": \"Continue with {name}\", \"sso.divider\": \"or\", // ═══════════════════════════════════════════════════════════════════════════ // Step: register-sso (the provider returned someone new — collect the rest) // ═══════════════════════════════════════════════════════════════════════════ \"register-sso.title\": \"Finish creating your account\", \"register-sso.description\": \"We need a little more to set you up\", \"register-sso.field.email\": \"Email\", \"register-sso.action.submit\": \"Create account\", // ═══════════════════════════════════════════════════════════════════════════ // Step: sso-conflict (that email already has an account here) // ═══════════════════════════════════════════════════════════════════════════ \"sso-conflict.title\": \"You already have an account\", \"sso-conflict.description\": \"Sign in the way you usually do to continue\", \"sso-conflict.field.password\": \"Password\", \"sso-conflict.action.submit\": \"Sign in\", \"sso-conflict.action.passkey\": \"Use a passkey\", \"sso-conflict.action.sign_in\": \"Back to sign in\", // --- Passkey ceremony --- \"passkey.pending.status\": \"Waiting for your passkey…\", // --- Passkey errors --- // Covers both user dismissal and any close the browser reports as // NotAllowedError — it fires for login and registration ceremonies alike. \"error.passkey_cancelled\": \"The passkey prompt was closed before completing.\", \"error.passkey_timeout\": \"The passkey request timed out. Please try again.\", \"error.passkey_not_registered\": \"This passkey is not registered. Please sign in with your email and password.\", \"error.passkey_setup_failed\": \"Passkey registration did not complete. Please try again.\", \"error.passkey_unsupported\": \"This device does not support passkeys\", \"error.passkey_failed\": \"Something went wrong. Please try again.\", \"error.passkey_invalid\": \"This passkey could not be verified. Please try again.\", \"error.sso_creation_disabled\": \"There is no account for this sign-in, and new accounts cannot be created with this provider.\", \"error.flow_restart_required\": \"Your sign-in could not be continued. Please start again.\", \"error.passkey_registration_invalid\": \"The new passkey could not be verified. Please try registering it again.\", \"error.sso_user_schema_mismatch\": \"This account can't sign in with this provider. Please try another way to sign in, or contact your administrator.\", \"error.sso_unavailable\": \"This sign-in provider is not available right now. Please try another way to sign in.\", \"error.sso_verified_unique_value_changed\": \"Your sign-in provider confirmed this value, so it can't be changed here.\", \"error.sso_user_invalid\": \"Some details don't fit together. Please check them and try again.\", \"error.sso_user_cannot_be_created\": \"We can't create your account with this sign-in method. Please contact support.\", \"error.user_already_exists\": \"An account with these details already exists.\", \"error.user_not_found\": \"We couldn't find an account with these details.\", \"error.sso_user_not_found\": \"There is no account for this sign-in yet.\", \"error.outcome_unhandled\": \"This step could not continue. Please try again.\", \"error.sign_in_first\": \"Please sign in to your account first.\", // The sign-up check before a password account is created, and its limits. \"error.signup_check_failed\": \"We couldn't create your account. Please try again.\", \"error.signup_rate_limited\": \"Too many attempts. Please wait a minute and try again.\", \"error.signup_secure_connection\": \"Creating an account needs a secure connection. Open this page with https://.\", // --- Notices: why the flow moved between sign-in and sign-up by itself --- \"notice.user_not_found\": \"We couldn't find an account for that email, so you can create one now. Mistyped it? Fix it in the email field below.\", \"notice.user_already_exists\": \"That email already has an account. Sign in to continue.\", \"notice.sso_user_not_found\": \"There's no account for this sign-in yet, so you can create one now.\", // --- Field / form errors --- \"error.email_required\": \"Please enter an email address\", \"error.email_invalid\": \"Please enter a valid email\", \"error.password_required\": \"Please enter a password\", \"error.password_incorrect\": \"Wrong email or password.\", \"error.email_exists\": \"An account with this email already exists.\", /** Sign-in error, inline on the password field. */ \"error.invalid_credentials\": \"Wrong email or password.\", \"error.required\": \"This field is required.\", // --- Generic field-rule fallbacks ({0} = field label) --- // Used by `localiseFlowErrorKeys` (liquid.ts) when no field-specific // entry exists for a server-emitted `error.<field>_<rule>` key. \"error.field_required\": \"{0} is required.\", \"error.field_format\": \"Please enter a valid {0}.\", \"error.field_min_length\": \"{0} is too short.\", \"error.field_max_length\": \"{0} is too long.\", \"error.field_min_length_value\": \"{0} must be at least {1} characters.\", \"error.field_max_length_value\": \"{0} must be at most {1} characters.\", \"error.field_invalid\": \"Please check {0}.\", // --- Field hints from validation rules ({0} = the rule's bound) --- // Shown under a field before anything is typed, by `fieldRuleHint` // (liquid.ts), when the field has no `.help` text of its own. \"hint.field_min_length\": \"At least {0} characters.\", // --- Sign-in form-level alert --- \"error.sign_in_server.title\": \"We couldn't complete your sign in.\", \"error.sign_in_server.body\": \"Please try again in a few minutes\", \"error.sso_cancelled.title\": \"Sign-in cancelled\", \"error.sso_cancelled.body\": \"You cancelled signing in with the provider, or it declined the request. You can try again or use another method.\", \"error.sso_failed.title\": \"Sign-in failed\", \"error.sso_failed.body\": \"The sign-in could not be completed. Please try again.\", \"error.more_info\": \"More information\", }",
-          "description": "Minimal English locale dictionary.\n\nThe `| t` filter looks up `text_key` strings here. Missing keys fall through\nto the raw key (matches the spec in\n`docs/design/flowengine/flow-engine-guide.md`).\n\nText keys are auto-generated by the server from the flow definition:\n  - Step titles:       `<step>.title`\n  - Step descriptions: `<step>.description`, or `<step>.description.sso`\n    when the step offers sign-in providers (falls back to the plain key)\n  - Field labels:      `<step>.field.<field>`\n  - Action labels:     `<step>.action.<action>`"
+          "default": "{ // ═══════════════════════════════════════════════════════════════════════════ // Step: identifier (email entry — first screen) // ═══════════════════════════════════════════════════════════════════════════ \"identifier.title\": \"Sign in\", \"identifier.description\": \"Enter your email to continue\", // When the schema's identifier is not an email (`x-identifier: employee_number`), // so the sentence cannot name it: the field's own label does. \"identifier.description.custom_identifier\": \"Enter your details to continue\", \"identifier.field.email\": \"Email\", \"identifier.field.email.placeholder\": \"you@example.com\", \"identifier.field.password\": \"Password\", \"identifier.action.submit\": \"Sign in\", \"identifier.action.continue\": \"Continue\", \"identifier.action.passkey\": \"Sign in with a passkey\", \"identifier.action.register.lead\": \"Don't have an account? \", \"identifier.action.register.link\": \"Sign up\", // ═══════════════════════════════════════════════════════════════════════════ // Step: authenticate (password entry — sign-in flow) // ═══════════════════════════════════════════════════════════════════════════ \"authenticate.title\": \"Sign in\", \"authenticate.description\": \"Enter your password\", \"authenticate.field.password\": \"Password\", \"authenticate.action.submit\": \"Sign in\", // ═══════════════════════════════════════════════════════════════════════════ // Step: choose-register (registration path selection — no fields) // ═══════════════════════════════════════════════════════════════════════════ \"choose-register.title\": \"Create your account\", \"choose-register.description\": \"Choose how you'd like to sign up\", \"choose-register.action.register-with-password\": \"Sign up with password\", \"choose-register.action.register-with-passkey\": \"Sign up with passkey\", // ═══════════════════════════════════════════════════════════════════════════ // Step: collect-credentials (email + password — password registration) // ═══════════════════════════════════════════════════════════════════════════ \"collect-credentials.title\": \"Create your account\", \"collect-credentials.description\": \"Set up your email and password\", \"collect-credentials.field.email\": \"Email\", \"collect-credentials.field.email.placeholder\": \"you@example.com\", \"collect-credentials.field.password\": \"Password\", // No static password rule hint: the template builds it from the field's own // `validation.min_length` (`fieldRuleHint`, \"hint.field_min_length\"), which // the server sets from the project's password policy. \"collect-credentials.action.submit\": \"Sign up\", // ═══════════════════════════════════════════════════════════════════════════ // Step: register-password (password entry — registration path) // Default login flow: register → register-password → passkey-upsell → done // ═══════════════════════════════════════════════════════════════════════════ \"register-password.title\": \"Create your password\", \"register-password.description\": \"Choose a secure password for your account\", \"register-password.field.password\": \"Password\", \"register-password.action.submit\": \"Sign up\", \"register-password.action.back\": \"Back\", // ═══════════════════════════════════════════════════════════════════════════ // Step: passkey-upsell (passkey enrollment offer — after registration) // ═══════════════════════════════════════════════════════════════════════════ \"passkey-upsell.title\": \"Sign in faster next time\", \"passkey-upsell.description\": \"No password needed ever again.\", \"passkey-upsell.description.line1\": \"No password needed ever again.\", \"passkey-upsell.description.line2\": \"Sign in with Face ID, Touch ID, or PIN.\", \"passkey-upsell.action.passkey_register\": \"Set up passkey\", \"passkey-upsell.action.skip\": \"Skip for now\", // Setup-passkey copy — kept for backward compat. \"passkey-upsell.action.setup\": \"Set up passkey\", // ═══════════════════════════════════════════════════════════════════════════ // Step: collect-passkey-email (email only — passkey-only registration) // ═══════════════════════════════════════════════════════════════════════════ \"collect-passkey-email.title\": \"Create your account\", \"collect-passkey-email.description\": \"Enter your email to set up a passkey\", \"collect-passkey-email.field.email\": \"Email\", \"collect-passkey-email.field.email.placeholder\": \"you@example.com\", \"collect-passkey-email.action.submit\": \"Continue\", // ═══════════════════════════════════════════════════════════════════════════ // Step: passkey-enroll (mandatory passkey ceremony — passkey-only path) // ═══════════════════════════════════════════════════════════════════════════ \"passkey-enroll.title\": \"Set up your passkey\", \"passkey-enroll.description\": \"Use Face ID, Touch ID, or your device PIN to create a passkey.\", \"passkey-enroll.action.passkey_register\": \"Set up passkey\", // ═══════════════════════════════════════════════════════════════════════════ // Step: done (terminal — signed-in confirmation) // ═══════════════════════════════════════════════════════════════════════════ \"done.title\": \"You're signed in\", \"done.description\": \"\", // --- Step-name aliases used by the default login flow --- \"password.title\": \"Sign in\", \"password.description\": \"Enter your password\", \"password.description.sso\": \"Enter your password or continue with your sign-in provider\", \"password.field.password\": \"Password\", \"password.action.signin\": \"Sign in\", \"password.action.passkey\": \"Sign in with a passkey\", \"password.action.back\": \"Back\", \"password.action.register.lead\": \"Don't have an account? \", \"password.action.register.link\": \"Sign up\", \"register.title\": \"Create your account\", \"register.description\": \"Enter your details to get started\", \"register.field.email\": \"Email\", \"register.field.email.placeholder\": \"you@example.com\", \"register.field.password\": \"Password\", \"register.field.givenName\": \"Given name\", \"register.field.familyName\": \"Family name\", \"register.field.companyName\": \"Company name\", // Native <input type=\"date\"> localizes its own display format to the user's // locale and submits ISO YYYY-MM-DD — no placeholder/help format hint needed. \"register.field.dateOfBirth\": \"Date of birth\", \"register.field.country\": \"Country\", \"register.field.country.placeholder\": \"Select your country\", \"register.field.terms\": \"I agree to the terms of service\", \"register.action.password\": \"Continue with password\", \"register.action.passkey\": \"Continue with a passkey\", \"register.action.submit\": \"Sign up\", \"register.action.back\": \"Back\", \"register.action.sign_in.lead\": \"Already have an account? \", \"register.action.sign_in.link\": \"Sign in\", \"complete.title\": \"You're signed in\", \"signed-in.continue\": \"Continue\", \"signed-in.logout\": \"Sign out\", // --- Passkey login --- \"passkey-login.title\": \"Sign in with your passkey\", // --- Step: passkey-first (entry step of the passkey-first preset) --- \"passkey-first.title\": \"Sign in\", \"passkey-first.description\": \"Use your passkey to continue\", \"passkey-first.action.passkey\": \"Continue with passkey\", // Leads to the identifier step. Neutral: this step collects no identifier, // so nothing here says whether it is an email. \"passkey-first.action.email_fallback\": \"Sign in another way\", // --- Password recovery --- \"recover.title\": \"Check your email\", \"recover.description\": \"We sent a password reset link to your email address.\", \"recover.action.back\": \"Back to sign in\", // --- Shared actions --- \"submit.continue\": \"Continue\", \"submit.signin\": \"Sign in\", \"action.forgot_password\": \"Forgot password?\", // The password toggle's name, the same in both states: `aria-pressed` // carries whether the password is shown. \"action.show_password\": \"Show password\", \"action.cancel\": \"Cancel\", // Generic fallback for the engine-injected `<step>.action.back` key on // custom step names (see INJECTED_KEY_FALLBACKS in liquid.ts). \"action.back\": \"Back\", // Beside the account a step signs in to (`step.identifier`): goes back to // the step that collects the identifier. \"action.use_another_account\": \"Use another account\", // --- SSO --- \"sso.redirect.title\": \"Redirecting to your provider…\", // `{name}` is replaced with the provider's own name by <zl-sso-providers>, // so one key covers every vendor the project enables. \"sso.continue_with\": \"Continue with {name}\", \"sso.divider\": \"or\", // ═══════════════════════════════════════════════════════════════════════════ // Step: register-sso (the provider returned someone new — collect the rest) // ═══════════════════════════════════════════════════════════════════════════ \"register-sso.title\": \"Finish creating your account\", \"register-sso.description\": \"We need a little more to set you up\", \"register-sso.field.email\": \"Email\", \"register-sso.action.submit\": \"Create account\", // ═══════════════════════════════════════════════════════════════════════════ // Step: sso-conflict (that email already has an account here) // ═══════════════════════════════════════════════════════════════════════════ \"sso-conflict.title\": \"You already have an account\", \"sso-conflict.description\": \"Sign in the way you usually do to continue\", \"sso-conflict.field.password\": \"Password\", \"sso-conflict.action.submit\": \"Sign in\", \"sso-conflict.action.passkey\": \"Use a passkey\", \"sso-conflict.action.sign_in\": \"Back to sign in\", // --- Passkey ceremony --- \"passkey.pending.status\": \"Waiting for your passkey…\", // --- Passkey errors --- // Covers both user dismissal and any close the browser reports as // NotAllowedError — it fires for login and registration ceremonies alike. \"error.passkey_cancelled\": \"The passkey prompt was closed before completing.\", \"error.passkey_timeout\": \"The passkey request timed out. Please try again.\", // Neutral: the identifier may not be an email, and the account may have no // password. \"error.passkey_not_registered\": \"This passkey is not registered. Please sign in another way.\", \"error.passkey_setup_failed\": \"Passkey registration did not complete. Please try again.\", \"error.passkey_unsupported\": \"This device does not support passkeys\", \"error.passkey_failed\": \"Something went wrong. Please try again.\", \"error.passkey_invalid\": \"This passkey could not be verified. Please try again.\", \"error.sso_creation_disabled\": \"There is no account for this sign-in, and new accounts cannot be created with this provider.\", \"error.flow_restart_required\": \"Your sign-in could not be continued. Please start again.\", \"error.passkey_registration_invalid\": \"The new passkey could not be verified. Please try registering it again.\", \"error.sso_user_schema_mismatch\": \"This account can't sign in with this provider. Please try another way to sign in, or contact your administrator.\", \"error.sso_unavailable\": \"This sign-in provider is not available right now. Please try another way to sign in.\", \"error.sso_verified_unique_value_changed\": \"Your sign-in provider confirmed this value, so it can't be changed here.\", \"error.sso_user_invalid\": \"Some details don't fit together. Please check them and try again.\", \"error.sso_user_cannot_be_created\": \"We can't create your account with this sign-in method. Please contact support.\", \"error.user_already_exists\": \"An account with these details already exists.\", \"error.user_not_found\": \"We couldn't find an account with these details.\", \"error.sso_user_not_found\": \"There is no account for this sign-in yet.\", \"error.outcome_unhandled\": \"This step could not continue. Please try again.\", \"error.sign_in_first\": \"Please sign in to your account first.\", // The sign-up check before a password account is created, and its limits. \"error.signup_check_failed\": \"We couldn't create your account. Please try again.\", \"error.signup_rate_limited\": \"Too many attempts. Please wait a minute and try again.\", \"error.signup_secure_connection\": \"Creating an account needs a secure connection. Open this page with https://.\", // --- Notices: why the flow moved between sign-in and sign-up by itself --- \"notice.user_not_found\": \"We couldn't find an account for that email, so you can create one now. Mistyped it? Fix it in the email field below.\", // On a register step whose identifier field is not an email (`stepNotice`, // liquid.ts). \"notice.user_not_found.custom_identifier\": \"We couldn't find an account with those details, so you can create one now. Mistyped something? Fix it below.\", // Shows on the password step, whose `step.identifier` says nothing of the // identifier's type, so it names none: the account chip below shows it. \"notice.user_already_exists\": \"An account with these details already exists. Sign in to continue.\", \"notice.sso_user_not_found\": \"There's no account for this sign-in yet, so you can create one now.\", // --- Field / form errors --- \"error.email_required\": \"Please enter an email address\", \"error.email_invalid\": \"Please enter a valid email\", \"error.password_required\": \"Please enter a password\", \"error.password_incorrect\": \"Wrong password.\", \"error.email_exists\": \"An account with this email already exists.\", /** * Sign-in error, inline on the password field. The server sends it only once * the identifier found the account, so the password is what was wrong, * whatever the identifier is. */ \"error.invalid_credentials\": \"Wrong password.\", \"error.required\": \"This field is required.\", // --- Generic field-rule fallbacks ({0} = field label) --- // Used by `localiseFlowErrorKeys` (liquid.ts) when no field-specific // entry exists for a server-emitted `error.<field>_<rule>` key. \"error.field_required\": \"{0} is required.\", \"error.field_format\": \"Please enter a valid {0}.\", \"error.field_min_length\": \"{0} is too short.\", \"error.field_max_length\": \"{0} is too long.\", \"error.field_min_length_value\": \"{0} must be at least {1} characters.\", \"error.field_max_length_value\": \"{0} must be at most {1} characters.\", \"error.field_invalid\": \"Please check {0}.\", // --- Field hints from validation rules ({0} = the rule's bound) --- // Shown under a field before anything is typed, by `fieldRuleHint` // (liquid.ts), when the field has no `.help` text of its own. \"hint.field_min_length\": \"At least {0} characters.\", // --- Sign-in form-level alert --- \"error.sign_in_server.title\": \"We couldn't complete your sign in.\", \"error.sign_in_server.body\": \"Please try again in a few minutes\", \"error.sso_cancelled.title\": \"Sign-in cancelled\", \"error.sso_cancelled.body\": \"You cancelled signing in with the provider, or it declined the request. You can try again or use another method.\", \"error.sso_failed.title\": \"Sign-in failed\", \"error.sso_failed.body\": \"The sign-in could not be completed. Please try again.\", \"error.more_info\": \"More information\", }",
+          "description": "Minimal English locale dictionary.\n\nThe `| t` filter looks up `text_key` strings here. Missing keys fall through\nto the raw key (matches the spec in\n`docs/design/flowengine/flow-engine-guide.md`).\n\nText keys are auto-generated by the server from the flow definition:\n  - Step titles:       `<step>.title`\n  - Step descriptions: `<step>.description`, or `<step>.description.sso`\n    when the step offers sign-in providers (falls back to the plain key).\n    The client asks for `<step>.description.custom_identifier` instead when\n    the identifier the step collects is not an email (`stepTexts`, liquid.ts)\n  - Field labels:      `<step>.field.<field>`\n  - Action labels:     `<step>.action.<action>`"
         }
       ],
       "exports": [
@@ -7041,96 +7194,16 @@
     {
       "kind": "javascript-module",
       "path": "src/orchestrator/locales/index.ts",
-      "declarations": [
-        {
-          "kind": "variable",
-          "name": "builtinLocales",
-          "type": {
-            "text": "Readonly<Record<string, Locale>>"
-          },
-          "default": "{ en, de, it }"
-        },
-        {
-          "kind": "function",
-          "name": "mergeLocale",
-          "return": {
-            "type": {
-              "text": "Locale"
-            }
-          },
-          "parameters": [
-            {
-              "name": "builtin",
-              "type": {
-                "text": "Locale"
-              }
-            },
-            {
-              "name": "custom",
-              "type": {
-                "text": "Partial<Locale>"
-              }
-            }
-          ],
-          "description": "A built-in dictionary with an integrator's `locales` entries on top.\n\nEntries are partial: they merge key by key, and an explicit `undefined` is\nskipped rather than shadowing the built-in copy.\n\nA step that offers sign-in providers asks for `<step>.description.sso`, and\nthe `t` filter falls back to `<step>.description` only when the first is\nmissing. So when the integrator wrote their own `<step>.description` but no\n`.sso` variant of their own (absent, or the built-in one copied in by spreading\na built-in dictionary), the built-in `.sso` sentence is dropped: theirs is what shows,\nrather than built-in copy, possibly in another language, that they never saw."
-        },
-        {
-          "kind": "function",
-          "name": "localeFor",
-          "return": {
-            "type": {
-              "text": "Locale"
-            }
-          },
-          "parameters": [
-            {
-              "name": "tag",
-              "type": {
-                "text": "string"
-              }
-            },
-            {
-              "name": "locales",
-              "optional": true,
-              "type": {
-                "text": "Readonly<Record<string, Partial<Locale>>>"
-              }
-            }
-          ],
-          "description": "The dictionary for a BCP 47 language tag. Its layers, strongest first: the\nintegrator's `locales` entries for the tag's primary subtag, the built-in\ndictionary for it, their `en` entries, and the built-in English.\n\nThe integrator's English is thus the fallback for every language: a key a\nlanguage has no text for, such as one for a step they added, shows their\nEnglish rather than the raw key, while a built-in translation still beats it."
-        },
-        {
-          "kind": "function",
-          "name": "isHidden",
-          "return": {
-            "type": {
-              "text": "boolean"
-            }
-          },
-          "parameters": [
-            {
-              "name": "tag",
-              "type": {
-                "text": "string"
-              }
-            },
-            {
-              "name": "locales",
-              "type": {
-                "text": "Readonly<Record<string, Partial<Locale>>> | undefined"
-              }
-            },
-            {
-              "name": "key",
-              "type": {
-                "text": "string"
-              }
-            }
-          ],
-          "description": "Whether the integrator hid a key's text by setting it to `\"\"`: for the tag's\nlanguage or, when they wrote no text of their own for it there, in `en`.\nUnlike localeFor, a built-in translation does not override an\nEnglish `\"\"`, so one entry hides the text in every language."
-        }
-      ],
+      "declarations": [],
       "exports": [
+        {
+          "kind": "js",
+          "name": "businessLocales",
+          "declaration": {
+            "name": "businessLocales",
+            "module": "./business.js"
+          }
+        },
         {
           "kind": "js",
           "name": "en",
@@ -7149,58 +7222,18 @@
         },
         {
           "kind": "js",
-          "name": "de",
+          "name": "CUSTOM_IDENTIFIER_SUFFIX",
           "declaration": {
-            "name": "de",
-            "module": "./de.js"
+            "name": "CUSTOM_IDENTIFIER_SUFFIX",
+            "module": "./translations.js"
           }
         },
         {
           "kind": "js",
-          "name": "it",
+          "name": "Translations",
           "declaration": {
-            "name": "it",
-            "module": "./it.js"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "businessLocales",
-          "declaration": {
-            "name": "businessLocales",
-            "module": "./business.js"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "builtinLocales",
-          "declaration": {
-            "name": "builtinLocales",
-            "module": "src/orchestrator/locales/index.ts"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "mergeLocale",
-          "declaration": {
-            "name": "mergeLocale",
-            "module": "src/orchestrator/locales/index.ts"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "localeFor",
-          "declaration": {
-            "name": "localeFor",
-            "module": "src/orchestrator/locales/index.ts"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "isHidden",
-          "declaration": {
-            "name": "isHidden",
-            "module": "src/orchestrator/locales/index.ts"
+            "name": "Translations",
+            "module": "./translations.js"
           }
         }
       ]
@@ -7215,7 +7248,7 @@
           "type": {
             "text": "Locale"
           },
-          "default": "{ // ═══════════════════════════════════════════════════════════════════════════ // Step: identifier (inserimento e-mail — prima schermata) // ═══════════════════════════════════════════════════════════════════════════ \"identifier.title\": \"Accedi\", \"identifier.description\": \"Inserisci la tua e-mail per continuare\", \"identifier.field.email\": \"E-mail\", \"identifier.field.email.placeholder\": \"tu@esempio.com\", \"identifier.field.password\": \"Password\", \"identifier.action.submit\": \"Accedi\", \"identifier.action.continue\": \"Continua\", \"identifier.action.passkey\": \"Accedi con passkey\", \"identifier.action.register.lead\": \"Non hai un account? \", \"identifier.action.register.link\": \"Registrati\", // ═══════════════════════════════════════════════════════════════════════════ // Step: authenticate (inserimento password — flusso di accesso) // ═══════════════════════════════════════════════════════════════════════════ \"authenticate.title\": \"Accedi\", \"authenticate.description\": \"Inserisci la tua password\", \"authenticate.field.password\": \"Password\", \"authenticate.action.submit\": \"Accedi\", // ═══════════════════════════════════════════════════════════════════════════ // Step: choose-register (scelta del percorso di registrazione — nessun campo) // ═══════════════════════════════════════════════════════════════════════════ \"choose-register.title\": \"Crea il tuo account\", \"choose-register.description\": \"Scegli come registrarti\", \"choose-register.action.register-with-password\": \"Registrati con password\", \"choose-register.action.register-with-passkey\": \"Registrati con passkey\", // ═══════════════════════════════════════════════════════════════════════════ // Step: collect-credentials (e-mail + password — registrazione con password) // ═══════════════════════════════════════════════════════════════════════════ \"collect-credentials.title\": \"Crea il tuo account\", \"collect-credentials.description\": \"Configura e-mail e password\", \"collect-credentials.field.email\": \"E-mail\", \"collect-credentials.field.email.placeholder\": \"tu@esempio.com\", \"collect-credentials.field.password\": \"Password\", \"collect-credentials.action.submit\": \"Registrati\", // ═══════════════════════════════════════════════════════════════════════════ // Step: register-password (inserimento password — percorso di registrazione) // Flusso login predefinito: register → register-password → passkey-upsell → done // ═══════════════════════════════════════════════════════════════════════════ \"register-password.title\": \"Crea la tua password\", \"register-password.description\": \"Scegli una password sicura per il tuo account\", \"register-password.field.password\": \"Password\", \"register-password.action.submit\": \"Registrati\", \"register-password.action.back\": \"Indietro\", // ═══════════════════════════════════════════════════════════════════════════ // Step: passkey-upsell (proposta passkey — dopo la registrazione) // ═══════════════════════════════════════════════════════════════════════════ \"passkey-upsell.title\": \"Accedi più velocemente la prossima volta\", \"passkey-upsell.description\": \"Nessuna password necessaria.\", \"passkey-upsell.description.line1\": \"Nessuna password necessaria.\", \"passkey-upsell.description.line2\": \"Accedi con Face ID, Touch ID o PIN.\", \"passkey-upsell.action.passkey_register\": \"Configura passkey\", \"passkey-upsell.action.skip\": \"Salta per ora\", \"passkey-upsell.action.setup\": \"Configura passkey\", // ═══════════════════════════════════════════════════════════════════════════ // Step: collect-passkey-email (solo e-mail — registrazione solo passkey) // ═══════════════════════════════════════════════════════════════════════════ \"collect-passkey-email.title\": \"Crea il tuo account\", \"collect-passkey-email.description\": \"Inserisci la tua e-mail per configurare una passkey\", \"collect-passkey-email.field.email\": \"E-mail\", \"collect-passkey-email.field.email.placeholder\": \"tu@esempio.com\", \"collect-passkey-email.action.submit\": \"Continua\", // ═══════════════════════════════════════════════════════════════════════════ // Step: passkey-enroll (cerimonia passkey — percorso solo passkey) // ═══════════════════════════════════════════════════════════════════════════ \"passkey-enroll.title\": \"Configura la tua passkey\", \"passkey-enroll.description\": \"Usa Face ID, Touch ID o il PIN del dispositivo per creare una passkey.\", \"passkey-enroll.action.passkey_register\": \"Configura passkey\", // ═══════════════════════════════════════════════════════════════════════════ // Step: done (terminale — conferma accesso) // ═══════════════════════════════════════════════════════════════════════════ \"done.title\": \"Sei connesso\", \"done.description\": \"\", // --- Alias dei nomi step per il flusso login predefinito --- \"password.title\": \"Accedi\", \"password.description\": \"Inserisci la tua password\", \"password.description.sso\": \"Inserisci la tua password o continua con il tuo provider di accesso\", \"password.field.password\": \"Password\", \"password.action.signin\": \"Accedi\", \"password.action.passkey\": \"Accedi con passkey\", \"password.action.back\": \"Indietro\", \"password.action.register.lead\": \"Non hai un account? \", \"password.action.register.link\": \"Registrati\", \"register.title\": \"Crea il tuo account\", // Vuoto per design — la scheda di registrazione non ha sottotitolo. \"register.description\": \"Inserisci i tuoi dati per iniziare\", \"register.field.email\": \"E-mail\", \"register.field.email.placeholder\": \"tu@esempio.com\", \"register.field.password\": \"Password\", \"register.field.givenName\": \"Nome\", \"register.field.familyName\": \"Cognome\", \"register.field.companyName\": \"Nome azienda\", // L'<input type=\"date\"> nativo localizza il proprio formato di visualizzazione in base // alla lingua dell'utente e invia ISO YYYY-MM-DD — nessun segnaposto/suggerimento di formato necessario. \"register.field.dateOfBirth\": \"Data di nascita\", \"register.field.country\": \"Paese\", \"register.field.country.placeholder\": \"Seleziona il tuo paese\", \"register.field.terms\": \"Accetto i termini di servizio\", \"register.action.password\": \"Continua con password\", \"register.action.passkey\": \"Continua con passkey\", \"register.action.submit\": \"Registrati\", \"register.action.back\": \"Indietro\", \"register.action.sign_in.lead\": \"Hai già un account? \", \"register.action.sign_in.link\": \"Accedi\", \"complete.title\": \"Sei connesso\", \"signed-in.continue\": \"Continua\", \"signed-in.logout\": \"Esci\", // --- Accesso con passkey --- \"passkey-login.title\": \"Accedi con la tua passkey\", // --- Step: passkey-first (passo iniziale del preset passkey-first) --- \"passkey-first.title\": \"Accedi\", \"passkey-first.description\": \"Usa la tua passkey per continuare\", \"passkey-first.action.passkey\": \"Continua con passkey\", \"passkey-first.action.email_fallback\": \"Usa invece l'email\", // --- Recupero password --- \"recover.title\": \"Controlla la tua e-mail\", \"recover.description\": \"Abbiamo inviato un link per reimpostare la password al tuo indirizzo e-mail.\", \"recover.action.back\": \"Torna all'accesso\", // --- Azioni condivise --- \"submit.continue\": \"Continua\", \"submit.signin\": \"Accedi\", \"action.forgot_password\": \"Password dimenticata?\", \"action.show_password\": \"Mostra password\", \"action.cancel\": \"Annulla\", // Fallback generico per la chiave `<step>.action.back` iniettata dal motore // (vedi INJECTED_KEY_FALLBACKS in liquid.ts). \"action.back\": \"Indietro\", \"action.use_another_account\": \"Usa un altro account\", // --- SSO --- \"sso.continue_with\": \"Continua con {name}\", \"sso.divider\": \"oppure\", \"register-sso.title\": \"Completa la creazione del tuo account\", \"register-sso.description\": \"Ci servono ancora pochi dati\", \"register-sso.field.email\": \"Email\", \"register-sso.action.submit\": \"Crea account\", \"sso-conflict.title\": \"Hai già un account\", \"sso-conflict.description\": \"Accedi come fai di solito per continuare\", \"sso-conflict.field.password\": \"Password\", \"sso-conflict.action.submit\": \"Accedi\", \"sso-conflict.action.passkey\": \"Usa una passkey\", \"sso-conflict.action.sign_in\": \"Torna all'accesso\", \"sso.redirect.title\": \"Reindirizzamento al provider…\", // --- Cerimonia passkey --- \"passkey.pending.status\": \"In attesa della tua passkey…\", // --- Errori passkey --- \"error.passkey_cancelled\": \"La richiesta della passkey è stata chiusa prima del completamento.\", \"error.passkey_timeout\": \"La richiesta della passkey è scaduta. Riprova.\", \"error.passkey_not_registered\": \"Questa passkey non è registrata. Accedi con e-mail e password.\", \"error.passkey_setup_failed\": \"La registrazione della passkey non è stata completata. Riprova.\", \"error.passkey_unsupported\": \"Questo dispositivo non supporta le passkey\", \"error.passkey_failed\": \"Qualcosa è andato storto. Riprova.\", \"error.passkey_invalid\": \"Non è stato possibile verificare questa passkey. Riprova.\", \"error.sso_creation_disabled\": \"Non esiste un account per questo accesso e con questo provider non è possibile creare nuovi account.\", \"error.flow_restart_required\": \"Non è stato possibile proseguire l'accesso. Ricomincia da capo.\", \"error.passkey_registration_invalid\": \"Non è stato possibile verificare la nuova passkey. Riprova a registrarla.\", \"error.sso_user_schema_mismatch\": \"Questo account non può accedere con questo provider. Prova un altro metodo di accesso o contatta l'amministratore.\", \"error.sso_unavailable\": \"Questo provider di accesso non è disponibile al momento. Prova un altro metodo di accesso.\", \"error.sso_verified_unique_value_changed\": \"Il tuo provider di accesso ha confermato questo valore, quindi non può essere modificato qui.\", \"error.sso_user_invalid\": \"Alcuni dati non sono coerenti tra loro. Controllali e riprova.\", \"error.sso_user_cannot_be_created\": \"Non possiamo creare il tuo account con questo metodo di accesso. Contatta l'assistenza.\", \"error.user_already_exists\": \"Esiste già un account con questi dati.\", \"error.user_not_found\": \"Non abbiamo trovato un account con questi dati.\", \"error.sso_user_not_found\": \"Non esiste ancora un account per questo accesso.\", \"error.outcome_unhandled\": \"Non è stato possibile proseguire questo passaggio. Riprova.\", \"error.sign_in_first\": \"Accedi prima al tuo account.\", \"error.signup_check_failed\": \"Non è stato possibile creare il tuo account. Riprova.\", \"error.signup_rate_limited\": \"Troppi tentativi. Attendi un minuto e riprova.\", \"error.signup_secure_connection\": \"Per creare un account serve una connessione sicura. Apri questa pagina con https://.\", // --- Avvisi: perché il flusso passa da solo tra accesso e registrazione --- \"notice.user_not_found\": \"Non abbiamo trovato un account per questo indirizzo e-mail: puoi crearne uno ora. Hai sbagliato a scriverlo? Correggilo nel campo E-mail qui sotto.\", \"notice.user_already_exists\": \"Esiste già un account per questo indirizzo e-mail. Accedi per continuare.\", \"notice.sso_user_not_found\": \"Non esiste ancora un account per questo accesso: puoi crearne uno ora.\", // --- Errori campo / modulo --- \"error.email_required\": \"Inserisci un indirizzo e-mail\", \"error.email_invalid\": \"Inserisci un indirizzo e-mail valido\", \"error.password_required\": \"Inserisci una password\", \"error.password_incorrect\": \"E-mail o password errata.\", \"error.email_exists\": \"Esiste già un account con questo indirizzo e-mail.\", \"error.invalid_credentials\": \"E-mail o password errata.\", \"error.required\": \"Questo campo è obbligatorio.\", // --- Fallback generici per regole di campo ({0} = etichetta del campo) --- \"error.field_required\": \"{0} è obbligatorio.\", \"error.field_format\": \"Inserisci un valore valido per {0}.\", \"error.field_min_length\": \"{0} è troppo corto.\", \"error.field_max_length\": \"{0} è troppo lungo.\", \"error.field_min_length_value\": \"{0} deve contenere almeno {1} caratteri.\", \"error.field_max_length_value\": \"{0} può contenere al massimo {1} caratteri.\", \"error.field_invalid\": \"Controlla {0}.\", // --- Suggerimenti dalle regole di validazione ({0} = limite della regola) --- \"hint.field_min_length\": \"Almeno {0} caratteri.\", // --- Alert a livello di modulo --- \"error.sign_in_server.title\": \"Non è stato possibile completare l'accesso.\", \"error.sign_in_server.body\": \"Riprova tra qualche minuto\", \"error.sso_cancelled.title\": \"Accesso annullato\", \"error.sso_cancelled.body\": \"Hai annullato l'accesso con il provider, oppure la richiesta è stata rifiutata. Riprova o usa un altro metodo.\", \"error.sso_failed.title\": \"Accesso non riuscito\", \"error.sso_failed.body\": \"Non è stato possibile completare l'accesso. Riprova.\", \"error.more_info\": \"Maggiori informazioni\", }"
+          "default": "{ // ═══════════════════════════════════════════════════════════════════════════ // Step: identifier (inserimento e-mail — prima schermata) // ═══════════════════════════════════════════════════════════════════════════ \"identifier.title\": \"Accedi\", \"identifier.description\": \"Inserisci la tua e-mail per continuare\", \"identifier.description.custom_identifier\": \"Inserisci i tuoi dati per continuare\", \"identifier.field.email\": \"E-mail\", \"identifier.field.email.placeholder\": \"tu@esempio.com\", \"identifier.field.password\": \"Password\", \"identifier.action.submit\": \"Accedi\", \"identifier.action.continue\": \"Continua\", \"identifier.action.passkey\": \"Accedi con passkey\", \"identifier.action.register.lead\": \"Non hai un account? \", \"identifier.action.register.link\": \"Registrati\", // ═══════════════════════════════════════════════════════════════════════════ // Step: authenticate (inserimento password — flusso di accesso) // ═══════════════════════════════════════════════════════════════════════════ \"authenticate.title\": \"Accedi\", \"authenticate.description\": \"Inserisci la tua password\", \"authenticate.field.password\": \"Password\", \"authenticate.action.submit\": \"Accedi\", // ═══════════════════════════════════════════════════════════════════════════ // Step: choose-register (scelta del percorso di registrazione — nessun campo) // ═══════════════════════════════════════════════════════════════════════════ \"choose-register.title\": \"Crea il tuo account\", \"choose-register.description\": \"Scegli come registrarti\", \"choose-register.action.register-with-password\": \"Registrati con password\", \"choose-register.action.register-with-passkey\": \"Registrati con passkey\", // ═══════════════════════════════════════════════════════════════════════════ // Step: collect-credentials (e-mail + password — registrazione con password) // ═══════════════════════════════════════════════════════════════════════════ \"collect-credentials.title\": \"Crea il tuo account\", \"collect-credentials.description\": \"Configura e-mail e password\", \"collect-credentials.field.email\": \"E-mail\", \"collect-credentials.field.email.placeholder\": \"tu@esempio.com\", \"collect-credentials.field.password\": \"Password\", \"collect-credentials.action.submit\": \"Registrati\", // ═══════════════════════════════════════════════════════════════════════════ // Step: register-password (inserimento password — percorso di registrazione) // Flusso login predefinito: register → register-password → passkey-upsell → done // ═══════════════════════════════════════════════════════════════════════════ \"register-password.title\": \"Crea la tua password\", \"register-password.description\": \"Scegli una password sicura per il tuo account\", \"register-password.field.password\": \"Password\", \"register-password.action.submit\": \"Registrati\", \"register-password.action.back\": \"Indietro\", // ═══════════════════════════════════════════════════════════════════════════ // Step: passkey-upsell (proposta passkey — dopo la registrazione) // ═══════════════════════════════════════════════════════════════════════════ \"passkey-upsell.title\": \"Accedi più velocemente la prossima volta\", \"passkey-upsell.description\": \"Nessuna password necessaria.\", \"passkey-upsell.description.line1\": \"Nessuna password necessaria.\", \"passkey-upsell.description.line2\": \"Accedi con Face ID, Touch ID o PIN.\", \"passkey-upsell.action.passkey_register\": \"Configura passkey\", \"passkey-upsell.action.skip\": \"Salta per ora\", \"passkey-upsell.action.setup\": \"Configura passkey\", // ═══════════════════════════════════════════════════════════════════════════ // Step: collect-passkey-email (solo e-mail — registrazione solo passkey) // ═══════════════════════════════════════════════════════════════════════════ \"collect-passkey-email.title\": \"Crea il tuo account\", \"collect-passkey-email.description\": \"Inserisci la tua e-mail per configurare una passkey\", \"collect-passkey-email.field.email\": \"E-mail\", \"collect-passkey-email.field.email.placeholder\": \"tu@esempio.com\", \"collect-passkey-email.action.submit\": \"Continua\", // ═══════════════════════════════════════════════════════════════════════════ // Step: passkey-enroll (cerimonia passkey — percorso solo passkey) // ═══════════════════════════════════════════════════════════════════════════ \"passkey-enroll.title\": \"Configura la tua passkey\", \"passkey-enroll.description\": \"Usa Face ID, Touch ID o il PIN del dispositivo per creare una passkey.\", \"passkey-enroll.action.passkey_register\": \"Configura passkey\", // ═══════════════════════════════════════════════════════════════════════════ // Step: done (terminale — conferma accesso) // ═══════════════════════════════════════════════════════════════════════════ \"done.title\": \"Sei connesso\", \"done.description\": \"\", // --- Alias dei nomi step per il flusso login predefinito --- \"password.title\": \"Accedi\", \"password.description\": \"Inserisci la tua password\", \"password.description.sso\": \"Inserisci la tua password o continua con il tuo provider di accesso\", \"password.field.password\": \"Password\", \"password.action.signin\": \"Accedi\", \"password.action.passkey\": \"Accedi con passkey\", \"password.action.back\": \"Indietro\", \"password.action.register.lead\": \"Non hai un account? \", \"password.action.register.link\": \"Registrati\", \"register.title\": \"Crea il tuo account\", // Vuoto per design — la scheda di registrazione non ha sottotitolo. \"register.description\": \"Inserisci i tuoi dati per iniziare\", \"register.field.email\": \"E-mail\", \"register.field.email.placeholder\": \"tu@esempio.com\", \"register.field.password\": \"Password\", \"register.field.givenName\": \"Nome\", \"register.field.familyName\": \"Cognome\", \"register.field.companyName\": \"Nome azienda\", // L'<input type=\"date\"> nativo localizza il proprio formato di visualizzazione in base // alla lingua dell'utente e invia ISO YYYY-MM-DD — nessun segnaposto/suggerimento di formato necessario. \"register.field.dateOfBirth\": \"Data di nascita\", \"register.field.country\": \"Paese\", \"register.field.country.placeholder\": \"Seleziona il tuo paese\", \"register.field.terms\": \"Accetto i termini di servizio\", \"register.action.password\": \"Continua con password\", \"register.action.passkey\": \"Continua con passkey\", \"register.action.submit\": \"Registrati\", \"register.action.back\": \"Indietro\", \"register.action.sign_in.lead\": \"Hai già un account? \", \"register.action.sign_in.link\": \"Accedi\", \"complete.title\": \"Sei connesso\", \"signed-in.continue\": \"Continua\", \"signed-in.logout\": \"Esci\", // --- Accesso con passkey --- \"passkey-login.title\": \"Accedi con la tua passkey\", // --- Step: passkey-first (passo iniziale del preset passkey-first) --- \"passkey-first.title\": \"Accedi\", \"passkey-first.description\": \"Usa la tua passkey per continuare\", \"passkey-first.action.passkey\": \"Continua con passkey\", \"passkey-first.action.email_fallback\": \"Accedi in un altro modo\", // --- Recupero password --- \"recover.title\": \"Controlla la tua e-mail\", \"recover.description\": \"Abbiamo inviato un link per reimpostare la password al tuo indirizzo e-mail.\", \"recover.action.back\": \"Torna all'accesso\", // --- Azioni condivise --- \"submit.continue\": \"Continua\", \"submit.signin\": \"Accedi\", \"action.forgot_password\": \"Password dimenticata?\", \"action.show_password\": \"Mostra password\", \"action.cancel\": \"Annulla\", // Fallback generico per la chiave `<step>.action.back` iniettata dal motore // (vedi INJECTED_KEY_FALLBACKS in liquid.ts). \"action.back\": \"Indietro\", \"action.use_another_account\": \"Usa un altro account\", // --- SSO --- \"sso.continue_with\": \"Continua con {name}\", \"sso.divider\": \"oppure\", \"register-sso.title\": \"Completa la creazione del tuo account\", \"register-sso.description\": \"Ci servono ancora pochi dati\", \"register-sso.field.email\": \"Email\", \"register-sso.action.submit\": \"Crea account\", \"sso-conflict.title\": \"Hai già un account\", \"sso-conflict.description\": \"Accedi come fai di solito per continuare\", \"sso-conflict.field.password\": \"Password\", \"sso-conflict.action.submit\": \"Accedi\", \"sso-conflict.action.passkey\": \"Usa una passkey\", \"sso-conflict.action.sign_in\": \"Torna all'accesso\", \"sso.redirect.title\": \"Reindirizzamento al provider…\", // --- Cerimonia passkey --- \"passkey.pending.status\": \"In attesa della tua passkey…\", // --- Errori passkey --- \"error.passkey_cancelled\": \"La richiesta della passkey è stata chiusa prima del completamento.\", \"error.passkey_timeout\": \"La richiesta della passkey è scaduta. Riprova.\", \"error.passkey_not_registered\": \"Questa passkey non è registrata. Accedi in un altro modo.\", \"error.passkey_setup_failed\": \"La registrazione della passkey non è stata completata. Riprova.\", \"error.passkey_unsupported\": \"Questo dispositivo non supporta le passkey\", \"error.passkey_failed\": \"Qualcosa è andato storto. Riprova.\", \"error.passkey_invalid\": \"Non è stato possibile verificare questa passkey. Riprova.\", \"error.sso_creation_disabled\": \"Non esiste un account per questo accesso e con questo provider non è possibile creare nuovi account.\", \"error.flow_restart_required\": \"Non è stato possibile proseguire l'accesso. Ricomincia da capo.\", \"error.passkey_registration_invalid\": \"Non è stato possibile verificare la nuova passkey. Riprova a registrarla.\", \"error.sso_user_schema_mismatch\": \"Questo account non può accedere con questo provider. Prova un altro metodo di accesso o contatta l'amministratore.\", \"error.sso_unavailable\": \"Questo provider di accesso non è disponibile al momento. Prova un altro metodo di accesso.\", \"error.sso_verified_unique_value_changed\": \"Il tuo provider di accesso ha confermato questo valore, quindi non può essere modificato qui.\", \"error.sso_user_invalid\": \"Alcuni dati non sono coerenti tra loro. Controllali e riprova.\", \"error.sso_user_cannot_be_created\": \"Non possiamo creare il tuo account con questo metodo di accesso. Contatta l'assistenza.\", \"error.user_already_exists\": \"Esiste già un account con questi dati.\", \"error.user_not_found\": \"Non abbiamo trovato un account con questi dati.\", \"error.sso_user_not_found\": \"Non esiste ancora un account per questo accesso.\", \"error.outcome_unhandled\": \"Non è stato possibile proseguire questo passaggio. Riprova.\", \"error.sign_in_first\": \"Accedi prima al tuo account.\", \"error.signup_check_failed\": \"Non è stato possibile creare il tuo account. Riprova.\", \"error.signup_rate_limited\": \"Troppi tentativi. Attendi un minuto e riprova.\", \"error.signup_secure_connection\": \"Per creare un account serve una connessione sicura. Apri questa pagina con https://.\", // --- Avvisi: perché il flusso passa da solo tra accesso e registrazione --- \"notice.user_not_found\": \"Non abbiamo trovato un account per questo indirizzo e-mail: puoi crearne uno ora. Hai sbagliato a scriverlo? Correggilo nel campo E-mail qui sotto.\", \"notice.user_not_found.custom_identifier\": \"Non abbiamo trovato un account con questi dati: puoi crearne uno ora. Hai sbagliato a scriverli? Correggili qui sotto.\", \"notice.user_already_exists\": \"Esiste già un account con questi dati. Accedi per continuare.\", \"notice.sso_user_not_found\": \"Non esiste ancora un account per questo accesso: puoi crearne uno ora.\", // --- Errori campo / modulo --- \"error.email_required\": \"Inserisci un indirizzo e-mail\", \"error.email_invalid\": \"Inserisci un indirizzo e-mail valido\", \"error.password_required\": \"Inserisci una password\", \"error.password_incorrect\": \"Password errata.\", \"error.email_exists\": \"Esiste già un account con questo indirizzo e-mail.\", \"error.invalid_credentials\": \"Password errata.\", \"error.required\": \"Questo campo è obbligatorio.\", // --- Fallback generici per regole di campo ({0} = etichetta del campo) --- \"error.field_required\": \"{0} è obbligatorio.\", \"error.field_format\": \"Inserisci un valore valido per {0}.\", \"error.field_min_length\": \"{0} è troppo corto.\", \"error.field_max_length\": \"{0} è troppo lungo.\", \"error.field_min_length_value\": \"{0} deve contenere almeno {1} caratteri.\", \"error.field_max_length_value\": \"{0} può contenere al massimo {1} caratteri.\", \"error.field_invalid\": \"Controlla {0}.\", // --- Suggerimenti dalle regole di validazione ({0} = limite della regola) --- \"hint.field_min_length\": \"Almeno {0} caratteri.\", // --- Alert a livello di modulo --- \"error.sign_in_server.title\": \"Non è stato possibile completare l'accesso.\", \"error.sign_in_server.body\": \"Riprova tra qualche minuto\", \"error.sso_cancelled.title\": \"Accesso annullato\", \"error.sso_cancelled.body\": \"Hai annullato l'accesso con il provider, oppure la richiesta è stata rifiutata. Riprova o usa un altro metodo.\", \"error.sso_failed.title\": \"Accesso non riuscito\", \"error.sso_failed.body\": \"Non è stato possibile completare l'accesso. Riprova.\", \"error.more_info\": \"Maggiori informazioni\", }"
         }
       ],
       "exports": [
@@ -7225,6 +7258,243 @@
           "declaration": {
             "name": "it",
             "module": "src/orchestrator/locales/it.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/orchestrator/locales/translations.ts",
+      "declarations": [
+        {
+          "kind": "variable",
+          "name": "CUSTOM_IDENTIFIER_SUFFIX",
+          "type": {
+            "text": "string"
+          },
+          "default": "\".custom_identifier\"",
+          "description": "The variant of a step's description or notice that the step asks for when\nthe identifier it collects is not an email address, such as a schema whose\n`x-identifier` is `employee_number`: the plain sentence may name the email."
+        },
+        {
+          "kind": "function",
+          "name": "mergeLocale",
+          "return": {
+            "type": {
+              "text": ""
+            }
+          },
+          "parameters": [
+            {
+              "name": "builtin",
+              "type": {
+                "text": "Locale"
+              },
+              "description": "The built-in dictionary."
+            },
+            {
+              "name": "custom",
+              "type": {
+                "text": "Partial<Locale>"
+              },
+              "description": "The integrator's entries for the same language."
+            }
+          ],
+          "description": "A built-in dictionary with an integrator's `locales` entries on top.\n\nEntries are partial: they merge key by key, and an explicit `undefined` is\nskipped rather than shadowing the built-in copy.\n\nA step can ask for a variant of a key (a step that offers sign-in providers\nasks for `<step>.description.sso`), and falls back to the plain key only\nwhen the variant is missing. So when the integrator wrote their own text\nfor a key but not a variant of their own (absent, or the built-in one copied\nin by spreading a built-in dictionary), the built-in variant is dropped:\ntheirs is what shows, rather than built-in copy, possibly in another\nlanguage, that they never saw."
+        },
+        {
+          "kind": "class",
+          "description": "The texts for one language tag. Their layers, strongest first: the app's\n`locales` entries for the tag's primary subtag, the built-in translation\nfor it, the app's `en` entries, and the built-in English.\n\nThe app's English is thus the fallback for every language: a key a language\nhas no text for, such as one for a step the app added, shows the app's\nEnglish rather than the raw key, while a built-in translation still beats it.",
+          "name": "Translations",
+          "members": [
+            {
+              "kind": "field",
+              "name": "texts",
+              "type": {
+                "text": "Locale"
+              },
+              "readonly": true,
+              "description": "The merged texts, by key."
+            },
+            {
+              "kind": "field",
+              "name": "language",
+              "type": {
+                "text": "string"
+              },
+              "privacy": "private",
+              "readonly": true,
+              "description": "The primary language subtag the texts are for.",
+              "default": "language"
+            },
+            {
+              "kind": "field",
+              "name": "locales",
+              "type": {
+                "text": "AppLocales | undefined"
+              },
+              "privacy": "private",
+              "readonly": true,
+              "description": "The app's dictionaries, read again by isHidden.",
+              "default": "locales"
+            },
+            {
+              "kind": "method",
+              "name": "load",
+              "static": true,
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "parameters": [
+                {
+                  "name": "tag",
+                  "type": {
+                    "text": "string"
+                  },
+                  "description": "The BCP 47 language tag."
+                },
+                {
+                  "name": "locales",
+                  "optional": true,
+                  "type": {
+                    "text": "AppLocales"
+                  },
+                  "description": "The app's dictionaries."
+                }
+              ],
+              "description": "Loads the texts for a BCP 47 language tag, with its built-in translation."
+            },
+            {
+              "kind": "method",
+              "name": "english",
+              "static": true,
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "parameters": [
+                {
+                  "name": "tag",
+                  "type": {
+                    "text": "string"
+                  },
+                  "description": "The BCP 47 language tag."
+                },
+                {
+                  "name": "locales",
+                  "optional": true,
+                  "type": {
+                    "text": "AppLocales"
+                  },
+                  "description": "The app's dictionaries."
+                }
+              ],
+              "description": "The texts for a BCP 47 language tag from the bundled English only, for\nuse before load has finished."
+            },
+            {
+              "kind": "method",
+              "name": "isHidden",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "parameters": [
+                {
+                  "name": "key",
+                  "type": {
+                    "text": "string"
+                  },
+                  "description": "The text key."
+                }
+              ],
+              "description": "Whether the app hid a key's text by setting it to `\"\"`: for this\nlanguage or, when it wrote no text of its own for it there, in `en`. A\nbuilt-in translation does not override an English `\"\"`, so one entry\nhides the text in every language."
+            },
+            {
+              "kind": "method",
+              "name": "merge",
+              "privacy": "private",
+              "static": true,
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "parameters": [
+                {
+                  "name": "language",
+                  "type": {
+                    "text": "string"
+                  },
+                  "description": "The primary language subtag."
+                },
+                {
+                  "name": "locales",
+                  "type": {
+                    "text": "AppLocales | undefined"
+                  },
+                  "description": "The app's dictionaries."
+                },
+                {
+                  "name": "builtin",
+                  "optional": true,
+                  "type": {
+                    "text": "Locale"
+                  },
+                  "description": "The built-in translation, if any."
+                }
+              ],
+              "description": "Merges the layers for a language."
+            },
+            {
+              "kind": "method",
+              "name": "languageOf",
+              "privacy": "private",
+              "static": true,
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "parameters": [
+                {
+                  "name": "tag",
+                  "type": {
+                    "text": "string"
+                  },
+                  "description": "The BCP 47 language tag."
+                }
+              ],
+              "description": "The primary subtag of a language tag, lowercased."
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "CUSTOM_IDENTIFIER_SUFFIX",
+          "declaration": {
+            "name": "CUSTOM_IDENTIFIER_SUFFIX",
+            "module": "src/orchestrator/locales/translations.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "mergeLocale",
+          "declaration": {
+            "name": "mergeLocale",
+            "module": "src/orchestrator/locales/translations.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "Translations",
+          "declaration": {
+            "name": "Translations",
+            "module": "src/orchestrator/locales/translations.ts"
           }
         }
       ]
@@ -7312,7 +7582,7 @@
           "name": "resolveApi",
           "return": {
             "type": {
-              "text": "{ project: ZitadelProject; api: ZitadelApi }"
+              "text": "{ project: ZitadelProject; client: ZitadelClient }"
             }
           },
           "parameters": [
@@ -7338,7 +7608,7 @@
               "description": "Tag name used in the thrown error (e.g. `<zitadel-login>`)."
             }
           ],
-          "description": "Resolves the effective SDK project handle and its typed API client for an\norchestrator element. Precedence, highest first:\n\n1. the element's `project` property (an SDK handle set from JS / a framework),\n2. the global handle from `configureZitadel()`,\n3. the `project-id` / `proxy-path` / `url` / `publishable-key` attributes set declaratively in HTML.\n\nBoth JS paths (property and global) win over the declarative attributes, so a\ndeliberate `configureZitadel()` is never silently overridden by fallback or\nstale HTML attributes; the attributes are the no-JS fallback.\n\nBoth `<zitadel-login>` and `<zitadel-logout>` need the same resolution and\nthe same \"no config\" failure, so it lives here rather than being copied\ninto each element. Callers run this inside their try/catch so a missing\nconfiguration surfaces through the element's normal error path rather than\nas an unhandled rejection."
+          "description": "Resolves the effective SDK project handle and its client for an\norchestrator element. Precedence, highest first:\n\n1. the element's `project` property (an SDK handle set from JS / a framework),\n2. the global handle from `configureZitadel()`,\n3. the `project-id` / `proxy-path` / `url` / `publishable-key` attributes set declaratively in HTML.\n\nBoth JS paths (property and global) win over the declarative attributes, so a\ndeliberate `configureZitadel()` is never silently overridden by fallback or\nstale HTML attributes; the attributes are the no-JS fallback.\n\nBoth `<zitadel-login>` and `<zitadel-logout>` need the same resolution and\nthe same \"no config\" failure, so it lives here rather than being copied\ninto each element. Callers run this inside their try/catch so a missing\nconfiguration surfaces through the element's normal error path rather than\nas an unhandled rejection."
         }
       ],
       "exports": [
@@ -7412,7 +7682,481 @@
     },
     {
       "kind": "javascript-module",
-      "path": "src/orchestrator/sanitiser.ts",
+      "path": "src/orchestrator/sanitiser/allowlist.ts",
+      "declarations": [
+        {
+          "kind": "variable",
+          "name": "ELEMENTS",
+          "type": {
+            "text": "readonly string[]"
+          },
+          "default": "[ ...new Set([...STRUCTURAL_TAGS, ...manifestRegistry.map((manifest) => manifest.tag)]), ]",
+          "description": "The elements a template may use: the structural tags and every atom."
+        },
+        {
+          "kind": "variable",
+          "name": "ATTRIBUTES",
+          "type": {
+            "text": "readonly string[]"
+          },
+          "description": "The attributes a template may use, each once: the common ones, every atom's,\nand the ARIA ones. `data-*` is allowed as a whole, so none is listed: the\nSanitizer API rejects a configuration that lists one, or any attribute twice."
+        },
+        {
+          "kind": "variable",
+          "name": "HTML_NAMESPACE",
+          "type": {
+            "text": "string"
+          },
+          "default": "\"http://www.w3.org/1999/xhtml\"",
+          "description": "The HTML namespace, which every allowlisted tag is in."
+        },
+        {
+          "kind": "variable",
+          "name": "FOREIGN_NAMESPACES",
+          "type": {
+            "text": "Readonly<Record<string, string>>"
+          },
+          "default": "{ svg: \"http://www.w3.org/2000/svg\", math: \"http://www.w3.org/1998/Math/MathML\", }",
+          "description": "The namespaces of the removed tags that are not HTML: the Sanitizer API\nmatches a tag by name and namespace."
+        },
+        {
+          "kind": "variable",
+          "name": "REMOVED_TAGS",
+          "type": {
+            "text": "readonly string[]"
+          },
+          "default": "[\"svg\", \"math\"]",
+          "description": "Tags the browser's safe configuration allows that templates may not use,\ndropped with their content: inline SVG and MathML (atoms such as\n`<zl-icon>` draw the icons). Everything else the configuration leaves out,\nsuch as `<script>`, `<iframe>` or `<video>`, is dropped already."
+        },
+        {
+          "kind": "variable",
+          "name": "UNWRAPPED_TAGS",
+          "type": {
+            "text": "readonly string[]"
+          },
+          "default": "[\"form\", \"input\", \"button\"]",
+          "description": "Tags dropped while their content stays: templates use `<zl-*>` atoms for\ncontrols, and a stray `<button>Go</button>` keeps its text."
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "ELEMENTS",
+          "declaration": {
+            "name": "ELEMENTS",
+            "module": "src/orchestrator/sanitiser/allowlist.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "ATTRIBUTES",
+          "declaration": {
+            "name": "ATTRIBUTES",
+            "module": "src/orchestrator/sanitiser/allowlist.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "HTML_NAMESPACE",
+          "declaration": {
+            "name": "HTML_NAMESPACE",
+            "module": "src/orchestrator/sanitiser/allowlist.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "FOREIGN_NAMESPACES",
+          "declaration": {
+            "name": "FOREIGN_NAMESPACES",
+            "module": "src/orchestrator/sanitiser/allowlist.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "REMOVED_TAGS",
+          "declaration": {
+            "name": "REMOVED_TAGS",
+            "module": "src/orchestrator/sanitiser/allowlist.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "UNWRAPPED_TAGS",
+          "declaration": {
+            "name": "UNWRAPPED_TAGS",
+            "module": "src/orchestrator/sanitiser/allowlist.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/orchestrator/sanitiser/config.ts",
+      "declarations": [
+        {
+          "kind": "function",
+          "name": "keyOf",
+          "return": {
+            "type": {
+              "text": ""
+            }
+          },
+          "parameters": [
+            {
+              "name": "name",
+              "type": {
+                "text": "QualifiedName"
+              },
+              "description": "The qualified name."
+            }
+          ],
+          "description": "The key a qualified name is compared by."
+        },
+        {
+          "kind": "function",
+          "name": "templateConfig",
+          "return": {
+            "type": {
+              "text": ""
+            }
+          },
+          "description": "The template configuration: the browser's built-in safe configuration\n(`browser-defaults.json`, what `new Sanitizer().get()` returns) with the\nallowlist applied exactly as `NativeSanitiser` applies it through the\nSanitizer API, so `DomPurifySanitiser` enforces the same rules where the\nbrowser has no `setHTML()`:\n\n- an allowlisted tag the defaults lack is added with no attributes of its own;\n- an allowlisted attribute is allowed on every element, and so leaves the\n  per-element lists (the API keeps the two apart);\n- a removed or unwrapped tag leaves the element list, and an unwrapped one is\n  listed for unwrapping;\n- `data-*` attributes are kept and comments are not.\n\n`config.browser.spec.ts` checks it against the browser's own result."
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "keyOf",
+          "declaration": {
+            "name": "keyOf",
+            "module": "src/orchestrator/sanitiser/config.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "templateConfig",
+          "declaration": {
+            "name": "templateConfig",
+            "module": "src/orchestrator/sanitiser/config.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/orchestrator/sanitiser/dompurify.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "description": "Sanitises with DOMPurify, for browsers without the HTML Sanitizer API\n(Safari), enforcing the same configuration `NativeSanitiser` gives the\nbrowser: the browser's built-in safe configuration with the allowlist\napplied (`config.ts`).\n\nDOMPurify walks the tree; the configuration decides what stays:\n\n- an element stays when the configuration lists it (by HTML name: the\n  SVG and MathML roots are removed, so nothing else is reachable), and a\n  listed unwrapped element is replaced by its children; any other element is\n  dropped with its content, as `setHTML()` drops it;\n- an attribute stays by the Sanitizer API's own precedence (Chromium's\n  `Sanitizer::KeepAttribute`): the element's removed attributes, then the\n  global ones, then the element's own, then `data-*`;\n- markup is parsed as `setHTML()` parses it (parse);\n- comments go, and an attribute keeps its value exactly as written\n  (`setHTML()` neither trims a value nor drops one that reads like markup,\n  which DOMPurify does by default, through `SAFE_FOR_XML`);\n- links are not judged by DOMPurify's scheme list but by `dropUnsafeLinks`\n  (`links.ts`), which `NativeSanitiser` runs too.\n\nChromium's own sanitizer tests are intentionally not ported. Parity is\nchecked against the browser itself instead: `config.browser.spec.ts` pins\nthe configuration to what the browser holds, and `dompurify.browser.spec.ts`\ncompares this sanitiser's output with `setHTML()` over the shared cases and\na generated set of templates.\n\nDOM clobbering protection is off because the output renders inside the\n`<zitadel-login>` shadow root, which named access on `document` and\n`window` cannot reach, and the guard would drop field names such as `name`\n(#2532).\n\nDOMPurify keeps the DOM classes it finds when an instance is made, and a\nserver render (such as Angular's) swaps those globals while it runs, so the\ninstance is rebuilt whenever `window.Node` is no longer the one it was made\nwith.",
+          "name": "DomPurifySanitiser",
+          "members": [
+            {
+              "kind": "field",
+              "name": "purify",
+              "type": {
+                "text": "DOMPurify"
+              },
+              "privacy": "private",
+              "readonly": true,
+              "description": "DOMPurify's factory, which binds an instance to a window.",
+              "default": "purify"
+            },
+            {
+              "kind": "field",
+              "name": "template",
+              "type": {
+                "text": "TemplateConfig"
+              },
+              "privacy": "private",
+              "readonly": true,
+              "description": "The configuration both sanitisers enforce.",
+              "default": "template"
+            },
+            {
+              "kind": "field",
+              "name": "rules",
+              "type": {
+                "text": "ReadonlyMap<string, ElementRule>"
+              },
+              "privacy": "private",
+              "readonly": true,
+              "description": "The template configuration's elements, by HTML name.",
+              "default": "new Map( template.elements .filter((element) => element.namespace === HTML_NAMESPACE) .map((element) => [element.name, element]), )"
+            },
+            {
+              "kind": "field",
+              "name": "global",
+              "type": {
+                "text": "ReadonlySet<string>"
+              },
+              "privacy": "private",
+              "readonly": true,
+              "description": "The attributes kept on every element.",
+              "default": "new Set(template.attributes.map((attribute) => attribute.name))"
+            },
+            {
+              "kind": "field",
+              "name": "unwrapped",
+              "type": {
+                "text": "ReadonlySet<string>"
+              },
+              "privacy": "private",
+              "readonly": true,
+              "description": "The elements replaced by their children.",
+              "default": "new Set(template.replaceWithChildrenElements.map((element) => element.name))"
+            },
+            {
+              "kind": "field",
+              "name": "config",
+              "type": {
+                "text": "Config"
+              },
+              "privacy": "private",
+              "readonly": true,
+              "description": "DOMPurify's configuration for the template configuration.",
+              "default": "{ ALLOWED_TAGS: [\"#text\", ...this.rules.keys(), ...this.unwrapped], ALLOWED_ATTR: [ ...this.global, ...[...this.rules.values()].flatMap((rule) => (rule.attributes ?? []).map((attribute) => attribute.name), ), ], ALLOW_DATA_ATTR: template.dataAttributes, ALLOW_ARIA_ATTR: false, ALLOWED_URI_REGEXP: /^/, KEEP_CONTENT: false, RETURN_DOM_FRAGMENT: true, SAFE_FOR_XML: false, SANITIZE_DOM: false, }"
+            },
+            {
+              "kind": "field",
+              "name": "instance",
+              "type": {
+                "text": "{ node: typeof Node; purify: DOMPurify } | null"
+              },
+              "privacy": "private",
+              "default": "null",
+              "description": "The instance for the current window's DOM classes, rebuilt when they change."
+            },
+            {
+              "kind": "method",
+              "name": "load",
+              "static": true,
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "description": "Loads DOMPurify and the template configuration, in their own chunks, and\ncreates the sanitiser."
+            },
+            {
+              "kind": "method",
+              "name": "keeps",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "parameters": [
+                {
+                  "name": "element",
+                  "type": {
+                    "text": "string"
+                  },
+                  "description": "The element's HTML name."
+                },
+                {
+                  "name": "attribute",
+                  "type": {
+                    "text": "string"
+                  },
+                  "description": "The attribute's name."
+                }
+              ],
+              "description": "Whether an attribute stays on an element, by the Sanitizer API's\nprecedence."
+            },
+            {
+              "kind": "method",
+              "name": "instanceForWindow",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "description": "A DOMPurify instance for the current window, with the hooks that apply\nthe template configuration."
+            },
+            {
+              "kind": "method",
+              "name": "sanitise",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "parameters": [
+                {
+                  "name": "html",
+                  "type": {
+                    "text": "string"
+                  },
+                  "description": "The untrusted markup."
+                }
+              ],
+              "description": "Sanitises markup with DOMPurify and the template configuration, then drops\nunsafe links."
+            },
+            {
+              "kind": "method",
+              "name": "parse",
+              "privacy": "private",
+              "static": true,
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "parameters": [
+                {
+                  "name": "html",
+                  "type": {
+                    "text": "string"
+                  },
+                  "description": "The untrusted markup."
+                }
+              ],
+              "description": "Parses markup the way `setHTML()` does: as a fragment in a body context,\nin an inert document, so nothing in it loads or runs. An element written\nwith an `is` attribute is rebuilt without it: the Sanitizer API drops the\nattribute and keeps the element, while a parser that knows customized\nbuilt-ins (Chromium) would otherwise write the value back on\nserialisation, and DOMPurify drops such an element whole."
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "DomPurifySanitiser",
+          "declaration": {
+            "name": "DomPurifySanitiser",
+            "module": "src/orchestrator/sanitiser/dompurify.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/orchestrator/sanitiser/index.ts",
+      "declarations": [],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "Sanitiser",
+          "declaration": {
+            "name": "Sanitiser",
+            "module": "src/orchestrator/sanitiser/index.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/orchestrator/sanitiser/links.ts",
+      "declarations": [
+        {
+          "kind": "function",
+          "name": "dropUnsafeLinks",
+          "return": {
+            "type": {
+              "text": ""
+            }
+          },
+          "parameters": [
+            {
+              "name": "root",
+              "type": {
+                "text": "ParentNode"
+              },
+              "description": "The sanitised markup's container."
+            }
+          ],
+          "description": "Removes every link a template may not carry from sanitised markup.\n\nThe HTML Sanitizer API strips `javascript:` only from the browser's own\nnavigating attributes, such as `href` on `<a>`. An atom that renders a link\nfrom its own attribute (`<zl-pill href>`, `<zl-field forgot-password-href>`)\nwould still follow it, so both sanitisers run this over their output."
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "dropUnsafeLinks",
+          "declaration": {
+            "name": "dropUnsafeLinks",
+            "module": "src/orchestrator/sanitiser/links.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/orchestrator/sanitiser/native.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "description": "Sanitises with the browser's own HTML Sanitizer API, `Element.setHTML()`.\n\nIt starts from the browser's default configuration, which already allows\nsafe HTML such as `<b>` and `<table>`, and adds the atoms and attributes in\n`allowlist.ts`. The markup is parsed into an inert document, so nothing in\nit loads or runs and no custom element upgrades while it is sanitised.\n\nUnsafe links are then dropped by `dropUnsafeLinks` (`links.ts`), which\n`DomPurifySanitiser` runs too.",
+          "name": "NativeSanitiser",
+          "members": [
+            {
+              "kind": "field",
+              "name": "sanitizer",
+              "type": {
+                "text": "Sanitizer"
+              },
+              "privacy": "private",
+              "readonly": true,
+              "description": "The browser's sanitizer, configured once with the allowlist."
+            },
+            {
+              "kind": "method",
+              "name": "isSupported",
+              "static": true,
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "description": "Whether this browser has the HTML Sanitizer API.\n\nChrome 105 to 118 shipped an earlier draft of the API: `setHTML()` exists\nthere, but `Sanitizer` lacks the methods configure calls, so the\nwidget fails to start on those versions. They are intentionally not\nhandled: they are out of support and no longer receive updates."
+            },
+            {
+              "kind": "method",
+              "name": "configure",
+              "static": true,
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "description": "The browser's default configuration with the allowlist applied. A tag the\ndefault already allows is left as it is: allowing it again would replace\nits own attributes, such as `start` on `<ol>`."
+            },
+            {
+              "kind": "method",
+              "name": "sanitise",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "parameters": [
+                {
+                  "name": "html",
+                  "type": {
+                    "text": "string"
+                  },
+                  "description": "The untrusted markup."
+                }
+              ],
+              "description": "Sanitises markup with `setHTML()` and drops unsafe link URLs."
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "NativeSanitiser",
+          "declaration": {
+            "name": "NativeSanitiser",
+            "module": "src/orchestrator/sanitiser/native.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/orchestrator/sanitiser/sanitiser.ts",
       "declarations": [],
       "exports": []
     },
@@ -7484,15 +8228,6 @@
             },
             {
               "kind": "field",
-              "name": "missedSessionMissing",
-              "type": {
-                "text": "boolean"
-              },
-              "privacy": "private",
-              "default": "false"
-            },
-            {
-              "kind": "field",
               "name": "host",
               "type": {
                 "text": "ReactiveControllerHost & HTMLElement"
@@ -7513,13 +8248,13 @@
             },
             {
               "kind": "field",
-              "name": "options",
+              "name": "onIdentitySettled",
               "type": {
-                "text": "SessionControllerOptions"
+                "text": "() => void | undefined"
               },
               "privacy": "private",
               "readonly": true,
-              "default": "options"
+              "default": "onIdentitySettled"
             },
             {
               "kind": "method",
@@ -7597,22 +8332,12 @@
               },
               "parameters": [
                 {
-                  "name": "{ api, project }",
+                  "name": "{ client, project }",
                   "type": {
                     "text": "Resolved"
                   }
                 }
               ]
-            },
-            {
-              "kind": "method",
-              "name": "notifyMissing",
-              "privacy": "private",
-              "return": {
-                "type": {
-                  "text": "void"
-                }
-              }
             }
           ],
           "events": [
@@ -8378,7 +9103,7 @@
               "type": {
                 "text": "string"
               },
-              "description": "Existing flow handle to resume rather than start a new flow. When set,\nthe orchestrator hits `GET /flow/{id}` instead of `POST /flow` on\nmount, so a page reload after a network blip can re-render the same\nstep without losing collected state. A handle that no longer resolves\nstarts a new flow instead, with a console warning.\n\nLeaving it empty falls back to the `flow` query parameter, which is how a\nprovider callback hands the flow back (see flowIdFromLocation), so\na host page needs no code of its own for external sign-in to finish.\nUnset, `null` or `\"\"` all mean \"no handle\".",
+              "description": "Existing flow handle to resume rather than start a new flow. When set,\nthe orchestrator hits `GET /flows/{flow_id}` instead of `POST /flows` on\nmount, so a page reload after a network blip can re-render the same\nstep without losing collected state. A handle that no longer resolves\nstarts a new flow instead, with a console warning.\n\nLeaving it empty falls back to the `flow` query parameter, which is how a\nprovider callback hands the flow back (see flowIdFromLocation), so\na host page needs no code of its own for external sign-in to finish.\nUnset, `null` or `\"\"` all mean \"no handle\".",
               "attribute": "resume-flow-id"
             },
             {
@@ -8446,7 +9171,7 @@
               "type": {
                 "text": "| Readonly<Record<string, Partial<Locale>>>\n    | undefined"
               },
-              "description": "Custom locale dictionaries keyed by language code. Entries may be\npartial — each is merged over the built-in dictionary for its language,\nso a preset like businessLocales (or a hand-written subset) is\ndirectly assignable. The `en` entries also fill whatever another language\nhas no text for (localeFor):\n\n```ts\nimport { businessLocales } from \"@zitadel/components\";\nloginElement.locales = businessLocales;\n// or override individual keys:\nloginElement.locales = { en: { \"identifier.title\": \"Welcome\" } };\n```"
+              "description": "Custom locale dictionaries keyed by language code. Entries may be\npartial — each is merged over the built-in dictionary for its language,\nso a preset like businessLocales (or a hand-written subset) is\ndirectly assignable. The `en` entries also fill whatever another language\nhas no text for (Translations):\n\n```ts\nimport { businessLocales } from \"@zitadel/components\";\nloginElement.locales = businessLocales;\n// or override individual keys:\nloginElement.locales = { en: { \"identifier.title\": \"Welcome\" } };\n```"
             },
             {
               "kind": "field",
@@ -8535,12 +9260,44 @@
             },
             {
               "kind": "field",
-              "name": "engine",
+              "name": "heldChanges",
+              "privacy": "private",
+              "readonly": true,
+              "default": "new Map<PropertyKey, unknown>()",
+              "description": "Old values of the properties that changed while detached, replayed on reattach."
+            },
+            {
+              "kind": "field",
+              "name": "skippedWhileDetached",
               "type": {
-                "text": "Liquid | null"
+                "text": "boolean"
               },
               "privacy": "private",
-              "default": "null"
+              "default": "false",
+              "description": "Whether an update was skipped while detached. A load that settles then\nasks for an update without naming a property, so heldChanges\nalone would not bring it back on reattach."
+            },
+            {
+              "kind": "field",
+              "name": "rendering",
+              "privacy": "private",
+              "readonly": true,
+              "default": "new Task(this, { args: () => [this.resolveLanguage(), this.locales] as const, task: async ([language, locales]) => { const translations = Translations.load(language, locales); const [loaded, sanitiser, engine] = await Promise.all([ translations, createSanitiser(), createLiquidEngine({ locale: translations.then(({ texts }) => texts) }), ]); return { translations: loaded, engine, sanitiser }; }, onError: (error) => this.reportError(error), })",
+              "description": "What a step renders with: the dictionary for the page's language, the\nLiquidJS engine and the sanitiser. Each loads on demand in its own chunk\n(the translation the page shows, the engine, and DOMPurify where the\nbrowser has no `setHTML()`), all three at once. The loader shows until they\nare there, a change of `lang` or `locales` loads them again, and a load that\nfails (a chunk gone after a deploy, say) shows its error until a later\nload succeeds (loadError)."
+            },
+            {
+              "kind": "field",
+              "name": "loadError",
+              "type": {
+                "text": "string | null"
+              },
+              "privacy": "private",
+              "description": "Why the last load of what the page renders with failed, while that is the\nlatest load: the task's own status, so switching back to a language that\nloads clears it without touching the flow's startupError.",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "readonly": true
             },
             {
               "kind": "field",
@@ -8554,19 +9311,13 @@
             },
             {
               "kind": "field",
-              "name": "sanitise",
-              "privacy": "private",
-              "readonly": true
-            },
-            {
-              "kind": "field",
               "name": "tenantTemplateCache",
               "type": {
-                "text": "{ source: string; template: Template[] } | null"
+                "text": "{ source: string; engine: Liquid; template: Template[] } | null"
               },
               "privacy": "private",
               "default": "null",
-              "description": "Cached compiled tenant template, keyed by source string. Re-rendering on\nevery `formValues` change otherwise re-parses the same template."
+              "description": "Cached compiled tenant template, keyed by source string and the engine that\nparsed it, whose filters hold its locale. Re-rendering on\nevery `formValues` change otherwise re-parses the same template."
             },
             {
               "kind": "field",
@@ -8597,14 +9348,25 @@
             },
             {
               "kind": "method",
+              "name": "resolveTranslations",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "description": "The texts for the resolved language, with the `locales` map merged over\nthe built-in copy; bundled English until rendering has loaded."
+            },
+            {
+              "kind": "method",
               "name": "resolveLocale",
               "privacy": "private",
               "return": {
                 "type": {
-                  "text": "Locale"
+                  "text": ""
                 }
               },
-              "description": "Resolves the effective locale dictionary for the resolved language, with\nthe `locales` map merged over the built-in copy (localeFor)."
+              "description": "The texts for the resolved language, by key."
             },
             {
               "kind": "method",
@@ -8616,6 +9378,17 @@
                 }
               },
               "description": "The language tag the widget renders in. Priority: explicit `lang` attr →\n`navigator.language` (user preference) → `document.documentElement.lang`\n(page default)."
+            },
+            {
+              "kind": "method",
+              "name": "getUpdateComplete",
+              "privacy": "protected",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "description": "Resolves once the element has rendered with what rendering loads,\nso `await el.updateComplete` sees the step rather than the loader. A\nfailed load resolves too: it renders as the startup error."
             },
             {
               "kind": "method",
@@ -8838,6 +9611,26 @@
             },
             {
               "kind": "method",
+              "name": "navigateTo",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "parameters": [
+                {
+                  "name": "target",
+                  "type": {
+                    "text": "string"
+                  },
+                  "description": "The server- or app-supplied URL to navigate to."
+                }
+              ],
+              "description": "Navigates the browser to `target` when it resolves to an `http:` or\n`https:` URL against the document base; any other scheme (`javascript:`,\n`data:`, …) is refused and reported through `zitadel-flow-error`."
+            },
+            {
+              "kind": "method",
               "name": "maybeCompleteFlow",
               "privacy": "private",
               "return": {
@@ -8886,6 +9679,12 @@
                   "name": "engine",
                   "type": {
                     "text": "Liquid"
+                  }
+                },
+                {
+                  "name": "sanitiser",
+                  "type": {
+                    "text": "Sanitiser"
                   }
                 }
               ]
@@ -9313,6 +10112,26 @@
               ]
             },
             {
+              "kind": "method",
+              "name": "reportError",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "parameters": [
+                {
+                  "name": "error",
+                  "type": {
+                    "text": "unknown"
+                  },
+                  "description": "What was thrown."
+                }
+              ],
+              "description": "Logs an error and announces it with `zitadel-flow-error`."
+            },
+            {
               "kind": "field",
               "name": "variant",
               "type": {
@@ -9551,7 +10370,7 @@
               "type": {
                 "text": "string"
               },
-              "description": "Existing flow handle to resume rather than start a new flow. When set,\nthe orchestrator hits `GET /flow/{id}` instead of `POST /flow` on\nmount, so a page reload after a network blip can re-render the same\nstep without losing collected state. A handle that no longer resolves\nstarts a new flow instead, with a console warning.\n\nLeaving it empty falls back to the `flow` query parameter, which is how a\nprovider callback hands the flow back (see flowIdFromLocation), so\na host page needs no code of its own for external sign-in to finish.\nUnset, `null` or `\"\"` all mean \"no handle\".",
+              "description": "Existing flow handle to resume rather than start a new flow. When set,\nthe orchestrator hits `GET /flows/{flow_id}` instead of `POST /flows` on\nmount, so a page reload after a network blip can re-render the same\nstep without losing collected state. A handle that no longer resolves\nstarts a new flow instead, with a console warning.\n\nLeaving it empty falls back to the `flow` query parameter, which is how a\nprovider callback hands the flow back (see flowIdFromLocation), so\na host page needs no code of its own for external sign-in to finish.\nUnset, `null` or `\"\"` all mean \"no handle\".",
               "fieldName": "resumeFlowId"
             },
             {
@@ -9758,7 +10577,7 @@
       "declarations": [
         {
           "kind": "class",
-          "description": "`<zitadel-logout>` — orchestrator-tier element that lets the signed-in user\nsign out without touching the flow API.\n\nReads the user's identity from the typed `getMySession` operation\n(`GET /sessions/me`, credentialed) — the same source as `<zitadel-session>`,\nso both signed-in surfaces stay consistent and work against the real backend.\nThe avatar/preview show `name`, then `email`, then the always-present\n`user_id`. NOTE: the current server response includes only the `user_id`, so\nthe avatar falls back to the id until the backend returns a human-readable\n`name`/`email`.\n\nIt renders an avatar trigger with a dropdown that exposes a \"Sign out\"\naction, and calls the typed `revokeMySession` operation in `@zitadel/api`\n(`DELETE /sessions/me`). The server clears the session cookie via\n`Set-Cookie: Max-Age=0`; on success (the backend's no-session answer counts,\nthe session is already gone) the element fires `zitadel-signout` and\noptionally navigates to `post-sign-out-url`.\n\nWhen `GET /sessions/me` gets the backend's no-session answer (`401\nauth.unauthorized` or `404 sess.not_found`) the visitor has no session: the\nelement renders nothing (no avatar, no projected template) and does not\nnavigate, since the menu sits in an app's own chrome, often on public pages.\nA network error, a 5xx or a gateway's 401 or 404 keeps the control and shows\nthe error.\n\n## Template-slot mode\n\nWhen the consumer projects a `<template>` child the element renders the\ntemplate's clone into its light DOM with `{{display}}`, `{{identifier}}`,\nand `{{initial}}` substituted (`{{name}}` and `{{email}}` fill as legacy\naliases of the first two). Any element with `data-action=\"logout\"` inside\nthe cloned template triggers the sign-out flow. This mirrors the\nplaceholder `<nextgen-logout>`'s contract so existing markup keeps working.\n\nDefault styles consume the `--zl-*` design tokens so tenant branding\napplies automatically.",
+          "description": "`<zitadel-logout>` — orchestrator-tier element that lets the signed-in user\nsign out without touching the flow API.\n\nReads the user's identity from the typed `getMySession` operation\n(`GET /sessions/me`, credentialed) — the same source as `<zitadel-session>`,\nso both signed-in surfaces stay consistent and work against the real backend.\nThe avatar/preview show `name`, then `email`, then the always-present\n`user_id`. NOTE: the current server response includes only the `user_id`, so\nthe avatar falls back to the id until the backend returns a human-readable\n`name`/`email`.\n\nIt renders an avatar trigger with a dropdown that exposes a \"Sign out\"\naction, and calls the typed `revokeMySession` operation in `@zitadel/api`\n(`DELETE /sessions/me`). The server clears the session cookie via\n`Set-Cookie: Max-Age=0`; on success (the backend's no-session answer counts,\nthe session is already gone) the element fires `zitadel-signout` and\noptionally navigates to `post-sign-out-url`.\n\nThe element renders only for a signed-in visitor. While `GET /sessions/me`\nis in flight, and when it gets the backend's no-session answer (`401\nauth.unauthorized` or `404 sess.not_found`), it renders nothing (no avatar,\nno projected template) and does not navigate, since the menu sits in an\napp's own chrome, often on public pages. A network error, a 5xx or a\ngateway's 401 or 404 keeps the control and shows the error.\n\n## Template-slot mode\n\nWhen the consumer projects a `<template>` child the element renders the\ntemplate's clone into its light DOM with `{{display}}`, `{{identifier}}`,\nand `{{initial}}` substituted (`{{name}}` and `{{email}}` fill as legacy\naliases of the first two). Any element with `data-action=\"logout\"` inside\nthe cloned template triggers the sign-out flow. This mirrors the\nplaceholder element's contract so existing markup keeps working.\n\nDefault styles consume the `--zl-*` design tokens so tenant branding\napplies automatically.",
           "name": "ZitadelLogout",
           "members": [
             {
@@ -9829,7 +10648,7 @@
               "name": "session",
               "privacy": "private",
               "readonly": true,
-              "default": "new SessionController( this, () => resolveApi(this.project, this.projectAttrs, \"<zitadel-logout>\"), { onIdentitySettled: () => this.projectTemplate() }, )"
+              "default": "new SessionController( this, () => resolveApi(this.project, this.projectAttrs, \"<zitadel-logout>\"), () => this.projectTemplate(), )"
             },
             {
               "kind": "field",
@@ -9883,6 +10702,33 @@
                 }
               },
               "description": "Signs out, closes the menu, then optionally navigates to `postSignOutUrl`."
+            },
+            {
+              "kind": "method",
+              "name": "navigateTo",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "target",
+                  "type": {
+                    "text": "string"
+                  },
+                  "description": "The app-supplied URL to navigate to."
+                },
+                {
+                  "name": "assign",
+                  "type": {
+                    "text": "(url: string) => void"
+                  },
+                  "description": "Performs the navigation once the scheme is allowed."
+                }
+              ],
+              "description": "Navigates the browser to `target` when it resolves to an `http:` or\n`https:` URL against the document base; any other scheme (`javascript:`,\n`data:`, …) is refused and shown as the error message in the open menu."
             },
             {
               "kind": "method",
@@ -10090,7 +10936,7 @@
       "declarations": [
         {
           "kind": "class",
-          "description": "`<zitadel-session>` — the \"signed in\" card.\n\nRenders the post-sign-in confirmation surface: a\ncentred auth card reading \"Signed in as {identity}\" with a **Sign out**\naction. Composed from the same `<zl-page-shell>` / `<zl-card>` /\n`<zl-button>` atoms as the `<zitadel-login>` orchestrator, so it inherits\ntenant branding tokens with no hardcoded colour, radius, or shadow.\n\nLike `<zitadel-login>` it is widget-first: the default `variant=\"widget\"`\nis content-sized and transparent so the card drops into an app's own\npage; dedicated signed-in routes opt into `variant=\"page\"`, which claims\nthe viewport and paints the surface background (the page paint lives on\nthe internal `<zl-page-shell>`). `theme` resolves through the shared\nsurface base — explicit value, else `dark` for `page` / `auto` for\n`widget`.\n\nThis is the companion surface to `<zitadel-login>` for the \"go straight to\n/login\" flow: the orchestrator signs the user in and redirects here (or to\nthe consumer's own page); this element proves the session and offers a way\nback out. The in-app avatar menu lives in the separate `<zitadel-logout>`.\n\n- Identity is fetched from the typed `getMySession` operation\n  (`GET /sessions/me`), sent with credentials so the session cookie\n  authenticates it. The card shows `name`, then `email`, then the\n  always-present `user_id`. NOTE: the current server response includes only\n  the `user_id`, so the card displays the raw id until the backend returns a\n  human-readable `name`/`email` on `/sessions/me`.\n- **No session.** When the backend answers that request with its\n  `401 auth.unauthorized` or `404 sess.not_found` (or names no user) the\n  visitor is signed out: the element navigates to `post-sign-out-url` when\n  one is set and otherwise renders nothing. Anything else is not \"signed\n  out\": a network error, a 5xx, a gateway's 401 or 404 without the backend's\n  code, or a 200 that is not a session keeps the card and shows the error.\n- **Sign out** calls the typed `revokeMySession` operation\n  (`DELETE /sessions/me`); the server clears the session cookie. On success\n  (the backend's no-session answer counts, the session is already gone) the\n  element fires `zitadel-signout` (detail `{ display, identifier }`, matching\n  the shared SPA contract) and optionally navigates to `post-sign-out-url`.\n\nA \"Continue\" action is intentionally omitted for now: the post-sign-in\ndestination contract is still being decided. Consumers redirect after\nsign-in via the `<zitadel-login>` `post-sign-in-url`.",
+          "description": "`<zitadel-session>` — the \"signed in\" card.\n\nRenders the post-sign-in confirmation surface: a\ncentred auth card reading \"Signed in as {identity}\" with a **Sign out**\naction. Composed from the same `<zl-page-shell>` / `<zl-card>` /\n`<zl-button>` atoms as the `<zitadel-login>` orchestrator, so it inherits\ntenant branding tokens with no hardcoded colour, radius, or shadow.\n\nLike `<zitadel-login>` it is widget-first: the default `variant=\"widget\"`\nis content-sized and transparent so the card drops into an app's own\npage; dedicated signed-in routes opt into `variant=\"page\"`, which claims\nthe viewport and paints the surface background (the page paint lives on\nthe internal `<zl-page-shell>`). `theme` resolves through the shared\nsurface base — explicit value, else `dark` for `page` / `auto` for\n`widget`.\n\nThis is the companion surface to `<zitadel-login>` for the \"go straight to\n/login\" flow: the orchestrator signs the user in and redirects here (or to\nthe consumer's own page); this element proves the session and offers a way\nback out. The in-app avatar menu lives in the separate `<zitadel-logout>`.\n\n- Identity is fetched from the typed `getMySession` operation\n  (`GET /sessions/me`), sent with credentials so the session cookie\n  authenticates it. The card shows `name`, then `email`, then the\n  always-present `user_id`. NOTE: the current server response includes only\n  the `user_id`, so the card displays the raw id until the backend returns a\n  human-readable `name`/`email` on `/sessions/me`. A failed or\n  unauthenticated request renders the card without an identity line rather\n  than throwing.\n- **Sign out** calls the typed `revokeMySession` operation\n  (`DELETE /sessions/me`); the server clears the session cookie. On success\n  the element fires `zitadel-signout` (detail `{ display, identifier }`, matching the\n  shared SPA contract) and optionally navigates to `post-sign-out-url`.\n\nA \"Continue\" action is intentionally omitted for now: the post-sign-in\ndestination contract is still being decided. Consumers redirect after\nsign-in via the `<zitadel-login>` `post-sign-in-url`.",
           "name": "ZitadelSession",
           "members": [
             {
@@ -10128,18 +10974,7 @@
               "name": "session",
               "privacy": "private",
               "readonly": true,
-              "default": "new SessionController( this, () => resolveApi(this.project, this.projectAttrs, \"<zitadel-session>\"), { onSessionMissing: () => this.leave() }, )"
-            },
-            {
-              "kind": "method",
-              "name": "leave",
-              "privacy": "private",
-              "return": {
-                "type": {
-                  "text": "boolean"
-                }
-              },
-              "description": "Navigates to `postSignOutUrl` when one is set; reports whether it did."
+              "default": "new SessionController(this, () => resolveApi(this.project, this.projectAttrs, \"<zitadel-session>\"), )"
             },
             {
               "kind": "method",
@@ -10151,6 +10986,33 @@
                 }
               },
               "description": "Signs out, then optionally navigates to `postSignOutUrl`; a failure stays put."
+            },
+            {
+              "kind": "method",
+              "name": "navigateTo",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "target",
+                  "type": {
+                    "text": "string"
+                  },
+                  "description": "The app-supplied URL to navigate to."
+                },
+                {
+                  "name": "assign",
+                  "type": {
+                    "text": "(url: string) => void"
+                  },
+                  "description": "Performs the navigation once the scheme is allowed."
+                }
+              ],
+              "description": "Navigates the browser to `target` when it resolves to an `http:` or\n`https:` URL against the document base; any other scheme (`javascript:`,\n`data:`, …) is refused and shown as the error message."
             },
             {
               "kind": "method",
@@ -10560,30 +11422,6 @@
           "name": "en",
           "declaration": {
             "name": "en",
-            "module": "./orchestrator/locales/index.js"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "de",
-          "declaration": {
-            "name": "de",
-            "module": "./orchestrator/locales/index.js"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "it",
-          "declaration": {
-            "name": "it",
-            "module": "./orchestrator/locales/index.js"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "builtinLocales",
-          "declaration": {
-            "name": "builtinLocales",
             "module": "./orchestrator/locales/index.js"
           }
         },

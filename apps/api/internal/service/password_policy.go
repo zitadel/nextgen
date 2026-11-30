@@ -9,6 +9,7 @@ import (
 
 	"github.com/zitadel/nextgen/internal/crypto"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/flowengine"
 	"github.com/zitadel/nextgen/internal/instrumentation/metrics"
 	"github.com/zitadel/nextgen/internal/policy"
 	"github.com/zitadel/nextgen/internal/storage/database"
@@ -80,9 +81,9 @@ func NewPasswordPolicy(engine *policy.Engine, resolver PolicyResolver, verifier 
 
 var _ PasswordGate = (*PasswordPolicy)(nil)
 
-var _ domain.FlowPasswordPolicy = (*PasswordPolicy)(nil)
+var _ flowengine.PasswordPolicy = (*PasswordPolicy)(nil)
 
-// PasswordLengthBounds implements [domain.FlowPasswordPolicy]: the length
+// PasswordLengthBounds implements [flowengine.PasswordPolicy]: the length
 // bounds of the project's policy, which a flow step that asks for a new
 // password shows and checks before the gate does. Without a policy, or for a
 // bound it leaves unset, the minimum is 0 and the maximum is the domain cap.
@@ -270,14 +271,24 @@ func (h storedPasswordHistory) matches(ctx context.Context, in SetPasswordInput,
 	candidate := domain.NormalizePassword(in.Password)
 	matches := make([]bool, 0, min(int64(len(kept)), depth))
 	for _, pw := range kept[:min(int64(len(kept)), depth)] {
+		// A span per kept hash, so each one's limiter wait is its own.
+		verifyCtx, end := startSpan(ctx, "password.Verify")
 		start := time.Now()
-		err := h.verifier.VerifyHash(pw.EncodedHash, candidate)
+		err := h.verifier.VerifyHash(verifyCtx, pw.EncodedHash, candidate)
+		spanErr := err
+		if errors.Is(spanErr, crypto.ErrHashMismatch) {
+			spanErr = nil // the expected answer for an older password
+		}
+		end(&spanErr)
 		metrics.RecordPasswordVerification(ctx, metrics.PasswordHistory, passwordResult("", err), time.Since(start))
 		switch {
 		case err == nil:
 			matches = append(matches, true)
 		case errors.Is(err, crypto.ErrHashMismatch):
 			matches = append(matches, false)
+		case errors.Is(err, crypto.ErrHashingBusy):
+			// Not a verdict on the password either way: the client retries.
+			return nil, "", domain.ErrUserPasswordHashingBusy().WithParent(err)
 		default:
 			return nil, "", domain.ErrInternal(err).WithMessage("failed to compare with a kept password")
 		}

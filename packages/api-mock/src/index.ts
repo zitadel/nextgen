@@ -7,7 +7,8 @@
  * - `setupMockHandlers()` returns `{ handlers, reset, getCaptured }`. Plug
  *   `handlers` into `setupServer(...)` for node tests or pass to a worker
  *   for the browser. Callers should hold onto `reset` and `getCaptured` and
- *   call them directly — this avoids any shared module-level state.
+ *   call them directly. The flow itself is per-handle; the overlays are
+ *   module-level and shared.
  * - `setupMock(worker)` is a convenience for the browser path that pipes the
  *   same handlers into `worker.use(...)`. The module-level `resetFlow()` and
  *   `getCapturedRequests()` delegate to the most recently created handle from
@@ -22,6 +23,9 @@
  *
  * - `applyBranding(branding)` injects a tenant branding overlay merged into
  *   every response. Pass `null` (or call `clearBranding()`) to remove it.
+ * - `applySession(session)` puts the mock in the signed-in state a finished sign-in leaves, so
+ *   `GET /sessions/me` answers with that session. Pass `null` (or call `clearSession()`) to go
+ *   back to signed out.
  * - `applySsoProviders(providers)` offers identity providers on the steps a
  *   sign-in can start from, the way a project that ran
  *   `zitadel auth-method sso enable` does. Off by default, because the shipped
@@ -31,6 +35,8 @@ import type { SetupWorker } from "msw/browser";
 
 import { applyBranding, clearBranding } from "./branding.js";
 import { applyPasskey, clearPasskey } from "./passkey.js";
+import { applyTerminalResume, clearTerminalResume } from "./resumed-flow.js";
+import { applySession, clearSession } from "./session.js";
 import { applySsoProviders, clearSsoProviders } from "./sso-providers.js";
 import { setupMockHandlers, type CapturedRequest, type MockHandle } from "./handlers.js";
 
@@ -69,6 +75,10 @@ export {
   clearSsoProviders,
   applyPasskey,
   clearPasskey,
+  applySession,
+  clearSession,
+  applyTerminalResume,
+  clearTerminalResume,
   setupMockHandlers,
 };
 export type { MockSsoProvider } from "./sso-providers.js";
@@ -83,4 +93,5 @@ export { PASSWORD_FIELD } from "./fixtures/login.js";
 
 export type { CapturedRequest, MockHandle };
 export type { MockBranding } from "./branding.js";
+export type { MockSession } from "./session.js";
 export type { FlowStepName } from "./flow-machine.js";

@@ -50,7 +50,7 @@ let currentName = "";
 let currentEmail = "";
 let currentUserId = "user_test";
 // Replaces the signed-in answer to `GET /sessions/me` when set.
-let sessionAnswer: (() => Response) | undefined;
+let sessionAnswer: (() => Response | Promise<Response>) | undefined;
 // The status of the sign-out's CSRF token read (`GET /sessions/me/csrf`).
 let sessionStatus = 200;
 
@@ -178,6 +178,22 @@ describe("<zitadel-logout>", () => {
     await flush(element);
     const trigger = shadowQuery<HTMLButtonElement>(element, ".trigger");
     expect(trigger.textContent?.trim()).toBe("U");
+  });
+
+  it("renders nothing until the session request answers", async () => {
+    currentName = "Alice Liddell";
+    let answer: (response: Response) => void = () => {};
+    sessionAnswer = () =>
+      new Promise<Response>((resolve) => {
+        answer = resolve;
+      });
+    const element = mount();
+    await flush(element);
+    expect(element.shadowRoot?.querySelector(".trigger")).toBeNull();
+
+    answer(HttpResponse.json(sessionBody(currentName, currentEmail, currentUserId)));
+    await flush(element);
+    expect(shadowQuery<HTMLButtonElement>(element, ".trigger").textContent?.trim()).toBe("A");
   });
 
   it.each(NO_SESSION)("renders nothing when the session request answers %s", async (_, answer) => {
@@ -336,6 +352,35 @@ describe("<zitadel-logout>", () => {
     expect(requestLog).toHaveLength(1);
     expect(requestLog[0]?.method).toBe("DELETE");
     expect(window.location.href).toBe("https://app.test/done");
+  });
+
+  it.each([
+    ["javascript:alert(1)", false],
+    ["data:text/html,x", false],
+    ["//evil.example/done", true],
+    ["/home", true],
+    ["https://app.test/done", true],
+  ])("checks the scheme of post-sign-out-url %s before navigating", async (url, allowed) => {
+    currentName = "Alice";
+    currentEmail = "alice@acme.com";
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { ...window.location, href: "" },
+      writable: true,
+    });
+    const element = mount();
+    element.postSignOutUrl = url;
+    await flush(element);
+    shadowQuery<HTMLButtonElement>(element, ".trigger").click();
+    await element.updateComplete;
+    shadowQuery<HTMLButtonElement>(element, ".signout-btn").click();
+    await new Promise((resolve) => setTimeout(resolve, 32));
+    await element.updateComplete;
+
+    expect(window.location.href).toBe(allowed ? url : "");
+    expect(element.shadowRoot?.querySelector(".error-bar")?.textContent?.trim() ?? null).toBe(
+      allowed ? null : "Refused to navigate: the target URL must use http or https.",
+    );
   });
 
   it("waits for work a zitadel-signout listener registers before navigating to post-sign-out-url", async () => {

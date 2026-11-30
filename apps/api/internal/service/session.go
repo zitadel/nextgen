@@ -101,7 +101,7 @@ func (s *sessionService) Create(ctx context.Context, input CreateSessionInput) (
 		}
 		// CreateSession mints a session token; emit the peer when TokenID is set.
 		if session.TokenID != "" {
-			return emitAuthTokenIssued(ctx, tx.Statements(), session.ProjectID, session.TokenID, &session.ID, session.UserID, nil)
+			return emitAuthTokenIssued(ctx, tx.Statements(), session.ProjectID, session.TokenID, &session.ID, session.UserID, nil, "")
 		}
 		return nil
 	})
@@ -129,12 +129,18 @@ func (s *sessionService) Exchange(ctx context.Context, input ExchangeInput) (_ *
 		if err != nil {
 			return err
 		}
+		// The exchange is a service call that names no flow: it reaches its
+		// flow and its chain through the attempt it consumed. Bound before
+		// the first emit, so its domain events and its request event carry
+		// them alike.
+		audit.BindFlow(ctx, session.FlowID)
+		audit.JoinCorrelation(ctx, session.CorrelationID)
 		if err := emitSessionEstablished(ctx, tx.Statements(), session); err != nil {
 			return err
 		}
 		if session.TokenID != "" {
 			// Session mint uses empty scopes today; pass through honestly.
-			if err := emitAuthTokenIssued(ctx, tx.Statements(), session.ProjectID, session.TokenID, &session.ID, session.UserID, nil); err != nil {
+			if err := emitAuthTokenIssued(ctx, tx.Statements(), session.ProjectID, session.TokenID, &session.ID, session.UserID, nil, ""); err != nil {
 				return err
 			}
 		}
@@ -359,7 +365,17 @@ func (s *sessionService) Delete(ctx context.Context, input DeleteSessionInput) (
 	defer end(&err)
 
 	return s.v2Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
-		err := tx.Statements().DeleteSessionByID(ctx, input.ProjectID, input.SessionID)
+		// Read before the delete: the events name the user whose session ends.
+		var userID string
+		session, err := tx.Statements().GetSessionByID(ctx, input.ProjectID, input.SessionID)
+		switch {
+		case err == nil:
+			userID = stringValue(session.UserID)
+		case !errors.Is(err, domain.ErrSessionNotFound()):
+			return domain.ErrInternal(err).WithMessage("Failed to delete the session.")
+		}
+
+		err = tx.Statements().DeleteSessionByID(ctx, input.ProjectID, input.SessionID)
 		if err != nil && !errors.Is(err, domain.ErrSessionNotFound()) {
 			return domain.ErrInternal(err).WithMessage("Failed to delete the session.")
 		}
@@ -380,6 +396,7 @@ func (s *sessionService) Delete(ctx context.Context, input DeleteSessionInput) (
 			Category:   domain.EventCategoryAuth,
 			ProjectID:  input.ProjectID,
 			EntityType: "token",
+			UserID:     userID,
 			SessionID:  &sid,
 			Payload:    domain.AuthTokenRevokedPayload{},
 		}); err != nil {
@@ -391,6 +408,7 @@ func (s *sessionService) Delete(ctx context.Context, input DeleteSessionInput) (
 			ProjectID:  input.ProjectID,
 			EntityType: "session",
 			EntityID:   input.SessionID,
+			UserID:     userID,
 			SessionID:  &sid,
 			Payload:    domain.SessionDeletedPayload{Reason: "revoked"},
 		})
@@ -409,21 +427,25 @@ func emitSessionEstablished(ctx context.Context, stmts EventStatements, session 
 		ProjectID:  session.ProjectID,
 		EntityType: "session",
 		EntityID:   session.ID,
+		UserID:     payload.UserID,
 		SessionID:  &sid,
 		Payload:    payload,
 	})
 }
 
-func emitAuthTokenIssued(ctx context.Context, stmts EventStatements, projectID, tokenID string, sessionID, userID *string, scopes []string) error {
+// The minted token is the event's entity; token_id stays the credential the
+// request presented, if any. clientID is the client that redeemed an
+// authorization code, or empty.
+func emitAuthTokenIssued(ctx context.Context, stmts EventStatements, projectID, tokenID string, sessionID, userID *string, scopes []string, clientID string) error {
 	spec := audit.EmitSpec{
 		Type:       domain.EventTypeAuthTokenIssued,
 		Category:   domain.EventCategoryAuth,
 		ProjectID:  projectID,
 		EntityType: "token",
 		EntityID:   tokenID,
-		TokenID:    tokenID,
+		UserID:     stringValue(userID),
 		SessionID:  sessionID,
-		Payload:    domain.AuthTokenIssuedPayload{Scopes: scopes},
+		Payload:    domain.AuthTokenIssuedPayload{Scopes: scopes, ClientID: clientID},
 	}
 	if userID != nil && *userID != "" {
 		spec.ActorID = userID
@@ -431,6 +453,14 @@ func emitAuthTokenIssued(ctx context.Context, stmts EventStatements, projectID, 
 		spec.ActorType = &actorType
 	}
 	return audit.Emit(ctx, stmts, spec)
+}
+
+// stringValue is what p points to; empty for nil.
+func stringValue(p *string) string {
+	if p == nil {
+		return ""
+	}
+	return *p
 }
 
 func NewSessionService(v2Pool StatementPool, refs UserRefResolver, cfg SessionConfig) SessionService {

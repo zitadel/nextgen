@@ -5,20 +5,21 @@ import type {
   ClientSecretVariable,
   ConnectionEndpoints,
 } from "@zitadel/config/idp";
-import { consola } from "consola";
 
-import { type EnvironmentSelector, projectCommand, type SuggestedCommand } from "@/lib/suggestion";
-import { reportWarning } from "@/lib/warnings";
+import { log } from "@/lib/ui";
+import { warnings } from "@/lib/ui";
+import type { SuggestedCommand } from "@/lib/suggestion";
+import { escapeControlCharacters } from "@/lib/terminal-text";
 
 /**
  * The project variable a connection reads one of its credentials from.
  */
-export type CredentialVariable = ClientIdVariable | ClientSecretVariable;
+type CredentialVariable = ClientIdVariable | ClientSecretVariable;
 
 /**
  * A credential's value, as it is published to its variable.
  */
-export type CredentialValue = ClientId | ClientSecret;
+type CredentialValue = ClientId | ClientSecret;
 
 /**
  * Publishes one variable to the project.
@@ -38,7 +39,7 @@ export type SecretPublisher = (
 /**
  * Every way a publish can end.
  */
-export const PUBLISH_STATES = ["stored", "deferred", "failed"] as const;
+const PUBLISH_STATES = ["stored", "deferred", "failed"] as const;
 
 /**
  * Whether a value reached the project's variables.
@@ -100,10 +101,17 @@ export type ClientIdToPublish = {
  */
 export async function storeClientSecret(secret: SecretToStore): Promise<SecretOutcome> {
   if (secret.value === undefined) {
-    return { name: secret.name, published: "deferred" };
+    return {
+      name: secret.name,
+      published: "deferred",
+    };
   }
   const published = await publishSecret(secret.publish, secret.name, secret.value, true);
-  return { name: secret.name, published };
+
+  return {
+    name: secret.name,
+    published,
+  };
 }
 
 /**
@@ -146,56 +154,12 @@ async function publishSecret(
   }
   try {
     await publish(name, value, { secret });
+
     return "stored";
   } catch (error) {
-    consola.debug(`Publishing ${name} to the project failed`, error);
+    log.debug(`Publishing ${name} to the project failed`, error);
     return "failed";
   }
-}
-
-/**
- * The `variable set` arguments that publish one credential to the project.
- *
- * @remarks
- * Without `--preview` the write takes the platform's default: a client id,
- * which is not secret, is stored for both kinds, and a client secret for the
- * primary kind only. The engine resolves a connection's `${{ NAME }}` from the
- * project's own variables.
- *
- * @param name - The variable.
- * @param secret - Whether it is a secret one.
- * @returns The arguments.
- */
-function republishArgsFor(name: CredentialVariable, secret: boolean): readonly string[] {
-  if (secret) {
-    return ["variable", "set", name, "--secret"];
-  }
-  return ["variable", "set", name];
-}
-
-/**
- * The command that puts a credential the project never received where the
- * connection looks for it.
- *
- * @remarks
- * Shared so the warning printed to a terminal and the `next_commands` a JSON
- * run reports cannot drift apart — a JSON run prints no warnings at all, so
- * that list is the only place the recovery step appears.
- *
- * @param name - The variable.
- * @param secret - Whether it is a secret one.
- * @param cliVersion - The running CLI's version, for the public spelling.
- * @param selector - The run's `--env`/`--env-file`/`--server`, so the retry
- *   targets the same project.
- * @returns The command.
- */
-export function republishCommand(
-  name: CredentialVariable,
-  secret: boolean,
-  cliVersion: string,
-  selector: EnvironmentSelector,
-): SuggestedCommand {
-  return projectCommand(republishArgsFor(name, secret).join(" "), selector, cliVersion);
 }
 
 /**
@@ -215,23 +179,17 @@ export type CredentialRecovery = {
 };
 
 /**
- * The arguments that finish the job for every credential the project did not
- * receive — empty in the ordinary case, where both were stored.
+ * The credentials the project did not receive — empty in the ordinary case,
+ * where both were stored.
  *
  * @remarks
- * Argument lists rather than command strings, for a caller that also reports
- * them as `next_args`; {@link republishCommands} is built from this, so the
- * two forms list the same commands.
+ * Typed, not rendered, for the command that reports each as a command and as
+ * `next_args`: it builds both from the same `variable set` input.
  *
  * @param credentials - Each credential of the run and what became of it.
- * @param extraArgs - Appended to every command, such as the `--cwd` the run
- *   was given, so the recovery reaches the same Project.
- * @returns One argument list per credential the project lacks.
+ * @returns One entry per credential the project lacks.
  */
-export function republishArgs(
-  credentials: readonly CredentialRecovery[],
-  extraArgs: readonly string[] = [],
-): readonly (readonly string[])[] {
+export function unpublished(credentials: readonly CredentialRecovery[]): readonly Unpublished[] {
   return credentials.flatMap((credential) => {
     const name = credential.name;
     if (name === undefined) {
@@ -240,32 +198,25 @@ export function republishArgs(
     if (credential.published === undefined || credential.published === "stored") {
       return [];
     }
-    return [[...republishArgsFor(name, credential.secret), ...extraArgs]];
+
+    return [{ name, secret: credential.secret }];
   });
 }
 
 /**
- * {@link republishArgs} as commands to run.
- *
- * @remarks
- * Built for a run that prints nothing: with `--json` consola is disabled, so
- * the warnings above never appear and this list is the only place the recovery
- * step is stated.
- *
- * @param credentials - Each credential of the run and what became of it.
- * @param cliVersion - The running CLI's version, for the public spelling.
- * @param selector - The run's environment selector.
- * @returns One command per credential the project lacks.
+ * A credential the project lacks, which `variable set` puts there.
  */
-export function republishCommands(
-  credentials: readonly CredentialRecovery[],
-  cliVersion: string,
-  selector: EnvironmentSelector,
-): readonly SuggestedCommand[] {
-  return republishArgs(credentials).map((args) => {
-    return projectCommand(args.join(" "), selector, cliVersion);
-  });
-}
+export type Unpublished = {
+  /**
+   * The variable.
+   */
+  readonly name: CredentialVariable;
+
+  /**
+   * Whether it is a secret one.
+   */
+  readonly secret: boolean;
+};
 
 /**
  * Say whether the project received a credential, and how to retry when it did
@@ -291,19 +242,19 @@ function reportPublished(
 ): void {
   switch (state) {
     case "stored": {
-      consola.success(`Published ${name} to the project`);
+      log.debug(`Published ${escapeControlCharacters(name)} to the project`);
       return;
     }
     case "deferred": {
       if (noValue) {
-        reportWarning(`${name} has no value yet. Publish it with: ${republish}`);
+        warnings.report(`${name} has no value yet. Publish it with: ${republish}`);
         return;
       }
-      reportWarning(`${name} was not published to the project. Publish it with: ${republish}`);
+      warnings.report(`${name} was not published to the project. Publish it with: ${republish}`);
       return;
     }
     case "failed": {
-      reportWarning(`${name} could not be published. Sign-in fails until it is: ${republish}`);
+      warnings.report(`${name} could not be published. Sign-in fails until it is: ${republish}`);
       return;
     }
   }
@@ -313,17 +264,15 @@ function reportPublished(
  * Tell the developer what became of the secret.
  *
  * @param outcome - Where the secret ended up.
- * @param cliVersion - The running CLI's version, for the public spelling.
  * @param noValue - Whether a deferral means no value was given.
- * @param selector - The run's environment selector.
+ * @param republish - The command that publishes it, which the running
+ *   command rendered.
  */
 export function reportSecretOutcome(
   outcome: SecretOutcome,
-  cliVersion: string,
   noValue: boolean,
-  selector: EnvironmentSelector,
+  republish: SuggestedCommand,
 ): void {
-  const republish = republishCommand(outcome.name, true, cliVersion, selector);
   reportPublished(outcome.name, outcome.published, republish, noValue);
 }
 
@@ -336,16 +285,14 @@ export function reportSecretOutcome(
  *
  * @param name - The variable.
  * @param state - What became of it.
- * @param cliVersion - The running CLI's version, for the public spelling.
- * @param selector - The run's environment selector.
+ * @param republish - The command that publishes it, which the running
+ *   command rendered.
  */
 export function reportClientIdOutcome(
   name: ClientIdVariable,
   state: PublishState,
-  cliVersion: string,
-  selector: EnvironmentSelector,
+  republish: SuggestedCommand,
 ): void {
-  const republish = republishCommand(name, false, cliVersion, selector);
   reportPublished(name, state, republish, false);
 }
 

@@ -38,7 +38,7 @@ for the form-association / accessibility decisions baked into every input atom.
 corepack pnpm add @zitadel/components@latest
 ```
 
-`lit`, `liquidjs`, `dompurify`, and `lucide` are runtime dependencies and are intentionally
+`lit`, `@lit/task`, `liquidjs`, `dompurify`, and `lucide` are runtime dependencies and are intentionally
 externalised so npm consumers dedupe with their own copies.
 
 ## Quickstart — drop on a page
@@ -67,7 +67,7 @@ language. `<zitadel-login>` reads the global project handle from
 
 What `<zitadel-login>` handles for you:
 
-- `POST /flow` on mount, `POST /flow/{id}/submit` for every step, terminal
+- `POST /flows` on mount, `POST /flows/{flow_id}/submit` for every step, terminal
   `redirect` / `show` honoured automatically.
 - Native `<form>` semantics: Enter submits, password managers see the inputs,
   `<button type="submit">` works, browser autofill works.
@@ -79,7 +79,7 @@ What `<zitadel-login>` handles for you:
   `branding.theme.mode`, else the variant default (`page` dark, `widget`
   follows `prefers-color-scheme`).
 - Mandatory gates (terms, captcha) enforced before submit.
-- Output sanitised with DOMPurify against a per-atom allowlist before injection.
+- Output sanitised before injection with the browser's `Element.setHTML()`, or DOMPurify (loaded on demand) where the browser lacks it: safe HTML plus the `<zl-*>` atoms and the attributes their manifests declare.
 - Stateless server: the `_zflow` HttpOnly cookie is the source of truth
   between requests; every call runs with `credentials: "include"`.
 
@@ -131,19 +131,20 @@ fixtures:
   [`apps/storybook/src/orchestrator.stories.ts`](../../apps/storybook/src/orchestrator.stories.ts)).
   `applyBranding(...)` injects a tenant branding overlay merged into every
   response (presets include `font_url` for Inter).
-- **Framework demos (TCP server)** — `moon run api-mock:start`
-  serves the same handlers on port 8080 (set `PORT` to override) with
+- **Framework demos (TCP server)** — `turbo run start --filter=@zitadel/api-mock`
+  serves the same handlers on port 8080 (`PORT` overrides it when the script
+  runs through pnpm) with
   `defaultDevBranding` (dark theme, no font) applied at boot. See
   [`apps/demo-next`](../../apps/demo-next/README.md)
   and [`apps/demo-nuxt`](../../apps/demo-nuxt/README.md).
 
 ### Preview surfaces
 
-| Surface | Moon command | What it gives you |
+| Surface | Command | What it gives you |
 | --- | --- | --- |
-| **Storybook** | `moon run storybook:dev` ([:6006](http://localhost:6006)) | The workbench for the Lit atoms and the `<zitadel-login>` orchestrator (MSW via `msw-storybook-addon`, flow/branding as controls). |
-| **demo-next** | `moon run api-mock:start` + `moon run demo-next:dev` | Next.js SDK, middleware, cookies, built `dist/` ([:3002/login](http://localhost:3002/login)). See [`apps/demo-next`](../../apps/demo-next/README.md). |
-| **demo-nuxt** | mock on `:8080`, then `moon run demo-nuxt:dev` | Nuxt SDK, middleware, cookies, built `dist/` ([:3001/login](http://localhost:3001/login)). See [`apps/demo-nuxt`](../../apps/demo-nuxt/README.md). |
+| **Storybook** | `turbo run dev --filter=@zitadel/storybook` ([:6006](http://localhost:6006)) | The workbench for the Lit atoms and the `<zitadel-login>` orchestrator (MSW via `msw-storybook-addon`, flow/branding as controls). |
+| **demo-next** | `turbo run start --filter=@zitadel/api-mock` + `turbo run dev --filter=@zitadel/demo-next` | Next.js SDK, middleware, cookies, built `dist/` ([:3002/login](http://localhost:3002/login)). See [`apps/demo-next`](../../apps/demo-next/README.md). |
+| **demo-nuxt** | mock on `:8080`, then `turbo run dev --filter=@zitadel/demo-nuxt` | Nuxt SDK, middleware, cookies, built `dist/` ([:3001/login](http://localhost:3001/login)). See [`apps/demo-nuxt`](../../apps/demo-nuxt/README.md). |
 
 The Storybook dev server resolves `@zitadel/components` from source, so atom
 edits hot-reload without a rebuild.
@@ -275,7 +276,7 @@ Do not build on server-rendered markup that carries an object-valued prop. React
 
 ### Edge runtimes
 
-Cloudflare Workers and Vercel Edge have no DOM, and bundlers target them with the `browser` condition next to `workerd`, `worker` or `edge-light`, so Lit's browser build throws `HTMLElement is not defined` as soon as it is imported. When one of those conditions is active together with `browser`, the package root therefore resolves to a build that never loads Lit and defines no element. It keeps what does not need one: `businessLocales` and the other locales, `tokens` and `cssVars`, the branding helpers, the attribution markup and the flow API client. The elements, their manifests, the sanitiser and `ThemeController` are not in it, so a bundle for those runtimes fails at build time if it imports one. The other entries (`./atoms`, `./manifests`, `./orchestrator`, `./standalone`) are unchanged and still need a DOM, as does the root under `browser` alone. Without `browser`, `workerd`, `worker` and `edge-light` resolve to the full root as before.
+Cloudflare Workers and Vercel Edge have no DOM, and bundlers target them with the `browser` condition next to `workerd`, `worker` or `edge-light`, so Lit's browser build throws `HTMLElement is not defined` as soon as it is imported. When one of those conditions is active together with `browser`, the package root therefore resolves to a build that never loads Lit and defines no element. It keeps what does not need one: `en` and `businessLocales`, `tokens` and `cssVars`, the branding helpers, the attribution markup and the flow API client. The elements, their manifests, the sanitiser and `ThemeController` are not in it, so a bundle for those runtimes fails at build time if it imports one. The other entries (`./atoms`, `./manifests`, `./orchestrator`, `./standalone`) are unchanged and still need a DOM, as does the root under `browser` alone. Without `browser`, `workerd`, `worker` and `edge-light` resolve to the full root as before.
 
 ## Element APIs
 
@@ -289,7 +290,7 @@ Cloudflare Workers and Vercel Edge have no DOM, and bundlers target them with th
 | `flowName` / `flow-name` | `string` | Run the flow definition with this `name` instead of the project default |
 | `project` | `ZitadelProject` | SDK handle from `configureZitadel()`. Object property (not an attribute). When unset, the element falls back to the global handle from `getZitadelConfig()` |
 | `lang` | `string` | BCP 47 tag (e.g. `"de"`, `"en-US"`). Resolves to a built-in dictionary; falls back to `<html lang>` / `navigator.language` |
-| `locales` | `Record<string, Locale>` | Custom locale dictionaries keyed by language code; spread over the built-in dictionary so partial overrides work. The `en` entries also fill whatever another language has no text for |
+| `locales` | `Record<string, Locale>` | Custom locale dictionaries keyed by language code; spread over the built-in dictionary so partial overrides work. The `en` entries also fill whatever another language has no text for. The widget loads the built-in translation for the page's language itself; import one from `@zitadel/components/locales` only to extend it |
 | `postSignInUrl` / `post-sign-in-url` | `string` | After `complete: "show"`, exchange the `handoff_token` for a session cookie and navigate here, or back to the path in the page's `next` query parameter when that is a path on the page's origin: every server SDK's middleware sends a signed-out visit to a protected route to the login page with `?next=<path>`. A `next` that is a URL, starts with `//`, or holds a `\` or a control character is ignored |
 | `forcePostSignInUrl` / `force-post-sign-in-url` | `boolean` | Navigate to `post-sign-in-url` even when the page's `next` query parameter names a path, for a page that uses `next` for something of its own |
 | `resumeFlowId` / `resume-flow-id` | `string` | Resume an existing flow handle instead of starting fresh. Unset, `null` or `""` fall back to the `flow` query parameter. Every SDK's login wrapper takes it as `resumeFlowId` |
@@ -342,8 +343,9 @@ the same token adoption as `<zitadel-login>` (`applyBaseTokens`).
 Supports a light-DOM `<template>` slot for a fully custom menu; default UI is
 the avatar trigger + dropdown.
 
-When the backend answers that there is no session (or names no user) the
-element renders nothing (no avatar, no projected template) and stays on the
+The element renders only for a signed-in visitor. While the session loads, and
+when the backend answers that there is no session (or names no user), it
+renders nothing (no avatar, no projected template) and stays on the
 page: the menu sits in an app's own chrome. A sign-out the backend answers with
 "no session" counts as done, since the session is already gone. "No session"
 means the backend's own answer: `401` with the `auth.unauthorized` code or
@@ -352,22 +354,6 @@ without that code, and an SPA host may answer a 200 with its `index.html`;
 those, a network error, a 403, a 429 and a 5xx all leave the session as it is
 and show the error in the menu, the same way the server SDKs answer 503
 instead of sending a signed-in user to the login page.
-
-### `<zitadel-session>`
-
-The signed-in card: "Signed in as {identity}" with a **Sign out** button, built
-from the same atoms as `<zitadel-login>`. Reads the identity from `getMySession`
-and signs out through `revokeMySession`, like `<zitadel-logout>`.
-
-| Property | Type | Notes |
-| --- | --- | --- |
-| `postSignOutUrl` / `post-sign-out-url` | `string` | Navigate here after sign-out, and when the visitor has no session |
-
-When the backend answers that there is no session (decided as for
-`<zitadel-logout>` above), so a page reached without a session never shows
-"Signed in as" for nobody, the card navigates to `post-sign-out-url` when one is
-set and otherwise renders nothing. Anything else is not "signed out": the card
-stays and shows the error.
 
 ### `<zl-field>`
 
@@ -446,14 +432,14 @@ packages/components/
 │   │                       zl-sso-providers, zl-passkey + tests
 │   ├── orchestrator/      <zitadel-login>, <zitadel-logout>, <zitadel-session>,
 │   │                       api-client, liquid, branding
-│   │   ├── locales/       bundled locales (en, de, it) + business copy
+│   │   ├── locales/       bundled en, on-demand de and it, business copy
 │   │   └── templates/     default.liquid (all steps) + layout-chrome.css
 │   ├── tokens/            re-export of @zitadel/design-tokens
 │   ├── styles/            shared host styles, focus ring, t() css-var bridge
 │   ├── manifests.ts       per-atom attribute / part / event manifests
 │   ├── server.ts          Lit-free subset the root resolves to on edge
 │   └── index.ts           barrel
-├── tsdown.config.ts       library build (externalises lit/liquidjs/dompurify)
+├── tsdown.config.ts       library build (externalises its runtime deps)
 └── vitest.config.ts       jsdom (unit) + chromium (browser) projects
 ```
 
@@ -462,10 +448,10 @@ orchestrator) lives in [`apps/storybook`](../../apps/storybook/README.md).
 
 ## Develop
 
-Use **Moon** for tasks in this monorepo (`moon run <project>:<task>`).
-It matches CI caching and dependency order. Direct `pnpm --filter ...` scripts
-still exist on some packages for leaf-package debugging, but Moon is the
-documented path.
+Use **Turborepo** for tasks in this monorepo
+(`turbo run <task> --filter=<package>`). It matches CI caching and dependency
+order. Direct `pnpm --filter ...` scripts still exist on some packages for
+leaf-package debugging, but turbo is the documented path.
 
 ```sh
 # install once at the repo root
@@ -474,23 +460,23 @@ corepack pnpm install
 # --- Workbench ---
 
 # Storybook: the atoms and the <zitadel-login> orchestrator
-moon run storybook:dev
+turbo run dev --filter=@zitadel/storybook
 # → http://localhost:6006
 
 # Framework demos (TCP mock + SDK) — see apps/demo-*/README.md
-# moon run api-mock:start   # → http://localhost:8080
-# moon run demo-next:dev    # → :3002 (ZITADEL_URL defaults to :8080)
-# moon run demo-nuxt:dev    # → :3001 (ZITADEL_URL defaults to :8080)
+# turbo run start --filter=@zitadel/api-mock   # → http://localhost:8080
+# turbo run dev --filter=@zitadel/demo-next    # → :3002 (ZITADEL_URL defaults to :8080)
+# turbo run dev --filter=@zitadel/demo-nuxt    # → :3001 (ZITADEL_URL defaults to :8080)
 
 # --- Package checks ---
 
-moon run components:test          # unit + browser projects (test:all)
-moon run components:typecheck
-moon run components:build
+turbo run test --filter=@zitadel/components        # unit + browser projects
+turbo run typecheck --filter=@zitadel/components
+turbo run build --filter=@zitadel/components
 ```
 
-The Storybook dev server loads this package from source; `storybook:build` and
-`storybook:test` depend on `components:build`.
+The Storybook dev server loads this package from source; the storybook's
+`build` and `test` depend on `@zitadel/components#build`.
 
 **Framework demos** need the TCP mock plus a rebuild after orchestrator changes —
 see [`apps/demo-next/README.md`](../../apps/demo-next/README.md) and

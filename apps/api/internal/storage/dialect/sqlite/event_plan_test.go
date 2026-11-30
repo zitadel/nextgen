@@ -93,6 +93,11 @@ func TestListEvents_FilterPlans(t *testing.T) {
 			search: "SEARCH events USING INDEX idx_events_project_flow (project_id=? AND flow_id=?",
 		},
 		{
+			name:   "one chain",
+			filter: database.Equal(database.Col(domain.EventFieldCorrelationID), "chain_1"),
+			search: "SEARCH events USING INDEX idx_events_project_correlation (project_id=? AND correlation_id=?",
+		},
+		{
 			name:   "one type",
 			filter: database.Equal(database.Col(domain.EventFieldEventType), "user.created"),
 			search: "SEARCH events USING INDEX idx_events_project_type (project_id=? AND event_type=?",
@@ -112,6 +117,14 @@ func TestListEvents_FilterPlans(t *testing.T) {
 				database.Equal(database.Col(domain.EventFieldCategory), "admin"),
 			),
 			search: "SEARCH events USING INDEX idx_events_project_actor_category (project_id=? AND actor_id=? AND category=?",
+		},
+		{
+			name: "one user in one category",
+			filter: database.And(
+				database.Equal(database.Col(domain.EventFieldUserID), "user_2"),
+				database.Equal(database.Col(domain.EventFieldCategory), "auth"),
+			),
+			search: "SEARCH events USING INDEX idx_events_project_user_category (project_id=? AND user_id=? AND category=?",
 		},
 		{
 			name: "one resource type in one category",

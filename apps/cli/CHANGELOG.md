@@ -1,5 +1,281 @@
 # @zitadel/cli
 
+## 0.10.0
+
+### Minor Changes
+
+- [#3267](https://github.com/zitadel/nextgen/pull/3267) [`53b5bc6`](https://github.com/zitadel/nextgen/commit/53b5bc6000b45984906002bdc2a77934e915d840) - A command now takes `--dry-run` only when it changes something. A dry run says `Would <verb> <subject> (dry run)`, and its `--json` `data` carries `verb`, `topic` and `id`. The cross-flag errors of `logs`, `start` and `doctor` use oclif's wording.
+  
+  **Breaking:** a command that only reads, such as `variable get`, `deployment list` or `status`, now refuses `--dry-run` as an unknown flag, and `deploy`, `release create`, `preview` and `env add` headline their dry runs differently. Stop passing `--dry-run` to reads, and match on `data.verb` rather than on the headline text.
+
+- [#3196](https://github.com/zitadel/nextgen/pull/3196) [`229660e`](https://github.com/zitadel/nextgen/commit/229660e3c0865c97e5eee46eb2fd7af624dc5844) - The CLI reports how developers move through its journeys: the setup wizard and OIDC provider setup as flows with their steps and outcomes, and every command's outcome with the facts it knows, such as the sign-in method, the identity provider kind, the access level a grant gives, and the stage and configuration a deploy changed. Nothing is sent without the existing telemetry consent, and no entered value is ever included.
+
+- [#3267](https://github.com/zitadel/nextgen/pull/3267) [`53b5bc6`](https://github.com/zitadel/nextgen/commit/53b5bc6000b45984906002bdc2a77934e915d840) - `--server` is taken only by a command that reads a server, and the commands those suggest next no longer carry it.
+  
+  **Breaking:** `start`, `stop`, `reset`, `logs`, `tests add`, `skills add`, `upgrade`, `eject` and `branding eject` never used `--server` and now refuse it as an unknown flag. Remove it from scripts that pass it to them.
+
+- [#3378](https://github.com/zitadel/nextgen/pull/3378) [`074a400`](https://github.com/zitadel/nextgen/commit/074a400c74c8929a5b3359fab0fb827c7ed2a8b6) - `zitadel settings oauth enable` turns the project's OAuth authorization server on: it writes `.zitadel/oauth/oauth.json`, the one settings file beside the branding descriptor, and `zitadel deploy` ships it as the release's `oauth` resource. A release without the file leaves the authorization server off. `@zitadel/config` exports the file's `oauthConfigSchema`, its `oauth-settings.json` meta-schema and `OAUTH_FILE_SCHEMA_REF`, and the OpenAPI description of the OAuth settings names the file.
+
+- [#3201](https://github.com/zitadel/nextgen/pull/3201) [`1bae790`](https://github.com/zitadel/nextgen/commit/1bae7903716aa288e1985239190d870753a5b2e8) - A release can declare applications: `POST /releases/build` takes `applications`, served by the deployments of that release ([docs](https://preview.zitadel.com/docs/reference/api/releases/buildRelease)), and a deploy is refused while a declared client's `${{ NAME }}` secret variable has no value, holds a plain value, or holds a secret that is empty or not a string. `GET /applications/revisions/{revision_id}` reads what a release pins, and the console's release detail lists the applications and OAuth settings it pins.
+  
+  `zitadel deploy` sends the applications under `.zitadel/applications/<slug>.json` with the release, and `deploy --dry-run` shows an added, changed or removed application in its diff. Before anything is uploaded, a deploy refuses a file that breaks the application schema, a client without a `client_id`, a confidential client that does not name its secret as a `${{ NAME }}` variable, two files with one slug, two clients with one `client_id`, and a secret variable another client or a connection names, and it refuses a secret variable the project lacks or holds as a plain value. `setup` copies the schema to `.zitadel/meta/application.json`, so editors check the file's shape. `@zitadel/config` exports `applicationConfigSchema` and `declaredApplicationIssues`.
+
+- [#3371](https://github.com/zitadel/nextgen/pull/3371) [`9765b76`](https://github.com/zitadel/nextgen/commit/9765b76066bc46b9100bf87671d7e427a47f4d50) - Events carry a `correlation_id` that joins the requests of one sign-in, invitation or project claim. `GET /events` ([docs](https://preview.zitadel.com/docs/reference/api/events/listEvents)), `zitadel event list --filter correlation_id=…` and the console's Events search filter by it. A sign-in keeps one ID from its authorization request to its token. An invitation's `journey_id` is that ID. A traced request's event names its trace in `metadata.trace_id`.
+
+- [#3321](https://github.com/zitadel/nextgen/pull/3321) [`ac5e295`](https://github.com/zitadel/nextgen/commit/ac5e2955e230bc45339b3d8293f43ad6832ef1eb) - Every SDK now has a warning-free API reference that documents each export, prop, event and option, and exports the same names for the same things. Each framework SDK also exports the widgets of its UI SDK from a `./components` entry, so an app imports everything for its framework from one package. The Angular components use signal inputs and outputs.
+  
+  **Breaking:** the names that carried the alpha codename now say Zitadel: `createNextgenHandle`, `createNextgenOnRequest`, `createNextgenRequestMiddleware`, `createNextgenMiddleware` and `nextgenMiddleware` are `createZitadelHandle`, `createZitadelOnRequest`, `createZitadelRequestMiddleware`, `createZitadelMiddleware` and `zitadelMiddleware`; `NextgenSession` is `ZitadelAuthSession`; `NextgenMiddlewareOptions` is `ZitadelMiddlewareOptions`; `NextgenProvider` is `ZitadelProvider`; `NextgenHandle` is `ZitadelHandle`; in TanStack Start `NextgenRequestOptions`, `NextgenRequestDecision` and `handleNextgenRequest` are `ZitadelRequestOptions`, `ZitadelRequestResult` and `handleZitadelRequest`; the `nextgenAuth` key on `event.locals`, `event.context` and the Qwik shared map is `zitadelAuth`; the internal header is `x-zitadel-auth-token`; the Qwik Router route file is `plugin@zitadel.ts`; and the Nuxt module key and variables are `zitadel` and `NUXT_ZITADEL_*`, `useState("nextgen-auth")` is `useState("zitadel-auth")`, and `runtimeConfig.public.nextgenProxyPath`, `nextgenApiBase` and `NUXT_PUBLIC_NEXTGEN_*` are `zitadelProxyPath`, `zitadelApiBase` and `NUXT_PUBLIC_ZITADEL_*`. A Nuxt app that keeps any old Nuxt name now fails to build or to start instead of losing its `protectedRoutes`. The legacy `__nextgen_session` cookie is no longer handled; the server already refuses that name. The `/__nextgen` proxy path is unchanged. Also: `@zitadel/sdk-tanstack-start/react` is `@zitadel/sdk-tanstack-start/components`; the Angular classes lose their `Component` suffix and need Angular 19 or newer (`zitadel setup` now refuses Angular 17 and 18); their inputs are read-only signals (`input()`), so code that assigned an input directly (`component.project = value`) must bind it in a template or call `setInput`, and code that read it as a plain value reads `component.project()`; `ZitadelLoginProps` and its siblings are one type per widget, and in Angular they are the inputs only; the flow types come from `@zitadel/sdk-core` (`ZitadelFlowPurpose`, `ZitadelFlowStep`, `ZitadelFlowBehavior`) instead of the generated client; every UI SDK no longer re-exports `ZitadelLoginConfig`, `ZitadelLogoutConfig`, `ZitadelSessionConfig`, the `*Handlers` types, `ZitadelNavigationDetail` or the wrapper attribute types (`ZitadelWidgetAttributes`, `WithZitadelWidgetAttributes`, `Zitadel*ReactProps` and `Zitadel*SvelteProps`); the config, handler and navigation types are in `@zitadel/sdk-core/types`; the `./components` entry of `@zitadel/sdk-tanstack-start` no longer re-exports the session, event and widget-name types; and the helper types `ZitadelWidgetName`, `ZitadelWidgetTag`, `ZitadelStandardAttributeName`, `ZitadelStandardAttributes`, `ZitadelStandardAttributeProps` and the `Zitadel*EventMap` interfaces are no longer exported. The `getSession` option type of `@zitadel/sdk-next` is the `@zitadel/sdk-core` type, which is not a breaking change. Angular's `configureZitadel` is now the shared one, which registers the project once and returns the first handle if it is called again with different values. Every exported type of every SDK now carries the `Zitadel` prefix, so it no longer collides with the types of an app or of an auth library. The most visible renames are `AuthResult` to `ZitadelAuthResult`, `AuthState` to `ZitadelAuthState`, `UnauthState` to `ZitadelUnauthState`, `ClientAuthResult` to `ZitadelClientAuthResult`, `ClientSession` to `ZitadelClientSession`, `AuthOptions` to `ZitadelAuthOptions`, `ProxyHandler` to `ZitadelProxyHandler` and `SessionStore` to `ZitadelSessionStore`.
+  
+  **Breaking in `@zitadel/components`:** a login flow navigates only to an `http` or `https` URL, so a custom-scheme `redirect_uri` such as `myapp://callback` now fails instead of navigating; `ZitadelFlowStep` is now `name`, `purpose`, `notice` and `error`, so code that reads `step.redirect_url` or `step.fields` fails to compile; `ZitadelRuntimeInput` is `ZitadelRuntimeOptions`; and the sanitiser removes every `on*` attribute, also from `zl-*` elements.
+  
+  **Behavior:** the login redirect of `@zitadel/sdk-qwik-router` is an absolute URL like the other server SDKs, a proxied redirect keeps a path that starts with several slashes on the origin of the app, and the proxy sends the project secret only on a handoff exchange that the browser marks `Sec-Fetch-Site: same-origin`, or, from an older browser that sends no such header, with an `Origin` that names the host of the app, so a page on another site can no longer sign a visitor in as someone else through the proxy. The Nuxt settings `protectedRoutes`, `ignoredRoutes`, `allowedAlgorithms`, `allowedTokenTypes` and `audience` also accept a comma-separated string. Also: an empty `url` or `projectSecret` now counts as unset in every server SDK and falls back to the next source, `projectSecret` is an option of every server SDK except the Nuxt module, and `protectedRoutes` also matches the percent-decoded path, so `/%61dmin` is protected like `/admin`.
+  
+  **Breaking in `@zitadel/sdk-core`:** `requiresProjectSecret` takes the request headers as a third argument, `validateOpaqueSessionToken` is removed, `checkOpaqueSessionToken`, `serverSessionCookieName` and `sessionCookieName` take one options object, and `getSession` (also the one of `@zitadel/sdk-next`) throws a `ZitadelRuntimeError` with a `code` instead of a plain `Error`.
+  
+  **Upgrading:** rename these in your app, or scaffold it again; `zitadel upgrade` does not rename them for you. `@zitadel/api` moves from the dependencies of the SDKs to their development dependencies, and no value export changed.
+
+- [#3287](https://github.com/zitadel/nextgen/pull/3287) [`5b51643`](https://github.com/zitadel/nextgen/commit/5b51643162a614f5cde798bd7a138f607624f78f) - `deploy`, `preview` and `doctor` now warn about eight SSO setups that are valid but cannot work as intended: a connection no schema lists, a schema listing a provider no flow offers, a mapping or verification key no schema defines on a connection nobody lists, a mapping target only some schemas define, verified claims that match nothing the pinned schema defines, a register step offering a provider that never creates users, and automatic user creation that can never fill a required property or verify a required unique one. The warnings do not stop a deploy.
+
+### Patch Changes
+
+- [#3434](https://github.com/zitadel/nextgen/pull/3434) [`b07fbe5`](https://github.com/zitadel/nextgen/commit/b07fbe54c36479ff585006c4ff512bcd5983861d) - `zitadel deploy` and `deploy --dry-run` print the diff of `.zitadel/` once on a terminal, as they already did when piped, instead of twice.
+
+- [#3357](https://github.com/zitadel/nextgen/pull/3357) [`2383162`](https://github.com/zitadel/nextgen/commit/2383162fef0f009e47b2fd59849b76a700d2617c) - `invitation create` now says, under the link it prints, that the link is shown only once, as the console does. `--json` output is unchanged.
+
+- [#3366](https://github.com/zitadel/nextgen/pull/3366) [`c7da794`](https://github.com/zitadel/nextgen/commit/c7da79472009113cfdfe0de49cd51cbcdf71834e) - `setup` no longer warns about, or asks to move off, a dev port held by the app's own dev server: a process running in the app's folder is taken for it, so the app stays on the port it is running on. When another process holds the port, the warning now names it (`node (pid 4242)`) and suggests stopping it or running `setup --dev-port` with a free port.
+
+- [#3319](https://github.com/zitadel/nextgen/pull/3319) [`bb0bb9a`](https://github.com/zitadel/nextgen/commit/bb0bb9a14729e7026d476f9564560c54ab0ca742) - The sign-in, register and profile pages that `zitadel setup` scaffolds for Angular, Qwik, Qwik Router, React, Solid, Solid Start, Svelte, SvelteKit, TanStack Start and Vue now centre the Zitadel widget in the window. Before, the card sat against the top edge of the page.
+
+- [#3301](https://github.com/zitadel/nextgen/pull/3301) [`8328cfa`](https://github.com/zitadel/nextgen/commit/8328cfa0bab9b539bad5371575051b91bf6ab2c7) - `zitadel setup` now finishes when you press Enter at every question: after you pick no external sign-in provider, "Would you like to continue without setting up SSO?" has Yes preselected instead of No, which sent you back to the provider list again and again.
+- Updated dependencies [[`e96a106`](https://github.com/zitadel/nextgen/commit/e96a1064af04ce779f288a806ede9aca19937c3b), [`054624f`](https://github.com/zitadel/nextgen/commit/054624f867bccdabe5a284fb9fe95934e3ddac2f), [`074a400`](https://github.com/zitadel/nextgen/commit/074a400c74c8929a5b3359fab0fb827c7ed2a8b6), [`f97f7e6`](https://github.com/zitadel/nextgen/commit/f97f7e61e69855e5a1d1ea97db8ab96dfb680f06), [`d0ecae9`](https://github.com/zitadel/nextgen/commit/d0ecae9c6ac6b46f92ccf73f8009fb3190a6f871), [`44f8d9b`](https://github.com/zitadel/nextgen/commit/44f8d9b3a0583517eab198ddd8075e7f9ad12c61), [`9a4c6f2`](https://github.com/zitadel/nextgen/commit/9a4c6f25ef523526661b5da02152a0c49e7e32c8), [`2bb8ff3`](https://github.com/zitadel/nextgen/commit/2bb8ff38016ce390e2de7f11e5af1edeedc18a68), [`b869030`](https://github.com/zitadel/nextgen/commit/b869030d12f39846ba1717ccbc0d985acadfdf20), [`1eb99e9`](https://github.com/zitadel/nextgen/commit/1eb99e90464e7a2a6691b804ce36588ad5a49af1), [`a944d25`](https://github.com/zitadel/nextgen/commit/a944d252289dd3ade13476187c4d48cef1f696be), [`1bae790`](https://github.com/zitadel/nextgen/commit/1bae7903716aa288e1985239190d870753a5b2e8), [`9765b76`](https://github.com/zitadel/nextgen/commit/9765b76066bc46b9100bf87671d7e427a47f4d50), [`d0b5f3f`](https://github.com/zitadel/nextgen/commit/d0b5f3ff053f2faa2f9799c63bd19d777050b1e8), [`1bae790`](https://github.com/zitadel/nextgen/commit/1bae7903716aa288e1985239190d870753a5b2e8), [`1b95cfd`](https://github.com/zitadel/nextgen/commit/1b95cfdfd270d3251ce6df8ed697947758ddea6d), [`7c699e1`](https://github.com/zitadel/nextgen/commit/7c699e18cef5a6806a2aea0b690573bcace19d89), [`478000d`](https://github.com/zitadel/nextgen/commit/478000d0d112b17a98a3f97dec3b0f61a04b97ee), [`59e66d2`](https://github.com/zitadel/nextgen/commit/59e66d27885df30d8f19cb29b275c799ae0dd43b), [`1d947b8`](https://github.com/zitadel/nextgen/commit/1d947b853aaf7ef8c227dff50f6e0a7bfa0b07b1), [`20d1a9f`](https://github.com/zitadel/nextgen/commit/20d1a9f8ffa09eaf630bbb8fcbeb75cff4ae57fb), [`0e71400`](https://github.com/zitadel/nextgen/commit/0e71400dc331fe759fec81bbcad35f96f5d9900a), [`938e678`](https://github.com/zitadel/nextgen/commit/938e6787b788e8a61dae7b88ffde01f6e7a57cc1), [`ac5e295`](https://github.com/zitadel/nextgen/commit/ac5e2955e230bc45339b3d8293f43ad6832ef1eb)]:
+  - @zitadel/api@0.10.0
+  - @zitadel/server@0.10.0
+  - @zitadel/config@0.10.0
+
+## 0.9.0
+
+### Patch Changes
+
+- [#3252](https://github.com/zitadel/nextgen/pull/3252) [`e15e31c`](https://github.com/zitadel/nextgen/commit/e15e31cb1c830242249d72dbe3671d2877d89a48) - A line the CLI logs for a person, such as the wait for the browser step in `claim`, is no longer written to stdout when it is not a terminal, so a script reading a pipe is given only the command's result. `server console` and `env add` now carry their links and the file they wrote in that result. `--debug` detail goes to stderr when stdout is not a terminal.
+- Updated dependencies [[`a106883`](https://github.com/zitadel/nextgen/commit/a106883f23592c2715d74477bcfa0d9b0d5067db), [`15cfcc3`](https://github.com/zitadel/nextgen/commit/15cfcc3e861a584936aac54dd4735b856bf73027)]:
+  - @zitadel/server@0.9.0
+  - @zitadel/api@0.9.0
+  - @zitadel/config@0.9.0
+
+## 0.8.0
+
+### Minor Changes
+
+- [#3245](https://github.com/zitadel/nextgen/pull/3245) [`f3c80dc`](https://github.com/zitadel/nextgen/commit/f3c80dca6f51507ddcb9dcd884231ce8c2ff811d) - `zitadel api` reads its JSON body from `--file <path>` (or `--file -` for stdin), matching the body flag on the create and update commands and freeing `--input` for a whole invocation as JSON. The flows README that ships into customer projects names the new flag.
+  
+  **Breaking:** `api --input <path>` is now `api --file <path>`.
+
+- [#3245](https://github.com/zitadel/nextgen/pull/3245) [`f3c80dc`](https://github.com/zitadel/nextgen/commit/f3c80dca6f51507ddcb9dcd884231ce8c2ff811d) - `version`, `commands`, `which`, `help` and `autocomplete` answer `--json` with the same envelope as every other command, and a flag they refuse is the failure envelope with its exit code instead of oclif's whole error object. They still take their own flags (`commands --hidden`, `--tree`, `--columns`, `help --nested-commands`, `autocomplete --refresh-cache`).
+  
+  **Breaking:** `version --json` and `commands --json` print their result as the envelope's `data`, and `commands --json` holds its list under `data.result`.
+
+- [#3245](https://github.com/zitadel/nextgen/pull/3245) [`f3c80dc`](https://github.com/zitadel/nextgen/commit/f3c80dca6f51507ddcb9dcd884231ce8c2ff811d) - A command line the CLI refuses, including a flag typed twice, is one coded failure with the command's help as its next step, like every other failure, and no longer repeats the framework's own error text in the `--json` envelope.
+  
+  **Breaking:** a script that read `details.original` from such a failure no longer finds it.
+
+- [#3245](https://github.com/zitadel/nextgen/pull/3245) [`f3c80dc`](https://github.com/zitadel/nextgen/commit/f3c80dca6f51507ddcb9dcd884231ce8c2ff811d) - Every command that prints a list or a record takes `--fields`, and it cuts the records under `--json` as well as the table: `user list --fields id,email --json` and `variable get NAME --fields value --json` return only those paths, and a field the command does not carry is refused with the ones it does.
+  
+  **Breaking:** `--json` ignored `--fields` before, so a script that passed it and read the whole record must stop passing it.
+
+- [#3245](https://github.com/zitadel/nextgen/pull/3245) [`f3c80dc`](https://github.com/zitadel/nextgen/commit/f3c80dca6f51507ddcb9dcd884231ce8c2ff811d) - Every command now takes its whole invocation as one JSON document with `--input` (inline JSON, `@file.json` or `-` for stdin), also spelled `--flags-file` and `--cli-input-json`: the keys are the command's flag names, `args` holds the positionals, and only the global flags may stand beside it. A document cannot set `server`, `env`, `env-file`, `project` or `cwd`, so one read from elsewhere cannot point the run's credentials at another server or project; a document that is not JSON is refused without quoting its text, and a file that is not a regular file of at most 8 MB is refused.
+
+- [#2929](https://github.com/zitadel/nextgen/pull/2929) [`7f682da`](https://github.com/zitadel/nextgen/commit/7f682da73d3f38f8fd5f9268b7fafe3e6d13abdb) - `zitadel invitation create`, `list`, `get` and `cancel` invite people into a project with a shareable link, under "Users and access" in `zitadel --help`. `create` asks who the invitation is for and which role it grants, then prints the link, which expires in 72 hours; `--replaces` makes a new link for an earlier invitation. `list` leaves accepted invitations out unless `--status` asks for them, and `--status` can be repeated. `cancel` names who the invitation is for and its role before it asks, removes an expired or declined invitation as well as a pending one, refuses an accepted one with `E_VALIDATION`, and without an id offers the pending, expired and declined invitations to pick from. `create` and `cancel` report an anonymous `invitation_created` or `invitation_cancelled` event once the server confirms, carrying the role and a random journey ID, never a name, an invitation ID or the link; cancelling an expired or declined invitation reports none.
+
+- [#3245](https://github.com/zitadel/nextgen/pull/3245) [`f3c80dc`](https://github.com/zitadel/nextgen/commit/f3c80dca6f51507ddcb9dcd884231ce8c2ff811d) - `variable get`, `invitation get`, a resource's `get`, and a created or updated resource print the same plain text off a terminal as on one, and `--json` is the one way to get JSON.
+  
+  **Breaking:** these commands printed JSON when stdout was not a terminal, so a script that parsed it without `--json` must now pass `--json`.
+
+- [#3245](https://github.com/zitadel/nextgen/pull/3245) [`f3c80dc`](https://github.com/zitadel/nextgen/commit/f3c80dca6f51507ddcb9dcd884231ce8c2ff811d) - An update that sets a field to `null` removes it, so it now asks first on a terminal and needs `--force` when nothing can be asked, as a deletion does, and a refused one sends nothing. Every list also reports `truncated` beside `next_page_token`, `true` exactly when more remain.
+  
+  **Breaking:** a script that updated with `:=null` must now pass `--force`.
+
+- [#3264](https://github.com/zitadel/nextgen/pull/3264) [`caf1506`](https://github.com/zitadel/nextgen/commit/caf1506f461ffa52996f3811e4aeb3bf25778afe) - `@zitadel/sdk-react` now tells your own components who is signed in: the `useSession()` hook returns the session's status and the user's identity, shares one server read across the page and offers `refresh()`. Outside components, `sessionStore()` gives route guards and loaders the same read, and `getSession()` makes a single one. `zitadel setup` points React apps' agents at the hook.
+
+### Patch Changes
+
+- [#3206](https://github.com/zitadel/nextgen/pull/3206) [`8adf043`](https://github.com/zitadel/nextgen/commit/8adf04326b745d92f37b8de7c0dd07630525a4d5) - `zitadel api` says which server it called and which secret it sent when the server answers `401`, and its help shows how to update a user (`zitadel api updateUser <user_id> -F attributes.age=1`). A secret belongs to the project on one server, so the hint points at `ZITADEL_URL`, `ZITADEL_PROJECT_SECRET`, `--env` and `--env-file`.
+
+- [#3203](https://github.com/zitadel/nextgen/pull/3203) [`0d82cf5`](https://github.com/zitadel/nextgen/commit/0d82cf5f8cde4697b8a53e6d456eb34a6533e605) - `deploy` and `deploy --dry-run` now warn when `theme.light.logo_url` or `theme.dark.logo_url` is a public `https` URL that does not serve an image, and name the field. Before, only the top-level `logo_url` and `hero_url` were checked.
+
+- [#3210](https://github.com/zitadel/nextgen/pull/3210) [`8884826`](https://github.com/zitadel/nextgen/commit/888482697cb5539700206d9c037a25d2be7a6a3c) - `zitadel doctor --fix` restores a missing `.zitadel/secret` from the project's credentials in `.env.development.local` and the origins the server reports, so a deleted secret no longer loops between `doctor --fix` and `setup`, which skips an app that is already set up. When `.env.development.local` does not hold the credentials, the repair says what is missing.
+
+- [#3245](https://github.com/zitadel/nextgen/pull/3245) [`f3c80dc`](https://github.com/zitadel/nextgen/commit/f3c80dca6f51507ddcb9dcd884231ce8c2ff811d) - `FORCE_COLOR=0` and `FORCE_COLOR=false` now turn colour off, as the variable's convention says, instead of forcing it on.
+
+- [#3183](https://github.com/zitadel/nextgen/pull/3183) [`ac397d4`](https://github.com/zitadel/nextgen/commit/ac397d4e1c059b0f77bda6b9edc79a73e05cdffc) - The CLI names its hosted server once, `preview.zitadel.com`, and reads it everywhere: the default server, the examples and hints, and the check for the hosted cloud. A host under `zitadel.cloud` is no longer taken for the hosted cloud.
+
+- [#3245](https://github.com/zitadel/nextgen/pull/3245) [`f3c80dc`](https://github.com/zitadel/nextgen/commit/f3c80dca6f51507ddcb9dcd884231ce8c2ff811d) - An id of `.` or `..`, and a control character in an id or in an `api` path value, is refused as a validation failure before a request is made, and `api` sends a path id without surrounding whitespace.
+
+- [#3033](https://github.com/zitadel/nextgen/pull/3033) [`5901843`](https://github.com/zitadel/nextgen/commit/590184327aaa72270f71d0096b8d525ed6f1b77c) - `zitadel setup` now creates Next.js apps on Next.js 16.4.6 instead of 16.4.2, which lacked the security fixes in 16.4.5, React, Vue, Solid, Svelte and Qwik apps with create-vite 9.3.4, and Qwik Router apps with create-qwik 2.0.0-rc.5.
+
+- [#3205](https://github.com/zitadel/nextgen/pull/3205) [`2cd806d`](https://github.com/zitadel/nextgen/commit/2cd806d52f52252ab9de9b4736a1259eed33fb4a) - `deploy` no longer records a release as built from an uncommitted tree because of a file outside `.zitadel/`. A modified `package.json` or app file leaves the release clean, so the next `deploy --dry-run` still shows a diff.
+
+- [#3181](https://github.com/zitadel/nextgen/pull/3181) [`179776f`](https://github.com/zitadel/nextgen/commit/179776fcc6efff5b5b7d128f726e6a372fd03b26) - A failure of the local server now carries the same hint and next commands from every command, not only the server commands. A malformed runtime record or admin file found in a parent folder points its recovery commands at that folder, a server that no longer answers points `zitadel start` at the folder that recorded it, and the recovery for a malformed admin file removes the file before it resets.
+
+- [#3164](https://github.com/zitadel/nextgen/pull/3164) [`055c0d5`](https://github.com/zitadel/nextgen/commit/055c0d5d1222ab7294dad865d3c5a3e273bc9c74) - A refusal that named a command in its hint, such as a login flow still using a method, the last way to sign in, or `--input -` or `--file -` with nothing piped in, now lists it under `next_commands` too, so it carries the `--cwd`, `--env`, `--env-file` and `--server` the run was given.
+
+- [#3183](https://github.com/zitadel/nextgen/pull/3183) [`ac397d4`](https://github.com/zitadel/nextgen/commit/ac397d4e1c059b0f77bda6b9edc79a73e05cdffc) - `--server` is now declared by the commands that take a server, through one shared definition, rather than by every command. Every command that accepted it still does, with the same help text and the same server resolution, and a failure that comes before the flags are parsed still names the server it was given.
+
+- [#3188](https://github.com/zitadel/nextgen/pull/3188) [`1ed5058`](https://github.com/zitadel/nextgen/commit/1ed50580301384f552a1ffdd7083f422883667c5) - The local server now starts on Windows, which it did not before because its SQLite location was not a valid URI for a drive path. `zitadel setup` scaffolds beside a running local server instead of renaming its `.zitadel` folder, which Windows refuses while the server holds files open, and `zitadel doctor` no longer reports a file mode Windows cannot hold.
+- Updated dependencies [[`f3c80dc`](https://github.com/zitadel/nextgen/commit/f3c80dca6f51507ddcb9dcd884231ce8c2ff811d), [`224b845`](https://github.com/zitadel/nextgen/commit/224b8451c3ebd7ffa9c37eccf25e0d47cb9453d8), [`a242dac`](https://github.com/zitadel/nextgen/commit/a242dacc9badeac3a451b89d2c6ef1e81031ccbf), [`7642a50`](https://github.com/zitadel/nextgen/commit/7642a50a60e397af8a3782366b93eb36a2004b4b), [`106a76d`](https://github.com/zitadel/nextgen/commit/106a76d6f6aa13fe6bd5846b0c80884c151f2dfc), [`891ab88`](https://github.com/zitadel/nextgen/commit/891ab88b99c376f89a260a93b14e04aedac057ba), [`f764fd6`](https://github.com/zitadel/nextgen/commit/f764fd69f3fff15a23d46746fc03c99730207f28), [`f764fd6`](https://github.com/zitadel/nextgen/commit/f764fd69f3fff15a23d46746fc03c99730207f28), [`a72fa58`](https://github.com/zitadel/nextgen/commit/a72fa58b120b3bbc90f786d0bd9955ef5b7293ef), [`727e952`](https://github.com/zitadel/nextgen/commit/727e952a78b789189552b2cb77a683711790737c), [`51050fc`](https://github.com/zitadel/nextgen/commit/51050fc1b8d164c0a532db5ced883c887780326d), [`44bd34c`](https://github.com/zitadel/nextgen/commit/44bd34c0a460b658974566bc771af0ae15d041a1), [`8c8514f`](https://github.com/zitadel/nextgen/commit/8c8514f289a6d8b1aad2089a5e177feb50305b6a), [`1ed5058`](https://github.com/zitadel/nextgen/commit/1ed50580301384f552a1ffdd7083f422883667c5)]:
+  - @zitadel/config@0.8.0
+  - @zitadel/server@0.8.0
+  - @zitadel/api@0.8.0
+
+## 0.7.0
+
+### Minor Changes
+
+- [#3094](https://github.com/zitadel/nextgen/pull/3094) [`92df356`](https://github.com/zitadel/nextgen/commit/92df35690cce6e742689556a1b9cce8f02bf9259) - `GET /branding` now pages like every other list: it takes `limit` and
+  `page_token` and answers `{ branding: […], next_page_token }`, so a project's
+  whole branding history is readable rather than its newest 100 revisions
+  ([API reference](https://preview.zitadel.com/docs/reference/api/branding/listBranding)).
+  `zitadel branding list` takes `--limit`, `--page-token` and `--all` with it.
+  
+  **Breaking:** the response of `GET /branding` is an object, no longer a bare
+  array. Read the revisions from its `branding` field, and follow
+  `next_page_token` for more than one page: a page holds 20 revisions unless
+  `limit` asks for up to 100. In `@zitadel/api`, `listBranding` returns that
+  object; use `listBranding.all(…)` for every revision. In the Go client,
+  `ListBrandingResponse` is a struct with `Branding` and `NextPageToken`.
+  `zitadel branding list` prints one page; pass `--all` for every revision.
+
+- [#3160](https://github.com/zitadel/nextgen/pull/3160) [`720e1f2`](https://github.com/zitadel/nextgen/commit/720e1f211f4b6aa1532e7113a40402bfe76dfc26) - `zitadel console` now opens the console of the server a project uses when no local server was started there: a project on the hosted cloud gets `/console/`, and one on a self-hosted server gets `/ui/console/`, instead of the "local server is not running" error that pointed to `zitadel start`. `zitadel claim` on a project that already belongs to a team now prints the link to its console, in the text and as `data.console_url` in `--json`.
+
+- [#3159](https://github.com/zitadel/nextgen/pull/3159) [`1cfbd95`](https://github.com/zitadel/nextgen/commit/1cfbd95008140268ca62a239df4ef929bf64d7e1) - The command list that `zitadel --help` prints is now grouped by the task you are on: Getting started, Local server, Users and access, Sign-in, Project settings, Releases, API and events, and CLI. `doctor` sits with Getting started, `upgrade` with Project settings, and the generated resource commands follow the same groups. The headings are navigation only; no command changed its name or flags.
+
+- [#2379](https://github.com/zitadel/nextgen/pull/2379) [`86f90e4`](https://github.com/zitadel/nextgen/commit/86f90e43d0fbc06ba61956c4bc3ae42aa7ea89cd) - Only `zitadel setup` draws a chain and a boxed summary; every other command prints its answer at the left margin with one dim footer line saying where it ran, and asks its questions without the gutter.
+  
+  **Breaking:** what every command prints for a person changed, and so did what a pipe reads from `deploy`, `pull`, `status`, `env` and the lists. `--json` keeps the shape of its envelope, but some `message`, `hint`, `next_actions` and `title` strings were reworded, and a hint that names a command now spells it out as `npx @zitadel/cli@<version> …`.
+
+- [#2379](https://github.com/zitadel/nextgen/pull/2379) [`86f90e4`](https://github.com/zitadel/nextgen/commit/86f90e43d0fbc06ba61956c4bc3ae42aa7ea89cd) - Every failure reads `Error: <sentence> (E_CODE)`, with the hint under it and the commands to run next under `Next:`. A refused command line is answered in the CLI's own words, with its help offered under `Next:`, and cancelling says one word, `Cancelled`, everywhere. A failing command also says which project and server it failed against.
+  
+  **Breaking:** the code moved from the front of the failure line to the end, so anything that reads stderr for `Error E_…:` must read `Error: … (E_…)`. `--json` and the exit codes keep their shape.
+
+- [#3037](https://github.com/zitadel/nextgen/pull/3037) [`c21a99e`](https://github.com/zitadel/nextgen/commit/c21a99e07aa58eeb9c14d7cf3ed5b09cdd669f69) - `zitadel release revoke` on a release an origin still serves now names the first three origins that serve it, each with its kind and deployment, and counts the rest. It suggests `deploy` or `deployment rollback` for a primary origin and `preview rm` for the first three previews.
+  
+  **Breaking:** with `--json`, the refusal's `details` is now `{ release_id, origins }`, listing every serving origin as `{ origin, deployment_id, kind }`, instead of the server's `status`, `url` and `body`. Read the origins from `details.origins` instead of `details.body.details.origins`.
+
+- [#3109](https://github.com/zitadel/nextgen/pull/3109) [`80fc7e8`](https://github.com/zitadel/nextgen/commit/80fc7e8855d10e0127875c67bea19754864b4b79) - Every `zitadel` resource command names its resource in the singular, as
+  `zitadel release`, `zitadel deployment` and `zitadel variable` already did:
+  `zitadel user list`, `zitadel policy test`
+  ([CLI reference](https://preview.zitadel.com/docs/reference/cli)). The plural
+  of every noun still runs the same command, so `zitadel users list` keeps
+  working; help, completion and the reference show only the singular.
+  
+  **Breaking:** nothing you type stops running, but what the CLI prints names
+  the singular whichever spelling you typed. With `--json`, the envelope's
+  `command` is `user:list` where it was `users:list`, and the `topic` that
+  `zitadel resources` and a `--dry-run` report is `user`, for `users`, `teams`,
+  `sessions`, `events`, `grants`, `idps`, `projects`, `schemas`, `policies` and
+  `flow-definitions` alike. `zitadel commands` lists the singular ids only. A
+  script that compares one of those values needs the new name. A plural typed
+  alone, such as `zitadel users`, no longer prints that topic's help: it fails
+  as an unknown command and names `zitadel user --help` as its next command.
+
+- [#3059](https://github.com/zitadel/nextgen/pull/3059) [`edfbdf6`](https://github.com/zitadel/nextgen/commit/edfbdf67ff1d5ecfb3925bcad4069f755cd6d524) - `zitadel tests add` adds end-to-end tests to a Next.js app that `zitadel setup` wired up: a Playwright config on `@zitadel/testing`, a test of the sign-in, a test that starts signed in, and a `test:e2e` script. Each run boots its own Zitadel server; `setup` still installs no test tooling: https://preview.zitadel.com/docs/guides/test-your-app
+
+- [#3082](https://github.com/zitadel/nextgen/pull/3082) [`a958163`](https://github.com/zitadel/nextgen/commit/a958163f9b7939bed707bc6f211f3a2468ce99ca) - The Vite dev proxy `setup` writes for React, Vue, Solid, Svelte and Qwik reads the server's address from `ZITADEL_URL`, falling back to the server setup ran against, so a test run can point the app at its own server. See [Test your app](https://preview.zitadel.com/docs/guides/test-your-app#other-frameworks).
+  
+  **Upgrading an app set up before:** `doctor --fix` updates its proxy. With the app's env files unchanged it reaches the same server; a `ZITADEL_URL` the shell or CI exports now applies.
+
+- [#3154](https://github.com/zitadel/nextgen/pull/3154) [`c7efb90`](https://github.com/zitadel/nextgen/commit/c7efb9008b11b8bf3c9985a97db4ed91f7303d37) - `zitadel deployment list` shows each deployment's `kind` (primary or preview) and, for a live preview deployment, the live expiry of its preview, which is empty for any other deployment. `--plain` rows gain these two columns at the end.
+
+- [#3027](https://github.com/zitadel/nextgen/pull/3027) [`f666929`](https://github.com/zitadel/nextgen/commit/f66692920e7d324dd74c33b7272de86b6424e4b7) - Events now carry `user_id`, the user they concern whoever acted, and `GET /events?user_id=…` lists what happened to one account from an index: sign-ins with rejected passwords, sessions, credentials and changes ([Events](https://preview.zitadel.com/docs/reference/api/events)). `zitadel event list --filter user_id=…` and the console's User filter read it. Events recorded before the upgrade have no `user_id`.
+
+- [#2943](https://github.com/zitadel/nextgen/pull/2943) [`6ec4c8b`](https://github.com/zitadel/nextgen/commit/6ec4c8b55bdc3a1a1f599eefa38fbb9708d0e3bd) - Flow definitions no longer take a `status`: every flow a release pins is served, and the release alone decides which flows are live.
+  
+  **Breaking:** a flow definition that still sends `status` is refused. Delete the `"status"` line from each file in `.zitadel/flows/` before the next `zitadel deploy`. A `draft` flow is served as soon as a release pins it, including a release deployed before the upgrade, so move a draft out of `.zitadel/flows/` and deploy before upgrading if it should stay off.
+
+- [#3007](https://github.com/zitadel/nextgen/pull/3007) [`b66b18f`](https://github.com/zitadel/nextgen/commit/b66b18f08de82f858fa5e3a8d4f703e4476e51e4) - API operation names now follow one scheme: a camelCase verb and the resource
+  they act on, with no `ById` suffix, and every path parameter names its
+  resource (`{schema_id}` instead of `{id}`). No URL or request changes on the
+  wire ([API reference](https://preview.zitadel.com/docs/reference/api)).
+  
+  **Breaking:** 34 operations are renamed, and with them the `@zitadel/api`
+  functions and types, the Go client's methods (`go.zitadel.com/zitadel/v5`),
+  the names `zitadel api` takes and the API reference page URLs (the old pages
+  redirect). `GetUserByID`, `PatchUserByID` and `DeleteUserByID` are `getUser`,
+  `updateUser` and `deleteUser`; the other `…ById` reads drop the suffix;
+  `getVariables` and `updateVariables` are `listVariables` and `setVariables`,
+  `getDeploymentVariables` is `listDeploymentVariables`; `deleteTeam` is
+  `deactivateTeam`; `patchMyUser` and `patchProject` are `updateMyUser` and
+  `updateProject`; passkey registration is `createUserPasskeyRegistration` and
+  `completeUserPasskeyRegistration`; the claim operations are
+  `createProjectClaim`, `getProjectClaimStatus`, `completeProjectClaim` and
+  `getProjectClaimWindow`; `addOrigin`, `removeOrigin`, `listPreviews` and
+  `removePreview` are `addProjectOrigin`, `removeProjectOrigin`,
+  `listProjectPreviews` and `removeProjectPreview`; `issueChallenge`,
+  `verifyChallengeProof` and `createHandoff` are `createAuthAttemptChallenge`,
+  `verifyAuthAttemptChallenge` and `createAuthAttemptHandoff`; and the writes
+  that publish a revision are `publishSchema`, `publishFlowDefinition`,
+  `publishBranding`, `publishIdp` and `publishApplication`. Rename the calls in
+  your code; `zitadel api ls` lists the current names.
+
+- [#3054](https://github.com/zitadel/nextgen/pull/3054) [`95e3594`](https://github.com/zitadel/nextgen/commit/95e359410545820646d25649a79faeaa2ea2f86f) - The SDK READMEs and the `zitadel` CLI's agent skill now point at `@zitadel/testing`, the test kit that runs your app's end-to-end tests against a real local Zitadel server. A new guide shows how to sign seeded users in, start tests signed in and test passkeys: https://preview.zitadel.com/docs/guides/test-your-app
+
+- [#2839](https://github.com/zitadel/nextgen/pull/2839) [`6b7fd1e`](https://github.com/zitadel/nextgen/commit/6b7fd1e437a28654bfd92207ba3bd731852e8bce) - `zitadel setup` now writes the sign-up policy, `.zitadel/policies/user.create.json`, beside the password policy. It names the challenge every password or passkey sign-up solves, Zitadel's built-in proof of work, which applies with or without the file. Deploy it like any [policy](https://preview.zitadel.com/docs/guides/deploy#policies); `POST /policies` and `zitadel policy test` take `user.create` too.
+
+### Patch Changes
+
+- [#3003](https://github.com/zitadel/nextgen/pull/3003) [`4e35e73`](https://github.com/zitadel/nextgen/commit/4e35e73b7de0d186634833ca6b36b32c347db857) - `zitadel api` calls the server your project's environment names (`ZITADEL_URL`, as every other project command reads it) and takes `--env` and `--env-file`. It used to call the cloud unless you passed `--server`, sending a local or self-hosted project's secret there.
+
+- [#3114](https://github.com/zitadel/nextgen/pull/3114) [`bce4a0a`](https://github.com/zitadel/nextgen/commit/bce4a0a90da02219ec834783ab2c1e67f0d1a3fa) - `zitadel setup` no longer writes your project's ID into an Angular app's `src/app/app.ts`. The app imports it from a git-ignored `src/app/zitadel-project.ts`, which `zitadel-ng.cjs` writes from `ZITADEL_PROJECT_ID` (environment or `.env.local`) when your `npm run dev`, `build` and `test` scripts run `ng`, rewriting it only when the ID changes. Build with `npm run build`, not `ng build`.
+
+- [#3062](https://github.com/zitadel/nextgen/pull/3062) [`8646178`](https://github.com/zitadel/nextgen/commit/86461786e472cfd9de4db5bea9480e1475ebd6be) - The `git commit` that `zitadel deploy` suggests now quotes its message and directory the way every other suggested command does, so a message written over several lines stays one word you can paste, and a plain directory is no longer quoted.
+
+- [#3062](https://github.com/zitadel/nextgen/pull/3062) [`8646178`](https://github.com/zitadel/nextgen/commit/86461786e472cfd9de4db5bea9480e1475ebd6be) - `zitadel eject` now suggests removing the SDK with the project's own package manager, such as `pnpm remove @zitadel/sdk-next`, instead of always suggesting `npm uninstall`.
+
+- [#2379](https://github.com/zitadel/nextgen/pull/2379) [`86f90e4`](https://github.com/zitadel/nextgen/commit/86f90e43d0fbc06ba61956c4bc3ae42aa7ea89cd) - `zitadel variable list`, `origin list`, `env list` and `resources` answer an empty result with `No <things> found.`, like every other list. A blank display name, client id or client secret is reported as empty rather than as an instruction to type one; it reaches `--json` only as an error `message`.
+
+- [#3071](https://github.com/zitadel/nextgen/pull/3071) [`d5fc33d`](https://github.com/zitadel/nextgen/commit/d5fc33d02ac7123ccdd983f695d877103c543c8d) - The update check that `zitadel doctor` and `zitadel --version` run asks the npm registry again within the hour after a lookup that failed, instead of waiting a day, so one failed request no longer hides a new release. `zitadel upgrade` now also tells you to check that the registry serves the release's dist-tag when the registry answers but does not name the latest release.
+
+- [#3163](https://github.com/zitadel/nextgen/pull/3163) [`5294e9b`](https://github.com/zitadel/nextgen/commit/5294e9bf7ba5281115f7b70373dc6da7067ed170) - A configuration that holds a client secret as a value now answers with the `variable set` command to publish it under `next_commands`, where the hint used to carry the command inside its sentence, so the command is rendered with the environment the deploy addressed like every other suggestion.
+
+- [#3171](https://github.com/zitadel/nextgen/pull/3171) [`26bc885`](https://github.com/zitadel/nextgen/commit/26bc885e727b02cd4c339e4af6bea01084d85b0d) - `zitadel stop --all` no longer stops a process just because its command names `zitadel-server.js`, such as `tail -f` or an editor open on that file: only a JavaScript runtime running the script counts. It also reads each process's whole command, so a server installed under a long path is no longer missed when `COLUMNS` is set. The server question in `zitadel setup` now lists a local server another CLI release started as unavailable and says to restart it, where it used to offer it and fail halfway, and a custom URL typed there is checked and shortened to its origin the way `--server` is. Two `zitadel start` runs in one directory can no longer report the local admin credential as malformed while the other is still writing it, and a start that died while clearing a stale start lock no longer lets two later starts run at once.
+
+- [#2379](https://github.com/zitadel/nextgen/pull/2379) [`86f90e4`](https://github.com/zitadel/nextgen/commit/86f90e43d0fbc06ba61956c4bc3ae42aa7ea89cd) - Commands answer in the same words, and every confirmation about a project names the project and the server it acts on, for example `Remove FOO from project proj_1 on api.zitadel.cloud?`. The first release `setup` or `env add` creates is now recorded as "Initial deployment from setup" or "…from env add".
+
+- [#3116](https://github.com/zitadel/nextgen/pull/3116) [`ebf146d`](https://github.com/zitadel/nextgen/commit/ebf146d0459409c837c35cac4d8b702119999e54) - The `@zitadel/cli` README on npm documents the commands the CLI has now. Its command reference had fallen behind, and its guide still told you to run `zitadel plan` and `zitadel apply`, which `zitadel deploy` replaced.
+
+- [#3090](https://github.com/zitadel/nextgen/pull/3090) [`3d773d7`](https://github.com/zitadel/nextgen/commit/3d773d7467bb5c498720a7968216e70752228cca) - `zitadel setup` no longer leaves `.env.example` git-ignored in SvelteKit, Nuxt and SolidStart apps, and `zitadel doctor --fix` un-ignores it in apps an earlier setup left that way.
+
+- [#3103](https://github.com/zitadel/nextgen/pull/3103) [`02c5ece`](https://github.com/zitadel/nextgen/commit/02c5ecec3885e958838b509ad7068a0d1509cea7) - `zitadel setup --framework nuxt`, `angular` and `tanstack-start` now install dependencies once, after adding the SDKs, and not at all with `--skip-install`; the framework's own generator no longer runs an npm install of its own first.
+
+- [#3113](https://github.com/zitadel/nextgen/pull/3113) [`999040c`](https://github.com/zitadel/nextgen/commit/999040c0fbfd5b1998f3d768f22c7f507b86d064) - `zitadel setup --framework tanstack-start` now generates a new app's `src/routeTree.gen.ts` after installing and commits it with the routes it adds, so the app type-checks right away and its first dev run leaves the git working tree clean.
+
+- [#3150](https://github.com/zitadel/nextgen/pull/3150) [`b816f9d`](https://github.com/zitadel/nextgen/commit/b816f9d19de143c9765d1fe375469731d7847dc0) - `zitadel setup` writes the Vite import it adds `loadEnv` to as formatters print it, `import { defineConfig, loadEnv } from 'vite'`, so a formatter no longer rewrites that line in your app.
+
+- [#3014](https://github.com/zitadel/nextgen/pull/3014) [`b4250a0`](https://github.com/zitadel/nextgen/commit/b4250a0f3e6df4cdcc00ae28fe40157267c6355d) - Every command the CLI suggests running next (`next_commands`, the `Next:` lines, the retry a refusal names) now carries the `--cwd`, `--env`, `--env-file` and `--server` the run was given, and a retry or a dry run's real command keeps every flag the run was typed with except the ones that only say how it answers (`--json`, `--non-interactive`, `--no-color`, `--verbose`, `--debug`, `--no-telemetry`). Suggestions name flags by their long form (`deploy --message '<what changed>'`, not `-m`), and a placeholder value is quoted so a shell does not read it as a redirection (`--client-id '<client-id>'`).
+
+- [#3088](https://github.com/zitadel/nextgen/pull/3088) [`d3f1cc3`](https://github.com/zitadel/nextgen/commit/d3f1cc312f6595875e87f326bf34cb35cce53903) - `zitadel setup --framework sveltekit` now installs dependencies once, after adding the SDKs, and not at all with `--skip-install`; it no longer has `sv create` run an npm install of its own first.
+
+- [#3010](https://github.com/zitadel/nextgen/pull/3010) [`dba0293`](https://github.com/zitadel/nextgen/commit/dba029359521c837befd220ca33b7460399745d4) - A `zitadel` command that does not exist now fails like every other command: under `--json` it prints one `E_VALIDATION` error envelope on stdout, naming the command and suggesting the `--help` of the commands it was close to and of its topic, instead of printing nothing. It still exits 127; an extra word after a command that exists exits 3, as that command's other refusals do. On a terminal it no longer asks "Did you mean …?" and offers to run a different, possibly destructive, command with your flags dropped; it prints the error and names the close matches to type.
+
+- [#3062](https://github.com/zitadel/nextgen/pull/3062) [`8646178`](https://github.com/zitadel/nextgen/commit/86461786e472cfd9de4db5bea9480e1475ebd6be) - The CLI now finds the package manager of an app inside a workspace from the repository's root, where a workspace keeps its lockfile and `packageManager` field, so `setup`, `upgrade`, `doctor` and `eject` use and suggest `pnpm`, `yarn` or `bun` for a member app instead of falling back to npm. It never reads above the repository, or above a project that is in none.
+
+- [#3150](https://github.com/zitadel/nextgen/pull/3150) [`b816f9d`](https://github.com/zitadel/nextgen/commit/b816f9d19de143c9765d1fe375469731d7847dc0) - Update dependencies to their latest minor and patch releases.
+
+- [#3084](https://github.com/zitadel/nextgen/pull/3084) [`050f361`](https://github.com/zitadel/nextgen/commit/050f361d28a0e6f900bc00e47a461b0938cd54e1) - A deployment's targets no longer declare `expires_at`. The server never returned it; a preview's expiry is on `GET /projects/{project_id}/previews`.
+  
+  `zitadel deployment rollback` and the diff and lockout checks of `zitadel deploy` now read a deployment's `kind`, so a preview deployment is no longer taken for a primary one. `zitadel preview` reports each URL's expiry from its live preview.
+  
+  **Breaking:** in the Go client, `api.DeploymentTarget` has no `ExpiresAt` field. In `@zitadel/api`, a deployment target has only `origin`.
+
+- [#3003](https://github.com/zitadel/nextgen/pull/3003) [`4e35e73`](https://github.com/zitadel/nextgen/commit/4e35e73b7de0d186634833ca6b36b32c347db857) - `zitadel event list --fields` and `event get --fields` accept every event type's payload fields, such as `payload.operation_id` and `payload.status` for an API request. Only the `variable.set` payload's fields were accepted before.
+
+- [#2882](https://github.com/zitadel/nextgen/pull/2882) [`7adc978`](https://github.com/zitadel/nextgen/commit/7adc9786b1361b5dad97c7fea9900dee162761e5) - `zitadel setup` creates Nuxt, Angular, SvelteKit, SolidStart and TanStack Start apps with a tested release of each framework's CLI, and Nuxt apps from a fixed copy of the Nuxt starter, instead of whatever was released last, so a broken upstream release no longer breaks setup on the day it ships.
+
+- [#2881](https://github.com/zitadel/nextgen/pull/2881) [`8ff8273`](https://github.com/zitadel/nextgen/commit/8ff8273110523e15480118027b97b68ae3bbe3f6) - The package READMEs, the test kit's hints for running inside this repository, and the CLI skill's login-UI reference name the repository's Turborepo commands instead of moon's.
+- Updated dependencies [[`eedebf1`](https://github.com/zitadel/nextgen/commit/eedebf10695859770992487f65bdd73a1acb8ac4), [`faac989`](https://github.com/zitadel/nextgen/commit/faac989cf8b4a471d68bb0ee2b60314aa65b578a), [`39ebc7f`](https://github.com/zitadel/nextgen/commit/39ebc7f5e38762340a1e28294796026d7f4356bb), [`92df356`](https://github.com/zitadel/nextgen/commit/92df35690cce6e742689556a1b9cce8f02bf9259), [`0c5c523`](https://github.com/zitadel/nextgen/commit/0c5c523d267b61b631f047ec4e29d8c0278ef462), [`86f90e4`](https://github.com/zitadel/nextgen/commit/86f90e43d0fbc06ba61956c4bc3ae42aa7ea89cd), [`80fc7e8`](https://github.com/zitadel/nextgen/commit/80fc7e8855d10e0127875c67bea19754864b4b79), [`7d82e59`](https://github.com/zitadel/nextgen/commit/7d82e595668f8b91378959bcd12f54ceb248f0d2), [`dfe9169`](https://github.com/zitadel/nextgen/commit/dfe9169e00c99e916c0cc60bf9cc62c892968bd8), [`4bd942e`](https://github.com/zitadel/nextgen/commit/4bd942e38cc6d2f7154279a4c197354037a4eda0), [`6cb0c1a`](https://github.com/zitadel/nextgen/commit/6cb0c1ab82432a54bf92475472bb839957d420ef), [`2e61fba`](https://github.com/zitadel/nextgen/commit/2e61fba8250e1e2600d09b848d7b244b89d40941), [`456d3d9`](https://github.com/zitadel/nextgen/commit/456d3d946af2083573d290ab9d6121fd504405b5), [`5b75eaa`](https://github.com/zitadel/nextgen/commit/5b75eaaed0f6b80514a13113f02a156d72230d54), [`c491222`](https://github.com/zitadel/nextgen/commit/c491222d48895057f74c82f365ef1f22492ae57b), [`4ecf004`](https://github.com/zitadel/nextgen/commit/4ecf00413e988557fce239821e85b2e931a6727b), [`19261be`](https://github.com/zitadel/nextgen/commit/19261bebe79c6c7f29df0a62d5bbe5aab9cbde54), [`abe0207`](https://github.com/zitadel/nextgen/commit/abe02078fe2d7679a0bf76f7121ee74059e076fb), [`4b443a1`](https://github.com/zitadel/nextgen/commit/4b443a17c11297dcb17d613ccb70e744ff3d9009), [`e40ac5a`](https://github.com/zitadel/nextgen/commit/e40ac5ac081267db7dacbbd5ed9d27cb7c525212), [`9b92c49`](https://github.com/zitadel/nextgen/commit/9b92c49f2d16ec61a5065230824f3ccb95622562), [`46eeae1`](https://github.com/zitadel/nextgen/commit/46eeae170a68aa7796eaa28960184b96bc39d399), [`b816f9d`](https://github.com/zitadel/nextgen/commit/b816f9d19de143c9765d1fe375469731d7847dc0), [`050f361`](https://github.com/zitadel/nextgen/commit/050f361d28a0e6f900bc00e47a461b0938cd54e1), [`0860713`](https://github.com/zitadel/nextgen/commit/086071351ac81424f2b53e810d1173dd8389cd9e), [`3d6fba7`](https://github.com/zitadel/nextgen/commit/3d6fba7485989700f730319527f494899df6ab1a), [`7c6fa14`](https://github.com/zitadel/nextgen/commit/7c6fa14003f4c43dcb6312f662afc3bb21b9a41c), [`f666929`](https://github.com/zitadel/nextgen/commit/f66692920e7d324dd74c33b7272de86b6424e4b7), [`6ec4c8b`](https://github.com/zitadel/nextgen/commit/6ec4c8b55bdc3a1a1f599eefa38fbb9708d0e3bd), [`adf0112`](https://github.com/zitadel/nextgen/commit/adf0112b58fab5c5fb6eba233680a74f9a566d32), [`9ffa302`](https://github.com/zitadel/nextgen/commit/9ffa302ac7c5b063fe1abe061ebd0ffba1c72728), [`c53fade`](https://github.com/zitadel/nextgen/commit/c53fadeb520321da33e3a71bc0415e1f29ee95fe), [`02a415d`](https://github.com/zitadel/nextgen/commit/02a415d6dd4d53d731c6b6775d4f0c72ced7e90c), [`f6eada4`](https://github.com/zitadel/nextgen/commit/f6eada4fb23fafe1d59301afbf76cde631f01c30), [`15afc63`](https://github.com/zitadel/nextgen/commit/15afc6395b3f0f07a0578a2235c32c371fdfd5ab), [`b66b18f`](https://github.com/zitadel/nextgen/commit/b66b18f08de82f858fa5e3a8d4f703e4476e51e4), [`06d55b4`](https://github.com/zitadel/nextgen/commit/06d55b49e70b3193da5cc2bb668134772707488e), [`9379df0`](https://github.com/zitadel/nextgen/commit/9379df0c077481ac9eecaa24d292239241422355), [`d74c989`](https://github.com/zitadel/nextgen/commit/d74c989193ff87eca616365a0d5c66d1f5c3466c), [`7d1dfa6`](https://github.com/zitadel/nextgen/commit/7d1dfa61b17b31c576eeb114eadd9bcb1662e696), [`83b3cfb`](https://github.com/zitadel/nextgen/commit/83b3cfbfe6624a3ae0471b11293267b4388a88a8), [`8bac5fd`](https://github.com/zitadel/nextgen/commit/8bac5fde36160591dbff98e8d79be4d030484469), [`d2a7120`](https://github.com/zitadel/nextgen/commit/d2a7120caea4ee433f67d29616d645fc85741a42), [`a041cf6`](https://github.com/zitadel/nextgen/commit/a041cf6c66518402d43981ee76092e51365e189f), [`dea482f`](https://github.com/zitadel/nextgen/commit/dea482fe7c6778d312015c264c31068043596f9c), [`4e5152b`](https://github.com/zitadel/nextgen/commit/4e5152be02f1cd2659aafaf3202770a7a93f5d76), [`e81ee75`](https://github.com/zitadel/nextgen/commit/e81ee75a40bb9e91f2894266c64a3b8a24d6dc5e), [`e81ee75`](https://github.com/zitadel/nextgen/commit/e81ee75a40bb9e91f2894266c64a3b8a24d6dc5e), [`6b7fd1e`](https://github.com/zitadel/nextgen/commit/6b7fd1e437a28654bfd92207ba3bd731852e8bce)]:
+  - @zitadel/server@0.7.0
+  - @zitadel/api@0.7.0
+  - @zitadel/config@0.7.0
+
 ## 0.6.0
 
 ### Minor Changes

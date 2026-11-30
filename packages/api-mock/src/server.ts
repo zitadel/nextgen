@@ -1,7 +1,7 @@
 /**
  * Standalone HTTP server for the api-mock.
  *
- * Flow routes (POST /flow, GET /flow/:id, POST /flow/:id/submit) and the
+ * Flow routes (POST /flows, GET /flows/:flow_id, POST /flows/:flow_id/submit) and the
  * platform CRUD routes (projects, schemas, flow_definitions) are served by
  * reusing the existing MSW handlers via @mswjs/http-middleware — zero
  * duplication of routing logic.
@@ -29,21 +29,21 @@
  *   GET    /projects/:id/claim/status — poll a claim challenge
  *   POST   /schemas                   — create user schema
  *   GET    /schemas                   — list user schemas
- *   GET    /schemas/:id               — fetch user schema
- *   DELETE /schemas/:id               — delete user schema
+ *   GET    /schemas/:schema_id               — fetch user schema
  *   POST   /flow_definitions          — create flow definition
  *   GET    /flow_definitions          — list flow definitions
- *   GET    /flow_definitions/:id      — get flow definition
+ *   GET    /flow_definitions/:flow_definition_id      — get flow definition
  */
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import type { Server } from "node:http";
 
 import { createMiddleware } from "@mswjs/http-middleware";
-import { CompleteClaimBody } from "@zitadel/api/generated/endpoints/zitadelNextGen.zod";
+import { CompleteProjectClaimBody } from "@zitadel/api/generated/endpoints/zitadelNextGen.zod";
 import type { ExchangeHandoff200, GetMySession200 } from "@zitadel/api/generated/model";
 import { API_PREFIX } from "@zitadel/api/runtime/base-url";
 import cookieParser from "cookie-parser";
 import express from "express";
+import type { RequestHandler } from "msw";
 
 import { applyBranding } from "./branding.js";
 import { JWK, verifyHandoffToken } from "./crypto.js";
@@ -128,15 +128,6 @@ function lookupSession(req: express.Request): SessionLookup {
     return { status: "expired", token };
   }
   return { status: "active", token, session };
-}
-
-/**
- * The Go server's answer to a session-only operation whose cookie names no
- * live session: `auth.unauthorized` with `sessionUnauthorizedMessage`
- * (`internal/api/security.go`).
- */
-function noSessionBody() {
-  return errorBody("auth.unauthorized", "Missing or invalid session token.");
 }
 
 /**
@@ -268,7 +259,7 @@ export function createMockApp(options: { issuer: string }): express.Express {
   const jsonBodyParser: express.RequestHandler = (req, res, next) => {
     express.json()(req, res, (err) => {
       if (err) {
-        res.status(400).json(errorBody("invalid_json", "request body must be valid JSON"));
+        res.status(400).json(errorBody("req.invalid", "request body must be valid JSON"));
         return;
       }
       next();
@@ -284,7 +275,7 @@ export function createMockApp(options: { issuer: string }): express.Express {
           .status(400)
           .json(
             errorBody(
-              "sess.project_id_missing",
+              "req.invalid",
               "The session API currently requires the project_id query parameter to fulfill requests.",
             ),
           );
@@ -305,9 +296,7 @@ export function createMockApp(options: { issuer: string }): express.Express {
       if (!handoff_token || typeof handoff_token !== "string") {
         res
           .status(400)
-          .json(
-            errorBody("missing_handoff_token", "handoff_token is required and must be a string"),
-          );
+          .json(errorBody("req.invalid", "handoff_token is required and must be a string"));
         return;
       }
       // The server answers every token it will not exchange alike: it deletes
@@ -420,32 +409,24 @@ export function createMockApp(options: { issuer: string }): express.Express {
   });
 
   // GET /sessions/me — validate opaque session cookie and return session data.
-  // Mirrors the Go server's GetMySession handler: a missing cookie, one that
-  // names no live token (revoked, or never issued) and an expired one all get
-  // the same `401 auth.unauthorized` verdict (`invalidSessionCredential` and
-  // the nextgenSession security handler in internal/api), which the SDKs and
-  // widgets read as "no session".
+  // Mirrors the Go server's GetMySession handler.
   app.get(apiPaths("/sessions/me"), (req: express.Request, res: express.Response) => {
-    // Both the session and the 401 are session state: neither may be stored.
-    res.setHeader("Cache-Control", "private, no-store");
-    // Mirrors the server, which validates a present project_id against the
-    // project-id pattern before it reads the session.
-    const projectParam = req.query.project_id;
-    if (
-      projectParam !== undefined &&
-      (typeof projectParam !== "string" || !/^[a-zA-Z0-9_-]+$/.test(projectParam))
-    ) {
-      res.status(400).json(errorBody("req.invalid", "project_id is not a valid project id."));
-      return;
-    }
     const found = lookupSession(req);
-    if (found.status !== "active") {
-      res.status(401).json(noSessionBody());
-      return;
+    switch (found.status) {
+      case "missing":
+        res.status(401).json(errorBody("auth.unauthorized", "no session cookie"));
+        return;
+      case "unknown":
+        res.status(401).json(errorBody("auth.unauthorized", "invalid or expired session"));
+        return;
+      case "expired":
+        res.status(401).json(errorBody("auth.unauthorized", "session expired"));
+        return;
+      case "active": {
+        if (refuseForProject(req, res, found.session)) return;
+        res.json(found.session);
+      }
     }
-    // A read that names a project refuses a session of any other project.
-    if (refuseForProject(req, res, found.session)) return;
-    res.json(found.session);
   });
 
   // GET /sessions/me/csrf — the session's CSRF token (ADR 053 §5). Mirrors
@@ -458,7 +439,7 @@ export function createMockApp(options: { issuer: string }): express.Express {
     // cookie before the handler runs, so its project check, like this one,
     // only ever sees a live session.
     if (found.status !== "active") {
-      res.status(401).json(noSessionBody());
+      res.status(401).json(errorBody("auth.unauthorized", "Missing or invalid session token."));
       return;
     }
     if (refuseForProject(req, res, found.session)) return;
@@ -466,13 +447,13 @@ export function createMockApp(options: { issuer: string }): express.Express {
   });
 
   // DELETE /sessions/me — revoke the current session (logout). Mirrors the
-  // Go server's revokeMySession handler and the SDK proxy's logout call: a
-  // cookie that names no live, unexpired session is refused the way GET is,
-  // with `401 auth.unauthorized`.
+  // Go server's revokeMySession handler and the SDK proxy's logout call.
   app.delete(apiPaths("/sessions/me"), (req: express.Request, res: express.Response) => {
     const found = lookupSession(req);
+    // As on GET /sessions/me/csrf: the server's token gate answers these 401
+    // before the handler, whatever project the request names.
     if (found.status !== "active") {
-      res.status(401).json(noSessionBody());
+      res.status(401).json(errorBody("auth.unauthorized", "Missing or invalid session token."));
       return;
     }
     // ADR 053 §5: sign-out is a cookie-authenticated write, so it carries the
@@ -540,10 +521,10 @@ export function createMockApp(options: { issuer: string }): express.Express {
           .json(errorBody("auth.unauthorized", "session is not eligible to claim a project"));
         return;
       }
-      const parsed = CompleteClaimBody.safeParse(req.body);
+      const parsed = CompleteProjectClaimBody.safeParse(req.body);
       if (!parsed.success) {
         res.status(400).json(
-          errorBody("invalid_request", "request does not conform to spec", {
+          errorBody("req.invalid", "request does not conform to spec", {
             issues: parsed.error.issues,
           }),
         );
@@ -568,9 +549,18 @@ export function createMockApp(options: { issuer: string }): express.Express {
     res.status(204).end();
   });
 
-  app.use(createMiddleware(...setupMockHandlers({ iss }).handlers, ...setupPlatformHandlers()));
+  app.use(createMiddleware(...mountedHandlers({ iss })));
 
   return app;
+}
+
+/**
+ * The MSW handlers the app mounts behind its own routes: the flow and session
+ * handlers, then the platform handlers. The conformance spec reads its routes
+ * from this list, so a handler set mounted anywhere else goes unchecked.
+ */
+export function mountedHandlers(options: { iss: string }): RequestHandler[] {
+  return [...setupMockHandlers({ iss: options.iss }).handlers, ...setupPlatformHandlers()];
 }
 
 /**

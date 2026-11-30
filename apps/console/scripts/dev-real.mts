@@ -7,7 +7,7 @@
  * from it is a fiction. This script boots the packaged server (binary runtime +
  * SQLite by default, no Docker) via `@zitadel/testing`, bootstraps a project
  * with the default schema and login flow, seeds users, and then starts
- * `console:dev` with the dev proxy pointed at that instance:
+ * `@zitadel/console#dev` with the dev proxy pointed at that instance:
  *
  *   CONSOLE_BACKEND_URL     -> the booted instance
  *
@@ -40,8 +40,6 @@ import { fileURLToPath } from "node:url";
 
 import { apiBaseUrl } from "@zitadel/api/runtime/base-url";
 import { startLocalZitadel, type LocalZitadel, type SeededUser } from "@zitadel/testing";
-
-import { runnerCommand, runnerLabel } from "../../../scripts/task-runner.mjs";
 
 const appDir = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const workspaceRoot = resolve(appDir, "../..");
@@ -111,12 +109,10 @@ if (configuredServerBinary) {
     process.exit(1);
   });
 } else {
-  // Build (or cache-hit) the embedded server binary. Spawned here instead of
-  // declared as a task dep: server:build depends on console:build, so a
-  // dev-real -> server:build task dep would cycle the project graph.
-  const serverBuild = runnerCommand(["server:build"]);
+  // Build the embedded server binary, for a direct `pnpm run dev:real`;
+  // `turbo run dev:real` has built it already (turbo.json).
   await new Promise<void>((resolveBuild, rejectBuild) => {
-    const build = spawn(serverBuild.command, serverBuild.args, {
+    const build = spawn("turbo", ["run", "@zitadel/server#build"], {
       cwd: workspaceRoot,
       stdio: "inherit",
     });
@@ -127,7 +123,7 @@ if (configuredServerBinary) {
         return;
       }
       const detail = signal ? `signal ${signal}` : `exit ${code}`;
-      rejectBuild(new Error(`${runnerLabel(["server:build"])} failed with ${detail}`));
+      rejectBuild(new Error(`turbo run @zitadel/server#build failed with ${detail}`));
     });
   });
 }
@@ -251,10 +247,10 @@ if (!claimMode && devUser && !(await grantDevUserAdmin(devUser.id))) {
  * so they carry the properties the seeded users already validate against.
  * `Employees` adds an optional boolean and integer, and one employee is seeded
  * with both set, so the user page shows a switch and a number field. The
- * client id and secret are `${{ VAR }}` references: no variable backs them, so
- * the connection renders but cannot complete a sign-in — which nothing here
- * asks of it. Best-effort, like the grant: a failure costs the screen its
- * data, not the instance.
+ * client id and secret are `${{ VAR }}` references to placeholder variables
+ * (`seedVariables`), so the connection renders but cannot complete a sign-in,
+ * which nothing here asks of it. Best-effort, like the grant: a failure costs
+ * the screen its data, not the instance.
  */
 const EMPLOYEE_EMAIL = "employee@zitadel.local";
 /** The revision the seeded connection was created as; a release pins it. */
@@ -514,6 +510,43 @@ if (!claimMode && !(await seedNestedSchema())) {
 }
 
 /**
+ * Two variables, so a project's Settings draw the Variables and Secrets table:
+ * a plain value that differs per kind and a secret, under the names the seeded
+ * connection references. Set before the releases are deployed: a deployment is
+ * refused when its release names a variable its kind has no value for.
+ * Best-effort, like the rest.
+ */
+async function seedVariables(): Promise<boolean> {
+  const set = (kind: "primary" | "preview", body: Record<string, unknown>) =>
+    fetch(`${api}/variables?${new URLSearchParams({ project_id: projectId, kind }).toString()}`, {
+      method: "PATCH",
+      headers: { authorization: `Bearer ${projectSecret}`, "content-type": "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(5_000),
+    }).then((response) => response.ok);
+  try {
+    // One kind at a time: both write the same project's variables.
+    const primary = await set("primary", {
+      GOOGLE_CLIENT_ID: "prod-client-123",
+      GOOGLE_CLIENT_SECRET: { value: "dev-real-primary", secret: true },
+    });
+    const preview = await set("preview", {
+      GOOGLE_CLIENT_ID: "preview-client-456",
+      GOOGLE_CLIENT_SECRET: { value: "dev-real-preview", secret: true },
+    });
+    return primary && preview;
+  } catch {
+    return false;
+  }
+}
+
+if (!claimMode && !(await seedVariables())) {
+  console.warn(
+    "[console-dev-real] could not seed variables; the project's Variables and Secrets card may miss values and a seeded release may not deploy.",
+  );
+}
+
+/**
  * Two releases pinning the project's configuration, and their deployments, so
  * the release and deployment screens render against real data: one built from
  * a clean tree with a message, pinning the newest revision of every user
@@ -601,7 +634,7 @@ async function seedReleases(): Promise<string | null> {
     await post("/deployments", {
       release_id: first.id,
       targets: ["https://acme-k3x9v2-acmeinc.vercel.app"],
-      ttl: "168h",
+      ttl: "P7D",
     });
     return null;
   } catch (error) {

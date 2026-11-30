@@ -38,13 +38,6 @@ function isNoSession(error: unknown): boolean {
   );
 }
 
-export interface SessionControllerOptions {
-  /** Runs after the identity fetch resolves or fails. */
-  readonly onIdentitySettled?: () => void;
-  /** Runs when the identity request finds that the visitor has no session. */
-  readonly onSessionMissing?: () => void;
-}
-
 /**
  * The signed-in identity and the sign-out call shared by `<zitadel-session>`
  * and `<zitadel-logout>`: one `GET /sessions/me` once a project is resolvable,
@@ -72,35 +65,28 @@ export class SessionController implements ReactiveController {
   // or after a framework assigns `project` post-mount.
   private identityRequested = false;
 
-  // The "no session" answer settled while the host was detached: it must not
-  // act for the page then (the redirect would leave a page the card is not on),
-  // so it is replayed once the host is back.
-  private missedSessionMissing = false;
-
   private readonly host: ReactiveControllerHost & HTMLElement;
   private readonly resolve: () => Resolved;
-  private readonly options: SessionControllerOptions;
+  private readonly onIdentitySettled?: () => void;
 
   /**
+   * @param host The element the controller renders for.
    * @param resolve Returns the host's project and API handle, throwing while no
    *   project is resolvable.
+   * @param onIdentitySettled Runs after the identity fetch resolves or fails.
    */
   constructor(
     host: ReactiveControllerHost & HTMLElement,
     resolve: () => Resolved,
-    options: SessionControllerOptions = {},
+    onIdentitySettled?: () => void,
   ) {
     this.host = host;
     this.resolve = resolve;
-    this.options = options;
+    this.onIdentitySettled = onIdentitySettled;
     host.addController(this);
   }
 
   hostConnected(): void {
-    if (this.missedSessionMissing) {
-      this.missedSessionMissing = false;
-      this.options.onSessionMissing?.();
-    }
     this.maybeLoadIdentity();
   }
 
@@ -136,8 +122,8 @@ export class SessionController implements ReactiveController {
     this.host.requestUpdate();
 
     try {
-      const { api, project } = this.resolve();
-      await revokeSession(api, project.projectId);
+      const { client, project } = this.resolve();
+      await revokeSession(client, project.projectId);
     } catch (error) {
       if (!isNoSession(error)) {
         const message = error instanceof Error ? error.message : "";
@@ -172,14 +158,15 @@ export class SessionController implements ReactiveController {
     void this.loadIdentity(resolved);
   }
 
-  private async loadIdentity({ api, project }: Resolved): Promise<void> {
-    let missing: boolean;
+  private async loadIdentity({ client, project }: Resolved): Promise<void> {
     try {
-      const session = (await getSession(api, project.projectId)) as Partial<SessionIdentity> | null;
+      const session = (await getSession(
+        client,
+        project.projectId,
+      )) as Partial<SessionIdentity> | null;
       if (session === null) {
         // A live session of another project: not this app's to show, and not
         // an answer that nobody is signed in, so the surface stays.
-        missing = false;
       } else {
         // A 200 without the session JSON's `session_id` (an SPA host's `index.html`
         // served for an unrewritten proxy path) did not come from the backend.
@@ -189,12 +176,10 @@ export class SessionController implements ReactiveController {
         this.display = session.user?.display ?? "";
         this.identifier = session.user?.identifier ?? "";
         this.userId = session.user_id ?? "";
-        missing = !this.userId;
-        this.state = missing ? "signed-out" : "signed-in";
+        this.state = this.userId ? "signed-in" : "signed-out";
       }
     } catch (error) {
-      missing = isNoSession(error);
-      if (missing) {
+      if (isNoSession(error)) {
         this.state = "signed-out";
       } else {
         // An outage, not an answer: keep the surface and say what went wrong.
@@ -203,12 +188,6 @@ export class SessionController implements ReactiveController {
       }
     }
     this.host.requestUpdate();
-    this.options.onIdentitySettled?.();
-    if (missing) this.notifyMissing();
-  }
-
-  private notifyMissing(): void {
-    if (this.host.isConnected) this.options.onSessionMissing?.();
-    else this.missedSessionMissing = true;
+    this.onIdentitySettled?.();
   }
 }

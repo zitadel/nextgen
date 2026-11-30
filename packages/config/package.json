@@ -1,6 +1,6 @@
 {
   "name": "@zitadel/config",
-  "version": "0.6.0",
+  "version": "0.10.0",
   "description": "Versioned Zitadel local config schemas and defaults",
   "homepage": "https://github.com/zitadel/nextgen/tree/main/packages/config#readme",
   "bugs": {
@@ -50,6 +50,11 @@
       "types": "./dist/server.d.mts",
       "import": "./dist/server.mjs"
     },
+    "./application-presets": {
+      "@zitadel/source": "./src/application-presets.ts",
+      "types": "./dist/application-presets.d.mts",
+      "import": "./dist/application-presets.mjs"
+    },
     "./branding-url": {
       "@zitadel/source": "./src/branding-url.ts",
       "types": "./dist/branding-url.d.mts",
@@ -85,6 +90,11 @@
       "types": "./dist/template.d.mts",
       "import": "./dist/template.mjs"
     },
+    "./template-tags": {
+      "@zitadel/source": "./src/template-tags.ts",
+      "types": "./dist/template-tags.d.mts",
+      "import": "./dist/template-tags.mjs"
+    },
     "./defaults/default-human-user.json": "./defaults/default-human-user.json",
     "./defaults/default-login.json": "./defaults/default-login.json",
     "./defaults/branding/*": "./defaults/branding/*",
@@ -98,16 +108,11 @@
     "access": "public"
   },
   "scripts": {
-    "sync-schemas": "node ../../scripts/task-guard.mjs --mutex generated-sources -- node scripts/sync-meta-schemas.mjs",
-    "prebuild": "node --run sync-schemas",
-    "build": "tsdown && attw --pack . --profile=esm-only",
-    "pretypecheck": "node --run sync-schemas",
+    "sync-schemas": "node scripts/sync-meta-schemas.mjs",
+    "build": "tsdown && attw --pack . --profile=esm-only --no-emoji --no-summary",
     "typecheck": "tsc --noEmit -p tsconfig.lib.json && tsc --noEmit -p tsconfig.spec.json",
-    "pretest": "node --run sync-schemas",
     "test": "vitest run",
-    "test:all": "pnpm run test",
-    "lint": "biome check .",
-    "build-release": "node ../../scripts/release-clean.mjs local-dist && pnpm run build",
+    "lint": "biome check . && knip --directory ../.. --workspace @zitadel/config --reporter symbols --reporter github-actions",
     "prepack": "publint --strict"
   },
   "dependencies": {

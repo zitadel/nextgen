@@ -1,8 +1,7 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { Box } from "lucide-react";
 import { api } from "@/api/zitadel";
-import { MetaRule, MetaValue } from "@/components/detail-meta";
-import { DETAIL_BODY, DetailHeader } from "@/components/detail-page";
+import { DETAIL_BODY, DETAIL_STACK, DetailHeader } from "@/components/detail-page";
 import { Page } from "@/components/layout";
 import { RenameCard } from "@/components/rename-card";
 import { StatusBadge } from "@/components/status-badge";
@@ -11,6 +10,7 @@ import { nullOnForbidden } from "@/lib/api-error";
 import { formatDate } from "@/lib/date";
 import { projectScopeDeps, requireProjectScope } from "@/features/projects/project-scope";
 import { Members, fetchMembers } from "@/features/teams/components/team-members";
+import { teamStatusLabel } from "@/features/teams/status";
 
 /**
  * Team detail: a resource inside Teams, not a scope of its own. The sidebar
@@ -18,11 +18,12 @@ import { Members, fetchMembers } from "@/features/teams/components/team-members"
  * as on user detail. A team becomes a sidebar scope once it owns configuration
  * (Console ADR 0005).
  *
- * The header card carries `TEAM ID` and `CREATED`. The design draws a third cell,
- * `PRIMARY DOMAIN`, which is deliberately not built: a domain that discovers and
- * claims a team is security-relevant, so it needs its own model — verification,
- * and more than one domain per team — rather than a string on `team-response`.
- * That model is not defined yet, so the cell is left out rather than shown empty.
+ * The header's identity line carries `Team ID` and `Created`. The design draws
+ * a third value, `Primary Domain`, which is deliberately not built: a domain
+ * that discovers and claims a team is security-relevant, so it needs its own model (verification,
+ * and more than one domain per team) rather than a string on `team-response`.
+ * That model is not defined yet, so the value is left out rather than shown
+ * empty.
  */
 export const Route = createFileRoute("/_authed/teams/$teamId")({
   staticData: { scope: "project", resource: "team" },
@@ -50,17 +51,14 @@ function TeamDetail() {
       <DetailHeader
         icon={Box}
         title={team.name}
-        status={<StatusBadge status={team.status} />}
-        meta={
-          <>
-            <MetaValue label="Team ID" value={team.id} copyable />
-            <MetaRule />
-            <MetaValue label="Created" value={formatDate(team.created_at)} />
-          </>
-        }
+        status={<StatusBadge status={team.status} label={teamStatusLabel(team.status)} />}
+        meta={[
+          { label: "Team ID", value: team.id, copyable: true },
+          { label: "Created", value: formatDate(team.created_at) },
+        ]}
       />
 
-      <Tabs defaultValue="overview" className={`${DETAIL_BODY} gap-6`}>
+      <Tabs defaultValue="overview" className={`${DETAIL_BODY} ${DETAIL_STACK}`}>
         <TabsList aria-label="Team detail sections">
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="members">Members</TabsTrigger>
@@ -70,6 +68,7 @@ function TeamDetail() {
           {/* The team's own `name`, the only field `PATCH /teams/{team_id}` accepts. */}
           <RenameCard
             id="team-detail-name"
+            title="Team details"
             label="Team name"
             value={team.name}
             onSave={async (name) => {
