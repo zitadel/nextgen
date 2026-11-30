@@ -13,6 +13,9 @@ import { renderServerLogin } from "./src/server-markup.node";
  *   hydrated with Svelte's browser build.
  * - `node`: `*.ssr.test.ts` renders the components with `svelte/server`,
  *   which the plugin compiles for the server, without the `browser` condition.
+ *
+ * The project that renders through a framework's server build boots it on first use, which
+ * outruns the default per-test budget on a cold machine, so that project raises `testTimeout`.
  */
 export default defineConfig({
   cacheDir: ".vitest",
@@ -29,8 +32,6 @@ export default defineConfig({
         },
         test: {
           name: "browser",
-          // A spec here renders through a framework's server build, which this project boots on
-          // first use. A cold boot outruns the default per-test budget, so the budget covers it.
           testTimeout: 60_000,
           globals: true,
           setupFiles: ["src/test-setup.ts"],

@@ -462,6 +462,14 @@ export function setupMockHandlers(
     return takeStepError(withBranding(await doneStep(stepFixtureInput())));
   }
 
+  /**
+   * The input every step fixture renders from: the flow id, the session token and whatever the
+   * walk has captured so far.
+   *
+   * @param snapshot - The machine state to read; defaults to the actor's current one, so a caller
+   *   that has not taken a snapshot sees the state as it is now.
+   * @returns The fixture input for that state.
+   */
   function stepFixtureInput(snapshot = actor.getSnapshot()) {
     const userHandle = snapshot.context.capturedFields.email ?? "";
     return {

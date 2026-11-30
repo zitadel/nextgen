@@ -12,10 +12,17 @@
  */
 let terminal = false;
 
+/**
+ * Makes every read of a flow answer with its terminal step, as the server does for a sign-in that
+ * already completed.
+ */
 export function applyTerminalResume(): void {
   terminal = true;
 }
 
+/**
+ * Goes back to the default, where a read answers with the step the flow actually sits on.
+ */
 export function clearTerminalResume(): void {
   terminal = false;
 }

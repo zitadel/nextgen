@@ -17,6 +17,9 @@ import { renderServerMarkup } from "./src/__tests__/server-render.command";
  *
  * `@babel/core` is pinned exactly to the version `@angular/compiler-cli` pins,
  * so the linker plugin is typed against the Babel that runs it.
+ *
+ * The project that renders through a framework's server build boots it on first use, which
+ * outruns the default per-test budget on a cold machine, so that project raises `testTimeout`.
  */
 function angularLinker(): Plugin {
   return {
@@ -55,8 +58,6 @@ export default defineConfig({
         ],
         test: {
           name: "browser",
-          // A spec here renders through a framework's server build, which this project boots on
-          // first use. A cold boot outruns the default per-test budget, so the budget covers it.
           testTimeout: 60_000,
           globals: true,
           setupFiles: ["src/test-setup.ts"],

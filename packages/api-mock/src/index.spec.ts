@@ -1277,6 +1277,15 @@ describe("a seeded session", () => {
     });
   });
 
+  test("falls back to the baseline for a field the seed leaves undefined", async () => {
+    applySession({ project_id: PROJECT_ID, user_id: "user-1", state: undefined });
+
+    const response = await fetch("http://localhost/api/v1/sessions/me");
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({ state: "active" });
+  });
+
   test("answers the read as the server does for a session that is not active", async () => {
     applySession({ project_id: PROJECT_ID, user_id: "user-1", state: "expired" });
 

@@ -35,10 +35,29 @@ const BASELINE = {
 
 let current: GetMySession200 | null = null;
 
+/**
+ * Puts the mock in the signed-in state a finished sign-in leaves, so `GET /sessions/me` answers
+ * with the given session.
+ *
+ * A field the seed spells with an explicit `undefined` falls back to the baseline, so a seed built
+ * from an optional value cannot erase one by accident.
+ *
+ * @param session - The session to seed, or `null` to go back to signed out.
+ */
 export function applySession(session: MockSession | null | undefined): void {
-  current = session ? { ...BASELINE, ...session } : null;
+  if (!session) {
+    current = null;
+    return;
+  }
+  const given: Partial<GetMySession200> = Object.fromEntries(
+    Object.entries(session).filter(([, value]) => value !== undefined),
+  );
+  current = { ...BASELINE, ...given, project_id: session.project_id };
 }
 
+/**
+ * Puts the mock back to signed out, the state a fresh mock starts in.
+ */
 export function clearSession(): void {
   current = null;
 }
