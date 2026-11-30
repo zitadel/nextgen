@@ -55328,13 +55328,20 @@ func (s *FieldValidation) encodeFields(e *jx.Encoder) {
 			e.ArrEnd()
 		}
 	}
+	{
+		if len(s.Const) != 0 {
+			e.FieldStart("const")
+			e.Raw(s.Const)
+		}
+	}
 }
 
-var jsonFieldsNameOfFieldValidation = [4]string{
+var jsonFieldsNameOfFieldValidation = [5]string{
 	0: "format",
 	1: "min_length",
 	2: "max_length",
 	3: "enum",
+	4: "const",
 }
 
 // Decode decodes FieldValidation from json.
@@ -55393,6 +55400,17 @@ func (s *FieldValidation) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"enum\"")
+			}
+		case "const":
+			if err := func() error {
+				v, err := d.RawAppend(nil)
+				s.Const = jx.Raw(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"const\"")
 			}
 		default:
 			return d.Skip()
