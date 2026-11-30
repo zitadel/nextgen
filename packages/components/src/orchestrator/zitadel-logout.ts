@@ -31,11 +31,10 @@ import "../atoms/zl-icon.js";
  * optionally navigates to `post-sign-out-url`.
  *
  * The element renders only for a signed-in visitor. While `GET /sessions/me`
- * is in flight, and when it gets the backend's no-session answer (`401
- * auth.unauthorized` or `404 sess.not_found`), it renders nothing (no avatar,
- * no projected template) and does not navigate, since the menu sits in an
- * app's own chrome, often on public pages. A network error, a 5xx or a
- * gateway's 401 or 404 keeps the control and shows the error.
+ * is in flight, when it answers that there is no session, and when the session
+ * could not be read at all (a network error, a 5xx, a gateway's page), it
+ * renders nothing (no avatar, no projected template) and does not navigate,
+ * since the menu sits in an app's own chrome, often on public pages.
  *
  * ## Template-slot mode
  *
@@ -266,7 +265,7 @@ export class ZitadelLogout extends ZitadelConfigured {
    */
   private projectTemplate(): void {
     if (!this.templateMode || !this.pendingTemplate) return;
-    if (this.session.state === "signed-out") {
+    if (this.session.state !== "signed-in") {
       // Nobody to name or sign out: drop the control instead of filling it
       // with blanks.
       this.projectedContainer?.remove();
@@ -307,9 +306,7 @@ export class ZitadelLogout extends ZitadelConfigured {
 
   private toggleOpen(): void {
     this.open = !this.open;
-    // Cleared on close, not on open: a failed identity load must still show
-    // when the menu first opens, while a failed sign-out does not linger.
-    if (!this.open) this.session.clearError();
+    this.session.clearError();
   }
 
   /** Signs out, closes the menu, then optionally navigates to `postSignOutUrl`. */
@@ -356,10 +353,10 @@ export class ZitadelLogout extends ZitadelConfigured {
   }
 
   override render() {
-    // Only a signed-in visitor has an avatar and a sign-out. While the identity
-    // loads, or once the backend says there is no session, nothing renders, so
-    // an empty avatar never shows; an outage keeps the control to show its error.
-    if (this.session.state !== "signed-in" && !this.session.errorMessage) {
+    // Only a signed-in visitor has an avatar and a sign-out: while the identity
+    // loads, when there is no session, and when it could not be read, nothing
+    // renders, so an empty avatar never shows.
+    if (this.session.state !== "signed-in") {
       return nothing;
     }
     if (this.templateMode) {

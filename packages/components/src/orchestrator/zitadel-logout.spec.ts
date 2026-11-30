@@ -294,16 +294,12 @@ describe("<zitadel-logout>", () => {
   });
 
   it.each([...OUTAGES, ...UNREADABLE_SESSIONS])(
-    "keeps the avatar and shows the error for %s",
+    "renders nothing when the session cannot be read: %s",
     async (_, answer) => {
       sessionAnswer = answer;
       const element = mount();
       await flush(element);
-      shadowQuery<HTMLButtonElement>(element, ".trigger").click();
-      await element.updateComplete;
-      expect(
-        shadowQuery<HTMLElement>(element, ".error-bar").textContent?.trim().length,
-      ).toBeGreaterThan(0);
+      expect(element.shadowRoot?.querySelector(".trigger")).toBeNull();
     },
   );
 
@@ -341,9 +337,9 @@ describe("<zitadel-logout>", () => {
   });
 
   it("re-projects the template with identity when project is assigned after mount", async () => {
-    // No config resolvable at connect: the control still renders, but with a
-    // blank identity. When a framework assigns `project` post-mount and the
-    // fetch succeeds, the projected markup must update (not stay blank).
+    // No config resolvable at connect: nobody is known yet, so nothing is
+    // projected. When a framework assigns `project` post-mount and the fetch
+    // succeeds, the template is projected with the identity.
     _resetConfigForTesting();
     try {
       currentName = "Carol Danvers";
@@ -356,8 +352,7 @@ describe("<zitadel-logout>", () => {
         </zitadel-logout>
       `);
       await element.updateComplete;
-      const before = element.querySelector("button[data-action='logout']") as HTMLButtonElement;
-      expect(before.textContent).toBe("Bye  [?]");
+      expect(element.querySelector("button[data-action='logout']")).toBeNull();
 
       element.project = configureZitadel({ proxyPath: API_BASE, projectId: "test" });
       await flush(element);

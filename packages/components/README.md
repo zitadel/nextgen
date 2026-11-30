@@ -343,17 +343,14 @@ the same token adoption as `<zitadel-login>` (`applyBaseTokens`).
 Supports a light-DOM `<template>` slot for a fully custom menu; default UI is
 the avatar trigger + dropdown.
 
-The element renders only for a signed-in visitor. While the session loads, and
-when the backend answers that there is no session (or names no user), it
-renders nothing (no avatar, no projected template) and stays on the
-page: the menu sits in an app's own chrome. A sign-out the backend answers with
-"no session" counts as done, since the session is already gone. "No session"
-means the backend's own answer: `401` with the `auth.unauthorized` code or
-`404` with `sess.not_found`. A gateway, WAF or ingress answers 401 and 404 too,
-without that code, and an SPA host may answer a 200 with its `index.html`;
-those, a network error, a 403, a 429 and a 5xx all leave the session as it is
-and show the error in the menu, the same way the server SDKs answer 503
-instead of sending a signed-in user to the login page.
+The element renders only for a signed-in visitor. While the session loads,
+when the backend answers that there is no session (or names no user), and when
+the session cannot be read at all (a network error, a 5xx, a gateway's page),
+it renders nothing (no avatar, no projected template) and stays on the page:
+the menu sits in an app's own chrome. A sign-out the backend answers with "no
+session" counts as done, since the session is already gone; "no session" means
+the backend's own answer, `401` with `auth.unauthorized` or `404` with
+`sess.not_found`. Any other failed sign-out keeps the menu and shows the error.
 
 ### `<zl-field>`
 
