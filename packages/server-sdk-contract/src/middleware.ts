@@ -155,8 +155,9 @@ function expectCopied(headers: Headers, token: string): void {
 /**
  * Asserts a header clears the session cookie with the attributes it was set with.
  *
- * A clear that drops `Path=/`, `HttpOnly` or `SameSite` names a different cookie in the
- * browser's jar, so the real session survives while the response looks like a sign-out.
+ * Name, Path and Domain decide which cookie a clear removes, so a clear without `Path=/` misses
+ * the session and leaves it signed in. `HttpOnly` and `SameSite` are checked so the clear matches
+ * how the cookie was set.
  *
  * @param cleared - The `Set-Cookie` value that should clear the cookie.
  * @param name - The cookie name it should clear.
@@ -698,8 +699,10 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
       const setCookies = served.headers.getSetCookie();
       expect(setCookies.some((cookie) => new RegExp(`^${SESSION}=;`).test(cookie))).toBe(true);
       expect(setCookies.some((cookie) => new RegExp(`^${SHARED}=;`).test(cookie))).toBe(true);
-      expect(calls.filter(({ method }) => method === "DELETE")).toEqual([
+      expect(calls).toEqual([
         { method: "DELETE", cookie: `${SERVER_SESSION}=current`, csrf: "from-browser" },
+        { method: "GET", cookie: `${SERVER_SESSION}=earlier`, csrf: null },
+        { method: "GET", cookie: `${SERVER_SESSION}=earlier`, csrf: null },
         { method: "DELETE", cookie: `${SERVER_SESSION}=earlier`, csrf: "csrf" },
       ]);
     });
@@ -724,8 +727,9 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
       expect(served.headers.getSetCookie().some((cookie) => cookie.startsWith(`${SHARED}=`))).toBe(
         false,
       );
-      expect(calls.filter(({ method }) => method === "DELETE")).toEqual([
+      expect(calls).toEqual([
         { method: "DELETE", cookie: `${SERVER_SESSION}=current`, csrf: "from-browser" },
+        { method: "GET", cookie: `${SERVER_SESSION}=console`, csrf: null },
       ]);
     });
 

@@ -1,5 +1,6 @@
 /**
- * The SSO resolution branches (area 3), driven through the machine directly.
+ * The flow machine's transitions, driven through the machine directly: the SSO resolution branches
+ * (area 3) and the other edges, the upsell pair included by injection.
  *
  * The machine routes but does not decide: the caller resolves the identity and
  * says which branch applies, mirroring the engine, so these send the outcome
@@ -288,7 +289,7 @@ describe("the edges outside the provider round trip", () => {
     expect(actor.getSnapshot().value).toBe("identifier");
   });
 
-  it("goes back to idle on RESET from any step", () => {
+  it("goes back to idle on RESET from the identifier step", () => {
     const actor = startFlowActor();
     actor.send({ type: "START", purpose: "login" });
     actor.send({ type: "RESET" });
