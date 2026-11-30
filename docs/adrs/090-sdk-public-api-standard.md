@@ -235,6 +235,10 @@ Every hook returns the snapshot's fields and `refresh` in its framework's reacti
 `ZitadelSessionResult` in every SDK. The meta-framework SDKs that re-export widgets re-export the hook and the
 session names from their `./components` entry.
 
+The options are read when the hook runs. React runs its function on every render, so a changed project reads
+again. The other frameworks run their hook once, when it is created, because their reactive primitives do not
+rerun it; the project handle passed in is therefore the one the hook reads for its whole life.
+
 ## Naming of types
 
 These rules apply to every exported type, interface and class of every SDK,
@@ -295,7 +299,8 @@ These rules apply to every exported type, interface and class of every SDK,
 | `ZitadelRuntimeInput` | `ZitadelRuntimeOptions` (rule 4) |
 | `QwikRequestEvent`, `QwikCookieValue`, `QwikCookieOptions`, `SolidFetchEvent`, `SolidMiddlewareConfig` | `ZitadelQwikRequestEvent`, `ZitadelQwikCookieValue`, `ZitadelQwikCookieOptions`, `ZitadelSolidFetchEvent`, `ZitadelSolidMiddlewareConfig` (rule 10) |
 | `RequestMiddlewareContext` (`sdk-tanstack-start`) | `ZitadelRequestMiddlewareContext` |
-| `UseSessionResult`, `GetSessionOptions` | `ZitadelSessionResult` (the result of every session hook, named the same in every SDK), `ZitadelGetSessionOptions` (rule 4) |
+| `UseSessionResult` | `ZitadelSessionResult`, the result of every session hook, named the same in every SDK |
+| `GetSessionOptions` as an export of `sdk-react` | not re-exported by any UI SDK; it is `ZitadelGetSessionOptions` in `@zitadel/sdk-core/session` (rule 4) |
 | `SessionError`, `SessionErrorCode`, `SessionStatus`, `SessionSnapshot`, `SessionStore`, `SessionStoreOptions` | the same names with the `Zitadel` prefix; they name the browser store (rule 11) |
 | `ZitadelLoginProps`, `ZitadelLogoutProps`, `ZitadelSessionProps` of `sdk-angular`, which were the callback props of `sdk-core` | the inputs of each component only |
 | `@Input()` and `@Output()` in `sdk-angular`, peers `@angular/core` and `@angular/common` `>=17` | `input()` and `output()`, peers `>=19` |
