@@ -97,8 +97,26 @@ describe("zitadelProxy", () => {
     expect(entry.rewrite("/__nextgen/api/v1/users/me")).toBe("/api/v1/users/me");
   });
 
-  it("keeps a leading slash when the path has none after the prefix", () => {
-    expect(entry.rewrite("/__nextgenfoo")).toBe("/foo");
+  it("answers 404 for a path that only starts with the proxy prefix", () => {
+    expect(bypassWith(aRequest("/__nextgenfoo"), aResponse())).toBe(false);
+  });
+
+  it("answers 404 for a metadata path that only starts with its prefix", () => {
+    const metadata = entries["/.well-known/oauth-authorization-server/__nextgen"];
+
+    expect(
+      metadata.bypass(
+        aRequest("/.well-known/oauth-authorization-server/__nextgenfoo"),
+        aResponse(),
+        metadata,
+      ),
+    ).toBe(false);
+  });
+
+  it("refuses a ZITADEL_URL that has a path", () => {
+    expect(() =>
+      zitadelProxy({ ...SETTINGS, ZITADEL_URL: "https://zitadel.example.com/zitadel" }),
+    ).toThrowError(/must be an origin without a path/);
   });
 
   it("rewrites the metadata path to the issuer's metadata on the server", () => {

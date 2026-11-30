@@ -118,6 +118,15 @@ function refusesOAuth(req, projectId) {
   }
 }
 
+function isUnder(path, prefix) {
+  return path === prefix || path.startsWith(`${prefix}/`);
+}
+
+function notFoundPlain(res) {
+  res.statusCode = 404;
+  return false;
+}
+
 function notFound(res) {
   res.statusCode = 404;
   res.setHeader("content-type", "application/json");
@@ -130,14 +139,19 @@ function notFound(res) {
   return false;
 }
 
-function entry(target, rewrite, settings) {
+function entry(target, prefix, rewrite, settings) {
   return {
     target,
     changeOrigin: true,
     xfwd: true,
     rewrite,
     pathRewrite: rewrite,
-    bypass: (req, res) => (refusesOAuth(req, settings.projectId) ? notFound(res) : undefined),
+    bypass: (req, res) => {
+      if (!isUnder(req.url.split("?")[0], prefix)) {
+        return notFoundPlain(res);
+      }
+      return refusesOAuth(req, settings.projectId) ? notFound(res) : undefined;
+    },
     onProxyReq: (proxyReq, req) => forwardRequest(proxyReq, req, settings),
     onProxyRes: (proxyRes, req) => rewriteSetCookies(proxyRes, req, settings.projectId),
     configure: (proxy) => {
@@ -164,6 +178,9 @@ export function zitadelProxy(env, fallbackUrl) {
   if (!URL.canParse(url) || !["http:", "https:"].includes(new URL(url).protocol)) {
     throw new Error(`ZITADEL_URL is not an http(s) URL: ${url}`);
   }
+  if (new URL(url).pathname !== "/") {
+    throw new Error(`ZITADEL_URL must be an origin without a path: ${url}`);
+  }
   if (!env.ZITADEL_PROJECT_SECRET) {
     throw new Error(
       "ZITADEL_PROJECT_SECRET is not set; add it to .env.local (zitadel setup writes it).",
@@ -172,7 +189,7 @@ export function zitadelProxy(env, fallbackUrl) {
   const settings = { secret: env.ZITADEL_PROJECT_SECRET, projectId: env.ZITADEL_PROJECT_ID };
   const target = new URL(url).origin;
   return {
-    [PROXY_PATH]: entry(target, rewriteProxyPath, settings),
-    [METADATA_PATH]: entry(target, rewriteMetadataPath, settings),
+    [PROXY_PATH]: entry(target, PROXY_PATH, rewriteProxyPath, settings),
+    [METADATA_PATH]: entry(target, METADATA_PATH, rewriteMetadataPath, settings),
   };
 }
