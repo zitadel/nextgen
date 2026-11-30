@@ -64,6 +64,19 @@ The widgets are **browser** components. In SvelteKit, mount them in a
   `ZitadelLogout`) are where the browser lands after each flow.
 - **Session card.** `<ZitadelSession {project} />` renders the signed-in user.
 - **Callbacks** are optional props; see Widget props and events.
+- For your own UI (navigation, account menus, route guards), read who is signed
+  in with the `zitadelSession()` store, passing the same `project`, and read it
+  as `$session`. It reads in the browser only: on a server and during hydration
+  it is `loading`, which is unknown, not signed out, and its `error` status
+  means no answer yet, so never redirect to sign-in on `error` and keep no auth
+  state of your own. Sign-out can refresh the UI in place: the sign-out handler
+  of the stock session card runs after the session cookie is cleared, so calling
+  `refresh` there updates every component. The stock login widget sets the
+  session cookie only when `post-sign-in-url` is set, after its flow-complete
+  event, so a `refresh` inside the flow-complete handler reads the previous
+  state; read the session after the next page load instead. The zero-argument
+  form reads the project that `configureZitadel()` set up in this browser page.
+  The README has the options, the result fields and the statuses.
 
 ## Widget props and events
 
@@ -119,8 +132,9 @@ here:
   optional. Read the types before passing a prop you are unsure of.
 
 The public exports are `ZitadelLogin`, `ZitadelLogout`, `ZitadelSession`,
-`configureZitadel`, `getApi`, `getZitadelConfig`, `businessLocales`, plus the
-`ZitadelConfig` / `ZitadelProject` types.
+`configureZitadel`, `getApi`, `getZitadelConfig`, `businessLocales`,
+`zitadelSession`, `getSession`, `sessionStore`, plus the `ZitadelConfig` /
+`ZitadelProject` and session types.
 
 ## Gotchas
 

@@ -7,6 +7,7 @@ Svelte 5 components for the Zitadel auth UI, for client-side single-page apps (V
 - {@link ZitadelLogin} renders the sign-in flow. Use it on the page that signs a visitor in; its props are {@link ZitadelLoginProps}.
 - {@link ZitadelLogout} renders a sign-out control. Use it where the app needs a stand-alone sign-out button; its props are {@link ZitadelLogoutProps}.
 - {@link ZitadelSession} renders the signed-in session card with a sign-out action. Use it to show who is signed in; its props are {@link ZitadelSessionProps}.
+- {@link zitadelSession} tells your own components whether a user is signed in and who, for header navigation, account menus and route guards.
 - {@link configureZitadel} creates the {@link ZitadelProject} handle that the components take as `project`, and {@link getZitadelConfig} and {@link getApi} read it back.
 - {@link businessLocales} is the business copy overlay for the `locales` prop. It is re-exported so apps need no direct `@zitadel/components` dependency.
 
@@ -29,4 +30,4 @@ The entry loads on Cloudflare Workers and Vercel Edge without a DOM. On those ru
 ## Where to go next
 
 - The [README on GitHub](https://github.com/zitadel/nextgen/tree/main/packages/sdk-svelte#readme) lists every widget prop and event, with installation and the proxy setup.
-- Start with {@link ZitadelLogin}, then {@link configureZitadel} to create the handle you pass to it.
+- Start with {@link ZitadelLogin}, then {@link configureZitadel} to create the handle you pass to it, and {@link zitadelSession} for your own UI.
