@@ -35,11 +35,15 @@
 export {
   businessLocales,
   configureZitadel,
+  createSession,
+  getSession,
+  sessionStore,
   ZitadelLogin,
   ZitadelLogout,
   ZitadelSession,
 } from "@zitadel/sdk-solid";
 export type {
+  ZitadelClientSession,
   ZitadelFlowPurpose,
   ZitadelFlowStep,
   ZitadelFlowBehavior,
@@ -50,6 +54,13 @@ export type {
   ZitadelFlowStepDetail,
   ZitadelLoginProps,
   ZitadelLogoutProps,
+  ZitadelSessionError,
+  ZitadelSessionErrorCode,
   ZitadelSessionProps,
+  ZitadelSessionResult,
+  ZitadelSessionSnapshot,
+  ZitadelSessionStatus,
+  ZitadelSessionStore,
+  ZitadelSessionStoreOptions,
   ZitadelSignoutDetail,
 } from "@zitadel/sdk-solid";
