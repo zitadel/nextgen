@@ -30,12 +30,9 @@ import {
   PROJECT_ID_MODULE_GITIGNORE,
   PROJECT_ID_MODULE_PATH,
   projectIdModuleEdit,
-  proxyConfApiPrefixEdit,
-  proxyConfApiPrefixVerdict,
   proxyConfEdit,
-  proxyConfSessionCookieEdit,
-  proxyConfSessionCookieVerdict,
 } from "./templates";
+import { buildViteProxyFileOps } from "@/lib/orca/patchers/rule/vite-support";
 
 const SDK_DEPENDENCY = "@zitadel/sdk-angular";
 
@@ -203,33 +200,12 @@ export class AngularPatcher extends AbstractRulePatcher {
         // Without the auth routes the router bounces /login back to /.
         wiring: "infrastructure",
       },
+      ...buildViteProxyFileOps(),
       {
         kind: "edit",
         path: "proxy.conf.cjs",
         edit: proxyConfEdit(),
-        // The transform creates the managed proxy when absent and safely
-        // migrates the exact unconditional bearer hook emitted by older CLIs.
         wiring: "infrastructure",
-      },
-      {
-        kind: "edit",
-        path: "proxy.conf.cjs",
-        edit: proxyConfSessionCookieEdit(),
-        // A session cookie per project (ADR 073) keeps the Console and the app
-        // from signing each other out on localhost. Sign-in works without it,
-        // so the doctor only warns while it is missing.
-        wiring: "convenience",
-        verify: proxyConfSessionCookieVerdict,
-      },
-      {
-        kind: "edit",
-        path: "proxy.conf.cjs",
-        edit: proxyConfApiPrefixEdit(),
-        // The packages call the API under /api/v1 (ADR 077), and a v2 proxy
-        // attaches the project secret only to the exchange at the root, so
-        // sign-in fails: the doctor fails until `doctor --fix` moves it to v3.
-        wiring: "infrastructure",
-        verify: proxyConfApiPrefixVerdict,
       },
       {
         kind: "edit",

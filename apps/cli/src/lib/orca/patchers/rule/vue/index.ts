@@ -42,8 +42,8 @@ export class VuePatcher extends AbstractRulePatcher implements ViteSupport {
     return buildViteProxyOp(devPort, previousPort);
   }
 
-  viteProxyFileOps(server: string): ReadonlyArray<FileOp> {
-    return buildViteProxyFileOps(server);
+  viteProxyFileOps(): ReadonlyArray<FileOp> {
+    return buildViteProxyFileOps();
   }
 
   protected override async preflight(_ctx: PatchContext, cwd: string): Promise<void> {
@@ -53,7 +53,7 @@ export class VuePatcher extends AbstractRulePatcher implements ViteSupport {
   protected devPortOps(ctx: PatchContext, previousPort: number | undefined): FileOp[] {
     return [
       this.viteProxyOp(ctx.framework.devPort, previousPort),
-      ...this.viteProxyFileOps(ctx.server),
+      ...this.viteProxyFileOps(),
     ];
   }
 
@@ -61,7 +61,7 @@ export class VuePatcher extends AbstractRulePatcher implements ViteSupport {
     return [
       { kind: "write", path: ROOT.path, contents: appTemplate(ctx) },
       this.viteProxyOp(ctx.framework.devPort),
-      ...this.viteProxyFileOps(ctx.server),
+      ...this.viteProxyFileOps(),
       {
         kind: "merge-env",
         path: ".env.example",
