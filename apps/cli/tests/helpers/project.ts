@@ -2971,8 +2971,6 @@ export async function anApp({
   return new ScaffoldedApp(path);
 }
 
-/** A Vite app's config, into which setup merges the dev proxy. */
-
 /**
  * An empty directory for setup to create a new app in, under a name npm
  * accepts for a package unless a `name` says otherwise.
