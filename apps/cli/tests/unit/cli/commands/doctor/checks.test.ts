@@ -2752,10 +2752,12 @@ describe("ClaimCheck", () => {
 
       const outcome = await new ClaimCheck().run(aCheckContext(dir));
 
-      expect(outcome).toMatchObject({
+      expect(outcome).toEqual({
+        name: "claim",
         status: "warn",
-        message: expect.stringContaining("team-002"),
+        message: "Project is attached to team team-002, but .zitadel/secret does not record it",
         details: { recorded: false },
+        path: ".zitadel/secret",
       });
     });
 
@@ -2764,9 +2766,7 @@ describe("ClaimCheck", () => {
 
       await new ClaimCheck().fix(aCheckContext(dir));
 
-      expect(await readJson(dir, SECRET_FILE)).toMatchObject({
-        team_id: "team-002",
-      });
+      expect((await readJson(dir, SECRET_FILE)).team_id).toBe("team-002");
     });
 
     it("passes once --fix has recorded it", async ({ dir }) => {
@@ -2775,9 +2775,11 @@ describe("ClaimCheck", () => {
 
       const outcome = await new ClaimCheck().run(aCheckContext(dir));
 
-      expect(outcome).toMatchObject({
+      expect(outcome).toEqual({
+        name: "claim",
         status: "pass",
-        message: expect.stringContaining("team-002"),
+        message: "Project is attached to team team-002",
+        path: ".zitadel/secret",
       });
     });
 
@@ -2816,7 +2818,7 @@ describe("ClaimCheck", () => {
 
     const outcome = await new ClaimCheck().run(aCheckContext(dir));
 
-    expect(outcome).toMatchObject({ status: "warn", details: { claimable: true } });
+    expect(outcome.details).toEqual({ claimable: true });
   });
 
   it.for(["http://localhost:8080", "https://zitadel.example.com"])(

@@ -273,7 +273,7 @@ describe("claim", () => {
 
     await claim(cwd);
 
-    expect(await readSecret(cwd)).toMatchObject({ team_id: claimed.team_id });
+    expect((await readSecret(cwd)).team_id).toBe(claimed.team_id);
   });
 
   it("fails with actionable guidance when the link expires", async ({ dir: cwd }) => {
@@ -575,7 +575,7 @@ describe("claim", () => {
       Claim.run(["--cwd", cwd, "--no-open", "--env", "production"], cliPackageRoot),
     );
 
-    expect(await readSecret(cwd)).toMatchObject({ team_id: claimed.team_id });
+    expect((await readSecret(cwd)).team_id).toBe(claimed.team_id);
   });
 
   it("claims from an env file with no local secret present", async ({ dir: cwd }) => {

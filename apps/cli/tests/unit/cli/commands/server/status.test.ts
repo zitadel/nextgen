@@ -4,7 +4,9 @@ import { join, relative } from "node:path";
 import { http, HttpResponse } from "msw";
 import type { SetupServer } from "msw/node";
 import { describe, expect } from "vitest";
+import { z } from "zod";
 
+import { Claim } from "@/lib/claim";
 import { LocalRuntime, type RuntimeMetadata } from "@/lib/server";
 import { it } from "@tests/fixtures";
 import { expectedPublicCliCommand, parseJson, runCliForTest } from "@tests/helpers/run-cli";
@@ -33,6 +35,15 @@ const SECRET = {
   // its own stale timestamp.
   created_at: new Date(Date.now() - 60_000).toISOString(),
 };
+
+/** The parts of the status envelope the claim tests read. */
+const STATUS = z.object({
+  data: z.object({
+    project: z.object({ claim: z.unknown().optional() }),
+    next_actions: z.array(z.string()).default([]),
+    next_commands: z.array(z.string()).default([]),
+  }),
+});
 
 /**
  * Makes the directory hold the folder a project keeps its files in.
@@ -201,37 +212,28 @@ describe("status command", () => {
   });
 
   describe("when the project was claimed from another machine", () => {
-    /** The status envelope's parts these tests read. */
-    type Envelope = {
-      data: {
-        project: { claim?: { kind: string; team_id?: string; claimed_at?: string } };
-        next_actions: string[];
-        next_commands: string[];
-      };
-    };
-
     /**
      * Configures a project whose local record says unclaimed while the server
-     * names an owning team, and runs status on it.
+     * names an owning team.
      *
      * @param cwd - The project directory.
-     * @param server - The mock server to answer the claim read on.
-     * @returns The status envelope.
+     * @param server - The mock server to answer the project read on.
      */
-    async function claimedElsewhere(cwd: string, server: SetupServer): Promise<Envelope> {
+    async function claimedElsewhere(cwd: string, server: SetupServer): Promise<void> {
       await configuredProject(cwd);
       server.use(
         http.get("*/projects/proj-001", () => {
           return HttpResponse.json({ owning_team_id: "team-002" });
         }),
       );
-      return parseJson((await status(cwd)).stdout) as Envelope;
     }
 
     it("reports the project as owned but not recorded", async ({ dir: cwd, server }) => {
-      const json = await claimedElsewhere(cwd, server);
+      await claimedElsewhere(cwd, server);
 
-      expect(json.data.project.claim).toEqual({
+      const res = await status(cwd);
+
+      expect(STATUS.parse(parseJson(res.stdout)).data.project.claim).toEqual({
         kind: "attached",
         team_id: "team-002",
         recorded: false,
@@ -239,21 +241,31 @@ describe("status command", () => {
     });
 
     it("says the local secret does not record the owner", async ({ dir: cwd, server }) => {
-      const json = await claimedElsewhere(cwd, server);
+      await claimedElsewhere(cwd, server);
 
-      expect(json.data.next_actions.join("\n")).toContain("does not record it");
+      const res = await status(cwd);
+
+      expect(STATUS.parse(parseJson(res.stdout)).data.next_actions.join("\n")).toContain(
+        "does not record it",
+      );
     });
 
     it("does not warn that the data may be lost", async ({ dir: cwd, server }) => {
-      const json = await claimedElsewhere(cwd, server);
+      await claimedElsewhere(cwd, server);
 
-      expect(json.data.next_actions.join("\n")).not.toContain("its data may be lost");
+      const res = await status(cwd);
+
+      expect(STATUS.parse(parseJson(res.stdout)).data.next_actions.join("\n")).not.toContain(
+        "its data may be lost",
+      );
     });
 
     it("suggests claim to record the owner", async ({ dir: cwd, server }) => {
-      const json = await claimedElsewhere(cwd, server);
+      await claimedElsewhere(cwd, server);
 
-      expect(json.data.next_commands).toContain(
+      const res = await status(cwd);
+
+      expect(STATUS.parse(parseJson(res.stdout)).data.next_commands).toContain(
         expectedPublicCliCommand(`claim --server https://preview.zitadel.com --cwd ${cwd}`),
       );
     });
@@ -272,10 +284,11 @@ describe("status command", () => {
 
     const res = await status(cwd);
 
-    expect(
-      (parseJson(res.stdout) as { data: { project: { claim?: { kind: string } } } }).data.project
-        .claim,
-    ).toMatchObject({ kind: "detached", claimable: true });
+    expect(STATUS.parse(parseJson(res.stdout)).data.project.claim).toEqual({
+      kind: "detached",
+      claimable: true,
+      deadline: Claim.deadline(SECRET.created_at).toISOString(),
+    });
   });
 
   // The project lives wherever `zitadel.json` says, not wherever this
