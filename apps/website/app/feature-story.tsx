@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { Ask, type Question, Questions } from "./blocks";
+import { Ask } from "./blocks";
 import { StartButtons } from "./cta";
 import { pageMetadata } from "./page-metadata";
 import { type FeatureSlug, featureOf, featurePath } from "./platform";
@@ -30,27 +30,21 @@ type UpToThree<T> = readonly [T] | readonly [T, T] | readonly [T, T, T];
  *   band beside the ways to start.
  *
  * The optional parts, each only where it earns its space (AGENTS.md):
- * - `points`: two or three, each adding to the story, never its result again.
- * - `owns`: in place of `points`, for a page whose claim is who owns what:
- *   what you own and what Zitadel owns, up to three short lines each, side by
- *   side from a tablet up.
  * - `hood`: one artifact that proves the story's claim (hoods.tsx), with a
  *   short line on what it is; never an API call or a schema's description.
  * - `next`: for a page that partly ships, at most three short lines of what
  *   comes next, each tagged Planned; only what the founder confirmed or the
  *   roadmap in choose-version/features.ts names.
- * - `questions`: up to three that people search or ask, which the page above
- *   doesn't already answer.
+ *
+ * No list of points and no questions: the story and its picture say what the
+ * feature does (AGENTS.md).
  */
 export type FeatureStoryContent = {
   story: Omit<Story, "link">;
   asks?: readonly [Exchange] | readonly [Exchange, Exchange];
-  points?: readonly [string, string] | readonly [string, string, string];
-  owns?: { you: UpToThree<string>; zitadel: UpToThree<string> };
   hood?: { line: ReactNode; artifact: ReactNode };
   next?: UpToThree<string>;
   docs: { title: string; href: string };
-  questions?: UpToThree<Question>;
 };
 
 /** An ask as a person types it, and what came of it in one line. */
@@ -58,19 +52,16 @@ export type Exchange = { ask: string; outcome: string };
 
 /**
  * What the page of a feature that is not built says (platform.ts' `status`),
- * with no story, asks or points, since there is nothing to show yet:
+ * with no story or asks, since there is nothing to show yet:
  * - `standing`: where it stands, in one window: what works in its place
  *   today, that it is planned, and where it ships now (hoods.tsx, so the
  *   front page shows the same).
  * - `meanwhile`: one or two links to what to use until it ships, such as the
  *   docs' guide to what works today and the guide to choosing a version.
- * - `questions`: up to three that people ask, each saying plainly what works
- *   today.
  */
 export type FeaturePlannedContent = {
   standing: { line: ReactNode; artifact: ReactNode };
   meanwhile: readonly [LinkRow] | readonly [LinkRow, LinkRow];
-  questions?: UpToThree<Question>;
 };
 
 /**
@@ -107,42 +98,6 @@ function Quiet({
         <div className={`min-w-0 ${aside ? "" : "mt-4"}`}>{children}</div>
       </div>
     </section>
-  );
-}
-
-/** Short points, one line each, between hairlines. */
-function Points({ points }: { points: readonly string[] }) {
-  return (
-    <ul className="max-w-3xl border-border-primary border-b">
-      {points.map((point) => (
-        <li
-          key={point}
-          className="border-border-primary border-t py-4 text-pretty text-text-primary leading-7"
-        >
-          {point}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/** Who owns what: two lists of short points, side by side from a tablet up. */
-function Owns({ owns }: { owns: NonNullable<FeatureStoryContent["owns"]> }) {
-  const sides = [
-    { label: "You own", points: owns.you },
-    { label: "Zitadel owns", points: owns.zitadel },
-  ];
-  return (
-    <div className="grid gap-8 md:grid-cols-2 md:gap-14">
-      {sides.map(({ label, points }) => (
-        <div key={label}>
-          <h3 className="font-medium text-text-primary leading-7">{label}</h3>
-          <div className="mt-3">
-            <Points points={points} />
-          </div>
-        </div>
-      ))}
-    </div>
   );
 }
 
@@ -232,17 +187,14 @@ function Closing({ slug, docs }: { slug: FeatureSlug; docs?: FeatureStoryContent
 /**
  * What every feature page shares around its own parts: the light, the
  * header, its group, title and line (with the Planned tag where it is not
- * built), then its parts, its questions where it has any, the closing band,
- * and the footer.
+ * built), then its parts, the closing band, and the footer.
  */
 function FeatureFrame({
   slug,
-  questions,
   docs,
   children,
 }: {
   slug: FeatureSlug;
-  questions?: readonly Question[];
   docs?: FeatureStoryContent["docs"];
   children: ReactNode;
 }) {
@@ -261,12 +213,6 @@ function FeatureFrame({
 
         {children}
 
-        {questions && questions.length > 0 && (
-          <Quiet id="questions" label="Questions">
-            <Questions questions={questions} />
-          </Quiet>
-        )}
-
         <Closing slug={slug} docs={docs} />
       </main>
       <SiteFooter />
@@ -276,9 +222,8 @@ function FeatureFrame({
 
 /**
  * A built feature's page (AGENTS.md): the title block; the story with its
- * picture and up to two more asks; the optional parts it earns, What you get
- * (its points, or who owns what) and Under the hood, its points and the hood side by side from a laptop up where it has both, then
- * Coming next and Questions; and the closing band.
+ * picture and up to two more asks; the optional parts it earns, Under the
+ * hood and Coming next; and the closing band.
  */
 export function FeatureStoryPage({
   slug,
@@ -287,9 +232,9 @@ export function FeatureStoryPage({
   slug: FeatureSlug;
   content: FeatureStoryContent;
 }) {
-  const { points, hood } = content;
+  const { hood } = content;
   return (
-    <FeatureFrame slug={slug} questions={content.questions} docs={content.docs}>
+    <FeatureFrame slug={slug} docs={content.docs}>
       <section
         id="story"
         aria-labelledby="story-title"
@@ -318,45 +263,10 @@ export function FeatureStoryPage({
         </div>
       </section>
 
-      {content.owns && (
-        <Quiet id="what-you-get" label="What you get">
-          <Owns owns={content.owns} />
+      {hood && (
+        <Quiet id="under-the-hood" label="Under the hood" aside={hood.line}>
+          {hood.artifact}
         </Quiet>
-      )}
-
-      {points && hood ? (
-        // Both, side by side from a laptop up, so they take one screen.
-        <section
-          aria-label="What you get and under the hood"
-          className="overflow-x-clip px-6 py-10 md:py-12"
-        >
-          <div className="mx-auto grid max-w-6xl items-start gap-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-14">
-            <div>
-              <h2 className="font-mono text-text-muted text-xs leading-4">What you get</h2>
-              <div className="mt-4">
-                <Points points={points} />
-              </div>
-            </div>
-            <div className="min-w-0">
-              <h2 className="font-mono text-text-muted text-xs leading-4">Under the hood</h2>
-              <p className="mt-3 text-pretty text-text-secondary leading-7">{hood.line}</p>
-              <div className="mt-4">{hood.artifact}</div>
-            </div>
-          </div>
-        </section>
-      ) : (
-        <>
-          {points && (
-            <Quiet id="what-you-get" label="What you get">
-              <Points points={points} />
-            </Quiet>
-          )}
-          {hood && (
-            <Quiet id="under-the-hood" label="Under the hood" aside={hood.line}>
-              {hood.artifact}
-            </Quiet>
-          )}
-        </>
       )}
 
       {content.next && (
@@ -381,9 +291,9 @@ export function FeatureStoryPage({
 /**
  * The page of a feature that is not built (platform.ts' `status`), short and
  * plain: its title block with the Planned tag; Where it stands, one window
- * beside its line; Until it ships, the links to what works now; its
- * questions; and the related features on one quiet line. No story, asks,
- * points or ways to start: nothing of it can be shown or set up yet.
+ * beside its line; Until it ships, the links to what works now; and the
+ * related features on one quiet line. No story, asks or ways to start:
+ * nothing of it can be shown or set up yet.
  */
 export function FeaturePlannedPage({
   slug,
@@ -393,7 +303,7 @@ export function FeaturePlannedPage({
   content: FeaturePlannedContent;
 }) {
   return (
-    <FeatureFrame slug={slug} questions={content.questions}>
+    <FeatureFrame slug={slug}>
       <Quiet id="where-it-stands" label="Where it stands" aside={content.standing.line}>
         {content.standing.artifact}
       </Quiet>

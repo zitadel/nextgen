@@ -44,13 +44,6 @@ export default function TeamsPage() {
           title: "Teams API",
           href: "/docs/reference/api/teams",
         },
-        questions: [
-          {
-            question: "Is each customer a project of its own?",
-            answer:
-              "No. Each customer is a team inside your one project, so one deploy reaches every customer.",
-          },
-        ],
       }}
     />
   );

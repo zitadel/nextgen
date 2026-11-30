@@ -9,9 +9,7 @@ export const metadata = featureMetadata("scim");
 // creates each person at their first sign-in,
 // apps/docs/content/docs/guides/social-sign-in.mdx, register-sso), that SCIM
 // is planned, and that Zitadel v4 has it now (choose-version/features.ts,
-// SCIM 2.0 provisioning under Protocols and tokens). Nothing removes a person
-// when a directory does, so the last answer says how to do it by hand
-// (`user delete`).
+// SCIM 2.0 provisioning under Protocols and tokens).
 export default function ScimPage() {
   return (
     <FeaturePlannedPage
@@ -28,17 +26,6 @@ export default function ScimPage() {
             name: "Choose a version",
             line: "Zitadel v4 provisions people through SCIM today. Compare what each version has.",
             href: `${links.chooseVersion}#protocols`,
-          },
-        ],
-        questions: [
-          {
-            question: "Can Okta or Entra ID push users into my app?",
-            answer: "Not yet: SCIM is planned for Zitadel Next. Zitadel v4 has it today.",
-          },
-          {
-            question: "Do people lose access when they leave the directory?",
-            answer:
-              "Not on their own yet. Until SCIM ships, ask your agent to delete the user of someone who leaves.",
           },
         ],
       }}

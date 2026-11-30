@@ -41,18 +41,6 @@ export default function PermissionsPage() {
           title: "Manage project access",
           href: "/docs/guides/manage-project-access",
         },
-        questions: [
-          {
-            question: "Which roles are there?",
-            answer:
-              "Viewer, editor and admin on each project. Admin includes editor, and editor includes viewer.",
-          },
-          {
-            question: "Can I give roles to my app's own users?",
-            answer:
-              "Not yet. These roles decide which colleagues can read or change your Zitadel project, not what your users can do in your app.",
-          },
-        ],
       }}
     />
   );

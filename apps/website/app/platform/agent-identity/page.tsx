@@ -27,10 +27,6 @@ export default function AgentIdentityPage() {
           runs: [assistantRun],
           picture: <AssistantPicture />,
         },
-        points: [
-          "Its own client ID, which never changes once it's set.",
-          "A secret Zitadel generates and returns once, keeping only its hash.",
-        ],
         next: [
           "Your users agree before an agent acts for them.",
           "Agents as principals, with their own identity and lifecycle.",
@@ -40,13 +36,6 @@ export default function AgentIdentityPage() {
           title: "Applications API",
           href: "/docs/reference/api/applications",
         },
-        questions: [
-          {
-            question: "Is this about my coding agent?",
-            answer:
-              "No. Your coding agent runs Zitadel for you with the CLI. This page is about the agents you build into your product.",
-          },
-        ],
       }}
     />
   );

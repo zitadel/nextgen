@@ -12,6 +12,8 @@ export const metadata = featureMetadata("single-sign-on");
 // live. The asks are what the docs say works today
 // (apps/docs/content/docs/guides/social-sign-in.mdx): `idp list`, and
 // `auth-method sso disable`, which keeps the connection's file and variables.
+// Only OpenID Connect providers connect today, so Coming next names the
+// roadmap's SAML and plain OAuth 2.0 providers (choose-version/features.ts).
 export default function SingleSignOnPage() {
   return (
     <FeatureStoryPage
@@ -37,17 +39,11 @@ export default function SingleSignOnPage() {
           },
         ],
         hood: HOODS["single-sign-on"],
+        next: ["Customers' SAML identity providers.", "Plain OAuth 2.0 providers."],
         docs: {
           title: "Connect an OpenID Connect provider",
           href: "/docs/guides/social-sign-in#connect-any-other-openid-connect-provider",
         },
-        questions: [
-          {
-            question: "Which identity providers can my customers bring?",
-            answer:
-              "Any that speaks OpenID Connect and publishes its discovery document, such as Okta or Microsoft Entra ID. SAML and plain OAuth 2.0 providers can't be connected yet.",
-          },
-        ],
       }}
     />
   );

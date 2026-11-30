@@ -74,19 +74,16 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
   picture, saying more than the front page's row, and at most two more
   asks, each one line with a one-line outcome, only what works now.
 - Every other part is optional and shows only where it passes its test:
-  - What you get: two or three points that add to the story, never its
-    result or an ask again.
   - Under the hood: one artifact that proves the story's claim, such as the
     files a command writes; never an API call or a schema's description.
-    Beside the points from a laptop up when a page has both.
   - Coming next: only where a page partly ships, at most three lines from
     the founder or `app/choose-version/features.ts`' roadmap.
-  - Questions: up to three that people search or ask, which the page above
-    doesn't already answer. No questions, no FAQPage data.
+- Never add a list of points (What you get) or Questions to a feature page:
+  the founder found them confusing. A caveat the page would be false
+  without goes in the story's result or Coming next.
 - A planned feature uses `FeaturePlannedPage`: Where it stands, one window
-  of what works in its place today; Until it ships, one or two links; its
-  questions under the same test; and the related line, with no ways to
-  start.
+  of what works in its place today; Until it ships, one or two links; and
+  the related line, with no ways to start.
 - Optional parts carry a small label, not a large heading.
 - Break a code window's objects and arrays, never a value, so its lines fit
   the window at 1440px (`app/hoods.tsx` says how far).

@@ -13,10 +13,7 @@ export const metadata = featureMetadata("embedded-login");
 // login, live. The asks are what the docs say works today: a step added
 // between two others (guides/edit-login-flow.mdx), and a second flow the
 // partner pages select by `flow-name` while the rest keep the project
-// default (packages/config/defaults/README-flows.md). What Zitadel owns is
-// the flow API's (apps/api/api/openapi/endpoints/flows): the server checks
-// each step's input, returns the next step, gates password and passkey
-// sign-ups behind a proof of work and a rate limit, and ends in the session.
+// default (packages/config/defaults/README-flows.md).
 export default function EmbeddedLoginPage() {
   return (
     <FeatureStoryPage
@@ -42,30 +39,11 @@ export default function EmbeddedLoginPage() {
               "A second flow with its own steps. The partner pages name it, and the rest of your app keeps the one it has.",
           },
         ],
-        owns: {
-          you: [
-            "The look: colors, corners and type, from your own stylesheet.",
-            "The words on every screen, in English, German and Italian.",
-            "The steps, their fields and their order, as a flow file in your repo.",
-          ],
-          zitadel: [
-            "Checking every password and passkey, on its server.",
-            "Deciding the next step, and stopping bot sign-ups with a proof of work and a rate limit.",
-            "The session and the token your app gets at the end.",
-          ],
-        },
         hood: HOODS["embedded-login"],
         docs: {
           title: "Customize the login design",
           href: "/docs/guides/customize-design",
         },
-        questions: [
-          {
-            question: "Which frameworks does it work with?",
-            answer:
-              "Next.js, Nuxt, React, Vue, Angular, Svelte, Solid and Qwik, and app frameworks such as SvelteKit and TanStack Start.",
-          },
-        ],
       }}
     />
   );

@@ -10,9 +10,8 @@ import { WINDOW_INSET, Window } from "./window";
 
 // What the front page and the feature pages (feature-story.tsx) show: an ask
 // at your agent's prompt, recorded runs, a file and steps to copy in
-// windows; and the questions with their FAQPage data. All in the page's
-// neutral inks: a brand color never marks who acted or what is current
-// (AGENTS.md).
+// windows. All in the page's neutral inks: a brand color never marks who
+// acted or what is current (AGENTS.md).
 
 /** An ask at your agent's prompt: the stories' and the feature pages' more asks. */
 export function Ask({ ask }: { ask: string }) {
@@ -168,41 +167,5 @@ export function StepList({ steps, placement }: { steps: readonly Step[]; placeme
         </li>
       ))}
     </ol>
-  );
-}
-
-export type Question = { question: string; answer: string };
-
-/**
- * The questions as a list, and as FAQPage structured data (schema.org) for
- * search engines. The data is a block of JSON, which runs nothing;
- * csp-adapter.mjs lists its hash with the page's inline scripts all the same.
- * `<` is escaped, so no answer can close it.
- */
-export function Questions({ questions }: { questions: readonly Question[] }) {
-  const data = JSON.stringify({
-    "@context": "https://schema.org",
-    "@type": "FAQPage",
-    mainEntity: questions.map(({ question, answer }) => ({
-      "@type": "Question",
-      name: question,
-      acceptedAnswer: { "@type": "Answer", text: answer },
-    })),
-  }).replace(/</g, "\\u003c");
-  return (
-    <>
-      <dl className="border-border-primary border-b">
-        {questions.map(({ question, answer }) => (
-          <div
-            key={question}
-            className="grid gap-2 border-border-primary border-t py-6 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-10"
-          >
-            <dt className="font-semibold text-text-primary leading-7">{question}</dt>
-            <dd className="text-text-secondary leading-7">{answer}</dd>
-          </div>
-        ))}
-      </dl>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: data }} />
-    </>
   );
 }

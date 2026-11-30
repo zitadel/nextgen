@@ -50,23 +50,6 @@ export default function OAuthServerPage() {
           title: "Turn on the OAuth authorization server",
           href: "/docs/guides/enable-oauth",
         },
-        questions: [
-          {
-            question: "Can my other apps sign in through it today?",
-            answer:
-              "Not yet end to end: the login doesn't issue authorization codes yet. The switch, the issuer's metadata and your apps' clients ship today.",
-          },
-          {
-            question: "Where is the issuer?",
-            answer:
-              "At your app's own address, under /__nextgen/oauth/ and your project's ID, through your server SDK's proxy.",
-          },
-          {
-            question: "Which flow does it serve?",
-            answer:
-              "The authorization code flow with PKCE, for apps that keep a secret on their server. Its metadata says so.",
-          },
-        ],
       }}
     />
   );

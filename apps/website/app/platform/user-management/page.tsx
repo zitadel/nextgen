@@ -11,10 +11,7 @@ export const metadata = featureMetadata("user-management");
 // release bar, full width under the words. The asks are what an earlier run
 // did with the same CLI 0.10.0: a partner user type added beside setup's,
 // with its own fields and sign-in methods, and a partner moved to a newer
-// revision with a dry run first. The points are what the docs say
-// (packages/config/defaults/README-schemas.md: standard formats enforced,
-// `x-unique`; apps/docs/content/docs/guides/migrate-user-schema.mdx:
-// revisions, users moved one at a time).
+// revision with a dry run first.
 export default function UserManagementPage() {
   return (
     <FeatureStoryPage
@@ -41,21 +38,10 @@ export default function UserManagementPage() {
               "Sam moves once a dry run says the server would accept it. Everyone else stays on their revision.",
           },
         ],
-        points: [
-          "Formats such as email and date are enforced, and a field marked unique can't repeat in the project.",
-          "Every change is a new revision. Users stay on theirs until you move them.",
-        ],
         docs: {
           title: "Collect a new field at sign-up",
           href: "/docs/guides/edit-login-flow#collect-a-new-field-at-sign-up",
         },
-        questions: [
-          {
-            question: "Can I bring my users over from Zitadel v4?",
-            answer:
-              "Not yet: there's no import. You can create users through the API, but not with the passwords they have.",
-          },
-        ],
       }}
     />
   );

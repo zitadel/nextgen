@@ -6,7 +6,7 @@ export const metadata = featureMetadata("events");
 
 // The story is the front page's third (stories.tsx), with all of Dana's
 // recorded events beside it (showcase/runs.ts): her three failed password
-// checks and the passkey she enrolled at sign-up. The asks and points are
+// checks and the passkey she enrolled at sign-up. The asks are
 // what the CLI's skill says `event list` filters by today
 // (apps/cli/skills/zitadel-cli/SKILL.md): user_id, category, actor_id,
 // correlation_id, status_class and operation_id.
@@ -33,26 +33,10 @@ export default function EventsPage() {
             outcome: "Each one that answered 4xx or 5xx, and you can narrow it to one operation.",
           },
         ],
-        points: [
-          "Filter by user, by who acted, by one sign-in, or by failed requests.",
-          "Passwords, secrets and token values never appear in an event.",
-        ],
         docs: {
           title: "Events API",
           href: "/docs/reference/api/events",
         },
-        questions: [
-          {
-            question: "Does Zitadel have an audit log?",
-            answer:
-              "Yes. Sign-ins, sessions, changes and API requests are recorded as events. Your agent reads them with the CLI's event list, or your code calls the events API.",
-          },
-          {
-            question: "Can I send events to my own tools?",
-            answer:
-              "Yes, when you run Zitadel on your servers: it can send each event to a webhook.",
-          },
-        ],
       }}
     />
   );

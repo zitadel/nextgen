@@ -7,7 +7,7 @@ export const metadata = featureMetadata("releases");
 
 // The story is the recorded deployment history (showcase/runs.ts): its
 // result says only what the run lists, three deploys and a rollback, each
-// with its message. The asks and the points are what the docs say works
+// with its message. The asks are what the docs say works
 // today (apps/docs/content/docs/guides/deploy.mdx,
 // concepts/releases-and-deployments.mdx): `deploy --dry-run` prints the diff
 // against the live release and writes nothing; `deployment rollback` deploys
