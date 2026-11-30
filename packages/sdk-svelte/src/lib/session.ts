@@ -16,10 +16,11 @@ export type ZitadelSessionResult = ZitadelSessionSnapshot & {
   /**
    * Reads the session again and updates every component that uses the same project.
    *
-   * Call it from the flow-complete and sign-out handlers of the widgets to update the UI in place
-   * instead of waiting for the next page load. It resolves with the snapshot of the newest read,
-   * which can be a read that started after this call, and it never rejects. A failed read resolves
-   * with a snapshot whose `error` is set, and the earlier answer stays visible.
+   * Call it after your code changes the session, for example from a sign-out handler, to update
+   * every component that uses the same project without a page load. It resolves with the snapshot
+   * of the newest read, which can be a read that started after this call, and it never rejects. A
+   * failed read resolves with a snapshot whose `error` is set, and the earlier answer stays
+   * visible.
    *
    * @returns The snapshot of the newest read.
    */
@@ -44,8 +45,12 @@ export type ZitadelSessionResult = ZitadelSessionSnapshot & {
  * not vanish on a transient failure. Do not redirect to the sign-in page on `error`.
  *
  * Sign-in and sign-out navigate (`postSignInUrl`, `postSignOutUrl`), and the next page load reads
- * the session again. To update in place instead, call `refresh` from the flow-complete and sign-out
- * handlers of the widgets.
+ * the session again. Sign-out can refresh the UI in place: the sign-out handler of the stock
+ * session card runs after the session cookie is cleared, so calling refresh there updates every
+ * component. The stock login widget sets the session cookie only when post-sign-in-url is set,
+ * after its flow-complete event, so a refresh inside the flow-complete handler reads the previous
+ * state; read the session after the next page load instead. The zero-argument form reads the
+ * project that configureZitadel() set up in this browser page.
  *
  * @example
  * ```html
