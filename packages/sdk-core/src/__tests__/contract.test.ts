@@ -709,6 +709,7 @@ describe("SDK public API ↔ the standard", () => {
     readonly widgets?: boolean;
     readonly handler?: ReasonedName;
     readonly authReader?: ReasonedName;
+    readonly session?: ReasonedName;
     readonly extras?: ReadonlyArray<string>;
   }
   interface PublicApi {
@@ -737,6 +738,39 @@ describe("SDK public API ↔ the standard", () => {
     "ZitadelProject",
     "ZitadelConfig",
   ];
+  /**
+   * The session names every UI SDK and every widget entry exports (ADR 090, "Reading the session").
+   */
+  const SESSION_NAMES = [
+    "getSession",
+    "sessionStore",
+    "ZitadelSessionResult",
+    "ZitadelSessionSnapshot",
+    "ZitadelSessionStatus",
+    "ZitadelSessionError",
+    "ZitadelSessionErrorCode",
+    "ZitadelSessionStore",
+    "ZitadelSessionStoreOptions",
+    "ZitadelClientSession",
+  ];
+  /**
+   * The SDKs that do not export the session names yet. The follow-up pull request that adds the session
+   * hook to these SDKs removes each one from this list in the same change. Until then their entries are
+   * checked without the session names, because the hook is not part of their public API yet.
+   */
+  const SESSION_PENDING: ReadonlySet<string> = new Set([
+    "sdk-vue",
+    "sdk-svelte",
+    "sdk-solid",
+    "sdk-angular",
+    "sdk-qwik",
+    "sdk-next",
+    "sdk-nuxt",
+    "sdk-sveltekit",
+    "sdk-solid-start",
+    "sdk-qwik-router",
+    "sdk-tanstack-start",
+  ]);
   const SERVER_TYPES = [
     "ZitadelMiddlewareOptions",
     "ZitadelAuthSession",
@@ -747,18 +781,23 @@ describe("SDK public API ↔ the standard", () => {
   ];
 
   /** The names an entry must export, from its kind (ADR 090). */
-  function required(entry: EntryDeclaration): string[] {
-    return [...requiredByKind(entry), ...(entry.handler ? [entry.handler.name] : [])];
+  function required(entry: EntryDeclaration, dir: string): string[] {
+    return [
+      ...requiredByKind(entry, dir),
+      ...(entry.handler ? [entry.handler.name] : []),
+      ...(entry.session ? [entry.session.name] : []),
+    ];
   }
 
   /** The names that the kind of an entry requires, before its declared handler. */
-  function requiredByKind(entry: EntryDeclaration): string[] {
+  function requiredByKind(entry: EntryDeclaration, dir: string): string[] {
     const components = COMPONENTS;
+    const sessionNames = SESSION_PENDING.has(dir) ? [] : SESSION_NAMES;
     switch (entry.kind) {
       case "ui":
-        return [...components, ...WIDGET_TYPES, ...SETUP, "businessLocales"];
+        return [...components, ...WIDGET_TYPES, ...SETUP, "businessLocales", ...sessionNames];
       case "widgets":
-        return [...components, ...WIDGET_TYPES];
+        return [...components, ...WIDGET_TYPES, ...sessionNames];
       case "client":
         return [...SETUP, ...(entry.widgets ? ["businessLocales"] : [])];
       case "server":
@@ -817,7 +856,7 @@ describe("SDK public API ↔ the standard", () => {
     it.each(Object.entries(api.entries))(
       "entry %s exports the standard and its declared extras, nothing else",
       (_entry, declaration) => {
-        const expected = [...required(declaration), ...(declaration.extras ?? [])].sort();
+        const expected = [...required(declaration, dir), ...(declaration.extras ?? [])].sort();
         expect(exportsOf(dir, declaration.source)).toEqual(expected);
       },
       120_000,
