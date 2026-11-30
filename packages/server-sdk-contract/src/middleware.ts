@@ -152,17 +152,37 @@ function expectCopied(headers: Headers, token: string): void {
 }
 
 /**
+ * Asserts a header clears the session cookie with the attributes it was set with.
+ *
+ * A clear that drops `Path=/`, `HttpOnly` or `SameSite` names a different cookie in the
+ * browser's jar, so the real session survives while the response looks like a sign-out.
+ *
+ * @param cleared - The `Set-Cookie` value that should clear the cookie.
+ * @param name - The cookie name it should clear.
+ */
+function expectCleared(cleared: string | null | undefined, name: string): void {
+  expect(cleared).toMatch(new RegExp(`^${name}=;`));
+  expect(cleared).toMatch(/Max-Age=0|expires=.*1970/i);
+  expect(cleared).toMatch(/; Path=\/(;|$)/i);
+  expect(cleared).toMatch(/; HttpOnly(;|$)/i);
+  expect(cleared).toMatch(/; SameSite=Lax(;|$)/i);
+}
+
+/**
  * Answers the proxy's calls: the proxied sign-out, the session's CSRF token,
  * and a session check with `check`. Records each call's method and the
  * session cookie it sent.
  */
-function signOutBackend(check: () => Response): { method: string; cookie: string | null }[] {
-  const calls: { method: string; cookie: string | null }[] = [];
+function signOutBackend(
+  check: () => Response,
+): { method: string; cookie: string | null; csrf: string | null }[] {
+  const calls: { method: string; cookie: string | null; csrf: string | null }[] = [];
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, init?: RequestInit) => {
       const method = init?.method ?? "GET";
-      calls.push({ method, cookie: new Headers(init?.headers).get("cookie") });
+      const headers = new Headers(init?.headers);
+      calls.push({ method, cookie: headers.get("cookie"), csrf: headers.get("x-zitadel-csrf") });
       if (method === "DELETE") {
         return new Response(null, {
           status: 204,
@@ -475,8 +495,7 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
       );
 
       expect(served.status).toBe(302);
-      expect(served.headers.get("set-cookie")).toMatch(new RegExp(`^${SESSION}=;`));
-      expect(served.headers.get("set-cookie")).toMatch(/Max-Age=0|expires=.*1970/i);
+      expectCleared(served.headers.get("set-cookie"), SESSION);
     });
 
     it("accepts a relative loginPath and redirects correctly", async () => {
@@ -674,7 +693,13 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
 
       const served = await serve(
         `${ORIGIN}/__nextgen/api/v1/sessions/me`,
-        { method: "DELETE", headers: { cookie: `${SESSION}=current; ${SHARED}=earlier` } },
+        {
+          method: "DELETE",
+          headers: {
+            "x-zitadel-csrf": "from-browser",
+            cookie: `${SESSION}=current; ${SHARED}=earlier`,
+          },
+        },
         APP_PROXY,
       );
 
@@ -682,8 +707,8 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
       expect(setCookies.some((cookie) => new RegExp(`^${SESSION}=;`).test(cookie))).toBe(true);
       expect(setCookies.some((cookie) => new RegExp(`^${SHARED}=;`).test(cookie))).toBe(true);
       expect(calls.filter(({ method }) => method === "DELETE")).toEqual([
-        { method: "DELETE", cookie: `${SERVER_SESSION}=current` },
-        { method: "DELETE", cookie: `${SERVER_SESSION}=earlier` },
+        { method: "DELETE", cookie: `${SERVER_SESSION}=current`, csrf: "from-browser" },
+        { method: "DELETE", cookie: `${SERVER_SESSION}=earlier`, csrf: "csrf" },
       ]);
     });
 
@@ -694,7 +719,13 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
 
       const served = await serve(
         `${ORIGIN}/__nextgen/api/v1/sessions/me`,
-        { method: "DELETE", headers: { cookie: `${SESSION}=current; ${SHARED}=console` } },
+        {
+          method: "DELETE",
+          headers: {
+            "x-zitadel-csrf": "from-browser",
+            cookie: `${SESSION}=current; ${SHARED}=console`,
+          },
+        },
         APP_PROXY,
       );
 
@@ -702,7 +733,7 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
         false,
       );
       expect(calls.filter(({ method }) => method === "DELETE")).toEqual([
-        { method: "DELETE", cookie: `${SERVER_SESSION}=current` },
+        { method: "DELETE", cookie: `${SERVER_SESSION}=current`, csrf: "from-browser" },
       ]);
     });
 
@@ -711,14 +742,19 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
 
       const served = await serve(
         "https://app.example.com/__nextgen/sessions/me",
-        { method: "DELETE", headers: { cookie: `${SECURE_SESSION}=current` } },
+        {
+          method: "DELETE",
+          headers: { "x-zitadel-csrf": "from-browser", cookie: `${SECURE_SESSION}=current` },
+        },
         APP_PROXY,
       );
 
       expect(served.headers.getSetCookie()).toEqual([
         `${SECURE_SESSION}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure`,
       ]);
-      expect(calls).toEqual([{ method: "DELETE", cookie: `${SERVER_SESSION}=current` }]);
+      expect(calls.filter(({ method }) => method === "DELETE")).toEqual([
+        { method: "DELETE", cookie: `${SERVER_SESSION}=current`, csrf: "from-browser" },
+      ]);
     });
 
     // The IdP callback answers 303 back to the page sign-in started on: a
@@ -946,8 +982,7 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
 
       expect(served.auth).toEqual({ isAuthenticated: false, session: null });
       if (adapter.checksSessionsOnPublicRoutes) {
-        expect(served.headers.get("set-cookie")).toMatch(new RegExp(`^${SESSION}=;`));
-        expect(served.headers.get("set-cookie")).toMatch(/Max-Age=0|expires=.*1970/i);
+        expectCleared(served.headers.get("set-cookie"), SESSION);
       } else {
         expect(served.headers.get("set-cookie")).toBeNull();
       }
@@ -963,8 +998,7 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
       );
 
       expect(served.status).toBe(302);
-      expect(served.headers.get("set-cookie")).toMatch(new RegExp(`^${SESSION}=;`));
-      expect(served.headers.get("set-cookie")).toMatch(/Max-Age=0|expires=.*1970/i);
+      expectCleared(served.headers.get("set-cookie"), SESSION);
     });
 
     it("clears the cookie of a session that is gone", async () => {
@@ -981,8 +1015,7 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
         OPTIONS,
       );
 
-      expect(served.headers.get("set-cookie")).toMatch(new RegExp(`^${SESSION}=;`));
-      expect(served.headers.get("set-cookie")).toMatch(/Max-Age=0|expires=.*1970/i);
+      expectCleared(served.headers.get("set-cookie"), SESSION);
     });
 
     // The backend answers 500, never 401, when it cannot decide whether a session
@@ -1224,8 +1257,7 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
 
       const cleared = served.headers.getSetCookie();
       expect(cleared).toHaveLength(1);
-      expect(cleared[0]).toMatch(new RegExp(`^${SESSION}=;`));
-      expect(cleared[0]).toMatch(/Max-Age=0|expires=.*1970/i);
+      expectCleared(cleared[0], SESSION);
     });
 
     it("asks the backend for the session in this app's project", async () => {
@@ -1272,6 +1304,39 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
       );
 
       expect(served.status).toBe(302);
+    });
+
+    // Without this, the cases above could pass because the shared cookie is never read as a JWT
+    // at all, rather than because its audience was refused.
+    it("signs in a JWT for this project under the shared name", async () => {
+      const sign = signer();
+      const token = sign();
+
+      const served = await serve(
+        `${ORIGIN}/admin`,
+        { headers: { cookie: `${SHARED}=${token}` } },
+        OPTIONS,
+      );
+
+      expect(served.auth).toMatchObject({ isAuthenticated: true });
+    });
+
+    it.each([
+      ["that has expired", { exp: ts(-10) }],
+      ["from another issuer", { iss: "http://evil.example" }],
+      ["that is not valid yet", { nbf: ts(600) }],
+    ])("does not sign in a JWT %s", async (_l, claims) => {
+      const sign = signer();
+      const token = sign(claims);
+
+      const served = await serve(
+        `${ORIGIN}/admin`,
+        { headers: { cookie: `${SESSION}=${token}` } },
+        OPTIONS,
+      );
+
+      expect(served.status).toBe(302);
+      expect(served.auth?.isAuthenticated ?? false).toBe(false);
     });
 
     it("does not sign in a Bearer JWT issued for another project", async () => {
