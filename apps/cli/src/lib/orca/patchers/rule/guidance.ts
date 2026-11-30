@@ -105,7 +105,7 @@ export function agentsGuidanceSection(ctx: PatchContext): string {
     if (entry === undefined) {
       return undefined;
     }
-    return `Your app's own chrome (header navigation, account menus, route guards) reads session state with the \`${entry.hook}({ project })\` hook from \`${entry.pkg}\`, passing the handle from \`configureZitadel()\` — a no-store read of the same-origin \`/__nextgen/api/v1/sessions/me?project_id=…\` that the session card itself uses, shared by every component on the page. Its \`status\` is \`loading\`, \`authenticated\`, \`unauthenticated\` or \`error\`; \`error\` is unknown, never signed-out. Sign-in and sign-out navigate (\`post-sign-in-url\` / \`post-sign-out-url\`), so chrome re-reads on the next page load; to update in place, call its \`refresh()\` from the widgets' flow-complete or sign-out callbacks.`;
+    return `Your app's own chrome (header navigation, account menus, route guards) reads session state with the \`${entry.hook}({ project })\` hook from \`${entry.pkg}\`, passing the handle from \`configureZitadel()\` — a no-store read of the same-origin \`/__nextgen/api/v1/sessions/me?project_id=…\` that the session card itself uses, shared by every component on the page. Its \`status\` is \`loading\`, \`authenticated\`, \`unauthenticated\` or \`error\`; \`error\` is unknown, never signed-out. Sign-in and sign-out navigate, so chrome re-reads on the next page load; to update in place, call its \`refresh()\` from the widgets' flow-complete or sign-out callbacks.`;
   };
   const sessionStateParagraph =
     ctx.framework.id === "next"
