@@ -41,9 +41,6 @@ export {
   ZitadelLogin,
   ZitadelLogout,
   ZitadelSession,
-  getSession,
-  sessionStore,
-  useSession,
 } from "@zitadel/sdk-react";
 export type {
   ZitadelFlowPurpose,
@@ -58,6 +55,19 @@ export type {
   ZitadelLogoutProps,
   ZitadelSessionProps,
   ZitadelSignoutDetail,
+} from "@zitadel/sdk-react";
+
+/**
+ * The session read of `@zitadel/sdk-react`, re-exported by name: the hook that tells a component whether someone is
+ * signed in, and who, plus the helpers and types that go with it. They read the session in the browser only.
+ *
+ * @example
+ * ```tsx
+ * import { useSession } from "@zitadel/sdk-next/components";
+ * ```
+ */
+export { getSession, sessionStore, useSession } from "@zitadel/sdk-react";
+export type {
   ZitadelClientSession,
   ZitadelSessionError,
   ZitadelSessionErrorCode,

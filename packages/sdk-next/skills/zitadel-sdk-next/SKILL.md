@@ -172,3 +172,5 @@ Confirm names against those before writing code.
   `ZITADEL_PROJECT_ID`, else `NEXT_PUBLIC_ZITADEL_PROJECT_ID`. With none set,
   nobody is signed in. A session of another project on the same host reads as
   signed out.
+
+- Reading who is signed in from components: `useSession` from `@zitadel/sdk-next/components` returns the session status, the user and `refresh()`, shared across the page; see the package README.

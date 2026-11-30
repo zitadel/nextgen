@@ -338,3 +338,7 @@ On top of that pipeline, the Next.js middleware adds:
 ## Testing
 
 To test an app that uses this SDK end to end, against a real local Zitadel server, use [`@zitadel/testing`](https://github.com/zitadel/nextgen/tree/main/packages/testing#readme) ([guide](https://preview.zitadel.com/docs/guides/test-your-app)).
+
+## Reading the session in components
+
+`useSession` from `@zitadel/sdk-next/components` tells a component whether someone is signed in, and who. It is the hook that `sdk-react` exports, re-exported here by name, and it reads the session in the browser only: on the server and during hydration it reports `loading`. Pass the project handle from `configureZitadel()`, as the widgets do. Its result is `status` (`loading`, `authenticated`, `unauthenticated` or `error`), `session`, `error`, `isRefreshing` and `refresh()`, which updates every component that uses the same project in place.
