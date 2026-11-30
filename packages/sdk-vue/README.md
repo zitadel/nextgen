@@ -80,20 +80,54 @@ A template listener such as `@flowComplete="track"` reaches the component as the
 
 ## Reading the session in your own UI
 
-Only `@zitadel/sdk-react` exports session helpers (`useSession`, `getSession` and `sessionStore`); this SDK does not re-export them. Import the same helpers from `@zitadel/sdk-core/session`, which this package depends on, and bind the shared store with a `shallowRef` and `onScopeDispose`. On a server the store reads nothing and stays `loading`, so read the session there through the server SDK of your meta-framework. `snapshot` holds `status` (`loading`, `authenticated`, `unauthenticated` or `error`) and `session` (`userId`, `identifier`, `identifierProperty` and `display`, never a token); `store.refresh()` reads again, for example from a flow-complete or sign-out handler. For a single read, `getSession({ projectId, proxyPath })` resolves to `{ isAuthenticated, session }`.
+`useSession()` reads whether a user is signed in, and who, for an app's own UI. Use it for header navigation, account menus and route guards, where the stock `ZitadelSession` card is not enough. It binds the framework's reactivity to `sessionStore`. The first component that uses it asks the server, with the same `GET /sessions/me` read that the `ZitadelSession` card performs, and every component that resolves to the same project and proxy path shares that one read, so a header, a menu and a guard cause one request. When the last component leaves, the read is dropped one microtask later, so a later mount reads again.
 
-```ts
-import { onScopeDispose, shallowRef } from "vue";
-import { sessionStore } from "@zitadel/sdk-core/session";
+```vue
+<script setup lang="ts">
+import { useSession } from '@zitadel/sdk-vue';
 
-const store = sessionStore({ project });
-const snapshot = shallowRef(store.getServerSnapshot());
-onScopeDispose(
-  store.subscribe(() => {
-    snapshot.value = store.getSnapshot();
-  }),
-);
+const { status, session } = useSession({ project });
+</script>
+
+<template>
+  <span v-if="status === 'loading'" />
+  <span v-else-if="status === 'error'" role="alert">Session unavailable</span>
+  <a v-else-if="status === 'authenticated'" href="/profile">
+    {{ session?.display ?? session?.identifier ?? 'Account' }}
+  </a>
+  <a v-else href="/login">Sign in</a>
+</template>
 ```
+
+`status`, `session`, `error` and `isRefreshing` are read-only refs, so destructuring the result keeps them reactive. `refresh` is a plain function.
+
+The options are `project`, `projectId` and `proxyPath`, as the widgets take them. Unset values fall back to `configureZitadel()`, and the proxy path then to `/__nextgen`. Without any project id the snapshot is an `error` with the code `session.no_project`, which is a misconfiguration and not a signed-out visitor. The zero-argument form reads the project that `configureZitadel()` set up in this browser page. The result holds the snapshot's fields and `refresh`:
+
+| Field | Meaning |
+| --- | --- |
+| `status` | `loading`, `authenticated`, `unauthenticated` or `error`. The server may add values, so handle an unknown one with a default branch. |
+| `session` | The signed-in user: `userId`, `identifier`, `identifierProperty` and `display`. It is `null` unless `status` is `authenticated`, and it never carries a token, because the token is an `HttpOnly` cookie that client code cannot read. |
+| `error` | `null`, or `{ code, message }` for the latest failed read. `session.no_project` means no project id is known; `session.read_failed` means the server answered something other than a session or a signed-out answer, for example through a misrouted proxy. |
+| `isRefreshing` | Whether a read is running while the last answer stays visible. |
+| `refresh()` | Reads the session again and updates every component that uses the same project. It resolves with the snapshot of the newest read, which can be a read that started after this call, and it never rejects. A failed read resolves with a snapshot whose `error` is set, and the earlier answer stays visible. |
+
+On a server, and during hydration, the hook reports the `loading` status and reads nothing, so the first client render matches the server markup. Treat `loading` as unknown, not as signed out. A failed read does not mean signed out either: the `error` status means no answer exists yet, and a later failed refresh keeps the last answer and reports `error` beside it, so signed-in UI does not vanish on a transient failure. Do not redirect to the sign-in page on `error`.
+
+Sign-in and sign-out navigate (`postSignInUrl`, `postSignOutUrl`), and the next page load reads the session again. Sign-out can refresh the UI in place: the sign-out handler of the stock session card runs after the session cookie is cleared, so calling `refresh` there updates every component. The stock login widget sets the session cookie only when `post-sign-in-url` is set, after its flow-complete event, so a `refresh` inside the flow-complete handler reads the previous state; read the session after the next page load instead.
+
+```vue
+<script setup lang="ts">
+import { ZitadelLogin, useSession } from '@zitadel/sdk-vue';
+
+const { refresh } = useSession({ project });
+</script>
+
+<template>
+  <ZitadelLogin :project="project" @flowComplete="() => refresh()" />
+</template>
+```
+
+Outside components, `sessionStore({ project })` returns the same shared read: `settled()` resolves with the first answer, for a route guard or loader, and `refresh()` reads again. `getSession({ projectId, proxyPath })` makes a single read that resolves to `{ isAuthenticated, session }`.
 
 ## Standard HTML attributes
 

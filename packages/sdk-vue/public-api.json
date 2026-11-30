@@ -3,6 +3,10 @@
     ".": {
       "source": "src/index.ts",
       "kind": "ui",
+      "session": {
+        "name": "useSession",
+        "why": "Vue composables are named use*, and useSession returns the session as refs, so destructuring keeps them reactive."
+      },
       "extras": []
     }
   }
