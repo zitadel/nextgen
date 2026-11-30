@@ -847,6 +847,18 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
       expect(served.answered).toBe(false);
     });
 
+    // The control for the case below: the same route, not ignored, is protected. Without it a
+    // middleware that does nothing would pass the ignored case too.
+    it("redirects the same route to login when it is not ignored", async () => {
+      const served = await serve(
+        `${ORIGIN}/health`,
+        {},
+        { ...OPTIONS, protectedRoutes: ["/health"] },
+      );
+
+      expect(served.status).toBe(302);
+    });
+
     it("skips auth handling on an ignored route", async () => {
       const served = await serve(
         `${ORIGIN}/health`,
@@ -1489,7 +1501,7 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
     });
 
     it("ignores a client-injected x-middleware-override-headers", async () => {
-      captureFetch();
+      const calls = captureFetch();
 
       const served = await serve(
         `${ORIGIN}/__nextgen/v1/flows`,
@@ -1497,6 +1509,7 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
         PROXY,
       );
 
+      expect(calls).toHaveLength(1);
       expect(served.headers.get("x-middleware-override-headers")).toBeNull();
     });
 
