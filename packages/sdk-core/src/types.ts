@@ -1067,16 +1067,26 @@ export type ZitadelWidgetTag = (typeof widgetTags)[ZitadelWidgetName];
  *   detail, is ignored, so a bare `dispatchEvent` cannot reach the callback with nothing.
  * @param handler - The app's callback, or `undefined` when the app bound none.
  *
+ * It is shared plumbing for the SDK wrappers, not API for an app, so it carries `@internal` like
+ * the event maps above it. The `CustomEvent` global is absent in the edge runtime, so the guard
+ * tests for it before using it: `instanceof` against a missing global throws a `ReferenceError`
+ * where this must simply do nothing.
+ *
  * @example
  * ```ts
  * element.addEventListener("zitadel-signout", (event) => withDetail(event, props.onSignout));
  * ```
+ *
+ * @internal
  */
 export function withDetail<Detail>(
   event: Event,
   handler: ((detail: Detail) => unknown) | undefined,
 ): void {
-  if (!(event instanceof CustomEvent) || !handler || !event.detail) {
+  if (typeof CustomEvent === "undefined" || !(event instanceof CustomEvent)) {
+    return;
+  }
+  if (!handler || !event.detail) {
     return;
   }
   const result = handler(event.detail);

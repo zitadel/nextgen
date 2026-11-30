@@ -6,7 +6,8 @@
  * prop, so it arrives in `attrs` and nothing would ever read it: with an `emits` option Vue's own
  * `emit` resolved the suffix, and these components call the callback directly instead, to forward
  * what it returns to the detail's `waitUntil`. The returned lookup therefore falls back to the
- * `Once` key and fires it at most once per component instance.
+ * `Once` key and fires it at most once per handler, so a component that rebinds a different
+ * handler to the same event still gets its first call.
  *
  * @param attrs - The component's `attrs`, which carry the undeclared `on<Event>Once` keys.
  * @returns A lookup that takes an event's callback name and the declared prop, and answers with the
@@ -14,6 +15,8 @@
  *
  * @example
  * ```ts
+ * import { withDetail } from "@zitadel/sdk-core/types";
+ *
  * const handlerFor = widgetHandlers(attrs);
  * h(widgetTags.logout, {
  *   onZitadelSignout: (event: Event) => withDetail(event, handlerFor("onSignout", props.onSignout)),
@@ -26,17 +29,17 @@ export function widgetHandlers(
   name: string,
   declared: ((detail: Detail) => unknown) | undefined,
 ) => ((detail: Detail) => unknown) | undefined {
-  const fired = new Set<string>();
+  const fired = new WeakSet<object>();
   return <Detail>(name: string, declared: ((detail: Detail) => unknown) | undefined) => {
     if (declared) {
       return declared;
     }
     const once = attrs[`${name}Once`];
-    if (typeof once !== "function" || fired.has(name)) {
+    if (typeof once !== "function" || fired.has(once)) {
       return undefined;
     }
     return (detail: Detail) => {
-      fired.add(name);
+      fired.add(once);
       return (once as (detail: Detail) => unknown)(detail);
     };
   };

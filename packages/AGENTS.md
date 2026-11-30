@@ -130,6 +130,14 @@ shared cases once" above).
   record a constraint (`git log -S'<name>'`).
 - **Deleting a test deletes its guard.** Name the invariant it held and keep the
   test if it still holds; drop it only when the behavior it pinned is gone.
+- **The edge spec does not stand in for the Node one.** `edgeProject` resolves the
+  `exports` map under its own conditions (`conditions: ["worker"]`,
+  `polyfilledPackages`) inside `@edge-runtime/vm`, so it proves the worker entry
+  and not the `node` one. Every SDK keeps `package-entry.node.test.*`, which
+  imports the package by name and renders what Node hands back.
+- **A spec that imports from `../index` proves nothing about the published entry,**
+  because source imports skip the `exports` map; only an `await import("@zitadel/sdk-*")`
+  resolves it.
 - **A test that reads other packages' files lists them in its turbo `inputs`,**
   or a cached pass hides drift; `scripts/task-graph.test.mjs` proves it per SDK.
 - **`files` is an allowlist:** anything generated inside `dist` ships. Keep
