@@ -18,10 +18,7 @@ import { signupGate, validSignupProof } from "./fixtures/signup-pow.js";
  * module-level and shared by every handle in the process, which is why the
  * vitest harness clears all five before each test.
  */
-import {
-  getCreateFlowMockHandler,
-  getGetFlowStepMockHandler,
-} from "@zitadel/api/generated/endpoints/zitadelNextGen.msw";
+import { getGetFlowStepMockHandler } from "@zitadel/api/generated/endpoints/zitadelNextGen.msw";
 import type {
   CreateFlow201,
   CreateFlow201StepPurpose,
@@ -175,6 +172,60 @@ function returnTargetRefusal(
     };
   }
   return { target: parsed.href };
+}
+
+/**
+ * Why a create-flow `redirect_uri` is refused, or null when it is not.
+ *
+ * The engine (`internal/api/flow.go`) refuses it next to `auth_request_id`,
+ * whose authorization request already carries the client's registered redirect
+ * URI, and without an `Origin` header. It takes the origin as the header's
+ * scheme and authority as written, a default port included, as the engine
+ * does, and resolves a path such as `/dashboard` against it, parses the result with `httputil.ParseRedirectTarget`,
+ * ported as `parseRedirectTarget`, and binds it to the origin. A client that
+ * sends a target the server would refuse must fail here as it would there.
+ *
+ * @param request - The create-flow request, whose `Origin` header the target
+ *   is bound to.
+ * @param body - The create-flow body carrying `redirect_uri`.
+ * @returns The refusal message, or null when the target is accepted or absent.
+ */
+function redirectUriRefusal(request: Request, body: CreateFlowBody): string | null {
+  const rawTarget = body.redirect_uri;
+  if (rawTarget === undefined || rawTarget === null) {
+    return null;
+  }
+  if (body.auth_request_id !== undefined && body.auth_request_id !== null) {
+    return "redirect_uri cannot be sent with auth_request_id";
+  }
+  // Read as written, not through `new URL(...).origin`, which drops a default
+  // port the engine keeps: `https://app.test:443` is not `https://app.test`.
+  const origin = /^([a-z][a-z0-9+.-]*):\/\/([^/?#]+)/i.exec(request.headers.get("origin") ?? "");
+  const scheme = origin?.[1];
+  const authority = origin?.[2];
+  if (scheme === undefined || authority === undefined) {
+    return "redirect_uri needs a request origin";
+  }
+  const requestOrigin = `${scheme.toLowerCase()}://${authority}`;
+  // A path is a page on the request origin. "//host" names a host, not a
+  // path, so it stays as written and the parser refuses it.
+  const target =
+    rawTarget.startsWith("/") && !rawTarget.startsWith("//")
+      ? requestOrigin + rawTarget
+      : rawTarget;
+  let parsed: RedirectTarget;
+  try {
+    parsed = parseRedirectTarget(target);
+  } catch (error) {
+    if (error instanceof RedirectTargetError) {
+      return `redirect_uri ${JSON.stringify(rawTarget)} is ${error.message}`;
+    }
+    throw error;
+  }
+  if (parsed.origin.toLowerCase() !== requestOrigin.toLowerCase()) {
+    return `redirect_uri ${JSON.stringify(rawTarget)} is not on the request origin ${JSON.stringify(requestOrigin)}`;
+  }
+  return null;
 }
 
 /**
@@ -518,11 +569,17 @@ export function setupMockHandlers(
   }
 
   const handlers: RequestHandler[] = [
-    getCreateFlowMockHandler(async ({ request }) => {
+    // Hand-written rather than the generated wrapper: that one answers 201
+    // with whatever it is given, and the refusal below is a 400.
+    http.post("*/flows", async ({ request }) => {
       const body = (await request.clone().json()) as CreateFlowBody;
       captured.push({ kind: "createFlow", body });
+      const refusal = redirectUriRefusal(request, body);
+      if (refusal !== null) {
+        return HttpResponse.json({ code: "req.invalid", message: refusal }, { status: 400 });
+      }
       startFlow(body.purpose);
-      return currentResponse();
+      return HttpResponse.json(await currentResponse(), { status: 201 });
     }),
     // Hand-written rather than the generated wrapper: that one answers 200
     // with whatever it is given, and the refusal below is a 400.

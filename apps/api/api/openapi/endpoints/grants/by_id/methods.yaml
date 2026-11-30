@@ -25,7 +25,7 @@ get:
     - Grants
   security:
     - oauth2:
-        - project.read
+        - grant.read
     - sessionCookie: []
   parameters:
     - $ref: ../../../components/parameters/grant-id.yaml
@@ -89,7 +89,7 @@ delete:
     - Grants
   security:
     - oauth2:
-        - project.write
+        - grant.delete
     - sessionCookie: []
   parameters:
     - $ref: ../../../components/parameters/grant-id.yaml

@@ -20159,9 +20159,15 @@ type CreateFlowRequest struct {
 	SessionID    OptString            `json:"session_id"`
 	SessionToken OptSessionProofToken `json:"session_token"`
 	// OIDC/SAML auth request ID (links flow to protocol request).
-	AuthRequestID OptString   `json:"auth_request_id"`
-	RedirectURI   OptURI      `json:"redirect_uri"`
-	Hint          OptFlowHint `json:"hint"`
+	AuthRequestID OptString `json:"auth_request_id"`
+	// The page a finished sign-in sends the browser to, when its terminal step is `redirect`. It must be
+	// on the origin that sent the request, as an absolute URL or a path such as `/dashboard`, so a request
+	// without an `Origin` header cannot set it. A target a browser could read as another host (a leading
+	// `//`, a backslash, an encoded dot or slash, userinfo, a non-http(s) scheme) is refused with
+	// `req.invalid`. Not allowed together with `auth_request_id`: an authorization request already carries
+	// the client's registered redirect URI.
+	RedirectURI OptString   `json:"redirect_uri"`
+	Hint        OptFlowHint `json:"hint"`
 }
 
 // GetProjectID returns the value of ProjectID.
@@ -20210,7 +20216,7 @@ func (s *CreateFlowRequest) GetAuthRequestID() OptString {
 }
 
 // GetRedirectURI returns the value of RedirectURI.
-func (s *CreateFlowRequest) GetRedirectURI() OptURI {
+func (s *CreateFlowRequest) GetRedirectURI() OptString {
 	return s.RedirectURI
 }
 
@@ -20265,7 +20271,7 @@ func (s *CreateFlowRequest) SetAuthRequestID(val OptString) {
 }
 
 // SetRedirectURI sets the value of RedirectURI.
-func (s *CreateFlowRequest) SetRedirectURI(val OptURI) {
+func (s *CreateFlowRequest) SetRedirectURI(val OptString) {
 	s.RedirectURI = val
 }
 

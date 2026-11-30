@@ -77,7 +77,7 @@ var oauth2ScopesOAuth2 = map[string][]string{
 		"deployment.write",
 	},
 	CreateGrantOperation: []string{
-		"project.write",
+		"grant.create",
 	},
 	CreateInvitationOperation: []string{
 		"project.write",
@@ -104,7 +104,7 @@ var oauth2ScopesOAuth2 = map[string][]string{
 		"team.delete",
 	},
 	DeleteGrantOperation: []string{
-		"project.write",
+		"grant.delete",
 	},
 	DeleteUserOperation: []string{
 		"user.delete",
@@ -140,7 +140,7 @@ var oauth2ScopesOAuth2 = map[string][]string{
 		"flow_definition.read",
 	},
 	GetGrantOperation: []string{
-		"project.read",
+		"grant.read",
 	},
 	GetIdpOperation: []string{
 		"idp.read",
@@ -262,7 +262,7 @@ var oauth2ScopesOAuth2 = map[string][]string{
 		"application.read",
 	},
 	QueryGrantsOperation: []string{
-		"project.read",
+		"grant.read",
 	},
 	QueryIdpsOperation: []string{
 		"idp.read",

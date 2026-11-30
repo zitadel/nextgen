@@ -130,6 +130,8 @@ no command answers to.
   updates are not guarded yet, and need a follow-up of their own.
 - The CLI asks before it runs an operation marked destructive: the `api` command and
   each `Destructive` command ([consent](../../../cli/src/lib/consent/consent.ts)).
+- Name the resource's own `.delete` scope on an operation that removes (`DELETE`, `delete…`,
+  `remove…`, `revoke…`, `cancel…`); `check-openapi-rules` gates it and lists the exceptions.
 
 ## Read-only operations — `x-zitadel-read-only`
 
