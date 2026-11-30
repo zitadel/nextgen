@@ -622,20 +622,22 @@ describe("wrapper config parity", () => {
 
 const SDK = "angular";
 
-/** The attributes on the widget's element once the component has rendered. */
+/**
+ * The attributes the Angular server renderer writes onto the widget's element.
+ *
+ * The shared cases describe server markup, so they go through the same Node-side renderer the
+ * hydration specs use rather than a TestBed render in the browser. Every prop is bound by name,
+ * because a property or a callback has no attribute form to write into the template.
+ */
 async function renderAttributes(
   widget: "login" | "session" | "logout",
   props: Readonly<Record<string, unknown>>,
 ): Promise<Record<string, string>> {
-  const component = {
-    login: ZitadelLogin,
-    session: ZitadelSession,
-    logout: ZitadelLogout,
-  }[widget] as typeof ZitadelLogin;
-  const { container } = await render(component, { inputs: { ...props } });
-  const el = container.querySelector(`zitadel-${widget}`);
-  expect(el, `<zitadel-${widget}> missing from the markup`).not.toBeNull();
-  return Object.fromEntries(el!.getAttributeNames().map((n) => [n, el!.getAttribute(n) ?? ""]));
+  const bound = Object.keys(props)
+    .map((name) => `[${name}]="${name}"`)
+    .join(" ");
+  const html = await commands.renderServer(`<zitadel-auth-${widget} ${bound} />`, props);
+  return attributesOf(html, widgetTags[widget]);
 }
 
 describeServerRenderCases(SDK, renderAttributes);
