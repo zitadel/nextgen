@@ -71,9 +71,14 @@ export function ProfilePage() {
 - The widget's `zitadel-*` events reach you as the `on*` callbacks listed under
   Widget props and events.
 - For your own UI (navigation, account menus, route guards), read who is
-  signed in with the `useSession()` hook, passing the same `project`. It asks
-  the server: treat its `error` state as unknown, never as signed out, and keep
-  no auth state of your own. The README has its states.
+  signed in with the `useSession()` hook, passing the same `project`. It reads
+  in the browser only: on a server and during hydration it is `loading`, which
+  is unknown, not signed out, and its `error` status means no answer yet, so
+  never redirect to sign-in on `error` and keep no auth state of your own. To
+  update in place after sign-in or sign-out, call `refresh()` from the
+  widget's flow-complete and sign-out callbacks (`onFlowComplete`,
+  `onSignout`). The README has the options, the result fields and the
+  statuses.
 
 ## Widget props and events
 
