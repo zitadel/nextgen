@@ -63,11 +63,11 @@ export const FEATURES: readonly Feature[] = [
     group: "Identity",
     name: "User management",
     title: "Your user model, your fields.",
-    line: "Describe the fields you need, and sign-up asks for them. Invite people, or bring them over from the system you run today.",
+    line: "Describe the fields you need, and sign-up asks for them. Invite colleagues to your project with a link.",
     metaTitle: "User management with custom fields — Zitadel",
     description:
       "Describe the fields your users need in a schema, and sign-up asks for them. Invite colleagues to your project with a link.",
-    related: ["teams", "scim"],
+    related: ["teams", "events"],
   },
   {
     slug: "passkeys-and-passwords",

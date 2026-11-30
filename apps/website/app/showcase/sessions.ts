@@ -62,8 +62,51 @@ export const loginWithAcmeSso: Page = {
 };
 
 // The login after the flow change, the identifier step asking for the
-// password too.
-const loginAfterFlowChange: Page = { url: login.url, screens: [signInWithPassword, done] };
+// password too; Embedded login's story brands it (brand-frame.tsx).
+export const loginAfterFlowChange: Page = { url: login.url, screens: [signInWithPassword, done] };
+
+// The Identity pages' before and after, each the change its recorded run
+// deployed (showcase/runs.ts), drawn as default.liquid draws it.
+
+// Sign-up once it asks for the company: the property's name made readable
+// is its label (the docs' Collect a new field at sign-up).
+export const registrationWithCompany = {
+  before: registration,
+  after: {
+    url: registration.url,
+    screens: [{ ...register, fields: [email, { label: "Company" }] }],
+  },
+} satisfies { before: Page; after: Page };
+
+// Sign-in once passkeys are offered: the passkey action, not primary, is a
+// secondary button under the action (identifier.action.passkey).
+export const loginWithPasskeys = {
+  before: login,
+  after: {
+    url: login.url,
+    screens: [{ ...signIn, secondary: "Sign in with a passkey" }, enterPassword, done],
+  },
+} satisfies { before: Page; after: Page };
+
+// Sign-in once Google is connected: its button, with Google's mark, under
+// the action on the identifier and password steps, and the password step's
+// line for a step with providers (password.description.sso).
+const google = [{ id: "google", name: "Google", template: "google" }] as const;
+export const loginWithGoogle = {
+  before: login,
+  after: {
+    url: login.url,
+    screens: [
+      { ...signIn, providers: google },
+      {
+        ...enterPassword,
+        subtitle: "Enter your password or continue with your sign-in provider",
+        providers: google,
+      },
+      done,
+    ],
+  },
+} satisfies { before: Page; after: Page };
 
 // A recorded quickstart session, from zitadel/new-website's narrative
 // redesign (its homepage's terminalSection), re-recorded on 10 November 2026

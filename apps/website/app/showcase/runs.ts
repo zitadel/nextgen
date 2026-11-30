@@ -1,8 +1,12 @@
 import {
   acmeDeployCommand,
   acmeSsoCommand,
+  companyDeployCommand,
   danaSignInsCommand,
   deploymentHistoryCommand,
+  googleDeployCommand,
+  googleSsoCommand,
+  passkeyDeployCommand,
   setupCommand,
 } from "../commands";
 
@@ -69,6 +73,46 @@ export const danaSignInsRun: Run = {
     "  2026-11-30T18:55:27.466Z   auth.check.succeeded           User",
   ],
 };
+
+// The Identity pages' runs were recorded on 30 November 2026 the same way,
+// with @zitadel/cli 0.9.0 and its server built from this repository (the
+// agent-a4305 worktree's build), against a local server it started
+// (`start --runtime binary`), in a new Next.js app's folder set up with
+// `setup --framework next --server local --skip-install`, on a terminal 100
+// columns wide without colour, in this order: the company added to the
+// schema and the register step as the docs show it, committed and deployed;
+// the passkey actions added to the sign-in and sign-up steps as the docs
+// show it, committed and deployed; Google connected with a made-up client ID
+// and secret, committed and deployed.
+
+// The company's deploy: its last word.
+export const companyRuns: readonly Run[] = [
+  {
+    command: companyDeployCommand,
+    output: ["Release sha256:74d395eea6c3 is now live on http://localhost:3000."],
+  },
+];
+
+// The passkeys' deploy: its last word.
+export const passkeyRuns: readonly Run[] = [
+  {
+    command: passkeyDeployCommand,
+    output: ["Release sha256:96edf5d8f35d is now live on http://localhost:3000."],
+  },
+];
+
+// Google's connection, the lines that say where its secret and its file
+// went, and the deploy's last word.
+export const googleRuns: readonly Run[] = [
+  {
+    command: googleSsoCommand,
+    output: ["Published GOOGLE_CLIENT_SECRET to the project", "Wrote .zitadel/idps/google.json"],
+  },
+  {
+    command: googleDeployCommand,
+    output: ["Release sha256:b04b78fc4a16 is now live on http://localhost:3000."],
+  },
+];
 
 // The deployments since setup, newest first, each with why: the table as the
 // terminal drew it, without its closing summary line, which is wider than a

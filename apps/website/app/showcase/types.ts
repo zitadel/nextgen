@@ -38,7 +38,8 @@ export type Artifact = {
 /**
  * A step of the login as the default template renders it, in its English
  * copy: the title and the line under it, the fields, the action, the identity
- * providers the step offers under it, and the line under those with its link.
+ * providers the step offers under it, a secondary action under those (the
+ * passkey's), and the line under them all with its link.
  */
 export type Screen = {
   title: string;
@@ -46,6 +47,7 @@ export type Screen = {
   fields: { label: string; type?: ZlField["type"]; placeholder?: string; required?: boolean }[];
   action: string;
   providers?: readonly SsoProvider[];
+  secondary?: string;
   nav?: { lead: string; link: string };
 };
 

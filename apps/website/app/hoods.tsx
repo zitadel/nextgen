@@ -106,7 +106,8 @@ const GOOGLE_RESULT = `{
 
 // The user schema's properties once the company is added: the default schema
 // (packages/config/defaults/default-human-user.json) with the property the
-// recorded session added (showcase/sessions.ts, Add a field).
+// docs add (apps/docs/content/docs/guides/edit-login-flow.mdx, Collect a new
+// field at sign-up).
 const USER_PROPERTIES = `"properties": {
   "email": {
     "type": "string",
@@ -308,7 +309,7 @@ export const HOODS: Record<FeatureSlug, Hood> = {
     ),
   },
   "user-management": {
-    line: "Your user model is a JSON Schema in your repo. These are its properties once your agent adds the company, as a recorded session wrote it.",
+    line: "Your user model is a JSON Schema in your repo. These are its properties once your agent adds the company, as the docs add it.",
     artifact: <CodeFile title=".zitadel/schemas/default-human-user.json" code={USER_PROPERTIES} />,
   },
   releases: {

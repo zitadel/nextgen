@@ -108,3 +108,12 @@ export const deploymentHistoryCommand =
 // fields that say what each check was.
 export const danaSignInsCommand =
   "npx @zitadel/cli@latest event list --filter user_id=user_01M8PWZQKNYZHFCW3GCCJ9E3PG --filter category=auth --fields occurred_at,event_type,payload.check_type";
+
+// What the Identity pages' recorded runs ran (showcase/runs.ts), as they ran
+// them: the company asked at sign-up, deployed; passkeys offered, deployed;
+// Google connected with a made-up client ID, the secret piped in, deployed.
+export const companyDeployCommand = `npx @zitadel/cli@latest deploy -m "Ask for the company at sign-up"`;
+export const passkeyDeployCommand = `npx @zitadel/cli@latest deploy -m "Offer passkeys at sign-in and sign-up"`;
+export const googleSsoCommand =
+  "npx @zitadel/cli@latest auth-method sso enable --provider google --client-id 1234-abc.apps.googleusercontent.com --non-interactive < secret.txt";
+export const googleDeployCommand = `npx @zitadel/cli@latest deploy -m "Add sign-in with Google"`;
