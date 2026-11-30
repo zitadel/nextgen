@@ -506,7 +506,7 @@ describe("ZitadelLogin suppressPasswordToggle", () => {
   });
 });
 
-describe("resuming a server-rendered login", () => {
+describe("hydrating a server-rendered login", () => {
   it("shows the register step once hydrated", async () => {
     const globalProject = configureZitadel({
       projectId: "proj-global",

@@ -38,7 +38,7 @@ async function renderAttributes(
 
 describeServerRenderCases(SDK, renderAttributes);
 
-describe("server-rendered properties", () => {
+describe("properties and callbacks stay out of the server markup", () => {
   it("leaves the properties and the callbacks out of the server markup", async () => {
     const attributes = await renderAttributes("login", {
       project: { projectId: "p1", proxyPath: "/px" },

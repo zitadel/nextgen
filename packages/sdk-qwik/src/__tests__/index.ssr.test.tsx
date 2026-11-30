@@ -40,7 +40,7 @@ const SDK = "qwik";
 
 describeServerRenderCases(SDK, renderAttributes);
 
-describe("server-rendered qwik attribute serialization", () => {
+describe("server-rendered widget config", () => {
   it("emits the login config in the server HTML", async () => {
     const attrs = await serverAttributes(
       widgetTags.login,

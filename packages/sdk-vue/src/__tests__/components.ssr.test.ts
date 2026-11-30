@@ -8,7 +8,7 @@ import ZitadelSession from "../components/ZitadelSession";
 
 const project = { projectId: "proj-test", proxyPath: "/__nextgen" };
 
-describe("server-rendered markup carries no force-attribute prefix", () => {
+describe("server-rendered widget config", () => {
   it.each([
     [
       "ZitadelLogin",

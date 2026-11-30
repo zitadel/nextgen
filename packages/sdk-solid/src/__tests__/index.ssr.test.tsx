@@ -40,7 +40,7 @@ async function renderAttributes(
 
 describeServerStandardAttributes(renderAttributes);
 
-describe("the built package on a Node server", () => {
+describe("the package entry on a Node server", () => {
   it.each(widgetNames)("renders the %s widget from the shipped entry", async (widget) => {
     const sdk = await import("@zitadel/sdk-solid");
     const Widget = {
