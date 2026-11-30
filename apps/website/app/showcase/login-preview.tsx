@@ -38,8 +38,8 @@ function loadAtoms() {
 const CONTINUE_WITH = "Continue with {name}";
 
 /**
- * How the shown screen's provider buttons stand: `marked`, ringed for a
- * moment as the change that added them; `busy`, disabled as default.liquid
+ * How the shown screen's provider buttons stand: `marked`, ringed as the
+ * change that added them; `busy`, disabled as default.liquid
  * passes them while the step submits the chosen provider, the last thing the
  * login draws before the browser leaves for it.
  */

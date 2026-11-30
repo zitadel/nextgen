@@ -127,7 +127,7 @@
   outline-offset: var(--zl-focus-offset);
 }
 
-/* The provider buttons a change just added, ringed for a moment in the
+/* The provider buttons a change added, ringed in the
    card's own ink (sso-frame.tsx): a hairline ring, never the accent's glow. */
 .preview :global(zl-sso-providers) {
   display: block;

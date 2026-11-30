@@ -2,36 +2,39 @@
 
 import { useEffect, useRef, useState } from "react";
 import { BrowserFrame } from "./showcase/browser-frame";
-import { LoginPreview, type ProviderState } from "./showcase/login-preview";
+import { LoginPreview } from "./showcase/login-preview";
 import { prefersReducedMotion, useSeen } from "./showcase/motion";
 import { login, loginWithAcmeSso } from "./showcase/sessions";
 
-// Where the frame stands: the login before Acme's single sign-on, the button
-// the change added (ringed for a moment, then plain), and that button chosen.
-type Phase = "before" | "marked" | "after" | "busy";
+// Where the frame stands: the login before Acme's single sign-on, After with
+// the button the change added ringed, and that button chosen.
+type Phase = "before" | "marked" | "busy";
 
 // When each phase of the change plays, in milliseconds after the frame is
-// well in view: once, never again on that page. It comes to rest on After,
-// the button enabled, as reduced motion shows it: a disabled button at rest
-// would read as broken.
+// well in view: once, never again on that page.
 const PLAY: readonly [Phase, number][] = [
   ["marked", 900],
   ["busy", 2900],
-  ["after", 4700],
 ];
+
+// How long the chosen button shows before the frame comes back to rest on
+// After, its ring on: a disabled button at rest would read as broken.
+const CHOSEN = 1800;
 
 /**
  * The sign-in at setup's login page before and after Acme's single sign-on
  * is connected. It opens on Before, and once it is well in view it plays the
- * change once: After, with "Continue with Acme SSO" ringed for a moment, then
- * that button chosen, then After again. What the login draws once the button
- * is chosen is its last screen before the browser leaves for Acme's
- * provider: the same step with the provider buttons disabled while it
- * submits (default.liquid). The login paints no screen of its own for the
- * redirect (zitadel-login.ts, navigatesOnComplete), so neither does this.
- * With reduced motion it shows After at once, and choosing the button shows
- * the same last screen. The Before / After switch and the flow's own action work
- * throughout; a switch stops the play. `reserve` as LoginPreview's.
+ * change once: After, then "Continue with Acme SSO" chosen, then After
+ * again. On After the button keeps a quiet ring in the card's own ink
+ * (login-preview.module.css): the site pointing at what changed, not part of
+ * the login. What the login draws once the button is chosen is its last
+ * screen before the browser leaves for Acme's provider: the same step with
+ * the provider buttons disabled while it submits (default.liquid). The login
+ * paints no screen of its own for the redirect (zitadel-login.ts,
+ * navigatesOnComplete), so neither does this. With reduced motion it shows
+ * After, ring on, at once. The Before / After switch, the flow's own action
+ * and the button work throughout; any of them stops the play. `reserve` as
+ * LoginPreview's.
  */
 export function SsoFrame({ reserve }: { reserve: string }) {
   const root = useRef<HTMLDivElement>(null);
@@ -42,7 +45,7 @@ export function SsoFrame({ reserve }: { reserve: string }) {
 
   useEffect(() => {
     if (prefersReducedMotion()) {
-      setPhase("after");
+      setPhase("marked");
       setStopped(true);
     }
   }, []);
@@ -59,10 +62,17 @@ export function SsoFrame({ reserve }: { reserve: string }) {
     };
   }, [seen, stopped]);
 
+  // The chosen button, played or clicked, comes back to rest on After.
+  useEffect(() => {
+    if (phase !== "busy") {
+      return;
+    }
+    const timer = setTimeout(() => setPhase("marked"), CHOSEN);
+    return () => clearTimeout(timer);
+  }, [phase]);
+
   const after = phase !== "before";
   const screens = after ? loginWithAcmeSso.screens : login.screens;
-  const providers: ProviderState | undefined =
-    phase === "marked" || phase === "busy" ? phase : undefined;
 
   return (
     <div ref={root} className="h-full">
@@ -71,7 +81,7 @@ export function SsoFrame({ reserve }: { reserve: string }) {
         showResult={after}
         onToggle={(next) => {
           setStopped(true);
-          setPhase(next ? "after" : "before");
+          setPhase(next ? "marked" : "before");
           setScreen(0);
         }}
       >
@@ -82,10 +92,10 @@ export function SsoFrame({ reserve }: { reserve: string }) {
           index={screen}
           onAdvance={() => {
             setStopped(true);
-            setPhase((current) => (current === "before" ? current : "after"));
+            setPhase((current) => (current === "before" ? current : "marked"));
             setScreen((current) => (current + 1) % screens.length);
           }}
-          providers={providers}
+          providers={phase === "before" ? undefined : phase}
           onProvider={() => {
             setStopped(true);
             setPhase("busy");
