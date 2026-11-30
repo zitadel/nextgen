@@ -33,10 +33,16 @@ function loadAtoms() {
   return atoms;
 }
 
+// The provider buttons' label, `sso.continue_with` of the template's English
+// copy (packages/components/src/orchestrator/locales/en.ts).
+const CONTINUE_WITH = "Continue with {name}";
+
 /**
  * A step of the login as the default template renders it, in its English copy
- * (packages/components/src/orchestrator): the header, the fields, the action
- * and the line under it. The action calls `onAction`.
+ * (packages/components/src/orchestrator): the header, the fields, the action,
+ * the identity providers right under it with no rule between (default.liquid
+ * passes the atom no divider), and the line under them. The action calls
+ * `onAction`.
  */
 function Card({ screen, onAction }: { screen: Screen; onAction?: () => void }) {
   return (
@@ -72,6 +78,9 @@ function Card({ screen, onAction }: { screen: Screen; onAction?: () => void }) {
           block
           onClick={onAction}
         />
+        {screen.providers && (
+          <zl-sso-providers providers={screen.providers} label-format={CONTINUE_WITH} />
+        )}
         {screen.nav && (
           <p className="zl-card-nav">
             {screen.nav.lead}
@@ -97,8 +106,9 @@ function Card({ screen, onAction }: { screen: Screen; onAction?: () => void }) {
  * (without one, the design system's own look); `light` picks its light side,
  * which otherwise follows the page's (theme.ts). The
  * atoms load once the first preview nears the viewport; until then, and if
- * they cannot load, it says so instead. Nothing submits: there is no server
- * behind it.
+ * they cannot load, it says so instead, at `reserve`'s height when given (a
+ * CSS length, the tallest screen's), so nothing around it moves when they
+ * arrive. Nothing submits: there is no server behind it.
  */
 export function LoginPreview({
   screens,
@@ -108,6 +118,7 @@ export function LoginPreview({
   onAdvance,
   choice,
   light,
+  reserve,
 }: {
   screens: Screen[];
   before?: Screen[];
@@ -116,6 +127,7 @@ export function LoginPreview({
   onAdvance?: () => void;
   choice?: BrandChoice;
   light?: boolean;
+  reserve?: string;
 }) {
   const [layers, setLayers] = useState<Layers>();
   const [failed, setFailed] = useState(false);
@@ -170,13 +182,14 @@ export function LoginPreview({
       ?.focus();
   }, [index]);
 
-  const style =
-    layers &&
-    ({
+  const style = {
+    ...(reserve && { minHeight: reserve }),
+    ...(layers && {
       ...layers.dark,
       ...((light ?? pageLight) && layers.light),
       ...(choice && paintedProperties(choice)),
-    } as CSSProperties);
+    }),
+  } as CSSProperties;
   const flows = [
     ...(before ? [{ screens: before, current: !showResult }] : []),
     { screens, current: showResult },

@@ -1,4 +1,4 @@
-import type { ZlField } from "@zitadel/components/atoms";
+import type { SsoProvider, ZlField } from "@zitadel/components/atoms";
 
 /**
  * What setup writes into the app, under `root`: the `command` that writes
@@ -37,14 +37,15 @@ export type Artifact = {
 
 /**
  * A step of the login as the default template renders it, in its English
- * copy: the title and the line under it, the fields, the action, and the line
- * under the action with its link.
+ * copy: the title and the line under it, the fields, the action, the identity
+ * providers the step offers under it, and the line under those with its link.
  */
 export type Screen = {
   title: string;
   subtitle?: string;
   fields: { label: string; type?: ZlField["type"]; placeholder?: string; required?: boolean }[];
   action: string;
+  providers?: readonly SsoProvider[];
   nav?: { lead: string; link: string };
 };
 

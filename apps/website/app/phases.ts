@@ -1,7 +1,7 @@
 // The four phases of running identity with an agent, in order: a page each
 // (phase-page.tsx), with the phases' stepper and its asks on it; the front
-// page's phase rows, the header's How it works menu (nav.ts), the sitemap and
-// /llms.txt read them from here.
+// page's stories and Ask card, the header's How it works menu (nav.ts), the
+// sitemap and /llms.txt read them from here.
 
 export type PhaseSlug = "get-started" | "operate" | "investigate" | "govern";
 
@@ -20,9 +20,10 @@ export type Phase = {
   line: string;
   /** The page's description for search engines and shares. */
   description: string;
-  /** When you reach for it, over its first ask on the front page. */
-  moment: string;
-  /** The page's Ask it; the front page shows the first ask. */
+  /**
+   * The page's Ask it; the front page's stories (stories.tsx) and its Ask
+   * card show first asks.
+   */
   asks: readonly [Exchange, ...Exchange[]];
 };
 
@@ -35,7 +36,6 @@ export const PHASES: readonly Phase[] = [
     line: "Your agent runs setup, adds the login screens to your app, and signs in once to check that it works.",
     description:
       "Your agent runs setup, adds the login screens to your app, and signs in once to check that it works.",
-    moment: "Your app needs sign-in.",
     asks: [
       {
         ask: "Add sign-in to my app.",
@@ -62,7 +62,6 @@ export const PHASES: readonly Phase[] = [
     line: "Your agent changes sign-in methods, policies and permissions like code. You review and can roll back.",
     description:
       "Your agent changes sign-in methods, policies and permissions like code. You review and can roll back.",
-    moment: "Your first big customer wants its own single sign-on.",
     asks: [
       {
         ask: "Connect Acme's single sign-on.",
@@ -88,7 +87,6 @@ export const PHASES: readonly Phase[] = [
     line: "Sign-ins, changes and requests are all events. Your agent reads them and finds out why.",
     description:
       "Ask why someone could not sign in, or who changed a policy. Your agent reads the events and finds out why.",
-    moment: "A customer says they can't sign in.",
     asks: [
       {
         ask: "Why couldn't Dana sign in yesterday?",
@@ -115,7 +113,6 @@ export const PHASES: readonly Phase[] = [
     line: "Each signs in as itself and acts for your users only with their consent.",
     description:
       "The agents you ship sign in as themselves and act for your users only with their consent. Every action names both.",
-    moment: "You ship your own agent, and it has to act for your users.",
     asks: [
       {
         ask: "Let our support agent look up orders for a user.",

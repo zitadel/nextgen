@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { RunWindow, Transcript } from "./blocks";
+import { RunWindow } from "./blocks";
 import { Divider } from "./brand/divider";
 import footerLight from "./brand/footer-light.webp";
 import { HeroFan } from "./brand/hero-fan";
@@ -13,37 +13,30 @@ import { StartButtons } from "./cta";
 import { worksWith } from "./frameworks";
 import { links } from "./links";
 import { SENTENCE } from "./message";
-import { PHASES, type PhaseSlug, phasePath } from "./phases";
+import { phaseOf } from "./phases";
 import { PLATFORM } from "./platform";
 import { Part, Unbroken } from "./sections";
-import { acmeSsoRuns, historyRun, type Run, setupRun } from "./showcase/runs";
+import { historyRun } from "./showcase/runs";
 import { SiteFooter } from "./site-footer";
 import { SiteHeader } from "./site-header";
 import { StartWindow } from "./start-window";
+import { Stories } from "./stories";
 import { StructuredData } from "./structured-data";
 
 // The line under the title, from the message house's "Use the agent you
 // already have." What Zitadel Next is stays message.ts's sentence.
 const LINE = "Use the agent you already have: Claude Code, Cursor, Codex or any other.";
 
-// The way on from each phase's exchange to its page.
-const READ_ABOUT: Record<PhaseSlug, string> = {
-  "get-started": "Read about getting started",
-  operate: "Read about operating",
-  investigate: "Read about investigating",
-  govern: "Read about governing",
-};
-
 // What stays yours, whatever your agent runs (LICENSING.md for the licenses),
 // each with its notched card's label, a word the point already says, and
-// what is behind it: the command that does it, or for Named the fields every
-// event names who acted with (apps/api/api/openapi/endpoints/events/
-// event-base.yaml). Open source has no command to show.
+// what is behind it: the command that does it, or for Ask the Investigate
+// page's first ask (phases.ts), which your agent answers from the events
+// (`event list`, GET /events). Open source has no command to show.
 const DECIDE: readonly {
   label: string;
   point: string;
   command?: string;
-  fields?: readonly string[];
+  ask?: string;
 }[] = [
   {
     label: "Review",
@@ -51,9 +44,9 @@ const DECIDE: readonly {
     command: dryRunCommand,
   },
   {
-    label: "Named",
-    point: "Each change names who made it: a person, or an agent acting for one.",
-    fields: ["actor_id", "actor_type", "user_id", "delegation_type"],
+    label: "Ask",
+    point: "Ask what happened. Your agent reads the events and finds out why.",
+    ask: phaseOf("investigate").phase.asks[0].ask,
   },
   {
     label: "Roll back",
@@ -66,22 +59,6 @@ const DECIDE: readonly {
       "It's open source: the server under AGPL-3.0, the SDKs under MIT. Run it in our cloud or on your servers.",
   },
 ];
-
-// What your agent ran for a phase's first ask, where a run was recorded
-// (showcase/runs.ts); Investigate and Govern keep their words alone.
-const RUNS: Partial<Record<PhaseSlug, readonly Run[]>> = {
-  "get-started": [setupRun],
-  operate: acmeSsoRuns,
-};
-
-// What a recorded run proves, under what it ran. Get started's was measured
-// on 2026-11-24 with CLI 0.9.0 for the login video: a cold start 8.4 s,
-// setup 21.1 s and the app's dev server 3.6 s, the build clock at 0:36.1
-// when the app showed "Signed in". That run started in an existing app, not
-// an empty folder.
-const PROOFS: Partial<Record<PhaseSlug, string>> = {
-  "get-started": "Signed in 36 seconds after the first command, in a recorded run with CLI 0.9.0.",
-};
 
 // The newest entries the changelog shows on the front page.
 const SHIPPED = 3;
@@ -163,10 +140,10 @@ function Shipped({ entries }: { entries: readonly Entry[] }) {
 
 // The front page says your agent can do the auth work and shows how
 // (AGENTS.md), in the brand's look (app/brand/), one light a screen: the asks
-// it takes and how to start, agent first, over the blade fan; the work of
-// each phase, from the moment you reach for it, on a stage of orange light;
-// the features, each
-// with a window and its page; what stays yours as a bento of notched cards;
+// it takes and how to start, agent first, over the blade fan; how it works,
+// two stories of an ask and what came of it beside the page it changed
+// (stories.tsx); the features, each with a window and its page; what stays
+// yours as a bento of notched cards, asking what happened among them;
 // what shipped last; and the ways to start again over the footer's light.
 // The quickstart's walkthrough is /get-started; the questions about Zitadel
 // Next as a whole are /llms.txt's (message.ts).
@@ -220,27 +197,14 @@ export default function Home() {
         </section>
 
         <Part
-          id="the-work"
-          title="Agent-native: you ask, your agent does the work."
-          line="Every part of Zitadel is something your agent can set up and change, with the same commands you can run yourself."
+          id="how-it-works"
+          title="You ask. Your agent does the work."
+          line="Zitadel is agent-native: every part is something your agent can set up and change, with the same commands you can run yourself."
           centered
-          divider={<Divider number="01" tag="The work" shape="slats" />}
+          wide
+          divider={<Divider number="01" tag="How it works" shape="slats" />}
         >
-          <div className="brand-stage brand-noise rounded-[2rem] px-4 py-10 sm:px-8 md:px-16 md:py-16">
-            <div className="mx-auto max-w-3xl">
-              <Transcript
-                title="Your agent"
-                exchanges={PHASES.map(({ slug, short, moment, asks }) => ({
-                  ...asks[0],
-                  tag: short,
-                  moment,
-                  runs: RUNS[slug],
-                  proof: PROOFS[slug],
-                  link: { href: phasePath(slug), label: READ_ABOUT[slug] },
-                }))}
-              />
-            </div>
-          </div>
+          <Stories />
         </Part>
 
         <Part
@@ -273,7 +237,7 @@ export default function Home() {
                 <RunWindow run={historyRun} placement="decide" />
               </div>
             </div>
-            {DECIDE.map(({ label, point, command, fields }) => (
+            {DECIDE.map(({ label, point, command, ask }) => (
               <NotchedCard key={label} label={label}>
                 <p className="text-pretty text-lg text-text-primary leading-7">{point}</p>
                 {command && (
@@ -284,14 +248,15 @@ export default function Home() {
                     <CommandWords command={command} />
                   </p>
                 )}
-                {fields && (
-                  <p className="mt-4 font-mono text-[0.6875rem] text-text-muted leading-5">
-                    {fields.map((field, index) => (
-                      <span key={field}>
-                        {index > 0 && " · "}
-                        <span className="text-(--zl-shiki-token-keyword)">{field}</span>
-                      </span>
-                    ))}
+                {/* An ask at your agent's prompt, the stories' (blocks.tsx),
+                    at a command's size. */}
+                {ask && (
+                  <p className="mt-4 pl-[2ch] -indent-[2ch] font-mono text-[0.6875rem] text-text-primary leading-5">
+                    <span aria-hidden="true" className="select-none text-text-accent">
+                      &gt;{" "}
+                    </span>
+                    <span className="sr-only">You: </span>
+                    {ask}
                   </p>
                 )}
               </NotchedCard>

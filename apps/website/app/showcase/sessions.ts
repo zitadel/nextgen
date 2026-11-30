@@ -51,6 +51,16 @@ export const login: Page = { url: "localhost:3000/login", screens: [signIn, ente
 
 const registration: Page = { url: "localhost:3000/register", screens: [register] };
 
+// The login once Acme's single sign-on is connected: the identifier step
+// offers its provider under the action, as default.liquid places it, by the
+// slug and the display name the front page's recorded run gave it
+// (showcase/runs.ts). A custom OpenID Connect provider has no catalog
+// template, so its button has no mark.
+export const loginWithAcmeSso: Page = {
+  url: login.url,
+  screens: [{ ...signIn, providers: [{ id: "acme-sso", name: "Acme SSO" }] }, enterPassword, done],
+};
+
 // The login after the flow change, the identifier step asking for the
 // password too; the brand step themes it.
 export const loginAfterFlowChange: Page = { url: login.url, screens: [signInWithPassword, done] };
