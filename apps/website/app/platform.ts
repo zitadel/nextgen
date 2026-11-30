@@ -167,11 +167,11 @@ export const FEATURES: readonly Feature[] = [
     // Most of it is not built; drop this line once it ships.
     status: "planned",
     title: "Give the agents you ship their own identity.",
-    line: "Each agent signs in as itself and acts for your users only with their consent.",
-    metaTitle: "Auth for AI agents and MCP servers — Zitadel",
+    line: "For the agents you build into your product, not the one that runs Zitadel for you. Today each can be an app with its own client.",
+    metaTitle: "Identity for the AI agents you ship — Zitadel",
     description:
-      "Planned: each agent you ship signs in as itself and acts for your users only with their consent.",
-    related: ["oauth-server", "permissions"],
+      "Planned: identity for the AI agents you build into your product. Today each can be an app of its own, with its own OAuth client.",
+    related: ["oauth-server", "events"],
   },
   {
     slug: "releases",

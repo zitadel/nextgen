@@ -1,71 +1,64 @@
-import { NumberedCommands } from "../../blocks";
-import { actorEventsCommand, appPath, userEventsCommand } from "../../commands";
-import { FeaturePage, featureMetadata } from "../../feature-page";
+import { AssistantPicture } from "../../feature-pictures";
+import { FeatureStoryPage, featureMetadata } from "../../feature-story";
 import { HOODS } from "../../hoods";
+import { assistantRun } from "../../showcase/runs";
 
 export const metadata = featureMetadata("agent-identity");
 
-export default function AgentsPage() {
+// The agents you ship, not the coding agent that runs Zitadel for you. What
+// ships is an agent registered as an application with its own confidential
+// client (`publishApplication`, apps/api/api/openapi/endpoints/applications;
+// the client in packages/config/meta-schemas/application.json on main): the
+// story is that call, recorded (showcase/runs.ts), with its secret cut. An
+// agent signing in as itself, consent and a delegation are not built, and no
+// event names an agent as its actor (nothing writes `actor_type: agent`), so
+// none of that is claimed, and no ask: nothing more works today. Coming next
+// is the founder's (consent) and the roadmap's (choose-version/features.ts:
+// agent identities, token exchange and delegation).
+export default function AgentIdentityPage() {
   return (
-    <FeaturePage
+    <FeatureStoryPage
       slug="agent-identity"
       content={{
+        story: {
+          title: "The assistant in your product needs an identity of its own.",
+          ask: "Register our support assistant as its own app.",
+          result:
+            "Your support assistant is an app of its own now, with a client ID apart from your app's. Its secret came back once and isn't shown.",
+          runs: [assistantRun],
+          picture: <AssistantPicture />,
+        },
         points: [
-          "Each agent signs in as itself, with only the access you give it.",
-          "It acts for a user only after that user agrees.",
-          "Every action names the agent and the user it acted for.",
-        ],
-        asks: [
-          {
-            ask: "Register our support agent.",
-            reply:
-              "Done. It has its own identity now and signs in as itself, with only the access you gave it.",
-          },
-          {
-            ask: "Let it look up orders when a user agrees.",
-            reply:
-              "Users get a consent screen the first time it asks. Once they say yes, every look-up names both of them.",
-          },
-          {
-            ask: "Show everything the support agent did today.",
-            reply:
-              "It signed in as itself and looked up orders, only for users who'd said yes. Each look-up names it and the user.",
-          },
+          "Each agent you ship can be an app of its own, apart from your app.",
+          "Its own client ID, which never changes once it's set.",
+          "A secret Zitadel generates and returns once, keeping only its hash.",
         ],
         hood: HOODS["agent-identity"],
-        tryIt: {
-          line: "Run them in your app's folder. They read the events every caller writes.",
-          content: (
-            <div className="max-w-3xl">
-              <NumberedCommands
-                title={appPath}
-                steps={[
-                  { label: "What one user did", command: actorEventsCommand },
-                  {
-                    label: "What happened to a user's account, whoever acted",
-                    command: userEventsCommand,
-                  },
-                ]}
-                placement="try_it"
-                numbered={false}
-              />
-            </div>
-          ),
+        next: [
+          "Your users agree before an agent acts for them.",
+          "Agents as principals, with their own identity and lifecycle.",
+          "Agents acting for your users, with the delegation chain.",
+        ],
+        docs: {
+          title: "Applications API",
+          line: "The reference in the docs: register an app with its clients, and read it back.",
+          href: "/docs/reference/api/applications",
         },
         questions: [
           {
-            question: "How does an agent get its identity?",
+            question: "Is this about my coding agent?",
             answer:
-              "It signs in as itself, the way an app does, and gets only the access you give it.",
+              "No. Your coding agent runs Zitadel for you with the CLI. This page is about the agents you build into your product.",
           },
           {
-            question: "Can an agent act for one of my users?",
+            question: "How does an agent I ship get its identity today?",
             answer:
-              "Only with that user's consent, and every action names both the agent and the user.",
+              "As an app with its own OAuth client, registered through the API. Its client ID is its own, and its secret comes back once.",
           },
           {
-            question: "Does it work with MCP servers?",
-            answer: "Yes. An MCP client signs in as an app, and your MCP server checks its token.",
+            question: "Can it act for a user, with their consent?",
+            answer:
+              "Not yet. Asking your users to agree before an agent acts for them is coming next.",
           },
         ],
       }}
