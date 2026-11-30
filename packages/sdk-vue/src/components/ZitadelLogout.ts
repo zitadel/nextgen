@@ -7,7 +7,7 @@ import { defineComponent, h, type PropType, ref, toRaw } from "vue";
 import "@zitadel/components";
 
 import type { WithZitadelWidgetAttributes } from "../types.js";
-import { withDetail } from "./events";
+import { widgetHandlers, withDetail } from "./events";
 import { forceAttr, proxyPathAttr } from "./forceAttr";
 
 /**
@@ -103,6 +103,8 @@ const Base = defineComponent({
     // component `ref` (which resolves to this instance) can reach the DOM node.
     const element = ref<ZitadelLogoutElement | null>(null);
     expose({ element });
+    // Resolves the callback, so a `.once` template listener still reaches its handler.
+    const handlerFor = widgetHandlers(attrs);
 
     return () => {
       // The standard HTML attributes are the only extra props the element takes.
@@ -137,7 +139,8 @@ const Base = defineComponent({
         // detail to the callback and registers what it returns on the detail's
         // `waitUntil`, which an `emit` cannot do because it drops the handler's
         // return value.
-        onZitadelSignout: (event: Event) => withDetail(event, props.onSignout),
+        onZitadelSignout: (event: Event) =>
+          withDetail(event, handlerFor("onSignout", props.onSignout)),
       });
     };
   },

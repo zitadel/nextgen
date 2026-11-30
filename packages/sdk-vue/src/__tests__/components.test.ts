@@ -395,6 +395,41 @@ describe("hydrating a server-rendered login", () => {
     host.remove();
   });
 
+  it("runs a .once listener exactly once", async () => {
+    applyTerminalResume();
+    const globalProject = configureZitadel({
+      projectId: "proj-global",
+      proxyPath: "https://flow.test.invalid",
+    });
+    const completed: unknown[] = [];
+    // A template's `@flow-complete.once="h"` compiles to this one prop and no `onFlowComplete`,
+    // so the component has to resolve it itself.
+    const app = () =>
+      createSSRApp({
+        render: () =>
+          h(ZitadelLogin, {
+            project: globalProject,
+            resumeFlowId: "flow_123",
+            onFlowCompleteOnce: (detail: unknown) => {
+              completed.push(detail);
+            },
+          }),
+      });
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    host.innerHTML = await renderToString(app());
+
+    app().mount(host);
+
+    await waitFor(() => expect(completed).toHaveLength(1));
+    widgetIn(host, widgetTags.login).dispatchEvent(
+      new CustomEvent("zitadel-flow-complete", { detail: { behavior: "none" } }),
+    );
+
+    expect(completed).toHaveLength(1);
+    host.remove();
+  });
+
   it("shows the register step once hydrated", async () => {
     const globalProject = configureZitadel({
       projectId: "proj-global",

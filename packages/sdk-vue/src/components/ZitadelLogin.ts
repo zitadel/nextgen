@@ -19,7 +19,7 @@ import { defineComponent, h, type PropType, ref, toRaw } from "vue";
 import "@zitadel/components";
 
 import type { WithZitadelWidgetAttributes } from "../types.js";
-import { withDetail } from "./events";
+import { widgetHandlers, withDetail } from "./events";
 import { forceAttr, proxyPathAttr } from "./forceAttr";
 
 /**
@@ -281,6 +281,8 @@ const Base = defineComponent({
     // component `ref` (which resolves to this instance) can reach the DOM node.
     const element = ref<ZitadelLoginElement | null>(null);
     expose({ element });
+    // Resolves each callback, so a `.once` template listener still reaches its handler.
+    const handlerFor = widgetHandlers(attrs);
 
     return () => {
       // The standard HTML attributes are the only extra props the element takes.
@@ -326,11 +328,16 @@ const Base = defineComponent({
         // detail to the callback and registers what it returns on the detail's
         // `waitUntil`, which an `emit` cannot do because it drops the handler's
         // return value.
-        onZitadelFlowStep: (event: Event) => withDetail(event, props.onFlowStep),
-        onZitadelFlowInput: (event: Event) => withDetail(event, props.onFlowInput),
-        onZitadelFlowComplete: (event: Event) => withDetail(event, props.onFlowComplete),
-        onZitadelFlowRedirect: (event: Event) => withDetail(event, props.onFlowRedirect),
-        onZitadelFlowError: (event: Event) => withDetail(event, props.onFlowError),
+        onZitadelFlowStep: (event: Event) =>
+          withDetail(event, handlerFor("onFlowStep", props.onFlowStep)),
+        onZitadelFlowInput: (event: Event) =>
+          withDetail(event, handlerFor("onFlowInput", props.onFlowInput)),
+        onZitadelFlowComplete: (event: Event) =>
+          withDetail(event, handlerFor("onFlowComplete", props.onFlowComplete)),
+        onZitadelFlowRedirect: (event: Event) =>
+          withDetail(event, handlerFor("onFlowRedirect", props.onFlowRedirect)),
+        onZitadelFlowError: (event: Event) =>
+          withDetail(event, handlerFor("onFlowError", props.onFlowError)),
       });
     };
   },
