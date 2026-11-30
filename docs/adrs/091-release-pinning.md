@@ -91,14 +91,16 @@ rules never apply to a password change.
 - Every deployment keeps a **pin list**: the earlier deployments on the same
   target that a pin may still use. Each target gets its own list. The deploy
   event records it.
-- The release decides how long the list is, in `.zitadel/pinning.json`. The
-  file is reviewed and deployed with the rest of the release:
+- The release decides how long the list is, in `.zitadel/pinning/pinning.json`,
+  a single settings file like `.zitadel/oauth/oauth.json`. It is reviewed and
+  deployed with the rest of the release:
 
   ```json
   { "keep": 2 }
   ```
 
-  Without the file, `keep` is 0 and the list is empty.
+  Without the file, `keep` is 0 and the list is empty. `zitadel settings
+  pinning` writes it.
 - A new list is taken only from the previous deployment and its own list,
   newest first, up to `keep`. It never reaches further back.
 - So `keep: 0` is a permanent cut: no deployment before it can be pinned
