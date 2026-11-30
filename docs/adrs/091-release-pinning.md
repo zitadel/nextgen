@@ -101,8 +101,9 @@ rules never apply to a password change.
   Without the file, `keep` is 0 and the list is empty.
 - A new list is taken only from the previous deployment and its own list,
   newest first, up to `keep`. It never reaches further back.
-- So `keep: 0` is a permanent cut: nothing deployed before it can be pinned
-  again, even if a later release sets a higher `keep`.
+- So `keep: 0` is a permanent cut: no deployment before it can be pinned
+  again, even if a later release sets a higher `keep`. An older release comes
+  back only through a new deploy of it, which serves it to everyone.
 - A rollback is a new deploy of the older release, and gets its list the same
   way.
 
@@ -115,7 +116,8 @@ Four deploys to one target:
 | `dep_3` | `rel_3`, adds MFA | 0 | empty |
 | `dep_4` | `rel_4` | 2 | `dep_3` |
 
-`rel_1` and `rel_2` can never be pinned again: `rel_3` cut them.
+`dep_1` and `dep_2` can never be pinned again: `rel_3` cut them. To use
+`rel_1` again, someone has to deploy it.
 
 ### 3. Zitadel serves the pin, or the newest release
 
@@ -150,7 +152,8 @@ deployment answers a pin while it is on the pin list of the newest deployment.
 - The list is empty unless a release sets `keep`. A project that never pins is
   not exposed.
 - A release that tightens security sets `keep: 0`. Once it is deployed, the
-  older releases can no longer be reached.
+  older releases can no longer be reached, unless someone deploys one of them
+  again.
 - A pin outside the list gets the newest release, so it cannot weaken a
   sign-in.
 - Revoking a release still means one thing: never serve or deploy it again.
