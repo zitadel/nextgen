@@ -8,7 +8,7 @@ import { File, Files } from "fumadocs-ui/components/files";
 import { Step, Steps } from "fumadocs-ui/components/steps";
 import { Tab, Tabs } from "fumadocs-ui/components/tabs";
 
-The Solid SDK (`@zitadel/sdk-solid`) is the single-page-app wrapper for the shared Zitadel login and logout components. It exports `ZitadelLogin`, `ZitadelLogout` and `ZitadelSession` as Solid components.
+The Solid SDK (`@zitadel/sdk-solid`) is the single-page-app wrapper for the shared Zitadel login and logout components. It exports `ZitadelLogin`, `ZitadelLogout` and `ZitadelSession` as Solid components, and `createSession` to read the session in your own UI.
 
 <Callout title="SPA proxy requirement" type="warn">
   A Solid single-page app has no server of its own. In development, the CLI configures a Vite proxy for `/__nextgen/*`. Production needs a same-origin proxy for `/__nextgen/*` that adds the project secret to the session exchange, and to no other call, and only to a request from your own site. The session exchange is the call that turns a completed sign-in into a session. See [SPAs in production](/docs/sdks/proxy#spas-in-production).
@@ -129,6 +129,47 @@ Each component event reaches the callback in the last column. The callback recei
 ```tsx
 <ZitadelLogin project={project} class="login" data-testid="login" aria-label="Sign in" />
 ```
+
+## Reading the session in your own UI
+
+`createSession()` reads whether a user is signed in, and who, for an app's own UI. Use it for header navigation, account menus and route guards, where the stock `ZitadelSession` card is not enough. It binds the framework's reactivity to `sessionStore`. The first component that uses it asks the server, with the same `GET /sessions/me` read that the `ZitadelSession` card performs, and every component that resolves to the same project and proxy path shares that one read, so a header, a menu and a guard cause one request. When the last component leaves, the read is dropped one microtask later, so a later mount reads again.
+
+```tsx
+import { createSession } from "@zitadel/sdk-solid";
+import { Show } from "solid-js";
+
+export function AccountMenu() {
+  const session = createSession({ project });
+  return (
+    <Show when={session.status !== "loading"}>
+      <Show when={session.status !== "error"} fallback={<span role="alert">Session unavailable</span>}>
+        <Show when={session.status === "authenticated"} fallback={<a href="/login">Sign in</a>}>
+          <a href="/profile">{session.session?.display ?? session.session?.identifier ?? "Account"}</a>
+        </Show>
+      </Show>
+    </Show>
+  );
+}
+```
+
+Read the result by property access, so that `session.status` stays reactive in JSX; do not destructure it, because that reads it once.
+
+The options are `project`, `projectId` and `proxyPath`, as the widgets take them. Unset values fall back to `configureZitadel()`, and the proxy path then to `/__nextgen`. Without any project id the snapshot is an `error` with the code `session.no_project`, which is a misconfiguration and not a signed-out visitor. The zero-argument form reads the project that `configureZitadel()` set up in this browser page. The result holds `status` (`loading`, `authenticated`, `unauthenticated` or `error`), `session` (`userId`, `identifier`, `identifierProperty` and `display`, never a token), `error` (`null`, or a `{ code, message }` with the code `session.no_project` or `session.read_failed`), `isRefreshing` and `refresh()`.
+
+On a server, and during hydration, the hook reports the `loading` status and reads nothing, so the first client render matches the server markup. Treat `loading` as unknown, not as signed out. A failed read does not mean signed out either: the `error` status means no answer exists yet, and a later failed refresh keeps the last answer and reports `error` beside it, so signed-in UI does not vanish on a transient failure. Do not redirect to the sign-in page on `error`.
+
+Sign-in and sign-out navigate (`postSignInUrl`, `postSignOutUrl`), and the next page load reads the session again. Sign-out can refresh the UI in place: the sign-out handler of the stock session card runs after the session cookie is cleared, so calling `refresh` there updates every component. The stock login widget sets the session cookie only when `post-sign-in-url` is set, after its flow-complete event, so a `refresh` inside the flow-complete handler reads the previous state; read the session after the next page load instead. `refresh()` resolves with the snapshot of the newest read and never rejects.
+
+```tsx
+import { ZitadelLogin, createSession } from "@zitadel/sdk-solid";
+
+export function SignIn() {
+  const session = createSession({ project });
+  return <ZitadelLogin project={project} onFlowComplete={() => session.refresh()} />;
+}
+```
+
+`sessionStore` and `getSession` are exported too, for code outside components. The [package README](https://github.com/zitadel/nextgen/blob/main/packages/sdk-solid/README.md) describes them.
 
 ## How requests reach Zitadel
 
