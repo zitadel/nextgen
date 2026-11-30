@@ -46,25 +46,6 @@ const PASSKEY_STEP = `{
   }
 }`;
 
-// The default login flow's password step, as the docs give it
-// (apps/docs/content/docs/guides/sign-in-methods.mdx, How a step offers each
-// method).
-const PASSWORD_STEP = `{
-  "name": "password",
-  "fields": ["x-auth-methods#password"],
-  "actions": [
-    {
-      "name": "submit",
-      "kind": "submit",
-      "primary": true,
-      "text_key": "password.action.signin"
-    }
-  ],
-  "transitions": {
-    "submit": { "target": "done" }
-  }
-}`;
-
 // The JSON result of `auth-method sso enable --provider google`, as the docs
 // give it (apps/docs/content/docs/guides/social-sign-in.mdx, Enable Google).
 const GOOGLE_RESULT = `{
@@ -229,8 +210,23 @@ export const HOODS: Record<FeatureSlug, Hood> = {
     artifact: <CodeFile title=".zitadel/flows/default-login.json" code={PASSKEY_STEP} />,
   },
   "embedded-login": {
-    line: "The login flow is a file in your repo. This is the default flow's password step, as the docs give it: what it asks for, its button, and where it leads.",
-    artifact: <CodeFile title=".zitadel/flows/default-login.json" code={PASSWORD_STEP} />,
+    line: "Setup writes the login into your app as files you own. These are the ones that matter in a Next.js app, as setup wrote them in a recorded run with CLI 0.9.0.",
+    artifact: (
+      // The files `setup --framework next --server local` committed in the
+      // Identity pages' recorded run (showcase/runs.ts), cut to the pages,
+      // the proxy and the two files your agent edits.
+      <RowList
+        title="What setup writes"
+        rows={[
+          { term: "app/login/page.tsx", text: "The login page." },
+          { term: "app/register/page.tsx", text: "The sign-up page." },
+          { term: "app/profile/page.tsx", text: "The profile page." },
+          { term: "proxy.ts", text: "The Next.js proxy." },
+          { term: ".zitadel/schemas/default-human-user.json", text: "Your user model." },
+          { term: ".zitadel/flows/default-login.json", text: "Your login flow." },
+        ]}
+      />
+    ),
   },
   "single-sign-on": {
     line: "One command connects a provider, and the change is files in your repo. This is what the docs list it writing, under .zitadel/ and on the project.",

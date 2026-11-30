@@ -62,8 +62,8 @@ export const loginWithAcmeSso: Page = {
 };
 
 // The login after the flow change, the identifier step asking for the
-// password too; Embedded login's story brands it (brand-frame.tsx).
-export const loginAfterFlowChange: Page = { url: login.url, screens: [signInWithPassword, done] };
+// password too.
+const loginAfterFlowChange: Page = { url: login.url, screens: [signInWithPassword, done] };
 
 // The Identity pages' before and after, each the change its recorded run
 // deployed (showcase/runs.ts), drawn as default.liquid draws it.

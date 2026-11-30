@@ -100,7 +100,7 @@ export const FEATURES: readonly Feature[] = [
     metaTitle: "Embedded login: UI components in your app — Zitadel",
     description:
       "Login, sign-up and profile screens that live in your app and take your brand. Change a field or a step like any other code.",
-    related: ["passkeys-and-passwords", "user-management"],
+    related: ["passkeys-and-passwords", "releases"],
   },
   {
     slug: "teams",

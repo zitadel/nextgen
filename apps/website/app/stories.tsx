@@ -100,7 +100,9 @@ export function Deployments() {
  * person types it and what came of it, a figure where one was measured, what
  * your agent ran (showcase/runs.ts) in a fold with its first command on one
  * quiet line, a way on (`link`), and the picture of what it changed or found
- * beside it. The result says only what the run shows.
+ * beside it. The result says only what the run shows. A change your agent
+ * makes with no command, such as a stylesheet's, names its `file` on the
+ * quiet line instead, with no runs and no fold.
  */
 export type Story = {
   title: string;
@@ -108,6 +110,7 @@ export type Story = {
   figure?: { value: string; caption: string };
   result: string;
   runs: readonly Run[];
+  file?: string;
   picture: ReactNode;
   link?: { href: string; label: string };
 };
@@ -192,10 +195,14 @@ export function StoryRow({ story, lead = false }: { story: Story; lead?: boolean
             column's edge: the fold shows it whole. No copy button, since a
             recorded command carries that run's names and IDs. */}
         <p className="mt-1.5 truncate font-mono text-[0.6875rem] text-text-muted leading-5">
-          <span aria-hidden="true" className="select-none">
-            ${" "}
-          </span>
-          {story.runs[0]?.command}
+          {story.file ?? (
+            <>
+              <span aria-hidden="true" className="select-none">
+                ${" "}
+              </span>
+              {story.runs[0]?.command}
+            </>
+          )}
         </p>
         {story.figure && (
           <p className="mt-8 flex flex-col gap-1">
@@ -212,29 +219,31 @@ export function StoryRow({ story, lead = false }: { story: Story; lead?: boolean
         >
           <Unbroken text={story.result} />
         </p>
-        <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm leading-6">
-          <details className="group open:w-full">
-            <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 text-text-secondary transition-colors hover:text-text-primary [&::-webkit-details-marker]:hidden">
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 16 16"
-                fill="none"
-                className="size-3.5 transition-transform group-open:rotate-90"
-              >
-                <path
-                  d="M6 4l4 4-4 4"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-              What your agent ran
-            </summary>
-            <div className="mt-3">
-              <Runs runs={story.runs} />
-            </div>
-          </details>
+        <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm leading-6 empty:hidden">
+          {story.runs.length > 0 && (
+            <details className="group open:w-full">
+              <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 text-text-secondary transition-colors hover:text-text-primary [&::-webkit-details-marker]:hidden">
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  className="size-3.5 transition-transform group-open:rotate-90"
+                >
+                  <path
+                    d="M6 4l4 4-4 4"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+                What your agent ran
+              </summary>
+              <div className="mt-3">
+                <Runs runs={story.runs} />
+              </div>
+            </details>
+          )}
           {story.link && (
             <a
               href={story.link.href}
