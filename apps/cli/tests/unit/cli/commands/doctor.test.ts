@@ -510,8 +510,8 @@ describe("doctor command", () => {
     expect(stripAnsi(res.stdout).split(stop)).toHaveLength(2);
   });
 
-  // Claiming needs a human in a browser, so --fix has nothing safe to do. The
-  // warning has to survive it rather than being silently "repaired".
+  // Claiming needs a human in a browser, so --fix leaves an unclaimed project
+  // alone. The warning has to survive it rather than being silently "repaired".
   it("leaves the claim warning (and the secret) alone under --fix", async ({
     server,
     dir,
