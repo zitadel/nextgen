@@ -78,19 +78,31 @@ When your callback for `zitadel-flow-complete`, `zitadel-flow-redirect` or `zita
 
 ## Reading the session in your own UI
 
-Only `@zitadel/sdk-react` exports session helpers (`useSession`, `getSession` and `sessionStore`); this SDK does not re-export them. Import the same helpers from `@zitadel/sdk-core/session`, which this package depends on, and bind the shared store with a `$state` and an `$effect`. On a server the store reads nothing and stays `loading`, so read the session there through the server SDK of your meta-framework. `snapshot` holds `status` (`loading`, `authenticated`, `unauthenticated` or `error`) and `session` (`userId`, `identifier`, `identifierProperty` and `display`, never a token); `store.refresh()` reads again, for example from a flow-complete or sign-out handler. For a single read, `getSession({ projectId, proxyPath })` resolves to `{ isAuthenticated, session }`.
+`zitadelSession()` tells your own components (header navigation, account menus, route guards) whether a user is signed in, and who. It returns a Svelte store: when the first component subscribes, for example with `$session`, it asks the server with the same `GET /sessions/me` read the `ZitadelSession` card performs; every store of the same project shares that read, and once the last subscriber leaves, the next subscriber reads again.
 
-```ts
-import { sessionStore } from "@zitadel/sdk-core/session";
+```svelte
+<script lang="ts">
+  import { zitadelSession } from '@zitadel/sdk-svelte';
 
-const store = sessionStore({ project });
-let snapshot = $state(store.getServerSnapshot());
-$effect(() =>
-  store.subscribe(() => {
-    snapshot = store.getSnapshot();
-  }),
-);
+  const session = zitadelSession({ project });
+</script>
+
+{#if $session.status === 'loading'}
+  <span></span>
+{:else if $session.status === 'error'}
+  <span role="alert">Session unavailable</span>
+{:else if $session.status === 'authenticated'}
+  <a href="/profile">{$session.session?.display ?? $session.session?.identifier ?? 'Account'}</a>
+{:else}
+  <a href="/login">Sign in</a>
+{/if}
 ```
+
+`status` is `loading`, then the server's answer, `authenticated` or `unauthenticated`. `error` means there is no answer yet: `error.code` is `session.no_project` when no project id is known (a misconfiguration, not a signed-out visitor) or `session.read_failed` when the read failed, often a misrouted proxy. `session` holds `userId`, `identifier`, `identifierProperty` and `display`, never a token. The store holds `loading` on a server and during hydration, and reads nothing there. It takes the widgets' `project`, `projectId` and `proxyPath`, and falls back to `configureZitadel(...)`. The SDK also exports `getSession` and `sessionStore`.
+
+Sign-in and sign-out navigate, so the next page reads the session again. To update in place, call the store's `refresh()` from `onFlowComplete` or `onSignout`: it resolves with the new snapshot and never rejects. While it runs, `isRefreshing` is `true` and the last answer stays; a refresh that fails keeps it too and sets `error` beside it.
+
+Outside components, `sessionStore({ project })` returns the same shared read: `settled()` resolves with the first answer, for a route guard or loader, and `refresh()` reads again. `getSession({ projectId, proxyPath })` makes a single read that resolves to `{ isAuthenticated, session }`.
 
 ## Standard HTML attributes
 

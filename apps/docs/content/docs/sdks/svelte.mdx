@@ -129,6 +129,10 @@ Each component event reaches the callback in the last column. The callback recei
 
 In Svelte, removing the `title` prop leaves `title="null"` on the element, because Svelte assigns it as a property.
 
+## Session helpers
+
+This SDK exports `zitadelSession`, `getSession` and `sessionStore`. `zitadelSession` returns a Svelte store of the session, for header navigation, account menus and route guards; read it as `$session`. The [package README](https://github.com/zitadel/nextgen/blob/main/packages/sdk-svelte/README.md) describes them.
+
 ## How requests reach Zitadel
 
 <Steps>
