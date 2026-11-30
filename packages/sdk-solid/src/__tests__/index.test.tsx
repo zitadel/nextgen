@@ -180,6 +180,31 @@ describe("ZitadelLogout", () => {
     },
   );
 
+  it("passes an async callback's promise to the event's waitUntil", async () => {
+    const output = document.createElement("output");
+    document.body.append(output);
+    const { container } = render(() => (
+      <ZitadelLogout
+        project={project}
+        onSignout={() =>
+          Promise.resolve().then(() => {
+            output.textContent = "signed out";
+          })
+        }
+      />
+    ));
+    const el = widgetIn(container, widgetTags.logout);
+    await new Promise((resolve) => {
+      el.dispatchEvent(
+        new CustomEvent("zitadel-signout", {
+          detail: { waitUntil: resolve },
+        }),
+      );
+    });
+    expect(output.textContent).toBe("signed out");
+    output.remove();
+  });
+
   it("gives the ref the rendered widget element", () => {
     const { container } = render(() => (
       <ZitadelLogout
