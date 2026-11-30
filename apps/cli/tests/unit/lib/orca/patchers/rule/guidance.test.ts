@@ -176,21 +176,30 @@ describe("guidance content", () => {
     expect(reactAgents).not.toContain("@zitadel/sdk-next/session");
     expect(reactAgents).not.toContain("useAuth()");
 
-    // Other SPA frameworks: no framework helper exists yet, so the guidance
-    // names the raw proxy read instead of a package that would not resolve.
+    // Vue: the sdk-vue composable, named the way Vue names it (ADR 090).
     const vueCtx = {
       ...ctx,
       framework: { id: "vue", devPort: 5173, url: "http://localhost:5173" },
     } as PatchContext;
     const vueAgents = agentsGuidanceSection(vueCtx);
-    expect(vueAgents).toContain("/__nextgen/api/v1/sessions/me?project_id=");
-    expect(vueAgents).toContain('cache: "no-store"');
-    expect(vueAgents).toContain("401/auth.unauthorized");
-    expect(vueAgents).toContain("403/sess.project_mismatch");
-    expect(vueAgents).toContain("404/sess.not_found");
-    expect(vueAgents).toContain("unknown/error, never signed-out");
+    expect(vueAgents).toContain("`useSession({ project })` hook from `@zitadel/sdk-vue`");
     expect(vueAgents).not.toContain("@zitadel/sdk-next/session");
-    expect(vueAgents).not.toContain("useSession");
+
+    // A framework with no session hook: the guidance names the raw proxy read
+    // instead of a package that would not resolve.
+    const rawCtx = {
+      ...ctx,
+      framework: { id: "unknown-spa", devPort: 5173, url: "http://localhost:5173" },
+    } as PatchContext;
+    const rawAgents = agentsGuidanceSection(rawCtx);
+    expect(rawAgents).toContain("/__nextgen/api/v1/sessions/me?project_id=");
+    expect(rawAgents).toContain('cache: "no-store"');
+    expect(rawAgents).toContain("401/auth.unauthorized");
+    expect(rawAgents).toContain("403/sess.project_mismatch");
+    expect(rawAgents).toContain("404/sess.not_found");
+    expect(rawAgents).toContain("unknown/error, never signed-out");
+    expect(rawAgents).not.toContain("@zitadel/sdk-next/session");
+    expect(rawAgents).not.toContain("useSession");
   });
 
   it("describes the emitted posture in the presentation paragraph (ADR 044)", () => {
