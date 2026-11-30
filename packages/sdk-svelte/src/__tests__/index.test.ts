@@ -294,6 +294,21 @@ describe("ZitadelSession", () => {
   });
 });
 
+describe("a login with a keyed project handle", () => {
+  it("shows the sign-in step for a project that carries a publishable key", async () => {
+    const keyedProject = configureZitadel({
+      projectId: "proj-keyed",
+      proxyPath: "https://flow.test.invalid",
+      publishableKey: "pk_test_123",
+    });
+    const { container } = render(ZitadelLogin, { props: { project: keyedProject } });
+    const el = widgetIn(container, widgetTags.login);
+
+    expect(el.project).toBe(keyedProject);
+    await waitFor(() => expect(el.shadowRoot?.textContent).toContain("Sign in"));
+  });
+});
+
 describe("businessLocales", () => {
   it("re-exports the business copy overlay from @zitadel/components", () => {
     expect(businessLocales).toBe(componentsBusinessLocales);
