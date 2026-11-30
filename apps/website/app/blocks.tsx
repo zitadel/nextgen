@@ -1,10 +1,11 @@
 import { Fragment, type ReactNode } from "react";
 import type { Placement } from "./analytics";
 import { Json } from "./code";
-import { CommandLine, CommandWords, Words } from "./command-line";
+import { CommandLine, CommandWords, OutputLine, Words } from "./command-line";
 import { appPath, quickstart, skillsCommand } from "./commands";
 import { CopyButton } from "./copy-button";
 import type { Exchange } from "./phases";
+import { Unbroken } from "./sections";
 import type { Run } from "./showcase/runs";
 import { TypedAsk } from "./typed-ask";
 import { WINDOW_FOOTER, WINDOW_INSET, Window } from "./window";
@@ -20,29 +21,37 @@ export type { Exchange };
 
 /**
  * An exchange of a transcript; on the front page with the phase it belongs
- * to as `tag`, a `link` to that phase's page and, where one was recorded,
- * what your agent ran (`runs`, showcase/runs.ts).
+ * to as `tag`, the `moment` you reach for it, a `link` to that phase's page
+ * and, where one was recorded, what your agent ran (`runs`,
+ * showcase/runs.ts) and what the recording proves (`proof`).
  */
 export type Entry = Exchange & {
   tag?: string;
+  moment?: string;
   link?: { href: string; label: string };
   runs?: readonly Run[];
+  proof?: string;
 };
 
 /**
  * A person asking their coding agent, and its replies, in a terminal window:
- * each ask at its prompt, the reply under it; a tag over the ask, the
- * commands it ran with a line or two of what they printed, and a link under
- * the reply where the entry has them.
+ * each ask at its prompt, the reply under it; a tag and the moment over the
+ * ask, the commands it ran with a line or two of what they printed, what
+ * that proves, and a link under the reply where the entry has them.
  */
 export function Transcript({ title, exchanges }: { title: string; exchanges: readonly Entry[] }) {
   return (
     <Window title={title}>
       <ol className={`flex flex-col gap-7 py-6 md:py-8 ${WINDOW_INSET}`}>
-        {exchanges.map(({ ask, reply, tag, link, runs }) => (
+        {exchanges.map(({ ask, reply, tag, moment, link, runs, proof }) => (
           <li key={ask} className="grid grid-cols-[1ch_minmax(0,1fr)] gap-x-3 gap-y-2">
             {tag && (
               <p className="col-start-2 font-mono text-text-muted text-xs leading-4">{tag}</p>
+            )}
+            {moment && (
+              <p className="col-start-2 text-pretty text-sm text-text-secondary leading-6 md:text-base md:leading-7">
+                <Unbroken text={moment} />
+              </p>
             )}
             <span
               aria-hidden="true"
@@ -52,7 +61,7 @@ export function Transcript({ title, exchanges }: { title: string; exchanges: rea
             </span>
             <p className="font-mono text-[0.8125rem] text-text-primary leading-6">
               <span className="sr-only">You: </span>
-              {ask}
+              <Unbroken text={ask} />
             </p>
             <span
               aria-hidden="true"
@@ -60,7 +69,7 @@ export function Transcript({ title, exchanges }: { title: string; exchanges: rea
             />
             <p className="text-pretty text-sm text-text-secondary leading-6 md:text-base md:leading-7">
               <span className="sr-only">Your agent: </span>
-              {reply}
+              <Unbroken text={reply} />
             </p>
             {runs && (
               <div className="col-start-2 flex flex-col gap-2 overflow-x-auto rounded-lg bg-window-sunken px-3 py-2.5 font-mono text-xs leading-5">
@@ -71,16 +80,19 @@ export function Transcript({ title, exchanges }: { title: string; exchanges: rea
                       <span aria-hidden="true" className="select-none text-text-muted">
                         ${" "}
                       </span>
-                      <CommandWords command={command} />
+                      <CommandWords command={command} slashes />
                     </p>
                     {output.map((line) => (
                       <p key={line} className="text-text-muted">
-                        {line}
+                        <OutputLine text={line} />
                       </p>
                     ))}
                   </div>
                 ))}
               </div>
+            )}
+            {proof && (
+              <p className="col-start-2 font-mono text-text-muted text-xs leading-5">{proof}</p>
             )}
             {link && (
               <a

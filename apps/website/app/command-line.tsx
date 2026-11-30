@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode } from "react";
 import { type Placement, snippetOf } from "./analytics";
 import { CopyButton } from "./copy-button";
+import { Unbroken } from "./sections";
 
 // A line's copy button shows on hover and focus, and always on touch screens.
 const LINE_COPY =
@@ -26,11 +27,33 @@ const FLAG = "text-text-secondary";
 const VALUE = "text-(--zl-shiki-token-string)";
 const OPERATOR = new Set(["&&", "<", ">", "|"]);
 
+// Where a word may break: after a list's commas, and in a box too narrow for
+// a package, an address or a path, after its slashes.
+const COMMAS = /(?<=,)/;
+const SLASHES = /(?<=\/)(?=[^/])/;
+const COMMAS_AND_SLASHES = /(?<=,)|(?<=\/)(?=[^/])/;
+
+/**
+ * A line of what a command printed, which may break after an address's or a
+ * path's slashes, but never at a hyphen.
+ */
+export function OutputLine({ text }: { text: string }) {
+  return text.split(SLASHES).map((part, index) => (
+    // biome-ignore lint/suspicious/noArrayIndexKey: the parts of a fixed line, never reordered
+    <Fragment key={index}>
+      {index > 0 && <wbr />}
+      <Unbroken text={part} />
+    </Fragment>
+  ));
+}
+
 /**
  * A command, its words coloured by what they are; wraps as Words does, a
- * quoted string as one word, and a list of values after its commas.
+ * quoted string between its own words, and a list of values after its
+ * commas. With `slashes`, for a box narrower than a window (a transcript's
+ * runs), a package, an address or a path may also break after its slashes.
  */
-export function CommandWords({ command }: { command: string }) {
+export function CommandWords({ command, slashes = false }: { command: string; slashes?: boolean }) {
   let afterFlag = false;
   return (command.match(/'[^']*'|"[^"]*"|\S+/g) ?? []).map((word, index) => {
     const operator = OPERATOR.has(word);
@@ -42,11 +65,17 @@ export function CommandWords({ command }: { command: string }) {
       <Fragment key={index}>
         {index > 0 && " "}
         <span className={flag ? FLAG : value ? VALUE : undefined}>
-          {word.split(/(?<=,)/).map((part, at) => (
+          {word.split(slashes && !flag ? COMMAS_AND_SLASHES : COMMAS).map((part, at) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: the parts of a fixed word, never reordered
             <Fragment key={at}>
               {at > 0 && <wbr />}
-              <span className="whitespace-nowrap">{part}</span>
+              {part.split(" ").map((piece, step) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: the words of a fixed string, never reordered
+                <Fragment key={step}>
+                  {step > 0 && " "}
+                  <span className="whitespace-nowrap">{piece}</span>
+                </Fragment>
+              ))}
             </Fragment>
           ))}
         </span>

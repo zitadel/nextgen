@@ -26,23 +26,6 @@ import { StructuredData } from "./structured-data";
 // already have." What Zitadel Next is stays message.ts's sentence.
 const LINE = "Use the agent you already have: Claude Code, Cursor, Codex or any other.";
 
-// Whom it serves, the strip under the hero: who it is for as a tag, and what
-// it gives them.
-const FOR = [
-  {
-    who: "For your coding agent",
-    what: "Set up sign-in with Zitadel's CLI and skills.",
-  },
-  {
-    who: "For your customers",
-    what: "Passkeys, single sign-on and a team for each customer, ready when they ask.",
-  },
-  {
-    who: "For the agents you ship",
-    what: "Their own identity, acting only with a user's consent.",
-  },
-];
-
 // The way on from each phase's exchange to its page.
 const READ_ABOUT: Record<PhaseSlug, string> = {
   "get-started": "Read about getting started",
@@ -89,6 +72,15 @@ const DECIDE: readonly {
 const RUNS: Partial<Record<PhaseSlug, readonly Run[]>> = {
   "get-started": [setupRun],
   operate: acmeSsoRuns,
+};
+
+// What a recorded run proves, under what it ran. Get started's was measured
+// on 2026-11-24 with CLI 0.9.0 for the login video: a cold start 8.4 s,
+// setup 21.1 s and the app's dev server 3.6 s, the build clock at 0:36.1
+// when the app showed "Signed in". That run started in an existing app, not
+// an empty folder.
+const PROOFS: Partial<Record<PhaseSlug, string>> = {
+  "get-started": "Signed in 36 seconds after the first command, in a recorded run with CLI 0.9.0.",
 };
 
 // The newest entries the changelog shows on the front page.
@@ -170,9 +162,10 @@ function Shipped({ entries }: { entries: readonly Entry[] }) {
 }
 
 // The front page says your agent can do the auth work and shows how
-// (AGENTS.md), in the brand's look (app/brand/), one light a screen: whom it
-// serves, the asks it takes and how to start, agent first, over the blade
-// fan; the work of each phase on a stage of orange light; the features, each
+// (AGENTS.md), in the brand's look (app/brand/), one light a screen: the asks
+// it takes and how to start, agent first, over the blade fan; the work of
+// each phase, from the moment you reach for it, on a stage of orange light;
+// the features, each
 // with a window and its page; what stays yours as a bento of notched cards;
 // what shipped last; and the ways to start again over the footer's light.
 // The quickstart's walkthrough is /get-started; the questions about Zitadel
@@ -226,29 +219,10 @@ export default function Home() {
           </div>
         </section>
 
-        {/* Whom it serves, a column each from a tablet up, between hairlines. */}
-        <section aria-label="Whom it serves" className="px-6">
-          <ul className="mx-auto grid max-w-6xl border-border-primary border-y md:grid-cols-3">
-            {FOR.map(({ who, what }) => (
-              <li
-                key={who}
-                className="flex flex-col gap-1 border-border-primary py-6 not-first:border-t md:px-8 md:py-8 md:not-first:border-t-0 md:not-first:border-l md:first:pl-0 md:last:pr-0"
-              >
-                <span className="font-heading text-text-muted text-xs uppercase leading-5 tracking-[0.08em]">
-                  {who}
-                </span>
-                <span className="text-pretty text-base text-text-secondary leading-7">
-                  <Unbroken text={what} />
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-
         <Part
           id="the-work"
-          title="From first sign-in to the audit, your agent does the work."
-          line="One ask, or three commands: from an empty folder to working sign-in in about a minute."
+          title="Agent-native: you ask, your agent does the work."
+          line="Every part of Zitadel is something your agent can set up and change, with the same commands you can run yourself."
           centered
           divider={<Divider number="01" tag="The work" shape="slats" />}
         >
@@ -256,10 +230,12 @@ export default function Home() {
             <div className="mx-auto max-w-3xl">
               <Transcript
                 title="Your agent"
-                exchanges={PHASES.map(({ slug, short, asks }) => ({
+                exchanges={PHASES.map(({ slug, short, moment, asks }) => ({
                   ...asks[0],
                   tag: short,
+                  moment,
                   runs: RUNS[slug],
+                  proof: PROOFS[slug],
                   link: { href: phasePath(slug), label: READ_ABOUT[slug] },
                 }))}
               />

@@ -20,6 +20,8 @@ export type Phase = {
   line: string;
   /** The page's description for search engines and shares. */
   description: string;
+  /** When you reach for it, over its first ask on the front page. */
+  moment: string;
   /** The page's Ask it; the front page shows the first ask. */
   asks: readonly [Exchange, ...Exchange[]];
 };
@@ -33,11 +35,12 @@ export const PHASES: readonly Phase[] = [
     line: "Your agent runs setup, adds the login screens to your app, and signs in once to check that it works.",
     description:
       "Your agent runs setup, adds the login screens to your app, and signs in once to check that it works.",
+    moment: "Your app needs sign-in.",
     asks: [
       {
         ask: "Add sign-in to my app.",
         reply:
-          "Done. Your app has login, sign-up and a profile page now. I made a test user and signed in with it to be sure. Want passkeys next?",
+          "Done. Your app has login, sign-up and a profile page now. I made a test user and signed in with it to be sure.",
       },
       {
         ask: "Add passkeys.",
@@ -59,11 +62,12 @@ export const PHASES: readonly Phase[] = [
     line: "Your agent changes sign-in methods, policies and permissions like code. You review and can roll back.",
     description:
       "Your agent changes sign-in methods, policies and permissions like code. You review and can roll back.",
+    moment: "Your first big customer wants its own single sign-on.",
     asks: [
       {
-        ask: "Connect this customer's single sign-on.",
+        ask: "Connect Acme's single sign-on.",
         reply:
-          "Their OpenID Connect provider is connected and part of your sign-in now. When you deploy, their people can sign in with their work accounts. Should I deploy?",
+          "Their sign-in is connected. When you deploy, their people sign in with their work accounts. Should I deploy?",
       },
       {
         ask: "Require 12-character passwords.",
@@ -84,11 +88,12 @@ export const PHASES: readonly Phase[] = [
     line: "Sign-ins, changes and requests are all events. Your agent reads them and finds out why.",
     description:
       "Ask why someone could not sign in, or who changed a policy. Your agent reads the events and finds out why.",
+    moment: "A customer says they can't sign in.",
     asks: [
       {
         ask: "Why couldn't Dana sign in yesterday?",
         reply:
-          "Found it: she kept trying a password, but she signed up with a passkey and never set one. Her passkey still works, so that's her way in.",
+          "Found it: she kept trying a password, but she signed up with a passkey and never set one. Her passkey still works.",
       },
       {
         ask: "Who changed the password policy?",
@@ -110,11 +115,11 @@ export const PHASES: readonly Phase[] = [
     line: "Each signs in as itself and acts for your users only with their consent.",
     description:
       "The agents you ship sign in as themselves and act for your users only with their consent. Every action names both.",
+    moment: "You ship your own agent, and it has to act for your users.",
     asks: [
       {
         ask: "Let our support agent look up orders for a user.",
-        reply:
-          "Done. The support agent can look up a user's orders once that user says yes, and every look-up names both of them.",
+        reply: "Done. It can look up a user's orders once that user says yes.",
       },
       {
         ask: "Show what our agents did for Dana.",

@@ -10,9 +10,9 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
   this order and nothing else: the hero (on the left only the title, one
   line and the ways to start; on the right the start window, your agent's
   tab first with its ask typing through the asks, and the frameworks setup
-  scaffolds under it, from `app/frameworks.ts`), a strip of whom it serves
-  (three tags and lines between hairlines), the work (each phase's first
-  exchange, linking its page), What your agent can turn on (a tab per group of features, each
+  scaffolds under it, from `app/frameworks.ts`), the work (per phase its
+  moment, its first exchange and what a recorded run proves, linking its
+  page; `app/phases.ts`), What your agent can turn on (a tab per group of features, each
   feature with a window and its page), You stay in charge (four points, each
   over its command, under the deployment history), Recently shipped (the
   changelog's three newest entries, each its date and title), and a closing
@@ -61,6 +61,7 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
   §9–10), except in the Teams page's title tag, where people search for it.
 - "Sign-in" is what a user does; "login" is the component (`<zitadel-login>`,
   embedded login).
+- Never put "agent-native" directly before "auth" or "identity".
 - The header's links and menus of groups come from `app/nav.ts`: add a menu,
   a group or a link there, never in `site-header.tsx`.
 - The footer's menu columns, `/platform` and `/llms.txt` read the same data.
