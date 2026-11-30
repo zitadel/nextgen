@@ -709,6 +709,7 @@ describe("SDK public API ↔ the standard", () => {
     readonly widgets?: boolean;
     readonly handler?: ReasonedName;
     readonly authReader?: ReasonedName;
+    readonly session?: ReasonedName;
     readonly extras?: ReadonlyArray<string>;
   }
   interface PublicApi {
@@ -737,6 +738,21 @@ describe("SDK public API ↔ the standard", () => {
     "ZitadelProject",
     "ZitadelConfig",
   ];
+  /**
+   * The session names every UI SDK and every widget entry exports (ADR 090, "Reading the session").
+   */
+  const SESSION_NAMES = [
+    "getSession",
+    "sessionStore",
+    "ZitadelSessionResult",
+    "ZitadelSessionSnapshot",
+    "ZitadelSessionStatus",
+    "ZitadelSessionError",
+    "ZitadelSessionErrorCode",
+    "ZitadelSessionStore",
+    "ZitadelSessionStoreOptions",
+    "ZitadelClientSession",
+  ];
   const SERVER_TYPES = [
     "ZitadelMiddlewareOptions",
     "ZitadelAuthSession",
@@ -748,7 +764,11 @@ describe("SDK public API ↔ the standard", () => {
 
   /** The names an entry must export, from its kind (ADR 090). */
   function required(entry: EntryDeclaration): string[] {
-    return [...requiredByKind(entry), ...(entry.handler ? [entry.handler.name] : [])];
+    return [
+      ...requiredByKind(entry),
+      ...(entry.handler ? [entry.handler.name] : []),
+      ...(entry.session ? [entry.session.name] : []),
+    ];
   }
 
   /** The names that the kind of an entry requires, before its declared handler. */
@@ -756,9 +776,9 @@ describe("SDK public API ↔ the standard", () => {
     const components = COMPONENTS;
     switch (entry.kind) {
       case "ui":
-        return [...components, ...WIDGET_TYPES, ...SETUP, "businessLocales"];
+        return [...components, ...WIDGET_TYPES, ...SETUP, "businessLocales", ...SESSION_NAMES];
       case "widgets":
-        return [...components, ...WIDGET_TYPES];
+        return [...components, ...WIDGET_TYPES, ...SESSION_NAMES];
       case "client":
         return [...SETUP, ...(entry.widgets ? ["businessLocales"] : [])];
       case "server":
