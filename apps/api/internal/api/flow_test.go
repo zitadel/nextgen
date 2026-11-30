@@ -284,9 +284,9 @@ func TestCreateFlow_StoresARedirectURIOnTheRequestOrigin(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			ts := newTestServer(t)
 			ts.fake.def = &domain.FlowDefinition{ProjectID: "proj_1", ID: "def_1", Purposes: map[domain.FlowDefinitionPurpose]string{domain.FlowDefinitionPurposeLogin: "identify"}}
-			ts.fake.startResult = flowengine.FlowStepResult{
-				State: &domain.FlowState{ID: "flow_1", ProjectID: "proj_1", SessionID: "sess_1", IssuedAt: time.Now()},
-				Step:  &flowengine.FlowStep{Name: "identify"},
+			ts.fake.startResult = flowengine.StepResult{
+				State: &flowengine.State{ID: "flow_1", ProjectID: "proj_1", SessionID: "sess_1", IssuedAt: time.Now()},
+				Step:  &flowengine.Step{Name: "identify"},
 			}
 
 			resp, body := doRequestWithOrigin(t, http.MethodPost, ts.srv.URL+"/flows", map[string]any{
