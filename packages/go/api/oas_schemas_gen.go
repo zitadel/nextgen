@@ -20070,12 +20070,12 @@ type CreateFlowRequest struct {
 	SessionToken OptSessionProofToken `json:"session_token"`
 	// OIDC/SAML auth request ID (links flow to protocol request).
 	AuthRequestID OptString `json:"auth_request_id"`
-	// Where a terminal `redirect` step sends the browser once the flow
-	// completes (the OIDC/SAML callback). The caller supplies it, so the
-	// server parses it the way a browser reads it and refuses a target it
-	// could be tricked into redirecting off-origin to: a path that reads as
-	// another host, a backslash, an encoded dot or slash, a control
-	// character, userinfo, a non-http(s) scheme. An absolute URL.
+	// The page a finished sign-in sends the browser to, when its terminal step is `redirect`. It must be
+	// on the origin that sent the request, as an absolute URL or a path such as `/dashboard`, so a request
+	// without an `Origin` header cannot set it. A target a browser could read as another host (a leading
+	// `//`, a backslash, an encoded dot or slash, userinfo, a non-http(s) scheme) is refused with
+	// `req.invalid`. Not allowed together with `auth_request_id`: an authorization request already carries
+	// the client's registered redirect URI.
 	RedirectURI OptString   `json:"redirect_uri"`
 	Hint        OptFlowHint `json:"hint"`
 }

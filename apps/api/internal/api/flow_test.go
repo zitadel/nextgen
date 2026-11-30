@@ -255,60 +255,118 @@ func TestCreateFlow_ReturnsCookieAndFlowID(t *testing.T) {
 	}
 }
 
-// TestCreateFlow_StoresASafeRedirectURI proves the caller's redirect_uri
-// reaches the engine as the terminal redirect once it passes the check.
-func TestCreateFlow_StoresASafeRedirectURI(t *testing.T) {
-	ts := newTestServer(t)
-	ts.fake.def = &domain.FlowDefinition{ProjectID: "proj_1", ID: "def_1", Purposes: map[domain.FlowDefinitionPurpose]string{domain.FlowDefinitionPurposeLogin: "identify"}}
-	ts.fake.startResult = domain.FlowStepResult{
-		State: &domain.FlowState{ID: "flow_1", ProjectID: "proj_1", SessionID: "sess_1", IssuedAt: time.Now()},
-		Step:  &domain.FlowStep{Name: "identify"},
-	}
-
-	resp, body := doRequest(t, http.MethodPost, ts.srv.URL+"/flow", map[string]any{
-		"project_id":   "proj_1",
-		"purpose":      "login",
-		"redirect_uri": "https://app.test/callback?code=abc",
-	}, "")
-	require.Equal(t, http.StatusCreated, resp.StatusCode, string(body))
-	require.NotNil(t, ts.fake.gotStartReq.RedirectURI)
-	require.Equal(t, "https://app.test/callback?code=abc", *ts.fake.gotStartReq.RedirectURI)
-}
-
-// TestCreateFlow_RejectsAnUnsafeRedirectURI proves the caller's redirect_uri
-// goes through httputil.ParseRedirectTarget, so no sign-in starts for a target
-// a browser could read as another host. The parser's full corpus is covered on
-// its own in internal/httputil; here it is enough to prove the handler wires it.
-func TestCreateFlow_RejectsAnUnsafeRedirectURI(t *testing.T) {
+// TestCreateFlow_StoresARedirectURIOnTheRequestOrigin proves the caller's
+// redirect_uri reaches the engine as the terminal redirect when it is a page
+// on the origin that sent the request, written as a URL or as a path.
+func TestCreateFlow_StoresARedirectURIOnTheRequestOrigin(t *testing.T) {
 	tests := []struct {
 		name        string
 		redirectURI string
+		want        string
 	}{
+		{
+			name:        "an absolute URL on the request origin",
+			redirectURI: "https://app.test/dashboard?tab=1",
+			want:        "https://app.test/dashboard?tab=1",
+		},
+		{
+			name:        "a path, resolved against the request origin",
+			redirectURI: "/dashboard",
+			want:        "https://app.test/dashboard",
+		},
+		{
+			name:        "a host in another case",
+			redirectURI: "https://APP.test/dashboard",
+			want:        "https://APP.test/dashboard",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ts := newTestServer(t)
+			ts.fake.def = &domain.FlowDefinition{ProjectID: "proj_1", ID: "def_1", Purposes: map[domain.FlowDefinitionPurpose]string{domain.FlowDefinitionPurposeLogin: "identify"}}
+			ts.fake.startResult = flowengine.FlowStepResult{
+				State: &domain.FlowState{ID: "flow_1", ProjectID: "proj_1", SessionID: "sess_1", IssuedAt: time.Now()},
+				Step:  &flowengine.FlowStep{Name: "identify"},
+			}
+
+			resp, body := doRequestWithOrigin(t, http.MethodPost, ts.srv.URL+"/flows", map[string]any{
+				"project_id":   "proj_1",
+				"purpose":      "login",
+				"redirect_uri": tt.redirectURI,
+			}, "", "https://app.test")
+			require.Equal(t, http.StatusCreated, resp.StatusCode, string(body))
+			require.NotNil(t, ts.fake.gotStartReq.RedirectURI)
+			require.Equal(t, tt.want, *ts.fake.gotStartReq.RedirectURI)
+		})
+	}
+}
+
+// TestCreateFlow_RejectsARedirectURIOffTheRequestOrigin proves a createFlow
+// caller cannot choose to send the browser anywhere but the origin that sent
+// the request once the sign-in finishes. The parser's full corpus is covered
+// on its own in internal/httputil; here it is enough to prove the handler
+// wires it and adds the origin rule.
+func TestCreateFlow_RejectsARedirectURIOffTheRequestOrigin(t *testing.T) {
+	tests := []struct {
+		name          string
+		origin        string
+		redirectURI   string
+		authRequestID string
+	}{
+		{
+			name:        "another site",
+			origin:      "https://app.test",
+			redirectURI: "https://evil.example/login",
+		},
+		{
+			name:        "the request origin on another scheme",
+			origin:      "https://app.test",
+			redirectURI: "http://app.test/dashboard",
+		},
+		{
+			name:        "a protocol-relative URL naming another host",
+			origin:      "https://app.test",
+			redirectURI: "//evil.example/login",
+		},
 		{
 			// A proxy re-basing the redirect onto its own host reads
 			// //evil.example as the host once the origin is stripped.
 			name:        "a path starting with two slashes",
+			origin:      "https://app.test",
 			redirectURI: "https://app.test//evil.example/login",
 		},
 		{
 			name:        "a backslash a browser reads as a slash",
-			redirectURI: `https://app.test/\evil.example`,
-		},
-		{
-			name:        "an encoded parent segment before two slashes",
-			redirectURI: "https://app.test/%2e%2e//evil.example/login",
+			origin:      "https://app.test",
+			redirectURI: `/\evil.example`,
 		},
 		{
 			name:        "userinfo hiding the real host",
+			origin:      "https://app.test",
 			redirectURI: "https://app.test@evil.example/login",
 		},
 		{
 			name:        "a non-http(s) scheme",
+			origin:      "https://app.test",
 			redirectURI: "javascript:alert(1)",
 		},
 		{
 			name:        "a redirect_uri longer than the 2048 maxLength",
+			origin:      "https://app.test",
 			redirectURI: "https://app.test/" + strings.Repeat("a", 2100),
+		},
+		{
+			// Without an Origin there is no origin to hold the target to.
+			name:        "a request without an origin",
+			redirectURI: "https://app.test/dashboard",
+		},
+		{
+			// The authorization request carries the client's registered
+			// redirect URI, which a caller must not replace.
+			name:          "a redirect_uri sent with auth_request_id",
+			origin:        "https://app.test",
+			redirectURI:   "https://app.test/dashboard",
+			authRequestID: "authreq_1",
 		},
 	}
 	for _, tt := range tests {
@@ -316,13 +374,17 @@ func TestCreateFlow_RejectsAnUnsafeRedirectURI(t *testing.T) {
 			ts := newTestServer(t)
 			ts.fake.def = &domain.FlowDefinition{ProjectID: "proj_1", ID: "def_1", Purposes: map[domain.FlowDefinitionPurpose]string{domain.FlowDefinitionPurposeLogin: "identify"}}
 
-			resp, body := doRequest(t, http.MethodPost, ts.srv.URL+"/flow", map[string]any{
+			body := map[string]any{
 				"project_id":   "proj_1",
 				"purpose":      "login",
 				"redirect_uri": tt.redirectURI,
-			}, "")
-			require.Equal(t, http.StatusBadRequest, resp.StatusCode, string(body))
-			require.Contains(t, string(body), "redirect_uri")
+			}
+			if tt.authRequestID != "" {
+				body["auth_request_id"] = tt.authRequestID
+			}
+			resp, respBody := doRequestWithOrigin(t, http.MethodPost, ts.srv.URL+"/flows", body, "", tt.origin)
+			require.Equal(t, http.StatusBadRequest, resp.StatusCode, string(respBody))
+			require.Contains(t, string(respBody), "redirect_uri")
 			require.Nil(t, ts.fake.gotStartReq.RedirectURI, "no flow is started")
 		})
 	}

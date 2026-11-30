@@ -69,14 +69,32 @@ func (h *Handler) CreateFlow(ctx context.Context, req *api.CreateFlowRequest, pa
 		Purpose:    purpose,
 	}
 	if rawRedirectURI, ok := req.RedirectURI.Get(); ok {
-		// A redirect_uri is caller input the terminal step sends a browser to,
-		// so it goes through the one hardened check, like return_target, never
-		// a url.Parse by hand. ParseRedirectTarget decides whether the URL is
-		// safe for a browser; which hosts are acceptable is the RP's
-		// redirect_uri allowlist, still to come when OIDC lands.
-		redirectURI, err := httputil.ParseRedirectTarget(rawRedirectURI.String())
+		// The page a finished sign-in sends the browser to is caller input,
+		// so it must be a page on the origin that sent this request, as an
+		// sso return_target is. An authorization request already carries the
+		// client's registered redirect URI, so a caller cannot replace it.
+		if req.AuthRequestID.IsSet() {
+			return nil, domain.ErrRequestInvalid().WithMessage("redirect_uri cannot be sent with auth_request_id")
+		}
+		requestOrigin := ""
+		if o, ok := params.Origin.Get(); ok && o.Scheme != "" && o.Host != "" {
+			requestOrigin = o.Scheme + "://" + o.Host
+		}
+		if requestOrigin == "" {
+			return nil, domain.ErrRequestInvalid().WithMessage("redirect_uri needs a request origin")
+		}
+		target := rawRedirectURI
+		// A path is a page on the request origin. "//host" names a host, not
+		// a path, so it stays as written and ParseRedirectTarget refuses it.
+		if strings.HasPrefix(target, "/") && !strings.HasPrefix(target, "//") {
+			target = requestOrigin + target
+		}
+		redirectURI, err := httputil.ParseRedirectTarget(target)
 		if err != nil {
-			return nil, domain.ErrRequestInvalid().WithMessage(fmt.Sprintf("redirect_uri %q is %v", rawRedirectURI.String(), err))
+			return nil, domain.ErrRequestInvalid().WithMessage(fmt.Sprintf("redirect_uri %q is %v", rawRedirectURI, err))
+		}
+		if !strings.EqualFold(redirectURI.Scheme+"://"+redirectURI.Host, requestOrigin) {
+			return nil, domain.ErrRequestInvalid().WithMessage(fmt.Sprintf("redirect_uri %q is not on the request origin %q", rawRedirectURI, requestOrigin))
 		}
 		s := redirectURI.String()
 		startReq.RedirectURI = &s

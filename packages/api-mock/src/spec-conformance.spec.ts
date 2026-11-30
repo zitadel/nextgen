@@ -3825,6 +3825,41 @@ describe("api-mock error paths — each refusal a handler names", () => {
       );
     });
 
+    test.each([
+      ["a path", "/dashboard"],
+      ["an absolute URL on the request origin", `${BASE}/dashboard?tab=1`],
+    ])("starts a flow whose redirect_uri is %s", async (_title, redirectUri) => {
+      const res = await send(
+        "POST",
+        "/flows",
+        { purpose: "login", project_id: "proj_error_paths", redirect_uri: redirectUri },
+        { origin: BASE },
+      );
+      expect(res.status).toBe(201);
+    });
+
+    test.each([
+      ["on another site", { redirect_uri: "https://evil.example/login" }, { origin: BASE }],
+      ["naming another host with //", { redirect_uri: "//evil.example/login" }, { origin: BASE }],
+      ["without a request origin", { redirect_uri: `${BASE}/dashboard` }, {}],
+      [
+        "sent with auth_request_id",
+        { redirect_uri: `${BASE}/dashboard`, auth_request_id: "authreq_1" },
+        { origin: BASE },
+      ],
+    ])("refuses a redirect_uri %s", async (_title, fields, headers) => {
+      await expectRefusal(
+        await send(
+          "POST",
+          "/flows",
+          { purpose: "login", project_id: "proj_error_paths", ...fields },
+          headers,
+        ),
+        400,
+        "req.invalid",
+      );
+    });
+
     test("refuses a sign-up without its proof of work", async () => {
       const flow = await start("register");
       const password = (await (
