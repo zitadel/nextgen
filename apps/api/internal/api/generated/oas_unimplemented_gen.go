@@ -1486,6 +1486,9 @@ func (UnimplementedHandler) ListVariables(ctx context.Context, params ListVariab
 // Returns a lean view of the invitation for the signed-in accept page: project, role, inviter and
 // expiry.
 //
+// It also returns the access the signed-in user already has to the project as `membership`; a user
+// with access can neither accept nor decline the invitation.
+//
 // Send the plaintext token from the invitation link fragment. Every unknown or finished token answers
 // the same opaque `404`. Authenticate with a platform-project user session cookie (`sessionCookie`).
 // Lookup is a read: same-origin cookie requests need no `X-Zitadel-CSRF` token (accept and reject
@@ -1651,6 +1654,25 @@ func (UnimplementedHandler) PublishPolicy(ctx context.Context, req PublishPolicy
 //
 // POST /schemas
 func (UnimplementedHandler) PublishSchema(ctx context.Context, req PublishSchemaReq, params PublishSchemaParams) (r PublishSchemaRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// QueryApplications implements queryApplications operation.
+//
+// Returns the applications of a project, paginated with a cursor. Each application appears once, at
+// its newest revision, with each client's `client_id` in `definition`.
+//
+// The list holds both the applications a release declares and the ones registered through
+// `publishApplication` (`POST /applications`). An entry with `declared: true` comes from a release: to
+// change it, edit its file under `.zitadel/applications/` and deploy. An entry with `declared: false`
+// is registered: to change it, call `publishApplication`.
+//
+// It never returns a client secret. A registered client's secret is only in the response of the
+// `publishApplication` call that creates the client. A declared client's `secret` is the `${{ NAME }}`
+// reference from its file, which names the variable holding the secret.
+//
+// POST /applications/query
+func (UnimplementedHandler) QueryApplications(ctx context.Context, req *QueryApplicationsRequest, params QueryApplicationsParams) (r QueryApplicationsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

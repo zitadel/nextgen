@@ -28,6 +28,7 @@ type AcceptInvitationErrorResponse struct {
 	AuthUnauthorized    AuthUnauthorized
 	EvtInvalid          EvtInvalid
 	Internal            Internal
+	InvAlreadyMember    InvAlreadyMember
 	InvInviterNotAdmin  InvInviterNotAdmin
 	InvNotFound         InvNotFound
 	InvPlatformRequired InvPlatformRequired
@@ -47,6 +48,7 @@ const (
 	AuthUnauthorizedAcceptInvitationErrorResponse    AcceptInvitationErrorResponseType = "auth.unauthorized"
 	EvtInvalidAcceptInvitationErrorResponse          AcceptInvitationErrorResponseType = "evt.invalid"
 	InternalAcceptInvitationErrorResponse            AcceptInvitationErrorResponseType = "internal"
+	InvAlreadyMemberAcceptInvitationErrorResponse    AcceptInvitationErrorResponseType = "inv.already_member"
 	InvInviterNotAdminAcceptInvitationErrorResponse  AcceptInvitationErrorResponseType = "inv.inviter_not_admin"
 	InvNotFoundAcceptInvitationErrorResponse         AcceptInvitationErrorResponseType = "inv.not_found"
 	InvPlatformRequiredAcceptInvitationErrorResponse AcceptInvitationErrorResponseType = "inv.platform_required"
@@ -75,6 +77,11 @@ func (s AcceptInvitationErrorResponse) IsEvtInvalid() bool {
 // IsInternal reports whether AcceptInvitationErrorResponse is Internal.
 func (s AcceptInvitationErrorResponse) IsInternal() bool {
 	return s.Type == InternalAcceptInvitationErrorResponse
+}
+
+// IsInvAlreadyMember reports whether AcceptInvitationErrorResponse is InvAlreadyMember.
+func (s AcceptInvitationErrorResponse) IsInvAlreadyMember() bool {
+	return s.Type == InvAlreadyMemberAcceptInvitationErrorResponse
 }
 
 // IsInvInviterNotAdmin reports whether AcceptInvitationErrorResponse is InvInviterNotAdmin.
@@ -198,6 +205,27 @@ func (s AcceptInvitationErrorResponse) GetInternal() (v Internal, ok bool) {
 func NewInternalAcceptInvitationErrorResponse(v Internal) AcceptInvitationErrorResponse {
 	var s AcceptInvitationErrorResponse
 	s.SetInternal(v)
+	return s
+}
+
+// SetInvAlreadyMember sets AcceptInvitationErrorResponse to InvAlreadyMember.
+func (s *AcceptInvitationErrorResponse) SetInvAlreadyMember(v InvAlreadyMember) {
+	s.Type = InvAlreadyMemberAcceptInvitationErrorResponse
+	s.InvAlreadyMember = v
+}
+
+// GetInvAlreadyMember returns InvAlreadyMember and true boolean if AcceptInvitationErrorResponse is InvAlreadyMember.
+func (s AcceptInvitationErrorResponse) GetInvAlreadyMember() (v InvAlreadyMember, ok bool) {
+	if !s.IsInvAlreadyMember() {
+		return v, false
+	}
+	return s.InvAlreadyMember, true
+}
+
+// NewInvAlreadyMemberAcceptInvitationErrorResponse returns new AcceptInvitationErrorResponse from InvAlreadyMember.
+func NewInvAlreadyMemberAcceptInvitationErrorResponse(v InvAlreadyMember) AcceptInvitationErrorResponse {
+	var s AcceptInvitationErrorResponse
+	s.SetInvAlreadyMember(v)
 	return s
 }
 
@@ -2746,6 +2774,53 @@ func (s *ApplicationCreatedEventDelegationType) UnmarshalText(data []byte) error
 	}
 }
 
+// The field to filter applications by, one of:
+//
+//   - `slug`: unique within the project. `equals` returns the newest revision of that application
+//   - `created_at`: RFC3339 timestamp
+//
+// Ref: #
+type ApplicationFilterField string
+
+const (
+	ApplicationFilterFieldSlug      ApplicationFilterField = "slug"
+	ApplicationFilterFieldCreatedAt ApplicationFilterField = "created_at"
+)
+
+// AllValues returns all ApplicationFilterField values.
+func (ApplicationFilterField) AllValues() []ApplicationFilterField {
+	return []ApplicationFilterField{
+		ApplicationFilterFieldSlug,
+		ApplicationFilterFieldCreatedAt,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ApplicationFilterField) MarshalText() ([]byte, error) {
+	switch s {
+	case ApplicationFilterFieldSlug:
+		return []byte(s), nil
+	case ApplicationFilterFieldCreatedAt:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ApplicationFilterField) UnmarshalText(data []byte) error {
+	switch ApplicationFilterField(data) {
+	case ApplicationFilterFieldSlug:
+		*s = ApplicationFilterFieldSlug
+		return nil
+	case ApplicationFilterFieldCreatedAt:
+		*s = ApplicationFilterFieldCreatedAt
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // Payload for `application.created`, which holds every field, and `application.updated`, which holds
 // the new `revision_id`, `name` when it changed, and `client_ids` when the revision added a client.
 // `application.client_secret.rotated` holds the `client_ids` whose secrets were replaced and the
@@ -2817,7 +2892,7 @@ type ApplicationResponse struct {
 	// application.
 	Slug string `json:"slug"`
 	// True when a release declares the application, from a file under `.zitadel/applications/`, and only a
-	// deploy revises it. False when it was registered through `createApplication` (`POST /applications`).
+	// deploy revises it. False when it was registered through `publishApplication` (`POST /applications`).
 	Declared bool `json:"declared"`
 	// When the application was created.
 	CreatedAt time.Time `json:"created_at"`
@@ -2902,6 +2977,49 @@ func (*ApplicationResponse) getApplicationRes()         {}
 func (*ApplicationResponse) getApplicationRevisionRes() {}
 
 type ApplicationRevisionID string
+
+// The field to sort applications by.
+// Ref: #
+type ApplicationSortField string
+
+const (
+	ApplicationSortFieldSlug      ApplicationSortField = "slug"
+	ApplicationSortFieldCreatedAt ApplicationSortField = "created_at"
+)
+
+// AllValues returns all ApplicationSortField values.
+func (ApplicationSortField) AllValues() []ApplicationSortField {
+	return []ApplicationSortField{
+		ApplicationSortFieldSlug,
+		ApplicationSortFieldCreatedAt,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ApplicationSortField) MarshalText() ([]byte, error) {
+	switch s {
+	case ApplicationSortFieldSlug:
+		return []byte(s), nil
+	case ApplicationSortFieldCreatedAt:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ApplicationSortField) UnmarshalText(data []byte) error {
+	switch ApplicationSortField(data) {
+	case ApplicationSortFieldSlug:
+		*s = ApplicationSortFieldSlug
+		return nil
+	case ApplicationSortFieldCreatedAt:
+		*s = ApplicationSortFieldCreatedAt
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
 
 // Merged schema.
 // Ref: #
@@ -17173,7 +17291,7 @@ type CreateApplicationResponse struct {
 	// application.
 	Slug string `json:"slug"`
 	// True when a release declares the application, from a file under `.zitadel/applications/`, and only a
-	// deploy revises it. False when it was registered through `createApplication` (`POST /applications`).
+	// deploy revises it. False when it was registered through `publishApplication` (`POST /applications`).
 	Declared bool `json:"declared"`
 	// When the application was created.
 	CreatedAt time.Time `json:"created_at"`
@@ -50071,6 +50189,59 @@ func (s *InternalDetails) init() InternalDetails {
 
 // Merged schema.
 // Ref: #
+type InvAlreadyMember struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptInvAlreadyMemberDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *InvAlreadyMember) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *InvAlreadyMember) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *InvAlreadyMember) GetDetails() OptInvAlreadyMemberDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *InvAlreadyMember) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *InvAlreadyMember) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *InvAlreadyMember) SetDetails(val OptInvAlreadyMemberDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type InvAlreadyMemberDetails map[string]jx.Raw
+
+func (s *InvAlreadyMemberDetails) init() InvAlreadyMemberDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
 type InvInvalid struct {
 	// Merged property.
 	Code string `json:"code"`
@@ -52811,6 +52982,74 @@ func (s *InvitationExpand) UnmarshalText(data []byte) error {
 
 type InvitationID string
 
+// The access the signed-in user already has to the project.
+// Ref: #
+type InvitationLookupMembership struct {
+	// The user's strongest role on the project, by any path: a grant to them or to a team they're in, the
+	// owning team, or operating the deployment. A stronger role includes the weaker ones.
+	Relation InvitationLookupMembershipRelation `json:"relation"`
+}
+
+// GetRelation returns the value of Relation.
+func (s *InvitationLookupMembership) GetRelation() InvitationLookupMembershipRelation {
+	return s.Relation
+}
+
+// SetRelation sets the value of Relation.
+func (s *InvitationLookupMembership) SetRelation(val InvitationLookupMembershipRelation) {
+	s.Relation = val
+}
+
+// The user's strongest role on the project, by any path: a grant to them or to a team they're in, the
+// owning team, or operating the deployment. A stronger role includes the weaker ones.
+type InvitationLookupMembershipRelation string
+
+const (
+	InvitationLookupMembershipRelationViewer InvitationLookupMembershipRelation = "viewer"
+	InvitationLookupMembershipRelationEditor InvitationLookupMembershipRelation = "editor"
+	InvitationLookupMembershipRelationAdmin  InvitationLookupMembershipRelation = "admin"
+)
+
+// AllValues returns all InvitationLookupMembershipRelation values.
+func (InvitationLookupMembershipRelation) AllValues() []InvitationLookupMembershipRelation {
+	return []InvitationLookupMembershipRelation{
+		InvitationLookupMembershipRelationViewer,
+		InvitationLookupMembershipRelationEditor,
+		InvitationLookupMembershipRelationAdmin,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InvitationLookupMembershipRelation) MarshalText() ([]byte, error) {
+	switch s {
+	case InvitationLookupMembershipRelationViewer:
+		return []byte(s), nil
+	case InvitationLookupMembershipRelationEditor:
+		return []byte(s), nil
+	case InvitationLookupMembershipRelationAdmin:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InvitationLookupMembershipRelation) UnmarshalText(data []byte) error {
+	switch InvitationLookupMembershipRelation(data) {
+	case InvitationLookupMembershipRelationViewer:
+		*s = InvitationLookupMembershipRelationViewer
+		return nil
+	case InvitationLookupMembershipRelationEditor:
+		*s = InvitationLookupMembershipRelationEditor
+		return nil
+	case InvitationLookupMembershipRelationAdmin:
+		*s = InvitationLookupMembershipRelationAdmin
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // Merged schema.
 // Ref: #
 type InvitationLookupProjectMemberResponse struct {
@@ -52828,6 +53067,11 @@ type InvitationLookupProjectMemberResponse struct {
 	Status        InvitationStatus                          `json:"status"`
 	Type          InvitationLookupProjectMemberResponseType `json:"type"`
 	ProjectMember InvitationProjectMemberPayload            `json:"project_member"`
+	// The access the signed-in user already has to the project. A user with access can neither accept nor
+	// decline the invitation: both answer `409 inv.already_member` and leave it pending for the person it
+	// was meant for. Its inviter gets `inv.self_accept` or `inv.self_reject` instead. Null when the user
+	// has no access.
+	Membership OptNilInvitationLookupMembership `json:"membership"`
 }
 
 // GetProjectID returns the value of ProjectID.
@@ -52875,6 +53119,11 @@ func (s *InvitationLookupProjectMemberResponse) GetProjectMember() InvitationPro
 	return s.ProjectMember
 }
 
+// GetMembership returns the value of Membership.
+func (s *InvitationLookupProjectMemberResponse) GetMembership() OptNilInvitationLookupMembership {
+	return s.Membership
+}
+
 // SetProjectID sets the value of ProjectID.
 func (s *InvitationLookupProjectMemberResponse) SetProjectID(val ProjectID) {
 	s.ProjectID = val
@@ -52918,6 +53167,11 @@ func (s *InvitationLookupProjectMemberResponse) SetType(val InvitationLookupProj
 // SetProjectMember sets the value of ProjectMember.
 func (s *InvitationLookupProjectMemberResponse) SetProjectMember(val InvitationProjectMemberPayload) {
 	s.ProjectMember = val
+}
+
+// SetMembership sets the value of Membership.
+func (s *InvitationLookupProjectMemberResponse) SetMembership(val OptNilInvitationLookupMembership) {
+	s.Membership = val
 }
 
 type InvitationLookupProjectMemberResponseCreatedByType string
@@ -69757,6 +70011,52 @@ func (o OptInternalDetails) Or(d InternalDetails) InternalDetails {
 	return d
 }
 
+// NewOptInvAlreadyMemberDetails returns new OptInvAlreadyMemberDetails with value set to v.
+func NewOptInvAlreadyMemberDetails(v InvAlreadyMemberDetails) OptInvAlreadyMemberDetails {
+	return OptInvAlreadyMemberDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptInvAlreadyMemberDetails is optional InvAlreadyMemberDetails.
+type OptInvAlreadyMemberDetails struct {
+	Value InvAlreadyMemberDetails
+	Set   bool
+}
+
+// IsSet returns true if OptInvAlreadyMemberDetails was set.
+func (o OptInvAlreadyMemberDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptInvAlreadyMemberDetails) Reset() {
+	var v InvAlreadyMemberDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptInvAlreadyMemberDetails) SetTo(v InvAlreadyMemberDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptInvAlreadyMemberDetails) Get() (v InvAlreadyMemberDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptInvAlreadyMemberDetails) Or(d InvAlreadyMemberDetails) InvAlreadyMemberDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptInvInvalidDetails returns new OptInvInvalidDetails with value set to v.
 func NewOptInvInvalidDetails(v InvInvalidDetails) OptInvInvalidDetails {
 	return OptInvInvalidDetails{
@@ -73485,6 +73785,74 @@ func (o OptNilInvitationCreatedEventActorType) Get() (v InvitationCreatedEventAc
 
 // Or returns value if set, or given parameter if does not.
 func (o OptNilInvitationCreatedEventActorType) Or(d InvitationCreatedEventActorType) InvitationCreatedEventActorType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNilInvitationLookupMembership returns new OptNilInvitationLookupMembership with value set to v.
+func NewOptNilInvitationLookupMembership(v InvitationLookupMembership) OptNilInvitationLookupMembership {
+	return OptNilInvitationLookupMembership{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilInvitationLookupMembership is optional nullable InvitationLookupMembership.
+type OptNilInvitationLookupMembership struct {
+	Value InvitationLookupMembership
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilInvitationLookupMembership was set.
+func (o OptNilInvitationLookupMembership) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilInvitationLookupMembership) Reset() {
+	var v InvitationLookupMembership
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilInvitationLookupMembership) SetTo(v InvitationLookupMembership) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilInvitationLookupMembership) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilInvitationLookupMembership) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v InvitationLookupMembership
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilInvitationLookupMembership) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilInvitationLookupMembership) Get() (v InvitationLookupMembership, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilInvitationLookupMembership) Or(d InvitationLookupMembership) InvitationLookupMembership {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -78411,6 +78779,52 @@ func (o OptProjectUpdatedEventDelegationType) Get() (v ProjectUpdatedEventDelega
 
 // Or returns value if set, or given parameter if does not.
 func (o OptProjectUpdatedEventDelegationType) Or(d ProjectUpdatedEventDelegationType) ProjectUpdatedEventDelegationType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptQueryApplicationsRequestSorting returns new OptQueryApplicationsRequestSorting with value set to v.
+func NewOptQueryApplicationsRequestSorting(v QueryApplicationsRequestSorting) OptQueryApplicationsRequestSorting {
+	return OptQueryApplicationsRequestSorting{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptQueryApplicationsRequestSorting is optional QueryApplicationsRequestSorting.
+type OptQueryApplicationsRequestSorting struct {
+	Value QueryApplicationsRequestSorting
+	Set   bool
+}
+
+// IsSet returns true if OptQueryApplicationsRequestSorting was set.
+func (o OptQueryApplicationsRequestSorting) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptQueryApplicationsRequestSorting) Reset() {
+	var v QueryApplicationsRequestSorting
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptQueryApplicationsRequestSorting) SetTo(v QueryApplicationsRequestSorting) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptQueryApplicationsRequestSorting) Get() (v QueryApplicationsRequestSorting, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptQueryApplicationsRequestSorting) Or(d QueryApplicationsRequestSorting) QueryApplicationsRequestSorting {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -92967,6 +93381,437 @@ func NewSchemaURLPublishSchemaReq(v SchemaURL) PublishSchemaReq {
 	return s
 }
 
+type QueryApplicationsBadRequest ErrorDetails
+
+func (*QueryApplicationsBadRequest) queryApplicationsRes() {}
+
+// QueryApplicationsErrorResponse represents sum type.
+type QueryApplicationsErrorResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                QueryApplicationsErrorResponseType
+	AppNotFound         AppNotFound
+	AppPermissionDenied AppPermissionDenied
+	AuthCsrfInvalid     AuthCsrfInvalid
+	AuthUnauthorized    AuthUnauthorized
+	Internal            Internal
+	NotImplemented      NotImplemented
+	ReqInvalid          ReqInvalid
+	Unavailable         Unavailable
+}
+
+// QueryApplicationsErrorResponseType is oneOf type of QueryApplicationsErrorResponse.
+type QueryApplicationsErrorResponseType string
+
+// Possible values for QueryApplicationsErrorResponseType.
+const (
+	AppNotFoundQueryApplicationsErrorResponse         QueryApplicationsErrorResponseType = "app.not_found"
+	AppPermissionDeniedQueryApplicationsErrorResponse QueryApplicationsErrorResponseType = "app.permission_denied"
+	AuthCsrfInvalidQueryApplicationsErrorResponse     QueryApplicationsErrorResponseType = "auth.csrf_invalid"
+	AuthUnauthorizedQueryApplicationsErrorResponse    QueryApplicationsErrorResponseType = "auth.unauthorized"
+	InternalQueryApplicationsErrorResponse            QueryApplicationsErrorResponseType = "internal"
+	NotImplementedQueryApplicationsErrorResponse      QueryApplicationsErrorResponseType = "not_implemented"
+	ReqInvalidQueryApplicationsErrorResponse          QueryApplicationsErrorResponseType = "req.invalid"
+	UnavailableQueryApplicationsErrorResponse         QueryApplicationsErrorResponseType = "unavailable"
+)
+
+// IsAppNotFound reports whether QueryApplicationsErrorResponse is AppNotFound.
+func (s QueryApplicationsErrorResponse) IsAppNotFound() bool {
+	return s.Type == AppNotFoundQueryApplicationsErrorResponse
+}
+
+// IsAppPermissionDenied reports whether QueryApplicationsErrorResponse is AppPermissionDenied.
+func (s QueryApplicationsErrorResponse) IsAppPermissionDenied() bool {
+	return s.Type == AppPermissionDeniedQueryApplicationsErrorResponse
+}
+
+// IsAuthCsrfInvalid reports whether QueryApplicationsErrorResponse is AuthCsrfInvalid.
+func (s QueryApplicationsErrorResponse) IsAuthCsrfInvalid() bool {
+	return s.Type == AuthCsrfInvalidQueryApplicationsErrorResponse
+}
+
+// IsAuthUnauthorized reports whether QueryApplicationsErrorResponse is AuthUnauthorized.
+func (s QueryApplicationsErrorResponse) IsAuthUnauthorized() bool {
+	return s.Type == AuthUnauthorizedQueryApplicationsErrorResponse
+}
+
+// IsInternal reports whether QueryApplicationsErrorResponse is Internal.
+func (s QueryApplicationsErrorResponse) IsInternal() bool {
+	return s.Type == InternalQueryApplicationsErrorResponse
+}
+
+// IsNotImplemented reports whether QueryApplicationsErrorResponse is NotImplemented.
+func (s QueryApplicationsErrorResponse) IsNotImplemented() bool {
+	return s.Type == NotImplementedQueryApplicationsErrorResponse
+}
+
+// IsReqInvalid reports whether QueryApplicationsErrorResponse is ReqInvalid.
+func (s QueryApplicationsErrorResponse) IsReqInvalid() bool {
+	return s.Type == ReqInvalidQueryApplicationsErrorResponse
+}
+
+// IsUnavailable reports whether QueryApplicationsErrorResponse is Unavailable.
+func (s QueryApplicationsErrorResponse) IsUnavailable() bool {
+	return s.Type == UnavailableQueryApplicationsErrorResponse
+}
+
+// SetAppNotFound sets QueryApplicationsErrorResponse to AppNotFound.
+func (s *QueryApplicationsErrorResponse) SetAppNotFound(v AppNotFound) {
+	s.Type = AppNotFoundQueryApplicationsErrorResponse
+	s.AppNotFound = v
+}
+
+// GetAppNotFound returns AppNotFound and true boolean if QueryApplicationsErrorResponse is AppNotFound.
+func (s QueryApplicationsErrorResponse) GetAppNotFound() (v AppNotFound, ok bool) {
+	if !s.IsAppNotFound() {
+		return v, false
+	}
+	return s.AppNotFound, true
+}
+
+// NewAppNotFoundQueryApplicationsErrorResponse returns new QueryApplicationsErrorResponse from AppNotFound.
+func NewAppNotFoundQueryApplicationsErrorResponse(v AppNotFound) QueryApplicationsErrorResponse {
+	var s QueryApplicationsErrorResponse
+	s.SetAppNotFound(v)
+	return s
+}
+
+// SetAppPermissionDenied sets QueryApplicationsErrorResponse to AppPermissionDenied.
+func (s *QueryApplicationsErrorResponse) SetAppPermissionDenied(v AppPermissionDenied) {
+	s.Type = AppPermissionDeniedQueryApplicationsErrorResponse
+	s.AppPermissionDenied = v
+}
+
+// GetAppPermissionDenied returns AppPermissionDenied and true boolean if QueryApplicationsErrorResponse is AppPermissionDenied.
+func (s QueryApplicationsErrorResponse) GetAppPermissionDenied() (v AppPermissionDenied, ok bool) {
+	if !s.IsAppPermissionDenied() {
+		return v, false
+	}
+	return s.AppPermissionDenied, true
+}
+
+// NewAppPermissionDeniedQueryApplicationsErrorResponse returns new QueryApplicationsErrorResponse from AppPermissionDenied.
+func NewAppPermissionDeniedQueryApplicationsErrorResponse(v AppPermissionDenied) QueryApplicationsErrorResponse {
+	var s QueryApplicationsErrorResponse
+	s.SetAppPermissionDenied(v)
+	return s
+}
+
+// SetAuthCsrfInvalid sets QueryApplicationsErrorResponse to AuthCsrfInvalid.
+func (s *QueryApplicationsErrorResponse) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
+	s.Type = AuthCsrfInvalidQueryApplicationsErrorResponse
+	s.AuthCsrfInvalid = v
+}
+
+// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if QueryApplicationsErrorResponse is AuthCsrfInvalid.
+func (s QueryApplicationsErrorResponse) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
+	if !s.IsAuthCsrfInvalid() {
+		return v, false
+	}
+	return s.AuthCsrfInvalid, true
+}
+
+// NewAuthCsrfInvalidQueryApplicationsErrorResponse returns new QueryApplicationsErrorResponse from AuthCsrfInvalid.
+func NewAuthCsrfInvalidQueryApplicationsErrorResponse(v AuthCsrfInvalid) QueryApplicationsErrorResponse {
+	var s QueryApplicationsErrorResponse
+	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthUnauthorized sets QueryApplicationsErrorResponse to AuthUnauthorized.
+func (s *QueryApplicationsErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
+	s.Type = AuthUnauthorizedQueryApplicationsErrorResponse
+	s.AuthUnauthorized = v
+}
+
+// GetAuthUnauthorized returns AuthUnauthorized and true boolean if QueryApplicationsErrorResponse is AuthUnauthorized.
+func (s QueryApplicationsErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
+	if !s.IsAuthUnauthorized() {
+		return v, false
+	}
+	return s.AuthUnauthorized, true
+}
+
+// NewAuthUnauthorizedQueryApplicationsErrorResponse returns new QueryApplicationsErrorResponse from AuthUnauthorized.
+func NewAuthUnauthorizedQueryApplicationsErrorResponse(v AuthUnauthorized) QueryApplicationsErrorResponse {
+	var s QueryApplicationsErrorResponse
+	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetInternal sets QueryApplicationsErrorResponse to Internal.
+func (s *QueryApplicationsErrorResponse) SetInternal(v Internal) {
+	s.Type = InternalQueryApplicationsErrorResponse
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if QueryApplicationsErrorResponse is Internal.
+func (s QueryApplicationsErrorResponse) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalQueryApplicationsErrorResponse returns new QueryApplicationsErrorResponse from Internal.
+func NewInternalQueryApplicationsErrorResponse(v Internal) QueryApplicationsErrorResponse {
+	var s QueryApplicationsErrorResponse
+	s.SetInternal(v)
+	return s
+}
+
+// SetNotImplemented sets QueryApplicationsErrorResponse to NotImplemented.
+func (s *QueryApplicationsErrorResponse) SetNotImplemented(v NotImplemented) {
+	s.Type = NotImplementedQueryApplicationsErrorResponse
+	s.NotImplemented = v
+}
+
+// GetNotImplemented returns NotImplemented and true boolean if QueryApplicationsErrorResponse is NotImplemented.
+func (s QueryApplicationsErrorResponse) GetNotImplemented() (v NotImplemented, ok bool) {
+	if !s.IsNotImplemented() {
+		return v, false
+	}
+	return s.NotImplemented, true
+}
+
+// NewNotImplementedQueryApplicationsErrorResponse returns new QueryApplicationsErrorResponse from NotImplemented.
+func NewNotImplementedQueryApplicationsErrorResponse(v NotImplemented) QueryApplicationsErrorResponse {
+	var s QueryApplicationsErrorResponse
+	s.SetNotImplemented(v)
+	return s
+}
+
+// SetReqInvalid sets QueryApplicationsErrorResponse to ReqInvalid.
+func (s *QueryApplicationsErrorResponse) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidQueryApplicationsErrorResponse
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if QueryApplicationsErrorResponse is ReqInvalid.
+func (s QueryApplicationsErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidQueryApplicationsErrorResponse returns new QueryApplicationsErrorResponse from ReqInvalid.
+func NewReqInvalidQueryApplicationsErrorResponse(v ReqInvalid) QueryApplicationsErrorResponse {
+	var s QueryApplicationsErrorResponse
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetUnavailable sets QueryApplicationsErrorResponse to Unavailable.
+func (s *QueryApplicationsErrorResponse) SetUnavailable(v Unavailable) {
+	s.Type = UnavailableQueryApplicationsErrorResponse
+	s.Unavailable = v
+}
+
+// GetUnavailable returns Unavailable and true boolean if QueryApplicationsErrorResponse is Unavailable.
+func (s QueryApplicationsErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
+	if !s.IsUnavailable() {
+		return v, false
+	}
+	return s.Unavailable, true
+}
+
+// NewUnavailableQueryApplicationsErrorResponse returns new QueryApplicationsErrorResponse from Unavailable.
+func NewUnavailableQueryApplicationsErrorResponse(v Unavailable) QueryApplicationsErrorResponse {
+	var s QueryApplicationsErrorResponse
+	s.SetUnavailable(v)
+	return s
+}
+
+// QueryApplicationsErrorResponseStatusCode wraps QueryApplicationsErrorResponse with StatusCode.
+type QueryApplicationsErrorResponseStatusCode struct {
+	StatusCode int
+	Response   QueryApplicationsErrorResponse
+}
+
+// GetStatusCode returns the value of StatusCode.
+func (s *QueryApplicationsErrorResponseStatusCode) GetStatusCode() int {
+	return s.StatusCode
+}
+
+// GetResponse returns the value of Response.
+func (s *QueryApplicationsErrorResponseStatusCode) GetResponse() QueryApplicationsErrorResponse {
+	return s.Response
+}
+
+// SetStatusCode sets the value of StatusCode.
+func (s *QueryApplicationsErrorResponseStatusCode) SetStatusCode(val int) {
+	s.StatusCode = val
+}
+
+// SetResponse sets the value of Response.
+func (s *QueryApplicationsErrorResponseStatusCode) SetResponse(val QueryApplicationsErrorResponse) {
+	s.Response = val
+}
+
+func (*QueryApplicationsErrorResponseStatusCode) queryApplicationsRes() {}
+
+type QueryApplicationsForbidden ErrorDetails
+
+func (*QueryApplicationsForbidden) queryApplicationsRes() {}
+
+type QueryApplicationsNotFound ErrorDetails
+
+func (*QueryApplicationsNotFound) queryApplicationsRes() {}
+
+// Request to query the applications of a project.
+// Ref: #
+type QueryApplicationsRequest struct {
+	Limit OptLimit `json:"limit"`
+	// Token to retrieve the next page of results. Send the same `sorting` as the request that issued the
+	// token.
+	PageToken OptNilPageToken `json:"page_token"`
+	// Sort order. Defaults to `created_at` ascending; `id` breaks ties either way.
+	Sorting OptQueryApplicationsRequestSorting `json:"sorting"`
+	// Filter criteria for querying applications. Combined with AND.
+	Filter []QueryApplicationsRequestFilterItem `json:"filter"`
+}
+
+// GetLimit returns the value of Limit.
+func (s *QueryApplicationsRequest) GetLimit() OptLimit {
+	return s.Limit
+}
+
+// GetPageToken returns the value of PageToken.
+func (s *QueryApplicationsRequest) GetPageToken() OptNilPageToken {
+	return s.PageToken
+}
+
+// GetSorting returns the value of Sorting.
+func (s *QueryApplicationsRequest) GetSorting() OptQueryApplicationsRequestSorting {
+	return s.Sorting
+}
+
+// GetFilter returns the value of Filter.
+func (s *QueryApplicationsRequest) GetFilter() []QueryApplicationsRequestFilterItem {
+	return s.Filter
+}
+
+// SetLimit sets the value of Limit.
+func (s *QueryApplicationsRequest) SetLimit(val OptLimit) {
+	s.Limit = val
+}
+
+// SetPageToken sets the value of PageToken.
+func (s *QueryApplicationsRequest) SetPageToken(val OptNilPageToken) {
+	s.PageToken = val
+}
+
+// SetSorting sets the value of Sorting.
+func (s *QueryApplicationsRequest) SetSorting(val OptQueryApplicationsRequestSorting) {
+	s.Sorting = val
+}
+
+// SetFilter sets the value of Filter.
+func (s *QueryApplicationsRequest) SetFilter(val []QueryApplicationsRequestFilterItem) {
+	s.Filter = val
+}
+
+type QueryApplicationsRequestFilterItem struct {
+	// The field to filter by.
+	Field     ApplicationFilterField `json:"field"`
+	Value     OptFilterValue         `json:"value"`
+	Operation FilterOperation        `json:"operation"`
+}
+
+// GetField returns the value of Field.
+func (s *QueryApplicationsRequestFilterItem) GetField() ApplicationFilterField {
+	return s.Field
+}
+
+// GetValue returns the value of Value.
+func (s *QueryApplicationsRequestFilterItem) GetValue() OptFilterValue {
+	return s.Value
+}
+
+// GetOperation returns the value of Operation.
+func (s *QueryApplicationsRequestFilterItem) GetOperation() FilterOperation {
+	return s.Operation
+}
+
+// SetField sets the value of Field.
+func (s *QueryApplicationsRequestFilterItem) SetField(val ApplicationFilterField) {
+	s.Field = val
+}
+
+// SetValue sets the value of Value.
+func (s *QueryApplicationsRequestFilterItem) SetValue(val OptFilterValue) {
+	s.Value = val
+}
+
+// SetOperation sets the value of Operation.
+func (s *QueryApplicationsRequestFilterItem) SetOperation(val FilterOperation) {
+	s.Operation = val
+}
+
+// Sort order. Defaults to `created_at` ascending; `id` breaks ties either way.
+type QueryApplicationsRequestSorting struct {
+	// The field to sort by.
+	Field ApplicationSortField `json:"field"`
+	// The direction to sort by.
+	Direction SortDirection `json:"direction"`
+}
+
+// GetField returns the value of Field.
+func (s *QueryApplicationsRequestSorting) GetField() ApplicationSortField {
+	return s.Field
+}
+
+// GetDirection returns the value of Direction.
+func (s *QueryApplicationsRequestSorting) GetDirection() SortDirection {
+	return s.Direction
+}
+
+// SetField sets the value of Field.
+func (s *QueryApplicationsRequestSorting) SetField(val ApplicationSortField) {
+	s.Field = val
+}
+
+// SetDirection sets the value of Direction.
+func (s *QueryApplicationsRequestSorting) SetDirection(val SortDirection) {
+	s.Direction = val
+}
+
+// Paginated list of applications.
+// Ref: #
+type QueryApplicationsResponse struct {
+	Applications []ApplicationResponse `json:"applications"`
+	// Token to pass as `page_token` in the next request to fetch the following page. Absent when there are
+	// no more results. The follow-up request must repeat the same `sorting` that produced this token (omit
+	// only when both pages use the default).
+	NextPageToken OptNilPageToken `json:"next_page_token"`
+}
+
+// GetApplications returns the value of Applications.
+func (s *QueryApplicationsResponse) GetApplications() []ApplicationResponse {
+	return s.Applications
+}
+
+// GetNextPageToken returns the value of NextPageToken.
+func (s *QueryApplicationsResponse) GetNextPageToken() OptNilPageToken {
+	return s.NextPageToken
+}
+
+// SetApplications sets the value of Applications.
+func (s *QueryApplicationsResponse) SetApplications(val []ApplicationResponse) {
+	s.Applications = val
+}
+
+// SetNextPageToken sets the value of NextPageToken.
+func (s *QueryApplicationsResponse) SetNextPageToken(val OptNilPageToken) {
+	s.NextPageToken = val
+}
+
+func (*QueryApplicationsResponse) queryApplicationsRes() {}
+
+type QueryApplicationsUnauthorized ErrorDetails
+
+func (*QueryApplicationsUnauthorized) queryApplicationsRes() {}
+
 type QueryGrantsBadRequest ErrorDetails
 
 func (*QueryGrantsBadRequest) queryGrantsRes() {}
@@ -95645,6 +96490,10 @@ type RejectInvitationBadRequest ErrorDetails
 
 func (*RejectInvitationBadRequest) rejectInvitationRes() {}
 
+type RejectInvitationConflict ErrorDetails
+
+func (*RejectInvitationConflict) rejectInvitationRes() {}
+
 // RejectInvitationErrorResponse represents sum type.
 type RejectInvitationErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
@@ -95653,6 +96502,7 @@ type RejectInvitationErrorResponse struct {
 	AuthUnauthorized AuthUnauthorized
 	EvtInvalid       EvtInvalid
 	Internal         Internal
+	InvAlreadyMember InvAlreadyMember
 	InvNotFound      InvNotFound
 	InvSelfReject    InvSelfReject
 	NotImplemented   NotImplemented
@@ -95669,6 +96519,7 @@ const (
 	AuthUnauthorizedRejectInvitationErrorResponse RejectInvitationErrorResponseType = "auth.unauthorized"
 	EvtInvalidRejectInvitationErrorResponse       RejectInvitationErrorResponseType = "evt.invalid"
 	InternalRejectInvitationErrorResponse         RejectInvitationErrorResponseType = "internal"
+	InvAlreadyMemberRejectInvitationErrorResponse RejectInvitationErrorResponseType = "inv.already_member"
 	InvNotFoundRejectInvitationErrorResponse      RejectInvitationErrorResponseType = "inv.not_found"
 	InvSelfRejectRejectInvitationErrorResponse    RejectInvitationErrorResponseType = "inv.self_reject"
 	NotImplementedRejectInvitationErrorResponse   RejectInvitationErrorResponseType = "not_implemented"
@@ -95694,6 +96545,11 @@ func (s RejectInvitationErrorResponse) IsEvtInvalid() bool {
 // IsInternal reports whether RejectInvitationErrorResponse is Internal.
 func (s RejectInvitationErrorResponse) IsInternal() bool {
 	return s.Type == InternalRejectInvitationErrorResponse
+}
+
+// IsInvAlreadyMember reports whether RejectInvitationErrorResponse is InvAlreadyMember.
+func (s RejectInvitationErrorResponse) IsInvAlreadyMember() bool {
+	return s.Type == InvAlreadyMemberRejectInvitationErrorResponse
 }
 
 // IsInvNotFound reports whether RejectInvitationErrorResponse is InvNotFound.
@@ -95802,6 +96658,27 @@ func (s RejectInvitationErrorResponse) GetInternal() (v Internal, ok bool) {
 func NewInternalRejectInvitationErrorResponse(v Internal) RejectInvitationErrorResponse {
 	var s RejectInvitationErrorResponse
 	s.SetInternal(v)
+	return s
+}
+
+// SetInvAlreadyMember sets RejectInvitationErrorResponse to InvAlreadyMember.
+func (s *RejectInvitationErrorResponse) SetInvAlreadyMember(v InvAlreadyMember) {
+	s.Type = InvAlreadyMemberRejectInvitationErrorResponse
+	s.InvAlreadyMember = v
+}
+
+// GetInvAlreadyMember returns InvAlreadyMember and true boolean if RejectInvitationErrorResponse is InvAlreadyMember.
+func (s RejectInvitationErrorResponse) GetInvAlreadyMember() (v InvAlreadyMember, ok bool) {
+	if !s.IsInvAlreadyMember() {
+		return v, false
+	}
+	return s.InvAlreadyMember, true
+}
+
+// NewInvAlreadyMemberRejectInvitationErrorResponse returns new RejectInvitationErrorResponse from InvAlreadyMember.
+func NewInvAlreadyMemberRejectInvitationErrorResponse(v InvAlreadyMember) RejectInvitationErrorResponse {
+	var s RejectInvitationErrorResponse
+	s.SetInvAlreadyMember(v)
 	return s
 }
 

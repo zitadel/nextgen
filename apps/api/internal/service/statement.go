@@ -159,6 +159,10 @@ type CryptoKeyStatements interface {
 	CreateEncryptionKey(ctx context.Context, key *domain.EncryptionKey) error
 	UpdateKey(ctx context.Context, id string, key string) error
 	GetSigningKey(ctx context.Context, filter database.Filter[domain.SigningKeyField]) (*domain.SigningKey, error)
+	// ListSigningKeys returns every signing key filter matches, in no
+	// particular order. A project holds only the few keys of its rotation,
+	// so the list is not paged.
+	ListSigningKeys(ctx context.Context, filter database.Filter[domain.SigningKeyField]) ([]*domain.SigningKey, error)
 	CreateSigningKey(ctx context.Context, key *domain.SigningKey) error
 }
 
@@ -332,6 +336,9 @@ type ApplicationStatements interface {
 	// GetApplicationRevision returns the application at revisionID, newest or
 	// not, as a release pins it. No match returns *database.NoRowFoundError.
 	GetApplicationRevision(ctx context.Context, projectID, revisionID string) (*domain.Application, error)
+	// ListApplications returns a list of applications, with each application
+	// at its newest revision. The caller should set the sort order.
+	ListApplications(ctx context.Context, opts *database.ListOptions[domain.ApplicationField]) (*database.ListResult[*domain.Application], error)
 	// ListApplicationRevisions returns at most limit of the application's
 	// revisions, newest first. An unknown application returns none.
 	ListApplicationRevisions(ctx context.Context, projectID, applicationID string, limit uint32) ([]*domain.Application, error)

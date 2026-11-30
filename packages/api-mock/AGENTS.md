@@ -81,6 +81,17 @@ default flow's switch between sign-in and sign-up (its JSDoc has the rules).
   `303` to the recorded target. `returnFromProvider(...)` drives the same
   transition in process.
 
+## Sessions
+
+- `applySession(...)` is how a test reaches the signed-in state: `GET /sessions/me` then answers
+  with that session, so a session read reports an authenticated user without driving a flow.
+  `clearSession()` and `reset()` put it back to signed out.
+- Seed the `project_id` of the project the test configured. A reader counts a session of another
+  project as signed out, which is the case to seed deliberately rather than by accident.
+- It is the one seam every framework's session read tests through, so a new SDK that gains
+  `getSession` or a session hook (ADR 090 keeps them off the standard surface for now) needs no
+  new mock support.
+
 ## Branding
 
 - `applyBranding(...)` overlays every response; clear it between tests with

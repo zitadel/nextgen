@@ -501,7 +501,7 @@ func TestFlowService_Start_StoresTheChainInTheState(t *testing.T) {
 
 	t.Run("a flow of its own starts a chain", func(t *testing.T) {
 		in, startCtx := start(t, nil, nil)
-		assert.Regexp(t, `^[0-9a-f]{32}$`, in.CorrelationID)
+		assert.Regexp(t, `^corr_[0-9a-f]{32}$`, in.CorrelationID)
 		assert.Equal(t, in.CorrelationID, middleware.CorrelationFromContext(startCtx).Chain(),
 			"the attempt the state machine creates is in the flow's chain")
 	})
@@ -514,7 +514,7 @@ func TestFlowService_Start_StoresTheChainInTheState(t *testing.T) {
 	t.Run("an authorization request the project does not hold starts none", func(t *testing.T) {
 		id := "authreq_unknown"
 		in, _ := start(t, nil, &id)
-		assert.Regexp(t, `^[0-9a-f]{32}$`, in.CorrelationID, "the flow still has a chain of its own")
+		assert.Regexp(t, `^corr_[0-9a-f]{32}$`, in.CorrelationID, "the flow still has a chain of its own")
 	})
 }
 
