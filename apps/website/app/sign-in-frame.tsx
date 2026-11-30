@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useStoryPlay } from "./agent-story";
 import { BrowserFrame } from "./showcase/browser-frame";
 import { LoginPreview } from "./showcase/login-preview";
 import { prefersReducedMotion, useInView } from "./showcase/motion";
@@ -21,11 +22,14 @@ const DWELL = [1200, 1400, 3200] as const;
  * (showcase/sessions.ts). It holds while the pointer or focus is on it. A
  * step indicator in the title bar says where it is and takes the visitor to
  * any step; that, or the flow's own action, stops the loop for good. With
- * reduced motion it shows signed in at once and never moves.
+ * reduced motion it shows signed in at once and never moves. Inside a story
+ * (agent-story.tsx) the story leads instead: the email while the ask is typed
+ * and the commands run, then the walk to signed in once, held there.
  */
 export function SignInFrame() {
   const root = useRef<HTMLDivElement>(null);
   const inView = useInView(root, 0.6);
+  const story = useStoryPlay();
   const [index, setIndex] = useState(0);
   const [stopped, setStopped] = useState(false);
   const [held, setHeld] = useState(false);
@@ -63,7 +67,28 @@ export function SignInFrame() {
     };
   }, []);
 
-  const playing = inView && !stopped && !held;
+  const playing = !story && inView && !stopped && !held;
+
+  // In a story: the email until its result, then signed in by way of the
+  // password, as on its own.
+  useEffect(() => {
+    if (!story || stopped) {
+      return;
+    }
+    if (story.phase !== "result") {
+      setIndex(0);
+      return;
+    }
+    const timers = [
+      setTimeout(() => setIndex(1), DWELL[0]),
+      setTimeout(() => setIndex(2), DWELL[0] + DWELL[1]),
+    ];
+    return () => {
+      for (const timer of timers) {
+        clearTimeout(timer);
+      }
+    };
+  }, [story?.phase, stopped]);
 
   useEffect(() => {
     if (!playing) {
@@ -78,6 +103,7 @@ export function SignInFrame() {
 
   const go = (next: number) => {
     setStopped(true);
+    story?.stop();
     setIndex(next);
   };
 

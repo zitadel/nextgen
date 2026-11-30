@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useStoryPlay } from "./agent-story";
 import { BrowserFrame } from "./showcase/browser-frame";
 import { LoginPreview } from "./showcase/login-preview";
 import { prefersReducedMotion, useSeen } from "./showcase/motion";
@@ -33,12 +34,15 @@ const CHOSEN = 1800;
  * paints no screen of its own for the redirect (zitadel-login.ts,
  * navigatesOnComplete), so neither does this. With reduced motion it shows
  * After, ring on, at once. The Before / After switch, the flow's own action
- * and the button work throughout; any of them stops the play. `reserve` as
- * LoginPreview's.
+ * and the button work throughout; any of them stops the play. Inside a story
+ * (agent-story.tsx) the story leads: Before while the ask is typed and the
+ * commands run, then the change's play on its result, every time it comes
+ * round. `reserve` as LoginPreview's.
  */
 export function SsoFrame({ reserve }: { reserve: string }) {
   const root = useRef<HTMLDivElement>(null);
   const seen = useSeen(root, { threshold: 0.6 });
+  const story = useStoryPlay();
   const [phase, setPhase] = useState<Phase>("before");
   const [screen, setScreen] = useState(0);
   const [stopped, setStopped] = useState(false);
@@ -51,7 +55,7 @@ export function SsoFrame({ reserve }: { reserve: string }) {
   }, []);
 
   useEffect(() => {
-    if (!seen || stopped) {
+    if (!seen || stopped || story) {
       return;
     }
     const timers = PLAY.map(([next, at]) => setTimeout(() => setPhase(next), at));
@@ -60,7 +64,25 @@ export function SsoFrame({ reserve }: { reserve: string }) {
         clearTimeout(timer);
       }
     };
-  }, [seen, stopped]);
+  }, [seen, stopped, story]);
+
+  // In a story: Before until its result, then the change's play.
+  useEffect(() => {
+    if (!story || stopped) {
+      return;
+    }
+    if (story.phase !== "result") {
+      setPhase("before");
+      setScreen(0);
+      return;
+    }
+    const timers = PLAY.map(([next, at]) => setTimeout(() => setPhase(next), at));
+    return () => {
+      for (const timer of timers) {
+        clearTimeout(timer);
+      }
+    };
+  }, [story?.phase, stopped]);
 
   // The chosen button, played or clicked, comes back to rest on After.
   useEffect(() => {
@@ -81,6 +103,7 @@ export function SsoFrame({ reserve }: { reserve: string }) {
         showResult={after}
         onToggle={(next) => {
           setStopped(true);
+          story?.stop();
           setPhase(next ? "marked" : "before");
           setScreen(0);
         }}
@@ -92,12 +115,14 @@ export function SsoFrame({ reserve }: { reserve: string }) {
           index={screen}
           onAdvance={() => {
             setStopped(true);
+            story?.stop();
             setPhase((current) => (current === "before" ? current : "marked"));
             setScreen((current) => (current + 1) % screens.length);
           }}
           providers={phase === "before" ? undefined : phase}
           onProvider={() => {
             setStopped(true);
+            story?.stop();
             setPhase("busy");
           }}
           reserve={reserve}

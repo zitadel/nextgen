@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { AgentStory, AgentStrip, ShownOnResult } from "./agent-story";
 import { AskOrCommand } from "./ask-or-command";
 import { Ask, Runs } from "./blocks";
 import { CommandWords } from "./command-line";
@@ -114,6 +115,12 @@ export type Story = {
   link?: { href: string; label: string };
   /** The words over a full-width picture, not beside it: a wide picture of several panes. */
   stacked?: boolean;
+  /**
+   * On the front page, how long the result holds, in milliseconds, before
+   * the story starts over (agent-story.tsx): long enough for the picture's
+   * own play to finish and be read.
+   */
+  hold?: number;
 };
 
 /** The way on from a front-page story: its feature's page, by the feature's name. */
@@ -129,6 +136,7 @@ const STORIES: readonly Story[] = [
     runs: [setupRun],
     link: featureLink("embedded-login"),
     picture: <SignInFrame />,
+    hold: 5000,
   },
   {
     // The login's before and after is the result.
@@ -137,6 +145,8 @@ const STORIES: readonly Story[] = [
     runs: acmeSsoRuns,
     link: featureLink("single-sign-on"),
     picture: <SsoFrame reserve={SSO_HEIGHT} />,
+    // The button arrives, is chosen and comes back to rest by 4.7 s.
+    hold: 6200,
   },
   {
     // Nothing was timed. The answer, the one result the events need beside
@@ -147,7 +157,12 @@ const STORIES: readonly Story[] = [
     result: "She signed up with a passkey and never set a password.",
     runs: [danaSignInsRun],
     link: featureLink("events"),
-    picture: <DanaEvents />,
+    picture: (
+      <ShownOnResult>
+        <DanaEvents />
+      </ShownOnResult>
+    ),
+    hold: 5000,
   },
 ];
 
@@ -159,8 +174,10 @@ const STORIES: readonly Story[] = [
  * levels: the heading, an `h2` where the story leads its page (`lead`), else
  * an `h3`; the ask or its command, and the result; and a quiet footer of the fold,
  * closed and in the HTML without script, and the way on. `brief`, as the
- * front page tells them, leaves the fold out: the way on leads to the
- * feature's page, where the whole run is.
+ * front page tells them, plays the row (agent-story.tsx): under the heading a
+ * strip types the ask and ticks in what your agent ran, then the picture
+ * plays the result; the words keep the result where the picture needs one,
+ * and the way on to the feature's page, where the whole run is.
  */
 export function StoryRow({
   story,
@@ -174,7 +191,8 @@ export function StoryRow({
   brief?: boolean;
 }) {
   const Heading = lead ? "h2" : "h3";
-  return (
+  const played = brief && story.runs.length > 0 && !story.file;
+  const row = (
     <div
       className={`grid items-center gap-10 lg:gap-16 ${
         story.stacked
@@ -195,7 +213,16 @@ export function StoryRow({
         >
           <Unbroken text={story.title} />
         </Heading>
-        {story.file || !story.runs[0] ? (
+        {played ? (
+          <div className="mt-5">
+            <AgentStrip
+              ask={story.ask}
+              commands={story.runs.map((run) => (
+                <CommandWords key={run.command} command={run.command} slashes />
+              ))}
+            />
+          </div>
+        ) : story.file || !story.runs[0] ? (
           <>
             <p className="mt-4">
               <Ask ask={story.ask} />
@@ -275,6 +302,13 @@ export function StoryRow({
       </div>
       <div className={`min-w-0 ${flip ? "lg:order-first" : ""}`}>{story.picture}</div>
     </div>
+  );
+  return played ? (
+    <AgentStory ask={story.ask} count={story.runs.length} hold={story.hold ?? 5000}>
+      {row}
+    </AgentStory>
+  ) : (
+    row
   );
 }
 
