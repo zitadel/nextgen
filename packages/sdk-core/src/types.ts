@@ -1083,10 +1083,12 @@ export function withDetail<Detail>(
   event: Event,
   handler: ((detail: Detail) => unknown) | undefined,
 ): void {
-  if (typeof CustomEvent === "undefined" || !(event instanceof CustomEvent)) {
-    return;
-  }
-  if (!handler || !event.detail) {
+  if (
+    typeof CustomEvent === "undefined" ||
+    !(event instanceof CustomEvent) ||
+    !handler ||
+    !event.detail
+  ) {
     return;
   }
   const result = handler(event.detail);

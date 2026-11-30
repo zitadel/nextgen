@@ -130,19 +130,12 @@ shared cases once" above).
   record a constraint (`git log -S'<name>'`).
 - **Deleting a test deletes its guard.** Name the invariant it held and keep the
   test if it still holds; drop it only when the behavior it pinned is gone.
-- **The edge spec is what covers the published entry.** `describeEdgeRender` imports
-  the package by name and renders it, so it resolves the `exports` map. No SDK
-  declares a `worker` or `edge` key there, so `edgeProject`'s
-  `conditions: ["worker"]` falls through to `import` and loads the same file a
-  Node import would. Do not add a second suite for `node` resolution without
-  first showing the two resolve different files.
-- **A spec that imports from `../index` proves nothing about the published entry,**
-  because source imports skip the `exports` map; only an `await import("@zitadel/sdk-*")`
-  resolves it.
-- **An import by name can still miss `dist`.** `@zitadel/sdk-svelte` answers the
-  `svelte` condition with `./src/lib/index.ts`, and `vite-plugin-svelte` sets that
-  condition, so in its lanes the name resolves to source. Blank `dist` and watch
-  the suite fail before trusting one.
+- **`describeEdgeRender` is what covers the published entry,** because it imports
+  the package by name; no SDK declares a `worker` key, so the edge lane loads the
+  file a Node import loads.
+- **A spec that imports `../index` proves nothing about the published entry,** and
+  a name can still miss `dist`: `sdk-svelte`'s `svelte` condition points at source.
+  Blank `dist` and watch a suite fail before trusting it.
 - **A test that reads other packages' files lists them in its turbo `inputs`,**
   or a cached pass hides drift; `scripts/task-graph.test.mjs` proves it per SDK.
 - **`files` is an allowlist:** anything generated inside `dist` ships. Keep
