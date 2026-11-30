@@ -1,7 +1,7 @@
 import { type Config, Flags } from "@oclif/core";
 
-import { BaseCommand } from "@/cli/core/base";
-import type { CommandResult } from "@/cli/core/types";
+import { BaseCommand } from "@/cli/core";
+import type { CommandResult } from "@/cli/core";
 import { type Tabulate, Tabulatable } from "@/cli/core/tabulatable";
 
 class Listing extends Tabulatable(BaseCommand) {
@@ -74,7 +74,7 @@ export const aTabulatingCommand = (argv: string[] = []): Drawing => new Drawing(
 
 /** Draws one table through a whole run, for a test about what the run decided. */
 export const aTableDrawnByARun = async (argv: string[] = []): Promise<string> => {
-  const command = new Running(["--no-telemetry", ...argv]);
+  const command = new Running(argv);
   await command.run();
   return command.drawn;
 };

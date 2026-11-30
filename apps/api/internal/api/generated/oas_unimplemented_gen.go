@@ -19,8 +19,8 @@ var _ Handler = UnimplementedHandler{}
 //
 // Send the plaintext token from the invitation link fragment. Acceptance grants the invitation's role
 // (a project grant for `project_member`) when the invitation is pending and unexpired, the project is
-// active and claimed, and the creator still holds `admin` unless `created_by` is null. The inviter
-// cannot accept their own invitation. Every unknown or finished token answers the same opaque `404`.
+// claimed, and the creator still holds `admin` unless `created_by` is null. The inviter cannot accept
+// their own invitation. Every unknown or finished token answers the same opaque `404`.
 //
 // Authenticate with a platform-project user session cookie (`sessionCookie`). Cookie requests follow
 // that scheme's CSRF rules.
@@ -79,9 +79,9 @@ func (UnimplementedHandler) AddProjectOrigin(ctx context.Context, req *ProjectOr
 //
 // Building writes revisions, so besides `release.write` it needs the write scope of every kind the
 // bundle carries a resource of: `schema.write`, `flow_definition.write`, `branding.write`,
-// `idp.write`, `policy.write` and `oauth_settings.write`, as the per-kind create endpoints do. A
-// missing scope answers `403` with `rel.permission_denied`, naming the kind. Request a token with that
-// scope. An empty kind needs no scope.
+// `idp.write`, `application.write`, `policy.write` and `oauth_settings.write`, as the per-kind create
+// endpoints do. A missing scope answers `403` with `rel.permission_denied`, naming the kind. Request a
+// token with that scope. An empty kind needs no scope.
 //
 // Building a release does not deploy it. A release is not tied to an origin, and the same release can
 // later be deployed to any number of origins unchanged. Pass the returned `id` to `createDeployment`
@@ -358,11 +358,12 @@ func (UnimplementedHandler) CreateGrant(ctx context.Context, req *CreateGrantReq
 // `admin`). `team_member` takes `team_id` and `role`, and answers `501` `not_implemented` until team
 // invitations ship. Optional `metadata.name` (1–200 characters) labels who the link is for. Optional
 // `replaces_invitation_id` replaces that invitation: the new row keeps the original's `journey_id`,
-// and the original is deleted in the same transaction unless it was accepted.
+// and the original is deleted in the same transaction. An accepted original cannot be replaced: the
+// request answers `404`.
 //
-// The `link` appears only in this response. Share it out of band; whoever opens it and is signed in
-// can redeem the role. It expires in 72 hours. Refused for an unclaimed project, on a server without a
-// platform project, and when the project already has 100 pending unexpired invitations.
+// The `link` appears only in this response. Send it to the recipient yourself; whoever opens it and is
+// signed in can redeem the role. It expires in 72 hours. Refused for an unclaimed project, on a server
+// without a platform project, and when the project already has 100 pending unexpired invitations.
 //
 // Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`).
 // Creation needs the same project `admin` check as `createGrant` (`POST /grants`). Cookie requests
@@ -661,6 +662,20 @@ func (UnimplementedHandler) ExchangeHandoff(ctx context.Context, req *ExchangeRe
 //
 // GET /applications/{application_id}
 func (UnimplementedHandler) GetApplication(ctx context.Context, params GetApplicationParams) (r GetApplicationRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetApplicationRevision implements getApplicationRevision operation.
+//
+// Returns one revision of an application that authenticates its users via Zitadel, by its
+// `revision_id`, the value a release pins. A declared application is served at the revision its
+// deployment's release pins, so this is how to read what a release serves. It never returns a client
+// secret.
+//
+// The lookup is scoped to the project in `project_id`.
+//
+// GET /applications/revisions/{revision_id}
+func (UnimplementedHandler) GetApplicationRevision(ctx context.Context, params GetApplicationRevisionParams) (r GetApplicationRevisionRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -1188,11 +1203,11 @@ func (UnimplementedHandler) ListDeployments(ctx context.Context, params ListDepl
 //
 // Filters combine. These are answered from an index and fill their pages: no filter, `category`,
 // `event_type`, `status_class`, `operation_id` with or without `status_class`, `request_id`,
-// `flow_id`, and `session_id`, `entity_id`, `user_id`, `actor_id` or `entity_type` with or without
-// `category`, each with or without the time bounds. Any other filter or combination is matched event
-// by event, over at most a few thousand events per request. Such a page can hold fewer events than
-// `limit`, or none, and still carry `next_page_token`: keep passing the token until a response has
-// none.
+// `flow_id`, `correlation_id`, and `session_id`, `entity_id`, `user_id`, `actor_id` or `entity_type`
+// with or without `category`, each with or without the time bounds. Any other filter or combination is
+// matched event by event, over at most a few thousand events per request. Such a page can hold fewer
+// events than `limit`, or none, and still carry `next_page_token`: keep passing the token until a
+// response has none.
 //
 // [claim]: /docs/concepts/project-team-user#claim
 //
@@ -1336,37 +1351,6 @@ func (UnimplementedHandler) ListPolicyRevisions(ctx context.Context, params List
 	return r, ht.ErrNotImplemented
 }
 
-// ListProjectAdmins implements listProjectAdmins operation.
-//
-// Lists the people who can administer a project, and how each of them holds that access.
-//
-// A person appears once, with one entry in `sources` per way they hold it:
-//
-//   - `owning_team`: an active member of the team that owns the project, the team a claim attaches the
-//     project to. Removing a grant does not remove this access. It ends only when the person leaves the
-//     team or the project changes owner.
-//   - `grant`: an unexpired `admin` grant on the project, which is a role given to the person
-//     (`grant_id` only) or to a team they are an active member of (`grant_id` and `team`). Revoking
-//     that grant removes this source.
-//
-// The list follows the authorization check. A person who left a team, or whose team or user was
-// deactivated, is not listed through it. Grants that expired or carry a lower role are left out. A
-// person whose only access is a `viewer` or `editor` grant is not an admin and is not listed. Like the
-// check, a direct user grant requires an active user, so a suspended person's direct grant is not
-// listed.
-//
-// Every caller who passes the project read check sees every listed admin and every team name on
-// `sources`. Co-membership no longer filters the roster.
-//
-// The list is ordered by `user_id` and paginated with `page_token`. Authenticate with a project secret
-// (`oauth2`), or with the session cookie (`sessionCookie`) of a signed-in person who can read the
-// project.
-//
-// GET /projects/{project_id}/admins
-func (UnimplementedHandler) ListProjectAdmins(ctx context.Context, params ListProjectAdminsParams) (r ListProjectAdminsRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
 // ListProjectMembers implements listProjectMembers operation.
 //
 // Lists the people who have a role on a project, with each person's strongest role and how they hold
@@ -1502,6 +1486,9 @@ func (UnimplementedHandler) ListVariables(ctx context.Context, params ListVariab
 // Returns a lean view of the invitation for the signed-in accept page: project, role, inviter and
 // expiry.
 //
+// It also returns the access the signed-in user already has to the project as `membership`; a user
+// with access can neither accept nor decline the invitation.
+//
 // Send the plaintext token from the invitation link fragment. Every unknown or finished token answers
 // the same opaque `404`. Authenticate with a platform-project user session cookie (`sessionCookie`).
 // Lookup is a read: same-origin cookie requests need no `X-Zitadel-CSRF` token (accept and reject
@@ -1518,14 +1505,14 @@ func (UnimplementedHandler) LookupInvitation(ctx context.Context, req *Invitatio
 // does not already exist in the project, a new application is created. If one with that slug already
 // exists, a revision is created.
 //
-// A revision gets a new `revision_id` and does not modify the application's `id`. Sending an unchanged
-// document also creates a revision. Each client is matched to the stored one by its slug and keeps its
-// `client_id`: a revision that changes a client's `client_id` is rejected with `app.field_immutable`.
-// A revision keeps every client of the stored document: one that omits a client is also rejected with
-// `app.field_immutable`, since removing a client is not available yet. A client with a new slug is a
-// new client. It takes the `client_id` the document supplies, or the server generates one, and every
-// response carries it in `definition`. A `client_id` another client of the project holds, or ever
-// held, is rejected with `app.client_id_taken`.
+// A revision gets a new `revision_id` and does not modify the application's `id`. Without an
+// `Idempotency-Key`, sending an unchanged document also creates a revision. Each client is matched to
+// the stored one by its slug and keeps its `client_id`: a revision that changes a client's `client_id`
+// is rejected with `app.field_immutable`. A revision keeps every client of the stored document: one
+// that omits a client is also rejected with `app.field_immutable`, since removing a client is not
+// available yet. A client with a new slug is a new client. It takes the `client_id` the document
+// supplies, or the server generates one, and every response carries it in `definition`. A `client_id`
+// another client of the project holds, or ever held, is rejected with `app.client_id_taken`.
 //
 // Every new client gets a secret, generated by the server and returned once in `client_secrets`. The
 // server stores only its hash, so no later read returns it.
@@ -1535,6 +1522,10 @@ func (UnimplementedHandler) LookupInvitation(ctx context.Context, req *Invitatio
 // a client with `authorization_code` has at least one redirect URI, and each redirect URI meets the
 // rules `redirect_uris` states. A document that breaks one is refused with `app.invalid`, whose
 // details identify the setting.
+//
+// An application a release declares has one writer, the release: a slug one holds is refused with
+// `app.declared`. Edit its file under `.zitadel/applications/` and deploy instead. A client here
+// leaves `secret` out, which only a release sets; one that sets it is refused with `app.invalid`.
 //
 // If the document is refused, no change is stored and an existing application keeps its current
 // revision.

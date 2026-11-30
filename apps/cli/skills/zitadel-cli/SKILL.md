@@ -56,7 +56,7 @@ passes. Each of `doctor`'s `data.checks` has a `category`: `versions`,
 The CLI requires Node.js 24+. When `setup` creates a new app it first checks the running Node.js against the `engines.node` of the framework CLI it is about to run (`@angular/cli`, `nuxi`, `create-vite`, `create-next-app`). Only the Angular CLI refuses a Node it does not accept, and that range can be newer than 24.0: if `setup` refuses with `E_VALIDATION` naming the Node versions Angular accepts, switch to one of them and run it again. The Angular CLI checks each major on its own, so only 22.22.3+ on 22, 24.15.0+ on 24 and 26.x are accepted (23 and 25 run with a warning), and Node 27 or later is refused even though the published range reads `>=26.0.0`. For the other frameworks the CLI carries on, so `setup` adds a warning to the envelope's `warnings` and continues.
 
 The app's framework must be at or above a minimum version: Next.js 15.2.3,
-React 18, Vue 3.2, Nuxt 4, Angular 17, Solid 1.6, Svelte 5, Qwik 2.0.0-beta.45. Newer major
+React 18, Vue 3.2, Nuxt 4, Angular 19, Solid 1.6, Svelte 5, Qwik 2.0.0-beta.45. Newer major
 versions are not refused. `setup` and `doctor` refuse an app below its minimum,
 by declared range or installed release, with `E_UNSUPPORTED_PROJECT_SHAPE`
 (exit 3); `setup` refuses before it scaffolds or patches anything, while
@@ -237,7 +237,11 @@ nothing; `data.skills` and `data.directories` say what it added where.
   Don't add `--no-telemetry` to commands. An opt-out exists for users who need
   it (`ZITADEL_TELEMETRY=0`, or the standard `DO_NOT_TRACK`, in their
   environment), but that is the user's environment choice, not a flag to attach
-  to every call.
+  to every call. The CLI prints a one-time notice about it only in an interactive
+  terminal, so a run you drive never shows it: when you first run the CLI for a
+  user, tell them it sends anonymous usage data (never project IDs,
+  never server URLs or file contents), that it records the coding agent it runs inside, and
+  how to turn it off. Never turn it off for them without being asked.
 - **Flag conventions.** Flags follow what a model already expects from curl, ssh
   and wget: `--help`/`-h` (also `zitadel api help`), `--version`, `-v`/`--verbose`,
   kebab-case long flags, both `--flag value` and `--flag=value`, and
@@ -313,7 +317,7 @@ installed version. **Do not guess a command name.** Before running any command y
 are not certain of, look it up first and use the exact name the CLI prints:
 command and resource names and the exact verb are whatever the CLI shows, never
 what you would assume. A resource's noun is singular (`user list`,
-`policy get`, `flow-definition list`); `branding` has no other form. The
+`policy get`, `flow-definition list`); `branding` and `settings` have no other form. The
 plural runs the same command (`users list`), but nothing lists it, and every
 output names the singular. A wrong guess costs a failed call and a round of
 recovery; one cheap lookup up front avoids it. `zitadel --help` lists each
@@ -368,6 +372,14 @@ made to the user. Add `--filter category=auth` for the sign-ins alone.
 `--filter actor_id=<user-id>` is the other question, what that user did. Only
 events recorded by a server that has this filter carry `user_id`.
 
+To read everything one sign-in, invitation or project claim wrote, whoever
+sent each request: take the `correlation_id` of any of its events and run
+`event list --filter correlation_id=<id> --json`. A sign-in shares one ID
+from the OAuth authorization request, or the first step of its login flow, to
+the session and the token it ends with. An event whose request was the whole
+of its work has no `correlation_id`; its `request_id` joins what that request
+wrote. Only events recorded by a server that has this filter carry it.
+
 To find the API requests that failed: `event list --filter status_class=4xx
 --filter status_class=5xx --json`, and add `--filter operation_id=<operation>`
 (such as `createUser`) for one operation. Only requests recorded by a server
@@ -389,7 +401,8 @@ Each invocation prints one JSON object:
 - `--dry-run` is taken only by a command that changes something, and `--force` only by one
   that asks consent; any other command refuses either as an unknown flag.
 - `--server` is taken only by a command that reads a server: `start`, `stop`, `reset`, `logs`,
-  `tests add`, `skills add`, `upgrade`, `eject` and `branding eject` refuse it as an unknown flag.
+  `tests add`, `skills add`, `upgrade`, `eject`, `branding eject` and `settings oauth enable`
+  refuse it as an unknown flag.
 - A dry run (`--dry-run`) answers `ok` with `data.dry_run: true` and a headline
   ending in `(dry run)` as `data.title`, never `skipped`, and `next_commands` holds
   the real command to run.
@@ -546,7 +559,8 @@ Each invocation prints one JSON object:
   one `{path, status, previous_path?, patch}` per changed file (`status` is
   `added`, `modified`, `deleted`, `renamed` or `copied`; `patch` is its unified
   diff), including rapid same-size edits and untracked configuration files.
-  It covers `schemas/`, `flows/`, `branding/` and `idps/` under `.zitadel/`,
+  It covers `schemas/`, `flows/`, `branding/`, `idps/`, `applications/` and
+  `oauth/` under `.zitadel/`,
   the `*.json` files at the top of `.zitadel/policies/` but not their
   `*.test.json` test files, and any file a branding descriptor's `$file`
   inlines. Review it before you deploy. `files` is `[]` when nothing changed
@@ -687,6 +701,7 @@ Ask about:
   those too. In an interactive `setup`, Space ticks a provider and Enter
   continues; pressing Enter with none ticked asks whether to continue without
   setting up SSO, where No goes back to the list, so nothing is skipped by accident.
+  Yes is preselected, so pressing Enter at every question finishes setup.
   A non-interactive run names the providers with `--sso` instead.
 - **Profile fields** — which attributes sign-up collects. The starting field
   set depends on the use-case you pick (see *Presets and use-cases* below) —
@@ -971,9 +986,22 @@ holds the warnings and errors, and `--tail` counts only those lines. `logs
 errors red; it refuses `--json`. `start`, and `doctor` when it finds the server
 running, name it in `data.next_actions`.
 
-To move a set-up app to another dev port (setup's `warnings` say the port is
-already in use, the dev server exits with `EADDRINUSE`, or another app needs
-the port), run `setup --dev-port <port>` in the app; never change the port in
+Setup pins the app's dev script to its dev port and registers
+`http://localhost:<port>` as the origin and issuer. A process running in the
+app's folder that holds the port is the app's own dev server: setup keeps the
+port and says nothing, so leave a running dev server up while setup runs. When
+something else holds it, a run that asks nothing warns in `warnings`. A warning
+that names the holder (`node (pid 4242)`) found it running outside the app's
+folder: stop it, or run the `setup --dev-port` it gives. A warning that names
+none could not see the holder (no `lsof`, or another user's process). Either
+way, if the holder is this app's dev server after all (in a container it shows
+as Docker's process), ignore the warning and keep the port: moved off the port
+its own dev server serves, the app's origin and issuer no longer match the
+running app.
+
+To move a set-up app to another dev port (a setup warning names another process
+on it, the dev server exits with `EADDRINUSE`, or another app needs the port),
+run `setup --dev-port <port>` in the app; never change the port in
 one file by hand. In a directory with a
 `zitadel.json`, `setup` returns `status: "skipped"` with `reason:
 "already-initialized"`, unless `--dev-port` is given: then it moves the app.
@@ -1098,9 +1126,21 @@ generated by the CLI, not config: never edit them. `doctor` warns when one is
 missing or outdated (after an upgrade that changed a dialect), and
 `doctor --fix` writes the current ones, unless the project pins a newer
 `@zitadel/*` version (run that version's `doctor --fix`) or a symlink is on
-the path. `setup` and `branding eject` write a missing one and replace an
+the path. `setup`, `branding eject` and `settings oauth enable` write a missing one and replace an
 outdated one the same way, and never replace one when the project pins a newer
 `@zitadel/*` package. `deploy --dry-run` validates without them either way.
+The project's OAuth authorization server is a switch in the release:
+`settings oauth enable` writes `{"enabled": true}` into `.zitadel/oauth/oauth.json`
+(the one file under `.zitadel/oauth/`, like branding's descriptor; a second file
+there is refused with `E_VALIDATION`, as `deploy` refuses it) and uploads nothing, reporting the files in
+`data.files_written` (the meta-schema beside them when it was missing) and
+`deploy --dry-run` then `deploy` in `data.next_commands`. A run that finds the
+switch on still writes a missing or outdated meta-schema and answers `ok` with
+it in `data.files_written`; one with nothing to write is `skipped` with
+`reason: already-enabled`, and its dry run is `ok`. The next `deploy` pins the settings as
+the release's `oauth` resource, and a release without the file leaves the
+authorization server off. There is no `disable` command yet: remove the file,
+or set `enabled` to `false`, and deploy.
 `doctor`'s `schema` check holds every file under `.zitadel/` to the rules
 `deploy` validates with: it fails on an error and warns on a warning. It holds
 no environment, so `environment/missing-variable` is checked only by `deploy`.
@@ -1124,6 +1164,33 @@ is in `next_commands`, not in the hint. Warnings in
 `warnings` start with the file's path. The server still applies its own
 release rules when the build is submitted, such as handles being unique, so a
 passing dry run does not promise the release is accepted.
+
+`deploy` sends every `.zitadel/applications/<slug>.json` with the release; a
+release declares those applications, and `POST /applications` may not write
+one (`app.declared`). `.zitadel/meta/application.json` is the file's schema;
+it checks the shape only, not the two rules that follow. Each client sets its
+`client_id`, and each confidential client names its secret as
+`"secret": "${{ NAME }}"`, never the value (`contract/application`). Two files
+with one `slug` (`application/duplicate-slug`), two clients with one
+`client_id` (`application/duplicate-client-id`), and a secret variable that
+another client or a connection's `client_id` or `client_secret` names
+(`application/shared-variable`) are issues of the same `E_VALIDATION`. Before
+the release is built, a secret variable the project lacks fails with
+`E_CREDENTIAL_MISSING`, and one that is not a secret with `E_VALIDATION`; both
+name the file and client, with `variable set NAME --secret` in
+`next_commands`.
+
+Only the server, once the build is submitted, refuses these, as
+`application <slug>: …` lines in the `E_VALIDATION` hint:
+
+- a slug an application registered through `POST /applications` holds
+  (`app.registered`): pick another slug;
+- a changed `client_id` on a client a release deployed
+  (`app.field_immutable`): a client keeps its `client_id`;
+- a `client_id` another client of the project holds or once held
+  (`app.client_id_taken`). Renaming an application's slug declares a new
+  application, so keeping its old `client_id`s is refused too: rename the
+  slug and give its clients new `client_id`s, or keep the slug.
 
 A flow is matched to a local schema by the schema's `objectType`, its `$id`, an
 id `.zitadel/state.json` records for it, or, for a schema with no `$id`, the

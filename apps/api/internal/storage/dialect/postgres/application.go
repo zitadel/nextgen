@@ -15,7 +15,7 @@ import (
 
 const (
 	createApplicationStmt = `INSERT INTO zitadel_nextgen.applications ` +
-		`(project_id, id, slug) VALUES ($1, $2, $3) RETURNING created_at`
+		`(project_id, id, slug, declared) VALUES ($1, $2, $3, $4) RETURNING created_at`
 
 	// The first revision takes the column default now(), the application
 	// row's transaction timestamp, so an application nobody revised has
@@ -35,7 +35,7 @@ const (
 	lockApplicationStmt = `SELECT id FROM zitadel_nextgen.applications` +
 		` WHERE project_id = $1 AND id = $2 FOR UPDATE`
 
-	applicationQuery = `SELECT a.project_id, a.id, a.slug, r.id, r.document, a.created_at, r.created_at
+	applicationQuery = `SELECT a.project_id, a.id, a.slug, a.declared, r.id, r.document, a.created_at, r.created_at
 FROM zitadel_nextgen.applications a
 JOIN zitadel_nextgen.application_revisions r
   ON r.project_id = a.project_id AND r.application_id = a.id`
@@ -61,6 +61,21 @@ JOIN zitadel_nextgen.application_revisions r
 	listApplicationClientSecretsStmt = `SELECT project_id, id, application_client_id, secret_hash, created_at` +
 		` FROM zitadel_nextgen.application_client_secrets` +
 		` WHERE project_id = $1 AND application_client_id = $2 ORDER BY created_at, id`
+
+	deleteApplicationClientSecretsStmt = `DELETE FROM zitadel_nextgen.application_client_secrets` +
+		` WHERE project_id = $1 AND application_client_id = $2`
+
+	applicationIdempotencyKeyColumns    = `project_id, key_hash, request_hash, application_id, created, client_ids, created_at, expires_at`
+	getApplicationIdempotencyKeyStmt    = `SELECT ` + applicationIdempotencyKeyColumns + ` FROM zitadel_nextgen.application_idempotency_keys WHERE project_id = $1 AND key_hash = $2 AND expires_at > $3`
+	deleteApplicationIdempotencyKeyStmt = `DELETE FROM zitadel_nextgen.application_idempotency_keys WHERE project_id = $1 AND key_hash = $2 AND expires_at <= $3`
+	createApplicationIdempotencyKeyStmt = `INSERT INTO zitadel_nextgen.application_idempotency_keys (` + applicationIdempotencyKeyColumns + `)` +
+		` VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`
+
+	getApplicationSecretVariableStmt = `SELECT project_id, name, application_client_id, created_at` +
+		` FROM zitadel_nextgen.application_secret_variables WHERE project_id = $1 AND name = $2`
+
+	createApplicationSecretVariableStmt = `INSERT INTO zitadel_nextgen.application_secret_variables ` +
+		`(project_id, name, application_client_id) VALUES ($1, $2, $3) RETURNING created_at`
 )
 
 var _ service.ApplicationStatements = (*applicationStatements)(nil)
@@ -91,6 +106,7 @@ func (s applicationStatements) CreateApplication(ctx context.Context, entity *do
 			entity.ProjectID,
 			entity.ID,
 			entity.Slug,
+			entity.IsDeclared,
 		).Scan(&entity.CreatedAt); err != nil {
 			return wrapError(err)
 		}
@@ -158,25 +174,57 @@ func (s applicationStatements) LockApplication(ctx context.Context, projectID, i
 
 // GetApplication implements [service.ApplicationStatements].
 func (s applicationStatements) GetApplication(ctx context.Context, filter database.Filter[domain.ApplicationField]) (*domain.Application, error) {
+	return s.getOne(ctx, filter, newestApplicationRevision)
+}
+
+// GetApplicationRevision implements [service.ApplicationStatements].
+func (s applicationStatements) GetApplicationRevision(ctx context.Context, projectID, revisionID string) (*domain.Application, error) {
+	// No newest-revision conjunct: a pinned read must reach a superseded row.
+	return s.getOne(ctx, database.And(
+		database.Equal(database.Col(domain.ApplicationFieldProjectID), projectID),
+		database.Equal(database.Col(domain.ApplicationFieldRevisionID), revisionID),
+	))
+}
+
+func (s applicationStatements) getOne(ctx context.Context, filter database.Filter[domain.ApplicationField], conjuncts ...string) (*domain.Application, error) {
 	var compiler statementCompiler
 	if err := compileRead(&compiler, applicationQuery, &database.ListOptions[domain.ApplicationField]{
 		Filter: filter,
-	}, application.Schema, newestApplicationRevision); err != nil {
+	}, application.Schema, conjuncts...); err != nil {
 		return nil, err
 	}
 	rows, err := s.client.Query(ctx, compiler.String(), compiler.args...)
 	if err != nil {
 		return nil, wrapError(err)
 	}
-	entity, err := pgx.CollectExactlyOneRow(rows, func(row pgx.CollectableRow) (*domain.Application, error) {
-		entity := new(domain.Application)
-		if err := row.Scan(&entity.ProjectID, &entity.ID, &entity.Slug, &entity.RevisionID, &entity.Document, &entity.CreatedAt, &entity.UpdatedAt); err != nil {
-			return nil, err
-		}
-		return entity, nil
-	})
+	entity, err := pgx.CollectExactlyOneRow(rows, scanApplication)
 	if err != nil {
 		return nil, wrapError(err)
+	}
+	return entity, nil
+}
+
+// ListApplicationRevisions implements [service.ApplicationStatements].
+func (s applicationStatements) ListApplicationRevisions(ctx context.Context, projectID, applicationID string, limit uint32) ([]*domain.Application, error) {
+	var compiler statementCompiler
+	if err := compileRead(&compiler, applicationQuery, application.RevisionsListOptions(projectID, applicationID, limit), application.Schema); err != nil {
+		return nil, err
+	}
+	rows, err := s.client.Query(ctx, compiler.String(), compiler.args...)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	revisions, err := pgx.CollectRows(rows, scanApplication)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	return revisions, nil
+}
+
+func scanApplication(row pgx.CollectableRow) (*domain.Application, error) {
+	entity := new(domain.Application)
+	if err := row.Scan(&entity.ProjectID, &entity.ID, &entity.Slug, &entity.IsDeclared, &entity.RevisionID, &entity.Document, &entity.CreatedAt, &entity.UpdatedAt); err != nil {
+		return nil, err
 	}
 	return entity, nil
 }
@@ -240,6 +288,64 @@ func (s applicationStatements) ListApplicationClientSecrets(ctx context.Context,
 		return nil, wrapError(err)
 	}
 	return secrets, nil
+}
+
+// DeleteApplicationClientSecrets implements [service.ApplicationStatements].
+func (s applicationStatements) DeleteApplicationClientSecrets(ctx context.Context, projectID, applicationClientID string) error {
+	_, err := s.client.Exec(ctx, deleteApplicationClientSecretsStmt, projectID, applicationClientID)
+	return wrapError(err)
+}
+
+// GetApplicationIdempotencyKey implements [service.ApplicationStatements].
+func (s applicationStatements) GetApplicationIdempotencyKey(ctx context.Context, projectID, keyHash string, now time.Time) (*domain.ApplicationIdempotencyKey, error) {
+	key := new(domain.ApplicationIdempotencyKey)
+	if err := s.client.QueryRow(ctx, getApplicationIdempotencyKeyStmt, projectID, keyHash, now).Scan(
+		&key.ProjectID, &key.KeyHash, &key.RequestHash, &key.ApplicationID, &key.Created, &key.ClientIDs, &key.CreatedAt, &key.ExpiresAt,
+	); err != nil {
+		return nil, wrapError(err)
+	}
+	return key, nil
+}
+
+// CreateApplicationIdempotencyKey implements [service.ApplicationStatements].
+func (s applicationStatements) CreateApplicationIdempotencyKey(ctx context.Context, key *domain.ApplicationIdempotencyKey) error {
+	// A nil slice is written as NULL, which the column refuses.
+	clientIDs := key.ClientIDs
+	if clientIDs == nil {
+		clientIDs = []string{}
+	}
+	return withTransaction(ctx, s.client, func(ctx context.Context, tx queryExecutor) error {
+		if _, err := tx.Exec(ctx, deleteApplicationIdempotencyKeyStmt, key.ProjectID, key.KeyHash, key.CreatedAt); err != nil {
+			return wrapError(err)
+		}
+		_, err := tx.Exec(ctx, createApplicationIdempotencyKeyStmt,
+			key.ProjectID, key.KeyHash, key.RequestHash, key.ApplicationID, key.Created, clientIDs, key.CreatedAt, key.ExpiresAt)
+		return wrapError(err)
+	})
+}
+
+// GetApplicationSecretVariable implements [service.ApplicationStatements].
+func (s applicationStatements) GetApplicationSecretVariable(ctx context.Context, projectID, name string) (*domain.ApplicationSecretVariable, error) {
+	variable := new(domain.ApplicationSecretVariable)
+	if err := s.client.QueryRow(ctx, getApplicationSecretVariableStmt, projectID, name).
+		Scan(&variable.ProjectID, &variable.Name, &variable.ApplicationClientID, &variable.CreatedAt); err != nil {
+		return nil, wrapError(err)
+	}
+	variable.CreatedAt = variable.CreatedAt.UTC()
+	return variable, nil
+}
+
+// CreateApplicationSecretVariable implements [service.ApplicationStatements].
+func (s applicationStatements) CreateApplicationSecretVariable(ctx context.Context, variable *domain.ApplicationSecretVariable) error {
+	if err := s.client.QueryRow(ctx, createApplicationSecretVariableStmt,
+		variable.ProjectID,
+		variable.Name,
+		variable.ApplicationClientID,
+	).Scan(&variable.CreatedAt); err != nil {
+		return wrapError(err)
+	}
+	variable.CreatedAt = variable.CreatedAt.UTC()
+	return nil
 }
 
 func insertApplicationClients(ctx context.Context, tx queryExecutor, clients []*domain.ApplicationClient, createdAt time.Time) error {

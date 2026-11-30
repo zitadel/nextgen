@@ -13,22 +13,27 @@
  *   escapes (Layer 1 of the security pipeline).
  * - Partials are loaded from an in-memory map; no filesystem access.
  */
-import { MANDATORY_GATES_TAG } from "@zitadel/config/template";
-import { Liquid } from "liquidjs";
+import type { Liquid } from "liquidjs";
 
-import type { CreateFlow201StepFieldsItem } from "@zitadel/api/generated/model";
+import { MANDATORY_GATES_TAG } from "@zitadel/config/template-tags";
+import type { CreateFlow201Step, CreateFlow201StepFieldsItem } from "@zitadel/api/generated/model";
 import type { FlowError } from "./template-context.js";
 import type { Locale } from "./locales/en.js";
+import { CUSTOM_IDENTIFIER_SUFFIX } from "./locales/index.js";
 import { hookName } from "../internal/hook-name.js";
 import { mandatoryGatesMarkerComment } from "./mandatory-gates.js";
 import defaultTemplate from "./templates/default.liquid";
 
-export const TEMPLATE_NAMES = {
+const TEMPLATE_NAMES = {
   default: "default",
 } as const;
 
 export type CreateLiquidOptions = {
-  locale: Locale;
+  /**
+   * The dictionary the text filters read, or a promise of it: the engine then
+   * loads LiquidJS while the dictionary is still loading.
+   */
+  locale: Locale | Promise<Locale>;
   /**
    * Additional in-memory templates merged on top of the bundled defaults.
    * Useful for tests and for tenant-supplied `branding.liquid_template`
@@ -57,7 +62,16 @@ const fieldErrorKeys: Record<string, string> = {
   "error.invalid_credentials": "password",
 };
 
-export function createLiquidEngine(options: CreateLiquidOptions): Liquid {
+/**
+ * Creates the engine. LiquidJS loads here, with a dynamic import, so it stays
+ * out of the bundle of a page until a widget renders.
+ *
+ * @param options - The locale and any extra templates.
+ * @returns The configured engine.
+ */
+export async function createLiquidEngine(options: CreateLiquidOptions): Promise<Liquid> {
+  const [{ Liquid }, locale] = await Promise.all([import("liquidjs"), options.locale]);
+
   const templates: Record<string, string> = {
     [TEMPLATE_NAMES.default]: defaultTemplate,
     ...(options.templates ?? {}),
@@ -97,13 +111,13 @@ export function createLiquidEngine(options: CreateLiquidOptions): Liquid {
       // nor the plain description exists, the plain key is the one to add.
       const lookupKey =
         requested.endsWith(SSO_DESCRIPTION_SUFFIX) &&
-        options.locale[requested] === undefined &&
-        options.locale[requested.slice(0, -".sso".length)] === undefined
+        locale[requested] === undefined &&
+        locale[requested.slice(0, -".sso".length)] === undefined
           ? requested.slice(0, -".sso".length)
           : requested;
       let template =
-        options.locale[lookupKey] ??
-        injectedKeyFallback(options.locale, lookupKey) ??
+        locale[lookupKey] ??
+        injectedKeyFallback(locale, lookupKey) ??
         fieldLabelFallback(lookupKey);
       if (template === undefined) {
         template = lookupKey;
@@ -119,13 +133,13 @@ export function createLiquidEngine(options: CreateLiquidOptions): Liquid {
   /** Resolves `{text_key}.placeholder` — empty when undefined (not the raw key). */
   engine.registerFilter("fieldPlaceholder", (textKey: unknown) => {
     const lookupKey = `${stringify(textKey)}.placeholder`;
-    return options.locale[lookupKey] ?? "";
+    return locale[lookupKey] ?? "";
   });
 
   /** Resolves `{text_key}.help` — empty when undefined. */
   engine.registerFilter("fieldHelp", (textKey: unknown) => {
     const lookupKey = `${stringify(textKey)}.help`;
-    return options.locale[lookupKey] ?? "";
+    return locale[lookupKey] ?? "";
   });
 
   /**
@@ -145,7 +159,7 @@ export function createLiquidEngine(options: CreateLiquidOptions): Liquid {
     const { type, validation } = (field ?? {}) as Partial<CreateFlow201StepFieldsItem>;
     const minLength = validation?.min_length;
     if (type !== "password" || minLength === undefined || minLength <= 0) return "";
-    const template = options.locale["hint.field_min_length"];
+    const template = locale["hint.field_min_length"];
     return template === undefined ? "" : interpolate(template, [String(minLength)]);
   });
 
@@ -166,13 +180,13 @@ export function createLiquidEngine(options: CreateLiquidOptions): Liquid {
   /** Resolves `{text_key}.title` for form-level `<zl-alert heading>`. */
   engine.registerFilter("alertHeading", (textKey: unknown) => {
     const lookupKey = `${stringify(textKey)}.title`;
-    return options.locale[lookupKey] ?? "";
+    return locale[lookupKey] ?? "";
   });
 
   /** Resolves `{text_key}.body` for form-level `<zl-alert>` message slot. */
   engine.registerFilter("alertBody", (textKey: unknown) => {
     const lookupKey = `${stringify(textKey)}.body`;
-    return options.locale[lookupKey] ?? "";
+    return locale[lookupKey] ?? "";
   });
 
   /** Localized inline error for `fieldName`, or empty when none applies. */
@@ -184,7 +198,7 @@ export function createLiquidEngine(options: CreateLiquidOptions): Liquid {
       if (err.field !== name) continue;
       // A catalog key localises through the active dictionary; a pre-localised
       // generic field error (no catalog entry) carries its `message` verbatim.
-      return err.text_key ? (options.locale[err.text_key] ?? err.text_key) : (err.message ?? "");
+      return err.text_key ? (locale[err.text_key] ?? err.text_key) : (err.message ?? "");
     }
     return "";
   });
@@ -249,6 +263,64 @@ function injectedKeyFallback(locale: Locale, key: string): string | undefined {
     return locale[key.slice(0, -".sso".length)];
   }
   return undefined;
+}
+
+type StepTexts = NonNullable<CreateFlow201Step["texts"]>;
+
+/**
+ * A step's texts as the template renders them. A step that collects an
+ * identifier other than an email address (a schema whose `x-identifier` is
+ * `employee_number`, say) describes itself with the
+ * `<step>.description.custom_identifier` variant where the locale has one,
+ * since the plain sentence may name the email: "Enter your email to continue"
+ * above an "Employee number" field. The variant replaces the `.sso` one too:
+ * a provider sentence may name the email as well, and leaving the providers
+ * out of the subtitle is the smaller loss, as they show on the step anyway.
+ */
+export function stepTexts(
+  texts: StepTexts,
+  fields: readonly CreateFlow201StepFieldsItem[],
+  locale: Locale,
+): StepTexts {
+  const key = texts.description_key;
+  if (!key || !collectsCustomIdentifier(fields)) return texts;
+  const plain = key.endsWith(SSO_DESCRIPTION_SUFFIX) ? key.slice(0, -".sso".length) : key;
+  const variant = `${plain}${CUSTOM_IDENTIFIER_SUFFIX}`;
+  return plain.endsWith(".description") && locale[variant] !== undefined
+    ? { ...texts, description_key: variant }
+    : texts;
+}
+
+/**
+ * The key a step's `notice` renders with. Like {@link stepTexts}, a step that
+ * collects an identifier other than an email address asks for the
+ * `notice.<reason>.custom_identifier` variant where the locale has one: the
+ * register step a sign-in moved to sign-up says the email had no account, and
+ * points at an email field it does not show.
+ *
+ * A step that does not collect the identifier, such as the password step a
+ * sign-up moves to sign-in, cannot tell: `step.identifier` carries no type.
+ * Its notices are worded for any identifier instead.
+ */
+export function stepNotice(
+  notice: string,
+  fields: readonly CreateFlow201StepFieldsItem[],
+  locale: Locale,
+): string {
+  const variant = `${notice}${CUSTOM_IDENTIFIER_SUFFIX}`;
+  return collectsCustomIdentifier(fields) && locale[variant] !== undefined ? variant : notice;
+}
+
+/**
+ * Whether the step collects the user's identifier and it is not an email
+ * address. The server marks the identifier field `autocomplete="username"`
+ * whatever its type (`field.yaml`), so that token finds it.
+ */
+function collectsCustomIdentifier(fields: readonly CreateFlow201StepFieldsItem[]): boolean {
+  const identifier = fields.find((field) =>
+    (field.autocomplete ?? "").toLowerCase().split(/\s+/).includes("username"),
+  );
+  return identifier !== undefined && identifier.type !== "email";
 }
 
 /**

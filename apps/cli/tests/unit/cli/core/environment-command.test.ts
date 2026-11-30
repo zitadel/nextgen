@@ -9,48 +9,15 @@ import { it } from "@tests/fixtures";
 
 import { connectionOf, REQUEST_TIMEOUT_MS } from "@/lib/backend/client";
 import type { ZitadelClient } from "@/lib/backend";
-import { Consent } from "@/lib/consent";
-import { CREDENTIALS } from "@/cli/core/credentials";
-import { EnvironmentCommand, PreviewCommand } from "@/cli/core/environment-command";
-import type { ConnectOptions } from "@/cli/core/types";
+import { CREDENTIALS } from "@/cli/core";
+import { EnvironmentCommand, PreviewCommand } from "@/cli/core";
+import type { ConnectOptions } from "@/cli/core";
 import { cliPackageRoot } from "@tests/helpers/oclif-build";
 import { asTerminal } from "@tests/fixtures/terminal";
 import { Previewable } from "@/cli/core/previewable";
 import { ServerCommand } from "@/cli/commands/server-command";
-import type { Telemetry } from "@/lib/telemetry";
 
 vi.mock("@clack/prompts", async () => (await import("@tests/helpers/clack")).clackDouble());
-
-/** A telemetry client that keeps what it is sent. */
-class Recording {
-  /** The properties of each event sent, by event. */
-  readonly sent = new Map<string, Record<string, unknown>>();
-
-  /** Whether the client sends anything. */
-  readonly enabled = true;
-
-  /** Whether this is the first run. */
-  readonly isFirstRun = false;
-
-  /** The id the client says it is. */
-  readonly distinctId = "did-test";
-
-  /**
-   * Keeps an event.
-   *
-   * @param event - The event.
-   * @param properties - What it carries.
-   */
-  track(event: string, properties: Record<string, unknown> = {}): void {
-    this.sent.set(event, properties);
-  }
-
-  /** Sends nothing: a profile is not what these tests read. */
-  profile(): void {}
-
-  /** Flushes nothing: nothing is pending. */
-  async shutdown(): Promise<void> {}
-}
 
 /** Connects with the project secret, the default credential. */
 class ProjectProbe extends ServerCommand(EnvironmentCommand) {
@@ -58,21 +25,12 @@ class ProjectProbe extends ServerCommand(EnvironmentCommand) {
     throw new Error("unused");
   }
 
-  readonly recorder = new Recording();
-
-  protected override createTelemetry(): Telemetry {
-    return this.recorder as unknown as Telemetry;
-  }
-
   override log(): void {}
 
   async probe() {
     const { flags } = await this.parse(ProjectProbe);
     await this.toMeta(flags);
-    const connection = await this.connect();
-    this.emit({ status: "ok", data: {}, summary: { title: "Done", sections: [] } });
-
-    return { connection, telemetry: this.recorder.sent.get("cli_command_completed") };
+    return { connection: await this.connect(), telemetry: this.describe() };
   }
 }
 
@@ -148,12 +106,11 @@ class ServiceProbe extends ServerCommand(EnvironmentCommand) {
   }
 
   /**
-   * Builds a service plainly and with a consent, and names the project.
+   * Builds a service and names the project.
    *
-   * @param consent - The consent that unlocks the client for the second service.
    * @returns What was built and the connection it was built on.
    */
-  async probe(consent: Consent) {
+  async probe() {
     const { flags } = await this.parse(ServiceProbe);
     await this.toMeta(flags);
     const connection = await this.connect();
@@ -161,8 +118,6 @@ class ServiceProbe extends ServerCommand(EnvironmentCommand) {
     return {
       connection,
       plain: await this.service(Built),
-      consented: await this.service(Built, consent),
-      unlocked: consent.unlock(connection.client),
       phrase: await this.projectOnServer(),
     };
   }
@@ -176,21 +131,12 @@ class PreviewProbe extends ServerCommand(EnvironmentCommand) {
     throw new Error("unused");
   }
 
-  readonly recorder = new Recording();
-
-  protected override createTelemetry(): Telemetry {
-    return this.recorder as unknown as Telemetry;
-  }
-
   override log(): void {}
 
   async probe() {
     const { flags } = await this.parse(PreviewProbe);
     await this.toMeta(flags);
-    const connection = await this.connect();
-    this.emit({ status: "ok", data: {}, summary: { title: "Done", sections: [] } });
-
-    return { connection, telemetry: this.recorder.sent.get("cli_command_completed") };
+    return { connection: await this.connect(), telemetry: this.describe() };
   }
 }
 
@@ -255,57 +201,22 @@ describe("the credentials", () => {
 describe("EnvironmentCommand.service", () => {
   it("builds the service from the connection's client and the project's id", async ({ dir }) => {
     const file = await envFile(dir, `${URL_AND_PROJECT}ZITADEL_PROJECT_SECRET=sk_staging\n`);
-    const consent = await Consent.request(
-      { verb: "remove", name: "remove it", message: "Remove it?" },
-      { interactive: false, force: true, dryRun: false },
-    );
-    if (consent === undefined) {
-      throw new Error("consent was not given");
-    }
 
     const { connection, plain } = await new ServiceProbe(
       ["--cwd", dir, "--env-file", file],
       config,
-    ).probe(consent);
+    ).probe();
 
     expect(plain.client).toBe(connection.client);
     expect(plain.projectId).toBe("proj_staging");
-  });
-
-  it("builds it from the unlocked client when a consent is given", async ({ dir }) => {
-    const file = await envFile(dir, `${URL_AND_PROJECT}ZITADEL_PROJECT_SECRET=sk_staging\n`);
-    const consent = await Consent.request(
-      { verb: "remove", name: "remove it", message: "Remove it?" },
-      { interactive: false, force: true, dryRun: false },
-    );
-    if (consent === undefined) {
-      throw new Error("consent was not given");
-    }
-
-    const { connection, consented, unlocked } = await new ServiceProbe(
-      ["--cwd", dir, "--env-file", file],
-      config,
-    ).probe(consent);
-
-    expect(Object.is(consented.client, unlocked)).toBe(true);
-    expect(Object.is(consented.client, connection.client)).toBe(false);
   });
 });
 
 describe("EnvironmentCommand.projectOnServer", () => {
   it("names the project and the server without its scheme", async ({ dir }) => {
     const file = await envFile(dir, `${URL_AND_PROJECT}ZITADEL_PROJECT_SECRET=sk_staging\n`);
-    const consent = await Consent.request(
-      { verb: "remove", name: "remove it", message: "Remove it?" },
-      { interactive: false, force: true, dryRun: false },
-    );
-    if (consent === undefined) {
-      throw new Error("consent was not given");
-    }
 
-    const { phrase } = await new ServiceProbe(["--cwd", dir, "--env-file", file], config).probe(
-      consent,
-    );
+    const { phrase } = await new ServiceProbe(["--cwd", dir, "--env-file", file], config).probe();
 
     expect(phrase).toBe("project proj_staging on staging.example");
   });
@@ -320,10 +231,10 @@ describe("EnvironmentCommand.connect", () => {
       config,
     ).probe();
 
-    expect(connection).toMatchObject({
-      projectId: "proj_staging",
-      server: "https://staging.example",
-    });
+    expect([connection.projectId, connection.server]).toEqual([
+      "proj_staging",
+      "https://staging.example",
+    ]);
   });
 
   it("opens one connection however the same options were written", async ({ dir }) => {
@@ -441,7 +352,7 @@ describe("EnvironmentCommand.connect", () => {
       config,
     ).probe();
 
-    expect({ credential: telemetry?.credential, has_env_file: telemetry?.has_env_file }).toEqual({
+    expect(telemetry).toEqual({
       credential: "preview",
       has_env_file: true,
     });
@@ -455,7 +366,7 @@ describe("EnvironmentCommand.connect", () => {
 
     const { telemetry } = await new ProjectProbe(["--cwd", dir], config).probe();
 
-    expect({ credential: telemetry?.credential, has_env_file: telemetry?.has_env_file }).toEqual({
+    expect(telemetry).toEqual({
       credential: "project",
       has_env_file: false,
     });

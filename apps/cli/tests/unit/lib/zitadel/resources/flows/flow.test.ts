@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import { Flow, RefusedEditError } from "@/lib/zitadel";
-import { stepName } from "@/lib/zitadel/names";
-import { BrokenFile } from "@/lib/zitadel/resources/broken";
+import { stepName } from "@/lib/zitadel";
+import { BrokenFile } from "@/lib/zitadel";
 import { MemoryStore } from "@tests/helpers/storage/backend/memory";
-import type { JsonObject } from "@/lib/zitadel/types";
+import type { JsonObject } from "@/lib/zitadel";
 import { withoutKey } from "@/lib/zitadel/utils/json";
 import { aFile, aLoginFlow } from "@tests/helpers/config";
 import {
@@ -418,6 +418,32 @@ describe("Flow.findMethodUses", () => {
     const [use] = flow.findMethodUses("password", []);
 
     expect(use?.keeps).toEqual([]);
+  });
+});
+
+describe("Flow.registerEntry", () => {
+  it("is the step the register purpose starts at", () => {
+    const flow = aFlow(SIGNS_IN_AND_REGISTERS);
+
+    const entry = flow.registerEntry;
+
+    expect(entry?.name).toBe("register");
+  });
+
+  it("is undefined for a flow with no register purpose", () => {
+    const flow = aFlow(aPasskeyFirstFlow({ purposes: { login: "passkey-first" } }));
+
+    const entry = flow.registerEntry;
+
+    expect(entry).toBeUndefined();
+  });
+
+  it("is undefined when the register purpose names no step", () => {
+    const flow = aFlow({ ...REGISTER_ONLY, purposes: { register: "missing" } });
+
+    const entry = flow.registerEntry;
+
+    expect(entry).toBeUndefined();
   });
 });
 

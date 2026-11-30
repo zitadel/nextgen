@@ -89,7 +89,7 @@ same TX (shared `request_id`).
 ### SIEM join path
 
 Event **columns** carry correlation: `request_id`, `session_id`, `flow_id`,
-`client_id`, `token_id`, `actor_id`, `entity_id`, `user_id`.
+`correlation_id`, `client_id`, `token_id`, `actor_id`, `entity_id`, `user_id`.
 
 Path A `request.api` may also carry observed requestor context on metadata
 (`ip`, `user_agent`, `origin` under `client`). Join Path B mutations to that
@@ -113,6 +113,26 @@ are not inputs to the live risk evaluator
   joins the requests a token authenticates to its `auth.token.issued` by
   `token_id` ↔ `entity_id`; `GET /events` has no `token_id` filter.
 
+### The chain an event belongs to
+
+`correlation_id` joins the requests one piece of work took, whoever sent
+them, and is a filter of `GET /events` that reads its own index. No emitter
+sets it: a request inherits it from the carrier it reads or creates
+([ADR 048](../../adrs/048-wide-events-internal-audit-primitive.md#amendment-2026-11-26-a-correlation-id-that-requests-inherit)),
+and every event it writes from then on carries it, its `request.api`
+included.
+
+| Chain | Starts with | Ends with |
+|-------|-------------|-----------|
+| A sign-in | `auth.request.created` at the OAuth authorization endpoint, else the first `auth.attempt.created` of the login flow | `session.established` and `auth.token.issued` of the handoff exchange, or the `auth.token.issued` of the code's redemption |
+| An invitation | `invitation.created` | `invitation.accepted` with its `authz.granted`, `invitation.rejected`, or `invitation.cancelled`; a replacement stays in the chain |
+| A project claim | the init's `request.api` | the completion's `authz.granted` |
+
+An event of a request that reads no carrier has none: `request_id` joins the
+events of that request. A session and a token are no carriers, so what they
+authenticate afterwards is in no chain. The `journey_id` in an invitation
+event's payload equals its `correlation_id`.
+
 ### The user an event concerns
 
 `user_id` is the user an event is about, whoever acted, and a filter of
@@ -121,7 +141,8 @@ are not inputs to the live risk evaluator
 
 - The user as a record: `user.created`, `user.updated`, `user.deleted`.
 - A session or a token that belongs to a user: `session.established`,
-  `session.deleted`, `auth.token.issued`, `auth.token.revoked`.
+  `session.deleted`, `auth.token.issued`, `auth.token.revoked`, and a code
+  refused at redemption: `auth.request.exchange.failed`.
 - A sign-in, once its attempt has resolved a user: `auth.attempt.created`,
   `auth.attempt.handed_off`, `auth.check.succeeded`, `auth.check.failed`,
   `auth.sso.authorization.failed`, `auth.sso.exchange.failed`,
@@ -185,7 +206,7 @@ tracked below.
 | `CreateTeam` | `team.created` | `admin` | `team` | `name` |
 | `UpdateTeam` | `team.updated` | `admin` | `team` | delta: `name` |
 | `DeactivateTeam` (when status changed) | `team.deactivated` | `admin` | `team` | _(empty)_ |
-| `CreateToken` / session mint / `GenerateJWE` | `auth.token.issued` | `auth` | `token` | `scopes[]` |
+| `CreateToken` / session mint / `GenerateJWE` / authorization code redemption (`RedeemCode`) | `auth.token.issued` | `auth` | `token` | `scopes[]`, `client_id` (code redemption only) |
 | `DeleteTokenByID` / `RevokeToken` | `auth.token.revoked` | `auth` | `token` | _(empty)_ |
 | Session delete token peers (`DeleteTokensBySessionID`; token ids unavailable) | `auth.token.revoked` | `auth` | `token` | _(empty; `session_id` column set, `entity_id` empty)_ |
 | `CreateSession` / `ExchangeSession` | `session.established` | `session` | `session` | `user_id` (secondary) |
@@ -194,6 +215,7 @@ tracked below.
 | Signup proof consumed | `flow.signup_challenge.consumed` | `auth` | `challenge` | _(empty; challenge ID and flow ID on event columns)_ |
 | `CreateAuthAttempt` | `auth.attempt.created` | `auth` | `auth_attempt` | _(empty; `flow_id` / `session_id` columns)_ |
 | `CreateAuthRequest` (OAuth authorization endpoint) | `auth.request.created` | `auth` | `auth_request` | `client_id` |
+| `RedeemCode` refused a code it consumed (an unknown code consumes nothing and writes no event) | `auth.request.exchange.failed` | `auth` | `auth_request` | `client_id` (the client that presented the code), `reason` (`client_mismatch`, `code_expired`, `redirect_uri_mismatch`, `code_verifier_missing`, `code_verifier_invalid`, `code_verifier_unexpected`, `release_revoked`, `session_not_active`, `user_not_active`); `user_id` and `session_id` columns set |
 | `HandoffAuthAttempt` | `auth.attempt.handed_off` | `auth` | `auth_attempt` | _(empty; `session_id` column set)_ |
 | Challenge failed (not a sign-up's identifier that matches no account: that lookup asks whether the identifier is free, and counts only toward the challenge's failures) | `auth.check.failed` | `auth` | `check` | `check_id`, `check_type`, `auth_attempt_id` |
 | Challenge succeeded | `auth.check.succeeded` | `auth` | `check` | `check_id`, `check_type`, `auth_attempt_id` |
@@ -211,8 +233,9 @@ tracked below.
 | ReleaseService revoke | `release.revoked` | `admin` | `release` | `content_hash` |
 | IDPConnectionService create (new slug) | `idp.created` | `admin` | `idp_connection` | `slug`, `protocol`, `template`, `display_name`, `revision_id` |
 | IDPConnectionService revise (existing slug) | `idp.updated` | `admin` | `idp_connection` | `revision_id`; delta: `display_name`, `template` (when changed) |
-| ApplicationService create (new slug) | `application.created` | `admin` | `application` | `slug`, `name`, `client_ids[]`, `revision_id` |
-| ApplicationService revise (existing slug) | `application.updated` | `admin` | `application` | `revision_id`; delta: `name` (when changed), `client_ids[]` (the clients the revision added) |
+| ApplicationService create (new slug; a release build for a declared one) | `application.created` | `admin` | `application` | `slug`, `name`, `client_ids[]`, `revision_id` |
+| ApplicationService revise (existing slug; a release build for a declared one) | `application.updated` | `admin` | `application` | `revision_id`; delta: `name` (when changed), `client_ids[]` (the clients the revision added) |
+| ApplicationService retry of a keyed `POST /applications` (same `Idempotency-Key` and body; none when no client is rotated) | `application.client_secret.rotated` | `admin` | `application` | `client_ids[]` (the clients whose secrets were replaced), `revision_id` (the newest) |
 | `CreateIDPIdentityLink` (SSO sign-in creates the user and links the provider account, same TX) | `idp.identity_link.created` | `entity` | `idp_identity_link` | `connection_id`, `user_id` (secondary; never the provider subject or claims) |
 | DeploymentService create (deploy and rollback alike; one event per deployment, whatever the number of targets) | `deployment.created` | `admin` | `deployment` | `release_id`, `targets`, `reason`, `message`, `rollback_to` |
 | VariableService set (one event per row written; entering and replacing are the same event, since the value is the only difference and it never appears; a value written for both kinds is two rows) | `variable.set` | `entity` | `variable` | `kind` (with `entity_id`, the row key), `secret` |
@@ -233,7 +256,8 @@ tracked below.
 internals without a product mutate API; signal category deferred until ADR 019
 writers exist; issuing a challenge or an sso state record (`IssueChallenge`,
 `IssueSSOState`), which mints the `check_id` the outcome event then carries;
-storing the rehash of an outdated password hash on sign-in, which rewrites the
+issuing an authorization code (`IssueCode`), whose redemption writes
+`auth.token.issued`; storing the rehash of an outdated password hash on sign-in, which rewrites the
 existing password row in place.
 
 ## Retired

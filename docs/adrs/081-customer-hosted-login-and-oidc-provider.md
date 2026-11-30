@@ -592,3 +592,19 @@ Flow definitions no longer carry an `audience`, so §8 item 6's requesting app
 selects no flow definition: the engine takes only the app's branding from it.
 `POST /flows` takes no `hint.team_id` or `hint.app_id`, so §11's team sign-in
 providers need another way to name the request's team.
+
+## Amendment (2026-11-25): §5–§7, the issuer's path and the switch's file
+
+The issuer carries the project in its path rather than being the bare origin:
+a project's issuer is `{origin}{prefix}/oauth/{project_id}`, the origin being
+the one §5 admits and the prefix empty, or `/__nextgen` when the request came
+through the app's proxy (`X-Forwarded-Prefix`, §6); the platform's own issuer
+is `{public_base}/oauth` on the server's public origin.
+The §6 namespace and the two reserved `/.well-known/` paths of §7 stand.
+
+The switch of §7 is the one file `.zitadel/oauth/oauth.json`, a directory kind
+holding at most one descriptor like `.zitadel/branding/`, which
+`zitadel settings oauth enable` (the working name `zitadel oauth enable` is
+retired; [ADR 082 §12](082-oauth-and-oidc-server.md)) writes as a local edit:
+`zitadel deploy` ships it as the release's `oauth` resource, and a release
+without it leaves the authorization server off.

@@ -9,6 +9,10 @@ type AddProjectOriginRes interface {
 	addProjectOriginRes()
 }
 
+type ApplicationClientSecretRotatedRes interface {
+	applicationClientSecretRotatedRes()
+}
+
 type ApplicationCreatedRes interface {
 	applicationCreatedRes()
 }
@@ -43,6 +47,10 @@ type AuthFactorPasswordSetRes interface {
 
 type AuthRequestCreatedRes interface {
 	authRequestCreatedRes()
+}
+
+type AuthRequestExchangeFailedRes interface {
+	authRequestExchangeFailedRes()
 }
 
 type AuthSsoAuthorizationFailedRes interface {
@@ -199,6 +207,10 @@ type FlowdefUpdatedRes interface {
 
 type GetApplicationRes interface {
 	getApplicationRes()
+}
+
+type GetApplicationRevisionRes interface {
+	getApplicationRevisionRes()
 }
 
 type GetAuthAttemptRes interface {
@@ -399,10 +411,6 @@ type ListPoliciesRes interface {
 
 type ListPolicyRevisionsRes interface {
 	listPolicyRevisionsRes()
-}
-
-type ListProjectAdminsRes interface {
-	listProjectAdminsRes()
 }
 
 type ListProjectMembersRes interface {

@@ -13,7 +13,8 @@
     "directory": "packages/sdk-next"
   },
   "files": [
-    "dist"
+    "dist",
+    "!dist/api-docs"
   ],
   "type": "module",
   "sideEffects": [
@@ -59,14 +60,15 @@
     "access": "public"
   },
   "scripts": {
-    "build": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json && node -e \"require('node:fs').copyFileSync('src/jsx.d.ts', 'dist/jsx.d.ts')\" && attw --pack . --profile=esm-only",
+    "build": "vite build && attw --pack . --profile=esm-only --no-emoji --no-summary",
+    "dev": "vite build --watch --emptyOutDir=false",
     "typecheck": "tsc --noEmit -p tsconfig.lib.json && tsc --noEmit -p tsconfig.spec.json",
     "test": "vitest run",
-    "lint": "biome check .",
+    "lint": "biome check . && knip --directory ../.. --workspace @zitadel/sdk-next --reporter symbols --reporter github-actions",
+    "docs:api": "typedoc",
     "prepack": "publint --strict"
   },
   "dependencies": {
-    "@zitadel/api": "workspace:*",
     "@zitadel/components": "workspace:*",
     "@zitadel/sdk-core": "workspace:*",
     "@zitadel/sdk-react": "workspace:*",
@@ -81,11 +83,11 @@
   "devDependencies": {
     "@edge-runtime/vm": "catalog:",
     "@testing-library/react": "catalog:",
-    "@testing-library/user-event": "catalog:",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "@vitest/coverage-v8": "catalog:",
+    "@zitadel/api": "workspace:*",
     "@zitadel/client-sdk-contract": "workspace:*",
     "@zitadel/server-sdk-contract": "workspace:*",
     "@zitadel/vitest-config": "workspace:*",
@@ -94,6 +96,8 @@
     "react": "catalog:",
     "react-dom": "catalog:",
     "typescript": "catalog:",
+    "unplugin-dts": "catalog:",
+    "vite": "catalog:",
     "vitest": "catalog:"
   }
 }

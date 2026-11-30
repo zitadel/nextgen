@@ -1,8 +1,8 @@
 import { Config } from "@oclif/core";
 import { describe, expect, it } from "vitest";
 
-import { BaseCommand } from "@/cli/core/base";
-import type { CommandResult } from "@/cli/core/types";
+import { BaseCommand } from "@/cli/core";
+import type { CommandResult } from "@/cli/core";
 import { cliPackageRoot } from "@tests/helpers/oclif-build";
 
 const config = await Config.load(cliPackageRoot);
@@ -42,7 +42,7 @@ class Early extends BaseCommand {
 
 /** The command, run as the CLI runs it, with `words` after the flags every run takes. */
 function command(...words: string[]): Early {
-  return new Early(["--no-telemetry", ...words], config);
+  return new Early(words, config);
 }
 
 describe("answeredEarly", () => {

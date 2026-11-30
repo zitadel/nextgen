@@ -8,14 +8,14 @@ post:
     is created.
 
     A revision gets a new `revision_id` and does not modify the application's
-    `id`. Sending an unchanged document also creates a revision. Each client
-    is matched to the stored one by its slug and keeps its `client_id`: a
-    revision that changes a client's `client_id` is rejected with
-    `app.field_immutable`. A revision keeps every client of the
-    stored document: one that omits a client is also rejected with
-    `app.field_immutable`, since removing a client is not available
-    yet. A client with a new slug is a new client. It takes the `client_id`
-    the document supplies, or the server generates one, and every response
+    `id`. Without an `Idempotency-Key`, sending an unchanged document also
+    creates a revision. Each client is matched to the stored one by its slug
+    and keeps its `client_id`: a revision that changes a client's `client_id`
+    is rejected with `app.field_immutable`. A revision keeps every client of
+    the stored document: one that omits a client is also rejected with
+    `app.field_immutable`, since removing a client is not available yet. A
+    client with a new slug is a new client. It takes the `client_id` the
+    document supplies, or the server generates one, and every response
     carries it in `definition`. A `client_id` another client of the project
     holds, or ever held, is rejected with `app.client_id_taken`.
 
@@ -31,6 +31,12 @@ post:
     is refused with `app.invalid`, whose details identify the
     setting.
 
+    An application a release declares has one writer, the release: a slug
+    one holds is refused with `app.declared`. Edit its file under
+    `.zitadel/applications/` and deploy instead. A client here leaves
+    `secret` out, which only a release sets; one that sets it is refused with
+    `app.invalid`.
+
     If the document is refused, no change is stored and an existing
     application keeps its current revision.
   tags:
@@ -42,14 +48,26 @@ post:
     - $ref: ../../components/parameters/project-id.yaml
     - $ref: ../../components/parameters/idempotency-key.yaml
       description: |
-        Optional. Once honored, a retry with the same key and body returns
-        the first request's status and a new secret for each client the first
-        request created, and writes no revision.
+        Optional. Send a key to retry the call safely, for example after its
+        response was lost. A key is kept per project for 24 hours from the
+        first request. A retry does not extend this time.
 
-        Not honored yet: sending the same request again, for example after
-        its response was lost, creates another revision and returns no
-        secret, because the clients the first request created are already
-        stored.
+        A retry with the same key and body writes no revision. It returns the
+        first request's status, the application at its newest revision, and
+        a new secret for each client the first request created. The secrets
+        those clients held before stop working, including the ones the first
+        response returned. A retry that replaces a secret fires the
+        `application.client_secret.rotated` webhook.
+
+        Two bodies are the same when they hold the same JSON. Whitespace, the
+        order of keys and the escaping of strings do not count. A field that
+        is left out and the same field sent with its default value make two
+        different bodies.
+
+        The same key with another body is refused with
+        `app.idempotency_key_reused`. After 24 hours, the same key is handled
+        like a new key. An empty key is handled like no key. Without a key,
+        every call creates a revision.
   requestBody:
     required: true
     content:
@@ -108,6 +126,7 @@ post:
                 id: app_01KWH3B72K7M7F0N9WD3P2E4YM
                 revision_id: apprev_01KWHF2XY6RN7F0N9WD3P2E4YM
                 slug: shop
+                declared: false
                 created_at: '2026-11-06T09:11:00Z'
                 updated_at: '2026-11-07T14:20:00Z'
                 definition:
@@ -153,6 +172,7 @@ post:
                 id: app_01KWH3B72K7M7F0N9WD3P2E4YM
                 revision_id: apprev_01KWH3B72K7M7F0N9WD3P2E4YN
                 slug: shop
+                declared: false
                 created_at: '2026-11-06T09:11:00Z'
                 updated_at: '2026-11-06T09:11:00Z'
                 definition:
@@ -208,6 +228,18 @@ post:
 
         Or another revision of the same application was created at the same
         instant (`app.revision_conflict`). Send the document again.
+
+        Or a release declares the application (`app.declared`). Change its
+        file under `.zitadel/applications/` and deploy.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/error-details.yaml
+    '422':
+      description: |
+        The `Idempotency-Key` was sent before with another body
+        (`app.idempotency_key_reused`). Send the first body again, or use a
+        new key.
       content:
         application/json:
           schema:
