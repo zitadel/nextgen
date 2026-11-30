@@ -120,7 +120,11 @@ export class Claim {
    */
   static async confirmed(input: ConfirmInput): Promise<ClaimState> {
     const local = Claim.classify(input);
-    if (local.kind !== "detached" || !ZitadelRuntime.fromUrl(input.server).isCloudOrigin()) {
+    if (
+      local.kind !== "detached" ||
+      !URL.canParse(input.server) ||
+      new URL(input.server).origin !== new URL(ZitadelRuntime.DEFAULT).origin
+    ) {
       return local;
     }
     const service = new ProjectService(
@@ -185,18 +189,6 @@ export class Claim {
   static deadline(createdAt: string | undefined, now = Date.now()): Date {
     const base = createdAt === undefined ? now : Date.parse(createdAt);
     return new Date((Number.isNaN(base) ? now : base) + Claim.WINDOW_MS);
-  }
-
-  /**
-   * The nudge for a team the server confirmed but the local record does not
-   * name: `claim` writes it down, so later commands know it offline.
-   *
-   * @param claim - The `claim` command, rendered by the run that reports it.
-   * @param teamId - The team the server named.
-   * @returns The nudge.
-   */
-  static unrecordedNudge(claim: SuggestedCommand, teamId: string): string {
-    return `Team ${teamId} owns this project, but .zitadel/secret does not record it. Run ${claim} to record it.`;
   }
 
   /**

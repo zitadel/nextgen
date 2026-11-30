@@ -200,7 +200,9 @@ async function detectUserPresence(connect: () => Promise<Connection>): Promise<U
  */
 function claimNudges(claim: ClaimState | undefined, suggest: Suggest): string[] {
   if (claim?.kind === "attached" && claim.recorded === false) {
-    return [Claim.unrecordedNudge(suggest({ id: "claim" }), claim.team_id)];
+    return [
+      `Team ${claim.team_id} owns this project, but .zitadel/secret does not record it. Run ${suggest({ id: "claim" })} to record it.`,
+    ];
   }
   if (claim?.kind !== "detached") {
     return [];
