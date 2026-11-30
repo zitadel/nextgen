@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { builders } from "magicast";
 
 import { ZitadelError } from "@/lib/errors";
+import { withLfLineEnds } from "./utils/line-ends";
 import { configCandidates } from "./config-paths";
 import type { FileOp } from "./file-writer/types";
 import { PROXY_PATH } from "./proxy";
@@ -14,11 +15,11 @@ const METADATA_PATH = "/.well-known/oauth-authorization-server/__nextgen";
 const VITE_CONFIG_LABEL = "the Vite config (vite.config.*)";
 const VITE_CONFIG_PATHS = configCandidates("vite.config");
 function proxyCall(serverUrl: string): string {
-  return `zitadelProxy(loadEnv("development", process.cwd(), "ZITADEL_"), ${JSON.stringify(serverUrl)})`;
+  return `zitadelProxy(zitadelLoadEnv("development", process.cwd(), "ZITADEL_"), ${JSON.stringify(serverUrl)})`;
 }
 const PROXY_IMPORTS = [
   { from: `./${PROXY_FILE}`, imported: "zitadelProxy", local: "zitadelProxy" },
-  { from: "vite", imported: "loadEnv", local: "loadEnv" },
+  { from: "vite", imported: "loadEnv", local: "zitadelLoadEnv" },
 ];
 
 interface AstNode {
@@ -92,9 +93,11 @@ function attachedProxy(text: string, serverUrl: string): string {
   if (printed.includes("zitadelProxy(")) {
     return text;
   }
+  const shorthand = !text.slice(0, value.start).trimEnd().endsWith(":");
+  const lead = shorthand ? "proxy: " : "";
   const call = proxyCall(serverUrl);
-  const replacement = /^\{\s*\}$/.test(printed) ? call : `{ ...${call}, ...${printed} }`;
-  return text.slice(0, value.start) + replacement + text.slice(value.end);
+  const body = /^\{\s*\}$/.test(printed) ? call : `{ ...${call}, ...${printed} }`;
+  return text.slice(0, value.start) + lead + body + text.slice(value.end);
 }
 
 /**
@@ -108,42 +111,43 @@ export function viteProxyEdit(
   serverUrl: string,
   previousPort?: number,
 ): (source: string | undefined) => string {
-  return (source) => {
-    const cleaned = withoutManagedEntries(textOf(source));
-    const file = ConfigModule.open(cleaned, VITE_CONFIG_LABEL);
-    const config = file.exportedObject();
-    config.server ??= {};
-    const server = file.objectAt(config, "server");
-    const movesPort =
-      server.port === undefined ||
-      (previousPort !== undefined && server.port === previousPort && devPort !== previousPort);
-    if (movesPort) {
-      server.port = devPort;
-    }
-    const pinsStrictPort = server.strictPort === undefined;
-    if (pinsStrictPort) {
-      server.strictPort = true;
-    }
-    const addsProxy = server.proxy === undefined;
-    server.proxy ??= builders.raw(proxyCall(serverUrl));
-    const missingImports = PROXY_IMPORTS.filter((imp) => {
-      return !file.module.imports.$items.some(
-        (item) => item.local === imp.local && item.from === imp.from,
-      );
+  return (source) =>
+    withLfLineEnds(textOf(source), (text) => {
+      const cleaned = withoutManagedEntries(text);
+      const file = ConfigModule.open(cleaned, VITE_CONFIG_LABEL);
+      const config = file.exportedObject();
+      config.server ??= {};
+      const server = file.objectAt(config, "server");
+      const movesPort =
+        server.port === undefined ||
+        (previousPort !== undefined && server.port === previousPort && devPort !== previousPort);
+      if (movesPort) {
+        server.port = devPort;
+      }
+      const pinsStrictPort = server.strictPort === undefined;
+      if (pinsStrictPort) {
+        server.strictPort = true;
+      }
+      const addsProxy = server.proxy === undefined;
+      server.proxy ??= builders.raw(proxyCall(serverUrl));
+      const missingImports = PROXY_IMPORTS.filter((imp) => {
+        return !file.module.imports.$items.some(
+          (item) => item.local === imp.local && item.from === imp.from,
+        );
+      });
+      for (const imp of missingImports) {
+        file.module.imports.$add({ ...imp });
+      }
+      const addsImport = missingImports.length > 0;
+      const changed =
+        cleaned !== text ||
+        movesPort ||
+        pinsStrictPort ||
+        addsProxy ||
+        addsImport ||
+        attachedProxy(cleaned, serverUrl) !== cleaned;
+      return changed ? attachedProxy(file.render(true), serverUrl) : cleaned;
     });
-    for (const imp of missingImports) {
-      file.module.imports.$add({ ...imp });
-    }
-    const addsImport = missingImports.length > 0;
-    const changed =
-      cleaned !== source ||
-      movesPort ||
-      pinsStrictPort ||
-      addsProxy ||
-      addsImport ||
-      attachedProxy(cleaned, serverUrl) !== cleaned;
-    return changed ? attachedProxy(file.render(true), serverUrl) : cleaned;
-  };
 }
 
 /** Copies a file the CLI ships beside the patcher into the project, replacing whatever was there. */
@@ -151,7 +155,6 @@ function copyOf(name: string): (source: string | undefined) => string {
   return () => readFileSync(new URL(name, import.meta.url), "utf8");
 }
 
-/** The two file-ops that copy the proxy file and its declaration into the project root. */
 /** The file-op that copies zitadel.js into the project root. Both frameworks use it. */
 export function buildZitadelFileOp(): FileOp {
   return { kind: "edit", path: PROXY_FILE, edit: copyOf(PROXY_FILE) };

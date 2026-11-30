@@ -62,6 +62,32 @@ describe("viteProxyEdit", () => {
     expect(viteProxyEdit(5173, SERVER)(once)).toBe(once);
   });
 
+  it("keeps the proxy valid when server.proxy is written as a shorthand property", () => {
+    const shorthand = `const proxy = {};\n\nexport default defineConfig({\n  server: { proxy },\n});\n`;
+
+    const out = viteProxyEdit(5173, SERVER)(shorthand);
+
+    expect(out).toMatch(/proxy: \{ \.\.\.zitadelProxy\(/);
+  });
+
+  it("leaves the app's own loadEnv import alone and imports Vite's under another name", () => {
+    const ownLoadEnv = `import { loadEnv } from "./env";\nimport { defineConfig } from "vite";\n\nexport default defineConfig({});\n`;
+
+    const out = viteProxyEdit(5173, SERVER)(ownLoadEnv);
+
+    expect(out).toContain('import { loadEnv } from "./env";');
+    expect(out).toMatch(/loadEnv as zitadelLoadEnv/);
+  });
+
+  it("keeps CRLF line endings when the config uses them", () => {
+    const crlf = BARE_CONFIG.replace(/\n/g, "\r\n");
+
+    const out = viteProxyEdit(5173, SERVER)(crlf);
+
+    expect(out).toContain("\r\n");
+    expect(out.replace(/\r\n/g, "")).not.toContain("\n");
+  });
+
   it("throws when the config is missing", () => {
     expect(() => viteProxyEdit(5173, SERVER)(undefined)).toThrowError(/not found/);
   });
