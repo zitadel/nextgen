@@ -75,8 +75,8 @@ describe("properties and callbacks stay out of the server markup", () => {
 
 describeServerRenderCases(SDK, renderAttributes);
 
-describe("server-rendered widget config", () => {
-  it("emits the login config in the server HTML", async () => {
+describe("server-rendered widget config, framework specifics", () => {
+  it("puts the login config into the server markup", async () => {
     const attrs = await serverAttributes(
       widgetTags.login,
       <ZitadelLogin
@@ -119,7 +119,7 @@ describe("server-rendered widget config", () => {
     expect(attrs).not.toHaveProperty("resume-flow-id");
   });
 
-  it("emits the logout config in the server HTML", async () => {
+  it("puts the logout config into the server markup", async () => {
     const attrs = await serverAttributes(
       widgetTags.logout,
       <ZitadelLogout project={project} postSignOutUrl="/login" theme="dark" />,
@@ -134,7 +134,7 @@ describe("server-rendered widget config", () => {
     });
   });
 
-  it("emits the session config in the server HTML", async () => {
+  it("puts the session config into the server markup", async () => {
     const attrs = await serverAttributes(
       widgetTags.session,
       <ZitadelSession

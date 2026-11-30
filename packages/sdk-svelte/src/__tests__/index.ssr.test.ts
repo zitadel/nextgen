@@ -32,7 +32,7 @@ function serverAttributes(
   );
 }
 
-describe("server-rendered widget config", () => {
+describe("server-rendered widget config, framework specifics", () => {
   const handle = {
     projectId: "proj-test",
     proxyPath: "/__nextgen",
@@ -52,16 +52,6 @@ describe("server-rendered widget config", () => {
       "project-id": "proj-test",
       "proxy-path": "/__nextgen",
       url: "http://auth.test",
-    });
-  });
-
-  it("puts the discrete project props into the login markup", () => {
-    expect(
-      serverAttributes(widgetTags.login, ZitadelLogin, { projectId: "p1", proxyPath: "/px" }),
-    ).toMatchObject({
-      purpose: "login",
-      "project-id": "p1",
-      "proxy-path": "/px",
     });
   });
 
@@ -126,7 +116,7 @@ describe("server-rendered widget config", () => {
   });
 });
 
-describe("server-rendered widget options", () => {
+describe("server-rendered widget config, framework specifics", () => {
   it("puts the resume flow id and post-sign-in URL into the login markup", () => {
     expect(
       serverAttributes(widgetTags.login, ZitadelLogin, {

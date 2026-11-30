@@ -318,7 +318,7 @@ describe("properties and callbacks stay out of the server markup", () => {
   );
 });
 
-describe("server-rendered widget config", () => {
+describe("server-rendered widget config, framework specifics", () => {
   it("puts the login flow config into the server markup", async () => {
     const html = await commands.renderServer(
       `<zitadel-auth-login purpose="register" flowName="signup" resumeFlowId="flow_123" postSignInUrl="/home" />`,
@@ -336,14 +336,6 @@ describe("server-rendered widget config", () => {
     expect(attributesOf(unset, widgetTags.login)).not.toHaveProperty("lang");
     const set = await commands.renderServer(`<zitadel-auth-login lang="de" />`);
     expect(attributesOf(set, widgetTags.login)).toMatchObject({ lang: "de" });
-  });
-
-  it("leaves the properties and the callbacks out of the server markup", async () => {
-    const html = await commands.renderServer(
-      `<zitadel-auth-login [project]="{ projectId: 'p1', proxyPath: '/px' }" [locales]="{ en: {} }" />`,
-    );
-    expect(attributesOf(html, widgetTags.login)).not.toHaveProperty("locales");
-    expect(html).not.toMatch(/locales|flowStep|object Object/i);
   });
 
   it("puts the session config into the server markup", async () => {

@@ -8,7 +8,7 @@ import ZitadelSession from "../components/ZitadelSession";
 
 const project = { projectId: "proj-test", proxyPath: "/__nextgen" };
 
-describe("server-rendered widget config", () => {
+describe("server-rendered widget config, framework specifics", () => {
   it.each([
     [
       "ZitadelLogin",

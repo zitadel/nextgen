@@ -507,19 +507,6 @@ describe("businessLocales", () => {
   });
 });
 
-describe("ZitadelLogin suppressPasswordToggle", () => {
-  it("returns to the default when the prop goes from true back to unset", async () => {
-    const suppress = createSignal<boolean | undefined>(true);
-    const host = await renderWidget(<PasswordToggleHarness suppress={suppress} />);
-    const el = () => widgetIn(host, widgetTags.login);
-    await expect.poll(() => el().suppressPasswordToggle).toBe(true);
-
-    suppress.value = undefined;
-
-    await expect.poll(() => el().suppressPasswordToggle).toBe(false);
-  });
-});
-
 describe("hydrating a server-rendered login", () => {
   it("shows the register step once hydrated", async () => {
     const globalProject = configureZitadel({
@@ -704,6 +691,27 @@ describe("unset props keep the element's defaults", () => {
 });
 
 describe("props that become unset restore the element's defaults", () => {
+  it("returns to the default when the prop goes from true back to unset", async () => {
+    const suppress = createSignal<boolean | undefined>(true);
+    const host = await renderWidget(<PasswordToggleHarness suppress={suppress} />);
+    const el = () => widgetIn(host, widgetTags.login);
+    await expect.poll(() => el().suppressPasswordToggle).toBe(true);
+
+    suppress.value = undefined;
+
+    await expect.poll(() => el().suppressPasswordToggle).toBe(false);
+  });
+  it("drops the handle when the prop goes from a value back to unset", async () => {
+    const handle = createSignal<string | undefined>("flow_123");
+    const host = await renderWidget(<ResumeFlowIdHarness handle={handle} />);
+    const el = () => widgetIn(host, widgetTags.login);
+    await expect.poll(() => el().resumeFlowId).toBe("flow_123");
+
+    handle.value = undefined;
+
+    await expect.poll(() => el().resumeFlowId).toBe("");
+  });
+
   it.each([
     ["heading", "Custom", "Signed in as"],
     ["logoutLabel", "Leave", "Sign out"],
@@ -751,19 +759,6 @@ describe("props that become unset restore the element's defaults", () => {
     value.value = undefined;
 
     await expect.poll(() => el().theme).toBe("");
-  });
-});
-
-describe("ZitadelLogin resumeFlowId", () => {
-  it("drops the handle when the prop goes from a value back to unset", async () => {
-    const handle = createSignal<string | undefined>("flow_123");
-    const host = await renderWidget(<ResumeFlowIdHarness handle={handle} />);
-    const el = () => widgetIn(host, widgetTags.login);
-    await expect.poll(() => el().resumeFlowId).toBe("flow_123");
-
-    handle.value = undefined;
-
-    await expect.poll(() => el().resumeFlowId).toBe("");
   });
 });
 
