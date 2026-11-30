@@ -2247,28 +2247,35 @@ function previewResponse(
 }
 
 /**
- * Names of the step's `required` fields. A checkbox always submits a real
- * boolean (`false` when unticked), so it is never required in this sense; a
- * must-accept boolean is enforced by the schema (`const: true`), not here.
+ * Names of the fields that must be filled in: the step's `required` fields,
+ * except that a checkbox always submits a real boolean (`false` when
+ * unticked), so only a must-accept one ({@link isMustAccept}) counts.
  */
 function requiredFieldNames(step: CreateFlow201Step): string[] {
   return (step.fields ?? [])
-    .filter((field) => field.type !== "checkbox" && field.required)
+    .filter((field) => (field.type === "checkbox" ? isMustAccept(field) : field.required))
     .map((field) => field.name);
+}
+
+/** A checkbox the schema pins to `const: true`: it has to be ticked. */
+function isMustAccept(field: CreateFlow201StepFieldsItem): boolean {
+  return field.type === "checkbox" && field.validation?.const === true;
 }
 
 /**
  * The error keys `values` earn against `step`'s required fields and length
  * bounds. Length counts code points, as the server does; an empty value is
- * judged only by `required`, and a checkbox not at all, since the server
- * applies no string rules to a boolean.
+ * judged only by `required`, and a checkbox only by whether it must be
+ * ticked, since the server applies no string rules to a boolean.
  */
 function fieldRuleErrorKeys(
   step: CreateFlow201Step,
   values: ReadonlyMap<string, string>,
 ): string[] {
   return (step.fields ?? []).flatMap((field) => {
-    if (field.type === "checkbox") return [];
+    if (field.type === "checkbox") {
+      return isMustAccept(field) && !values.get(field.name) ? [`error.${field.name}_required`] : [];
+    }
     const value = values.get(field.name) ?? "";
     if (value === "") return field.required ? [`error.${field.name}_required`] : [];
     // A password is measured after NFC normalization, as the server and

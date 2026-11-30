@@ -124,7 +124,13 @@ export class ZlCheckbox extends FormAtom {
           </span>
           ${
             labelText
-              ? html`<span class="zr-checkbox__label" part="label">${labelText}</span>`
+              ? html`<span class="zr-checkbox__label" part="label"
+                  >${labelText}${
+                    this.required
+                      ? html`<span class="zr-checkbox__required" aria-hidden="true"> *</span>`
+                      : nothing
+                  }</span
+                >`
               : html`<slot></slot>`
           }
         </label>

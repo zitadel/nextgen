@@ -33,6 +33,22 @@ describe("<zl-checkbox> markup", () => {
     expect(label?.textContent).toBe("Accept terms");
   });
 
+  it("marks a required checkbox with an asterisk, hidden from assistive tech", async () => {
+    const checkbox = mount(
+      `<zl-checkbox name="terms" label="Accept terms" required></zl-checkbox>`,
+    );
+    await checkbox.updateComplete;
+    const marker = checkbox.shadowRoot?.querySelector(".zr-checkbox__required");
+    expect(marker?.textContent?.trim()).toBe("*");
+    expect(marker?.getAttribute("aria-hidden")).toBe("true");
+  });
+
+  it("shows no asterisk on an optional checkbox", async () => {
+    const checkbox = mount(`<zl-checkbox name="news" label="Newsletter"></zl-checkbox>`);
+    await checkbox.updateComplete;
+    expect(checkbox.shadowRoot?.querySelector(".zr-checkbox__required")).toBeNull();
+  });
+
   it("falls back to aria-label on the native input when no visible label", async () => {
     const checkbox = mount(`<zl-checkbox name="terms" aria-label="Accept terms"></zl-checkbox>`);
     await checkbox.updateComplete;

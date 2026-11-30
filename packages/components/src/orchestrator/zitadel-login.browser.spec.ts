@@ -498,6 +498,7 @@ describe("<zitadel-login> form + focus (chromium)", () => {
     const root = element.shadowRoot!;
     await waitFor(() => (root.querySelector("zl-checkbox") ? element : null));
     await waitFor(() => (element.getAttribute("aria-busy") === "false" ? element : null));
+    expect(root.querySelector('zl-checkbox[name="terms"]')?.hasAttribute("required")).toBe(false);
 
     const submit = root.querySelector('zl-button[action="submit"]') as HTMLElement & {
       updateComplete: Promise<unknown>;
@@ -511,6 +512,41 @@ describe("<zitadel-login> form + focus (chromium)", () => {
     };
     expect(body.fields).toEqual({ terms: false });
     expect(root.querySelector('zl-checkbox[name="terms"]')?.getAttribute("error")).toBeFalsy();
+  });
+
+  // `const: true` is what makes a checkbox one to tick, as for accepting terms.
+  it("marks a must-accept checkbox required and blocks submit while it is unticked", async () => {
+    const [field] = registerCheckboxStep.step.fields ?? [];
+    const step: CreateFlow201 = {
+      ...registerCheckboxStep,
+      step: {
+        ...registerCheckboxStep.step,
+        fields: [{ ...field!, validation: { const: true } }],
+      },
+    };
+    stub.restore();
+    stub = installFlowFetchStub([step, passkeyUpsellStep]);
+    const element = document.createElement("zitadel-login") as ZitadelLogin;
+    element.purpose = "register";
+    element.project = testProject;
+    host.appendChild(element);
+    const root = element.shadowRoot!;
+    await waitFor(() => (root.querySelector("zl-checkbox") ? element : null));
+    await waitFor(() => (element.getAttribute("aria-busy") === "false" ? element : null));
+    expect(root.querySelector('zl-checkbox[name="terms"]')?.hasAttribute("required")).toBe(true);
+
+    const submit = root.querySelector('zl-button[action="submit"]') as HTMLElement & {
+      updateComplete: Promise<unknown>;
+    };
+    await submit.updateComplete;
+    submit.shadowRoot?.querySelector("button")?.click();
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(stub.calls).toHaveLength(1);
+    const checkbox = await waitFor(() => {
+      const el = root.querySelector('zl-checkbox[name="terms"]');
+      return el?.getAttribute("error") ? el : null;
+    });
+    expect(checkbox?.getAttribute("error") ?? "").toContain("required");
   });
 
   it("applies no length rule to a checkbox, as the server applies none", async () => {
