@@ -495,8 +495,9 @@ describe("a login with a keyed project handle", () => {
       publishableKey: "pk_test_123",
     });
     const host = await renderWidget(<ZitadelLogin project={keyedProject} />);
+    const el = widgetIn(host, widgetTags.login);
 
-    expect(widgetIn(host, widgetTags.login).project).toBe(keyedProject);
+    expect(el.project).toBe(keyedProject);
     await expect.poll(() => titleOf(host)).toContain("Sign in");
   });
 });

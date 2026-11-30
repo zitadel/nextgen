@@ -1,5 +1,5 @@
 ---
-"@zitadel/sdk-core": minor
+"@zitadel/sdk-core": patch
 ---
 
 `withDetail` is exported from `@zitadel/sdk-core/types`. It hands a widget event's detail to an app

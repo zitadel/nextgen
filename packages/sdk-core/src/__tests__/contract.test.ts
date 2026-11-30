@@ -514,7 +514,10 @@ describe("a flow that finishes before the callbacks attach", () => {
   const TITLE = "runs onFlowComplete for a flow that finished before the callbacks attached";
 
   it.each(EARLY_EVENT_SPECS)("%s covers it", (path) => {
-    expect(read(path)).toContain(TITLE);
+    const spec = read(path);
+
+    expect(spec).toContain(TITLE);
+    expect(spec).not.toMatch(/\b(it|test|describe)\.skip\b/);
   });
 
   it("covers every SDK that implements the widgets itself", () => {

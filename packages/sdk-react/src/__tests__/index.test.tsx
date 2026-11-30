@@ -367,7 +367,9 @@ describe("a login with a keyed project handle", () => {
     });
     const { container: host } = render(<ZitadelLogin project={keyedProject} />);
 
-    expect(widgetIn(host, widgetTags.login).project).toBe(keyedProject);
+    const el = widgetIn(host, widgetTags.login);
+
+    expect(el.project).toBe(keyedProject);
     await waitFor(() => expect(titleOf(host)).toContain("Sign in"));
   });
 });
