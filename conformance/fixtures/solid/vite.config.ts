@@ -1,9 +1,10 @@
-import { zitadelProxy } from './zitadel.js';
 import {
   defineConfig,
   loadEnv as zitadelLoadEnv,
 } from 'vite';
 import solid from 'vite-plugin-solid'
+
+import { zitadelProxy } from './zitadel.js';
 
 export default defineConfig({
   plugins: [solid()],

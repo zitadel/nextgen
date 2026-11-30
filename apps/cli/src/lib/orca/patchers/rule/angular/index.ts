@@ -12,7 +12,7 @@ import type {
   PatchResult,
   PatchView,
 } from "@/lib/orca/patchers/types";
-import { AbstractRulePatcher } from "@/lib/orca/patchers/rule/base";
+import { AbstractRulePatcher, resolveServerOrigin } from "@/lib/orca/patchers/rule/base";
 import {
   angularEntry,
   assertMountsRootComponent,
@@ -32,7 +32,7 @@ import {
   projectIdModuleEdit,
   proxyConfEdit,
 } from "./templates";
-import { buildZitadelFileOp } from "@/lib/orca/patchers/rule/proxy";
+import { PROXY_FILE, buildZitadelFileOp } from "@/lib/orca/patchers/rule/proxy";
 
 const SDK_DEPENDENCY = "@zitadel/sdk-angular";
 
@@ -204,7 +204,9 @@ export class AngularPatcher extends AbstractRulePatcher {
       {
         kind: "edit",
         path: "proxy.conf.cjs",
-        edit: proxyConfEdit(ctx.server),
+        // The same server setup writes, so a doctor rebuilding the context from zitadel.json
+        // reads the wrapper as applied, not detached.
+        edit: proxyConfEdit(resolveServerOrigin(ctx.server, ctx.defaultServer)),
         wiring: "infrastructure",
       },
       {
@@ -224,14 +226,14 @@ export class AngularPatcher extends AbstractRulePatcher {
   }
 
   protected routeFiles(_view: PatchView): ReadonlyArray<string> {
-    return [ROOT.path, "src/app/app.html", "proxy.conf.cjs", LAUNCHER_PATH];
+    return [ROOT.path, "src/app/app.html", "proxy.conf.cjs", PROXY_FILE, LAUNCHER_PATH];
   }
 
   protected override infrastructureFiles(_view: PatchView): ReadonlyArray<string> {
     // The dev proxy is the auth request path (it also attaches the project
     // secret), and the launcher writes the project id the client imports; the
     // root component pair is the user's customization surface.
-    return ["proxy.conf.cjs", LAUNCHER_PATH];
+    return ["proxy.conf.cjs", PROXY_FILE, LAUNCHER_PATH];
   }
 
   protected override conditionallyScaffoldedFiles(_view: PatchView): ReadonlyArray<string> {

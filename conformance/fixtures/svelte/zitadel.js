@@ -1,3 +1,4 @@
+// zitadel-cli: managed-file v1
 const PROXY_PATH = "/__nextgen";
 const METADATA_PATH = "/.well-known/oauth-authorization-server/__nextgen";
 const ISSUER_PATH = "/.well-known/oauth-authorization-server";
@@ -156,7 +157,25 @@ function issuerPart(path) {
   return path.replace(/^\/\.well-known\/[^/]+(?=\/oauth(?:\/|$))/, "");
 }
 
+/**
+ * Whether a request path names an `oauth` segment, once percent-decoded. Only those
+ * requests are judged by {@link refusesOAuth}; a path that is not decodable and names none
+ * is forwarded as sent, as the server rejects it.
+ */
+function namesOAuth(path) {
+  let decoded = path;
+  try {
+    decoded = decodeURIComponent(path);
+  } catch {
+    // Malformed encoding: judge the path as it was sent.
+  }
+  return /(?:^|\/)oauth(?:\/|$)/.test(decoded);
+}
+
 function refusesOAuth(url, prefix, projectId) {
+  if (prefix !== METADATA_PATH && !namesOAuth(url.split("?")[0])) {
+    return false;
+  }
   try {
     const raw = decodeURIComponent(url.split("?")[0]);
     if (

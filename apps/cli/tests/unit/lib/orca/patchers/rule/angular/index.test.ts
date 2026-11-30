@@ -34,4 +34,23 @@ describe("proxyConfEdit", () => {
     expect(thrown).toBeInstanceOf(ZitadelError);
     expect(thrown).toMatchObject({ message: expect.stringMatching(/written by the developer/) });
   });
+
+  it("names proxy.conf.local.cjs as the place for the developer's entries", () => {
+    const thrown = thrownBy(() => proxyConfEdit(SERVER)("module.exports = {};\n"));
+
+    expect(thrown).toMatchObject({ hint: expect.stringContaining("proxy.conf.local.cjs") });
+  });
+
+  it("spreads the developer's proxy.conf.local.cjs after the managed proxy", () => {
+    expect(proxyConfSource(SERVER)).toContain("proxy.conf.local.cjs");
+    expect(proxyConfSource(SERVER)).toContain(
+      `module.exports = { ...loadZitadel().zitadelProxy(env, "${SERVER}"), ...ownEntries };`,
+    );
+  });
+
+  it("keeps the CRLF line ends of a managed wrapper a Windows checkout gave it", () => {
+    const crlf = proxyConfSource(SERVER).replace(/\n/g, "\r\n");
+
+    expect(proxyConfEdit(SERVER)(crlf)).toBe(crlf);
+  });
 });

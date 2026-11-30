@@ -1,6 +1,7 @@
-import { zitadelProxy } from './zitadel.js';
 import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv as zitadelLoadEnv } from 'vite';
+
+import { zitadelProxy } from './zitadel.js';
 
 // https://vite.dev/config/
 export default defineConfig({

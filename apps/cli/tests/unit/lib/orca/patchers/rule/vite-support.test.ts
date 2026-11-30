@@ -58,6 +58,55 @@ describe("viteProxyEdit", () => {
     expect(out).toMatch(/proxy: zitadelProxy\(/);
   });
 
+  it("reuses the config's own loadEnv import, so an import an earlier CLI left stays in use", () => {
+    const ownImport = `import { defineConfig, loadEnv } from "vite";\n\nexport default defineConfig({});\n`;
+
+    const out = viteProxyEdit(5173, SERVER)(ownImport);
+
+    expect(out).toMatch(/proxy: zitadelProxy\(loadEnv\("development"/);
+    expect(out).not.toContain("zitadelLoadEnv");
+  });
+
+  it("keeps a leading triple-slash directive above the new import", () => {
+    const withDirective = `/// <reference types="vitest/config" />\n${BARE_CONFIG}`;
+
+    const out = viteProxyEdit(5173, SERVER)(withDirective);
+
+    expect(out.startsWith('/// <reference types="vitest/config" />\n')).toBe(true);
+    expect(out).toContain('import { zitadelProxy } from "./zitadel.js";');
+  });
+
+  it("cuts the unmarked entry the oldest CLI wrote, and reuses its loadEnv import", () => {
+    const legacy = `import { defineConfig, loadEnv } from "vite";
+
+export default defineConfig({
+  server: {
+    proxy: {
+      "/__nextgen": {
+        target: "https://zitadel.example.com",
+        configure: (proxy) => {
+          const secret = loadEnv("development", process.cwd(), "ZITADEL_").ZITADEL_PROJECT_SECRET;
+          if (!secret) {
+            throw new Error("ZITADEL_PROJECT_SECRET is not set; add it to .env.local (zitadel setup writes it).");
+          }
+          const bearer = \`Bearer \${secret}\`;
+          proxy.on("proxyReq", (proxyReq) => {
+            proxyReq.setHeader("authorization", bearer);
+          });
+        },
+      },
+    },
+  },
+});
+`;
+
+    const out = viteProxyEdit(5173, SERVER)(legacy);
+
+    expect(out).not.toContain("const bearer");
+    expect(out).toMatch(/proxy: zitadelProxy\(loadEnv\("development"/);
+    expect(out).not.toContain("zitadelLoadEnv");
+  });
+
   it("is idempotent", () => {
     const once = viteProxyEdit(5173, SERVER)(BARE_CONFIG);
 
@@ -149,6 +198,12 @@ describe("buildViteProxyFileOps", () => {
     const paths = buildViteProxyFileOps().map((op) => ("path" in op ? op.path : undefined));
 
     expect(paths).toEqual(["zitadel.js", "zitadel.d.ts"]);
+  });
+
+  it("makes each copy a managed file the doctor verifies as infrastructure", () => {
+    for (const op of buildViteProxyFileOps()) {
+      expect(op).toMatchObject({ kind: "edit", managed: true, wiring: "infrastructure" });
+    }
   });
 });
 

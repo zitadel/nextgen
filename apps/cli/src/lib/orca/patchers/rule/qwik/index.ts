@@ -9,6 +9,7 @@ import {
 } from "@/lib/orca/patchers/rule/root-component";
 import {
   type ViteSupport,
+  VITE_PROXY_FILES,
   buildViteProxyFileOps,
   buildViteProxyOp,
 } from "@/lib/orca/patchers/rule/vite-support";
@@ -89,7 +90,11 @@ export class QwikPatcher extends AbstractRulePatcher implements ViteSupport {
   }
 
   protected routeFiles(_view: PatchView): ReadonlyArray<string> {
-    return [ROOT.path];
+    return [ROOT.path, ...VITE_PROXY_FILES];
+  }
+
+  protected override infrastructureFiles(_view: PatchView): ReadonlyArray<string> {
+    return VITE_PROXY_FILES;
   }
 
   protected routeDeps(_view: PatchView): ReadonlyArray<string> {

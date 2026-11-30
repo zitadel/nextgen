@@ -1,6 +1,7 @@
-import { zitadelProxy } from './zitadel.js';
 import { svelte } from '@sveltejs/vite-plugin-svelte'
 import { defineConfig, loadEnv as zitadelLoadEnv } from 'vite';
+
+import { zitadelProxy } from './zitadel.js';
 
 // https://vite.dev/config/
 export default defineConfig({

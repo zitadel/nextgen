@@ -1,5 +1,5 @@
 import { proxyConfSource } from "@/lib/orca/patchers/rule/angular/templates";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { chmod, lstat, mkdir, readdir, readFile, rm, stat, symlink } from "node:fs/promises";
 import { LocalRuntime } from "@/lib/server";
 import { join } from "node:path";
@@ -323,6 +323,11 @@ async function anAngularProject(dir: string): Promise<void> {
     "src/app/app.ts": `${ManagedFile.MARKER}\nexport class App {}\n`,
     "src/app/app.html": `<!-- ${ManagedFile.MARKER} -->\n<main></main>\n`,
     [ANGULAR_PROXY]: proxyConfSource(CLOUD),
+    // The copy setup writes: the shared proxy the wrapper requires, which doctor verifies.
+    "zitadel.js": readFileSync(
+      new URL("../../../../../src/lib/orca/patchers/rule/zitadel.js", import.meta.url),
+      "utf8",
+    ),
   });
   await writeSecret(dir, SECRET);
 }

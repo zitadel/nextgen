@@ -1225,15 +1225,26 @@ names the variable. A missing `ZITADEL_PROJECT_SECRET` answers the sign-in
 exchange with `500`; other requests still forward. Setup refuses a Vite config
 written as a function (`defineConfig(() => ...)`): write it as an object.
 
-A proxy an older CLI wrote fixes the address in `vite.config.*`: it still
-works, and `doctor` warns (`managed-files`, `unapplied managed config edit(s)`).
-`doctor --fix`, which `upgrade` runs, turns it into the current target with
-that address as the fallback, moving nothing between files.
+A proxy an older CLI wrote into `vite.config.*` is an unmarked or marked
+`/__nextgen` entry in the config itself. `doctor` reports the wiring as detached
+and fails until `doctor --fix`, which `upgrade` runs, cuts that entry and imports
+`zitadel.js` in its place. The fallback address is the server `zitadel.json`
+names, so an address the old entry pinned is not kept; `ZITADEL_URL` in the env
+files still wins over it.
+
+`zitadel.js` and `zitadel.d.ts` carry the managed-file marker. `setup`,
+`doctor --fix` and `upgrade` replace them only while they carry it, and stop
+with `E_CONFLICT` at a file of yours with the same name unless `--force` is
+given. `doctor` fails when either is missing, or was written by an older CLI.
 
 Angular's `proxy.conf.cjs` reads the same env files into its own object and
 leaves the process environment untouched, with the same fallback. It needs
 `zitadel.js` to load as an ES module, so `package.json` must not set
-`"type": "commonjs"`.
+`"type": "commonjs"`. An app's own `proxy.conf.cjs` stops `setup` with
+`E_CONFLICT`: move its entries into `proxy.conf.local.cjs`, which the managed
+wrapper spreads in, delete `proxy.conf.cjs`, and run `setup` again. The wrapper
+is rewritten on every `setup`, `doctor --fix` and `upgrade`, so only
+`proxy.conf.local.cjs` holds your entries.
 
 The `src/app/app.ts` `setup` writes into an Angular app imports its project id
 from `src/app/zitadel-project.ts`, a git-ignored module setup writes once and

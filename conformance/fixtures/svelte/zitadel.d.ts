@@ -1,3 +1,4 @@
+// zitadel-cli: managed-file v1
 import type { IncomingMessage } from "node:http";
 import type { ProxyOptions } from "vite";
 

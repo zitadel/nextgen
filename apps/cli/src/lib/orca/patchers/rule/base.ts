@@ -20,7 +20,6 @@ import {
 } from "./guidance";
 import type {
   ConfigWiringStatus,
-  DevelopmentServerUrl,
   EjectActions,
   Patcher,
   PatchContext,
@@ -396,21 +395,6 @@ export abstract class AbstractRulePatcher implements Patcher {
   }
 
   /**
-   * The `ZITADEL_URL` a Vite app's dev proxy reads from its env files once
-   * {@link baseOps} ran. They write it to `.env.development.local`, replacing a
-   * value on setup and adding a missing one on repair, and Vite ranks that
-   * file above the others, so the rest of the chain never decides it. It is
-   * the value the file holds when `doctor` read one there, and `ctx.server`,
-   * the server `zitadel.json` names, otherwise.
-   */
-  protected developmentServerUrl(ctx: PatchContext): DevelopmentServerUrl {
-    const held = ctx.developmentServerUrl;
-    return held === undefined
-      ? { value: ctx.server, file: DEVELOPMENT_ENV_FILE, held: false }
-      : { value: held, file: DEVELOPMENT_ENV_FILE, held: true };
-  }
-
-  /**
    * The ops that hold the dev server to `ctx.framework.devPort`, for
    * {@link moveDevPort}. `previousPort` is the port the app is moving off: a
    * config pin still on it is rewritten, any other pin is left alone. Each
@@ -483,8 +467,11 @@ function projectConfig(ctx: PatchContext): Record<string, unknown> {
   };
 }
 
-/** Normalizes a server URL to its origin, falling back to `defaultServer`. */
-function resolveServerOrigin(source: string, defaultServer: string): string {
+/**
+ * Normalizes a server URL to its origin, falling back to `defaultServer`. Setup and
+ * doctor both use it, so a file that embeds the server compares equal on either side.
+ */
+export function resolveServerOrigin(source: string, defaultServer: string): string {
   try {
     return new URL(source).origin;
   } catch {

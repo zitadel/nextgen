@@ -5,6 +5,7 @@ import { isObject, parseJsonObject, setTopLevelJsonKey } from "@/lib/json";
 import { ManagedFile } from "@/lib/orca/managed-file";
 import type { PatchContext } from "@/lib/orca/patchers/types";
 import { PROXY_PATH } from "@/lib/orca/patchers/rule/proxy";
+import { withLfLineEnds } from "@/lib/orca/patchers/rule/utils/line-ends";
 import type { GitignoreRule } from "@/lib/project";
 
 /** The managed launcher the app's serve, build and test scripts run through. */
@@ -284,6 +285,7 @@ export function appTemplateHtml(ctx: PatchContext): string {
 export function proxyConfSource(serverUrl: string): string {
   return `${ManagedFile.MARKER}
 const { existsSync, readFileSync } = require("node:fs");
+const { join } = require("node:path");
 const { parseEnv } = require("node:util");
 const env = { ...process.env };
 for (const file of [".env.development.local", ".env.development", ".env.local", ".env"]) {
@@ -302,23 +304,29 @@ function loadZitadel() {
     throw new Error("zitadel.js could not be loaded: " + error.message + '. It is an ES module, so package.json must not set "type": "commonjs".');
   }
 }
-module.exports = loadZitadel().zitadelProxy(env, ${JSON.stringify(serverUrl)});
+// The developer's own entries, in proxy.conf.local.cjs beside this file, which no setup rewrites.
+const localProxy = join(__dirname, "proxy.conf.local.cjs");
+const ownEntries = existsSync(localProxy) ? require(localProxy) : {};
+module.exports = { ...loadZitadel().zitadelProxy(env, ${JSON.stringify(serverUrl)}), ...ownEntries };
 `;
 }
 
 /**
- * Writes the wrapper when proxy.conf.cjs is absent or managed. A file the developer wrote is refused, since angular.json would keep pointing at it without the proxy.
+ * Writes the wrapper when proxy.conf.cjs is absent or managed. A file the developer wrote is refused, since angular.json would keep pointing at it without the proxy. Its line ends follow the file's, so a checkout that turned them into CRLF still reads as applied.
  */
 export function proxyConfEdit(serverUrl: string): (source: string | undefined) => string {
   return (source) => {
-    if (source === undefined || source.includes(ManagedFile.MARKER)) {
+    if (source === undefined) {
       return proxyConfSource(serverUrl);
+    }
+    if (source.includes(ManagedFile.MARKER)) {
+      return withLfLineEnds(source, () => proxyConfSource(serverUrl));
     }
     throw new ZitadelError(
       "E_CONFLICT",
       "proxy.conf.cjs was written by the developer, so zitadel cannot add its proxy to it",
       {
-        hint: "Move the proxy into zitadel's file, or delete proxy.conf.cjs and run zitadel setup again.",
+        hint: "Move its entries into proxy.conf.local.cjs, which the managed proxy spreads in, then delete proxy.conf.cjs and run `zitadel setup` again.",
         details: { path: "proxy.conf.cjs" },
       },
     );

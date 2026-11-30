@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { EventEmitter } from "node:events";
 import { IncomingMessage, ServerResponse } from "node:http";
 import { Socket } from "node:net";
@@ -5,7 +6,15 @@ import { Socket } from "node:net";
 import { describe, expect } from "vitest";
 
 import { it } from "@tests/fixtures";
+import { useRemoteServer } from "@tests/helpers/remote-server";
+import { aViteApp } from "@tests/helpers/vite";
 import { zitadelProxy } from "@/lib/orca/patchers/rule/zitadel.js";
+
+/** The shared proxy as the CLI copies it into a project, read from its source. */
+const PROXY_SOURCE = readFileSync(
+  new URL("../../../../../../src/lib/orca/patchers/rule/zitadel.js", import.meta.url),
+  "utf8",
+);
 
 const SETTINGS = {
   ZITADEL_URL: "https://zitadel.example.com",
@@ -58,6 +67,46 @@ function responseHookOf(proxyEntry: (typeof entries)["/__nextgen"]) {
   };
 }
 const respond = responseHookOf(entry);
+
+describe("the OAuth refusals", () => {
+  it.each([
+    ["an encoded hash", "/__nextgen/api/v1/users/a%23b"],
+    ["an encoded question mark", "/__nextgen/api/v1/users/a%3Fb"],
+    ["a percent sign that is not an escape", "/__nextgen/api/v1/x/100%"],
+  ])("forwards a path that is not OAuth, with %s", (_label, path) => {
+    expect(bypassWith(aRequest(path), aResponse())).toBeUndefined();
+  });
+
+  it("still refuses an OAuth path with an encoded hash", () => {
+    expect(bypassWith(aRequest("/__nextgen/oauth/proj_app%23/authorize"), aResponse())).toBe(false);
+  });
+});
+
+describe("zitadelProxy through Vite", () => {
+  const remote = useRemoteServer();
+
+  it("forwards the exchange to a remote server with the secret, the prefix and its own name", async () => {
+    const app = await aViteApp(
+      `import { defineConfig } from "vite";\nimport { zitadelProxy } from "./zitadel.js";\n` +
+        `export default defineConfig({ server: { proxy: zitadelProxy(${JSON.stringify({
+          ZITADEL_PROJECT_ID: "proj_app",
+          ZITADEL_PROJECT_SECRET: "sk_secret",
+        })}, ${JSON.stringify(remote.url)}) } });\n`,
+      {},
+      { "zitadel.js": PROXY_SOURCE, "package.json": '{ "type": "module" }\n' },
+    );
+
+    await fetch(`${app.origin}/__nextgen/api/v1/sessions/exchange`, { method: "POST" });
+
+    const [request] = remote.requests;
+    expect(request).toMatchObject({ method: "POST", path: "/api/v1/sessions/exchange" });
+    expect(request?.headers).toMatchObject({
+      authorization: "Bearer sk_secret",
+      "x-forwarded-prefix": "/__nextgen",
+      host: "zitadel.test",
+    });
+  });
+});
 
 describe("zitadelProxy", () => {
   it("loads its entries without a secret or a URL, so vite build can read the config", () => {

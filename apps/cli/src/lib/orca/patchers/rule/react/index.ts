@@ -8,6 +8,7 @@ import {
   viteEntry,
 } from "@/lib/orca/patchers/rule/root-component";
 import {
+  VITE_PROXY_FILES,
   type ViteSupport,
   buildViteProxyFileOps,
   buildViteProxyOp,
@@ -87,7 +88,11 @@ export class ReactPatcher extends AbstractRulePatcher implements ViteSupport {
   }
 
   protected routeFiles(_view: PatchView): ReadonlyArray<string> {
-    return [ROOT.path];
+    return [ROOT.path, ...VITE_PROXY_FILES];
+  }
+
+  protected override infrastructureFiles(_view: PatchView): ReadonlyArray<string> {
+    return VITE_PROXY_FILES;
   }
 
   protected routeDeps(_view: PatchView): ReadonlyArray<string> {

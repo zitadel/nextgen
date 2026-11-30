@@ -85,6 +85,13 @@ export type FileOp =
       readonly edit: (source: string | undefined) => string;
       readonly overwrites?: true;
       /**
+       * Marks a wholesale edit that the CLI owns: it replaces a file only when that file
+       * carries the managed marker, and refuses any other file with `E_CONFLICT` unless
+       * `force` is set. Such an edit is also `overwrites`, so a missing-only repair leaves
+       * an existing file alone.
+       */
+      readonly managed?: true;
+      /**
        * Marks a merging edit as managed *wiring* the doctor managed-files
        * check verifies via the transform's idempotency: when running the
        * transform against the current file changes it, the wiring is absent.
