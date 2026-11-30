@@ -3,29 +3,32 @@
 import { useEffect, useRef, useState } from "react";
 import { BrowserFrame } from "./showcase/browser-frame";
 import { LoginPreview } from "./showcase/login-preview";
-import { prefersReducedMotion, useSeen } from "./showcase/motion";
+import { prefersReducedMotion, useInView } from "./showcase/motion";
 import { login } from "./showcase/sessions";
 
 // The default login flow's screens as the step indicator names them.
 const STEPS = ["Email", "Password", "Signed in"] as const;
 
-// When each next screen shows, in milliseconds after the frame is well in
-// view: once, never again on that page.
-const PLAY = [1200, 2600] as const;
+// How long each screen stays before the next, in milliseconds: the email and
+// the password long enough to read, signed in long enough to land before the
+// loop starts over at the email.
+const DWELL = [1200, 1400, 3200] as const;
 
 /**
  * The login setup serves, walking itself from the sign-in to "You're signed
- * in" once it is well in view: the email, the password, then signed in,
- * each a screen of the default flow (showcase/sessions.ts). A step indicator
- * in the title bar says where it is and takes the visitor to any step; the
- * flow's own action walks it too, and either stops the play. With reduced
- * motion it shows signed in at once.
+ * in" and starting over, for as long as it is well in view: the email, the
+ * password, then signed in, each a screen of the default flow
+ * (showcase/sessions.ts). It holds while the pointer or focus is on it. A
+ * step indicator in the title bar says where it is and takes the visitor to
+ * any step; that, or the flow's own action, stops the loop for good. With
+ * reduced motion it shows signed in at once and never moves.
  */
 export function SignInFrame() {
   const root = useRef<HTMLDivElement>(null);
-  const seen = useSeen(root, { threshold: 0.6 });
+  const inView = useInView(root, 0.6);
   const [index, setIndex] = useState(0);
   const [stopped, setStopped] = useState(false);
+  const [held, setHeld] = useState(false);
 
   useEffect(() => {
     if (prefersReducedMotion()) {
@@ -34,17 +37,44 @@ export function SignInFrame() {
     }
   }, []);
 
+  // Held while the pointer or focus is on the frame. Listened to here, not
+  // as props, since the frame's wrapper is no control of its own.
   useEffect(() => {
-    if (!seen || stopped) {
+    const element = root.current;
+    if (!element) {
       return;
     }
-    const timers = PLAY.map((at, step) => setTimeout(() => setIndex(step + 1), at));
-    return () => {
-      for (const timer of timers) {
-        clearTimeout(timer);
+    const hold = () => setHeld(true);
+    const release = () => setHeld(false);
+    const blur = (event: FocusEvent) => {
+      if (!element.contains(event.relatedTarget as Node | null)) {
+        setHeld(false);
       }
     };
-  }, [seen, stopped]);
+    element.addEventListener("pointerenter", hold);
+    element.addEventListener("pointerleave", release);
+    element.addEventListener("focusin", hold);
+    element.addEventListener("focusout", blur);
+    return () => {
+      element.removeEventListener("pointerenter", hold);
+      element.removeEventListener("pointerleave", release);
+      element.removeEventListener("focusin", hold);
+      element.removeEventListener("focusout", blur);
+    };
+  }, []);
+
+  const playing = inView && !stopped && !held;
+
+  useEffect(() => {
+    if (!playing) {
+      return;
+    }
+    const timer = setTimeout(
+      () => setIndex((index + 1) % login.screens.length),
+      DWELL[index] ?? DWELL[0],
+    );
+    return () => clearTimeout(timer);
+  }, [playing, index]);
 
   const go = (next: number) => {
     setStopped(true);
