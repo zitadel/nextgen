@@ -3,6 +3,7 @@ import { apiBaseUrl } from "@zitadel/api/runtime/base-url";
 
 import type { ZitadelClientSession } from "./middleware.js";
 import { getSession } from "./session-read.js";
+import { createResourceStore } from "./resource-store.js";
 
 /**
  * Where the session stands.
@@ -158,9 +159,9 @@ export interface ZitadelSessionStore {
    * Reads the session again.
    *
    * It resolves with the snapshot of the newest read, including one that started after this call,
-   * and never rejects: a failed read resolves with a snapshot whose error is set. Call it after the
-   * widget signs a user in or out, for example from the flow-complete and sign-out handlers, so
-   * that the chrome of the app updates in place.
+   * and never rejects: a failed read resolves with a snapshot whose error is set. Call it after
+   * your code changes the session, for example from a sign-out handler, to update every component
+   * that uses the same project without a page load.
    */
   refresh: () => Promise<ZitadelSessionSnapshot>;
   /**
@@ -200,42 +201,9 @@ const serverStore: ZitadelSessionStore = {
 };
 
 /**
- * The shared state of one read, kept while anything listens to it.
- */
-type Entry = {
-  snapshot: ZitadelSessionSnapshot;
-  listeners: Set<() => void>;
-  /**
-   * Counts reads, so an answer that a later read overtook is dropped.
-   */
-  generation: number;
-  /**
-   * Resolves with the snapshot of the newest read.
-   */
-  latest: Promise<ZitadelSessionSnapshot>;
-};
-
-/**
- * The shared reads, keyed by resolved project and proxy path.
- */
-const entries = new Map<string, Entry>();
-/**
  * One handle per key, so a framework that runs {@link sessionStore} again gets the same one.
  */
 const stores = new Map<string, ZitadelSessionStore>();
-
-/**
- * Stores a new snapshot and notifies the listeners.
- *
- * @param entry - The shared read.
- * @param snapshot - The new snapshot.
- */
-function publish(entry: Entry, snapshot: ZitadelSessionSnapshot): void {
-  entry.snapshot = snapshot;
-  for (const listener of entry.listeners) {
-    listener();
-  }
-}
 
 /**
  * Returns the shared session store for a project.
@@ -279,7 +247,7 @@ export function sessionStore(options: ZitadelSessionStoreOptions = {}): ZitadelS
   const key = `${projectId}\n${proxyPath}`;
   let store = stores.get(key);
   if (!store) {
-    store = createStore(key, projectId, proxyPath);
+    store = createStore(projectId, proxyPath);
     stores.set(key, store);
   }
   return store;
@@ -288,116 +256,35 @@ export function sessionStore(options: ZitadelSessionStoreOptions = {}): ZitadelS
 /**
  * Creates the store for one resolved project and proxy path.
  *
- * @param key - The key of the shared read.
  * @param projectId - The resolved project id; empty when none is known.
  * @param proxyPath - The resolved proxy path.
  * @returns The store.
  */
-function createStore(key: string, projectId: string, proxyPath: string): ZitadelSessionStore {
-  /**
-   * Starts a read and returns what resolves with the snapshot of the newest read.
-   */
-  function read(entry: Entry): Promise<ZitadelSessionSnapshot> {
-    const generation = ++entry.generation;
-    if (entry.snapshot.status !== "loading" && !entry.snapshot.isRefreshing) {
-      publish(entry, { ...entry.snapshot, isRefreshing: true });
-    }
-    const answer = readOnce(entry.snapshot).then((snapshot) => {
-      // A later read overtook this one: wait for that answer instead.
-      if (generation !== entry.generation) {
-        return entry.latest;
+function createStore(projectId: string, proxyPath: string): ZitadelSessionStore {
+  return createResourceStore<ZitadelSessionSnapshot>({
+    initial: loading,
+    hasAnswer: (snapshot) => snapshot.status !== "loading",
+    read: async (previous) => {
+      if (!projectId) {
+        return failed(previous, {
+          code: "session.no_project",
+          message:
+            "No project id is known: pass `project` or `projectId`, or call configureZitadel() first.",
+        });
       }
-      publish(entry, snapshot);
-      return snapshot;
-    });
-    entry.latest = answer;
-    return answer;
-  }
-
-  /**
-   * Returns the snapshot that one read leads to from the previous snapshot.
-   */
-  async function readOnce(previous: ZitadelSessionSnapshot): Promise<ZitadelSessionSnapshot> {
-    if (!projectId) {
-      return failed(previous, {
-        code: "session.no_project",
-        message:
-          "No project id is known: pass `project` or `projectId`, or call configureZitadel() first.",
-      });
-    }
-    try {
-      const auth = await getSession({ projectId, proxyPath });
-      return auth.isAuthenticated
-        ? { status: "authenticated", session: auth.session, error: null, isRefreshing: false }
-        : { status: "unauthenticated", session: null, error: null, isRefreshing: false };
-    } catch (error) {
-      return failed(previous, {
-        code: "session.read_failed",
-        message: error instanceof Error ? error.message : String(error),
-      });
-    }
-  }
-
-  /**
-   * Creates the shared entry and starts its first read.
-   */
-  function ensureEntry(): Entry {
-    let entry = entries.get(key);
-    if (!entry) {
-      entry = {
-        snapshot: loading,
-        listeners: new Set(),
-        generation: 0,
-        latest: Promise.resolve(loading),
-      };
-      entries.set(key, entry);
-      read(entry);
-    }
-    return entry;
-  }
-
-  /**
-   * Forgets the entry once nothing listens.
-   *
-   * It is deferred by a microtask, so a subscriber that leaves and comes straight back, as in the
-   * simulated remount of React StrictMode, keeps the read instead of starting another.
-   */
-  function dropWhenUnused(entry: Entry): void {
-    queueMicrotask(() => {
-      if (entry.listeners.size === 0 && entries.get(key) === entry) {
-        entries.delete(key);
+      try {
+        const auth = await getSession({ projectId, proxyPath });
+        return auth.isAuthenticated
+          ? { status: "authenticated", session: auth.session, error: null, isRefreshing: false }
+          : { status: "unauthenticated", session: null, error: null, isRefreshing: false };
+      } catch (error) {
+        return failed(previous, {
+          code: "session.read_failed",
+          message: error instanceof Error ? error.message : String(error),
+        });
       }
-    });
-  }
-
-  return {
-    getSnapshot: () => entries.get(key)?.snapshot ?? loading,
-    getServerSnapshot: () => loading,
-    subscribe(listener) {
-      const entry = ensureEntry();
-      entry.listeners.add(listener);
-      return () => {
-        entry.listeners.delete(listener);
-        if (entry.listeners.size === 0) {
-          dropWhenUnused(entry);
-        }
-      };
     },
-    refresh() {
-      const existing = entries.get(key);
-      const entry = existing ?? ensureEntry();
-      const answer = existing ? read(entry) : entry.latest;
-      void answer.then(() => entry.listeners.size === 0 && dropWhenUnused(entry));
-      return answer;
-    },
-    settled() {
-      const entry = ensureEntry();
-      const answer =
-        entry.snapshot.status === "loading" ? entry.latest : Promise.resolve(entry.snapshot);
-      void answer.then(() => entry.listeners.size === 0 && dropWhenUnused(entry));
-      return answer;
-    },
-  };
+  });
 }
 
 /**
@@ -421,13 +308,12 @@ function failed(
 }
 
 /**
- * Forgets every shared read and handle, so that each test starts from a fresh page.
+ * Forgets every shared handle, so that each test starts from a fresh page.
  *
  * It is for tests only. Calling it in an app drops the reads that mounted components still use.
  *
  * @internal
  */
 export function _resetSessionStoresForTesting(): void {
-  entries.clear();
   stores.clear();
 }
