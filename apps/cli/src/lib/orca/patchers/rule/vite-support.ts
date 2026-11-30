@@ -1,17 +1,14 @@
-import { readFileSync } from "node:fs";
-
 import { builders } from "magicast";
 
 import { ZitadelError } from "@/lib/errors";
 import { withLfLineEnds } from "./utils/line-ends";
 import { configCandidates } from "./config-paths";
 import type { FileOp } from "./file-writer/types";
-import { PROXY_PATH } from "./proxy";
+import { PROXY_FILE, PROXY_PATH, buildZitadelFileOp, copyOf } from "./proxy";
 import { ConfigModule } from "./utils/config-module";
 
-const PROXY_FILE = "zitadel.js";
 const TYPES_FILE = "zitadel.d.ts";
-const METADATA_PATH = "/.well-known/oauth-authorization-server/__nextgen";
+const METADATA_PATH = `/.well-known/oauth-authorization-server${PROXY_PATH}`;
 const VITE_CONFIG_LABEL = "the Vite config (vite.config.*)";
 const VITE_CONFIG_PATHS = configCandidates("vite.config");
 function proxyCall(serverUrl: string): string {
@@ -108,8 +105,9 @@ function attachedProxy(text: string, serverUrl: string): string {
 /**
  * Builds the transform that imports the proxy file into the Vite config and spreads
  * it into `server.proxy`, and removes the proxy entries an earlier setup wrote into
- * the config itself. Sets the port and strict port when they are unset, and returns
- * the source untouched when nothing needs to change.
+ * the config itself. Sets the port when it is unset or still on the port the app is
+ * moving off, sets the strict port when it is unset, and returns the source untouched
+ * when nothing needs to change.
  */
 export function viteProxyEdit(
   devPort: number,
@@ -153,16 +151,6 @@ export function viteProxyEdit(
         attachedProxy(cleaned, serverUrl) !== cleaned;
       return changed ? attachedProxy(file.render(true), serverUrl) : cleaned;
     });
-}
-
-/** Copies a file the CLI ships beside the patcher into the project, replacing whatever was there. */
-function copyOf(name: string): (source: string | undefined) => string {
-  return () => readFileSync(new URL(name, import.meta.url), "utf8");
-}
-
-/** The file-op that copies zitadel.js into the project root. Both frameworks use it. */
-export function buildZitadelFileOp(): FileOp {
-  return { kind: "edit", path: PROXY_FILE, edit: copyOf(PROXY_FILE) };
 }
 
 /** The file-ops that copy zitadel.js and its declaration. Only Vite typechecks the declaration. */

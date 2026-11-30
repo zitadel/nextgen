@@ -32,7 +32,7 @@ import {
   projectIdModuleEdit,
   proxyConfEdit,
 } from "./templates";
-import { buildZitadelFileOp } from "@/lib/orca/patchers/rule/vite-support";
+import { buildZitadelFileOp } from "@/lib/orca/patchers/rule/proxy";
 
 const SDK_DEPENDENCY = "@zitadel/sdk-angular";
 

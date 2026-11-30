@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
+import { ZitadelError } from "@/lib/errors";
 import { ManagedFile } from "@/lib/orca/managed-file";
 import { proxyConfEdit, proxyConfSource } from "@/lib/orca/patchers/rule/angular/templates";
+import { thrownBy } from "@tests/helpers/thrown-value";
 
 const SERVER = "https://zitadel.example.com";
 
@@ -25,8 +27,9 @@ describe("proxyConfEdit", () => {
   });
 
   it("refuses a proxy.conf.cjs the developer wrote", () => {
-    expect(() => proxyConfEdit(SERVER)("module.exports = {};\n")).toThrowError(
-      /written by the developer/,
-    );
+    const thrown = thrownBy(() => proxyConfEdit(SERVER)("module.exports = {};\n"));
+
+    expect(thrown).toBeInstanceOf(ZitadelError);
+    expect(thrown).toMatchObject({ message: expect.stringMatching(/written by the developer/) });
   });
 });

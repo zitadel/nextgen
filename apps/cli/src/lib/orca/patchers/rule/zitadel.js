@@ -2,13 +2,15 @@ const PROXY_PATH = "/__nextgen";
 const METADATA_PATH = "/.well-known/oauth-authorization-server/__nextgen";
 const ISSUER_PATH = "/.well-known/oauth-authorization-server";
 const EXCHANGE_PATHS = ["/sessions/exchange", "/api/v1/sessions/exchange"];
-const LOCAL_HOSTNAMES = ["localhost", "127.0.0.1", "[::1]"];
 
 const forwardedRequests = new WeakSet();
 
 function isLocalHost(host) {
   try {
-    return LOCAL_HOSTNAMES.includes(new URL(`http://${host}`).hostname);
+    const hostname = new URL(`http://${host}`).hostname.toLowerCase();
+    return (
+      hostname === "localhost" || hostname === "[::1]" || /^127(?:\.\d{1,3}){3}$/.test(hostname)
+    );
   } catch {
     return false;
   }
@@ -26,20 +28,37 @@ function encodeProjectId(projectId) {
 }
 
 function cookieName(req, projectId) {
-  const proto = req.headers["x-forwarded-proto"] ?? (req.socket.encrypted ? "https" : "http");
-  const host = req.headers["x-forwarded-host"] ?? req.headers.host ?? "";
+  const proto = (
+    firstForwarded(req.headers["x-forwarded-proto"]) ?? (req.socket.encrypted ? "https" : "http")
+  ).toLowerCase();
+  const host = firstForwarded(req.headers["x-forwarded-host"]) ?? req.headers.host ?? "";
   const prefix =
     proto === "http" && isLocalHost(host) ? "zitadel_session" : "__Host-zitadel_session";
   return `${prefix}_${encodeProjectId(projectId)}`;
 }
 
-function isSessionCookie(cookie) {
+/** The cookie name without the `__Host-` prefix the server and the app put on a secure cookie. */
+function cookieBaseName(cookie) {
   const name = cookie.split("=")[0].trim();
-  return (
-    name === "zitadel_session" ||
-    name.startsWith("zitadel_session_") ||
-    name.startsWith("__Host-zitadel_session")
-  );
+  return name.startsWith("__Host-") ? name.slice("__Host-".length) : name;
+}
+
+/** Whether a cookie is one of the session cookies of Zitadel or of an app of this server. */
+function isSessionCookie(cookie) {
+  const base = cookieBaseName(cookie);
+  return base === "zitadel_session" || base.startsWith("zitadel_session_");
+}
+
+/** Whether a cookie is the server's own session cookie, which the proxy renames to the app's. */
+function isServerSessionCookie(cookie) {
+  const name = cookie.split("=")[0].trim();
+  return name === "zitadel_session" || name === "__Host-zitadel_session";
+}
+
+/** Whether a cookie has one of the names an earlier release used, which the proxy neither reads nor passes on. */
+function isEarlierSessionCookie(cookie) {
+  const name = cookie.split("=")[0].trim();
+  return name === "__nextgen_session" || name.startsWith("__nextgen_session_");
 }
 
 function parseCookies(header) {
@@ -62,7 +81,7 @@ function isSameOrigin(req) {
   if (origin === undefined) {
     return true;
   }
-  const host = firstForwarded(req.headers["x-forwarded-host"]) ?? req.headers.host;
+  const host = firstForwarded(req.headers["x-forwarded-host"]);
   try {
     return host !== undefined && new URL(origin).host === host;
   } catch {
@@ -84,7 +103,9 @@ function forwardSessionCookie(req, projectId) {
   const name = cookieName(req, projectId);
   const cookies = parseCookies(req.headers.cookie);
   const own = cookies.find((cookie) => cookie.startsWith(`${name}=`));
-  const others = cookies.filter((cookie) => !isSessionCookie(cookie));
+  const others = cookies.filter(
+    (cookie) => !isSessionCookie(cookie) && !isEarlierSessionCookie(cookie),
+  );
   const next = own ? [...others, `__Host-zitadel_session=${own.slice(name.length + 1)}`] : others;
   if (next.length > 0) {
     req.headers.cookie = next.join("; ");
@@ -121,27 +142,41 @@ function rewriteSetCookies(proxyRes, req, projectId) {
     return;
   }
   const name = cookieName(req, projectId);
-  const others = setCookies.filter((cookie) => !isSessionCookie(cookie));
+  const others = setCookies.filter(
+    (cookie) => !isSessionCookie(cookie) && !isEarlierSessionCookie(cookie),
+  );
   const sessions = setCookies
-    .filter(isSessionCookie)
+    .filter(isServerSessionCookie)
     .map((cookie) => renameSessionCookie(cookie, name));
   proxyRes.headers["set-cookie"] = [...others, ...sessions];
 }
 
+/** Cuts the `/.well-known/{name}` that RFC 8414 puts before an issuer path off a path. */
+function issuerPart(path) {
+  return path.replace(/^\/\.well-known\/[^/]+(?=\/oauth(?:\/|$))/, "");
+}
+
 function refusesOAuth(url, prefix, projectId) {
   try {
-    const decoded = decodeURIComponent(url.split("?")[0]).split("?").join("/").split("#").join("/");
-    const path = new URL(`http://zitadel.local${decoded}`).pathname;
+    const raw = decodeURIComponent(url.split("?")[0]);
+    if (/[?#]/.test(raw)) {
+      return true;
+    }
+    const dotted = /(?:^|\/)\.\.?(?:\/|$)/.test(raw);
+    const path = new URL(`http://zitadel.local${raw}`).pathname;
     const at = path.indexOf(prefix);
     if (at === -1) {
       return true;
     }
-    const segments = path
-      .slice(at + prefix.length)
+    const segments = issuerPart(path.slice(at + prefix.length))
       .split("/")
       .filter((segment) => segment !== "");
-    const own = segments[0] === "oauth" && segments[1] === projectId;
-    return prefix === METADATA_PATH ? !own : segments[0] === "oauth" && !own;
+    const own =
+      Boolean(projectId) && !dotted && segments[0] === "oauth" && segments[1] === projectId;
+    if (prefix === METADATA_PATH) {
+      return !(own && segments.length === 2);
+    }
+    return segments[0] === "oauth" && !own;
   } catch {
     return true;
   }
@@ -160,6 +195,7 @@ function notFoundPlain(res) {
 function notFound(res) {
   res.statusCode = 404;
   res.setHeader("content-type", "application/json");
+  res.setHeader("cache-control", "no-store");
   res.end(
     JSON.stringify({
       error: "invalid_request",
@@ -195,8 +231,14 @@ function entry(target, prefix, rewrite, settings) {
       if (refusesOAuth(req.url, prefix, settings.projectId)) {
         return notFound(res);
       }
+      req.headers["x-forwarded-host"] ??= req.headers[":authority"] ?? req.headers.host;
       const upstream = rewrite(req.url);
-      if (!settings.secret && isExchange(req, upstream) && isSameOrigin(req)) {
+      if (
+        !settings.secret &&
+        isExchange(req, upstream) &&
+        isSameOrigin(req) &&
+        !req.headers.authorization
+      ) {
         return misconfigured(res, SECRET_MISSING);
       }
       forwardRequest(req, upstream, settings);
@@ -222,11 +264,11 @@ function urlProblemOf(url) {
     return "ZITADEL_URL is not set; add it to .env.local (zitadel setup writes it).";
   }
   if (!URL.canParse(url) || !["http:", "https:"].includes(new URL(url).protocol)) {
-    return `ZITADEL_URL is not an http(s) URL: ${url}`;
+    return "ZITADEL_URL is not an http(s) URL; set it to the origin of your Zitadel server.";
   }
   const parsed = new URL(url);
   if (parsed.pathname !== "/" || parsed.search !== "" || parsed.hash !== "") {
-    return `ZITADEL_URL must be an origin with no path, query or fragment: ${url}`;
+    return "ZITADEL_URL must be an origin with no path, query or fragment.";
   }
   return undefined;
 }

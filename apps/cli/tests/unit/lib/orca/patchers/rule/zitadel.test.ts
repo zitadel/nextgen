@@ -2,8 +2,9 @@ import { EventEmitter } from "node:events";
 import { IncomingMessage, ServerResponse } from "node:http";
 import { Socket } from "node:net";
 
-import { describe, expect, it } from "vitest";
+import { describe, expect } from "vitest";
 
+import { it } from "@tests/fixtures";
 import { zitadelProxy } from "@/lib/orca/patchers/rule/zitadel.js";
 
 const SETTINGS = {
@@ -84,6 +85,22 @@ describe("zitadelProxy", () => {
     expect(res.statusCode).toBe(500);
   });
 
+  it("names the missing variable in the body of the 500 the exchange answers", async ({
+    serve,
+  }) => {
+    const broken = zitadelProxy({ ...SETTINGS, ZITADEL_PROJECT_SECRET: undefined })["/__nextgen"];
+    const url = await serve((req, res) => {
+      if (broken.bypass(req, res, broken) !== false) {
+        res.end("forwarded");
+      }
+    });
+
+    const response = await fetch(`${url}/__nextgen/api/v1/sessions/exchange`, { method: "POST" });
+
+    expect(response.status).toBe(500);
+    expect(await response.text()).toContain("ZITADEL_PROJECT_SECRET is not set");
+  });
+
   it("lets other requests through when ZITADEL_PROJECT_SECRET is not set", () => {
     const broken = zitadelProxy({ ...SETTINGS, ZITADEL_PROJECT_SECRET: undefined })["/__nextgen"];
 
@@ -115,8 +132,48 @@ describe("zitadelProxy", () => {
     );
   });
 
+  it("refuses an OAuth path that dot segments keep inside the app's project", () => {
+    expect(
+      bypassWith(aRequest("/__nextgen/oauth/proj_app/%2e%2e/proj_app/token"), aResponse()),
+    ).toBe(false);
+  });
+
   it("refuses an escaped OAuth segment", () => {
     expect(bypassWith(aRequest("/__nextgen/%6fauth/proj_other/token"), aResponse())).toBe(false);
+  });
+
+  it("refuses another project's issuer reached through the .well-known prefix", () => {
+    expect(
+      bypassWith(
+        aRequest("/__nextgen/.well-known/oauth-authorization-server/oauth/proj_other"),
+        aResponse(),
+      ),
+    ).toBe(false);
+  });
+
+  it("refuses an OAuth path when no project is configured", () => {
+    const unscoped = zitadelProxy({ ...SETTINGS, ZITADEL_PROJECT_ID: undefined })["/__nextgen"];
+
+    expect(unscoped.bypass(aRequest("/__nextgen/oauth"), aResponse(), unscoped)).toBe(false);
+    expect(unscoped.bypass(aRequest("/__nextgen/oauth/"), aResponse(), unscoped)).toBe(false);
+  });
+
+  it("refuses the metadata path for the app's project with a further segment", () => {
+    expect(
+      metadata.bypass(
+        aRequest("/.well-known/oauth-authorization-server/__nextgen/oauth/proj_app/extra"),
+        aResponse(),
+        metadata,
+      ),
+    ).toBe(false);
+  });
+
+  it.each([
+    ["an encoded hash", "/__nextgen/oauth/proj_app%23/../proj_other/token"],
+    ["an encoded question mark", "/__nextgen/oauth/proj_app%3F/..%2F..%2Foauth%2Fproj_other"],
+    ["a lower-case encoded question mark", "/__nextgen/oauth/proj_app%3f/../proj_other/token"],
+  ])("refuses an OAuth path that hides a separator behind %s", (_label, path) => {
+    expect(bypassWith(aRequest(path), aResponse())).toBe(false);
   });
 
   it("lets through a path that is not OAuth", () => {
@@ -196,6 +253,13 @@ describe("zitadelProxy", () => {
     expect(req.headers["x-zitadel-login-path"]).toBe("/login");
   });
 
+  it("sets the forwarded host to the request host when the client sent none", () => {
+    const req = aRequest("/__nextgen/api/v1/users/me");
+    bypassWith(req, aResponse());
+
+    expect(req.headers["x-forwarded-host"]).toBe("app.example.com");
+  });
+
   it("runs the request forwarding once when bypass is called twice on the same request", () => {
     const req = aRequest("/__nextgen/api/v1/users/me", {
       cookie: "__Host-zitadel_session_proj_app=mine; zitadel_session=console",
@@ -213,6 +277,24 @@ describe("zitadelProxy", () => {
     bypassWith(req, aResponse());
 
     expect(req.headers.cookie).toBe("theme=dark; __Host-zitadel_session=mine");
+  });
+
+  it("strips the cookies an earlier release named __nextgen_session from the request", () => {
+    const req = aRequest("/__nextgen/api/v1/users/me", {
+      cookie: "__nextgen_session=old; __nextgen_session_proj_app=old; theme=dark",
+    });
+    bypassWith(req, aResponse());
+
+    expect(req.headers.cookie).toBe("theme=dark");
+  });
+
+  it("keeps a cookie whose name only starts like a session cookie", () => {
+    const req = aRequest("/__nextgen/api/v1/users/me", {
+      cookie: "__Host-zitadel_sessionX=1; theme=dark",
+    });
+    bypassWith(req, aResponse());
+
+    expect(req.headers.cookie).toBe("__Host-zitadel_sessionX=1; theme=dark");
   });
 
   it("forwards only the app's session cookie when the request carries Expect: 100-continue", () => {
@@ -245,6 +327,17 @@ describe("zitadelProxy", () => {
     ]);
   });
 
+  it("treats a loopback address other than localhost as local, with the first forwarded proto", () => {
+    const req = aRequest("/__nextgen/api/v1/users/me", {
+      "x-forwarded-proto": "HTTP, https",
+      host: "127.0.0.2:5173",
+      cookie: "zitadel_session_proj_app=mine",
+    });
+    bypassWith(req, aResponse());
+
+    expect(req.headers.cookie).toBe("__Host-zitadel_session=mine");
+  });
+
   it("does not treat a host that merely starts with localhost as local", () => {
     const proxyRes = aProxyResponse(["zitadel_session=abc; Path=/"]);
     respond(
@@ -255,6 +348,27 @@ describe("zitadelProxy", () => {
     expect(proxyRes.headers["set-cookie"]).toEqual([
       "__Host-zitadel_session_proj_app=abc; Path=/; HttpOnly; SameSite=Lax; Secure",
     ]);
+  });
+
+  it("drops a Set-Cookie of another project's session and keeps the server's and other cookies", () => {
+    const proxyRes = aProxyResponse([
+      "zitadel_session_proj_other=theirs; Path=/",
+      "zitadel_session=abc; Path=/",
+      "theme=dark; Path=/",
+    ]);
+    respond(proxyRes, aRequest("/", { host: "app.example.com" }));
+
+    expect(proxyRes.headers["set-cookie"]).toEqual([
+      "theme=dark; Path=/",
+      "__Host-zitadel_session_proj_app=abc; Path=/; HttpOnly; SameSite=Lax; Secure",
+    ]);
+  });
+
+  it("drops a Set-Cookie under the earlier __nextgen_session name", () => {
+    const proxyRes = aProxyResponse(["__nextgen_session=old; Path=/", "theme=dark; Path=/"]);
+    respond(proxyRes, aRequest("/"));
+
+    expect(proxyRes.headers["set-cookie"]).toEqual(["theme=dark; Path=/"]);
   });
 
   it("refuses another project's OAuth path behind a repeated slash", () => {
@@ -293,6 +407,13 @@ describe("zitadelProxy", () => {
     ).toBeUndefined();
   });
 
+  it("answers a refusal with no-store so no cache keeps it", () => {
+    const res = aResponse();
+    bypassWith(aRequest("/__nextgen/oauth/proj_other/authorize"), res);
+
+    expect(res.getHeader("cache-control")).toBe("no-store");
+  });
+
   it("does not attach the secret to a cross-site exchange", () => {
     const exchange = aRequest(
       "/__nextgen/api/v1/sessions/exchange",
@@ -304,19 +425,11 @@ describe("zitadelProxy", () => {
     expect(exchange.headers.authorization).toBeUndefined();
   });
 
-  it("refuses an OAuth path hidden behind an encoded question mark", () => {
-    expect(
-      bypassWith(
-        aRequest("/__nextgen/oauth/proj_app%3F/..%2F..%2Foauth%2Fproj_other%2Fauthorize"),
-        aResponse(),
-      ),
-    ).toBe(false);
-  });
-
   it("does not throw on a protocol-relative exchange path, and attaches no secret to it", () => {
     const exchange = aRequest("/__nextgen//[bad", {}, "POST");
 
-    expect(() => bypassWith(exchange, aResponse())).not.toThrow();
+    bypassWith(exchange, aResponse());
+
     expect(exchange.headers.authorization).toBeUndefined();
   });
 
@@ -333,6 +446,19 @@ describe("zitadelProxy", () => {
     const exchange = aRequest(
       "/__nextgen/api/v1/sessions/exchange",
       { origin: "https://public.example.com", "x-forwarded-host": "public.example.com" },
+      "POST",
+    );
+    delete exchange.headers["sec-fetch-site"];
+
+    bypassWith(exchange, aResponse());
+
+    expect(exchange.headers.authorization).toBe("Bearer sk_secret");
+  });
+
+  it("attaches the secret when the Origin matches the request host, as the client sees it", () => {
+    const exchange = aRequest(
+      "/__nextgen/api/v1/sessions/exchange",
+      { origin: "https://app.example.com" },
       "POST",
     );
     delete exchange.headers["sec-fetch-site"];
@@ -364,6 +490,51 @@ describe("zitadelProxy", () => {
     dotted.bypass(req, aResponse(), dotted);
 
     expect(req.headers.cookie).toBe("__Host-zitadel_session=mine");
+  });
+
+  it("names the session cookie the same way on the request and the response behind Vite's appended protocol", () => {
+    const req = aRequest("/__nextgen/api/v1/users/me", {
+      "x-forwarded-proto": "http,http",
+      host: "localhost:3000",
+      cookie: "zitadel_session_proj_app=mine",
+    });
+    bypassWith(req, aResponse());
+    const proxyRes = aProxyResponse(["zitadel_session=abc; Path=/"]);
+    respond(proxyRes, req);
+
+    expect(req.headers.cookie).toBe("__Host-zitadel_session=mine");
+    expect(proxyRes.headers["set-cookie"]).toEqual([
+      "zitadel_session_proj_app=abc; Path=/; HttpOnly; SameSite=Lax",
+    ]);
+  });
+
+  it("attaches the secret to an exchange that carries only :authority, as HTTP/2 does", () => {
+    const exchange = aRequest(
+      "/__nextgen/api/v1/sessions/exchange",
+      { ":authority": "public.example.com", origin: "https://public.example.com" },
+      "POST",
+    );
+    delete exchange.headers["sec-fetch-site"];
+    delete exchange.headers.host;
+
+    bypassWith(exchange, aResponse());
+
+    expect(exchange.headers.authorization).toBe("Bearer sk_secret");
+  });
+
+  it("forwards an exchange that brings its own Authorization when no secret is set", () => {
+    const unsecured = zitadelProxy({ ...SETTINGS, ZITADEL_PROJECT_SECRET: undefined })[
+      "/__nextgen"
+    ];
+    const exchange = aRequest(
+      "/__nextgen/api/v1/sessions/exchange",
+      { authorization: "Bearer browser" },
+      "POST",
+    );
+    const res = aResponse();
+
+    expect(unsecured.bypass(exchange, res, unsecured)).toBeUndefined();
+    expect(exchange.headers.authorization).toBe("Bearer browser");
   });
 
   it("renames a session Set-Cookie that has no value to an empty one", () => {

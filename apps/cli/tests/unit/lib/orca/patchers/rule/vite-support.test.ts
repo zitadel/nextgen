@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { ZitadelError } from "@/lib/errors";
+import { thrownBy } from "@tests/helpers/thrown-value";
 import {
   buildViteProxyFileOps,
   buildViteProxyOp,
@@ -75,6 +77,8 @@ describe("viteProxyEdit", () => {
 
     const out = viteProxyEdit(5173, SERVER)(commented);
 
+    expect(out).toContain("proxy: /* keep */ {");
+    expect(out).toMatch(/\.\.\.zitadelProxy\(/);
     expect(out.match(/proxy:/g)).toHaveLength(1);
   });
 
@@ -83,6 +87,7 @@ describe("viteProxyEdit", () => {
 
     const out = viteProxyEdit(5173, SERVER)(parenthesised);
 
+    expect(out).toMatch(/\.\.\.zitadelProxy\(/);
     expect(out.match(/proxy:/g)).toHaveLength(1);
   });
 
@@ -104,8 +109,38 @@ describe("viteProxyEdit", () => {
     expect(out.replace(/\r\n/g, "")).not.toContain("\n");
   });
 
+  it("moves a port still on the one the app is moving off", () => {
+    const onPreviousPort = `import { defineConfig } from "vite";\n\nexport default defineConfig({\n  server: {\n    port: 5174,\n  },\n});\n`;
+
+    expect(viteProxyEdit(5173, SERVER, 5174)(onPreviousPort)).toMatch(/port: 5173/);
+  });
+
+  it("keeps a port the app is not moving off", () => {
+    const ownPort = `import { defineConfig } from "vite";\n\nexport default defineConfig({\n  server: {\n    port: 4000,\n  },\n});\n`;
+
+    expect(viteProxyEdit(5173, SERVER, 5174)(ownPort)).toMatch(/port: 4000/);
+  });
+
+  it("keeps a strict port the app already set", () => {
+    const strict = `import { defineConfig } from "vite";\n\nexport default defineConfig({\n  server: {\n    strictPort: false,\n  },\n});\n`;
+
+    expect(viteProxyEdit(5173, SERVER)(strict)).toMatch(/strictPort: false/);
+  });
+
+  it("refuses a Vite config written as a function, naming what to write instead", () => {
+    const asFunction = `import { defineConfig } from "vite";\n\nexport default defineConfig(() => ({\n  server: {},\n}));\n`;
+
+    const thrown = thrownBy(() => viteProxyEdit(5173, SERVER)(asFunction));
+
+    expect(thrown).toBeInstanceOf(ZitadelError);
+    expect(thrown).toMatchObject({ message: expect.stringMatching(/Could not locate/) });
+  });
+
   it("throws when the config is missing", () => {
-    expect(() => viteProxyEdit(5173, SERVER)(undefined)).toThrowError(/not found/);
+    const thrown = thrownBy(() => viteProxyEdit(5173, SERVER)(undefined));
+
+    expect(thrown).toBeInstanceOf(ZitadelError);
+    expect(thrown).toMatchObject({ message: expect.stringMatching(/not found/) });
   });
 });
 
@@ -134,8 +169,11 @@ describe("buildViteProxyOp", () => {
       'target: "https://zitadel.example.com",\n        headers: { authorization: process.env.ZITADEL_PROJECT_SECRET },',
     );
 
-    expect(() => viteProxyEdit(5173, SERVER)(unmarked)).toThrowError(
-      /has its own \/__nextgen proxy/,
-    );
+    const thrown = thrownBy(() => viteProxyEdit(5173, SERVER)(unmarked));
+
+    expect(thrown).toBeInstanceOf(ZitadelError);
+    expect(thrown).toMatchObject({
+      message: expect.stringMatching(/has its own \/__nextgen proxy/),
+    });
   });
 });
