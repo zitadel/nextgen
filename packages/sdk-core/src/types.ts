@@ -1050,3 +1050,35 @@ export const widgetTags = {
  * @internal
  */
 export type ZitadelWidgetTag = (typeof widgetTags)[ZitadelWidgetName];
+
+/**
+ * Hands a widget event's detail to an app callback and registers what the callback returns on the
+ * detail's `waitUntil`.
+ *
+ * Every SDK's wrappers listen for the widget's `zitadel-*` DOM events and forward them to the
+ * callback the app passed. The forward has to happen synchronously inside the listener, because
+ * `waitUntil` only holds the widget back while the event is still being dispatched: a promise
+ * registered after the listener returns arrives too late. The three navigating details
+ * (flow-complete, flow-redirect, signout) carry `waitUntil`; on the others the call is a no-op, so
+ * a promise returned from them is ignored.
+ *
+ * @typeParam Detail - The detail type the event carries.
+ * @param event - The DOM event. Anything that is not a `CustomEvent`, and any event with no
+ *   detail, is ignored, so a bare `dispatchEvent` cannot reach the callback with nothing.
+ * @param handler - The app's callback, or `undefined` when the app bound none.
+ *
+ * @example
+ * ```ts
+ * element.addEventListener("zitadel-signout", (event) => withDetail(event, props.onSignout));
+ * ```
+ */
+export function withDetail<Detail>(
+  event: Event,
+  handler: ((detail: Detail) => unknown) | undefined,
+): void {
+  if (!(event instanceof CustomEvent) || !handler || !event.detail) {
+    return;
+  }
+  const result = handler(event.detail);
+  event.detail.waitUntil?.(result);
+}

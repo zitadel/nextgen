@@ -1,14 +1,13 @@
 import type { ElementRef } from "@angular/core";
 import type { ZitadelLogout as ZitadelLogoutElement } from "@zitadel/components";
 import type { ZitadelLogoutHandlers } from "@zitadel/sdk-core/types";
+import { withDetail } from "@zitadel/sdk-core/types";
 
 import { Component, computed, CUSTOM_ELEMENTS_SCHEMA, input, viewChild } from "@angular/core";
 
 import type { ZitadelProject } from "@zitadel/sdk-core/config";
 
 import "@zitadel/components";
-
-import { withDetail } from "./events";
 
 /**
  * Renders the sign-out widget inside an Angular template.

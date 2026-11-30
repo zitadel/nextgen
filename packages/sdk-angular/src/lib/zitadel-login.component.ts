@@ -1,6 +1,7 @@
 import type { ElementRef } from "@angular/core";
 import type { ZitadelLogin as ZitadelLoginElement } from "@zitadel/components";
 import type { ZitadelFlowPurpose, ZitadelLoginHandlers } from "@zitadel/sdk-core/types";
+import { withDetail } from "@zitadel/sdk-core/types";
 
 import { Component, computed, CUSTOM_ELEMENTS_SCHEMA, input, viewChild } from "@angular/core";
 
@@ -8,8 +9,6 @@ import type { ZitadelProject } from "@zitadel/sdk-core/config";
 
 // Registers <zitadel-login> / <zitadel-logout> with the browser.
 import "@zitadel/components";
-
-import { withDetail } from "./events";
 
 /**
  * Renders the Zitadel sign-in, registration and other flows inside an Angular template.

@@ -1,14 +1,13 @@
 import type { ElementRef } from "@angular/core";
 import type { ZitadelSession as ZitadelSessionElement } from "@zitadel/components";
 import type { ZitadelSessionHandlers } from "@zitadel/sdk-core/types";
+import { withDetail } from "@zitadel/sdk-core/types";
 
 import { Component, computed, CUSTOM_ELEMENTS_SCHEMA, input, viewChild } from "@angular/core";
 
 import type { ZitadelProject } from "@zitadel/sdk-core/config";
 
 import "@zitadel/components";
-
-import { withDetail } from "./events";
 
 /**
  * Renders the signed-in "signed in as" card with a sign-out action inside an Angular template.

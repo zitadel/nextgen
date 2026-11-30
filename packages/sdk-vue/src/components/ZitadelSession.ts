@@ -2,12 +2,12 @@ import type { ZitadelProject } from "@zitadel/sdk-core/config";
 import type { ZitadelSession as ZitadelSessionElement } from "@zitadel/components";
 import type { ZitadelSessionHandlers, ZitadelSignoutDetail } from "@zitadel/sdk-core/types";
 
-import { standardAttributes, widgetTags } from "@zitadel/sdk-core/types";
+import { standardAttributes, widgetTags, withDetail } from "@zitadel/sdk-core/types";
 import { defineComponent, h, type PropType, ref, toRaw } from "vue";
 import "@zitadel/components";
 
 import type { WithZitadelWidgetAttributes } from "../types.js";
-import { widgetHandlers, withDetail } from "./events";
+import { widgetHandlers } from "./events";
 import { forceAttr, proxyPathAttr } from "./forceAttr";
 
 /**

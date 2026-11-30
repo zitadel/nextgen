@@ -10,7 +10,7 @@ import type {
   ZitadelLoginHandlers,
 } from "@zitadel/sdk-core/types";
 
-import { standardAttributes, widgetTags } from "@zitadel/sdk-core/types";
+import { standardAttributes, widgetTags, withDetail } from "@zitadel/sdk-core/types";
 import { defineComponent, h, type PropType, ref, toRaw } from "vue";
 // Registers <zitadel-login> / <zitadel-logout> with the browser. Imported at
 // module load (before render) so the element is upgraded by the time Vue
@@ -19,7 +19,7 @@ import { defineComponent, h, type PropType, ref, toRaw } from "vue";
 import "@zitadel/components";
 
 import type { WithZitadelWidgetAttributes } from "../types.js";
-import { widgetHandlers, withDetail } from "./events";
+import { widgetHandlers } from "./events";
 import { forceAttr, proxyPathAttr } from "./forceAttr";
 
 /**
