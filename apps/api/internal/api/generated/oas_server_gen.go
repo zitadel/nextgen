@@ -1417,7 +1417,9 @@ type Handler interface {
 	// Only unrevoked grants this API manages are listed, which bind a user or team to the viewer, editor
 	// or admin role. Expired grants are included, so a client can revoke them with `deleteGrant`
 	// (`DELETE /grants/{grant_id}`) before it grants the same binding again. Project-secret setup
-	// (`sk_proj`) and owning-team (`relation=team`) rows are not returned. Requires `grant.read`.
+	// (`sk_proj`) and owning-team (`relation=team`) rows are not returned. It answers a project secret,
+	// and a console session whose person holds `viewer` on the project. The scope it declares is
+	// `grant.read`, which the server does not check yet.
 	//
 	// `expand: ["principal"]` adds envelope fields on `user` and `team`. Expanding requires read access to
 	// the principal's home project (the platform project when the server has one), for project secrets and

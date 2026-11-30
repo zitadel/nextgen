@@ -63,7 +63,7 @@ delete:
     - Invitations
   security:
     - oauth2:
-        - invitation.delete
+        - project.write
     - sessionCookie: []
   parameters:
     - $ref: ../../../components/parameters/invitation-id.yaml

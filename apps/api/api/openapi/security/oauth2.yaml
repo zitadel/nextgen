@@ -24,7 +24,6 @@ flows:
       grant.create: Permission to create grants
       grant.read: Permission to read grants
       grant.delete: Permission to delete grants
-      invitation.delete: Permission to cancel invitations
       branding.read: Permission to read branding revisions
       branding.write: Permission to publish branding revisions
       oauth_settings.read: Permission to read OAuth settings revisions
@@ -38,12 +37,10 @@ flows:
       release.read: Permission to read project configuration releases
       release.write: Permission to create and revoke project configuration releases
       deployment.read: Permission to read deployments
-      deployment.write: Permission to create deployments (deploy, roll back)
-      deployment.delete: Permission to remove a project's previews
+      deployment.write: Permission to create deployments (deploy, roll back) and to end a preview early
       events.read: Permission to list and get project audit events
       variable.read: Permission to read project variables (a secret's value is never returned)
-      variable.write: Permission to set project variables and secrets
-      variable.delete: Permission to delete project variables and secrets
+      variable.write: Permission to set and remove project variables and secrets
       domain.read: Permission to read project domains (reserved; endpoints not yet available)
       domain.write: Permission to create and manage project domains (reserved; endpoints not yet available)
       domain.delete: Permission to delete project domains (reserved; endpoints not yet available)
@@ -84,7 +81,6 @@ flows:
       grant.create: Permission to create grants
       grant.read: Permission to read grants
       grant.delete: Permission to delete grants
-      invitation.delete: Permission to cancel invitations
       branding.read: Permission to read branding revisions
       branding.write: Permission to publish branding revisions
       oauth_settings.read: Permission to read OAuth settings revisions
@@ -98,12 +94,10 @@ flows:
       release.read: Permission to read project configuration releases
       release.write: Permission to create and revoke project configuration releases
       deployment.read: Permission to read deployments
-      deployment.write: Permission to create deployments (deploy, roll back)
-      deployment.delete: Permission to remove a project's previews
+      deployment.write: Permission to create deployments (deploy, roll back) and to end a preview early
       events.read: Permission to list and get project audit events
       variable.read: Permission to read project variables (a secret's value is never returned)
-      variable.write: Permission to set project variables and secrets
-      variable.delete: Permission to delete project variables and secrets
+      variable.write: Permission to set and remove project variables and secrets
       domain.read: Permission to read project domains (reserved; endpoints not yet available)
       domain.write: Permission to create and manage project domains (reserved; endpoints not yet available)
       domain.delete: Permission to delete project domains (reserved; endpoints not yet available)

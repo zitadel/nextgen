@@ -42,7 +42,7 @@ var oauth2ScopesOAuth2 = map[string][]string{
 		"release.write",
 	},
 	CancelInvitationOperation: []string{
-		"invitation.delete",
+		"project.write",
 	},
 	CompleteUserPasskeyRegistrationOperation: []string{
 		"user.write",
@@ -93,7 +93,7 @@ var oauth2ScopesOAuth2 = map[string][]string{
 		"user.delete",
 	},
 	DeleteVariableOperation: []string{
-		"variable.delete",
+		"variable.write",
 	},
 	EvaluatePolicyOperation: []string{
 		"policy.read",
@@ -266,7 +266,7 @@ var oauth2ScopesOAuth2 = map[string][]string{
 		"origin.delete",
 	},
 	RemoveProjectPreviewOperation: []string{
-		"deployment.delete",
+		"deployment.write",
 	},
 	RevokeReleaseOperation: []string{
 		"release.write",

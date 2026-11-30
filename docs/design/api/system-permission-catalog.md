@@ -591,21 +591,29 @@ not define that implication. This PR declares `domain.*`, `feature.*`,
 request the final names. Their resource-specific endpoints and enforcement
 remain planned; declaring a scope does not make an absent endpoint available.
 
-**Grants and deletes.** OpenAPI names `grant.create`, `grant.read` and
-`grant.delete` on the grant operations, which used the project's scopes
-before. `grant.write` waits for `PATCH /grants/{grant_id}`. Four operations
-that take a resource away named a `.write` scope and now name a `.delete`
-one, as the rule above asks: `deleteGrant` (`grant.delete`), `deleteVariable`
-(`variable.delete`), `removeProjectPreview` (`deployment.delete`) and
-`cancelInvitation` (`invitation.delete`). `variable`, `deployment` and
-`invitation` have no rows in this catalog yet: the scopes exist in OpenAPI
-ahead of them. The other invitation operations stay on `project.write`
-([ADR 086](../../adrs/086-invitations.md)). `revokeRelease` and
-`rollbackDeployment` take nothing away and stay on `release.write` and
-`deployment.write`.
+**Grants.** OpenAPI names `grant.create`, `grant.read` and `grant.delete` on
+the grant operations, which used the project's scopes before. `grant.write`
+waits for `PATCH /grants/{grant_id}`.
+
+**Removals that stay on a `.write` scope.** An operation that removes names
+its resource's own `.delete` scope, and `check-openapi-rules` holds that.
+Four do not, each where its gate asks `editor` or its scope is undecided
+(the `open` rows of `authz_contract_internal_test.go`):
+
+- `deleteVariable` stays on `variable.write`. A `null` in `setVariables`
+  removes a variable under the same scope, and whoever may overwrite a value
+  can already destroy it, so a second scope would protect nothing.
+- `removeProjectPreview` and `revokeRelease` stay on `deployment.write` and
+  `release.write`. One ends a preview early and keeps its deployments; the
+  other marks a release revoked and keeps it.
+- `cancelInvitation` stays on `project.write` with the other invitation
+  operations ([ADR 086](../../adrs/086-invitations.md)), until open question
+  8 says whether invitations get scopes of their own.
+
+`variable`, `deployment` and `release` have no rows in this catalog yet.
 
 **Undeclared resource types.** Many other catalog resources have no OpenAPI scope
-entries yet (e.g. `team_membership`, `billing`). `/schemas`
+entries yet (e.g. `billing`; of `team_membership` only `.read` is declared). `/schemas`
 now appears in [`resource-map.md`](resource-map.md#user-schemas) but exposes only
 create/list/get — `schema.write` covers create today, while update and
 `schema.delete` remain target behavior without `PATCH`/`DELETE` endpoints.
