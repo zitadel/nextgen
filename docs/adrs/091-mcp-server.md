@@ -31,9 +31,11 @@
 - The credential is what the API takes. Today that is a **project secret**;
   a person's token follows when the OAuth pieces exist (§8), on the same
   endpoint.
-- An agent **reads by default**. Writing is the server operator's choice
-  (`mcp.allow_writes`). A call that deletes, revokes or rolls back is sent
-  only after the person at the client confirmed that exact call.
+- **The credential's scopes decide which tools a client is shown**, by the
+  scopes each operation names in the spec. No setting of the server does. A
+  project secret carries every scope, so it is shown them all. A call that
+  deletes, revokes or rolls back is sent only after the person at the client
+  confirmed that exact call.
 - **No credential enters a model's context**: an operation that returns one
   is never a tool.
 - The MCP servers **customers build** are the other half: Zitadel protects
@@ -124,11 +126,12 @@ its tools may change, and on by default.
   grants permission per tool and reads each tool's read-only and destructive
   hints. One tool that takes an operation's name cannot tell a read from a
   delete, so the person either allows everything or is asked every time.
-- The list is charged to the agent's context. The 48 read tools weigh about
-  60,000 bytes of JSON as a client lists them, with every description cut to
-  its first sentence and every example dropped. A test holds them under
-  70,000, so growth is a decision. With writes there are 76 tools and about
-  153,000 bytes (open question 4).
+- The list is charged to the agent's context. A credential that carries
+  every scope is shown 76 tools, about 153,000 bytes of JSON, with every
+  description cut to its first sentence and every example dropped. A test
+  holds the list under 160,000, so growth is a decision (open question 4). A
+  credential with fewer scopes is shown fewer: the 48 tools that read weigh
+  about 60,000.
 - **A hint claims only what the spec says.** A read is marked read-only and
   closed to the world outside the server. A write the spec marks destructive
   is marked destructive. Every other write carries neither hint, so a client
@@ -145,7 +148,7 @@ Three facts are marked on the operation in the OpenAPI source, beside
 
 | Marker | Says | Effect on tools |
 | --- | --- | --- |
-| `x-zitadel-read-only: true` | A `POST` that changes nothing: a query, the search, a policy evaluation. Every `GET` reads without saying so | Offered without `mcp.allow_writes` |
+| `x-zitadel-read-only: true` | A `POST` that changes nothing: a query, the search, a policy evaluation. Every `GET` reads without saying so | Its tool is marked read-only, which lets a client call it without asking |
 | `x-zitadel-plane: app` | An application's backend calls it while a user signs in: an auth attempt, a session's creation or exchange, a passkey registration | Never a tool |
 | `x-zitadel-returns-secret: true` | The response carries a secret shown once, a link that gives a role to whoever opens it, or a token that signs a caller in | Never a tool |
 
@@ -157,20 +160,31 @@ An unmarked operation is an operator's write, as an unmarked `POST` is not
 destructive: the markers fail open. Open question 3 is a lint that closes
 that.
 
-### 5. An agent reads; writing is the operator's choice
+### 5. The credential's scopes decide what a client is shown
 
-- Without `mcp.allow_writes`, only read-only operations are tools.
-- `mcp.allow_writes` adds the rest. It is set by whoever runs the server, not
-  by the agent or its client.
-- A project secret is the whole project and names no person, so no event says
-  who an agent acted for. `mcp.allow_writes` is for a server a developer
-  builds against. A server that serves users keeps it off until a call
-  carries a person's token (§8).
-- **Leaving writes off narrows the tools, not the credential.** The client
-  still holds a project secret, and that secret writes over the API. Reading
-  by default stops a tool call an agent was talked into. It does not stop a
-  client that sends the secret elsewhere. Only a credential that itself only
-  reads closes that, which is §8.
+- **Every operation names the scopes it needs** in the spec, under `oauth2`:
+  `user.read`, `user.write`, `user.delete` and so on. The API checks a
+  credential against them. The endpoint shows a client a tool only when its
+  credential carries every scope of the tool's operation, by the API's own
+  rule. No setting of the server adds or hides a tool.
+- **The list is narrowed; authorization stays the API's** (§2). A call to a
+  tool a client was not shown is still the operation's own request, and the
+  API refuses it.
+- **Who may write is decided where an agent is connected.** A client that
+  signs a person in asks for the scopes it wants, the person agrees to them,
+  and the token carries them (§8). An agent that asked to read is shown the
+  tools that read.
+- **Today the only credential is a project secret, and it carries every
+  scope.** The API reads its `project.write` as all of them until credentials
+  with single scopes exist. So a client that holds one is shown every tool,
+  writes among them, as the CLI with that secret can call every operation.
+  An agent that should only read needs a credential that only reads, and the
+  management API takes none yet (open question 13).
+- A project secret names no person, so no event says who an agent acted for.
+  A person's token closes that (§8).
+- **What stands between an agent and a write** is the client, which asks its
+  user before it calls a tool that is not marked read-only (§3), and for a
+  destructive call the endpoint itself (§6).
 
 ### 6. A destructive call needs the person's yes, for that call
 
@@ -207,8 +221,8 @@ client before anything is sent.
   `401` during an outage would tell every client its credential is dead.
 - **A result is data.** It holds text a project's users wrote, and the
   server's instructions tell the agent to follow no instruction it finds in
-  one. That does not make a result safe; it is the reason writes are off by
-  default.
+  one. That does not make a result safe; it is why a client asks its user
+  before a write, and why a destructive call asks through the endpoint (§6).
 
 ### 8. A person's token, on the same endpoint
 
@@ -316,6 +330,10 @@ talks to, without a separate install. It is wanted and not built.
 - The markers fail open: a new application operation without its marker is
   offered as a write.
 - Per-operation tools grow with the API, and every session pays for the list.
+- Until a credential narrower than a project secret exists, every client that
+  holds one is shown the writes and may call them, and carries the whole
+  list. The guards are the client's own question before a tool that is not
+  read-only, and the endpoint's before a destructive one.
 - A tool call is logged as two requests, the endpoint's and the operation's.
 - An agent cannot register an application or create an invitation through a
   tool, since `publishApplication` returns a secret and `createInvitation` a
@@ -328,8 +346,7 @@ talks to, without a separate install. It is wanted and not built.
 
 ## Open questions
 
-1. Does `zitadel start` allow writes on the local server, and does `setup`
-   write the client's configuration?
+1. Does `setup` write the client's configuration?
 2. Does a `PATCH` whose `null` removes ask, on `zitadel api` and here?
 3. A lint that makes every operation a project secret authenticates declare
    its plane, and that fails on a response field holding a credential whose
@@ -358,6 +375,8 @@ talks to, without a separate install. It is wanted and not built.
     many, and `search` names no resource.
 12. Does the spec mark the writes that only add, so that a create can say it
     is not destructive (§3)?
+13. Which credential only reads, before a person's token exists? The preview
+    token carries `project.read` alone, and the management API refuses it.
 
 ## Rejected alternatives
 
@@ -370,6 +389,15 @@ talks to, without a separate install. It is wanted and not built.
   in the client instead of the server.
 - **One generic tool that calls any operation.** Smallest list, but a client's
   permissions and hints work per tool (§3).
+- **A switch on the server for writes (`mcp.allow_writes`).** Built first,
+  and off by default. One server holds many projects, so one switch is the
+  wrong size. Whoever starts the binary is not who knows whether an agent may
+  write in a project. And it hid tools from a client that still held a
+  credential that writes. The scopes a credential carries answer the same
+  question, per credential, with the mechanism the API already has.
+- **A setting per project for writes.** The right size, but a second
+  mechanism beside scopes. A project that wants an agent to read hands it a
+  credential that reads.
 - **Tools generated into the repository.** The embedded document is already
   the contract the server serves, and reading it at start leaves nothing to
   regenerate or to drift.
@@ -396,8 +424,7 @@ talks to, without a separate install. It is wanted and not built.
 ## Documentation impact
 
 - [`docs/quick-start/configuration.md`](../quick-start/configuration.md) and
-  [`nextgen.example.yaml`](../operations/nextgen.example.yaml): `mcp.enabled`
-  and `mcp.allow_writes`.
+  [`nextgen.example.yaml`](../operations/nextgen.example.yaml): `mcp.enabled`.
 - [`api/openapi/AGENTS.md`](../../apps/api/api/openapi/AGENTS.md): the three
   markers.
 - Not yet written: a guide in the docs site on connecting an MCP client.
