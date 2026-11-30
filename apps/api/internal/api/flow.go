@@ -71,8 +71,11 @@ func (h *Handler) CreateFlow(ctx context.Context, req *api.CreateFlowRequest, pa
 	if rawRedirectURI, ok := req.RedirectURI.Get(); ok {
 		// The page a finished sign-in sends the browser to is caller input,
 		// so it must be a page on the origin that sent this request, as an
-		// sso return_target is. An authorization request already carries the
-		// client's registered redirect URI, so a caller cannot replace it.
+		// sso return_target is. Unlike return_target, a request without an
+		// Origin header is refused rather than held to the server's own host:
+		// only the page that starts the sign-in may say where it ends. An
+		// authorization request already carries the client's registered
+		// redirect URI, so a caller cannot replace it.
 		if req.AuthRequestID.IsSet() {
 			return nil, domain.ErrRequestInvalid().WithMessage("redirect_uri cannot be sent with auth_request_id")
 		}

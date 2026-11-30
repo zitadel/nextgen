@@ -179,8 +179,9 @@ function returnTargetRefusal(
  *
  * The engine (`internal/api/flow.go`) refuses it next to `auth_request_id`,
  * whose authorization request already carries the client's registered redirect
- * URI, and without an `Origin` header. It resolves a path such as `/dashboard`
- * against that origin, parses the result with `httputil.ParseRedirectTarget`,
+ * URI, and without an `Origin` header. It takes the origin as the header's
+ * scheme and authority as written, a default port included, as the engine
+ * does, and resolves a path such as `/dashboard` against it, parses the result with `httputil.ParseRedirectTarget`,
  * ported as `parseRedirectTarget`, and binds it to the origin. A client that
  * sends a target the server would refuse must fail here as it would there.
  *
@@ -197,11 +198,15 @@ function redirectUriRefusal(request: Request, body: CreateFlowBody): string | nu
   if (body.auth_request_id !== undefined && body.auth_request_id !== null) {
     return "redirect_uri cannot be sent with auth_request_id";
   }
-  const origin = request.headers.get("origin");
-  if (origin === null || !URL.canParse(origin)) {
+  // Read as written, not through `new URL(...).origin`, which drops a default
+  // port the engine keeps: `https://app.test:443` is not `https://app.test`.
+  const origin = /^([a-z][a-z0-9+.-]*):\/\/([^/?#]+)/i.exec(request.headers.get("origin") ?? "");
+  const scheme = origin?.[1];
+  const authority = origin?.[2];
+  if (scheme === undefined || authority === undefined) {
     return "redirect_uri needs a request origin";
   }
-  const requestOrigin = new URL(origin).origin;
+  const requestOrigin = `${scheme.toLowerCase()}://${authority}`;
   // A path is a page on the request origin. "//host" names a host, not a
   // path, so it stays as written and the parser refuses it.
   const target =

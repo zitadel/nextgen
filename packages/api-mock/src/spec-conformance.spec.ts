@@ -3843,6 +3843,11 @@ describe("api-mock error paths — each refusal a handler names", () => {
       ["naming another host with //", { redirect_uri: "//evil.example/login" }, { origin: BASE }],
       ["without a request origin", { redirect_uri: `${BASE}/dashboard` }, {}],
       [
+        "whose host leaves out the origin's explicit default port",
+        { redirect_uri: "https://app.test/dashboard" },
+        { origin: "https://app.test:443" },
+      ],
+      [
         "sent with auth_request_id",
         { redirect_uri: `${BASE}/dashboard`, auth_request_id: "authreq_1" },
         { origin: BASE },
