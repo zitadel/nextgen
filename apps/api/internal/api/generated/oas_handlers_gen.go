@@ -18456,7 +18456,7 @@ func (s *Server) handleQueryApplicationsRequest(args [0]string, argsEscaped bool
 // Only unrevoked grants this API manages are listed, which bind a user or team to the viewer, editor
 // or admin role. Expired grants are included, so a client can revoke them with `deleteGrant`
 // (`DELETE /grants/{grant_id}`) before it grants the same binding again. Project-secret setup
-// (`sk_proj`) and owning-team (`relation=team`) rows are not returned. Requires `project.read`.
+// (`sk_proj`) and owning-team (`relation=team`) rows are not returned. Requires `grant.read`.
 //
 // `expand: ["principal"]` adds envelope fields on `user` and `team`. Expanding requires read access to
 // the principal's home project (the platform project when the server has one), for project secrets and

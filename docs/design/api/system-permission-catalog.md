@@ -591,8 +591,21 @@ not define that implication. This PR declares `domain.*`, `feature.*`,
 request the final names. Their resource-specific endpoints and enforcement
 remain planned; declaring a scope does not make an absent endpoint available.
 
+**Grants and deletes.** OpenAPI names `grant.create`, `grant.read` and
+`grant.delete` on the grant operations, which used the project's scopes
+before. `grant.write` waits for `PATCH /grants/{grant_id}`. Four operations
+that take a resource away named a `.write` scope and now name a `.delete`
+one, as the rule above asks: `deleteGrant` (`grant.delete`), `deleteVariable`
+(`variable.delete`), `removeProjectPreview` (`deployment.delete`) and
+`cancelInvitation` (`invitation.delete`). `variable`, `deployment` and
+`invitation` have no rows in this catalog yet: the scopes exist in OpenAPI
+ahead of them. The other invitation operations stay on `project.write`
+([ADR 086](../../adrs/086-invitations.md)). `revokeRelease` and
+`rollbackDeployment` take nothing away and stay on `release.write` and
+`deployment.write`.
+
 **Undeclared resource types.** Many other catalog resources have no OpenAPI scope
-entries yet (e.g. `grant`, `team_membership`, `billing`). `/schemas`
+entries yet (e.g. `team_membership`, `billing`). `/schemas`
 now appears in [`resource-map.md`](resource-map.md#user-schemas) but exposes only
 create/list/get — `schema.write` covers create today, while update and
 `schema.delete` remain target behavior without `PATCH`/`DELETE` endpoints.

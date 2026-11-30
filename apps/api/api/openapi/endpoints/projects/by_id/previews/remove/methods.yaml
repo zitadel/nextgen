@@ -19,7 +19,7 @@ post:
     - $ref: ../../../../../components/parameters/project-id-path.yaml
   security:
     - oauth2:
-        - deployment.write
+        - deployment.delete
   requestBody:
     required: true
     content:

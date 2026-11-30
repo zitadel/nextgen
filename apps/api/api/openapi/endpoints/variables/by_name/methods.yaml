@@ -51,7 +51,7 @@ delete:
     - $ref: ../../../components/parameters/variable-kind.yaml
   security:
     - oauth2:
-        - variable.write
+        - variable.delete
   responses:
     '204':
       description: The variable was deleted.

@@ -129,6 +129,9 @@ no command answers to.
   updates are not guarded yet, and need a follow-up of their own.
 - The CLI asks before it runs an operation marked destructive: the `api` command and
   each `Destructive` command ([consent](../../../cli/src/lib/consent/consent.ts)).
+- An operation that takes a resource away (a `DELETE`, or a `delete…`, `remove…` or
+  `cancel…`) names a `.delete` scope, since `write` never implies `delete`
+  ([catalog](../../../../docs/design/api/system-permission-catalog.md)); `check-openapi-rules` gates it.
 
 ## Descriptions — the first sentence stands alone
 

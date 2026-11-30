@@ -59,7 +59,7 @@ var oauth2ScopesOAuth2 = map[string][]string{
 		"release.write",
 	},
 	CancelInvitationOperation: []string{
-		"project.write",
+		"invitation.delete",
 	},
 	CompleteUserPasskeyRegistrationOperation: []string{
 		"user.write",
@@ -77,7 +77,7 @@ var oauth2ScopesOAuth2 = map[string][]string{
 		"deployment.write",
 	},
 	CreateGrantOperation: []string{
-		"project.write",
+		"grant.create",
 	},
 	CreateInvitationOperation: []string{
 		"project.write",
@@ -104,13 +104,13 @@ var oauth2ScopesOAuth2 = map[string][]string{
 		"team.delete",
 	},
 	DeleteGrantOperation: []string{
-		"project.write",
+		"grant.delete",
 	},
 	DeleteUserOperation: []string{
 		"user.delete",
 	},
 	DeleteVariableOperation: []string{
-		"variable.write",
+		"variable.delete",
 	},
 	EvaluatePolicyOperation: []string{
 		"policy.read",
@@ -140,7 +140,7 @@ var oauth2ScopesOAuth2 = map[string][]string{
 		"flow_definition.read",
 	},
 	GetGrantOperation: []string{
-		"project.read",
+		"grant.read",
 	},
 	GetIdpOperation: []string{
 		"idp.read",
@@ -262,7 +262,7 @@ var oauth2ScopesOAuth2 = map[string][]string{
 		"application.read",
 	},
 	QueryGrantsOperation: []string{
-		"project.read",
+		"grant.read",
 	},
 	QueryIdpsOperation: []string{
 		"idp.read",
@@ -283,7 +283,7 @@ var oauth2ScopesOAuth2 = map[string][]string{
 		"origin.delete",
 	},
 	RemoveProjectPreviewOperation: []string{
-		"deployment.write",
+		"deployment.delete",
 	},
 	RevokeReleaseOperation: []string{
 		"release.write",

@@ -144,3 +144,28 @@ test("every verb the operationId rule allows is one the spec uses", async () => 
     "allowed verbs no operation uses",
   );
 });
+
+test("an operation that takes a resource away names a `.delete` scope", async () => {
+  // `write` never implies `delete` (docs/design/api/system-permission-catalog.md),
+  // so a credential that may change a resource may not, by that alone, remove
+  // it. An operation under DELETE, or named delete…, remove… or cancel…, takes
+  // a resource away. `revokeRelease` and `rollbackDeployment` take nothing
+  // away, and stay on the `.write` scope the scheme describes them under.
+  const offenders = [];
+  let checked = 0;
+  for await (const file of glob("apps/api/api/openapi/endpoints/**/methods.yaml", {
+    cwd: repoFile(""),
+  })) {
+    for (const [method, op] of Object.entries(parse(await readFile(repoFile(file), "utf8")))) {
+      const scopes = op?.security?.find((requirement) => requirement.oauth2)?.oauth2;
+      const removes = method === "delete" || /^(delete|remove|cancel)[A-Z]/.test(op?.operationId);
+      if (!scopes || !removes) continue;
+      checked += 1;
+      if (!scopes.some((scope) => scope.endsWith(".delete"))) {
+        offenders.push(`${op.operationId}: ${scopes.join(", ")}`);
+      }
+    }
+  }
+  assert.ok(checked > 0, "found no operation that removes: the methods.yaml glob is stale");
+  assert.deepEqual(offenders, [], "operations that remove without a `.delete` scope");
+});
