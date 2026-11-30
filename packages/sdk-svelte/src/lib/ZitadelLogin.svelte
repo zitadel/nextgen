@@ -100,7 +100,7 @@
   bind:this={el}
   project={onClient(project)}
   {purpose}
-  {locales}
+  locales={onClient(locales)}
   {...serverOnly({
     variant,
     theme,

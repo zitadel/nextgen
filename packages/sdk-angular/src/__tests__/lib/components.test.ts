@@ -17,6 +17,7 @@ import {
   type ZitadelLoginConfig,
   type ZitadelLogoutConfig,
   type ZitadelSessionConfig,
+  widgetNames,
   widgetTags,
 } from "@zitadel/sdk-core/types";
 import { commands } from "vitest/browser";
@@ -279,6 +280,43 @@ function attributesOf(html: string, tag: string): Record<string, string> {
     [...(open?.[1] ?? "").matchAll(/([a-z][\w-]*)(?:="([^"]*)")?/g)].map((m) => [m[1], m[2] ?? ""]),
   );
 }
+
+describe("properties and callbacks stay out of the server markup", () => {
+  const handlers = {
+    login: ZITADEL_LOGIN_EVENT_HANDLERS,
+    logout: ZITADEL_LOGOUT_EVENT_HANDLERS,
+    session: ZITADEL_SESSION_EVENT_HANDLERS,
+  };
+  const selectors = {
+    login: "zitadel-auth-login",
+    logout: "zitadel-auth-logout",
+    session: "zitadel-auth-session",
+  };
+
+  it.each(widgetNames)(
+    "writes no property and no callback of the %s widget as an attribute",
+    async (widget) => {
+      const callbacks = Object.values(handlers[widget]);
+      const properties = ["project", ...(widget === "login" ? ["locales"] : [])];
+      const bound = [...properties, ...callbacks];
+      const html = await commands.renderServer(
+        `<${selectors[widget]} ${bound.map((name) => `[${name}]="${name}"`).join(" ")} />`,
+        {
+          project: { projectId: "p1", proxyPath: "/px" },
+          locales: { en: {} },
+          ...Object.fromEntries(callbacks.map((name) => [name, () => undefined])),
+        },
+      );
+      const attributes = attributesOf(html, widgetTags[widget]);
+
+      for (const name of bound) {
+        expect(attributes).not.toHaveProperty(name.toLowerCase());
+      }
+      expect(Object.values(attributes).join(" ")).not.toContain("object Object");
+      expect(Object.values(attributes).join(" ")).not.toContain("function");
+    },
+  );
+});
 
 describe("server-rendered widget config", () => {
   it("puts the login flow config into the server markup", async () => {

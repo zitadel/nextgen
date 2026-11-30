@@ -3,6 +3,12 @@ import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { ZitadelLogin, ZitadelLogout, ZitadelSession } from "../index";
+import {
+  widgetNames,
+  ZITADEL_LOGIN_EVENT_HANDLERS,
+  ZITADEL_LOGOUT_EVENT_HANDLERS,
+  ZITADEL_SESSION_EVENT_HANDLERS,
+} from "@zitadel/sdk-core/types";
 
 import {
   describeServerRenderCases,
@@ -39,17 +45,30 @@ async function renderAttributes(
 describeServerRenderCases(SDK, renderAttributes);
 
 describe("properties and callbacks stay out of the server markup", () => {
-  it("leaves the properties and the callbacks out of the server markup", async () => {
-    const attributes = await renderAttributes("login", {
-      project: { projectId: "p1", proxyPath: "/px" },
-      locales: { en: {} },
-      onFlowStep: () => undefined,
-    });
-    for (const name of ["locales", "onflowstep"]) {
-      expect(attributes).not.toHaveProperty(name);
-    }
-    expect(Object.values(attributes).join(" ")).not.toContain("object Object");
-  });
+  const handlers = {
+    login: ZITADEL_LOGIN_EVENT_HANDLERS,
+    logout: ZITADEL_LOGOUT_EVENT_HANDLERS,
+    session: ZITADEL_SESSION_EVENT_HANDLERS,
+  };
+
+  it.each(widgetNames)(
+    "writes no property and no callback of the %s widget as an attribute",
+    async (widget) => {
+      const callbacks = Object.values(handlers[widget]);
+      const properties = ["project", ...(widget === "login" ? ["locales"] : [])];
+      const attributes = await renderAttributes(widget, {
+        project: { projectId: "p1", proxyPath: "/px" },
+        ...(widget === "login" ? { locales: { en: {} } } : {}),
+        ...Object.fromEntries(callbacks.map((name) => [name, () => undefined])),
+      });
+
+      for (const name of [...properties, ...callbacks]) {
+        expect(attributes).not.toHaveProperty(name.toLowerCase());
+      }
+      expect(Object.values(attributes).join(" ")).not.toContain("object Object");
+      expect(Object.values(attributes).join(" ")).not.toContain("function");
+    },
+  );
 });
 
 describeServerStandardAttributes(renderAttributes);

@@ -24,11 +24,21 @@ function serverBuild(): Promise<ViteDevServer> {
   return server;
 }
 
-/** Renders the template to a server document, for a browser spec to hydrate. */
-export async function renderServerMarkup(template: string): Promise<string> {
+/**
+ * Renders the template to a server document, for a browser spec to hydrate.
+ *
+ * @param template - The template to render.
+ * @param bindings - The values the template binds, for a property or a callback with no attribute
+ *   form.
+ * @returns The rendered document.
+ */
+export async function renderServerMarkup(
+  template: string,
+  bindings: Readonly<Record<string, unknown>> = {},
+): Promise<string> {
   const vite = await serverBuild();
   const { renderServer } = (await vite.ssrLoadModule("/src/__tests__/server-render.ts")) as {
     renderServer: typeof ServerRender.renderServer;
   };
-  return renderServer(template);
+  return renderServer(template, bindings);
 }

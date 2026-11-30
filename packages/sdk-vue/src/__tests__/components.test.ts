@@ -17,6 +17,7 @@ import {
   type ZitadelSessionConfig,
   type ZitadelWidgetTag,
   type ZitadelWidgetName,
+  widgetNames,
   widgetTags,
 } from "@zitadel/sdk-core/types";
 import { afterEach, describe, expect, expectTypeOf, it } from "vitest";
@@ -648,6 +649,33 @@ async function renderAttributes(
   const el = await serverRender(component, { ...props });
   return Object.fromEntries(el.getAttributeNames().map((n) => [n, el.getAttribute(n) ?? ""]));
 }
+
+describe("properties and callbacks stay out of the server markup", () => {
+  const handlers = {
+    login: ZITADEL_LOGIN_EVENT_HANDLERS,
+    logout: ZITADEL_LOGOUT_EVENT_HANDLERS,
+    session: ZITADEL_SESSION_EVENT_HANDLERS,
+  };
+
+  it.each(widgetNames)(
+    "writes no property and no callback of the %s widget as an attribute",
+    async (widget) => {
+      const callbacks = Object.values(handlers[widget]);
+      const properties = ["project", ...(widget === "login" ? ["locales"] : [])];
+      const attributes = await renderAttributes(widget, {
+        project: { projectId: "p1", proxyPath: "/px" },
+        ...(widget === "login" ? { locales: { en: {} } } : {}),
+        ...Object.fromEntries(callbacks.map((name) => [name, () => undefined])),
+      });
+
+      for (const name of [...properties, ...callbacks]) {
+        expect(attributes).not.toHaveProperty(name.toLowerCase());
+      }
+      expect(Object.values(attributes).join(" ")).not.toContain("object Object");
+      expect(Object.values(attributes).join(" ")).not.toContain("function");
+    },
+  );
+});
 
 describeServerRenderCases(SDK, renderAttributes);
 

@@ -68,7 +68,10 @@ export default defineConfig({
             provider: playwright(),
             headless: true,
             instances: [{ browser: "chromium" }],
-            commands: { renderServer: (_context, template) => renderServerMarkup(template) },
+            commands: {
+              renderServer: (_context, template, bindings) =>
+                renderServerMarkup(template, bindings),
+            },
           },
         },
       },
