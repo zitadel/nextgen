@@ -3,48 +3,29 @@ import { track } from "@vercel/analytics";
 import {
   acmeDeployCommand,
   acmeSsoCommand,
-  actorEventsCommand,
   agentPrompt,
+  alexInvitationCommand,
+  applicationPublishCommand,
   companyDeployCommand,
-  customSsoCommand,
   danaSignInsCommand,
   deployCommand,
   deploymentHistoryCommand,
   devCommand,
   dryRunCommand,
   googleDeployCommand,
-  googleDisableCommand,
-  googleEnableCommand,
   googleSsoCommand,
-  grantCreateCommand,
-  grantDeleteCommand,
-  grantListCommand,
-  idpListCommand,
-  invitationCommand,
-  membersCommand,
+  invitationListCommand,
+  oauthDeployCommand,
+  oauthEnableCommand,
   passkeyDeployCommand,
-  passkeyEnableCommand,
   rollbackCommand,
   setupCommand,
   signInAsk,
   skillsCommand,
   startCommand,
-  userEventsCommand,
-  userListCommand,
   teamCreateCommand,
-  teamListCommand,
-  teamGetCommand,
-  teamDeactivateCommand,
-  apiListCommand,
-  applicationPublishCommand,
-  applicationGetCommand,
-} from "./commands";
-import {
-  alexInvitationCommand,
-  invitationListCommand,
-  oauthDeployCommand,
-  oauthEnableCommand,
   teamDuplicateCommand,
+  teamListCommand,
 } from "./commands";
 
 // The website's custom events in Vercel Web Analytics, as
@@ -57,13 +38,12 @@ import {
 
 /**
  * Where on its page a copy button or a call to action sits: `header` is the
- * bar over every page, `try_it` the Try it of an old feature page
- * (feature-page.tsx), `feature` the ways to start at the foot of a feature
- * page (feature-story.tsx), both on the page the event's `page` names,
- * `decide` the change history under the front page's You stay in charge, and
+ * bar over every page, `feature` the ways to start at the foot of a feature
+ * page (feature-story.tsx), on the page the event's `page` names, `decide`
+ * the change history under the front page's You stay in charge, and
  * `closing` the front page's closing band.
  */
-export type Placement = "header" | "hero" | "try_it" | "decide" | "closing" | "feature" | "footer";
+export type Placement = "header" | "hero" | "decide" | "closing" | "feature" | "footer";
 
 /**
  * Where a call to action leads, as a stable name, never a URL: `quickstart`
@@ -93,23 +73,13 @@ export type Snippet =
   | "skills"
   | "rollback"
   | "deployment_list"
-  | "grant_list"
-  | "grant_create"
-  | "grant_delete"
-  | "members"
   | "event_list"
   | "auth_method"
-  | "idp_list"
-  | "user_list"
   | "invitation_create"
+  | "invitation_list"
   | "team_create"
   | "team_list"
-  | "team_get"
-  | "team_deactivate"
-  | "api_ls"
   | "application_publish"
-  | "application_get"
-  | "invitation_list"
   | "oauth_enable";
 
 const SNIPPETS = new Map<string, Snippet>([
@@ -125,31 +95,14 @@ const SNIPPETS = new Map<string, Snippet>([
   [deploymentHistoryCommand, "deployment_list"],
   [acmeSsoCommand, "auth_method"],
   [acmeDeployCommand, "deploy"],
-  [grantListCommand, "grant_list"],
-  [grantDeleteCommand, "grant_delete"],
-  [userEventsCommand, "event_list"],
-  [actorEventsCommand, "event_list"],
   [danaSignInsCommand, "event_list"],
   [companyDeployCommand, "deploy"],
   [passkeyDeployCommand, "deploy"],
   [googleSsoCommand, "auth_method"],
   [googleDeployCommand, "deploy"],
-  [passkeyEnableCommand, "auth_method"],
-  [googleEnableCommand, "auth_method"],
-  [googleDisableCommand, "auth_method"],
-  [customSsoCommand, "auth_method"],
-  [idpListCommand, "idp_list"],
-  [grantCreateCommand, "grant_create"],
-  [membersCommand, "members"],
-  [userListCommand, "user_list"],
-  [invitationCommand, "invitation_create"],
   [teamCreateCommand, "team_create"],
   [teamListCommand, "team_list"],
-  [teamGetCommand, "team_get"],
-  [teamDeactivateCommand, "team_deactivate"],
-  [apiListCommand, "api_ls"],
   [applicationPublishCommand, "application_publish"],
-  [applicationGetCommand, "application_get"],
   [teamDuplicateCommand, "team_create"],
   [alexInvitationCommand, "invitation_create"],
   [invitationListCommand, "invitation_list"],

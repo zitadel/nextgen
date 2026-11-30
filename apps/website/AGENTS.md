@@ -34,7 +34,11 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
   heading, the ask as a person types it, its first command on one quiet
   line, a result of one or two sentences, a picture of the result beside it
   (the live login, before and after; recorded events as rows), what your
-  agent ran in a fold, and a figure only where it was measured.
+  agent ran in a fold, and a figure only where it was measured. A change
+  with no command names its file on the quiet line and has no fold.
+- A story's picture is a live login (`app/before-after-frame.tsx`,
+  `app/sso-frame.tsx`, `app/brand-frame.tsx`) or rows read from its run
+  (`app/stories.tsx`, `app/feature-pictures.tsx`), never lines typed in.
 - A story shows a recorded run (`app/showcase/runs.ts`; Dana's sign-ins as
   `danaSignInsRun`), and its result says only what that run shows.
 - Show a figure only where it was measured, with the measurement beside it.
@@ -61,21 +65,20 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
   show in `hoods.tsx`, never in the page.
 - Keep logos, badges and star counts off the front page; roadmaps belong on
   the docs and zitadel.com.
-- Every feature page fills `FeatureStoryContent` (`app/feature-story.tsx`)
-  from its own `page.tsx`, in these parts: its group, title and line; one
-  story with its picture, saying more than the front page's row; at most two
-  more asks, each one line with a one-line outcome; What you get, three
-  one-line points; Under the hood, one artifact; Coming next, only where a
-  page partly ships, at most three lines from the founder or
-  `app/choose-version/features.ts`' roadmap; Set it up, one row to its docs
-  guide and the ways to start; three Questions; and two Related features.
-- `app/feature-page.tsx` is the old template, until each page moves to
-  `feature-story.tsx`; then delete it.
+- A feature page uses one of two templates in `app/feature-story.tsx`, its
+  content in its own `page.tsx`. Both open with its group, title and line
+  and end with three Questions and two Related features.
+- A built feature uses `FeatureStoryPage`: one story with its picture,
+  saying more than the front page's row; at most two more asks, each one
+  line with a one-line outcome; What you get, three one-line points; Under
+  the hood, one artifact; Coming next, only where a page partly ships, at
+  most three lines from the founder or `app/choose-version/features.ts`'
+  roadmap; Set it up, one row to its docs guide and the ways to start.
+- A planned feature uses `FeaturePlannedPage`: Where it stands, one window
+  of what works in its place today; Until it ships, one or two links. No
+  story, asks, points or ways to start.
 - Under the hood shows one real thing from this repo, taken from code or
   docs; an ask only what works now (README, the CLI skill, `--help`).
-- The old pages' replies (Ask your agent) answer like a colleague in chat:
-  the outcome first, in the first person, two sentences at most, no field or
-  resource names; the same ask, the same reply.
 - Break a code window's objects and arrays, never a value, so its lines fit
   the window at 1440px (`app/hoods.tsx` says how far).
 - "Solutions" is kept for use-case pages (B2B SaaS, consumer apps, agents and
@@ -191,9 +194,15 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
 - `/llms.txt` lists the files of a recorded session's setup
   (`app/showcase/sessions.ts`). Re-record rather than edit when what the CLI
   prints, the files setup writes or the flow format change.
-- CLI output on the front page and in the change history comes from recorded
-  runs (`app/showcase/runs.ts`): cut lines, never reword them; re-record
-  rather than edit when the CLI's output changes.
+- CLI output anywhere on the site comes from recorded runs
+  (`app/showcase/runs.ts`): cut lines, never reword them; re-record rather
+  than edit when the CLI's output changes.
+- Record against a local server only (`start`, then `setup --framework next
+  --server local` in a new app), on a terminal 100 columns wide with
+  `NO_COLOR=1` and `ZITADEL_TELEMETRY_ENV=development`, with made-up names,
+  IDs and secrets. Cut any link or secret the run prints.
+- Each run's comment says when, how and with which CLI version it was
+  recorded; text on a page that names a version names its run's.
 - `login-preview.tsx` draws each login screen from `@zitadel/components`'
   atoms in the default template's English copy. When that copy or a step's
   fields change, change the screens.

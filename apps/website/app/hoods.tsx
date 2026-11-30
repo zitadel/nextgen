@@ -2,7 +2,8 @@ import type { ReactNode } from "react";
 import { CodeFile, RowList } from "./blocks";
 import type { FeatureSlug } from "./platform";
 
-// What each feature page shows under the hood (feature-page.tsx): one real
+// What each feature page shows under the hood, or a planned one in Where it
+// stands (feature-story.tsx): one real
 // thing from this repo or its docs, and the line that says what it is. The
 // front page's features show the same windows (capabilities.tsx), from here,
 // so the two never drift apart. A code window keeps its lines within the

@@ -1,5 +1,5 @@
-// The platform's features, a page each under /platform/ (feature-story.tsx,
-// or feature-page.tsx until a page moves), in the groups the header's
+// The platform's features, a page each under /platform/ (feature-story.tsx),
+// in the groups the header's
 // Platform menu shows (nav.ts), and the overview that lists them at
 // /platform; the front page's section 02, the footer, the sitemap and
 // /llms.txt read them from here too. FEATURES lists them group by group, in

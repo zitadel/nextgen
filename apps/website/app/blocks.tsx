@@ -1,24 +1,20 @@
-import { Fragment, type ReactNode } from "react";
+import { Fragment } from "react";
 import type { Placement } from "./analytics";
 import { Json } from "./code";
 import { CommandLine, CommandWords, OutputLine } from "./command-line";
 import { appPath } from "./commands";
-import { CopyButton } from "./copy-button";
 import { Unbroken } from "./sections";
 import type { Run } from "./showcase/runs";
 import { TypedAsk } from "./typed-ask";
-import { WINDOW_FOOTER, WINDOW_INSET, Window } from "./window";
+import { WINDOW_INSET, Window } from "./window";
 
-// What the front page and the feature pages (feature-story.tsx,
-// feature-page.tsx) show: in windows, a person asking their agent, recorded
-// runs, a file and steps to copy; and the questions with their FAQPage data.
-// All in the page's neutral inks: a brand color never marks who acted or what
-// is current (AGENTS.md).
+// What the front page and the feature pages (feature-story.tsx) show: an ask
+// at your agent's prompt, recorded runs, a file and steps to copy in
+// windows; and the questions with their FAQPage data. All in the page's
+// neutral inks: a brand color never marks who acted or what is current
+// (AGENTS.md).
 
-/** A person's ask to their agent, and the agent's reply (feature-page.tsx). */
-export type Exchange = { ask: string; reply: string };
-
-/** An ask at your agent's prompt: the transcripts' and the front page's stories'. */
+/** An ask at your agent's prompt: the stories' and the feature pages' more asks. */
 export function Ask({ ask }: { ask: string }) {
   return (
     <span className="flex gap-3 font-mono text-[0.8125rem] text-text-primary leading-6">
@@ -30,40 +26,6 @@ export function Ask({ ask }: { ask: string }) {
         <Unbroken text={ask} />
       </span>
     </span>
-  );
-}
-
-/**
- * A person asking their coding agent, and its replies, in a terminal window:
- * each ask at its prompt, the reply under it.
- */
-export function Transcript({
-  title,
-  exchanges,
-}: {
-  title: string;
-  exchanges: readonly Exchange[];
-}) {
-  return (
-    <Window title={title}>
-      <ol className={`flex flex-col gap-7 py-6 md:py-8 ${WINDOW_INSET}`}>
-        {exchanges.map(({ ask, reply }) => (
-          <li key={ask} className="grid grid-cols-[1ch_minmax(0,1fr)] gap-x-3 gap-y-2">
-            <p className="col-span-2">
-              <Ask ask={ask} />
-            </p>
-            <span
-              aria-hidden="true"
-              className="mt-2.5 size-1.5 justify-self-center rounded-full bg-text-muted"
-            />
-            <p className="text-pretty text-sm text-text-secondary leading-6 md:text-base md:leading-7">
-              <span className="sr-only">Your agent: </span>
-              <Unbroken text={reply} />
-            </p>
-          </li>
-        ))}
-      </ol>
-    </Window>
   );
 }
 
@@ -180,37 +142,21 @@ export function CodeFile({ title, code }: { title: string; code: string }) {
 export type Step = { label: string; command: string; ask?: boolean; asks?: readonly string[] };
 
 /**
- * Steps, each with what it does and its line with a copy button that always
- * shows: numbered, or without `numbered` marked with a dot, as commands to
- * pick from. `placement` is where they sit (analytics.ts).
+ * Numbered steps, each with what it does and its line with a copy button
+ * that always shows (the start window's). `placement` is where they sit
+ * (analytics.ts).
  */
-export function StepList({
-  steps,
-  placement,
-  numbered = true,
-}: {
-  steps: readonly Step[];
-  placement: Placement;
-  numbered?: boolean;
-}) {
-  const List = numbered ? "ol" : "ul";
+export function StepList({ steps, placement }: { steps: readonly Step[]; placement: Placement }) {
   return (
-    <List className={`flex flex-col gap-5 py-5 md:py-6 ${WINDOW_INSET}`}>
+    <ol className={`flex flex-col gap-5 py-5 md:py-6 ${WINDOW_INSET}`}>
       {steps.map(({ label, command, ask, asks }, index) => (
         <li key={command} className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-3 gap-y-1">
-          {numbered ? (
-            <span
-              aria-hidden="true"
-              className="flex size-6 items-center justify-center rounded-full border border-window-border font-mono text-[0.6875rem] text-text-secondary"
-            >
-              {index + 1}
-            </span>
-          ) : (
-            <span
-              aria-hidden="true"
-              className="size-1.5 self-center justify-self-center rounded-full bg-text-muted"
-            />
-          )}
+          <span
+            aria-hidden="true"
+            className="flex size-6 items-center justify-center rounded-full border border-window-border font-mono text-[0.6875rem] text-text-secondary"
+          >
+            {index + 1}
+          </span>
           <p className="self-center text-sm text-text-primary leading-6">{label}</p>
           <div className="col-start-2 font-mono text-xs leading-6 md:text-[0.8125rem]">
             {asks ? (
@@ -221,55 +167,7 @@ export function StepList({
           </div>
         </li>
       ))}
-    </List>
-  );
-}
-
-/**
- * Commands as numbered steps in a window (StepList); without `numbered`,
- * commands to pick from. `copyAll` adds one button in the title bar for a
- * sequence run in order; `note` is the one prerequisite, `footer` a line
- * under the steps, and `placement` where the block sits (analytics.ts).
- */
-export function NumberedCommands({
-  title,
-  steps,
-  placement,
-  note,
-  numbered = true,
-  copyAll = false,
-  footer,
-}: {
-  title: string;
-  steps: readonly Step[];
-  placement: Placement;
-  note?: string;
-  numbered?: boolean;
-  copyAll?: boolean;
-  footer?: ReactNode;
-}) {
-  return (
-    <Window
-      title={title}
-      end={
-        (note || copyAll) && (
-          <>
-            {note && <span className="font-mono text-text-muted text-xs leading-4">{note}</span>}
-            {copyAll && (
-              <CopyButton
-                text={steps.map(({ command }) => command).join("\n")}
-                label="all commands"
-                withLabel
-                event={{ snippet: "all", placement }}
-              />
-            )}
-          </>
-        )
-      }
-    >
-      <StepList steps={steps} placement={placement} numbered={numbered} />
-      {footer && <div className={`${WINDOW_FOOTER} px-5 py-2.5`}>{footer}</div>}
-    </Window>
+    </ol>
   );
 }
 

@@ -88,14 +88,13 @@ properties:
       `in_terminal` are the website front page's start window.
   placement:
     type: string
-    values: [header, hero, try_it, decide, closing, feature, footer]
+    values: [header, hero, decide, closing, feature, footer]
     description: >-
       Where on its page a copy button or a call to action sits: `header` is
-      the bar over every website page, `try_it` the Try it section of a
-      website feature page in the old template and `feature` the ways to
-      start at the foot of one in the new, both on the page `page` names,
-      `decide` the change history under the front page's You stay in charge,
-      and `closing` the website front page's closing band.
+      the bar over every website page, `feature` the ways to start at the
+      foot of a website feature page, on the page `page` names, `decide` the
+      change history under the front page's You stay in charge, and
+      `closing` the website front page's closing band.
   target:
     type: string
     values:
@@ -142,35 +141,21 @@ properties:
       - skills
       - rollback
       - deployment_list
-      - grant_list
-      - grant_create
-      - grant_delete
-      - members
       - event_list
       - auth_method
-      - idp_list
-      - user_list
       - invitation_create
+      - invitation_list
       - team_create
       - team_list
-      - team_get
-      - team_deactivate
-      - api_ls
       - application_publish
-      - application_get
-      - invitation_list
       - oauth_enable
     description: >-
       What a copy button copied, never its text: the CLI command it runs
       (`start`, `setup`, `dry_run` for `deploy --dry-run`, `deploy`,
-      `rollback` for `deployment rollback`,
-      `deployment_list`, `grant_list`,
-      `grant_create`, `grant_delete`, `members` for `api listProjectMembers`,
-      `event_list` for any `event list`, `auth_method` for any `auth-method`
-      command, `idp_list`, `user_list`, `invitation_create`,
-      `invitation_list`, `team_create`, `team_list`, `team_get`,
-      `team_deactivate`, `api_ls` for `api ls`, `application_publish` and
-      `application_get` for those `api` operations, `oauth_enable` for
+      `rollback` for `deployment rollback`, `deployment_list`, `event_list`
+      for any `event list`, `auth_method` for any `auth-method` command,
+      `invitation_create`, `invitation_list`, `team_create`, `team_list`,
+      `application_publish` for `api publishApplication`, `oauth_enable` for
       `settings oauth enable`), `dev` for the app's dev server, `skills` for the coding
       agents' skills, `ask` for an ask for your agent (the front page's start
       window types through several; it is whichever it shows),

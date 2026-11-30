@@ -63,37 +63,17 @@ export const agentQuickstart = [
   { label: "Ask it", command: signInAsk, ask: true, asks: agentAsks },
 ] as const;
 
-// What the front page's You stay in charge and the old feature pages' Try it
-// offer, as the docs and the CLI skill (apps/cli/skills/zitadel-cli/SKILL.md)
-// spell each command; a placeholder in angle brackets is the reader's to
-// fill.
+// What the front page's You stay in charge offers, as the docs and the CLI
+// skill (apps/cli/skills/zitadel-cli/SKILL.md) spell it.
 export const rollbackCommand = "npx @zitadel/cli@latest deployment rollback";
-export const grantListCommand = "npx @zitadel/cli@latest grant list";
-export const grantDeleteCommand = "npx @zitadel/cli@latest grant delete <grant_id>";
-export const userEventsCommand = "npx @zitadel/cli@latest event list --filter user_id=<user-id>";
-export const actorEventsCommand = "npx @zitadel/cli@latest event list --filter actor_id=<user-id>";
-export const passkeyEnableCommand = "npx @zitadel/cli@latest auth-method passkey enable";
-export const googleEnableCommand =
-  "npx @zitadel/cli@latest auth-method sso enable --provider google";
-export const googleDisableCommand =
-  "npx @zitadel/cli@latest auth-method sso disable --provider google";
-export const customSsoCommand = "npx @zitadel/cli@latest auth-method sso enable --provider custom";
-export const idpListCommand = "npx @zitadel/cli@latest idp list";
-export const grantCreateCommand =
-  "npx @zitadel/cli@latest grant create --relation viewer --user-identifier <email>";
-export const membersCommand = "npx @zitadel/cli@latest api listProjectMembers";
-export const userListCommand = "npx @zitadel/cli@latest user list";
-export const invitationCommand = "npx @zitadel/cli@latest invitation create --relation admin";
-// A customer is a team in the project (`team --help`).
+// What the Teams and Agent identity pages' recorded runs ran
+// (showcase/runs.ts): a customer is a team in the project (`team --help`);
+// applications go through the API, which `api` calls by operation
+// (`api --help`).
 export const teamCreateCommand = "npx @zitadel/cli@latest team create --name Acme";
 export const teamListCommand = "npx @zitadel/cli@latest team list";
-export const teamGetCommand = "npx @zitadel/cli@latest team get <team_id>";
-export const teamDeactivateCommand = "npx @zitadel/cli@latest team deactivate <team_id>";
-// Applications go through the API, which `api` calls by operation (`api --help`).
-export const apiListCommand = "npx @zitadel/cli@latest api ls";
 export const applicationPublishCommand =
   "npx @zitadel/cli@latest api publishApplication --file application.json";
-export const applicationGetCommand = "npx @zitadel/cli@latest api getApplication <application_id>";
 
 // What the front page's recorded runs ran (showcase/runs.ts), as they ran
 // them: a customer's OpenID Connect provider, the client secret piped in as

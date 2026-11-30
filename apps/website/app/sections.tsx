@@ -1,7 +1,7 @@
 import { Fragment, type ReactNode } from "react";
 
-// What the front page, /platform and the feature pages (feature-story.tsx,
-// feature-page.tsx) are built from: the light, the display title, sections
+// What the front page, /platform and the feature pages (feature-story.tsx)
+// are built from: the light, the display title, sections
 // under a heading, and lists set off by hairlines.
 
 /** The front page's light over the top of a page: the accent's purple meeting the finish's green. */
