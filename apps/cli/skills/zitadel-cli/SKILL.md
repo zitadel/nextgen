@@ -219,31 +219,30 @@ nothing; `data.skills` and `data.directories` say what it added where.
   non-interactive, pass `--force` too, or `warnings` says the repair waited.
   The repair deploys the newest primary release to it when there is one;
   otherwise `warnings` says to `deploy`.
-- **Applications.** `zitadel application create` registers an Application and
-  its first OIDC client through `POST /applications` (not a declared file under
-  `.zitadel/applications/`). Needs `--name`, `--preset web|spa|native`, and at
-  least one `--redirect-uri` (repeat for more). `--preset spa` also needs at
-  least one `--origin` (scheme+host only). Non-interactive, every required flag
-  must be present; missing ones are listed in one `E_VALIDATION`. Interactively,
-  the kind menu includes Help me choose (two questions → web/spa/native); a
-  `package.json` sniff may highlight a preset but never skips the question.
-  Redirect and origin prompts offer kind-based suggestions plus Custom….
-  `--preset web` registers a confidential client with a one-shot secret;
-  `--preset spa` and `--preset native` register public clients (PKCE, no
-  secret). Success always prints a pasteable `.env` block
-  (`ZITADEL_OAUTH_ISSUER=<ZITADEL_ISSUER>/__nextgen/oauth/<project_id>`,
-  `ZITADEL_CLIENT_ID`, `ZITADEL_CLIENT_SECRET` for web, `ZITADEL_CALLBACK_URL`,
-  and `ZITADEL_ALLOWED_ORIGINS` for spa). `ZITADEL_ISSUER` stays the app origin
-  (sdk-core / setup); create never overwrites it. `--application-env-file <path>`
-  writes those variables by replacing matching keys in place (distinct from the
-  global `--env-file` that reads CLI project credentials). The env path is
-  settled before publish so a refused path cannot lose the one-shot secret; a
-  write failure still returns `ok` with the credentials and a warning. The
-  client secret is shown only once. A slug a release already declares fails with
-  `app.declared`. A slug a registered application already holds still revises
-  on the server; the CLI then refuses and says the existing application was
-  revised (create-only / query-by-slug needs #2789). The plural alias
-  `applications create` works the same way.
+- **Applications.** `zitadel application create` declares a confidential **web**
+  Application under `.zitadel/applications/<slug>.json` (local project config;
+  not `POST /applications`). Needs `--name`, `--preset web`, and at least one
+  `--redirect-uri` (repeat for more). `--preset spa` and `--preset native` are
+  **Coming soon** (listed disabled in the kind menu; non-interactive they refuse
+  with `E_VALIDATION`). Non-interactive, every required flag must be present;
+  missing ones are listed in one `E_VALIDATION`. Interactively, the kind menu
+  includes Help me choose (two questions); paths that would pick spa/native
+  refuse Coming soon. A `package.json` sniff may highlight web but never skips
+  the question. Redirect prompts offer kind-based suggestions plus Custom….
+  The written client is confidential (`web`), with a minted opaque `client_id`
+  (not slug-derived; not a reserved `client_*` / `dcr_*` id) and
+  `secret: ${{ <SLUG>_WEB_CLIENT_SECRET }}`. If local OAuth/AS settings are off
+  or missing, create enables them in `.zitadel/oauth/` (takes effect on deploy).
+  Success shows the file path, OAuth issuer
+  (`<ZITADEL_ISSUER>/__nextgen/oauth/<project_id>`), Client ID, and callback.
+  `ZITADEL_ISSUER` stays the app origin (sdk-core / setup); create never
+  overwrites it and does not write a `.env` credentials file. Next steps (human
+  and `--json` `data.next_commands`) are in order: `variable set <NAME> --secret`,
+  `deploy --dry-run`, then `deploy -m "…"`. Test sign-in after deploy. Change a
+  callback later by editing the file and redeploying. Use authorization code with
+  PKCE in the login SDK. A slug whose `.zitadel/applications/<slug>.json` already
+  exists refuses (`E_VALIDATION`). The plural alias `applications create` works
+  the same way.
 - **Invitations.** `zitadel invitation create --relation viewer|editor|admin`
   makes a link that grants that role on the project to whoever opens it and
   signs in; `--name` labels who it is for and is never matched. Non-interactive,

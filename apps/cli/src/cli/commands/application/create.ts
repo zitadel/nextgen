@@ -1,7 +1,10 @@
-import { resolve as resolvePath } from "node:path";
+import { randomUUID } from "node:crypto";
+import { access } from "node:fs/promises";
+import { join } from "node:path";
 
 import { Flags } from "@oclif/core";
 import { slugFromDisplayName } from "@zitadel/config/idp";
+import { META_SCHEMA_DIR } from "@zitadel/config/meta-schemas";
 import { z } from "zod";
 
 import { CommandGroups } from "@/cli/commands/groups";
@@ -9,22 +12,30 @@ import { ChangeCommand } from "@/cli/commands/bases";
 import type { Admitted, CommandResult } from "@/cli/core";
 import { dryRunResult } from "@/cli/core/crud/shared";
 import { filled, reads, type Refused } from "@/cli/core/flags";
+import { refuseOutsideProject } from "@/cli/core/not-a-project";
 import { Promptable } from "@/cli/core/promptable";
 import { type Refusal, refusalError } from "@/cli/core/refusal";
 import { Telemetered } from "@/cli/telemetry/telemetered";
-import { ApplicationService, ConflictError } from "@/lib/backend";
-import { Project } from "@/lib/project";
+import { MetaSchemas } from "@/lib/meta-schemas";
+import { WHAT_CHANGED } from "@/lib/suggestion";
 import { escapeControlCharacters } from "@/lib/terminal-text";
-import { warnings } from "@/lib/ui";
+import {
+  Application,
+  CONFIG_DIRECTORIES,
+  DiskStore,
+  OAuthSettings,
+  ZitadelConfig,
+} from "@/lib/zitadel";
 
 import {
   askPreset,
   clientKindLabel,
+  declaredPreviewBody,
   type Intended,
   PRESET_IDS,
   type Preset,
   PRESET_PROFILES,
-  publishBody,
+  secretVariableFromSlug,
 } from "./create-preset";
 import {
   askOrigins,
@@ -68,29 +79,22 @@ const EMPTY_SLUG_REFUSAL = {
 const ORIGIN_PRESET_REFUSAL = {
   message:
     "--origin only applies to browser-only apps (--preset spa). Remove it for --preset {preset}; other presets don't call Zitadel from the browser",
-  hint: "Drop --origin, or pass --preset spa.",
+  hint: "Drop --origin, or wait until --preset spa is available.",
 } as const satisfies Refusal;
 
-/** How a declared-app slug conflict is refused. */
+/** How a declared-app path/slug conflict is refused. */
 const DECLARED_SLUG_REFUSAL = {
   message:
-    "Slug {slug} belongs to a declared application. Edit .zitadel/applications/{slug}.json and deploy, or choose another name.",
+    "Slug {slug} already has a declared application at {path}. Edit that file and deploy, or choose another name.",
   hint: "Pick another product name, or change the declared file and deploy.",
 } as const satisfies Refusal;
 
-/** How a registered slug revise is refused after publish already wrote (HTTP 200). */
-const SLUG_TAKEN_REFUSAL = {
+/** How spa/native are refused until unlocked. */
+const COMING_SOON_PRESET_REFUSAL = {
   message:
-    "Slug {slug} already belongs to application {app_id}. This create revised that application (its name and redirect URIs may have changed). Choose another product name so the derived slug is new.",
-  hint: "Pick another product name. Create-only or query-by-slug (#2789) is needed before a create can refuse without writing.",
+    "--preset {preset} is coming soon. Use --preset web for a website with a backend (confidential client, secret + PKCE).",
+  hint: "Pass --preset web, or run without --non-interactive and pick Website with a backend.",
 } as const satisfies Refusal;
-
-/**
- * Env key for the project's OAuth authorization-server issuer
- * (`{origin}/__nextgen/oauth/{project_id}`). Distinct from `ZITADEL_ISSUER`,
- * which remains the app origin for the CLI, sdk-core, and setup.
- */
-const OAUTH_ISSUER_ENV = "ZITADEL_OAUTH_ISSUER";
 
 /** How a missing ZITADEL_ISSUER is refused before questions or a dry run. */
 const MISSING_ISSUER_REFUSAL = {
@@ -104,39 +108,23 @@ const MISSING_FLAGS_REFUSAL = {
   hint: "Pass every required flag, or run without --non-interactive to be asked.",
 } as const satisfies Refusal;
 
-/** How a failed env-file write is described when credentials are still returned. */
-const ENV_WRITE_FAILED_WARNING =
-  "Could not write {path}: {reason}. Credentials are above; fix the path or permissions and save them yourself.";
-
-/** The path `--application-env-file` names. */
-const ENV_FILE = {
-  schema: filled,
-  refusal: {
-    message: "Invalid {input}: {problem}",
-    hint: "Pass a path to write credentials to, for example .env.local.",
-  },
-} as const satisfies Refused<string>;
+/** Editor `$schema` pointer for a declared application file. */
+const APPLICATION_SCHEMA_REF = "../meta/application.json";
 
 /**
- * `zitadel application create` — register an application and its first OIDC
- * client on the project through `publishApplication`.
- *
- * `--preset web` registers a confidential client with a one-shot secret.
- * `--preset spa` and `--preset native` register public clients (PKCE, no
- * secret); spa also requires `--origin`. Credentials are always printed as a
- * pasteable `.env` block; `--application-env-file` (or an interactive yes)
- * writes them to a file. The OAuth issuer is written as
- * {@link OAUTH_ISSUER_ENV}; `ZITADEL_ISSUER` (app origin) is left alone.
+ * `zitadel application create` — declare a confidential web Application under
+ * `.zitadel/applications/` and point its secret at a project variable. The
+ * next steps are `variable set … --secret`, then preview and deploy. Spa and
+ * native are listed as Coming soon.
  */
 export default class ApplicationCreate extends Telemetered(Promptable(ChangeCommand)) {
-  static override description = "Register an application and its first OIDC client on the project.";
+  static override description =
+    "Declare a web Application and confidential Client in the project (then set the secret and deploy).";
   static override group = CommandGroups.signIn;
   static override groupOrder = 20;
 
   static override examples = [
     '<%= config.bin %> application create --name "Acme Dashboard" --preset web --redirect-uri http://localhost:3000/auth/callback',
-    "<%= config.bin %> application create --name Boards --preset spa --redirect-uri http://localhost:5173/callback --origin http://localhost:5173",
-    "<%= config.bin %> application create --name Tunes --preset native --redirect-uri com.acme.tunes:/callback",
   ];
 
   static override flags = {
@@ -145,199 +133,206 @@ export default class ApplicationCreate extends Telemetered(Promptable(ChangeComm
     }),
     preset: Flags.custom<Preset>({})({
       options: [...PRESET_IDS],
-      description: "Client kind (website backend, browser-only, or installed app).",
+      description: "Client kind (website backend; spa and native are coming soon).",
     }),
     "redirect-uri": Flags.custom<string>({ parse: reads(REDIRECT_URI) })({
       description: "Sign-in callback URL (repeatable).",
       multiple: true,
     }),
     origin: Flags.custom<string>({ parse: reads(ORIGIN) })({
-      description: "Allowed browser origin; spa only (repeatable).",
+      description: "Allowed browser origin; spa only when available (repeatable).",
       multiple: true,
-    }),
-    "application-env-file": Flags.custom<string>({ parse: reads(ENV_FILE) })({
-      description: "Write credentials to this file after create.",
     }),
   };
 
   /**
-   * Says what would be registered, without writing.
+   * Says what would be written locally, without writing.
    *
    * @param input - The flags of the run.
    * @returns The dry run's envelope.
    */
   protected async preview({ flags }: Admitted<typeof ApplicationCreate>): Promise<CommandResult> {
+    await refuseOutsideProject(this.cwd, "declared applications live under .zitadel/applications/.");
     const intended = await this.intended(flags);
+    const path = applicationPath(intended.slug);
+    const preview = declaredPreviewBody(intended);
+    const webClient = preview.clients[0];
     return dryRunResult({
       verb: "create",
       topic: "application",
-      body: publishBody(intended),
+      body: {
+        path,
+        application: {
+          ...preview,
+          clients: [
+            {
+              ...webClient,
+              client_id: intended.clientId,
+              secret: `\${{ ${intended.secretVariable} }}`,
+            },
+          ],
+        },
+        secret_variable: intended.secretVariable,
+      },
       next: await this.realRun(),
     });
   }
 
   /**
-   * Registers the application and prints credentials.
+   * Writes the declared application, enables oauth locally when needed, and
+   * points at variable set + deploy.
    *
    * @param input - The flags of the run.
    * @returns The run's envelope.
    */
   protected async apply({ flags }: Admitted<typeof ApplicationCreate>): Promise<CommandResult> {
+    await refuseOutsideProject(this.cwd, "declared applications live under .zitadel/applications/.");
     const intended = await this.intended(flags);
-    const { projectId } = await this.connect();
+    const path = applicationPath(intended.slug);
+    const projectId = this.environment.require("ZITADEL_PROJECT_ID");
     const origin = this.requireIssuer().replace(/\/$/, "");
     const oauthIssuer = `${origin}/__nextgen/oauth/${projectId}`;
-    const body = publishBody(intended);
-    const applicationService = await this.service(ApplicationService);
-    const published = await applicationService
-      .publish({ application: body.application })
-      .catch((error: unknown) => {
-        if (error instanceof ConflictError && error.serverCode === "app.declared") {
-          throw refusalError(DECLARED_SLUG_REFUSAL, { slug: intended.slug });
-        }
-        throw error;
-      });
 
-    // publishApplication revises on a taken slug (HTTP 200): created_at stays,
-    // updated_at moves. Refuse rather than print "Created" with no secret.
-    if (published.created_at !== published.updated_at) {
-      throw refusalError(SLUG_TAKEN_REFUSAL, {
+    const store = new DiskStore(this.cwd);
+    const config = (await ZitadelConfig.loadKinds(store, ["applications", "oauth"]))
+      .refuseBroken(store)
+      .refuseSecondOAuth();
+
+    const document = Application.create({
+      path,
+      body: {
+        $schema: APPLICATION_SCHEMA_REF,
         slug: intended.slug,
-        app_id: published.id,
-      });
-    }
-
-    const profile = PRESET_PROFILES[intended.preset];
-    const client = published.definition.clients[0];
-    const secret = published.client_secrets?.find((entry) => {
-      return entry.client === client?.slug;
+        name: intended.name,
+        clients: [
+          {
+            slug: "web",
+            type: "confidential",
+            client_id: intended.clientId,
+            secret: `\${{ ${intended.secretVariable} }}`,
+            grant_types: ["authorization_code"],
+            redirect_uris: [...intended.redirectUris],
+          },
+        ],
+      },
     });
-    const clientId = client?.client_id ?? "";
-    const allowedOrigins = profile.wantsOrigins ? [...intended.origins] : null;
-    const env: Record<string, string> = {
-      [OAUTH_ISSUER_ENV]: oauthIssuer,
-      ZITADEL_CLIENT_ID: clientId,
-      ...(secret === undefined ? {} : { ZITADEL_CLIENT_SECRET: secret.secret }),
-      ZITADEL_CALLBACK_URL: intended.redirectUris[0],
-      ...(allowedOrigins === null ? {} : { ZITADEL_ALLOWED_ORIGINS: allowedOrigins.join(" ") }),
-    };
 
-    const wrotePath = await this.writeEnv(intended.applicationEnvFile, env);
+    const appChange = config.applications.put(document);
+    const written: string[] = [...(await appChange.save(store))];
+
+    // Reload so the application is "read" on disk; putting oauth on the
+    // post-put config would try to create the application file again.
+    const afterApp = (await ZitadelConfig.loadKinds(store, ["applications", "oauth"]))
+      .refuseBroken(store)
+      .refuseSecondOAuth();
+    const oauthWritten = await this.ensureOauthEnabled(store, afterApp);
+    const oauthEnabledNow = oauthWritten.length > 0;
+    written.push(...oauthWritten);
+
+    const meta = MetaSchemas.of(this.cliVersion).only((file) => {
+      return (
+        file.path === `${META_SCHEMA_DIR}/application.json` ||
+        file.path === `${META_SCHEMA_DIR}/oauth-settings.json`
+      );
+    });
+    const metaWrites = await meta.write(this.cwd, { dryRun: false });
+    for (const artifact of metaWrites.written) {
+      if (artifact.kind === "file") {
+        written.push(artifact.path);
+      }
+    }
 
     this.annotate({
       preset: intended.preset,
-      wrote_env_file: wrotePath !== null,
+      oauth_enabled: oauthEnabledNow,
     });
 
-    const title = `Created Application ${escapeControlCharacters(intended.name)} and its first Client`;
-    const paste = Object.entries(env)
-      .map(([key, value]) => {
-        return `  ${key}=${escapeControlCharacters(value)}`;
-      })
-      .join("\n");
+    const title = `Declared Application ${escapeControlCharacters(intended.name)} locally`;
+    const oauthNote = oauthEnabledNow
+      ? "Enabled the OAuth authorization server in local project config (takes effect on deploy)."
+      : "OAuth authorization server was already enabled in local project config.";
 
-    const secretLines =
-      secret === undefined
-        ? profile.clientType === "public"
-          ? ["Client secret       none needed. PKCE protects sign-in instead."]
-          : []
-        : [`Client secret       ${escapeControlCharacters(secret.secret)}  (shown only once)`];
-    const originLines =
-      allowedOrigins === null
-        ? []
-        : [
-            `Allowed origins     ${allowedOrigins.map((origin) => escapeControlCharacters(origin)).join(", ")}`,
-          ];
-    const storeSecretLines =
-      secret === undefined
-        ? []
-        : ["Store the client secret on your server now. It will not be shown again.", ""];
-    const wroteLines =
-      wrotePath === null
-        ? []
-        : [`${profile.wroteLabel} to ${escapeControlCharacters(wrotePath)}`, ""];
+    const variableSet = this.suggest({
+      id: "variable:set",
+      args: { name: intended.secretVariable },
+      flags: { secret: true },
+    });
+    const deployPreview = this.suggest({ id: "deploy", flags: { dryRun: true } });
+    const deploy = this.suggest({ id: "deploy", flags: { message: WHAT_CHANGED } });
 
     return {
       status: "ok",
       data: {
         title,
+        path,
         application: {
-          id: published.id,
           name: intended.name,
-          slug: published.slug,
+          slug: intended.slug,
         },
         client: {
-          id: clientId,
-          slug: client?.slug ?? intended.preset,
+          id: intended.clientId,
+          slug: "web",
           preset: intended.preset,
-          type: profile.clientType,
-          ...(secret === undefined ? {} : { secret: secret.secret }),
+          type: "confidential",
+          secret_variable: intended.secretVariable,
         },
         oauth_issuer: oauthIssuer,
         redirect_uris: [...intended.redirectUris],
-        allowed_origins: allowedOrigins,
-        env,
-        wrote_env_file: wrotePath,
+        files_written: written,
+        oauth_enabled: oauthEnabledNow,
       },
       summary: {
         title,
         sections: [],
         lines: [
-          `Application  ${escapeControlCharacters(published.id)}`,
-          `Client       ${escapeControlCharacters(clientId)}  ${clientKindLabel(profile.clientType)}`,
+          `Saved              ${escapeControlCharacters(path)}`,
+          `Client             ${escapeControlCharacters(intended.clientId)}  ${clientKindLabel("confidential")}`,
           "",
-          `OAuth issuer        ${escapeControlCharacters(oauthIssuer)}`,
-          `Client ID           ${escapeControlCharacters(clientId)}`,
-          ...secretLines,
-          `Sign-in callbacks   ${intended.redirectUris.map((uri) => escapeControlCharacters(uri)).join(", ")}`,
-          ...originLines,
+          `OAuth issuer       ${escapeControlCharacters(oauthIssuer)}`,
+          `Client ID          ${escapeControlCharacters(intended.clientId)}`,
+          `Sign-in callback   ${intended.redirectUris.map((uri) => escapeControlCharacters(uri)).join(", ")}`,
           "",
-          "Add to your app environment:",
-          paste,
+          oauthNote,
           "",
-          ...storeSecretLines,
-          ...wroteLines,
-          "Test it yourself:",
-          "  1. Start your app and initiate sign-in",
-          "  2. Confirm you return to your app successfully signed in",
-          "Creating the configuration does not mean sign-in works until those checks pass.",
+          "The client secret is a project variable — set it next (not printed here):",
+          `  ${escapeControlCharacters(intended.secretVariable)}`,
+          "",
+          "Saved locally. Preview and deploy, then test sign-in after deploy.",
+          "To change the callback later, edit the file and redeploy.",
+          "Use authorization code with PKCE in your login SDK.",
         ],
+      },
+      next: {
+        actions: [
+          "Set the client secret as a project variable.",
+          "Preview the release, then deploy.",
+          "Test sign-in after deploy.",
+        ],
+        commands: [variableSet, deployPreview, deploy],
       },
     };
   }
 
   /**
-   * Writes credentials when a path was settled before publish.
+   * Turns the local oauth switch on when it is off (or missing).
    *
-   * @param path - The path to write, or null when the run chose not to write.
-   * @param env - The variables to persist.
-   * @returns The path written, or null when nothing was written or the write failed.
+   * @param store - The project store.
+   * @param config - Loaded applications + oauth config.
+   * @returns Paths written for the oauth settings file.
    */
-  private async writeEnv(path: string | null, env: Record<string, string>): Promise<string | null> {
-    if (path === null) {
-      return null;
+  private async ensureOauthEnabled(
+    store: DiskStore,
+    config: ZitadelConfig,
+  ): Promise<readonly string[]> {
+    const existing = config.oauth.all[0];
+    const edit = existing === undefined ? undefined : existing.withEnabled(true);
+    const document = edit?.document ?? OAuthSettings.enabled();
+    const switched = edit?.changed !== false;
+    if (!switched) {
+      return [];
     }
-    try {
-      await this.upsertEnv(path, env);
-      return path;
-    } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
-      warnings.report(
-        ENV_WRITE_FAILED_WARNING.replace("{path}", path).replace("{reason}", reason),
-      );
-      return null;
-    }
-  }
-
-  /**
-   * Upserts credentials into an env file under the project cwd.
-   *
-   * @param path - Relative or absolute path the person named.
-   * @param env - The variables to persist.
-   */
-  private async upsertEnv(path: string, env: Record<string, string>): Promise<void> {
-    const absolute = resolvePath(this.cwd, path);
-    await Project.envFile(absolute).upsert(env);
+    const change = config.oauth.put(document);
+    return change.save(store);
   }
 
   /**
@@ -354,15 +349,16 @@ export default class ApplicationCreate extends Telemetered(Promptable(ChangeComm
   }
 
   /**
-   * Settles name, preset, redirects, origins and env path the same way for a
-   * dry run and a real run. Non-interactive missing required flags are listed
-   * once. Checks that need no answer (issuer) run before the first question.
+   * Settles name, preset, redirects and ids the same way for a dry run and a
+   * real run. Non-interactive missing required flags are listed once. Checks
+   * that need no answer (issuer) run before the first question.
    *
    * @param flags - The flags the command was given.
    * @returns The settled inputs.
    */
   private async intended(flags: Admitted<typeof ApplicationCreate>["flags"]): Promise<Intended> {
     this.requireIssuer();
+    this.environment.require("ZITADEL_PROJECT_ID");
 
     const originsGiven = flags.origin ?? [];
     const redirectsGiven = flags.redirectUri ?? [];
@@ -378,40 +374,12 @@ export default class ApplicationCreate extends Telemetered(Promptable(ChangeComm
       if (redirectsGiven.length === 0) {
         missing.push("--redirect-uri (repeat for more)");
       }
-      if (flags.preset === "spa" && originsGiven.length === 0) {
-        missing.push("--origin (repeat for more; spa only)");
-      }
       if (missing.length > 0) {
         throw refusalError(MISSING_FLAGS_REFUSAL, { missing: missing.join(", ") });
       }
     }
 
-    const name =
-      flags.name ??
-      (await this.ask.text({
-        name: "product name",
-        message: "What's your product called?",
-        flag: "--name",
-        placeholder: "Acme Dashboard",
-        parse: (raw) => {
-          const parsed = NAME_SCHEMA.safeParse(raw);
-          if (!parsed.success) {
-            return {
-              ok: false,
-              problem: parsed.error.issues[0]?.message ?? "Enter a product name",
-            };
-          }
-          if (raw.trim() === "") {
-            return { ok: false, problem: "Enter a product name" };
-          }
-          return { ok: true, value: parsed.data };
-        },
-      }));
-
-    const slug = slugFromDisplayName(name);
-    if (slug === "") {
-      throw refusalError(EMPTY_SLUG_REFUSAL, {});
-    }
+    const { name, slug } = await this.settleNameAndSlug(flags.name);
 
     const preset =
       flags.preset ??
@@ -426,6 +394,8 @@ export default class ApplicationCreate extends Telemetered(Promptable(ChangeComm
           flags: { preset: "web" },
         }),
       }));
+
+    this.refuseComingSoon(preset);
 
     if (originsGiven.length > 0 && preset !== "spa") {
       throw refusalError(ORIGIN_PRESET_REFUSAL, { preset });
@@ -443,51 +413,103 @@ export default class ApplicationCreate extends Telemetered(Promptable(ChangeComm
           ? validatedOrigins(originsGiven)
           : await askOrigins(this.ask, redirectUris[0]);
 
-    const applicationEnvFile = await this.settleEnvPath(flags.applicationEnvFile);
-
     return {
       name,
       slug,
       preset,
       redirectUris,
       origins,
-      applicationEnvFile,
+      secretVariable: secretVariableFromSlug(slug),
+      clientId: randomUUID(),
     };
   }
 
   /**
-   * Settles whether and where to write credentials, before publish, so a
-   * refused path or a "no" does not run after the one-shot secret exists.
+   * Asks for (or takes) a product name whose derived slug is free on disk.
    *
-   * @param fromFlag - The `--application-env-file` value, when given.
-   * @returns The path to write, or null when the run will not write.
+   * @param fromFlag - The `--name` value, when given.
+   * @returns The settled name and slug.
    */
-  private async settleEnvPath(fromFlag: string | undefined): Promise<string | null> {
-    if (fromFlag !== undefined) {
-      return fromFlag;
+  private async settleNameAndSlug(
+    fromFlag: string | undefined,
+  ): Promise<{ name: string; slug: string }> {
+    const tryName = async (fixed: string | undefined): Promise<{ name: string; slug: string }> => {
+      const name =
+        fixed ??
+        (await this.ask.text({
+          name: "product name",
+          message: "What's your product called?",
+          flag: "--name",
+          placeholder: "Acme Dashboard",
+          parse: (raw) => {
+            const parsed = NAME_SCHEMA.safeParse(raw);
+            if (!parsed.success) {
+              return {
+                ok: false,
+                problem: parsed.error.issues[0]?.message ?? "Enter a product name",
+              };
+            }
+            if (raw.trim() === "") {
+              return { ok: false, problem: "Enter a product name" };
+            }
+            return { ok: true, value: parsed.data };
+          },
+        }));
+
+      const slug = slugFromDisplayName(name);
+      if (slug === "") {
+        throw refusalError(EMPTY_SLUG_REFUSAL, {});
+      }
+
+      const path = applicationPath(slug);
+      if (await pathExists(join(this.cwd, path))) {
+        if (fixed !== undefined || this.nonInteractive) {
+          throw refusalError(DECLARED_SLUG_REFUSAL, { slug, path });
+        }
+        this.ui.say(
+          `Slug ${slug} already has a declared application at ${path}. Choose another product name.`,
+        );
+        return tryName(undefined);
+      }
+      return { name, slug };
+    };
+
+    return tryName(fromFlag);
+  }
+
+  /**
+   * Refuses spa/native until those presets are unlocked.
+   *
+   * @param preset - The settled preset.
+   */
+  private refuseComingSoon(preset: Preset): void {
+    if (PRESET_PROFILES[preset].comingSoon) {
+      throw refusalError(COMING_SOON_PRESET_REFUSAL, { preset });
     }
-    if (this.nonInteractive) {
-      return null;
-    }
-    const write = await this.ask.yesNo({
-      name: "write env file",
-      message: "Write credentials to a .env file?",
-      initialValue: false,
-    });
-    if (!write) {
-      return null;
-    }
-    return this.ask.text({
-      name: "env file path",
-      message: "Where should we write them?",
-      flag: "--application-env-file",
-      initialValue: ".env.local",
-      parse: (raw) => {
-        const trimmed = raw.trim();
-        return trimmed === ""
-          ? { ok: false, problem: "enter a path such as .env.local" }
-          : { ok: true, value: trimmed };
-      },
-    });
+  }
+}
+
+/**
+ * Project-relative path for a declared application slug.
+ *
+ * @param slug - The application slug.
+ * @returns `.zitadel/applications/<slug>.json`.
+ */
+function applicationPath(slug: string): string {
+  return `${CONFIG_DIRECTORIES.applications}/${slug}.json`;
+}
+
+/**
+ * Whether a path exists on disk.
+ *
+ * @param absolute - Absolute filesystem path.
+ * @returns True when the path is reachable.
+ */
+async function pathExists(absolute: string): Promise<boolean> {
+  try {
+    await access(absolute);
+    return true;
+  } catch {
+    return false;
   }
 }

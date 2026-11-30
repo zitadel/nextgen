@@ -1,11 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import {
-  nativeApplication,
-  spaApplication,
-  webApplication,
-} from "@zitadel/config/application-presets";
+import { webApplication } from "@zitadel/config/application-presets";
 
 import type { SuggestedCommand } from "@/lib/suggestion";
 import type { Questions } from "@/lib/ui";
@@ -20,6 +16,9 @@ export const HELP = "help" as const;
 
 export type KindChoice = Preset | typeof HELP;
 
+/** Presets that are listed but not yet creatable. */
+export const COMING_SOON_PRESETS = ["spa", "native"] as const satisfies readonly Preset[];
+
 /** What {@link ApplicationCreate} settles before a dry run or a write. */
 export type Intended = Readonly<{
   name: string;
@@ -27,16 +26,13 @@ export type Intended = Readonly<{
   preset: Preset;
   redirectUris: readonly [string, ...string[]];
   origins: readonly string[];
-  /** Path to write credentials, or null when the run will not write a file. */
-  applicationEnvFile: string | null;
+  /** Project variable the confidential web client's secret references. */
+  secretVariable: string;
+  /** Opaque OAuth client_id written into the declared document. */
+  clientId: string;
 }>;
 
-type ApplicationBody =
-  | ReturnType<typeof webApplication>
-  | ReturnType<typeof spaApplication>
-  | ReturnType<typeof nativeApplication>;
-
-/** One preset's labels, suggestions, and publish/summary behavior. */
+/** One preset's labels and redirect suggestions. */
 export type PresetProfile = Readonly<{
   id: Preset;
   label: string;
@@ -44,8 +40,8 @@ export type PresetProfile = Readonly<{
   redirectSuggestions: readonly [string, ...string[]];
   clientType: "confidential" | "public";
   wantsOrigins: boolean;
-  wroteLabel: string;
-  build: (intended: Intended) => ApplicationBody;
+  /** When true, the kind menu lists it disabled and `--preset` refuses. */
+  comingSoon: boolean;
 }>;
 
 /** Profiles for every `--preset` value. */
@@ -60,53 +56,42 @@ export const PRESET_PROFILES: Readonly<Record<Preset, PresetProfile>> = {
     ],
     clientType: "confidential",
     wantsOrigins: false,
-    wroteLabel: "Wrote issuer, client id, secret, and callback",
-    build: (intended) => {
-      return webApplication({
-        slug: intended.slug,
-        name: intended.name,
-        redirectUris: [...intended.redirectUris] as [string, ...string[]],
-      });
-    },
+    comingSoon: false,
   },
   spa: {
     id: "spa",
     label: "Browser-only app",
-    hint: "Sign-in runs in browser code only, e.g. a React, Vue or Angular SPA.",
+    hint: "Coming soon",
     redirectSuggestions: ["http://localhost:5173/callback"],
     clientType: "public",
     wantsOrigins: true,
-    wroteLabel: "Wrote issuer, client id, callback, and origins",
-    build: (intended) => {
-      return spaApplication({
-        slug: intended.slug,
-        name: intended.name,
-        redirectUris: [...intended.redirectUris] as [string, ...string[]],
-        allowedOrigins: [...intended.origins] as [string, ...string[]],
-      });
-    },
+    comingSoon: true,
   },
   native: {
     id: "native",
     label: "Mobile or desktop app",
-    hint: "An installed iOS, Android or desktop app that signs in via the system browser.",
+    hint: "Coming soon",
     redirectSuggestions: ["com.acme.tunes:/callback", "http://127.0.0.1/callback"],
     clientType: "public",
     wantsOrigins: false,
-    wroteLabel: "Wrote issuer, client id, and callback",
-    build: (intended) => {
-      return nativeApplication({
-        slug: intended.slug,
-        name: intended.name,
-        redirectUris: [...intended.redirectUris] as [string, ...string[]],
-      });
-    },
+    comingSoon: true,
   },
 };
 
 /**
+ * The project variable name for a web client's secret from the application slug.
+ *
+ * @param slug - The application slug (`acme-dashboard`).
+ * @returns Upper-snake name (`ACME_DASHBOARD_WEB_CLIENT_SECRET`).
+ */
+export function secretVariableFromSlug(slug: string): string {
+  return `${slug.replaceAll("-", "_").toUpperCase()}_WEB_CLIENT_SECRET`;
+}
+
+/**
  * A lightweight sniff of `package.json` for a preset highlight. Never skips
- * the kind question; never selects Help me choose.
+ * the kind question; never selects Help me choose. Coming-soon presets fall
+ * back to `web` so a disabled option is never the initial value.
  *
  * @param cwd - The project directory.
  * @returns The suggested preset, or `web` when nothing matches.
@@ -137,12 +122,14 @@ export async function sniffPreset(cwd: string): Promise<Preset> {
       names.has("electron") ||
       names.has("@tauri-apps/api") ||
       names.has("react-native") ||
-      names.has("expo")
+      names.has("expo") ||
+      names.has("vite") ||
+      names.has("react") ||
+      names.has("vue") ||
+      names.has("@angular/core")
     ) {
-      return "native";
-    }
-    if (names.has("vite") || names.has("react") || names.has("vue") || names.has("@angular/core")) {
-      return "spa";
+      // spa/native are Coming soon — highlight web instead of a disabled option.
+      return "web";
     }
   } catch {
     // No package.json or unreadable — keep the default highlight.
@@ -159,10 +146,11 @@ export type AskPresetDeps = Readonly<{
 }>;
 
 /**
- * Asks which client kind to register, including Help me choose.
+ * Asks which client kind to create, including Help me choose. Spa and native
+ * are listed as Coming soon (disabled).
  *
  * @param deps - Asker, cwd for sniff, and the retry suggestion.
- * @returns The resolved preset (never `help`).
+ * @returns The resolved preset (never `help`; never a Coming-soon preset).
  */
 export async function askPreset(deps: AskPresetDeps): Promise<Preset> {
   const sniffed = await sniffPreset(deps.cwd);
@@ -179,6 +167,7 @@ export async function askPreset(deps: AskPresetDeps): Promise<Preset> {
           value: value as KindChoice,
           label: profile.label,
           hint: profile.hint,
+          ...(profile.comingSoon ? { disabled: true as const } : {}),
         };
       }),
       {
@@ -198,9 +187,12 @@ export async function askPreset(deps: AskPresetDeps): Promise<Preset> {
 
 /**
  * Taxonomy B: browser vs installed, then whether a server keeps a secret.
+ * Paths that would map to spa or native throw so the caller can refuse
+ * Coming soon (the kind menu already disables those options).
  *
  * @param deps - Asker and say.
- * @returns The preset the answers map to.
+ * @returns `web` when the answers map to a website with a backend.
+ * @throws When the answers would pick spa or native.
  */
 export async function helpMeChoose(deps: Pick<AskPresetDeps, "ask" | "say">): Promise<Preset> {
   const where = await deps.ask.select({
@@ -237,7 +229,7 @@ export async function helpMeChoose(deps: Pick<AskPresetDeps, "ask" | "say">): Pr
       {
         value: "no" as const,
         label: "No",
-        hint: "Browser code receives the callback",
+        hint: "Browser code receives it",
       },
     ],
   });
@@ -245,13 +237,18 @@ export async function helpMeChoose(deps: Pick<AskPresetDeps, "ask" | "say">): Pr
 }
 
 /**
- * The publish body for the chosen preset.
+ * The declared application body for a dry run (web confidential, without
+ * client_id / secret — those are minted only on a real write).
  *
  * @param intended - The settled inputs.
- * @returns The request body.
+ * @returns The application document shape a release declares.
  */
-export function publishBody(intended: Intended): { application: ApplicationBody } {
-  return { application: PRESET_PROFILES[intended.preset].build(intended) };
+export function declaredPreviewBody(intended: Intended): ReturnType<typeof webApplication> {
+  return webApplication({
+    slug: intended.slug,
+    name: intended.name,
+    redirectUris: [...intended.redirectUris] as [string, ...string[]],
+  });
 }
 
 /**

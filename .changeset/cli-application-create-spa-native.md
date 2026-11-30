@@ -1,5 +1,5 @@
 ---
-"@zitadel/cli": minor
+"@zitadel/cli": patch
 ---
 
-`zitadel application create --preset spa` and `--preset native` now register public OAuth clients (PKCE, no secret). Spa also requires `--origin` and prints `ZITADEL_ALLOWED_ORIGINS` in the pasteable credentials block.
+`zitadel application create --preset spa` and `--preset native` are listed as Coming soon (disabled in the kind menu; refused non-interactively) until public-client create is unlocked.
