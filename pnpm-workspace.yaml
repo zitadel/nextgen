@@ -48,8 +48,8 @@ catalog:
   "@lit/task": ^1.0.3
   "@modelcontextprotocol/server": ^2.4.0
   "@mswjs/http-middleware": ^0.10.3
-  "@nuxt/kit": ^4.6.3
-  "@nuxt/schema": ^4.6.3
+  "@nuxt/kit": ^4.7.0
+  "@nuxt/schema": ^4.7.0
   '@oclif/core': ^4.14.0
   '@oclif/plugin-autocomplete': ^3.3.0
   '@oclif/plugin-commands': ^4.2.0
@@ -130,7 +130,7 @@ catalog:
   msw: ^2.15.0
   msw-storybook-addon: ^3.0.3
   next: ^16.4.2
-  nuxt: ^4.6.4
+  nuxt: ^4.7.0
   oclif: ^4.24.0
   open: ^11.0.4
   orval: ^8.48.0
