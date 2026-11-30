@@ -76,12 +76,12 @@ describe("Project.envFile", () => {
     });
 
     await Project.envFile(path).upsert({
-      ZITADEL_ISSUER: "http://localhost:3000/__nextgen/oauth/proj_x",
+      ZITADEL_OAUTH_ISSUER: "http://localhost:3000/__nextgen/oauth/proj_x",
       ZITADEL_CLIENT_ID: "cli_1",
     });
 
     expect(await readFile(path, "utf8")).toBe(
-      "ZITADEL_ISSUER=http://localhost:3000/__nextgen/oauth/proj_x\n# keep me\nOTHER=1\nZITADEL_CLIENT_ID=cli_1\n",
+      "ZITADEL_ISSUER=http://localhost:3000\n# keep me\nOTHER=1\nZITADEL_OAUTH_ISSUER=http://localhost:3000/__nextgen/oauth/proj_x\nZITADEL_CLIENT_ID=cli_1\n",
     );
   });
 });

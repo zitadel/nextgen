@@ -78,12 +78,19 @@ const DECLARED_SLUG_REFUSAL = {
   hint: "Pick another product name, or change the declared file and deploy.",
 } as const satisfies Refusal;
 
-/** How a registered slug that already exists is refused (publish answered 200). */
+/** How a registered slug revise is refused after publish already wrote (HTTP 200). */
 const SLUG_TAKEN_REFUSAL = {
   message:
-    "An application with slug {slug} already exists ({app_id}). Choose another product name, or pass a distinct name so the slug changes.",
-  hint: "Pick another product name so the derived slug is new.",
+    "Slug {slug} already belongs to application {app_id}. This create revised that application (its name and redirect URIs may have changed). Choose another product name so the derived slug is new.",
+  hint: "Pick another product name. Create-only or query-by-slug (#2789) is needed before a create can refuse without writing.",
 } as const satisfies Refusal;
+
+/**
+ * Env key for the project's OAuth authorization-server issuer
+ * (`{origin}/__nextgen/oauth/{project_id}`). Distinct from `ZITADEL_ISSUER`,
+ * which remains the app origin for the CLI, sdk-core, and setup.
+ */
+const OAUTH_ISSUER_ENV = "ZITADEL_OAUTH_ISSUER";
 
 /** How a missing ZITADEL_ISSUER is refused before questions or a dry run. */
 const MISSING_ISSUER_REFUSAL = {
@@ -111,28 +118,6 @@ const ENV_FILE = {
 } as const satisfies Refused<string>;
 
 /**
- * The app origin from `ZITADEL_ISSUER`, stripping a prior OAuth issuer suffix
- * so a second create does not nest `/__nextgen/oauth/…`.
- *
- * @param value - The environment value as stored.
- * @param projectId - The project the OAuth path names.
- * @returns The origin without a trailing slash.
- */
-function originFromIssuer(value: string, projectId: string): string {
-  const trimmed = value.replace(/\/$/, "");
-  const suffix = `/__nextgen/oauth/${projectId}`;
-  if (trimmed.endsWith(suffix)) {
-    return trimmed.slice(0, -suffix.length);
-  }
-  const marker = "/__nextgen/oauth/";
-  const at = trimmed.indexOf(marker);
-  if (at !== -1) {
-    return trimmed.slice(0, at);
-  }
-  return trimmed;
-}
-
-/**
  * `zitadel application create` — register an application and its first OIDC
  * client on the project through `publishApplication`.
  *
@@ -140,7 +125,8 @@ function originFromIssuer(value: string, projectId: string): string {
  * `--preset spa` and `--preset native` register public clients (PKCE, no
  * secret); spa also requires `--origin`. Credentials are always printed as a
  * pasteable `.env` block; `--application-env-file` (or an interactive yes)
- * writes them to a file.
+ * writes them to a file. The OAuth issuer is written as
+ * {@link OAUTH_ISSUER_ENV}; `ZITADEL_ISSUER` (app origin) is left alone.
  */
 export default class ApplicationCreate extends Telemetered(Promptable(ChangeCommand)) {
   static override description = "Register an application and its first OIDC client on the project.";
@@ -199,8 +185,8 @@ export default class ApplicationCreate extends Telemetered(Promptable(ChangeComm
   protected async apply({ flags }: Admitted<typeof ApplicationCreate>): Promise<CommandResult> {
     const intended = await this.intended(flags);
     const { projectId } = await this.connect();
-    const issuerBase = originFromIssuer(this.requireIssuer(), projectId);
-    const issuer = `${issuerBase}/__nextgen/oauth/${projectId}`;
+    const origin = this.requireIssuer().replace(/\/$/, "");
+    const oauthIssuer = `${origin}/__nextgen/oauth/${projectId}`;
     const body = publishBody(intended);
     const applicationService = await this.service(ApplicationService);
     const published = await applicationService
@@ -229,7 +215,7 @@ export default class ApplicationCreate extends Telemetered(Promptable(ChangeComm
     const clientId = client?.client_id ?? "";
     const allowedOrigins = profile.wantsOrigins ? [...intended.origins] : null;
     const env: Record<string, string> = {
-      ZITADEL_ISSUER: issuer,
+      [OAUTH_ISSUER_ENV]: oauthIssuer,
       ZITADEL_CLIENT_ID: clientId,
       ...(secret === undefined ? {} : { ZITADEL_CLIENT_SECRET: secret.secret }),
       ZITADEL_CALLBACK_URL: intended.redirectUris[0],
@@ -287,7 +273,7 @@ export default class ApplicationCreate extends Telemetered(Promptable(ChangeComm
           type: profile.clientType,
           ...(secret === undefined ? {} : { secret: secret.secret }),
         },
-        issuer,
+        oauth_issuer: oauthIssuer,
         redirect_uris: [...intended.redirectUris],
         allowed_origins: allowedOrigins,
         env,
@@ -300,7 +286,7 @@ export default class ApplicationCreate extends Telemetered(Promptable(ChangeComm
           `Application  ${escapeControlCharacters(published.id)}`,
           `Client       ${escapeControlCharacters(clientId)}  ${clientKindLabel(profile.clientType)}`,
           "",
-          `Issuer              ${escapeControlCharacters(issuer)}`,
+          `OAuth issuer        ${escapeControlCharacters(oauthIssuer)}`,
           `Client ID           ${escapeControlCharacters(clientId)}`,
           ...secretLines,
           `Sign-in callbacks   ${intended.redirectUris.map((uri) => escapeControlCharacters(uri)).join(", ")}`,

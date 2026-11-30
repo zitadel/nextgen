@@ -235,11 +235,11 @@ describe("application create --non-interactive", () => {
           type: "confidential",
           secret: SECRET,
         },
-        issuer: "http://localhost:3000/__nextgen/oauth/proj_unit",
+        oauth_issuer: "http://localhost:3000/__nextgen/oauth/proj_unit",
         redirect_uris: ["http://localhost:3000/auth/callback"],
         allowed_origins: null,
         env: {
-          ZITADEL_ISSUER: "http://localhost:3000/__nextgen/oauth/proj_unit",
+          ZITADEL_OAUTH_ISSUER: "http://localhost:3000/__nextgen/oauth/proj_unit",
           ZITADEL_CLIENT_ID: CLIENT_ID,
           ZITADEL_CLIENT_SECRET: SECRET,
           ZITADEL_CALLBACK_URL: "http://localhost:3000/auth/callback",
@@ -330,7 +330,7 @@ describe("application create --non-interactive", () => {
         },
         allowed_origins: ["http://localhost:5173"],
         env: {
-          ZITADEL_ISSUER: "http://localhost:3000/__nextgen/oauth/proj_unit",
+          ZITADEL_OAUTH_ISSUER: "http://localhost:3000/__nextgen/oauth/proj_unit",
           ZITADEL_CLIENT_ID: CLIENT_ID,
           ZITADEL_CALLBACK_URL: "http://localhost:5173/callback",
           ZITADEL_ALLOWED_ORIGINS: "http://localhost:5173",
@@ -467,7 +467,7 @@ describe("application create --non-interactive", () => {
     expect(written).toContain(`ZITADEL_CLIENT_SECRET=${SECRET}`);
   });
 
-  it("replaces ZITADEL_ISSUER in .env.local instead of appending a duplicate", async ({
+  it("writes ZITADEL_OAUTH_ISSUER and leaves ZITADEL_ISSUER (origin) alone", async ({
     server,
   }) => {
     answeringCreates(server);
@@ -492,9 +492,11 @@ describe("application create --non-interactive", () => {
     ]);
 
     const written = await readFile(join(cwd, ".env.local"), "utf8");
+    expect(written).toContain("ZITADEL_ISSUER=http://localhost:3000\n");
+    expect(written).toContain(
+      "ZITADEL_OAUTH_ISSUER=http://localhost:3000/__nextgen/oauth/proj_unit",
+    );
     expect(written.match(/^ZITADEL_ISSUER=/gm)).toHaveLength(1);
-    expect(written).toContain("ZITADEL_ISSUER=http://localhost:3000/__nextgen/oauth/proj_unit");
-    expect(written).not.toContain("http://localhost:3000\nZITADEL_ISSUER=");
   });
 
   it("refuses when publish revises an existing slug (200)", async ({ server }) => {
@@ -519,7 +521,7 @@ describe("application create --non-interactive", () => {
 
     expect(parseJson(result.stdout)).toMatchObject({
       code: "E_VALIDATION",
-      message: expect.stringContaining("already exists"),
+      message: expect.stringMatching(/revised that application/i),
     });
     expect(posted).toHaveLength(1);
   });
