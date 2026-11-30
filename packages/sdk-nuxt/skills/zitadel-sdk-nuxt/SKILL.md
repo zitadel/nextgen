@@ -148,3 +148,17 @@ component attributes against the installed version rather than assuming.
   prefix.
 - **`useAuth()` never carries the JWT.** It is omitted so the token is not
   serialized into the SSR payload; use `getAuth(event)` server-side for it.
+
+- Reading who is signed in from components: `useSession` from
+  `@zitadel/sdk-nuxt/components`, passing the same `project`. It reads in the
+  browser only: on a server and during hydration it is `loading`, which is
+  unknown, not signed out, and its `error` status means no answer yet, so never
+  redirect to sign-in on `error` and keep no auth state of your own. Sign-out
+  can refresh the UI in place: the sign-out handler of the stock session card
+  runs after the session cookie is cleared, so calling `refresh` there updates
+  every component. The stock login widget sets the session cookie only when
+  `post-sign-in-url` is set, after its flow-complete event, so a `refresh`
+  inside the flow-complete handler reads the previous state; read the session
+  after the next page load instead. The zero-argument form reads the project
+  that `configureZitadel()` set up in this browser page. The README has the
+  options, the result fields and the statuses.
