@@ -122,16 +122,20 @@ Each widget event reaches the callback input in the last column, which receives 
 
 The widget's events are callback inputs — `onFlowStep`, `onFlowInput`, `onFlowComplete`, `onFlowRedirect`, `onFlowError` and `onSignout` — not outputs, so bind the function itself: `[onFlowComplete]="track"`. The component registers whatever a callback returns on the `zitadel-flow-complete`, `zitadel-flow-redirect` and `zitadel-signout` details' `waitUntil`, so an `async` callback finishes before the widget navigates; call `waitUntil` by hand only for work the callback starts after it returns.
 
-- For your own UI (navigation, account menus, route guards), read who is
-  signed in with `injectSession()` in an injection context, passing the same
-  `project`. Its `status`, `session`, `error` and `isRefreshing` are signals.
-  It reads in the browser only: on a server and during hydration it is
-  `loading`, which is unknown, not signed out, and its `error` status means no
-  answer yet, so never redirect to sign-in on `error` and keep no auth state
-  of your own. To update in place after sign-in or sign-out, call `refresh()`
-  from the widget's flow-complete and sign-out callbacks (`[onFlowComplete]`,
-  `[onSignout]`). The README has the options, the result fields and the
-  statuses.
+- For your own UI (navigation, account menus, route guards), read who is signed
+  in with `injectSession()` in an injection context, passing the same `project`.
+  Its `status`, `session`, `error` and `isRefreshing` are signals. It reads in
+  the browser only: on a server and during hydration it is `loading`, which is
+  unknown, not signed out, and its `error` status means no answer yet, so never
+  redirect to sign-in on `error` and keep no auth state of your own. Sign-out
+  can refresh the UI in place: the sign-out handler of the stock session card
+  runs after the session cookie is cleared, so calling `refresh` there updates
+  every component. The stock login widget sets the session cookie only when
+  `post-sign-in-url` is set, after its flow-complete event, so a `refresh`
+  inside the flow-complete handler reads the previous state; read the session
+  after the next page load instead. The zero-argument form reads the project
+  that `configureZitadel()` set up in this browser page. The README has the
+  options, the result fields and the statuses.
 
 ## Read these, don't guess
 
