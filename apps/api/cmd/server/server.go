@@ -1242,8 +1242,8 @@ func mountMCP(security *api.SecurityHandler) muxMount {
 			PathPrefix: client.PathPrefix,
 			API:        chain(servers.API),
 			// The API says what the bearer is and which scopes it carries,
-			// by its own rule, so the endpoint lists what the API would
-			// answer and holds no rule of its own.
+			// by the rule it checks a scope with, so the endpoint holds no
+			// rule of its own.
 			Authenticate: func(ctx context.Context, bearer string) (mcp.Credential, bool, error) {
 				credential, ok, err := security.CredentialOfBearer(ctx, bearer)
 				return mcp.Credential{ProjectID: credential.ProjectID, Allows: credential.Allows}, ok, err

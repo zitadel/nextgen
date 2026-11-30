@@ -363,7 +363,7 @@ func TestEndpointListsTheToolsTheCredentialsScopesCover(t *testing.T) {
 // The list is narrowed for the client's sake. Authorization stays the API's:
 // a call to a tool the client was not shown is still the operation's own
 // request, and the API answers it as it answers that request from anywhere.
-func TestToolTheClientWasNotShownIsTheAPIsToRefuse(t *testing.T) {
+func TestToolTheClientWasNotShownIsTheAPIsToAnswer(t *testing.T) {
 	t.Parallel()
 	api := &fakeAPI{status: http.StatusForbidden, body: `{"error":{"code":"authz.denied","status":403}}`}
 	session := newEndpoint(t, everyScope, api).connectWith(t, &person{}, userReader)

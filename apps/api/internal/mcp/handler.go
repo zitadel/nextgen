@@ -63,9 +63,9 @@ type Credential struct {
 	// project_id out means this one.
 	ProjectID string
 	// Allows reports whether the credential carries a scope an operation
-	// names, by the API's own rule. The endpoint lists a tool only to a
-	// credential that carries every scope of its operation. Nil allows
-	// nothing.
+	// names, by the rule the API checks a scope with. The endpoint lists a
+	// tool only to a credential that carries every scope of its operation.
+	// Nil allows nothing.
 	Allows func(scope string) bool
 }
 
@@ -208,8 +208,8 @@ const listMethod = "tools/list"
 //
 // It narrows the list and decides nothing else. A call is the operation's own
 // request, which the API authorizes as it authorizes that request from the
-// network, so a tool a client calls without having been shown it is refused
-// there, with the API's own error.
+// network, so a tool a client calls without having been shown it is answered
+// there, by the API's own checks. This list is no substitute for them.
 func listingByScope(offered map[string]operation) sdk.Middleware {
 	return func(next sdk.MethodHandler) sdk.MethodHandler {
 		return func(ctx context.Context, method string, req sdk.Request) (sdk.Result, error) {

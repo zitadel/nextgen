@@ -163,13 +163,20 @@ that.
 ### 5. The credential's scopes decide what a client is shown
 
 - **Every operation names the scopes it needs** in the spec, under `oauth2`:
-  `user.read`, `user.write`, `user.delete` and so on. The API checks a
-  credential against them. The endpoint shows a client a tool only when its
-  credential carries every scope of the tool's operation, by the API's own
-  rule. No setting of the server adds or hides a tool.
+  `user.read`, `user.write`, `user.delete` and so on. The endpoint shows a
+  client a tool only when its credential carries every scope of the tool's
+  operation, by the rule the API checks a scope with. No setting of the
+  server adds or hides a tool.
 - **The list is narrowed; authorization stays the API's** (§2). A call to a
   tool a client was not shown is still the operation's own request, and the
-  API refuses it.
+  API answers it by its own checks.
+- **The API does not check an operation's scopes yet.** It authorizes a call
+  by the credential's ceiling and the caller's grants, and checks a scope only
+  where an `expand` reads a related resource. The scopes in the spec are
+  declared, not enforced. Nothing is exposed today, since the only credential
+  the API takes carries every scope. Before a narrower one reaches it, the API
+  must check each operation's scopes itself, or a client could call what it
+  was not shown (open question 14).
 - **Who may write is decided where an agent is connected.** A client that
   signs a person in asks for the scopes it wants, the person agrees to them,
   and the token carries them (§8). An agent that asked to read is shown the
@@ -377,6 +384,11 @@ talks to, without a separate install. It is wanted and not built.
     is not destructive (§3)?
 13. Which credential only reads, before a person's token exists? The preview
     token carries `project.read` alone, and the management API refuses it.
+14. Where does the API check an operation's scopes, and are the scopes right?
+    Seven operations that only read name `project.write` (`getProject` and
+    `search` among them), six that destroy name a `.write` scope where others
+    have a `.delete` one, grants and invitations use the project's scopes, and
+    17 declared scopes are named by no operation.
 
 ## Rejected alternatives
 
