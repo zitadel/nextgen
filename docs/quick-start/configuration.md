@@ -78,13 +78,18 @@ tools, one tool per operation ([ADR 091](../adrs/091-mcp-server.md)).
 
 - A client is shown the tools its credential's scopes cover: each operation
   names the scopes it needs in the API's OpenAPI document. No setting of the
-  server adds or hides a tool. A project secret carries every scope, so a client that
-  holds one is shown the tools that create, change and delete as well.
+  server adds or hides a tool. A project secret carries every scope, so a
+  client that holds one is shown the tools that create, change and delete as
+  well.
 - An operation an application's backend calls while a user signs in, and one
-  whose response carries a credential, is never a tool.
-- A tool that deletes, revokes or rolls back asks the person at the client to
-  confirm first. A client that speaks a protocol revision before `2026-07-28`
-  cannot be asked, and gets an error result that says nothing was sent.
+  whose response carries a credential, is never a tool. Neither is one whose
+  input alone outweighs what a tool may cost every session: `buildRelease`,
+  which takes the files of `.zitadel/`. An agent publishes each kind of config
+  with its own tool and calls `createRelease`.
+- A tool that deletes, revokes, rolls back or deploys asks the person at the
+  client to confirm first. A client that speaks a protocol revision before
+  `2026-07-28` cannot be asked, and gets an error result that says nothing was
+  sent.
 - The tools are built on the first request that carries a credential the
   server accepts, so a server no agent connects to pays nothing for them.
 - Connect a client that sends a header, for example

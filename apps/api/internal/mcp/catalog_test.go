@@ -16,7 +16,7 @@ import (
 // a client whose credential carries every scope is shown it. Every session
 // carries the list in the agent's context, so growth is a cost someone has to
 // decide on (ADR 091 §3).
-const listBudget = 160_000
+const listBudget = 130_000
 
 func embeddedCatalog(t *testing.T) *catalog {
 	t.Helper()
@@ -88,10 +88,10 @@ func TestCatalogReadsTheScopesAnOperationNames(t *testing.T) {
 // opens with the verb the name opens with.
 func TestToolTitleOpensWithTheVerbOfItsName(t *testing.T) {
 	t.Parallel()
-	for _, op := range embeddedCatalog(t).operations {
-		if !op.offered() {
-			continue
-		}
+	offerings, err := embeddedCatalog(t).tools()
+	require.NoError(t, err)
+	for _, offering := range offerings {
+		op := offering.op
 		verb := op.id[:strings.IndexFunc(op.id+"A", unicode.IsUpper)]
 		title := strings.ToLower(strings.ReplaceAll(op.summary, " ", ""))
 		assert.True(t, strings.HasPrefix(title, verb),
@@ -104,6 +104,8 @@ func TestCatalogMarksWhatDestroys(t *testing.T) {
 	c := embeddedCatalog(t)
 	assert.True(t, operationNamed(t, c, "deleteUser").destructive, "every DELETE")
 	assert.True(t, operationNamed(t, c, "revokeRelease").destructive, "a POST the spec marks")
+	assert.True(t, operationNamed(t, c, "rollbackDeployment").destructive, "a rollback replaces what is live")
+	assert.True(t, operationNamed(t, c, "createDeployment").destructive, "and so does a deployment")
 	assert.False(t, operationNamed(t, c, "createUser").destructive)
 }
 
@@ -175,21 +177,43 @@ func walk(node any, visit func(keyword string, value any)) {
 
 func TestToolListStaysWithinItsBudget(t *testing.T) {
 	t.Parallel()
-	c := embeddedCatalog(t)
-	var listed []any
-	for _, op := range c.operations {
-		if !op.offered() {
-			continue
-		}
-		schema, err := c.inputSchema(op)
-		require.NoError(t, err)
-		listed = append(listed, tool(op, schema))
+	offerings, err := embeddedCatalog(t).tools()
+	require.NoError(t, err)
+	listed := make([]any, 0, len(offerings))
+	for _, offering := range offerings {
+		listed = append(listed, offering.tool)
 	}
 	encoded, err := json.Marshal(listed)
 	require.NoError(t, err)
 
 	t.Logf("%d tools weigh %d bytes", len(listed), len(encoded))
 	assert.Less(t, len(encoded), listBudget)
+}
+
+// One tool may not outweigh toolBudget, since every session pays for it. An
+// operation that does is left out, and this names each one, so that the next
+// operation to grow past the budget is dropped by a decision and not by
+// surprise.
+func TestOnlyTheseOperationsOutweighATool(t *testing.T) {
+	t.Parallel()
+	c := embeddedCatalog(t)
+	offerings, err := c.tools()
+	require.NoError(t, err)
+	listed := map[string]bool{}
+	for _, offering := range offerings {
+		listed[offering.op.id] = true
+	}
+	var outweighing []string
+	for _, op := range c.operations {
+		if op.offered() && !listed[op.id] {
+			outweighing = append(outweighing, op.id)
+		}
+	}
+
+	// buildRelease takes the files of .zitadel/ as written on disk, and its
+	// input repeats the schema of every kind of config. An agent publishes
+	// each kind with its own tool and then calls createRelease.
+	assert.Equal(t, []string{"buildRelease"}, outweighing)
 }
 
 func TestFirstSentence(t *testing.T) {

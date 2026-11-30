@@ -349,7 +349,7 @@ func TestEndpointListsTheToolsTheCredentialsScopesCover(t *testing.T) {
 	t.Run("no scope makes a tool of an operation that cannot be one", func(t *testing.T) {
 		t.Parallel()
 		all := toolNames(t, e.connect(t, &person{}))
-		for _, name := range []string{"createAuthAttempt", "publishApplication", "createSession", "createInvitation", "getMySession"} {
+		for _, name := range []string{"createAuthAttempt", "publishApplication", "createSession", "createInvitation", "getMySession", "buildRelease"} {
 			assert.NotContains(t, all, name)
 		}
 	})
