@@ -32,7 +32,7 @@ import {
   projectIdModuleEdit,
   proxyConfEdit,
 } from "./templates";
-import { buildViteProxyFileOps } from "@/lib/orca/patchers/rule/vite-support";
+import { buildZitadelFileOp } from "@/lib/orca/patchers/rule/vite-support";
 
 const SDK_DEPENDENCY = "@zitadel/sdk-angular";
 
@@ -200,7 +200,7 @@ export class AngularPatcher extends AbstractRulePatcher {
         // Without the auth routes the router bounces /login back to /.
         wiring: "infrastructure",
       },
-      ...buildViteProxyFileOps(),
+      buildZitadelFileOp(),
       {
         kind: "edit",
         path: "proxy.conf.cjs",

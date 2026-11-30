@@ -150,11 +150,14 @@ function copyOf(name: string): (source: string | undefined) => string {
 }
 
 /** The two file-ops that copy the proxy file and its declaration into the project root. */
+/** The file-op that copies zitadel.js into the project root. Both frameworks use it. */
+export function buildZitadelFileOp(): FileOp {
+  return { kind: "edit", path: PROXY_FILE, edit: copyOf(PROXY_FILE) };
+}
+
+/** The file-ops that copy zitadel.js and its declaration. Only Vite typechecks the declaration. */
 export function buildViteProxyFileOps(): ReadonlyArray<FileOp> {
-  return [
-    { kind: "edit", path: PROXY_FILE, edit: copyOf(PROXY_FILE) },
-    { kind: "edit", path: TYPES_FILE, edit: copyOf(TYPES_FILE) },
-  ];
+  return [buildZitadelFileOp(), { kind: "edit", path: TYPES_FILE, edit: copyOf(TYPES_FILE) }];
 }
 
 /** The file-op that wires the proxy into the Vite config, infrastructure the doctor's managed-files check owns. */
