@@ -773,7 +773,11 @@ describe("SDK public API ↔ the standard", () => {
       `${packagesDir}${dir}`,
     ).options;
     const entryFile = `${packagesDir}${dir}/${source}`;
-    const program = ts.createProgram([entryFile], { ...options, noEmit: true, skipLibCheck: true });
+    const program = ts.createProgram([entryFile], {
+      ...options,
+      noEmit: true,
+      skipLibCheck: true,
+    });
     const checker = program.getTypeChecker();
     const file = program.getSourceFile(entryFile);
     const symbol = file ? checker.getSymbolAtLocation(file) : undefined;

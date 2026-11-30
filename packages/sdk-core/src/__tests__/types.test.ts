@@ -53,7 +53,13 @@ describe("standardAttributes", () => {
     ["undefined", undefined],
     ["null", null],
   ])("leaves out a value of %s", (_name, value) => {
-    expect(standardAttributes({ id: value, "aria-label": value, "data-x": value })).toEqual({});
+    expect(
+      standardAttributes({
+        id: value,
+        "aria-label": value,
+        "data-x": value,
+      }),
+    ).toEqual({});
   });
 
   it("leaves out false for a boolean attribute", () => {
@@ -68,7 +74,13 @@ describe("standardAttributes", () => {
   });
 
   it("writes true for aria-* and data-* as the string true, and keeps it for hidden", () => {
-    expect(standardAttributes({ "aria-expanded": true, "data-open": true, hidden: true })).toEqual({
+    expect(
+      standardAttributes({
+        "aria-expanded": true,
+        "data-open": true,
+        hidden: true,
+      }),
+    ).toEqual({
       "aria-expanded": "true",
       "data-open": "true",
       hidden: true,
@@ -107,14 +119,31 @@ describe("standardAttributes", () => {
   it("puts the prefix before each name except class, className and style", () => {
     expect(
       standardAttributes(
-        { id: "a", class: "b", className: "c", style: "d", "aria-label": "e", project: {} },
+        {
+          id: "a",
+          class: "b",
+          className: "c",
+          style: "d",
+          "aria-label": "e",
+          project: {},
+        },
         "attr:",
       ),
-    ).toEqual({ "attr:id": "a", class: "b", className: "c", style: "d", "attr:aria-label": "e" });
+    ).toEqual({
+      "attr:id": "a",
+      class: "b",
+      className: "c",
+      style: "d",
+      "attr:aria-label": "e",
+    });
   });
 
   it("types the result as the standard attributes only, keeping each value type", () => {
-    const attributes = standardAttributes({ id: "a", hidden: true, project: 1 });
+    const attributes = standardAttributes({
+      id: "a",
+      hidden: true,
+      project: 1,
+    });
     expectTypeOf(attributes).toEqualTypeOf<{ id?: string; hidden?: boolean }>();
     const prefixed = standardAttributes({ id: "a", style: "b" }, "attr:");
     expectTypeOf(prefixed).toEqualTypeOf<{ "attr:id"?: string; style?: string }>();

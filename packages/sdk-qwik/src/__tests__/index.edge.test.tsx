@@ -12,7 +12,11 @@ const render = async <Props extends object>(
 ): Promise<string> =>
   (await renderToString(jsx(component, props), { containerTagName: "div" })).html;
 
-const WIDGETS = { login: ZitadelLogin, session: ZitadelSession, logout: ZitadelLogout };
+const WIDGETS = {
+  login: ZitadelLogin,
+  session: ZitadelSession,
+  logout: ZitadelLogout,
+};
 
 describeEdgeEntry(businessLocales);
 

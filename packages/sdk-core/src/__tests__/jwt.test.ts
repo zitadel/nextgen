@@ -23,10 +23,25 @@ function freshIssuer(): string {
 }
 
 function sign(issuer: string, kid: string | undefined, alg: "RS256" | "ES256", key: KeyObject) {
-  const header = b64url(Buffer.from(JSON.stringify({ alg, typ: "JWT", ...(kid ? { kid } : {}) })));
+  const header = b64url(
+    Buffer.from(
+      JSON.stringify({
+        alg,
+        typ: "JWT",
+        ...(kid ? { kid } : {}),
+      }),
+    ),
+  );
   const now = Math.floor(Date.now() / 1000);
   const body = b64url(
-    Buffer.from(JSON.stringify({ iss: issuer, sub: "u1", exp: now + 60, iat: now })),
+    Buffer.from(
+      JSON.stringify({
+        iss: issuer,
+        sub: "u1",
+        exp: now + 60,
+        iat: now,
+      }),
+    ),
   );
   const signer = createSign("SHA256").update(`${header}.${body}`);
   const sig = alg === "ES256" ? signer.sign({ key, dsaEncoding: "ieee-p1363" }) : signer.sign(key);

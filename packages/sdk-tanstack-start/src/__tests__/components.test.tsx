@@ -46,7 +46,11 @@ function titleOf(root: ParentNode): string {
 }
 
 const register = () =>
-  createElement(ZitadelLogin, { project, purpose: "register", variant: "page" });
+  createElement(ZitadelLogin, {
+    project,
+    purpose: "register",
+    variant: "page",
+  });
 
 describe("@zitadel/sdk-tanstack-start/components", () => {
   it.each([

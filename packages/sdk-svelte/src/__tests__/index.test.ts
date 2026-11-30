@@ -114,7 +114,11 @@ describe("ZitadelLogin", () => {
   it("forwards locales and lang to the widget", () => {
     const locales = { en: { "identifier.title": "Welcome back" } };
     const { container } = render(ZitadelLogin, {
-      props: { project, locales, lang: "de" },
+      props: {
+        project,
+        locales,
+        lang: "de",
+      },
     });
     const el = container.querySelector<ZitadelLoginElement>(widgetTags.login);
     expect(el!.locales).toBe(locales);
@@ -245,7 +249,12 @@ describe("ZitadelSession", () => {
 
   it("forwards the surface variant/theme", () => {
     const { container } = render(ZitadelSession, {
-      props: { project, variant: "page", theme: "light", suppressHeader: true },
+      props: {
+        project,
+        variant: "page",
+        theme: "light",
+        suppressHeader: true,
+      },
     });
     const el = container.querySelector<ZitadelSessionElement>(widgetTags.session);
     expect(el!.variant).toBe("page");

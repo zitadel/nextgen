@@ -298,7 +298,11 @@ describe("a compressed upstream answer", () => {
 });
 
 describe("proxyRoute", () => {
-  const options = { proxyPath: "/__nextgen", projectId: "proj_app", loginPath: "/login" };
+  const options = {
+    proxyPath: "/__nextgen",
+    projectId: "proj_app",
+    loginPath: "/login",
+  };
   const METADATA = "/.well-known/oauth-authorization-server";
 
   it("sends a path under the proxy path to the server without the prefix", () => {
@@ -577,7 +581,11 @@ describe("opaque session tokens", () => {
           project_id: PROJECT,
           user_id: "u1",
           expires_at: "2030-01-01T00:00:00Z",
-          user: { identifier: "a@b.c", identifier_property: "email", display: "Ada" },
+          user: {
+            identifier: "a@b.c",
+            identifier_property: "email",
+            display: "Ada",
+          },
         }),
       );
 
@@ -654,7 +662,11 @@ describe("opaque session tokens", () => {
       ["the backend refuses it", Response.json({ code: "sess.project_mismatch" }, { status: 403 })],
       [
         "a backend that predates project_id answers for it",
-        Response.json({ project_id: "proj_other", user_id: "u1", user: { identifier: "a@b.c" } }),
+        Response.json({
+          project_id: "proj_other",
+          user_id: "u1",
+          user: { identifier: "a@b.c" },
+        }),
       ],
       ["the answer names no project", Response.json({ user_id: "u1" })],
     ])("reports a session of another project, when %s, as live with no user", async (_l, res) => {
@@ -945,7 +957,12 @@ describe("serializeSessionCookie", () => {
 
   it("keeps a cookie without a Max-Age for the browser session", () => {
     expect(
-      serializeSessionCookie({ name: "n", value: "v", maxAge: undefined, secure: false }),
+      serializeSessionCookie({
+        name: "n",
+        value: "v",
+        maxAge: undefined,
+        secure: false,
+      }),
     ).toBe("n=v; Path=/; HttpOnly; SameSite=Lax");
   });
 });
@@ -1135,13 +1152,21 @@ describe("proxySessionCookies", () => {
   });
 
   describe("a session kept under the server's name", () => {
-    const PROBE = { method: "GET", path: "/sessions/me", search: `?project_id=${PROJECT}` };
+    const PROBE = {
+      method: "GET",
+      path: "/sessions/me",
+      search: `?project_id=${PROJECT}`,
+    };
 
     it.each(["/sessions/me", "/api/v1/sessions/me"])(
       "goes up to the session probe of this project at %s",
       (path) => {
         const cookies = proxySessionCookies(
-          proxied({ ...PROBE, path, cookie: `${SHARED}=old` }),
+          proxied({
+            ...PROBE,
+            path,
+            cookie: `${SHARED}=old`,
+          }),
           PROJECT,
           UPSTREAM,
         );
@@ -1153,13 +1178,21 @@ describe("proxySessionCookies", () => {
     it("is copied to the project's cookie when the probe under the API prefix signs its user in", async () => {
       const expiresAt = new Date(Date.now() + 3_600_000).toISOString();
       const cookies = proxySessionCookies(
-        proxied({ ...PROBE, path: "/api/v1/sessions/me", cookie: `${SHARED}=old` }),
+        proxied({
+          ...PROBE,
+          path: "/api/v1/sessions/me",
+          cookie: `${SHARED}=old`,
+        }),
         PROJECT,
         UPSTREAM,
       );
 
       const { setCookies } = await cookies.toBrowser(
-        answer(200, { project_id: PROJECT, user_id: "u1", expires_at: expiresAt }),
+        answer(200, {
+          project_id: PROJECT,
+          user_id: "u1",
+          expires_at: expiresAt,
+        }),
       );
 
       expect(setCookies).toHaveLength(1);
@@ -1169,25 +1202,69 @@ describe("proxySessionCookies", () => {
     });
 
     it.each([
-      ["DELETE /sessions/me", { method: "DELETE", path: "/sessions/me", search: PROBE.search }],
+      [
+        "DELETE /sessions/me",
+        {
+          method: "DELETE",
+          path: "/sessions/me",
+          search: PROBE.search,
+        },
+      ],
       [
         "DELETE /api/v1/sessions/me",
-        { method: "DELETE", path: "/api/v1/sessions/me", search: PROBE.search },
+        {
+          method: "DELETE",
+          path: "/api/v1/sessions/me",
+          search: PROBE.search,
+        },
       ],
-      ["the probe without a project", { method: "GET", path: "/sessions/me", search: "" }],
+      [
+        "the probe without a project",
+        {
+          method: "GET",
+          path: "/sessions/me",
+          search: "",
+        },
+      ],
       [
         "the probe of another project",
-        { method: "GET", path: "/sessions/me", search: "?project_id=proj_other" },
+        {
+          method: "GET",
+          path: "/sessions/me",
+          search: "?project_id=proj_other",
+        },
       ],
-      ["GET /sessions/me/csrf", { method: "GET", path: "/sessions/me/csrf", search: "" }],
-      ["GET /users/me", { method: "GET", path: "/users/me", search: "" }],
+      [
+        "GET /sessions/me/csrf",
+        {
+          method: "GET",
+          path: "/sessions/me/csrf",
+          search: "",
+        },
+      ],
+      [
+        "GET /users/me",
+        {
+          method: "GET",
+          path: "/users/me",
+          search: "",
+        },
+      ],
       [
         "the probe under a doubled prefix",
-        { method: "GET", path: "/api/v1/api/v1/sessions/me", search: PROBE.search },
+        {
+          method: "GET",
+          path: "/api/v1/api/v1/sessions/me",
+          search: PROBE.search,
+        },
       ],
       [
         "the probe under another prefix",
-        { method: "GET", path: "/api/v2/sessions/me", search: PROBE.search },
+        {
+          method: "GET",
+          path: "/api/v2/sessions/me",
+          search: PROBE.search,
+        },
       ],
     ])("stays back from %s", (_label, request) => {
       const cookies = proxySessionCookies(
@@ -1211,7 +1288,11 @@ describe("proxySessionCookies", () => {
 
     it("is copied to the project's cookie when the probe signs its user in", async () => {
       const expiresAt = new Date(Date.now() + 3_600_000).toISOString();
-      const body = { project_id: PROJECT, user_id: "u1", expires_at: expiresAt };
+      const body = {
+        project_id: PROJECT,
+        user_id: "u1",
+        expires_at: expiresAt,
+      };
       const cookies = proxySessionCookies(
         proxied({ ...PROBE, cookie: `${SHARED}=old` }),
         PROJECT,
@@ -1289,8 +1370,16 @@ describe("proxySessionCookies", () => {
   // in once the app's own cookie is gone: after a sign-out, or once a newer
   // session the app signed in expires.
   describe("a session kept under the server's name, when the app signs a user in or out", () => {
-    const SIGN_OUT = { method: "DELETE", path: "/sessions/me", search: "" };
-    const SIGN_IN = { method: "POST", path: "/sessions/exchange", search: "" };
+    const SIGN_OUT = {
+      method: "DELETE",
+      path: "/sessions/me",
+      search: "",
+    };
+    const SIGN_IN = {
+      method: "POST",
+      path: "/sessions/exchange",
+      search: "",
+    };
     /** The server's answer to a sign-out, which clears its cookie. */
     const SERVER_CLEARED =
       "__Host-zitadel_session=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax";
@@ -1620,14 +1709,23 @@ describe("resolveSession", () => {
   };
   const SIGNED_OUT = { isAuthenticated: false, session: null };
   /** What clears the project's own session cookie. */
-  const CLEARED = { name: OWN, value: "", maxAge: 0, secure: false };
+  const CLEARED = {
+    name: OWN,
+    value: "",
+    maxAge: 0,
+    secure: false,
+  };
 
   function request(
     cookies: Record<string, string>,
     bearer: string | null = null,
     requestUrl = "http://localhost:3000/",
   ) {
-    return { bearer, cookie: (name: string) => cookies[name], requestUrl };
+    return {
+      bearer,
+      cookie: (name: string) => cookies[name],
+      requestUrl,
+    };
   }
 
   function backend(response: () => Response | Promise<Response>) {
@@ -1651,37 +1749,65 @@ describe("resolveSession", () => {
     [
       "an opaque session of this project",
       () => Response.json({ project_id: PROJECT, user_id: "u1" }),
-      { signedIn: true, cookies: [], undecided: false },
+      {
+        signedIn: true,
+        cookies: [],
+        undecided: false,
+      },
     ],
     [
       "an anonymous opaque session",
       () => Response.json({ project_id: PROJECT }),
-      { signedIn: false, cookies: [], undecided: false },
+      {
+        signedIn: false,
+        cookies: [],
+        undecided: false,
+      },
     ],
     [
       "another project's opaque session",
       () => Response.json({ code: "sess.project_mismatch" }, { status: 403 }),
-      { signedIn: false, cookies: [], undecided: false },
+      {
+        signedIn: false,
+        cookies: [],
+        undecided: false,
+      },
     ],
     [
       "a refused opaque session",
       () => new Response(null, { status: 401 }),
-      { signedIn: false, cookies: [CLEARED], undecided: false },
+      {
+        signedIn: false,
+        cookies: [CLEARED],
+        undecided: false,
+      },
     ],
     [
       "an opaque session that is gone",
       () => Response.json({ code: "sess.not_found" }, { status: 404 }),
-      { signedIn: false, cookies: [CLEARED], undecided: false },
+      {
+        signedIn: false,
+        cookies: [CLEARED],
+        undecided: false,
+      },
     ],
     [
       "a session behind a backend that is down",
       () => new Response(null, { status: 503 }),
-      { signedIn: false, cookies: [], undecided: true },
+      {
+        signedIn: false,
+        cookies: [],
+        undecided: true,
+      },
     ],
     [
       "a session behind a backend that cannot be reached",
       () => Promise.reject(new TypeError("fetch failed")),
-      { signedIn: false, cookies: [], undecided: true },
+      {
+        signedIn: false,
+        cookies: [],
+        undecided: true,
+      },
     ],
   ])("judges a cookie holding %s", async (_label, sessionsMe, expected) => {
     backend(sessionsMe);
@@ -1691,7 +1817,11 @@ describe("resolveSession", () => {
       OPTIONS,
     );
 
-    expect({ signedIn: auth.isAuthenticated, cookies, undecided }).toEqual(expected);
+    expect({
+      signedIn: auth.isAuthenticated,
+      cookies,
+      undecided,
+    }).toEqual(expected);
   });
 
   it("reads the project's own cookie before the server's", async () => {
@@ -1712,13 +1842,24 @@ describe("resolveSession", () => {
   // Console out. The proxy retires it at the next sign-in or sign-out.
   it("copies this project's session out of the server's cookie", async () => {
     const expiresAt = new Date(Date.now() + 600_000).toISOString();
-    backend(() => Response.json({ project_id: PROJECT, user_id: "u1", expires_at: expiresAt }));
+    backend(() =>
+      Response.json({
+        project_id: PROJECT,
+        user_id: "u1",
+        expires_at: expiresAt,
+      }),
+    );
 
     const resolved = await resolveSession(request({ [SHARED]: "old" }), OPTIONS);
 
     expect(resolved.auth.isAuthenticated).toBe(true);
     expect(resolved.cookies).toEqual([
-      { name: OWN, value: "old", maxAge: expect.any(Number), secure: false },
+      {
+        name: OWN,
+        value: "old",
+        maxAge: expect.any(Number),
+        secure: false,
+      },
     ]);
     expect(resolved.cookies[0]?.maxAge).toBeGreaterThan(590);
   });
@@ -1736,7 +1877,12 @@ describe("resolveSession", () => {
     );
 
     expect(resolved.cookies).toEqual([
-      { name: OWN_HTTPS, value: "old", maxAge: undefined, secure: true },
+      {
+        name: OWN_HTTPS,
+        value: "old",
+        maxAge: undefined,
+        secure: true,
+      },
     ]);
   });
 
@@ -1745,13 +1891,21 @@ describe("resolveSession", () => {
 
     const resolved = await resolveSession(request({ [SHARED]: "console" }), OPTIONS);
 
-    expect(resolved).toEqual({ auth: SIGNED_OUT, undecided: false, cookies: [] });
+    expect(resolved).toEqual({
+      auth: SIGNED_OUT,
+      undecided: false,
+      cookies: [],
+    });
   });
 
   it.each([
     [
       "the project's own cookie",
-      { [OWN]: "dead", [SHARED]: "console", zitadel_session_proj_other: "x" },
+      {
+        [OWN]: "dead",
+        [SHARED]: "console",
+        zitadel_session_proj_other: "x",
+      },
       OWN,
     ],
     ["the server's cookie", { [SHARED]: "dead", zitadel_session_proj_other: "x" }, SHARED],
@@ -1760,7 +1914,14 @@ describe("resolveSession", () => {
 
     const resolved = await resolveSession(request(cookies), OPTIONS);
 
-    expect(resolved.cookies).toEqual([{ name: cleared, value: "", maxAge: 0, secure: false }]);
+    expect(resolved.cookies).toEqual([
+      {
+        name: cleared,
+        value: "",
+        maxAge: 0,
+        secure: false,
+      },
+    ]);
   });
 
   it("ignores another app's session cookie", async () => {
@@ -1774,7 +1935,11 @@ describe("resolveSession", () => {
       OPTIONS,
     );
 
-    expect(resolved).toEqual({ auth: SIGNED_OUT, undecided: false, cookies: [] });
+    expect(resolved).toEqual({
+      auth: SIGNED_OUT,
+      undecided: false,
+      cookies: [],
+    });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -1788,7 +1953,11 @@ describe("resolveSession", () => {
       OPTIONS,
     );
 
-    expect(resolved).toEqual({ auth: SIGNED_OUT, undecided: false, cookies: [] });
+    expect(resolved).toEqual({
+      auth: SIGNED_OUT,
+      undecided: false,
+      cookies: [],
+    });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -1812,7 +1981,11 @@ describe("resolveSession", () => {
       OPTIONS,
     );
 
-    expect(resolved).toEqual({ auth: SIGNED_OUT, undecided: false, cookies: [] });
+    expect(resolved).toEqual({
+      auth: SIGNED_OUT,
+      undecided: false,
+      cookies: [],
+    });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -1824,7 +1997,14 @@ describe("resolveSession", () => {
       OPTIONS,
     );
 
-    expect(resolved.cookies).toEqual([{ name: OWN_HTTPS, value: "", maxAge: 0, secure: true }]);
+    expect(resolved.cookies).toEqual([
+      {
+        name: OWN_HTTPS,
+        value: "",
+        maxAge: 0,
+        secure: true,
+      },
+    ]);
   });
 
   it("signs in no one, and touches no cookie, without a project", async () => {
@@ -1836,7 +2016,11 @@ describe("resolveSession", () => {
       projectId: undefined,
     });
 
-    expect(resolved).toEqual({ auth: SIGNED_OUT, undecided: false, cookies: [] });
+    expect(resolved).toEqual({
+      auth: SIGNED_OUT,
+      undecided: false,
+      cookies: [],
+    });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -1874,7 +2058,11 @@ describe("resolveSession", () => {
 
     function jwt(claims: Record<string, unknown> = {}): string {
       const part = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
-      const signing = `${part({ alg: "RS256", typ: "JWT", kid: "k1" })}.${part({
+      const signing = `${part({
+        alg: "RS256",
+        typ: "JWT",
+        kid: "k1",
+      })}.${part({
         iss: OPTIONS.url,
         sub: "u1",
         aud: PROJECT,
@@ -1910,7 +2098,11 @@ describe("resolveSession", () => {
         OPTIONS,
       );
 
-      expect({ signedIn: auth.isAuthenticated, cookies, undecided }).toEqual({
+      expect({
+        signedIn: auth.isAuthenticated,
+        cookies,
+        undecided,
+      }).toEqual({
         ...expected,
         undecided: false,
       });
@@ -1930,7 +2122,11 @@ describe("resolveSession", () => {
           checkOpaqueSession: false,
         });
 
-        expect({ signedIn: auth.isAuthenticated, cookies, unchecked }).toEqual({
+        expect({
+          signedIn: auth.isAuthenticated,
+          cookies,
+          unchecked,
+        }).toEqual({
           ...expected,
           unchecked: undefined,
         });

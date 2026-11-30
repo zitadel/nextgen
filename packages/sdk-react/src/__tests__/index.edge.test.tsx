@@ -11,7 +11,11 @@ const render = async <Props extends object>(
   props: Props,
 ): Promise<string> => renderToString(createElement(component, props));
 
-const WIDGETS = { login: ZitadelLogin, session: ZitadelSession, logout: ZitadelLogout };
+const WIDGETS = {
+  login: ZitadelLogin,
+  session: ZitadelSession,
+  logout: ZitadelLogout,
+};
 
 describeEdgeEntry(businessLocales);
 

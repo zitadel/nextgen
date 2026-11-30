@@ -153,7 +153,11 @@ describe("ZitadelLogin", () => {
   it("forwards locales and lang to the widget", () => {
     const locales = { en: { "identifier.title": "Welcome back" } };
     const { container } = render(ZitadelLogin, {
-      props: { project, locales, lang: "de" },
+      props: {
+        project,
+        locales,
+        lang: "de",
+      },
     });
     const el = container.querySelector<ZitadelLoginElement>(widgetTags.login);
     expect(el!.locales).toEqual(locales);
@@ -268,7 +272,12 @@ describe("ZitadelSession", () => {
 
   it("forwards the surface variant/theme", () => {
     const { container } = render(ZitadelSession, {
-      props: { project, variant: "page", theme: "light", suppressHeader: true },
+      props: {
+        project,
+        variant: "page",
+        theme: "light",
+        suppressHeader: true,
+      },
     });
     const el = container.querySelector<ZitadelSessionElement>(widgetTags.session);
     expect(el!.variant).toBe("page");
@@ -577,7 +586,11 @@ async function renderAttributes(
   widget: "login" | "session" | "logout",
   props: Readonly<Record<string, unknown>>,
 ): Promise<Record<string, string>> {
-  const component = { login: ZitadelLogin, session: ZitadelSession, logout: ZitadelLogout }[widget];
+  const component = {
+    login: ZitadelLogin,
+    session: ZitadelSession,
+    logout: ZitadelLogout,
+  }[widget];
   const el = await serverRender(component, { ...props });
   return Object.fromEntries(el.getAttributeNames().map((n) => [n, el.getAttribute(n) ?? ""]));
 }
@@ -605,7 +618,11 @@ type WidgetProps = {
 const staleOnRemoval: readonly string[] = [];
 
 async function mountWidget(widget: ZitadelWidgetName, attributes: Attributes) {
-  const Widget = { login: ZitadelLogin, logout: ZitadelLogout, session: ZitadelSession }[widget];
+  const Widget = {
+    login: ZitadelLogin,
+    logout: ZitadelLogout,
+    session: ZitadelSession,
+  }[widget];
   configureZitadel(project);
   const current = shallowRef(attributes);
   const captured = shallowRef<{ element: HTMLElement | null } | null>(null);
@@ -649,7 +666,14 @@ describe("server-rendered markup carries the prefix where there is a DOM", () =>
       ZitadelLogin as unknown as {
         setup: (p: unknown, ctx: unknown) => () => { props: Record<string, unknown> };
       }
-    ).setup({ project }, { attrs: {}, emit: () => {}, expose: () => {} });
+    ).setup(
+      { project },
+      {
+        attrs: {},
+        emit: () => {},
+        expose: () => {},
+      },
+    );
 
     expect(Object.keys(renderFn().props)).toEqual(
       expect.arrayContaining(["^lang", "^variant", "^theme"]),

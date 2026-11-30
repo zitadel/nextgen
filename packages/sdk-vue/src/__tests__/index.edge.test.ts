@@ -9,7 +9,11 @@ import { renderToString } from "vue/server-renderer";
 const render = async (component: Component, props: Record<string, string>): Promise<string> =>
   renderToString(createSSRApp(component, props));
 
-const WIDGETS = { login: ZitadelLogin, session: ZitadelSession, logout: ZitadelLogout };
+const WIDGETS = {
+  login: ZitadelLogin,
+  session: ZitadelSession,
+  logout: ZitadelLogout,
+};
 
 describeEdgeEntry(businessLocales);
 

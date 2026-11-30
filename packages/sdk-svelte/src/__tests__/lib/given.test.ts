@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import { assignGiven } from "../../lib/given";
 
-const widget = () => ({ heading: "Signed in as", variant: "widget", suppressHeader: false });
+const widget = () => ({
+  heading: "Signed in as",
+  variant: "widget",
+  suppressHeader: false,
+});
 
 describe("assignGiven", () => {
   it("assigns only the props that are defined", () => {
@@ -10,7 +14,11 @@ describe("assignGiven", () => {
 
     assignGiven(el, { heading: "Custom", variant: undefined });
 
-    expect(el).toEqual({ heading: "Custom", variant: "widget", suppressHeader: false });
+    expect(el).toEqual({
+      heading: "Custom",
+      variant: "widget",
+      suppressHeader: false,
+    });
   });
 
   it("leaves the element's own value on a prop that was never given", () => {

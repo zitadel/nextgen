@@ -62,14 +62,24 @@ describe("getSession()", () => {
 
   it("nulls absent identity attributes instead of dropping the session", async () => {
     fetchMock.mockResolvedValue(
-      jsonResponse({ session_id: "s", project_id: "proj-1", state: "active", user_id: "user-2" }),
+      jsonResponse({
+        session_id: "s",
+        project_id: "proj-1",
+        state: "active",
+        user_id: "user-2",
+      }),
     );
 
     const result = await getSession();
 
     expect(result).toEqual({
       isAuthenticated: true,
-      session: { userId: "user-2", identifier: null, identifierProperty: null, display: null },
+      session: {
+        userId: "user-2",
+        identifier: null,
+        identifierProperty: null,
+        display: null,
+      },
     });
   });
 
@@ -77,7 +87,12 @@ describe("getSession()", () => {
     "treats an anonymous session (user_id = %s) as signed out",
     async (userId) => {
       fetchMock.mockResolvedValue(
-        jsonResponse({ session_id: "s", project_id: "p", state: "building", user_id: userId }),
+        jsonResponse({
+          session_id: "s",
+          project_id: "p",
+          state: "building",
+          user_id: userId,
+        }),
       );
 
       await expect(getSession()).resolves.toEqual({ isAuthenticated: false, session: null });
@@ -176,7 +191,12 @@ describe("getSession()", () => {
     _resetConfigForTesting();
     configureZitadel({ projectId: "proj-app" });
     fetchMock.mockResolvedValue(
-      jsonResponse({ session_id: "s", project_id: "proj-other", state: "active", user_id: "u" }),
+      jsonResponse({
+        session_id: "s",
+        project_id: "proj-other",
+        state: "active",
+        user_id: "u",
+      }),
     );
 
     await expect(getSession()).resolves.toEqual({ isAuthenticated: false, session: null });
@@ -186,7 +206,12 @@ describe("getSession()", () => {
     _resetConfigForTesting();
     configureZitadel({ projectId: "proj-app" });
     fetchMock.mockResolvedValue(
-      jsonResponse({ session_id: "s", project_id: "proj-app", state: "active", user_id: "u" }),
+      jsonResponse({
+        session_id: "s",
+        project_id: "proj-app",
+        state: "active",
+        user_id: "u",
+      }),
     );
 
     await expect(getSession()).resolves.toMatchObject({ isAuthenticated: true });

@@ -27,7 +27,11 @@ async function renderAttributes(
   widget: ZitadelWidgetName,
   props: Readonly<Record<string, unknown>>,
 ): Promise<Record<string, string>> {
-  const Widget = { login: ZitadelLogin, logout: ZitadelLogout, session: ZitadelSession }[widget];
+  const Widget = {
+    login: ZitadelLogin,
+    logout: ZitadelLogout,
+    session: ZitadelSession,
+  }[widget];
   return serverAttributes(
     widgetTags[widget],
     renderToString(() => <Widget {...props} />),

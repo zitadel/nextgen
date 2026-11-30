@@ -554,7 +554,11 @@ type WidgetProps = {
 const staleOnRemoval: readonly string[] = [];
 
 async function mountWidget(widget: ZitadelWidgetName, attributes: Attributes) {
-  const Widget = { login: ZitadelLogin, logout: ZitadelLogout, session: ZitadelSession }[widget];
+  const Widget = {
+    login: ZitadelLogin,
+    logout: ZitadelLogout,
+    session: ZitadelSession,
+  }[widget];
   configureZitadel(project);
   let element: HTMLElement | null = null;
   const elementFor = ({ class: className, style, hidden, tabindex, ...rest }: Attributes) => (

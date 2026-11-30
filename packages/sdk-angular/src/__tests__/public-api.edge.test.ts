@@ -30,7 +30,11 @@ const render = async <Component>(
     { document: "<!doctype html><html><head></head><body></body></html>" },
   );
 
-const WIDGETS = { login: ZitadelLogin, session: ZitadelSession, logout: ZitadelLogout };
+const WIDGETS = {
+  login: ZitadelLogin,
+  session: ZitadelSession,
+  logout: ZitadelLogout,
+};
 
 describeEdgeEntry(businessLocales);
 

@@ -16,9 +16,11 @@ async function renderAttributes(
   widget: "login" | "session" | "logout",
   props: Readonly<Record<string, unknown>>,
 ): Promise<Record<string, string>> {
-  const Widget = { login: ZitadelLogin, session: ZitadelSession, logout: ZitadelLogout }[
-    widget
-  ] as React.ElementType;
+  const Widget = {
+    login: ZitadelLogin,
+    session: ZitadelSession,
+    logout: ZitadelLogout,
+  }[widget] as React.ElementType;
   // This suite runs with no DOM, which is how the wrapper knows to write the markup out.
   const { tabindex, ...rest } = props;
   const html = renderToString(

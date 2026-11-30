@@ -20,7 +20,11 @@ function Name({ project }: { project: ZitadelProject }) {
 const BOB = {
   project_id: "proj-1",
   user_id: "user-1",
-  user: { user_id: "user-1", identifier: "bob@example.com", display: "Bob" },
+  user: {
+    user_id: "user-1",
+    identifier: "bob@example.com",
+    display: "Bob",
+  },
 };
 
 beforeEach(() => {
@@ -78,7 +82,11 @@ describe("useSession()", () => {
 
     const { result } = renderHook(() => useSession({ project }));
 
-    expect(result.current).toMatchObject({ status: "loading", session: null, error: null });
+    expect(result.current).toMatchObject({
+      status: "loading",
+      session: null,
+      error: null,
+    });
     await waitFor(() => expect(result.current.status).toBe("authenticated"));
     expect(result.current.session).toMatchObject({ userId: "user-1", display: "Bob" });
   });

@@ -14,7 +14,11 @@ function jsonResponse(body: unknown, status = 200): Response {
 }
 
 const signedIn = () =>
-  jsonResponse({ project_id: "proj-1", user_id: "user-1", user: { display: "Bob" } });
+  jsonResponse({
+    project_id: "proj-1",
+    user_id: "user-1",
+    user: { display: "Bob" },
+  });
 const signedOut = () => jsonResponse({ code: "auth.unauthorized", message: "No session" }, 401);
 const broken = () => jsonResponse({ error: "boom" }, 502);
 
@@ -49,7 +53,12 @@ describe("sessionStore()", () => {
 
     expect(store.getSnapshot()).toEqual({
       status: "authenticated",
-      session: { userId: "user-1", identifier: null, identifierProperty: null, display: "Bob" },
+      session: {
+        userId: "user-1",
+        identifier: null,
+        identifierProperty: null,
+        display: "Bob",
+      },
       error: null,
       isRefreshing: false,
     });

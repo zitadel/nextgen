@@ -35,7 +35,11 @@ async function signedToken(claims: object): Promise<string> {
     "fetch",
     async () => new Response(JSON.stringify({ keys: [{ ...jwk, kid: "k1" }] })),
   );
-  const signing = `${encode({ alg: "RS256", typ: "JWT", kid: "k1" })}.${encode(claims)}`;
+  const signing = `${encode({
+    alg: "RS256",
+    typ: "JWT",
+    kid: "k1",
+  })}.${encode(claims)}`;
   const signature = await crypto.subtle.sign(
     "RSASSA-PKCS1-v1_5",
     privateKey,
@@ -52,13 +56,21 @@ describe("the JWT entry in the edge runtime", () => {
 
   it("verifies a token against the issuer's JWKS", async () => {
     const exp = Math.floor(Date.now() / 1000) + 60;
-    const token = await signedToken({ iss: ISSUER, sub: "u1", exp });
+    const token = await signedToken({
+      iss: ISSUER,
+      sub: "u1",
+      exp,
+    });
     expect(await verifyJwt(token, options)).toMatchObject({ sub: "u1" });
   });
 
   it("rejects an expired token", async () => {
     const exp = Math.floor(Date.now() / 1000) - 60;
-    const token = await signedToken({ iss: ISSUER, sub: "u1", exp });
+    const token = await signedToken({
+      iss: ISSUER,
+      sub: "u1",
+      exp,
+    });
     expect(await verifyJwt(token, options)).toBeNull();
   });
 });

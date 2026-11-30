@@ -26,7 +26,11 @@ function serverAttributes(
 }
 
 describe("server-rendered widget config", () => {
-  const handle = { projectId: "proj-test", proxyPath: "/__nextgen", url: "http://auth.test" };
+  const handle = {
+    projectId: "proj-test",
+    proxyPath: "/__nextgen",
+    url: "http://auth.test",
+  };
 
   it("puts the login flow config into the server markup", () => {
     expect(
@@ -47,7 +51,11 @@ describe("server-rendered widget config", () => {
   it("puts the discrete project props into the login markup", () => {
     expect(
       serverAttributes(widgetTags.login, ZitadelLogin, { projectId: "p1", proxyPath: "/px" }),
-    ).toMatchObject({ purpose: "login", "project-id": "p1", "proxy-path": "/px" });
+    ).toMatchObject({
+      purpose: "login",
+      "project-id": "p1",
+      "proxy-path": "/px",
+    });
   });
 
   it("puts the session config into the server markup", () => {
@@ -136,7 +144,11 @@ async function renderAttributes(
 ): Promise<Record<string, string>> {
   return serverAttributes(
     widgetTags[widget],
-    { login: ZitadelLogin, logout: ZitadelLogout, session: ZitadelSession }[widget],
+    {
+      login: ZitadelLogin,
+      logout: ZitadelLogout,
+      session: ZitadelSession,
+    }[widget],
     { ...props },
   );
 }

@@ -13,14 +13,25 @@ describe("server-rendered markup carries no force-attribute prefix", () => {
     [
       "ZitadelLogin",
       ZitadelLogin,
-      { project, variant: "page", theme: "dark", lang: "de" },
+      {
+        project,
+        variant: "page",
+        theme: "dark",
+        lang: "de",
+      },
       ['variant="page"', 'theme="dark"', 'lang="de"'],
     ],
     ["ZitadelLogout", ZitadelLogout, { project, theme: "dark" }, ['theme="dark"']],
     [
       "ZitadelSession",
       ZitadelSession,
-      { project, variant: "page", theme: "dark", heading: "Hi", logoutLabel: "Bye" },
+      {
+        project,
+        variant: "page",
+        theme: "dark",
+        heading: "Hi",
+        logoutLabel: "Bye",
+      },
       ['variant="page"', 'theme="dark"', 'heading="Hi"', 'logout-label="Bye"'],
     ],
   ] as const)("%s", async (_name, component, props, expected) => {
@@ -35,19 +46,38 @@ describe("server-rendered markup carries no force-attribute prefix", () => {
   });
 
   it.each([
-    ["ZitadelLogin", ZitadelLogin, { project, variant: "page", theme: "dark", lang: "de" }],
+    [
+      "ZitadelLogin",
+      ZitadelLogin,
+      {
+        project,
+        variant: "page",
+        theme: "dark",
+        lang: "de",
+      },
+    ],
     ["ZitadelLogout", ZitadelLogout, { project, theme: "dark" }],
     [
       "ZitadelSession",
       ZitadelSession,
-      { project, variant: "page", theme: "dark", heading: "Hi", logoutLabel: "Bye" },
+      {
+        project,
+        variant: "page",
+        theme: "dark",
+        heading: "Hi",
+        logoutLabel: "Bye",
+      },
     ],
   ] as const)("%s binds no key with the prefix without a DOM", (_name, component, props) => {
     const renderFn = (
       component as unknown as {
         setup: (p: unknown, ctx: unknown) => () => { props: Record<string, unknown> };
       }
-    ).setup(props, { attrs: {}, emit: () => {}, expose: () => {} });
+    ).setup(props, {
+      attrs: {},
+      emit: () => {},
+      expose: () => {},
+    });
     const keys = Object.keys(renderFn().props);
 
     expect(keys.filter((key) => key.startsWith("^"))).toEqual([]);

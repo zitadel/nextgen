@@ -30,7 +30,13 @@ describe("hydrating a server-rendered login", () => {
     });
     const rendered = host.querySelector(widgetTags.login);
 
-    Object.assign(window, { _$HY: { events: [], completed: new WeakSet(), r: {} } });
+    Object.assign(window, {
+      _$HY: {
+        events: [],
+        completed: new WeakSet(),
+        r: {},
+      },
+    });
     const dispose = hydrate(
       () => <ZitadelLogin project={globalProject} purpose="register" />,
       host,
@@ -55,7 +61,13 @@ describe("hydrating a server-rendered login", () => {
     const rendered = host.querySelector(widgetTags.login);
     expect(rendered?.getAttribute("resume-flow-id")).toBe("flow_123");
 
-    Object.assign(window, { _$HY: { events: [], completed: new WeakSet(), r: {} } });
+    Object.assign(window, {
+      _$HY: {
+        events: [],
+        completed: new WeakSet(),
+        r: {},
+      },
+    });
     const dispose = hydrate(
       () => <ZitadelLogin project={globalProject} resumeFlowId="flow_123" />,
       host,
@@ -80,7 +92,13 @@ describe("hydrating a server-rendered login", () => {
     });
     const rendered = host.querySelector(widgetTags.login);
 
-    Object.assign(window, { _$HY: { events: [], completed: new WeakSet(), r: {} } });
+    Object.assign(window, {
+      _$HY: {
+        events: [],
+        completed: new WeakSet(),
+        r: {},
+      },
+    });
     const dispose = hydrate(
       () => <ZitadelLogin project={globalProject} purpose="register" />,
       host,
@@ -105,7 +123,13 @@ describe("hydrating a server-rendered login", () => {
       resumeFlowId: "flow_123",
     });
 
-    Object.assign(window, { _$HY: { events: [], completed: new WeakSet(), r: {} } });
+    Object.assign(window, {
+      _$HY: {
+        events: [],
+        completed: new WeakSet(),
+        r: {},
+      },
+    });
     const dispose = hydrate(
       () => (
         <ZitadelLogin

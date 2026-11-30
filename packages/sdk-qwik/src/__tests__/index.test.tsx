@@ -558,7 +558,13 @@ describe("resuming a server-rendered login", () => {
 
 describe("early event buffer", () => {
   const emit = (el: Element, name: string, detail: Record<string, unknown>): void => {
-    el.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
+    el.dispatchEvent(
+      new CustomEvent(name, {
+        detail,
+        bubbles: true,
+        composed: true,
+      }),
+    );
   };
   const hostElement = (wrapper: boolean): HTMLElement => {
     const el = document.createElement("div");
