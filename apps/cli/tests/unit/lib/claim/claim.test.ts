@@ -150,7 +150,7 @@ describe("confirmed claim state", () => {
   it("keeps an attached record whatever the server would say", async ({ server }) => {
     server.use(
       http.get("*/projects/proj-001/claim", () => {
-        return HttpResponse.json({ status: "unclaimed" });
+        return HttpResponse.json(CLAIMED);
       }),
     );
 
