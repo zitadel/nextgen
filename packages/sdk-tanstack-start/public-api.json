@@ -51,7 +51,11 @@
       "kind": "widgets",
       "extras": [
         "businessLocales"
-      ]
+      ],
+      "session": {
+        "name": "useSession",
+        "why": "React hooks are named use*. The name is the same as the React SDK so an app imports it from its framework package."
+      }
     }
   }
 }
