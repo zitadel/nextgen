@@ -98,15 +98,16 @@ export function Deployments() {
  * person types it and what came of it, a figure where one was measured, what
  * your agent ran (showcase/runs.ts) in a fold with its first command on one
  * quiet line, a way on (`link`), and the picture of what it changed or found
- * beside it. The result says only what the run shows. A change your agent
- * makes with no command, such as a stylesheet's, names its `file` on the
- * quiet line instead, with no runs and no fold.
+ * beside it. The result says only what the run shows, and only where the
+ * picture can't: the front page leaves it out where the picture says it. A
+ * change your agent makes with no command, such as a stylesheet's, names its
+ * `file` on the quiet line instead, with no runs and no fold.
  */
 export type Story = {
   title: string;
   ask: string;
   figure?: { value: string; caption: string };
-  result: string;
+  result?: string;
   runs: readonly Run[];
   file?: string;
   picture: ReactNode;
@@ -127,34 +128,32 @@ const STORIES: readonly Story[] = [
     // Measured on 2026-11-24 with CLI 0.9.0 for the login video: a cold
     // start 8.4 s, setup 21.1 s and the app's dev server 3.6 s, the build
     // clock at 0:36.1 when the app showed "Signed in". That run started in
-    // an existing app, not an empty folder.
+    // an existing app, not an empty folder. The picture is the result, so
+    // there is no result line.
     figure: {
       value: "36 s",
-      caption: "from the first command to signed in (recorded run, CLI 0.9.0)",
+      caption: "from the first command to signed in, in a recorded run",
     },
-    result:
-      "Your app has login, sign-up and a profile page. Your agent signed in with a test user to check.",
     runs: [setupRun],
     link: featureLink("embedded-login"),
     picture: <SignInFrame />,
   },
   {
-    // Nobody measured this one, so it has no figure.
+    // Nobody measured this one, so it has no figure; the login's before and
+    // after is the result.
     title: "Your first big customer wants its own single sign-on.",
     ask: "Connect Acme's single sign-on.",
-    result:
-      "Acme's people sign in with their work accounts. It went live as one release you can roll back.",
     runs: acmeSsoRuns,
     link: featureLink("single-sign-on"),
     picture: <SsoFrame reserve={SSO_HEIGHT} />,
   },
   {
-    // Nothing was timed. The answer says what the recorded events show,
-    // nothing more: three failed password checks, a passkey enrolled at
-    // sign-up, and no password ever set among her sign-in events.
+    // Nothing was timed. The answer, the one result the events need beside
+    // them, says what they show, nothing more: a passkey enrolled at sign-up,
+    // failed password checks, and no password ever set.
     title: "A customer says they can't sign in.",
     ask: "Why couldn't Dana sign in yesterday?",
-    result: "She kept trying a password, but she signed up with a passkey and never set one.",
+    result: "She signed up with a passkey and never set a password.",
     runs: [danaSignInsRun],
     link: featureLink("events"),
     picture: <DanaEvents />,
@@ -169,16 +168,20 @@ const STORIES: readonly Story[] = [
  * levels: the heading, an `h2` where the story leads its page (`lead`), else
  * an `h3`; the ask with its command under it and the result, with the figure
  * and its caption as one unit between them; and a quiet footer of the fold,
- * closed and in the HTML without script, and the way on.
+ * closed and in the HTML without script, and the way on. `brief`, as the
+ * front page tells them, leaves the fold out: the way on leads to the
+ * feature's page, where the whole run is.
  */
 export function StoryRow({
   story,
   lead = false,
   flip = false,
+  brief = false,
 }: {
   story: Story;
   lead?: boolean;
   flip?: boolean;
+  brief?: boolean;
 }) {
   const Heading = lead ? "h2" : "h3";
   return (
@@ -228,13 +231,17 @@ export function StoryRow({
             </span>
           </p>
         )}
-        <p
-          className={`${story.figure ? "mt-6" : "mt-4"} text-pretty text-base text-text-secondary leading-7 md:text-lg md:leading-8`}
+        {story.result && (
+          <p
+            className={`${story.figure ? "mt-6" : "mt-4"} text-pretty text-base text-text-secondary leading-7 md:text-lg md:leading-8`}
+          >
+            <Unbroken text={story.result} />
+          </p>
+        )}
+        <div
+          className={`${brief ? "mt-6" : "mt-8"} flex flex-wrap items-center gap-x-6 gap-y-3 text-sm leading-6 empty:hidden`}
         >
-          <Unbroken text={story.result} />
-        </p>
-        <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm leading-6 empty:hidden">
-          {story.runs.length > 0 && (
+          {story.runs.length > 0 && !brief && (
             <details className="group open:w-full">
               <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 text-text-secondary transition-colors hover:text-text-primary [&::-webkit-details-marker]:hidden">
                 <svg
@@ -289,13 +296,13 @@ export function StoryRow({
 
 /**
  * How it works on the front page: the stories, a row each, far apart, the
- * second's picture on the left from a laptop up.
+ * second's picture on the left from a laptop up, each told briefly.
  */
 export function Stories() {
   return (
     <div className="flex flex-col gap-24 md:gap-32">
       {STORIES.map((story, index) => (
-        <StoryRow key={story.title} story={story} flip={index % 2 === 1} />
+        <StoryRow key={story.title} story={story} flip={index % 2 === 1} brief />
       ))}
     </div>
   );
