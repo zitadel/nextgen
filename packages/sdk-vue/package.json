@@ -32,6 +32,7 @@
     "test": "vitest run",
     "lint": "biome check . && knip --directory ../.. --workspace @zitadel/sdk-vue --reporter symbols --reporter github-actions",
     "docs:api": "typedoc",
+    "install-browsers": "playwright install chromium",
     "prepack": "publint --strict"
   },
   "dependencies": {
@@ -44,13 +45,15 @@
   "devDependencies": {
     "@testing-library/vue": "^8.1.0",
     "@types/node": "catalog:",
+    "@vitest/browser": "catalog:",
+    "@vitest/browser-playwright": "catalog:",
     "@vitest/coverage-v8": "catalog:",
     "@zitadel/api": "workspace:*",
     "@zitadel/api-mock": "workspace:*",
     "@zitadel/client-sdk-contract": "workspace:*",
     "@zitadel/vitest-config": "workspace:*",
-    "jsdom": "catalog:",
     "msw": "catalog:",
+    "playwright": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vite-plugin-dts": "catalog:",

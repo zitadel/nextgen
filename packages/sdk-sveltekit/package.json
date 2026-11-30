@@ -44,6 +44,7 @@
     "docs:api": "typedoc",
     "typecheck": "tsc --noEmit -p tsconfig.lib.json && tsc --noEmit -p tsconfig.spec.json",
     "test": "vitest run",
+    "install-browsers": "playwright install chromium",
     "lint": "biome check . && knip --directory ../.. --workspace @zitadel/sdk-sveltekit --reporter symbols --reporter github-actions",
     "prepack": "publint --strict"
   },
@@ -59,9 +60,13 @@
   "devDependencies": {
     "@sveltejs/kit": "^3.1.1",
     "@types/node": "catalog:",
+    "@vitest/browser": "catalog:",
+    "@vitest/browser-playwright": "catalog:",
     "@vitest/coverage-v8": "catalog:",
+    "@zitadel/api-mock": "workspace:*",
     "@zitadel/server-sdk-contract": "workspace:*",
     "@zitadel/vitest-config": "workspace:*",
+    "playwright": "catalog:",
     "svelte": "^5.57.3",
     "typescript": "catalog:",
     "unplugin-dts": "catalog:",
