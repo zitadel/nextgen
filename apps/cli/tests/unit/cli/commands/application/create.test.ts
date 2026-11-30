@@ -38,6 +38,10 @@ type CreateAnswer = {
   redirectUris?: string[];
   allowedOrigins?: string[];
   withSecret?: boolean;
+  /** HTTP status; 200 means revise (taken slug). */
+  status?: 200 | 201;
+  createdAt?: string;
+  updatedAt?: string;
 };
 
 /** Answers every create and records the body. */
@@ -50,6 +54,10 @@ function answeringCreates(server: SetupServer, answer: CreateAnswer = {}): void 
   const grantTypes = answer.grantTypes ?? ["authorization_code"];
   const redirectUris = answer.redirectUris ?? ["http://localhost:3000/auth/callback"];
   const withSecret = answer.withSecret ?? type === "confidential";
+  const status = answer.status ?? 201;
+  const createdAt = answer.createdAt ?? "2026-11-10T10:00:00Z";
+  const updatedAt =
+    answer.updatedAt ?? (status === 200 ? "2026-11-10T11:00:00Z" : "2026-11-10T10:00:00Z");
   server.use(
     http.post(`${SERVER}/api/v1/applications`, async ({ request }) => {
       posted.push(await request.json());
@@ -59,8 +67,8 @@ function answeringCreates(server: SetupServer, answer: CreateAnswer = {}): void 
           revision_id: "rev_1",
           slug,
           declared: false,
-          created_at: "2026-11-10T10:00:00Z",
-          updated_at: "2026-11-10T10:00:00Z",
+          created_at: createdAt,
+          updated_at: updatedAt,
           definition: {
             slug,
             name,
@@ -82,7 +90,7 @@ function answeringCreates(server: SetupServer, answer: CreateAnswer = {}): void 
             ? [{ client: clientSlug, client_id: CLIENT_ID, secret: SECRET }]
             : [],
         },
-        { status: 201 },
+        { status },
       );
     }),
   );
@@ -146,6 +154,26 @@ describe("application create flags", () => {
         "redirect-uri",
       ),
     ).resolves.toBe("http://localhost:3000/auth/callback");
+  });
+
+  it("takes http on 127.0.0.0/8, not only 127.0.0.1", async () => {
+    await expect(
+      parseFlag(
+        ApplicationCreate.flags["redirect-uri"],
+        "http://127.0.0.2:3000/cb",
+        "redirect-uri",
+      ),
+    ).resolves.toBe("http://127.0.0.2:3000/cb");
+  });
+
+  it("refuses a redirect URI with a fragment", async () => {
+    await expect(
+      parseFlag(
+        ApplicationCreate.flags["redirect-uri"],
+        "http://localhost:3000/cb#x",
+        "redirect-uri",
+      ),
+    ).rejects.toMatchObject({ code: "E_VALIDATION" });
   });
 
   it("takes a private-use redirect URI", async () => {
@@ -437,6 +465,93 @@ describe("application create --non-interactive", () => {
     const written = await readFile(join(cwd, envPath), "utf8");
     expect(written).toContain(`ZITADEL_CLIENT_ID=${CLIENT_ID}`);
     expect(written).toContain(`ZITADEL_CLIENT_SECRET=${SECRET}`);
+  });
+
+  it("replaces ZITADEL_ISSUER in .env.local instead of appending a duplicate", async ({
+    server,
+  }) => {
+    answeringCreates(server);
+    const cwd = await anApp(dirs);
+
+    await runCliForTest([
+      "application",
+      "create",
+      "--name",
+      "Acme Dashboard",
+      "--preset",
+      "web",
+      "--redirect-uri",
+      "http://localhost:3000/auth/callback",
+      "--application-env-file",
+      ".env.local",
+      "--json",
+      "--cwd",
+      cwd,
+      "--server",
+      SERVER,
+    ]);
+
+    const written = await readFile(join(cwd, ".env.local"), "utf8");
+    expect(written.match(/^ZITADEL_ISSUER=/gm)).toHaveLength(1);
+    expect(written).toContain("ZITADEL_ISSUER=http://localhost:3000/__nextgen/oauth/proj_unit");
+    expect(written).not.toContain("http://localhost:3000\nZITADEL_ISSUER=");
+  });
+
+  it("refuses when publish revises an existing slug (200)", async ({ server }) => {
+    answeringCreates(server, { status: 200, withSecret: false });
+    const cwd = await anApp(dirs);
+
+    const result = await runCliForTest([
+      "application",
+      "create",
+      "--name",
+      "Acme Dashboard",
+      "--preset",
+      "web",
+      "--redirect-uri",
+      "http://localhost:3000/auth/callback",
+      "--json",
+      "--cwd",
+      cwd,
+      "--server",
+      SERVER,
+    ]);
+
+    expect(parseJson(result.stdout)).toMatchObject({
+      code: "E_VALIDATION",
+      message: expect.stringContaining("already exists"),
+    });
+    expect(posted).toHaveLength(1);
+  });
+
+  it("refuses a dry-run when ZITADEL_ISSUER is missing", async () => {
+    const cwd = await aProjectDirectory("zitadel-application-create-no-issuer-", {
+      id: "proj_unit",
+      secret: "sk_unit",
+    });
+    dirs.push(cwd);
+
+    const result = await runCliForTest([
+      "application",
+      "create",
+      "--name",
+      "Acme Dashboard",
+      "--preset",
+      "web",
+      "--redirect-uri",
+      "http://localhost:3000/auth/callback",
+      "--dry-run",
+      "--json",
+      "--cwd",
+      cwd,
+      "--server",
+      SERVER,
+    ]);
+
+    expect(parseJson(result.stdout)).toMatchObject({
+      code: "E_VALIDATION",
+      message: expect.stringContaining("ZITADEL_ISSUER"),
+    });
   });
 
   it("creates nothing on --dry-run", async ({ server }) => {

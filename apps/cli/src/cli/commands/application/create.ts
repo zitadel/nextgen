@@ -15,6 +15,7 @@ import { Telemetered } from "@/cli/telemetry/telemetered";
 import { ApplicationService, ConflictError } from "@/lib/backend";
 import { Project } from "@/lib/project";
 import { escapeControlCharacters } from "@/lib/terminal-text";
+import { warnings } from "@/lib/ui";
 
 import {
   askPreset,
@@ -77,11 +78,28 @@ const DECLARED_SLUG_REFUSAL = {
   hint: "Pick another product name, or change the declared file and deploy.",
 } as const satisfies Refusal;
 
-/** How a missing ZITADEL_ISSUER is refused after create inputs are settled. */
+/** How a registered slug that already exists is refused (publish answered 200). */
+const SLUG_TAKEN_REFUSAL = {
+  message:
+    "An application with slug {slug} already exists ({app_id}). Choose another product name, or pass a distinct name so the slug changes.",
+  hint: "Pick another product name so the derived slug is new.",
+} as const satisfies Refusal;
+
+/** How a missing ZITADEL_ISSUER is refused before questions or a dry run. */
 const MISSING_ISSUER_REFUSAL = {
   message: "ZITADEL_ISSUER is not set for this environment",
   hint: "Set ZITADEL_ISSUER to the origin your app serves from (for example http://localhost:3000), or run setup first.",
 } as const satisfies Refusal;
+
+/** How missing required flags are refused in one shot. */
+const MISSING_FLAGS_REFUSAL = {
+  message: "Missing required flag {missing}",
+  hint: "Pass every required flag, or run without --non-interactive to be asked.",
+} as const satisfies Refusal;
+
+/** How a failed env-file write is described when credentials are still returned. */
+const ENV_WRITE_FAILED_WARNING =
+  "Could not write {path}: {reason}. Credentials are above; fix the path or permissions and save them yourself.";
 
 /** The path `--application-env-file` names. */
 const ENV_FILE = {
@@ -91,6 +109,28 @@ const ENV_FILE = {
     hint: "Pass a path to write credentials to, for example .env.local.",
   },
 } as const satisfies Refused<string>;
+
+/**
+ * The app origin from `ZITADEL_ISSUER`, stripping a prior OAuth issuer suffix
+ * so a second create does not nest `/__nextgen/oauth/…`.
+ *
+ * @param value - The environment value as stored.
+ * @param projectId - The project the OAuth path names.
+ * @returns The origin without a trailing slash.
+ */
+function originFromIssuer(value: string, projectId: string): string {
+  const trimmed = value.replace(/\/$/, "");
+  const suffix = `/__nextgen/oauth/${projectId}`;
+  if (trimmed.endsWith(suffix)) {
+    return trimmed.slice(0, -suffix.length);
+  }
+  const marker = "/__nextgen/oauth/";
+  const at = trimmed.indexOf(marker);
+  if (at !== -1) {
+    return trimmed.slice(0, at);
+  }
+  return trimmed;
+}
 
 /**
  * `zitadel application create` — register an application and its first OIDC
@@ -159,10 +199,7 @@ export default class ApplicationCreate extends Telemetered(Promptable(ChangeComm
   protected async apply({ flags }: Admitted<typeof ApplicationCreate>): Promise<CommandResult> {
     const intended = await this.intended(flags);
     const { projectId } = await this.connect();
-    const issuerBase = this.environment.values.ZITADEL_ISSUER?.value?.replace(/\/$/, "");
-    if (issuerBase === undefined || issuerBase === "") {
-      throw refusalError(MISSING_ISSUER_REFUSAL, {});
-    }
+    const issuerBase = originFromIssuer(this.requireIssuer(), projectId);
     const issuer = `${issuerBase}/__nextgen/oauth/${projectId}`;
     const body = publishBody(intended);
     const applicationService = await this.service(ApplicationService);
@@ -174,6 +211,15 @@ export default class ApplicationCreate extends Telemetered(Promptable(ChangeComm
         }
         throw error;
       });
+
+    // publishApplication revises on a taken slug (HTTP 200): created_at stays,
+    // updated_at moves. Refuse rather than print "Created" with no secret.
+    if (published.created_at !== published.updated_at) {
+      throw refusalError(SLUG_TAKEN_REFUSAL, {
+        slug: intended.slug,
+        app_id: published.id,
+      });
+    }
 
     const profile = PRESET_PROFILES[intended.preset];
     const client = published.definition.clients[0];
@@ -190,17 +236,17 @@ export default class ApplicationCreate extends Telemetered(Promptable(ChangeComm
       ...(allowedOrigins === null ? {} : { ZITADEL_ALLOWED_ORIGINS: allowedOrigins.join(" ") }),
     };
 
-    const wrotePath = await this.writeEnv(intended, env);
+    const wrotePath = await this.writeEnv(intended.applicationEnvFile, env);
 
     this.annotate({
       preset: intended.preset,
-      wrote_env_file: intended.applicationEnvFile !== undefined,
+      wrote_env_file: wrotePath !== null,
     });
 
     const title = `Created Application ${escapeControlCharacters(intended.name)} and its first Client`;
     const paste = Object.entries(env)
       .map(([key, value]) => {
-        return `  ${key}=${value}`;
+        return `  ${key}=${escapeControlCharacters(value)}`;
       })
       .join("\n");
 
@@ -275,78 +321,63 @@ export default class ApplicationCreate extends Telemetered(Promptable(ChangeComm
   }
 
   /**
-   * Writes credentials when the run asked for a file.
+   * Writes credentials when a path was settled before publish.
    *
-   * @param intended - The settled inputs, including an optional path.
+   * @param path - The path to write, or null when the run chose not to write.
    * @param env - The variables to persist.
-   * @returns The path written, or null when nothing was written.
+   * @returns The path written, or null when nothing was written or the write failed.
    */
-  private async writeEnv(intended: Intended, env: Record<string, string>): Promise<string | null> {
-    const fromFlag = intended.applicationEnvFile;
-    if (fromFlag !== undefined) {
-      return this.appendEnv(fromFlag, env);
-    }
-    if (this.nonInteractive) {
+  private async writeEnv(path: string | null, env: Record<string, string>): Promise<string | null> {
+    if (path === null) {
       return null;
     }
-    const write = await this.ask.yesNo({
-      name: "write env file",
-      message: "Write credentials to a .env file?",
-      initialValue: false,
-    });
-    if (!write) {
+    try {
+      await this.upsertEnv(path, env);
+      return path;
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      warnings.report(
+        ENV_WRITE_FAILED_WARNING.replace("{path}", path).replace("{reason}", reason),
+      );
       return null;
     }
-    const path = await this.ask.text({
-      name: "env file path",
-      message: "Where should we write them?",
-      flag: "--application-env-file",
-      initialValue: ".env.local",
-      parse: (raw) => {
-        const trimmed = raw.trim();
-        return trimmed === ""
-          ? { ok: false, problem: "enter a path such as .env.local" }
-          : { ok: true, value: trimmed };
-      },
-    });
-    return this.appendEnv(path, env);
   }
 
   /**
-   * Appends credentials to an env file under the project cwd.
+   * Upserts credentials into an env file under the project cwd.
    *
    * @param path - Relative or absolute path the person named.
    * @param env - The variables to persist.
-   * @returns The path written.
    */
-  private async appendEnv(path: string, env: Record<string, string>): Promise<string> {
+  private async upsertEnv(path: string, env: Record<string, string>): Promise<void> {
     const absolute = resolvePath(this.cwd, path);
-    try {
-      const file = Project.envFile(absolute);
-      for (const [key, value] of Object.entries(env)) {
-        await file.append(key, value);
-      }
-    } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
-      throw refusalError(
-        {
-          message: `Could not write ${path}: ${reason}`,
-          hint: "Fix the path or permissions and run again with --application-env-file.",
-        },
-        {},
-      );
-    }
-    return path;
+    await Project.envFile(absolute).upsert(env);
   }
 
   /**
-   * Settles name, preset, redirects and origins the same way for a dry run
-   * and a real run. Non-interactive missing required flags are listed once.
+   * The environment's `ZITADEL_ISSUER`, or a refusal when it is missing.
+   *
+   * @returns The raw issuer value.
+   */
+  private requireIssuer(): string {
+    const value = this.environment.values.ZITADEL_ISSUER?.value?.trim() ?? "";
+    if (value === "") {
+      throw refusalError(MISSING_ISSUER_REFUSAL, {});
+    }
+    return value;
+  }
+
+  /**
+   * Settles name, preset, redirects, origins and env path the same way for a
+   * dry run and a real run. Non-interactive missing required flags are listed
+   * once. Checks that need no answer (issuer) run before the first question.
    *
    * @param flags - The flags the command was given.
    * @returns The settled inputs.
    */
   private async intended(flags: Admitted<typeof ApplicationCreate>["flags"]): Promise<Intended> {
+    this.requireIssuer();
+
     const originsGiven = flags.origin ?? [];
     const redirectsGiven = flags.redirectUri ?? [];
 
@@ -365,13 +396,7 @@ export default class ApplicationCreate extends Telemetered(Promptable(ChangeComm
         missing.push("--origin (repeat for more; spa only)");
       }
       if (missing.length > 0) {
-        throw refusalError(
-          {
-            message: `Missing required flag ${missing.join(", ")}`,
-            hint: "Pass every required flag, or run without --non-interactive to be asked.",
-          },
-          {},
-        );
+        throw refusalError(MISSING_FLAGS_REFUSAL, { missing: missing.join(", ") });
       }
     }
 
@@ -432,13 +457,51 @@ export default class ApplicationCreate extends Telemetered(Promptable(ChangeComm
           ? validatedOrigins(originsGiven)
           : await askOrigins(this.ask, redirectUris[0]);
 
+    const applicationEnvFile = await this.settleEnvPath(flags.applicationEnvFile);
+
     return {
       name,
       slug,
       preset,
       redirectUris,
       origins,
-      applicationEnvFile: flags.applicationEnvFile,
+      applicationEnvFile,
     };
+  }
+
+  /**
+   * Settles whether and where to write credentials, before publish, so a
+   * refused path or a "no" does not run after the one-shot secret exists.
+   *
+   * @param fromFlag - The `--application-env-file` value, when given.
+   * @returns The path to write, or null when the run will not write.
+   */
+  private async settleEnvPath(fromFlag: string | undefined): Promise<string | null> {
+    if (fromFlag !== undefined) {
+      return fromFlag;
+    }
+    if (this.nonInteractive) {
+      return null;
+    }
+    const write = await this.ask.yesNo({
+      name: "write env file",
+      message: "Write credentials to a .env file?",
+      initialValue: false,
+    });
+    if (!write) {
+      return null;
+    }
+    return this.ask.text({
+      name: "env file path",
+      message: "Where should we write them?",
+      flag: "--application-env-file",
+      initialValue: ".env.local",
+      parse: (raw) => {
+        const trimmed = raw.trim();
+        return trimmed === ""
+          ? { ok: false, problem: "enter a path such as .env.local" }
+          : { ok: true, value: trimmed };
+      },
+    });
   }
 }

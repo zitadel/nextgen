@@ -1,7 +1,8 @@
 import { z } from "zod";
 
 import { filled, type Refused } from "@/cli/core/flags";
-import { refusalError } from "@/cli/core/refusal";
+import { type Refusal, refusalError } from "@/cli/core/refusal";
+import { isLoopbackHost } from "@/lib/server/host";
 import type { Questions } from "@/lib/ui";
 
 import { PRESET_PROFILES, type Preset } from "./create-preset";
@@ -9,20 +10,29 @@ import { PRESET_PROFILES, type Preset } from "./create-preset";
 /** Sentinel for “Custom…” in a redirect or origin choice list. */
 const CUSTOM = "__custom__" as const;
 
-/**
- * Whether a host is loopback as the application schema allows: `localhost`, a
- * name under `.localhost`, or a loopback IP.
- */
-function isLoopbackHost(hostname: string): boolean {
-  const host = hostname.toLowerCase();
-  return (
-    host === "localhost" ||
-    host.endsWith(".localhost") ||
-    host === "127.0.0.1" ||
-    host === "[::1]" ||
-    host === "::1"
-  );
-}
+/** How a redirect URI that fails the preset's rules is refused. */
+export const REDIRECT_URI_INVALID_REFUSAL = {
+  message: "{problem}",
+  hint: "Fix --redirect-uri and run again.",
+} as const satisfies Refusal;
+
+/** How a duplicate redirect URI is refused. */
+export const REDIRECT_URI_DUPLICATE_REFUSAL = {
+  message: "That redirect URI is already listed",
+  hint: "Pass each --redirect-uri only once.",
+} as const satisfies Refusal;
+
+/** How a missing redirect URI list is refused. */
+export const REDIRECT_URI_MISSING_REFUSAL = {
+  message: "Missing required flag --redirect-uri (repeat for more)",
+  hint: "Pass at least one --redirect-uri.",
+} as const satisfies Refusal;
+
+/** How an origin that fails validation is refused. */
+export const ORIGIN_INVALID_REFUSAL = {
+  message: "{problem}",
+  hint: "Fix --origin and run again.",
+} as const satisfies Refusal;
 
 /**
  * Whether scheme is a private-use URI scheme for native apps (RFC 8252 §7.1),
@@ -70,17 +80,20 @@ export function redirectUriProblem(value: string, preset: Preset): string | unde
       return "Enter a full URL, starting with the scheme, e.g. https://app.example.com/callback";
     }
     const parsed = new URL(trimmed);
+    if (parsed.hash !== "") {
+      return "A redirect URI may not have a fragment";
+    }
     if (parsed.protocol === "https:") {
       return undefined;
     }
     if (parsed.protocol === "http:" && isLoopbackHost(parsed.hostname)) {
       return undefined;
     }
-    return "Sign-in callback must be an https URL, or http on localhost / 127.0.0.1";
+    return "Sign-in callback must be an https URL, or http on localhost / 127.0.0.0/8";
   }
 
   if (preset !== "native") {
-    return "Sign-in callback must be an https URL, or http on localhost / 127.0.0.1";
+    return "Sign-in callback must be an https URL, or http on localhost / 127.0.0.0/8";
   }
   if (!isPrivateUseScheme(scheme)) {
     return "Sign-in callback must be https, loopback http, or a private-use scheme (e.g. com.acme.app:/callback)";
@@ -89,6 +102,26 @@ export function redirectUriProblem(value: string, preset: Preset): string | unde
     return "A private-use redirect URI needs a path, e.g. com.acme.tunes:/callback";
   }
   return undefined;
+}
+
+/**
+ * Normalizes a redirect URI the way the server stores it: http(s) URLs go
+ * through `URL.href` (lowercase host, no fragment); private-use schemes are
+ * trimmed only.
+ *
+ * @param value - A URI that already passed {@link redirectUriProblem}.
+ * @returns The normalized URI.
+ */
+export function normalizeRedirectUri(value: string): string {
+  const trimmed = value.trim();
+  const colon = trimmed.indexOf(":");
+  const scheme = trimmed.slice(0, Math.max(colon, 0)).toLowerCase();
+  if (scheme === "http" || scheme === "https") {
+    const parsed = new URL(trimmed);
+    parsed.hash = "";
+    return parsed.href;
+  }
+  return trimmed;
 }
 
 /**
@@ -237,35 +270,17 @@ export function validatedRedirects(
   for (const value of values) {
     const problem = redirectUriProblem(value, preset);
     if (problem !== undefined) {
-      throw refusalError(
-        {
-          message: problem,
-          hint: "Fix --redirect-uri and run again.",
-        },
-        {},
-      );
+      throw refusalError(REDIRECT_URI_INVALID_REFUSAL, { problem });
     }
-    const trimmed = value.trim();
-    if (uris.includes(trimmed)) {
-      throw refusalError(
-        {
-          message: "That redirect URI is already listed",
-          hint: "Pass each --redirect-uri only once.",
-        },
-        {},
-      );
+    const normalized = normalizeRedirectUri(value);
+    if (uris.includes(normalized)) {
+      throw refusalError(REDIRECT_URI_DUPLICATE_REFUSAL, {});
     }
-    uris.push(trimmed);
+    uris.push(normalized);
   }
   const [first, ...rest] = uris;
   if (first === undefined) {
-    throw refusalError(
-      {
-        message: "Missing required flag --redirect-uri (repeat for more)",
-        hint: "Pass at least one --redirect-uri.",
-      },
-      {},
-    );
+    throw refusalError(REDIRECT_URI_MISSING_REFUSAL, {});
   }
   return [first, ...rest];
 }
@@ -281,13 +296,7 @@ export function validatedOrigins(values: readonly string[]): readonly string[] {
   for (const value of values) {
     const problem = originProblem(value);
     if (problem !== undefined) {
-      throw refusalError(
-        {
-          message: problem,
-          hint: "Fix --origin and run again.",
-        },
-        {},
-      );
+      throw refusalError(ORIGIN_INVALID_REFUSAL, { problem });
     }
     origins.push(new URL(value.trim()).origin);
   }
@@ -318,9 +327,7 @@ export async function askRedirects(
     problem: (value) => {
       return redirectUriProblem(value, preset);
     },
-    normalize: (value) => {
-      return value.trim();
-    },
+    normalize: normalizeRedirectUri,
     invalidHint: "Pick a different callback URL.",
   });
   const uris = [first];
@@ -343,9 +350,7 @@ export async function askRedirects(
         problem: (value) => {
           return redirectUriProblem(value, preset);
         },
-        normalize: (value) => {
-          return value.trim();
-        },
+        normalize: normalizeRedirectUri,
         invalidHint: "Pick a different callback URL.",
       }),
     );

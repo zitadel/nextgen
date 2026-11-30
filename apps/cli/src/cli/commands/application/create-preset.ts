@@ -27,7 +27,8 @@ export type Intended = Readonly<{
   preset: Preset;
   redirectUris: readonly [string, ...string[]];
   origins: readonly string[];
-  applicationEnvFile: string | undefined;
+  /** Path to write credentials, or null when the run will not write a file. */
+  applicationEnvFile: string | null;
 }>;
 
 type ApplicationBody =

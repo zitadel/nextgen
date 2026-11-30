@@ -1,4 +1,4 @@
-import { readFile, stat } from "node:fs/promises";
+import { readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parseEnv } from "node:util";
 
@@ -67,5 +67,21 @@ describe("Project.envFile", () => {
     await expect(
       Project.envFile(path).write({ ZITADEL_PROJECT_SECRET: "line\rbreak" }),
     ).rejects.toBeInstanceOf(ZitadelError);
+  });
+
+  it("upsert replaces matching keys and appends new ones without duplicating", async ({ dir }) => {
+    const path = join(dir, ENV_FILE);
+    await writeFile(path, "ZITADEL_ISSUER=http://localhost:3000\n# keep me\nOTHER=1\n", {
+      mode: 0o600,
+    });
+
+    await Project.envFile(path).upsert({
+      ZITADEL_ISSUER: "http://localhost:3000/__nextgen/oauth/proj_x",
+      ZITADEL_CLIENT_ID: "cli_1",
+    });
+
+    expect(await readFile(path, "utf8")).toBe(
+      "ZITADEL_ISSUER=http://localhost:3000/__nextgen/oauth/proj_x\n# keep me\nOTHER=1\nZITADEL_CLIENT_ID=cli_1\n",
+    );
   });
 });

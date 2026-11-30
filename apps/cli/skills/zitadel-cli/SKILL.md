@@ -234,9 +234,14 @@ nothing; `data.skills` and `data.directories` say what it added where.
   (`ZITADEL_ISSUER=<ZITADEL_ISSUER>/__nextgen/oauth/<project_id>`,
   `ZITADEL_CLIENT_ID`, `ZITADEL_CLIENT_SECRET` for web, `ZITADEL_CALLBACK_URL`,
   and `ZITADEL_ALLOWED_ORIGINS` for spa); `--application-env-file <path>` writes
-  those variables (distinct from the global `--env-file` that reads CLI project
-  credentials). The client secret is shown only once. A slug a release already
-  declares fails with `app.declared`. The plural alias `applications create`
+  those variables by replacing matching keys in place (distinct from the global
+  `--env-file` that reads CLI project credentials). The env path is settled
+  before publish so a refused path cannot lose the one-shot secret; a write
+  failure still returns `ok` with the credentials and a warning. The client
+  secret is shown only once. A slug a release already declares fails with
+  `app.declared`. A slug a registered application already holds fails with
+  `E_VALIDATION` (publish revises on a taken slug; the CLI refuses rather than
+  print "Created" without a secret). The plural alias `applications create`
   works the same way.
 - **Invitations.** `zitadel invitation create --relation viewer|editor|admin`
   makes a link that grants that role on the project to whoever opens it and
