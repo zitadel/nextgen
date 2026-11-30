@@ -108,7 +108,7 @@ export type FileOp =
     };
 
 /** A wiring's state as an edit's own {@link FileOp} `verify` reads it. */
-export type WiringVerdict =
+type WiringVerdict =
   | "applied"
   | "detached"
   | { readonly unknown: string }

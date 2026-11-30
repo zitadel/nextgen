@@ -43,6 +43,10 @@ function aProxyResponse(setCookie: string[]) {
 }
 
 const entries = zitadelProxy(SETTINGS);
+
+function bypassWith(req: IncomingMessage, res: ServerResponse) {
+  return entry.bypass(req, res, entry);
+}
 const entry = entries["/__nextgen"];
 
 describe("zitadelProxy", () => {
@@ -65,28 +69,28 @@ describe("zitadelProxy", () => {
   it("refuses another project's OAuth path with a 404", () => {
     const res = aResponse();
 
-    expect(entry.bypass(aRequest("/__nextgen/oauth/proj_other/authorize"), res)).toBe(false);
+    expect(bypassWith(aRequest("/__nextgen/oauth/proj_other/authorize"), res)).toBe(false);
     expect(res.statusCode).toBe(404);
   });
 
   it("answers the app's own OAuth path", () => {
     expect(
-      entry.bypass(aRequest("/__nextgen/oauth/proj_app/authorize"), aResponse()),
+      bypassWith(aRequest("/__nextgen/oauth/proj_app/authorize"), aResponse()),
     ).toBeUndefined();
   });
 
   it("refuses an OAuth path that escapes its project with dot segments", () => {
-    expect(
-      entry.bypass(aRequest("/__nextgen/oauth/proj_app/../proj_other/token"), aResponse()),
-    ).toBe(false);
+    expect(bypassWith(aRequest("/__nextgen/oauth/proj_app/../proj_other/token"), aResponse())).toBe(
+      false,
+    );
   });
 
   it("refuses an escaped OAuth segment", () => {
-    expect(entry.bypass(aRequest("/__nextgen/%6fauth/proj_other/token"), aResponse())).toBe(false);
+    expect(bypassWith(aRequest("/__nextgen/%6fauth/proj_other/token"), aResponse())).toBe(false);
   });
 
   it("lets through a path that is not OAuth", () => {
-    expect(entry.bypass(aRequest("/__nextgen/api/v1/users/me"), aResponse())).toBeUndefined();
+    expect(bypassWith(aRequest("/__nextgen/api/v1/users/me"), aResponse())).toBeUndefined();
   });
 
   it("strips the proxy prefix from the path", () => {

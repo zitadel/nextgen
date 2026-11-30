@@ -1,4 +1,5 @@
-import type { IncomingMessage, ServerResponse } from "node:http";
+import type { IncomingMessage } from "node:http";
+import type { ProxyOptions } from "vite";
 
 export interface ZitadelProxyRequest {
   method?: string;
@@ -12,16 +13,13 @@ export interface ZitadelProxyResponse {
   headers: Record<string, string | string[] | undefined>;
 }
 
-export interface ZitadelProxyEntry {
+export interface ZitadelProxyEntry extends ProxyOptions {
   target: string;
-  changeOrigin: boolean;
-  xfwd: boolean;
-  rewrite: (path: string) => string;
-  pathRewrite: (path: string) => string;
-  bypass: (req: IncomingMessage, res: ServerResponse) => false | undefined;
+  rewrite: NonNullable<ProxyOptions["rewrite"]>;
+  bypass: NonNullable<ProxyOptions["bypass"]>;
+  configure: NonNullable<ProxyOptions["configure"]>;
   onProxyReq: (proxyReq: ZitadelProxyRequest, req: IncomingMessage) => void;
   onProxyRes: (proxyRes: ZitadelProxyResponse, req: IncomingMessage) => void;
-  configure: (proxy: { on(event: string, listener: (...args: never[]) => void): unknown }) => void;
 }
 
 export declare function zitadelProxy(env: Record<string, string | undefined>): {
