@@ -145,4 +145,12 @@ names and defaults against the installed version rather than assuming.
 - **Client-side navigation skips the hook.** Without a `+page.server.ts` guard,
   only the `ZitadelSession` card sends a signed-out visitor away.
 
-- Reading who is signed in from components: `zitadelSession` from `@zitadel/sdk-sveltekit/components` returns the session status, the user and `refresh()`, shared across the page; see the package README.
+- Reading who is signed in from components: `zitadelSession` from
+  `@zitadel/sdk-sveltekit/components`, passing the same `project`. It reads in
+  the browser only: on a server and during hydration it is `loading`, which is
+  unknown, not signed out, and its `error` status means no answer yet, so
+  never redirect to sign-in on `error` and keep no auth state of your own. To
+  update in place after sign-in or sign-out, call `refresh()` from the
+  widget's flow-complete and sign-out callbacks (`onFlowComplete`,
+  `onSignout`). The README has the options, the result fields and the
+  statuses.
