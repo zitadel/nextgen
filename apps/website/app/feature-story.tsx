@@ -31,6 +31,9 @@ type UpToThree<T> = readonly [T] | readonly [T, T] | readonly [T, T, T];
  *
  * The optional parts, each only where it earns its space (AGENTS.md):
  * - `points`: two or three, each adding to the story, never its result again.
+ * - `owns`: in place of `points`, for a page whose claim is who owns what:
+ *   what you own and what Zitadel owns, up to three short lines each, side by
+ *   side from a tablet up.
  * - `hood`: one artifact that proves the story's claim (hoods.tsx), with a
  *   short line on what it is; never an API call or a schema's description.
  * - `next`: for a page that partly ships, at most three short lines of what
@@ -43,6 +46,7 @@ export type FeatureStoryContent = {
   story: Omit<Story, "link">;
   asks?: readonly [Exchange] | readonly [Exchange, Exchange];
   points?: readonly [string, string] | readonly [string, string, string];
+  owns?: { you: UpToThree<string>; zitadel: UpToThree<string> };
   hood?: { line: ReactNode; artifact: ReactNode };
   next?: UpToThree<string>;
   docs: { title: string; href: string };
@@ -119,6 +123,26 @@ function Points({ points }: { points: readonly string[] }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+/** Who owns what: two lists of short points, side by side from a tablet up. */
+function Owns({ owns }: { owns: NonNullable<FeatureStoryContent["owns"]> }) {
+  const sides = [
+    { label: "You own", points: owns.you },
+    { label: "Zitadel owns", points: owns.zitadel },
+  ];
+  return (
+    <div className="grid gap-8 md:grid-cols-2 md:gap-14">
+      {sides.map(({ label, points }) => (
+        <div key={label}>
+          <h3 className="font-medium text-text-primary leading-7">{label}</h3>
+          <div className="mt-3">
+            <Points points={points} />
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -253,7 +277,7 @@ function FeatureFrame({
 /**
  * A built feature's page (AGENTS.md): the title block; the story with its
  * picture and up to two more asks; the optional parts it earns, What you get
- * and Under the hood side by side from a laptop up where it has both, then
+ * (its points, or who owns what) and Under the hood, its points and the hood side by side from a laptop up where it has both, then
  * Coming next and Questions; and the closing band.
  */
 export function FeatureStoryPage({
@@ -293,6 +317,12 @@ export function FeatureStoryPage({
           )}
         </div>
       </section>
+
+      {content.owns && (
+        <Quiet id="what-you-get" label="What you get">
+          <Owns owns={content.owns} />
+        </Quiet>
+      )}
 
       {points && hood ? (
         // Both, side by side from a laptop up, so they take one screen.

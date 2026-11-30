@@ -70,6 +70,12 @@ const config: NextConfig = {
       // The overview of every feature went: the front page's section 02 lists
       // them.
       { source: "/platform", destination: "/#what-you-get", permanent: true },
+      // The page's first name, before it was about every way to sign in.
+      {
+        source: "/platform/passkeys-and-passwords",
+        destination: "/platform/sign-in-methods",
+        permanent: true,
+      },
     ];
   },
   async headers() {

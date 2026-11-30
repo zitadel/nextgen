@@ -7,7 +7,7 @@
 
 export type FeatureSlug =
   | "user-management"
-  | "passkeys-and-passwords"
+  | "sign-in-methods"
   | "social-login"
   | "embedded-login"
   | "teams"
@@ -19,7 +19,7 @@ export type FeatureSlug =
   | "releases"
   | "events";
 
-export type FeatureGroup = "Identity" | "B2B" | "Access" | "Control";
+export type FeatureGroup = "Identity" | "Multi-tenancy" | "Access" | "Control";
 
 export type Feature = {
   slug: FeatureSlug;
@@ -43,29 +43,34 @@ export type Feature = {
   related: readonly [FeatureSlug, FeatureSlug];
 };
 
-export const FEATURE_GROUPS: readonly FeatureGroup[] = ["Identity", "B2B", "Access", "Control"];
+export const FEATURE_GROUPS: readonly FeatureGroup[] = [
+  "Identity",
+  "Multi-tenancy",
+  "Access",
+  "Control",
+];
 
 export const FEATURES: readonly Feature[] = [
   {
     slug: "user-management",
     group: "Identity",
     name: "User management",
-    title: "Your user model, your fields.",
-    line: "Describe the fields you need, and sign-up asks for them. Invite colleagues to your project with a link.",
-    metaTitle: "User management with custom fields — Zitadel",
+    title: "Your user model, versioned like code.",
+    line: "Each kind of user is a JSON Schema in your repo: its fields, the required and unique ones, and how it signs in. Change it like code, and move existing users when you're ready.",
+    metaTitle: "User management with custom user schemas — Zitadel",
     description:
-      "Describe the fields your users need in a schema, and sign-up asks for them. Invite colleagues to your project with a link.",
+      "Describe each kind of user as a JSON Schema in your repo, with its own fields and ways to sign in. Every change is a new version, and existing users move when you say.",
     related: ["teams", "events"],
   },
   {
-    slug: "passkeys-and-passwords",
+    slug: "sign-in-methods",
     group: "Identity",
-    name: "Passkeys & passwords",
-    title: "Sign-in your users finish.",
-    line: "Passkeys and passwords on screens in your app, with the password rules in your repo.",
-    metaTitle: "Passkey and password authentication — Zitadel",
+    name: "Sign-in methods",
+    title: "Passkeys first. Passwords if you want them.",
+    line: "Passkeys, social sign-in and passwords, switched on for each kind of user. Zitadel checks every one on its server.",
+    metaTitle: "Passkey and passwordless authentication — Zitadel",
     description:
-      "Passkeys and passwords on sign-in screens in your app, with a password policy in your repo that your agent sets up and changes.",
+      "Passkeys, social sign-in and passwords for your app, switched on for each kind of user in your repo, with every sign-up checked for bots.",
     related: ["social-login", "embedded-login"],
   },
   {
@@ -73,38 +78,38 @@ export const FEATURES: readonly Feature[] = [
     group: "Identity",
     name: "Social login",
     title: "Sign in with the accounts people already have.",
-    line: "Google or any OpenID Connect provider, added in one change.",
+    line: "Google or any OpenID Connect provider, added in one change, with what the provider knows in your own fields.",
     metaTitle: "Social login with Google and any OpenID Connect provider — Zitadel",
     description:
-      "Let people sign in with Google or any OpenID Connect provider, added to your sign-in screens in one change.",
-    related: ["single-sign-on", "passkeys-and-passwords"],
+      "Let people sign in with Google or any OpenID Connect provider, added in one change, and fill your own user fields from what the provider sends.",
+    related: ["single-sign-on", "sign-in-methods"],
   },
   {
     slug: "embedded-login",
     group: "Identity",
     name: "Embedded login",
-    title: "Your login, in your code.",
-    line: "The screens live in your app and take your brand. Change a field or a step like any other code.",
+    title: "You own the experience. Zitadel owns the security.",
+    line: "The screens live in your app, in your brand and your flow. Zitadel's server checks every answer, decides the next screen and issues the session.",
     metaTitle: "Embedded login: UI components in your app — Zitadel",
     description:
-      "Login, sign-up and profile screens that live in your app and take your brand. Change a field or a step like any other code.",
-    related: ["passkeys-and-passwords", "releases"],
+      "Sign-in and sign-up screens in your app, in your brand and with your own steps, while Zitadel's server checks every answer, stops bot sign-ups and issues the session.",
+    related: ["sign-in-methods", "releases"],
   },
   {
     slug: "teams",
-    group: "B2B",
+    group: "Multi-tenancy",
     name: "Teams",
     title: "Give every customer its own team.",
     line: "Each customer is a team inside your one project, with its own people.",
     // The one place "organizations" stays: the word people search for.
-    metaTitle: "Teams for B2B SaaS: multi-tenant organizations — Zitadel",
+    metaTitle: "Multi-tenancy for B2B SaaS: customer organizations as teams — Zitadel",
     description:
       "Give every customer of your B2B app its own team inside one project: a name only it has, its own people, and a record that stays when it leaves.",
     related: ["single-sign-on", "permissions"],
   },
   {
     slug: "single-sign-on",
-    group: "B2B",
+    group: "Multi-tenancy",
     name: "Single sign-on",
     title: "Let every customer bring their own sign-in.",
     line: "Connect a customer's identity provider, and their people sign in with their work accounts.",
@@ -115,7 +120,7 @@ export const FEATURES: readonly Feature[] = [
   },
   {
     slug: "scim",
-    group: "B2B",
+    group: "Multi-tenancy",
     name: "SCIM",
     // Nothing of it is built yet.
     status: "planned",

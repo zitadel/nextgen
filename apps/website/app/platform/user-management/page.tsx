@@ -5,13 +5,15 @@ import { registrationWithCompany } from "../../showcase/sessions";
 
 export const metadata = featureMetadata("user-management");
 
-// The story is the company the recorded run added to the schema and the
-// sign-up step, committed and deployed (showcase/runs.ts), with sign-up
-// before and after it. The asks are what the docs say works today: an
-// invitation's link, valid 72 hours, that the inviter sends
-// (apps/docs/content/docs/guides/manage-project-access.mdx), and a required
-// property, which the dry run refuses while no step asks for it
-// (guides/edit-login-flow.mdx).
+// The page is about the user model: user schemas, not only the users in
+// them. The story is the company the recorded run added to the schema and
+// the sign-up step, committed and deployed (showcase/runs.ts), with sign-up
+// before and after it. The asks and points are what the docs say works today
+// (packages/config/defaults/README-schemas.md: another user type is another
+// schema file, standard formats are enforced, `x-unique`; README-flows.md: a
+// second flow selected by `flow-name`; apps/docs/content/docs/guides/
+// migrate-user-schema.mdx: revisions, `user update --schema` and its
+// `--dry-run`, one user at a time).
 export default function UserManagementPage() {
   return (
     <FeatureStoryPage
@@ -27,19 +29,19 @@ export default function UserManagementPage() {
         },
         asks: [
           {
-            ask: "Invite Sam to the project as an admin.",
+            ask: "Add a partner user type with its own fields.",
             outcome:
-              "Here's Sam's link to send yourself. Whoever opens it within 72 hours gets admin on your project.",
+              "Partners get a schema of their own, with their own fields and ways to sign in, and a sign-up your partner pages use.",
           },
           {
-            ask: "Make the company required.",
-            outcome:
-              "New sign-ups can't finish without a company, and the dry run stops any flow that forgets to ask for it.",
+            ask: "Move our existing users to the new version.",
+            outcome: "Each user moves when you say, after a dry run says the move will go through.",
           },
         ],
         points: [
-          "Your user model as a JSON Schema in your repo: its fields, the required ones, the unique ones.",
-          "A schema change never touches existing users until you move them.",
+          "Several kinds of user in one project, each a JSON Schema with its own fields and ways to sign in.",
+          "Formats such as email and date are enforced, and a field marked unique can't repeat in the project.",
+          "Every change is a new revision. Users stay on theirs until you move them.",
         ],
         docs: {
           title: "Collect a new field at sign-up",

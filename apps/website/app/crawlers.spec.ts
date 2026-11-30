@@ -26,7 +26,7 @@ describe("sitemapXml", () => {
     expect(locs).toEqual([
       "https://preview.zitadel.com/",
       "https://preview.zitadel.com/platform/user-management",
-      "https://preview.zitadel.com/platform/passkeys-and-passwords",
+      "https://preview.zitadel.com/platform/sign-in-methods",
       "https://preview.zitadel.com/platform/social-login",
       "https://preview.zitadel.com/platform/embedded-login",
       "https://preview.zitadel.com/platform/teams",

@@ -8,11 +8,14 @@ export const metadata = featureMetadata("social-login");
 
 // The story is Google, connected with a made-up client ID and deployed by
 // the recorded run (showcase/runs.ts), with sign-in before and after it; no
-// real Google client signed in. The asks and points are what the docs say
-// works today (apps/docs/content/docs/guides/social-sign-in.mdx): Google and
-// custom OpenID Connect providers only, a first sign-in that registers the
-// user, `sso disable`, and the secret stored on the project. A Google
-// sign-in never joins an account that has a password.
+// real Google client signed in. The asks, points and questions are what the
+// docs say works today (apps/docs/content/docs/guides/social-sign-in.mdx):
+// Google and custom OpenID Connect providers only; `claim_mapping` filling a
+// property you add, which the dry run checks against the schema; a first
+// sign-in that registers the user, without a form when the claims fill every
+// required property; the secret stored on the project as a variable. A
+// Google sign-in never joins an account that has a password. Coming next is
+// the roadmap's (choose-version/features.ts).
 export default function SocialLoginPage() {
   return (
     <FeatureStoryPage
@@ -33,12 +36,21 @@ export default function SocialLoginPage() {
               "Its button joins your sign-in under the name you choose, once the provider knows the callback and you deploy.",
           },
           {
-            ask: "Remove the Google button.",
+            ask: "Fill each user's department from our provider.",
             outcome:
-              "Google's off your sign-in once you deploy. Anyone who only ever signed in with Google needs another way in.",
+              "A first sign-in copies the provider's department into the user's own field. The dry run stops a mapping to a field your schema doesn't have.",
           },
         ],
+        points: [
+          "The provider's claims fill your own user fields. When they fill every required one, a first sign-in skips the sign-up form.",
+          "Each connection is a file in your repo. Its client secret is kept on the project, never in the file.",
+        ],
         hood: HOODS["social-login"],
+        next: [
+          "Ready-made GitHub, GitLab, Microsoft and Apple providers.",
+          "Plain OAuth 2.0 providers.",
+          "SAML identity providers.",
+        ],
         docs: {
           title: "Add social sign-in",
           href: "/docs/guides/social-sign-in",

@@ -190,7 +190,7 @@ export const HOODS: Record<FeatureSlug, Hood> = {
       />
     ),
   },
-  "passkeys-and-passwords": {
+  "sign-in-methods": {
     line: "A step of your login flow offers a passkey through an action. This is the sign-in step once passkeys are on, as the docs give it: email and Continue, or a passkey that signs the user straight in.",
     artifact: <CodeFile title=".zitadel/flows/default-login.json" code={PASSKEY_STEP} />,
   },

@@ -33,7 +33,7 @@ describe("pageOf", () => {
   });
 
   it("calls a feature page by its two segments", () => {
-    expect(pageOf("/platform/passkeys-and-passwords")).toBe("platform/passkeys-and-passwords");
+    expect(pageOf("/platform/sign-in-methods")).toBe("platform/sign-in-methods");
   });
 });
 

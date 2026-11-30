@@ -77,7 +77,7 @@
      side. */
   --noise-opacity: 0.06;
   /* The tallest a feature's window stands on the front page: the live
-     login's in its browser, Passkeys & passwords' (capped.tsx). */
+     login's in its browser, Sign-in methods' (capped.tsx). */
   --window-cap: 28.875rem;
   /* How the hero's blade fan drops its dark ground (hero-fan.tsx): here
      the lighter of fan and page, which the ground never is; on the paper

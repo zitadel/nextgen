@@ -61,7 +61,7 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
   for word; the feature pages keep their own.
 - A front-page window renders what another page shows, from the same data or
   component, never a copy: a feature's is its Under the hood
-  (`app/hoods.tsx`, an entry per feature), Passkeys & passwords' the live
+  (`app/hoods.tsx`, an entry per feature), Sign-in methods' the live
   login. Next refuses extra exports from a `page.tsx`, so keep a window both
   show in `hoods.tsx`, never in the page.
 - Keep logos, badges and star counts off the front page; roadmaps belong on

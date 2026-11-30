@@ -11,12 +11,12 @@ import { SEGMENTS } from "./window";
 
 /**
  * What to see of a feature: the window its page shows under the hood
- * (hoods.tsx); for Passkeys & passwords, the login itself, live
+ * (hoods.tsx); for Sign-in methods, the login itself, live
  * (login-preview.tsx), once it offers passkeys, as its page's story shows it
  * (showcase/sessions.ts).
  */
 function Shown({ feature }: { feature: Feature }) {
-  if (feature.slug === "passkeys-and-passwords") {
+  if (feature.slug === "sign-in-methods") {
     return (
       <BrowserFrame url={loginWithPasskeys.after.url} showResult>
         <LoginFlow screens={loginWithPasskeys.after.screens} />
@@ -26,7 +26,7 @@ function Shown({ feature }: { feature: Feature }) {
   return HOODS[feature.slug].artifact;
 }
 
-/** A group's name as an id: `features-identity`, `features-b2b`. */
+/** A group's name as an id: `features-identity`, `features-multi-tenancy`. */
 function groupId(group: FeatureGroup): string {
   return `features-${group.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
 }
@@ -37,7 +37,7 @@ function groupId(group: FeatureGroup): string {
 // of release and rollback, until it gets its own.
 const ICONS: Record<FeatureGroup, IconName> = {
   Identity: "circle",
-  B2B: "triangle",
+  "Multi-tenancy": "triangle",
   Access: "bars",
   Control: "circle",
 };
@@ -47,7 +47,7 @@ const ICONS: Record<FeatureGroup, IconName> = {
 // makes a new group bring its own.
 const SHOWN: Record<FeatureGroup, string> = {
   Identity: "group-has-[#features-identity:checked]/caps:contents",
-  B2B: "group-has-[#features-b2b:checked]/caps:contents",
+  "Multi-tenancy": "group-has-[#features-multi-tenancy:checked]/caps:contents",
   Access: "group-has-[#features-access:checked]/caps:contents",
   Control: "group-has-[#features-control:checked]/caps:contents",
 };
