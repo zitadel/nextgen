@@ -57,18 +57,17 @@ The server compares the active requirement against the proof in the user's
 session. If the proof satisfies the requirement, the user proceeds without a
 prompt. Otherwise, the server prompts only for the missing checks.
 
-A requirement has four properties. The policy sets the baseline for every
+A requirement has three properties. The policy sets the baseline for every
 session in the project; a request can tighten any property for a single action
 but never weaken it, so the stricter value of each property applies.
 
 The table shows the policy setting and the request parameter for each property.
 
-| Property            | What the proof has to show                                                  | Setting in the policy  | Parameter in a request |
-| ------------------- | --------------------------------------------------------------------------- | ---------------------- | ---------------------- |
-| Strength            | At least two different factor types                                         | `mfa`                  | `acr_values`           |
-| Phishing resistance | A method that a fake login page cannot capture and reuse                    | `phishing_resistant`   | `acr_values`           |
-| Age                 | Every check that counts toward the requirement is within a limit in seconds | `max_age_seconds`      | `max_age`              |
-| Recent check        | A qualifying check is within a limit in seconds                             | `recent_check_seconds` | `recent_check`         |
+| Property            | What the proof has to show                                                  | Setting in the policy | Parameter in a request |
+| ------------------- | --------------------------------------------------------------------------- | --------------------- | ---------------------- |
+| Strength            | At least two different factor types                                         | `mfa`                 | `acr_values`           |
+| Phishing resistance | A method that a fake login page cannot capture and reuse                    | `phishing_resistant`  | `acr_values`           |
+| Age                 | Every check that counts toward the requirement is within a limit in seconds | `max_age_seconds`     | `max_age`              |
 
 The `acr_values` parameter takes the following values. Each has the same meaning
 in every project:
@@ -87,38 +86,8 @@ in every project:
   the token's `acr` claim
   ([OpenID Connect Core §3.1.2.1](https://openid.net/specs/openid-connect-core-1_0.html#AuthRequest)).
 - **Age applies to every required check:** Under `mfa` with a 5-minute limit, a
-  2-hour-old password verification must be repeated even if the TOTP code is 1 minute old.
-- **A recent check preserves older checks:** Only one check needs to be within
-  the limit, and it must be a qualifying check. Under `mfa` with a 5-minute
-  `recent_check`, a user whose password and TOTP code are both 2 hours old only
-  needs to enter a new TOTP code; the 2-hour-old password still counts.
-
-Which check qualifies depends on the requirement in force. The table names a
-requirement by its policy setting, whether the policy or a request sets it:
-
-| Requirement in force                   | Qualifying check                                                                                                             |
-| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Neither `mfa` nor `phishing_resistant` | Any method that completes a sign-in, including a password or an external sign-in                                             |
-| `mfa`                                  | Any method except a password; a passkey with user verification, or without it when the checks of the same attempt meet `mfa` |
-| `phishing_resistant`                   | A passkey                                                                                                                    |
-| `mfa` and `phishing_resistant`         | A passkey with user verification, or without it when the checks of the same attempt meet `mfa`                               |
-
-- A recovery check never qualifies
-- An external sign-in:
-  - qualifies when neither `mfa` nor `phishing_resistant` applies and its
-    `auth_time` is within the limit ([§4.5](#45-external-sign-in), rule 6)
-  - qualifies under `mfa` or `phishing_resistant` when its connection is
-    trusted and its provider reports it ([§4.5](#45-external-sign-in), rules 2
-    and 3)
-- For a passkey under `mfa`, the server sets `user_verification` to
-  `preferred` and reads the UV flag of the response. With the flag set, the
-  passkey qualifies. Without it, the passkey qualifies only when the checks
-  completed in the same attempt meet `mfa` together, such as a password and the
-  passkey. The server does not set `required` here, except in the case in
-  [§2](#2-policy-configuration). With `required`, a browser does not send the
-  request to an authenticator that has no PIN or biometric, such as an older
-  security key, so no response reaches the server, and that user cannot complete
-  the check, even together with a password.
+  2-hour-old password verification must be repeated even if the TOTP code is 1
+  minute old.
 
 #### Evaluation Triggers and Timing
 
@@ -131,7 +100,7 @@ comparison and the requirement that it compares in each situation.
 | **Session reuse**     | Signed-in user returns to the app or opens another app in the project. | Policy ([§4.1](#41-sign-in-and-session-reuse))                                          |
 | **Token refresh**     | App refreshes a token.                                                 | Policy, `mfa` and `phishing_resistant` only ([§4.1](#41-sign-in-and-session-reuse))     |
 | **Session read**      | App that hosts the login reads the session (`getSession`).             | Policy, `mfa` and `phishing_resistant` only ([§4.1](#41-sign-in-and-session-reuse))     |
-| **Sensitive action**  | App sends `acr_values`, `max_age`, `recent_check`, or any combination. | Policy + Request ([§4.2](#42-step-up-and-reauthentication-sensitive-actions))           |
+| **Sensitive action**  | App sends `acr_values`, `max_age`, or both.                            | Policy + Request ([§4.2](#42-step-up-and-reauthentication-sensitive-actions))           |
 | **Method management** | User's session requests a change to their own methods.                 | Policy + fresh checks in the same attempt ([§4.6](#46-changing-authentication-methods)) |
 
 - **When the server evaluates:** At attempt creation, to find the missing
@@ -140,8 +109,7 @@ comparison and the requirement that it compares in each situation.
 - **Age at completion:** A check's age is measured when the attempt completes.
   Because an attempt can stay open for 15 minutes, a session check that was
   within the limit when the attempt was created may exceed it before completion
-  and need to be repeated. This applies to the max age limit and recent check
-  limits.
+  and need to be repeated.
 - **Release pinning:** An attempt stays pinned to the release under which it was
   created; both evaluations use that release's policy even if a newer release
   deploys in between ([#3202](https://github.com/zitadel/nextgen/issues/3202)).
@@ -156,7 +124,7 @@ yet is listed under [Open questions](#open-questions).
 | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Mandatory MFA**      | Policy sets `mfa`; every sign-in is evaluated against it.                                                                                                                                      |
 | **Step-up**            | Proof lacks a factor type or phishing-resistant method; apps trigger it via `acr_values` ([§1](#1-model)).                                                                                     |
-| **Reauthentication**   | Proof is too old; the user repeats any checks exceeding the age limit, or completes a single fresh check when only a recent check applies.                                                     |
+| **Reauthentication**   | Proof is too old; the user repeats any checks exceeding the age limit.                                                                                                                         |
 | **Conditional MFA**    | App evaluates custom conditions (e.g., a stricter workspace) and sends `acr_values` when they apply.                                                                                           |
 | **Adaptive MFA**       | The app or an external service assesses risk, such as an unfamiliar device. The app sends `acr_values` to step up, or blocks the attempt on rejection.                                         |
 | **Ongoing evaluation** | Server compares the policy on every session reuse, and its `mfa` and `phishing_resistant` settings on every token refresh and session read. Apps send a new request when circumstances change. |
@@ -174,16 +142,20 @@ of methods ([#3166](https://github.com/zitadel/nextgen/issues/3166)).
 Each method proves a fixed factor type.
 
 - **Knowledge:** Password.
-- **Possession:** TOTP code, SMS code, passkey.
+- **Possession:** TOTP code, SMS code, email code, passkey.
 - **Passkey with UV:** Counts as **two** factor types only when the UV flag is
   set: possession, and knowledge (a PIN) or inherence (a biometric). The UV flag
   does not say which of the two was used, and no `acr` value requires a
   biometric. When the user schema enables no method of another factor type, such
   as a password, the server sets `user_verification` to `required`, because a
   passkey without user verification cannot meet `mfa` for any user of that
-  schema.
-- **No same-type stacking:** Two possession methods (e.g., TOTP + SMS) count as
-  one factor type and do not satisfy `mfa`
+  schema. In every other case under `mfa`, the server sets `user_verification`
+  to `preferred` and reads the UV flag of the response. With `required`, a
+  browser does not send the request to an authenticator that has no PIN or
+  biometric, such as an older security key, so that user could not complete the
+  check, even together with a password.
+- **No same-type stacking:** Two possession methods (e.g., TOTP + SMS, or an
+  email code + TOTP) count as one factor type and do not satisfy `mfa`
   ([#3166](https://github.com/zitadel/nextgen/issues/3166)).
 - **Non-factor checks:** Recovery checks and external sign-ins count as no
   factor type, except as defined in [§4.4](#44-account-recovery) and
@@ -201,7 +173,6 @@ and deployed with a release.
     "mfa": true,
     "phishing_resistant": true,
     "max_age_seconds": 43200,
-    "recent_check_seconds": 3600,
     "first_enrollment": "admin"
   }
 }
@@ -209,13 +180,12 @@ and deployed with a release.
 
 The table shows the meaning of each setting.
 
-| Setting                | Type    | Meaning                                                                                                                                                                                                                                                                                                             |
-| ---------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `mfa`                  | boolean | Proof must contain at least two different factor types.                                                                                                                                                                                                                                                             |
-| `phishing_resistant`   | boolean | Proof must include a method a fake login page cannot capture and replay (passkeys qualify; password + TOTP does not).                                                                                                                                                                                               |
-| `max_age_seconds`      | integer | Maximum age for every check needed to satisfy the requirement. Not compared when a token is refreshed or a session is read ([§4.1](#41-sign-in-and-session-reuse)).                                                                                                                                                 |
-| `recent_check_seconds` | integer | Maximum age of the newest qualifying check ([§1](#1-model)). Older checks remain valid (up to `max_age_seconds`, if set). Must be smaller than `max_age_seconds` when both are set. Like `max_age_seconds`, it is compared at sign-in and at session reuse, and not when a token is refreshed or a session is read. |
-| `first_enrollment`     | enum    | Verification required before enrolling a mandated method ([§4.3](#43-first-enrollment)).                                                                                                                                                                                                                            |
+| Setting              | Type    | Meaning                                                                                                                                                             |
+| -------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mfa`                | boolean | Proof must contain at least two different factor types.                                                                                                             |
+| `phishing_resistant` | boolean | Proof must include a method a fake login page cannot capture and replay (passkeys qualify; password + TOTP does not).                                               |
+| `max_age_seconds`    | integer | Maximum age for every check needed to satisfy the requirement. Not compared when a token is refreshed or a session is read ([§4.1](#41-sign-in-and-session-reuse)). |
+| `first_enrollment`   | enum    | Verification required before enrolling a mandated method ([§4.3](#43-first-enrollment)).                                                                            |
 
 The following rules apply to the settings:
 
@@ -239,20 +209,18 @@ The following rules apply to the settings:
    satisfies `mfa` alone, making an older password check in the same session
    irrelevant.
 6. **In-attempt freshness:** Any check completed during the current attempt
-   counts as within that attempt's age limit and recent check, except an
+   counts as within that attempt's age limit, except an
    external sign-in, whose time comes from the provider
-   ([§4.5](#45-external-sign-in)). This enables `max_age=0`, `prompt=login` and
-   `recent_check=0`
+   ([§4.5](#45-external-sign-in)). This enables `max_age=0` and `prompt=login`
    ([OpenID Connect Core §3.1.2.1](https://openid.net/specs/openid-connect-core-1_0.html#AuthRequest);
    see [Risks](#risks)).
 
 The policy is invalid and rejected by the release in the following cases:
 
-| Case                                                                                                                                             | Reason                                                                                       |
-| ------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
-| A user schema that enables a sign-in method cannot satisfy the policy, such as password-only under `mfa` ([§4.1](#41-sign-in-and-session-reuse)) | No user of that schema could sign in                                                         |
-| `mfa` or `phishing_resistant` is set without `first_enrollment` ([§4.3](#43-first-enrollment))                                                   | The policy requires a method and does not say who may enroll it                              |
-| `recent_check_seconds` is not smaller than `max_age_seconds`                                                                                     | The recent check would have no effect, and swapped values make every user repeat every check |
+| Case                                                                                                                                             | Reason                                                          |
+| ------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------- |
+| A user schema that enables a sign-in method cannot satisfy the policy, such as password-only under `mfa` ([§4.1](#41-sign-in-and-session-reuse)) | No user of that schema could sign in                            |
+| `mfa` or `phishing_resistant` is set without `first_enrollment` ([§4.3](#43-first-enrollment))                                                   | The policy requires a method and does not say who may enroll it |
 
 ### 3. Determining `required_factors`
 
@@ -274,7 +242,7 @@ What the list holds depends on whether the user has completed a check:
   needs to complete, depending on what the proof is missing:
   - **Missing factor type or phishing-resistant method:** Included if enrolled;
     otherwise, the user must enroll a method ([§4.3](#43-first-enrollment)).
-  - **Unmet age limit or recent check:** Included if enrolled so the user can
+  - **Unmet age limit:** Included if enrolled so the user can
     repeat it; otherwise, the server refuses the attempt
     ([§4.2](#42-step-up-and-reauthentication-sensitive-actions)). This only
     affects users relying solely on an external provider that omits `auth_time`
@@ -334,8 +302,8 @@ methods before completion:
 - Returning to an app or opening another app in the project re-evaluates the
   session against the serving release's policy
   ([#3202](https://github.com/zitadel/nextgen/issues/3202)). Missing checks, or
-  checks older than `max_age_seconds` or `recent_check_seconds`, are completed
-  in the same session without signing the user out.
+  checks older than `max_age_seconds`, are completed in the same session
+  without signing the user out.
 - A proof is valid for as long as its session exists. When the session expires,
   the proof ends with it, and the user completes every required check at the
   next sign-in. Extending a session does not refresh a check, because a check
@@ -361,21 +329,20 @@ methods before completion:
     `att.unmet_authentication_requirements`. The app starts a new attempt for
     the session (`POST /auth_attempts` with `session_id`).
 - On a token refresh and a session read the server does not compare
-  `max_age_seconds` or `recent_check_seconds`. The server compares the two
-  limits when a user signs in or returns to an app. An app that needs a limit
-  for a sensitive action sends `max_age` or `recent_check` in its request
+  `max_age_seconds`. The server compares it when a user signs in or returns to
+  an app. An app that needs a limit for a sensitive action sends `max_age` in
+  its request
   ([§4.2](#42-step-up-and-reauthentication-sensitive-actions)).
 
 #### 4.2 Step-Up and Reauthentication (Sensitive Actions)
 
 Because the server does not know which app actions are sensitive, the app sends
-`acr_values`, `max_age`, `recent_check`, or any combination via:
+`acr_values`, `max_age`, or both via:
 
-- **Session API:** `acr_values`, `max_age`, and `recent_check` fields on
-  `POST /auth_attempts` (alongside `session_id` and `session_token`).
+- **Session API:** `acr_values` and `max_age` fields on `POST /auth_attempts`
+  (alongside `session_id` and `session_token`).
 - **OIDC / OAuth:** `acr_values` and `max_age` on the authorization request
-  ([RFC 9470](https://www.rfc-editor.org/rfc/rfc9470)), plus `recent_check` as
-  an additional parameter on the same request.
+  ([RFC 9470](https://www.rfc-editor.org/rfc/rfc9470)).
 
 The following rules apply to the values:
 
@@ -390,14 +357,6 @@ The following rules apply to the values:
   equivalent
   ([OpenID Connect Core §3.1.2.1](https://openid.net/specs/openid-connect-core-1_0.html#AuthRequest)).
   With either, the user completes the required checks again in the same session.
-- `recent_check` is a limit in seconds defined by this ADR, since OpenID Connect
-  has no parameter for a single recent check. It can be combined with
-  `acr_values` and `max_age`, with each enforced independently. If the newest
-  qualifying check is older than the limit, the user completes one fresh check
-  while older checks remain in the proof. When `mfa` is not required, a password
-  alone satisfies `recent_check`; to require a recent second factor (such as
-  TOTP), the app must send
-  `acr_values=urn:zitadel:loa:2fa:any` alongside `recent_check`.
 
 **Refused requests:** The server refuses a request if:
 
@@ -408,14 +367,11 @@ The following rules apply to the values:
    `admin` (refused only **after** a completed check to prevent enumeration;
    under `first_enrollment: none`, or when the policy does not set
    `first_enrollment`, the user enrolls in-flow).
-4. No enrolled method can satisfy the requested age limit or recent check
+4. No enrolled method can satisfy the requested age limit
    (refused only **after** a completed check). This only affects users relying
    solely on an external provider that omits `auth_time`; they cannot enroll a
    method themselves either ([§4.5](#45-external-sign-in), rule 5), so they need
    admin-authorized enrollment.
-5. `recent_check` on an authorization request is negative, not an integer, or
-   sent more than once. The error is `invalid_request`
-   ([RFC 6749 §4.1.2.1](https://www.rfc-editor.org/rfc/rfc6749#section-4.1.2.1)).
 
 **Error codes:** `unmet_authentication_requirements` for OIDC/OAuth
 ([spec](https://openid.net/specs/openid-connect-unmet-authentication-requirements-1_0.html))
@@ -429,7 +385,7 @@ recommends for access tokens. With `prompt=none`, insufficient proof returns
 **Reporting the result:**
 
 - **OIDC / OAuth tokens:** Access tokens (and ID tokens for OIDC) include `acr`,
-  `amr`, `auth_time`, and `recent_check_at`. A token refresh does not change
+  `amr`, and `auth_time`. A token refresh does not change
   their values, because the user does not authenticate again.
   [RFC 9470 §6.1](https://www.rfc-editor.org/rfc/rfc9470#section-6.1) states
   this for an access token, and
@@ -438,8 +394,10 @@ recommends for access tokens. With `prompt=none`, insufficient proof returns
   - `acr`: First value from `acr_values` satisfied by the proof (omitted if
     `acr_values` was not requested).
   - `amr`: The methods of the checks that `auth_time` is computed from, with the
-    values in the table. An external sign-in and a recovery check have no value,
-    and the claim is omitted when no check has one.
+    values in the table. The table has no value for an external sign-in, a
+    recovery check or an email code ([Open question 5](#open-questions)), so
+    `amr` does not list these checks. The token has no `amr` claim when none of
+    the user's checks has a value.
 
     | Value | Check                                                        | Defined by                                                                                          |
     | ----- | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
@@ -456,35 +414,24 @@ recommends for access tokens. With `prompt=none`, insufficient proof returns
     code is 2 hours old, while a 5-minute-old UV passkey satisfies `mfa` alone,
     so `auth_time` is 5 minutes ago. Without a policy or `acr_values`,
     `auth_time` is the time of the newest check ([§2](#2-policy-configuration)).
-  - `recent_check_at`: Time of the newest qualifying check ([§1](#1-model)) for
-    the policy and the returned `acr`, in epoch seconds like `auth_time`.
-    Defined by this ADR, it matches that check's `verified_at` in the session
-    API and is included even when `recent_check` was not requested. In the
-    example above, `recent_check_at` is 1 minute ago.
 
-  `auth_time` or `recent_check_at` is omitted when its check is an external
-  sign-in without
+  `auth_time` is omitted when its check is an external sign-in without
   `auth_time` ([§4.5](#45-external-sign-in)).
 
-- **Mandatory app validation:** The app/API must verify `acr`, compare
-  `auth_time` against its own `max_age`, and compare `recent_check_at` against
-  its own `recent_check` before allowing the action. The app checks the claims
+- **Mandatory app validation:** The app/API must verify `acr` and compare
+  `auth_time` against its own `max_age` before allowing the action. The app checks the claims
   in the ID token per
   [OpenID Connect Core §3.1.3.7](https://openid.net/specs/openid-connect-core-1_0.html#IDTokenValidation),
   and the API checks the claims in the access token per
   [RFC 9470 §6](https://www.rfc-editor.org/rfc/rfc9470#section-6). A missing
-  claim counts as not satisfied. Completing a recent check does not change
-  `auth_time`, so the app compares the two limits separately: a token from a
-  request with `recent_check=0` in place of `max_age=0` still carries the old
-  `auth_time`, and the app rejects it. If insufficient, the API returns
+  claim counts as not satisfied. If insufficient, the API returns
   `insufficient_user_authentication` so the app initiates a new request
   ([RFC 9470](https://www.rfc-editor.org/rfc/rfc9470)).
 - **Session API:** The response of the exchange of a completed attempt
-  (`exchangeHandoff`) contains the session, its `session_token`, `auth_time`
-  and `recent_check_at`. The server computes `auth_time` and `recent_check_at`
-  for the policy and the request of that attempt, by the same rules as the
-  token claims. The app that hosts the login compares them with its own
-  `max_age` and `recent_check`, as an OIDC app does with a token.
+  (`exchangeHandoff`) contains the session, its `session_token` and
+  `auth_time`. The server computes `auth_time` for the policy and the request of
+  that attempt, by the same rule as the token claim. The app that hosts the
+  login compares it with its own `max_age`, as an OIDC app does with a token.
 
   The following response is for an attempt that sent
   `urn:zitadel:loa:2fa:any`, with the session shortened to its factors:
@@ -500,16 +447,15 @@ recommends for access tokens. With `prompt=none`, insufficient proof returns
       "assurance_levels": ["urn:zitadel:loa:2fa:any"]
     },
     "session_token": "stok_abc123def456",
-    "auth_time": "2026-11-30T09:00:00Z",
-    "recent_check_at": "2026-11-30T10:59:00Z"
+    "auth_time": "2026-11-30T09:00:00Z"
   }
   ```
 
   A session read (`getSession`) returns the session only, with `factors`
   (each verified check with `verified_at`, plus `user_verified` for passkeys)
   and `assurance_levels` (which `acr` values of [§1](#1-model) are met). A
-  read has no request to compute `auth_time` and `recent_check_at` for. An app
-  that needs them for a sensitive action starts an attempt for the session,
+  read has no request to compute `auth_time` for. An app
+  that needs it for a sensitive action starts an attempt for the session,
   and an attempt that needs no new check completes without a prompt for the
   user.
 
@@ -595,6 +541,11 @@ The following rules apply:
    password and TOTP sets a new password with a TOTP code and a recovery check.
    Both cases follow
    [NIST SP 800-63B-4 §4.2.2.2](https://pages.nist.gov/800-63-4/sp800-63b.html#recovery-at-aal2).
+   The recovery check must use a different route than the user's other check.
+   A code or link sent by email does not combine with an email code, because
+   access to the mailbox alone would then be enough to set a new password. A
+   user whose other method is an email code uses a recovery code, or needs
+   admin-authorized enrollment (rule 5).
 3. A user who cannot verify another method completes two recovery checks by
    different routes, such as a recovery code and a code sent by email
    ([NIST SP 800-63B-4 §4.2.2.2](https://pages.nist.gov/800-63-4/sp800-63b.html#recovery-at-aal2)).
@@ -623,9 +574,12 @@ values (supplied as OIDC ID token claims):
 
 **Rules:**
 
-1. An external sign-in does not count as a factor type (external sign-in + TOTP
-   does not satisfy `mfa`)
-   ([#3166](https://github.com/zitadel/nextgen/issues/3166)).
+1. By default, an external sign-in does not count as a factor type (external
+   sign-in + TOTP does not satisfy `mfa`), because the server does not know
+   what the provider checked
+   ([#3166](https://github.com/zitadel/nextgen/issues/3166)). The exceptions
+   are a trusted connection whose provider reports MFA (rule 2) or returns an
+   accepted `acr` value (rule 3).
 2. A connection marked trusted in the connection document satisfies `mfa` when
    its provider reports MFA; otherwise it counts as no factor type
    ([#3166](https://github.com/zitadel/nextgen/issues/3166)). The provider
@@ -643,12 +597,7 @@ values (supplied as OIDC ID token claims):
    session without a prompt. When an age limit applies, the server forwards
    `max_age` to the provider, requiring it to return `auth_time`
    ([OpenID Connect Core §2](https://openid.net/specs/openid-connect-core-1_0.html#IDToken)).
-   This applies to both the age limit and the recent check. Under a trusted
-   connection, an external sign-in is a single check, so satisfying a recent
-   check requires signing in again at the provider. A Zitadel method that
-   qualifies ([§1](#1-model)) also satisfies it, such as a TOTP code or a
-   passkey with user verification, and the earlier external sign-in still counts
-   toward `mfa`. The server uses the earlier of the provider's `auth_time` and
+   The server uses the earlier of the provider's `auth_time` and
    the time the user returned, so a future-dated value cannot extend a limit.
    Without `auth_time`, the check has no time.
 5. For an enrollment or a method change, the server sends `max_age=0`, so a
@@ -658,7 +607,7 @@ values (supplied as OIDC ID token claims):
    admin-authorized enrollment. This applies also under
    `first_enrollment: none`.
 6. An external sign-in without `auth_time`, or with an `auth_time` that is older
-   than the limit, does not meet an age limit or a recent check, so the user
+   than the limit, does not meet an age limit, so the user
    completes a method in Zitadel. This also applies to a trusted connection,
    because trust covers what the provider reports about its methods and not the
    time of the sign-in. An
@@ -667,7 +616,7 @@ values (supplied as OIDC ID token claims):
 7. The rules depend on the three values, not on the ID token, so a connection of
    another protocol can supply them in another way. A plain OAuth connection
    has no ID token and supplies none of them. It therefore cannot be trusted,
-   does not count as a factor type, fails age limits and recent checks, and
+   does not count as a factor type, fails age limits, and
    does not count for an enrollment or a method change (rule 5). The user
    completes the required methods in Zitadel.
 
@@ -740,9 +689,7 @@ event, with who performed it and when
    check 14 minutes later, and the server accepts the password. The token still
    carries the password's time in `auth_time`, so an app that needs the limit to
    hold exactly must compare `auth_time` with its own limit
-   ([§4.2](#42-step-up-and-reauthentication-sensitive-actions)). The same
-   applies to a recent check, and the app compares `recent_check_at` with its
-   own limit.
+   ([§4.2](#42-step-up-and-reauthentication-sensitive-actions)).
 2. **Enrollment is the weakest link:** Proof of `mfa` or `phishing_resistant`
    confirms which methods were used, not who enrolled them.
    - _Via recovery:_ Someone with a user's password and recovery code can enroll
@@ -776,11 +723,20 @@ event, with who performed it and when
    Is a lost method removed when its replacement is enrolled after recovery? Can
    a user with one passkey and another method remove that passkey after
    verifying with it, without an admin?
-2. **A single method from a trusted connection:** A trusted connection counts
-   toward `mfa` only when its provider reports MFA. Should the server count a
-   single `amr` value (e.g., `pwd`) as one factor type when combined with a
-   Zitadel method
-   ([#3166](https://github.com/zitadel/nextgen/issues/3166))?
+2. **What an external sign-in counts for:** A trusted connection counts toward
+   `mfa` only when its provider reports MFA
+   ([§4.5](#45-external-sign-in), rule 2). Zitadel v4 has two settings that
+   this ADR does not cover, and a v4 project that uses one of them cannot move
+   to a policy with `mfa` before the question is answered:
+   - **"Force MFA":** v4 treats an external sign-in followed by a TOTP code,
+     an SMS code, an email code or a security key in Zitadel as MFA. Should a
+     connection count its sign-in as one factor type, based on a single `amr`
+     value from the provider (e.g., `pwd`) or on a setting in the connection
+     document ([#3166](https://github.com/zitadel/nextgen/issues/3166))?
+   - **"Force MFA for local users only":** v4 does not ask for MFA after an
+     external sign-in. Should a connection document be able to state that its
+     sign-in satisfies `mfa` when the provider reports neither `amr` nor
+     `acr`?
 3. **Admin password setting:** `setUserPassword` currently requires only
    `user.write`, letting admins set a known password. Should admins retain this
    capability?
@@ -791,25 +747,38 @@ event, with who performed it and when
 5. **Email codes and magic links:**
    [ADR 038](038-user-credential-migration-and-recovery.md#magic-links-and-email-codes)
    defines both as methods and recovery routes. As a recovery route they follow
-   [§4.4](#44-account-recovery). As a method, this ADR has no rules for them.
-   When the app's server side calls the API with the project secret
-   ([ADR 036](036-api-credential-planes.md#decision)), the server returns the
-   code or the link in the response and the app sends it to the user, as
-   `createInvitation` does for its link. When a browser calls the API with the
-   publishable key, the response must not contain the code, because whoever
-   entered the email address would receive it. How does the code reach the
-   user in that case?
-   [#3166](https://github.com/zitadel/nextgen/issues/3166) names email only as
-   an identifier. Does an email code count as possession, like an SMS code, or
-   as no factor type?
-   [NIST SP 800-63B-4 §3.1.3.1](https://pages.nist.gov/800-63-4/sp800-63b.html#ooba)
-   says: "Email SHALL NOT be used for out-of-band authentication because it may
-   be vulnerable to" access using only a password, interception in transit or
-   at intermediate mail servers, and rerouting attacks.
+   [§4.4](#44-account-recovery). As a method, an email code counts as
+   possession ([§2](#2-policy-configuration)). Three points are open:
+   - **Delivery:** When the app's server side calls the API with the project
+     secret ([ADR 036](036-api-credential-planes.md#decision)), the server
+     returns the code or the link in the response and the app sends it to the
+     user, as `createInvitation` does for its link. When a browser calls the
+     API with the publishable key, the response must not contain the code,
+     because whoever entered the email address would receive it. How does the
+     code reach the user in that case?
+   - **`amr` value:**
+     [RFC 8176 §2](https://www.rfc-editor.org/rfc/rfc8176#section-2) has no
+     value for a code sent by email. Which value does the token report for an
+     email code?
+   - **NIST:**
+     [NIST SP 800-63B-4 §3.1.3.1](https://pages.nist.gov/800-63-4/sp800-63b.html#ooba)
+     says: "Email SHALL NOT be used for out-of-band authentication". Should a
+     later `acr` value exclude an email code for a customer who has to follow
+     NIST?
 6. **Admin-authorized enrollment:** Which permission issues the authorization,
    since `user.write` is too broad (Gap 8)?
    [#3202](https://github.com/zitadel/nextgen/issues/3202) also leaves open
    what the administrator checks before authorizing.
+7. **Proof for a single action:** A fresh check sets `auth_time` for the
+   session and not for the action that the app asked it for. Until the limit
+   passes, the session meets `max_age` for every sensitive action of the app,
+   and so does anyone who holds a stolen session. Should the server issue a
+   proof for a particular action? Such a proof is valid for that action, is
+   accepted once, and does not change `auth_time`. How would the app ask for
+   it? Examples are `authorization_details` on the authorization request
+   ([RFC 9396](https://www.rfc-editor.org/rfc/rfc9396)) and a single-use
+   token. A method change in Zitadel already needs a check in the same attempt
+   ([§4.6](#46-changing-authentication-methods)) and could be its first use.
 
 ## Gaps in the server today
 
@@ -842,7 +811,7 @@ event, with who performed it and when
    `internal/domain/auth_check_type_sso.go`), and it does not send `max_age` to
    a provider (`internal/idp`).
 6. **The request parameters are not compared.** `POST /auth_attempts` has no
-   `acr_values`, no `max_age` and no `recent_check` field. A flow stores the
+   `acr_values` and no `max_age` field. A flow stores the
    `acr` value that an authorization request asked for and does not read it
    (`RequestedACR` in `internal/domain/flow_state.go`). `assurance_levels` in
    the session is always empty (`internal/api/session.go`).
