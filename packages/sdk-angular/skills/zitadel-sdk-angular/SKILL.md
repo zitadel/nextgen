@@ -122,6 +122,12 @@ Each widget event reaches the callback input in the last column, which receives 
 
 The widget's events are callback inputs — `onFlowStep`, `onFlowInput`, `onFlowComplete`, `onFlowRedirect`, `onFlowError` and `onSignout` — not outputs, so bind the function itself: `[onFlowComplete]="track"`. The component registers whatever a callback returns on the `zitadel-flow-complete`, `zitadel-flow-redirect` and `zitadel-signout` details' `waitUntil`, so an `async` callback finishes before the widget navigates; call `waitUntil` by hand only for work the callback starts after it returns.
 
+- For your own UI (navigation, account menus, route guards), read who is
+  signed in with `injectSession()` in an injection context, passing the same
+  `project`. Its `status`, `session`, `error` and `isRefreshing` are signals. It
+  asks the server: treat its `error` state as unknown, never as signed out, and
+  keep no auth state of your own. The README has its states.
+
 ## Read these, don't guess
 
 This skill shows the *pattern*; it is not an API catalog and will drift. For
@@ -131,7 +137,7 @@ exact names, inputs, and props, treat the installed package as authoritative:
   proxy/deployment notes.
 - The TypeScript types / exports (`node_modules/@zitadel/sdk-angular/dist/types/public-api.d.ts`)
   — the exported symbols (`ZitadelLogin`, `ZitadelLogout`,
-  `ZitadelSession`, `configureZitadel`, `getApi`, `getZitadelConfig`, `ZitadelConfig`,
+  `ZitadelSession`, `injectSession`, `configureZitadel`, `getApi`, `getZitadelConfig`, `ZitadelConfig`,
   `ZitadelProject`, `businessLocales`) and every component `input()` and
   `input()`, callbacks included. Read them before using an input you are unsure of.
 

@@ -134,6 +134,18 @@ The Angular components are tags (`zitadel-auth-login`, `zitadel-auth-logout` and
 <zitadel-auth-login [project]="project" class="login" data-testid="login" aria-label="Sign in" />
 ```
 
+## Session helpers
+
+`injectSession()` tells your own components whether a user is signed in, and who. Call it in an injection context. It returns `status`, `session`, `error` and `isRefreshing` as signals, and a `refresh()` that reads again and never rejects. The SDK also exports `getSession` and `sessionStore`. The [package README](https://github.com/zitadel/nextgen/blob/main/packages/sdk-angular/README.md) describes them.
+
+```ts
+import { injectSession } from "@zitadel/sdk-angular";
+
+export class AccountMenu {
+  protected readonly session = injectSession({ project });
+}
+```
+
 ## How requests reach Zitadel
 
 <Steps>
