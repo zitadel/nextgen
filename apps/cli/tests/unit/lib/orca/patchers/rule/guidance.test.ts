@@ -200,6 +200,27 @@ describe("guidance content", () => {
     expect(rawAgents).toContain("unknown/error, never signed-out");
     expect(rawAgents).not.toContain("@zitadel/sdk-next/session");
     expect(rawAgents).not.toContain("useSession");
+
+    // Every framework with a session hook names that hook and its package.
+    const hooks: ReadonlyArray<readonly [string, string, string]> = [
+      ["react", "useSession", "@zitadel/sdk-react"],
+      ["vue", "useSession", "@zitadel/sdk-vue"],
+      ["svelte", "zitadelSession", "@zitadel/sdk-svelte"],
+      ["solid", "createSession", "@zitadel/sdk-solid"],
+      ["angular", "injectSession", "@zitadel/sdk-angular"],
+      ["qwik", "useSession", "@zitadel/sdk-qwik"],
+      ["tanstack-start", "useSession", "@zitadel/sdk-tanstack-start"],
+      ["sveltekit", "zitadelSession", "@zitadel/sdk-sveltekit"],
+      ["solid-start", "createSession", "@zitadel/sdk-solid-start"],
+      ["qwik-router", "useSession", "@zitadel/sdk-qwik-router"],
+    ];
+    for (const [id, hook, pkg] of hooks) {
+      const hookCtx = {
+        ...ctx,
+        framework: { id, devPort: 5173, url: "http://localhost:5173" },
+      } as PatchContext;
+      expect(agentsGuidanceSection(hookCtx)).toContain(`\`${hook}({ project })\` hook from \`${pkg}\``);
+    }
   });
 
   it("describes the emitted posture in the presentation paragraph (ADR 044)", () => {
