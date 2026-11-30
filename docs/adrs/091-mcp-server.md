@@ -20,10 +20,10 @@
 
 ## TL;DR
 
-- Zitadel's MCP server is **an endpoint of the Go server**, `/mcp`, on unless
+- Zitadel's MCP server is **an endpoint of the Go server**, `/api/v1/mcp`, on unless
   `mcp.enabled` turns it off. A developer already runs the server locally, so
   the same endpoint is the local one, the self-hosted one and the cloud's.
-- A tool is **one operation of the API**, generated at start from the OpenAPI
+- A tool is **one operation of the API**, generated from the OpenAPI
   document the binary embeds. A tool call is that operation's own request,
   made in-process against the API's handler with the caller's credential, so
   it is authorized, validated, limited and recorded as the same request over
@@ -74,15 +74,25 @@ Zitadel can be the authorization server of the MCP servers they build (#375).
 
 ### 1. The MCP server is an endpoint of the server
 
-`/mcp` is mounted by the Go server unless `mcp.enabled` is `false`
+`/api/v1/mcp` is mounted by the Go server unless `mcp.enabled` is `false`
 ([`internal/mcp`](../../apps/api/internal/mcp)). It is experimental, in that
 its tools may change, and on by default.
 
+- **Under the API's prefix.** The tools are the operations of the `v1`
+  contract ([ADR 077 §3](077-api-path-prefix.md#3-v1-names-the-contract-generation)),
+  so the endpoint carries that contract's prefix, and a later `/api/v2` brings
+  its own endpoint beside this one without renaming a tool a client stored.
+  A proxy, a firewall or an edge that routes the API by its prefix routes the
+  endpoint with it: the cloud already sends `/api/` to the server, so
+  [`vercel.json`](../../vercel.json) needs no rule, and `/mcp` at the root
+  stays the website's. The protocol sets no path of its own, unlike the
+  protocol surfaces ADR 077 §2 keeps at the root.
+
 - **On by default, because it opens nothing.** A caller needs the credential
   the API takes, and a tool is a request the same credential can already
-  send. Reading only (§5), the endpoint offers less than the API does. A
-  switch that defaults to off would only keep agents out of servers whose
-  operators never heard of it.
+  send. Without the operations §4 leaves out, the endpoint offers less than
+  the API does. A switch that defaults to off would only keep agents out of
+  servers whose operators never heard of it.
 - **It costs a server nothing until it is used.** The credential is checked
   before the protocol's library reads a byte, and the tools are built on the
   first request the server accepts, not at start: reading the document takes
@@ -96,7 +106,7 @@ its tools may change, and on by default.
   which client it uses or how that client was configured.
 - **It sits outside the API's middleware chain**, as the OAuth server does: an
   MCP client's request carries neither the CSRF token nor a session cookie.
-  `server.console_path` may not be `/mcp`.
+  Its path is registered ahead of the API's catch-all under the prefix.
 
 ### 2. A tool call is the operation's own request
 
@@ -254,7 +264,7 @@ serves as a rollback does.
 
 The endpoint takes whatever the API takes. Once the management API accepts an
 access token of the platform project's issuer and a call made for a user names
-who acts (#3370), `/mcp` does too, and gains:
+who acts (#3370), the endpoint does too, and gains:
 
 - **Scopes that narrow the agent.** The per-resource scopes the spec lists
   become the consent's lines, and a token carries the person's grants narrowed
@@ -267,7 +277,7 @@ who acts (#3370), `/mcp` does too, and gains:
   `2026-07-28`. Both stay off by default (ADR 082 §9).
 - **One protected resource.** The protocol has an MCP server accept only
   tokens issued for it and pass no token on. A tool call hands the caller's
-  token to the API in-process, so either `/mcp` and the management API are one
+  token to the API in-process, so either the endpoint and the management API are one
   resource with one audience, or every call exchanges its token (open
   question 10).
 - **A login-only issuer host**, which on the cloud is not the origin of the
@@ -331,9 +341,9 @@ talks to, without a separate install. It is wanted and not built.
 
 ## Sequence
 
-1. `/mcp` on the server with a project secret, and the rules of §2 to §7.
+1. `/api/v1/mcp` on the server with a project secret, and the rules of §2 to §7.
 2. The OAuth pieces of §8.
-3. A person's token on `/mcp`, on the platform project's issuer.
+3. A person's token on the endpoint, on the platform project's issuer.
 4. Customers' MCP servers.
 5. Skills on the endpoint (§10). It depends on none of 2 to 4, and can move
    ahead of them.
@@ -343,7 +353,7 @@ talks to, without a separate install. It is wanted and not built.
 ### Positive
 
 - One implementation serves every deployment, and the first step needs no
-  OAuth work: a local server answers `/mcp` with the secret `setup` wrote.
+  OAuth work: a local server answers the endpoint with the secret `setup` wrote.
 - A tool cannot do what the same request over HTTP cannot, by construction.
 - The three markers are facts of the contract. The docs, the CLI and the
   endpoint read them from one place.
@@ -368,7 +378,11 @@ talks to, without a separate install. It is wanted and not built.
 - A project secret reaches only a client that lets a person set a request
   header. A client that signs in through OAuth alone cannot connect until §8.
 - Confirmation reaches only clients on the newest protocol revision; for the
-  others a destructive call is refused, which is safe and may surprise.
+  others a destructive call is refused, which is safe and may surprise. On
+  2026-11-30 the TypeScript SDK's first line (`@modelcontextprotocol/sdk`
+  1.32.2) speaks no revision after `2025-11-25`, and its second
+  (`@modelcontextprotocol/client` 2.4.0) speaks `2026-07-28`. Which of the
+  two a given client ships is not checked here.
 
 ## Open questions
 
@@ -381,8 +395,9 @@ talks to, without a separate install. It is wanted and not built.
    to a few generic tools?
 5. Does an event say that its request came through the endpoint, and from
    which client?
-6. Where do the cloud's routing rules for `/mcp` live? The endpoint is on
-   in the cloud's server too, and nothing routes the path to it yet.
+6. Does the cloud's edge limit the endpoint by address? A request without an
+   accepted credential costs the server one refusal, as on the API, and
+   nothing in the server counts them (ADR 078).
 7. Is the confirmation's state keyed by the credential once the credential
    is a person's token, or by a key of the server's?
 8. Which skills does the server serve (§10): the CLI's and the SDKs' as they
@@ -392,7 +407,7 @@ talks to, without a separate install. It is wanted and not built.
    it and signs in claim the project. Handing that URL to the person at the
    client is the point of the call, and it is also a link in a model's
    context.
-10. Are `/mcp` and the management API one protected resource with one
+10. Are the endpoint and the management API one protected resource with one
     audience (§8), or two, with a token exchange on every call?
 11. Are the tool names settled before clients store them in permissions and
     prompts? Most follow a written rule: `list` is a `GET` and `query` a
@@ -416,9 +431,7 @@ talks to, without a separate install. It is wanted and not built.
     marked open in the API's gate contract test: `deleteVariable`,
     `removeProjectPreview`, `revokeRelease` and `cancelInvitation` remove
     under a `.write` scope, against the catalog's rule that `write` never
-    implies `delete`. Grants have scopes of their own in the catalog and use
-    the project's in the spec, which
-    [#3486](https://github.com/zitadel/nextgen/pull/3486) changes.
+    implies `delete`.
     `buildRelease` names `release.write` and needs a further scope for each
     kind its bundle holds.
 
@@ -431,6 +444,12 @@ talks to, without a separate install. It is wanted and not built.
   with a shell calls the same operations with `zitadel api` at no cost in
   context; and a second implementation in another language enforces the rules
   in the client instead of the server.
+- **The endpoint at the root, `/mcp`.** Built first. It is the path most MCP
+  servers use, on a host of their own. This server shares its host with the
+  console, the website and the docs, which is why ADR 077 moved the API under
+  a prefix: at the root the endpoint takes a name the website may want, the
+  cloud needs a routing rule for it, and nothing says which contract its tools
+  belong to (§1).
 - **One generic tool that calls any operation.** Smallest list, but a client's
   permissions and hints work per tool (§3).
 - **A switch on the server for writes (`mcp.allow_writes`).** Built first,

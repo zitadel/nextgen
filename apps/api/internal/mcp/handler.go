@@ -31,10 +31,14 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/auth"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/zitadel/nextgen/api/client"
 )
 
-// Path is where the MCP endpoint answers.
-const Path = "/mcp"
+// Path is where the MCP endpoint answers: under the API's prefix, because its
+// tools are that contract's operations (ADR 077 §3), and a proxy or an edge
+// that routes the API by its prefix routes the endpoint with it.
+const Path = client.PathPrefix + "/mcp"
 
 // Config builds the MCP endpoint.
 type Config struct {

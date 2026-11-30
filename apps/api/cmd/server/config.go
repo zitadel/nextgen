@@ -13,7 +13,6 @@ import (
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/httputil"
 	"github.com/zitadel/nextgen/internal/instrumentation"
-	"github.com/zitadel/nextgen/internal/mcp"
 	"github.com/zitadel/nextgen/internal/oauth"
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/serviceping"
@@ -275,7 +274,6 @@ func (c ServerConfig) Validate() error {
 	reserved := map[string]string{
 		oauth.Prefix:   "the OAuth server",
 		"/.well-known": "the OAuth server metadata",
-		mcp.Path:       "the MCP endpoint",
 	}
 	for _, prefix := range api.IDPCallbackPathPrefixes() {
 		reserved[prefix] = "the sign-in provider callback"

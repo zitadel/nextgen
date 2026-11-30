@@ -74,7 +74,7 @@ tools, one tool per operation ([ADR 091](../adrs/091-mcp-server.md)).
 
 | YAML key           | Environment                | Default | Description |
 | ------------------ | -------------------------- | ------- | ----------- |
-| `mcp.enabled`      | `NEXTGEN_MCP_ENABLED`      | `true`  | Serves the MCP endpoint at `/mcp`, over streamable HTTP without sessions. A client sends a project secret as `Authorization: Bearer`, the credential the API takes, and each tool call is that operation's own request with it, so the endpoint gives a caller nothing the API does not. Set it to `false` to answer `/mcp` as any unknown path. |
+| `mcp.enabled`      | `NEXTGEN_MCP_ENABLED`      | `true`  | Serves the MCP endpoint at `/api/v1/mcp`, over streamable HTTP without sessions. A client sends a project secret as `Authorization: Bearer`, the credential the API takes, and each tool call is that operation's own request with it, so the endpoint gives a caller nothing the API does not. Set it to `false` to answer the path as any unknown path of the API. |
 
 - A client is shown the tools its credential's scopes cover: each operation
   names the scopes it needs in the API's OpenAPI document. No setting of the
@@ -93,7 +93,7 @@ tools, one tool per operation ([ADR 091](../adrs/091-mcp-server.md)).
 - The tools are built on the first request that carries a credential the
   server accepts, so a server no agent connects to pays nothing for them.
 - Connect a client that sends a header, for example
-  `claude mcp add --transport http zitadel http://localhost:8080/mcp --header "Authorization: Bearer $ZITADEL_PROJECT_SECRET"`.
+  `claude mcp add --transport http zitadel http://localhost:8080/api/v1/mcp --header "Authorization: Bearer $ZITADEL_PROJECT_SECRET"`.
 
 ## Database
 

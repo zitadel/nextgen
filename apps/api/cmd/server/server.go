@@ -1218,7 +1218,8 @@ func buildHTTPMux(
 // request ID, the access log and panic recovery, for one that does not.
 type muxMount func(mux *http.ServeMux, chain, observe func(http.Handler) http.Handler, servers api.Servers) error
 
-// mountMCP mounts the MCP endpoint at mcp.Path (ADR 091). The endpoint sits
+// mountMCP mounts the MCP endpoint at mcp.Path (ADR 091), under the API's
+// prefix and ahead of its catch-all there. The endpoint sits
 // outside the API's chain: an MCP client's request carries neither the CSRF
 // token nor a session cookie. Each tool call is the operation's own request
 // to the API behind the whole chain, with the caller's credential, so it is
