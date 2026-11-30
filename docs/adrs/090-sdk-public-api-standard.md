@@ -224,16 +224,29 @@ the reason, which the contract spec checks against the export:
 | SDK | Hook | Reactive form of the snapshot fields |
 | --- | --- | --- |
 | `sdk-react` | `useSession` | plain fields, updated through `useSyncExternalStore` |
-| `sdk-vue` | `useSession` | refs (`toRefs` of a `shallowReactive` state) |
-| `sdk-svelte` | `zitadelSession` | a readable Svelte store of the result |
-| `sdk-solid` | `createSession` | a Solid store read by property access |
-| `sdk-angular` | `injectSession` | signals, which must be called in an injection context |
-| `sdk-qwik` | `useSession` | a Qwik store, started in a browser-only task |
+| `sdk-vue` | `useSession` | read-only refs (`toRefs` of a `shallowReactive` state) |
+| `sdk-svelte` | `zitadelSession` | a readable Svelte store of the result, with `refresh` also on the store |
+| `sdk-solid` | `createSession` | a Solid store read by property access, which must not be destructured |
+| `sdk-angular` | `injectSession` | read-only signals, which must be called in an injection context |
+| `sdk-qwik` | `useSession` | a Qwik store, started in a browser-only task, which must not be destructured before the JSX |
 
-Every hook returns the snapshot's fields and `refresh` in its framework's reactive form, renders
-`loading` on the server and during hydration, and unsubscribes when its owner is destroyed. The result type is
-`ZitadelSessionResult` in every SDK. The meta-framework SDKs that re-export widgets re-export the hook and the
-session names from their `./components` entry.
+The meta-framework SDKs that re-export widgets re-export the hook of their UI SDK, with `getSession`,
+`sessionStore` and the session types, from their `./components` entry: `sdk-next` and `sdk-tanstack-start`
+re-export `useSession` from `sdk-react`, `sdk-nuxt` re-exports `useSession` from `sdk-vue`, `sdk-sveltekit`
+re-exports `zitadelSession` from `sdk-svelte`, `sdk-solid-start` re-exports `createSession` from `sdk-solid`
+and `sdk-qwik-router` re-exports `useSession` from `sdk-qwik`.
+
+Every hook takes `ZitadelSessionStoreOptions` (`project`, `projectId` and `proxyPath`, as the widgets take
+them, falling back to `configureZitadel()` and then to `/__nextgen`) and returns the snapshot's fields
+(`status`, `session`, `error` and `isRefreshing`) and `refresh` in its framework's reactive form. The
+`status` is `loading`, `authenticated`, `unauthenticated` or `error`. `loading` is unknown, not signed out:
+on a server and during hydration every hook reports it and reads nothing, so the first client render
+matches the server markup. `error` means that no answer exists yet, with the code `session.no_project`
+(no project id is known, a misconfiguration) or `session.read_failed` (the server answered something other
+than a session or a signed-out answer); a later failed refresh keeps the last answer and reports `error`
+beside it. The result type is `ZitadelSessionResult` in every SDK, which in `sdk-react` was
+`ZitadelUseSessionResult` before this rename. `refresh` resolves with the snapshot of the newest read and
+never rejects. Unsubscribing happens when the owner is destroyed.
 
 The options are read when the hook runs. React runs its function on every render, so a changed project reads
 again. The other frameworks run their hook once, when it is created, because their reactive primitives do not
