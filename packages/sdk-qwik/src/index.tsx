@@ -50,6 +50,19 @@ import type { ZitadelWidgetAttributes } from "./types.js";
  */
 export { configureZitadel, getApi, getZitadelConfig };
 export type { ZitadelConfig, ZitadelProject };
+
+export { getSession, sessionStore } from "@zitadel/sdk-core/session";
+export type {
+  ZitadelClientSession,
+  ZitadelSessionError,
+  ZitadelSessionErrorCode,
+  ZitadelSessionSnapshot,
+  ZitadelSessionStatus,
+  ZitadelSessionStore,
+  ZitadelSessionStoreOptions,
+} from "@zitadel/sdk-core/session";
+export { useSession } from "./session.js";
+export type { ZitadelSessionResult } from "./session.js";
 export type {
   ZitadelFlowPurpose,
   ZitadelFlowStep,

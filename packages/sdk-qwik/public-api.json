@@ -3,6 +3,10 @@
     ".": {
       "source": "src/index.tsx",
       "kind": "ui",
+      "session": {
+        "name": "useSession",
+        "why": "Qwik hooks are named use*, and useSession keeps the snapshot in a Qwik store that a browser-only visible task subscribes to."
+      },
       "extras": []
     }
   }
