@@ -272,8 +272,8 @@ func TestSchemaFieldResolver_Validate_CheckboxConstMustBeTrue(t *testing.T) {
 
 	// An unchecked must-accept box submits false, which violates const: true.
 	err := resolver.Validate(fields, map[string]any{"acceptedTermsAndConditions": false})
-	if !hasValidationRule(t, err, "acceptedTermsAndConditions", domain.FlowFieldValidationRuleFormat) {
-		t.Fatalf("Validate err = %v, want format violation for unaccepted terms", err)
+	if !hasValidationRule(t, err, "acceptedTermsAndConditions", domain.FlowFieldValidationRuleRequired) {
+		t.Fatalf("Validate err = %v, want required violation for unaccepted terms", err)
 	}
 
 	// Checked satisfies the const.
