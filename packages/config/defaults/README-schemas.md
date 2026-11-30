@@ -84,7 +84,7 @@ from the property's keywords:
 | `"format": "uuid"` | Text input that only accepts a UUID |
 | `"enum": ["a", "b"]` | Dropdown with those values |
 | `"type": "boolean"` | Checkbox; unticked saves `false` |
-| `"type": "boolean", "const": true`, listed in `required` | Checkbox marked `*` that must be ticked to continue, for accepting terms |
+| `"type": "boolean", "const": true` | Checkbox marked `*` that must be ticked to continue, for accepting terms |
 
 -   A property listed in `required` is marked `*` and can't be left empty.
     A plain checkbox is never marked: unticked is a valid answer.
@@ -156,7 +156,8 @@ Finally, update the login flow if users should be able to enter it.
 
 ## Ask users to accept your terms
 
-Add a boolean that must be `true`, and list it in `required`:
+Add a boolean that must be `true`, and list it in `required` so every user
+has accepted:
 
 ``` json
 "properties": {
