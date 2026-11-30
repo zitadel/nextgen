@@ -33,7 +33,8 @@
   endpoint.
 - **The credential's scopes decide which tools a client is shown**, by the
   scopes each operation names in the spec. No setting of the server does. A
-  project secret carries every scope, so it is shown them all. A call that
+  project secret's `project.write` stands for every scope, so it is shown
+  them all. A call that
   deletes, revokes, rolls back or deploys is sent only after the person at the
   client confirmed that exact call.
 - **No credential enters a model's context**: an operation that returns one
@@ -188,16 +189,17 @@ that.
   [system permission catalog](../design/api/system-permission-catalog.md)'s,
   which says of itself that a declared scope is not an enforced one and
   leaves open where the check belongs. Nothing is exposed today, since the
-  only credential the API takes carries every scope. Before a narrower one
+  only credential the API takes covers every scope. Before a narrower one
   reaches it, the API must check each operation's scopes itself, or a client
   could call what it was not shown (open question 14).
 - **Who may write is decided where an agent is connected.** A client that
   signs a person in asks for the scopes it wants, the person agrees to them,
   and the token carries them (§8). An agent that asked to read is shown the
   tools that read.
-- **Today the only credential is a project secret, and it carries every
-  scope.** The API reads its `project.write` as all of them until credentials
-  with single scopes exist. So a client that holds one is shown every tool,
+- **Today the only credential is a project secret, and it covers every
+  scope.** It carries two, `project.write` and `project.read`, and the API
+  reads `project.write` as all of them until credentials with single scopes
+  exist. So a client that holds one is shown every tool,
   writes among them, as the CLI with that secret can call every operation.
   An agent that should only read needs a credential that only reads, and the
   management API takes none yet (open question 13).
@@ -410,14 +412,15 @@ talks to, without a separate install. It is wanted and not built.
     and temporary: seven operations that only read name `project.write`
     (`getProject` and `search` among them), because `project.read` is the
     preview secret's scope until ADR 036 splits the credential planes, so a
-    credential that only reads is shown none of them. Against the catalog's
-    rule that `write` never implies `delete`: `deleteVariable`,
-    `removeProjectPreview`, `deleteGrant` and `cancelInvitation` name a
-    `.write` scope. Grants have scopes of their own in the catalog and use the
-    project's in the spec.
-    [#3486](https://github.com/zitadel/nextgen/pull/3486) changes both. `buildRelease` names `release.write` and needs a
-    further scope for each kind its bundle holds, so the list shows it to a
-    credential the API may then refuse.
+    credential that only reads is shown none of them. Also deliberate, and
+    marked open in the API's gate contract test: `deleteVariable`,
+    `removeProjectPreview`, `revokeRelease` and `cancelInvitation` remove
+    under a `.write` scope, against the catalog's rule that `write` never
+    implies `delete`. Grants have scopes of their own in the catalog and use
+    the project's in the spec, which
+    [#3486](https://github.com/zitadel/nextgen/pull/3486) changes.
+    `buildRelease` names `release.write` and needs a further scope for each
+    kind its bundle holds.
 
 ## Rejected alternatives
 

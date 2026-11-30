@@ -78,7 +78,7 @@ tools, one tool per operation ([ADR 091](../adrs/091-mcp-server.md)).
 
 - A client is shown the tools its credential's scopes cover: each operation
   names the scopes it needs in the API's OpenAPI document. No setting of the
-  server adds or hides a tool. A project secret carries every scope, so a
+  server adds or hides a tool. A project secret covers every scope, so a
   client that holds one is shown the tools that create, change and delete as
   well.
 - An operation an application's backend calls while a user signs in, and one

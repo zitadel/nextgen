@@ -73,8 +73,9 @@ type endpoint struct {
 	api *fakeAPI
 }
 
-// everyScope is a credential that carries whatever an operation names, as a
-// project secret does. readScopes carries the scopes that read.
+// everyScope is a credential that covers whatever scope an operation names,
+// as a project secret's project.write does. readScopes carries the scopes
+// that read.
 func everyScope(string) bool         { return true }
 func readScopes(scope string) bool   { return strings.HasSuffix(scope, ".read") }
 func userReadOnly(scope string) bool { return scope == "user.read" }
