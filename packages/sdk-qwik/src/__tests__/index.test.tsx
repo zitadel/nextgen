@@ -4,7 +4,6 @@ import type {
   ZitadelSession as ZitadelSessionElement,
 } from "@zitadel/components";
 
-import manifestJson from "../../package.json";
 import { $, createSignal, render, type Signal } from "@qwik.dev/core";
 import { applyTerminalResume } from "@zitadel/api-mock";
 import { businessLocales as componentsBusinessLocales } from "@zitadel/components";
@@ -16,7 +15,7 @@ import {
   type ZitadelWidgetName,
   widgetTags,
 } from "@zitadel/sdk-core/types";
-import { afterAll, beforeAll, describe, expect, expectTypeOf, it, vi } from "vitest";
+import { describe, expect, expectTypeOf, it, vi } from "vitest";
 
 import {
   LoginConfigHarness,
@@ -27,8 +26,7 @@ import {
   sessionConfig,
 } from "./config-parity-harness";
 import { PasswordToggleHarness, ResumeFlowIdHarness } from "./login-prop-harness";
-import { closeServerMarkup, loadServerMarkup, resume } from "./resume-server-markup";
-import type { ServerLoginProps } from "./server-markup";
+import { resume, serverMarkup } from "./resume-server-markup";
 import { UnsetPropHarness } from "./unset-prop-harness";
 import { listenWithReplay, WRAPPER_MARKER } from "../early-events";
 import {
@@ -497,25 +495,18 @@ describe("businessLocales", () => {
 
 describe("ZitadelLogin suppressPasswordToggle", () => {
   it("returns to the default when the prop goes from true back to unset", async () => {
-    const host = await renderWidget(<PasswordToggleHarness />);
+    const suppress = createSignal<boolean | undefined>(true);
+    const host = await renderWidget(<PasswordToggleHarness suppress={suppress} />);
     const el = () => widgetIn(host, widgetTags.login);
     await expect.poll(() => el().suppressPasswordToggle).toBe(true);
 
-    await expect.poll(() => window.__unsetSuppressPasswordToggle).toBeTypeOf("function");
-    window.__unsetSuppressPasswordToggle!();
+    suppress.value = undefined;
+
     await expect.poll(() => el().suppressPasswordToggle).toBe(false);
   });
 });
 
 describe("resuming a server-rendered login", () => {
-  let serverMarkup: (props: ServerLoginProps) => Promise<string>;
-
-  beforeAll(async () => {
-    serverMarkup = await loadServerMarkup();
-  }, 60_000);
-
-  afterAll(() => closeServerMarkup());
-
   it("shows the register step once hydrated", async () => {
     const globalProject = configureZitadel({
       projectId: "proj-global",
@@ -706,14 +697,15 @@ describe("props that become unset restore the element's defaults", () => {
     ["theme", "light", ""],
     ["suppressHeader", true, false],
   ] as const)("ZitadelSession restores the default %s", async (prop, given, expected) => {
+    const value = createSignal<string | boolean | undefined>(given);
     const host = await renderWidget(
-      <UnsetPropHarness widget="session" prop={prop} given={given} />,
+      <UnsetPropHarness widget="session" prop={prop} value={value} />,
     );
     const el = () => widgetIn(host, widgetTags.session);
     await expect.poll(() => el()[prop]).toBe(given);
 
-    await expect.poll(() => window.__unsetProp).toBeTypeOf("function");
-    window.__unsetProp!();
+    value.value = undefined;
+
     await expect.poll(() => el()[prop]).toBe(expected);
   });
 
@@ -724,71 +716,39 @@ describe("props that become unset restore the element's defaults", () => {
     ["lang", "de", ""],
     ["suppressPasswordToggle", true, false],
   ] as const)("ZitadelLogin restores the default %s", async (prop, given, expected) => {
-    const host = await renderWidget(<UnsetPropHarness widget="login" prop={prop} given={given} />);
+    const value = createSignal<string | boolean | undefined>(given);
+    const host = await renderWidget(<UnsetPropHarness widget="login" prop={prop} value={value} />);
     const el = () => widgetIn(host, widgetTags.login);
     await expect.poll(() => el()[prop]).toBe(given);
 
-    await expect.poll(() => window.__unsetProp).toBeTypeOf("function");
-    window.__unsetProp!();
+    value.value = undefined;
+
     await expect.poll(() => el()[prop]).toBe(expected);
   });
 
   it("ZitadelLogout restores the default theme", async () => {
+    const value = createSignal<string | boolean | undefined>("light");
     const host = await renderWidget(
-      <UnsetPropHarness widget="logout" prop="theme" given="light" />,
+      <UnsetPropHarness widget="logout" prop="theme" value={value} />,
     );
     const el = () => widgetIn(host, widgetTags.logout);
     await expect.poll(() => el().theme).toBe("light");
 
-    await expect.poll(() => window.__unsetProp).toBeTypeOf("function");
-    window.__unsetProp!();
+    value.value = undefined;
+
     await expect.poll(() => el().theme).toBe("");
-  });
-});
-
-describe("package manifest", () => {
-  const manifest = manifestJson as {
-    main?: string;
-    module?: string;
-    types?: string;
-    exports: unknown;
-    peerDependencies: Record<string, string>;
-  };
-  const built = Object.keys(import.meta.glob("../../dist/**/*", { query: "?url" }));
-
-  function targets(value: unknown): string[] {
-    if (typeof value === "string") {
-      return value.startsWith("./") ? [value] : [];
-    }
-    if (value && typeof value === "object") {
-      return Object.values(value).flatMap(targets);
-    }
-    return [];
-  }
-
-  it("ships every exports target in dist", () => {
-    const declared = targets([manifest.exports, manifest.main, manifest.module, manifest.types]);
-    expect(declared.length).toBeGreaterThan(0);
-    expect(
-      declared.filter((file) => !built.includes(file.replace("./dist", "../../dist"))),
-    ).toEqual([]);
-  });
-
-  it("declares its supported peer ranges", () => {
-    expect(manifest.peerDependencies).toEqual({
-      "@qwik.dev/core": "^2.0.0-beta.45",
-    });
   });
 });
 
 describe("ZitadelLogin resumeFlowId", () => {
   it("drops the handle when the prop goes from a value back to unset", async () => {
-    const host = await renderWidget(<ResumeFlowIdHarness />);
+    const handle = createSignal<string | undefined>("flow_123");
+    const host = await renderWidget(<ResumeFlowIdHarness handle={handle} />);
     const el = () => widgetIn(host, widgetTags.login);
     await expect.poll(() => el().resumeFlowId).toBe("flow_123");
 
-    await expect.poll(() => window.__unsetResumeFlowId).toBeTypeOf("function");
-    window.__unsetResumeFlowId!();
+    handle.value = undefined;
+
     await expect.poll(() => el().resumeFlowId).toBe("");
   });
 });

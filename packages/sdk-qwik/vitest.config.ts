@@ -4,11 +4,7 @@ import { apiMockPublicDir } from "@zitadel/api-mock/public-dir";
 import { defineConfig } from "vitest/config";
 
 import { baseTest, edgeProject, edgeSpecs } from "@zitadel/vitest-config";
-import {
-  closeServerLogin,
-  loadServerLogin,
-  renderServerLogin,
-} from "./src/__tests__/server-markup.ts";
+import { renderServerLogin } from "./src/__tests__/server-markup.ts";
 
 /**
  * Two projects in one config:
@@ -22,6 +18,9 @@ import {
  * - `node`: `*.ssr.test.tsx` imports the component source (`./index`) and
  *   renders it with `renderToString`, as Qwik Router does on the server. It
  *   checks the markup the components write.
+ *
+ * The project that renders through a framework's server build boots it on first use, which
+ * outruns the default per-test budget on a cold machine, so that project raises `testTimeout`.
  */
 export default defineConfig({
   cacheDir: ".vitest",
@@ -49,20 +48,18 @@ export default defineConfig({
         },
         test: {
           name: "browser",
-          // A spec here renders through a framework's server build, which this project boots on
-          // first use. A cold boot outruns the default per-test budget, so the budget covers it.
           testTimeout: 60_000,
           globals: true,
           setupFiles: ["src/test-setup.ts"],
           include: ["src/**/*.test.{ts,tsx}"],
-          exclude: ["src/__tests__/**/*.ssr.test.tsx", edgeSpecs],
+          exclude: ["src/__tests__/**/*.ssr.test.tsx", "src/__tests__/**/*.node.test.*", edgeSpecs],
           browser: {
             enabled: true,
             provider: playwright(),
             headless: true,
             instances: [{ browser: "chromium" }],
             // Node-side helpers a browser spec calls through `commands`.
-            commands: { loadServerLogin, renderServerLogin, closeServerLogin },
+            commands: { renderServerLogin },
           },
         },
       },
@@ -73,7 +70,7 @@ export default defineConfig({
           name: "node",
           globals: true,
           environment: "node",
-          include: ["src/__tests__/**/*.ssr.test.tsx"],
+          include: ["src/__tests__/**/*.ssr.test.tsx", "src/__tests__/**/*.node.test.*"],
         },
       },
       // Runs the edge specs in the edge-runtime VM; see edgeProject in vitest.shared.mjs.
