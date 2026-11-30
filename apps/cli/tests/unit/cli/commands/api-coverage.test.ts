@@ -122,9 +122,6 @@ const NOT_CALLED: Readonly<Record<string, string>> = {
   // listing (`idp revisions <id>`) and inventing verbs for one resource is
   // what ADR 064 §4 rules out, so these wait for that shape to be decided.
   listIdpRevisions: "sub-resource listing; the CLI has no grammar for it yet (ADR 063)",
-  // `application create` writes `.zitadel/applications/<slug>.json` instead of
-  // calling the API, so it is a command of its own and not built yet.
-  publishApplication: "not yet exposed; `application create` is not built (ADR 082 §3)",
   getApplicationRevision:
     "reads one revision by revision id; same grammar question as `listIdpRevisions`",
   // Policies are written from .zitadel/policies/ by `deploy` (ADR 066).
@@ -151,9 +148,6 @@ const NOT_CALLED: Readonly<Record<string, string>> = {
   lookupInvitation: "redeems a link in the browser; no command (ADR 086 §8)",
   acceptInvitation: "redeems a link in the browser; no command (ADR 086 §8)",
   rejectInvitation: "redeems a link in the browser; no command (ADR 086 §8)",
-  // Registered applications: create is `application create`; the rest wait.
-  getApplication: "not yet exposed — follow-up after `application create` (#3294)",
-  getApplicationRevision: "not yet exposed — revision read; same follow-up as getApplication",
 };
 
 type ClientOperations = ReadonlyMap<string, string>;
@@ -216,8 +210,8 @@ const STANDALONE: Readonly<Record<string, readonly string[]>> = {
   // An invitation is made, read and cancelled but never updated, and `create`
   // asks questions the registry's create does not (ADR 086 §8).
   invitations: ["invitation/create", "invitation/list", "invitation/get", "invitation/cancel"],
-  // A registered application is created through `application create`; list/get
-  // and revision reads are not CLI verbs yet (#3294 / #2788).
+  // List/get come from the registry; create is hand-written and reaches
+  // `publishApplication` through ApplicationService (#3294).
   applications: ["application/create"],
 };
 
