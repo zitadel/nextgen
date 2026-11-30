@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
+import { CommandWords, OutputLine } from "./command-line";
 import { PlannedTag } from "./sections";
 import { BrowserFrame } from "./showcase/browser-frame";
 import { LoginPreview } from "./showcase/login-preview";
@@ -135,18 +136,15 @@ export function SwitchboardFrame() {
           aria-live="polite"
           className={`mt-auto border-window-border border-t bg-window-sunken py-3 font-mono text-[0.6875rem] leading-5 ${WINDOW_INSET}`}
         >
-          <p className="break-words text-text-primary">
+          <p className="text-text-primary">
             <span aria-hidden="true" className="select-none text-text-muted">
               ${" "}
             </span>
-            {run.command}
+            <CommandWords command={run.command} />
           </p>
           {run.output.map((line) => (
-            <p
-              key={line}
-              className={`mt-1 break-words ${refused ? "text-diff-removed" : "text-text-muted"}`}
-            >
-              {line}
+            <p key={line} className={`mt-1 ${refused ? "text-diff-removed" : "text-text-muted"}`}>
+              <OutputLine text={line} />
             </p>
           ))}
         </div>
