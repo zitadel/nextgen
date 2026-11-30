@@ -48,6 +48,16 @@ properties:
     description: OIDC/SAML auth request ID (links flow to protocol request).
   redirect_uri:
     type: string
-    format: uri
+    maxLength: 2048
+    description: |
+      The page a finished sign-in sends the browser to, when its terminal
+      step is `redirect`. It must be on the origin that sent the request,
+      as an absolute URL or a path such as `/dashboard`, so a request
+      without an `Origin` header cannot set it. A target a browser could
+      read as another host (a leading `//`, a backslash, an encoded dot or
+      slash, userinfo, a non-http(s) scheme) is refused with
+      `req.invalid`. Not allowed together with `auth_request_id`: an
+      authorization request already carries the client's registered
+      redirect URI.
   hint:
     $ref: flow-hint.yaml

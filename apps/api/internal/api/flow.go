@@ -64,9 +64,38 @@ func (h *Handler) CreateFlow(ctx context.Context, req *api.CreateFlowRequest, pa
 		Definition: def,
 		Purpose:    purpose,
 	}
-	if uri, ok := req.RedirectURI.Get(); ok {
-		// TODO: validate against RP's redirect_uri allowlist when OIDC lands.
-		s := uri.String()
+	if rawRedirectURI, ok := req.RedirectURI.Get(); ok {
+		// The page a finished sign-in sends the browser to is caller input,
+		// so it must be a page on the origin that sent this request, as an
+		// sso return_target is. Unlike return_target, a request without an
+		// Origin header is refused rather than held to the server's own host:
+		// only the page that starts the sign-in may say where it ends. An
+		// authorization request already carries the client's registered
+		// redirect URI, so a caller cannot replace it.
+		if req.AuthRequestID.IsSet() {
+			return nil, domain.ErrRequestInvalid().WithMessage("redirect_uri cannot be sent with auth_request_id")
+		}
+		requestOrigin := ""
+		if o, ok := params.Origin.Get(); ok && o.Scheme != "" && o.Host != "" {
+			requestOrigin = o.Scheme + "://" + o.Host
+		}
+		if requestOrigin == "" {
+			return nil, domain.ErrRequestInvalid().WithMessage("redirect_uri needs a request origin")
+		}
+		target := rawRedirectURI
+		// A path is a page on the request origin. "//host" names a host, not
+		// a path, so it stays as written and ParseRedirectTarget refuses it.
+		if strings.HasPrefix(target, "/") && !strings.HasPrefix(target, "//") {
+			target = requestOrigin + target
+		}
+		redirectURI, err := httputil.ParseRedirectTarget(target)
+		if err != nil {
+			return nil, domain.ErrRequestInvalid().WithMessage(fmt.Sprintf("redirect_uri %q is %v", rawRedirectURI, err))
+		}
+		if !strings.EqualFold(redirectURI.Scheme+"://"+redirectURI.Host, requestOrigin) {
+			return nil, domain.ErrRequestInvalid().WithMessage(fmt.Sprintf("redirect_uri %q is not on the request origin %q", rawRedirectURI, requestOrigin))
+		}
+		s := redirectURI.String()
 		startReq.RedirectURI = &s
 	}
 	if id, ok := req.AuthRequestID.Get(); ok {

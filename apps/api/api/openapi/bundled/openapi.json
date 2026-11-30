@@ -15090,7 +15090,8 @@
           },
           "redirect_uri": {
             "type": "string",
-            "format": "uri"
+            "maxLength": 2048,
+            "description": "The page a finished sign-in sends the browser to, when its terminal\nstep is `redirect`. It must be on the origin that sent the request,\nas an absolute URL or a path such as `/dashboard`, so a request\nwithout an `Origin` header cannot set it. A target a browser could\nread as another host (a leading `//`, a backslash, an encoded dot or\nslash, userinfo, a non-http(s) scheme) is refused with\n`req.invalid`. Not allowed together with `auth_request_id`: an\nauthorization request already carries the client's registered\nredirect URI.\n"
           },
           "hint": {
             "$ref": "#/components/schemas/flow-hint"
