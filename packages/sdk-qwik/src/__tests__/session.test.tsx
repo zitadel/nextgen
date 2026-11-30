@@ -4,7 +4,7 @@ import { _resetSessionStoresForTesting } from "@zitadel/sdk-core/session";
 import type { ZitadelSessionSnapshot } from "@zitadel/sdk-core/session";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { SessionHarness } from "./session-harness";
+import { NoProjectHarness, SessionHarness } from "./session-harness";
 
 const BOB = {
   project_id: "proj-1",
@@ -26,16 +26,6 @@ async function mount(
   return host;
 }
 
-async function eventually(check: () => boolean): Promise<void> {
-  const deadline = Date.now() + 10_000;
-  while (!check()) {
-    if (Date.now() > deadline) {
-      throw new Error("the condition was not met in time");
-    }
-    await new Promise((resolve) => setTimeout(resolve, 20));
-  }
-}
-
 const status = (host: HTMLElement): string =>
   host.querySelector("[data-status]")?.textContent ?? "";
 
@@ -55,7 +45,7 @@ describe("useSession()", () => {
     const host = await mount();
 
     expect(status(host)).toBe("loading");
-    await eventually(() => status(host) === "unauthenticated");
+    await expect.poll(() => status(host)).toBe("unauthenticated");
   });
 
   it("renders the signed-in user the mock answers", async () => {
@@ -63,7 +53,7 @@ describe("useSession()", () => {
 
     const host = await mount();
 
-    await eventually(() => status(host) === "authenticated");
+    await expect.poll(() => status(host)).toBe("authenticated");
     expect(host.querySelector("[data-name]")?.textContent).toBe("Bob");
   });
 
@@ -71,14 +61,31 @@ describe("useSession()", () => {
     const refreshed = createSignal<ZitadelSessionSnapshot | undefined>(undefined);
     const refreshes = createSignal(0);
     const host = await mount(refreshes, refreshed);
-    await eventually(() => status(host) === "unauthenticated");
+    await expect.poll(() => status(host)).toBe("unauthenticated");
 
     applySession(BOB);
     refreshes.value = 1;
 
-    await eventually(() => status(host) === "authenticated");
-    await eventually(() => refreshed.value !== undefined);
-    expect(refreshed.value).toMatchObject({ status: "authenticated" });
+    await expect.poll(() => status(host)).toBe("authenticated");
+    await expect.poll(() => refreshed.value?.status).toBe("authenticated");
+  });
+
+  it("reports a missing project as an error, never as signed out", async () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    await render(host, <NoProjectHarness />);
+
+    await expect.poll(() => host.querySelector("[data-code]")?.textContent).toBe("session.no_project");
+    expect(host.querySelector("[data-status]")?.textContent).toBe("error");
+  });
+
+  it("reads a session of another project as signed out", async () => {
+    applySession({ ...BOB, project_id: "proj-other" });
+
+    const host = await mount();
+
+    await expect.poll(() => status(host)).toBe("unauthenticated");
+    expect(host.querySelector("[data-name]")?.textContent).toBe("none");
   });
 
   it("shows the same answer in every component of the same project", async () => {
@@ -87,6 +94,6 @@ describe("useSession()", () => {
     const first = await mount();
     const second = await mount();
 
-    await eventually(() => status(first) === "authenticated" && status(second) === "authenticated");
+    await expect.poll(() => [status(first), status(second)]).toEqual(["authenticated", "authenticated"]);
   });
 });

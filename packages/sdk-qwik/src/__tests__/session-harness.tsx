@@ -34,3 +34,18 @@ export const SessionHarness = component$<{
     </div>
   );
 });
+
+/**
+ * Renders the status and the error code of {@link useSession} for a page with no project id.
+ *
+ * It lives in the harness for the same reason as {@link SessionHarness}.
+ */
+export const NoProjectHarness = component$(() => {
+  const session = useSession();
+  return (
+    <div>
+      <span data-status>{session.status}</span>
+      <span data-code>{session.error?.code ?? ""}</span>
+    </div>
+  );
+});
