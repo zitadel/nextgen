@@ -48,21 +48,7 @@ A required property must be collected by some step of every flow that uses the s
 
 The field's label is its name made readable ("Company") until you give it one; see [Label a step you add](/docs/guides/customize-copy#label-a-step-you-add).
 
-## Ask users to accept your terms
-
 A property's keywords pick the input the login shows: a `boolean` is a checkbox, an `enum` a dropdown, a `format` such as `email` or `date` its own input. The table under "How a property shows in the login" in `.zitadel/schemas/README.md` lists every one, and the types the login can't collect yet.
-
-A checkbox the user has to tick is a `boolean` pinned to `true` and listed in `required`:
-
-```json title=".zitadel/schemas/default-human-user.json"
-"properties": {
-  "email": { "type": "string", "format": "email" },
-  "accept_terms": { "type": "boolean", "const": true }
-},
-"required": ["email", "accept_terms"]
-```
-
-Add `accept_terms` to the `register` step's `fields`. The checkbox is marked `*`, and the step doesn't continue until it is ticked. A `boolean` without `const` is an optional checkbox, even when it is in `required`: unticked saves `false`.
 
 ## Change the order of fields
 
