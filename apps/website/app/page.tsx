@@ -13,7 +13,6 @@ import { StartButtons } from "./cta";
 import { worksWith } from "./frameworks";
 import { links } from "./links";
 import { SENTENCE } from "./message";
-import { phaseOf } from "./phases";
 import { PLATFORM } from "./platform";
 import { Part, Unbroken } from "./sections";
 import { historyRun } from "./showcase/runs";
@@ -29,24 +28,17 @@ const LINE = "Use the agent you already have: Claude Code, Cursor, Codex or any 
 
 // What stays yours, whatever your agent runs (LICENSING.md for the licenses),
 // each with its notched card's label, a word the point already says, and
-// what is behind it: the command that does it, or for Ask the Investigate
-// page's first ask (phases.ts), which your agent answers from the events
-// (`event list`, GET /events). Open source has no command to show.
+// what is behind it: the command that does it. Open source has no command to
+// show. Asking what happened is How it works' third story (stories.tsx).
 const DECIDE: readonly {
   label: string;
   point: string;
   command?: string;
-  ask?: string;
 }[] = [
   {
     label: "Review",
     point: "Every change is a diff you review before it goes live.",
     command: dryRunCommand,
-  },
-  {
-    label: "Ask",
-    point: "Ask what happened. Your agent reads the events and finds out why.",
-    ask: phaseOf("investigate").phase.asks[0].ask,
   },
   {
     label: "Roll back",
@@ -141,10 +133,10 @@ function Shipped({ entries }: { entries: readonly Entry[] }) {
 // The front page says your agent can do the auth work and shows how
 // (AGENTS.md), in the brand's look (app/brand/), one light a screen: the asks
 // it takes and how to start, agent first, over the blade fan; how it works,
-// two stories of an ask and what came of it beside the page it changed
-// (stories.tsx); the features, each with a window and its page; what stays
-// yours as a bento of notched cards, asking what happened among them;
-// what shipped last; and the ways to start again over the footer's light.
+// three stories of an ask and what came of it beside what it changed or
+// found (stories.tsx); the features, each with a window and its page; what
+// stays yours as a bento of notched cards; what shipped last; and the ways
+// to start again over the footer's light.
 // The quickstart's walkthrough is /get-started; the questions about Zitadel
 // Next as a whole are /llms.txt's (message.ts).
 export default function Home() {
@@ -227,18 +219,24 @@ export default function Home() {
           divider={<Divider number="03" tag="You stay in charge" shape="rosette" />}
         >
           {/* A bento: the recorded deployment history across the top on the
-              section's one light, wide enough for its table, the four points
-              under it as notched cards, each over what is behind it. */}
+              section's one light, wide enough for its table, the three
+              points under it as notched cards, each over what is behind it:
+              a row of three from a laptop up, on a tablet two over the last
+              one wide. */}
           {/* One column on a phone that may shrink below the history's
               table, which then scrolls inside its window. */}
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
-            <div className="brand-stage brand-noise flex justify-center rounded-[1.25rem] px-4 py-8 sm:px-8 md:col-span-2 md:py-12 lg:col-span-4">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+            <div className="brand-stage brand-noise flex justify-center rounded-[1.25rem] px-4 py-8 sm:px-8 md:col-span-2 md:py-12 lg:col-span-3">
               <div className="w-full min-w-0 max-w-[44rem]">
                 <RunWindow run={historyRun} placement="decide" />
               </div>
             </div>
-            {DECIDE.map(({ label, point, command, ask }) => (
-              <NotchedCard key={label} label={label}>
+            {DECIDE.map(({ label, point, command }, index) => (
+              <NotchedCard
+                key={label}
+                label={label}
+                className={index === DECIDE.length - 1 ? "md:col-span-2 lg:col-span-1" : ""}
+              >
                 <p className="text-pretty text-lg text-text-primary leading-7">{point}</p>
                 {command && (
                   <p className="mt-4 pl-[2ch] -indent-[2ch] font-mono text-[0.6875rem] text-text-primary leading-5">
@@ -246,17 +244,6 @@ export default function Home() {
                       ${" "}
                     </span>
                     <CommandWords command={command} />
-                  </p>
-                )}
-                {/* An ask at your agent's prompt, the stories' (blocks.tsx),
-                    at a command's size. */}
-                {ask && (
-                  <p className="mt-4 pl-[2ch] -indent-[2ch] font-mono text-[0.6875rem] text-text-primary leading-5">
-                    <span aria-hidden="true" className="select-none text-text-accent">
-                      &gt;{" "}
-                    </span>
-                    <span className="sr-only">You: </span>
-                    {ask}
                   </p>
                 )}
               </NotchedCard>

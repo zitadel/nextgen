@@ -4,9 +4,10 @@ import { type PhaseSlug, phaseOf, phasePath } from "./phases";
 import { Unbroken } from "./sections";
 import { BrowserFrame } from "./showcase/browser-frame";
 import { LoginFlow } from "./showcase/login-preview";
-import { acmeSsoRuns, type Run, setupRun } from "./showcase/runs";
+import { acmeSsoRuns, danaSignInsRun, type Run, setupRun } from "./showcase/runs";
 import { login } from "./showcase/sessions";
 import { SsoFrame } from "./sso-frame";
+import { WINDOW_INSET, Window } from "./window";
 
 // The height the single sign-on frame's login takes once its atoms have
 // loaded, its tallest screen's, the identifier step with Acme's provider
@@ -15,11 +16,54 @@ import { SsoFrame } from "./sso-frame";
 // preview's own 26rem.
 const SSO_HEIGHT = "28rem";
 
+// Dana's sign-in events as her recorded run listed them (showcase/runs.ts),
+// each row's columns as the terminal set them apart: when, what happened
+// with its outcome, and which check. The rows that tell why she couldn't
+// sign in: her three failed password checks, the passkey she signed up with.
+const DANA_EVENTS = danaSignInsRun.output
+  .slice(1)
+  .map((line) => line.trim().split(/\s{2,}/))
+  .filter(
+    ([, type, check]) =>
+      (type === "auth.check.failed" && check === "Password") ||
+      check === "PasskeyRegistration" ||
+      type === "auth.factor.passkey.enrolled",
+  );
+
+/**
+ * Dana's sign-in events in a window titled with her, the site's rows of a
+ * value in code type: when, then what happened and the check. Text only, so
+ * it holds its height from the first paint.
+ */
+function DanaEvents() {
+  return (
+    <Window title="dana@example.com">
+      <ol className="divide-y divide-window-border">
+        {DANA_EVENTS.map(([when, type, check]) => (
+          <li
+            key={`${when} ${type}`}
+            className={`grid gap-x-4 gap-y-0.5 py-3.5 sm:grid-cols-[12.5rem_minmax(0,1fr)] ${WINDOW_INSET}`}
+          >
+            <span className="whitespace-nowrap font-mono text-text-muted text-xs leading-6">
+              {when}
+            </span>
+            <span className="flex flex-wrap gap-x-3 font-mono text-text-primary text-xs leading-6">
+              <span>{type}</span>
+              {check && <span className="text-text-secondary">{check}</span>}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </Window>
+  );
+}
+
 /**
  * A moment you reach for your agent, as How it works tells it: the moment as
  * its heading, the phase's first ask (phases.ts) and what came of it, a
- * figure where one was measured, what your agent ran in a fold, the phase's
- * page, and the page it changed, live.
+ * figure where one was measured, what your agent ran in a fold, its first
+ * command on one quiet line, the phase's page, and what it changed or found
+ * beside it.
  */
 type Story = {
   phase: PhaseSlug;
@@ -63,14 +107,26 @@ const STORIES: readonly Story[] = [
     more: "Read about operating",
     page: <SsoFrame reserve={SSO_HEIGHT} />,
   },
+  {
+    // Nothing was timed. The answer says what the recorded events show,
+    // nothing more: three failed password checks, a passkey enrolled at
+    // sign-up, and no password ever set among her sign-in events. The
+    // Investigate page's first reply is the same (phases.ts).
+    phase: "investigate",
+    title: "A customer says they can't sign in.",
+    result: phaseOf("investigate").phase.asks[0].reply,
+    runs: [danaSignInsRun],
+    more: "Read about investigating",
+    page: <DanaEvents />,
+  },
 ];
 
 /**
  * A story as a row: its words on the left, the page beside them, under them
- * on a phone. The words keep three levels: the heading; the ask and the
- * result, with the figure and its caption as one unit between them; and a
- * quiet footer of the fold, closed and in the HTML without script, and the
- * phase's page on one line.
+ * on a phone. The words keep three levels: the heading; the ask with its
+ * command under it and the result, with the figure and its caption as one
+ * unit between them; and a quiet footer of the fold, closed and in the HTML
+ * without script, and the phase's page on one line.
  */
 function StoryRow({ story }: { story: Story }) {
   const { phase } = phaseOf(story.phase);
@@ -82,6 +138,15 @@ function StoryRow({ story }: { story: Story }) {
         </h3>
         <p className="mt-4">
           <Ask ask={phase.asks[0].ask} />
+        </p>
+        {/* The command your agent ran first, as it ran it, cut off at the
+            column's edge: the fold shows it whole. No copy button, since a
+            recorded command carries that run's names and IDs. */}
+        <p className="mt-1.5 truncate font-mono text-[0.6875rem] text-text-muted leading-5">
+          <span aria-hidden="true" className="select-none">
+            ${" "}
+          </span>
+          {story.runs[0]?.command}
         </p>
         {story.figure && (
           <p className="mt-8 flex flex-col gap-1">

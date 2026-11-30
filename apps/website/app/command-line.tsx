@@ -28,10 +28,11 @@ const VALUE = "text-(--zl-shiki-token-string)";
 const OPERATOR = new Set(["&&", "<", ">", "|"]);
 
 // Where a word may break: after a list's commas, and in a box too narrow for
-// a package, an address or a path, after its slashes.
+// a package, an address or a path, after its slashes, or for a filter, after
+// its field's `=`.
 const COMMAS = /(?<=,)/;
 const SLASHES = /(?<=\/)(?=[^/])/;
-const COMMAS_AND_SLASHES = /(?<=,)|(?<=\/)(?=[^/])/;
+const COMMAS_AND_SLASHES = /(?<=,)|(?<=\/)(?=[^/])|(?<==)(?=.)/;
 
 /**
  * A line of what a command printed, which may break after an address's or a
@@ -51,7 +52,8 @@ export function OutputLine({ text }: { text: string }) {
  * A command, its words coloured by what they are; wraps as Words does, a
  * quoted string between its own words, and a list of values after its
  * commas. With `slashes`, for a box narrower than a window (a transcript's
- * runs), a package, an address or a path may also break after its slashes.
+ * runs), a package, an address or a path may also break after its slashes,
+ * and a filter after its field's `=`.
  */
 export function CommandWords({ command, slashes = false }: { command: string; slashes?: boolean }) {
   let afterFlag = false;

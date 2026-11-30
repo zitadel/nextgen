@@ -1,7 +1,7 @@
 // The four phases of running identity with an agent, in order: a page each
 // (phase-page.tsx), with the phases' stepper and its asks on it; the front
-// page's stories and Ask card, the header's How it works menu (nav.ts), the
-// sitemap and /llms.txt read them from here.
+// page's stories, the header's How it works menu (nav.ts), the sitemap and
+// /llms.txt read them from here.
 
 export type PhaseSlug = "get-started" | "operate" | "investigate" | "govern";
 
@@ -21,8 +21,8 @@ export type Phase = {
   /** The page's description for search engines and shares. */
   description: string;
   /**
-   * The page's Ask it; the front page's stories (stories.tsx) and its Ask
-   * card show first asks.
+   * The page's Ask it; the front page's stories (stories.tsx) show first
+   * asks.
    */
   asks: readonly [Exchange, ...Exchange[]];
 };
@@ -90,8 +90,8 @@ export const PHASES: readonly Phase[] = [
     asks: [
       {
         ask: "Why couldn't Dana sign in yesterday?",
-        reply:
-          "Found it: she kept trying a password, but she signed up with a passkey and never set one. Her passkey still works.",
+        // What the front page's recorded run shows (showcase/runs.ts).
+        reply: "She kept trying a password, but she signed up with a passkey and never set one.",
       },
       {
         ask: "Who changed the password policy?",

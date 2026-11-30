@@ -70,11 +70,12 @@ export function Transcript({
 
 /**
  * What your agent ran (showcase/runs.ts) on the window's sunken ground: each
- * command at its prompt with the lines it printed, all wrapping inside it.
+ * command at its prompt with the lines it printed, all wrapping inside it, a
+ * size smaller on a phone so a recorded ID still fits a line at 320px.
  */
 export function Runs({ runs }: { runs: readonly Run[] }) {
   return (
-    <div className="flex flex-col gap-2 rounded-lg bg-window-sunken px-3 py-2.5 font-mono text-xs leading-5">
+    <div className="flex flex-col gap-2 rounded-lg bg-window-sunken px-3 py-2.5 font-mono text-[0.6875rem] leading-5 sm:text-xs">
       {runs.map(({ command, output }) => (
         <div key={command}>
           <p className="pl-[2ch] -indent-[2ch] text-text-primary">

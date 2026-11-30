@@ -113,3 +113,8 @@ export const acmeSsoCommand =
 export const acmeDeployCommand = `npx @zitadel/cli@latest deploy -m "Connect Acme's single sign-on"`;
 export const deploymentHistoryCommand =
   "npx @zitadel/cli@latest deployment list --fields metadata.reason,metadata.message,deployed_at";
+// What the front page's Investigate story ran (showcase/runs.ts): the made-up
+// Dana's sign-ins, `userSignInsCommand` with her ID from that run and the
+// fields that say what each check was.
+export const danaSignInsCommand =
+  "npx @zitadel/cli@latest event list --filter user_id=user_01M8PWZQKNYZHFCW3GCCJ9E3PG --filter category=auth --fields occurred_at,event_type,payload.check_type";

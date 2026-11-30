@@ -10,17 +10,20 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
   this order and nothing else: the hero (on the left only the title, one
   line and the ways to start; on the right the start window, your agent's
   tab first with its ask typing through the asks, and the frameworks setup
-  scaffolds under it, from `app/frameworks.ts`), How it works (two stories
+  scaffolds under it, from `app/frameworks.ts`), How it works (three stories
   with their result, `app/stories.tsx`), What your agent can turn on (a tab
   per group of features, each feature with a window and its page), You stay
-  in charge (four points under the deployment history, each over its
-  command, or for Ask over Investigate's first ask), Recently shipped (the
+  in charge (three points under the deployment history, each over its
+  command), Recently shipped (the
   changelog's three newest entries, each its date and title), and a closing
   band with the ways to start and Talk to us. No questions: `/llms.txt`
   answers those.
 - A story is a phase's first ask (`app/phases.ts`) and what came of it,
-  beside the login it changed, live; what your agent ran stays in a fold.
-  Show a figure only where it was measured, with the measurement beside it.
+  beside the login it changed, live, or what it found; its first command
+  shows on one line, and what your agent ran stays in a fold.
+- A story shows a recorded run (`app/showcase/runs.ts`; Dana's sign-ins as
+  `danaSignInsRun`), and its answer says only what that run shows.
+- Show a figure only where it was measured, with the measurement beside it.
 - The ways to start (`app/cta.tsx`) are two buttons, Start in our cloud and
   Copy prompt for your agent, and quiet links; never more than three buttons
   in a row.
