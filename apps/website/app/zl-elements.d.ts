@@ -19,7 +19,10 @@ declare module "react" {
       "zl-button": Atom<Pick<ZlButton, "hierarchy" | "size" | "type" | "label" | "block">>;
       // `label-format` is the attribute of `labelFormat`, which React sets as
       // an attribute: the property has another name.
-      "zl-sso-providers": Atom<Pick<ZlSsoProviders, "providers">> & { "label-format"?: string };
+      "zl-sso-providers": Atom<Pick<ZlSsoProviders, "providers" | "disabled">> & {
+        "label-format"?: string;
+        "data-marked"?: boolean;
+      };
     }
   }
 }

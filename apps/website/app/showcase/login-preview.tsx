@@ -38,13 +38,31 @@ function loadAtoms() {
 const CONTINUE_WITH = "Continue with {name}";
 
 /**
+ * How the shown screen's provider buttons stand: `marked`, ringed for a
+ * moment as the change that added them; `busy`, disabled as default.liquid
+ * passes them while the step submits the chosen provider, the last thing the
+ * login draws before the browser leaves for it.
+ */
+export type ProviderState = "marked" | "busy";
+
+/**
  * A step of the login as the default template renders it, in its English copy
  * (packages/components/src/orchestrator): the header, the fields, the action,
  * the identity providers right under it with no rule between (default.liquid
  * passes the atom no divider), a secondary action under them, such as the
  * passkey's, and the line under them all. The action calls `onAction`.
  */
-function Card({ screen, onAction }: { screen: Screen; onAction?: () => void }) {
+function Card({
+  screen,
+  onAction,
+  providers,
+  onProvider,
+}: {
+  screen: Screen;
+  onAction?: () => void;
+  providers?: ProviderState;
+  onProvider?: () => void;
+}) {
   return (
     <zl-card>
       <h3 slot="header" className="zl-card-title">
@@ -79,7 +97,13 @@ function Card({ screen, onAction }: { screen: Screen; onAction?: () => void }) {
           onClick={onAction}
         />
         {screen.providers && (
-          <zl-sso-providers providers={screen.providers} label-format={CONTINUE_WITH} />
+          <zl-sso-providers
+            providers={screen.providers}
+            label-format={CONTINUE_WITH}
+            disabled={providers === "busy" || undefined}
+            data-marked={providers === "marked" || undefined}
+            onClick={onProvider}
+          />
         )}
         {screen.secondary && (
           <zl-button
@@ -127,6 +151,8 @@ export function LoginPreview({
   onAdvance,
   choice,
   reserve,
+  providers,
+  onProvider,
 }: {
   screens: Screen[];
   before?: Screen[];
@@ -135,6 +161,9 @@ export function LoginPreview({
   onAdvance?: () => void;
   choice?: BrandChoice;
   reserve?: string;
+  /** How the shown screen's provider buttons stand, and what choosing one does. */
+  providers?: ProviderState;
+  onProvider?: () => void;
 }) {
   const [layers, setLayers] = useState<Layers>();
   const [failed, setFailed] = useState(false);
@@ -218,7 +247,12 @@ export function LoginPreview({
                   aria-hidden={!shown || undefined}
                   inert={!shown || undefined}
                 >
-                  <Card screen={screen} onAction={shown ? advance : undefined} />
+                  <Card
+                    screen={screen}
+                    onAction={shown ? advance : undefined}
+                    providers={shown ? providers : undefined}
+                    onProvider={shown ? onProvider : undefined}
+                  />
                   <p className={styles.trustmark}>
                     Secured with <Logo id={`${logoId}-${flowIndex}-${screenIndex}`} />
                   </p>

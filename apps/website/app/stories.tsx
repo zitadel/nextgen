@@ -2,10 +2,8 @@ import type { ReactNode } from "react";
 import { Ask, Runs } from "./blocks";
 import { type FeatureSlug, featureOf, featurePath } from "./platform";
 import { Unbroken } from "./sections";
-import { BrowserFrame } from "./showcase/browser-frame";
-import { LoginFlow } from "./showcase/login-preview";
 import { acmeSsoRuns, danaSignInsRun, historyRun, type Run, setupRun } from "./showcase/runs";
-import { login } from "./showcase/sessions";
+import { SignInFrame } from "./sign-in-frame";
 import { SsoFrame } from "./sso-frame";
 import { WINDOW_INSET, Window } from "./window";
 
@@ -136,11 +134,7 @@ const STORIES: readonly Story[] = [
       "Your app has login, sign-up and a profile page. Your agent signed in with a test user to check.",
     runs: [setupRun],
     link: featureLink("embedded-login"),
-    picture: (
-      <BrowserFrame url={login.url} showResult>
-        <LoginFlow screens={login.screens} />
-      </BrowserFrame>
-    ),
+    picture: <SignInFrame />,
   },
   {
     // Nobody measured this one, so it has no figure.
@@ -166,17 +160,32 @@ const STORIES: readonly Story[] = [
 ];
 
 /**
- * A story as a row: its words on the left, the picture beside them, under
- * them on a phone. The words keep three levels: the heading, an `h2` where
- * the story leads its page (`lead`), else an `h3`; the ask with its command
- * under it and the result, with the figure and its caption as one unit
- * between them; and a quiet footer of the fold, closed and in the HTML
- * without script, and the way on.
+ * A story as a row: its words on the left, the picture beside them, or from
+ * a laptop up with `flip` the picture on the left, so the front page's rows
+ * zig-zag; under the words on a phone either way. The words keep three
+ * levels: the heading, an `h2` where the story leads its page (`lead`), else
+ * an `h3`; the ask with its command under it and the result, with the figure
+ * and its caption as one unit between them; and a quiet footer of the fold,
+ * closed and in the HTML without script, and the way on.
  */
-export function StoryRow({ story, lead = false }: { story: Story; lead?: boolean }) {
+export function StoryRow({
+  story,
+  lead = false,
+  flip = false,
+}: {
+  story: Story;
+  lead?: boolean;
+  flip?: boolean;
+}) {
   const Heading = lead ? "h2" : "h3";
   return (
-    <div className="grid items-center gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-16">
+    <div
+      className={`grid items-center gap-10 lg:gap-16 ${
+        flip
+          ? "lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]"
+          : "lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]"
+      }`}
+    >
       <div className="flex min-w-0 flex-col">
         <Heading
           id={lead ? "story-title" : undefined}
@@ -268,17 +277,20 @@ export function StoryRow({ story, lead = false }: { story: Story; lead?: boolean
           )}
         </div>
       </div>
-      <div className="min-w-0">{story.picture}</div>
+      <div className={`min-w-0 ${flip ? "lg:order-first" : ""}`}>{story.picture}</div>
     </div>
   );
 }
 
-/** How it works on the front page: the stories, a row each, far apart. */
+/**
+ * How it works on the front page: the stories, a row each, far apart, the
+ * second's picture on the left from a laptop up.
+ */
 export function Stories() {
   return (
     <div className="flex flex-col gap-24 md:gap-32">
-      {STORIES.map((story) => (
-        <StoryRow key={story.title} story={story} />
+      {STORIES.map((story, index) => (
+        <StoryRow key={story.title} story={story} flip={index % 2 === 1} />
       ))}
     </div>
   );
