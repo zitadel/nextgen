@@ -98,21 +98,20 @@ function rewriteSetCookies(proxyRes, req, projectId) {
   proxyRes.headers["set-cookie"] = [...others, ...sessions];
 }
 
-function isForeignOAuth(url, projectId) {
-  const path = decodeURIComponent(url.split("?")[0]);
-  const segments = path
-    .slice(path.indexOf(PROXY_PATH) + PROXY_PATH.length)
-    .split("/")
-    .filter((segment) => segment !== "");
-  if (segments[0] !== "oauth") {
-    return false;
-  }
-  return segments[1] !== projectId || segments.includes(".") || segments.includes("..");
-}
-
-function refusesOAuth(req, projectId) {
+function refusesOAuth(url, prefix, projectId) {
   try {
-    return isForeignOAuth(req.url, projectId);
+    const decoded = decodeURIComponent(url.split("?")[0]);
+    const path = new URL(`http://zitadel.local${decoded}`).pathname;
+    const at = path.indexOf(prefix);
+    if (at === -1) {
+      return true;
+    }
+    const segments = path
+      .slice(at + prefix.length)
+      .split("/")
+      .filter((segment) => segment !== "");
+    const own = segments[0] === "oauth" && segments[1] === projectId;
+    return prefix === METADATA_PATH ? !own : segments[0] === "oauth" && !own;
   } catch {
     return true;
   }
@@ -124,6 +123,7 @@ function isUnder(path, prefix) {
 
 function notFoundPlain(res) {
   res.statusCode = 404;
+  res.end();
   return false;
 }
 
@@ -150,7 +150,7 @@ function entry(target, prefix, rewrite, settings) {
       if (!isUnder(req.url.split("?")[0], prefix)) {
         return notFoundPlain(res);
       }
-      return refusesOAuth(req, settings.projectId) ? notFound(res) : undefined;
+      return refusesOAuth(req.url, prefix, settings.projectId) ? notFound(res) : undefined;
     },
     onProxyReq: (proxyReq, req) => forwardRequest(proxyReq, req, settings),
     onProxyRes: (proxyRes, req) => rewriteSetCookies(proxyRes, req, settings.projectId),

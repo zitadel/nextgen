@@ -206,4 +206,34 @@ describe("zitadelProxy", () => {
       zitadelProxy({ ...SETTINGS, ZITADEL_URL: "ftp://zitadel.example.com" }),
     ).toThrowError(/ZITADEL_URL is not an http\(s\) URL/);
   });
+
+  it("refuses another project's OAuth path reached through dot segments after the prefix", () => {
+    expect(bypassWith(aRequest("/__nextgen/api/../oauth/proj_other/authorize"), aResponse())).toBe(
+      false,
+    );
+  });
+
+  it("refuses the bare metadata path, which would otherwise reach the platform's metadata", () => {
+    const metadata = entries["/.well-known/oauth-authorization-server/__nextgen"];
+
+    expect(
+      metadata.bypass(
+        aRequest("/.well-known/oauth-authorization-server/__nextgen"),
+        aResponse(),
+        metadata,
+      ),
+    ).toBe(false);
+  });
+
+  it("answers the app's own metadata path", () => {
+    const metadata = entries["/.well-known/oauth-authorization-server/__nextgen"];
+
+    expect(
+      metadata.bypass(
+        aRequest("/.well-known/oauth-authorization-server/__nextgen/oauth/proj_app"),
+        aResponse(),
+        metadata,
+      ),
+    ).toBeUndefined();
+  });
 });
