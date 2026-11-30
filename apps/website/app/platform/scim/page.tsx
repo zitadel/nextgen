@@ -1,65 +1,49 @@
-import { NumberedCommands } from "../../blocks";
-import { appPath, customSsoCommand, idpListCommand } from "../../commands";
-import { FeaturePage, featureMetadata } from "../../feature-page";
+import { FeaturePlannedPage, featureMetadata } from "../../feature-story";
 import { HOODS } from "../../hoods";
+import { links } from "../../links";
 
 export const metadata = featureMetadata("scim");
 
+// Nothing of SCIM is built: no endpoint in the API, no command, no guide. So
+// the page says what works in its place today (a customer's single sign-on
+// creates each person at their first sign-in,
+// apps/docs/content/docs/guides/social-sign-in.mdx, register-sso), that SCIM
+// is planned, and that Zitadel v4 has it now (choose-version/features.ts,
+// SCIM 2.0 provisioning under Protocols and tokens). Nothing removes a person
+// when a directory does, so the last answer says how to do it by hand
+// (`user delete`).
 export default function ScimPage() {
   return (
-    <FeaturePage
+    <FeaturePlannedPage
       slug="scim"
       content={{
-        points: [
-          "A SCIM endpoint for each customer's directory, for its users and groups.",
-          "One person, one account: someone the directory added signs in through the same connection.",
-          "A token for each directory, which Zitadel shows once.",
-        ],
-        asks: [
+        standing: HOODS.scim,
+        meanwhile: [
           {
-            ask: "Sync Acme's people from Entra with SCIM.",
-            reply:
-              "Done: Acme's admin gets a SCIM address and a token for Entra ID. From then on, people Acme adds show up in your app, and people who leave lose access.",
+            name: "Connect a customer's single sign-on",
+            line: "The guide in the docs: their people sign in with their work accounts, and the first sign-in creates each one.",
+            href: "/docs/guides/social-sign-in#connect-any-other-openid-connect-provider",
           },
           {
-            ask: "Who did Acme's directory add this week?",
-            reply: "These people, all added by Acme's directory, and each one's history says so.",
-          },
-          {
-            ask: "Stop syncing Acme's directory.",
-            reply:
-              "Its token's revoked, so it can't add or change anyone now. The people it already added stay.",
+            name: "Choose a version",
+            line: "Zitadel v4 provisions people through SCIM today. Compare what each version has.",
+            href: `${links.chooseVersion}#protocols`,
           },
         ],
-        hood: HOODS.scim,
-        tryIt: {
-          line: "Provisioning builds on a customer's sign-in connection. These connect an OpenID Connect provider such as Entra ID and list your connections: they sign people in, and provision no one.",
-          content: (
-            <div className="max-w-3xl">
-              <NumberedCommands
-                title={appPath}
-                steps={[
-                  { label: "Connect an OpenID Connect provider", command: customSsoCommand },
-                  { label: "See the connections", command: idpListCommand },
-                ]}
-                placement="try_it"
-              />
-            </div>
-          ),
-        },
         questions: [
           {
-            question: "Which directories can push people in?",
-            answer: "Any that speaks SCIM 2.0, such as Okta and Entra ID.",
+            question: "Can Okta or Entra ID push users into my app?",
+            answer: "Not yet: SCIM is planned for Zitadel Next. Zitadel v4 has it today.",
           },
           {
-            question: "Does a synced person need to sign up?",
+            question: "How do a customer's people get accounts until then?",
             answer:
-              "No. Their directory creates them, and they sign in through the same connection without a linking step.",
+              "Through single sign-on: the first sign-in with their work account creates their account.",
           },
           {
-            question: "Who sets up a customer's directory?",
-            answer: "The customer's admin, for their own team, beside its single sign-on.",
+            question: "Do people lose access when they leave the directory?",
+            answer:
+              "Not on their own yet. Until SCIM ships, ask your agent to delete the user of someone who leaves.",
           },
         ],
       }}

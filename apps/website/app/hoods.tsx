@@ -156,43 +156,6 @@ const OAUTH_METADATA = `{
   "code_challenge_methods_supported": ["S256"]
 }`;
 
-// A customer's Entra ID connection, signing its people in and provisioning
-// them under one subject, as the identity model gives it
-// (docs/design/api/identity-model.md, Connections).
-const ENTRA_CONNECTION = `{
-  "team": "acme",
-  "slug": "entra",
-  "domains": ["acme.com"],
-  "oidc": [
-    {
-      "slug": "sign-in",
-      "issuer":
-        "https://login.microsoftonline.com/<tenant-id>/v2.0",
-      "client_id": "<client-id>",
-      "client_secret": "<client-secret>"
-    }
-  ],
-  "scim": [{ "slug": "sync" }],
-  "mappings": {
-    "subject": {
-      "sign-in": "oid",
-      "sync": "externalId"
-    },
-    "user": {
-      "sign-in": {
-        "email": "email",
-        "givenName": "given_name",
-        "familyName": "family_name"
-      },
-      "sync": {
-        "email": "emails[primary eq true].value",
-        "givenName": "name.givenName",
-        "familyName": "name.familyName"
-      }
-    }
-  }
-}`;
-
 // A failed password check as `event list --json` returns it, its fields and
 // type from the API (apps/api/api/openapi/endpoints/events: event-base.yaml,
 // the auth.check.failed event, its payload), its ID the spec's example, and
@@ -220,8 +183,28 @@ export const HOODS: Record<FeatureSlug, Hood> = {
     artifact: <CodeFile title="/.well-known/oauth-authorization-server" code={OAUTH_METADATA} />,
   },
   scim: {
-    line: "In Zitadel's identity model, one connection signs a customer's people in and provisions them under one subject. This is its example: Acme's Entra ID, with OpenID Connect to sign in and SCIM to sync.",
-    artifact: <CodeFile title="acme/entra" code={ENTRA_CONNECTION} />,
+    line: "SCIM isn't built in Zitadel Next yet. This is what works in its place today, what's planned, and where it ships now.",
+    artifact: (
+      // Nothing of SCIM is in the API, the CLI or the docs. Today's sign-in
+      // creates a person at their first sign-in with a customer's provider
+      // (apps/docs/content/docs/guides/social-sign-in.mdx, register-sso);
+      // choose-version/features.ts has SCIM 2.0 provisioning on the roadmap,
+      // and available in v4.
+      <RowList
+        title="SCIM"
+        rows={[
+          {
+            term: "Today",
+            text: "Single sign-on creates each of a customer's people the first time they sign in with their work account.",
+          },
+          {
+            term: "Planned",
+            text: "Your customers' directories, such as Okta and Entra ID, add and remove their people in your app.",
+          },
+          { term: "Zitadel v4", text: "Provisions people through SCIM 2.0 today." },
+        ]}
+      />
+    ),
   },
   "passkeys-and-passwords": {
     line: "A step of your login flow offers a passkey through an action. This is the sign-in step once passkeys are on, as the docs give it: email and Continue, or a passkey that signs the user straight in.",

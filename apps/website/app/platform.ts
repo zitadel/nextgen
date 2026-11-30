@@ -132,10 +132,10 @@ export const FEATURES: readonly Feature[] = [
     // Nothing of it is built yet.
     status: "planned",
     title: "Let your customers' directories keep your users current.",
-    line: "When Acme adds or removes someone in Okta or Entra ID, your app hears about it.",
-    metaTitle: "SCIM provisioning from Okta and Entra ID — Zitadel",
+    line: "When a customer adds or removes someone in Okta or Entra ID, your app will hear about it.",
+    metaTitle: "SCIM provisioning from Okta and Entra ID, on the roadmap — Zitadel",
     description:
-      "Planned: your customers' directories, such as Okta and Entra ID, add and remove their people in your app through SCIM.",
+      "SCIM provisioning from your customers' directories is planned for Zitadel Next. Today single sign-on creates each person at their first sign-in, and Zitadel v4 has SCIM now.",
     related: ["single-sign-on", "teams"],
   },
   {
