@@ -4,9 +4,14 @@ import {
 } from "@zitadel/api/generated/endpoints/zitadelNextGen.zod";
 import { describe, expect, it } from "vitest";
 
+import { getDefaultLoginFlow } from "./defaults.js";
 import {
+  applicationConfigSchema,
   brandingConfigSchema,
+  declaredApplicationIssues,
   DEFAULT_USER_CREATE_POLICY,
+  flowConfigSchema,
+  oauthConfigSchema,
   policyConfigSchema,
   policyTestFileSchema,
   schemaConfigSchema,
@@ -100,7 +105,7 @@ describe("brandingConfigSchema", () => {
       typography: { font_url: "https://fonts.example.com/css2" },
     });
     expect(result.success).toBe(false);
-    expect(JSON.stringify(result.error?.issues)).toContain("needs a typography.font_family");
+    expect(JSON.stringify(result.error?.issues)).toContain("font_family is required when font_url");
   });
 
   it("accepts font_url alongside the family it loads", () => {
@@ -124,8 +129,7 @@ describe("brandingConfigSchema", () => {
     const IMAGE_URL =
       "must be a valid absolute https URL without credentials (http is allowed for canonical loopback development hosts only)";
     const STYLESHEET_URL = "must be a valid absolute https URL without credentials";
-    const NEEDS_FAMILY =
-      "typography.font_url needs a typography.font_family to load; a stylesheet alone names no face to render in";
+    const NEEDS_FAMILY = "typography.font_family font_family is required when font_url is present";
     const FONT_STACK_NO_COMMA =
       'must be comma-separated font names, each an identifier (Inter, ui-sans-serif) or a quoted name ("APK Futural") with no comma inside the quotes';
     const INTER = "Inter";
@@ -209,7 +213,7 @@ describe("brandingConfigSchema", () => {
       [
         "an empty font_url, which the API cannot decode",
         { typography: { font_url: "" } },
-        [`typography.font_url ${STYLESHEET_URL}`],
+        [`typography.font_url ${STYLESHEET_URL}`, NEEDS_FAMILY],
       ],
       [
         "a font_url carrying credentials",
@@ -302,9 +306,9 @@ describe("brandingConfigSchema", () => {
         [NEEDS_FAMILY],
       ],
       [
-        "a font_url without a font family beside a mistake of type in another typography field",
+        "a font_url without a font family beside a mistake of type in another typography field, which is said first",
         { typography: { scale: "big", font_url: "https://fonts.example.com/css2" } },
-        ["typography.scale Invalid input: expected number, received string", NEEDS_FAMILY],
+        ["typography.scale Invalid input: expected number, received string"],
       ],
       [
         "a font_url that is refused and has no font family",
@@ -369,8 +373,90 @@ describe("brandingConfigSchema", () => {
   });
 });
 
+describe("flowConfigSchema", () => {
+  it("refuses a key the definition does not have, as the server does", () => {
+    const flow = getDefaultLoginFlow();
+    expect(flowConfigSchema.safeParse(flow).success).toBe(true);
+    const result = flowConfigSchema.safeParse({ ...flow, status: "active" });
+    expect(result.error?.issues).toEqual([
+      expect.objectContaining({ code: "unrecognized_keys", keys: ["status"] }),
+    ]);
+  });
+});
+
+describe("oauthConfigSchema", () => {
+  const parses = (value: object): boolean => oauthConfigSchema.safeParse(value).success;
+
+  it("takes the switch with the editor's $schema pointer", () => {
+    expect(parses({ $schema: "../meta/oauth-settings.json", enabled: true })).toBe(true);
+  });
+
+  it("refuses a missing switch and an unknown key", () => {
+    expect(parses({})).toBe(false);
+    expect(parses({ enabled: true, enabeld: false })).toBe(false);
+  });
+});
+
 /**
- * The gate `zitadel policies test` runs on a `.zitadel/policies/*.test.json`
+ * The gate `deploy` runs on a `.zitadel/applications/<slug>.json` file: what a
+ * release declares, so the server refuses it without the client's id and
+ * secret.
+ */
+describe("applicationConfigSchema", () => {
+  const client = {
+    slug: "web",
+    client_id: "shop-web",
+    type: "confidential",
+    grant_types: ["authorization_code"],
+    redirect_uris: ["https://shop.example.com/callback"],
+    secret: "${{ SHOP_WEB_CLIENT_SECRET }}",
+  };
+  const application = (overrides: object = {}) => ({
+    slug: "shop",
+    name: "Shop",
+    clients: [{ ...client, ...overrides }],
+  });
+
+  it("takes a declared application", () => {
+    expect(applicationConfigSchema.safeParse(application()).success).toBe(true);
+  });
+
+  it("refuses a key a client does not have, as the server does", () => {
+    const result = applicationConfigSchema.safeParse(application({ redirect_uri: "x" }));
+    expect(result.error?.issues).toEqual([
+      expect.objectContaining({
+        code: "unrecognized_keys",
+        keys: ["redirect_uri"],
+        path: ["clients", 0],
+      }),
+    ]);
+  });
+
+  it("leaves a release's own rules to declaredApplicationIssues", () => {
+    const declared = application({ client_id: undefined, secret: undefined });
+    expect(applicationConfigSchema.safeParse(declared).success).toBe(true);
+    expect(declaredApplicationIssues(declared).map((issue) => issue.path)).toEqual([
+      "clients.0.client_id",
+      "clients.0.secret",
+    ]);
+  });
+
+  it("reports a missing client_id and secret beside a client's other refusals", () => {
+    const broken = { slug: "shop", name: "Shop", clients: [{ slug: "web" }] };
+    expect(applicationConfigSchema.safeParse(broken).success).toBe(false);
+    expect(declaredApplicationIssues(broken).map((issue) => issue.path)).toEqual([
+      "clients.0.client_id",
+      "clients.0.secret",
+    ]);
+  });
+
+  it("finds nothing to refuse in a declared application", () => {
+    expect(declaredApplicationIssues(application())).toEqual([]);
+  });
+});
+
+/**
+ * The gate `zitadel policy test` runs on a `.zitadel/policies/*.test.json`
  * file before it sends a case: strict like the editor's `policy-test.json`.
  */
 describe("policyTestFileSchema", () => {

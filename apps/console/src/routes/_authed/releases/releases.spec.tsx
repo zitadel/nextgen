@@ -47,7 +47,7 @@ function summary(id: string, overrides: Record<string, unknown> = {}) {
 }
 
 const SCHEMA = { title: "Customer", objectType: "human-user", type: "object" };
-const FLOW = { name: "default-login", status: "active", user_schema: "human-user", steps: [] };
+const FLOW = { name: "default-login", user_schema: "human-user", steps: [] };
 const BRANDING = { theme: { primary: "#ff0000" } };
 
 /** `GET /releases/{id}`: the summary plus the pinned set. */
@@ -125,17 +125,13 @@ describe("release detail", () => {
     expect(screen.getByText("Inactive")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Copy Release ID" })).toBeInTheDocument();
 
-    // All semantic h2 headings in visual order: release content, pinned groups,
-    // deployment, and metadata. Each pointer is named by its document.
-    const groups = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-    expect(groups).toEqual([
-      "Release content",
-      "User schemas",
-      "Login flows",
-      "Branding",
-      "Deployment of this release",
-      "Metadata",
-    ]);
+    // One h2 per card, in visual order, and the pinned groups as h3s inside
+    // the release content card. Each pointer is named by its document.
+    const cards = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+    expect(cards).toEqual(["Release content", "Deployment of this release", "Metadata"]);
+    const groups = screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
+    expect(groups).toEqual(["User schemas", "Login flows", "Branding"]);
+    expect(screen.getAllByRole("heading", { level: 4 })).toHaveLength(3);
     expect(screen.getByRole("button", { name: /^Customer sch_1$/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^Default login flow_1$/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^Default br_1$/ })).toBeInTheDocument();
@@ -205,6 +201,37 @@ describe("release detail", () => {
       length.compareDocumentPosition(source as Node) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(within(region).getByText(/Edit the policy locally/)).toBeInTheDocument();
+  });
+
+  it("lists a pinned application under its name", async () => {
+    serveDeployments();
+    let requestedProject: string | null = null;
+    server.use(
+      http.get(`${RELEASES_URL}/rel_1`, () =>
+        HttpResponse.json(
+          release({
+            pointers: [{ kind: "application", handle: "shop", revision_id: "apprev_1" }],
+          }),
+        ),
+      ),
+      http.get(`${API}/applications/revisions/apprev_1`, ({ request }) => {
+        requestedProject = new URL(request.url).searchParams.get("project_id");
+        return HttpResponse.json({
+          id: "app_1",
+          revision_id: "apprev_1",
+          slug: "shop",
+          declared: true,
+          created_at: CREATED_AT,
+          updated_at: CREATED_AT,
+          definition: { slug: "shop", name: "Shop", clients: [] },
+        });
+      }),
+    );
+    await renderAt("/releases/rel_1");
+
+    expect(await screen.findByRole("heading", { name: "Applications" })).toBeInTheDocument();
+    expect(requestedProject).toBe("proj_test");
+    expect(screen.getByRole("button", { name: /^Shop apprev_1$/ })).toBeInTheDocument();
   });
 
   it("names a policy from its handle when its revision cannot be read", async () => {
@@ -279,13 +306,10 @@ describe("release detail", () => {
     servePointers();
     const preview = deployment("dep_2", {
       kind: "preview",
-      targets: [{ origin: "https://acme-k3x9v2.vercel.app", expires_at: "2026-10-09T14:52:00Z" }],
+      targets: [{ origin: "https://acme-k3x9v2.vercel.app" }],
       deployed_at: "2026-10-03T09:00:00Z",
     });
-    // The history also holds another release's deployment, which the card
-    // leaves out.
-    const other = deployment("dep_9", { release_id: "rel_2" });
-    serveDeployments([preview, deployment("dep_1", { status: "inactive" }), other]);
+    serveDeployments([preview, deployment("dep_1", { status: "inactive" })]);
     await renderAt("/releases/rel_1");
 
     const card = (await screen.findByText("Deployment of this release")).closest(
@@ -318,19 +342,24 @@ describe("release detail", () => {
     expect(await screen.findByText("This release has not been deployed.")).toBeInTheDocument();
   });
 
-  it("reads every page of the history for the release's own deployments", async () => {
+  it("asks for the release's own deployments, page after page", async () => {
     server.use(http.get(`${RELEASES_URL}/rel_1`, () => HttpResponse.json(release())));
     servePointers();
-    // The release's second deployment sits on the second page of the
-    // project's history, behind one of another release.
+    const asked: (string | null)[] = [];
     server.use(
       http.get(DEPLOYMENTS_URL, ({ request }) => {
-        return new URL(request.url).searchParams.get("page_token") === "next"
-          ? HttpResponse.json({ deployments: [deployment("dep_2")] })
-          : HttpResponse.json({
-              deployments: [deployment("dep_9", { release_id: "rel_2" })],
-              next_page_token: "next",
-            });
+        const params = new URL(request.url).searchParams;
+        asked.push(params.get("release_id"));
+        return params.get("page_token") === "next"
+          ? HttpResponse.json({
+              deployments: [
+                deployment("dep_1", {
+                  status: "inactive",
+                  targets: [{ origin: "https://old.acme.com" }],
+                }),
+              ],
+            })
+          : HttpResponse.json({ deployments: [deployment("dep_2")], next_page_token: "next" });
       }),
     );
     await renderAt("/releases/rel_1");
@@ -338,8 +367,10 @@ describe("release detail", () => {
     const card = (await screen.findByText("Deployment of this release")).closest(
       "[data-slot=card]",
     ) as HTMLElement;
-    expect(within(card).getAllByRole("list")).toHaveLength(1);
-    expect(within(card).getByRole("link", { name: "https://app.acme.com" })).toBeInTheDocument();
+    expect(within(card).getAllByRole("list")).toHaveLength(2);
+    // The second page's deployment is on the card too.
+    expect(within(card).getByRole("link", { name: "https://old.acme.com" })).toBeInTheDocument();
+    expect(asked).toEqual(["rel_1", "rel_1"]);
   });
 
   it("names the selected project on every read", async () => {

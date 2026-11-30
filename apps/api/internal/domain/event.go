@@ -1,6 +1,8 @@
 package domain
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"time"
 )
@@ -111,6 +113,10 @@ const (
 	EventTypeAuthAttemptHandedOff    EventType = "auth.attempt.handed_off"
 	EventTypeAuthCheckFailed         EventType = "auth.check.failed"
 	EventTypeAuthCheckSucceeded      EventType = "auth.check.succeeded"
+	EventTypeAuthRequestCreated      EventType = "auth.request.created"
+	// A check refused a code that was redeemed, which consumed it. An unknown
+	// code consumes nothing and writes no event.
+	EventTypeAuthRequestExchangeFailed EventType = "auth.request.exchange.failed"
 
 	// The SSO callback's outcome, separate from auth.check.*: a succeeded
 	// exchange is not a sign-in, since the identity may still match no account.
@@ -133,11 +139,17 @@ const (
 
 	EventTypeBrandingCreated EventType = "branding.created"
 
+	EventTypeOAuthSettingsCreated EventType = "oauth_settings.created"
+
 	EventTypePolicyCreated EventType = "policy.created"
 	EventTypePolicyUpdated EventType = "policy.updated"
 
 	EventTypeReleaseCreated EventType = "release.created"
 	EventTypeReleaseRevoked EventType = "release.revoked"
+
+	EventTypeApplicationCreated             EventType = "application.created"
+	EventTypeApplicationUpdated             EventType = "application.updated"
+	EventTypeApplicationClientSecretRotated EventType = "application.client_secret.rotated"
 
 	EventTypeIDPCreated EventType = "idp.created"
 	EventTypeIDPUpdated EventType = "idp.updated"
@@ -183,6 +195,11 @@ type Event struct {
 	EntityType *string
 	EntityID   *string
 
+	// UserID is the user the event concerns, whoever acted: the user a
+	// session, a token, a sign-in check or a credential belongs to, and the
+	// user a change was made to. Nil on an event that concerns no user.
+	UserID *string
+
 	ClientID       string
 	TokenID        string
 	DelegationType string
@@ -193,6 +210,13 @@ type Event struct {
 	RequestID *string
 	SessionID *string
 	FlowID    *string
+
+	// CorrelationID is the chain the event belongs to: the requests one piece
+	// of work took, whoever sent them. A request inherits it from the stored
+	// thing that brought it, a carrier, and never from a header (ADR 048,
+	// amendment of 2026-11-26). Nil on an event whose request is the whole of
+	// its work; RequestID joins those.
+	CorrelationID *string
 
 	// OperationID and StatusClass copy what a request.api event's payload
 	// records, the operation and the class of the response status, into
@@ -223,6 +247,12 @@ type EventClientMetadata struct {
 
 // EventMetadata is the events.metadata JSON object.
 type EventMetadata struct {
+	// TraceID is the OpenTelemetry trace ID of the request, on a request.api
+	// event whose trace was sampled: it leads from the event to the trace in
+	// the operator's backend. Observed context, as Client is, and no
+	// correlation: with instrumentation.trace.trust_remote_spans the caller
+	// chooses it (ADR 080).
+	TraceID       string                      `json:"trace_id,omitempty"`
 	Client        *EventClientMetadata        `json:"client,omitempty"`
 	Authorization *EventAuthorizationMetadata `json:"authorization,omitempty"`
 }
@@ -263,7 +293,25 @@ const (
 	EventFieldFlowID
 	EventFieldOperationStatus
 	EventFieldStatusClass
+	EventFieldUserID
+	EventFieldCorrelationID
 )
+
+// CorrelationIDPrefix starts the ID of a chain, as req starts a request's
+// (ADR 047 §5): it names no resource, but the ID says what it is.
+const CorrelationIDPrefix = "corr"
+
+// NewCorrelationID mints the ID of a chain: corr_ and 16 random bytes as 32
+// hex digits. The digits have the shape of a W3C trace ID, so an export can
+// use them as one; the prefix tells the ID from the request's own trace ID in
+// metadata.trace_id, which has that shape too.
+func NewCorrelationID() (string, error) {
+	var id [16]byte
+	if _, err := rand.Read(id[:]); err != nil {
+		return "", ErrInternal(err).WithMessage("failed to mint a correlation id")
+	}
+	return CorrelationIDPrefix + "_" + hex.EncodeToString(id[:]), nil
+}
 
 func ErrEventNotFound() Error {
 	return newError(PrefixEvent.ErrorCodePrefix("not_found"), "event: not found", nil, nil)

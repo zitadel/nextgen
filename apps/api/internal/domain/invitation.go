@@ -2,6 +2,19 @@ package domain
 
 import "time"
 
+// InvitationExpiration is how long an invitation's link can be redeemed.
+const InvitationExpiration = 72 * time.Hour
+
+// NewInvitationToken mints a link token: 16 random bytes, of which only the
+// HashSecret is stored.
+func NewInvitationToken() (plain, hash string, err error) {
+	plain, err = randomSecret(16)
+	if err != nil {
+		return "", "", err
+	}
+	return plain, HashSecret(plain), nil
+}
+
 // PrefixInvitation is the dialect-minted ID prefix for invitations (inv_<opaque>)
 // and the public error-code prefix (inv.not_found).
 const PrefixInvitation ResourcePrefix = "inv"
@@ -33,6 +46,27 @@ func ErrInvitationNotPending() Error {
 
 func ErrInvitationSelfAccept() Error {
 	return newError(PrefixInvitation.ErrorCodePrefix("self_accept"), "the inviter cannot accept their own invitation", nil, nil)
+}
+
+func ErrInvitationSelfReject() Error {
+	return newError(PrefixInvitation.ErrorCodePrefix("self_reject"), "the inviter cannot decline their own invitation", nil, nil)
+}
+
+// ErrInvitationAlreadyMember refuses redeeming an invitation for a user who
+// already holds relation on its project, from any source.
+func ErrInvitationAlreadyMember(relation string) Error {
+	return newError(PrefixInvitation.ErrorCodePrefix("already_member"), "you already have access to this project", InvitationAlreadyMemberDetails{Relation: relation}, nil)
+}
+
+// InvitationAlreadyMemberDetails names the role the user already holds.
+type InvitationAlreadyMemberDetails struct {
+	Relation string `json:"relation"`
+}
+
+// ErrInvitationInviterNotAdmin refuses an accept whose creator no longer
+// administers the project (ADR 086 §10).
+func ErrInvitationInviterNotAdmin() Error {
+	return newError(PrefixInvitation.ErrorCodePrefix("inviter_not_admin"), "the inviter no longer administers the project", nil, nil)
 }
 
 func ErrInvitationPendingLimit() Error {
@@ -69,6 +103,12 @@ type InvitationProjectMember struct {
 	Relation string `json:"relation"`
 }
 
+// InvitationMetadata is what the administrator entered so other
+// administrators know who the link is for. It is displayed, never matched.
+type InvitationMetadata struct {
+	Name string `json:"name"`
+}
+
 // Invitation is a link that grants its type's target to whoever redeems it
 // (ADR 086). Only the hash of the link's token is stored.
 type Invitation struct {
@@ -77,8 +117,8 @@ type Invitation struct {
 	Type          InvitationType
 	ProjectMember *InvitationProjectMember
 	// EncryptedMetadata is the metadata JSON encrypted with the project's key,
-	// opaque to storage, so validate it before encrypting. Nil once accepted
-	// or declined.
+	// opaque to storage, so validate it before encrypting. Nil once
+	// accepted; a decline keeps it.
 	EncryptedMetadata *string
 	// Status is the stored status, never expired; StatusAt derives that.
 	Status        InvitationStatus
@@ -87,8 +127,10 @@ type Invitation struct {
 	CreatedAt     time.Time
 	ExpiresAt     time.Time
 	JourneyID     string
-	AcceptedBy    *string
-	AcceptedAt    *time.Time
+	// RespondedBy and RespondedAt say who accepted or declined and when;
+	// Status says which. Nil while pending or expired.
+	RespondedBy *string
+	RespondedAt *time.Time
 	// TokenHash is HashSecret of the link's token.
 	TokenHash string
 }

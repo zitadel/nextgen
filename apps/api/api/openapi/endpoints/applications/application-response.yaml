@@ -6,6 +6,7 @@ required:
   - id
   - revision_id
   - slug
+  - declared
   - definition
   - created_at
   - updated_at
@@ -19,8 +20,8 @@ properties:
   revision_id:
     type: string
     description: |
-      The ID of the revision this entry holds. `getApplicationById`
-      (`GET /applications/{id}`) returns the newest one.
+      The ID of the revision this entry holds. `getApplication`
+      (`GET /applications/{application_id}`) returns the newest one.
     example: apprev_01KWH3B72K7M7F0N9WD3P2E4YN
   slug:
     type: string
@@ -28,6 +29,13 @@ properties:
       The identifier by which other documents reference the application.
       Fixed for the life of the application.
     example: shop
+  declared:
+    type: boolean
+    description: |
+      True when a release declares the application, from a file under
+      `.zitadel/applications/`, and only a deploy revises it. False when it
+      was registered through `createApplication` (`POST /applications`).
+    example: false
   created_at:
     type: string
     format: date-time

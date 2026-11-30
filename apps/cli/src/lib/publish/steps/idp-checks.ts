@@ -1,16 +1,9 @@
-import { ForbiddenError, type VariableService } from "@/lib/backend";
 import { ZitadelError } from "@/lib/errors";
-import type { PipelineMode, StepContext } from "@/lib/publish/pipeline";
+import type { StepContext } from "@/lib/publish/pipeline";
+import type { Suggestion } from "@/lib/suggestion";
 import type { Connection } from "@/lib/zitadel";
 
-/**
- * The kind of variable each publish freezes, with no fallback from one to the
- * other (ADR 069).
- */
-const VARIABLE_KIND = {
-  deploy: "primary",
-  preview: "preview",
-} as const satisfies Record<PipelineMode, Parameters<VariableService["heldByName"]>[0]>;
+import { heldVariables } from "./held-variables";
 
 /**
  * The checks a connection gets against the project before the release is built.
@@ -28,14 +21,13 @@ const VARIABLE_KIND = {
  * A preview is checked the same way, except that its token may not read the
  * project's variables; that check then belongs to the deploy that merges it.
  *
- * @param ctx - The step's context: the connections, the variables and the
- *   commands a refusal suggests.
+ * @param ctx - The step's context: the connections and the variables.
  * @returns Nothing when every connection's variables are held as it needs.
  * @throws {@link ZitadelError} `E_VALIDATION` When a connection's client id and
  *   secret name one variable, or a variable is not the kind its field needs.
  * @throws {@link ZitadelError} `E_CREDENTIAL_MISSING` When a connection names a
  *   variable the project does not hold.
- * @throws {@link ForbiddenError} When a deploy's token may not read the
+ * @throws `ForbiddenError` When a deploy's token may not read the
  *   variables.
  */
 export async function validateConnections(ctx: StepContext): Promise<void> {
@@ -53,53 +45,11 @@ export async function validateConnections(ctx: StepContext): Promise<void> {
 }
 
 /**
- * The variables the deploy would freeze, by name, and whether each is a secret.
- *
- * @remarks
- * The primary kind's for a deploy and the preview kind's for a preview, with
- * no fallback from one to the other (ADR 069). A preview's token may not read
- * them, which leaves the check to the deploy that merges it.
- *
- * @param ctx - The step's context.
- * @returns Each variable's name and whether it is a secret, or `undefined`
- *   when a preview's token may not read them.
- * @throws {@link ForbiddenError} When a deploy's token may not read them.
- */
-async function heldVariables(ctx: StepContext): Promise<ReadonlyMap<string, boolean> | undefined> {
-  try {
-    return await ctx.variables.heldByName(VARIABLE_KIND[ctx.mode]);
-  } catch (error) {
-    if (ctx.mode === "preview" && error instanceof ForbiddenError) {
-      return undefined;
-    }
-    throw error;
-  }
-}
-
-/**
- * The `variable set` arguments that publish a variable as its field needs it.
- *
- * @remarks
- * A preview freezes the preview kind alone, so the value it lacks is set for
- * that kind.
- *
- * @param variable - The variable.
- * @param secret - Whether the field needs a secret variable.
- * @param mode - The publish the variable is for.
- * @returns The arguments.
- */
-function variableSetArgs(variable: string, secret: boolean, mode: PipelineMode): string {
-  const kindFlags = secret ? ["--secret"] : [];
-  const modeFlags = mode === "preview" ? ["--preview"] : [];
-  return ["variable", "set", variable, ...kindFlags, ...modeFlags].join(" ");
-}
-
-/**
  * Refuse a connection whose variables are not what the engine needs: they
  * exist, the client id is a plain one it can put in the authorize URL, the
  * client secret is a secret one, and they are not one and the same.
  *
- * @param ctx - The step's context, for the commands a refusal suggests.
+ * @param ctx - The step's context.
  * @param connection - The connection.
  * @param held - The project's variables, and whether each is a secret.
  * @throws {@link ZitadelError} `E_VALIDATION` When the client id and secret
@@ -146,7 +96,11 @@ function checkCredentialVariables(
     const field = use.field;
     const variable = use.variable;
     const wantsSecret = field === "client_secret";
-    const setCommand = ctx.suggest(variableSetArgs(variable, wantsSecret, ctx.mode));
+    const setCommand: Suggestion = {
+      id: "variable:set",
+      args: { name: variable },
+      flags: { secret: wantsSecret, preview: ctx.mode === "preview" },
+    };
     const isSecret = held.get(variable);
     if (isSecret === undefined) {
       throw new ZitadelError(

@@ -6,14 +6,13 @@ import (
 	"fmt"
 	"net/url"
 	"slices"
-	"strings"
 
 	api "github.com/zitadel/nextgen/internal/api/generated"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
 )
 
-func (h Handler) CreateFlowDefinition(ctx context.Context, req *api.CreateFlowDefinitionRequest) (api.CreateFlowDefinitionRes, error) {
+func (h Handler) PublishFlowDefinition(ctx context.Context, req *api.CreateFlowDefinitionRequest) (api.PublishFlowDefinitionRes, error) {
 	if err := h.requireProjectAccess(ctx, string(req.GetProjectID()), flowDefinitionAccess, opWrite); err != nil {
 		return nil, err
 	}
@@ -31,11 +30,11 @@ func (h Handler) CreateFlowDefinition(ctx context.Context, req *api.CreateFlowDe
 }
 
 func (h Handler) GetFlowDefinition(ctx context.Context, params api.GetFlowDefinitionParams) (api.GetFlowDefinitionRes, error) {
-	projectID, err := h.requireResourceAccess(ctx, params.ID, flowDefinitionAccess, opRead)
+	projectID, err := h.requireResourceAccess(ctx, params.FlowDefinitionID, flowDefinitionAccess, opRead)
 	if err != nil {
 		return nil, err
 	}
-	definition, err := h.flowDefinitionService.Get(ctx, projectID, params.ID)
+	definition, err := h.flowDefinitionService.Get(ctx, projectID, params.FlowDefinitionID)
 	if err != nil {
 		return nil, err
 	}
@@ -139,7 +138,6 @@ func mapCreateRequestToService(req *api.CreateFlowDefinitionRequest) (service.Fl
 		ProjectID:     string(req.GetProjectID()),
 		Name:          definition.GetName(),
 		UserSchema:    definition.GetUserSchema(),
-		Status:        strings.ToLower(string(definition.GetStatus())),
 		SchemaVersion: "1.0.0", // todo (grvijayan): find a way to set this based on the schema URI or the request (currently not set in the request)
 	}
 
@@ -191,11 +189,16 @@ func mapCreateRequestToService(req *api.CreateFlowDefinitionRequest) (service.Fl
 			for name, apiGate := range step.GetGates().Value {
 				kind, _ := domain.FlowGateKindString(string(apiGate.GetKind())) // todo (grvijayan): validate in the domain layer
 
-				cfg := make(map[string]any, len(apiGate.GetConfig().Value))
-				for k, v := range apiGate.GetConfig().Value {
-					var val any
-					if err := json.Unmarshal(v, &val); err == nil {
-						cfg[k] = val
+				// A gate without config stays without one, as storage reads
+				// it back, so an unchanged flow compares equal on rebuild.
+				var cfg map[string]any
+				if apiGate.GetConfig().IsSet() {
+					cfg = make(map[string]any, len(apiGate.GetConfig().Value))
+					for k, v := range apiGate.GetConfig().Value {
+						var val any
+						if err := json.Unmarshal(v, &val); err == nil {
+							cfg[k] = val
+						}
 					}
 				}
 				gates[name] = domain.FlowStepGate{
@@ -303,7 +306,6 @@ func flowDefinitionResponse(flowDefinition *domain.FlowDefinition) *api.FlowDefi
 		ProjectID: flowDefinition.ProjectID,
 		FlowDefinition: api.FlowDefinition{
 			Name:       flowDefinition.Name,
-			Status:     api.FlowDefinitionStatus(flowDefinition.Status.String()),
 			Steps:      steps,
 			Purposes:   purposes,
 			Audience:   audience,

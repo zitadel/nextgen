@@ -1,32 +1,25 @@
 import { execFile, spawn } from "node:child_process";
 import { createServer } from "node:http";
 import { createHash } from "node:crypto";
-import {
-  chmod,
-  mkdir,
-  mkdtemp,
-  readdir,
-  readFile,
-  realpath,
-  rm,
-  stat,
-  writeFile,
-} from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { chmod, mkdir, readdir, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Readable } from "node:stream";
 import { parseEnv, promisify } from "node:util";
 
-import { expect } from "vitest";
+import { snapshotPlatformStore } from "@zitadel/api-mock/platform";
+import { expect, onTestFinished, vi } from "vitest";
 import { z } from "zod";
 
 import { aFakeAppGeneratorPath } from "./app-generator";
 import { aFakeServerBinary, trackLocalServerDir, type ServerShape } from "./local-server";
+import { COMMANDS } from "@/index";
+import { EXIT_CODES } from "@/lib/errors";
 import { parseJsonOrUndefined } from "@/lib/json";
-import type { JsonObject } from "@/lib/zitadel/types";
+import type { JsonObject } from "@/lib/zitadel";
 import { toJsonObject } from "@/lib/zitadel/utils/json";
 import { cliPackageRoot } from "./oclif-build";
 import { nextPort } from "./ports";
+import { scratchDir } from "@tests/fixtures/scratch";
 
 /** How long a run gets to unwind after an interrupt before the test gives up on it. */
 const INTERRUPT_GRACE_MS = 10_000;
@@ -42,9 +35,11 @@ export type InterruptedRun = Readonly<{
   stderr: string;
 }>;
 import { aBinaryRecord } from "./runtime-record";
-import { parseJson, runCliForTest } from "./run-cli";
-import { asTerminal, offTerminal, onTerminalReadingAFile } from "./terminal";
-import { assertRunnableSuggestions } from "./suggestions";
+import { parseJson, pressCtrlC, runCliForTest, stripAnsi } from "./run-cli";
+import { asTerminal, offTerminal, onTerminalReadingAFile } from "@tests/fixtures/terminal";
+import { BARE_VITE_CONFIG, withFixedAddress } from "./vite-config";
+import { assertRunnableSuggestions, assertSuggestionsCarryTheRun } from "./suggestions";
+import { holdingADryRunToNothing } from "@tests/helpers/dry-run";
 
 const execFileAsync = promisify(execFile);
 
@@ -416,6 +411,18 @@ function customFlags(connection: CustomConnection, prefix: string): string[] {
  * and not how it stores things: a corrupt file matters only insofar as a later
  * command surfaces it. Sync state and the mock's own store are never read.
  */
+/**
+ * The identity the developer committed with, as `git -c` gives it: setup commits
+ * as the developer on every machine, a CI runner with no git identity included.
+ */
+const DEVELOPER_GIT = {
+  GIT_CONFIG_COUNT: "2",
+  GIT_CONFIG_KEY_0: "user.name",
+  GIT_CONFIG_VALUE_0: "Dev",
+  GIT_CONFIG_KEY_1: "user.email",
+  GIT_CONFIG_VALUE_1: "dev@example.com",
+};
+
 export class ScaffoldedApp {
   readonly path: string;
   readonly committed: CommittedFiles;
@@ -431,16 +438,38 @@ export class ScaffoldedApp {
     env: NodeJS.ProcessEnv = {},
   ): Promise<CliResult> {
     if (!install) {
-      return this.cli(
-        ["setup", "--non-interactive", "--json", "--skip-install", ...extraArgs],
-        env,
-      );
+      return this.cli(["setup", "--non-interactive", "--json", "--skip-install", ...extraArgs], {
+        ...DEVELOPER_GIT,
+        ...env,
+      });
     }
     const npm = await fakePackageManager();
     this.installLogPath = npm.logPath;
     return this.cli(["setup", "--non-interactive", "--json", ...extraArgs], {
+      ...DEVELOPER_GIT,
       PACKAGE_MANAGER_LOG: npm.logPath,
       PATH: `${npm.binDir}:${process.env.PATH ?? ""}`,
+    });
+  }
+
+  /**
+   * Runs `tests add`, with a fake npm on `PATH` that records the install when
+   * `install` is set, and `--skip-install` otherwise.
+   */
+  async addTests(
+    extraArgs: string[] = [],
+    { install = false }: { install?: boolean } = {},
+    env: NodeJS.ProcessEnv = {},
+  ): Promise<CliResult> {
+    if (!install) {
+      return this.cli(["tests", "add", "--skip-install", ...extraArgs], env);
+    }
+    const npm = await fakePackageManager();
+    this.installLogPath = npm.logPath;
+    return this.cli(["tests", "add", ...extraArgs], {
+      PACKAGE_MANAGER_LOG: npm.logPath,
+      PATH: `${npm.binDir}:${process.env.PATH ?? ""}`,
+      ...env,
     });
   }
 
@@ -508,6 +537,39 @@ export class ScaffoldedApp {
     }
   }
 
+  /**
+   * The paths the next commit of everything would take: those under version
+   * control, and those outside it that no ignore rule keeps out. Read from git,
+   * which decides it, without committing.
+   */
+  async committableFiles(): Promise<string[]> {
+    const { stdout } = await execFileAsync(
+      "git",
+      [
+        "-c",
+        "core.quotePath=false",
+        "ls-files",
+        "--cached",
+        "--others",
+        "--exclude-standard",
+        "-z",
+      ],
+      { cwd: this.path },
+    );
+    return stdout.split("\0").filter((line) => line !== "");
+  }
+
+  /**
+   * Puts an app set up without git in the state a setup before this CLI left a
+   * SvelteKit app in: `gitignore` as its `.gitignore`, and everything it does
+   * not ignore committed, so `.env.example`, which it ignores, never was.
+   */
+  async leftByAnOlderSetup(gitignore: string): Promise<void> {
+    await this.replaceGitignore(gitignore);
+    await execFileAsync("git", ["init", "--quiet"], { cwd: this.path });
+    await this.commitEverything();
+  }
+
   /** Commits everything outstanding, as the developer would before deploying. */
   async commitEverything(): Promise<void> {
     await execFileAsync("git", ["add", "--all"], { cwd: this.path });
@@ -541,7 +603,10 @@ export class ScaffoldedApp {
 
   /** `setup` without `--json`, for a spec asserting what the developer reads. */
   setupRendered(extraArgs: string[] = [], env: NodeJS.ProcessEnv = {}): Promise<CliResult> {
-    return this.cli(["setup", "--non-interactive", "--skip-install", ...extraArgs], env);
+    return this.cli(["setup", "--non-interactive", "--skip-install", ...extraArgs], {
+      ...DEVELOPER_GIT,
+      ...env,
+    });
   }
 
   /**
@@ -559,7 +624,10 @@ export class ScaffoldedApp {
         "next",
         ...extraArgs,
       ],
-      { PATH: await aFakeAppGeneratorPath() },
+      {
+        ...DEVELOPER_GIT,
+        PATH: await aFakeAppGeneratorPath(),
+      },
     );
   }
 
@@ -778,10 +846,56 @@ export class ScaffoldedApp {
   /** Runs `upgrade --json` against a fake npm and npx on PATH. */
   upgrade(
     extraArgs: string[] = [],
-    behavior: { refresh?: "done" | "issues" | "broken"; install?: "fails" } = {},
+    behavior: UpgradeBehavior = {},
     env: NodeJS.ProcessEnv = {},
   ): Promise<CliResult> {
     return this.upgradeWith(["--json", ...extraArgs], behavior, env);
+  }
+
+  /**
+   * `upgrade --json` with Ctrl-C pressed once its install or its refresh is
+   * running, against fakes slow enough to still be running when it is.
+   *
+   * @param during - Which of the two the keypress lands in.
+   * @returns What the interrupted run ended with.
+   */
+  async upgradeInterrupted(during: "install" | "refresh"): Promise<CliResult> {
+    const running = this.upgrade(
+      [],
+      during === "install" ? { install: "slow" } : { refresh: "slow" },
+    );
+    await vi.waitFor(
+      async () => {
+        const started = during === "install" ? this.installLogPath : this.refreshLogPath;
+        if (started === undefined) {
+          throw new Error("upgrade has not reached the fakes");
+        }
+        await stat(started);
+      },
+      { timeout: 30_000 },
+    );
+    pressCtrlC();
+    return running;
+  }
+
+  /**
+   * `claim --json` with Ctrl-C pressed once it is waiting on the browser step,
+   * which it is when the platform holds the challenge it opened.
+   *
+   * @returns What the interrupted run ended with.
+   */
+  async claimInterrupted(): Promise<CliResult> {
+    const running = this.cli(["claim", "--no-open", "--timeout", "30", "--json"]);
+    await vi.waitFor(
+      () => {
+        if (snapshotPlatformStore().claimChallengeIds.length === 0) {
+          throw new Error("claim has not opened a challenge");
+        }
+      },
+      { timeout: 30_000 },
+    );
+    pressCtrlC();
+    return running;
   }
 
   /** Runs `upgrade` for a person, against the same fakes. */
@@ -810,10 +924,13 @@ export class ScaffoldedApp {
 
   private async upgradeWith(
     args: string[],
-    behavior: { refresh?: "done" | "issues" | "broken"; install?: "fails" },
+    behavior: UpgradeBehavior,
     env: NodeJS.ProcessEnv = {},
   ): Promise<CliResult> {
-    const npm = await fakePackageManager(behavior.install === "fails" ? 1 : 0);
+    const npm = await fakePackageManager(
+      behavior.install === "fails" ? 1 : 0,
+      behavior.install === "slow",
+    );
     const npx = await fakeNpx(behavior.refresh ?? "done");
     this.installLogPath = npm.logPath;
     this.refreshLogPath = npx.logPath;
@@ -842,9 +959,24 @@ export class ScaffoldedApp {
     });
   }
 
-  /** The port a `doctor` run reported it checked. */
+  /**
+   * The port a `doctor` run reported it checked, whether it passed (in `data`)
+   * or found issues (in the error's `details`).
+   *
+   * @param result - The `doctor --json` run.
+   * @returns The port.
+   */
   doctoredPortOf(result: CliResult): number {
-    return this.envelopeOf<{ port: number }>(result).data.port;
+    const envelope = this.envelopeOf(result) as Readonly<{
+      data?: Readonly<{ port: number }>;
+      details?: Readonly<{ port: number }>;
+    }>;
+    const port = envelope.data?.port ?? envelope.details?.port;
+    if (port === undefined) {
+      throw new Error(`expected doctor to report its port, got: ${result.stdout}`);
+    }
+
+    return port;
   }
 
   /**
@@ -881,12 +1013,14 @@ export class ScaffoldedApp {
   async startLocalServer({
     shape = "plain",
     port = nextPort(),
+    json = true,
   }: {
     shape?: ServerShape;
     port?: number;
+    json?: boolean;
   } = {}): Promise<CliResult> {
     trackLocalServerDir(this.path);
-    return this.cli(["start", "--port", String(port), "--json"], {
+    return this.cli(["start", "--port", String(port), ...(json ? ["--json"] : [])], {
       ZITADEL_SERVER_BINARY: await aFakeServerBinary(shape),
     });
   }
@@ -916,7 +1050,7 @@ export class ScaffoldedApp {
               process.execPath,
               [
                 join(cliPackageRoot, "bin/run.js"),
-                ...["start", "--cwd", this.path, "--server", MOCK_SERVER_URL],
+                ...["start", "--cwd", this.path],
                 ...["--port", port, "--json"],
               ],
               { env },
@@ -996,43 +1130,42 @@ export class ScaffoldedApp {
     await new Promise<void>((listening) => {
       stalled.listen(port, "127.0.0.1", listening);
     });
-    const startedAt = Date.now();
-    try {
-      const result = await new Promise<CliResult>((resolve) => {
-        execFile(
-          process.execPath,
-          [
-            join(cliPackageRoot, "bin/run.js"),
-            ...["status", "--json", "--cwd", this.path],
-            ...["--server", `http://127.0.0.1:${String(port)}`],
-          ],
-          {
-            env: {
-              ...process.env,
-              DO_NOT_TRACK: "1",
-            },
-          },
-          (error, stdout, stderr) => {
-            return resolve({
-              exitCode: typeof error?.code === "number" ? error.code : 0,
-              stdout,
-              stderr,
-            });
-          },
-        );
-      });
-      return {
-        result,
-        elapsedMs: Date.now() - startedAt,
-      };
-    } finally {
+    onTestFinished(async () => {
       stalled.closeAllConnections();
       await new Promise<void>((closed) => {
         stalled.close(() => {
           return closed();
         });
       });
-    }
+    });
+    const startedAt = Date.now();
+    const result = await new Promise<CliResult>((resolve) => {
+      execFile(
+        process.execPath,
+        [
+          join(cliPackageRoot, "bin/run.js"),
+          ...["status", "--json", "--cwd", this.path],
+          ...["--server", `http://127.0.0.1:${String(port)}`],
+        ],
+        {
+          env: {
+            ...process.env,
+            DO_NOT_TRACK: "1",
+          },
+        },
+        (error, stdout, stderr) => {
+          return resolve({
+            exitCode: typeof error?.code === "number" ? error.code : 0,
+            stdout,
+            stderr,
+          });
+        },
+      );
+    });
+    return {
+      result,
+      elapsedMs: Date.now() - startedAt,
+    };
   }
 
   /**
@@ -1060,63 +1193,62 @@ export class ScaffoldedApp {
     await new Promise<void>((listening) => {
       stalled.listen(port, "127.0.0.1", listening);
     });
-    try {
-      return await new Promise<InterruptedRun>((resolve, reject) => {
-        const child = spawn(
-          process.execPath,
-          [
-            join(cliPackageRoot, "bin/run.js"),
-            ...["status", "--json", "--cwd", this.path],
-            ...["--server", `http://127.0.0.1:${String(port)}`],
-          ],
-          {
-            env: {
-              ...process.env,
-              DO_NOT_TRACK: "1",
-            },
-          },
-        );
-        const out: string[] = [];
-        const err: string[] = [];
-        child.stdout.on("data", (chunk: Buffer) => {
-          out.push(chunk.toString());
-        });
-        child.stderr.on("data", (chunk: Buffer) => {
-          err.push(chunk.toString());
-        });
-        reached.interrupt = () => {
-          child.kill("SIGINT");
-        };
-        // A run that neither unwinds nor dies would otherwise hold the suite
-        // until its own deadline, and the failure would read as a timeout
-        // somewhere else rather than as a command that ignored the interrupt.
-        const gaveUp = setTimeout(() => {
-          child.kill("SIGKILL");
-          reject(new Error(`status kept running ${String(INTERRUPT_GRACE_MS)}ms after SIGINT`));
-        }, INTERRUPT_GRACE_MS);
-        child.on("close", (code, signal) => {
-          clearTimeout(gaveUp);
-          // A run the signal killed outright never installed its handler, which
-          // is a different failure from one that unwound: it answers no exit
-          // code and names the signal instead, so neither reads as the other.
-          const run = {
-            exitCode: code,
-            signal,
-            stdout: out.join(""),
-            stderr: err.join(""),
-          };
-          assertNothingDrivesTheTerminal(run, ["status"]);
-          return resolve(run);
-        });
-      });
-    } finally {
+    onTestFinished(async () => {
       stalled.closeAllConnections();
       await new Promise<void>((closed) => {
         stalled.close(() => {
           return closed();
         });
       });
-    }
+    });
+    return await new Promise<InterruptedRun>((resolve, reject) => {
+      const child = spawn(
+        process.execPath,
+        [
+          join(cliPackageRoot, "bin/run.js"),
+          ...["status", "--json", "--cwd", this.path],
+          ...["--server", `http://127.0.0.1:${String(port)}`],
+        ],
+        {
+          env: {
+            ...process.env,
+            DO_NOT_TRACK: "1",
+          },
+        },
+      );
+      const out: string[] = [];
+      const err: string[] = [];
+      child.stdout.on("data", (chunk: Buffer) => {
+        out.push(chunk.toString());
+      });
+      child.stderr.on("data", (chunk: Buffer) => {
+        err.push(chunk.toString());
+      });
+      reached.interrupt = () => {
+        child.kill("SIGINT");
+      };
+      // A run that neither unwinds nor dies would otherwise hold the suite
+      // until its own deadline, and the failure would read as a timeout
+      // somewhere else rather than as a command that ignored the interrupt.
+      const gaveUp = setTimeout(() => {
+        child.kill("SIGKILL");
+        reject(new Error(`status kept running ${String(INTERRUPT_GRACE_MS)}ms after SIGINT`));
+      }, INTERRUPT_GRACE_MS);
+      child.on("close", (code, signal) => {
+        clearTimeout(gaveUp);
+        // A run the signal killed outright never installed its handler, which
+        // is a different failure from one that unwound: it answers no exit
+        // code and names the signal instead, so neither reads as the other.
+        const run = {
+          exitCode: code,
+          signal,
+          stdout: out.join(""),
+          stderr: err.join(""),
+        };
+        assertNothingDrivesTheTerminal(run, ["status"]);
+        return resolve(run);
+      });
+    });
   }
 
   /** Add a primary origin, so a deploy to `primary` has somewhere to land. */
@@ -1131,6 +1263,77 @@ export class ScaffoldedApp {
       "--json",
     ]);
     expect(result, "origin add should have succeeded").toSucceed();
+  }
+
+  /** Turn the OAuth authorization server on with `settings oauth enable`. */
+  enableOAuth(extraArgs: string[] = []): Promise<CliResult> {
+    return this.cli(["settings", "oauth", "enable", "--json", ...extraArgs]);
+  }
+
+  /**
+   * Writes OAuth settings under `.zitadel/oauth/` by hand, as a project set up
+   * before the command existed holds them.
+   *
+   * @param name - The file's name under `.zitadel/oauth/`.
+   * @param enabled - The switch as the file states it.
+   * @returns The file's project-relative path.
+   */
+  async writeOAuthSettings(name: string, enabled: boolean): Promise<string> {
+    const path = `.zitadel/oauth/${name}`;
+    await mkdir(join(this.path, ".zitadel/oauth"), { recursive: true });
+    await this.writeProjectFile(path, `${JSON.stringify({ enabled }, null, 2)}\n`);
+    return path;
+  }
+
+  /** The kinds a release pins, as `release get` reports them. */
+  async releasePointerKinds(releaseId: string): Promise<string[]> {
+    const result = await this.cli(["release", "get", releaseId, "--json"]);
+    expect(result, "release get should have succeeded").toSucceed();
+    return this.envelopeOf<{ pointers: { kind: string }[] }>(result).data.pointers.map(
+      (pointer) => {
+        return pointer.kind;
+      },
+    );
+  }
+
+  /**
+   * Invite someone into the project with `invitation create`.
+   *
+   * @returns The invitation's id.
+   */
+  async invite(): Promise<string> {
+    const result = await this.cli(["invitation", "create", "--relation", "viewer", "--json"]);
+    expect(result, "invitation create should have succeeded").toSucceed();
+    return this.envelopeOf<{ id: string }>(result).data.id;
+  }
+
+  /** The ids of the project's invitations in every status, newest first, as `invitation list` reports them. */
+  async invitationIds(): Promise<string[]> {
+    const result = await this.cli([
+      "invitation",
+      "list",
+      "--all",
+      ...["pending", "accepted", "rejected", "expired"].flatMap((status) => ["--status", status]),
+      "--json",
+    ]);
+    expect(result, "invitation list should have succeeded").toSucceed();
+    return this.envelopeOf<{ items: { id: string }[] }>(result).data.items.map((invitation) => {
+      return invitation.id;
+    });
+  }
+
+  /** Everything `invitation list --all --json` prints, for a value that must not be in it. */
+  async invitationListing(): Promise<string> {
+    const result = await this.cli(["invitation", "list", "--all", "--json"]);
+    expect(result, "invitation list should have succeeded").toSucceed();
+    return result.stdout + result.stderr;
+  }
+
+  /** Everything `invitation get --json` prints for one invitation, for a value that must not be in it. */
+  async invitationReading(invitationId: string): Promise<string> {
+    const result = await this.cli(["invitation", "get", invitationId, "--json"]);
+    expect(result, "invitation get should have succeeded").toSucceed();
+    return result.stdout + result.stderr;
   }
 
   /** How many deployments the project serves, as `deployment list` reports them. */
@@ -1186,6 +1389,28 @@ export class ScaffoldedApp {
     const result = await this.run(["preview", "--origin", url, "--json"]);
     expect(result, "preview should have succeeded").toSucceed();
     return this.envelopeOf<Record<string, unknown>>(result).data;
+  }
+
+  /**
+   * The expiry `preview list` shows for a preview, read back as a developer
+   * would, to arrange what another command is expected to print.
+   *
+   * @param url - The preview URL that was deployed.
+   * @returns The expiry `preview list` reports for it.
+   * @throws Error when `preview list` does not show the preview.
+   */
+  async previewExpiry(url: string): Promise<string> {
+    const result = await this.run(["preview", "list", "--json"]);
+    const { items } = this.envelopeOf<{ items: { origin: string; expires_at: string }[] }>(
+      result,
+    ).data;
+    const found = items.find((item) => {
+      return item.origin === url;
+    });
+    if (found === undefined) {
+      throw new Error(`preview list does not show ${url}`);
+    }
+    return found.expires_at;
   }
 
   /** `deploy --dry-run`: validates and shows the diff without writing. */
@@ -1255,6 +1480,7 @@ export class ScaffoldedApp {
   async inEveryRendering(
     run: (how: { json: boolean; env: NodeJS.ProcessEnv }) => Promise<CliResult>,
   ): Promise<void> {
+    const ran: CliResult[] = [];
     for (const how of [
       { json: true, terminal: false, env: {} },
       { json: false, terminal: false, env: {} },
@@ -1273,11 +1499,24 @@ export class ScaffoldedApp {
         return run({ json: how.json, env: how.env });
       };
       const result = await (how.terminal ? onTerminalReadingAFile(once) : offTerminal(once));
+      ran.push(result);
       // A run that named no command would otherwise pass every rendering but
       // the one the envelope is checked in.
       expect(result.stdout + result.stderr, "the command ran").not.toContain(
         "is not a zitadel command",
       );
+      if (how.env.FORCE_COLOR === undefined) {
+        expect(
+          result.stdout + result.stderr,
+          "a run without colour carries no colour code",
+        ).not.toContain("\u001B");
+      }
+    }
+    // The two runs on a terminal came last and back to back, so they ended the
+    // same way: what the envelope says, the screen says in the same words.
+    const [onScreen, asEnvelope] = ran.slice(-2);
+    if (onScreen !== undefined && asEnvelope !== undefined) {
+      assertOneText(asEnvelope, onScreen);
     }
   }
 
@@ -1286,7 +1525,7 @@ export class ScaffoldedApp {
    * `--cwd` every run is given, so a spec states the whole suggestion.
    */
   againAsRun(command: string): string {
-    return `${command} --server ${MOCK_SERVER_URL} --cwd ${this.path}`;
+    return `${command}${takesServer(command.split(" ")) ? ` --server ${MOCK_SERVER_URL}` : ""} --cwd ${this.path}`;
   }
 
   /** For output oclif owns rather than our envelope: `--help`, `--version`. */
@@ -1296,10 +1535,17 @@ export class ScaffoldedApp {
 
   /** Without `--server`, so the spec sees which server the CLI resolves itself. */
   async runWithoutServer(args: string[], env: NodeJS.ProcessEnv = {}): Promise<CliResult> {
-    const result = await runCliForTest([...args, "--cwd", this.path], env);
+    const ran = [...args, "--cwd", this.path];
+    const run = (): Promise<CliResult> => {
+      return runCliForTest(ran, env);
+    };
+    const result = args.includes("--dry-run")
+      ? await holdingADryRunToNothing(args.join(" "), this.path, run)
+      : await run();
     assertNothingDrivesTheTerminal(result, args);
     if (args.includes("--json")) {
       assertEnvelope(result, args);
+      assertSuggestionsCarryTheRun(`\`${args.join(" ")}\``, envelopeIn(result), ran);
     }
     return result;
   }
@@ -1321,6 +1567,31 @@ export class ScaffoldedApp {
         ...(dryRun ? ["--dry-run"] : []),
       ]),
     );
+  }
+
+  /**
+   * `variable set --input <source>`, with `stdin` piped in for `--input -`.
+   */
+  setVariableFrom(source: string, stdin = ""): Promise<CliResult> {
+    return this.pipingStdin(stdin, () =>
+      this.cli(["variable", "set", "--input", source, "--json"]),
+    );
+  }
+
+  /**
+   * `variable set --input <document>` with `words` typed beside it, as a person mixing the two would.
+   */
+  setVariableFromBeside(document: string, ...words: string[]): Promise<CliResult> {
+    return this.cli(["variable", "set", "--input", document, ...words, "--json"]);
+  }
+
+  /**
+   * `variable set --input @<file>`, with `contents` written to `file` in the project first.
+   */
+  async setVariableFromFile(file: string, contents: string): Promise<CliResult> {
+    await this.writeProjectFile(file, contents);
+
+    return this.setVariableFrom(`@${join(this.path, file)}`);
   }
 
   /** `variable set` without `--json`, for a spec asserting what the developer reads. */
@@ -1464,16 +1735,16 @@ export class ScaffoldedApp {
 
   /** The providers the platform has registered. */
   registeredIdps(): Promise<RegisteredIdp[]> {
-    return this.listed<RegisteredIdp>("idps");
+    return this.listed<RegisteredIdp>("idp");
   }
 
   /** The policies the platform holds, each at its newest revision. */
   publishedPolicies(): Promise<PublishedPolicy[]> {
-    return this.listed<PublishedPolicy>("policies");
+    return this.listed<PublishedPolicy>("policy");
   }
 
   publishedSchemas(): Promise<PublishedSchema[]> {
-    return this.listed<PublishedSchema>("schemas");
+    return this.listed<PublishedSchema>("schema");
   }
 
   /** The one schema a scaffolded project publishes. */
@@ -1482,7 +1753,7 @@ export class ScaffoldedApp {
   }
 
   publishedFlows(): Promise<PublishedFlow[]> {
-    return this.listed<PublishedFlow>("flow-definitions");
+    return this.listed<PublishedFlow>("flow-definition");
   }
 
   /** The one login flow a scaffolded project publishes. */
@@ -1518,7 +1789,7 @@ export class ScaffoldedApp {
   }
 
   /**
-   * The auth methods the published user schema names, as `schemas list`
+   * The auth methods the published user schema names, as `schema list`
    * reports them.
    *
    * @returns The schema's `x-auth-methods`, empty when it names none.
@@ -1783,6 +2054,20 @@ export class ScaffoldedApp {
     return writeFile(join(this.path, relativePath), contents);
   }
 
+  /** Gives the app `contents` as its `.gitignore`, as its framework's generator or the developer left it. */
+  replaceGitignore(contents: string): Promise<void> {
+    return this.writeProjectFile(".gitignore", contents);
+  }
+
+  /**
+   * Gives the Vite app's dev proxy the target setup fixed in it, the server it
+   * ran against, before the proxy read `ZITADEL_URL`.
+   */
+  async fixesItsServerAddress(): Promise<void> {
+    const config = await this.readProjectFile(VITE_CONFIG);
+    await this.writeProjectFile(VITE_CONFIG, withFixedAddress(config, MOCK_SERVER_URL));
+  }
+
   /** Leaves `version` of `name` in the app's `node_modules`, as its lockfile installed it. */
   async hasInstalled(name: string, version: string): Promise<void> {
     await mkdir(join(this.path, "node_modules", name), { recursive: true });
@@ -1886,9 +2171,42 @@ export class ScaffoldedApp {
     return this.deleteProjectFile(`.zitadel/meta/${dialect}.json`);
   }
 
+  /** Removes the local secret, as a developer who deleted `.zitadel/secret` would. */
+  losesItsLocalSecret(): Promise<void> {
+    return this.deleteProjectFile(".zitadel/secret");
+  }
+
   /** Removes a committed connection file, as the developer owning it would. */
   removeConnection(slug: string): Promise<void> {
     return this.deleteProjectFile(`.zitadel/idps/${slug}.json`);
+  }
+
+  /**
+   * Declares the `shop` application, as the developer owning it would: one
+   * confidential client `web`, `shop-web`, whose secret is the project
+   * variable `secretVariable`.
+   */
+  async declareApplication(secretVariable: string): Promise<void> {
+    await mkdir(join(this.path, ".zitadel/applications"), { recursive: true });
+    const application = {
+      $schema: "../meta/application.json",
+      slug: "shop",
+      name: "Shop",
+      clients: [
+        {
+          slug: "web",
+          type: "confidential",
+          client_id: "shop-web",
+          secret: `\${{ ${secretVariable} }}`,
+          grant_types: ["authorization_code"],
+          redirect_uris: ["https://shop.example.com/callback"],
+        },
+      ],
+    };
+    await this.writeProjectFile(
+      ".zitadel/applications/shop.json",
+      `${JSON.stringify(application, null, 2)}\n`,
+    );
   }
 
   /** Renames a committed connection file without touching its contents. */
@@ -1930,9 +2248,9 @@ export class ScaffoldedApp {
     );
   }
 
-  /** Runs `zitadel policies test` with `args`. */
+  /** Runs `zitadel policy test` with `args`. */
   testPolicies(args: string[] = []): Promise<CliResult> {
-    return this.run(["policies", "test", "--non-interactive", ...args]);
+    return this.run(["policy", "test", "--non-interactive", ...args]);
   }
 
   /** Removes the committed password policy file, as the developer owning it would. */
@@ -1963,6 +2281,19 @@ export class ScaffoldedApp {
 
   editPackageJson(edit: (pkg: PackageJson) => void): Promise<void> {
     return this.editDocument("package.json", PackageJsonSchema, edit);
+  }
+
+  /**
+   * Declares the project's package manager in `package.json`, as a project
+   * set up with pnpm, yarn or bun does, so a command that suggests one picks it.
+   *
+   * @param spec - The manager and its version, as the field holds them: `pnpm@10.0.0`.
+   * @returns When the file is written.
+   */
+  usePackageManager(spec: string): Promise<void> {
+    return this.editDocument("package.json", AnyObjectSchema, (pkg) => {
+      pkg.packageManager = spec;
+    });
   }
 
   /** Adds a second flow definition, for a spec whose input is the flow itself. */
@@ -2019,6 +2350,18 @@ export class ScaffoldedApp {
     };
   }
 
+  /**
+   * How a question to a person names where it would act: the project this app
+   * is bound to, then the server's host without its scheme.
+   *
+   * @param serverUrl - The server the run is pointed at, which defaults to the mock platform.
+   * @returns `project <id> on <host>`.
+   */
+  async projectPlace(serverUrl = MOCK_SERVER_URL): Promise<string> {
+    const { ZITADEL_PROJECT_ID } = await this.developmentValues();
+    return `project ${ZITADEL_PROJECT_ID} on ${new URL(serverUrl).host}`;
+  }
+
   /** Writes `.env.<name>.local`, the file that binds an environment to a project. */
   bindEnvironment(name: string, values: Record<string, string>): Promise<void> {
     return this.writeProjectFile(`.env.${name}.local`, dotenv(values));
@@ -2066,13 +2409,22 @@ export class ScaffoldedApp {
     env: NodeJS.ProcessEnv = {},
     { envelope = true }: { envelope?: boolean } = {},
   ): Promise<CliResult> {
-    const result = await runCliForTest(
-      [...args, "--cwd", this.path, "--server", MOCK_SERVER_URL],
-      env,
-    );
+    const ran = [
+      ...args,
+      "--cwd",
+      this.path,
+      ...(takesServer(args) ? ["--server", MOCK_SERVER_URL] : []),
+    ];
+    const run = (): Promise<CliResult> => {
+      return runCliForTest(ran, env);
+    };
+    const result = args.includes("--dry-run")
+      ? await holdingADryRunToNothing(args.join(" "), this.path, run)
+      : await run();
     assertNothingDrivesTheTerminal(result, args);
     if (envelope && args.includes("--json")) {
       assertEnvelope(result, args);
+      assertSuggestionsCarryTheRun(`\`${args.join(" ")}\``, envelopeIn(result), ran);
     }
     return result;
   }
@@ -2243,7 +2595,7 @@ const DRIVES_A_TERMINAL = new RegExp(
  * characters of its JSON escape is text, not a control character, so a payload
  * that carries one passes.
  */
-export function assertNothingDrivesTheTerminal(
+function assertNothingDrivesTheTerminal(
   // The two streams and nothing else, so a run the fixture spawns rather than
   // runs in process is held to this as well.
   result: { stdout: string; stderr: string },
@@ -2268,7 +2620,60 @@ export function assertNothingDrivesTheTerminal(
       );
     }
   }
+  assertEndingIsWellFormed(result, where);
   assertAJsonBodyParses(result, where);
+}
+
+/**
+ * A run's ending is built from the command's own words, which at a colour
+ * terminal carry escapes, so a rule that reads them only when they are bare
+ * leaves a coloured run ending differently from a plain one. Two symptoms say
+ * so for any command, in any rendering: the command overview named twice, and
+ * a step's `$ command` line left raw inside the box instead of being laid out
+ * as a step. Both are checked here, on every invocation, because the command
+ * that breaks them is never the one a spec for colour was written for.
+ */
+export function assertEndingIsWellFormed(
+  result: { stdout: string; stderr: string },
+  where: string,
+): void {
+  for (const [stream, raw] of [
+    ["stdout", result.stdout],
+    ["stderr", result.stderr],
+  ] as const) {
+    const text = raw.replace(SGR, "");
+    const overview = text.match(/Explore all commands:/g)?.length ?? 0;
+    expect(
+      overview,
+      `${where}: ${stream} names the command overview ${overview} times`,
+    ).toBeLessThan(2);
+    const raw$ = text.split("\n").filter((line) => /^\s*│\s+\$ /.test(line));
+    expect(raw$, `${where}: ${stream} has a raw $ command line inside its box`).toEqual([]);
+    // A command a person is told to run is one line: broken across lines with
+    // nothing to continue it, it can no longer be copied and run. A line that
+    // continues a `$` command, indented under it and not ended by a backslash,
+    // is that command folded as prose.
+    const lines = text.split("\n");
+    const folded = lines.filter(
+      (line, at) =>
+        /^ {4}-{1,2}\w/.test(line) &&
+        /^ {2}\$ /.test(lines[at - 1] ?? "") &&
+        !/\\$/.test(lines[at - 1] ?? ""),
+    );
+    expect(folded, `${where}: ${stream} folds a command across lines`).toEqual([]);
+    // The CLI's own colour spelled out a second time is a pair: the code that
+    // starts it and the reset that ends it (`\x1b[36m` ... `\x1b[39m`). A
+    // hostile payload that carries a colour sequence spells out the one it was
+    // given, which is not followed by a reset the CLI added, so a lone code is
+    // allowed and only the pair is refused.
+    const spelled = text.match(/\\x1b\[[0-9;]*m/g) ?? [];
+    const closes = spelled.some((code) => /^\\x1b\[(?:0|22|39|49)m$/.test(code));
+    const opens = spelled.some((code) => !/^\\x1b\[(?:0|22|39|49)m$/.test(code));
+    expect(
+      opens && closes ? spelled : [],
+      `${where}: ${stream} prints a colour code as text`,
+    ).toEqual([]);
+  }
 }
 
 /**
@@ -2281,7 +2686,7 @@ export function assertNothingDrivesTheTerminal(
  * spelled for a person apart from one spelled for a parser.
  *
  * An object and nothing else: a `{` cannot begin anything else the CLI prints,
- * whereas a `[` begins consola's own `[info]` prefix as readily as an array, and
+ * whereas a `[` begins a line's own prefix as readily as an array, and
  * a rule that has to tell those apart would be guessing rather than checking. A
  * command whose body is a bare array says so in its own spec.
  */
@@ -2300,6 +2705,12 @@ function assertAJsonBodyParses(result: { stdout: string }, where: string): void 
   }
 }
 
+/** The envelope a `--json` run printed: an empty one when it printed none, which the contract check refuses. */
+function envelopeIn(result: CliResult): { next_commands?: string[]; data?: unknown } {
+  const parsed = parseJsonOrUndefined(result.stdout);
+  return typeof parsed === "object" && parsed !== null ? parsed : {};
+}
+
 /**
  * The envelope contract, checked on every `--json` invocation a spec makes.
  *
@@ -2307,7 +2718,7 @@ function assertAJsonBodyParses(result: { stdout: string }, where: string): void 
  * file only covers the commands somebody remembered to list, while this covers
  * every command any spec runs, and fails in the spec of the command that broke.
  */
-export function assertEnvelope(result: CliResult, args: string[] = []): void {
+function assertEnvelope(result: CliResult, args: string[] = []): void {
   const where = `\`${args.filter((arg) => !arg.startsWith("-")).join(" ")}\` --json`;
   // A JSON envelope must never carry a raw ANSI colour byte: one would break
   // `JSON.parse` and `jq` for every consumer. Checked on every spec's `--json`
@@ -2331,10 +2742,114 @@ export function assertEnvelope(result: CliResult, args: string[] = []): void {
   expect(envelope.status, `${where}: status missing or unknown`).toMatch(/^(ok|skipped|error)$/);
   if (envelope.status === "error") {
     expect(envelope.code, `${where}: error envelope carries no code`).toBeTypeOf("string");
+    expect(
+      Object.keys(EXIT_CODES),
+      `${where}: error code ${envelope.code} is not one the CLI documents`,
+    ).toContain(envelope.code);
+    expect(result.stdout, `${where}: a framework's own wording reached the envelope`).not.toContain(
+      "See more help with",
+    );
   }
   const contract = ContractEnvelope.parse(parsed);
   assertRunnableSuggestions(where, contract);
   assertDataShape(where, contract);
+  if (args.includes("--dry-run")) {
+    assertDryRun(where, parsed);
+  }
+}
+
+/**
+ * Whether a text holds a control character, which a screen spells out.
+ *
+ * @param text - The text.
+ * @returns Whether it holds one.
+ */
+function hasControlCharacter(text: string): boolean {
+  return [...text].some((char) => {
+    const code = char.codePointAt(0) ?? 0;
+    return code < 0x20 || (code >= 0x7f && code <= 0x9f);
+  });
+}
+
+/**
+ * A message is written once: the envelope's error `message`, or its
+ * `data.title`, is on the screen word for word, never capitalised, trimmed or
+ * ended with a full stop for one of the two, and each warning is said exactly
+ * once. Skipped for a text holding a control character, which the screen spells
+ * out. The two runs must have ended the same way and the envelope must parse:
+ * a check that skips on either would pass on what it was meant to catch.
+ *
+ * @param envelope - The run that printed the envelope.
+ * @param screen - The same run, as a person reads it.
+ */
+export function assertOneText(envelope: CliResult, screen: CliResult): void {
+  expect(envelope.exitCode, "the envelope run and the screen run ended the same way").toBe(
+    screen.exitCode,
+  );
+  const body = parseJsonOrUndefined(stripAnsi(envelope.stdout));
+  const parsed = z
+    .object({
+      status: z.string(),
+      message: z.string().optional(),
+      warnings: z.array(z.string()).optional(),
+      data: z.object({ title: z.string().optional() }).passthrough().optional(),
+    })
+    .safeParse(body);
+  expect(parsed.success, "the envelope run printed an envelope that parses").toBe(true);
+  if (!parsed.success) {
+    return;
+  }
+  const said = parsed.data.status === "error" ? parsed.data.message : parsed.data.data?.title;
+  const printed = stripAnsi(`${screen.stdout}\n${screen.stderr}`);
+  if (said !== undefined && !hasControlCharacter(said)) {
+    expect(printed, "the screen says what the envelope says").toContain(said);
+  }
+  for (const warning of parsed.data.warnings ?? []) {
+    if (!hasControlCharacter(warning)) {
+      expect(
+        printed.split(warning).length - 1,
+        `the warning "${warning}" is said exactly once on the screen`,
+      ).toBe(1);
+    }
+  }
+}
+
+/**
+ * A dry run answers `ok` with `data.dry_run: true` and a headline ending in
+ * `(dry run)`; it is never `skipped`, which means a person said no. Checked on
+ * every spec's `--dry-run --json` run, so a command that breaks the rule fails
+ * in its own spec. A refusal is an error, and a skip for another reason keeps
+ * its own token. The headline is `data.title`, the words the terminal draws.
+ *
+ * @param where - The command, for the failure message.
+ * @param parsed - The parsed envelope.
+ */
+export function assertDryRun(where: string, parsed: unknown): void {
+  const shape = z
+    .looseObject({
+      status: z.string(),
+      reason: z.string().optional(),
+      data: z
+        .looseObject({ dry_run: z.unknown().optional(), title: z.unknown().optional() })
+        .optional(),
+    })
+    .safeParse(parsed);
+  expect(shape.success, `${where}: a dry run answers an envelope that parses`).toBe(true);
+  if (!shape.success) {
+    return;
+  }
+  const { status, reason, data } = shape.data;
+  expect(reason, `${where}: a dry run is answered ok, never skipped as a dry run`).not.toBe(
+    "dry-run",
+  );
+  if (status !== "ok") {
+    return;
+  }
+  expect(data?.dry_run, `${where}: a dry run says data.dry_run`).toBe(true);
+  expect(typeof data?.title, `${where}: a dry run carries its headline as data.title`).toBe(
+    "string",
+  );
+  expect(data?.title, `${where}: a dry run's headline ends in (dry run)`).toMatch(/\(dry run\)$/);
 }
 
 /**
@@ -2373,7 +2888,7 @@ type ContractEnvelope = z.infer<typeof ContractEnvelope>;
  * a positional argument that happens to be the word `list` (e.g. `variable get
  * list`) is never misread as a list command. A `list` command (and `resources`,
  * the one collection not named `… list`) must use the canonical
- * `{ items, count, next_page_token }` envelope (`listData`); any command that
+ * `{ items, count, truncated, next_page_token }` envelope (`listData`); any command that
  * emits `items` must carry `count` and `next_page_token`; a delete command must
  * confirm with `deleted: true` (`deletedData`), and no command anywhere may use
  * `removed`. A dry run has its own preview shape, so it is exempt. A divergent
@@ -2411,6 +2926,11 @@ function assertDataShape(where: string, envelope: ContractEnvelope): void {
       token === null || typeof token === "string",
       `${where}: a list envelope needs \`next_page_token\` (string or null), got ${JSON.stringify(token)}`,
     ).toBe(true);
+    const truncated = "truncated" in data ? data.truncated : undefined;
+    expect(
+      truncated,
+      `${where}: a list envelope says whether more remain in \`truncated\`, true exactly when it has a cursor`,
+    ).toBe(token !== null);
   }
   if (verb === "rm" || verb === "delete" || verb === "remove") {
     expect(
@@ -2426,17 +2946,19 @@ function assertDataShape(where: string, envelope: ContractEnvelope): void {
 
 /**
  * A minimal app in a temp directory, the pre-existing-app posture setup
- * scaffolds into. The dir is left under the OS temp dir rather than deleted on
- * teardown: CI runners are ephemeral and the OS reclaims `tmpdir()` entries, so
- * skipping the recursive delete avoids the transient ENOTEMPTY/EBUSY race it can
- * hit on a busy filesystem (the CLI awaits every write, so nothing is in flight).
+ * scaffolds into. The directory is removed when the test ends.
  */
 export async function anApp({
   nextVersion = "^16.0.0",
+  usesClaudeCode = false,
 }: {
   nextVersion?: string;
+  usesClaudeCode?: boolean;
 } = {}): Promise<ScaffoldedApp> {
-  const path = await mkdtemp(join(tmpdir(), "zitadel-next-"));
+  const path = await scratchDir("zitadel-next-");
+  if (usesClaudeCode) {
+    await mkdir(join(path, ".claude"), { recursive: true });
+  }
 
   await mkdir(join(path, "app"), { recursive: true });
   await writeFile(
@@ -2459,12 +2981,57 @@ export async function anApp({
   return new ScaffoldedApp(path);
 }
 
+/** A Vite app's config, into which setup merges the dev proxy. */
+const VITE_CONFIG = "vite.config.ts";
+
+/** A React app as create-vite's react-ts template leaves it, before setup. */
+async function aReactApp(): Promise<ScaffoldedApp> {
+  const path = await scratchDir("zitadel-react-");
+  await mkdir(join(path, "src"), { recursive: true });
+  const files = {
+    "package.json": JSON.stringify(
+      {
+        name: "demo-react-app",
+        private: true,
+        type: "module",
+        scripts: { dev: "vite" },
+        dependencies: { react: "^19.0.0", "react-dom": "^19.0.0" },
+        devDependencies: { vite: "^8.0.0" },
+      },
+      null,
+      2,
+    ),
+    ".gitignore": "node_modules\n",
+    "index.html":
+      '<!doctype html>\n<html>\n  <body>\n    <div id="root"></div>\n    <script type="module" src="/src/main.tsx"></script>\n  </body>\n</html>\n',
+    "src/main.tsx":
+      'import { createRoot } from "react-dom/client";\nimport App from "./App.tsx";\n\ncreateRoot(document.getElementById("root")!).render(<App />);\n',
+    "src/App.tsx": "export default function App() {\n  return null;\n}\n",
+    [VITE_CONFIG]: BARE_VITE_CONFIG,
+  };
+  for (const [relativePath, contents] of Object.entries(files)) {
+    await writeFile(join(path, relativePath), contents);
+  }
+  return new ScaffoldedApp(path);
+}
+
+/**
+ * A React app already through `setup`, for specs about its dev proxy. Setup
+ * replaces create-vite's own `src/App.tsx` only when forced.
+ */
+export async function aSetUpReactApp(): Promise<ScaffoldedApp> {
+  const app = await aReactApp();
+  const result = await app.setup(["--no-git", "--force", "--framework", "react"]);
+  expect(result, "arranging setup should have succeeded").toSucceed();
+  return app;
+}
+
 /**
  * An empty directory for setup to create a new app in, under a name npm
  * accepts for a package unless a `name` says otherwise.
  */
 export async function aNewAppDirectory(name = "my-app"): Promise<ScaffoldedApp> {
-  const parent = await mkdtemp(join(tmpdir(), "zitadel-new-"));
+  const parent = await scratchDir("zitadel-new-");
   const path = join(parent, name);
   await mkdir(path);
   return new ScaffoldedApp(path);
@@ -2475,7 +3042,7 @@ export async function aNewAppDirectory(name = "my-app"): Promise<ScaffoldedApp> 
  * one that does: how `--cwd` names the folder a new app should live in.
  */
 export async function aMissingAppDirectory(): Promise<ScaffoldedApp> {
-  const parent = await mkdtemp(join(tmpdir(), "zitadel-new-"));
+  const parent = await scratchDir("zitadel-new-");
   return new ScaffoldedApp(join(parent, "my-app"));
 }
 
@@ -2561,8 +3128,11 @@ export async function aCommittedApp(): Promise<ScaffoldedApp> {
 }
 
 /** A fake `npm` on PATH that records its invocation instead of installing. */
-async function fakePackageManager(exitCode = 0): Promise<{ binDir: string; logPath: string }> {
-  const binDir = await mkdtemp(join(tmpdir(), "zitadel-fake-pm-"));
+async function fakePackageManager(
+  exitCode = 0,
+  slow = false,
+): Promise<{ binDir: string; logPath: string }> {
+  const binDir = await scratchDir("zitadel-fake-pm-");
   const logPath = join(binDir, "package-manager.log");
   const binPath = join(binDir, "npm");
   await writeFile(
@@ -2575,22 +3145,31 @@ fs.appendFileSync(
 );
 process.stdout.write("fake npm stdout\\n");
 process.stderr.write("fake npm stderr\\n");
-process.exitCode = ${String(exitCode)};
+${slow ? "setTimeout(() => { process.exitCode = 1; }, 700);" : `process.exitCode = ${String(exitCode)};`}
 `,
   );
   await chmod(binPath, 0o755);
   return { binDir, logPath };
 }
 
+/** How the fake npm and npx an `upgrade` run is given behave. */
+type UpgradeBehavior = {
+  refresh?: "done" | "issues" | "broken" | "slow";
+  install?: "fails" | "slow";
+};
+
 /** A fake `npx` on PATH that records its invocation and answers as the new release's doctor. */
 async function fakeNpx(
-  outcome: "done" | "issues" | "broken",
+  outcome: "done" | "issues" | "broken" | "slow",
 ): Promise<{ binDir: string; logPath: string }> {
-  const binDir = await mkdtemp(join(tmpdir(), "zitadel-fake-npx-"));
+  const binDir = await scratchDir("zitadel-fake-npx-");
   const logPath = join(binDir, "npx.log");
-  const answer = { done: '{"status":"ok"}', issues: '{"status":"error"}', broken: "not json" }[
-    outcome
-  ];
+  const answer = {
+    done: '{"status":"ok"}',
+    issues: '{"status":"error"}',
+    broken: "not json",
+    slow: '{"status":"ok"}',
+  }[outcome];
   const binPath = join(binDir, "npx");
   await writeFile(
     binPath,
@@ -2599,7 +3178,7 @@ require("node:fs").appendFileSync(
   process.env.FAKE_NPX_LOG,
   JSON.stringify({ args: process.argv.slice(2) }) + "\\n",
 );
-process.stdout.write(${JSON.stringify(answer)});
+${outcome === "slow" ? "setTimeout(() => {" : ""}process.stdout.write(${JSON.stringify(answer)});${outcome === "slow" ? "}, 700);" : ""}
 `,
   );
   await chmod(binPath, 0o755);
@@ -2608,7 +3187,7 @@ process.stdout.write(${JSON.stringify(answer)});
 
 /** A `git` on PATH that runs the real one for everything but `commit`, which it refuses. Returns its directory. */
 async function gitThatCannotCommit(): Promise<string> {
-  const binDir = await mkdtemp(join(tmpdir(), "zitadel-git-no-commit-"));
+  const binDir = await scratchDir("zitadel-git-no-commit-");
   const { stdout } = await execFileAsync("sh", ["-c", "command -v git"]);
   await writeFile(
     join(binDir, "git"),
@@ -2620,7 +3199,7 @@ async function gitThatCannotCommit(): Promise<string> {
 
 /** A fake `docker` on PATH, so doctor's runtime probe needs no daemon. */
 async function fakeDocker(): Promise<{ binDir: string; logPath: string }> {
-  const binDir = await mkdtemp(join(tmpdir(), "zitadel-fake-docker-"));
+  const binDir = await scratchDir("zitadel-fake-docker-");
   const logPath = join(binDir, "docker.log");
   const dockerPath = join(binDir, "docker");
   await writeFile(
@@ -2638,3 +3217,25 @@ if (args[0] === "version") process.stdout.write("27.0.0\\n");
 
 /** The one terminal harness, re-exported for the specs that reached for it here. */
 export { asTerminal };
+
+/**
+ * Whether the command a run names takes `--server`, so a run is given one only
+ * where it means something.
+ *
+ * @param args - The words of the run, the command first.
+ * @returns True when the command declares `--server`, or when no command is named.
+ */
+function takesServer(args: readonly string[]): boolean {
+  const words = args.filter((arg) => {
+    return !arg.startsWith("-");
+  });
+  const id = words
+    .map((_, dropped) => {
+      return words.slice(0, words.length - dropped).join(":");
+    })
+    .find((candidate) => {
+      return candidate in COMMANDS;
+    });
+
+  return id === undefined || "server" in (COMMANDS[id]?.baseFlags ?? {});
+}

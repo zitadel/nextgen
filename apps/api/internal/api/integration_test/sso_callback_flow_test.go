@@ -22,6 +22,7 @@ import (
 	iapi "github.com/zitadel/nextgen/internal/api"
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/flowengine"
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/oidc/v3/pkg/oidc"
 	api "go.zitadel.com/zitadel/v5/api"
@@ -163,7 +164,7 @@ func (f *ssoCallbackFixture) submitSSO(t *testing.T, flow ssoFlow) (authorize *u
 	body, err := submission.MarshalJSON()
 	require.NoError(t, err)
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost,
-		harness.APIBaseURL(t)+"/flow/"+flow.id+"/submit", strings.NewReader(string(body)))
+		harness.APIBaseURL(t)+"/flows/"+flow.id+"/submit", strings.NewReader(string(body)))
 	require.NoError(t, err)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Origin", "https://login.example.test")
@@ -251,6 +252,45 @@ func TestSSOCallbackSignsInTheLinkedUser(t *testing.T) {
 	assert.Equal(t, 1, f.provider.tokenCalls)
 }
 
+// The provider returns the browser without the flow's cookie, so the
+// callback's event takes the flow from the attempt: it is among the login
+// flow's events. The harness binds no request to a flow (it runs without the
+// request audit middleware), so the exchange is the one event here that
+// carries the flow by itself.
+func TestSSOCallbackEventsJoinTheLoginFlow(t *testing.T) {
+	f := newSSOCallbackFixture(t)
+	// A claimed project: its events are listed.
+	harness.SeedOwningTeam(t, f.project.ID, f.team.ID)
+	userID := f.createUser(t, defaultSchemaURL())
+	f.link(t, f.connection.ID, "sub-1", userID)
+	flow := f.startFlow(t, nil)
+	authorize, binding := f.submitSSO(t, flow)
+
+	resp := f.callback(t, f.returnPath(t), "state="+url.QueryEscape(authorize.Query().Get("state"))+"&code=the-code", binding)
+	require.Equal(t, http.StatusSeeOther, resp.StatusCode)
+
+	listed, err := f.client.ListEvents(t.Context(), api.ListEventsParams{
+		ProjectID: f.projectID(),
+		FlowID:    api.NewOptString(flow.id),
+	})
+	require.NoError(t, err)
+	page, ok := listed.(*api.ListEventsResponse)
+	require.True(t, ok, helpers.MustMarshal(t, listed))
+	var types []string
+	for _, event := range page.Events {
+		raw, err := event.MarshalJSON()
+		require.NoError(t, err)
+		var envelope struct {
+			EventType string `json:"event_type"`
+			FlowID    string `json:"flow_id"`
+		}
+		require.NoError(t, json.Unmarshal(raw, &envelope))
+		assert.Equal(t, flow.id, envelope.FlowID, envelope.EventType)
+		types = append(types, envelope.EventType)
+	}
+	assert.Contains(t, types, "auth.sso.exchange.succeeded")
+}
+
 // The proxy-stripped spelling serves the same ceremony: a scaffolded app's SDK
 // middleware forwards the callback without the /__nextgen prefix.
 func TestSSOCallbackOnTheProxyStrippedPath(t *testing.T) {
@@ -286,7 +326,7 @@ func TestSSOCallbackOnAnotherConnectionsPathIsRefused(t *testing.T) {
 	require.IsType(t, &api.FlowResponseHeaders{}, stepResp, helpers.MustMarshal(t, stepResp))
 	step := stepResp.(*api.FlowResponseHeaders).Response.Step
 	require.True(t, step.Error.IsSet(), helpers.MustMarshal(t, stepResp))
-	assert.Equal(t, domain.FlowStepErrorSSOFailed, step.Error.Value)
+	assert.Equal(t, flowengine.FlowStepErrorSSOFailed, step.Error.Value)
 	assert.Equal(t, "identifier", step.Name, "the flow stays on the step the sign-in started from")
 }
 
@@ -308,7 +348,7 @@ func TestSSOCallbackChecksTheIssuerParameter(t *testing.T) {
 	require.IsType(t, &api.FlowResponseHeaders{}, stepResp, helpers.MustMarshal(t, stepResp))
 	step := stepResp.(*api.FlowResponseHeaders).Response.Step
 	require.True(t, step.Error.IsSet(), helpers.MustMarshal(t, stepResp))
-	assert.Equal(t, domain.FlowStepErrorSSOFailed, step.Error.Value)
+	assert.Equal(t, flowengine.FlowStepErrorSSOFailed, step.Error.Value)
 
 	retry, retryCookie := f.submitSSO(t, flow)
 	resp = f.callback(t, f.returnPath(t), "state="+url.QueryEscape(retry.Query().Get("state"))+"&code=the-code&iss="+url.QueryEscape(f.provider.srv.URL), retryCookie)
@@ -362,7 +402,7 @@ func TestSSOCallbackProviderDeclineRendersCancelledAndAllowsARetry(t *testing.T)
 	require.IsType(t, &api.FlowResponseHeaders{}, stepResp, helpers.MustMarshal(t, stepResp))
 	step := stepResp.(*api.FlowResponseHeaders).Response.Step
 	require.True(t, step.Error.IsSet(), helpers.MustMarshal(t, stepResp))
-	assert.Equal(t, domain.FlowStepErrorSSOCancelled, step.Error.Value)
+	assert.Equal(t, flowengine.FlowStepErrorSSOCancelled, step.Error.Value)
 	assert.Equal(t, "identifier", step.Name, "the flow stays on the step the sign-in started from")
 
 	retry, retryCookie := f.submitSSO(t, flow)

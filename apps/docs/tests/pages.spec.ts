@@ -32,7 +32,7 @@ const concurrency = 8;
 const operationPage = /^\/docs\/reference\/api\/[^/]+\/[^/]+$/;
 
 // The CLI reference is /docs/reference/cli, and a command's page has the
-// command's words as the segments after it: /docs/reference/cli/users/list.
+// command's words as the segments after it: /docs/reference/cli/user/list.
 // The reference's own pages beside the commands are no command's.
 const cliReferencePage = /^\/docs\/reference\/cli(?:\/(.+))?$/;
 const cliOwnPages = new Set(["telemetry", "release-notes"]);
@@ -226,7 +226,7 @@ test("every API operation shows its call through @zitadel/api, its CLI command a
   // webhook's page, under the same paths, shows its payload instead: the
   // Markdown says which of the two a page is.
   const call =
-    /```ts\nimport \{ [^}]+ \} from "@zitadel\/api\/(?:client|config)";\n[\s\S]*?await client\.\w+\(/;
+    /```ts\nimport \{ [^}]+ \} from "@zitadel\/api\/(?:client|config)";\n[\s\S]*?await api\.\w+\(/;
   let operations = 0;
   const results = await mapLimit(pages, concurrency, async ({ url }) => {
     const markdown = await (await request.get(markdownUrl(url))).text();
@@ -370,7 +370,9 @@ test("llms-full.txt carries every page but the API operations", async ({ request
   const { origin } = new URL(response.url());
 
   // With the operations and the schemas they reference the file was twenty
-  // times this size (#1685).
+  // times this size (#1685). Absolute docs links use the deployment origin, so
+  // a long preview host inflates the file versus localhost; keep headroom for
+  // that while still failing hard if operations leak back in.
   const missing = pages
     .filter((page) => !operationPage.test(page.url))
     .filter((page) => !full.includes(`# ${page.title} (${origin}${page.url})`))
@@ -382,7 +384,7 @@ test("llms-full.txt carries every page but the API operations", async ({ request
     operations.filter((page) => full.includes(`(${origin}${page.url})`)).map((page) => page.url),
     "API operations in llms-full.txt",
   ).toEqual([]);
-  expect(full.length).toBeLessThan(600_000);
+  expect(full.length).toBeLessThan(650_000);
 });
 
 test("scripts and styles load from /docs/_next/", async ({ request }) => {

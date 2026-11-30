@@ -63,7 +63,6 @@ func (h *Handler) BuildRelease(ctx context.Context, req *api.BuildReleaseRequest
 	if err := requireBuildKindScopes(ctx, req.Bundle); err != nil {
 		return nil, err
 	}
-
 	input, err := mapBuildReleaseRequest(projectID, req)
 	if err != nil {
 		return nil, err
@@ -97,8 +96,10 @@ func requireBuildKindScopes(ctx context.Context, bundle api.ConfigurationBundle)
 		{len(bundle.Schemas) > 0, "schema.write", "schemas"},
 		{len(bundle.FlowDefinitions) > 0, "flow_definition.write", "flow_definitions"},
 		{len(bundle.Idps) > 0, "idp.write", "idps"},
+		{len(bundle.Applications) > 0, "application.write", "applications"},
 		{len(bundle.Policies) > 0, "policy.write", "policies"},
 		{bundle.Branding.IsSet(), "branding.write", "branding"},
+		{bundle.OAuth.IsSet(), "oauth_settings.write", "oauth"},
 	}
 	for _, check := range checks {
 		if !check.needed {
@@ -165,6 +166,14 @@ func mapBuildReleaseRequest(projectID string, req *api.BuildReleaseRequest) (ser
 		input.IDPs = append(input.IDPs, service.BuildIDP{Index: i, Document: doc})
 	}
 
+	for i, application := range req.Bundle.Applications {
+		doc, err := application.MarshalJSON()
+		if err != nil {
+			return input, domain.ErrReleaseInvalid("application is not serialisable", err)
+		}
+		input.Applications = append(input.Applications, service.BuildApplication{Index: i, Document: doc})
+	}
+
 	for i, item := range req.Bundle.Policies {
 		operation, config, err := fromAPIPublishPolicy(item)
 		if err != nil {
@@ -183,6 +192,13 @@ func mapBuildReleaseRequest(projectID string, req *api.BuildReleaseRequest) (ser
 			Theme:          brandingThemeFromAPI(branding.Theme),
 			Typography:     brandingTypographyFromAPI(branding.Typography),
 			Shape:          brandingShapeFromAPI(branding.Shape),
+		}
+	}
+
+	if settings, ok := req.Bundle.OAuth.Get(); ok {
+		input.OAuth = &service.CreateOAuthSettingsInput{
+			ProjectID: projectID,
+			Enabled:   settings.Enabled,
 		}
 	}
 	return input, nil
@@ -231,7 +247,7 @@ func (h *Handler) CreateRelease(ctx context.Context, req *api.CreateReleaseReque
 		if err != nil {
 			// The decoder rejects kinds outside the wire enum with req.invalid,
 			// so this is reached only by a kind the contract admits before the
-			// service resolves it: idp, until the release service learns it.
+			// service resolves it.
 			return nil, domain.ErrReleaseInvalid("unknown pointer kind", err)
 		}
 		pointers = append(pointers, service.CreateReleasePointer{
@@ -270,7 +286,7 @@ func (h *Handler) CreateRelease(ctx context.Context, req *api.CreateReleaseReque
 	return &reused, nil
 }
 
-func (h *Handler) GetReleaseById(ctx context.Context, params api.GetReleaseByIdParams) (api.GetReleaseByIdRes, error) {
+func (h *Handler) GetRelease(ctx context.Context, params api.GetReleaseParams) (api.GetReleaseRes, error) {
 	// Releases are addressed by a path id, but the read is scoped to the
 	// project the caller named, so a release of another project reads as an
 	// unknown id rather than a forbidden one and is no existence oracle.

@@ -1,57 +1,52 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect } from "vitest";
+
+import { it } from "@tests/fixtures";
 
 import { ProjectService } from "@/lib/backend/services/project";
-import { fakeClient } from "@tests/helpers/fake-client";
+import { answering } from "@tests/helpers/api-answers";
+import { PRIMARY_ORIGIN } from "@tests/helpers/records";
 
 describe("ProjectService.get", () => {
-  it("reads the project it was asked for", async () => {
-    const getProject = vi.fn(async () => ({ id: "proj_1" }));
-    const projectService = new ProjectService(fakeClient({ getProject }));
+  it("reads the project it was asked for", async ({ server, client }) => {
+    const read = answering(server, "getProject", { id: "proj_1" });
 
-    await projectService.get("proj_1");
+    await new ProjectService(client).get("proj_1");
 
-    expect(getProject).toHaveBeenCalledWith("proj_1");
+    expect(read.map(({ params }) => params.project_id)).toEqual(["proj_1"]);
   });
 
-  it("answers the project with the origins it admits", async () => {
-    const projectService = new ProjectService(
-      fakeClient({
-        getProject: async () => ({
-          id: "proj_1",
-          origins: [{ pattern: "https://app.acme.com", kind: "primary" }],
-        }),
-      }),
-    );
+  it("answers the project with the origins it admits", async ({ server, client }) => {
+    answering(server, "getProject", {
+      id: "proj_1",
+      origins: [{ pattern: PRIMARY_ORIGIN, kind: "primary" }],
+    });
 
-    await expect(projectService.get("proj_1")).resolves.toMatchObject({
-      origins: [{ pattern: "https://app.acme.com" }],
+    await expect(new ProjectService(client).get("proj_1")).resolves.toEqual({
+      id: "proj_1",
+      origins: [{ pattern: PRIMARY_ORIGIN, kind: "primary" }],
     });
   });
 });
 
 describe("ProjectService.create", () => {
-  it("sends the input as given, with no project in scope yet", async () => {
-    const createProject = vi.fn(async () => ({ id: "proj_1" }));
-    const projectService = new ProjectService(fakeClient({ createProject }));
+  it("sends the input as given, with no project in scope yet", async ({ server, client }) => {
+    const created = answering(server, "createProject", { id: "proj_1" });
     const input = { name: "acme-production", seed_defaults: false };
 
-    await projectService.create(input);
+    await new ProjectService(client).create(input);
 
-    expect(createProject).toHaveBeenCalledWith(input);
+    expect(created.map(({ url, body }) => [url.search, body])).toEqual([["", input]]);
   });
 
-  it("answers the secrets the server shows only once", async () => {
-    const projectService = new ProjectService(
-      fakeClient({
-        createProject: async () => ({
-          id: "proj_1",
-          project_secret: "sk_proj_1",
-          preview_secret: "pk_proj_1",
-        }),
-      }),
-    );
+  it("answers the secrets the server shows only once", async ({ server, client }) => {
+    answering(server, "createProject", {
+      id: "proj_1",
+      project_secret: "sk_proj_1",
+      preview_secret: "pk_proj_1",
+    });
 
-    await expect(projectService.create({ name: "acme" })).resolves.toMatchObject({
+    await expect(new ProjectService(client).create({ name: "acme" })).resolves.toEqual({
+      id: "proj_1",
       project_secret: "sk_proj_1",
       preview_secret: "pk_proj_1",
     });
