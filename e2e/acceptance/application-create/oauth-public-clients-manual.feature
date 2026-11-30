@@ -1,13 +1,11 @@
 # language: en
-# Manual-test Gherkin for OAuth runtime of public clients (#3409 / #3410).
-# Sibling to applications-create.feature (CLI register) and applications-create-plan.md.
-# Steps are human-executable: CLI create → discovery / authorize / token with curl.
-# Not wired into automated CI; walk through on a local or preview server that has
-# Slice 3+4 (or merged #3409 + #3410).
+# Manual-test Gherkin for OAuth runtime of public clients (#3409 — parked).
+# Tip #3410 create is declared-web only (spa/native Coming soon); this file
+# stays for a later unlock that needs the API public-client PR.
+# Not wired into automated CI.
 #
 # Notation used below:
 #   $ISSUER     = <ZITADEL_ISSUER>/__nextgen/oauth/<project_id>
-#                 (same value the CLI prints as ZITADEL_ISSUER)
 #   $CLIENT_ID  = the public client's id from create
 #   $CODE_VERIFIER / $CODE_CHALLENGE = PKCE S256 pair
 #

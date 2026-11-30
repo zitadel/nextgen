@@ -1,39 +1,34 @@
-# Acceptance — `application create` and public OAuth clients
+# Acceptance — `application create` (declared web)
 
 Executable acceptance for [#3294](https://github.com/zitadel/nextgen/issues/3294)
-(`zitadel application create`) and the public-client OAuth runtime from
-[#3409](https://github.com/zitadel/nextgen/pull/3409) /
-[#3410](https://github.com/zitadel/nextgen/pull/3410).
+NEW ACs: `zitadel application create` writes a declared confidential web
+client, then variable set + preview/deploy.
+
+Tip under test: [#3410](https://github.com/zitadel/nextgen/pull/3410)
+(`cursor/application-create-slice4-5407`, based on `#3406` — not `#3409`).
 
 | File | Covers |
 | --- | --- |
-| [`applications-create.feature`](applications-create.feature) | CLI create: web / spa / native, interactive, Help me choose, errors, `--json`, env write |
-| [`oauth-public-clients-manual.feature`](oauth-public-clients-manual.feature) | Discovery, authorize (PKCE / schemes / loopback), token AuthMethodNone, CORS `*` caveat |
+| [`applications-create.feature`](applications-create.feature) | Declared web create, Coming soon spa/native, Help me choose, `--json` next_commands, oauth enable, post-create journey |
+| [`oauth-public-clients-manual.feature`](oauth-public-clients-manual.feature) | **Parked with `#3409`** — public-client OAuth runtime; not required for tip create |
 
-Not wired into CI. Walk against a local binary on the stack tip (or merged
-main once landed).
+Not wired into CI. Walk against a local binary built from the tip.
 
 ## How to run
 
-1. Build and start a local server from this checkout:
+1. Build the CLI from this checkout (`turbo run build --filter=@zitadel/cli`).
 
-   ```bash
-   pnpm --dir ../.. run cli -- start --runtime binary --non-interactive --json --cwd <workdir> --no-telemetry
-   ```
+2. Use a project with `.zitadel/secret`, env cascade credentials, and
+   `ZITADEL_ISSUER` set to the app origin.
 
-2. Put `NEXTGEN_OAUTH_ENABLED=true` in the start cwd's `.env.local`, restart,
-   then in the app project: `settings oauth enable` and `deploy`.
+3. Run the scenarios in `applications-create.feature` (CLI only for create;
+   deploy scenarios need a reachable server).
 
-3. `setup --server local` (or reuse a project with env cascade credentials).
-
-4. Execute the scenarios in both `.feature` files (CLI for create; curl /
-   browser for OAuth). Discovery uses the RFC 8414 path until an OIDC layer
-   exists; the feature documents that alternate.
-
-5. Append a dated report under [`results/`](results/) — do not overwrite a
+4. Append a dated report under [`results/`](results/) — do not overwrite a
    prior run. Redact local IDs and secrets.
 
 ## Latest walk
 
-See [`results/2026-11-27-slice4-tip.md`](results/2026-11-27-slice4-tip.md)
-(tip `e4e2015b1` on `cursor/application-create-slice4-5407`).
+Prior registered-create walk:
+[`results/2026-11-27-slice4-tip.md`](results/2026-11-27-slice4-tip.md)
+(superseded by declared-web tip — re-walk after this rewrite).
