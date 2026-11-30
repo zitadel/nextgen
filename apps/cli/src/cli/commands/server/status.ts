@@ -195,6 +195,39 @@ async function detectUserPresence(connect: () => Promise<Connection>): Promise<U
 }
 
 /**
+ * The next action that nudges toward claiming, for a project's claim state.
+ *
+ * @param claim - The project's claim state, if it has one.
+ * @param suggest - Builds the suggested commands the nudges quote.
+ * @returns The nudge, or nothing when the claim needs no action.
+ */
+function claimNudges(claim: ClaimState | undefined, suggest: Suggest): string[] {
+  if (claim?.kind === "attached" && claim.recorded === false) {
+    return [Claim.unrecordedNudge(suggest({ id: "claim" }), claim.team_id)];
+  }
+  if (claim?.kind !== "detached") {
+    return [];
+  }
+  if (claim.claimable) {
+    return [
+      Claim.nudge(
+        suggest({ id: "claim" }),
+        claim.deadline === undefined ? undefined : new Date(claim.deadline),
+      ),
+    ];
+  }
+  return [
+    Claim.windowClosedNudge(
+      suggest({ id: "claim" }),
+      suggest({
+        id: "setup",
+        flags: { cwd: Claim.FRESH_DIRECTORY },
+      }),
+    ),
+  ];
+}
+
+/**
  * The prose next steps for the project's journey stage.
  *
  * The claim nudge is additive to the journey staging rather than a stage of its
@@ -230,27 +263,7 @@ function nextActionsFor(
   if (project.lifecycle !== "configured") {
     return [];
   }
-  const claim =
-    project.claim?.kind === "attached" && project.claim.recorded === false
-      ? [Claim.unrecordedNudge(suggest({ id: "claim" }), project.claim.team_id)]
-      : project.claim?.kind === "detached"
-        ? project.claim.claimable
-          ? [
-              Claim.nudge(
-                suggest({ id: "claim" }),
-                project.claim.deadline === undefined ? undefined : new Date(project.claim.deadline),
-              ),
-            ]
-          : [
-              Claim.windowClosedNudge(
-                suggest({ id: "claim" }),
-                suggest({
-                  id: "setup",
-                  flags: { cwd: Claim.FRESH_DIRECTORY },
-                }),
-              ),
-            ]
-        : [];
+  const claim = claimNudges(project.claim, suggest);
   if (users === "none") {
     return [Guidance.verifyLogin(project.issuer), ...claim];
   }
