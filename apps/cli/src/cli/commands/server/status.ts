@@ -127,21 +127,18 @@ async function projectStatus(
 
   const projectId =
     resolvedProjectId ?? String(config.data.project ?? secret?.data.project_id ?? "");
-  const server = config.server ?? ZitadelRuntime.DEFAULT;
-  const claim =
-    secret !== undefined && projectId === secret.data.project_id
-      ? await Claim.confirmed({
-          secret: secret.data,
-          server,
-          signal,
-        })
-      : ({ kind: "not-applicable" } as const);
-  return {
-    lifecycle: "configured",
-    project_id: projectId,
-    issuer,
-    ...(claim.kind === "not-applicable" ? {} : { claim }),
-  };
+  if (secret === undefined || projectId !== secret.data.project_id) {
+    return { lifecycle: "configured", project_id: projectId, issuer };
+  }
+  const claim = await Claim.confirmed({
+    secret: secret.data,
+    server: config.server ?? ZitadelRuntime.DEFAULT,
+    signal,
+  });
+  if (claim.kind === "not-applicable") {
+    return { lifecycle: "configured", project_id: projectId, issuer };
+  }
+  return { lifecycle: "configured", project_id: projectId, issuer, claim };
 }
 
 type UserPresence = "none" | "some" | "unknown";
@@ -209,12 +206,10 @@ function claimNudges(claim: ClaimState | undefined, suggest: Suggest): string[] 
     return [];
   }
   if (claim.claimable) {
-    return [
-      Claim.nudge(
-        suggest({ id: "claim" }),
-        claim.deadline === undefined ? undefined : new Date(claim.deadline),
-      ),
-    ];
+    if (claim.deadline === undefined) {
+      return [Claim.nudge(suggest({ id: "claim" }), undefined)];
+    }
+    return [Claim.nudge(suggest({ id: "claim" }), new Date(claim.deadline))];
   }
   return [
     Claim.windowClosedNudge(
