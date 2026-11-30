@@ -103,8 +103,9 @@ function warnMissingProject(): void {
  * instead of a sign-in link, as the example does.
  *
  * Sign-in and sign-out both navigate in the scaffolded setup, so chrome that calls this function
- * re-reads on the next page load. To react in place instead, listen for the widgets'
- * `zitadel-signout` and `zitadel-flow-complete` events and read again.
+ * re-reads on the next page load. The sign-out event fires after the session cookie is cleared, so
+ * reading again there updates the chrome in place. The login widget sets the cookie only after its
+ * flow-complete event, so do not read again in that event.
  *
  * @param options - The proxy path and project id; see {@link ZitadelGetSessionOptions}.
  * @returns The current {@link ZitadelClientAuthResult}.
