@@ -204,9 +204,36 @@ Rules that follow:
   packages hold the case (`describeSharedConfigHelpers`, `describeClientEntry`),
   and each SDK calls it with the same lines, so a forked function with the shared
   name and types cannot pass.
-- **Session reading is not standard.** `useSession`, `getSession`,
-  `sessionStore` and their types are extras of `sdk-react` and `sdk-next` until
-  a second framework needs them.
+- **Session reading is standard.** Every UI SDK and every widget entry exports
+  the same session names, and the hook of each framework is declared in its
+  `public-api.json`. See [Reading the session](#reading-the-session).
+
+## Reading the session
+
+Every UI SDK (`sdk-react`, `sdk-vue`, `sdk-svelte`, `sdk-solid`, `sdk-angular`, `sdk-qwik`) and every
+widget entry (`./components`) exports the same session names, so an app that reads the session in
+one framework reads it the same way in another. The required names are `getSession`, `sessionStore`,
+`ZitadelSessionResult`, `ZitadelSessionSnapshot`, `ZitadelSessionStatus`, `ZitadelSessionError`,
+`ZitadelSessionErrorCode`, `ZitadelSessionStore`, `ZitadelSessionStoreOptions` and `ZitadelClientSession`.
+The shared read is `sessionStore` in `@zitadel/sdk-core/session`; each framework binds its reactivity to
+it and adds nothing of its own, so a fork of the read cannot pass the contract spec.
+
+Each SDK names its hook after its framework, and declares it in its `public-api.json` as `session` with
+the reason, which the contract spec checks against the export:
+
+| SDK | Hook | Reactive form of the snapshot fields |
+| --- | --- | --- |
+| `sdk-react` | `useSession` | plain fields, updated through `useSyncExternalStore` |
+| `sdk-vue` | `useSession` | refs (`toRefs` of a `shallowReactive` state) |
+| `sdk-svelte` | `zitadelSession` | a readable Svelte store of the result |
+| `sdk-solid` | `createSession` | a Solid store read by property access |
+| `sdk-angular` | `injectSession` | signals, which must be called in an injection context |
+| `sdk-qwik` | `useSession` | a Qwik store, started in a browser-only task |
+
+Every hook returns the snapshot's fields and `refresh` in its framework's reactive form, renders
+`loading` on the server and during hydration, and unsubscribes when its owner is destroyed. The result type is
+`ZitadelSessionResult` in every SDK. The meta-framework SDKs that re-export widgets re-export the hook and the
+session names from their `./components` entry.
 
 ## Naming of types
 
@@ -268,7 +295,7 @@ These rules apply to every exported type, interface and class of every SDK,
 | `ZitadelRuntimeInput` | `ZitadelRuntimeOptions` (rule 4) |
 | `QwikRequestEvent`, `QwikCookieValue`, `QwikCookieOptions`, `SolidFetchEvent`, `SolidMiddlewareConfig` | `ZitadelQwikRequestEvent`, `ZitadelQwikCookieValue`, `ZitadelQwikCookieOptions`, `ZitadelSolidFetchEvent`, `ZitadelSolidMiddlewareConfig` (rule 10) |
 | `RequestMiddlewareContext` (`sdk-tanstack-start`) | `ZitadelRequestMiddlewareContext` |
-| `UseSessionResult`, `GetSessionOptions` | `ZitadelUseSessionResult`, `ZitadelGetSessionOptions` (rule 4) |
+| `UseSessionResult`, `GetSessionOptions` | `ZitadelSessionResult` (the result of every session hook, named the same in every SDK), `ZitadelGetSessionOptions` (rule 4) |
 | `SessionError`, `SessionErrorCode`, `SessionStatus`, `SessionSnapshot`, `SessionStore`, `SessionStoreOptions` | the same names with the `Zitadel` prefix; they name the browser store (rule 11) |
 | `ZitadelLoginProps`, `ZitadelLogoutProps`, `ZitadelSessionProps` of `sdk-angular`, which were the callback props of `sdk-core` | the inputs of each component only |
 | `@Input()` and `@Output()` in `sdk-angular`, peers `@angular/core` and `@angular/common` `>=17` | `input()` and `output()`, peers `>=19` |
