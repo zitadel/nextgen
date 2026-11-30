@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -220,6 +221,73 @@ func TestEndpointAnswers500WhenItCannotCheckTheCredential(t *testing.T) {
 	assert.NotContains(t, string(body), "10.0.0.7")
 }
 
+// readOnce is a document that says whether anything read it.
+type readOnce struct {
+	io.Reader
+	read atomic.Bool
+}
+
+func (r *readOnce) Read(p []byte) (int, error) {
+	r.read.Store(true)
+	return r.Reader.Read(p)
+}
+
+func newEndpointOver(t *testing.T, document io.Reader) endpoint {
+	t.Helper()
+	handler, err := New(Config{
+		Document:   document,
+		PathPrefix: apiPrefix,
+		API:        &fakeAPI{status: http.StatusOK},
+		Authenticate: func(_ context.Context, bearer string) (string, bool, error) {
+			return testProject, bearer == testSecret, nil
+		},
+	})
+	require.NoError(t, err)
+	server := httptest.NewServer(handler)
+	t.Cleanup(server.Close)
+	return endpoint{url: server.URL}
+}
+
+// The tools are built for the first caller the server accepts: a server
+// nobody connects an agent to pays nothing at its start, and neither does a
+// request without a credential make it pay.
+func TestEndpointBuildsItsToolsOnTheFirstAuthenticatedRequest(t *testing.T) {
+	t.Parallel()
+	document := &readOnce{Reader: openapibundled.Reader()}
+	e := newEndpointOver(t, document)
+	assert.False(t, document.read.Load(), "at start")
+
+	e.post(t, "", "2025-06-18", listTools)
+	e.post(t, "secret_of_nobody", "2025-06-18", listTools)
+	assert.False(t, document.read.Load(), "for a request the server refuses")
+
+	res := e.post(t, testSecret, "2025-06-18", listTools)
+	assert.Equal(t, http.StatusOK, res.StatusCode)
+	assert.True(t, document.read.Load(), "for the first caller it accepts")
+}
+
+// A document that cannot become tools fails this endpoint alone, with words
+// of its own, and still refuses a caller without a credential first.
+func TestEndpointAnswers500WhenItCannotBuildItsTools(t *testing.T) {
+	t.Parallel()
+	e := newEndpointOver(t, strings.NewReader("not an OpenAPI document"))
+
+	refused := e.post(t, "", "2025-06-18", listTools)
+	failed := e.post(t, testSecret, "2025-06-18", listTools)
+
+	body, err := io.ReadAll(failed.Body)
+	require.NoError(t, err)
+	assert.Equal(t, http.StatusUnauthorized, refused.StatusCode)
+	assert.Equal(t, http.StatusInternalServerError, failed.StatusCode)
+	assert.Equal(t, "the MCP endpoint could not build its tools\n", string(body))
+}
+
+func TestNewRefusesAConfigurationThatCouldNeverServe(t *testing.T) {
+	t.Parallel()
+	_, err := New(Config{Document: openapibundled.Reader()})
+	assert.Error(t, err)
+}
+
 // A reverse proxy on the same machine forwards a request on a loopback
 // address under the public host name, and the endpoint answers it.
 func TestEndpointAnswersBehindAProxyOnTheSameMachine(t *testing.T) {
@@ -346,6 +414,24 @@ func TestToolCallRefusesArgumentsThatMakeNoRequest(t *testing.T) {
 			assert.Empty(t, api.requests(), "nothing is sent")
 		})
 	}
+}
+
+// A slash in an id is escaped, so the request names the tool's own operation
+// and no other path.
+func TestToolCallKeepsAnIDInsideItsPathSegment(t *testing.T) {
+	t.Parallel()
+	api := &fakeAPI{status: http.StatusOK, body: `{}`}
+	session := newEndpoint(t, false, api).connect(t, &person{})
+
+	_, err := session.CallTool(t.Context(), &sdk.CallToolParams{
+		Name:      "getUser",
+		Arguments: map[string]any{"user_id": "../projects/proj_2"},
+	})
+
+	require.NoError(t, err)
+	sent := api.requests()
+	require.Len(t, sent, 1)
+	assert.Equal(t, apiPrefix+"/users/..%2Fprojects%2Fproj_2", sent[0].Target)
 }
 
 func quote(text string) string {

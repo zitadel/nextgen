@@ -25,6 +25,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"unicode"
 
 	"github.com/modelcontextprotocol/go-sdk/auth"
@@ -79,27 +80,61 @@ type caller struct {
 }
 
 type server struct {
-	cfg     Config
-	catalog *catalog
+	cfg Config
+	// build runs once, on the first request that carries a credential the
+	// server accepts; tools and failed are what it left.
+	build  sync.Once
+	tools  http.Handler
+	failed error
 }
 
-// New builds the endpoint's handler. It fails on a document it cannot turn
-// into tools, so a server never starts with a list it could not build.
+// New builds the endpoint's handler. It fails on a configuration that could
+// never serve, so wiring mistakes stop the start.
+//
+// The tools themselves are built on the first authenticated request, not
+// here: reading the document and its schemas takes tens of milliseconds, which
+// a server nobody connects an agent to should not pay at every start. A
+// document that cannot become tools then answers 500 on this endpoint alone,
+// and the API serves on.
 func New(cfg Config) (http.Handler, error) {
+	if cfg.Document == nil || cfg.API == nil || cfg.Authenticate == nil {
+		return nil, errors.New("mcp: the document, the API handler and the authenticator are all required")
+	}
 	if cfg.Logger == nil {
 		cfg.Logger = slog.New(slog.DiscardHandler)
 	}
-	c, err := readCatalog(cfg.Document)
+	s := &server{cfg: cfg}
+	authenticated := auth.RequireBearerToken(s.verify, &auth.RequireBearerTokenOptions{
+		// A project secret carries no expiry of its own: rotating it ends it.
+		AllowMissingExpiration: true,
+	})
+	return challenging(authenticated(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		s.build.Do(func() { s.tools, s.failed = s.buildTools() })
+		if s.failed != nil {
+			s.cfg.Logger.ErrorContext(r.Context(), "mcp: could not build the tools", "error", s.failed)
+			http.Error(w, "the MCP endpoint could not build its tools", http.StatusInternalServerError)
+			return
+		}
+		info := auth.TokenInfoFromContext(r.Context())
+		projectID, _ := info.Extra[projectArgument].(string)
+		ctx := context.WithValue(r.Context(), contextKey{}, caller{request: r, projectID: projectID})
+		s.tools.ServeHTTP(w, r.WithContext(ctx))
+	}))), nil
+}
+
+// buildTools reads the document and registers one tool per operation the
+// configuration offers, behind the protocol's streamable HTTP handler.
+func (s *server) buildTools() (http.Handler, error) {
+	c, err := readCatalog(s.cfg.Document)
 	if err != nil {
 		return nil, err
 	}
-	s := &server{cfg: cfg, catalog: c}
 	mcpServer := sdk.NewServer(
-		&sdk.Implementation{Name: "zitadel", Version: cfg.Version},
+		&sdk.Implementation{Name: "zitadel", Version: s.cfg.Version},
 		&sdk.ServerOptions{Instructions: s.instructions()},
 	)
 	for _, op := range c.operations {
-		if !op.offered() || (!op.readOnly && !cfg.AllowWrites) {
+		if !op.offered() || (!op.readOnly && !s.cfg.AllowWrites) {
 			continue
 		}
 		schema, err := c.inputSchema(op)
@@ -108,8 +143,7 @@ func New(cfg Config) (http.Handler, error) {
 		}
 		mcpServer.AddTool(tool(op, schema), s.handler(op))
 	}
-
-	streamable := sdk.NewStreamableHTTPHandler(
+	return sdk.NewStreamableHTTPHandler(
 		func(*http.Request) *sdk.Server { return mcpServer },
 		&sdk.StreamableHTTPOptions{
 			Stateless:    true,
@@ -121,17 +155,7 @@ func New(cfg Config) (http.Handler, error) {
 			// credential, only a bearer a page in a browser does not hold.
 			DisableLocalhostProtection: true,
 		},
-	)
-	authenticated := auth.RequireBearerToken(s.verify, &auth.RequireBearerTokenOptions{
-		// A project secret carries no expiry of its own: rotating it ends it.
-		AllowMissingExpiration: true,
-	})
-	return challenging(authenticated(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		info := auth.TokenInfoFromContext(r.Context())
-		projectID, _ := info.Extra[projectArgument].(string)
-		ctx := context.WithValue(r.Context(), contextKey{}, caller{request: r, projectID: projectID})
-		streamable.ServeHTTP(w, r.WithContext(ctx))
-	}))), nil
+	), nil
 }
 
 // challenging answers a request that carries no bearer with the challenge

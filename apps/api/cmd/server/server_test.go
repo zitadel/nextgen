@@ -421,36 +421,39 @@ func TestLoadConfigOAuthEnabled(t *testing.T) {
 	})
 }
 
-// The MCP endpoint is off, and reads only, unless the environment or the file
+// The MCP endpoint is on and reads only, unless the environment or the file
 // says otherwise (ADR 091).
 func TestLoadConfigMCP(t *testing.T) {
-	t.Run("defaults to off, and to reads", func(t *testing.T) {
-		t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+	emptyConfig := func(t *testing.T) string {
+		t.Helper()
 		configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
 		require.NoError(t, os.WriteFile(configPath, nil, 0o600))
+		return configPath
+	}
+
+	t.Run("defaults to on, and to reads", func(t *testing.T) {
+		t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+		cfg, err := loadConfig(emptyConfig(t))
+		require.NoError(t, err)
+		assert.Equal(t, MCPConfig{Enabled: true}, cfg.MCP)
+	})
+
+	t.Run("is turned off, and writes on, from the environment", func(t *testing.T) {
+		t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+		t.Setenv("NEXTGEN_MCP_ENABLED", "false")
+		t.Setenv("NEXTGEN_MCP_ALLOW_WRITES", "true")
+		cfg, err := loadConfig(emptyConfig(t))
+		require.NoError(t, err)
+		assert.Equal(t, MCPConfig{AllowWrites: true}, cfg.MCP)
+	})
+
+	t.Run("is turned off from yaml", func(t *testing.T) {
+		t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+		configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
+		require.NoError(t, os.WriteFile(configPath, []byte("mcp:\n  enabled: false\n"), 0o600))
 		cfg, err := loadConfig(configPath)
 		require.NoError(t, err)
 		assert.Equal(t, MCPConfig{}, cfg.MCP)
-	})
-
-	t.Run("is set from the environment", func(t *testing.T) {
-		t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
-		t.Setenv("NEXTGEN_MCP_ENABLED", "true")
-		t.Setenv("NEXTGEN_MCP_ALLOW_WRITES", "true")
-		configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
-		require.NoError(t, os.WriteFile(configPath, nil, 0o600))
-		cfg, err := loadConfig(configPath)
-		require.NoError(t, err)
-		assert.Equal(t, MCPConfig{Enabled: true, AllowWrites: true}, cfg.MCP)
-	})
-
-	t.Run("is set from yaml", func(t *testing.T) {
-		t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
-		configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
-		require.NoError(t, os.WriteFile(configPath, []byte("mcp:\n  enabled: true\n"), 0o600))
-		cfg, err := loadConfig(configPath)
-		require.NoError(t, err)
-		assert.Equal(t, MCPConfig{Enabled: true}, cfg.MCP)
 	})
 }
 

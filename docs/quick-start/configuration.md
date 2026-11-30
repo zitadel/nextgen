@@ -68,13 +68,13 @@ with `=`: `--seed false` is refused.
 
 ## MCP
 
-Experimental. The endpoint serves the API's operations to an AI agent as
-[Model Context Protocol](https://modelcontextprotocol.io) tools, one tool per
-operation ([ADR 091](../adrs/091-mcp-server.md)).
+Experimental: its tools may change. The endpoint serves the API's operations
+to an AI agent as [Model Context Protocol](https://modelcontextprotocol.io)
+tools, one tool per operation ([ADR 091](../adrs/091-mcp-server.md)).
 
 | YAML key           | Environment                | Default | Description |
 | ------------------ | -------------------------- | ------- | ----------- |
-| `mcp.enabled`      | `NEXTGEN_MCP_ENABLED`      | `false` | Serves the MCP endpoint at `/mcp`, over streamable HTTP without sessions. A client sends a project secret as `Authorization: Bearer`, the credential the API takes, and each tool call is that operation's own request with it. |
+| `mcp.enabled`      | `NEXTGEN_MCP_ENABLED`      | `true`  | Serves the MCP endpoint at `/mcp`, over streamable HTTP without sessions. A client sends a project secret as `Authorization: Bearer`, the credential the API takes, and each tool call is that operation's own request with it, so the endpoint gives a caller nothing the API does not. Set it to `false` to answer `/mcp` as any unknown path. |
 | `mcp.allow_writes` | `NEXTGEN_MCP_ALLOW_WRITES` | `false` | Also offers the operations that create, change or delete. Without it every tool only reads. A project secret is the whole project and names no person, so turn this on for a server a developer builds against, not one that serves users. |
 
 - An operation an application's backend calls while a user signs in, and one
@@ -82,6 +82,8 @@ operation ([ADR 091](../adrs/091-mcp-server.md)).
 - A tool that deletes, revokes or rolls back asks the person at the client to
   confirm first. A client that speaks a protocol revision before `2026-07-28`
   cannot be asked, and gets an error result that says nothing was sent.
+- The tools are built on the first request that carries a credential the
+  server accepts, so a server no agent connects to pays nothing for them.
 - Connect a client that sends a header, for example
   `claude mcp add --transport http zitadel http://localhost:8080/mcp --header "Authorization: Bearer $ZITADEL_PROJECT_SECRET"`.
 

@@ -243,8 +243,8 @@ func TestBuildHTTPMuxMountsTheOAuthServer(t *testing.T) {
 	}
 }
 
-// With mcp.enabled, the MCP endpoint takes its path ahead of the API's root
-// catch-all, behind the request ID chain; without it the path is nobody's.
+// The MCP endpoint takes its path ahead of the API's root catch-all, behind
+// the request ID chain; with mcp.enabled off the path is nobody's.
 // A request without a credential is challenged before anything is checked.
 func TestBuildHTTPMuxMountsTheMCPEndpoint(t *testing.T) {
 	resolver := staticResolver(consoleRuntime{Mode: ConsoleModeStandalone, ConsoleProjectID: "proj_first"}, nil)

@@ -124,6 +124,16 @@ func TestMCPEndpoint(t *testing.T) {
 		assert.True(t, result.IsError, mcpText(t, result))
 	})
 
+	t.Run("an id cannot name another operation's path", func(t *testing.T) {
+		result, err := session.CallTool(t.Context(), &sdk.CallToolParams{
+			Name:      "getUser",
+			Arguments: map[string]any{"user_id": "../projects/" + project.ID},
+		})
+		require.NoError(t, err)
+		assert.True(t, result.IsError, mcpText(t, result))
+		assert.NotContains(t, mcpText(t, result), project.Name)
+	})
+
 	t.Run("no tool writes unless the server allows writes", func(t *testing.T) {
 		for tool, err := range session.Tools(t.Context(), nil) {
 			require.NoError(t, err)

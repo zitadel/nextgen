@@ -612,7 +612,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		})
 	}
 
-	// The MCP endpoint (ADR 091), behind mcp.enabled.
+	// The MCP endpoint (ADR 091), unless mcp.enabled turns it off.
 	var mounts []muxMount
 	if cfg.MCP.Enabled {
 		mounts = append(mounts, mountMCP(cfg.MCP, securityHandler))
@@ -931,9 +931,10 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	v.SetDefault("oauth.enabled", false)
 	// ADR 039's default propagation window.
 	v.SetDefault("oauth.jwks_max_age", 5*time.Minute)
-	// Off: the MCP endpoint is not mounted, and when it is it only reads
-	// (ADR 091).
-	v.SetDefault("mcp.enabled", false)
+	// On, and reading only (ADR 091): the endpoint takes the credential the
+	// API takes and offers less than the API does, so it opens nothing new.
+	// Writing is the operator's choice.
+	v.SetDefault("mcp.enabled", true)
 	v.SetDefault("mcp.allow_writes", false)
 	v.SetDefault("events.retention.window", 30*24*time.Hour)
 	v.SetDefault("events.retention.interval", time.Hour)
