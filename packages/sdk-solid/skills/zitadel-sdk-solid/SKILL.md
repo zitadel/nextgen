@@ -68,9 +68,13 @@ events.
 
 For your own UI (navigation, account menus, route guards), read who is signed
 in with the `createSession()` primitive, passing the same `project`, and read
-its fields by property access (`session.status`) so they stay reactive. It asks
-the server: treat its `error` state as unknown, never as signed out, and keep
-no auth state of your own. The README has its states.
+its fields by property access (`session.status`) so they stay reactive. It
+reads in the browser only: on a server and during hydration it is `loading`,
+which is unknown, not signed out, and its `error` status means no answer yet,
+so never redirect to sign-in on `error` and keep no auth state of your own. To
+update in place after sign-in or sign-out, call `refresh()` from the widget's
+flow-complete and sign-out callbacks (`onFlowComplete`, `onSignout`). The
+README has the options, the result fields and the statuses.
 
 **Same-origin proxy.** The widgets call `${proxyPath}/…` same-origin
 (default `/__nextgen`). For local development the CLI dev proxy covers this;
