@@ -107,11 +107,11 @@ export const FEATURES: readonly Feature[] = [
     group: "B2B",
     name: "Teams",
     title: "Give every customer its own team.",
-    line: "Each customer gets its own members, admins, sign-in and brand, all inside one project.",
+    line: "Each customer is a team inside your one project, with its own people.",
     // The one place "organizations" stays: the word people search for.
     metaTitle: "Teams for B2B SaaS: multi-tenant organizations — Zitadel",
     description:
-      "Give every customer of your B2B app its own team, with its members, admins, sign-in and brand, all inside one project.",
+      "Give every customer of your B2B app its own team inside one project: a name only it has, its own people, and a record that stays when it leaves.",
     related: ["single-sign-on", "permissions"],
   },
   {
@@ -132,33 +132,33 @@ export const FEATURES: readonly Feature[] = [
     // Nothing of it is built yet.
     status: "planned",
     title: "Let your customers' directories keep your users current.",
-    line: "When Acme adds or removes someone in Okta or Entra ID, your app hears about it.",
-    metaTitle: "SCIM provisioning from Okta and Entra ID — Zitadel",
+    line: "When a customer adds or removes someone in Okta or Entra ID, your app will hear about it.",
+    metaTitle: "SCIM provisioning from Okta and Entra ID, on the roadmap — Zitadel",
     description:
-      "Planned: your customers' directories, such as Okta and Entra ID, add and remove their people in your app through SCIM.",
+      "SCIM provisioning from your customers' directories is planned for Zitadel Next. Today single sign-on creates each person at their first sign-in, and Zitadel v4 has SCIM now.",
     related: ["single-sign-on", "teams"],
   },
   {
     slug: "permissions",
     group: "Access",
     name: "Permissions",
-    title: "Decide who can do what.",
-    line: "Write access rules your team can read, and every call is checked against them.",
-    metaTitle: "Authorization with roles and fine-grained permissions — Zitadel",
+    title: "Decide who can change your project.",
+    line: "Give each colleague viewer, editor or admin access to your Zitadel project, and take it away again.",
+    metaTitle: "Viewer, editor and admin roles for your project — Zitadel",
     description:
-      "Decide who can do what: grant people and teams a role, take it away again, and see every change in the events.",
-    related: ["oauth-server", "teams"],
+      "Give colleagues viewer, editor or admin access to your Zitadel project with a link or a grant, set when it ends, and take it away again.",
+    related: ["teams", "events"],
   },
   {
     slug: "oauth-server",
     group: "Access",
     name: "OAuth server",
-    title: "Be the sign-in your APIs trust.",
-    line: "Zitadel issues and checks the tokens for your APIs and the apps your partners build.",
-    metaTitle: "OAuth authorization server for your APIs — Zitadel",
+    title: "An OAuth server at your app's own address.",
+    line: "Turn it on with one switch, and declare your other apps as its clients, each in a file in your repo.",
+    metaTitle: "OAuth authorization server at your app's own domain — Zitadel",
     description:
-      "Zitadel issues the tokens for your APIs and your partners' apps, as an OAuth authorization server at your app's own origin.",
-    related: ["agent-identity", "permissions"],
+      "Turn on an OAuth authorization server at your app's own address with one switch, and declare your other apps as its clients, each in a file in your repo.",
+    related: ["embedded-login", "agent-identity"],
   },
   {
     slug: "agent-identity",
@@ -167,11 +167,11 @@ export const FEATURES: readonly Feature[] = [
     // Most of it is not built; drop this line once it ships.
     status: "planned",
     title: "Give the agents you ship their own identity.",
-    line: "Each agent signs in as itself and acts for your users only with their consent.",
-    metaTitle: "Auth for AI agents and MCP servers — Zitadel",
+    line: "For the agents you build into your product, not the one that runs Zitadel for you. Today each can be an app with its own client.",
+    metaTitle: "Identity for the AI agents you ship — Zitadel",
     description:
-      "Planned: each agent you ship signs in as itself and acts for your users only with their consent.",
-    related: ["oauth-server", "permissions"],
+      "Planned: identity for the AI agents you build into your product. Today each can be an app of its own, with its own OAuth client.",
+    related: ["oauth-server", "events"],
   },
   {
     slug: "releases",

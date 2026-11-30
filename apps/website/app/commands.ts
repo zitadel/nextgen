@@ -117,3 +117,16 @@ export const passkeyDeployCommand = `npx @zitadel/cli@latest deploy -m "Offer pa
 export const googleSsoCommand =
   "npx @zitadel/cli@latest auth-method sso enable --provider google --client-id 1234-abc.apps.googleusercontent.com --non-interactive < secret.txt";
 export const googleDeployCommand = `npx @zitadel/cli@latest deploy -m "Add sign-in with Google"`;
+
+// What the feature pages' recorded runs ran for Teams, Permissions, the OAuth
+// server and Agent identity (showcase/runs.ts), as they ran them: a second
+// team named like Acme but in lower case, the invitation for the made-up
+// Alex Rivera and the open invitations, the OAuth server's switch and its
+// deploy. Acme's team is `teamCreateCommand`, the list `teamListCommand`, the
+// support assistant's application `applicationPublishCommand`.
+export const teamDuplicateCommand = "npx @zitadel/cli@latest team create --name acme";
+export const alexInvitationCommand =
+  "npx @zitadel/cli@latest invitation create --name 'Alex Rivera' --relation viewer --non-interactive";
+export const invitationListCommand = "npx @zitadel/cli@latest invitation list";
+export const oauthEnableCommand = "npx @zitadel/cli@latest settings oauth enable";
+export const oauthDeployCommand = `npx @zitadel/cli@latest deploy -m 'Let the admin dashboard sign in through the app'`;

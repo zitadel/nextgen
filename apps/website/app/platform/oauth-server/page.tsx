@@ -1,79 +1,78 @@
-import { NumberedCommands } from "../../blocks";
-import {
-  apiListCommand,
-  appPath,
-  applicationGetCommand,
-  applicationPublishCommand,
-} from "../../commands";
-import { FeaturePage, featureMetadata } from "../../feature-page";
+import { OAuthSwitchPicture } from "../../feature-pictures";
+import { FeatureStoryPage, featureMetadata } from "../../feature-story";
 import { HOODS } from "../../hoods";
+import { oauthRuns } from "../../showcase/runs";
 
 export const metadata = featureMetadata("oauth-server");
 
+// What ships with CLI 0.10.0 (apps/cli/CHANGELOG.md, #3378, #3355, #3261;
+// apps/docs/content/docs/guides/enable-oauth.mdx): `settings oauth enable`
+// writes the switch, `deploy` ships it and the applications declared in
+// .zitadel/applications/, and the issuer's metadata answers at the app's own
+// address. Sign-in through it does not work end to end yet: the login issues
+// no authorization codes (the 0.10.0 changelog entry,
+// apps/website/changelog/turn-on-oauth-from-the-cli.md on main), so nothing
+// here says another app signs people in today. No OpenID Connect, MCP or
+// partner APIs either. The story is the recorded run (showcase/runs.ts);
+// Coming next is the roadmap's (choose-version/features.ts): the OpenID
+// Connect and OAuth 2.0 provider for other apps, MCP authorization and
+// dynamic client registration.
 export default function OAuthServerPage() {
   return (
-    <FeaturePage
+    <FeatureStoryPage
       slug="oauth-server"
       content={{
-        points: [
-          "An authorization server for each project, at your app's own origin.",
-          "The authorization code grant with PKCE, the flow OAuth 2.1 asks for.",
-          "Applications you register, each with its own client, for your APIs, your MCP servers and your partners' apps.",
-        ],
+        story: {
+          title: "Your admin dashboard should sign people in through your app.",
+          ask: "Turn on our OAuth server.",
+          result:
+            "The switch is a file in your repo now, and it went live as a release on your app's address.",
+          runs: oauthRuns,
+          picture: <OAuthSwitchPicture />,
+        },
         asks: [
           {
-            ask: "Protect our MCP server with OAuth.",
-            reply:
-              "Done. Your MCP server only accepts tokens Zitadel issued for it now, and MCP clients find the sign-in by themselves.",
+            ask: "Give our dashboard its own client.",
+            outcome:
+              "Its client is a file in your repo, its secret a project variable, and it goes live with your next deploy.",
           },
           {
-            ask: "Let a partner's app call our API.",
-            reply:
-              "Their app has its own client now. It signs their users in and calls your API with the token it gets.",
-          },
-          {
-            ask: "Which apps can get tokens for our API?",
-            reply: "These apps, each with the addresses it may send people back to.",
+            ask: "Turn the OAuth server off.",
+            outcome:
+              "The switch goes off in your repo, and the issuer stops answering at your next deploy.",
           },
         ],
+        points: [
+          "An authorization server for your project, its issuer your app's own address.",
+          "On with one switch, a file in your repo that goes live as a release.",
+          "Your other apps declared as its clients, each in a file of its own.",
+        ],
         hood: HOODS["oauth-server"],
-        tryIt: {
-          line: "Run them in your app's folder, once setup has run. The API's list shows the fields an application takes.",
-          content: (
-            <div className="max-w-3xl">
-              <NumberedCommands
-                title={appPath}
-                steps={[
-                  {
-                    label: "See the API's operations, applications among them",
-                    command: apiListCommand,
-                  },
-                  {
-                    label: "Register an application from a JSON file",
-                    command: applicationPublishCommand,
-                  },
-                  { label: "Read it back", command: applicationGetCommand },
-                ]}
-                placement="try_it"
-              />
-            </div>
-          ),
+        next: [
+          "Your other apps sign people in through your login, with OAuth 2.0 and OpenID Connect.",
+          "Sign-in for agents calling MCP servers.",
+          "Agents and MCP clients register themselves.",
+        ],
+        docs: {
+          title: "Turn on the OAuth authorization server",
+          line: "The guide in the docs: write the switch, deploy it, and check that its metadata answers.",
+          href: "/docs/guides/enable-oauth",
         },
         questions: [
           {
-            question: "Which flows does it support?",
+            question: "Can my other apps sign in through it today?",
             answer:
-              "The authorization code grant with PKCE, for apps that keep a secret, as OAuth 2.1 asks.",
+              "Not yet end to end: the login doesn't issue authorization codes yet. The switch, the issuer's metadata and your apps' clients ship today.",
           },
           {
             question: "Where is the issuer?",
             answer:
-              "At your app's own origin, under /oauth and the project's ID, so the tokens name your domain.",
+              "At your app's own address, under /__nextgen/oauth/ and your project's ID, through your server SDK's proxy.",
           },
           {
-            question: "Can it protect an MCP server?",
+            question: "Which flow does it serve?",
             answer:
-              "Yes. An MCP client signs in as an app and gets a token, and your MCP server checks it.",
+              "The authorization code flow with PKCE, for apps that keep a secret on their server. Its metadata says so.",
           },
         ],
       }}

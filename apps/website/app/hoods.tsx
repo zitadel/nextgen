@@ -117,17 +117,18 @@ const CREATE_TEAM = `{ "name": "Acme" }
   "updated_at": "…"
 }`;
 
-// A project's authorization server metadata (RFC 8414), as the server builds
-// it (apps/api/internal/oauth/metadata.go, factory.go): the issuer at the
-// app's origin, the endpoints a client calls on the server's own public base
-// (cut to …), with the origin and project ID of the server's tests
-// (oauth_metadata_test.go, cmd/server/mux_test.go).
+// A project's authorization server metadata (RFC 8414), as the docs give it
+// once the switch is live (apps/docs/content/docs/guides/enable-oauth.mdx,
+// Check it works; built by apps/api/internal/oauth/metadata.go): the issuer
+// at the app's origin under the SDK proxy's path, the endpoints a client
+// calls on Zitadel's own URL, with the docs' placeholders.
 const OAUTH_METADATA = `{
-  "issuer": "https://app.example.com/oauth/proj_123",
+  "issuer":
+    "https://app.example.com/__nextgen/oauth/<project-id>",
   "authorization_endpoint":
-    "https://app.example.com/oauth/proj_123/authorize",
-  "token_endpoint": "…/oauth/proj_123/token",
-  "jwks_uri": "…/oauth/proj_123/jwks",
+    "https://app.example.com/__nextgen/oauth/<project-id>/authorize",
+  "token_endpoint": "<zitadel-url>/oauth/<project-id>/token",
+  "jwks_uri": "<zitadel-url>/oauth/<project-id>/jwks",
   "response_types_supported": ["code"],
   "response_modes_supported": ["query"],
   "grant_types_supported": ["authorization_code"],
@@ -136,43 +137,6 @@ const OAUTH_METADATA = `{
     "client_secret_post"
   ],
   "code_challenge_methods_supported": ["S256"]
-}`;
-
-// A customer's Entra ID connection, signing its people in and provisioning
-// them under one subject, as the identity model gives it
-// (docs/design/api/identity-model.md, Connections).
-const ENTRA_CONNECTION = `{
-  "team": "acme",
-  "slug": "entra",
-  "domains": ["acme.com"],
-  "oidc": [
-    {
-      "slug": "sign-in",
-      "issuer":
-        "https://login.microsoftonline.com/<tenant-id>/v2.0",
-      "client_id": "<client-id>",
-      "client_secret": "<client-secret>"
-    }
-  ],
-  "scim": [{ "slug": "sync" }],
-  "mappings": {
-    "subject": {
-      "sign-in": "oid",
-      "sync": "externalId"
-    },
-    "user": {
-      "sign-in": {
-        "email": "email",
-        "givenName": "given_name",
-        "familyName": "family_name"
-      },
-      "sync": {
-        "email": "emails[primary eq true].value",
-        "givenName": "name.givenName",
-        "familyName": "name.familyName"
-      }
-    }
-  }
 }`;
 
 // A failed password check as `event list --json` returns it, its fields and
@@ -198,12 +162,32 @@ export const HOODS: Record<FeatureSlug, Hood> = {
     artifact: <CodeFile title="POST /api/v1/teams" code={CREATE_TEAM} />,
   },
   "oauth-server": {
-    line: "Each project is an OAuth authorization server at your app's own origin. This is the metadata it serves for clients to find it, as the server builds it: the authorization code grant with PKCE, for confidential clients.",
+    line: "Each project's authorization server has your app's own address as its issuer. This is the metadata it serves once the switch is live, as the docs give it: the authorization code flow with PKCE, for apps that keep a secret on their server.",
     artifact: <CodeFile title="/.well-known/oauth-authorization-server" code={OAUTH_METADATA} />,
   },
   scim: {
-    line: "In Zitadel's identity model, one connection signs a customer's people in and provisions them under one subject. This is its example: Acme's Entra ID, with OpenID Connect to sign in and SCIM to sync.",
-    artifact: <CodeFile title="acme/entra" code={ENTRA_CONNECTION} />,
+    line: "SCIM isn't built in Zitadel Next yet. This is what works in its place today, what's planned, and where it ships now.",
+    artifact: (
+      // Nothing of SCIM is in the API, the CLI or the docs. Today's sign-in
+      // creates a person at their first sign-in with a customer's provider
+      // (apps/docs/content/docs/guides/social-sign-in.mdx, register-sso);
+      // choose-version/features.ts has SCIM 2.0 provisioning on the roadmap,
+      // and available in v4.
+      <RowList
+        title="SCIM"
+        rows={[
+          {
+            term: "Today",
+            text: "Single sign-on creates each of a customer's people the first time they sign in with their work account.",
+          },
+          {
+            term: "Planned",
+            text: "Your customers' directories, such as Okta and Entra ID, add and remove their people in your app.",
+          },
+          { term: "Zitadel v4", text: "Provisions people through SCIM 2.0 today." },
+        ]}
+      />
+    ),
   },
   "passkeys-and-passwords": {
     line: "A step of your login flow offers a passkey through an action. This is the sign-in step once passkeys are on, as the docs give it: email and Continue, or a passkey that signs the user straight in.",
@@ -261,45 +245,45 @@ export const HOODS: Record<FeatureSlug, Hood> = {
     artifact: <CodeFile title="auth-method sso enable --provider google" code={GOOGLE_RESULT} />,
   },
   permissions: {
-    line: "Every call is checked against the caller's role on the project. These are the permissions on users, as the server's permission catalog describes them.",
+    line: "A colleague holds one of three roles on your project, and each includes the one before. This is what each adds, as the docs and the server's permission catalog give it.",
     artifact: (
-      // docs/design/api/system-permission-catalog.md, the user rows, cut to
-      // the role each asks for.
+      // apps/docs/content/docs/concepts/access-and-memberships.mdx (the three
+      // roles, each including the one before; invitations come from an
+      // admin, manage-project-access.mdx's inv.inviter_not_admin) and
+      // docs/design/api/system-permission-catalog.md (user.read needs viewer,
+      // user.write editor, user.delete admin on the user's project).
       <RowList
-        title="Permissions on users"
+        title="Project roles"
         rows={[
-          {
-            term: "user.write",
-            text: "Profile and attribute edits. Needs editor access on the user's project.",
-          },
-          {
-            term: "user.set_password",
-            text: "Sets another user's password. Held apart from user.write.",
-          },
-          {
-            term: "user.delete",
-            text: "Deletes a user. Needs admin access on the user's project.",
-          },
+          { term: "viewer", text: "Reads the project and its users." },
+          { term: "editor", text: "Also edits users' profiles and attributes." },
+          { term: "admin", text: "Also deletes users and invites colleagues." },
         ]}
       />
     ),
   },
   "agent-identity": {
-    line: "Every event carries the fields that name who acted and for whom. These are their descriptions in the API.",
+    line: "An agent you ship gets its identity as an application with an OAuth client. This is the client as the API's schema describes it.",
     artifact: (
-      // The shared event fields' descriptions in the API
-      // (apps/api/api/openapi/endpoints/events/event-base.yaml), cut to their
-      // first sentence.
+      // The client of an application in packages/config/meta-schemas/
+      // application.json (on main), each field's description cut to what
+      // holds for a client registered through the API.
       <RowList
-        title="Event fields"
+        title="An application's client"
         rows={[
-          { term: "actor_id", text: "The ID of the actor that triggered the event." },
+          { term: "client_id", text: "The ID the client presents. Once set, it never changes." },
           {
-            term: "user_id",
-            text: "The ID of the user the event concerns, whoever triggered it.",
+            term: "type",
+            text: "confidential: it runs where a secret can be kept, such as a server.",
           },
-          { term: "client_id", text: "The application or agent that produced the event." },
-          { term: "delegation_type", text: "The kind of delegation. Absent when unset." },
+          {
+            term: "grant_types",
+            text: "authorization_code: it signs a user in, back at its redirect URIs.",
+          },
+          {
+            term: "secret",
+            text: "Generated by the server and returned once. Only its hash is stored.",
+          },
         ]}
       />
     ),
