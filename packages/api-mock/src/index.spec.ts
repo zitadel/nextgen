@@ -1256,7 +1256,24 @@ describe("a flow read that answers with its terminal step", () => {
 
     clearTerminalResume();
     const next = await getFlowStep(client, id);
+
     expect(next.step.error).toBeUndefined();
+    expect(next.step.name).not.toBe("done");
+    expect(next.handoff_token).toBeUndefined();
+  });
+
+  // A2: the beforeEach above clears both, so a test that relies on it cannot see reset() do it.
+  test("reset puts the session and the terminal resume back itself", async () => {
+    applySession({ project_id: PROJECT_ID, user_id: "user-1" });
+    applyTerminalResume();
+
+    mock.reset();
+
+    await expect(fetch("http://localhost/api/v1/sessions/me")).resolves.toMatchObject({
+      status: 401,
+    });
+    const start = await createFlow(client, { purpose: "login", project_id: PROJECT_ID });
+    expect((await getFlowStep(client, start.id)).step.name).not.toBe("done");
   });
 });
 
