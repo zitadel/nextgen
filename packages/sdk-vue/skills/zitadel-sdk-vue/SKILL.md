@@ -75,6 +75,11 @@ Logout and the signed-in session card take the same `:project` handle:
   your host must proxy that path to the Zitadel backend. For local development
   you can instead point `proxyPath` straight at the backend cross-origin, e.g.
   `proxyPath: 'http://localhost:8080'` (the `zitadel start` local runtime port).
+- For your own UI (navigation, account menus, route guards), read who is
+  signed in with the `useSession()` composable, passing the same `project`. It
+  returns `status`, `session`, `error` and `isRefreshing` as refs, plus
+  `refresh()`. It asks the server: treat its `error` state as unknown, never as
+  signed out, and keep no auth state of your own. The README has its states.
 
 ## Widget props and events
 

@@ -129,6 +129,31 @@ Each component event reaches the callback in the last column. The callback recei
 <ZitadelLogin :project="project" class="login" data-testid="login" aria-label="Sign in" />
 ```
 
+## Reading the session in your own UI
+
+`useSession` tells your own components, such as header navigation, account menus and route guards, whether a user is signed in, and who. When the first component that uses it mounts, it asks the server with the same `GET /sessions/me` read that the `ZitadelSession` card performs. Every mounted component that uses the same project shares that read.
+
+```vue
+<script setup lang="ts">
+import { useSession } from "@zitadel/sdk-vue";
+
+const { status, session } = useSession({ projectId: import.meta.env.VITE_ZITADEL_PROJECT_ID });
+</script>
+
+<template>
+  <span v-if="status === 'loading'" />
+  <span v-else-if="status === 'error'" role="alert">Session unavailable</span>
+  <a v-else-if="status === 'authenticated'" href="/profile">
+    {{ session?.display ?? session?.identifier ?? "Account" }}
+  </a>
+  <a v-else href="/login">Sign in</a>
+</template>
+```
+
+`status`, `session`, `error` and `isRefreshing` are refs, so destructuring them keeps them reactive. `status` is `loading`, then the server's answer, `authenticated` or `unauthenticated`. `error` means that no answer exists yet. Treat it as unknown, never as signed out. `session` holds `userId`, `identifier`, `identifierProperty` and `display`, and never a token. On a server, and during hydration, the composable stays `loading` and reads nothing.
+
+Sign-in and sign-out navigate, so the next page reads the session again. To update in place, call `refresh()` from `@flowComplete` or `@signout`. It resolves with the new snapshot and never rejects. `sessionStore` and `getSession` are exported too, for code outside components. The [package README](https://github.com/zitadel/nextgen/blob/main/packages/sdk-vue/README.md) describes them.
+
 ## How requests reach Zitadel
 
 <Steps>
