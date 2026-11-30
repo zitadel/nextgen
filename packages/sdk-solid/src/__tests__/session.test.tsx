@@ -17,6 +17,11 @@ function Name(props: { project: ZitadelProject }) {
   return <span>{session.session?.display ?? "…"}</span>;
 }
 
+function NoProject() {
+  const session = createSession();
+  return <span>{`${session.status}:${session.error?.code ?? ""}`}</span>;
+}
+
 const BOB = {
   project_id: "proj-1",
   user_id: "user-1",
@@ -44,6 +49,12 @@ describe("createSession()", () => {
 
     expect(container.textContent).toBe("loading");
     expect(await findByText("unauthenticated")).toBeTruthy();
+  });
+
+  it("reports a missing project as an error, never as signed out", async () => {
+    const { findByText } = render(() => <NoProject />);
+
+    expect(await findByText("error:session.no_project")).toBeTruthy();
   });
 
   it("shows the same status in every component of the same project", async () => {

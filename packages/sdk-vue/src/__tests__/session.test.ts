@@ -24,6 +24,13 @@ const Name = defineComponent({
   },
 });
 
+const NoProject = defineComponent({
+  setup() {
+    const { status, error } = useSession();
+    return () => h("span", `${status.value}:${error.value?.code ?? ""}`);
+  },
+});
+
 const BOB = {
   project_id: "proj-1",
   user_id: "user-1",
@@ -76,6 +83,12 @@ describe("useSession()", () => {
     expect(error.value).toBeNull();
     expect(isRefreshing.value).toBe(false);
     scope.stop();
+  });
+
+  it("reports a missing project as an error, never as signed out", async () => {
+    const { findByText } = render(NoProject);
+
+    expect(await findByText("error:session.no_project")).toBeTruthy();
   });
 
   it("shows the same status in every component of the same project", async () => {

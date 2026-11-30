@@ -26,6 +26,17 @@ afterEach(() => {
 });
 
 describe("zitadelSession()", () => {
+  it("reports a missing project as an error, never as signed out", async () => {
+    const codes: string[] = [];
+
+    const unsubscribe = zitadelSession().subscribe((value) => {
+      codes.push(`${value.status}:${value.error?.code ?? ""}`);
+    });
+
+    await expect.poll(() => codes.at(-1)).toBe("error:session.no_project");
+    unsubscribe();
+  });
+
   it("holds loading in the first value, then the signed-out status the mock answers", async () => {
     const project = configureZitadel({ projectId: "proj-1" });
     const statuses: string[] = [];

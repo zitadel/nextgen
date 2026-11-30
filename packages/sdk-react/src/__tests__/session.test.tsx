@@ -46,6 +46,14 @@ describe("useSession()", () => {
     expect(await findByText("unauthenticated")).toBeTruthy();
   });
 
+  it("reports a missing project as an error, never as signed out", async () => {
+    const { result } = renderHook(() => useSession());
+
+    await waitFor(() => expect(result.current.status).toBe("error"));
+    expect(result.current.error).toMatchObject({ code: "session.no_project" });
+    expect(result.current.session).toBeNull();
+  });
+
   it("shows the same status in every component of the same project", async () => {
     const project = configureZitadel({ projectId: "proj-1" });
 
