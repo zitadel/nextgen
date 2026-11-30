@@ -124,11 +124,22 @@ describe("widgetHandlers", () => {
     expect(calls).toEqual(["first"]);
   });
 
-  it("prefers the declared prop over the once listener", () => {
-    const attrs: Record<string, unknown> = { onSignoutOnce: () => undefined };
+  it("runs a plain and a .once listener on the same event, the once one only once", () => {
+    const calls: string[] = [];
+    const attrs: Record<string, unknown> = { onSignoutOnce: () => calls.push("once") };
+    const handlerFor = widgetHandlers(attrs);
+    const declared = () => calls.push("plain");
+
+    handlerFor<unknown>("onSignout", declared)?.({});
+    handlerFor<unknown>("onSignout", declared)?.({});
+
+    expect(calls).toEqual(["plain", "once", "plain"]);
+  });
+
+  it("hands back the declared prop itself when no .once listener is bound", () => {
     const declared = () => undefined;
 
-    expect(widgetHandlers(attrs)<unknown>("onSignout", declared)).toBe(declared);
+    expect(widgetHandlers({})<unknown>("onSignout", declared)).toBe(declared);
   });
 });
 
