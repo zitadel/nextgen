@@ -90,9 +90,8 @@ export const danaSignInsCommand =
   "npx @zitadel/cli@latest event list --filter user_id=user_01M8PWZQKNYZHFCW3GCCJ9E3PG --filter category=auth --fields occurred_at,event_type,payload.check_type";
 
 // What the Identity pages' recorded runs ran (showcase/runs.ts), as they ran
-// them: the company asked at sign-up, deployed; passkeys offered, deployed;
-// Google connected with a made-up client ID, the secret piped in, deployed.
-export const companyDeployCommand = `npx @zitadel/cli@latest deploy -m "Ask for the company at sign-up"`;
+// them: passkeys offered, deployed; Google connected with a made-up client
+// ID, the secret piped in, deployed.
 export const passkeyDeployCommand = `npx @zitadel/cli@latest deploy -m "Offer passkeys at sign-in and sign-up"`;
 export const googleSsoCommand =
   "npx @zitadel/cli@latest auth-method sso enable --provider google --client-id 1234-abc.apps.googleusercontent.com --non-interactive < secret.txt";
@@ -110,3 +109,8 @@ export const alexInvitationCommand =
 export const invitationListCommand = "npx @zitadel/cli@latest invitation list";
 export const oauthEnableCommand = "npx @zitadel/cli@latest settings oauth enable";
 export const oauthDeployCommand = `npx @zitadel/cli@latest deploy -m 'Let the admin dashboard sign in through the app'`;
+
+// What User management's recorded run ran (showcase/runs.ts), as it ran
+// them: the partner user type deployed, and the user types listed.
+export const partnerDeployCommand = `npx @zitadel/cli@latest deploy -m "Add a partner user type with its own fields"`;
+export const schemaListCommand = "npx @zitadel/cli@latest schema list";

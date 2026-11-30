@@ -1,12 +1,13 @@
 import {
   acmeDeployCommand,
   acmeSsoCommand,
-  companyDeployCommand,
   danaSignInsCommand,
   deploymentHistoryCommand,
   googleDeployCommand,
   googleSsoCommand,
+  partnerDeployCommand,
   passkeyDeployCommand,
+  schemaListCommand,
   setupCommand,
 } from "../commands";
 import {
@@ -93,15 +94,8 @@ export const danaSignInsRun: Run = {
 // schema and the register step as the docs show it, committed and deployed;
 // the passkey actions added to the sign-in and sign-up steps as the docs
 // show it, committed and deployed; Google connected with a made-up client ID
-// and secret, committed and deployed.
-
-// The company's deploy: its last word.
-export const companyRuns: readonly Run[] = [
-  {
-    command: companyDeployCommand,
-    output: ["Release sha256:74d395eea6c3 is now live on http://localhost:3000."],
-  },
-];
+// and secret, committed and deployed. (That run also added the company to
+// the sign-up first; no page shows it any more.)
 
 // The passkeys' deploy: its last word.
 export const passkeyRuns: readonly Run[] = [
@@ -121,6 +115,36 @@ export const googleRuns: readonly Run[] = [
   {
     command: googleDeployCommand,
     output: ["Release sha256:b04b78fc4a16 is now live on http://localhost:3000."],
+  },
+];
+
+// User management's run was recorded on 30 November 2026 with @zitadel/cli
+// 0.10.0 as main built it (108502c9cd, the agent-a42a0e worktree's build),
+// its server from the same commit, against a local server it started
+// (`start --runtime binary`), in a new Next.js app's folder set up with
+// `setup --framework next --server local --skip-install --non-interactive`,
+// on a terminal 100 columns wide without colour, in this order: a partner
+// user type added beside setup's (.zitadel/schemas/partner.json, in
+// showcase/user-model.ts) with a flow of its own scoped away from the
+// project default (.zitadel/flows/partner-login.json), committed, dry-run and
+// deployed; the user types listed; a made-up partner, Sam, created; a region
+// added to the partner type and deployed; Sam moved to that revision, first
+// with --dry-run.
+
+// The partner type's deploy, its last word, and the user types listed: the
+// table as the terminal drew it, its header first, without its rule.
+export const partnerRuns: readonly Run[] = [
+  {
+    command: partnerDeployCommand,
+    output: ["Release sha256:188f03d072d5 is now live on http://localhost:3000."],
+  },
+  {
+    command: schemaListCommand,
+    output: [
+      "  id                               objectType   kind          created_at",
+      "  sch_01M8Q770EAPDA7EWMS3MRRR8J9   partner      user-schema   2026-11-30T21:54:11Z",
+      "  sch_01M8Q760GKSN1B0Z25H6E8NB2R   human-user   user-schema   2026-11-30T21:53:38Z",
+    ],
   },
 ];
 

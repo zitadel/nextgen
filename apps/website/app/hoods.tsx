@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { CodeFile, RowList } from "./blocks";
 import type { FeatureSlug } from "./platform";
+import { UserModelFrame } from "./user-model-frame";
 
 // What each feature page shows under the hood, or a planned one in Where it
 // stands (feature-story.tsx): one real
@@ -84,23 +85,6 @@ const GOOGLE_RESULT = `{
     "npx @zitadel/cli@latest deploy --dry-run",
     "npx @zitadel/cli@latest deploy"
   ]
-}`;
-
-// The user schema's properties once the company is added: the default schema
-// (packages/config/defaults/default-human-user.json) with the property the
-// docs add (apps/docs/content/docs/guides/edit-login-flow.mdx, Collect a new
-// field at sign-up).
-const USER_PROPERTIES = `"properties": {
-  "email": {
-    "type": "string",
-    "format": "email",
-    "x-unique": "project",
-    "description": "The user's email address."
-  },
-  "company": {
-    "type": "string",
-    "description": "The user's company."
-  }
 }`;
 
 // A team created through the API, as its spec gives the request and the
@@ -290,8 +274,10 @@ export const HOODS: Record<FeatureSlug, Hood> = {
     ),
   },
   "user-management": {
-    line: "Your user model is a JSON Schema in your repo. These are its properties once your agent adds the company, as the docs add it.",
-    artifact: <CodeFile title=".zitadel/schemas/default-human-user.json" code={USER_PROPERTIES} />,
+    // The page's own picture, at rest: the front page shows what the page
+    // shows (AGENTS.md).
+    line: "Each kind of user is a schema in your repo. These are a project's two, as a recorded run left them.",
+    artifact: <UserModelFrame animate={false} />,
   },
   releases: {
     line: "A release is a snapshot of .zitadel/ in your repo, built from a commit. These are the files it pins, as the docs list them.",

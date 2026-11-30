@@ -1,51 +1,50 @@
-import { BeforeAfterFrame } from "../../before-after-frame";
 import { FeatureStoryPage, featureMetadata } from "../../feature-story";
-import { companyRuns } from "../../showcase/runs";
-import { registrationWithCompany } from "../../showcase/sessions";
+import { partnerRuns } from "../../showcase/runs";
+import { UserModelFrame } from "../../user-model-frame";
 
 export const metadata = featureMetadata("user-management");
 
-// The page is about the user model: user schemas, not only the users in
-// them. The story is the company the recorded run added to the schema and
-// the sign-up step, committed and deployed (showcase/runs.ts), with sign-up
-// before and after it. The asks and points are what the docs say works today
-// (packages/config/defaults/README-schemas.md: another user type is another
-// schema file, standard formats are enforced, `x-unique`; README-flows.md: a
-// second flow selected by `flow-name`; apps/docs/content/docs/guides/
-// migrate-user-schema.mdx: revisions, `user update --schema` and its
-// `--dry-run`, one user at a time).
+// The page is about the user model: each kind of user a schema of its own.
+// The story is the recorded run (showcase/runs.ts): a partner user type
+// added beside setup's, deployed, and the types listed; its picture draws
+// both types from the run's schema files and `schema list`
+// (showcase/user-model.ts). The asks are what the same run did next: a user
+// moved to a newer revision of its type with a dry run first, and every
+// revision listed (`schema list --filter revisions=equals:all`). The points
+// are what the docs say (packages/config/defaults/README-schemas.md:
+// standard formats enforced, `x-unique`; apps/docs/content/docs/guides/
+// migrate-user-schema.mdx: revisions, users moved one at a time).
 export default function UserManagementPage() {
   return (
     <FeatureStoryPage
       slug="user-management"
       content={{
         story: {
-          title: "Sales wants to know which company each new user works for.",
-          ask: "Ask for the company at sign-up.",
+          title: "You start selling through partners, and partners aren't customers.",
+          ask: "Add a partner user type with its own fields.",
           result:
-            "Sign-up asks for the company now, and each new user keeps it. It went live as one release you can roll back.",
-          runs: companyRuns,
-          picture: <BeforeAfterFrame {...registrationWithCompany} reserve="26rem" />,
+            "Partners are a user type of their own now, beside your users, with their own fields and their own way to sign in. It went live as one release you can roll back.",
+          runs: partnerRuns,
+          picture: <UserModelFrame />,
         },
         asks: [
           {
-            ask: "Add a partner user type with its own fields.",
+            ask: "Move Sam to the partner type's newest revision.",
             outcome:
-              "Partners get a schema of their own, with their own fields and ways to sign in, and a sign-up your partner pages use.",
+              "Sam moves once a dry run says the server would accept it. Everyone else stays on their revision.",
           },
           {
-            ask: "Move our existing users to the new version.",
-            outcome: "Each user moves when you say, after a dry run says the move will go through.",
+            ask: "Show every revision of our user types.",
+            outcome: "Each type with every revision it has had, newest first.",
           },
         ],
         points: [
-          "Several kinds of user in one project, each a JSON Schema with its own fields and ways to sign in.",
           "Formats such as email and date are enforced, and a field marked unique can't repeat in the project.",
           "Every change is a new revision. Users stay on theirs until you move them.",
         ],
         docs: {
-          title: "Collect a new field at sign-up",
-          href: "/docs/guides/edit-login-flow#collect-a-new-field-at-sign-up",
+          title: "Migrate users between schema revisions",
+          href: "/docs/guides/migrate-user-schema",
         },
         questions: [
           {

@@ -68,16 +68,6 @@ const loginAfterFlowChange: Page = { url: login.url, screens: [signInWithPasswor
 // The Identity pages' before and after, each the change its recorded run
 // deployed (showcase/runs.ts), drawn as default.liquid draws it.
 
-// Sign-up once it asks for the company: the property's name made readable
-// is its label (the docs' Collect a new field at sign-up).
-export const registrationWithCompany = {
-  before: registration,
-  after: {
-    url: registration.url,
-    screens: [{ ...register, fields: [email, { label: "Company" }] }],
-  },
-} satisfies { before: Page; after: Page };
-
 // Sign-in once passkeys are offered: the passkey action, not primary, is a
 // secondary button under the action (identifier.action.passkey).
 export const loginWithPasskeys = {
