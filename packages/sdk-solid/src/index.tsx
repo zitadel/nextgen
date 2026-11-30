@@ -304,7 +304,7 @@ function withDetail<Detail>(
   event: Event,
   handler: ((detail: Detail) => unknown) | undefined,
 ): void {
-  if (!(event instanceof CustomEvent) || !handler) {
+  if (!(event instanceof CustomEvent) || !handler || !event.detail) {
     return;
   }
   const result = handler(event.detail);

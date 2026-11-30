@@ -8,33 +8,31 @@ import manifest from "../../package.json";
 import * as entry from "../components";
 import { ZitadelLogin } from "../components";
 
-const VALUES = [
-  "ZitadelLogin",
-  "ZitadelLogout",
-  "ZitadelSession",
-  "configureZitadel",
-  "businessLocales",
-] as const;
-
-const entryExports = entry as Record<string, unknown>;
-const uiExports = ui as Record<string, unknown>;
-
 describe("@zitadel/sdk-solid-start/components", () => {
-  it.each(VALUES)("exports %s as the very object @zitadel/sdk-solid exports", (name) => {
-    expect(entryExports[name]).toBeDefined();
-    expect(entryExports[name]).toBe(uiExports[name]);
+  it("re-exports the widgets @zitadel/sdk-solid ships", () => {
+    expect(entry.ZitadelLogin).toBe(ui.ZitadelLogin);
+    expect(entry.ZitadelLogout).toBe(ui.ZitadelLogout);
+    expect(entry.ZitadelSession).toBe(ui.ZitadelSession);
   });
 
-  it("exports no value that @zitadel/sdk-solid does not", () => {
-    expect(Object.keys(entryExports).filter((name) => !(name in uiExports))).toEqual([]);
+  it("re-exports the helpers @zitadel/sdk-solid ships", () => {
+    expect(entry.configureZitadel).toBe(ui.configureZitadel);
+    expect(entry.businessLocales).toBe(ui.businessLocales);
   });
 
-  it("exports exactly the widget values the standard requires", () => {
-    expect(Object.keys(entryExports).sort()).toEqual([...VALUES].sort());
+  it("exports nothing besides the widgets and the helpers", () => {
+    expect(Object.keys(entry).sort()).toEqual([
+      "ZitadelLogin",
+      "ZitadelLogout",
+      "ZitadelSession",
+      "businessLocales",
+      "configureZitadel",
+    ]);
   });
+
   it("declares the solid export condition on its package entry", () => {
-    const exports = manifest.exports as Record<string, Record<string, string>>;
-    expect(exports["./components"]?.solid).toBe(exports["./components"]?.import);
+    const entries = manifest.exports as Record<string, Record<string, string>>;
+    expect(entries["./components"]?.solid).toBe(entries["./components"]?.import);
   });
 });
 

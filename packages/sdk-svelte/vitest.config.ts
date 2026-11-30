@@ -36,8 +36,7 @@ export default defineConfig({
             ...configDefaults.exclude,
             ".svelte-kit/**",
             "src/__tests__/**/*.ssr.test.ts",
-            "src/__tests__/package-manifest.node.test.ts",
-            "src/__tests__/lib/attributes.ssr.test.ts",
+            "src/__tests__/**/*.node.test.*",
             edgeSpecs,
           ],
           browser: {
@@ -59,10 +58,7 @@ export default defineConfig({
           name: "node",
           globals: true,
           environment: "node",
-          include: [
-            "src/__tests__/**/*.ssr.test.ts",
-            "src/__tests__/package-manifest.node.test.ts",
-          ],
+          include: ["src/__tests__/**/*.ssr.test.ts", "src/__tests__/**/*.node.test.*"],
           exclude: [...configDefaults.exclude, ".svelte-kit/**"],
         },
       },

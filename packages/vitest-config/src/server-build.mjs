@@ -34,14 +34,27 @@ export function recordServerBuild(server) {
 }
 
 /**
- * Closes every recorded server. Idempotent.
+ * Closes every recorded server. Idempotent: a server that closed is forgotten, and one that
+ * refused to close stays recorded so a later call can try it again.
  *
  * @returns {Promise<void>} Resolves once every server has closed.
+ * @throws {AggregateError} When any server refused to close.
  */
 export async function closeServerBuilds() {
   const servers = [...recorded()];
-  recorded().clear();
-  await Promise.all(servers.map((server) => server.close()));
+  const results = await Promise.allSettled(servers.map((server) => server.close()));
+  for (const [at, result] of results.entries()) {
+    if (result.status === "fulfilled") {
+      recorded().delete(servers[at]);
+    }
+  }
+  const failed = results.filter((result) => result.status === "rejected");
+  if (failed.length > 0) {
+    throw new AggregateError(
+      failed.map((result) => result.reason),
+      `${failed.length} of ${servers.length} server builds did not close`,
+    );
+  }
 }
 
 /**

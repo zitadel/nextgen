@@ -17,7 +17,7 @@
     "dist",
     "!dist/api-docs",
     "src/lib",
-    "!src/lib/**/*.spec.ts"
+    "!src/lib/**/*.test.ts"
   ],
   "svelte": "./src/lib/index.ts",
   "types": "./dist/index.d.ts",

@@ -35,6 +35,12 @@ const BASELINE = {
 let current: GetMySession200 | null = null;
 
 export function applySession(session: MockSession | null | undefined): void {
+  if (session && session.state !== undefined && session.state !== "active") {
+    throw new Error(
+      `applySession: a ${session.state} session is not a signed-in state the read answers with; ` +
+        "leave it unset, or clear the session for a signed-out read",
+    );
+  }
   current = session ? { ...BASELINE, ...session } : null;
 }
 

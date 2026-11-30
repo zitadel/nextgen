@@ -58,7 +58,7 @@ export default defineConfig({
           globals: true,
           setupFiles: ["src/test-setup.ts"],
           include: ["src/**/*.test.{ts,tsx}"],
-          exclude: [edgeSpecs, "src/__tests__/public-api.test.ts"],
+          exclude: [edgeSpecs, "src/__tests__/**/*.node.test.*"],
           browser: {
             enabled: true,
             provider: playwright(),
@@ -76,7 +76,7 @@ export default defineConfig({
         test: {
           name: "node",
           globals: true,
-          include: ["src/__tests__/public-api.test.ts"],
+          include: ["src/__tests__/**/*.node.test.*"],
         },
       },
       // Runs the edge specs in the edge-runtime VM; see edgeProject in vitest.shared.mjs.

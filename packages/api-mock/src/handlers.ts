@@ -435,8 +435,7 @@ export function setupMockHandlers(
    * applied: branding on every response, identity providers on the steps that
    * can start a sign-in. Both are off unless a caller opted in.
    */
-  async function currentResponse(): Promise<CreateFlow201> {
-    const response = withOverlays(await renderCurrentStep());
+  function withStepError(response: CreateFlow201): CreateFlow201 {
     const error = pendingStepError;
     if (!error) {
       return response;
@@ -445,8 +444,20 @@ export function setupMockHandlers(
     return { ...response, step: { ...response.step, error } };
   }
 
-  function stepFixtureInput() {
-    const snapshot = actor.getSnapshot();
+  async function currentResponse(): Promise<CreateFlow201> {
+    return withStepError(withOverlays(await renderCurrentStep()));
+  }
+
+  /**
+   * The response a read of a flow answers with while {@link resumesTerminal} holds: the `done`
+   * step, through the same overlays and the same parked-error handling as any other response, so a
+   * terminal read cannot leave an error behind for the next one.
+   */
+  async function terminalResponse(): Promise<CreateFlow201> {
+    return withStepError(withOverlays(await doneStep(stepFixtureInput())));
+  }
+
+  function stepFixtureInput(snapshot = actor.getSnapshot()) {
     const userHandle = snapshot.context.capturedFields.email ?? "";
     return {
       flowId: FLOW_ID,
@@ -459,7 +470,7 @@ export function setupMockHandlers(
 
   async function renderCurrentStep(): Promise<CreateFlow201> {
     const snapshot = actor.getSnapshot();
-    const input = stepFixtureInput();
+    const input = stepFixtureInput(snapshot);
     const step = snapshot.value as FlowStepName | "idle";
     switch (step) {
       case "register":
@@ -685,10 +696,7 @@ export function setupMockHandlers(
     }),
     getGetFlowStepMockHandler(async ({ params }) => {
       captured.push({ kind: "getFlowStep", flowId: String(params.flowId) });
-      if (resumesTerminal()) {
-        return withBranding(await doneStep(stepFixtureInput()));
-      }
-      const response = await currentResponse();
+      const response = resumesTerminal() ? await terminalResponse() : await currentResponse();
       // As on the server, only GET prepares the announced signup challenge.
       if (response.step.gates.signup_pow) {
         response.step.gates = {

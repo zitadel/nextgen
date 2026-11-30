@@ -35,7 +35,7 @@ export default defineConfig({
           exclude: [
             "src/__tests__/**/*.ssr.test.tsx",
             "src/__tests__/**/*.hydrate.test.tsx",
-            "src/__tests__/package-manifest.node.test.ts",
+            "src/__tests__/**/*.node.test.*",
             edgeSpecs,
           ],
           browser: {
@@ -53,10 +53,7 @@ export default defineConfig({
           name: "node",
           globals: true,
           environment: "node",
-          include: [
-            "src/__tests__/**/*.ssr.test.tsx",
-            "src/__tests__/package-manifest.node.test.ts",
-          ],
+          include: ["src/__tests__/**/*.ssr.test.tsx", "src/__tests__/**/*.node.test.*"],
         },
       },
       {

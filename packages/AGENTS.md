@@ -20,7 +20,7 @@ change needs a changeset, and the whole train versions together.
   needs a changeset. Never deep-import between SDKs; use their published
   entry points.
 - **Framework runtimes are `peerDependencies`**, never `dependencies`: an SDK
-  never pins its host framework. `src/contract.spec.ts` in `sdk-core` checks
+  never pins its host framework. `src/__tests__/contract.test.ts` in `sdk-core` checks
   each README lists its peers.
 - **TypeScript floor**: consumers need TypeScript 5.0 or newer.
   This is the one statement of it; READMEs link here.

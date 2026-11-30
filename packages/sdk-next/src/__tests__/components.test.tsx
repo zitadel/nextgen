@@ -65,28 +65,25 @@ describe("the components entry", () => {
   });
 });
 
-const VALUES = [
-  "ZitadelLogin",
-  "ZitadelLogout",
-  "ZitadelSession",
-  "configureZitadel",
-  "businessLocales",
-] as const;
-
-const entryExports = entry as Record<string, unknown>;
-const uiExports = ui as Record<string, unknown>;
-
 describe("@zitadel/sdk-next/components", () => {
-  it.each(VALUES)("exports %s as the very object @zitadel/sdk-react exports", (name) => {
-    expect(entryExports[name]).toBeDefined();
-    expect(entryExports[name]).toBe(uiExports[name]);
+  it("re-exports the widgets @zitadel/sdk-react ships", () => {
+    expect(entry.ZitadelLogin).toBe(ui.ZitadelLogin);
+    expect(entry.ZitadelLogout).toBe(ui.ZitadelLogout);
+    expect(entry.ZitadelSession).toBe(ui.ZitadelSession);
   });
 
-  it("exports no value that @zitadel/sdk-react does not", () => {
-    expect(Object.keys(entryExports).filter((name) => !(name in uiExports))).toEqual([]);
+  it("re-exports the helpers @zitadel/sdk-react ships", () => {
+    expect(entry.configureZitadel).toBe(ui.configureZitadel);
+    expect(entry.businessLocales).toBe(ui.businessLocales);
   });
 
-  it("exports exactly the widget values the standard requires", () => {
-    expect(Object.keys(entryExports).sort()).toEqual([...VALUES].sort());
+  it("exports nothing besides the widgets and the helpers", () => {
+    expect(Object.keys(entry).sort()).toEqual([
+      "ZitadelLogin",
+      "ZitadelLogout",
+      "ZitadelSession",
+      "businessLocales",
+      "configureZitadel",
+    ]);
   });
 });
