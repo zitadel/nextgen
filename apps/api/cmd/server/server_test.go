@@ -421,8 +421,8 @@ func TestLoadConfigOAuthEnabled(t *testing.T) {
 	})
 }
 
-// The MCP endpoint is on and reads only, unless the environment or the file
-// says otherwise (ADR 091).
+// The MCP endpoint is on unless the environment or the file says otherwise
+// (ADR 091). What a caller is shown follows its credential, not a setting.
 func TestLoadConfigMCP(t *testing.T) {
 	emptyConfig := func(t *testing.T) string {
 		t.Helper()
@@ -431,20 +431,19 @@ func TestLoadConfigMCP(t *testing.T) {
 		return configPath
 	}
 
-	t.Run("defaults to on, and to reads", func(t *testing.T) {
+	t.Run("defaults to on", func(t *testing.T) {
 		t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
 		cfg, err := loadConfig(emptyConfig(t))
 		require.NoError(t, err)
 		assert.Equal(t, MCPConfig{Enabled: true}, cfg.MCP)
 	})
 
-	t.Run("is turned off, and writes on, from the environment", func(t *testing.T) {
+	t.Run("is turned off from the environment", func(t *testing.T) {
 		t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
 		t.Setenv("NEXTGEN_MCP_ENABLED", "false")
-		t.Setenv("NEXTGEN_MCP_ALLOW_WRITES", "true")
 		cfg, err := loadConfig(emptyConfig(t))
 		require.NoError(t, err)
-		assert.Equal(t, MCPConfig{AllowWrites: true}, cfg.MCP)
+		assert.Equal(t, MCPConfig{}, cfg.MCP)
 	})
 
 	t.Run("is turned off from yaml", func(t *testing.T) {

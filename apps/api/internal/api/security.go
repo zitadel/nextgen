@@ -125,24 +125,37 @@ func (s SecurityHandler) HandleSessionCookie(ctx context.Context, operationName 
 	return ctx, nil
 }
 
-// ProjectOfSecret says which project a project secret belongs to, for a
-// surface outside the generated server that takes the same credential: the
-// MCP endpoint, which then sends it on with each operation's own request. ok
-// is false for a credential HandleOAuth2 refuses. err is a server that could
-// not decide, which is never a refusal.
-func (s SecurityHandler) ProjectOfSecret(ctx context.Context, bearer string) (projectID string, ok bool, err error) {
+// BearerCredential is a bearer HandleOAuth2 accepts, for a surface outside the
+// generated server that takes the same credential: the MCP endpoint, which
+// then sends it on with each operation's own request.
+type BearerCredential struct {
+	// ProjectID is the project the credential belongs to.
+	ProjectID string
+	granted   []string
+}
+
+// Allows reports whether the credential carries a scope an operation names,
+// by the rule the API checks a scope with.
+func (c BearerCredential) Allows(scope string) bool {
+	return scopeGranted(c.granted, scope)
+}
+
+// CredentialOfBearer says what a bearer is. ok is false for a credential
+// HandleOAuth2 refuses. err is a server that could not decide, which is never
+// a refusal.
+func (s SecurityHandler) CredentialOfBearer(ctx context.Context, bearer string) (credential BearerCredential, ok bool, err error) {
 	authenticated, err := s.HandleOAuth2(ctx, "", api.OAuth2{Token: bearer})
 	if errors.Is(err, ogenerrors.ErrSecurityRequirementIsNotSatisfied) {
-		return "", false, nil
+		return BearerCredential{}, false, nil
 	}
 	if err != nil {
-		return "", false, err
+		return BearerCredential{}, false, err
 	}
 	scope, found := GetScopeContext(authenticated)
 	if !found {
-		return "", false, nil
+		return BearerCredential{}, false, nil
 	}
-	return scope.ProjectID, true, nil
+	return BearerCredential{ProjectID: scope.ProjectID, granted: scope.Scope}, true, nil
 }
 
 var _ api.SecurityHandler = (*SecurityHandler)(nil)

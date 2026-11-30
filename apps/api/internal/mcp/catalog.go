@@ -27,6 +27,9 @@ type operation struct {
 	// oauth2 scheme. An operation only a session cookie authenticates, and one
 	// that needs no credential, is not an operator's.
 	secret bool
+	// scopes are the scopes that requirement names: what a bearer must carry
+	// for the API to answer the operation.
+	scopes []string
 	// cookie says it reads a cookie parameter, state only a browser carries.
 	cookie        bool
 	readOnly      bool
@@ -157,8 +160,9 @@ func newOperation(method, path string, declared documentOperation, shared []docu
 		return operation{}, fmt.Errorf("%s %s has no operationId", method, path)
 	}
 	for _, requirement := range declared.Security {
-		if _, ok := requirement["oauth2"]; ok {
+		if scopes, ok := requirement["oauth2"]; ok {
 			op.secret = true
+			op.scopes = scopes
 		}
 	}
 	for _, param := range append(slices.Clone(shared), declared.Parameters...) {

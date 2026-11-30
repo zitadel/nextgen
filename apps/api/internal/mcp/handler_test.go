@@ -20,6 +20,7 @@ import (
 
 const (
 	testSecret  = "secret_1"
+	userReader  = "secret_user_reader"
 	testProject = "proj_1"
 	// brokenSecret is a credential the server cannot check: the store is down.
 	brokenSecret = "secret_unreadable"
@@ -72,24 +73,33 @@ type endpoint struct {
 	api *fakeAPI
 }
 
-func newEndpoint(t *testing.T, allowWrites bool, api *fakeAPI) endpoint {
+// everyScope is a credential that carries whatever an operation names, as a
+// project secret does. readScopes carries the scopes that read.
+func everyScope(string) bool         { return true }
+func readScopes(scope string) bool   { return strings.HasSuffix(scope, ".read") }
+func userReadOnly(scope string) bool { return scope == "user.read" }
+
+// newEndpoint serves the endpoint over a fake API. testSecret carries the
+// scopes allows says; userReader carries user.read and nothing else.
+func newEndpoint(t *testing.T, allows func(scope string) bool, api *fakeAPI) endpoint {
 	t.Helper()
 	handler, err := New(Config{
 		Version:    "0.0.0-test",
 		Document:   openapibundled.Reader(),
 		PathPrefix: apiPrefix,
 		API:        api,
-		Authenticate: func(_ context.Context, bearer string) (string, bool, error) {
+		Authenticate: func(_ context.Context, bearer string) (Credential, bool, error) {
 			switch bearer {
 			case testSecret:
-				return testProject, true, nil
+				return Credential{ProjectID: testProject, Allows: allows}, true, nil
+			case userReader:
+				return Credential{ProjectID: testProject, Allows: userReadOnly}, true, nil
 			case brokenSecret:
-				return "", false, errors.New("dial tcp 10.0.0.7:5432: connection refused")
+				return Credential{}, false, errors.New("dial tcp 10.0.0.7:5432: connection refused")
 			default:
-				return "", false, nil
+				return Credential{}, false, nil
 			}
 		},
-		AllowWrites: allowWrites,
 	})
 	require.NoError(t, err)
 	server := httptest.NewServer(handler)
@@ -135,12 +145,18 @@ func (p *person) questions() []string {
 // protocol revision both sides speak.
 func (e endpoint) connect(t *testing.T, at *person) *sdk.ClientSession {
 	t.Helper()
+	return e.connectWith(t, at, testSecret)
+}
+
+// connectWith opens a session that sends token as its credential.
+func (e endpoint) connectWith(t *testing.T, at *person, token string) *sdk.ClientSession {
+	t.Helper()
 	client := sdk.NewClient(&sdk.Implementation{Name: "test", Version: "0"}, &sdk.ClientOptions{
 		ElicitationHandler: at.elicit,
 	})
 	session, err := client.Connect(t.Context(), &sdk.StreamableClientTransport{
 		Endpoint:   e.url,
-		HTTPClient: &http.Client{Transport: bearer{token: testSecret}},
+		HTTPClient: &http.Client{Transport: bearer{token: token}},
 	}, nil)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = session.Close() })
@@ -189,7 +205,7 @@ const listTools = `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`
 
 func TestEndpointRefusesARequestWithoutACredential(t *testing.T) {
 	t.Parallel()
-	e := newEndpoint(t, false, &fakeAPI{status: http.StatusOK})
+	e := newEndpoint(t, readScopes, &fakeAPI{status: http.StatusOK})
 
 	res := e.post(t, "", "2025-06-18", listTools)
 
@@ -199,7 +215,7 @@ func TestEndpointRefusesARequestWithoutACredential(t *testing.T) {
 
 func TestEndpointRefusesACredentialTheServerRefuses(t *testing.T) {
 	t.Parallel()
-	e := newEndpoint(t, false, &fakeAPI{status: http.StatusOK})
+	e := newEndpoint(t, readScopes, &fakeAPI{status: http.StatusOK})
 
 	res := e.post(t, "secret_of_nobody", "2025-06-18", listTools)
 
@@ -211,7 +227,7 @@ func TestEndpointRefusesACredentialTheServerRefuses(t *testing.T) {
 // failure's text names what is behind the server.
 func TestEndpointAnswers500WhenItCannotCheckTheCredential(t *testing.T) {
 	t.Parallel()
-	e := newEndpoint(t, false, &fakeAPI{status: http.StatusOK})
+	e := newEndpoint(t, readScopes, &fakeAPI{status: http.StatusOK})
 
 	res := e.post(t, brokenSecret, "2025-06-18", listTools)
 
@@ -238,8 +254,8 @@ func newEndpointOver(t *testing.T, document io.Reader) endpoint {
 		Document:   document,
 		PathPrefix: apiPrefix,
 		API:        &fakeAPI{status: http.StatusOK},
-		Authenticate: func(_ context.Context, bearer string) (string, bool, error) {
-			return testProject, bearer == testSecret, nil
+		Authenticate: func(_ context.Context, bearer string) (Credential, bool, error) {
+			return Credential{ProjectID: testProject, Allows: everyScope}, bearer == testSecret, nil
 		},
 	})
 	require.NoError(t, err)
@@ -292,7 +308,7 @@ func TestNewRefusesAConfigurationThatCouldNeverServe(t *testing.T) {
 // address under the public host name, and the endpoint answers it.
 func TestEndpointAnswersBehindAProxyOnTheSameMachine(t *testing.T) {
 	t.Parallel()
-	e := newEndpoint(t, false, &fakeAPI{status: http.StatusOK})
+	e := newEndpoint(t, readScopes, &fakeAPI{status: http.StatusOK})
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, e.url, strings.NewReader(listTools))
 	require.NoError(t, err)
 	req.Host = "zitadel.example.com"
@@ -308,20 +324,59 @@ func TestEndpointAnswersBehindAProxyOnTheSameMachine(t *testing.T) {
 	assert.Equal(t, http.StatusOK, res.StatusCode)
 }
 
-func TestEndpointListsOnlyReadsUnlessWritesAreAllowed(t *testing.T) {
+// A client is shown the tools its credential's scopes cover: each operation
+// names its scopes in the spec, and no setting of the server adds or hides one.
+func TestEndpointListsTheToolsTheCredentialsScopesCover(t *testing.T) {
 	t.Parallel()
-	reads := toolNames(t, newEndpoint(t, false, &fakeAPI{status: http.StatusOK}).connect(t, &person{}))
-	writes := toolNames(t, newEndpoint(t, true, &fakeAPI{status: http.StatusOK}).connect(t, &person{}))
+	e := newEndpoint(t, everyScope, &fakeAPI{status: http.StatusOK})
 
-	assert.Contains(t, reads, "getUser")
-	assert.Contains(t, reads, "queryUsers")
-	assert.NotContains(t, reads, "createUser")
-	assert.NotContains(t, reads, "deleteUser")
-	assert.Contains(t, writes, "createUser")
-	assert.Contains(t, writes, "deleteUser")
-	for _, name := range []string{"createAuthAttempt", "publishApplication", "createSession", "createInvitation", "getMySession"} {
-		assert.NotContains(t, writes, name)
-	}
+	t.Run("a credential that carries every scope is shown every tool", func(t *testing.T) {
+		t.Parallel()
+		all := toolNames(t, e.connect(t, &person{}))
+		for _, name := range []string{"getUser", "queryUsers", "createUser", "deleteUser", "getTeam"} {
+			assert.Contains(t, all, name)
+		}
+	})
+	t.Run("the same endpoint shows another credential only what its one scope covers", func(t *testing.T) {
+		t.Parallel()
+		narrow := toolNames(t, e.connectWith(t, &person{}, userReader))
+		assert.Contains(t, narrow, "getUser")
+		assert.Contains(t, narrow, "queryUsers")
+		for _, name := range []string{"createUser", "deleteUser", "getTeam", "listUserTeams"} {
+			assert.NotContains(t, narrow, name, "user.read does not cover it")
+		}
+	})
+	t.Run("no scope makes a tool of an operation that cannot be one", func(t *testing.T) {
+		t.Parallel()
+		all := toolNames(t, e.connect(t, &person{}))
+		for _, name := range []string{"createAuthAttempt", "publishApplication", "createSession", "createInvitation", "getMySession"} {
+			assert.NotContains(t, all, name)
+		}
+	})
+	t.Run("a credential that carries no scope is shown no tool", func(t *testing.T) {
+		t.Parallel()
+		none := newEndpoint(t, func(string) bool { return false }, &fakeAPI{status: http.StatusOK})
+		assert.Empty(t, toolNames(t, none.connect(t, &person{})))
+	})
+}
+
+// The list is narrowed for the client's sake. Authorization stays the API's:
+// a call to a tool the client was not shown is still the operation's own
+// request, and the API answers it as it answers that request from anywhere.
+func TestToolTheClientWasNotShownIsTheAPIsToRefuse(t *testing.T) {
+	t.Parallel()
+	api := &fakeAPI{status: http.StatusForbidden, body: `{"error":{"code":"authz.denied","status":403}}`}
+	session := newEndpoint(t, everyScope, api).connectWith(t, &person{}, userReader)
+
+	result, err := session.CallTool(t.Context(), &sdk.CallToolParams{
+		Name:      "getTeam",
+		Arguments: map[string]any{"team_id": "team_1"},
+	})
+	require.NoError(t, err)
+
+	assert.True(t, result.IsError)
+	assert.Contains(t, textOf(t, result), "authz.denied")
+	require.Len(t, api.requests(), 1, "the API was asked, and refused")
 }
 
 // A client decides whether to ask its user by a tool's hints, and reads a
@@ -329,7 +384,7 @@ func TestEndpointListsOnlyReadsUnlessWritesAreAllowed(t *testing.T) {
 // beyond the server. So a hint is sent only where the spec backs it.
 func TestToolHintsClaimOnlyWhatTheSpecSays(t *testing.T) {
 	t.Parallel()
-	session := newEndpoint(t, true, &fakeAPI{status: http.StatusOK}).connect(t, &person{})
+	session := newEndpoint(t, everyScope, &fakeAPI{status: http.StatusOK}).connect(t, &person{})
 	hints := map[string]*sdk.ToolAnnotations{}
 	for tool, err := range session.Tools(t.Context(), nil) {
 		require.NoError(t, err)
@@ -377,7 +432,7 @@ func TestToolHintsClaimOnlyWhatTheSpecSays(t *testing.T) {
 func TestToolCallIsTheOperationsOwnRequest(t *testing.T) {
 	t.Parallel()
 	api := &fakeAPI{status: http.StatusOK, body: `{"id":"user_1"}`}
-	e := newEndpoint(t, false, api)
+	e := newEndpoint(t, readScopes, api)
 	session := e.connect(t, &person{})
 
 	result, err := session.CallTool(t.Context(), &sdk.CallToolParams{
@@ -402,7 +457,7 @@ func TestToolCallIsTheOperationsOwnRequest(t *testing.T) {
 func TestToolCallFillsWhatTheCallLeavesOut(t *testing.T) {
 	t.Parallel()
 	api := &fakeAPI{status: http.StatusOK, body: `{}`}
-	session := newEndpoint(t, false, api).connect(t, &person{})
+	session := newEndpoint(t, readScopes, api).connect(t, &person{})
 
 	_, err := session.CallTool(t.Context(), &sdk.CallToolParams{
 		Name:      "listEvents",
@@ -427,7 +482,7 @@ func TestToolCallFillsWhatTheCallLeavesOut(t *testing.T) {
 func TestToolCallAnswersARefusedRequestAsAnErrorResult(t *testing.T) {
 	t.Parallel()
 	api := &fakeAPI{status: http.StatusNotFound, body: `{"code":"user.not_found","message":"Gone."}`}
-	session := newEndpoint(t, false, api).connect(t, &person{})
+	session := newEndpoint(t, readScopes, api).connect(t, &person{})
 
 	result, err := session.CallTool(t.Context(), &sdk.CallToolParams{
 		Name:      "getUser",
@@ -454,7 +509,7 @@ func TestToolCallRefusesArgumentsThatMakeNoRequest(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			api := &fakeAPI{status: http.StatusOK}
-			session := newEndpoint(t, false, api).connect(t, &person{})
+			session := newEndpoint(t, readScopes, api).connect(t, &person{})
 
 			result, err := session.CallTool(t.Context(), &sdk.CallToolParams{Name: "getUser", Arguments: tt.arguments})
 
@@ -471,7 +526,7 @@ func TestToolCallRefusesArgumentsThatMakeNoRequest(t *testing.T) {
 func TestToolCallKeepsAnIDInsideItsPathSegment(t *testing.T) {
 	t.Parallel()
 	api := &fakeAPI{status: http.StatusOK, body: `{}`}
-	session := newEndpoint(t, false, api).connect(t, &person{})
+	session := newEndpoint(t, readScopes, api).connect(t, &person{})
 
 	_, err := session.CallTool(t.Context(), &sdk.CallToolParams{
 		Name:      "getUser",
@@ -493,7 +548,7 @@ var deleteUser = &sdk.CallToolParams{Name: "deleteUser", Arguments: map[string]a
 func TestDestructiveCallIsSentOnceThePersonConfirms(t *testing.T) {
 	t.Parallel()
 	api := &fakeAPI{status: http.StatusNoContent}
-	e := newEndpoint(t, true, api)
+	e := newEndpoint(t, everyScope, api)
 	at := &person{answer: "accept"}
 
 	result, err := e.connect(t, at).CallTool(t.Context(), deleteUser)
@@ -514,7 +569,7 @@ func TestDestructiveCallIsNotSentWhenThePersonDeclines(t *testing.T) {
 	api := &fakeAPI{status: http.StatusNoContent}
 	at := &person{answer: "decline"}
 
-	result, err := newEndpoint(t, true, api).connect(t, at).CallTool(t.Context(), deleteUser)
+	result, err := newEndpoint(t, everyScope, api).connect(t, at).CallTool(t.Context(), deleteUser)
 
 	require.NoError(t, err)
 	assert.True(t, result.IsError)
@@ -534,7 +589,7 @@ func TestDestructiveCallAsksEvenWhenAnAnswerComesUnasked(t *testing.T) {
 	}
 	unasked.RequestState = "not-what-the-server-issued"
 
-	result, err := newEndpoint(t, true, api).connect(t, at).CallTool(t.Context(), &unasked)
+	result, err := newEndpoint(t, everyScope, api).connect(t, at).CallTool(t.Context(), &unasked)
 
 	require.NoError(t, err)
 	assert.True(t, result.IsError)
@@ -547,7 +602,7 @@ func TestDestructiveCallAsksEvenWhenAnAnswerComesUnasked(t *testing.T) {
 func TestDestructiveCallIsRefusedWhenTheClientCannotAsk(t *testing.T) {
 	t.Parallel()
 	api := &fakeAPI{status: http.StatusNoContent}
-	e := newEndpoint(t, true, api)
+	e := newEndpoint(t, everyScope, api)
 
 	res := e.post(t, testSecret, "2025-06-18", `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"deleteUser","arguments":{"user_id":"user_1"}}}`)
 

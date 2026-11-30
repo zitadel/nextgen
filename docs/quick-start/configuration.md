@@ -75,8 +75,11 @@ tools, one tool per operation ([ADR 091](../adrs/091-mcp-server.md)).
 | YAML key           | Environment                | Default | Description |
 | ------------------ | -------------------------- | ------- | ----------- |
 | `mcp.enabled`      | `NEXTGEN_MCP_ENABLED`      | `true`  | Serves the MCP endpoint at `/mcp`, over streamable HTTP without sessions. A client sends a project secret as `Authorization: Bearer`, the credential the API takes, and each tool call is that operation's own request with it, so the endpoint gives a caller nothing the API does not. Set it to `false` to answer `/mcp` as any unknown path. |
-| `mcp.allow_writes` | `NEXTGEN_MCP_ALLOW_WRITES` | `false` | Also offers the operations that create, change or delete. Without it every tool only reads. A project secret is the whole project and names no person, so turn this on for a server a developer builds against, not one that serves users. |
 
+- A client is shown the tools its credential's scopes cover: each operation
+  names the scopes it needs, and the API checks them. No setting of the server
+  adds or hides a tool. A project secret carries every scope, so a client that
+  holds one is shown the tools that create, change and delete as well.
 - An operation an application's backend calls while a user signs in, and one
   whose response carries a credential, is never a tool.
 - A tool that deletes, revokes or rolls back asks the person at the client to

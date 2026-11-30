@@ -134,8 +134,11 @@ no command answers to.
 
 - Every `GET` only reads; a `POST` that searches or evaluates and changes
   nothing says so with `x-zitadel-read-only: true` after its `x-zitadel-cli`.
-- The server's MCP endpoint offers only read-only operations unless
-  `mcp.allow_writes` is set ([ADR 091](../../../../docs/adrs/091-mcp-server.md)).
+- The server's MCP endpoint marks such an operation's tool read-only, and a
+  client may then call it without asking its user
+  ([ADR 091](../../../../docs/adrs/091-mcp-server.md)).
+- The endpoint shows a client a tool only when its credential carries every
+  scope the operation names under `oauth2`, so name the scope that fits.
 
 ## Application operations — `x-zitadel-plane`
 

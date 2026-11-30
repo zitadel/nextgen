@@ -85,12 +85,10 @@ func (c OAuthConfig) Validate() error {
 type MCPConfig struct {
 	// Enabled mounts the endpoint at mcp.Path. On by default: a caller needs
 	// the credential the API takes, and gets no more than the API gives it.
+	//
+	// Which tools a caller is shown is not a setting of the server: it
+	// follows the scopes its credential carries.
 	Enabled bool `mapstructure:"enabled"`
-	// AllowWrites also offers the operations that create, change or delete.
-	// Off by default, so an agent only reads. The credential is a project
-	// secret, which is the whole project and names no person: turn this on
-	// for a server a developer builds against, not one that serves users.
-	AllowWrites bool `mapstructure:"allow_writes"`
 }
 
 // EventsConfig configures audit event retention and deployment export sinks.

@@ -147,10 +147,7 @@ oauth:
 
 # The MCP endpoint at /mcp (experimental, ADR 091): the API's operations as
 # tools for an AI agent, called with a project secret as the bearer. On by
-# default: it gives a caller nothing the API does not. Env:
-# NEXTGEN_MCP_ENABLED.
+# default: it gives a caller what its credential's scopes give it on the API,
+# and nothing more. Env: NEXTGEN_MCP_ENABLED.
 mcp:
   enabled: true
-  # Also offer the operations that create, change or delete; without it every
-  # tool only reads. Env: NEXTGEN_MCP_ALLOW_WRITES.
-  allow_writes: false

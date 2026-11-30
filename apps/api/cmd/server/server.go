@@ -615,7 +615,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	// The MCP endpoint (ADR 091), unless mcp.enabled turns it off.
 	var mounts []muxMount
 	if cfg.MCP.Enabled {
-		mounts = append(mounts, mountMCP(cfg.MCP, securityHandler))
+		mounts = append(mounts, mountMCP(securityHandler))
 	}
 
 	mux, err := buildHTTPMux(cfg.Server, idgen.NewULID(), apiServers,
@@ -931,11 +931,10 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	v.SetDefault("oauth.enabled", false)
 	// ADR 039's default propagation window.
 	v.SetDefault("oauth.jwks_max_age", 5*time.Minute)
-	// On, and reading only (ADR 091): the endpoint takes the credential the
-	// API takes and offers less than the API does, so it opens nothing new.
-	// Writing is the operator's choice.
+	// On (ADR 091): the endpoint takes the credential the API takes and
+	// gives a caller what that credential's scopes give it on the API, so it
+	// opens nothing new.
 	v.SetDefault("mcp.enabled", true)
-	v.SetDefault("mcp.allow_writes", false)
 	v.SetDefault("events.retention.window", 30*24*time.Hour)
 	v.SetDefault("events.retention.interval", time.Hour)
 	v.SetDefault("events.retention.enabled", true)
@@ -1235,16 +1234,21 @@ type muxMount func(mux *http.ServeMux, chain, observe func(http.Handler) http.Ha
 // token nor a session cookie. Each tool call is the operation's own request
 // to the API behind the whole chain, with the caller's credential, so it is
 // authorized, limited and recorded as that request is over HTTP.
-func mountMCP(cfg MCPConfig, security *api.SecurityHandler) muxMount {
+func mountMCP(security *api.SecurityHandler) muxMount {
 	return func(mux *http.ServeMux, chain, observe func(http.Handler) http.Handler, servers api.Servers) error {
 		handler, err := mcp.New(mcp.Config{
-			Version:      build.Version(),
-			Document:     openapibundled.Reader(),
-			PathPrefix:   client.PathPrefix,
-			API:          chain(servers.API),
-			Authenticate: security.ProjectOfSecret,
-			AllowWrites:  cfg.AllowWrites,
-			Logger:       slog.Default(),
+			Version:    build.Version(),
+			Document:   openapibundled.Reader(),
+			PathPrefix: client.PathPrefix,
+			API:        chain(servers.API),
+			// The API says what the bearer is and which scopes it carries,
+			// by its own rule, so the endpoint lists what the API would
+			// answer and holds no rule of its own.
+			Authenticate: func(ctx context.Context, bearer string) (mcp.Credential, bool, error) {
+				credential, ok, err := security.CredentialOfBearer(ctx, bearer)
+				return mcp.Credential{ProjectID: credential.ProjectID, Allows: credential.Allows}, ok, err
+			},
+			Logger: slog.Default(),
 		})
 		if err != nil {
 			return fmt.Errorf("build the MCP endpoint: %w", err)

@@ -11,10 +11,11 @@ import (
 	openapibundled "github.com/zitadel/nextgen/api/openapi/bundled"
 )
 
-// readListBudget is the most the read tools may weigh as a client lists them,
-// in bytes of JSON: every session carries the list in the agent's context, so
-// growth is a cost someone has to decide on (ADR 091 §3).
-const readListBudget = 70_000
+// listBudget is the most the whole tool list may weigh, in bytes of JSON, as
+// a client whose credential carries every scope is shown it. Every session
+// carries the list in the agent's context, so growth is a cost someone has to
+// decide on (ADR 091 §3).
+const listBudget = 160_000
 
 func embeddedCatalog(t *testing.T) *catalog {
 	t.Helper()
@@ -61,6 +62,22 @@ func TestCatalogOffersWhatAnOperatorCalls(t *testing.T) {
 			assert.Equal(t, tt.offered, op.offered(), "offered")
 			assert.Equal(t, tt.readOnly, op.readOnly, "readOnly")
 		})
+	}
+}
+
+// An operation's scopes are the ones its bearer requirement names in the
+// spec: what the API asks of a credential, and so what the endpoint lists by.
+func TestCatalogReadsTheScopesAnOperationNames(t *testing.T) {
+	t.Parallel()
+	c := embeddedCatalog(t)
+
+	assert.Equal(t, []string{"user.read"}, operationNamed(t, c, "getUser").scopes)
+	assert.Equal(t, []string{"user.delete"}, operationNamed(t, c, "deleteUser").scopes)
+	assert.Equal(t, []string{"user.read", "team_membership.read"}, operationNamed(t, c, "listUserTeams").scopes)
+	for _, op := range c.operations {
+		if op.offered() {
+			assert.NotEmpty(t, op.scopes, "%s names no scope, so no credential would be shown it", op.id)
+		}
 	}
 }
 
@@ -138,12 +155,12 @@ func walk(node any, visit func(keyword string, value any)) {
 	}
 }
 
-func TestReadToolsStayWithinTheirBudget(t *testing.T) {
+func TestToolListStaysWithinItsBudget(t *testing.T) {
 	t.Parallel()
 	c := embeddedCatalog(t)
 	var listed []any
 	for _, op := range c.operations {
-		if !op.offered() || !op.readOnly {
+		if !op.offered() {
 			continue
 		}
 		schema, err := c.inputSchema(op)
@@ -153,8 +170,8 @@ func TestReadToolsStayWithinTheirBudget(t *testing.T) {
 	encoded, err := json.Marshal(listed)
 	require.NoError(t, err)
 
-	t.Logf("%d read tools weigh %d bytes", len(listed), len(encoded))
-	assert.Less(t, len(encoded), readListBudget)
+	t.Logf("%d tools weigh %d bytes", len(listed), len(encoded))
+	assert.Less(t, len(encoded), listBudget)
 }
 
 func TestFirstSentence(t *testing.T) {

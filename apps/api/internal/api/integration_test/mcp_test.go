@@ -3,6 +3,7 @@
 package integration_test
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -43,7 +44,10 @@ func newMCPServer(t *testing.T) *httptest.Server {
 		PathPrefix: client.PathPrefix,
 		API: harness.SpecChecked(t,
 			internalapi.WithSessionStateNoStore(internalapi.WithCSRFRequest(harness.EnsureAPIServers(t).API))),
-		Authenticate: harness.EnsureSecurityHandler(t).ProjectOfSecret,
+		Authenticate: func(ctx context.Context, bearer string) (mcp.Credential, bool, error) {
+			credential, ok, err := harness.EnsureSecurityHandler(t).CredentialOfBearer(ctx, bearer)
+			return mcp.Credential{ProjectID: credential.ProjectID, Allows: credential.Allows}, ok, err
+		},
 	})
 	require.NoError(t, err)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -134,11 +138,62 @@ func TestMCPEndpoint(t *testing.T) {
 		assert.NotContains(t, mcpText(t, result), project.Name)
 	})
 
-	t.Run("no tool writes unless the server allows writes", func(t *testing.T) {
+	t.Run("a project secret is shown every tool, as its scope covers every operation", func(t *testing.T) {
+		var names []string
 		for tool, err := range session.Tools(t.Context(), nil) {
 			require.NoError(t, err)
-			assert.True(t, tool.Annotations.ReadOnlyHint, tool.Name)
+			names = append(names, tool.Name)
 		}
+		for _, name := range []string{"getProject", "queryUsers", "createTeam", "deleteUser"} {
+			assert.Contains(t, names, name)
+		}
+		for _, name := range []string{"publishApplication", "createInvitation", "createSession"} {
+			assert.NotContains(t, names, name, "its response carries a credential")
+		}
+	})
+
+	t.Run("a write is the operation's own request, and the API records it", func(t *testing.T) {
+		name := helpers.TeamName()
+		result, err := session.CallTool(t.Context(), &sdk.CallToolParams{
+			Name:      "createTeam",
+			Arguments: map[string]any{"body": map[string]any{"name": name}},
+		})
+		require.NoError(t, err)
+		require.False(t, result.IsError, mcpText(t, result))
+
+		listed, err := session.CallTool(t.Context(), &sdk.CallToolParams{Name: "queryTeams"})
+		require.NoError(t, err)
+		require.False(t, listed.IsError, mcpText(t, listed))
+		assert.Contains(t, mcpText(t, listed), name)
+	})
+
+	t.Run("a delete is not sent when nobody at the client can be asked", func(t *testing.T) {
+		created, err := session.CallTool(t.Context(), &sdk.CallToolParams{
+			Name:      "createTeam",
+			Arguments: map[string]any{"body": map[string]any{"name": helpers.TeamName()}},
+		})
+		require.NoError(t, err)
+		require.False(t, created.IsError, mcpText(t, created))
+		var team struct {
+			ID string `json:"id"`
+		}
+		require.NoError(t, json.Unmarshal([]byte(mcpText(t, created)), &team))
+
+		// The endpoint answers the call with its question. This client has
+		// nobody to put it to, so the call ends there and nothing was sent.
+		_, err = session.CallTool(t.Context(), &sdk.CallToolParams{
+			Name:      "deactivateTeam",
+			Arguments: map[string]any{"team_id": team.ID},
+		})
+		require.ErrorContains(t, err, "confirm")
+
+		read, err := session.CallTool(t.Context(), &sdk.CallToolParams{
+			Name:      "getTeam",
+			Arguments: map[string]any{"team_id": team.ID},
+		})
+		require.NoError(t, err)
+		require.False(t, read.IsError, mcpText(t, read))
+		assert.Contains(t, mcpText(t, read), `"active"`)
 	})
 
 	t.Run("a credential the API refuses is refused with 401", func(t *testing.T) {

@@ -249,7 +249,7 @@ func TestBuildHTTPMuxMountsTheOAuthServer(t *testing.T) {
 func TestBuildHTTPMuxMountsTheMCPEndpoint(t *testing.T) {
 	resolver := staticResolver(consoleRuntime{Mode: ConsoleModeStandalone, ConsoleProjectID: "proj_first"}, nil)
 	mounted, err := buildHTTPMux(uiConfig(false), idgen.NewULID(), doubleServers(t, echo), idpCallbackEcho(),
-		resolver, nil, nil, nil, mountMCP(MCPConfig{Enabled: true}, api.NewSecurityHandler(nil)))
+		resolver, nil, nil, nil, mountMCP(api.NewSecurityHandler(nil)))
 	require.NoError(t, err)
 	unmounted, err := buildHTTPMux(uiConfig(false), idgen.NewULID(), doubleServers(t, echo), idpCallbackEcho(),
 		resolver, nil, nil, nil)
