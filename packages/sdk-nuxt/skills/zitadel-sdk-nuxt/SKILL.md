@@ -148,3 +148,5 @@ component attributes against the installed version rather than assuming.
   prefix.
 - **`useAuth()` never carries the JWT.** It is omitted so the token is not
   serialized into the SSR payload; use `getAuth(event)` server-side for it.
+
+- Reading who is signed in from components: `useSession` from `@zitadel/sdk-nuxt/components` returns the session status, the user and `refresh()`, shared across the page; see the package README.
