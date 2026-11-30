@@ -255,6 +255,7 @@ const instructions = "Each tool is one operation of the Zitadel API, called with
 
 const (
 	pagingNote       = "A page ends with next_page_token when there are more; pass it back as page_token."
+	bodyPagingNote   = "A page ends with next_page_token when there are more; pass it back as page_token in the body."
 	confirmationNote = "It deletes, revokes or rolls back, so the user is asked to confirm before it is sent."
 )
 
@@ -269,9 +270,12 @@ const (
 // and nothing in the spec says which writes only add. A PUT or DELETE may be
 // sent twice.
 func tool(op operation, schema map[string]any) *sdk.Tool {
-	description := fmt.Sprintf("%s: %s %s.", op.summary, op.method, op.path)
-	if op.pages() {
+	description := fmt.Sprintf("%s API: %s %s.", op.does(), op.method, op.path)
+	switch {
+	case op.pages():
 		description += " " + pagingNote
+	case op.bodyPages:
+		description += " " + bodyPagingNote
 	}
 	if op.destructive {
 		description += " " + confirmationNote
@@ -296,12 +300,27 @@ func tool(op operation, schema map[string]any) *sdk.Tool {
 	}
 }
 
-// pages reports whether a call can ask for a page: it takes a page_token in
-// its query. A token in the body is the body's own field, which its schema
-// describes.
+// does says what the operation does, in one sentence: the first of its
+// description, or its summary when it has none. A model reads a tool's
+// description and not its title, and a person reads it before confirming a
+// destructive call, so it says what happens and not only the operation's name.
+func (op operation) does() string {
+	sentence := op.description
+	if sentence == "" {
+		sentence = op.summary
+	}
+	if !strings.HasSuffix(sentence, ".") && !strings.HasSuffix(sentence, "!") && !strings.HasSuffix(sentence, "?") {
+		sentence += "."
+	}
+	return sentence
+}
+
+// pages reports whether a call asks for a page with an argument of its own:
+// it takes a page_token in its query. A query operation takes it in the body
+// (bodyPages).
 func (op operation) pages() bool {
 	for _, param := range op.queryParams {
-		if param.name == "page_token" {
+		if param.name == pageToken {
 			return true
 		}
 	}
@@ -496,7 +515,7 @@ func confirm(op operation, inner *http.Request, outer *http.Request, req *sdk.Ca
 		InputRequests: sdk.InputRequestMap{
 			confirmation: &sdk.ElicitParams{
 				Mode:    "form",
-				Message: fmt.Sprintf("Call %s (%s %s) on %s? %s.", op.id, op.method, inner.URL.Path, inner.Host, op.summary),
+				Message: fmt.Sprintf("Call %s (%s %s) on %s? %s", op.id, op.method, inner.URL.Path, inner.Host, op.does()),
 				RequestedSchema: map[string]any{
 					"type": "object",
 					"properties": map[string]any{

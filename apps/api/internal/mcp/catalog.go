@@ -17,6 +17,10 @@ type operation struct {
 	method  string
 	path    string
 	summary string
+	// description is the first sentence of the operation's description, which
+	// the spec writes to stand alone (api/openapi/AGENTS.md): what the
+	// operation does and to what, where the summary only names it.
+	description string
 	// path and query are the parameters a call names; header and cookie
 	// parameters are not arguments.
 	pathParams  []parameter
@@ -31,7 +35,10 @@ type operation struct {
 	// for the API to answer the operation.
 	scopes []string
 	// cookie says it reads a cookie parameter, state only a browser carries.
-	cookie        bool
+	cookie bool
+	// bodyPages says the body takes the page token, as a query operation's
+	// does, where a list operation takes it in the query string.
+	bodyPages     bool
 	readOnly      bool
 	destructive   bool
 	returnsSecret bool
@@ -73,6 +80,7 @@ type documentParam struct {
 type documentOperation struct {
 	OperationID string                `json:"operationId"`
 	Summary     string                `json:"summary"`
+	Description string                `json:"description"`
 	Security    []map[string][]string `json:"security"`
 	Parameters  []documentParam       `json:"parameters"`
 	RequestBody *struct {
@@ -139,6 +147,7 @@ func readCatalog(r io.Reader) (*catalog, error) {
 			if err != nil {
 				return nil, err
 			}
+			op.bodyPages = c.bodyHas(op, pageToken)
 			c.operations = append(c.operations, op)
 		}
 	}
@@ -151,6 +160,7 @@ func newOperation(method, path string, declared documentOperation, shared []docu
 		method:        method,
 		path:          path,
 		summary:       declared.Summary,
+		description:   firstSentence(declared.Description),
 		readOnly:      method == http.MethodGet || declared.ReadOnly,
 		destructive:   method == http.MethodDelete || declared.Destructive,
 		returnsSecret: declared.ReturnsSecret,
@@ -189,6 +199,24 @@ func newOperation(method, path string, declared documentOperation, shared []docu
 		}
 	}
 	return op, nil
+}
+
+// pageToken is the field a call sends to ask for the next page.
+const pageToken = "page_token"
+
+// bodyHas reports whether an operation's JSON body declares a property, on
+// the body's own schema or the component schema it refers to.
+func (c *catalog) bodyHas(op operation, property string) bool {
+	if op.body == nil {
+		return false
+	}
+	schema, _ := op.body.schema.(map[string]any)
+	if ref, ok := schema["$ref"].(string); ok {
+		schema, _ = c.schemas[strings.TrimPrefix(ref, schemaRefPrefix)].(map[string]any)
+	}
+	properties, _ := schema["properties"].(map[string]any)
+	_, found := properties[property]
+	return found
 }
 
 // offered reports whether an operation can be a tool at all: a project secret

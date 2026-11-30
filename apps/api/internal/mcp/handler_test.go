@@ -379,6 +379,35 @@ func TestToolTheClientWasNotShownIsTheAPIsToAnswer(t *testing.T) {
 	require.Len(t, api.requests(), 1, "the API was asked, and refused")
 }
 
+// A model reads a tool's description, not its title. So the description says
+// what the operation does, in the spec's own first sentence, and then which
+// request it is.
+func TestToolDescriptionSaysWhatTheOperationDoes(t *testing.T) {
+	t.Parallel()
+	session := newEndpoint(t, everyScope, &fakeAPI{status: http.StatusOK}).connect(t, &person{})
+	described := map[string]string{}
+	for tool, err := range session.Tools(t.Context(), nil) {
+		require.NoError(t, err)
+		described[tool.Name] = tool.Description
+	}
+
+	assert.Equal(t,
+		"Renames an active team. API: PATCH /teams/{team_id}.",
+		described["updateTeam"])
+	assert.Equal(t,
+		"Returns a page of a project's teams. API: POST /teams/query. "+bodyPagingNote,
+		described["queryTeams"])
+	assert.Equal(t,
+		"Lists the project's releases, newest first. API: GET /releases. "+pagingNote,
+		described["listReleases"])
+	assert.Equal(t,
+		"Deactivates a team and removes its memberships. API: DELETE /teams/{team_id}. "+confirmationNote,
+		described["deactivateTeam"])
+	for name, description := range described {
+		assert.NotEmpty(t, strings.TrimSuffix(strings.SplitN(description, " API: ", 2)[0], "."), name)
+	}
+}
+
 // A client decides whether to ask its user by a tool's hints, and reads a
 // missing one as the protocol's default: a write may destroy and may reach
 // beyond the server. So a hint is sent only where the spec backs it.
@@ -557,7 +586,7 @@ func TestDestructiveCallIsSentOnceThePersonConfirms(t *testing.T) {
 	assert.False(t, result.IsError)
 	assert.Equal(t, "No content (204).", textOf(t, result))
 	assert.Equal(t, []string{
-		"Call deleteUser (DELETE " + apiPrefix + "/users/user_1) on " + strings.TrimPrefix(e.url, "http://") + "? Delete a user by ID.",
+		"Call deleteUser (DELETE " + apiPrefix + "/users/user_1) on " + strings.TrimPrefix(e.url, "http://") + "? Deletes a user, removes them from every team they belong to, and revokes every grant they hold, on any project.",
 	}, at.questions())
 	sent := api.requests()
 	require.Len(t, sent, 1)
