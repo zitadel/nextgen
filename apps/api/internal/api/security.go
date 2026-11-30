@@ -226,8 +226,9 @@ var userBoundSessionOperations = map[api.OperationName]bool{
 	api.QueryIdpsOperation:             true,
 	api.GetIdpOperation:                true,
 	api.GetIdpRevisionOperation:        true,
-	// The application pages list the applications and read one. Registering
-	// one stays with the project secret.
+	// The application detail page reads one application; the list is for the
+	// console's application list, not built yet. Registering one stays with the
+	// project secret.
 	api.QueryApplicationsOperation: true,
 	api.GetApplicationOperation:    true,
 	// The Releases screens read a project's releases and where each went,

@@ -187,9 +187,9 @@ nothing; `data.skills` and `data.directories` say what it added where.
   **not** an OAuth or OIDC client id and secret, and a project `setup` made has
   no OAuth client. When asked whether the project has a client id or secret,
   say the project id and project secret are not one, name where they live, and
-  check `application list` for the project's OAuth clients. A `client_secret` field the
-  CLI knows belongs to an external sign-in provider's connection (`idp`,
-  `auth-method sso`), which exists only once someone adds one.
+  check `application list` for the project's OAuth clients. A `client_secret`
+  field the CLI knows belongs to an external sign-in provider's connection
+  (`idp`, `auth-method sso`), which exists only once someone adds one.
 - **Applications are read only.** `zitadel application list` and
   `application get <id>` read the project's applications and each OAuth
   client's `client_id`. `declared: true` marks an application a release

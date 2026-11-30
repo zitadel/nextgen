@@ -250,7 +250,7 @@ func TestApplicationStatements_List(t *testing.T) {
 		declared := &domain.Application{ProjectID: projectID, Slug: "b-" + suffix, IsDeclared: true, Document: applicationDocument("b-" + suffix)}
 		require.NoError(t, d.stmts.CreateApplication(t.Context(), declared, nil))
 		revised := createApplication(t, d.stmts, projectID, "c-"+suffix)
-		revised.Document = applicationDocument(revised.Slug, web)
+		revised.Document = applicationDocument(revised.Slug, &domain.ApplicationClient{Slug: "web"})
 		require.NoError(t, d.stmts.ReviseApplication(t.Context(), revised, nil))
 		createApplication(t, d.stmts, ensureProject(t, d.stmts), "other-"+suffix)
 
