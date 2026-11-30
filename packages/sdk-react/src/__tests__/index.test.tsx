@@ -355,22 +355,17 @@ describe("hydrating a server-rendered login", () => {
 });
 
 describe("a login with a keyed project handle", () => {
-  afterEach(() => {
-    _resetConfigForTesting();
-  });
-
   it("shows the sign-in step for a project that carries a publishable key", async () => {
     const keyedProject = configureZitadel({
       projectId: "proj-keyed",
       proxyPath: "https://flow.test.invalid",
       publishableKey: "pk_test_123",
     });
-    const { container: host } = render(<ZitadelLogin project={keyedProject} />);
-
-    const el = widgetIn(host, widgetTags.login);
+    const { container } = render(<ZitadelLogin project={keyedProject} />);
+    const el = widgetIn(container, widgetTags.login);
 
     expect(el.project).toBe(keyedProject);
-    await waitFor(() => expect(titleOf(host)).toContain("Sign in"));
+    await waitFor(() => expect(el.shadowRoot?.textContent).toContain("Sign in"));
   });
 });
 
