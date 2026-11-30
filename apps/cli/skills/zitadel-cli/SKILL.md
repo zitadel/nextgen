@@ -84,7 +84,7 @@ nothing; `data.skills` and `data.directories` say what it added where.
 - **Ask the user before `--force` on anything destructive.** A command that
   deletes, revokes or rolls back (`user delete`, `variable rm`, `origin rm`,
   `invitation cancel`, `deployment rollback`, `reset`, `eject`, a destructive
-  `api` call) asks a person first. Non-interactive and without `--force`, it fails with
+  `api` call, which includes `api createDeployment`) asks a person first. Non-interactive and without `--force`, it fails with
   `E_CONFIRMATION_REQUIRED` and changes nothing; `next_commands` holds the
   same command with `--force`, except for `api`, whose body may hold a secret
   or come from a pipe: rerun that call yourself, with its `-F` fields or

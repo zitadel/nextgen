@@ -123,8 +123,9 @@ no command answers to.
 
 ## Destructive operations — `x-zitadel-destructive`
 
-- Every `DELETE` is destructive; a `POST` that removes, revokes or rolls back
-  says so with `x-zitadel-destructive: true` after its `x-zitadel-cli`.
+- Every `DELETE` is destructive; a `POST` that removes, revokes or rolls back,
+  or that replaces what a project serves, as a deployment does, says so with
+  `x-zitadel-destructive: true` after its `x-zitadel-cli`.
 - A `PATCH` is not marked, though a merge-patch `null` removes what it names:
   updates are not guarded yet, and need a follow-up of their own.
 - The CLI asks before it runs an operation marked destructive: the `api` command and
