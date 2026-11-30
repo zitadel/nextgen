@@ -48,7 +48,11 @@
       "extras": [
         "businessLocales",
         "configureZitadel"
-      ]
+      ],
+      "session": {
+        "name": "useSession",
+        "why": "React hooks are named use*. The name is the same as the React SDK so an app imports it from its framework package."
+      }
     },
     "./react": {
       "source": "src/react.ts",

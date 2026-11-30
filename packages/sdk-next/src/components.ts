@@ -41,6 +41,9 @@ export {
   ZitadelLogin,
   ZitadelLogout,
   ZitadelSession,
+  getSession,
+  sessionStore,
+  useSession,
 } from "@zitadel/sdk-react";
 export type {
   ZitadelFlowPurpose,
@@ -55,4 +58,12 @@ export type {
   ZitadelLogoutProps,
   ZitadelSessionProps,
   ZitadelSignoutDetail,
+  ZitadelClientSession,
+  ZitadelSessionError,
+  ZitadelSessionErrorCode,
+  ZitadelSessionResult,
+  ZitadelSessionSnapshot,
+  ZitadelSessionStatus,
+  ZitadelSessionStore,
+  ZitadelSessionStoreOptions,
 } from "@zitadel/sdk-react";
