@@ -12,9 +12,11 @@ import { signupGate, validSignupProof } from "./fixtures/signup-pow.js";
  * returned by `setupMockHandlers()`.
  *
  * Each call to `setupMockHandlers()` creates an isolated closure — `actor`,
- * `captured`, and `iss` are local to that invocation. Callers own their own
- * `reset` and `getCaptured` references, so parallel test suites never share
- * state even when running in the same worker.
+ * `captured`, and `iss` are local to that invocation, and callers own their own
+ * `reset` and `getCaptured` references. The overlays are not: branding, SSO
+ * providers, the passkey offer, a seeded session and the terminal resume are
+ * module-level and shared by every handle in the process, which is why the
+ * vitest harness clears all five before each test.
  */
 import {
   getCreateFlowMockHandler,
@@ -398,13 +400,6 @@ export function setupMockHandlers(
   }
 
   /**
-   * Build the response shape for the current machine state.
-   *
-   * Reads `capturedFields.email` from the actor snapshot to look up the user's
-   * registered credentials in `authn`, then selects and renders the matching
-   * step fixture. Called after every state transition and on `GET /flows/{flow_id}`.
-   */
-  /**
    * The non-branding overlays: identity providers and the passkey offer on the
    * steps that can start a sign-in. Branding is applied per-step inside
    * `renderCurrentStep`; these are applied to every outgoing response. An error
@@ -431,11 +426,6 @@ export function setupMockHandlers(
   }
 
   /**
-   * The current step as a wire response, with the module-level overlays
-   * applied: branding on every response, identity providers on the steps that
-   * can start a sign-in. Both are off unless a caller opted in.
-   */
-  /**
    * Attaches a parked step error to a response and consumes it, so the next response does not
    * carry it again. Every path that answers a caller goes through it exactly once.
    */
@@ -448,6 +438,11 @@ export function setupMockHandlers(
     return { ...response, step: { ...response.step, error } };
   }
 
+  /**
+   * The current step as a wire response, with the module-level overlays
+   * applied: branding on every response, identity providers on the steps that
+   * can start a sign-in. Both are off unless a caller opted in.
+   */
   async function currentResponse(): Promise<CreateFlow201> {
     return takeStepError(withOverlays(await renderCurrentStep()));
   }
@@ -481,6 +476,13 @@ export function setupMockHandlers(
     };
   }
 
+  /**
+   * Build the response shape for the current machine state.
+   *
+   * Reads `capturedFields.email` from the actor snapshot to look up the user's
+   * registered credentials in `authn`, then selects and renders the matching
+   * step fixture. Called after every state transition and on `GET /flows/{flow_id}`.
+   */
   async function renderCurrentStep(): Promise<CreateFlow201> {
     const snapshot = actor.getSnapshot();
     const input = stepFixtureInput(snapshot);
@@ -739,8 +741,9 @@ export function setupMockHandlers(
       return HttpResponse.json(exchangedSession(projectId));
     }),
     // The session endpoints `<zitadel-session>` and `<zitadel-logout>` read on
-    // mount and on sign-out. In-process there is no session cookie to present,
-    // so all of them answer the contract's 401 for a signed-out browser.
+    // mount and on sign-out. In-process there is no session cookie to present, so
+    // `GET /sessions/me` answers the session `applySession` seeded, or the contract's
+    // 401 without one; the CSRF read and the sign-out always answer 401.
     http.get("*/sessions/me", () => {
       const session = currentSession();
       // A session the server would not hold a user to reads like no session at all: the contract

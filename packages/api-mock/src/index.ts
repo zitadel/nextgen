@@ -7,7 +7,8 @@
  * - `setupMockHandlers()` returns `{ handlers, reset, getCaptured }`. Plug
  *   `handlers` into `setupServer(...)` for node tests or pass to a worker
  *   for the browser. Callers should hold onto `reset` and `getCaptured` and
- *   call them directly — this avoids any shared module-level state.
+ *   call them directly. The flow itself is per-handle; the overlays are
+ *   module-level and shared.
  * - `setupMock(worker)` is a convenience for the browser path that pipes the
  *   same handlers into `worker.use(...)`. The module-level `resetFlow()` and
  *   `getCapturedRequests()` delegate to the most recently created handle from
