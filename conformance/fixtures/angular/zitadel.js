@@ -1,4 +1,4 @@
-const { existsSync, readFileSync } = require("node:fs");
+import { existsSync, readFileSync } from "node:fs";
 
 const PROXY_PATH = "/__nextgen";
 const METADATA_PATH = "/.well-known/oauth-authorization-server/__nextgen";
@@ -39,7 +39,8 @@ function isLocalHost(host) {
 function cookieName(req, projectId) {
   const proto = req.headers["x-forwarded-proto"] ?? (req.socket.encrypted ? "https" : "http");
   const host = req.headers["x-forwarded-host"] ?? req.headers.host ?? "";
-  const prefix = proto === "http" && isLocalHost(host) ? "zitadel_session" : "__Host-zitadel_session";
+  const prefix =
+    proto === "http" && isLocalHost(host) ? "zitadel_session" : "__Host-zitadel_session";
   return `${prefix}_${encodeURIComponent(projectId)}`;
 }
 
@@ -87,7 +88,13 @@ function forwardRequest(proxyReq, req, settings) {
 function renameSessionCookie(setCookie, name) {
   const [pair, ...attributes] = setCookie.split(";").map((part) => part.trim());
   const kept = attributes.filter((part) => /^(max-age|expires)=/i.test(part));
-  const parts = [`${name}${pair.slice(pair.indexOf("="))}`, "Path=/", ...kept, "HttpOnly", "SameSite=Lax"];
+  const parts = [
+    `${name}${pair.slice(pair.indexOf("="))}`,
+    "Path=/",
+    ...kept,
+    "HttpOnly",
+    "SameSite=Lax",
+  ];
   return (name.startsWith("__Host-") ? [...parts, "Secure"] : parts).join("; ");
 }
 
@@ -98,7 +105,9 @@ function rewriteSetCookies(proxyRes, req, projectId) {
   }
   const name = cookieName(req, projectId);
   const others = setCookies.filter((cookie) => !isSessionCookie(cookie));
-  const sessions = setCookies.filter(isSessionCookie).map((cookie) => renameSessionCookie(cookie, name));
+  const sessions = setCookies
+    .filter(isSessionCookie)
+    .map((cookie) => renameSessionCookie(cookie, name));
   proxyRes.headers["set-cookie"] = [...others, ...sessions];
 }
 
@@ -123,7 +132,12 @@ function refusesOAuth(req, projectId) {
 function notFound(res) {
   res.statusCode = 404;
   res.setHeader("content-type", "application/json");
-  res.end(JSON.stringify({ error: "invalid_request", error_description: "no authorization server at this issuer" }));
+  res.end(
+    JSON.stringify({
+      error: "invalid_request",
+      error_description: "no authorization server at this issuer",
+    }),
+  );
   return false;
 }
 
@@ -152,7 +166,7 @@ function rewriteMetadataPath(path) {
   return path.replace(METADATA_PATH, ISSUER_PATH);
 }
 
-function zitadelProxy() {
+export function zitadelProxy() {
   const fileEnv = loadFileEnv();
   const url = env("ZITADEL_URL", fileEnv);
   const secret = env("ZITADEL_PROJECT_SECRET", fileEnv);
@@ -160,7 +174,9 @@ function zitadelProxy() {
     throw new Error("ZITADEL_URL is not set; add it to .env.local (zitadel setup writes it).");
   }
   if (!secret) {
-    throw new Error("ZITADEL_PROJECT_SECRET is not set; add it to .env.local (zitadel setup writes it).");
+    throw new Error(
+      "ZITADEL_PROJECT_SECRET is not set; add it to .env.local (zitadel setup writes it).",
+    );
   }
   const settings = { secret, projectId: env("ZITADEL_PROJECT_ID", fileEnv) };
   const target = new URL(url).origin;
@@ -169,5 +185,3 @@ function zitadelProxy() {
     [METADATA_PATH]: entry(target, rewriteMetadataPath, settings),
   };
 }
-
-module.exports = { zitadelProxy };

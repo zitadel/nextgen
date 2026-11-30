@@ -1,4 +1,4 @@
-import { zitadelProxy } from './zitadel-proxy.mjs';
+import { zitadelProxy } from './zitadel.js';
 import { defineConfig } from 'vite'
 import solid from 'vite-plugin-solid'
 

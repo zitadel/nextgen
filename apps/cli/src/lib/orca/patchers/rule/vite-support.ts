@@ -7,8 +7,8 @@ import type { FileOp } from "./file-writer/types";
 import { PROXY_PATH } from "./proxy";
 import { ConfigModule } from "./utils/config-module";
 
-const PROXY_FILE = "zitadel-proxy.mjs";
-const TYPES_FILE = "zitadel-proxy.d.mts";
+const PROXY_FILE = "zitadel.js";
+const TYPES_FILE = "zitadel.d.ts";
 const METADATA_PATH = "/.well-known/oauth-authorization-server/__nextgen";
 const VITE_CONFIG_LABEL = "the Vite config (vite.config.*)";
 const VITE_CONFIG_PATHS = configCandidates("vite.config");
@@ -59,7 +59,8 @@ function cutProperty(text: string, node: AstNode): string {
 function withoutManagedEntries(text: string): string {
   return [PROXY_PATH, METADATA_PATH].reduce((working, key) => {
     const entry = propertyOf(proxyValueOf(working), key);
-    const managed = entry !== undefined && /zitadel:proxy:v\d/.test(working.slice(entry.start, entry.end));
+    const managed =
+      entry !== undefined && /zitadel:proxy:v\d/.test(working.slice(entry.start, entry.end));
     return managed ? cutProperty(working, entry) : working;
   }, text);
 }
@@ -73,7 +74,9 @@ function attachedProxy(text: string): string {
   if (printed === PROXY_CALL || printed.includes(`...${PROXY_CALL}`)) {
     return text;
   }
-  const replacement = /^\{\s*\}$/.test(printed) ? PROXY_CALL : `{ ...${PROXY_CALL}, ...${printed} }`;
+  const replacement = /^\{\s*\}$/.test(printed)
+    ? PROXY_CALL
+    : `{ ...${PROXY_CALL}, ...${printed} }`;
   return text.slice(0, value.start) + replacement + text.slice(value.end);
 }
 
@@ -83,7 +86,10 @@ function attachedProxy(text: string): string {
  * the config itself. Sets the port and strict port when they are unset, and returns
  * the source untouched when nothing needs to change.
  */
-export function viteProxyEdit(devPort: number, previousPort?: number): (source: string | undefined) => string {
+export function viteProxyEdit(
+  devPort: number,
+  previousPort?: number,
+): (source: string | undefined) => string {
   return (source) => {
     const cleaned = withoutManagedEntries(textOf(source));
     const file = ConfigModule.open(cleaned, VITE_CONFIG_LABEL);

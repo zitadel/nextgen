@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { posix } from "node:path";
 
 import { ZitadelError } from "@/lib/errors";
@@ -278,9 +277,12 @@ export function appTemplateHtml(ctx: PatchContext): string {
 }
 
 /** The Angular dev proxy: the same proxy as the Vite one, shipped as CommonJS beside the patcher. */
+export const PROXY_CONF_SOURCE = `${ManagedFile.MARKER}
+module.exports = require("./zitadel.js").zitadelProxy();
+`;
+
+/** The Angular dev proxy: a wrapper that loads the shared zitadel.js the CLI copies into the project root. */
 export function proxyConfEdit(): (source: string | undefined) => string {
   return (source) =>
-    source === undefined || source.includes(ManagedFile.MARKER)
-      ? readFileSync(new URL("../zitadel-proxy.cjs", import.meta.url), "utf8")
-      : source;
+    source === undefined || source.includes(ManagedFile.MARKER) ? PROXY_CONF_SOURCE : source;
 }

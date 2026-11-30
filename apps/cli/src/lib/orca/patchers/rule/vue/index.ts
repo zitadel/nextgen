@@ -51,10 +51,7 @@ export class VuePatcher extends AbstractRulePatcher implements ViteSupport {
   }
 
   protected devPortOps(ctx: PatchContext, previousPort: number | undefined): FileOp[] {
-    return [
-      this.viteProxyOp(ctx.framework.devPort, previousPort),
-      ...this.viteProxyFileOps(),
-    ];
+    return [this.viteProxyOp(ctx.framework.devPort, previousPort), ...this.viteProxyFileOps()];
   }
 
   protected routeOps(ctx: PatchContext): FileOp[] {

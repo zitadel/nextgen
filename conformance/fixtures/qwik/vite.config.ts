@@ -1,4 +1,4 @@
-import { zitadelProxy } from './zitadel-proxy.mjs';
+import { zitadelProxy } from './zitadel.js';
 import { qwikVite } from '@qwik.dev/core/optimizer'
 import { defineConfig } from 'vite'
 

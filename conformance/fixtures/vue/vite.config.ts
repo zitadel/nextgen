@@ -1,4 +1,4 @@
-import { zitadelProxy } from './zitadel-proxy.mjs';
+import { zitadelProxy } from './zitadel.js';
 import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vite'
 
