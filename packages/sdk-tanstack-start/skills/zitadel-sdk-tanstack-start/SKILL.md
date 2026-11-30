@@ -148,3 +148,5 @@ than assuming.
 - **`protectedRoutes` only guards full document requests.** Client-side `<Link>`
   navigation needs the `beforeLoad` server-function guard; without it only the
   `ZitadelSession` card sends a signed-out visitor away.
+
+- Reading who is signed in from components: `useSession` from `@zitadel/sdk-tanstack-start/components` returns the session status, the user and `refresh()`, shared across the page; see the package README.
