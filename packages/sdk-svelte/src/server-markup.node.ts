@@ -34,6 +34,10 @@ function serverBuild(): Promise<ViteDevServer> {
 /**
  * Renders the login's server markup, as a server would send it to the browser.
  */
+export async function loadServerLogin(): Promise<void> {
+  await serverBuild();
+}
+
 export async function renderServerLogin(props: Record<string, unknown>): Promise<string> {
   const vite = await serverBuild();
   const { render } = (await vite.ssrLoadModule("svelte/server")) as typeof import("svelte/server");

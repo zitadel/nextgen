@@ -7,7 +7,7 @@ import { defineConfig, type Plugin } from "vitest/config";
 
 import { baseTest, edgeProject, edgeSpecs } from "@zitadel/vitest-config";
 
-import { renderServerMarkup } from "./src/__tests__/server-render.command";
+import { loadServerMarkup, renderServerMarkup } from "./src/__tests__/server-render.command";
 
 /**
  * Finishes the partially compiled Angular code in the edge project, the step
@@ -64,7 +64,10 @@ export default defineConfig({
             provider: playwright(),
             headless: true,
             instances: [{ browser: "chromium" }],
-            commands: { renderServer: (_context, template) => renderServerMarkup(template) },
+            commands: {
+              loadServer: () => loadServerMarkup(),
+              renderServer: (_context, template) => renderServerMarkup(template),
+            },
           },
         },
       },

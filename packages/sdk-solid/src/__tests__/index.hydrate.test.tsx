@@ -3,7 +3,7 @@ import { applyTerminalResume } from "@zitadel/api-mock";
 import { _resetConfigForTesting, configureZitadel } from "@zitadel/api/config";
 import { hydrate } from "solid-js/web";
 import { commands } from "vitest/browser";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { ZitadelLogin } from "../index";
 import { widgetTags } from "@zitadel/sdk-core/types";
@@ -11,6 +11,8 @@ import { widgetTags } from "@zitadel/sdk-core/types";
 function stepTitle(login: Element | null): string | undefined {
   return login?.shadowRoot?.querySelector(".zl-card-title")?.textContent ?? undefined;
 }
+
+beforeAll(() => commands.loadServerLogin(), 60_000);
 
 describe("hydrating a server-rendered login", () => {
   afterEach(() => {

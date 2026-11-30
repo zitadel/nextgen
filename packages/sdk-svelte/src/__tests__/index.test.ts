@@ -21,7 +21,7 @@ import {
 } from "@zitadel/sdk-core/types";
 import { hydrate, unmount } from "svelte";
 import { commands } from "vitest/browser";
-import { afterEach, describe, expect, expectTypeOf, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, expectTypeOf, it } from "vitest";
 
 import { businessLocales } from "../lib/index";
 import type { ZitadelLoginProps, ZitadelLogoutProps, ZitadelSessionProps } from "../lib/types";
@@ -52,6 +52,8 @@ function widgetIn<Tag extends ZitadelWidgetTag>(
 }
 
 describeSharedConfigHelpers(sdk);
+
+beforeAll(() => commands.loadServerLogin(), 60_000);
 
 describe("the exported props types describe what the components accept", () => {
   it("ZitadelLoginProps is accepted by ZitadelLogin", () => {

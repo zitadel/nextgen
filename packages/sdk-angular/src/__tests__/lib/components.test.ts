@@ -19,8 +19,8 @@ import {
   type ZitadelSessionConfig,
   widgetTags,
 } from "@zitadel/sdk-core/types";
-import { commands } from "@vitest/browser/context";
-import { afterEach, describe, expect, it } from "vitest";
+import { commands } from "vitest/browser";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { businessLocales } from "../../public-api";
 import { ZitadelLogin } from "../../lib/zitadel-login.component";
@@ -279,6 +279,8 @@ function attributesOf(html: string, tag: string): Record<string, string> {
     [...(open?.[1] ?? "").matchAll(/([a-z][\w-]*)(?:="([^"]*)")?/g)].map((m) => [m[1], m[2] ?? ""]),
   );
 }
+
+beforeAll(() => commands.loadServer(), 60_000);
 
 describe("server-rendered widget config", () => {
   it("puts the login flow config into the server markup", async () => {

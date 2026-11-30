@@ -24,6 +24,14 @@ function serverBuild(): Promise<ViteDevServer> {
   return server;
 }
 
+/**
+ * Boots the server build, so a spec can wait for it before its tests start. Compiling the Angular
+ * components takes longer than a single test's budget on a cold machine.
+ */
+export async function loadServerMarkup(): Promise<void> {
+  await serverBuild();
+}
+
 /** Renders the template to a server document, for a browser spec to hydrate. */
 export async function renderServerMarkup(template: string): Promise<string> {
   const vite = await serverBuild();

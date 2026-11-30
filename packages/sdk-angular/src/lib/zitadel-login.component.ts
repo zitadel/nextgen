@@ -181,7 +181,7 @@ export class ZitadelLogin {
    * `//host` value, or one with a backslash or control character is refused and the widget falls
    * back to this URL, so the parameter cannot turn the login page into an open redirect. A sign-in
    * through an identity provider keeps `next`. Unset leaves navigation to your {@link
-   * ZitadelLogin.flowComplete} handler. It is written as the `post-sign-in-url` attribute.
+   * ZitadelLogin.onFlowComplete} callback. It is written as the `post-sign-in-url` attribute.
    *
    * @example
    * ```html

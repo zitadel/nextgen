@@ -2,7 +2,7 @@ import { playwright } from "@vitest/browser-playwright";
 import solid from "vite-plugin-solid";
 import { defineConfig } from "vitest/config";
 
-import { renderServerLogin } from "./src/server-markup.node";
+import { loadServerLogin, renderServerLogin } from "./src/server-markup.node";
 
 import { baseTest, edgeProject, edgeSpecs } from "@zitadel/vitest-config";
 
@@ -72,7 +72,10 @@ export default defineConfig({
             provider: playwright(),
             headless: true,
             instances: [{ browser: "chromium" }],
-            commands: { renderServerLogin: (_context, props) => renderServerLogin(props) },
+            commands: {
+              loadServerLogin: () => loadServerLogin(),
+              renderServerLogin: (_context, props) => renderServerLogin(props),
+            },
           },
         },
       },
