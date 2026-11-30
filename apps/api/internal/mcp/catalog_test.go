@@ -51,6 +51,7 @@ func TestCatalogOffersWhatAnOperatorCalls(t *testing.T) {
 		{name: "an operation an application calls while a user signs in", id: "createAuthAttempt"},
 		{name: "an operation that returns a client secret", id: "publishApplication"},
 		{name: "an operation that returns a session token", id: "createSession"},
+		{name: "an operation that returns a link anyone can redeem", id: "createInvitation"},
 		{name: "an operation only a session cookie authenticates", id: "getMySession", readOnly: true},
 		{name: "an operation that needs no credential", id: "getLive", readOnly: true},
 	} {

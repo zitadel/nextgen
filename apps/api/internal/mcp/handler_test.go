@@ -319,9 +319,59 @@ func TestEndpointListsOnlyReadsUnlessWritesAreAllowed(t *testing.T) {
 	assert.NotContains(t, reads, "deleteUser")
 	assert.Contains(t, writes, "createUser")
 	assert.Contains(t, writes, "deleteUser")
-	for _, name := range []string{"createAuthAttempt", "publishApplication", "createSession", "getMySession"} {
+	for _, name := range []string{"createAuthAttempt", "publishApplication", "createSession", "createInvitation", "getMySession"} {
 		assert.NotContains(t, writes, name)
 	}
+}
+
+// A client decides whether to ask its user by a tool's hints, and reads a
+// missing one as the protocol's default: a write may destroy and may reach
+// beyond the server. So a hint is sent only where the spec backs it.
+func TestToolHintsClaimOnlyWhatTheSpecSays(t *testing.T) {
+	t.Parallel()
+	session := newEndpoint(t, true, &fakeAPI{status: http.StatusOK}).connect(t, &person{})
+	hints := map[string]*sdk.ToolAnnotations{}
+	for tool, err := range session.Tools(t.Context(), nil) {
+		require.NoError(t, err)
+		require.NotNil(t, tool.Annotations, tool.Name)
+		hints[tool.Name] = tool.Annotations
+	}
+
+	t.Run("a read changes nothing and stays inside the server", func(t *testing.T) {
+		t.Parallel()
+		read := hints["getUser"]
+		require.NotNil(t, read)
+		assert.True(t, read.ReadOnlyHint)
+		require.NotNil(t, read.OpenWorldHint)
+		assert.False(t, *read.OpenWorldHint)
+	})
+	t.Run("a write the spec marks destructive says so", func(t *testing.T) {
+		t.Parallel()
+		for _, name := range []string{"deleteUser", "rollbackDeployment"} {
+			destroys := hints[name]
+			require.NotNil(t, destroys, name)
+			assert.False(t, destroys.ReadOnlyHint, name)
+			require.NotNil(t, destroys.DestructiveHint, name)
+			assert.True(t, *destroys.DestructiveHint, name)
+		}
+	})
+	t.Run("no other write claims that it only adds or stays inside", func(t *testing.T) {
+		t.Parallel()
+		for _, name := range []string{"updateUser", "setVariables", "setUserPassword", "createUser"} {
+			write := hints[name]
+			require.NotNil(t, write, name)
+			assert.False(t, write.ReadOnlyHint, name)
+			assert.Nil(t, write.DestructiveHint, name)
+			assert.Nil(t, write.OpenWorldHint, name)
+		}
+	})
+	t.Run("only a PUT or a DELETE may be sent twice", func(t *testing.T) {
+		t.Parallel()
+		assert.True(t, hints["setUserPassword"].IdempotentHint)
+		assert.True(t, hints["deleteUser"].IdempotentHint)
+		assert.False(t, hints["updateUser"].IdempotentHint)
+		assert.False(t, hints["rollbackDeployment"].IdempotentHint)
+	})
 }
 
 func TestToolCallIsTheOperationsOwnRequest(t *testing.T) {

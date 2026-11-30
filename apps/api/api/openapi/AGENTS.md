@@ -148,8 +148,9 @@ no command answers to.
 
 ## Operations that return a credential — `x-zitadel-returns-secret`
 
-- An operation whose response carries a secret the server shows once, or a
-  token that signs a caller in, says so with `x-zitadel-returns-secret: true`.
+- An operation whose response carries a secret the server shows once, a link
+  that gives a role to whoever opens it, or a token that signs a caller in,
+  says so with `x-zitadel-returns-secret: true`.
 - The MCP endpoint offers no such operation, so no credential enters a model's
   context.
 

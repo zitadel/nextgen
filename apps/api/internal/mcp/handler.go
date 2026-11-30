@@ -210,9 +210,15 @@ const (
 )
 
 // tool is an operation as a client lists it: named by its operationId, with
-// the hints a client decides by whether to ask before a call. A read changes
-// nothing, the spec says which writes destroy, a PUT or DELETE may be sent
-// twice, and nothing reaches beyond the one server.
+// the hints a client decides by whether to ask before a call.
+//
+// A hint claims only what the spec says. A read changes nothing and stays
+// inside the one server. The spec marks the writes that destroy. For every
+// other write no destructive or open-world hint is sent, so the protocol's
+// defaults stand: it may overwrite, and it may reach a person outside. The
+// protocol reads "not destructive" as "only adds", which an update is not,
+// and nothing in the spec says which writes only add. A PUT or DELETE may be
+// sent twice.
 func tool(op operation, schema map[string]any) *sdk.Tool {
 	description := fmt.Sprintf("%s: %s %s.", op.summary, op.method, op.path)
 	if op.pages() {
@@ -221,11 +227,15 @@ func tool(op operation, schema map[string]any) *sdk.Tool {
 	if op.destructive {
 		description += " " + confirmationNote
 	}
-	closedWorld := false
-	annotations := &sdk.ToolAnnotations{Title: op.summary, ReadOnlyHint: op.readOnly, OpenWorldHint: &closedWorld}
-	if !op.readOnly {
-		destructive := op.destructive
-		annotations.DestructiveHint = &destructive
+	annotations := &sdk.ToolAnnotations{Title: op.summary, ReadOnlyHint: op.readOnly}
+	if op.readOnly {
+		closedWorld := false
+		annotations.OpenWorldHint = &closedWorld
+	} else {
+		if op.destructive {
+			destroys := true
+			annotations.DestructiveHint = &destroys
+		}
 		annotations.IdempotentHint = op.method == http.MethodPut || op.method == http.MethodDelete
 	}
 	return &sdk.Tool{
