@@ -586,7 +586,12 @@ func toFlowFieldValidation(v *domain.FlowFieldValidation) *api.FieldValidation {
 	if len(v.Enum) > 0 {
 		out.Enum = v.Enum
 	}
-	if !out.Format.Set && !out.MinLength.Set && !out.MaxLength.Set && len(out.Enum) == 0 {
+	if v.Const != nil {
+		if raw, err := json.Marshal(v.Const); err == nil {
+			out.Const = jx.Raw(raw)
+		}
+	}
+	if !out.Format.Set && !out.MinLength.Set && !out.MaxLength.Set && len(out.Enum) == 0 && len(out.Const) == 0 {
 		return nil
 	}
 	return &out
