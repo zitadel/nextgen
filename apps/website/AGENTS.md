@@ -37,9 +37,12 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
   (the live login, before and after; recorded events as rows), what your
   agent ran in a fold, and a figure only where it was measured. A change
   with no command names its file on the quiet line and has no fold.
-- A story's picture is a live login (`app/before-after-frame.tsx`,
-  `app/sso-frame.tsx`, `app/brand-frame.tsx`) or rows read from its run
-  (`app/stories.tsx`, `app/feature-pictures.tsx`), never lines typed in.
+- A story's picture is a live login (`app/sso-frame.tsx`,
+  `app/brand-frame.tsx`) or rows read from its run (`app/stories.tsx`,
+  `app/feature-pictures.tsx`), never lines typed in.
+- An interactive picture (`app/switchboard-frame.tsx`,
+  `app/mapping-frame.tsx`) opens on its recorded run, server-rendered, and
+  works out an edit only by documented rules in a pure, spec-tested function.
 - A story shows a recorded run (`app/showcase/runs.ts`; Dana's sign-ins as
   `danaSignInsRun`), and its result says only what that run shows.
 - Show a figure only where it was measured, with the measurement beside it.

@@ -1,17 +1,18 @@
-import { BeforeAfterFrame } from "../../before-after-frame";
 import { FeatureStoryPage, featureMetadata } from "../../feature-story";
-import { HOODS } from "../../hoods";
-import { googleRuns } from "../../showcase/runs";
-import { loginWithGoogle } from "../../showcase/sessions";
+import { MappingFrame } from "../../mapping-frame";
+import { departmentRuns } from "../../showcase/runs";
 
 export const metadata = featureMetadata("social-login");
 
-// The story is Google, connected with a made-up client ID and deployed by
-// the recorded run (showcase/runs.ts), with sign-in before and after it; no
-// real Google client signed in. The asks are what the docs say works today
-// (apps/docs/content/docs/guides/social-sign-in.mdx): Google and custom
-// OpenID Connect providers only; `claim_mapping` filling a property you add,
-// which the dry run checks against the schema. Coming next is the roadmap's
+// The page is about what a provider knows landing in your own fields. The
+// story is the recorded run (showcase/runs.ts): a department property added
+// and mapped from the made-up Acme ID, dry-run and deployed, then a first
+// sign-in through it that created the user with her department and no form.
+// The picture is that sign-in, editable (mapping-frame.tsx): every edit is
+// worked out by the docs' rules (showcase/acme-mapping.ts). The asks are
+// what the docs say works today (apps/docs/content/docs/guides/
+// social-sign-in.mdx): a custom OpenID Connect provider, its secret stored on
+// the project; Google by name. Coming next is the roadmap's
 // (choose-version/features.ts).
 export default function SocialLoginPage() {
   return (
@@ -19,26 +20,26 @@ export default function SocialLoginPage() {
       slug="social-login"
       content={{
         story: {
-          title: "New visitors stop at “Create your password.”",
-          ask: "Let people sign in with Google.",
+          title: "Your customers' identity provider already knows each person's department.",
+          ask: "Fill the department from Acme ID.",
           result:
-            "Sign-in and sign-up show Continue with Google, and a first sign-in creates the account. It went live as one release you can roll back.",
-          runs: googleRuns,
-          picture: <BeforeAfterFrame {...loginWithGoogle} reserve="28rem" />,
+            "A first sign-in through Acme ID now creates the user with their department, and no form to fill. The field and its mapping are in your repo, live as a release.",
+          runs: departmentRuns,
+          picture: <MappingFrame />,
+          stacked: true,
         },
         asks: [
           {
             ask: "Add sign-in with our own OpenID Connect provider.",
             outcome:
-              "Its button joins your sign-in under the name you choose, once the provider knows the callback and you deploy.",
+              "Its button joins sign-in under the name you choose, and its client secret is stored on the project, never in a file.",
           },
           {
-            ask: "Fill each user's department from our provider.",
+            ask: "Let people sign in with Google.",
             outcome:
-              "A first sign-in copies the provider's department into the user's own field. The dry run stops a mapping to a field your schema doesn't have.",
+              "Sign-in and sign-up show Continue with Google once you deploy, and a first sign-in creates the account.",
           },
         ],
-        hood: HOODS["social-login"],
         next: [
           "Ready-made GitHub, GitLab, Microsoft and Apple providers.",
           "Plain OAuth 2.0 providers.",

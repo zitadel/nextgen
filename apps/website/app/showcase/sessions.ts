@@ -79,25 +79,8 @@ export const registrationWithRequiredCompany = {
   },
 } satisfies { before: Page; after: Page };
 
-// Sign-in once Google is connected: its button, with Google's mark, under
-// the action on the identifier and password steps, and the password step's
-// line for a step with providers (password.description.sso).
+// Google's button, with its mark, as a step with providers draws it.
 const google = [{ id: "google", name: "Google", template: "google" }] as const;
-export const loginWithGoogle = {
-  before: login,
-  after: {
-    url: login.url,
-    screens: [
-      { ...signIn, providers: google },
-      {
-        ...enterPassword,
-        subtitle: "Enter your password or continue with your sign-in provider",
-        providers: google,
-      },
-      done,
-    ],
-  },
-} satisfies { before: Page; after: Page };
 
 /** Which sign-in methods a user schema has on: a key of ENTRY_SCREENS. */
 export type MethodSet = "P" | "W" | "G" | "PW" | "PG" | "WG" | "PWG";

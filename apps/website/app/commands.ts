@@ -89,12 +89,14 @@ export const deploymentHistoryCommand =
 export const danaSignInsCommand =
   "npx @zitadel/cli@latest event list --filter user_id=user_01M8PWZQKNYZHFCW3GCCJ9E3PG --filter category=auth --fields occurred_at,event_type,payload.check_type";
 
-// What the Identity pages' recorded runs ran (showcase/runs.ts), as they ran
-// them: Google connected with a made-up client ID, the secret piped in,
-// deployed.
+// What Sign-in methods' recorded run ran to connect Google
+// (showcase/runs.ts), as it ran it: a made-up client ID, the secret piped in.
 export const googleSsoCommand =
   "npx @zitadel/cli@latest auth-method sso enable --provider google --client-id 1234-abc.apps.googleusercontent.com --non-interactive < secret.txt";
-export const googleDeployCommand = `npx @zitadel/cli@latest deploy -m "Add sign-in with Google"`;
+
+// What Social login's recorded run deployed (showcase/runs.ts): the
+// department mapped from Acme ID, after `dryRunCommand`.
+export const departmentDeployCommand = `npx @zitadel/cli@latest deploy -m "Fill the department from Acme ID"`;
 
 // What the feature pages' recorded runs ran for Teams, Permissions, the OAuth
 // server and Agent identity (showcase/runs.ts), as they ran them: a second

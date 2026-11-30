@@ -6,7 +6,7 @@ import {
   danaSignInsCommand,
   deploymentHistoryCommand,
   dryRunCommand,
-  googleDeployCommand,
+  departmentDeployCommand,
   googleSsoCommand,
   setupCommand,
 } from "../commands";
@@ -97,16 +97,36 @@ export const danaSignInsRun: Run = {
 // and secret, committed and deployed. (No page shows that run's company or
 // passkeys any more.)
 
-// Google's connection, the lines that say where its secret and its file
-// went, and the deploy's last word.
-export const googleRuns: readonly Run[] = [
+// Social login's run was recorded on 30 November 2026 with @zitadel/cli
+// 0.10.0 as main built it (108502c9cd, the agent-a42a0e worktree's build),
+// its server from the same commit (`start --runtime binary`), in a new
+// Next.js app's folder, on a terminal 100 columns wide without colour.
+// "Acme ID" is made up: oauth2-mock-server 9.3.0 on localhost:9400, with a
+// made-up client ID and secret. The schema got given and family names, then
+// `auth-method sso enable --provider custom --slug acme-id` connected it,
+// deployed. Mapping `department` before the schema had it was the dry run's
+// refusal (showcase/acme-mapping.ts); with the property added, the change
+// below was dry-run and deployed. Then the app signed people in through Acme
+// ID in a browser, each new to it: Riley, with every claim, was created with
+// no form; Jordan, with no email, got the register-sso form asking for it;
+// Morgan, with email_verified false, got it prefilled; Casey, whose email
+// was "casey", got the login's refusal. `user get --json` printed Riley's
+// attributes, and her events were user.created, idp.identity_link.created,
+// auth.check.succeeded, auth.attempt.handed_off, session.established and
+// auth.token.issued.
+
+// The department's mapping and property, dry-run and deployed: each run's
+// last line.
+export const departmentRuns: readonly Run[] = [
   {
-    command: googleSsoCommand,
-    output: ["Published GOOGLE_CLIENT_SECRET to the project", "Wrote .zitadel/idps/google.json"],
+    command: dryRunCommand,
+    output: [
+      "Would deploy 5 resources (dry run) · project proj_01M8QDA1KHQC91MVSGZ884RFR4 on localhost:8080",
+    ],
   },
   {
-    command: googleDeployCommand,
-    output: ["Release sha256:b04b78fc4a16 is now live on http://localhost:3000."],
+    command: departmentDeployCommand,
+    output: ["Release sha256:081914d5a250 is now live on http://localhost:3000."],
   },
 ];
 

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { CodeFile, RowList } from "./blocks";
 import type { FeatureSlug } from "./platform";
+import { MappingFrame } from "./mapping-frame";
 import { SchemaDiff } from "./schema-diff-frame";
 
 // What each feature page shows under the hood, or a planned one in Where it
@@ -46,45 +47,6 @@ const PASSKEY_STEP = `{
     "user_not_found": { "target": "register" },
     "register": { "purpose": "register" }
   }
-}`;
-
-// The JSON result of `auth-method sso enable --provider google`, as the docs
-// give it (apps/docs/content/docs/guides/social-sign-in.mdx, Enable Google).
-const GOOGLE_RESULT = `{
-  "provider": "google",
-  "schema": "default-human-user",
-  "connection": {
-    "action": "create",
-    "slug": "google",
-    "file": ".zitadel/idps/google.json",
-    "claim_mapping": { "email": "email" },
-    "verified_claims": { "email": "email_verified" },
-    "scopes": [
-      "openid",
-      "profile",
-      "email"
-    ],
-    "unmapped": [],
-    "used_by": ["default-human-user"]
-  },
-  "callback_uri":
-    "http://localhost:3000/__nextgen/idp/google/callback",
-  "changed": [
-    ".zitadel/schemas/default-human-user.json",
-    ".zitadel/flows/default-login.json"
-  ],
-  "client_id": {
-    "variable": "GOOGLE_CLIENT_ID",
-    "published": "stored"
-  },
-  "secret": {
-    "variable": "GOOGLE_CLIENT_SECRET",
-    "published": "stored"
-  },
-  "next_commands": [
-    "npx @zitadel/cli@latest deploy --dry-run",
-    "npx @zitadel/cli@latest deploy"
-  ]
 }`;
 
 // A team created through the API, as its spec gives the request and the
@@ -226,8 +188,8 @@ export const HOODS: Record<FeatureSlug, Hood> = {
     ),
   },
   "social-login": {
-    line: "One command connects Google, and its JSON result names what it did: the connection's file, the files it changed, and where the credentials went. This is the result the docs give.",
-    artifact: <CodeFile title="auth-method sso enable --provider google" code={GOOGLE_RESULT} />,
+    line: "A first sign-in through the made-up Acme ID, recorded: the connection's claim mapping, and the user it created with the department the provider sent.",
+    artifact: <MappingFrame still />,
   },
   permissions: {
     line: "A colleague holds one of three roles on your project, and each includes the one before. This is what each adds, as the docs and the server's permission catalog give it.",
