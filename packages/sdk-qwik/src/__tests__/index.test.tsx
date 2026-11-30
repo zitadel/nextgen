@@ -6,6 +6,7 @@ import type {
 
 import { $, createSignal, render, type Signal } from "@qwik.dev/core";
 import { applyTerminalResume } from "@zitadel/api-mock";
+import { _resetConfigForTesting } from "@zitadel/api/config";
 import { businessLocales as componentsBusinessLocales } from "@zitadel/components";
 import {
   ZITADEL_LOGIN_EVENT_HANDLERS,
@@ -15,7 +16,7 @@ import {
   type ZitadelWidgetName,
   widgetTags,
 } from "@zitadel/sdk-core/types";
-import { describe, expect, expectTypeOf, it, vi } from "vitest";
+import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 
 import {
   LoginConfigHarness,
@@ -839,6 +840,10 @@ async function mountWidget(widget: ZitadelWidgetName, attributes: Attributes) {
     },
   };
 }
+
+afterEach(() => {
+  _resetConfigForTesting();
+});
 
 describeStandardAttributes<ForwardedAttributes, WidgetProps>({
   mountWidget,

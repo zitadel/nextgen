@@ -135,6 +135,9 @@ shared cases once" above).
   file a Node import loads.
 - **A spec that imports `../index` proves nothing about the published entry,** and
   a name can still miss `dist`. Blank `dist` and watch a suite fail before trusting it.
+- **`sdk-angular` calls no standard-attribute contract on purpose.** `class`, `id`,
+  `data-*` and `aria-*` stay on its `zitadel-auth-*` host element, where the
+  contract asserts them on the widget inside it.
 - **`sdk-svelte` resolving source is correct, not a gap.** Its `exports` answers the
   `svelte` condition with `src/lib`, which is what a SvelteKit app resolves, and its
   `dist` build uses `$effect`, so aliasing a spec to `dist` only breaks it.
