@@ -142,12 +142,12 @@ export const FEATURES: readonly Feature[] = [
     slug: "permissions",
     group: "Access",
     name: "Permissions",
-    title: "Decide who can do what.",
-    line: "Write access rules your team can read, and every call is checked against them.",
-    metaTitle: "Authorization with roles and fine-grained permissions — Zitadel",
+    title: "Decide who can change your project.",
+    line: "Give each colleague viewer, editor or admin access to your Zitadel project, and take it away again.",
+    metaTitle: "Viewer, editor and admin roles for your project — Zitadel",
     description:
-      "Decide who can do what: grant people and teams a role, take it away again, and see every change in the events.",
-    related: ["oauth-server", "teams"],
+      "Give colleagues viewer, editor or admin access to your Zitadel project with a link or a grant, set when it ends, and take it away again.",
+    related: ["teams", "events"],
   },
   {
     slug: "oauth-server",

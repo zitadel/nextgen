@@ -247,25 +247,19 @@ export const HOODS: Record<FeatureSlug, Hood> = {
     artifact: <CodeFile title="auth-method sso enable --provider google" code={GOOGLE_RESULT} />,
   },
   permissions: {
-    line: "Every call is checked against the caller's role on the project. These are the permissions on users, as the server's permission catalog describes them.",
+    line: "A colleague holds one of three roles on your project, and each includes the one before. This is what each adds, as the docs and the server's permission catalog give it.",
     artifact: (
-      // docs/design/api/system-permission-catalog.md, the user rows, cut to
-      // the role each asks for.
+      // apps/docs/content/docs/concepts/access-and-memberships.mdx (the three
+      // roles, each including the one before; invitations come from an
+      // admin, manage-project-access.mdx's inv.inviter_not_admin) and
+      // docs/design/api/system-permission-catalog.md (user.read needs viewer,
+      // user.write editor, user.delete admin on the user's project).
       <RowList
-        title="Permissions on users"
+        title="Project roles"
         rows={[
-          {
-            term: "user.write",
-            text: "Profile and attribute edits. Needs editor access on the user's project.",
-          },
-          {
-            term: "user.set_password",
-            text: "Sets another user's password. Held apart from user.write.",
-          },
-          {
-            term: "user.delete",
-            text: "Deletes a user. Needs admin access on the user's project.",
-          },
+          { term: "viewer", text: "Reads the project and its users." },
+          { term: "editor", text: "Also edits users' profiles and attributes." },
+          { term: "admin", text: "Also deletes users and invites colleagues." },
         ]}
       />
     ),
