@@ -414,7 +414,8 @@ talks to, without a separate install. It is wanted and not built.
     rule that `write` never implies `delete`: `deleteVariable`,
     `removeProjectPreview`, `deleteGrant` and `cancelInvitation` name a
     `.write` scope. Grants have scopes of their own in the catalog and use the
-    project's in the spec. `buildRelease` names `release.write` and needs a
+    project's in the spec.
+    [#3486](https://github.com/zitadel/nextgen/pull/3486) changes both. `buildRelease` names `release.write` and needs a
     further scope for each kind its bundle holds, so the list shows it to a
     credential the API may then refuse.
 
