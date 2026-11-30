@@ -20070,7 +20070,6 @@ type CreateFlowRequest struct {
 	SessionToken OptSessionProofToken `json:"session_token"`
 	// OIDC/SAML auth request ID (links flow to protocol request).
 	AuthRequestID OptString   `json:"auth_request_id"`
-	RedirectURI   OptURI      `json:"redirect_uri"`
 	Hint          OptFlowHint `json:"hint"`
 }
 
@@ -20117,11 +20116,6 @@ func (s *CreateFlowRequest) GetSessionToken() OptSessionProofToken {
 // GetAuthRequestID returns the value of AuthRequestID.
 func (s *CreateFlowRequest) GetAuthRequestID() OptString {
 	return s.AuthRequestID
-}
-
-// GetRedirectURI returns the value of RedirectURI.
-func (s *CreateFlowRequest) GetRedirectURI() OptURI {
-	return s.RedirectURI
 }
 
 // GetHint returns the value of Hint.
@@ -20172,11 +20166,6 @@ func (s *CreateFlowRequest) SetSessionToken(val OptSessionProofToken) {
 // SetAuthRequestID sets the value of AuthRequestID.
 func (s *CreateFlowRequest) SetAuthRequestID(val OptString) {
 	s.AuthRequestID = val
-}
-
-// SetRedirectURI sets the value of RedirectURI.
-func (s *CreateFlowRequest) SetRedirectURI(val OptURI) {
-	s.RedirectURI = val
 }
 
 // SetHint sets the value of Hint.

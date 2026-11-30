@@ -143,7 +143,6 @@ type FlowStartInput struct {
 	Purpose       domain.FlowDefinitionPurpose
 	Session       FlowSessionRef
 	AuthRequest   *FlowAuthRequestRef
-	RedirectURI   *string
 	UserSchemaURL string
 }
 
@@ -405,10 +404,6 @@ func (r *FlowStateMachineRuntime) Start(ctx context.Context, in FlowStartInput) 
 	if in.AuthRequest != nil {
 		state.AuthRequestID = &in.AuthRequest.ID
 		state.RequestedACR = in.AuthRequest.RequestedACR
-	}
-	if in.RedirectURI != nil {
-		uri := *in.RedirectURI
-		state.RedirectURI = &uri
 	}
 
 	if r.authAttempts == nil {

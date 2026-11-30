@@ -32,7 +32,6 @@ type FlowService interface {
 type StartFlowRequest struct {
 	Definition    *domain.FlowDefinition
 	Purpose       domain.FlowDefinitionPurpose
-	RedirectURI   *string
 	AuthRequestID *string
 	SessionID     *string
 	UserAgent     *domain.UserAgent
@@ -275,7 +274,6 @@ func (s *flowService) Start(ctx context.Context, req StartFlowRequest) (res flow
 		Definition:    req.Definition,
 		Purpose:       req.Purpose,
 		Session:       flowengine.FlowSessionRef{ID: sessionID},
-		RedirectURI:   req.RedirectURI,
 		UserSchemaURL: userSchema.URL,
 	}
 	if req.AuthRequestID != nil {

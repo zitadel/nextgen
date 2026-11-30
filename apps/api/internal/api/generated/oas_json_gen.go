@@ -30836,12 +30836,6 @@ func (s *CreateFlowRequest) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
-		if s.RedirectURI.Set {
-			e.FieldStart("redirect_uri")
-			s.RedirectURI.Encode(e)
-		}
-	}
-	{
 		if s.Hint.Set {
 			e.FieldStart("hint")
 			s.Hint.Encode(e)
@@ -30849,18 +30843,17 @@ func (s *CreateFlowRequest) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfCreateFlowRequest = [11]string{
-	0:  "project_id",
-	1:  "purpose",
-	2:  "flow_definition_name",
-	3:  "dry_run",
-	4:  "schema_version",
-	5:  "challenge_nonce",
-	6:  "session_id",
-	7:  "session_token",
-	8:  "auth_request_id",
-	9:  "redirect_uri",
-	10: "hint",
+var jsonFieldsNameOfCreateFlowRequest = [10]string{
+	0: "project_id",
+	1: "purpose",
+	2: "flow_definition_name",
+	3: "dry_run",
+	4: "schema_version",
+	5: "challenge_nonce",
+	6: "session_id",
+	7: "session_token",
+	8: "auth_request_id",
+	9: "hint",
 }
 
 // Decode decodes CreateFlowRequest from json.
@@ -30962,16 +30955,6 @@ func (s *CreateFlowRequest) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"auth_request_id\"")
-			}
-		case "redirect_uri":
-			if err := func() error {
-				s.RedirectURI.Reset()
-				if err := s.RedirectURI.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"redirect_uri\"")
 			}
 		case "hint":
 			if err := func() error {
