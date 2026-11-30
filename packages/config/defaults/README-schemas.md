@@ -91,7 +91,8 @@ from the property's keywords:
 -   `minLength` and `maxLength` are checked before the step is sent.
 -   A property inside an object goes on a step by its path, such as
     `address.street`. It's required only when every level lists it in
-    `required`. A step can't list the object itself.
+    `required`. A step can't list the object itself. It has no readable
+    label: give it one with `locales`, or the login shows its key.
 -   The login can't collect `integer`, `number` or `array` properties yet.
     Keep them off login steps and set them through the API.
 -   The label is the property name made readable, such as "First name" for
