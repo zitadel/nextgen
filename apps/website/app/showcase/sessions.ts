@@ -79,16 +79,6 @@ export const registrationWithRequiredCompany = {
   },
 } satisfies { before: Page; after: Page };
 
-// Sign-in once passkeys are offered: the passkey action, not primary, is a
-// secondary button under the action (identifier.action.passkey).
-export const loginWithPasskeys = {
-  before: login,
-  after: {
-    url: login.url,
-    screens: [{ ...signIn, secondary: "Sign in with a passkey" }, enterPassword, done],
-  },
-} satisfies { before: Page; after: Page };
-
 // Sign-in once Google is connected: its button, with Google's mark, under
 // the action on the identifier and password steps, and the password step's
 // line for a step with providers (password.description.sso).
@@ -108,6 +98,40 @@ export const loginWithGoogle = {
     ],
   },
 } satisfies { before: Page; after: Page };
+
+/** Which sign-in methods a user schema has on: a key of ENTRY_SCREENS. */
+export type MethodSet = "P" | "W" | "G" | "PW" | "PG" | "WG" | "PWG";
+
+// The passkey-first preset's entry step (packages/config/defaults/presets/
+// passkey-first/login.json): no fields, the passkey as its primary action,
+// "Sign in another way" to the email and password steps as a secondary one,
+// and the register link, in the copy of en.ts' passkey-first keys. A step
+// with providers asks for its `.description.sso`, which passkey-first has
+// none of, so its line stays the passkey's.
+const passkeyFirst: Screen = {
+  title: "Sign in",
+  subtitle: "Use your passkey to continue",
+  fields: [],
+  action: "Continue with passkey",
+  secondary: "Sign in another way",
+  nav: signIn.nav,
+};
+
+// The login's first screen for each set of methods Sign-in methods' recorded
+// run deployed (showcase/runs.ts), each flow's entry step as default.liquid
+// draws it: the passkey-first step while a passkey is on, without its way to
+// the password steps once passwords are off and with no primary action once
+// passkeys are too; the email step while only passwords are; Google's button
+// under the primary action wherever Google is on.
+export const ENTRY_SCREENS: Record<MethodSet, Screen> = {
+  PW: passkeyFirst,
+  PWG: { ...passkeyFirst, providers: google },
+  P: { ...passkeyFirst, secondary: undefined },
+  PG: { ...passkeyFirst, secondary: undefined, providers: google },
+  G: { ...passkeyFirst, action: undefined, secondary: undefined, providers: google },
+  W: signIn,
+  WG: { ...signIn, providers: google },
+};
 
 // A recorded quickstart session, from zitadel/new-website's narrative
 // redesign (its homepage's terminalSection), re-recorded on 10 November 2026

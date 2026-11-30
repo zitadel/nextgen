@@ -89,14 +89,16 @@ function Card({
         </div>
       )}
       <div className="zl-card-actions">
-        <zl-button
-          hierarchy="primary"
-          size="medium"
-          type="button"
-          label={screen.action}
-          block
-          onClick={onAction}
-        />
+        {screen.action && (
+          <zl-button
+            hierarchy="primary"
+            size="medium"
+            type="button"
+            label={screen.action}
+            block
+            onClick={onAction}
+          />
+        )}
         {screen.providers && (
           <zl-sso-providers
             providers={screen.providers}

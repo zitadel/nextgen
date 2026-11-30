@@ -90,9 +90,8 @@ export const danaSignInsCommand =
   "npx @zitadel/cli@latest event list --filter user_id=user_01M8PWZQKNYZHFCW3GCCJ9E3PG --filter category=auth --fields occurred_at,event_type,payload.check_type";
 
 // What the Identity pages' recorded runs ran (showcase/runs.ts), as they ran
-// them: passkeys offered, deployed; Google connected with a made-up client
-// ID, the secret piped in, deployed.
-export const passkeyDeployCommand = `npx @zitadel/cli@latest deploy -m "Offer passkeys at sign-in and sign-up"`;
+// them: Google connected with a made-up client ID, the secret piped in,
+// deployed.
 export const googleSsoCommand =
   "npx @zitadel/cli@latest auth-method sso enable --provider google --client-id 1234-abc.apps.googleusercontent.com --non-interactive < secret.txt";
 export const googleDeployCommand = `npx @zitadel/cli@latest deploy -m "Add sign-in with Google"`;
@@ -109,6 +108,21 @@ export const alexInvitationCommand =
 export const invitationListCommand = "npx @zitadel/cli@latest invitation list";
 export const oauthEnableCommand = "npx @zitadel/cli@latest settings oauth enable";
 export const oauthDeployCommand = `npx @zitadel/cli@latest deploy -m 'Let the admin dashboard sign in through the app'`;
+
+// What Sign-in methods' recorded run ran (showcase/runs.ts), as it ran
+// them: setup with the passkey-first preset, then each method switched on or
+// off in the user schema, the guard's refusals among them. Shown, never
+// copied, so none of them is a snippet (analytics.ts).
+export const authMethodCommands = {
+  setup:
+    "npx @zitadel/cli@latest setup --framework next --server local --preset passkey-first --skip-install --non-interactive",
+  passkeyOff: "npx @zitadel/cli@latest auth-method passkey disable",
+  passkeyOn: "npx @zitadel/cli@latest auth-method passkey enable",
+  passwordOff: "npx @zitadel/cli@latest auth-method password disable --non-interactive",
+  passwordOn: "npx @zitadel/cli@latest auth-method password enable",
+  googleOff: "npx @zitadel/cli@latest auth-method sso disable --provider google --non-interactive",
+  passkeyGuard: "npx @zitadel/cli@latest auth-method passkey disable --non-interactive",
+} as const;
 
 // What User management's recorded run ran (showcase/runs.ts), as it ran it:
 // the required company deployed, after `dryRunCommand`.

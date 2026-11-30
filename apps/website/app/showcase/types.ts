@@ -52,7 +52,8 @@ export type Screen = {
     required?: boolean;
     marked?: boolean;
   }[];
-  action: string;
+  /** The primary action; none on a step whose only ways on are providers and links. */
+  action?: string;
   providers?: readonly SsoProvider[];
   secondary?: string;
   nav?: { lead: string; link: string };

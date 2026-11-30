@@ -1,21 +1,19 @@
-import { BeforeAfterFrame } from "../../before-after-frame";
 import { FeatureStoryPage, featureMetadata } from "../../feature-story";
-import { passkeyRuns } from "../../showcase/runs";
-import { loginWithPasskeys } from "../../showcase/sessions";
+import { passkeyFirstRuns } from "../../showcase/runs";
+import { SwitchboardFrame } from "../../switchboard-frame";
 
 export const metadata = featureMetadata("sign-in-methods");
 
 // Passkey-first: the page is about the ways people sign in, passkeys before
-// passwords. The story is the passkey actions the recorded run added to the
-// sign-in and sign-up steps, committed and deployed (showcase/runs.ts), with
-// sign-in before and after it. The asks, points and questions are what the
-// docs say works today (apps/docs/content/docs/guides/sign-in-methods.mdx:
-// `x-auth-methods` per schema, the passkey-first preset's entry step,
-// switching a method off, a passkey-only flow; password-policy.mdx;
+// passwords, switched on for each kind of user. The story is setup with the
+// passkey-first preset, recorded and deployed (showcase/runs.ts); its
+// picture is the switchboard, every set of methods it reaches deployed in
+// the same recorded run, with each switch's command and the guard's own
+// refusal. The asks and the point are what the docs say works today
+// (apps/docs/content/docs/guides/sign-in-methods.mdx; password-policy.mdx;
 // packages/config/defaults/README-policies.md: the sign-up proof of work and
-// rate limit, applied with or without the policy file). Coming next is the
-// roadmap's (choose-version/features.ts): TOTP, security keys, requiring a
-// second factor, one-time codes, password recovery.
+// rate limit). Coming next is the roadmap's (choose-version/features.ts)
+// beyond the methods the switchboard already greys.
 export default function SignInMethodsPage() {
   return (
     <FeatureStoryPage
@@ -23,34 +21,25 @@ export default function SignInMethodsPage() {
       content={{
         story: {
           title: "Your users are tired of typing passwords.",
-          ask: "Add passkeys.",
+          ask: "Make passkeys the first thing people see.",
           result:
-            "Sign-in and sign-up offer a passkey now, beside the password. People who make one sign in with a touch, with no password to forget.",
-          runs: passkeyRuns,
-          picture: <BeforeAfterFrame {...loginWithPasskeys} reserve="28rem" />,
+            "Sign-in opens on a passkey now, and a password is one tap away for anyone without one. It went live as a release you can roll back.",
+          runs: passkeyFirstRuns,
+          picture: <SwitchboardFrame />,
+          stacked: true,
         },
         asks: [
           {
-            ask: "Make passkeys the first thing people see.",
+            ask: "Require 20-character passwords.",
             outcome:
-              "Sign-in opens on a passkey, with email and password one tap away, once you deploy.",
-          },
-          {
-            ask: "Turn passwords off.",
-            outcome:
-              "They're off in your login once you deploy. Anyone who only has a password needs another way in first.",
+              "New passwords need 20 characters once you deploy. Passwords people already have keep working.",
           },
         ],
         points: [
-          "Passkeys, passwords and social sign-in, each switched on or off for each kind of user.",
           "Every sign-up with a password or a passkey solves a proof of work in the browser and is rate-limited before an account exists.",
           "A password policy in your repo, checked whenever a password is set.",
         ],
-        next: [
-          "Authenticator apps and security keys, and requiring a second factor.",
-          "One-time codes by email or SMS.",
-          "Password recovery.",
-        ],
+        next: ["Requiring multi-factor authentication.", "Password recovery."],
         docs: {
           title: "Turn password and passkey sign-in on and off",
           href: "/docs/guides/sign-in-methods",
@@ -58,8 +47,7 @@ export default function SignInMethodsPage() {
         questions: [
           {
             question: "Can people sign in with a passkey and no password at all?",
-            answer:
-              "Yes. A passkey-only flow signs people up and in with a passkey alone, and the docs show one.",
+            answer: "Yes. Switch passwords off, and people sign up and in with a passkey alone.",
           },
           {
             question: "What if someone forgets their password?",

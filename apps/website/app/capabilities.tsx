@@ -5,21 +5,21 @@ import { HOODS } from "./hoods";
 import { FEATURE_GROUPS, FEATURES, type Feature, type FeatureGroup, featurePath } from "./platform";
 import { BrowserFrame } from "./showcase/browser-frame";
 import { LoginFlow } from "./showcase/login-preview";
-import { loginWithPasskeys } from "./showcase/sessions";
+import { ENTRY_SCREENS, login } from "./showcase/sessions";
 import { PlannedTag } from "./sections";
 import { SEGMENTS } from "./window";
 
 /**
  * What to see of a feature: the window its page shows under the hood
  * (hoods.tsx); for Sign-in methods, the login itself, live
- * (login-preview.tsx), once it offers passkeys, as its page's story shows it
+ * (login-preview.tsx), passkey-first, as its page's switchboard opens on it
  * (showcase/sessions.ts).
  */
 function Shown({ feature }: { feature: Feature }) {
   if (feature.slug === "sign-in-methods") {
     return (
-      <BrowserFrame url={loginWithPasskeys.after.url} showResult>
-        <LoginFlow screens={loginWithPasskeys.after.screens} />
+      <BrowserFrame url={login.url} showResult>
+        <LoginFlow screens={[ENTRY_SCREENS.PW]} />
       </BrowserFrame>
     );
   }

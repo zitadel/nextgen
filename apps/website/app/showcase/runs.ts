@@ -1,13 +1,13 @@
 import {
   acmeDeployCommand,
   acmeSsoCommand,
+  authMethodCommands,
   companyDeployCommand,
   danaSignInsCommand,
   deploymentHistoryCommand,
   dryRunCommand,
   googleDeployCommand,
   googleSsoCommand,
-  passkeyDeployCommand,
   setupCommand,
 } from "../commands";
 import {
@@ -94,16 +94,8 @@ export const danaSignInsRun: Run = {
 // schema and the register step as the docs show it, committed and deployed;
 // the passkey actions added to the sign-in and sign-up steps as the docs
 // show it, committed and deployed; Google connected with a made-up client ID
-// and secret, committed and deployed. (That run also added the company to
-// the sign-up first; no page shows it any more.)
-
-// The passkeys' deploy: its last word.
-export const passkeyRuns: readonly Run[] = [
-  {
-    command: passkeyDeployCommand,
-    output: ["Release sha256:96edf5d8f35d is now live on http://localhost:3000."],
-  },
-];
+// and secret, committed and deployed. (No page shows that run's company or
+// passkeys any more.)
 
 // Google's connection, the lines that say where its secret and its file
 // went, and the deploy's last word.
@@ -115,6 +107,99 @@ export const googleRuns: readonly Run[] = [
   {
     command: googleDeployCommand,
     output: ["Release sha256:b04b78fc4a16 is now live on http://localhost:3000."],
+  },
+];
+
+// Sign-in methods' run was recorded on 30 November 2026 with @zitadel/cli
+// 0.10.0 as main built it (108502c9cd, the agent-a42a0e worktree's build),
+// its server from the same commit, against a local server it started
+// (`start --runtime binary`), in a new Next.js app's folder, on a terminal
+// 100 columns wide without colour. Setup with the passkey-first preset
+// deployed passkey and password. Then each combination of passkey, password
+// and Google (made-up client ID and secret) was reached in turn, with the
+// flow edits the docs ask for, committed, dry-run and deployed: password
+// only; password and Google; all three; passkey and Google; passkey only;
+// Google only. Each `auth-method` command's last line is kept below; the
+// guard's refusals were taken where switching off a method would leave
+// none (for passkey and password with the flow's own steps taken out
+// first, never deployed).
+
+/** The flips the Sign-in methods picture can show (switchboard-frame.tsx). */
+export type Flip =
+  | "setup"
+  | "passkeyOff"
+  | "passkeyOn"
+  | "passwordOff"
+  | "passwordOn"
+  | "googleOn"
+  | "googleOff"
+  | "passkeyGuard"
+  | "passwordGuard"
+  | "googleGuard";
+
+// The guard's refusal, its first two lines, as each run printed it.
+const NO_WAY_LEFT =
+  "Error: .zitadel/schemas/default-human-user.json would have no way to sign in left (E_CONFIRMATION_REQUIRED)";
+
+export const switchboardRuns: Record<Flip, Run> = {
+  setup: {
+    command: authMethodCommands.setup,
+    output: ["✔  Deployed sha256:81b8bf887ff0 to 1 origin"],
+  },
+  passkeyOff: {
+    command: authMethodCommands.passkeyOff,
+    output: ["Disabled passkey for default-human-user"],
+  },
+  passkeyOn: {
+    command: authMethodCommands.passkeyOn,
+    output: ["Enabled passkey for default-human-user"],
+  },
+  passwordOff: {
+    command: authMethodCommands.passwordOff,
+    output: ["Disabled password for default-human-user"],
+  },
+  passwordOn: {
+    command: authMethodCommands.passwordOn,
+    output: ["Enabled password for default-human-user"],
+  },
+  googleOn: {
+    command: googleSsoCommand,
+    output: [
+      "Google sign-in is configured locally · project proj_01M8QBV5MDB5W767SMAG18S3MZ on localhost:8080",
+    ],
+  },
+  googleOff: {
+    command: authMethodCommands.googleOff,
+    output: ["Removed google from default-human-user"],
+  },
+  passkeyGuard: {
+    command: authMethodCommands.passkeyGuard,
+    output: [
+      NO_WAY_LEFT,
+      "Enable another method first. If the schema's users are only managed through the API, ask a person first: Disable passkey anyway? Nobody will be able to sign in to default-human-user. Re-run with --force only once they agree.",
+    ],
+  },
+  passwordGuard: {
+    command: authMethodCommands.passwordOff,
+    output: [
+      NO_WAY_LEFT,
+      "Enable another method first. If the schema's users are only managed through the API, ask a person first: Disable password anyway? Nobody will be able to sign in to default-human-user. Re-run with --force only once they agree.",
+    ],
+  },
+  googleGuard: {
+    command: authMethodCommands.googleOff,
+    output: [
+      NO_WAY_LEFT,
+      "Enable another method first. If the schema's users are only managed through the API, ask a person first: Disable google anyway? Nobody will be able to sign in to default-human-user. Re-run with --force only once they agree.",
+    ],
+  },
+};
+
+// The passkey-first setup, for the story's fold: what it did, and its deploy.
+export const passkeyFirstRuns: readonly Run[] = [
+  {
+    command: authMethodCommands.setup,
+    output: ["✔  Patched 36 files (1 unchanged)", "✔  Deployed sha256:81b8bf887ff0 to 1 origin"],
   },
 ];
 
