@@ -230,7 +230,13 @@ The following rules apply to the settings:
    [ADR 085](085-which-release-serves-a-request.md)). Regardless, the server
    enforces a built-in minimum of one completed method, and an identifier alone
    never completes an attempt (`IsCompleted` in
-   `internal/domain/auth_attempt.go`).
+   `internal/domain/auth_attempt.go`). The rules for enrolling and changing a
+   method ([§4.3](#43-first-enrollment), [§4.5](#45-external-sign-in) rule 5,
+   [§4.6](#46-changing-authentication-methods)) are built in as well and are
+   not policy settings. A method added by someone who holds a user's
+   credential keeps working after the user changes that credential, so these
+   rules protect the account and do not grade the project's choice of sign-in
+   strength.
 3. **Project-wide scope:** Applies to all users and apps in the release until
    [ADR 066's audience mechanism](066-operation-policies.md#applicability) is
    decided.
