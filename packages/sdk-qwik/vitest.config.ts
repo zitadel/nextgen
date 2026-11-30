@@ -4,11 +4,7 @@ import { apiMockPublicDir } from "@zitadel/api-mock/public-dir";
 import { defineConfig } from "vitest/config";
 
 import { baseTest, edgeProject, edgeSpecs } from "@zitadel/vitest-config";
-import {
-  closeServerLogin,
-  loadServerLogin,
-  renderServerLogin,
-} from "./src/__tests__/server-markup.ts";
+import { renderServerLogin } from "./src/__tests__/server-markup.ts";
 
 /**
  * Two projects in one config:
@@ -19,9 +15,12 @@ import {
  *   match, and the widgets wrap real Lit custom elements that only upgrade in a
  *   real DOM, so a browser is the only environment where `render`, element
  *   upgrade, and native custom events behave as they do in production.
- * - `ssr` (node): `*.ssr.spec.tsx` imports the component source (`./index`) and
+ * - `node`: `*.ssr.test.tsx` imports the component source (`./index`) and
  *   renders it with `renderToString`, as Qwik Router does on the server. It
  *   checks the markup the components write.
+ *
+ * The project that renders through a framework's server build boots it on first use, which
+ * outruns the default per-test budget on a cold machine, so that project raises `testTimeout`.
  */
 export default defineConfig({
   cacheDir: ".vitest",
@@ -49,28 +48,29 @@ export default defineConfig({
         },
         test: {
           name: "browser",
+          testTimeout: 60_000,
           globals: true,
           setupFiles: ["src/test-setup.ts"],
-          include: ["src/**/*.{test,spec}.{ts,tsx}"],
-          exclude: ["src/**/*.ssr.spec.tsx", edgeSpecs],
+          include: ["src/**/*.test.{ts,tsx}"],
+          exclude: ["src/__tests__/**/*.ssr.test.tsx", "src/__tests__/**/*.node.test.*", edgeSpecs],
           browser: {
             enabled: true,
             provider: playwright(),
             headless: true,
             instances: [{ browser: "chromium" }],
             // Node-side helpers a browser spec calls through `commands`.
-            commands: { loadServerLogin, renderServerLogin, closeServerLogin },
+            commands: { renderServerLogin },
           },
         },
       },
       {
-        cacheDir: ".vitest/ssr",
+        cacheDir: ".vitest/node",
         plugins: [qwikVite()],
         test: {
-          name: "ssr",
+          name: "node",
           globals: true,
           environment: "node",
-          include: ["src/**/*.ssr.spec.tsx"],
+          include: ["src/__tests__/**/*.ssr.test.tsx", "src/__tests__/**/*.node.test.*"],
         },
       },
       // Runs the edge specs in the edge-runtime VM; see edgeProject in vitest.shared.mjs.
