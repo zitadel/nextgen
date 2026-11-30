@@ -1,7 +1,7 @@
 post:
   operationId: publishApplication
   x-zitadel-returns-secret: true
-  summary: Create or revise a registered application
+  summary: Publish an application
   description: |
     Creates or revises a registered application that authenticates its users
     via Zitadel. If the slug does not already exist in the project, a new

@@ -75,7 +75,7 @@ get:
 delete:
   operationId: deleteGrant
   x-zitadel-cli: grant delete
-  summary: Revoke a grant
+  summary: Delete a grant
   description: |
     Revokes a grant this API manages and emits `authz.revoked`.
 

@@ -1041,12 +1041,7 @@
         ],
         "parameters": [
           {
-            "name": "user_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "$ref": "#/components/schemas/user-id"
-            }
+            "$ref": "#/components/parameters/user-id"
           }
         ],
         "security": [
@@ -2967,7 +2962,7 @@
     "/projects/{project_id}/claim/init": {
       "post": {
         "operationId": "createProjectClaim",
-        "summary": "Initialize a project claim",
+        "summary": "Create a project claim",
         "description": "Starts a claim, which attaches a project created before sign-in to a\nteam, and returns the `claim_url` to open in a browser.\n\nA claim [attaches a project to a team](/docs/concepts/project-team-user#claim)\nso that the team's members administer it. This operation mints a\nsingle-use, short-lived challenge for an unclaimed project. The developer\nopens `claim_url`, signs in and completes the claim in the browser; see\n`completeProjectClaim` (`POST /projects/{project_id}/claim/complete`). Poll `getProjectClaimStatus` (`GET /projects/{project_id}/claim/status`) with the returned `challenge_id`,\nas `zitadel claim` does. The response's `expires_at` carries the exact expiry.\n\nAuthenticate with the project secret that `createProject` (`POST /projects`) returns as\n`project_secret`.\n\nA `409` means a team already claimed the project, and its details name\nthat team. A `410` means the project's 14-day claim window has closed,\nwhich is final.\n",
         "tags": [
           "Projects"
@@ -5760,7 +5755,7 @@
       "post": {
         "operationId": "search",
         "x-zitadel-read-only": true,
-        "summary": "Search projects",
+        "summary": "Search resources",
         "description": "Finds the resources of one project, or of the projects a person can act on, that match a text, across resource types.\n\n`query` is what the person typed and `types` names the kinds of result to\nlook for; only those are searched. Each result is a reference: its `type`,\nits `id`, its `project_id`, a `title` and sometimes a `subtitle`. Read the\nresource itself with the type's own operation, for example `getUser`\n(`GET /users/{user_id}`) or `getTeam` (`GET /teams/{team_id}`), in the\nresult's project.\n\nWhat a type matches on:\n- `user`: the start of the value they carry as `identifier` or of a part\n  of their `display` name, from three characters on\n- `team`: its name\n- `schema`: the `title` and the `objectType` of a user schema\n- `flow_definition`: its name\n- `idp`: the `slug` and the `display_name` of an identity provider\n  connection\n\nA user matches from the start of a value. Every other type matches from\nthe start of a name or of a word in it, so `staff` finds \"Partner Staff\"\nand `sso` finds `partner-sso`. Matching ignores case. A `query` that is the\n`id` of a resource of a requested type finds that one. A schema and a flow\ndefinition are found at their newest revision.\n\n`project_id` names the project to search. Without it, a project secret\nsearches its own project, and a console session searches the projects the\nperson can act on: the ones `listMyProjects` (`GET /users/me/projects`)\nlists, at most the newest 10 by when each was created (`order=desc`).\n`more_projects` says the person can act on more than that; search one of\nthe others by naming it. A caller with access to part of a project finds\nonly what that access covers.\n\nAuthenticate with the project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). A preview secret is refused, as on every management\noperation.\n\nResults come best match first, at most `limit_per_type` of each type\nacross every searched project, and types can be mixed in the order.\n`incomplete_types` lists the types that have more to show: page those with\nthe type's own list, such as `queryUsers` (`POST /users/query`) or\n`queryTeams` (`POST /teams/query`).\n\nHow text is matched and ranked can change, and later versions can match\nmore of a resource. Treat the results as suggestions; to filter by an exact\nrule, use the type's own list.\n",
         "tags": [
           "Search"
@@ -6091,7 +6086,7 @@
       "post": {
         "operationId": "publishIdp",
         "x-zitadel-cli": "idp create",
-        "summary": "Create or revise an identity provider",
+        "summary": "Publish an identity provider",
         "description": "Creates or revises an identity provider, an external sign-in such as\nGoogle, from its connection document. If the slug does not already exist,\na new identity provider is created. If one with that slug already exists,\na revision is created.\n\nA revision gets a new `revision_id` and does not modify the identity\nprovider's `id`. Identity links, which tie a user to an account at the\nprovider, keep resolving. Releases and authentication attempts stay pinned\nto the revision they captured.\n\nIdentity fields are fixed for the life of the identity provider and a\nrevision that changes one is rejected: `protocol`, `subject_claim`, and\n`issuer`, the field that names the authority. Their values decide which provider\naccount a stored subject belongs to, so changing one would silently\nrepoint existing identities at a different provider.\n\n`subject_claim` is optional, and `sub` is used as the default value. If a\nrevision updates `subject_claim` to a different value than the one set\nduring creation, the request is rejected.\n\nOIDC is the only protocol.\n\nThe document is validated against the `idp-connection.json` schema before\nanything is stored. The rules the server applies when it starts a sign-in\nthen run on the document, so a document that could never start one is\nrefused here with `idp.endpoints_partial`: the OIDC block sets an endpoint\nwithout the others. Set no endpoint, and discovery fills them, or set\n`authorization_endpoint`, `token_endpoint`, `jwks_uri`, and\n`userinfo_endpoint`. `userinfo_endpoint` may be left out when\n`id_token_mapping` is on, but setting it alone still counts as setting an\nendpoint. The details list the missing endpoints.\n\nA refused document stores nothing, and on a revise the current revision\nstays unchanged.\n",
         "tags": [
           "Identity Providers"
@@ -7014,7 +7009,7 @@
       "post": {
         "operationId": "publishApplication",
         "x-zitadel-returns-secret": true,
-        "summary": "Create or revise a registered application",
+        "summary": "Publish an application",
         "description": "Creates or revises a registered application that authenticates its users\nvia Zitadel. If the slug does not already exist in the project, a new\napplication is created. If one with that slug already exists, a revision\nis created.\n\nA revision gets a new `revision_id` and does not modify the application's\n`id`. Without an `Idempotency-Key`, sending an unchanged document also\ncreates a revision. Each client is matched to the stored one by its slug\nand keeps its `client_id`: a revision that changes a client's `client_id`\nis rejected with `app.field_immutable`. A revision keeps every client of\nthe stored document: one that omits a client is also rejected with\n`app.field_immutable`, since removing a client is not available yet. A\nclient with a new slug is a new client. It takes the `client_id` the\ndocument supplies, or the server generates one, and every response\ncarries it in `definition`. A `client_id` another client of the project\nholds, or ever held, is rejected with `app.client_id_taken`.\n\nEvery new client gets a secret, generated by the server and returned once\nin `client_secrets`. The server stores only its hash, so no later read\nreturns it.\n\nThe document is validated against the `application.json` schema before\nanything is stored, and then against the rules the authorization server\napplies: `refresh_token` comes with `authorization_code`, a client with\n`authorization_code` has at least one redirect URI, and each redirect\nURI meets the rules `redirect_uris` states. A document that breaks one\nis refused with `app.invalid`, whose details identify the\nsetting.\n\nAn application a release declares has one writer, the release: a slug\none holds is refused with `app.declared`. Edit its file under\n`.zitadel/applications/` and deploy instead. A client here leaves\n`secret` out, which only a release sets; one that sets it is refused with\n`app.invalid`.\n\nIf the document is refused, no change is stored and an existing\napplication keeps its current revision.\n",
         "tags": [
           "Applications"
@@ -9297,7 +9292,7 @@
       "delete": {
         "operationId": "deleteGrant",
         "x-zitadel-cli": "grant delete",
-        "summary": "Revoke a grant",
+        "summary": "Delete a grant",
         "description": "Revokes a grant this API manages and emits `authz.revoked`.\n\nA revoked grant cannot be restored: create a new one. Already-revoked, missing,\nproject-secret setup and owning-team grants return `404`. Expired grants can\nstill be revoked, so the binding can be reused.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Cookie requests follow that scheme's CSRF rules.\n",
         "tags": [
           "Grants"
@@ -10369,7 +10364,7 @@
       "get": {
         "operationId": "listVariables",
         "x-zitadel-cli": "variable list",
-        "summary": "Get a project's variables",
+        "summary": "List a project's variables",
         "description": "Returns the project's variables, keyed by name, each with its value for\neach kind: `primary` for primary origins and `preview` for preview URLs.\nWith `kind`, only that kind's values are returned.\n\nSecret values are not returned. A secret appears as `{\"secret\": true}`,\nwhich says a value is held without disclosing it.\n",
         "tags": [
           "Variables"
@@ -10411,7 +10406,7 @@
       "patch": {
         "operationId": "setVariables",
         "x-zitadel-cli": "variable set",
-        "summary": "Update a project's variables",
+        "summary": "Set a project's variables",
         "description": "Sets, replaces and removes the project's variables for the requested\nkind, in one request. Names not in the body are untouched. Existing\ndeployments keep the values they froze.\n\nA bare scalar enters a non-secret value. `{\"value\": …, \"secret\": true}`\nstores the value encrypted under the project's active `secret` key, after\nwhich it can be referenced but not read back. `null` removes the name\n(RFC 7386), which is how several variables are removed in one request.\nRemoving a name the project does not hold is a no-op rather than an error.\n\nWithout `kind`, a plain value is written for both kinds. A secret is\nwritten for `primary` only and removes the name's `preview` value, so a\npreview never keeps a plaintext copy. Set a preview secret with\n`kind=preview`. `null` removes the name from both kinds.\n\nThe body is applied whole or not at all, so a rejected request leaves the\nproject's variables exactly as they were. Fix what the error reports and\nsend the request again. Writing the same name twice replaces the value\nrather than duplicating it, which makes a retry safe.\n\nEach kind written records a `variable.set` event, and each kind removed a\n`variable.removed` event. The value never appears in either.\n",
         "tags": [
           "Variables"
@@ -11396,7 +11391,7 @@
       "get": {
         "operationId": "listDeploymentVariables",
         "x-zitadel-cli": "variable resolve",
-        "summary": "Get a deployment's variables",
+        "summary": "List a deployment's variables",
         "description": "Returns the variable values the deployment froze when it was made. Later\nchanges to the project's variables do not affect them. A secret reads\nback as `{\"secret\": true}`.\n\nPass the `id` that `createDeployment` (`POST /deployments`) or `listDeployments` (`GET /deployments`) returns.\n",
         "tags": [
           "Deployments"

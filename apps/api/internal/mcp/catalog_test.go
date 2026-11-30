@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"unicode"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -78,6 +79,23 @@ func TestCatalogReadsTheScopesAnOperationNames(t *testing.T) {
 		if op.offered() {
 			assert.NotEmpty(t, op.scopes, "%s names no scope, so no credential would be shown it", op.id)
 		}
+	}
+}
+
+// A client shows a person the tool's title and a model its name. They are the
+// operation's summary and its operationId, so one that says "Revoke" beside a
+// name that says delete tells the two readers different things. The title
+// opens with the verb the name opens with.
+func TestToolTitleOpensWithTheVerbOfItsName(t *testing.T) {
+	t.Parallel()
+	for _, op := range embeddedCatalog(t).operations {
+		if !op.offered() {
+			continue
+		}
+		verb := op.id[:strings.IndexFunc(op.id+"A", unicode.IsUpper)]
+		title := strings.ToLower(strings.ReplaceAll(op.summary, " ", ""))
+		assert.True(t, strings.HasPrefix(title, verb),
+			"%s is titled %q, which does not open with %q", op.id, op.summary, verb)
 	}
 }
 
