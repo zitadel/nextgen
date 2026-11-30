@@ -85,14 +85,34 @@ export function agentsGuidanceSection(ctx: PatchContext): string {
   // its own — the widgets render their surfaces but never tell the host page
   // whether someone is signed in. Name the framework's supported read path;
   // the contract details live with each helper's own docs.
+  // The hook each framework's SDK exports for the session read, named the way the
+  // framework names it (ADR 090). The guidance names it so the agent reaches for it.
+  const SESSION_HOOKS: Record<string, { hook: string; pkg: string }> = {
+    react: { hook: "useSession", pkg: "@zitadel/sdk-react" },
+    vue: { hook: "useSession", pkg: "@zitadel/sdk-vue" },
+    svelte: { hook: "zitadelSession", pkg: "@zitadel/sdk-svelte" },
+    solid: { hook: "createSession", pkg: "@zitadel/sdk-solid" },
+    angular: { hook: "injectSession", pkg: "@zitadel/sdk-angular" },
+    qwik: { hook: "useSession", pkg: "@zitadel/sdk-qwik" },
+    "tanstack-start": { hook: "useSession", pkg: "@zitadel/sdk-tanstack-start" },
+    sveltekit: { hook: "zitadelSession", pkg: "@zitadel/sdk-sveltekit" },
+    "solid-start": { hook: "createSession", pkg: "@zitadel/sdk-solid-start" },
+    "qwik-router": { hook: "useSession", pkg: "@zitadel/sdk-qwik-router" },
+  };
+  // The chrome paragraph for a framework with a session hook: the same read in each.
+  const sessionHookParagraph = (id: string): string | undefined => {
+    const entry = SESSION_HOOKS[id];
+    if (entry === undefined) {
+      return undefined;
+    }
+    return `Your app's own chrome (header navigation, account menus, route guards) reads session state with the \`${entry.hook}({ project })\` hook from \`${entry.pkg}\`, passing the handle from \`configureZitadel()\` — a no-store read of the same-origin \`/__nextgen/api/v1/sessions/me?project_id=…\` that the session card itself uses, shared by every component on the page. Its \`status\` is \`loading\`, \`authenticated\`, \`unauthenticated\` or \`error\`; \`error\` is unknown, never signed-out. Sign-in and sign-out navigate, so chrome re-reads on the next page load; to update in place, call its \`refresh()\` from the widgets' flow-complete or sign-out callbacks.`;
+  };
   const sessionStateParagraph =
     ctx.framework.id === "next"
       ? "Your app's own chrome (header navigation, account menus) reads session state with `getSession({ projectId: process.env.NEXT_PUBLIC_ZITADEL_PROJECT_ID })` from `@zitadel/sdk-next/session` — a no-store client read of the same-origin `/__nextgen/api/v1/sessions/me?project_id=…` that the session card itself uses. It returns identity only for 200 with a non-empty `user_id` in this app's project, and signed-out for the backend's canonical `401/auth.unauthorized`, `403/sess.project_mismatch` (a session of another project on the same host, such as the console's on localhost) or `404/sess.not_found`; any other response is unknown/error, never signed-out. In Server Components, `auth()` from `@zitadel/sdk-next/server` works too, on every page: the request boundary's `matcher` covers every route, which also makes `protectedRoutes` the one list of routes that need a sign-in (a protected route that a narrower `matcher` leaves out stays public). Sign-in and sign-out navigate (`post-sign-in-url` / `post-sign-out-url`), so chrome re-reads on the next page load without extra wiring."
       : ctx.framework.id === "nuxt"
         ? "Your app's own chrome (header navigation, account menus) reads session state with the auto-imported `useAuth()` composable — seeded from the server on every render by the scaffolded auth plugin. Sign-in and sign-out navigate (`post-sign-in-url` / `post-sign-out-url`), so the state is fresh on every page load."
-        : ctx.framework.id === "react"
-          ? "Your app's own chrome (header navigation, account menus, route guards) reads session state with the `useSession({ project })` hook from `@zitadel/sdk-react`, passing the handle from `configureZitadel()` — a no-store read of the same-origin `/__nextgen/api/v1/sessions/me?project_id=…` that the session card itself uses, shared by every component on the page. Its `status` is `loading`, `authenticated`, `unauthenticated` or `error`; `error` is unknown, never signed-out. Sign-in and sign-out navigate (`postSignInUrl` / `postSignOutUrl`), so chrome re-reads on the next page load; to update in place, call its `refresh()` from `onFlowComplete` or `onSignout`."
-          : 'Your app\'s own chrome (header navigation, account menus) can read session state from the same-origin `/__nextgen/api/v1/sessions/me?project_id=<project id>`, naming the project id the app passes to `configureZitadel()` — the same server-answered read the session card performs. Fetch with `credentials: "include"`, `cache: "no-store"`, and `Accept: application/json`; treat 200 as signed-in only with a non-empty `user_id` and that `project_id`, and signed-out only for the canonical error envelope `401/auth.unauthorized`, `403/sess.project_mismatch` (a session of another project on the same host, such as the console\'s on localhost) or `404/sess.not_found`. Any other response is unknown/error, never signed-out. Sign-in and sign-out navigate (`post-sign-in-url` / `post-sign-out-url`), so chrome re-reads on the next page load.';
+        : sessionHookParagraph(ctx.framework.id) ?? 'Your app\'s own chrome (header navigation, account menus) can read session state from the same-origin `/__nextgen/api/v1/sessions/me?project_id=<project id>`, naming the project id the app passes to `configureZitadel()` — the same server-answered read the session card performs. Fetch with `credentials: "include"`, `cache: "no-store"`, and `Accept: application/json`; treat 200 as signed-in only with a non-empty `user_id` and that `project_id`, and signed-out only for the canonical error envelope `401/auth.unauthorized`, `403/sess.project_mismatch` (a session of another project on the same host, such as the console\'s on localhost) or `404/sess.not_found`. Any other response is unknown/error, never signed-out. Sign-in and sign-out navigate (`post-sign-in-url` / `post-sign-out-url`), so chrome re-reads on the next page load.';
   // Where sign-in lands is otherwise only in the SDK's type comments, so an
   // app that protects a checkout cannot tell whether the visitor returns to it.
   const returnPathParagraph =
