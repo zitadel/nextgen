@@ -5,10 +5,11 @@
  * says which branch applies, mirroring the engine, so these send the outcome
  * rather than setting up accounts.
  */
+import { createActor } from "xstate";
 import { describe, expect, it } from "vitest";
 
 import { PASSWORD_FIELD } from "./fixtures/login.js";
-import { startFlowActor, type FlowStepName, type SsoOutcome } from "./flow-machine.js";
+import { flowMachine, startFlowActor, type FlowStepName, type SsoOutcome } from "./flow-machine.js";
 
 function atProvider(): ReturnType<typeof startFlowActor> {
   const actor = startFlowActor();
@@ -254,5 +255,69 @@ describe("every step that offers providers acts on the press", () => {
 
     expect(actor.getSnapshot().value).toBe("sso-redirect");
     expect(actor.getSnapshot().context.ssoProviderId).toBe("acme");
+  });
+});
+
+describe("the edges outside the provider round trip", () => {
+  it.each<[string, FlowStepName]>([
+    ["recover", "recover"],
+    ["passkey", "passkey-login"],
+  ])("routes the %s action from the identifier step", (action, expected) => {
+    const actor = startFlowActor();
+    actor.send({ type: "START", purpose: "login" });
+    actor.send({ type: "SUBMIT", action, fields: {} });
+
+    expect(actor.getSnapshot().value).toBe(expected);
+  });
+
+  it("returns from recover to the identifier step", () => {
+    const actor = startFlowActor();
+    actor.send({ type: "START", purpose: "login" });
+    actor.send({ type: "SUBMIT", action: "recover", fields: {} });
+    actor.send({ type: "SUBMIT", action: "submit", fields: {} });
+
+    expect(actor.getSnapshot().value).toBe("identifier");
+  });
+
+  it("cancels a passkey sign-in back to the identifier step", () => {
+    const actor = startFlowActor();
+    actor.send({ type: "START", purpose: "login" });
+    actor.send({ type: "SUBMIT", action: "passkey", fields: {} });
+    actor.send({ type: "SUBMIT", action: "cancel", fields: {} });
+
+    expect(actor.getSnapshot().value).toBe("identifier");
+  });
+
+  it("goes back to idle on RESET from any step", () => {
+    const actor = startFlowActor();
+    actor.send({ type: "START", purpose: "login" });
+    actor.send({ type: "RESET" });
+
+    expect(actor.getSnapshot().value).toBe("idle");
+  });
+
+  // The default flow no longer reaches the upsell pair, so it is entered by injection, which is
+  // what the machine's own comment keeps it for.
+  it.each<[string, FlowStepName]>([
+    ["skip", "done"],
+    ["submit", "passkey-setup"],
+  ])("leaves the passkey upsell by %s for %s", (action, expected) => {
+    const context = startFlowActor().getSnapshot().context;
+    const actor = createActor(flowMachine, {
+      snapshot: flowMachine.resolveState({ value: "passkey-upsell", context }),
+    }).start();
+    actor.send({ type: "SUBMIT", action, fields: {} });
+
+    expect(actor.getSnapshot().value).toBe(expected);
+  });
+
+  it("finishes the passkey setup", () => {
+    const context = startFlowActor().getSnapshot().context;
+    const actor = createActor(flowMachine, {
+      snapshot: flowMachine.resolveState({ value: "passkey-setup", context }),
+    }).start();
+    actor.send({ type: "SUBMIT", action: "submit", fields: {} });
+
+    expect(actor.getSnapshot().value).toBe("done");
   });
 });

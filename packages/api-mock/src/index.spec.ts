@@ -1378,3 +1378,17 @@ describe("an overlay applied through the handlers", () => {
     expect(response.status).toBe(401);
   });
 });
+
+// The in-process mock is looser than server.ts on purpose: the SDK specs resume flows by a fixed
+// id and exchange a placeholder handoff, so these name what it accepts rather than leave it implied.
+describe("where the in-process mock is looser than the server", () => {
+  test("exchanges a handoff token it never verifies", async () => {
+    await expect(
+      exchangeHandoff(client, { handoff_token: "not-a-jwt" }, { project_id: PROJECT_ID }),
+    ).resolves.toBeDefined();
+  });
+
+  test("answers a read for a flow id it never created", async () => {
+    await expect(getFlowStep(client, "flow_never_created")).resolves.toBeDefined();
+  });
+});
