@@ -233,7 +233,13 @@ const stores = new Map<string, ZitadelSessionStore>();
 function publish(entry: Entry, snapshot: ZitadelSessionSnapshot): void {
   entry.snapshot = snapshot;
   for (const listener of entry.listeners) {
-    listener();
+    try {
+      listener();
+    } catch (error) {
+      // A listener that throws must neither stop the others nor reject the read that published:
+      // refresh() never rejects, so the failure is reported and the read carries on.
+      console.error(error);
+    }
   }
 }
 

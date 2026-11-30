@@ -154,6 +154,21 @@ describe("sessionStore()", () => {
     expect(store.getSnapshot().status).toBe("unauthenticated");
   });
 
+  it("keeps the other listeners and the refresh going when one listener throws", async () => {
+    fetchMock.mockResolvedValueOnce(signedIn()).mockResolvedValueOnce(signedOut());
+    const store = sessionStore({ projectId: "proj-1" });
+    const reached: string[] = [];
+    store.subscribe(() => {
+      reached.push("thrower");
+      throw new Error("listener failed");
+    });
+    store.subscribe(() => reached.push("other"));
+    await flush();
+
+    await expect(store.refresh()).resolves.toMatchObject({ status: "unauthenticated" });
+    expect(reached).toContain("other");
+  });
+
   it("settled() waits for the first answer without a subscriber", async () => {
     fetchMock.mockResolvedValue(signedIn());
 
