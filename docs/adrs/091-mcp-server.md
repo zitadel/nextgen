@@ -34,8 +34,8 @@
 - **The credential's scopes decide which tools a client is shown**, by the
   scopes each operation names in the spec. No setting of the server does. A
   project secret carries every scope, so it is shown them all. A call that
-  deletes, revokes or rolls back is sent only after the person at the client
-  confirmed that exact call.
+  deletes, revokes, rolls back or deploys is sent only after the person at the
+  client confirmed that exact call.
 - **No credential enters a model's context**: an operation that returns one
   is never a tool.
 - The MCP servers **customers build** are the other half: Zitadel protects
@@ -132,11 +132,17 @@ its tools may change, and on by default.
   reads the description and a person the title, so a test holds that the
   title opens with the verb the name opens with.
 - The list is charged to the agent's context. A credential that carries
-  every scope is shown 76 tools, about 153,000 bytes of JSON, with every
-  description cut to its first sentence and every example dropped. A test
-  holds the list under 160,000, so growth is a decision (open question 4). A
-  credential with fewer scopes is shown fewer: the 48 tools that read weigh
-  about 60,000.
+  every scope is shown 75 tools, about 124,000 bytes of JSON, with every
+  parameter's description cut to its first sentence and every example
+  dropped. A test holds the list under 130,000, so growth is a decision (open
+  question 4). A credential with fewer scopes is shown fewer.
+- **One tool may weigh 16,000 bytes at most.** An operation whose tool would
+  weigh more is not a tool, and a test names each one. Today that is
+  `buildRelease`: its input repeats the schema of every kind of config, which
+  made it 35,000 bytes, more than a fifth of the list, and it takes the files
+  of `.zitadel/` as written on disk, which an agent with a shell sends with
+  the CLI. An agent without one publishes each kind with its own tool and
+  calls `createRelease`.
 - **A hint claims only what the spec says.** A read is marked read-only and
   closed to the world outside the server. A write the spec marks destructive
   is marked destructive. Every other write carries neither hint, so a client
@@ -203,8 +209,11 @@ that.
 
 ### 6. A destructive call needs the person's yes, for that call
 
-A tool whose operation deletes, revokes or rolls back asks the person at the
-client before anything is sent.
+A tool whose operation deletes, revokes, rolls back or deploys asks the
+person at the client before anything is sent. Which operations those are is
+the spec's to say: every `DELETE`, and a `POST` marked `x-zitadel-destructive`,
+which `createDeployment` now is, since a deployment replaces what a project
+serves as a rollback does.
 
 - The server answers the call with a question, and the client sends the call
   again with the answer (the protocol's multi round-trip requests, revision
@@ -353,7 +362,7 @@ talks to, without a separate install. It is wanted and not built.
 - An agent cannot register an application or create an invitation through a
   tool, since `publishApplication` returns a secret and `createInvitation` a
   link that gives its role to whoever opens it. It uses the CLI command
-  instead.
+  instead. Nor can it build a release from files in one call (§3).
 - A project secret reaches only a client that lets a person set a request
   header. A client that signs in through OAuth alone cannot connect until §8.
 - Confirmation reaches only clients on the newest protocol revision; for the
@@ -408,13 +417,6 @@ talks to, without a separate install. It is wanted and not built.
     project's in the spec. `buildRelease` names `release.write` and needs a
     further scope for each kind its bundle holds, so the list shows it to a
     credential the API may then refuse.
-15. Does `buildRelease` stay a tool? It is 22% of the list, 35,000 bytes,
-    because it repeats the schemas of every kind of config, and it takes the
-    files of `.zitadel/` as written on disk, which an agent with a shell sends
-    with the CLI.
-16. Does `createDeployment` ask before it is sent? `rollbackDeployment` is
-    marked destructive and asks; a deployment replaces what is live in the
-    same way and does not.
 
 ## Rejected alternatives
 
