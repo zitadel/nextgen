@@ -29,7 +29,8 @@ export type FeatureContent = {
 };
 
 /**
- * A feature page, the same seven parts every time (AGENTS.md): its group, its
+ * The old feature page, until each page moves to feature-story.tsx: the same
+ * seven parts every time: its group, its
  * title and line, What you get, Ask your agent, Under the hood, Try it,
  * Questions, and Related, the phase page it belongs to and two features.
  */

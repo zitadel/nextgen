@@ -215,7 +215,7 @@ export const HOODS: Record<FeatureSlug, Hood> = {
     artifact: <CodeFile title=".zitadel/flows/default-login.json" code={PASSWORD_STEP} />,
   },
   "single-sign-on": {
-    line: "One command adds a connection and wires it into your sign-in. This is what the docs list it writing, under .zitadel/ and on the project.",
+    line: "One command connects a provider, and the change is files in your repo. This is what the docs list it writing, under .zitadel/ and on the project.",
     artifact: (
       // apps/docs/content/docs/guides/social-sign-in.mdx, What the command
       // writes.

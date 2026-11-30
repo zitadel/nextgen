@@ -75,14 +75,19 @@ function CopyPromptButton({ placement }: { placement: Placement }) {
 export function StartButtons({
   placement,
   talk = false,
+  start = false,
   className = "",
 }: {
   placement: Placement;
   talk?: boolean;
+  /** Set at the start of the line, not centered. */
+  start?: boolean;
   className?: string;
 }) {
   return (
-    <div className={`flex flex-wrap items-center justify-center gap-x-3 gap-y-2 ${className}`}>
+    <div
+      className={`flex flex-wrap items-center gap-x-3 gap-y-2 ${start ? "justify-start" : "justify-center"} ${className}`}
+    >
       <a
         href={links.signUp}
         onClick={() => trackEvent("clicked_link", { target: "sign_up", placement })}

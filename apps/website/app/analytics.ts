@@ -54,9 +54,19 @@ import {
  * /get-started, `try_it` the Try it of a phase or a feature page
  * (phase-page.tsx, feature-page.tsx), whose page the event's `page` names,
  * `decide` the change history under You stay in charge (the front page) or
- * You decide (a phase page), and `closing` the front page's closing band.
+ * You decide (a phase page), `closing` the front page's closing band, and
+ * `feature` the ways to start at the foot of a feature page
+ * (feature-story.tsx), whose page the event's `page` names.
  */
-export type Placement = "header" | "hero" | "showcase" | "try_it" | "decide" | "closing" | "footer";
+export type Placement =
+  | "header"
+  | "hero"
+  | "showcase"
+  | "try_it"
+  | "decide"
+  | "closing"
+  | "feature"
+  | "footer";
 
 /**
  * Where a call to action leads, as a stable name, never a URL: `get_started`

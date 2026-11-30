@@ -88,14 +88,16 @@ properties:
       `in_terminal` are the website front page's start window.
   placement:
     type: string
-    values: [header, hero, showcase, try_it, decide, closing, footer]
+    values: [header, hero, showcase, try_it, decide, closing, feature, footer]
     description: >-
       Where on its page a copy button or a call to action sits: `header` is
       the bar over every website page, `showcase` the quickstart's
       walkthrough on /get-started, `try_it` the Try it section of a website
       phase or feature page, which `page` names, `decide` the change history
       under the front page's You stay in charge or a phase page's You
-      decide, and `closing` the website front page's closing band.
+      decide, `closing` the website front page's closing band, and `feature`
+      the ways to start at the foot of a website feature page, which `page`
+      names.
   target:
     type: string
     values:
