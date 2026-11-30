@@ -117,9 +117,7 @@ describe("server-rendered widget config, framework specifics", () => {
   ])("does not stringify the project handle into %s", (tag, component) => {
     expect(serverAttributes(tag, component, { project: handle })).not.toHaveProperty("project");
   });
-});
 
-describe("server-rendered widget config, framework specifics", () => {
   it("puts the resume flow id and post-sign-in URL into the login markup", () => {
     expect(
       serverAttributes(widgetTags.login, ZitadelLogin, {

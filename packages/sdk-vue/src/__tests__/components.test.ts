@@ -742,7 +742,7 @@ describeStandardAttributes<ForwardedAttributes, WidgetProps>({
 
 describeServerStandardAttributes(renderAttributes);
 
-describe("server-rendered widget config, framework specifics", () => {
+describe("server-rendered widget config where there is a DOM", () => {
   it("keeps the prefix where there is a DOM so an unset prop is removed, not blanked", () => {
     const renderFn = (
       ZitadelLogin as unknown as {
