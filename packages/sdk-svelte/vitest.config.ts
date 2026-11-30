@@ -4,7 +4,7 @@ import { configDefaults, defineConfig } from "vitest/config";
 
 import { baseTest, edgeProject, edgeSpecs } from "@zitadel/vitest-config";
 
-import { loadServerLogin, renderServerLogin } from "./src/server-markup.node";
+import { renderServerLogin } from "./src/server-markup.node";
 
 /**
  * Two projects in one config:
@@ -29,6 +29,9 @@ export default defineConfig({
         },
         test: {
           name: "browser",
+          // A spec here renders through a framework's server build, which this project boots on
+          // first use. A cold boot outruns the default per-test budget, so the budget covers it.
+          testTimeout: 60_000,
           globals: true,
           setupFiles: ["src/test-setup.ts"],
           include: ["src/**/*.test.ts"],
@@ -44,10 +47,7 @@ export default defineConfig({
             provider: playwright(),
             headless: true,
             instances: [{ browser: "chromium" }],
-            commands: {
-              loadServerLogin: () => loadServerLogin(),
-              renderServerLogin: (_context, props) => renderServerLogin(props),
-            },
+            commands: { renderServerLogin: (_context, props) => renderServerLogin(props) },
           },
         },
       },

@@ -7,7 +7,7 @@ import { defineConfig, type Plugin } from "vitest/config";
 
 import { baseTest, edgeProject, edgeSpecs } from "@zitadel/vitest-config";
 
-import { loadServerMarkup, renderServerMarkup } from "./src/__tests__/server-render.command";
+import { renderServerMarkup } from "./src/__tests__/server-render.command";
 
 /**
  * Finishes the partially compiled Angular code in the edge project, the step
@@ -55,6 +55,9 @@ export default defineConfig({
         ],
         test: {
           name: "browser",
+          // A spec here renders through a framework's server build, which this project boots on
+          // first use. A cold boot outruns the default per-test budget, so the budget covers it.
+          testTimeout: 60_000,
           globals: true,
           setupFiles: ["src/test-setup.ts"],
           include: ["src/**/*.test.{ts,tsx}"],
@@ -64,10 +67,7 @@ export default defineConfig({
             provider: playwright(),
             headless: true,
             instances: [{ browser: "chromium" }],
-            commands: {
-              loadServer: () => loadServerMarkup(),
-              renderServer: (_context, template) => renderServerMarkup(template),
-            },
+            commands: { renderServer: (_context, template) => renderServerMarkup(template) },
           },
         },
       },

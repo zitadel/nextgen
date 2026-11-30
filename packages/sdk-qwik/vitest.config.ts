@@ -49,6 +49,9 @@ export default defineConfig({
         },
         test: {
           name: "browser",
+          // A spec here renders through a framework's server build, which this project boots on
+          // first use. A cold boot outruns the default per-test budget, so the budget covers it.
+          testTimeout: 60_000,
           globals: true,
           setupFiles: ["src/test-setup.ts"],
           include: ["src/**/*.test.{ts,tsx}"],

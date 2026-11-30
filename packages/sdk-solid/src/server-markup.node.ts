@@ -33,10 +33,6 @@ function serverBuild(): Promise<ViteDevServer> {
  * Renders the login's server markup. Node has no custom element registry, and the wrapper's
  * module registers its elements on import, so a no-op registry stands in for the browser's.
  */
-export async function loadServerLogin(): Promise<void> {
-  await serverBuild();
-}
-
 export async function renderServerLogin(props: ServerLoginProps): Promise<string> {
   const vite = await serverBuild();
   if (!("customElements" in globalThis)) {

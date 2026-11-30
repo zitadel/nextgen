@@ -2,7 +2,7 @@ import { playwright } from "@vitest/browser-playwright";
 import solid from "vite-plugin-solid";
 import { defineConfig } from "vitest/config";
 
-import { loadServerLogin, renderServerLogin } from "./src/server-markup.node";
+import { renderServerLogin } from "./src/server-markup.node";
 
 import { baseTest, edgeProject, edgeSpecs } from "@zitadel/vitest-config";
 
@@ -61,6 +61,9 @@ export default defineConfig({
         plugins: [solid({ solid: { hydratable: true } })],
         test: {
           name: "hydrate",
+          // A spec here renders through a framework's server build, which this project boots on
+          // first use. A cold boot outruns the default per-test budget, so the budget covers it.
+          testTimeout: 60_000,
           globals: true,
           setupFiles: ["src/test-setup.ts"],
           include: ["src/__tests__/**/*.hydrate.test.tsx"],
@@ -69,10 +72,7 @@ export default defineConfig({
             provider: playwright(),
             headless: true,
             instances: [{ browser: "chromium" }],
-            commands: {
-              loadServerLogin: () => loadServerLogin(),
-              renderServerLogin: (_context, props) => renderServerLogin(props),
-            },
+            commands: { renderServerLogin: (_context, props) => renderServerLogin(props) },
           },
         },
       },
