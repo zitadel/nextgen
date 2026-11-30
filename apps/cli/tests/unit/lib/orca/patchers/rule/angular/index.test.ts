@@ -13,9 +13,11 @@ describe("proxyConfEdit", () => {
   });
 
   it("requires zitadel.js with the setup address as the fallback", () => {
-    expect(proxyConfSource(SERVER)).toContain(
-      `loadZitadel().zitadelProxy(process.env, "${SERVER}")`,
-    );
+    expect(proxyConfSource(SERVER)).toContain(`loadZitadel().zitadelProxy(env, "${SERVER}")`);
+  });
+
+  it("reads the env files without writing to the process environment", () => {
+    expect(proxyConfSource(SERVER)).not.toContain("process.loadEnvFile");
   });
 
   it("names the ES module problem when zitadel.js cannot be required", () => {

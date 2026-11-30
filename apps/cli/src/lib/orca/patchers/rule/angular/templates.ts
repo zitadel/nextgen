@@ -41,7 +41,7 @@ export function projectIdModule(projectId: string): string {
  * project id (public, not secret) comes from {@link PROJECT_ID_MODULE_PATH},
  * which the launcher writes, so the file names no project; the dev proxy in `proxy.conf.cjs`
  * attaches the project service-key secret as the bearer server-side only to
- * `POST /sessions/exchange` (read from `.env.local`), and no secret reaches
+ * `POST /sessions/exchange` (read from the env files), and no secret reaches
  * the browser.
  *
  * Projects set up with the business use case additionally expose the SDK's
@@ -276,13 +276,23 @@ export function appTemplateHtml(ctx: PatchContext): string {
 `;
 }
 
-/** The Angular dev proxy: a wrapper that loads the env files and requires the shared zitadel.js. */
+/**
+ * The Angular dev proxy: a wrapper that reads the env files into its own object, the process
+ * environment first, and requires the shared zitadel.js. Nothing is written to process.env, so
+ * the Angular CLI keeps the project secret out of its environment.
+ */
 export function proxyConfSource(serverUrl: string): string {
   return `${ManagedFile.MARKER}
-const { existsSync } = require("node:fs");
+const { existsSync, readFileSync } = require("node:fs");
+const { parseEnv } = require("node:util");
+const env = { ...process.env };
 for (const file of [".env.development.local", ".env.development", ".env.local", ".env"]) {
   if (existsSync(file)) {
-    process.loadEnvFile(file);
+    for (const [key, value] of Object.entries(parseEnv(readFileSync(file, "utf8")))) {
+      if (env[key] === undefined) {
+        env[key] = value;
+      }
+    }
   }
 }
 function loadZitadel() {
@@ -292,7 +302,7 @@ function loadZitadel() {
     throw new Error("zitadel.js could not be loaded: " + error.message + '. It is an ES module, so package.json must not set "type": "commonjs".');
   }
 }
-module.exports = loadZitadel().zitadelProxy(process.env, ${JSON.stringify(serverUrl)});
+module.exports = loadZitadel().zitadelProxy(env, ${JSON.stringify(serverUrl)});
 `;
 }
 

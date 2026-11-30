@@ -138,6 +138,35 @@ describe("zitadelProxy", () => {
     ).toBe(false);
   });
 
+  it.each([
+    ["a raw backslash", "/__nextgen/oauth/proj_other/..\\proj_app/token"],
+    ["an encoded backslash", "/__nextgen/oauth/proj_other/..%5cproj_app/token"],
+    ["an encoded tab inside a dot segment", "/__nextgen/oauth/proj_other/.%09./proj_app/token"],
+    [
+      "an encoded line feed inside a dot segment",
+      "/__nextgen/oauth/proj_other/.%0a./proj_app/token",
+    ],
+    [
+      "an encoded carriage return inside a dot segment",
+      "/__nextgen/oauth/proj_other/.%0d./proj_app/token",
+    ],
+  ])(
+    "refuses an OAuth path with %s that a normalising parser would fold into the app's project",
+    (_label, path) => {
+      expect(bypassWith(aRequest(path), aResponse())).toBe(false);
+    },
+  );
+
+  it("refuses the metadata path with a backslash that folds into the app's project", () => {
+    expect(
+      metadata.bypass(
+        aRequest("/.well-known/oauth-authorization-server/__nextgen/oauth/proj_other/..\\proj_app"),
+        aResponse(),
+        metadata,
+      ),
+    ).toBe(false);
+  });
+
   it("refuses an encoded dot segment that a second decode would turn into a parent segment", () => {
     expect(
       bypassWith(aRequest("/__nextgen/oauth/proj_other/%252e%252e/proj_app/token"), aResponse()),

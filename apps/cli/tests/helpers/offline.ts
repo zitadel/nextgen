@@ -18,7 +18,7 @@ import { afterAll, afterEach } from "vitest";
  *
  * A name is refused before anyone is asked to resolve it, so the verdict is the
  * same online and offline. A test that resolves a name itself, the way
- * `remote-server.ts` points `zitadel.test` at loopback, is taken at its word
+ * a helper points `zitadel.test` at loopback, is taken at its word
  * when the address it answers with is local.
  */
 

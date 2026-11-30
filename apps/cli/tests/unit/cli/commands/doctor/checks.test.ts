@@ -415,25 +415,6 @@ function thisCliMetaSchema(path: string): ProjectMetaSchema {
  * @throws When the current template no longer holds what the v2 one lacked.
  */
 /**
- * The managed Angular proxy rewritten so its bearer is set on every request,
- * in a shape no template matches.
- *
- * @returns The proxy's source.
- * @throws When the current template no longer holds the guarded bearer.
- */
-/**
- * The managed proxy's session-cookie hooks from before ADR 083, changed by
- * hand so no template matches them.
- *
- * @returns The proxy's source.
- */
-/**
- * The bearer-only managed proxy reformatted, so no template matches it and a
- * repair cannot add the session-cookie hooks.
- *
- * @returns The proxy's source.
- */
-/**
  * The text of a file in the project.
  *
  * @param dir - The project directory.

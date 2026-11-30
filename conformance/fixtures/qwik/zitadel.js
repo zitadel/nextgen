@@ -159,7 +159,10 @@ function issuerPart(path) {
 function refusesOAuth(url, prefix, projectId) {
   try {
     const raw = decodeURIComponent(url.split("?")[0]);
-    if (/[?#]/.test(raw)) {
+    if (
+      /[?#\\]/.test(raw) ||
+      [...raw].some((char) => char.charCodeAt(0) < 0x20 || char === "\x7f")
+    ) {
       return true;
     }
     const dotted = /(?:^|\/)\.\.?(?:\/|$)|%2e/i.test(raw);

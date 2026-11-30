@@ -108,7 +108,7 @@ function bothRuns(a: PatchResult, b: PatchResult): PatchResult {
  * the `zitadel-ng.cjs` launcher, which writes the project id `app.ts` imports
  * into a git-ignored module before it runs `ng`, and the SDK dep.
  *
- * Unlike React/Vue (whose dev proxy lives in `vite.config.ts`), Angular owns its
+ * Unlike the Vite-based frameworks (whose dev proxy lives in `vite.config.ts`), Angular owns its
  * Vite config, so the proxy is a separate `proxy.conf.cjs` referenced from the
  * `serve` target. In production the same-origin path comes from a platform
  * rewrite or minimal worker (ADR 036).
