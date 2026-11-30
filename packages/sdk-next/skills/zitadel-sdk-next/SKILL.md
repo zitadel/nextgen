@@ -173,4 +173,12 @@ Confirm names against those before writing code.
   nobody is signed in. A session of another project on the same host reads as
   signed out.
 
-- Reading who is signed in from components: `useSession` from `@zitadel/sdk-next/components` returns the session status, the user and `refresh()`, shared across the page; see the package README.
+- Reading who is signed in from components: `useSession` from
+  `@zitadel/sdk-next/components`, passing the same `project`. It reads in the
+  browser only: on a server and during hydration it is `loading`, which is
+  unknown, not signed out, and its `error` status means no answer yet, so
+  never redirect to sign-in on `error` and keep no auth state of your own. To
+  update in place after sign-in or sign-out, call `refresh()` from the
+  widget's flow-complete and sign-out callbacks (`onFlowComplete`,
+  `onSignout`). The README has the options, the result fields and the
+  statuses.
