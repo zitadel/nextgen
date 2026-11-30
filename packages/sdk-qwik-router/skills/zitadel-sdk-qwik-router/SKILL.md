@@ -123,3 +123,5 @@ names and defaults against the installed version rather than assuming.
   `process.env`, so the handler reads it per request.
 - **Client-side `<Link>` navigation skips the handler.** Without a route
   loader guard, only the `ZitadelSession` card sends a signed-out visitor away.
+
+- Reading who is signed in from components: `useSession` from `@zitadel/sdk-qwik-router/components` returns the session status, the user and `refresh()`, shared across the page; see the package README.
