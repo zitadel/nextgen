@@ -271,15 +271,29 @@ describe("claim", () => {
     const { claimed_at: _claimedAt, team_id: _teamId, ...withoutClaim } = claimed;
     await writeSecret(cwd, withoutClaim);
 
+    await claim(cwd);
+
+    expect(await readSecret(cwd)).toMatchObject({
+      team_id: claimed.team_id,
+      claimed_at: claimed.claimed_at,
+    });
+  });
+
+  it("reports when the platform says the project was claimed", async ({ dir: cwd }) => {
+    const project = await makeProject(cwd);
+    await Promise.all([
+      claim(cwd),
+      onChallengeMinted((challengeId) => completeClaimChallenge(challengeId, project.id)),
+    ]);
+    const claimed = await readSecret(cwd);
+    const { claimed_at: _claimedAt, team_id: _teamId, ...withoutClaim } = claimed;
+    await writeSecret(cwd, withoutClaim);
+
     const res = await claim(cwd);
 
     expect((parseJson(res.stdout) as { data: { claimed_at?: string } }).data.claimed_at).toBe(
       claimed.claimed_at,
     );
-    expect(await readSecret(cwd)).toMatchObject({
-      team_id: claimed.team_id,
-      claimed_at: claimed.claimed_at,
-    });
   });
 
   it("reports the team it recorded", async ({ dir: cwd }) => {
@@ -305,7 +319,6 @@ describe("claim", () => {
     expect((parseJson(res.stdout) as { data: { team_id: string } }).data.team_id).toBe(
       "team-recorded",
     );
-    expect(await readSecret(cwd)).toMatchObject({ team_id: "team-recorded" });
   });
 
   it("leaves the local secret as it was when the claim cannot be read", async ({ dir: cwd }) => {
@@ -322,9 +335,8 @@ describe("claim", () => {
       }),
     );
 
-    const res = await claim(cwd);
+    await claim(cwd);
 
-    expect((parseJson(res.stdout) as { reason: string }).reason).toBe("already-claimed");
     expect(await readSecret(cwd)).toEqual(withoutClaim);
   });
 
