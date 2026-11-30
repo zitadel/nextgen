@@ -1,4 +1,5 @@
 // zitadel-cli: managed-file v1
+/* zitadel:proxy:v5 */
 const { readFileSync, existsSync } = require("node:fs");
 
 function loadEnvLocal() {
@@ -116,8 +117,49 @@ function renameSessionCookie(proxyRes, req) {
   });
 }
 
+/** The forwarded headers the server reads, set on every request the proxy sends. */
+function forwardOAuthHeaders(proxyReq) {
+  proxyReq.setHeader("x-forwarded-prefix", "/__nextgen");
+  proxyReq.setHeader("x-zitadel-login-path", "/login");
+}
+
+/** Answers an OAuth path that is not this app's own issuer with the server's own 404. */
+function refuseOAuth(req, res) {
+  const projectId = process.env.ZITADEL_PROJECT_ID ?? env.ZITADEL_PROJECT_ID;
+  const bare = req.url.split(/[?#]/, 1)[0];
+  let decoded = null;
+  try {
+    decoded = decodeURIComponent(bare);
+  } catch {
+    decoded = null;
+  }
+  const at = decoded === null ? -1 : decoded.indexOf("/__nextgen");
+  const rest = decoded === null ? bare : decoded.slice(at === -1 ? 0 : at + "/__nextgen".length);
+  const named = decoded === null ? /oauth/i.test(bare) : /(^|\/)oauth(\/|$)/i.test(rest);
+  const own =
+    Boolean(projectId) &&
+    (rest === `/oauth/${projectId}` || rest.startsWith(`/oauth/${projectId}/`)) &&
+    !/(^|\/)\.\.?(\/|$)/.test(rest);
+  const refused = named && !own;
+  if (!refused) {
+    return undefined;
+  }
+  res.statusCode = 404;
+  res.setHeader("content-type", "application/json");
+  res.setHeader("cache-control", "no-store");
+  res.end(JSON.stringify({
+    error: "invalid_request",
+    error_description: "no authorization server at this issuer",
+  }));
+  return false;
+}
+
 function stripPrefix(path) {
   return path.replace(/^\/__nextgen/, "").replace(/^(?!\/)/, "/");
+}
+
+function stripMetadataPrefix(path) {
+  return path.replace("/.well-known/oauth-authorization-server/__nextgen", "/.well-known/oauth-authorization-server");
 }
 
 module.exports = {
@@ -127,15 +169,27 @@ module.exports = {
     xfwd: true,
     pathRewrite: stripPrefix,
     rewrite: stripPrefix,
+    bypass: refuseOAuth,
     onProxyReq: (proxyReq, req) => {
       setBearer(proxyReq);
       forwardSessionCookie(proxyReq, req);
+      forwardOAuthHeaders(proxyReq);
     },
     onProxyRes: renameSessionCookie,
     configure: (proxy) => {
       proxy.on("proxyReq", setBearer);
       proxy.on("proxyReq", forwardSessionCookie);
+      proxy.on("proxyReq", forwardOAuthHeaders);
       proxy.on("proxyRes", renameSessionCookie);
     },
+  },
+  "/.well-known/oauth-authorization-server/__nextgen": {
+    target: server,
+    changeOrigin: true,
+    xfwd: true,
+    pathRewrite: stripMetadataPrefix,
+    rewrite: stripMetadataPrefix,
+    bypass: refuseOAuth,
+    configure: (proxy) => proxy.on("proxyReq", forwardOAuthHeaders),
   },
 };
