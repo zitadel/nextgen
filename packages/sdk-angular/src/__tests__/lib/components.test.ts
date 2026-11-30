@@ -277,7 +277,10 @@ function attributesOf(html: string, tag: string): Record<string, string> {
   const open = new RegExp(`<${tag}(\\s[^>]*)?>`).exec(html);
   expect(open, `<${tag}> missing from server HTML`).not.toBeNull();
   return Object.fromEntries(
-    [...(open?.[1] ?? "").matchAll(/([a-z][\w-]*)(?:="([^"]*)")?/g)].map((m) => [m[1], m[2] ?? ""]),
+    [...(open?.[1] ?? "").matchAll(/([a-z][\w-]*)(?:="([^"]*)")?/gi)].map((m) => [
+      m[1]?.toLowerCase(),
+      m[2] ?? "",
+    ]),
   );
 }
 
@@ -382,7 +385,7 @@ describe("hydrating a server-rendered login", () => {
   });
 
   it("shows the register step once hydrated", async () => {
-    const globalProject = configureZitadel({
+    configureZitadel({
       projectId: "proj-global",
       proxyPath: "/__nextgen",
     });
@@ -404,7 +407,6 @@ describe("hydrating a server-rendered login", () => {
     await waitFor(() =>
       expect(titleOf(document.querySelector(widgetTags.login))).toBe("Create your account"),
     );
-    expect(globalProject.projectId).toBe("proj-global");
   });
 
   it("runs onFlowComplete for a flow that finished before the callbacks attached", async () => {

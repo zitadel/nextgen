@@ -15,7 +15,9 @@ import { baseTest, edgeProject, edgeSpecs } from "@zitadel/vitest-config";
  * `<zitadel-login>` reads its config during its one-shot startup at upgrade
  * time. In a unit test the element therefore starts before the prop is bound
  * and rejects with "requires a config". These are light render/event tests, so
- * that single expected mount-time rejection is ignored.
+ * that single expected mount-time rejection is ignored. Vitest takes the option only at the root,
+ * so it covers the node and edge projects too: an unhandled rejection anywhere in this package
+ * will not fail the run, and a spec that needs one caught has to assert it itself.
  */
 export default defineConfig({
   cacheDir: ".vitest",
@@ -43,7 +45,6 @@ export default defineConfig({
       },
       {
         cacheDir: ".vitest/node",
-        resolve: { conditions: ["browser"] },
         test: {
           name: "node",
           globals: true,

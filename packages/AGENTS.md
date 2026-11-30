@@ -134,8 +134,10 @@ shared cases once" above).
   the package by name; no SDK declares a `worker` key, so the edge lane loads the
   file a Node import loads.
 - **A spec that imports `../index` proves nothing about the published entry,** and
-  a name can still miss `dist`: `sdk-svelte`'s `svelte` condition points at source.
-  Blank `dist` and watch a suite fail before trusting it.
+  a name can still miss `dist`. Blank `dist` and watch a suite fail before trusting it.
+- **`sdk-svelte` resolving source is correct, not a gap.** Its `exports` answers the
+  `svelte` condition with `src/lib`, which is what a SvelteKit app resolves, and its
+  `dist` build uses `$effect`, so aliasing a spec to `dist` only breaks it.
 - **A test that reads other packages' files lists them in its turbo `inputs`,**
   or a cached pass hides drift; `scripts/task-graph.test.mjs` proves it per SDK.
 - **`files` is an allowlist:** anything generated inside `dist` ships. Keep
