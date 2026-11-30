@@ -5,7 +5,7 @@
 
   import type { ZitadelLogoutProps } from './types';
   import { assignGiven } from './given';
-  import { withDetail } from './events';
+  import { withDetail } from '@zitadel/sdk-core/types';
   import { onClient, proxyPathAttr, serverOnly } from './attributes';
 
   let {
