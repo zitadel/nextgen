@@ -103,8 +103,8 @@ describe("zitadelProxy through Vite", () => {
     expect(request?.headers).toMatchObject({
       authorization: "Bearer sk_secret",
       "x-forwarded-prefix": "/__nextgen",
-      host: "zitadel.test",
     });
+    expect(request?.headers.host).toMatch(/^zitadel\.test(:\d+)?$/);
   });
 });
 

@@ -104,13 +104,15 @@ describe("patcher file classification", () => {
     expect(actions.fileClasses!["app/pages/login.vue"]).toBe("presentation");
   });
 
-  it("Vite SPAs keep their root component as presentation (plumbing lives in config edits)", () => {
+  it("Vite SPAs keep their root component as presentation and their proxy files as infrastructure", () => {
     for (const { patcher, view } of PATCHERS.filter(({ view }) =>
       ["react", "vue", "solid", "svelte", "qwik"].includes(view.framework.id),
     )) {
       const actions = patcher.artifacts(view);
-      const classes = Object.values(actions.fileClasses!);
-      expect(classes).not.toContain("infrastructure");
+      const classes = actions.fileClasses!;
+      expect(Object.values(classes)).toContain("presentation");
+      expect(classes["zitadel.js"]).toBe("infrastructure");
+      expect(classes["zitadel.d.ts"]).toBe("infrastructure");
       expect(actions.configEdits.length).toBeGreaterThan(0);
     }
   });

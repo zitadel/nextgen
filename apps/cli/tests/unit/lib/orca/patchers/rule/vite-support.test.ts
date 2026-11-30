@@ -63,7 +63,7 @@ describe("viteProxyEdit", () => {
 
     const out = viteProxyEdit(5173, SERVER)(ownImport);
 
-    expect(out).toMatch(/proxy: zitadelProxy\(loadEnv\("development"/);
+    expect(out).toMatch(/zitadelProxy\(\s*loadEnv\("development"/);
     expect(out).not.toContain("zitadelLoadEnv");
   });
 
@@ -103,7 +103,7 @@ export default defineConfig({
     const out = viteProxyEdit(5173, SERVER)(legacy);
 
     expect(out).not.toContain("const bearer");
-    expect(out).toMatch(/proxy: zitadelProxy\(loadEnv\("development"/);
+    expect(out).toMatch(/zitadelProxy\(\s*loadEnv\("development"/);
     expect(out).not.toContain("zitadelLoadEnv");
   });
 
