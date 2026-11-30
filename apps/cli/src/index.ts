@@ -28,7 +28,6 @@ import InvitationCreate from "./cli/commands/invitation/create";
 import InvitationGet from "./cli/commands/invitation/get";
 import InvitationList from "./cli/commands/invitation/list";
 import Logs from "./cli/commands/server/logs";
-import Mcp from "./cli/commands/mcp";
 import OriginAdd from "./cli/commands/origin/add";
 import OriginList from "./cli/commands/origin/list";
 import OriginRm from "./cli/commands/origin/rm";
@@ -78,7 +77,6 @@ export const WORKFLOW_COMMANDS = {
   eject: Eject,
   env: Env,
   logs: Logs,
-  mcp: Mcp,
   preview: Preview,
   pull: Pull,
   reset: Reset,

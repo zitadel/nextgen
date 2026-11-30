@@ -177,7 +177,6 @@ which ships in this package.
 * [`zitadel invitation get INVITATION_ID`](#zitadel-invitation-get-invitation_id)
 * [`zitadel invitation list`](#zitadel-invitation-list)
 * [`zitadel logs`](#zitadel-logs)
-* [`zitadel mcp`](#zitadel-mcp)
 * [`zitadel origin add PATTERN`](#zitadel-origin-add-pattern)
 * [`zitadel origin list`](#zitadel-origin-list)
 * [`zitadel origin rm PATTERN`](#zitadel-origin-rm-pattern)
@@ -2202,57 +2201,6 @@ EXAMPLES
   $ zitadel logs --follow
 
   $ zitadel logs --level warn
-```
-
-## `zitadel mcp`
-
-Serve the Zitadel API to an AI agent as MCP tools.
-
-```
-USAGE
-  $ zitadel mcp [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color] [-e
-    <value>] [--env-file <value>] [--dry-run] [--telemetry] [--allow-writes] [--tag <value>...]
-
-FLAGS
-  -c, --cwd=<value>       Project directory to operate on.
-  -e, --env=<value>       Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
-                          platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
-  -n, --non-interactive   Disable prompts. Required when scripting or running as an agent.
-  -s, --server=<value>    Override the resolved server URL.
-  -v, --verbose           Verbose logging.
-      --allow-writes      Also offer the operations that create, change or delete. Development environment only.
-      --[no-]color        Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
-      --debug             Debug logging.
-      --dry-run           Preview without mutating files or the platform.
-      --env-file=<value>  Read ZITADEL_* values from this file ahead of the process environment. A relative path is read
-                          from the current directory, not from --cwd. Cannot be combined with --env.
-      --input=<value>     The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
-                          positional arguments go under "args". Only the global flags may stand beside it.
-      --tag=<value>...    Only the operations of this part of the API (Users, Teams, …), as the api ls command lists
-                          them. Repeatable.
-      --[no-]telemetry    Send anonymous usage analytics. Disable with --no-telemetry.
-
-GLOBAL FLAGS
-  --json  Format output as json.
-
-DESCRIPTION
-  Serve the Zitadel API to an AI agent as MCP tools.
-
-  An MCP client starts the command as a stdio server, which calls the API with this project's server and project secret.
-  Each tool is one operation, named by its operationId and typed by its schema. The tools only read unless
-  --allow-writes, which serves the development environment only; a tool that deletes, revokes or rolls back asks the
-  person at the client first. With --dry-run, a call that writes answers with its request instead of sending it.
-
-  Experimental: its tools and flags may change.
-
-EXAMPLES
-  $ zitadel mcp
-
-  $ zitadel mcp --tag Users --tag Teams
-
-  $ zitadel mcp --allow-writes
-
-  $ zitadel mcp --allow-writes --dry-run
 ```
 
 ## `zitadel origin add PATTERN`

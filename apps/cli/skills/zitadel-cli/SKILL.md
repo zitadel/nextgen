@@ -297,22 +297,6 @@ nothing; `data.skills` and `data.directories` say what it added where.
   cookie authenticates is refused with `E_VALIDATION`. Prefer a resource
   command where one exists: `api ls --json` names it in each operation's
   `command`.
-- **Serving the API to an MCP client (experimental).** `zitadel mcp` is a
-  stdio MCP server an MCP client starts; it is not a command to run and read.
-  It serves one tool per operation an operator calls, named by its
-  `operationId`, with the server, project and project secret `zitadel api`
-  resolves. If you have a shell, call `zitadel api` instead: it does the same
-  and costs no tool list. The tools only read unless the server was started
-  with `--allow-writes`, which is refused outside the `development`
-  environment (`E_VALIDATION`) unless `--dry-run` is also given; on a dry run
-  a call that writes answers with its request and sends nothing. A tool that
-  deletes, revokes or rolls back asks the person at the client to confirm, and
-  answers with an error result, sending nothing, when they decline or the
-  client cannot ask. An operation an application calls while a user signs in,
-  and one that returns a credential (`publishApplication`), is never a tool:
-  use the resource command for it. `--tag` narrows the tools to parts of the
-  API. `--json` is refused, since stdout carries the protocol alone, and so is
-  a run at a terminal. Its tools and flags may change.
 - **Never put secrets on the command line.** A property whose name reads as a
   credential (`password`, `client_secret`, `api_key`, …) is refused anywhere on
   argv when it holds free-form text — as a field flag, a `--set` or

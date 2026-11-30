@@ -731,9 +731,6 @@ importers:
       '@clack/prompts':
         specifier: 'catalog:'
         version: 1.8.1
-      '@modelcontextprotocol/server':
-        specifier: 'catalog:'
-        version: 2.4.0
       '@oclif/core':
         specifier: 'catalog:'
         version: 4.14.0

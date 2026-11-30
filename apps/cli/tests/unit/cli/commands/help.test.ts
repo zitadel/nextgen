@@ -75,7 +75,6 @@ Releases
 API and events
   event            View events
   api              Call any operation of the Zitadel API
-  mcp              Serve the Zitadel API to an AI agent as MCP tools
   resources        List the resources this CLI manages
 
 CLI
