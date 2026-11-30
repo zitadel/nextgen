@@ -605,6 +605,31 @@ describe("claim", () => {
     );
   });
 
+  it("records the owning team after a prompted project id when already claimed", async ({
+    dir: cwd,
+  }) => {
+    const project = await makeProject(cwd);
+    await Promise.all([
+      claim(cwd),
+      onChallengeMinted((challengeId) => completeClaimChallenge(challengeId, project.id)),
+    ]);
+    const claimed = await readSecret(cwd);
+    const { claimed_at: _claimedAt, team_id: _teamId, ...withoutClaim } = claimed;
+    await writeSecret(cwd, withoutClaim);
+    await writeFile(
+      join(cwd, ".env.production.local"),
+      [`ZITADEL_URL=${SERVER}`, `ZITADEL_PROJECT_SECRET=${project.project_secret}`, ""].join("\n"),
+      { mode: 0o600 },
+    );
+    answering(project.id);
+
+    await asTerminal(() =>
+      Claim.run(["--cwd", cwd, "--no-open", "--env", "production"], cliPackageRoot),
+    );
+
+    expect(await readSecret(cwd)).toMatchObject({ team_id: claimed.team_id });
+  });
+
   it("claims from an env file with no local secret present", async ({ dir: cwd }) => {
     const envProject = await createProjectOnMock();
     const file = join(cwd, "prod.env");
