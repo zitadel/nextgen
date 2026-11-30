@@ -241,6 +241,7 @@ function parseRuntime(doc: unknown): ConsoleRuntime | undefined {
     console_project_id: projectId,
     publishable_key: publishableKey,
     platform_project_id: platformProjectId,
+    oauth_enabled: oauthEnabled,
   } = record;
 
   if (mode !== "standalone" && mode !== "platform") return undefined;
@@ -249,12 +250,15 @@ function parseRuntime(doc: unknown): ConsoleRuntime | undefined {
   // The server marks only the project it signs the console in to; anything
   // else came from something that is not our server.
   if (platformProjectId !== undefined && platformProjectId !== projectId) return undefined;
+  // Our server always sends a boolean; absent is an older server, read as off.
+  if (oauthEnabled !== undefined && typeof oauthEnabled !== "boolean") return undefined;
 
   return {
     mode,
     console_project_id: projectId,
     publishable_key: publishableKey,
     ...(platformProjectId === undefined ? {} : { platform_project_id: platformProjectId }),
+    ...(oauthEnabled === undefined ? {} : { oauth_enabled: oauthEnabled }),
   };
 }
 
