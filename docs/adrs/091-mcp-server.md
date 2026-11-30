@@ -126,6 +126,11 @@ its tools may change, and on by default.
   grants permission per tool and reads each tool's read-only and destructive
   hints. One tool that takes an operation's name cannot tell a read from a
   delete, so the person either allows everything or is asked every time.
+- **A tool takes its words from the spec.** Its name is the `operationId`,
+  its title the summary, and its description the first sentence of the
+  operation's description, which the spec writes to stand alone. A model
+  reads the description and a person the title, so a test holds that the
+  title opens with the verb the name opens with.
 - The list is charged to the agent's context. A credential that carries
   every scope is shown 76 tools, about 153,000 bytes of JSON, with every
   description cut to its first sentence and every example dropped. A test
@@ -171,12 +176,15 @@ that.
   tool a client was not shown is still the operation's own request, and the
   API answers it by its own checks.
 - **The API does not check an operation's scopes yet.** It authorizes a call
-  by the credential's ceiling and the caller's grants, and checks a scope only
-  where an `expand` reads a related resource. The scopes in the spec are
-  declared, not enforced. Nothing is exposed today, since the only credential
-  the API takes carries every scope. Before a narrower one reaches it, the API
-  must check each operation's scopes itself, or a client could call what it
-  was not shown (open question 14).
+  by the credential's ceiling and the caller's grants, and checks a scope in
+  two places only: where an `expand` reads a related resource, and for each
+  kind of resource a release bundle holds. The scope names are the
+  [system permission catalog](../design/api/system-permission-catalog.md)'s,
+  which says of itself that a declared scope is not an enforced one and
+  leaves open where the check belongs. Nothing is exposed today, since the
+  only credential the API takes carries every scope. Before a narrower one
+  reaches it, the API must check each operation's scopes itself, or a client
+  could call what it was not shown (open question 14).
 - **Who may write is decided where an agent is connected.** A client that
   signs a person in asks for the scopes it wants, the person agrees to them,
   and the token carries them (§8). An agent that asked to read is shown the
@@ -376,19 +384,37 @@ talks to, without a separate install. It is wanted and not built.
 10. Are `/mcp` and the management API one protected resource with one
     audience (§8), or two, with a token exchange on every call?
 11. Are the tool names settled before clients store them in permissions and
-    prompts? A tool is named by its `operationId`, and those use several verbs
-    for one kind of action: `delete`, `remove`, `revoke`, `cancel` and
-    `deactivate` for taking something away, `list` and `query` for reading
-    many, and `search` names no resource.
+    prompts? Most follow a written rule: `list` is a `GET` and `query` a
+    `POST …/query` (ADR 031), and `delete` means the resource is gone while
+    `revoke` and `deactivate` name what happens to one that stays readable
+    (ADR 064). Three things have no rule: `search` names no resource, `remove`
+    and `cancel` are used beside `delete` for a resource that is gone, and no
+    lint ties a verb to a method. Renaming an operation is a breaking change
+    to the clients, the CLI and stored audit events, so it is decided before
+    release or not at all.
 12. Does the spec mark the writes that only add, so that a create can say it
     is not destructive (§3)?
 13. Which credential only reads, before a person's token exists? The preview
     token carries `project.read` alone, and the management API refuses it.
-14. Where does the API check an operation's scopes, and are the scopes right?
-    Seven operations that only read name `project.write` (`getProject` and
-    `search` among them), six that destroy name a `.write` scope where others
-    have a `.delete` one, grants and invitations use the project's scopes, and
-    17 declared scopes are named by no operation.
+14. Where does the API check an operation's scopes, and which scopes are
+    still to settle? The permission catalog leaves the place open. Deliberate
+    and temporary: seven operations that only read name `project.write`
+    (`getProject` and `search` among them), because `project.read` is the
+    preview secret's scope until ADR 036 splits the credential planes, so a
+    credential that only reads is shown none of them. Against the catalog's
+    rule that `write` never implies `delete`: `deleteVariable`,
+    `removeProjectPreview`, `deleteGrant` and `cancelInvitation` name a
+    `.write` scope. Grants have scopes of their own in the catalog and use the
+    project's in the spec. `buildRelease` names `release.write` and needs a
+    further scope for each kind its bundle holds, so the list shows it to a
+    credential the API may then refuse.
+15. Does `buildRelease` stay a tool? It is 22% of the list, 35,000 bytes,
+    because it repeats the schemas of every kind of config, and it takes the
+    files of `.zitadel/` as written on disk, which an agent with a shell sends
+    with the CLI.
+16. Does `createDeployment` ask before it is sent? `rollbackDeployment` is
+    marked destructive and asks; a deployment replaces what is live in the
+    same way and does not.
 
 ## Rejected alternatives
 
