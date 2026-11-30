@@ -1,5 +1,6 @@
 get:
   operationId: getFlowStep
+  x-zitadel-returns-secret: true
   summary: Get the current step of a flow
   description: |
     Returns the current step of a flow without advancing it. Use it to render

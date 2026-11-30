@@ -315,6 +315,7 @@
       "post": {
         "operationId": "queryUsers",
         "x-zitadel-cli": "user list",
+        "x-zitadel-read-only": true,
         "summary": "Query users",
         "description": "Returns the users of a project, paginated with a cursor.\n\n`project_id` names the project to list; without it, the credential's own\nproject is listed.\n\nAccepts either a project secret (`oauth2`) or a user-bound console\nsession cookie (`sessionCookie`). Cookie-authenticated requests\nfollow the scheme's CSRF rules (`sessionCookie`).\n\nWith a project secret, embedding `teams` with `expand`, or filtering by\n`team_id`, also needs `team_membership.read`. Embedding\n`lifecycle_owner_team` needs `team.read`. A console session carries no\nscopes: it may do both when it may read the whole project, and gets\n`403 user.permission_denied` otherwise.\n",
         "tags": [
@@ -819,6 +820,7 @@
     "/users/{user_id}/passkeys/registrations": {
       "post": {
         "operationId": "createUserPasskeyRegistration",
+        "x-zitadel-plane": "app",
         "summary": "Begin a passkey registration",
         "description": "Starts a WebAuthn registration ceremony for the user and returns the\ncreation options for `navigator.credentials.create()`. A passkey is\nregistered in two steps: this one returns options for the browser, and\n`completeUserPasskeyRegistration` (`POST /users/{user_id}/passkeys/registrations/{registration_id}`) verifies the browser's answer.\n\nComplete the ceremony with\n`POST /users/{user_id}/passkeys/registrations/{registration_id}` within five\nminutes, using the `registration_id` this response returns. Credentials\nalready registered for the user are excluded automatically.\n",
         "tags": [
@@ -916,6 +918,7 @@
     "/users/{user_id}/passkeys/registrations/{registration_id}": {
       "post": {
         "operationId": "completeUserPasskeyRegistration",
+        "x-zitadel-plane": "app",
         "summary": "Finish a passkey registration",
         "description": "Verifies the attestation against the registration ceremony and stores\nthe new passkey for the user. `registration_id` is the one that\n`createUserPasskeyRegistration` (`POST /users/{user_id}/passkeys/registrations`)\nreturned when it started the ceremony. The attestation is\nthe browser's answer from `navigator.credentials.create()`.\n\nA rejected attestation leaves the ceremony open for a retry. An expired ceremony answers\n`att.stale_challenge`: begin a new registration. An unknown or\nalready-consumed registration ID answers `att.not_found`.\n",
         "tags": [
@@ -1940,6 +1943,7 @@
     "/flows": {
       "post": {
         "operationId": "createFlow",
+        "x-zitadel-returns-secret": true,
         "summary": "Start a flow",
         "description": "Starts a flow: resolves a flow definition from the request's purpose and\naudience, and returns the first step.\n\nThe flow endpoints are the runtime calls the login component\n(`<zitadel-login>`) makes, step by step. It starts a flow here, renders the\nstep it gets back, and submits the user's input with `submitFlowStep` (`POST /flows/{flow_id}/submit`) to\nget the next step. This call creates a new session implicitly, unless\n`session_id` is provided together with that session's `session_token`\n(for step-up or reauthentication on an existing session).\n\nThe browser `Origin` header selects which deployment serves this attempt.\nThe server checks the origin against the project's origin patterns and live\npreviews, and the deployment that origin serves is the target: the\nproject's newest primary deployment when it names a primary origin, or the\nnewest live deployment to a preview URL. A\ndeployment is a release, the immutable bundle of the project's\nconfiguration, made live at an origin. The deployment's release supplies\nflow definitions, user schemas and branding. The resolved deployment is\nsealed into the `_zflow` cookie so later steps keep the same\nconfiguration.\n\n- An origin that matches no pattern answers `403` with\n  `proj.origin_not_allowed`, including when the project lists no origins.\n  Add the origin with `zitadel origin add`.\n- An origin that matches a preview pattern with no live preview answers\n  `403` with `proj.preview_not_live`. Run `zitadel preview` on the branch.\n- Nothing deployed to a listed origin or a live preview answers `409`\n  with `rel.not_deployed`. Run `zitadel deploy`: a primary origin added\n  since the last deploy serves nothing until the next one.\n- A loopback origin the project does not list answers `409` with\n  `rel.not_deployed` too, as no deployment can name it. Add it with\n  `zitadel origin add <origin> --kind primary`, then run `zitadel deploy`.\n- A revoked release answers `409` with `rel.revoked`.\n\nA request with no `Origin` passes the check, and so does the server's own\norigin, from which its console previews a project's login. Both are served\nthe project's newest primary deployment unless the project lists that\norigin; with no primary deployment they answer `409` with\n`rel.no_default`. A loopback origin passes the check and is its own\ntarget. A step submitted from the server's own origin is still refused\nunless the project lists it.\n\nThe response contains an `id` field, the flow handle. Use it as the path\nparameter for all subsequent `/flows/{flow_id}/submit` calls.\n\nThe response also sets an encrypted `HttpOnly` cookie (`_zflow`) containing\nthe flow's orchestration state (current step, collected data, history).\nThe server is stateless between requests: all flow state lives in this\ncookie. The browser sends it automatically on subsequent requests.\n",
         "tags": [
@@ -2066,6 +2070,7 @@
     "/flows/{flow_id}": {
       "get": {
         "operationId": "getFlowStep",
+        "x-zitadel-returns-secret": true,
         "summary": "Get the current step of a flow",
         "description": "Returns the current step of a flow without advancing it. Use it to render\nthe step again after a page reload or a network error.\n\nThe flow endpoints are the runtime calls the login component\n(`<zitadel-login>`) makes, step by step. `createFlow` (`POST /flows`) starts a flow, and\n`submitFlowStep` (`POST /flows/{flow_id}/submit`) advances it.\n\nFor a sign-up step, prepares `step.gates.signup_pow.challenge`: one that\ncreates its user on submit, or one carrying a passkey registration that\ncreates its user.\nReuses challenges with more than a minute remaining; otherwise issues a\nnew one. If this render resolves parked SSO state, it first returns the\nupdated cookie; fetch the step again to obtain its puzzle.\n\nReuses the deployment sealed into `_zflow` at `createFlow`; it does not\nre-resolve from `Origin`. If that release was revoked since the attempt\nstarted, the response is `409` with `rel.revoked`.\n",
         "tags": [
@@ -2162,6 +2167,7 @@
     "/flows/{flow_id}/submit": {
       "post": {
         "operationId": "submitFlowStep",
+        "x-zitadel-returns-secret": true,
         "summary": "Submit a flow step",
         "description": "Submits the user's input for the current step of a flow. The server\nvalidates it, processes it (for example, verifies a credential), advances\nthe flow through any invisible steps, and returns the next visible step.\nThe flow endpoints are the runtime calls the login component\n(`<zitadel-login>`) makes, step by step; `createFlow` (`POST /flows`) starts a flow.\n\nThe response sets an updated encrypted `HttpOnly` cookie (`_zflow`)\nwith the new flow state. The server is stateless: all orchestration\nstate is carried in this cookie between requests.\n\nSign-up additionally requires a single-use `gate_proofs.signup_pow`\nsolution for `step.gates.signup_pow`: a password sign-up (`create_user`)\nsends it with the submit, and a passkey registration that creates its user\nsends it with the attestation in `challenge_response`. Pending\nchallenges and rate counters are stored on the server. Invalid or spent\nproofs return `403 flow.proof_invalid`; exhausted per-flow budgets return\n`429 flow.rate_limited`. GET the current step to obtain or refresh its\nchallenge before solving. Start and Submit announce the gate without a puzzle.\n\n**Important:** The `id` in the response may differ from the `id` used in\nthe request. This happens when a flow pivots (pushes a new flow onto the\nstack) or when a stacked flow completes (auto-pops to the parent flow).\nAlways use the `id` from the latest response for the next request.\n\n## Flow completion\n\nWhen `step.type` is `complete`, the flow is terminal. The `step.behavior`\nfield tells the frontend what to do:\n\n| `behavior`   | Action                                                     |\n|------------- |------------------------------------------------------------|\n| `redirect`   | Navigate to `redirect_uri` (OIDC/SAML auth request done). |\n| `show`       | Render the step as a success screen, such as registration. |\n\nA `complete` step is only returned when the **entire flow stack** is done.\nIf a stacked flow (for example, recovery pivoted from login) finishes, the\nserver auto-pops to the parent flow and returns the parent's next step.\nThe frontend never sees a `complete` for intermediate flows.\n\n## External sign-in\n\n`{action: \"sso\", sso_provider_id, return_target}` on a step that offers\n`sso_providers` returns the server-emitted `sso-redirect` step, whose\n`redirect_url` the frontend navigates to.\n\n- The flow state does not change, but `_zflow` is re-sealed like on\n  every response, so its ten-minute window restarts at this submission;\n  the external sign-in and the return must complete within it.\n- A second `Set-Cookie` line carries the browser-binding cookie the\n  callback checks: `HttpOnly`, `Path=/`, `SameSite=Lax`.\n- On every host except http loopback it is `__Host-_zsso` with `Secure`.\n- When the request host is http loopback (local development, where\n  Safari rejects `Secure`), it is `_zsso` with no `Secure`; the\n  `__Host-` prefix is dropped because it requires `Secure`.\n\nAn identity provider (an external sign-in such as Google) whose\n`client_id` is a `${{ NAME }}` reference has it filled from the project's\nvariables. A provider the server cannot start a sign-in with, including a\nreference with no variable behind it, re-renders the step with\n`error.sso_unavailable`.\n\nReuses the deployment sealed into `_zflow` at `createFlow`; it does not\nre-resolve from `Origin`. If that release was revoked since the attempt\nstarted, the response is `409` with `rel.revoked`.\n",
         "tags": [
@@ -2284,6 +2290,7 @@
     "/auth_attempts": {
       "post": {
         "operationId": "createAuthAttempt",
+        "x-zitadel-plane": "app",
         "summary": "Create an authentication attempt",
         "description": "Creates an authentication attempt, one sign-in round that expires 15 minutes after creation.\n\nAn authentication attempt collects the proofs for one sign-in and ends in a\nhandoff token. A handoff token is the short-lived, single-use credential that\na completed attempt hands to the session exchange. A client makes these calls\nin order:\n\n1. `createAuthAttempt` (`POST /auth_attempts`) creates the attempt.\n2. `createAuthAttemptChallenge` (`POST /auth_attempts/{attempt_id}/challenges`) issues a challenge, a request to prove one factor such as\n   `identifier`, `password` or `passkey`.\n3. `verifyAuthAttemptChallenge` (`POST /auth_attempts/{attempt_id}/challenges/{challenge_id}/verify`) submits the proof for that challenge: the\n   credential, code or assertion. Repeat steps 2 and 3 until\n   `getAuthAttempt` (`GET /auth_attempts/{attempt_id}`) reports state `completed`, which means every factor in\n   `required_factors` is verified.\n4. `createAuthAttemptHandoff` (`POST /auth_attempts/{attempt_id}/handoff`) completes the attempt and returns the `handoff_token`.\n5. `exchangeHandoff` (`POST /sessions/exchange`) exchanges the handoff token\n   for the session and its `session_token`.\n\nThe body takes a `project_id` and a `challenge_nonce` (from\n`POST /bootstrap/challenge`). For step-up authentication, which adds factors\nto an existing session, also send that session's `session_id` and its\n`session_token`, as `createSession` (`POST /sessions`) or `exchangeHandoff` returned them.\nThe attempt's `attempt_id` in the response is the ID every later call takes.\n\nThe project comes from the project secret. A body `project_id` that names\nanother project answers `403` with `proj.mismatch`: send the credential's own\nproject. The attempt seals the project's newest primary deployment, whatever\nthe caller's `Origin`. With none it answers `409` with `rel.no_default`, and a\nrevoked release answers `409` with `rel.revoked`.\n",
         "tags": [
@@ -2345,6 +2352,7 @@
     "/auth_attempts/{attempt_id}": {
       "get": {
         "operationId": "getAuthAttempt",
+        "x-zitadel-plane": "app",
         "summary": "Get an authentication attempt by ID",
         "description": "Returns the current state of an authentication attempt, one sign-in round.\n\nThe response holds the attempt's state, available factors for the next\nchallenge, challenges issued so far, and any errors preventing progress.\n\nUse it to poll during long-running factor verifications, for example waiting\nfor a federated identity provider (IdP) callback or a device flow.\n",
         "tags": [
@@ -2382,6 +2390,7 @@
     "/auth_attempts/{attempt_id}/challenges": {
       "post": {
         "operationId": "createAuthAttemptChallenge",
+        "x-zitadel-plane": "app",
         "summary": "Issue a factor challenge",
         "description": "Issues a challenge, a request to prove one factor, within an authentication attempt.\n\nA challenge names one factor method, such as password, passkey, TOTP or OTP\nvia SMS. The response carries the challenge's `challenge_id`, method,\nmetadata and any UI hints. The client then submits the proof with\n`verifyAuthAttemptChallenge` (`POST /auth_attempts/{attempt_id}/challenges/{challenge_id}/verify`), using that `challenge_id`.\n",
         "tags": [
@@ -2429,6 +2438,7 @@
     "/auth_attempts/{attempt_id}/challenges/{challenge_id}/verify": {
       "post": {
         "operationId": "verifyAuthAttemptChallenge",
+        "x-zitadel-plane": "app",
         "summary": "Verify a challenge proof",
         "description": "Verifies a challenge by submitting its proof: the credential, code or assertion for the factor.\n\nThe proof format depends on the challenge method. For example:\n\n- `password` method: { password: \"…\" }\n- `totp` method: { totp: { code: \"123456\" } }\n- `passkey` method: { passkey: { assertion: \"…\" } }\n- `recovery_code` method: { recovery_code: \"…\" }\n\nOn success, the factor is recorded on the authentication attempt. The\nattempt moves to the next pending challenge, or completes when every required\nfactor is verified. Then call `createAuthAttemptHandoff` (`POST /auth_attempts/{attempt_id}/handoff`).\n\nA `409` with `att.proof_rejected` means the proof was wrong. Check it and try\nagain. There is no retry limit: you can retry until the attempt expires.\n",
         "tags": [
@@ -2517,6 +2527,8 @@
     "/auth_attempts/{attempt_id}/handoff": {
       "post": {
         "operationId": "createAuthAttemptHandoff",
+        "x-zitadel-plane": "app",
+        "x-zitadel-returns-secret": true,
         "summary": "Complete an authentication attempt and create a handoff token",
         "description": "Completes an authentication attempt and mints a `handoff_token`.\n\nA handoff token is the short-lived credential that a completed attempt hands\nto the session exchange. Call this after every required factor is verified and\nthe attempt is in `completed` state. Otherwise it answers `409` with\n`att.not_completed`: verify the remaining factors, then call again.\n\nExchange the token at `POST /sessions/exchange` (`exchangeHandoff` (`POST /sessions/exchange`)) within 60\nseconds to receive the session and its `session_token`. The handoff token is:\n\n- Single-use: exchange it once, with no retry.\n- Bound to the project: the exchange needs the same project's credential.\n- Created once: a second call answers `409 att.already_handed_off`, even\n  with the same idempotency key.\n\nA revoked release is refused when the handoff is exchanged, not here. A\nrelease is the configuration that `zitadel deploy` publishes.\n",
         "tags": [
@@ -2577,6 +2589,7 @@
     "/projects": {
       "post": {
         "operationId": "createProject",
+        "x-zitadel-returns-secret": true,
         "summary": "Create a project",
         "description": "Creates a project and returns its project secret and preview secret, which no\nother endpoint returns.\n\nA project is the top-level boundary that holds users, sessions and\nconfiguration. It has no owning team until someone claims it; see `createProjectClaim` (`POST /projects/{project_id}/claim/init`).\n\nThe request needs no credential and is rate-limited. On `429`, wait and retry.\nUnless `seed_defaults` is `false`, the project starts with a default user schema\nand flow. The CLI sets it to `false` and uploads its own from `.zitadel/`.\n",
         "tags": [
@@ -2624,6 +2637,7 @@
       "post": {
         "operationId": "queryProjects",
         "x-zitadel-cli": "project list",
+        "x-zitadel-read-only": true,
         "summary": "Query projects",
         "description": "Returns the project the project secret belongs to, as a page of at most one\nproject.\n\nA credential is scoped to one project today, so the filters and sorting\napply to that project alone. A signed-in person lists the projects they can\nact on with `GET /users/me/projects`.\n",
         "tags": [
@@ -3556,6 +3570,8 @@
     "/sessions": {
       "post": {
         "operationId": "createSession",
+        "x-zitadel-plane": "app",
+        "x-zitadel-returns-secret": true,
         "summary": "Create an anonymous session",
         "description": "Creates an anonymous session with no user and no factors (`state: building`).\n\nA session is the durable record of a signed-in user. This call is optional: an\nauthentication attempt creates a session implicitly if none is provided.\nCreate one explicitly when you want to:\n\n- Pre-allocate a `session_id` before the user is known, so device and telemetry signals\n  can be correlated with the eventual authenticated session from the start.\n- Track anonymous state (bot detection, device fingerprint) that survives until authentication.\n\nThe session belongs to the project of the project secret. A `project_id` that\nnames another project answers `403` with `proj.mismatch` and creates nothing:\nsend the credential's own project.\n\nCreating a session runs on the project credential (`session.write`). The returned\n`session_token` is a session credential for the end-user client, not a\nmanagement scope. It is delivered as the `__Host-zitadel_session` cookie\n(`zitadel_session` over plain http to a loopback host) and authorises the\nself-service operations `GET /sessions/me` and `DELETE /sessions/me`\n(`sessionCookie` scheme). The by-id operations `GET /sessions/{session_id}`\nand `DELETE /sessions/{session_id}` are operator endpoints and require\n`session.read` / `session.delete` instead.\n\nThe `session_token` is superseded when a handoff exchange completes. Clients\nmust replace it at that point.\n\nAnonymous sessions expire after 10 minutes. The lifetime resets to the\nconfigured full session lifetime when a completing authentication attempt\nwrites the first authentication factor.\n",
         "tags": [
@@ -3614,6 +3630,7 @@
       "post": {
         "operationId": "querySessions",
         "x-zitadel-cli": "session list",
+        "x-zitadel-read-only": true,
         "summary": "Query sessions",
         "description": "Returns a page of a project's sessions.\n\nSessions of every lifecycle state are returned; each carries its `state`.\nRequires the `session.read` scope.\n",
         "tags": [
@@ -3692,6 +3709,8 @@
     "/sessions/exchange": {
       "post": {
         "operationId": "exchangeHandoff",
+        "x-zitadel-plane": "app",
+        "x-zitadel-returns-secret": true,
         "summary": "Exchange a handoff token for a session",
         "description": "Exchanges a handoff token for a session and a `session_token`.\n\nA handoff token is the short-lived, single-use credential that\n`createAuthAttemptHandoff` (`POST /auth_attempts/{attempt_id}/handoff`) returns as `handoff_token` once an authentication attempt is\ncomplete. This call consumes it. It is the last step of the sign-in sequence:\ncreate the attempt, issue a challenge, verify the proof, create the handoff,\nexchange it.\n\nThe server resolves the originating authentication attempt from the token and then:\n\n| Originating authentication attempt | Outcome |\n|---|---|\n| No `session_id` | A new authenticated session is **created**. |\n| `session_id` points to an anonymous session | Existing session is **upgraded**: user and factors written in, lifetime reset to the full session lifetime. |\n| `session_id` points to an active session (step-up) | Existing session is **upgraded**: new factors merged, `assurance_levels[]` expanded. |\n\nThe response shape is identical in all three cases.\n\nThe `session_token` supersedes any previously issued `session_token` for the\nsame session. Clients must replace their stored token at this point.\n\nRequires a project service key (OAuth2 client credentials). The project comes\nfrom the project secret. A query `project_id` that disagrees answers `403`\nwith `proj.mismatch`.\n\nThe exchange resolves a deployment the same way as other runtime operations.\nA deployment makes a release live, and a release is the configuration that\n`zitadel deploy` publishes. With no browser `Origin` and\nnothing deployed to the resolved target, the response is `409` with\n`rel.not_deployed`: run `zitadel deploy`, then retry. A revoked release\nanswers `409` with `rel.revoked`.\n",
         "tags": [
@@ -5408,6 +5427,7 @@
       "post": {
         "operationId": "queryTeams",
         "x-zitadel-cli": "team list",
+        "x-zitadel-read-only": true,
         "summary": "Query teams",
         "description": "Returns a page of a project's teams.\n\nPass the response's `next_page_token` as `page_token` to fetch the next\npage. `project_id` names the project to list; without it, the credential's\nown project is listed.\n",
         "tags": [
@@ -5739,6 +5759,7 @@
     "/search": {
       "post": {
         "operationId": "search",
+        "x-zitadel-read-only": true,
         "summary": "Search projects",
         "description": "Finds the resources of one project, or of the projects a person can act on, that match a text, across resource types.\n\n`query` is what the person typed and `types` names the kinds of result to\nlook for; only those are searched. Each result is a reference: its `type`,\nits `id`, its `project_id`, a `title` and sometimes a `subtitle`. Read the\nresource itself with the type's own operation, for example `getUser`\n(`GET /users/{user_id}`) or `getTeam` (`GET /teams/{team_id}`), in the\nresult's project.\n\nWhat a type matches on:\n- `user`: the start of the value they carry as `identifier` or of a part\n  of their `display` name, from three characters on\n- `team`: its name\n- `schema`: the `title` and the `objectType` of a user schema\n- `flow_definition`: its name\n- `idp`: the `slug` and the `display_name` of an identity provider\n  connection\n\nA user matches from the start of a value. Every other type matches from\nthe start of a name or of a word in it, so `staff` finds \"Partner Staff\"\nand `sso` finds `partner-sso`. Matching ignores case. A `query` that is the\n`id` of a resource of a requested type finds that one. A schema and a flow\ndefinition are found at their newest revision.\n\n`project_id` names the project to search. Without it, a project secret\nsearches its own project, and a console session searches the projects the\nperson can act on: the ones `listMyProjects` (`GET /users/me/projects`)\nlists, at most the newest 10 by when each was created (`order=desc`).\n`more_projects` says the person can act on more than that; search one of\nthe others by naming it. A caller with access to part of a project finds\nonly what that access covers.\n\nAuthenticate with the project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). A preview secret is refused, as on every management\noperation.\n\nResults come best match first, at most `limit_per_type` of each type\nacross every searched project, and types can be mixed in the order.\n`incomplete_types` lists the types that have more to show: page those with\nthe type's own list, such as `queryUsers` (`POST /users/query`) or\n`queryTeams` (`POST /teams/query`).\n\nHow text is matched and ranked can change, and later versions can match\nmore of a resource. Treat the results as suggestions; to filter by an exact\nrule, use the type's own list.\n",
         "tags": [
@@ -6338,6 +6359,7 @@
       "post": {
         "operationId": "queryIdps",
         "x-zitadel-cli": "idp list",
+        "x-zitadel-read-only": true,
         "summary": "Query identity providers",
         "description": "Returns the identity providers of a project, external sign-ins such as\nGoogle, paginated with a cursor. Each identity provider appears once, with\nits newest revision.\n",
         "tags": [
@@ -6991,6 +7013,7 @@
     "/applications": {
       "post": {
         "operationId": "publishApplication",
+        "x-zitadel-returns-secret": true,
         "summary": "Create or revise a registered application",
         "description": "Creates or revises a registered application that authenticates its users\nvia Zitadel. If the slug does not already exist in the project, a new\napplication is created. If one with that slug already exists, a revision\nis created.\n\nA revision gets a new `revision_id` and does not modify the application's\n`id`. Without an `Idempotency-Key`, sending an unchanged document also\ncreates a revision. Each client is matched to the stored one by its slug\nand keeps its `client_id`: a revision that changes a client's `client_id`\nis rejected with `app.field_immutable`. A revision keeps every client of\nthe stored document: one that omits a client is also rejected with\n`app.field_immutable`, since removing a client is not available yet. A\nclient with a new slug is a new client. It takes the `client_id` the\ndocument supplies, or the server generates one, and every response\ncarries it in `definition`. A `client_id` another client of the project\nholds, or ever held, is rejected with `app.client_id_taken`.\n\nEvery new client gets a secret, generated by the server and returned once\nin `client_secrets`. The server stores only its hash, so no later read\nreturns it.\n\nThe document is validated against the `application.json` schema before\nanything is stored, and then against the rules the authorization server\napplies: `refresh_token` comes with `authorization_code`, a client with\n`authorization_code` has at least one redirect URI, and each redirect\nURI meets the rules `redirect_uris` states. A document that breaks one\nis refused with `app.invalid`, whose details identify the\nsetting.\n\nAn application a release declares has one writer, the release: a slug\none holds is refused with `app.declared`. Edit its file under\n`.zitadel/applications/` and deploy instead. A client here leaves\n`secret` out, which only a release sets; one that sets it is refused with\n`app.invalid`.\n\nIf the document is refused, no change is stored and an existing\napplication keeps its current revision.\n",
         "tags": [
@@ -7252,6 +7275,7 @@
       "post": {
         "operationId": "queryApplications",
         "x-zitadel-cli": "application list",
+        "x-zitadel-read-only": true,
         "summary": "Query applications",
         "description": "Returns the applications of a project, paginated with a cursor. Each\napplication appears once, at its newest revision, with each client's\n`client_id` in `definition`.\n\nThe list holds both the applications a release declares and the ones\nregistered through `publishApplication` (`POST /applications`). An entry\nwith `declared: true` comes from a release: to change it, edit its file\nunder `.zitadel/applications/` and deploy. An entry with\n`declared: false` is registered: to change it, call `publishApplication`.\n\nIt never returns a client secret. A registered client's secret is only\nin the response of the `publishApplication` call that creates the client.\nA declared client's `secret` is the `${{ NAME }}` reference from its\nfile, which names the variable holding the secret.\n",
         "tags": [
@@ -7834,6 +7858,7 @@
     "/policies/evaluate": {
       "post": {
         "operationId": "evaluatePolicy",
+        "x-zitadel-read-only": true,
         "summary": "Evaluate a policy",
         "description": "Evaluates a policy config against one request, without side effects, and\nanswers the decision the operation would reach. A policy holds a\nproject's rules for one operation, such as setting a password.\n\nNothing is read from or written to the project. The config is the one in\nthe body, checked exactly as a publish checks it, so an invalid config\nanswers `pol.invalid` with the same violations. Fix the settings the\nviolations list and send the request again.\n\n`input` is what the operation's request carries, in the operation's own\nterms (a password, not its length). The server derives what the policy\nchecks with the code the live operation runs, guards included. `facts`\nstates what the operation would look up at runtime, such as whether the\ncandidate matches one of the user's kept passwords.\n\nThe decision and the names of the failed rules hold wherever the\noperation runs. `code` and `violations` are what an API call answers. A\nlogin flow shows the same rules as field errors on the password field\n(`error.x-auth-methods#password_<rule>` in `step.error`).\n\nThis operation does not choose which policy a project or release applies.\nRead that policy, for example with `getPolicy` (`GET /policies/{policy_id}`), and pass its `config`.\n\nThe caller needs read access to the project in `project_id`.\n",
         "tags": [
@@ -9104,6 +9129,7 @@
       "post": {
         "operationId": "queryGrants",
         "x-zitadel-cli": "grant list",
+        "x-zitadel-read-only": true,
         "summary": "Query grants",
         "description": "Returns a page of a project's grants.\n\nOnly unrevoked grants this API manages are listed, which bind a user or team\nto the viewer, editor or admin role. Expired grants are included, so a client\ncan revoke them with `deleteGrant` (`DELETE /grants/{grant_id}`) before it grants the same binding again.\nProject-secret setup (`sk_proj`) and owning-team (`relation=team`) rows are\nnot returned. Requires `project.read`.\n\n`expand: [\"principal\"]` adds envelope fields on `user` and `team`. Expanding\nrequires read access to the principal's home project (the platform project\nwhen the server has one), for project secrets and for console sessions alike.\nA caller without it gets `403` `user.permission_denied`.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Cookie requests follow that scheme's CSRF rules.\n",
         "tags": [
@@ -9613,6 +9639,7 @@
     "/invitations/lookup": {
       "post": {
         "operationId": "lookupInvitation",
+        "x-zitadel-read-only": true,
         "summary": "Look up an invitation by token",
         "description": "Returns a lean view of the invitation for the signed-in accept page:\nproject, role, inviter and expiry.\n\nIt also returns the access the signed-in user already has to the project\nas `membership`; a user with access can neither accept nor decline the\ninvitation.\n\nSend the plaintext token from the invitation link fragment. Every unknown\nor finished token answers the same opaque `404`. Authenticate with a\nplatform-project user session cookie (`sessionCookie`). Lookup is a read:\nsame-origin cookie requests need no `X-Zitadel-CSRF` token (accept and\nreject still do).\n",
         "tags": [
