@@ -77,6 +77,12 @@ describe("@zitadel/sdk-next/components", () => {
     expect(entry.businessLocales).toBe(ui.businessLocales);
   });
 
+  it("re-exports the session helpers the UI SDK ships", () => {
+    expect(entry.useSession).toBe(ui.useSession);
+    expect(entry.getSession).toBe(ui.getSession);
+    expect(entry.sessionStore).toBe(ui.sessionStore);
+  });
+
   it("exports nothing besides the widgets and the helpers", () => {
     expect(Object.keys(entry).sort()).toEqual([
       "ZitadelLogin",
@@ -84,6 +90,9 @@ describe("@zitadel/sdk-next/components", () => {
       "ZitadelSession",
       "businessLocales",
       "configureZitadel",
+      "getSession",
+      "sessionStore",
+      "useSession",
     ]);
   });
 });
