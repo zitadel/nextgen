@@ -22,3 +22,9 @@ The SDK rules: [`../AGENTS.md`](../AGENTS.md). The public API standard:
   (the running server's environment); a variable set only on the server needs the second.
 - Nuxt ignores a key no module reads, so a kept `nextgen: { protectedRoutes }` would
   leave pages open; `src/__tests__/lib/legacy.test.ts` pins each name.
+
+## The build
+
+- Build with `@mridang/vite-plugin-nuxt-module` in this package's own `vite.config.ts`, not the
+  shared server-SDK config: a Nuxt module ships `src/runtime` file by file for the app to compile.
+- List a new entry in `knip.config.js` too; Knip cannot read the plugin's entries.

@@ -47,6 +47,7 @@ catalog:
   "@fumadocs/story": ^1.5.3
   "@lit/task": ^1.0.3
   "@modelcontextprotocol/server": ^2.4.0
+  "@mridang/vite-plugin-nuxt-module": ^0.1.2
   "@mswjs/http-middleware": ^0.10.3
   "@nuxt/kit": ^4.7.0
   "@nuxt/schema": ^4.7.0
@@ -161,7 +162,6 @@ catalog:
   ts-lit-plugin: ^2.0.2
   tsdown: ^0.23.0
   tslib: ^2.8.1
-  tsup: ^8.3.5
   tsx: ^4.23.15
   # Exact: turbo.json turns on experimental futureFlags (Go workspaces, task
   # commands), whose behavior any turbo release may change.
