@@ -22,7 +22,10 @@ export interface ZitadelProxyEntry extends ProxyOptions {
   onProxyRes: (proxyRes: ZitadelProxyResponse, req: IncomingMessage) => void;
 }
 
-export declare function zitadelProxy(env: Record<string, string | undefined>): {
+export declare function zitadelProxy(
+  env: Record<string, string | undefined>,
+  fallbackUrl?: string,
+): {
   "/__nextgen": ZitadelProxyEntry;
   "/.well-known/oauth-authorization-server/__nextgen": ZitadelProxyEntry;
 };

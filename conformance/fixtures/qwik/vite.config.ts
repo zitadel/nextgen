@@ -13,6 +13,10 @@ export default defineConfig({
   server: {
     port: 3215,
     strictPort: true,
-    proxy: zitadelProxy(loadEnv("development", process.cwd(), "ZITADEL_")),
+
+    proxy: zitadelProxy(
+      loadEnv("development", process.cwd(), "ZITADEL_"),
+      "http://localhost:8315",
+    ),
   },
 })

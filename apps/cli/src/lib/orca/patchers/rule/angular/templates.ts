@@ -276,19 +276,34 @@ export function appTemplateHtml(ctx: PatchContext): string {
 `;
 }
 
-/** The Angular dev proxy: the same proxy as the Vite one, shipped as CommonJS beside the patcher. */
-export const PROXY_CONF_SOURCE = `${ManagedFile.MARKER}
+/** The Angular dev proxy: a wrapper that loads the env files and requires the shared zitadel.js. */
+export function proxyConfSource(serverUrl: string): string {
+  return `${ManagedFile.MARKER}
 const { existsSync } = require("node:fs");
 for (const file of [".env.development.local", ".env.development", ".env.local", ".env"]) {
   if (existsSync(file)) {
     process.loadEnvFile(file);
   }
 }
-module.exports = require("./zitadel.js").zitadelProxy(process.env);
+module.exports = require("./zitadel.js").zitadelProxy(process.env, ${JSON.stringify(serverUrl)});
 `;
+}
 
-/** The Angular dev proxy: a wrapper that loads the shared zitadel.js the CLI copies into the project root. */
-export function proxyConfEdit(): (source: string | undefined) => string {
-  return (source) =>
-    source === undefined || source.includes(ManagedFile.MARKER) ? PROXY_CONF_SOURCE : source;
+/**
+ * Writes the wrapper when proxy.conf.cjs is absent or managed. A file the developer wrote is refused, since angular.json would keep pointing at it without the proxy.
+ */
+export function proxyConfEdit(serverUrl: string): (source: string | undefined) => string {
+  return (source) => {
+    if (source === undefined || source.includes(ManagedFile.MARKER)) {
+      return proxyConfSource(serverUrl);
+    }
+    throw new ZitadelError(
+      "E_CONFLICT",
+      "proxy.conf.cjs was written by the developer, so zitadel cannot add its proxy to it",
+      {
+        hint: "Move the proxy into zitadel's file, or delete proxy.conf.cjs and run zitadel setup again.",
+        details: { path: "proxy.conf.cjs" },
+      },
+    );
+  };
 }

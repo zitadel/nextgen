@@ -100,12 +100,14 @@ function rewriteSetCookies(proxyRes, req, projectId) {
 
 function isForeignOAuth(url, projectId) {
   const path = decodeURIComponent(url.split("?")[0]);
-  const parts = path.slice(path.indexOf(PROXY_PATH) + PROXY_PATH.length).split("/");
-  if (parts[1] !== "oauth") {
+  const segments = path
+    .slice(path.indexOf(PROXY_PATH) + PROXY_PATH.length)
+    .split("/")
+    .filter((segment) => segment !== "");
+  if (segments[0] !== "oauth") {
     return false;
   }
-  const own = parts[2] === projectId;
-  return !own || parts.includes(".") || parts.includes("..");
+  return segments[1] !== projectId || segments.includes(".") || segments.includes("..");
 }
 
 function refusesOAuth(req, projectId) {
@@ -154,9 +156,13 @@ function rewriteMetadataPath(path) {
   return path.replace(METADATA_PATH, ISSUER_PATH);
 }
 
-export function zitadelProxy(env) {
-  if (!env.ZITADEL_URL) {
+export function zitadelProxy(env, fallbackUrl) {
+  const url = env.ZITADEL_URL || fallbackUrl;
+  if (!url) {
     throw new Error("ZITADEL_URL is not set; add it to .env.local (zitadel setup writes it).");
+  }
+  if (!URL.canParse(url) || !["http:", "https:"].includes(new URL(url).protocol)) {
+    throw new Error(`ZITADEL_URL is not an http(s) URL: ${url}`);
   }
   if (!env.ZITADEL_PROJECT_SECRET) {
     throw new Error(
@@ -164,7 +170,7 @@ export function zitadelProxy(env) {
     );
   }
   const settings = { secret: env.ZITADEL_PROJECT_SECRET, projectId: env.ZITADEL_PROJECT_ID };
-  const target = new URL(env.ZITADEL_URL).origin;
+  const target = new URL(url).origin;
   return {
     [PROXY_PATH]: entry(target, rewriteProxyPath, settings),
     [METADATA_PATH]: entry(target, rewriteMetadataPath, settings),

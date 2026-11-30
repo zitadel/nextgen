@@ -45,8 +45,8 @@ export class QwikPatcher extends AbstractRulePatcher implements ViteSupport {
     return framework === "qwik";
   }
 
-  viteProxyOp(devPort: number, previousPort?: number): FileOp {
-    return buildViteProxyOp(devPort, previousPort);
+  viteProxyOp(devPort: number, serverUrl: string, previousPort?: number): FileOp {
+    return buildViteProxyOp(devPort, serverUrl, previousPort);
   }
 
   viteProxyFileOps(): ReadonlyArray<FileOp> {
@@ -58,13 +58,16 @@ export class QwikPatcher extends AbstractRulePatcher implements ViteSupport {
   }
 
   protected devPortOps(ctx: PatchContext, previousPort: number | undefined): FileOp[] {
-    return [this.viteProxyOp(ctx.framework.devPort, previousPort), ...this.viteProxyFileOps()];
+    return [
+      this.viteProxyOp(ctx.framework.devPort, ctx.server, previousPort),
+      ...this.viteProxyFileOps(),
+    ];
   }
 
   protected routeOps(ctx: PatchContext): FileOp[] {
     return [
       { kind: "write", path: ROOT.path, contents: appTemplate(ctx) },
-      this.viteProxyOp(ctx.framework.devPort),
+      this.viteProxyOp(ctx.framework.devPort, ctx.server),
       ...this.viteProxyFileOps(),
       // Vite only exposes VITE_-prefixed vars to client code (import.meta.env).
       {

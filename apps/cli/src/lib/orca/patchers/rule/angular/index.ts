@@ -204,7 +204,7 @@ export class AngularPatcher extends AbstractRulePatcher {
       {
         kind: "edit",
         path: "proxy.conf.cjs",
-        edit: proxyConfEdit(),
+        edit: proxyConfEdit(ctx.server),
         wiring: "infrastructure",
       },
       {

@@ -13,7 +13,9 @@ const TYPES_FILE = "zitadel.d.ts";
 const METADATA_PATH = "/.well-known/oauth-authorization-server/__nextgen";
 const VITE_CONFIG_LABEL = "the Vite config (vite.config.*)";
 const VITE_CONFIG_PATHS = configCandidates("vite.config");
-const PROXY_CALL = 'zitadelProxy(loadEnv("development", process.cwd(), "ZITADEL_"))';
+function proxyCall(serverUrl: string): string {
+  return `zitadelProxy(loadEnv("development", process.cwd(), "ZITADEL_"), ${JSON.stringify(serverUrl)})`;
+}
 const PROXY_IMPORTS = [
   { from: `./${PROXY_FILE}`, imported: "zitadelProxy", local: "zitadelProxy" },
   { from: "vite", imported: "loadEnv", local: "loadEnv" },
@@ -81,7 +83,7 @@ function withoutManagedEntries(text: string): string {
   return cleaned;
 }
 
-function attachedProxy(text: string): string {
+function attachedProxy(text: string, serverUrl: string): string {
   const value = proxyValueOf(text);
   if (!value) {
     return text;
@@ -90,9 +92,8 @@ function attachedProxy(text: string): string {
   if (printed.includes("zitadelProxy(")) {
     return text;
   }
-  const replacement = /^\{\s*\}$/.test(printed)
-    ? PROXY_CALL
-    : `{ ...${PROXY_CALL}, ...${printed} }`;
+  const call = proxyCall(serverUrl);
+  const replacement = /^\{\s*\}$/.test(printed) ? call : `{ ...${call}, ...${printed} }`;
   return text.slice(0, value.start) + replacement + text.slice(value.end);
 }
 
@@ -104,6 +105,7 @@ function attachedProxy(text: string): string {
  */
 export function viteProxyEdit(
   devPort: number,
+  serverUrl: string,
   previousPort?: number,
 ): (source: string | undefined) => string {
   return (source) => {
@@ -123,7 +125,7 @@ export function viteProxyEdit(
       server.strictPort = true;
     }
     const addsProxy = server.proxy === undefined;
-    server.proxy ??= builders.raw(PROXY_CALL);
+    server.proxy ??= builders.raw(proxyCall(serverUrl));
     const missingImports = PROXY_IMPORTS.filter((imp) => {
       return !file.module.imports.$items.some(
         (item) => item.local === imp.local && item.from === imp.from,
@@ -139,8 +141,8 @@ export function viteProxyEdit(
       pinsStrictPort ||
       addsProxy ||
       addsImport ||
-      attachedProxy(cleaned) !== cleaned;
-    return changed ? attachedProxy(file.render(true)) : cleaned;
+      attachedProxy(cleaned, serverUrl) !== cleaned;
+    return changed ? attachedProxy(file.render(true), serverUrl) : cleaned;
   };
 }
 
@@ -161,17 +163,21 @@ export function buildViteProxyFileOps(): ReadonlyArray<FileOp> {
 }
 
 /** The file-op that wires the proxy into the Vite config, infrastructure the doctor's managed-files check owns. */
-export function buildViteProxyOp(devPort: number, previousPort?: number): FileOp {
+export function buildViteProxyOp(
+  devPort: number,
+  serverUrl: string,
+  previousPort?: number,
+): FileOp {
   return {
     kind: "edit",
     path: [...VITE_CONFIG_PATHS],
-    edit: viteProxyEdit(devPort, previousPort),
+    edit: viteProxyEdit(devPort, serverUrl, previousPort),
     wiring: "infrastructure",
   };
 }
 
 /** Capability shared by the Vite-based patchers: the config wiring and the copied proxy files. */
 export interface ViteSupport {
-  viteProxyOp(devPort: number, previousPort?: number): FileOp;
+  viteProxyOp(devPort: number, serverUrl: string, previousPort?: number): FileOp;
   viteProxyFileOps(): ReadonlyArray<FileOp>;
 }

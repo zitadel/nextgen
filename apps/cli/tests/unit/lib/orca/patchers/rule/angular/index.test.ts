@@ -1,22 +1,28 @@
 import { describe, expect, it } from "vitest";
 
 import { ManagedFile } from "@/lib/orca/managed-file";
-import { PROXY_CONF_SOURCE, proxyConfEdit } from "@/lib/orca/patchers/rule/angular/templates";
+import { proxyConfEdit, proxyConfSource } from "@/lib/orca/patchers/rule/angular/templates";
+
+const SERVER = "https://zitadel.example.com";
 
 describe("proxyConfEdit", () => {
   it("writes the wrapper that requires zitadel.js when the file is absent", () => {
-    expect(proxyConfEdit()(undefined)).toBe(PROXY_CONF_SOURCE);
+    expect(proxyConfEdit(SERVER)(undefined)).toBe(proxyConfSource(SERVER));
   });
 
-  it("requires zitadel.js from the wrapper", () => {
-    expect(PROXY_CONF_SOURCE).toContain('require("./zitadel.js").zitadelProxy(process.env)');
+  it("requires zitadel.js with the setup address as the fallback", () => {
+    expect(proxyConfSource(SERVER)).toContain(
+      `require("./zitadel.js").zitadelProxy(process.env, "${SERVER}")`,
+    );
   });
 
   it("replaces a managed proxy file", () => {
-    expect(proxyConfEdit()(`${ManagedFile.MARKER}\nold\n`)).toBe(PROXY_CONF_SOURCE);
+    expect(proxyConfEdit(SERVER)(`${ManagedFile.MARKER}\nold\n`)).toBe(proxyConfSource(SERVER));
   });
 
-  it("leaves a proxy file the developer wrote", () => {
-    expect(proxyConfEdit()("module.exports = {};\n")).toBe("module.exports = {};\n");
+  it("refuses a proxy.conf.cjs the developer wrote", () => {
+    expect(() => proxyConfEdit(SERVER)("module.exports = {};\n")).toThrowError(
+      /written by the developer/,
+    );
   });
 });

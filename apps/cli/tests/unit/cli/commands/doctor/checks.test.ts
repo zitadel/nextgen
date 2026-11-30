@@ -1,4 +1,4 @@
-import { PROXY_CONF_SOURCE } from "@/lib/orca/patchers/rule/angular/templates";
+import { proxyConfSource } from "@/lib/orca/patchers/rule/angular/templates";
 import { existsSync } from "node:fs";
 import { chmod, lstat, mkdir, readdir, readFile, rm, stat, symlink } from "node:fs/promises";
 import { LocalRuntime } from "@/lib/server";
@@ -322,7 +322,7 @@ async function anAngularProject(dir: string): Promise<void> {
     ].join("\n"),
     "src/app/app.ts": `${ManagedFile.MARKER}\nexport class App {}\n`,
     "src/app/app.html": `<!-- ${ManagedFile.MARKER} -->\n<main></main>\n`,
-    [ANGULAR_PROXY]: PROXY_CONF_SOURCE,
+    [ANGULAR_PROXY]: proxyConfSource(CLOUD),
   });
   await writeSecret(dir, SECRET);
 }

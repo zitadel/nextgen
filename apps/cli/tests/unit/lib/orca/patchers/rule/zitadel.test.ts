@@ -173,4 +173,19 @@ describe("zitadelProxy", () => {
       "__Host-zitadel_session_proj_app=abc; Path=/; HttpOnly; SameSite=Lax; Secure",
     ]);
   });
+  it("refuses another project's OAuth path behind a repeated slash", () => {
+    expect(bypassWith(aRequest("/__nextgen//oauth/proj_other/authorize"), aResponse())).toBe(false);
+  });
+
+  it("uses the setup address when ZITADEL_URL is empty", () => {
+    const fallback = zitadelProxy({ ...SETTINGS, ZITADEL_URL: "" }, "https://fallback.example.com");
+
+    expect(fallback["/__nextgen"].target).toBe("https://fallback.example.com");
+  });
+
+  it("names the variable when ZITADEL_URL is not an http(s) URL", () => {
+    expect(() =>
+      zitadelProxy({ ...SETTINGS, ZITADEL_URL: "ftp://zitadel.example.com" }),
+    ).toThrowError(/ZITADEL_URL is not an http\(s\) URL/);
+  });
 });

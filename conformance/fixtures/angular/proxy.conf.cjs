@@ -5,4 +5,4 @@ for (const file of [".env.development.local", ".env.development", ".env.local", 
     process.loadEnvFile(file);
   }
 }
-module.exports = require("./zitadel.js").zitadelProxy(process.env);
+module.exports = require("./zitadel.js").zitadelProxy(process.env, "http://localhost:8318");

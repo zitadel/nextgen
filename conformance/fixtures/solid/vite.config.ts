@@ -11,6 +11,7 @@ export default defineConfig({
 
     proxy: zitadelProxy(
       loadEnv("development", process.cwd(), "ZITADEL_"),
+      "http://localhost:8314",
     ),
   },
 })
