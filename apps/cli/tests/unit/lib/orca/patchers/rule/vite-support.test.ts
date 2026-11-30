@@ -70,6 +70,22 @@ describe("viteProxyEdit", () => {
     expect(out).toMatch(/proxy: \{ \.\.\.zitadelProxy\(/);
   });
 
+  it("keeps a commented proxy value valid", () => {
+    const commented = `import { defineConfig } from "vite";\n\nexport default defineConfig({\n  server: {\n    proxy: /* keep */ {\n      "/api": "http://localhost:4000",\n    },\n  },\n});\n`;
+
+    const out = viteProxyEdit(5173, SERVER)(commented);
+
+    expect(out.match(/proxy:/g)).toHaveLength(1);
+  });
+
+  it("keeps a parenthesised proxy value valid", () => {
+    const parenthesised = `import { defineConfig } from "vite";\n\nexport default defineConfig({\n  server: {\n    proxy: ({\n      "/api": "http://localhost:4000",\n    }),\n  },\n});\n`;
+
+    const out = viteProxyEdit(5173, SERVER)(parenthesised);
+
+    expect(out.match(/proxy:/g)).toHaveLength(1);
+  });
+
   it("leaves the app's own loadEnv import alone and imports Vite's under another name", () => {
     const ownLoadEnv = `import { loadEnv } from "./env";\nimport { defineConfig } from "vite";\n\nexport default defineConfig({});\n`;
 

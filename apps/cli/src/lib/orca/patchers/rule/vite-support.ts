@@ -27,6 +27,7 @@ interface AstNode {
   readonly start: number;
   readonly end: number;
   readonly key?: { readonly name?: string; readonly value?: unknown };
+  readonly shorthand?: boolean;
   readonly value?: AstNode;
   readonly properties?: ReadonlyArray<AstNode>;
 }
@@ -52,8 +53,12 @@ function propertyOf(node: AstNode | undefined, name: string): AstNode | undefine
   });
 }
 
+function proxyPropertyOf(text: string): AstNode | undefined {
+  return propertyOf(propertyOf(rootOf(text), "server")?.value, "proxy");
+}
+
 function proxyValueOf(text: string): AstNode | undefined {
-  return propertyOf(propertyOf(rootOf(text), "server")?.value, "proxy")?.value;
+  return proxyPropertyOf(text)?.value;
 }
 
 function cutProperty(text: string, node: AstNode): string {
@@ -85,16 +90,16 @@ function withoutManagedEntries(text: string): string {
 }
 
 function attachedProxy(text: string, serverUrl: string): string {
-  const value = proxyValueOf(text);
-  if (!value) {
+  const property = proxyPropertyOf(text);
+  const value = property?.value;
+  if (!property || !value) {
     return text;
   }
   const printed = text.slice(value.start, value.end);
   if (printed.includes("zitadelProxy(")) {
     return text;
   }
-  const shorthand = !text.slice(0, value.start).trimEnd().endsWith(":");
-  const lead = shorthand ? "proxy: " : "";
+  const lead = property.shorthand ? "proxy: " : "";
   const call = proxyCall(serverUrl);
   const body = /^\{\s*\}$/.test(printed) ? call : `{ ...${call}, ...${printed} }`;
   return text.slice(0, value.start) + lead + body + text.slice(value.end);
