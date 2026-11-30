@@ -204,9 +204,7 @@ describe("application create --non-interactive", () => {
   it("lists every missing required flag at once", async () => {
     const cwd = await anApp(dirs);
 
-    expect(
-      await createRefusal(cwd, ["--non-interactive"]),
-    ).toMatchObject({
+    expect(await createRefusal(cwd, ["--non-interactive"])).toMatchObject({
       code: "E_VALIDATION",
       message: expect.stringContaining("--name"),
     });
@@ -333,7 +331,9 @@ describe("application create --non-interactive", () => {
 
     await createJson(cwd, "--dry-run");
 
-    await expect(readFile(join(cwd, ".zitadel/applications/acme-dashboard.json"))).rejects.toThrow();
+    await expect(
+      readFile(join(cwd, ".zitadel/applications/acme-dashboard.json")),
+    ).rejects.toThrow();
   });
 });
 
@@ -395,5 +395,4 @@ describe("application create, run by a person", () => {
     ) as { clients: { slug: string; type: string }[] };
     expect(written.clients[0]).toMatchObject({ slug: "web", type: "confidential" });
   });
-
 });

@@ -373,9 +373,11 @@ properties:
     description: >-
       A fixed choice the command settled: setup's authentication preset, or
       `application create`'s client kind (`web`, `spa` or `native`).
-  wrote_env_file:
+  oauth_enabled:
     type: boolean
-    description: Whether `application create` wrote credentials to a file.
+    description: >-
+      Whether `application create` turned the local OAuth authorization server
+      on in project config (takes effect on deploy).
   use_case:
     type: string
     description: The use case chosen.
@@ -635,7 +637,7 @@ components:
       variable:resolve: [variable_count]
       api: [operation, is_paginated]
       claim: [claim_outcome, poll_count, browser_opened]
-      application:create: [preset, wrote_env_file]
+      application:create: [preset, oauth_enabled]
     profile:
       trigger: >-
         An install's first run, then whenever what the profile says changes (a new

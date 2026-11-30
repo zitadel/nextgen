@@ -152,7 +152,10 @@ export default class ApplicationCreate extends Telemetered(Promptable(ChangeComm
    * @returns The dry run's envelope.
    */
   protected async preview({ flags }: Admitted<typeof ApplicationCreate>): Promise<CommandResult> {
-    await refuseOutsideProject(this.cwd, "declared applications live under .zitadel/applications/.");
+    await refuseOutsideProject(
+      this.cwd,
+      "declared applications live under .zitadel/applications/.",
+    );
     const intended = await this.intended(flags);
     const path = applicationPath(intended.slug);
     const preview = declaredPreviewBody(intended);
@@ -186,7 +189,10 @@ export default class ApplicationCreate extends Telemetered(Promptable(ChangeComm
    * @returns The run's envelope.
    */
   protected async apply({ flags }: Admitted<typeof ApplicationCreate>): Promise<CommandResult> {
-    await refuseOutsideProject(this.cwd, "declared applications live under .zitadel/applications/.");
+    await refuseOutsideProject(
+      this.cwd,
+      "declared applications live under .zitadel/applications/.",
+    );
     const intended = await this.intended(flags);
     const path = applicationPath(intended.slug);
     const projectId = this.environment.require("ZITADEL_PROJECT_ID");
