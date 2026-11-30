@@ -96,7 +96,7 @@ export type ZitadelSessionResult = {
  *
  * @Component({
  *   selector: "app-sign-in",
- *   template: `<zitadel-auth-login (flowComplete)="session.refresh()" />`,
+ *   template: `<zitadel-auth-login [onFlowComplete]="session.refresh" />`,
  * })
  * export class SignIn {
  *   protected readonly session = injectSession();
