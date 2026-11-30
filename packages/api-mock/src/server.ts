@@ -403,9 +403,10 @@ export function createMockApp(options: { issuer: string }): express.Express {
   // platform project, as a deployment that bootstraps one does: the console's
   // session then belongs to it, which is the only session `claim/complete`
   // below accepts. No `publishable_key`: the mock's session exchange asks for
-  // no bearer.
+  // no bearer. `oauth_enabled`, so the console shows the issuers a release
+  // with OAuth on would serve.
   app.get("/console/runtime.json", (_req: express.Request, res: express.Response) => {
-    res.json({ mode: "standalone", console_project_id: PLATFORM_PROJECT_ID });
+    res.json({ mode: "standalone", console_project_id: PLATFORM_PROJECT_ID, oauth_enabled: true });
   });
 
   // GET /sessions/me — validate opaque session cookie and return session data.

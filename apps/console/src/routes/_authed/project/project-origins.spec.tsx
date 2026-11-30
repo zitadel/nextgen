@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { _setRuntimeForTesting } from "@/runtime/runtime";
 import { scopedPath } from "@/test/project-scope.fixture";
 import { server } from "@/test/msw";
 import { createAppRouter } from "../../../router";
@@ -397,6 +398,9 @@ describe("OAuth issuers", () => {
   const NOT_SERVED: Origin = { pattern: "https://new.acme.com", kind: "primary" };
   const issuer = (origin: Origin) => `${origin.pattern}/__nextgen/oauth/${PROJECT_ID}`;
 
+  // The server runs its OAuth authorization server unless a test says otherwise.
+  beforeEach(() => _setRuntimeForTesting({ mode: "standalone", oauth_enabled: true }));
+
   /**
    * The live primary deployment serves `served`, its release (embedded, as
    * `expand=release` carries it) with OAuth `enabled`.
@@ -477,6 +481,18 @@ describe("OAuth issuers", () => {
     expect(await (await row(PRIMARY)).findByText("Off")).toBeInTheDocument();
     expect((await row(NOT_SERVED)).getByText("No live deployment")).toBeInTheDocument();
     expect(screen.queryByText(/__nextgen/)).toBeNull();
+  });
+
+  it("says Off on this server, with no issuer, while the server runs without OAuth", async () => {
+    _setRuntimeForTesting({ mode: "standalone", oauth_enabled: false });
+    stubProject([PRIMARY, NOT_SERVED]);
+    serveLive([PRIMARY], true);
+    await renderProject();
+
+    expect(await (await row(PRIMARY)).findByText("Off on this server")).toBeInTheDocument();
+    expect((await row(NOT_SERVED)).getByText("Off on this server")).toBeInTheDocument();
+    expect(screen.queryByText(/__nextgen/)).toBeNull();
+    expect(screen.queryByRole("link", { name: /Open OAuth metadata/ })).toBeNull();
   });
 
   it("says No live deployment while nothing is deployed", async () => {

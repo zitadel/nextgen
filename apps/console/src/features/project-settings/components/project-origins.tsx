@@ -32,6 +32,7 @@ import {
 import { OAuthStatusBadge } from "@/features/deployments/components/oauth-status-badge";
 import { type OriginIssuer, originIssuer } from "@/features/deployments/oauth";
 import type { OriginIssuersRead } from "@/features/project-settings/api";
+import { isOAuthServerEnabled } from "@/runtime/runtime";
 
 type Origin = Awaited<ReturnType<typeof api.getProject>>["origins"][number];
 type OriginKind = Origin["kind"];
@@ -72,7 +73,8 @@ const KIND_HINT: Record<OriginKind, string> = {
  *
  * **A primary origin says what it answers as an OAuth issuer**: the issuer URL
  * the SDK proxy serves and its metadata while the live deployment serves the
- * origin with OAuth on, otherwise Off or No live deployment. The setting is
+ * origin with OAuth on, otherwise Off or No live deployment, and Off on this
+ * server while the server runs without OAuth at all. The setting is
  * the release's, so nothing here changes it; an edit or a remove that ends an
  * issuer says so before it is confirmed. A preview origin is never an issuer.
  *
@@ -116,7 +118,7 @@ export function ProjectOrigins({
                 origin.kind !== "primary" || issuers === "platform"
                   ? undefined
                   : issuers === "unreadable"
-                    ? { state: "unknown" }
+                    ? { state: isOAuthServerEnabled() ? "unknown" : "server_off" }
                     : originIssuer(issuers, origin.pattern)
               }
               last={rows.length === 1}
@@ -521,6 +523,14 @@ function hostOf(origin: string): string {
  * with a copy and its metadata while OAuth is on, otherwise the state.
  */
 function IssuerLine({ origin, issuer }: { origin: string; issuer: OriginIssuer }) {
+  if (issuer.state === "server_off") {
+    return (
+      <div className="flex items-center gap-2 text-xs leading-4 text-muted-foreground">
+        <span>OAuth</span>
+        <span>Off on this server</span>
+      </div>
+    );
+  }
   if (issuer.state !== "on") {
     return (
       <div className="flex items-center gap-2 text-xs leading-4 text-muted-foreground">

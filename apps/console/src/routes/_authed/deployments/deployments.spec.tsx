@@ -614,6 +614,9 @@ describe("OAuth in the drawers", () => {
   const OAUTH_ON = "oauth_on";
   const OAUTH_OFF = "oauth_off";
 
+  // The server runs its OAuth authorization server unless a test says otherwise.
+  beforeEach(() => _setRuntimeForTesting({ mode: "standalone", oauth_enabled: true }));
+
   /**
    * A release as `GET /releases/{id}` and `expand=release` carry it: `rel_on`
    * pins OAuth settings that turn the server on, `rel_off` ones that turn it
@@ -781,11 +784,38 @@ describe("OAuth in the drawers", () => {
     expect(alert.queryByText("https://old.acme.com")).not.toBeInTheDocument();
   });
 
+  it("says a release with OAuth on is off on a server without OAuth, and warns about nothing", async () => {
+    _setRuntimeForTesting({ mode: "standalone", oauth_enabled: false });
+    serveOAuthReleases();
+    serveProject([{ pattern: "https://app.acme.com", kind: "primary" }]);
+    serveDeployments([oauthDeployment("dep_live", { release_id: "rel_on" })]);
+    server.use(
+      http.get(RELEASES_URL, () =>
+        HttpResponse.json({ releases: [releaseSummary("rel_on"), releaseSummary("rel_off")] }),
+      ),
+    );
+    await renderAt("/deployments");
+
+    const drawer = await openDeploy("rel_on");
+    expect(await drawer.findByText("On", { selector: "[data-slot=badge]" })).toBeInTheDocument();
+    expect(drawer.getByText("(off on this server)")).toBeInTheDocument();
+
+    // Turning it off loses no issuer: none answers on this server now.
+    await userEvent.click(await drawer.findByRole("combobox", { name: "Release" }));
+    await userEvent.click(
+      within(await screen.findByRole("listbox")).getByRole("option", { name: "rel_off" }),
+    );
+    expect(await drawer.findByText("Off", { selector: "[data-slot=badge]" })).toBeInTheDocument();
+    expect(drawer.queryByText("(off on this server)")).not.toBeInTheDocument();
+    expect(drawer.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
   it("names no origin on the platform project, whose issuer is the server's own", async () => {
     _setRuntimeForTesting({
       mode: "standalone",
       console_project_id: "proj_test",
       platform_project_id: "proj_test",
+      oauth_enabled: true,
     });
     serveOAuthReleases();
     serveProject([{ pattern: "https://app.acme.com", kind: "primary" }]);
