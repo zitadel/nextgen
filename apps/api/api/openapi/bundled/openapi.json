@@ -14874,6 +14874,10 @@
             "type": "string",
             "description": "OIDC/SAML auth request ID (links flow to protocol request)."
           },
+          "redirect_uri": {
+            "type": "string",
+            "format": "uri"
+          },
           "hint": {
             "$ref": "#/components/schemas/flow-hint"
           }

@@ -75,10 +75,8 @@ type FlowState struct {
 	AuthRequestID *string
 
 	// RedirectURI is the terminal redirect destination for `complete:
-	// redirect` flows: the OIDC callback of the authorization request this
-	// flow fulfils, which /authorize matched against the client's registered
-	// URIs. Never take it from a createFlow caller, whose URI nothing checked.
-	// Nil for `complete: show` flows that end on a success screen.
+	// redirect` flows (typically the OIDC callback). Nil for `complete:
+	// show` flows that end on a success screen.
 	RedirectURI *string
 
 	// RequestedACR is the Authentication Context Class Reference asked

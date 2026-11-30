@@ -674,6 +674,23 @@ func TestFlowService_Start_StampsFlowIDBeforeStateMachine(t *testing.T) {
 	assert.Equal(t, *slot.SessionID, sm.gotStartInput.Session.ID, "stamped session_id")
 }
 
+func TestFlowService_Start_PassesRedirectURIThrough(t *testing.T) {
+	def := newDef("login", "1.0.0", domain.FlowDefinitionAudience{}, domain.FlowDefinitionPurposeLogin)
+	state := &domain.FlowState{ProjectID: def.ProjectID}
+	sm := &fakeStateMachine{startResult: flowengine.FlowStepResult{State: state, Step: &flowengine.FlowStep{}}}
+
+	svc := service.NewFlowService(stubDB(t), sm, domain.BuiltinSchemaBases{}, nil)
+
+	redirect := "https://rp.example.com/cb"
+	_, err := svc.Start(withPinnedSchema(t, t.Context(), "human-user", testUserSchema.URL), service.StartFlowRequest{
+		Definition:  def,
+		Purpose:     domain.FlowDefinitionPurposeLogin,
+		RedirectURI: &redirect,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, &redirect, sm.gotStartInput.RedirectURI)
+}
+
 func TestFlowService_Start_PreservesProvidedSessionID(t *testing.T) {
 	def := newDef("reauth", "1.0.0", domain.FlowDefinitionAudience{}, domain.FlowDefinitionPurposeReauth)
 	state := &domain.FlowState{ProjectID: def.ProjectID}
