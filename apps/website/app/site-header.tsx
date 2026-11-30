@@ -5,8 +5,8 @@ import { GitHubMark } from "./github-mark";
 import { links } from "./links";
 import { Logo } from "./logo";
 import { NAV, NAV_END, type NavEntry, type NavGroup } from "./nav";
-import type { PhaseSlug } from "./phases";
 import type { FeatureSlug } from "./platform";
+import { PlannedTag } from "./sections";
 import { ThemeToggle } from "./theme-toggle";
 
 const NAV_LINK =
@@ -17,58 +17,45 @@ const PANEL =
   "absolute top-full z-50 mt-3 rounded-2xl border border-window-border bg-window p-2 text-left shadow-(--window-shadow)";
 
 /**
- * A menu's group: `heading` over its pages, each counted when the group is
- * numbered; no heading where the menu's button already says it. The list
+ * A menu's group: `heading` over its pages, each its name, with the Planned
+ * tag for a feature not built yet, and, with `lines`, its line. The list
  * carries the heading as its name, which a screen reader reads once.
  */
 function Group({
   group,
   heading,
   current,
+  lines = true,
 }: {
   group: NavGroup;
-  heading: string | null;
+  heading: string;
   current?: string;
+  lines?: boolean;
 }) {
-  const List = group.numbered ? "ol" : "ul";
   return (
     <div className="flex flex-col gap-1">
-      {heading && (
-        <p
-          aria-hidden="true"
-          className="px-3 pt-2 pb-1 font-mono text-text-muted text-xs leading-4"
-        >
-          {heading}
-        </p>
-      )}
-      <List aria-label={heading ?? group.heading} className="flex flex-col">
-        {group.entries.map((entry, index) => (
+      <p aria-hidden="true" className="px-3 pt-2 pb-1 font-mono text-text-muted text-xs leading-4">
+        {heading}
+      </p>
+      <ul aria-label={heading} className="flex flex-col">
+        {group.entries.map((entry) => (
           <li key={entry.href}>
             <a
               href={entry.href}
               aria-current={current !== undefined && entry.id === current ? "page" : undefined}
-              className="flex gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-tint/[0.05] aria-[current=page]:bg-tint/[0.06]"
+              className={`flex flex-col gap-0.5 rounded-xl px-3 transition-colors hover:bg-tint/[0.05] aria-[current=page]:bg-tint/[0.06] ${lines ? "py-2.5" : "py-2"}`}
             >
-              {group.numbered && (
-                <span
-                  aria-hidden="true"
-                  className="mt-px flex size-5 shrink-0 items-center justify-center rounded-full border border-window-border font-mono text-[0.625rem] text-text-secondary"
-                >
-                  {index + 1}
-                </span>
-              )}
-              <span className="flex flex-col gap-0.5">
-                <span className="font-semibold text-sm text-text-primary leading-5">
-                  {entry.label}
-                </span>
-                {entry.line && (
-                  <span className="text-text-secondary text-xs leading-5">{entry.line}</span>
-                )}
+              <span className="flex items-center gap-2 font-semibold text-sm text-text-primary leading-5">
+                {entry.label}
+                {entry.planned && <PlannedTag />}
               </span>
+              {lines && entry.line && (
+                <span className="text-text-secondary text-xs leading-5">{entry.line}</span>
+              )}
             </a>
           </li>
         ))}
-      </List>
+      </ul>
     </div>
   );
 }
@@ -147,11 +134,7 @@ function MenuIcon() {
 // primary button on the right. Below a laptop one menu holds the top level:
 // every menu's groups under their headings and the page that lists them,
 // then all the links. The header keeps its place (h-16).
-export function SiteHeader({
-  current,
-}: {
-  current?: "changelog" | "platform" | PhaseSlug | FeatureSlug;
-}) {
+export function SiteHeader({ current }: { current?: "changelog" | "platform" | FeatureSlug }) {
   const menus = NAV.flatMap((item) => (item.kind === "menu" ? [item] : []));
   const navLinks = [...NAV.flatMap((item) => (item.kind === "link" ? [item] : [])), ...NAV_END];
   return (
@@ -187,9 +170,9 @@ export function SiteHeader({
                   buttonClassName={`group gap-1 ${NAV_LINK}`}
                   panelClassName={`${PANEL} left-0`}
                 >
-                  {/* A column per group, so another group sits beside it; on
-                      a laptop at most two, the rest under them, so a wide
-                      menu stays on screen. */}
+                  {/* A column per group, side by side from 1280px, narrower
+                      so four fit beside the button; on a smaller laptop two,
+                      the rest under them, so the menu stays on screen. */}
                   <div
                     style={
                       {
@@ -197,13 +180,13 @@ export function SiteHeader({
                         "--cols-lg": Math.min(item.groups.length, 2),
                       } as CSSProperties
                     }
-                    className="grid grid-cols-[repeat(var(--cols-lg),17.5rem)] gap-2 xl:grid-cols-[repeat(var(--cols),17.5rem)]"
+                    className="grid grid-cols-[repeat(var(--cols-lg),17.5rem)] gap-2 xl:grid-cols-[repeat(var(--cols),13.5rem)]"
                   >
                     {item.groups.map((group) => (
                       <Group
                         key={group.heading}
                         group={group}
-                        heading={group.heading === item.label ? null : group.heading}
+                        heading={group.heading}
                         current={current}
                       />
                     ))}
@@ -245,20 +228,17 @@ export function SiteHeader({
               panelClassName={`${PANEL} right-0 w-[calc(100vw-2.25rem)] max-w-[24rem]`}
             >
               <div className="flex max-h-[calc(100svh-5.5rem)] flex-col gap-2 overflow-y-auto">
-                {/* A phone's headings name the menu too, where a group's own
-                    does not. */}
+                {/* A phone's headings name the menu too, and its entries
+                    keep to their names, so the groups fit a screen or two. */}
                 {menus.map((menu) => (
-                  <div key={menu.label} className="flex flex-col gap-2">
+                  <div key={menu.label} className="flex flex-col gap-1">
                     {menu.groups.map((group) => (
                       <Group
                         key={group.heading}
                         group={group}
-                        heading={
-                          group.heading === menu.label
-                            ? group.heading
-                            : `${menu.label} · ${group.heading}`
-                        }
+                        heading={`${menu.label} · ${group.heading}`}
                         current={current}
+                        lines={false}
                       />
                     ))}
                     {menu.overview && <Overview entry={menu.overview} current={current} />}

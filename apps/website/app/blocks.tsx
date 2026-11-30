@@ -1,23 +1,22 @@
 import { Fragment, type ReactNode } from "react";
 import type { Placement } from "./analytics";
 import { Json } from "./code";
-import { CommandLine, CommandWords, OutputLine, Words } from "./command-line";
-import { appPath, quickstart, skillsCommand } from "./commands";
+import { CommandLine, CommandWords, OutputLine } from "./command-line";
+import { appPath } from "./commands";
 import { CopyButton } from "./copy-button";
-import type { Exchange } from "./phases";
 import { Unbroken } from "./sections";
 import type { Run } from "./showcase/runs";
 import { TypedAsk } from "./typed-ask";
 import { WINDOW_FOOTER, WINDOW_INSET, Window } from "./window";
 
-// What the front page and the phase and feature pages (phase-page.tsx,
-// feature-page.tsx) show: in windows, a person asking their agent, the
-// changes and events that name who acted, a file and steps to copy; the line
-// for coding agents; and the questions with their FAQPage data. All in the
-// page's neutral inks: a brand color never marks who acted or what is
-// current (AGENTS.md).
+// What the front page and the feature pages (feature-story.tsx,
+// feature-page.tsx) show: in windows, a person asking their agent, recorded
+// runs, a file and steps to copy; and the questions with their FAQPage data.
+// All in the page's neutral inks: a brand color never marks who acted or what
+// is current (AGENTS.md).
 
-export type { Exchange };
+/** A person's ask to their agent, and the agent's reply (feature-page.tsx). */
+export type Exchange = { ask: string; reply: string };
 
 /** An ask at your agent's prompt: the transcripts' and the front page's stories'. */
 export function Ask({ ask }: { ask: string }) {
@@ -271,71 +270,6 @@ export function NumberedCommands({
       <StepList steps={steps} placement={placement} numbered={numbered} />
       {footer && <div className={`${WINDOW_FOOTER} px-5 py-2.5`}>{footer}</div>}
     </Window>
-  );
-}
-
-/**
- * The quickstart's commands as numbered steps (commands.ts), in the app's
- * folder, with the one prerequisite and a button that copies them all:
- * /get-started's walkthrough, where `footer` adds the line for coding agents.
- * The front page's start window shows the same steps in its terminal tab
- * (start-window.tsx). `placement` is where it sits (analytics.ts).
- */
-export function QuickstartCommands({
-  placement,
-  footer,
-}: {
-  placement: Placement;
-  footer?: ReactNode;
-}) {
-  return (
-    <NumberedCommands
-      title={appPath}
-      note="Node 24+"
-      steps={quickstart}
-      placement={placement}
-      copyAll
-      footer={footer}
-    />
-  );
-}
-
-// The skills command but its last word, and that word, which its copy button
-// keeps to.
-const SKILLS_HEAD = skillsCommand.slice(0, skillsCommand.lastIndexOf(" "));
-const SKILLS_LAST = skillsCommand.slice(skillsCommand.lastIndexOf(" ") + 1);
-
-/**
- * The line for coding agents: the command that gives an agent the Zitadel
- * skills, with its copy button, and what to ask it then. It wraps as text,
- * the copy button kept to the command's last word so that it never starts a
- * line on a phone. `placement` is where the line sits, which a copy reports
- * (analytics.ts).
- */
-export function SkillsLine({
-  placement,
-  className = "",
-}: {
-  placement: Placement;
-  className?: string;
-}) {
-  return (
-    <p className={`text-text-muted leading-6 ${className}`}>
-      Using a coding agent? Run{" "}
-      <code className="font-mono text-text-secondary">
-        <Words text={SKILLS_HEAD} />{" "}
-        <span className="whitespace-nowrap">
-          {SKILLS_LAST}
-          <CopyButton
-            text={skillsCommand}
-            label="the skills command"
-            event={{ snippet: "skills", placement }}
-            className="-my-1 ml-1 align-middle"
-          />
-        </span>
-      </code>{" "}
-      and ask it to add sign-in.
-    </p>
   );
 }
 

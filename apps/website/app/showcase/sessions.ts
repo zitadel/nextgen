@@ -62,19 +62,18 @@ export const loginWithAcmeSso: Page = {
 };
 
 // The login after the flow change, the identifier step asking for the
-// password too; the brand step themes it.
-export const loginAfterFlowChange: Page = { url: login.url, screens: [signInWithPassword, done] };
+// password too.
+const loginAfterFlowChange: Page = { url: login.url, screens: [signInWithPassword, done] };
 
-// The showcase's recorded steps, from zitadel/new-website's narrative redesign
-// (its homepage's terminalSection), re-recorded on 10 November 2026 with
-// @zitadel/cli 0.5.0, the quickstart's commands: the first step is what that
-// session's start printed; the second the files its setup wrote (the rest it
-// summed up as "env, project config, the editable user schema and login
-// flow"); the next two its recorded diffs and command output, each change
-// committed before its dry run and each deploy's digest cut short. The pages
-// beside them are the screens above, as that session's app served them.
-// Re-record rather than edit when the CLI changes (AGENTS.md). The last step,
-// the brand, is live (brand-row.tsx).
+// A recorded quickstart session, from zitadel/new-website's narrative
+// redesign (its homepage's terminalSection), re-recorded on 10 November 2026
+// with @zitadel/cli 0.5.0, the quickstart's commands: the first step is what
+// that session's start printed; the second the files its setup wrote (the
+// rest it summed up as "env, project config, the editable user schema and
+// login flow"), which /llms.txt lists; the next two its recorded diffs and
+// command output, each change committed before its dry run and each deploy's
+// digest cut short. Re-record rather than edit when the CLI changes
+// (AGENTS.md).
 export const sessions: Session[] = [
   {
     label: "Start Zitadel",
@@ -201,11 +200,3 @@ export const sessions: Session[] = [
     result: { ...loginAfterFlowChange, before: login.screens },
   },
 ];
-
-// The last step, live (brand-row.tsx): no recording, only its words.
-export const brandStep = {
-  label: "Match your brand",
-  description:
-    "Set the login's design tokens in your own stylesheet. The look follows your app. Try it here.",
-  ask: "Make the login match our brand.",
-};

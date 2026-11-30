@@ -1,5 +1,4 @@
 import { links } from "./links";
-import { PHASES, phasePath } from "./phases";
 import { FEATURE_GROUPS, FEATURES, featurePath, PLATFORM } from "./platform";
 
 // The header's top level after the logo, left to right (site-header.tsx):
@@ -9,11 +8,20 @@ import { FEATURE_GROUPS, FEATURES, featurePath, PLATFORM } from "./platform";
 // Solutions menu (use cases) or a Pricing link is one more item here, and
 // another group one more entry in a menu's groups: data, not layout.
 
-/** A page in a menu's group; `id` is the page's, which marks it as the current one. */
-export type NavEntry = { label: string; href: string; line?: string; id?: string };
+/**
+ * A page in a menu's group; `id` is the page's, which marks it as the current
+ * one, and `planned` tags a feature not built yet.
+ */
+export type NavEntry = {
+  label: string;
+  href: string;
+  line?: string;
+  id?: string;
+  planned?: boolean;
+};
 
-/** A menu's group of pages under its heading, counted when `numbered`. */
-export type NavGroup = { heading: string; numbered?: boolean; entries: readonly NavEntry[] };
+/** A menu's group of pages under its heading. */
+export type NavGroup = { heading: string; entries: readonly NavEntry[] };
 
 /** A link, or a menu of groups with, at its foot, the page that lists them all. */
 export type NavItem =
@@ -23,31 +31,16 @@ export type NavItem =
 export const NAV: readonly NavItem[] = [
   {
     kind: "menu",
-    label: "How it works",
-    groups: [
-      {
-        heading: "How it works",
-        numbered: true,
-        entries: PHASES.map(({ slug, short, title }) => ({
-          label: short,
-          href: phasePath(slug),
-          line: title,
-          id: slug,
-        })),
-      },
-    ],
-  },
-  {
-    kind: "menu",
     label: "Platform",
     groups: FEATURE_GROUPS.map((group) => ({
       heading: group,
       entries: FEATURES.filter((feature) => feature.group === group).map(
-        ({ slug, name, title }) => ({
+        ({ slug, name, title, status }) => ({
           label: name,
           href: featurePath(slug),
           line: title,
           id: slug,
+          planned: status === "planned",
         }),
       ),
     })),

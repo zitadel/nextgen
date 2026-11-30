@@ -60,6 +60,13 @@ const config: NextConfig = {
         destination: "https://zitadel.com/.well-known/security.txt",
         permanent: false,
       },
+      // The phase pages the site had before its feature pages took them
+      // over: the quickstart moved to the docs, the rest to the feature
+      // that tells it now (app/platform.ts).
+      { source: "/get-started", destination: "/docs/get-started/quickstart", permanent: true },
+      { source: "/operate", destination: "/platform/releases", permanent: true },
+      { source: "/investigate", destination: "/platform/events", permanent: true },
+      { source: "/govern", destination: "/platform/agent-identity", permanent: true },
     ];
   },
   async headers() {

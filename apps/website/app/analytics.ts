@@ -5,14 +5,12 @@ import {
   acmeSsoCommand,
   actorEventsCommand,
   agentPrompt,
-  correlationEventsCommand,
   customSsoCommand,
   danaSignInsCommand,
   deployCommand,
   deploymentHistoryCommand,
   devCommand,
   dryRunCommand,
-  failedRequestsCommand,
   googleDisableCommand,
   googleEnableCommand,
   grantCreateCommand,
@@ -22,7 +20,6 @@ import {
   invitationCommand,
   membersCommand,
   passkeyEnableCommand,
-  policyTestCommand,
   rollbackCommand,
   setupCommand,
   signInAsk,
@@ -30,7 +27,6 @@ import {
   startCommand,
   userEventsCommand,
   userListCommand,
-  userSignInsCommand,
   teamCreateCommand,
   teamListCommand,
   teamGetCommand,
@@ -50,30 +46,20 @@ import {
 
 /**
  * Where on its page a copy button or a call to action sits: `header` is the
- * bar over every page, `showcase` the quickstart's walkthrough on
- * /get-started, `try_it` the Try it of a phase or a feature page
- * (phase-page.tsx, feature-page.tsx), whose page the event's `page` names,
- * `decide` the change history under You stay in charge (the front page) or
- * You decide (a phase page), `closing` the front page's closing band, and
- * `feature` the ways to start at the foot of a feature page
- * (feature-story.tsx), whose page the event's `page` names.
+ * bar over every page, `try_it` the Try it of an old feature page
+ * (feature-page.tsx), `feature` the ways to start at the foot of a feature
+ * page (feature-story.tsx), both on the page the event's `page` names,
+ * `decide` the change history under the front page's You stay in charge, and
+ * `closing` the front page's closing band.
  */
-export type Placement =
-  | "header"
-  | "hero"
-  | "showcase"
-  | "try_it"
-  | "decide"
-  | "closing"
-  | "feature"
-  | "footer";
+export type Placement = "header" | "hero" | "try_it" | "decide" | "closing" | "feature" | "footer";
 
 /**
- * Where a call to action leads, as a stable name, never a URL: `get_started`
- * is /get-started, `sign_up` the cloud's sign-up and `contact` zitadel.com's
- * contact page.
+ * Where a call to action leads, as a stable name, never a URL: `quickstart`
+ * is the docs' quickstart, `sign_up` the cloud's sign-up and `contact`
+ * zitadel.com's contact page.
  */
-export type Target = "quickstart" | "github" | "get_started" | "sign_up" | "contact";
+export type Target = "quickstart" | "sign_up" | "contact";
 
 /** A tab of the front page's start window: with your agent, or in your terminal. */
 export type Tab = "with_agent" | "in_terminal";
@@ -94,7 +80,6 @@ export type Snippet =
   | "dry_run"
   | "deploy"
   | "skills"
-  | "policy_test"
   | "rollback"
   | "deployment_list"
   | "grant_list"
@@ -123,7 +108,6 @@ const SNIPPETS = new Map<string, Snippet>([
   [skillsCommand, "skills"],
   [signInAsk, "ask"],
   [agentPrompt, "agent_prompt"],
-  [policyTestCommand, "policy_test"],
   [rollbackCommand, "rollback"],
   [deploymentHistoryCommand, "deployment_list"],
   [acmeSsoCommand, "auth_method"],
@@ -131,10 +115,7 @@ const SNIPPETS = new Map<string, Snippet>([
   [grantListCommand, "grant_list"],
   [grantDeleteCommand, "grant_delete"],
   [userEventsCommand, "event_list"],
-  [userSignInsCommand, "event_list"],
   [actorEventsCommand, "event_list"],
-  [correlationEventsCommand, "event_list"],
-  [failedRequestsCommand, "event_list"],
   [danaSignInsCommand, "event_list"],
   [passkeyEnableCommand, "auth_method"],
   [googleEnableCommand, "auth_method"],

@@ -18,16 +18,16 @@ export const ANSWER = `The ${WHAT}`;
 // The front page's description for search engines and shares (layout.tsx):
 // what it does and for which stacks, in the words people search with.
 export const DESCRIPTION =
-  "Open-source auth your agent sets up and runs: passkeys, SSO, SCIM, OAuth and agent identity for Next.js, Nuxt, SvelteKit and more. Self-host it or use our cloud.";
+  "Open-source auth your agent sets up and runs: passkeys, SSO, teams and OAuth for Next.js, Nuxt, SvelteKit and more. Self-host it or use our cloud.";
 
 // The questions about Zitadel Next as a whole, word for word from the message
-// house, which /llms.txt answers. The phase and feature pages keep their own.
+// house, which /llms.txt answers. The feature pages keep their own.
 export const QUESTIONS: readonly { question: string; answer: string }[] = [
   { question: "What is Zitadel Next?", answer: ANSWER },
   {
     question: "Does Zitadel have its own AI agent?",
     answer:
-      "No. It opens every part of auth to the agent you already use, and that agent acts with your permissions. Every change it makes names it.",
+      "No. It opens every part of auth to the agent you already use, and that agent acts with your permissions. You review each change before it goes live.",
   },
   {
     question: "Can a coding agent set up sign-in with it?",
@@ -37,7 +37,7 @@ export const QUESTIONS: readonly { question: string; answer: string }[] = [
   {
     question: "How do the agents in my product get identity?",
     answer:
-      "Each signs in as itself and acts for a user only with that user's consent. Every action names both.",
+      "That is planned: each will sign in as itself and act for a user only with that user's consent.",
   },
   {
     question: "Is it open source?",

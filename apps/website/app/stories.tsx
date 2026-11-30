@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
 import { Ask, Runs } from "./blocks";
-import { phaseOf, phasePath } from "./phases";
+import { type FeatureSlug, featureOf, featurePath } from "./platform";
 import { Unbroken } from "./sections";
 import { BrowserFrame } from "./showcase/browser-frame";
 import { LoginFlow } from "./showcase/login-preview";
-import { acmeSsoRuns, danaSignInsRun, type Run, setupRun } from "./showcase/runs";
+import { acmeSsoRuns, danaSignInsRun, historyRun, type Run, setupRun } from "./showcase/runs";
 import { login } from "./showcase/sessions";
 import { SsoFrame } from "./sso-frame";
 import { WINDOW_INSET, Window } from "./window";
@@ -59,6 +59,41 @@ export function DanaEvents({ all = false }: { all?: boolean }) {
   );
 }
 
+// The deployments since setup as their recorded run listed them
+// (showcase/runs.ts), without the header and its rule: why, the message,
+// and when.
+const DEPLOYMENTS = historyRun.output
+  .slice(2)
+  .map((line) => line.trim().split(/\s{2,}/) as [string, string, string]);
+
+/**
+ * The deployments since setup in a window, the site's rows of a value in
+ * code type: when, then why it was made and its message. Text only, so it
+ * holds its height from the first paint.
+ */
+export function Deployments() {
+  return (
+    <Window title="Deployments">
+      <ol className="divide-y divide-window-border">
+        {DEPLOYMENTS.map(([reason, message, when]) => (
+          <li
+            key={when}
+            className={`grid gap-x-4 gap-y-0.5 py-3.5 sm:grid-cols-[11rem_minmax(0,1fr)] ${WINDOW_INSET}`}
+          >
+            <span className="whitespace-nowrap font-mono text-text-muted text-xs leading-6">
+              {when}
+            </span>
+            <span className="flex flex-wrap gap-x-3 text-sm leading-6">
+              <span className="font-mono text-text-secondary text-xs leading-6">{reason}</span>
+              <span className="text-text-primary">{message}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+    </Window>
+  );
+}
+
 /**
  * A moment you reach for your agent, as How it works and a feature page's
  * lead tell it (feature-story.tsx): the moment as its heading, the ask as a
@@ -77,10 +112,15 @@ export type Story = {
   link?: { href: string; label: string };
 };
 
+/** The way on from a front-page story: its feature's page, by the feature's name. */
+function featureLink(slug: FeatureSlug): Story["link"] {
+  return { href: featurePath(slug), label: `See ${featureOf(slug).name}` };
+}
+
 const STORIES: readonly Story[] = [
   {
     title: "Your app needs sign-in.",
-    ask: phaseOf("get-started").phase.asks[0].ask,
+    ask: "Add sign-in to my app.",
     // Measured on 2026-11-24 with CLI 0.9.0 for the login video: a cold
     // start 8.4 s, setup 21.1 s and the app's dev server 3.6 s, the build
     // clock at 0:36.1 when the app showed "Signed in". That run started in
@@ -92,7 +132,7 @@ const STORIES: readonly Story[] = [
     result:
       "Your app has login, sign-up and a profile page. Your agent signed in with a test user to check.",
     runs: [setupRun],
-    link: { href: phasePath("get-started"), label: "Read about getting started" },
+    link: featureLink("embedded-login"),
     picture: (
       <BrowserFrame url={login.url} showResult>
         <LoginFlow screens={login.screens} />
@@ -102,23 +142,22 @@ const STORIES: readonly Story[] = [
   {
     // Nobody measured this one, so it has no figure.
     title: "Your first big customer wants its own single sign-on.",
-    ask: phaseOf("operate").phase.asks[0].ask,
+    ask: "Connect Acme's single sign-on.",
     result:
       "Acme's people sign in with their work accounts. It went live as one release you can roll back.",
     runs: acmeSsoRuns,
-    link: { href: phasePath("operate"), label: "Read about operating" },
+    link: featureLink("single-sign-on"),
     picture: <SsoFrame reserve={SSO_HEIGHT} />,
   },
   {
     // Nothing was timed. The answer says what the recorded events show,
     // nothing more: three failed password checks, a passkey enrolled at
-    // sign-up, and no password ever set among her sign-in events. The
-    // Investigate page's first reply is the same (phases.ts).
+    // sign-up, and no password ever set among her sign-in events.
     title: "A customer says they can't sign in.",
-    ask: phaseOf("investigate").phase.asks[0].ask,
-    result: phaseOf("investigate").phase.asks[0].reply,
+    ask: "Why couldn't Dana sign in yesterday?",
+    result: "She kept trying a password, but she signed up with a passkey and never set one.",
     runs: [danaSignInsRun],
-    link: { href: phasePath("investigate"), label: "Read about investigating" },
+    link: featureLink("events"),
     picture: <DanaEvents />,
   },
 ];

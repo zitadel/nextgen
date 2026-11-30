@@ -1,23 +1,17 @@
-import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { type Exchange, type Question, Questions, Transcript } from "./blocks";
 import { appPath } from "./commands";
-import { pageMetadata } from "./phase-page";
-import { phaseOf, phasePath } from "./phases";
+import { featureMetadata } from "./feature-story";
 import { type FeatureSlug, featureOf, featurePath } from "./platform";
 import { LinkRows, Part, PointList, TitleBlock, TopLight } from "./sections";
 import { SiteFooter } from "./site-footer";
 import { SiteHeader } from "./site-header";
 
-/** A feature page's metadata: its title tag, worded as people search, and its description. */
-export function featureMetadata(slug: FeatureSlug): Metadata {
-  const { metaTitle, description } = featureOf(slug);
-  return pageMetadata(metaTitle, description);
-}
+export { featureMetadata };
 
 /**
- * What a feature page says beside its title (platform.ts): three points of
- * what you get, three asks and their replies, one real thing from the
+ * What an old feature page says beside its title (platform.ts): three points
+ * of what you get, three asks and their replies, one real thing from the
  * repository under the hood, commands that work now, and three questions.
  */
 export type FeatureContent = {
@@ -29,27 +23,27 @@ export type FeatureContent = {
 };
 
 /**
- * The old feature page, until each page moves to feature-story.tsx: the same
- * seven parts every time: its group, its
- * title and line, What you get, Ask your agent, Under the hood, Try it,
- * Questions, and Related, the phase page it belongs to and two features.
+ * The old feature page, until each page moves to feature-story.tsx: its
+ * group, title and line, What you get, Ask your agent, Under the hood, Try
+ * it, Questions, and two related features.
  */
 export function FeaturePage({ slug, content }: { slug: FeatureSlug; content: FeatureContent }) {
   const feature = featureOf(slug);
-  const { phase } = phaseOf(feature.phase);
-  const related = [
-    { name: phase.name, line: phase.title, href: phasePath(phase.slug) },
-    ...feature.related.map((other) => {
-      const { name, title } = featureOf(other);
-      return { name, line: title, href: featurePath(other) };
-    }),
-  ];
+  const related = feature.related.map((other) => {
+    const { name, title } = featureOf(other);
+    return { name, line: title, href: featurePath(other) };
+  });
   return (
     <>
       <TopLight />
       <SiteHeader current={slug} />
       <main>
-        <TitleBlock name={feature.group} title={feature.title} line={feature.line} />
+        <TitleBlock
+          name={feature.group}
+          title={feature.title}
+          line={feature.line}
+          planned={feature.status === "planned"}
+        />
 
         <Part id="what-you-get" title="What you get">
           <PointList points={content.points} />

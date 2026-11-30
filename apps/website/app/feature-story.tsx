@@ -1,13 +1,19 @@
+import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { Ask, type Question, Questions } from "./blocks";
 import { StartButtons } from "./cta";
+import { pageMetadata } from "./page-metadata";
 import { type FeatureSlug, featureOf, featurePath } from "./platform";
-import { LinkRows, Part, PointList, TitleBlock, TopLight, Unbroken } from "./sections";
+import { LinkRows, Part, PlannedTag, PointList, TitleBlock, TopLight, Unbroken } from "./sections";
 import { SiteFooter } from "./site-footer";
 import { SiteHeader } from "./site-header";
 import { type Story, StoryRow } from "./stories";
 
-export { featureMetadata } from "./feature-page";
+/** A feature page's metadata: its title tag, worded as people search, and its description. */
+export function featureMetadata(slug: FeatureSlug): Metadata {
+  const { metaTitle, description } = featureOf(slug);
+  return pageMetadata(metaTitle, description);
+}
 
 /**
  * What a feature page says beside its title (platform.ts), each page filling
@@ -20,6 +26,9 @@ export { featureMetadata } from "./feature-page";
  * - `points`: what you get, three points of one line each.
  * - `hood`: one real thing from this repo or its docs (hoods.tsx), with a
  *   short line on what it is.
+ * - `next`: for a page that partly ships, at most three short lines of what
+ *   comes next, each tagged Planned; only what the founder confirmed or the
+ *   roadmap in choose-version/features.ts names. Leave it out otherwise.
  * - `docs`: the feature's guide in the docs, its title and a line.
  * - `questions`: three, for search and AI answers.
  */
@@ -28,6 +37,7 @@ export type FeatureStoryContent = {
   asks?: readonly [Exchange] | readonly [Exchange, Exchange];
   points: readonly [string, string, string];
   hood: { line: ReactNode; artifact: ReactNode };
+  next?: readonly [string] | readonly [string, string] | readonly [string, string, string];
   docs: { title: string; line: string; href: string };
   questions: readonly [Question, Question, Question];
 };
@@ -38,7 +48,8 @@ export type Exchange = { ask: string; outcome: string };
 /**
  * A feature page in its parts, the same every time (AGENTS.md): its group,
  * title and line; the story with its picture, and up to two more asks; What
- * you get; Under the hood; the guide in the docs with the ways to start;
+ * you get; Under the hood; Coming next, where given; the guide in the docs
+ * with the ways to start;
  * Questions; and two related features.
  */
 export function FeatureStoryPage({
@@ -58,7 +69,12 @@ export function FeatureStoryPage({
       <TopLight />
       <SiteHeader current={slug} />
       <main>
-        <TitleBlock name={feature.group} title={feature.title} line={feature.line} />
+        <TitleBlock
+          name={feature.group}
+          title={feature.title}
+          line={feature.line}
+          planned={feature.status === "planned"}
+        />
 
         <section
           id="story"
@@ -96,6 +112,22 @@ export function FeatureStoryPage({
         <Part id="under-the-hood" title="Under the hood" line={content.hood.line} split wide>
           {content.hood.artifact}
         </Part>
+
+        {content.next && (
+          <Part id="coming-next" title="Coming next" wide>
+            <ul className="max-w-3xl border-border-primary border-b">
+              {content.next.map((item) => (
+                <li
+                  key={item}
+                  className="flex items-start gap-3 border-border-primary border-t py-4 text-pretty text-text-secondary leading-7"
+                >
+                  <PlannedTag className="mt-1.5" />
+                  {item}
+                </li>
+              ))}
+            </ul>
+          </Part>
+        )}
 
         <Part id="set-it-up" title="Set it up" wide>
           <div className="flex flex-col gap-8">

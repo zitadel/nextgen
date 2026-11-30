@@ -25,10 +25,6 @@ describe("sitemapXml", () => {
     const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
     expect(locs).toEqual([
       "https://preview.zitadel.com/",
-      "https://preview.zitadel.com/get-started",
-      "https://preview.zitadel.com/operate",
-      "https://preview.zitadel.com/investigate",
-      "https://preview.zitadel.com/govern",
       "https://preview.zitadel.com/platform",
       "https://preview.zitadel.com/platform/user-management",
       "https://preview.zitadel.com/platform/passkeys-and-passwords",
@@ -40,6 +36,8 @@ describe("sitemapXml", () => {
       "https://preview.zitadel.com/platform/permissions",
       "https://preview.zitadel.com/platform/oauth-server",
       "https://preview.zitadel.com/platform/agent-identity",
+      "https://preview.zitadel.com/platform/releases",
+      "https://preview.zitadel.com/platform/events",
       "https://preview.zitadel.com/changelog",
       "https://preview.zitadel.com/choose-version",
       "https://preview.zitadel.com/changelog/newer",

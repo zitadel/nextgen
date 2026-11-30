@@ -7,7 +7,7 @@ import {
 } from "../commands";
 
 // What the CLI printed, for the front page's windows (page.tsx) and the
-// phase pages' change history: recorded on 28 November 2026 with this
+// feature pages' stories (stories.tsx): recorded on 28 November 2026 with this
 // repository's @zitadel/cli 0.9.0 against a local server it started (`start`),
 // in a new Next.js app's folder, on a terminal 100 columns wide without
 // colour, in this order: setup (with --skip-install), the company asked at

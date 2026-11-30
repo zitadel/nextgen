@@ -1,14 +1,13 @@
 import { commands, deployCommand, dryRunCommand, folderCommand, skillsCommand } from "../commands";
 import { QUESTIONS, SENTENCE } from "../message";
-import { PHASES, phasePath } from "../phases";
 import { FEATURES, featurePath, PLATFORM } from "../platform";
 import { sessions } from "../showcase/sessions";
 
 // The host's llms.txt (llmstxt.org): what the preview is, the commands, what
 // they leave behind and how to change it, the questions about it, the site's
-// phase and feature pages, then where an agent reads on. The files come from the showcase's data
-// (showcase/sessions.ts) and the pages from theirs (phases.ts, platform.ts),
-// so the pages and this file never disagree. The docs keep the index of their
+// feature pages, then where an agent reads on. The files come from the
+// recorded session (showcase/sessions.ts) and the pages from platform.ts, so
+// the pages and this file never disagree. The docs keep the index of their
 // own pages at /docs/llms.txt. Served at /llms.txt through a rewrite of its
 // own in the repo-root vercel.json (AGENTS.md).
 const files = sessions
@@ -16,15 +15,13 @@ const files = sessions
   .map(({ path, note }) => `- \`${path}\`: ${note}`)
   .join("\n");
 
-// A phase's line follows its title, as on its page: alone, Govern's "Each
-// signs in as itself" would name no one.
-const phasePages = PHASES.map(
-  ({ slug, name, title, line }) => `- [${name}](${phasePath(slug)}): ${title} ${line}`,
-);
-
+// A feature not built yet says so after its name, as its Planned tag does.
 const featurePages = [
   `- [${PLATFORM.name}](${PLATFORM.path}): ${PLATFORM.line}`,
-  ...FEATURES.map(({ slug, name, line }) => `- [${name}](${featurePath(slug)}): ${line}`),
+  ...FEATURES.map(
+    ({ slug, name, status, line }) =>
+      `- [${name}](${featurePath(slug)})${status === "planned" ? " (planned)" : ""}: ${line}`,
+  ),
 ];
 
 // The questions about Zitadel Next as a whole, word for word (message.ts).
@@ -56,10 +53,6 @@ Install the Zitadel skills into a skills-compatible agent: \`${skillsCommand}\`.
 ## Questions
 
 ${questions.join("\n")}
-
-## How it works
-
-${phasePages.join("\n")}
 
 ## Platform
 

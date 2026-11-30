@@ -1,12 +1,11 @@
 // The local preview with the published CLI, as the README's quick start runs
 // it and the docs' quickstart without its optional `doctor` (AGENTS.md), in a
 // new folder for the app: start, setup for a Next.js app, the app's dev
-// server. The session the showcase was recorded from (showcase/sessions.ts)
-// ran the same, with `doctor` first. /get-started's walkthrough and the
-// front page's start window, in its terminal tab, show them as numbered steps
-// (`quickstart`), with the folder as their terminal's title, and the
-// showcase's first two steps start and setup; /llms.txt hands them to agents
-// after the folder's command; the footer offers start.
+// server. The recorded session (showcase/sessions.ts) ran the same, with
+// `doctor` first. The front page's start window, in its terminal tab, shows
+// them as numbered steps (`quickstart`), with the folder as its terminal's
+// title; /llms.txt hands them to agents after the folder's command; the
+// footer offers start.
 export const appFolder = "myapp";
 // The folder as the windows' title bars show it.
 export const appPath = `~/${appFolder}`;
@@ -25,8 +24,8 @@ export const quickstart = [
   { label: "Run your app", command: devCommand },
 ] as const;
 
-// What publishes a change to the user model or the login flow, as steps 3
-// and 4 run it and /llms.txt tells agents.
+// What publishes a change to the user model or the login flow, as the
+// recorded session ran it and /llms.txt tells agents.
 export const dryRunCommand = "npx @zitadel/cli@latest deploy --dry-run";
 export const deployCommand = "npx @zitadel/cli@latest deploy";
 
@@ -45,17 +44,15 @@ export const signInAsk = "Add sign-in to my app.";
 export const agentPrompt = `Set up Zitadel in this app. Run \`${skillsCommand}\`, then use the Zitadel skill to add sign-in.`;
 
 // What the start window's ask types through, the sign-in first: an ask for
-// each thing your agent can turn on, as a person types it.
+// each thing your agent can do today, as a person types it; nothing planned
+// (platform.ts' `status`).
 export const agentAsks = [
   signInAsk,
   "Add passkeys to sign-up.",
   "Connect Acme's Okta for single sign-on.",
-  "Give each customer its own team and admins.",
+  "Give each customer its own team.",
   "Let support read users, but not change them.",
-  "Protect our MCP server with OAuth.",
-  "Sync Acme's people from Entra with SCIM.",
-  "Let our booking agent act for a user, with their consent.",
-  "Who changed the password policy last week?",
+  "Why couldn't Dana sign in yesterday?",
 ] as const;
 
 // The quickstart with your agent, the front page's start window's first tab:
@@ -66,22 +63,15 @@ export const agentQuickstart = [
   { label: "Ask it", command: signInAsk, ask: true, asks: agentAsks },
 ] as const;
 
-// What the phase pages' Try it offers, as the docs and the CLI skill
-// (apps/cli/skills/zitadel-cli/SKILL.md) spell each command; a placeholder in
-// angle brackets is the reader's to fill.
-export const policyTestCommand = "npx @zitadel/cli@latest policy test";
+// What the front page's You stay in charge and the old feature pages' Try it
+// offer, as the docs and the CLI skill (apps/cli/skills/zitadel-cli/SKILL.md)
+// spell each command; a placeholder in angle brackets is the reader's to
+// fill.
 export const rollbackCommand = "npx @zitadel/cli@latest deployment rollback";
 export const grantListCommand = "npx @zitadel/cli@latest grant list";
 export const grantDeleteCommand = "npx @zitadel/cli@latest grant delete <grant_id>";
 export const userEventsCommand = "npx @zitadel/cli@latest event list --filter user_id=<user-id>";
-export const userSignInsCommand = `${userEventsCommand} --filter category=auth`;
 export const actorEventsCommand = "npx @zitadel/cli@latest event list --filter actor_id=<user-id>";
-export const correlationEventsCommand =
-  "npx @zitadel/cli@latest event list --filter correlation_id=<id>";
-export const failedRequestsCommand =
-  "npx @zitadel/cli@latest event list --filter status_class=4xx --filter status_class=5xx";
-
-// What the feature pages' Try it offers, spelled the same way.
 export const passkeyEnableCommand = "npx @zitadel/cli@latest auth-method passkey enable";
 export const googleEnableCommand =
   "npx @zitadel/cli@latest auth-method sso enable --provider google";

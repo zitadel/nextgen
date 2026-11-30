@@ -1,32 +1,47 @@
 # Agent Instructions — `apps/website`
 
-The hosted cloud's front page at `/`, a page per phase (`/get-started`,
-`/operate`, `/investigate`, `/govern`) and per feature (`/platform/*`), its
-changelog at `/changelog`, with a page per entry and a feed under it, and the
-guide to choosing it or Zitadel v4 at `/choose-version`.
+The hosted cloud's front page at `/`, the platform at `/platform` with a
+page per feature (`/platform/*`), its changelog at `/changelog`, with a page
+per entry and a feed under it, and the guide to choosing it or Zitadel v4 at
+`/choose-version`.
 Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
 
+- The website says what Zitadel is and why; the docs say how. Never list
+  commands to follow: link the feature's docs guide.
+- The header is Platform ▾, Docs and Changelog (`app/nav.ts`). The Platform
+  groups and their features, in order, are `app/platform.ts`; a feature's
+  `name` is its one name in the menu, section 02, its page, the footer and
+  `/llms.txt`. Search words go only in its `metaTitle` and `description`.
+- A feature that is not built keeps its place with `status: "planned"`: a
+  quiet Planned tag (`PlannedTag`, `app/sections.tsx`) beside its name, and
+  "(planned)" in `/llms.txt`. Claim nothing else for it.
+- Claim only what ships today; check `apps/cli`, the OpenAPI source and
+  `apps/docs`. Shared copy (`app/message.ts`, `commands.ts`' `agentAsks`,
+  section 02's heading) names no planned feature.
 - The front page says your agent can do the auth work and shows how, in
   this order and nothing else: the hero (on the left only the title, one
   line and the ways to start; on the right the start window, your agent's
   tab first with its ask typing through the asks, and the frameworks setup
   scaffolds under it, from `app/frameworks.ts`), How it works (three stories
-  with their result, `app/stories.tsx`), What your agent can turn on (a tab
-  per group of features, each feature with a window and its page), You stay
-  in charge (three points under the deployment history, each over its
-  command), Recently shipped (the
-  changelog's three newest entries, each its date and title), and a closing
-  band with the ways to start and Talk to us. No questions: `/llms.txt`
-  answers those.
-- A story is a phase's first ask (`app/phases.ts`) and what came of it,
-  beside the login it changed, live, or what it found; its first command
-  shows on one line, and what your agent ran stays in a fold.
+  with their result, `app/stories.tsx`, each linking its feature's page),
+  What your agent can turn on (a tab per Platform group, each feature its
+  name, a window and its page), You stay in charge (three points under the
+  deployment history, each over its command, and a quiet link to Releases),
+  Recently shipped (the changelog's three newest entries, each its date and
+  title), and a closing band with the ways to start and Talk to us. No
+  questions: `/llms.txt` answers those.
+- A story (`Story`, `app/stories.tsx`) is one row: the moment as its
+  heading, the ask as a person types it, its first command on one quiet
+  line, a result of one or two sentences, a picture of the result beside it
+  (the live login, before and after; recorded events as rows), what your
+  agent ran in a fold, and a figure only where it was measured.
 - A story shows a recorded run (`app/showcase/runs.ts`; Dana's sign-ins as
-  `danaSignInsRun`), and its answer says only what that run shows.
+  `danaSignInsRun`), and its result says only what that run shows.
 - Show a figure only where it was measured, with the measurement beside it.
 - The ways to start (`app/cta.tsx`) are two buttons, Start in our cloud and
   Copy prompt for your agent, and quiet links; never more than three buttons
-  in a row.
+  in a row. Run it yourself and the header's Get started open the docs'
+  quickstart.
 - A feature's window on the front page stops at the default one's height
   (`app/brand/capped.tsx`) and links its page, which shows it whole.
 - What Zitadel Next is lives in `app/message.ts` as `SENTENCE`: the share
@@ -38,27 +53,29 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
   `message.ts`, `links.ts` and the CLI's and server's `package.json`; never
   add offers or ratings.
 - The questions about Zitadel Next as a whole live in `app/message.ts`, word
-  for word; the phase and feature pages keep their own.
+  for word; the feature pages keep their own.
 - A front-page window renders what another page shows, from the same data or
   component, never a copy: a feature's is its Under the hood
-  (`app/hoods.tsx`), Passkeys & passwords' the live login.
-- Keep the showcase's walkthrough, logos, badges and star counts off the front
-  page: the walkthrough is `/get-started`; roadmaps belong on the docs and
-  zitadel.com.
-- Every phase page (`app/phases.ts`, which holds its asks) has the same parts
-  (`app/phase-page.tsx`): the title with the phases' stepper and what your
-  agent does, Ask it, Under the hood, You decide, Try it, Questions, and the
-  phase after it. `/get-started` shows the quickstart's walkthrough, the
-  hero's commands then the showcase, in place of Under the hood and Try it.
-- Every feature page (`app/platform.ts`) has the same seven parts
-  (`app/feature-page.tsx`): its group, title and line, What you get, Ask your
-  agent, Under the hood, Try it, Questions, and Related.
+  (`app/hoods.tsx`, an entry per feature), Passkeys & passwords' the live
+  login. Next refuses extra exports from a `page.tsx`, so keep a window both
+  show in `hoods.tsx`, never in the page.
+- Keep logos, badges and star counts off the front page; roadmaps belong on
+  the docs and zitadel.com.
+- Every feature page fills `FeatureStoryContent` (`app/feature-story.tsx`)
+  from its own `page.tsx`, in these parts: its group, title and line; one
+  story with its picture, saying more than the front page's row; at most two
+  more asks, each one line with a one-line outcome; What you get, three
+  one-line points; Under the hood, one artifact; Coming next, only where a
+  page partly ships, at most three lines from the founder or
+  `app/choose-version/features.ts`' roadmap; Set it up, one row to its docs
+  guide and the ways to start; three Questions; and two Related features.
+- `app/feature-page.tsx` is the old template, until each page moves to
+  `feature-story.tsx`; then delete it.
 - Under the hood shows one real thing from this repo, taken from code or
-  docs; Try it only commands that work now (README, the CLI skill, `--help`).
-- Your agent's replies (`app/phases.ts`, the feature pages' Ask your agent)
-  answer like a colleague in chat: the outcome first, in the first person,
-  two sentences at most, no field or resource names; the same ask, the same
-  reply.
+  docs; an ask only what works now (README, the CLI skill, `--help`).
+- The old pages' replies (Ask your agent) answer like a colleague in chat:
+  the outcome first, in the first person, two sentences at most, no field or
+  resource names; the same ask, the same reply.
 - Break a code window's objects and arrays, never a value, so its lines fit
   the window at 1440px (`app/hoods.tsx` says how far).
 - "Solutions" is kept for use-case pages (B2B SaaS, consumer apps, agents and
@@ -69,8 +86,10 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
   embedded login).
 - Never put "agent-native" directly before "auth" or "identity".
 - The header's links and menus of groups come from `app/nav.ts`: add a menu,
-  a group or a link there, never in `site-header.tsx`.
+  a group or a link there, never in `site-header.tsx`. The Platform panel
+  fits its four groups side by side from 1280px and two by two below.
 - The footer's menu columns, `/platform` and `/llms.txt` read the same data.
+- A removed page redirects permanently in `next.config.ts`' `redirects()`.
 - It ports `zitadel/new-website`'s narrative redesign
   (`docs/narrative-ia-proposal.md` on that repo's
   `claude/zitadel-narrative-redesign-377a49` branch) and follows that repo's
@@ -163,16 +182,15 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
   and change both when the hero's title, `app/message.ts`'s sentence or the
   quickstart's commands change.
 
-## The commands and the showcase
+## The commands and the recordings
 
 - `app/commands.ts` holds every command, ask and prompt the site shows. Its
-  `quickstart`, on `/get-started` and in the hero's terminal tab, follows the
-  README's quick start; never add `--force`. When that journey changes,
-  change the commands and the showcase, and run them once against the
-  published CLI.
-- Steps 1 to 4 replay a recorded session (`app/showcase/sessions.ts`).
-  Re-record rather than edit when what the CLI prints, the files setup writes
-  or the flow format change.
+  `quickstart`, in the hero's terminal tab, follows the README's quick start;
+  never add `--force`. When that journey changes, change the commands, and
+  run them once against the published CLI.
+- `/llms.txt` lists the files of a recorded session's setup
+  (`app/showcase/sessions.ts`). Re-record rather than edit when what the CLI
+  prints, the files setup writes or the flow format change.
 - CLI output on the front page and in the change history comes from recorded
   runs (`app/showcase/runs.ts`): cut lines, never reword them; re-record
   rather than edit when the CLI's output changes.

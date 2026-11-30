@@ -193,6 +193,23 @@ const ENTRA_CONNECTION = `{
   }
 }`;
 
+// A failed password check as `event list --json` returns it, its fields and
+// type from the API (apps/api/api/openapi/endpoints/events: event-base.yaml,
+// the auth.check.failed event, its payload), its ID the spec's example, and
+// the values that differ per sign-in left out.
+const FAILED_CHECK = `{
+  "id": "evt_01HZYABCDEFGHJKMNPQRSTVWXY",
+  "event_type": "auth.check.failed",
+  "category": "auth",
+  "user_id": "…",
+  "correlation_id": "…",
+  "payload": {
+    "check_id": "…",
+    "check_type": "Password",
+    "auth_attempt_id": "…"
+  }
+}`;
+
 export const HOODS: Record<FeatureSlug, Hood> = {
   teams: {
     line: "Each customer is a team in your project. This is how the API creates one, as its spec gives it: a name no other team in the project has, and the team that comes back.",
@@ -291,7 +308,28 @@ export const HOODS: Record<FeatureSlug, Hood> = {
     ),
   },
   "user-management": {
-    line: "Your user model is a JSON Schema in your repo. These are its properties once your agent adds the company, as the recorded session on /get-started wrote it.",
+    line: "Your user model is a JSON Schema in your repo. These are its properties once your agent adds the company, as a recorded session wrote it.",
     artifact: <CodeFile title=".zitadel/schemas/default-human-user.json" code={USER_PROPERTIES} />,
+  },
+  releases: {
+    line: "A release is a snapshot of .zitadel/ in your repo, built from a commit. These are the files it pins, as the docs list them.",
+    artifact: (
+      // apps/docs/content/docs/guides/deploy.mdx (the files deploy reads)
+      // and concepts/releases-and-deployments.mdx (what a release pins).
+      <RowList
+        title=".zitadel/"
+        rows={[
+          { term: "schemas/*.json", text: "Your user schemas: the fields each user has." },
+          { term: "flows/*.json", text: "Your login flows: each step and where it leads." },
+          { term: "policies/*.json", text: "The settings an operation is checked against." },
+          { term: "idps/*.json", text: "Your sign-in providers' connections." },
+          { term: "branding/", text: "The look of your login." },
+        ]}
+      />
+    ),
+  },
+  events: {
+    line: "Every sign-in check is an event. This is a failed password check as the event list returns it, cut to the fields your agent reads first.",
+    artifact: <CodeFile title="auth.check.failed" code={FAILED_CHECK} />,
   },
 };

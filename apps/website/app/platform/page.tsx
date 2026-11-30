@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { pageMetadata } from "../phase-page";
+import { pageMetadata } from "../page-metadata";
 import { FEATURE_GROUPS, FEATURES, featurePath, PLATFORM } from "../platform";
 import { TitleBlock, TitleRows, TopLight } from "../sections";
 import { SiteFooter } from "../site-footer";
@@ -9,7 +9,10 @@ export const metadata: Metadata = pageMetadata(PLATFORM.metaTitle, PLATFORM.desc
 
 const H2 = "font-heading text-2xl leading-8 tracking-[-0.02em] md:text-3xl md:leading-10";
 
-/** Every feature page, by group (platform.ts): under each group's heading, a row per feature. */
+/**
+ * Every feature page, by group (platform.ts): under each group's heading, a
+ * row per feature, tagged Planned where it is not built.
+ */
 export default function PlatformPage() {
   return (
     <>
@@ -33,8 +36,9 @@ export default function PlatformPage() {
                 <div className="mt-6">
                   <TitleRows
                     rows={FEATURES.filter((feature) => feature.group === group).map(
-                      ({ slug, name, title, line }) => ({
+                      ({ slug, name, status, title, line }) => ({
                         label: name,
+                        planned: status === "planned",
                         title,
                         line,
                         href: featurePath(slug),

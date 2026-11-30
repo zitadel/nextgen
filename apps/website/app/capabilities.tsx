@@ -6,6 +6,7 @@ import { FEATURE_GROUPS, FEATURES, type Feature, type FeatureGroup, featurePath 
 import { BrowserFrame } from "./showcase/browser-frame";
 import { LoginFlow } from "./showcase/login-preview";
 import { login } from "./showcase/sessions";
+import { PlannedTag } from "./sections";
 import { SEGMENTS } from "./window";
 
 /**
@@ -30,12 +31,15 @@ function groupId(group: FeatureGroup): string {
   return `features-${group.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
 }
 
-// The brand's animated icon on each group's tab: a ring for identity,
-// stacked layers for each customer's own team, bars for levels of access.
+// The brand's animated icon on each group's tab, from a phone's width up: a
+// ring for identity, stacked layers for each customer's own team, bars for
+// levels of access. The brand has three; Control borrows the ring, the loop
+// of release and rollback, until it gets its own.
 const ICONS: Record<FeatureGroup, IconName> = {
   Identity: "circle",
   B2B: "triangle",
   Access: "bars",
+  Control: "circle",
 };
 
 // What shows a group's features while its tab is chosen, written out whole:
@@ -45,11 +49,13 @@ const SHOWN: Record<FeatureGroup, string> = {
   Identity: "group-has-[#features-identity:checked]/caps:contents",
   B2B: "group-has-[#features-b2b:checked]/caps:contents",
   Access: "group-has-[#features-access:checked]/caps:contents",
+  Control: "group-has-[#features-control:checked]/caps:contents",
 };
 
 /**
  * The features (platform.ts), a tab per group over a list to pick from beside
- * one window: each entry the words people search for it, its title and line,
+ * one window: each entry its name, tagged Planned where it is not built, its
+ * title and line,
  * its window, no taller than the default one's (capped.tsx), and the link to
  * its page. Each group's tab carries the brand's animated icon. Radio
  * buttons hold both choices, the
@@ -80,9 +86,9 @@ export function Capabilities() {
         {FEATURE_GROUPS.map((group, index) => (
           <label
             key={group}
-            className="flex cursor-pointer items-center gap-2 rounded-md py-1.5 pr-3 pl-1.5 font-semibold text-sm text-text-muted leading-5 transition-colors hover:text-text-primary has-[:checked]:bg-tint/10 has-[:checked]:text-text-primary has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-text-primary"
+            className="flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 font-semibold text-sm text-text-muted leading-5 transition-colors hover:text-text-primary has-[:checked]:bg-tint/10 has-[:checked]:text-text-primary has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-text-primary sm:pr-3 sm:pl-1.5"
           >
-            <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-icon-chip">
+            <span className="hidden size-7 shrink-0 items-center justify-center rounded-md bg-icon-chip sm:flex">
               <LottieIcon name={ICONS[group]} className="size-6" />
             </span>
             <input
@@ -113,8 +119,9 @@ export function Capabilities() {
                   htmlFor={id}
                   className="flex cursor-pointer flex-col gap-1 rounded-xl px-4 py-3 transition-colors hover:bg-tint/[0.04] peer-checked:bg-tint/[0.07] peer-focus-visible:outline-2 peer-focus-visible:outline-text-primary lg:col-start-1"
                 >
-                  <span className="block font-mono text-text-muted text-xs leading-4 first-letter:uppercase">
-                    {feature.keywords}
+                  <span className="flex items-center gap-2 font-mono text-text-muted text-xs leading-4">
+                    {feature.name}
+                    {feature.status === "planned" && <PlannedTag />}
                   </span>
                   <span className="text-balance font-heading text-lg text-text-primary leading-6">
                     {feature.title}
@@ -133,7 +140,7 @@ export function Capabilities() {
                     href={featurePath(feature.slug)}
                     className="group inline-flex items-center gap-2 text-sm text-text-secondary transition-colors hover:text-text-primary"
                   >
-                    Read about {feature.keywords}
+                    See {feature.name}
                     <svg
                       aria-hidden="true"
                       viewBox="0 0 16 16"

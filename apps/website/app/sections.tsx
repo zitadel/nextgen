@@ -1,7 +1,7 @@
 import { Fragment, type ReactNode } from "react";
 
-// What the front page, the phase pages (phase-page.tsx) and the feature pages
-// (feature-page.tsx) are built from: the light, the display title, sections
+// What the front page, /platform and the feature pages (feature-story.tsx,
+// feature-page.tsx) are built from: the light, the display title, sections
 // under a heading, and lists set off by hairlines.
 
 /** The front page's light over the top of a page: the accent's purple meeting the finish's green. */
@@ -30,26 +30,42 @@ export function Unbroken({ text }: { text: string }) {
 }
 
 /**
- * A page's title block, centered: its name in small type, what goes under it
- * (the phases' stepper), the title as the front page sets its own
+ * The tag of a feature that is not built yet (platform.ts' `status`), beside
+ * its name: small and quiet, a hairline and the muted ink, never the accent.
+ */
+export function PlannedTag({ className = "" }: { className?: string }) {
+  return (
+    <span
+      className={`inline-flex shrink-0 items-center rounded-full border border-window-border px-1.5 font-sans font-semibold text-[0.625rem] text-text-muted uppercase leading-4 tracking-[0.04em] ${className}`}
+    >
+      Planned
+    </span>
+  );
+}
+
+/**
+ * A page's title block, centered: its name in small type, with the Planned
+ * tag for a feature not built yet, the title as the front page sets its own
  * (.hero-title), and the line under it.
  */
 export function TitleBlock({
   name,
   title,
   line,
-  children,
+  planned = false,
 }: {
   name: string;
   title: string;
   line: string;
-  children?: ReactNode;
+  planned?: boolean;
 }) {
   return (
     <section aria-labelledby="page-title" className="px-6 pt-12 pb-8 md:pt-20 md:pb-12">
       <div className="mx-auto flex max-w-4xl flex-col items-center text-center">
-        <p className="font-mono text-text-muted text-xs leading-4">{name}</p>
-        {children && <div className="mt-5">{children}</div>}
+        <p className="flex items-center gap-2 font-mono text-text-muted text-xs leading-4">
+          {name}
+          {planned && <PlannedTag />}
+        </p>
         <h1 id="page-title" className="hero-title mt-8">
           <span className="display-title">
             <Unbroken text={title} />
@@ -137,22 +153,31 @@ export function PointList({ points }: { points: readonly string[] }) {
   );
 }
 
-export type TitleRow = { label: string; title: string; line: string; ask?: string; href: string };
+export type TitleRow = {
+  label: string;
+  planned?: boolean;
+  title: string;
+  line: string;
+  href: string;
+};
 
 /**
- * Pages set off by hairlines, a row each: its name in the steps' small type
- * beside its title, its line and, given one, an ask at its prompt.
+ * Pages set off by hairlines, a row each: its name in small type, with the
+ * Planned tag where it is not built, beside its title and its line.
  */
 export function TitleRows({ rows }: { rows: readonly TitleRow[] }) {
   return (
     <ul className="border-border-primary border-b">
-      {rows.map(({ label, title, line, ask, href }) => (
+      {rows.map(({ label, planned, title, line, href }) => (
         <li key={href} className="border-border-primary border-t">
           <a
             href={href}
             className="group grid gap-x-10 gap-y-2 py-6 md:grid-cols-[10rem_minmax(0,1fr)_auto]"
           >
-            <span className="font-mono text-text-muted text-xs leading-7">{label}</span>
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-1 self-start font-mono text-text-muted text-xs leading-7">
+              {label}
+              {planned && <PlannedTag />}
+            </span>
             <span className="flex flex-col gap-1">
               <span className="text-balance font-heading text-text-primary text-xl leading-7">
                 <Unbroken text={title} />
@@ -160,16 +185,6 @@ export function TitleRows({ rows }: { rows: readonly TitleRow[] }) {
               <span className="text-pretty text-text-secondary leading-7 transition-colors group-hover:text-text-primary">
                 {line}
               </span>
-              {ask && (
-                <span className="mt-1 flex gap-2 font-mono text-[0.8125rem] text-text-primary leading-6">
-                  <span aria-hidden="true" className="select-none text-text-accent">
-                    &gt;
-                  </span>
-                  <span>
-                    <Unbroken text={ask} />
-                  </span>
-                </span>
-              )}
             </span>
             <svg
               aria-hidden="true"

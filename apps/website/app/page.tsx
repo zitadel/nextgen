@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { RunWindow } from "./blocks";
 import { Divider } from "./brand/divider";
 import footerLight from "./brand/footer-light.webp";
@@ -13,7 +13,7 @@ import { StartButtons } from "./cta";
 import { worksWith } from "./frameworks";
 import { links } from "./links";
 import { SENTENCE } from "./message";
-import { PLATFORM } from "./platform";
+import { featureOf, featurePath, PLATFORM } from "./platform";
 import { Part, Unbroken } from "./sections";
 import { historyRun } from "./showcase/runs";
 import { SiteFooter } from "./site-footer";
@@ -63,7 +63,7 @@ const TITLE_COLORS = {
 } as CSSProperties;
 
 /** A quiet link with an arrow, the way on from a section to a page. */
-function MoreLink({ href, children }: { href: string; children: string }) {
+function MoreLink({ href, children }: { href: string; children: ReactNode }) {
   return (
     <a
       href={href}
@@ -134,11 +134,11 @@ function Shipped({ entries }: { entries: readonly Entry[] }) {
 // (AGENTS.md), in the brand's look (app/brand/), one light a screen: the asks
 // it takes and how to start, agent first, over the blade fan; how it works,
 // three stories of an ask and what came of it beside what it changed or
-// found (stories.tsx); the features, each with a window and its page; what
-// stays yours as a bento of notched cards; what shipped last; and the ways
-// to start again over the footer's light.
-// The quickstart's walkthrough is /get-started; the questions about Zitadel
-// Next as a whole are /llms.txt's (message.ts).
+// found, each leading to its feature's page (stories.tsx); the features, a
+// tab per Platform group, each with a window and its page; what stays yours
+// as a bento of notched cards, with the way on to Releases; what shipped
+// last; and the ways to start again over the footer's light.
+// The questions about Zitadel Next as a whole are /llms.txt's (message.ts).
 export default function Home() {
   return (
     <>
@@ -201,7 +201,7 @@ export default function Home() {
 
         <Part
           id="what-you-get"
-          title="Passkeys, SSO, SCIM, OAuth: what your agent can turn on."
+          title="Passkeys, SSO, teams, OAuth: what your agent can turn on."
           line="Each piece has its own page with the details."
           divider={<Divider number="02" tag="What you get" shape="sphere" />}
         >
@@ -248,6 +248,9 @@ export default function Home() {
                 )}
               </NotchedCard>
             ))}
+          </div>
+          <div className="mt-8">
+            <MoreLink href={featurePath("releases")}>See {featureOf("releases").name}</MoreLink>
           </div>
         </Part>
 
