@@ -158,9 +158,9 @@ export interface ZitadelSessionStore {
    * Reads the session again.
    *
    * It resolves with the snapshot of the newest read, including one that started after this call,
-   * and never rejects: a failed read resolves with a snapshot whose error is set. Call it after the
-   * widget signs a user in or out, for example from the flow-complete and sign-out handlers, so
-   * that the chrome of the app updates in place.
+   * and never rejects: a failed read resolves with a snapshot whose error is set. Call it after
+   * your code changes the session, for example from a sign-out handler, to update every component
+   * that uses the same project without a page load.
    */
   refresh: () => Promise<ZitadelSessionSnapshot>;
   /**
