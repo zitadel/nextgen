@@ -45,6 +45,10 @@
     "./components": {
       "source": "src/components.ts",
       "kind": "widgets",
+      "session": {
+        "name": "useSession",
+        "why": "Vue composables are named use*, and useSession returns the session as refs, so destructuring keeps them reactive."
+      },
       "extras": [
         "businessLocales",
         "configureZitadel"
