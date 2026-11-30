@@ -193,7 +193,7 @@ Inside `internal/flowengine`, by file:
 | Routing | `routing.go`, `back.go` | turns an outcome into the next step: transitions, purpose flips, identifier challenges, the back stack |
 | Ceremonies | `challenge.go`, `passkey.go`, `sso.go` | two-phase proofs through a table of one declaration per method; passkey parameters; the external identity provider round trip |
 | Outcomes | `on_success.go` | a table of one handler per `on_success` value, such as creating the user |
-| Completion | `completion.go` | `completeFlow`, which every route onto a terminal step passes and the only caller of `Handoff`; an optional `CompletionPolicy` may refuse, and nothing wires one yet |
+| Completion | `completion.go` | `completeFlow`, which every route onto a terminal step passes and the only caller of `Handoff` |
 | Sign-up gate | `signup_gate.go` | marks a step `SignupRequired` when its next submit spends the sign-up proof |
 | Rendering | `render.go` | builds the client-facing `Step`: fields, actions, identifier, pending challenge, errors |
 
@@ -302,7 +302,6 @@ it, and `internal/flowengine/mock` holds the generated mocks.
 | `SSORedirectIssuer` (`sso_services.go`) | `FlowSSORedirectIssuer` | issue the provider redirect |
 | `SSOIdentityService` (`sso_services.go`) | `FlowSSOIdentityResolver` | load and bind external identities |
 | `PasswordPolicy` (`password_policy.go`) | `PasswordPolicy` | the project's password length bounds |
-| `CompletionPolicy` (`completion.go`) | none yet | may refuse to complete a flow |
 
 ### auth-attempt service
 

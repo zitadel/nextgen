@@ -1,53 +1,20 @@
 package flowengine
 
 import (
-	"context"
 	"fmt"
 
 	"github.com/zitadel/nextgen/internal/domain"
 )
 
-// CompletionPolicy decides whether a flow may complete. The engine asks it
-// on every completion, before the flow leaves its step and before any
-// handoff is minted.
-type CompletionPolicy interface {
-	// CheckCompletion returns nil to let the flow complete, or the step
-	// error, an `error.*` catalog key, that holds it on its current step.
-	// The state is still on the step the flow completes from.
-	CheckCompletion(ctx context.Context, state *State) (*domain.FlowStepFailure, error)
-}
-
 // completeFlow is the one point where a flow completes: every route onto a
-// terminal step comes through it, and only it mints the handoff. The
-// completion policy is asked before the flow follows the route, so a refusal
-// holds the flow on its current step.
-func (r *Runtime) completeFlow(pc *processCtx, resolved domain.FlowResolvedFields, next route) (StepResult, error) {
-	if r.completion != nil {
-		refusal, err := r.completion.CheckCompletion(pc.ctx, pc.state)
-		if err != nil {
-			return StepResult{}, fmt.Errorf("flow state machine: check completion: %w", err)
-		}
-		if refusal != nil {
-			// A navigate routes without resolving the step's fields.
-			if resolved.Fields == nil && len(pc.currentStep.Fields) > 0 {
-				if resolved, err = r.resolveInputs(pc); err != nil {
-					return StepResult{}, err
-				}
-			}
-			return r.renderStepError(pc, resolved, refusal)
-		}
-	}
-	if _, err := r.follow(pc, next); err != nil {
-		return StepResult{}, err
-	}
-
+// terminal step comes through it, and only it mints the handoff.
+func (r *Runtime) completeFlow(pc *processCtx, kind domain.FlowStepComplete) (StepResult, error) {
 	// No back past a point of no return.
 	pc.state.ClearBackStack()
 	rendered, err := r.renderStep(pc.ctx, pc.def, pc.state)
 	if err != nil {
 		return StepResult{}, err
 	}
-	kind := *next.target.Complete
 	rendered.Complete = &kind
 	if kind == domain.FlowStepCompleteRedirect && pc.state.RedirectURI != nil {
 		uri := *pc.state.RedirectURI

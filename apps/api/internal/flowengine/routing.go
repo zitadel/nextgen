@@ -41,45 +41,9 @@ func (r *Runtime) routeOutcome(pc *processCtx, resolved domain.FlowResolvedField
 		return StepResult{}, fmt.Errorf("%w: transition target %q missing from definition", domain.ErrFlowIntegrity(), target)
 	}
 
-	next := route{outcome: outcome, transition: transition, target: nextStep, irreversible: irreversible}
-	if nextStep.Complete != nil {
-		return r.completeFlow(pc, resolved, next)
-	}
-	prevPurpose, err := r.follow(pc, next)
-	if err != nil {
-		return StepResult{}, err
-	}
-
-	step, err := r.renderStep(pc.ctx, pc.def, pc.state)
-	if err != nil {
-		return StepResult{}, err
-	}
-	// The user asked to sign in or to sign up; an outcome that changed which
-	// one says why, or a typo silently becomes a new account. The notice is
-	// not kept in the state, so a later render of the step goes without it.
-	if notice, ok := purposeChangeNotices[outcome]; ok && pc.state.CurrentPurpose != prevPurpose {
-		step.Notice = &notice
-	}
-	return StepResult{State: pc.state, Step: step}, nil
-}
-
-// route is where an outcome leads from the current step: the transition
-// [Runtime.routeOutcome] looked up and the step it targets.
-type route struct {
-	outcome      string
-	transition   domain.FlowStepTransition
-	target       *domain.FlowDefinitionStep
-	irreversible bool
-}
-
-// follow moves the state along next: flips the purpose, advances to the
-// target step and drops the back stack after an irreversible action. It
-// returns the purpose the flow had before, which back restores.
-func (r *Runtime) follow(pc *processCtx, next route) (domain.FlowDefinitionPurpose, error) {
-	transition, nextStep := next.transition, next.target
 	// Snapshot purpose before the flip so back can restore it.
 	prevPurpose := pc.state.CurrentPurpose
-	applyOutcomeFlip(pc.state, next.outcome)
+	applyOutcomeFlip(pc.state, outcome)
 	// A declared transition purpose wins over the implicit outcome flip.
 	// Only CurrentPurpose moves; the pinned Purpose stays for telemetry/ACR.
 	// Unlike the implicit flips (which continue an in-flight resolution,
@@ -92,7 +56,7 @@ func (r *Runtime) follow(pc *processCtx, next route) (domain.FlowDefinitionPurpo
 	repurposeUndo := false
 	if transition.Purpose != nil {
 		if err := r.dropResolvedUser(pc, "re-purpose"); err != nil {
-			return prevPurpose, err
+			return StepResult{}, err
 		}
 		pc.state.CollectedData.AuthMethods = nil
 		pc.state.CurrentPurpose = *transition.Purpose
@@ -119,10 +83,24 @@ func (r *Runtime) follow(pc *processCtx, next route) (domain.FlowDefinitionPurpo
 	}
 
 	// after irreversible actions, clear the back stack so the user can't navigate back in the flow.
-	if next.irreversible {
+	if irreversible {
 		pc.state.ClearBackStack()
 	}
-	return prevPurpose, nil
+	if nextStep.Complete != nil {
+		return r.completeFlow(pc, *nextStep.Complete)
+	}
+
+	step, err := r.renderStep(pc.ctx, pc.def, pc.state)
+	if err != nil {
+		return StepResult{}, err
+	}
+	// The user asked to sign in or to sign up; an outcome that changed which
+	// one says why, or a typo silently becomes a new account. The notice is
+	// not kept in the state, so a later render of the step goes without it.
+	if notice, ok := purposeChangeNotices[outcome]; ok && pc.state.CurrentPurpose != prevPurpose {
+		step.Notice = &notice
+	}
+	return StepResult{State: pc.state, Step: step}, nil
 }
 
 // dropResolvedUser abandons the identity this flow had settled on: the
