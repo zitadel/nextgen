@@ -12,8 +12,8 @@ import { Project, type ProjectSecret } from "@/lib/project";
 const NO_TEAMS_MESSAGE = "Project is not on a server where teams apply";
 
 /**
- * Reports whether the project is attached to a team, reading `claimed_at` and
- * `team_id` from `.zitadel/secret`, and checking a record that says unclaimed
+ * Reports whether the project is attached to a team, reading `team_id` from
+ * `.zitadel/secret`, and checking a record that says unclaimed
  * with the server ({@link Claim.confirmed}).
  *
  * Always advisory, never a failure. An unattached project works exactly like an

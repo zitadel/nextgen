@@ -94,7 +94,7 @@ export class Claim {
 
   /**
    * How long a best-effort claim read waits for the server before it keeps the
-   * local answer, so `status`, `doctor` and `claim` stay quick on a slow network.
+   * local answer, so `status` and `doctor` stay quick on a slow network.
    */
   static readonly CONFIRM_TIMEOUT_MS = 1500;
 
