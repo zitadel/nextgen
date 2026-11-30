@@ -36,9 +36,13 @@ export {
   configureZitadel,
   ZitadelLogin,
   ZitadelLogout,
+  getSession,
+  sessionStore,
   ZitadelSession,
+  zitadelSession,
 } from "@zitadel/sdk-svelte";
 export type {
+  ZitadelClientSession,
   ZitadelFlowPurpose,
   ZitadelFlowStep,
   ZitadelFlowBehavior,
@@ -49,6 +53,13 @@ export type {
   ZitadelFlowStepDetail,
   ZitadelLoginProps,
   ZitadelLogoutProps,
+  ZitadelSessionError,
+  ZitadelSessionErrorCode,
   ZitadelSessionProps,
+  ZitadelSessionResult,
+  ZitadelSessionSnapshot,
+  ZitadelSessionStatus,
+  ZitadelSessionStore,
+  ZitadelSessionStoreOptions,
   ZitadelSignoutDetail,
 } from "@zitadel/sdk-svelte";
