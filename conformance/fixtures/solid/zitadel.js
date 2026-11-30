@@ -1,39 +1,17 @@
-import { existsSync, readFileSync } from "node:fs";
-
 const PROXY_PATH = "/__nextgen";
 const METADATA_PATH = "/.well-known/oauth-authorization-server/__nextgen";
 const ISSUER_PATH = "/.well-known/oauth-authorization-server";
 const EXCHANGE_PATHS = ["/sessions/exchange", "/api/v1/sessions/exchange"];
-const ENV_FILES = [".env", ".env.local", ".env.development", ".env.development.local"];
-const LOCAL_HOSTS = ["localhost", "127.0.0.1", "[::1]"];
+const LOCAL_HOSTNAMES = ["localhost", "127.0.0.1", "[::1]"];
 
-function readEnvFile(file) {
-  const values = {};
-  for (const line of readFileSync(file, "utf8").split("\n")) {
-    const at = line.indexOf("=");
-    if (at !== -1) {
-      values[line.slice(0, at).replace("export ", "").trim()] = line.slice(at + 1).trim();
-    }
-  }
-  return values;
-}
-
-function loadFileEnv() {
-  const values = {};
-  for (const file of ENV_FILES) {
-    if (existsSync(file)) {
-      Object.assign(values, readEnvFile(file));
-    }
-  }
-  return values;
-}
-
-function env(name, fileEnv) {
-  return process.env[name] ?? fileEnv[name];
-}
+const forwardedRequests = new WeakSet();
 
 function isLocalHost(host) {
-  return LOCAL_HOSTS.some((local) => host.startsWith(local));
+  try {
+    return LOCAL_HOSTNAMES.includes(new URL(`http://${host}`).hostname);
+  } catch {
+    return false;
+  }
 }
 
 function cookieName(req, projectId) {
@@ -45,7 +23,12 @@ function cookieName(req, projectId) {
 }
 
 function isSessionCookie(cookie) {
-  return cookie.includes("zitadel_session");
+  const name = cookie.split("=")[0].trim();
+  return (
+    name === "zitadel_session" ||
+    name.startsWith("zitadel_session_") ||
+    name.startsWith("__Host-zitadel_session")
+  );
 }
 
 function parseCookies(header) {
@@ -77,6 +60,10 @@ function forwardSessionCookie(proxyReq, req, projectId) {
 }
 
 function forwardRequest(proxyReq, req, settings) {
+  if (forwardedRequests.has(proxyReq)) {
+    return;
+  }
+  forwardedRequests.add(proxyReq);
   proxyReq.setHeader("x-forwarded-prefix", PROXY_PATH);
   proxyReq.setHeader("x-zitadel-login-path", "/login");
   attachSecret(proxyReq, settings.secret);
@@ -114,10 +101,10 @@ function rewriteSetCookies(proxyRes, req, projectId) {
 function isForeignOAuth(url, projectId) {
   const path = decodeURIComponent(url.split("?")[0]);
   const parts = path.slice(path.indexOf(PROXY_PATH) + PROXY_PATH.length).split("/");
-  if (!parts.includes("oauth")) {
+  if (parts[1] !== "oauth") {
     return false;
   }
-  const own = parts[1] === "oauth" && parts[2] === projectId;
+  const own = parts[2] === projectId;
   return !own || parts.includes(".") || parts.includes("..");
 }
 
@@ -159,27 +146,25 @@ function entry(target, rewrite, settings) {
 }
 
 function rewriteProxyPath(path) {
-  return path.slice(PROXY_PATH.length) || "/";
+  const rest = path.slice(PROXY_PATH.length);
+  return rest.startsWith("/") ? rest : `/${rest}`;
 }
 
 function rewriteMetadataPath(path) {
   return path.replace(METADATA_PATH, ISSUER_PATH);
 }
 
-export function zitadelProxy() {
-  const fileEnv = loadFileEnv();
-  const url = env("ZITADEL_URL", fileEnv);
-  const secret = env("ZITADEL_PROJECT_SECRET", fileEnv);
-  if (!url) {
+export function zitadelProxy(env) {
+  if (!env.ZITADEL_URL) {
     throw new Error("ZITADEL_URL is not set; add it to .env.local (zitadel setup writes it).");
   }
-  if (!secret) {
+  if (!env.ZITADEL_PROJECT_SECRET) {
     throw new Error(
       "ZITADEL_PROJECT_SECRET is not set; add it to .env.local (zitadel setup writes it).",
     );
   }
-  const settings = { secret, projectId: env("ZITADEL_PROJECT_ID", fileEnv) };
-  const target = new URL(url).origin;
+  const settings = { secret: env.ZITADEL_PROJECT_SECRET, projectId: env.ZITADEL_PROJECT_ID };
+  const target = new URL(env.ZITADEL_URL).origin;
   return {
     [PROXY_PATH]: entry(target, rewriteProxyPath, settings),
     [METADATA_PATH]: entry(target, rewriteMetadataPath, settings),

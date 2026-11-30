@@ -1,6 +1,6 @@
 import { zitadelProxy } from './zitadel.js';
 import { svelte } from '@sveltejs/vite-plugin-svelte'
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite';
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -9,6 +9,6 @@ export default defineConfig({
   server: {
     port: 3213,
     strictPort: true,
-    proxy: zitadelProxy(),
+    proxy: zitadelProxy(loadEnv("development", process.cwd(), "ZITADEL_")),
   },
 })

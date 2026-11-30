@@ -9,7 +9,7 @@ describe("proxyConfEdit", () => {
   });
 
   it("requires zitadel.js from the wrapper", () => {
-    expect(PROXY_CONF_SOURCE).toContain('require("./zitadel.js").zitadelProxy()');
+    expect(PROXY_CONF_SOURCE).toContain('require("./zitadel.js").zitadelProxy(process.env)');
   });
 
   it("replaces a managed proxy file", () => {

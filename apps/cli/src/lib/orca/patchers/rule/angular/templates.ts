@@ -278,7 +278,13 @@ export function appTemplateHtml(ctx: PatchContext): string {
 
 /** The Angular dev proxy: the same proxy as the Vite one, shipped as CommonJS beside the patcher. */
 export const PROXY_CONF_SOURCE = `${ManagedFile.MARKER}
-module.exports = require("./zitadel.js").zitadelProxy();
+const { existsSync } = require("node:fs");
+for (const file of [".env.development.local", ".env.development", ".env.local", ".env"]) {
+  if (existsSync(file)) {
+    process.loadEnvFile(file);
+  }
+}
+module.exports = require("./zitadel.js").zitadelProxy(process.env);
 `;
 
 /** The Angular dev proxy: a wrapper that loads the shared zitadel.js the CLI copies into the project root. */

@@ -1,0 +1,172 @@
+import { IncomingMessage, ServerResponse } from "node:http";
+import { Socket } from "node:net";
+
+import { describe, expect, it } from "vitest";
+
+import { zitadelProxy } from "@/lib/orca/patchers/rule/zitadel.js";
+
+const SETTINGS = {
+  ZITADEL_URL: "https://zitadel.example.com",
+  ZITADEL_PROJECT_SECRET: "sk_secret",
+  ZITADEL_PROJECT_ID: "proj_app",
+};
+
+function aRequest(url: string, headers: Record<string, string> = {}): IncomingMessage {
+  const socket = Object.assign(new Socket(), { encrypted: true });
+  return Object.assign(new IncomingMessage(socket), {
+    url,
+    headers: { host: "app.example.com", "x-forwarded-proto": "https", ...headers },
+  });
+}
+
+function aResponse(): ServerResponse {
+  return new ServerResponse(aRequest("/"));
+}
+
+function aProxyRequest(method: string, path: string, cookie?: string) {
+  const headers = new Map<string, string>(cookie === undefined ? [] : [["cookie", cookie]]);
+  return {
+    method,
+    path,
+    getHeader: (name: string) => headers.get(name),
+    setHeader: (name: string, value: string) => {
+      headers.set(name, value);
+    },
+    removeHeader: (name: string) => {
+      headers.delete(name);
+    },
+  };
+}
+
+function aProxyResponse(setCookie: string[]) {
+  return { headers: { "set-cookie": setCookie } as Record<string, string | string[] | undefined> };
+}
+
+const entries = zitadelProxy(SETTINGS);
+const entry = entries["/__nextgen"];
+
+describe("zitadelProxy", () => {
+  it("throws when ZITADEL_URL is not set", () => {
+    expect(() => zitadelProxy({ ...SETTINGS, ZITADEL_URL: undefined })).toThrowError(
+      /ZITADEL_URL is not set/,
+    );
+  });
+
+  it("throws when ZITADEL_PROJECT_SECRET is not set", () => {
+    expect(() => zitadelProxy({ ...SETTINGS, ZITADEL_PROJECT_SECRET: undefined })).toThrowError(
+      /ZITADEL_PROJECT_SECRET is not set/,
+    );
+  });
+
+  it("forwards to the origin of ZITADEL_URL", () => {
+    expect(entry.target).toBe("https://zitadel.example.com");
+  });
+
+  it("refuses another project's OAuth path with a 404", () => {
+    const res = aResponse();
+
+    expect(entry.bypass(aRequest("/__nextgen/oauth/proj_other/authorize"), res)).toBe(false);
+    expect(res.statusCode).toBe(404);
+  });
+
+  it("answers the app's own OAuth path", () => {
+    expect(
+      entry.bypass(aRequest("/__nextgen/oauth/proj_app/authorize"), aResponse()),
+    ).toBeUndefined();
+  });
+
+  it("refuses an OAuth path that escapes its project with dot segments", () => {
+    expect(
+      entry.bypass(aRequest("/__nextgen/oauth/proj_app/../proj_other/token"), aResponse()),
+    ).toBe(false);
+  });
+
+  it("refuses an escaped OAuth segment", () => {
+    expect(entry.bypass(aRequest("/__nextgen/%6fauth/proj_other/token"), aResponse())).toBe(false);
+  });
+
+  it("lets through a path that is not OAuth", () => {
+    expect(entry.bypass(aRequest("/__nextgen/api/v1/users/me"), aResponse())).toBeUndefined();
+  });
+
+  it("strips the proxy prefix from the path", () => {
+    expect(entry.rewrite("/__nextgen/api/v1/users/me")).toBe("/api/v1/users/me");
+  });
+
+  it("keeps a leading slash when the path has none after the prefix", () => {
+    expect(entry.rewrite("/__nextgenfoo")).toBe("/foo");
+  });
+
+  it("rewrites the metadata path to the issuer's metadata on the server", () => {
+    const metadata = entries["/.well-known/oauth-authorization-server/__nextgen"];
+
+    expect(
+      metadata.rewrite("/.well-known/oauth-authorization-server/__nextgen/oauth/proj_app"),
+    ).toBe("/.well-known/oauth-authorization-server/oauth/proj_app");
+  });
+
+  it("attaches the project secret to the session exchange only", () => {
+    const exchange = aProxyRequest("POST", "/api/v1/sessions/exchange");
+    entry.onProxyReq(exchange, aRequest("/"));
+    expect(exchange.getHeader("authorization")).toBe("Bearer sk_secret");
+
+    const other = aProxyRequest("GET", "/api/v1/users/me");
+    entry.onProxyReq(other, aRequest("/"));
+    expect(other.getHeader("authorization")).toBeUndefined();
+  });
+
+  it("sends the forwarded prefix and login path on every request", () => {
+    const proxyReq = aProxyRequest("GET", "/api/v1/users/me");
+    entry.onProxyReq(proxyReq, aRequest("/"));
+
+    expect(proxyReq.getHeader("x-forwarded-prefix")).toBe("/__nextgen");
+    expect(proxyReq.getHeader("x-zitadel-login-path")).toBe("/login");
+  });
+
+  it("runs the request hook once when it is called twice on the same request", () => {
+    const proxyReq = aProxyRequest(
+      "GET",
+      "/api/v1/users/me",
+      "__Host-zitadel_session_proj_app=mine; zitadel_session=console",
+    );
+    entry.onProxyReq(proxyReq, aRequest("/"));
+    entry.onProxyReq(proxyReq, aRequest("/"));
+
+    expect(proxyReq.getHeader("cookie")).toBe("__Host-zitadel_session=mine");
+  });
+
+  it("keeps only the app's own session cookie on the request", () => {
+    const proxyReq = aProxyRequest(
+      "GET",
+      "/api/v1/users/me",
+      "__Host-zitadel_session_proj_app=mine; zitadel_session_proj_other=theirs; theme=dark",
+    );
+    entry.onProxyReq(proxyReq, aRequest("/"));
+
+    expect(proxyReq.getHeader("cookie")).toBe("theme=dark; __Host-zitadel_session=mine");
+  });
+
+  it("names a local plain-http session cookie without the __Host- prefix", () => {
+    const proxyRes = aProxyResponse(["zitadel_session=abc; Path=/; HttpOnly"]);
+    entry.onProxyRes(
+      proxyRes,
+      aRequest("/", { "x-forwarded-proto": "http", host: "localhost:3000" }),
+    );
+
+    expect(proxyRes.headers["set-cookie"]).toEqual([
+      "zitadel_session_proj_app=abc; Path=/; HttpOnly; SameSite=Lax",
+    ]);
+  });
+
+  it("does not treat a host that merely starts with localhost as local", () => {
+    const proxyRes = aProxyResponse(["zitadel_session=abc; Path=/"]);
+    entry.onProxyRes(
+      proxyRes,
+      aRequest("/", { "x-forwarded-proto": "http", host: "localhost.example.test" }),
+    );
+
+    expect(proxyRes.headers["set-cookie"]).toEqual([
+      "__Host-zitadel_session_proj_app=abc; Path=/; HttpOnly; SameSite=Lax; Secure",
+    ]);
+  });
+});

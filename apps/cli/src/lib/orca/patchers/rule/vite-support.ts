@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 
 import { builders } from "magicast";
 
+import { ZitadelError } from "@/lib/errors";
 import { configCandidates } from "./config-paths";
 import type { FileOp } from "./file-writer/types";
 import { PROXY_PATH } from "./proxy";
@@ -12,8 +13,11 @@ const TYPES_FILE = "zitadel.d.ts";
 const METADATA_PATH = "/.well-known/oauth-authorization-server/__nextgen";
 const VITE_CONFIG_LABEL = "the Vite config (vite.config.*)";
 const VITE_CONFIG_PATHS = configCandidates("vite.config");
-const PROXY_CALL = "zitadelProxy()";
-const PROXY_IMPORT = { from: `./${PROXY_FILE}`, imported: "zitadelProxy", local: "zitadelProxy" };
+const PROXY_CALL = 'zitadelProxy(loadEnv("development", process.cwd(), "ZITADEL_"))';
+const PROXY_IMPORTS = [
+  { from: `./${PROXY_FILE}`, imported: "zitadelProxy", local: "zitadelProxy" },
+  { from: "vite", imported: "loadEnv", local: "loadEnv" },
+];
 
 interface AstNode {
   readonly type: string;
@@ -57,12 +61,24 @@ function cutProperty(text: string, node: AstNode): string {
 }
 
 function withoutManagedEntries(text: string): string {
-  return [PROXY_PATH, METADATA_PATH].reduce((working, key) => {
+  const cleaned = [PROXY_PATH, METADATA_PATH].reduce((working, key) => {
     const entry = propertyOf(proxyValueOf(working), key);
     const managed =
       entry !== undefined && /zitadel:proxy:v\d/.test(working.slice(entry.start, entry.end));
     return managed ? cutProperty(working, entry) : working;
   }, text);
+  const own = propertyOf(proxyValueOf(cleaned), PROXY_PATH);
+  if (own && cleaned.slice(own.start, own.end).includes("ZITADEL_PROJECT_SECRET")) {
+    throw new ZitadelError(
+      "E_VALIDATION",
+      "The Vite config has its own /__nextgen proxy that reads ZITADEL_PROJECT_SECRET",
+      {
+        hint: "Remove that entry from vite.config; zitadel setup now provides the proxy.",
+        details: {},
+      },
+    );
+  }
+  return cleaned;
 }
 
 function attachedProxy(text: string): string {
@@ -71,7 +87,7 @@ function attachedProxy(text: string): string {
     return text;
   }
   const printed = text.slice(value.start, value.end);
-  if (printed === PROXY_CALL || printed.includes(`...${PROXY_CALL}`)) {
+  if (printed.includes("zitadelProxy(")) {
     return text;
   }
   const replacement = /^\{\s*\}$/.test(printed)
@@ -108,12 +124,15 @@ export function viteProxyEdit(
     }
     const addsProxy = server.proxy === undefined;
     server.proxy ??= builders.raw(PROXY_CALL);
-    const addsImport = !file.module.imports.$items.some((item) => {
-      return item.local === PROXY_IMPORT.local && item.from === PROXY_IMPORT.from;
+    const missingImports = PROXY_IMPORTS.filter((imp) => {
+      return !file.module.imports.$items.some(
+        (item) => item.local === imp.local && item.from === imp.from,
+      );
     });
-    if (addsImport) {
-      file.module.imports.$add({ ...PROXY_IMPORT });
+    for (const imp of missingImports) {
+      file.module.imports.$add({ ...imp });
     }
+    const addsImport = missingImports.length > 0;
     const changed =
       cleaned !== source ||
       movesPort ||

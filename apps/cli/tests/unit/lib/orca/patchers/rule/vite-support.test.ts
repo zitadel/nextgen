@@ -37,13 +37,13 @@ describe("viteProxyEdit", () => {
     const out = viteProxyEdit(5173)(BARE_CONFIG);
 
     expect(out).toContain('import { zitadelProxy } from "./zitadel.js";');
-    expect(out).toContain("proxy: zitadelProxy()");
+    expect(out).toMatch(/proxy: zitadelProxy\(/);
   });
 
   it("keeps the app's own proxy entries alongside the managed ones", () => {
     const out = viteProxyEdit(5173)(OWN_PROXY);
 
-    expect(out).toContain("...zitadelProxy()");
+    expect(out).toContain('...zitadelProxy(loadEnv("development", process.cwd(), "ZITADEL_"))');
     expect(out).toContain('"/api": "http://localhost:4000"');
   });
 
@@ -51,7 +51,7 @@ describe("viteProxyEdit", () => {
     const out = viteProxyEdit(5173)(INLINE_ENTRY);
 
     expect(out).not.toContain("zitadel:proxy:v4");
-    expect(out).toContain("proxy: zitadelProxy()");
+    expect(out).toContain('proxy: zitadelProxy(loadEnv("development", process.cwd(), "ZITADEL_"))');
   });
 
   it("is idempotent", () => {
