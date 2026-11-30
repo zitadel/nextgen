@@ -38,10 +38,23 @@ function parseCookies(header) {
     .filter((cookie) => cookie !== "");
 }
 
-function attachSecret(proxyReq, secret) {
-  const pathname = new URL(proxyReq.path, "http://zitadel.local").pathname;
+function isSameOrigin(req) {
+  const site = req.headers["sec-fetch-site"];
+  if (site !== undefined) {
+    return site === "same-origin";
+  }
+  const origin = req.headers.origin;
+  try {
+    return origin !== undefined && new URL(origin).host === req.headers.host;
+  } catch {
+    return false;
+  }
+}
+
+function attachSecret(proxyReq, req, secret) {
+  const pathname = proxyReq.path.split("?")[0];
   const isExchange = proxyReq.method === "POST" && EXCHANGE_PATHS.includes(pathname);
-  if (isExchange && !proxyReq.getHeader("authorization")) {
+  if (isExchange && isSameOrigin(req) && !proxyReq.getHeader("authorization")) {
     proxyReq.setHeader("authorization", `Bearer ${secret}`);
   }
 }
@@ -66,7 +79,7 @@ function forwardRequest(proxyReq, req, settings) {
   forwardedRequests.add(proxyReq);
   proxyReq.setHeader("x-forwarded-prefix", PROXY_PATH);
   proxyReq.setHeader("x-zitadel-login-path", "/login");
-  attachSecret(proxyReq, settings.secret);
+  attachSecret(proxyReq, req, settings.secret);
   if (settings.projectId) {
     forwardSessionCookie(proxyReq, req, settings.projectId);
   }
@@ -100,7 +113,7 @@ function rewriteSetCookies(proxyRes, req, projectId) {
 
 function refusesOAuth(url, prefix, projectId) {
   try {
-    const decoded = decodeURIComponent(url.split("?")[0]);
+    const decoded = decodeURIComponent(url.split("?")[0]).split("?").join("/").split("#").join("/");
     const path = new URL(`http://zitadel.local${decoded}`).pathname;
     const at = path.indexOf(prefix);
     if (at === -1) {

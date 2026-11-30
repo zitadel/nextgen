@@ -15,7 +15,12 @@ function aRequest(url: string, headers: Record<string, string> = {}): IncomingMe
   const socket = Object.assign(new Socket(), { encrypted: true });
   return Object.assign(new IncomingMessage(socket), {
     url,
-    headers: { host: "app.example.com", "x-forwarded-proto": "https", ...headers },
+    headers: {
+      host: "app.example.com",
+      "x-forwarded-proto": "https",
+      "sec-fetch-site": "same-origin",
+      ...headers,
+    },
   });
 }
 
@@ -235,5 +240,27 @@ describe("zitadelProxy", () => {
         metadata,
       ),
     ).toBeUndefined();
+  });
+
+  it("does not attach the secret to a cross-site exchange", () => {
+    const exchange = aProxyRequest("POST", "/api/v1/sessions/exchange");
+    entry.onProxyReq(exchange, aRequest("/", { "sec-fetch-site": "cross-site" }));
+
+    expect(exchange.getHeader("authorization")).toBeUndefined();
+  });
+
+  it("refuses an OAuth path hidden behind an encoded question mark", () => {
+    expect(
+      bypassWith(
+        aRequest("/__nextgen/oauth/proj_app%3F/..%2F..%2Foauth%2Fproj_other%2Fauthorize"),
+        aResponse(),
+      ),
+    ).toBe(false);
+  });
+
+  it("does not throw on a protocol-relative exchange path", () => {
+    const exchange = aProxyRequest("POST", "//[bad");
+
+    expect(() => entry.onProxyReq(exchange, aRequest("/"))).not.toThrow();
   });
 });
