@@ -207,19 +207,25 @@ export function TitleRows({ rows }: { rows: readonly TitleRow[] }) {
   );
 }
 
-export type LinkRow = { name: string; line: string; href: string };
+export type LinkRow = { name: string; planned?: boolean; line: string; href: string };
 
-/** Links set off by hairlines: each a name, the line of the page it opens, and an arrow. */
+/**
+ * Links set off by hairlines: each a name, with the Planned tag where it is
+ * not built, the line of the page it opens, and an arrow.
+ */
 export function LinkRows({ rows }: { rows: readonly LinkRow[] }) {
   return (
     <ul className="border-border-primary border-b">
-      {rows.map(({ name, line, href }) => (
+      {rows.map(({ name, planned, line, href }) => (
         <li key={href} className="border-border-primary border-t">
           <a
             href={href}
             className="group grid gap-x-10 gap-y-1 py-5 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] md:items-center"
           >
-            <span className="font-semibold text-text-primary leading-7">{name}</span>
+            <span className="flex flex-wrap items-center gap-x-2 font-semibold text-text-primary leading-7">
+              {name}
+              {planned && <PlannedTag />}
+            </span>
             <span className="text-text-secondary leading-7 transition-colors group-hover:text-text-primary">
               {line}
             </span>

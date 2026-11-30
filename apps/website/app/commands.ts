@@ -108,3 +108,16 @@ export const deploymentHistoryCommand =
 // fields that say what each check was.
 export const danaSignInsCommand =
   "npx @zitadel/cli@latest event list --filter user_id=user_01M8PWZQKNYZHFCW3GCCJ9E3PG --filter category=auth --fields occurred_at,event_type,payload.check_type";
+
+// What the feature pages' recorded runs ran for Teams, Permissions, the OAuth
+// server and Agent identity (showcase/runs.ts), as they ran them: a second
+// team named like Acme but in lower case, the invitation for the made-up
+// Alex Rivera and the open invitations, the OAuth server's switch and its
+// deploy. Acme's team is `teamCreateCommand`, the list `teamListCommand`, the
+// support assistant's application `applicationPublishCommand`.
+export const teamDuplicateCommand = "npx @zitadel/cli@latest team create --name acme";
+export const alexInvitationCommand =
+  "npx @zitadel/cli@latest invitation create --name 'Alex Rivera' --relation viewer --non-interactive";
+export const invitationListCommand = "npx @zitadel/cli@latest invitation list";
+export const oauthEnableCommand = "npx @zitadel/cli@latest settings oauth enable";
+export const oauthDeployCommand = `npx @zitadel/cli@latest deploy -m 'Let the admin dashboard sign in through the app'`;

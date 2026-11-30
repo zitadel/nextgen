@@ -35,6 +35,13 @@ import {
   applicationPublishCommand,
   applicationGetCommand,
 } from "./commands";
+import {
+  alexInvitationCommand,
+  invitationListCommand,
+  oauthDeployCommand,
+  oauthEnableCommand,
+  teamDuplicateCommand,
+} from "./commands";
 
 // The website's custom events in Vercel Web Analytics, as
 // docs/product-analytics-events.yaml defines them: what page views cannot
@@ -97,7 +104,9 @@ export type Snippet =
   | "team_deactivate"
   | "api_ls"
   | "application_publish"
-  | "application_get";
+  | "application_get"
+  | "invitation_list"
+  | "oauth_enable";
 
 const SNIPPETS = new Map<string, Snippet>([
   [startCommand, "start"],
@@ -133,6 +142,11 @@ const SNIPPETS = new Map<string, Snippet>([
   [apiListCommand, "api_ls"],
   [applicationPublishCommand, "application_publish"],
   [applicationGetCommand, "application_get"],
+  [teamDuplicateCommand, "team_create"],
+  [alexInvitationCommand, "invitation_create"],
+  [invitationListCommand, "invitation_list"],
+  [oauthEnableCommand, "oauth_enable"],
+  [oauthDeployCommand, "deploy"],
 ]);
 
 /** The snippet `command` is, or `undefined` for a command the catalog has no name for. */

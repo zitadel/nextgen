@@ -158,6 +158,8 @@ properties:
       - api_ls
       - application_publish
       - application_get
+      - invitation_list
+      - oauth_enable
     description: >-
       What a copy button copied, never its text: the CLI command it runs
       (`start`, `setup`, `dry_run` for `deploy --dry-run`, `deploy`,
@@ -165,10 +167,11 @@ properties:
       `deployment_list`, `grant_list`,
       `grant_create`, `grant_delete`, `members` for `api listProjectMembers`,
       `event_list` for any `event list`, `auth_method` for any `auth-method`
-      command, `idp_list`, `user_list`, `invitation_create`, `team_create`,
-      `team_list`, `team_get`, `team_deactivate`, `api_ls` for `api ls`,
-      `application_publish` and `application_get` for those `api`
-      operations), `dev` for the app's dev server, `skills` for the coding
+      command, `idp_list`, `user_list`, `invitation_create`,
+      `invitation_list`, `team_create`, `team_list`, `team_get`,
+      `team_deactivate`, `api_ls` for `api ls`, `application_publish` and
+      `application_get` for those `api` operations, `oauth_enable` for
+      `settings oauth enable`), `dev` for the app's dev server, `skills` for the coding
       agents' skills, `ask` for an ask for your agent (the front page's start
       window types through several; it is whichever it shows),
       `agent_prompt` for the front page's prompt that has your agent set
