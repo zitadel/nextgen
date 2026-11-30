@@ -58,6 +58,10 @@ export default component$(() => {
 - Widget events are optional QRL callbacks; see Widget props and events.
 - The SDK binds `project` (and `projectId` / `proxyPath`) to the element as DOM
   *properties*, matching the other framework SDKs.
+- For your own UI (navigation, account menus, route guards), read who is
+  signed in with the `useSession()` hook, passing the same `project`. It asks
+  the server: treat its `error` and `loading` states as unknown, never as signed
+  out, and keep no auth state of your own. The README has its states.
 
 ## Widget props and events
 

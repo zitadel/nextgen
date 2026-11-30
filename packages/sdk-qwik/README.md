@@ -82,22 +82,27 @@ When your callback for `zitadel-flow-complete`, `zitadel-flow-redirect` or `zita
 
 ## Reading the session in your own UI
 
-Only `@zitadel/sdk-react` exports session helpers (`useSession`, `getSession` and `sessionStore`); this SDK does not re-export them. Import the same helpers from `@zitadel/sdk-core/session`, which this package depends on, and bind the shared store with a signal and a visible task. On a server the store reads nothing and stays `loading`, so read the session there through the server SDK of your meta-framework. `snapshot` holds `status` (`loading`, `authenticated`, `unauthenticated` or `error`) and `session` (`userId`, `identifier`, `identifierProperty` and `display`, never a token); `store.refresh()` reads again, for example from a flow-complete or sign-out handler. For a single read, `getSession({ projectId, proxyPath })` resolves to `{ isAuthenticated, session }`.
+`useSession()` tells your own components (header navigation, account menus, route guards) whether a user is signed in, and who. When the first component using it is visible in the browser, it asks the server with the same `GET /sessions/me` read the `ZitadelSession` card performs; every component using the same project shares that read, and once the last one is cleaned up, the next mount reads again.
 
-```ts
-import { useSignal, useVisibleTask$ } from "@qwik.dev/core";
-import { sessionStore } from "@zitadel/sdk-core/session";
+```tsx
+import { component$ } from '@qwik.dev/core';
+import { useSession } from '@zitadel/sdk-qwik';
 
-const snapshot = useSignal(sessionStore({ project }).getServerSnapshot());
-useVisibleTask$(({ cleanup }) => {
-  const store = sessionStore({ project });
-  cleanup(
-    store.subscribe(() => {
-      snapshot.value = store.getSnapshot();
-    }),
-  );
+export const AccountMenu = component$(() => {
+  const session = useSession({ project });
+  if (session.status === 'loading') return null;
+  if (session.status === 'error') return <span role="alert">Session unavailable</span>;
+  return session.status === 'authenticated'
+    ? <a href="/profile">{session.session?.display ?? session.session?.identifier ?? 'Account'}</a>
+    : <a href="/login">Sign in</a>;
 });
 ```
+
+`status` is `loading`, then the server's answer, `authenticated` or `unauthenticated`. The server render always shows `loading`, because the subscription starts in the browser, so treat `loading` as unknown. The result is a Qwik store: read its fields in the JSX or in a `track` call, and do not copy them out first. `error` means there is no answer yet: `error.code` is `session.no_project` when no project id is known (a misconfiguration, not a signed-out visitor) or `session.read_failed` when the read failed, often a misrouted proxy. `session` holds `userId`, `identifier`, `identifierProperty` and `display`, never a token. The hook takes the widgets' `project`, `projectId` and `proxyPath`, and falls back to `configureZitadel(...)`.
+
+Sign-in and sign-out navigate, so the next page reads the session again. To update in place, call the hook's `refresh()` from `onFlowComplete$` or `onSignout$`: it resolves with the new snapshot and never rejects. While it runs, `isRefreshing` is `true` and the last answer stays; a refresh that fails keeps it too and sets `error` beside it.
+
+Outside components, `sessionStore({ project })` returns the same shared read: `settled()` resolves with the first answer, for a route guard or loader, and `refresh()` reads again. `getSession({ projectId, proxyPath })` makes a single read that resolves to `{ isAuthenticated, session }`.
 
 ## Standard HTML attributes
 

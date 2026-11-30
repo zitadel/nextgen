@@ -135,6 +135,20 @@ Each component event reaches the callback in the last column. The callback recei
 <ZitadelLogin project={project} class="login" data-testid="login" aria-label="Sign in" />
 ```
 
+## Session helpers
+
+`useSession` tells your own components whether a user is signed in, and who. Read the fields of the result in the JSX, and do not copy them out first. The server render shows `loading`, and the browser reads the session after the page resumes. `getSession` and `sessionStore` read the same session outside components. The [package README](https://github.com/zitadel/nextgen/blob/main/packages/sdk-qwik/README.md) describes them.
+
+```tsx
+import { component$ } from "@qwik.dev/core";
+import { useSession } from "@zitadel/sdk-qwik";
+
+export const AccountMenu = component$(() => {
+  const session = useSession({ projectId: "296547382910273" });
+  return session.status === "authenticated" ? <a href="/profile">Account</a> : <a href="/login">Sign in</a>;
+});
+```
+
 ## How requests reach Zitadel
 
 <Steps>
