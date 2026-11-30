@@ -145,3 +145,5 @@ names and defaults against the installed version rather than assuming.
   elements on import, so never import it at module scope in a server-rendered file.
 - **Client-side navigation skips the middleware.** Without a preloaded server
   query, only the `ZitadelSession` card sends a signed-out visitor away.
+
+- Reading who is signed in from components: `createSession` from `@zitadel/sdk-solid-start/components` returns the session status, the user and `refresh()`, shared across the page; see the package README.

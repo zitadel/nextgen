@@ -35,15 +35,11 @@
 export {
   businessLocales,
   configureZitadel,
-  createSession,
-  getSession,
-  sessionStore,
   ZitadelLogin,
   ZitadelLogout,
   ZitadelSession,
 } from "@zitadel/sdk-solid";
 export type {
-  ZitadelClientSession,
   ZitadelFlowPurpose,
   ZitadelFlowStep,
   ZitadelFlowBehavior,
@@ -54,13 +50,27 @@ export type {
   ZitadelFlowStepDetail,
   ZitadelLoginProps,
   ZitadelLogoutProps,
+  ZitadelSessionProps,
+  ZitadelSignoutDetail,
+} from "@zitadel/sdk-solid";
+
+/**
+ * The session read of `@zitadel/sdk-solid`, re-exported by name: the hook that tells a component whether someone is
+ * signed in, and who, plus the helpers and types that go with it. They read the session in the browser only.
+ *
+ * @example
+ * ```tsx
+ * import { createSession } from "@zitadel/sdk-solid-start/components";
+ * ```
+ */
+export { getSession, sessionStore, createSession } from "@zitadel/sdk-solid";
+export type {
+  ZitadelClientSession,
   ZitadelSessionError,
   ZitadelSessionErrorCode,
-  ZitadelSessionProps,
   ZitadelSessionResult,
   ZitadelSessionSnapshot,
   ZitadelSessionStatus,
   ZitadelSessionStore,
   ZitadelSessionStoreOptions,
-  ZitadelSignoutDetail,
 } from "@zitadel/sdk-solid";
