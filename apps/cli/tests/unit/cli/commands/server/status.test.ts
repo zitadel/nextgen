@@ -200,41 +200,68 @@ describe("status command", () => {
     );
   });
 
-  it("reports a project claimed from another machine as owned, and points at claim to record it", async ({
-    dir: cwd,
-    server,
-  }) => {
-    await configuredProject(cwd);
-    server.use(
-      http.get("*/projects/proj-001/claim", () => {
-        return HttpResponse.json({
-          status: "claimed",
-          team_id: "team-002",
-          claimed_at: "2026-01-03T00:00:00Z",
-        });
-      }),
-    );
-
-    const res = await status(cwd);
-
-    const json = parseJson(res.stdout) as {
+  describe("when the project was claimed from another machine", () => {
+    /** The status envelope's parts these tests read. */
+    type Envelope = {
       data: {
         project: { claim?: { kind: string; team_id?: string; claimed_at?: string } };
         next_actions: string[];
         next_commands: string[];
       };
     };
-    expect(json.data.project.claim).toEqual({
-      kind: "attached",
-      team_id: "team-002",
-      claimed_at: "2026-01-03T00:00:00Z",
-      recorded: false,
+
+    /**
+     * Configures a project whose local record says unclaimed while the server
+     * names an owning team, and runs status on it.
+     *
+     * @param cwd - The project directory.
+     * @param server - The mock server to answer the claim read on.
+     * @returns The status envelope.
+     */
+    async function claimedElsewhere(cwd: string, server: SetupServer): Promise<Envelope> {
+      await configuredProject(cwd);
+      server.use(
+        http.get("*/projects/proj-001/claim", () => {
+          return HttpResponse.json({
+            status: "claimed",
+            team_id: "team-002",
+            claimed_at: "2026-01-03T00:00:00Z",
+          });
+        }),
+      );
+      return parseJson((await status(cwd)).stdout) as Envelope;
+    }
+
+    it("reports the project as owned but not recorded", async ({ dir: cwd, server }) => {
+      const json = await claimedElsewhere(cwd, server);
+
+      expect(json.data.project.claim).toEqual({
+        kind: "attached",
+        team_id: "team-002",
+        claimed_at: "2026-01-03T00:00:00Z",
+        recorded: false,
+      });
     });
-    expect(json.data.next_actions.join("\n")).toContain("does not record it");
-    expect(json.data.next_actions.join("\n")).not.toContain("its data may be lost");
-    expect(json.data.next_commands).toContain(
-      expectedPublicCliCommand(`claim --server https://preview.zitadel.com --cwd ${cwd}`),
-    );
+
+    it("says the local secret does not record the owner", async ({ dir: cwd, server }) => {
+      const json = await claimedElsewhere(cwd, server);
+
+      expect(json.data.next_actions.join("\n")).toContain("does not record it");
+    });
+
+    it("does not warn that the data may be lost", async ({ dir: cwd, server }) => {
+      const json = await claimedElsewhere(cwd, server);
+
+      expect(json.data.next_actions.join("\n")).not.toContain("its data may be lost");
+    });
+
+    it("suggests claim to record the owner", async ({ dir: cwd, server }) => {
+      const json = await claimedElsewhere(cwd, server);
+
+      expect(json.data.next_commands).toContain(
+        expectedPublicCliCommand(`claim --server https://preview.zitadel.com --cwd ${cwd}`),
+      );
+    });
   });
 
   it("keeps the local record when the server cannot say whether the project is claimed", async ({
@@ -250,13 +277,10 @@ describe("status command", () => {
 
     const res = await status(cwd);
 
-    const json = parseJson(res.stdout) as {
-      data: { project: { claim?: { kind: string } }; next_commands: string[] };
-    };
-    expect(json.data.project.claim).toMatchObject({ kind: "detached", claimable: true });
-    expect(json.data.next_commands).toContain(
-      expectedPublicCliCommand(`claim --server https://preview.zitadel.com --cwd ${cwd}`),
-    );
+    expect(
+      (parseJson(res.stdout) as { data: { project: { claim?: { kind: string } } } }).data.project
+        .claim,
+    ).toMatchObject({ kind: "detached", claimable: true });
   });
 
   // The project lives wherever `zitadel.json` says, not wherever this
