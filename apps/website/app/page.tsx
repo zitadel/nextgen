@@ -24,7 +24,8 @@ import { StructuredData } from "./structured-data";
 
 // The line under the title, from the message house's "Use the agent you
 // already have." What Zitadel Next is stays message.ts's sentence.
-const LINE = "Use the agent you already have: Claude Code, Cursor, Codex or any other.";
+const LINE =
+  "Claude Code, Cursor or Codex set it up with the same commands you can run yourself, and every change is a release you review and can roll back.";
 
 // What stays yours, whatever your agent runs (LICENSING.md for the licenses),
 // each with its notched card's label, a word the point already says, and
@@ -164,7 +165,9 @@ export default function Home() {
               >
                 <span className="display-title">
                   The auth platform <br className="max-sm:hidden" />
-                  your agent can run.
+                  {/* "agent run." never splits, so a narrow column breaks
+                      before "agent" and leaves no word alone. */}
+                  you and your agent{" "}run.
                 </span>
               </h1>
               <p className="teaser mt-6 max-w-[34rem] text-pretty text-center text-lg text-text-secondary leading-8 lg:text-left">

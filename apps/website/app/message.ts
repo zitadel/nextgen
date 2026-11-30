@@ -4,7 +4,7 @@
 // (`ANSWER`). Say "your agent" or "the agent you already use", never
 // "agents" alone: Zitadel ships no agent of its own.
 const WHAT =
-  "open-source auth platform your agent can run: the agent you already use sets up and changes every part, from the login screens to every policy.";
+  "open-source auth platform you and your agent run: the agent you already use sets up and changes every part, from the login screens to every policy, with the same commands you can run yourself.";
 
 // The product's name and its maker's, as the sentence and the front page's
 // structured data name them (structured-data.tsx).
@@ -18,7 +18,7 @@ export const ANSWER = `The ${WHAT}`;
 // The front page's description for search engines and shares (layout.tsx):
 // what it does and for which stacks, in the words people search with.
 export const DESCRIPTION =
-  "Open-source auth your agent sets up and runs: passkeys, SSO, teams and OAuth for Next.js, Nuxt, SvelteKit and more. Self-host it or use our cloud.";
+  "Open-source auth that you and your agent set up and run: passkeys, SSO, teams and OAuth for Next.js, Nuxt, SvelteKit and more. Self-host it or use our cloud.";
 
 // The questions about Zitadel Next as a whole, word for word from the message
 // house, which /llms.txt answers. The feature pages keep their own.

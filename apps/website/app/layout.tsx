@@ -36,7 +36,7 @@ const apkFutural = localFont({
   display: "swap",
 });
 
-const title = "Zitadel Next: open-source auth platform your agent can run";
+const title = "Zitadel Next: open-source auth platform you and your agent run";
 const description = DESCRIPTION;
 
 // The share image, rendered from scripts/og.html (AGENTS.md), imported so it
