@@ -10,25 +10,37 @@
 
 ## Context
 
-An app's code and its sign-in configuration are deployed separately. Zitadel
-serves each sign-in the newest release deployed to the app's origin. So the
-two can fall out of step, a problem known as version skew: when the app is
-rolled back on its host, or when a browser tab still runs an older build of
-the app. For example, a new release adds a required field to the sign-up step,
-and an older build of the app does not know how to show it.
+### Terms
 
-Zitadel already protects a sign-in once it has started. When a flow starts,
-its state (the encrypted flow cookie) and its authentication attempt record
-the deployment and release that served it, and every later step runs on that
-same deployment. What this does not cover is the start: each new sign-in gets
-the newest release, whichever build of the app starts it.
+- A **release** is a saved, unchangeable copy of a project's sign-in setup:
+  the files in `.zitadel/`, such as flows, factors, sign-up and protection
+  policies.
+- A **deployment** puts a release live on a **target**: the project's primary
+  origins, or a preview URL.
+- When a browser starts a sign-in (`POST /flows`), Zitadel uses the request's
+  `Origin` to find the target, and serves the newest deployment there
+  (ADR 085).
 
-Hosts solve the same problem for the app's own backend. Vercel's
-[skew protection](https://vercel.com/docs/skew-protection) keeps an older
-client talking to the deployment it was built with, by sending that
-deployment's ID with each request.
+### The problem
 
-A rollback, for example:
+The app's code and its sign-in setup are deployed separately: the app by its
+host, the setup by Zitadel. So the app can run against a release it was not
+built for:
+
+- the host rolls the app back to an older build;
+- a browser tab still runs an older build.
+
+For example, a new release adds a required field to sign-up, and the older
+build of the app does not know how to show it.
+
+A sign-in that has already started is safe. Its state (the encrypted flow
+cookie and the authentication attempt) records the deployment it started on,
+and every later step uses that deployment. Only the start is exposed: a new
+sign-in always gets the newest release.
+
+Hosts have the same problem with the app's own backend. Vercel's
+[skew protection](https://vercel.com/docs/skew-protection) solves it by having
+the app send the ID of the deployment it was built with.
 
 ```mermaid
 sequenceDiagram
@@ -44,53 +56,23 @@ sequenceDiagram
     Note over Zitadel: With a pin to R1: serves R1, if R2's deploy kept R1 pinnable
 ```
 
-A release is security configuration: its flows, factors, sign-up and
-protection policies. Whoever signs in controls the request, so any release a
-pin can reach is one they can choose, the weakest included. Which releases a
-pin can reach is therefore decided by a deploy, never by the request.
+### The risk
+
+A release decides how secure a sign-in is. An older release may have no MFA
+step, open sign-up, or looser rate limits. The person signing in controls the
+request, so if they can pick a release, they will pick the weakest one they can
+reach. What a pin can reach must therefore be decided by a deploy, never by the
+request.
 
 ## Decision
 
-### A deploy decides what a pin can reach
+The app can ask for the release it was built against. Zitadel serves it only if
+the current deployment allows it.
 
-- Each deployment stores a list of earlier deployments that stay pinnable on
-  its targets, and its deploy event records the list.
-- The release being deployed sets how many, in `.zitadel/pinning.json`, which
-  is reviewed and deployed with the rest of the release:
+### 1. The app sends a pin
 
-  ```json
-  { "keep": 2 }
-  ```
-
-  Without the file, `keep` is 0 and nothing earlier stays pinnable.
-- The deploy builds the list from the previous deployment on the target and
-  that deployment's own list, newest first, up to `keep`. It never reaches
-  further back. So a deployment with `keep: 0` is a permanent cut: nothing
-  before it can be pinned again, whatever later releases set.
-- A rollback is a new deploy of the older release, and builds its list the
-  same way.
-
-| Deploy | Release | `keep` | List |
-| --- | --- | --- | --- |
-| `dep_1` | `rel_1` | 0 | none |
-| `dep_2` | `rel_2` | 2 | `dep_1` |
-| `dep_3` | `rel_3`, adds MFA | 0 | none |
-| `dep_4` | `rel_4` | 2 | `dep_3` |
-
-`dep_4` cannot reach `dep_1` or `dep_2`: `rel_3` cut them.
-
-### A request picks from that list
-
-- The build sends the release ID in the `X-Zitadel-Release` header when it
-  starts a sign-in (`createFlow`).
-- The server finds the target and its newest deployment from `Origin`, as
-  ADR 085 says.
-- It serves the pinned release if it is that deployment's release or one on its
-  list. Otherwise it serves the newest deployment, as without a pin.
-- The response's `X-Zitadel-Release` header names the release that served, so
-  the app can see when its pin was not honoured.
-- The rest of the sign-in stays on that release: the flow state records it.
-- `setUserPassword` takes no pin.
+The app sends the release ID in the `X-Zitadel-Release` header when it starts a
+sign-in. That header is the pin.
 
 ```http
 POST /flows HTTP/1.1
@@ -100,51 +82,99 @@ X-Zitadel-Release: rel_01KB3F7Y4Q2M8XVN
 { "project_id": "proj_01K9AA9M3K7E2QX8VB4T", "purpose": "login" }
 ```
 
+Only starting a sign-in takes a pin. `setUserPassword` does not start a
+sign-in: it keeps following `Origin` (ADR 085), so an older release's password
+rules never apply to a password change.
+
+### 2. Each deployment lists the releases a pin can reach
+
+- Every deployment keeps a **pin list**: the earlier deployments on the same
+  target that a pin may still use. Each target gets its own list. The deploy
+  event records it.
+- The release decides how long the list is, in `.zitadel/pinning.json`. The
+  file is reviewed and deployed with the rest of the release:
+
+  ```json
+  { "keep": 2 }
+  ```
+
+  Without the file, `keep` is 0 and the list is empty.
+- A new list is taken only from the previous deployment and its own list,
+  newest first, up to `keep`. It never reaches further back.
+- So `keep: 0` is a permanent cut: nothing deployed before it can be pinned
+  again, even if a later release sets a higher `keep`.
+- A rollback is a new deploy of the older release, and gets its list the same
+  way.
+
+Four deploys to one target:
+
+| Deploy | Release | `keep` | Pin list |
+| --- | --- | --- | --- |
+| `dep_1` | `rel_1` | 0 | empty |
+| `dep_2` | `rel_2` | 2 | `dep_1` (the only earlier one) |
+| `dep_3` | `rel_3`, adds MFA | 0 | empty |
+| `dep_4` | `rel_4` | 2 | `dep_3` |
+
+`rel_1` and `rel_2` can never be pinned again: `rel_3` cut them.
+
+### 3. Zitadel serves the pin, or the newest release
+
+- Zitadel finds the target and its newest deployment from `Origin`, as today.
+- If the pinned release is the newest deployment's release, or the release of a
+  deployment on its pin list, Zitadel serves it.
+- Otherwise it serves the newest deployment, as if there were no pin.
+- The rest of the sign-in stays on the release that served it.
+
+Either way, the response says which release served:
+
 ```http
 HTTP/1.1 201 Created
 X-Zitadel-Release: rel_01KB3F7Y4Q2M8XVN
 ```
 
-### Amends ADR 085 §2
+When a pin is not served, Zitadel also records a `flow.pin_not_served` event
+with the release that was asked for and the one that served. The app can see
+the mismatch in the response header; the project can see and count it in its
+events.
 
-ADR 085 says an older deployment that named an origin never answers. With this
-ADR, it answers a pin while it is on the list of the deployment the origin
-serves.
+### 4. Change to ADR 085
+
+ADR 085 §2 says an older deployment never answers. With this ADR, an older
+deployment answers a pin while it is on the pin list of the newest deployment.
 
 ## Security
 
-- The header is not a secret, and `Origin` is not a boundary against whoever
-  sends it. What a forged pin can reach is the newest deployment's list on any
-  origin the project admits.
-- That list is empty unless a release sets `keep`, so a project that never
-  pins exposes nothing.
-- A release that tightens security sets `keep: 0` in the same change, and the
-  older releases are unreachable as soon as it is deployed.
-- A pin can never make a sign-in weaker than the list allows: one outside it
-  gets the newest release.
-- Revoking a release keeps its meaning, never serve or deploy it again. It is
-  not needed to close a downgrade.
+- The pin is not a secret, and `Origin` does not stop an attacker, who can set
+  both. An attacker can reach at most the pin list of the newest deployment on
+  any origin the project allows.
+- The list is empty unless a release sets `keep`. A project that never pins is
+  not exposed.
+- A release that tightens security sets `keep: 0`. Once it is deployed, the
+  older releases can no longer be reached.
+- A pin outside the list gets the newest release, so it cannot weaken a
+  sign-in.
+- Revoking a release still means one thing: never serve or deploy it again.
+  It is not needed to block a downgrade.
 
 ## Rejected alternatives
 
-- **Every deployment ever made to the origin.** A forged pin reaches every
-  older, weaker release until someone revokes it, and revoking also removes
-  the rollback target.
-- **The last N deployments from the full history.** A later deploy with a
-  larger N would bring back releases a `keep: 0` cut.
-- **A time window, as Vercel's maximum age.** A pin stops working at an
-  arbitrary moment, with no deploy and no event. After a release that tightens
+- Let a pin reach every release ever deployed to the origin. Every older,
+  weaker release stays reachable until someone revokes it, and revoking also
+  removes it as a rollback target.
+- Keep the last N deployments from the whole history. A later deploy with a
+  higher N would bring back releases that `keep: 0` cut.
+- Use a time window, like Vercel's maximum age. Pins stop working at a random
+  moment, with no deploy and no event. And after a release that tightens
   security, older ones stay reachable until the window ends.
-- **A deploy flag for `keep`.** It would depend on what CI or the console
-  passes, not on the reviewed release.
-- **Refusing a pin outside the list with `409`.** After a host rollback the app
-  reloads into the same build and the same pin, and loops. The newest release
-  is the current configuration, so serving it weakens nothing.
+- Set `keep` with a deploy flag. Its value would depend on what CI or the
+  console passes, outside the reviewed release.
+- Refuse a pin outside the list with `409`. After a host rollback, the app
+  reloads into the same build with the same pin, and loops.
 
 ## Future possibilities
 
-- **A/B testing.** A staged deploy adds a release to the list without serving
-  it, and the app pins it for some visitors. Events record the release that
-  served each sign-in.
-- **Pinning by content.** A digest of the release's content, instead of its
-  ID, would let the same build work across projects.
+- A/B testing. A future "staged" deploy could add a deployment to the pin list
+  without serving it, so the app can pin it for some visitors. Events already
+  record which release served each sign-in.
+- Pinning by content. Pinning a hash of the release's content instead of its
+  ID would let the same app build work across projects.
