@@ -39,15 +39,9 @@ export default function EmbeddedLoginPage() {
               "The sign-in title reads “Welcome back” in English. German and Italian keep theirs until you change them too.",
           },
         ],
-        points: [
-          "Login, sign-up and profile pages that setup writes into your app, yours to change.",
-          "Your brand through the login's design tokens, in your own stylesheet.",
-          "A login flow you edit as a file: its steps, what each asks for, where each leads.",
-        ],
         hood: HOODS["embedded-login"],
         docs: {
           title: "Customize the login design",
-          line: "The guide in the docs: the design tokens, the CSS parts, and light and dark.",
           href: "/docs/guides/customize-design",
         },
         questions: [
@@ -55,14 +49,6 @@ export default function EmbeddedLoginPage() {
             question: "Which frameworks does it work with?",
             answer:
               "Next.js, Nuxt, React, Vue, Angular, Svelte, Solid and Qwik, and app frameworks such as SvelteKit and TanStack Start.",
-          },
-          {
-            question: "Can I change the text on the screens?",
-            answer: "Yes. Every text is yours to change, in English, German and Italian.",
-          },
-          {
-            question: "Do I write the screens myself?",
-            answer: "No. Setup writes them into your app, and you change only what you want to.",
           },
         ],
       }}

@@ -1,5 +1,4 @@
 import { FeatureStoryPage, featureMetadata } from "../../feature-story";
-import { HOODS } from "../../hoods";
 import { danaSignInsRun } from "../../showcase/runs";
 import { DanaEvents } from "../../stories";
 
@@ -35,14 +34,11 @@ export default function EventsPage() {
           },
         ],
         points: [
-          "Sign-ins, sessions, changes and API requests, recorded as events.",
           "Filter by user, by who acted, by one sign-in, or by failed requests.",
           "Passwords, secrets and token values never appear in an event.",
         ],
-        hood: HOODS.events,
         docs: {
           title: "Events API",
-          line: "The reference in the docs: list and read your project's events.",
           href: "/docs/reference/api/events",
         },
         questions: [
@@ -50,10 +46,6 @@ export default function EventsPage() {
             question: "Does Zitadel have an audit log?",
             answer:
               "Yes. Sign-ins, sessions, changes and API requests are recorded as events. Your agent reads them with the CLI's event list, or your code calls the events API.",
-          },
-          {
-            question: "Can I find everything one sign-in did?",
-            answer: "Yes. The events of one sign-in share an ID, so one filter finds them all.",
           },
           {
             question: "Can I send events to my own tools?",

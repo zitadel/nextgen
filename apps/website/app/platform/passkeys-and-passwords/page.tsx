@@ -1,6 +1,5 @@
 import { BeforeAfterFrame } from "../../before-after-frame";
 import { FeatureStoryPage, featureMetadata } from "../../feature-story";
-import { HOODS } from "../../hoods";
 import { passkeyRuns } from "../../showcase/runs";
 import { loginWithPasskeys } from "../../showcase/sessions";
 
@@ -38,14 +37,11 @@ export default function PasskeysAndPasswordsPage() {
           },
         ],
         points: [
-          "Passkeys and passwords, each switched on or off in your user schema.",
           "A password policy in your repo, checked whenever a password is set.",
           "The last way to sign in can't be switched off without a confirmation.",
         ],
-        hood: HOODS["passkeys-and-passwords"],
         docs: {
           title: "Turn password and passkey sign-in on and off",
-          line: "The guide in the docs: offer passkeys, switch passwords off, and what each step offers.",
           href: "/docs/guides/sign-in-methods",
         },
         questions: [
@@ -57,11 +53,6 @@ export default function PasskeysAndPasswordsPage() {
             question: "What if someone forgets their password?",
             answer:
               "For now you set a new one for them through the API. The login can't send a reset email yet.",
-          },
-          {
-            question: "Can I turn a way to sign in off?",
-            answer:
-              "Yes. Your agent takes it out of your login flow and your user schema, and the last way to sign in stays until you confirm.",
           },
         ],
       }}

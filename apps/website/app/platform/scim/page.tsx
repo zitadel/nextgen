@@ -36,11 +36,6 @@ export default function ScimPage() {
             answer: "Not yet: SCIM is planned for Zitadel Next. Zitadel v4 has it today.",
           },
           {
-            question: "How do a customer's people get accounts until then?",
-            answer:
-              "Through single sign-on: the first sign-in with their work account creates their account.",
-          },
-          {
             question: "Do people lose access when they leave the directory?",
             answer:
               "Not on their own yet. Until SCIM ships, ask your agent to delete the user of someone who leaves.",

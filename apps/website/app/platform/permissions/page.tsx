@@ -1,6 +1,5 @@
 import { InvitationsPicture } from "../../feature-pictures";
 import { FeatureStoryPage, featureMetadata } from "../../feature-story";
-import { HOODS } from "../../hoods";
 import { alexInvitationRuns } from "../../showcase/runs";
 
 export const metadata = featureMetadata("permissions");
@@ -38,15 +37,8 @@ export default function PermissionsPage() {
             outcome: "Sam is an admin until Friday, and then the grant stops working.",
           },
         ],
-        points: [
-          "Viewer, editor or admin on your project, for each colleague.",
-          "Access that ends on a date you set.",
-          "One list of who has access, and where it comes from.",
-        ],
-        hood: HOODS.permissions,
         docs: {
           title: "Manage project access",
-          line: "The guide in the docs: invite with a link, grant a role, check who has access, and revoke it.",
           href: "/docs/guides/manage-project-access",
         },
         questions: [
@@ -54,11 +46,6 @@ export default function PermissionsPage() {
             question: "Which roles are there?",
             answer:
               "Viewer, editor and admin on each project. Admin includes editor, and editor includes viewer.",
-          },
-          {
-            question: "Can access run out?",
-            answer:
-              "Yes. A grant can carry an end date and stops working then. An invitation's link expires after 72 hours.",
           },
           {
             question: "Can I give roles to my app's own users?",

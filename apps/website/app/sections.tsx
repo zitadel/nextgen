@@ -137,22 +137,6 @@ export function Part({
   );
 }
 
-/** Short points, one sentence each, set off by hairlines. */
-export function PointList({ points }: { points: readonly string[] }) {
-  return (
-    <ul className="max-w-3xl border-border-primary border-b">
-      {points.map((point) => (
-        <li
-          key={point}
-          className="border-border-primary border-t py-4 text-pretty text-text-primary leading-7"
-        >
-          {point}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 export type TitleRow = {
   label: string;
   planned?: boolean;

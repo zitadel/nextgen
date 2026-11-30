@@ -38,15 +38,9 @@ export default function SocialLoginPage() {
               "Google's off your sign-in once you deploy. Anyone who only ever signed in with Google needs another way in.",
           },
         ],
-        points: [
-          "Google, or any provider that publishes OpenID Connect discovery.",
-          "One change adds its button to sign-in, sign-up and the password step.",
-          "The client secret is stored encrypted on your project, never in your repo.",
-        ],
         hood: HOODS["social-login"],
         docs: {
           title: "Add social sign-in",
-          line: "The guide in the docs: connect Google or any OpenID Connect provider, and map its claims.",
           href: "/docs/guides/social-sign-in",
         },
         questions: [
@@ -54,11 +48,6 @@ export default function SocialLoginPage() {
             question: "Which providers work?",
             answer:
               "Google, and any provider that publishes OpenID Connect discovery. Plain OAuth providers such as GitHub can't be connected yet.",
-          },
-          {
-            question: "Where does the client secret go?",
-            answer:
-              "It's stored on your project, encrypted. The connection's file in your repo holds only references.",
           },
           {
             question: "What if someone already has a password account with that email?",

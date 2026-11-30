@@ -1,6 +1,5 @@
 import { BeforeAfterFrame } from "../../before-after-frame";
 import { FeatureStoryPage, featureMetadata } from "../../feature-story";
-import { HOODS } from "../../hoods";
 import { companyRuns } from "../../showcase/runs";
 import { registrationWithCompany } from "../../showcase/sessions";
 
@@ -40,26 +39,13 @@ export default function UserManagementPage() {
         ],
         points: [
           "Your user model as a JSON Schema in your repo: its fields, the required ones, the unique ones.",
-          "Sign-up asks for the fields you choose, and checks them.",
           "A schema change never touches existing users until you move them.",
         ],
-        hood: HOODS["user-management"],
         docs: {
           title: "Collect a new field at sign-up",
-          line: "The guide in the docs: add a field to your user model and ask for it at sign-up.",
           href: "/docs/guides/edit-login-flow#collect-a-new-field-at-sign-up",
         },
         questions: [
-          {
-            question: "Can I add any field I need?",
-            answer:
-              "Yes. Add a property to your user schema, mark it required or unique, and list it on the sign-up step.",
-          },
-          {
-            question: "What happens to existing users when the schema changes?",
-            answer:
-              "Nothing until you move them. They stay on the revision they signed up with, and they still sign in.",
-          },
           {
             question: "Can I bring my users over from Zitadel v4?",
             answer:

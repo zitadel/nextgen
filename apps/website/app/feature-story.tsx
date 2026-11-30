@@ -4,16 +4,7 @@ import { Ask, type Question, Questions } from "./blocks";
 import { StartButtons } from "./cta";
 import { pageMetadata } from "./page-metadata";
 import { type FeatureSlug, featureOf, featurePath } from "./platform";
-import {
-  type LinkRow,
-  LinkRows,
-  Part,
-  PlannedTag,
-  PointList,
-  TitleBlock,
-  TopLight,
-  Unbroken,
-} from "./sections";
+import { type LinkRow, LinkRows, PlannedTag, TitleBlock, TopLight, Unbroken } from "./sections";
 import { SiteFooter } from "./site-footer";
 import { SiteHeader } from "./site-header";
 import { type Story, StoryRow } from "./stories";
@@ -24,31 +15,38 @@ export function featureMetadata(slug: FeatureSlug): Metadata {
   return pageMetadata(metaTitle, description);
 }
 
+/** Up to three of a part's entries. */
+type UpToThree<T> = readonly [T] | readonly [T, T] | readonly [T, T, T];
+
 /**
  * What a feature page says beside its title (platform.ts), each page filling
- * it from its own page.tsx:
+ * it from its own page.tsx. The core, on every page:
  * - `story`: one moment, told as the front page's stories are (stories.tsx),
  *   with a picture of what came of it; it says more than the front page's
  *   row, never the same again.
  * - `asks`: at most two more asks, each with its outcome in one line; only
  *   what works today.
- * - `points`: what you get, three points of one line each.
- * - `hood`: one real thing from this repo or its docs (hoods.tsx), with a
- *   short line on what it is.
+ * - `docs`: the feature's guide in the docs, by its title, in the closing
+ *   band beside the ways to start.
+ *
+ * The optional parts, each only where it earns its space (AGENTS.md):
+ * - `points`: two or three, each adding to the story, never its result again.
+ * - `hood`: one artifact that proves the story's claim (hoods.tsx), with a
+ *   short line on what it is; never an API call or a schema's description.
  * - `next`: for a page that partly ships, at most three short lines of what
  *   comes next, each tagged Planned; only what the founder confirmed or the
- *   roadmap in choose-version/features.ts names. Leave it out otherwise.
- * - `docs`: the feature's guide in the docs, its title and a line.
- * - `questions`: three, for search and AI answers.
+ *   roadmap in choose-version/features.ts names.
+ * - `questions`: up to three that people search or ask, which the page above
+ *   doesn't already answer.
  */
 export type FeatureStoryContent = {
   story: Omit<Story, "link">;
   asks?: readonly [Exchange] | readonly [Exchange, Exchange];
-  points: readonly [string, string, string];
-  hood: { line: ReactNode; artifact: ReactNode };
-  next?: readonly [string] | readonly [string, string] | readonly [string, string, string];
-  docs: { title: string; line: string; href: string };
-  questions: readonly [Question, Question, Question];
+  points?: readonly [string, string] | readonly [string, string, string];
+  hood?: { line: ReactNode; artifact: ReactNode };
+  next?: UpToThree<string>;
+  docs: { title: string; href: string };
+  questions?: UpToThree<Question>;
 };
 
 /** An ask as a person types it, and what came of it in one line. */
@@ -62,35 +60,166 @@ export type Exchange = { ask: string; outcome: string };
  *   front page shows the same).
  * - `meanwhile`: one or two links to what to use until it ships, such as the
  *   docs' guide to what works today and the guide to choosing a version.
- * - `questions`: three, each saying plainly what works today.
+ * - `questions`: up to three that people ask, each saying plainly what works
+ *   today.
  */
 export type FeaturePlannedContent = {
   standing: { line: ReactNode; artifact: ReactNode };
   meanwhile: readonly [LinkRow] | readonly [LinkRow, LinkRow];
-  questions: readonly [Question, Question, Question];
+  questions?: UpToThree<Question>;
 };
 
-/** The two features beside `slug`, as its Related rows, each tagged Planned where it is not built. */
-function relatedRows(slug: FeatureSlug): LinkRow[] {
-  return featureOf(slug).related.map((other) => {
-    const { name, title, status } = featureOf(other);
-    return { name, planned: status === "planned", line: title, href: featurePath(other) };
-  });
+/**
+ * An optional part, quieter than the title block's and the story's
+ * headings: a small label over its content, or with `aside`, from a laptop
+ * up, the label and the aside's line beside the content.
+ */
+function Quiet({
+  id,
+  label,
+  aside,
+  children,
+}: {
+  id: string;
+  label: string;
+  aside?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <section
+      id={id}
+      aria-labelledby={`${id}-label`}
+      className="scroll-mt-20 overflow-x-clip px-6 py-10 md:py-12"
+    >
+      <div
+        className={`mx-auto max-w-6xl ${aside ? "grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-14" : ""}`}
+      >
+        <div className="flex max-w-xl flex-col gap-3">
+          <h2 id={`${id}-label`} className="font-mono text-text-muted text-xs leading-4">
+            {label}
+          </h2>
+          {aside && <p className="text-pretty text-text-secondary leading-7">{aside}</p>}
+        </div>
+        <div className={`min-w-0 ${aside ? "" : "mt-4"}`}>{children}</div>
+      </div>
+    </section>
+  );
+}
+
+/** Short points, one line each, between hairlines. */
+function Points({ points }: { points: readonly string[] }) {
+  return (
+    <ul className="max-w-3xl border-border-primary border-b">
+      {points.map((point) => (
+        <li
+          key={point}
+          className="border-border-primary border-t py-4 text-pretty text-text-primary leading-7"
+        >
+          {point}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** A quiet link with an arrow: the closing band's way to the docs. */
+function QuietLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <a
+      href={href}
+      className="group inline-flex items-center gap-1.5 text-text-secondary transition-colors hover:text-text-primary"
+    >
+      {children}
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 16 16"
+        fill="none"
+        className="size-3.5 shrink-0 transition-transform group-hover:translate-x-0.5"
+      >
+        <path
+          d="M3 8h10M9 4l4 4-4 4"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    </a>
+  );
+}
+
+/** The two features beside `slug` as one quiet line, each tagged Planned where it is not built. */
+function Related({ slug }: { slug: FeatureSlug }) {
+  return (
+    <p className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-sm text-text-muted leading-6">
+      <span>Related:</span>
+      {featureOf(slug).related.map((other, index) => {
+        const { name, status } = featureOf(other);
+        return (
+          <span key={other} className="inline-flex items-center gap-2">
+            {index > 0 && (
+              <span aria-hidden="true" className="text-text-muted">
+                ·
+              </span>
+            )}
+            <a
+              href={featurePath(other)}
+              className="text-text-secondary underline decoration-border-secondary underline-offset-4 transition-colors hover:text-text-primary"
+            >
+              {name}
+            </a>
+            {status === "planned" && <PlannedTag />}
+          </span>
+        );
+      })}
+    </p>
+  );
+}
+
+/**
+ * The page's end, over the footer: the ways to start, the feature's guide in
+ * the docs, and the two related features on one quiet line. A planned
+ * feature, which nothing can set up yet, ends on the related line alone.
+ */
+function Closing({ slug, docs }: { slug: FeatureSlug; docs?: FeatureStoryContent["docs"] }) {
+  return (
+    <section
+      aria-labelledby="closing-label"
+      className="border-border-primary border-t px-6 pt-14 pb-16 md:pt-16 md:pb-20"
+    >
+      <h2 id="closing-label" className="sr-only">
+        {docs ? "Get started" : "Related"}
+      </h2>
+      <div className="mx-auto flex max-w-3xl flex-col items-center gap-6 text-center">
+        {docs && (
+          <>
+            <StartButtons placement="feature" />
+            <p className="text-sm leading-6">
+              <QuietLink href={docs.href}>In the docs: {docs.title}</QuietLink>
+            </p>
+          </>
+        )}
+        <Related slug={slug} />
+      </div>
+    </section>
+  );
 }
 
 /**
  * What every feature page shares around its own parts: the light, the
  * header, its group, title and line (with the Planned tag where it is not
- * built), then its parts, its Questions and two related features, and the
- * footer.
+ * built), then its parts, its questions where it has any, the closing band,
+ * and the footer.
  */
 function FeatureFrame({
   slug,
   questions,
+  docs,
   children,
 }: {
   slug: FeatureSlug;
-  questions: readonly Question[];
+  questions?: readonly Question[];
+  docs?: FeatureStoryContent["docs"];
   children: ReactNode;
 }) {
   const feature = featureOf(slug);
@@ -108,13 +237,13 @@ function FeatureFrame({
 
         {children}
 
-        <Part id="questions" title="Questions" wide>
-          <Questions questions={questions} />
-        </Part>
+        {questions && questions.length > 0 && (
+          <Quiet id="questions" label="Questions">
+            <Questions questions={questions} />
+          </Quiet>
+        )}
 
-        <Part id="related" title="Related" wide>
-          <LinkRows rows={relatedRows(slug)} />
-        </Part>
+        <Closing slug={slug} docs={docs} />
       </main>
       <SiteFooter />
     </>
@@ -122,11 +251,10 @@ function FeatureFrame({
 }
 
 /**
- * A feature page in its parts, the same every time (AGENTS.md): its group,
- * title and line; the story with its picture, and up to two more asks; What
- * you get; Under the hood; Coming next, where given; the guide in the docs
- * with the ways to start;
- * Questions; and two related features.
+ * A built feature's page (AGENTS.md): the title block; the story with its
+ * picture and up to two more asks; the optional parts it earns, What you get
+ * and Under the hood side by side from a laptop up where it has both, then
+ * Coming next and Questions; and the closing band.
  */
 export function FeatureStoryPage({
   slug,
@@ -135,8 +263,9 @@ export function FeatureStoryPage({
   slug: FeatureSlug;
   content: FeatureStoryContent;
 }) {
+  const { points, hood } = content;
   return (
-    <FeatureFrame slug={slug} questions={content.questions}>
+    <FeatureFrame slug={slug} questions={content.questions} docs={content.docs}>
       <section
         id="story"
         aria-labelledby="story-title"
@@ -165,17 +294,43 @@ export function FeatureStoryPage({
         </div>
       </section>
 
-      {/* Every part as wide as the story, so they share its left edge. */}
-      <Part id="what-you-get" title="What you get" wide>
-        <PointList points={content.points} />
-      </Part>
-
-      <Part id="under-the-hood" title="Under the hood" line={content.hood.line} split wide>
-        {content.hood.artifact}
-      </Part>
+      {points && hood ? (
+        // Both, side by side from a laptop up, so they take one screen.
+        <section
+          aria-label="What you get and under the hood"
+          className="overflow-x-clip px-6 py-10 md:py-12"
+        >
+          <div className="mx-auto grid max-w-6xl items-start gap-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-14">
+            <div>
+              <h2 className="font-mono text-text-muted text-xs leading-4">What you get</h2>
+              <div className="mt-4">
+                <Points points={points} />
+              </div>
+            </div>
+            <div className="min-w-0">
+              <h2 className="font-mono text-text-muted text-xs leading-4">Under the hood</h2>
+              <p className="mt-3 text-pretty text-text-secondary leading-7">{hood.line}</p>
+              <div className="mt-4">{hood.artifact}</div>
+            </div>
+          </div>
+        </section>
+      ) : (
+        <>
+          {points && (
+            <Quiet id="what-you-get" label="What you get">
+              <Points points={points} />
+            </Quiet>
+          )}
+          {hood && (
+            <Quiet id="under-the-hood" label="Under the hood" aside={hood.line}>
+              {hood.artifact}
+            </Quiet>
+          )}
+        </>
+      )}
 
       {content.next && (
-        <Part id="coming-next" title="Coming next" wide>
+        <Quiet id="coming-next" label="Coming next">
           <ul className="max-w-3xl border-border-primary border-b">
             {content.next.map((item) => (
               <li
@@ -187,17 +342,8 @@ export function FeatureStoryPage({
               </li>
             ))}
           </ul>
-        </Part>
+        </Quiet>
       )}
-
-      <Part id="set-it-up" title="Set it up" wide>
-        <div className="flex flex-col gap-8">
-          <LinkRows
-            rows={[{ name: content.docs.title, line: content.docs.line, href: content.docs.href }]}
-          />
-          <StartButtons placement="feature" start />
-        </div>
-      </Part>
     </FeatureFrame>
   );
 }
@@ -205,9 +351,9 @@ export function FeatureStoryPage({
 /**
  * The page of a feature that is not built (platform.ts' `status`), short and
  * plain: its title block with the Planned tag; Where it stands, one window
- * beside its line; Until it ships, the links to what works now; Questions;
- * and two related features. No story, asks, points or ways to start: nothing
- * of it can be shown or set up yet.
+ * beside its line; Until it ships, the links to what works now; its
+ * questions; and the related features on one quiet line. No story, asks,
+ * points or ways to start: nothing of it can be shown or set up yet.
  */
 export function FeaturePlannedPage({
   slug,
@@ -218,13 +364,13 @@ export function FeaturePlannedPage({
 }) {
   return (
     <FeatureFrame slug={slug} questions={content.questions}>
-      <Part id="where-it-stands" title="Where it stands" line={content.standing.line} split wide>
+      <Quiet id="where-it-stands" label="Where it stands" aside={content.standing.line}>
         {content.standing.artifact}
-      </Part>
+      </Quiet>
 
-      <Part id="until-it-ships" title="Until it ships" wide>
+      <Quiet id="until-it-ships" label="Until it ships">
         <LinkRows rows={content.meanwhile} />
-      </Part>
+      </Quiet>
     </FeatureFrame>
   );
 }

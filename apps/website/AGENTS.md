@@ -66,19 +66,27 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
 - Keep logos, badges and star counts off the front page; roadmaps belong on
   the docs and zitadel.com.
 - A feature page uses one of two templates in `app/feature-story.tsx`, its
-  content in its own `page.tsx`. Both open with its group, title and line
-  and end with three Questions and two Related features.
-- A built feature uses `FeatureStoryPage`: one story with its picture,
-  saying more than the front page's row; at most two more asks, each one
-  line with a one-line outcome; What you get, three one-line points; Under
-  the hood, one artifact; Coming next, only where a page partly ships, at
-  most three lines from the founder or `app/choose-version/features.ts`'
-  roadmap; Set it up, one row to its docs guide and the ways to start.
+  content in its own `page.tsx`. Every page has the same core: its group,
+  title and line, and at the end a closing band (the ways to start, its
+  docs guide, and the two related features on one quiet line).
+- A built feature uses `FeatureStoryPage`. Its core adds one story with its
+  picture, saying more than the front page's row, and at most two more
+  asks, each one line with a one-line outcome, only what works now.
+- Every other part is optional and shows only where it passes its test:
+  - What you get: two or three points that add to the story, never its
+    result or an ask again.
+  - Under the hood: one artifact that proves the story's claim, such as the
+    files a command writes; never an API call or a schema's description.
+    Beside the points from a laptop up when a page has both.
+  - Coming next: only where a page partly ships, at most three lines from
+    the founder or `app/choose-version/features.ts`' roadmap.
+  - Questions: up to three that people search or ask, which the page above
+    doesn't already answer. No questions, no FAQPage data.
 - A planned feature uses `FeaturePlannedPage`: Where it stands, one window
-  of what works in its place today; Until it ships, one or two links. No
-  story, asks, points or ways to start.
-- Under the hood shows one real thing from this repo, taken from code or
-  docs; an ask only what works now (README, the CLI skill, `--help`).
+  of what works in its place today; Until it ships, one or two links; its
+  questions under the same test; and the related line, with no ways to
+  start.
+- Optional parts carry a small label, not a large heading.
 - Break a code window's objects and arrays, never a value, so its lines fit
   the window at 1440px (`app/hoods.tsx` says how far).
 - "Solutions" is kept for use-case pages (B2B SaaS, consumer apps, agents and

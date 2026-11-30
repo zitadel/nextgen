@@ -1,6 +1,5 @@
 import { OAuthSwitchPicture } from "../../feature-pictures";
 import { FeatureStoryPage, featureMetadata } from "../../feature-story";
-import { HOODS } from "../../hoods";
 import { oauthRuns } from "../../showcase/runs";
 
 export const metadata = featureMetadata("oauth-server");
@@ -42,12 +41,6 @@ export default function OAuthServerPage() {
               "The switch goes off in your repo, and the issuer stops answering at your next deploy.",
           },
         ],
-        points: [
-          "An authorization server for your project, its issuer your app's own address.",
-          "On with one switch, a file in your repo that goes live as a release.",
-          "Your other apps declared as its clients, each in a file of its own.",
-        ],
-        hood: HOODS["oauth-server"],
         next: [
           "Your other apps sign people in through your login, with OAuth 2.0 and OpenID Connect.",
           "Sign-in for agents calling MCP servers.",
@@ -55,7 +48,6 @@ export default function OAuthServerPage() {
         ],
         docs: {
           title: "Turn on the OAuth authorization server",
-          line: "The guide in the docs: write the switch, deploy it, and check that its metadata answers.",
           href: "/docs/guides/enable-oauth",
         },
         questions: [

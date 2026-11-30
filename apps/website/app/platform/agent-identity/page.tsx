@@ -1,6 +1,5 @@
 import { AssistantPicture } from "../../feature-pictures";
 import { FeatureStoryPage, featureMetadata } from "../../feature-story";
-import { HOODS } from "../../hoods";
 import { assistantRun } from "../../showcase/runs";
 
 export const metadata = featureMetadata("agent-identity");
@@ -29,11 +28,9 @@ export default function AgentIdentityPage() {
           picture: <AssistantPicture />,
         },
         points: [
-          "Each agent you ship can be an app of its own, apart from your app.",
           "Its own client ID, which never changes once it's set.",
           "A secret Zitadel generates and returns once, keeping only its hash.",
         ],
-        hood: HOODS["agent-identity"],
         next: [
           "Your users agree before an agent acts for them.",
           "Agents as principals, with their own identity and lifecycle.",
@@ -41,7 +38,6 @@ export default function AgentIdentityPage() {
         ],
         docs: {
           title: "Applications API",
-          line: "The reference in the docs: register an app with its clients, and read it back.",
           href: "/docs/reference/api/applications",
         },
         questions: [
@@ -49,16 +45,6 @@ export default function AgentIdentityPage() {
             question: "Is this about my coding agent?",
             answer:
               "No. Your coding agent runs Zitadel for you with the CLI. This page is about the agents you build into your product.",
-          },
-          {
-            question: "How does an agent I ship get its identity today?",
-            answer:
-              "As an app with its own OAuth client, registered through the API. Its client ID is its own, and its secret comes back once.",
-          },
-          {
-            question: "Can it act for a user, with their consent?",
-            answer:
-              "Not yet. Asking your users to agree before an agent acts for them is coming next.",
           },
         ],
       }}

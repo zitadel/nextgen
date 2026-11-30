@@ -1,6 +1,5 @@
 import { TeamsPicture } from "../../feature-pictures";
 import { FeatureStoryPage, featureMetadata } from "../../feature-story";
-import { HOODS } from "../../hoods";
 import { teamsRuns } from "../../showcase/runs";
 
 export const metadata = featureMetadata("teams");
@@ -40,16 +39,9 @@ export default function TeamsPage() {
               "Its memberships end, the users it owns are deactivated, and the team stays on record.",
           },
         ],
-        points: [
-          "A team for each customer, inside your one project.",
-          "A name only that customer has, whatever its case.",
-          "A team that leaves is switched off, not erased.",
-        ],
-        hood: HOODS.teams,
         next: ["Your customers administer their own people.", "Groups of users, built on teams."],
         docs: {
           title: "Teams API",
-          line: "The reference in the docs: create, list, read, rename and deactivate a team.",
           href: "/docs/reference/api/teams",
         },
         questions: [
@@ -57,15 +49,6 @@ export default function TeamsPage() {
             question: "Is each customer a project of its own?",
             answer:
               "No. Each customer is a team inside your one project, so one deploy reaches every customer.",
-          },
-          {
-            question: "Can two customers have the same name?",
-            answer: "No. A team's name is unique in the project, whatever its case.",
-          },
-          {
-            question: "What happens when a customer leaves?",
-            answer:
-              "Deactivate its team. Its memberships end, the users it owns are deactivated, and the team stays readable.",
           },
         ],
       }}
