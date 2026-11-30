@@ -105,7 +105,8 @@ requirement by its policy setting, whether the policy or a request sets it:
 
 - A recovery check never qualifies
 - An external sign-in:
-  - never qualifies when neither `mfa` nor `phishing_resistant` applies
+  - qualifies when neither `mfa` nor `phishing_resistant` applies and its
+    `auth_time` is within the limit ([§4.5](#45-external-sign-in), rule 6)
   - qualifies under `mfa` or `phishing_resistant` when its connection is
     trusted and its provider reports it ([§4.5](#45-external-sign-in), rules 2
     and 3)
@@ -151,14 +152,14 @@ The table shows how the model handles each feature from
 [#3166](https://github.com/zitadel/nextgen/issues/3166). What it does not cover
 yet is listed under [Open questions](#open-questions).
 
-| Feature                | How the model handles it                                                                                                                               |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Mandatory MFA**      | Policy sets `mfa`; every sign-in is evaluated against it.                                                                                              |
-| **Step-up**            | Proof lacks a factor type or phishing-resistant method; apps trigger it via `acr_values` ([§1](#1-model)).                                             |
-| **Reauthentication**   | Proof is too old; the user repeats any checks exceeding the age limit, or completes a single fresh check when only a recent check applies.             |
-| **Conditional MFA**    | App evaluates custom conditions (e.g., a stricter workspace) and sends `acr_values` when they apply.                                                   |
-| **Adaptive MFA**       | The app or an external service assesses risk, such as an unfamiliar device. The app sends `acr_values` to step up, or blocks the attempt on rejection. |
-| **Ongoing evaluation** | Server re-evaluates policy on every session reuse; apps send a new request when circumstances change.                                                  |
+| Feature                | How the model handles it                                                                                                                                                                       |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Mandatory MFA**      | Policy sets `mfa`; every sign-in is evaluated against it.                                                                                                                                      |
+| **Step-up**            | Proof lacks a factor type or phishing-resistant method; apps trigger it via `acr_values` ([§1](#1-model)).                                                                                     |
+| **Reauthentication**   | Proof is too old; the user repeats any checks exceeding the age limit, or completes a single fresh check when only a recent check applies.                                                     |
+| **Conditional MFA**    | App evaluates custom conditions (e.g., a stricter workspace) and sends `acr_values` when they apply.                                                                                           |
+| **Adaptive MFA**       | The app or an external service assesses risk, such as an unfamiliar device. The app sends `acr_values` to step up, or blocks the attempt on rejection.                                         |
+| **Ongoing evaluation** | Server compares the policy on every session reuse, and its `mfa` and `phishing_resistant` settings on every token refresh and session read. Apps send a new request when circumstances change. |
 
 ### 2. Policy Configuration
 
@@ -250,7 +251,7 @@ The policy is invalid and rejected by the release in the following cases:
 | Case                                                                                                                                             | Reason                                                                                       |
 | ------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
 | A user schema that enables a sign-in method cannot satisfy the policy, such as password-only under `mfa` ([§4.1](#41-sign-in-and-session-reuse)) | No user of that schema could sign in                                                         |
-| `mfa` or `phishing_resistant` is set without `first_enrollment` ([§4.3](#43-first-enrollment))                                                   | The server has no default value                                                              |
+| `mfa` or `phishing_resistant` is set without `first_enrollment` ([§4.3](#43-first-enrollment))                                                   | The policy requires a method and does not say who may enroll it                              |
 | `recent_check_seconds` is not smaller than `max_age_seconds`                                                                                     | The recent check would have no effect, and swapped values make every user repeat every check |
 
 ### 3. Determining `required_factors`
@@ -518,10 +519,11 @@ recommends for access tokens. With `prompt=none`, insufficient proof returns
 
 #### 4.3 First Enrollment
 
-Users who cannot meet `mfa` or `phishing_resistant` with enrolled methods (e.g.,
-anyone without a passkey under `phishing_resistant`) must enroll before sign-in
-completes. Enrollment is protected against account takeover via stolen
-credentials through the following rules:
+Users who cannot meet `mfa` or `phishing_resistant` with their enrolled methods
+or a trusted external sign-in ([§4.5](#45-external-sign-in), rules 2 and 3)
+must enroll a method before sign-in completes, such as a user who has only a
+password under `phishing_resistant`. Enrollment is protected against account
+takeover via stolen credentials through the following rules:
 
 1. Before enrolling a method, existing users must complete at least one check in
    the same attempt, and the checks must meet the policy. A user who has
@@ -560,7 +562,8 @@ or external sign-in:
 **Rules:**
 
 1. A release setting `mfa` or `phishing_resistant` without `first_enrollment` is
-   rejected, because the server has no default value to use instead.
+   rejected, because the policy then requires a method and does not say who may
+   enroll it. The server does not choose a value itself.
 2. A policy that sets neither `mfa` nor `phishing_resistant` can leave
    `first_enrollment` unset. Self-enrollment is then not restricted, as under
    `none`.
