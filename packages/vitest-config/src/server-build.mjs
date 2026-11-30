@@ -34,8 +34,9 @@ export function recordServerBuild(server) {
 }
 
 /**
- * Closes every recorded server. Idempotent: a server that closed is forgotten, and one that
- * refused to close stays recorded so a later call can try it again.
+ * Closes every recorded server, including one a command opened while an earlier close was still
+ * running. Idempotent: a server that closed is forgotten, and one that refused to close stays
+ * recorded so a later call can try it again.
  *
  * It never rejects. It runs as a Vitest teardown, where throwing would fail a run whose tests all
  * passed; a server that will not close keeps the process alive, which Vitest reports itself.
@@ -43,11 +44,17 @@ export function recordServerBuild(server) {
  * @returns {Promise<void>} Resolves once every server that could close has closed.
  */
 export async function closeServerBuilds() {
-  const servers = [...recorded()];
-  const results = await Promise.allSettled(servers.map((server) => server.close()));
-  for (const [at, result] of results.entries()) {
-    if (result.status === "fulfilled") {
-      recorded().delete(servers[at]);
+  for (let servers = [...recorded()]; servers.length > 0; servers = [...recorded()]) {
+    const results = await Promise.allSettled(servers.map((server) => server.close()));
+    const refused = servers.filter((_, at) => results[at].status === "rejected");
+    for (const server of servers) {
+      recorded().delete(server);
+    }
+    if (refused.length > 0) {
+      for (const server of refused) {
+        recorded().add(server);
+      }
+      return;
     }
   }
 }
