@@ -40,7 +40,7 @@ function cookieName(req, projectId) {
 /** The cookie name without the `__Host-` prefix the server and the app put on a secure cookie. */
 function cookieBaseName(cookie) {
   const name = cookie.split("=")[0].trim();
-  return name.startsWith("__Host-") ? name.slice("__Host-".length) : name;
+  return name.toLowerCase().startsWith("__host-") ? name.slice("__Host-".length) : name;
 }
 
 /** Whether a cookie is one of the session cookies of Zitadel or of an app of this server. */
@@ -162,7 +162,7 @@ function refusesOAuth(url, prefix, projectId) {
     if (/[?#]/.test(raw)) {
       return true;
     }
-    const dotted = /(?:^|\/)\.\.?(?:\/|$)/.test(raw);
+    const dotted = /(?:^|\/)\.\.?(?:\/|$)|%2e/i.test(raw);
     const path = new URL(`http://zitadel.local${raw}`).pathname;
     const at = path.indexOf(prefix);
     if (at === -1) {

@@ -138,6 +138,69 @@ describe("zitadelProxy", () => {
     ).toBe(false);
   });
 
+  it("refuses an encoded dot segment that a second decode would turn into a parent segment", () => {
+    expect(
+      bypassWith(aRequest("/__nextgen/oauth/proj_other/%252e%252e/proj_app/token"), aResponse()),
+    ).toBe(false);
+  });
+
+  it("refuses the metadata path whose encoded dot segment would reach another project", () => {
+    expect(
+      metadata.bypass(
+        aRequest(
+          "/.well-known/oauth-authorization-server/__nextgen/oauth/proj_other/%252e%252e/proj_app",
+        ),
+        aResponse(),
+        metadata,
+      ),
+    ).toBe(false);
+  });
+
+  it("strips a cookie whose __Host- prefix is in another letter case", () => {
+    const req = aRequest("/__nextgen/api/v1/users/me", {
+      cookie: "__host-zitadel_session_proj_other=theirs; theme=dark",
+    });
+    bypassWith(req, aResponse());
+
+    expect(req.headers.cookie).toBe("theme=dark");
+  });
+
+  it("refuses an encoded question mark that ends the project segment with no dot segments", () => {
+    expect(bypassWith(aRequest("/__nextgen/oauth/proj_app%3F/proj_other/token"), aResponse())).toBe(
+      false,
+    );
+  });
+
+  it("refuses an encoded hash that ends the project segment with no dot segments", () => {
+    expect(bypassWith(aRequest("/__nextgen/oauth/proj_app%23/proj_other/token"), aResponse())).toBe(
+      false,
+    );
+  });
+
+  it("attaches no secret when X-Forwarded-Host is present but empty and the Origin equals Host", () => {
+    const exchange = aRequest(
+      "/__nextgen/api/v1/sessions/exchange",
+      { origin: "https://app.example.com", "x-forwarded-host": "" },
+      "POST",
+    );
+    delete exchange.headers["sec-fetch-site"];
+
+    bypassWith(exchange, aResponse());
+
+    expect(exchange.headers.authorization).toBeUndefined();
+  });
+
+  it("does not take a __Host- cookie on plain-http localhost as the app's own", () => {
+    const req = aRequest("/__nextgen/api/v1/users/me", {
+      "x-forwarded-proto": "http",
+      host: "localhost:3000",
+      cookie: "__Host-zitadel_session_proj_app=mine",
+    });
+    bypassWith(req, aResponse());
+
+    expect(req.headers.cookie).toBeUndefined();
+  });
+
   it("refuses an escaped OAuth segment", () => {
     expect(bypassWith(aRequest("/__nextgen/%6fauth/proj_other/token"), aResponse())).toBe(false);
   });
