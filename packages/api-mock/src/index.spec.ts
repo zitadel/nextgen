@@ -14,10 +14,12 @@ import {
   applyBranding,
   applyPasskey,
   applySession,
+  applySsoProviders,
   applyTerminalResume,
   clearBranding,
   clearPasskey,
   clearSession,
+  clearSsoProviders,
   clearTerminalResume,
   PASSWORD_FIELD,
   setupMockHandlers,
@@ -67,6 +69,7 @@ beforeEach(() => {
   // test that enables it cannot leak the action into the next test's flow.
   clearPasskey();
   clearSession();
+  clearSsoProviders();
   clearTerminalResume();
 });
 
@@ -1303,8 +1306,72 @@ describe("a seeded session", () => {
     await expect(response.json()).resolves.toMatchObject({ state: "active" });
   });
 
+  test.each([
+    ["refuses a session of another project", "proj_other", 403, "sess.project_mismatch"],
+    ["refuses a malformed project id", "not a project", 400, "req.invalid"],
+  ])("%s, as the server does", async (_title, projectId, status, code) => {
+    applySession({ project_id: PROJECT_ID, user_id: "user-1" });
+
+    const response = await fetch(
+      `http://localhost/api/v1/sessions/me?project_id=${encodeURIComponent(projectId)}`,
+    );
+
+    expect(response.status).toBe(status);
+    await expect(response.json()).resolves.toMatchObject({ code });
+  });
+
+  test("hands over the session to its own project", async () => {
+    applySession({ project_id: PROJECT_ID, user_id: "user-1" });
+
+    const response = await fetch(`http://localhost/api/v1/sessions/me?project_id=${PROJECT_ID}`);
+
+    expect(response.status).toBe(200);
+  });
+
   test("answers the read as the server does for a session that is not active", async () => {
     applySession({ project_id: PROJECT_ID, user_id: "user-1", state: "expired" });
+
+    const response = await fetch("http://localhost/api/v1/sessions/me");
+
+    expect(response.status).toBe(401);
+  });
+});
+
+describe("an overlay applied through the handlers", () => {
+  const google = { id: "google", name: "Google", template: "google" };
+
+  test("offers the providers on the identifier step and drops them when given null", async () => {
+    applySsoProviders([google]);
+    const offered = await createFlow(client, { purpose: "login", project_id: PROJECT_ID });
+
+    applySsoProviders(null);
+    const withdrawn = await createFlow(client, { purpose: "login", project_id: PROJECT_ID });
+
+    expect(offered.step.sso_providers).toEqual([google]);
+    expect(withdrawn.step.sso_providers).toBeUndefined();
+  });
+
+  test("removes the branding when given null", async () => {
+    applyBranding({ layout: "split", logo_url: "https://logo.example/img.svg" });
+    applyBranding(null);
+
+    const start = await createFlow(client, { purpose: "login", project_id: PROJECT_ID });
+
+    expect(start.branding).toBeUndefined();
+  });
+
+  test("withdraws the passkey offer when given false", async () => {
+    applyPasskey(true);
+    applyPasskey(false);
+
+    const start = await createFlow(client, { purpose: "login", project_id: PROJECT_ID });
+
+    expect(start.step.actions?.some((action) => action.name === "passkey")).toBe(false);
+  });
+
+  test("signs the session out when given null", async () => {
+    applySession({ project_id: PROJECT_ID, user_id: "user-1" });
+    applySession(null);
 
     const response = await fetch("http://localhost/api/v1/sessions/me");
 

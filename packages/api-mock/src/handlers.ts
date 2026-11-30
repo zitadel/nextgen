@@ -744,16 +744,33 @@ export function setupMockHandlers(
     // mount and on sign-out. In-process there is no session cookie to present, so
     // `GET /sessions/me` answers the session `applySession` seeded, or the contract's
     // 401 without one; the CSRF read and the sign-out always answer 401.
-    http.get("*/sessions/me", () => {
+    http.get("*/sessions/me", ({ request }) => {
       const session = currentSession();
+      const headers = { "Cache-Control": "private, no-store" };
       // A session the server would not hold a user to reads like no session at all: the contract
       // answers both with the same 401.
-      return session?.state === "active"
-        ? HttpResponse.json(session, { headers: { "Cache-Control": "private, no-store" } })
-        : HttpResponse.json(
-            { code: "auth.unauthorized", message: "no session cookie" },
-            { status: 401, headers: { "Cache-Control": "private, no-store" } },
-          );
+      if (session?.state !== "active") {
+        return HttpResponse.json(
+          { code: "auth.unauthorized", message: "no session cookie" },
+          { status: 401, headers },
+        );
+      }
+      // As the server does (`refuseForProject` in server.ts): a malformed project id is a bad
+      // request, and a session of another project is refused rather than handed over.
+      const projectId = new URL(request.url).searchParams.get("project_id");
+      if (projectId !== null && !/^[a-zA-Z0-9_-]+$/.test(projectId)) {
+        return HttpResponse.json(
+          { code: "req.invalid", message: "project_id is not a valid project id." },
+          { status: 400, headers },
+        );
+      }
+      if (projectId !== null && projectId !== session.project_id) {
+        return HttpResponse.json(
+          { code: "sess.project_mismatch", message: "The session belongs to a different project." },
+          { status: 403, headers },
+        );
+      }
+      return HttpResponse.json(session, { headers });
     }),
     http.get("*/sessions/me/csrf", () =>
       HttpResponse.json(
