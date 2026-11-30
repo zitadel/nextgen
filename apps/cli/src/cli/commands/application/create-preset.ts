@@ -15,7 +15,7 @@ const HELP = "help" as const;
 type KindChoice = Preset | typeof HELP;
 
 /** How spa/native are refused until unlocked. */
-export const COMING_SOON_PRESET_REFUSAL = {
+const COMING_SOON_PRESET_REFUSAL = {
   message:
     "--preset {preset} is coming soon. Use --preset web for a website with a backend (confidential client, secret + PKCE).",
   hint: "Pass --preset web, or run without --non-interactive and pick Website with a backend.",
@@ -121,7 +121,7 @@ export async function askPreset(deps: AskPresetDeps): Promise<"web"> {
     ],
   });
   if (choice !== HELP) {
-    refuseComingSoon(choice);
+    refuseComingSoon(choice as Preset);
     return "web";
   }
   const preset = await helpMeChoose(deps);
@@ -194,7 +194,19 @@ async function helpMeChoose(deps: Pick<AskPresetDeps, "ask" | "say">): Promise<"
 }
 
 /** Editor `$schema` pointer for a declared application file. */
-export const APPLICATION_SCHEMA_REF = "../meta/application.json";
+const APPLICATION_SCHEMA_REF = "../meta/application.json";
+
+/** One confidential web client on a declared application document. */
+type DeclaredWebClient = ReturnType<typeof webApplication>["clients"][number] & {
+  client_id?: string;
+  secret?: string;
+};
+
+/** Declared application body for preview (no id/secret) or apply (both set). */
+export type DeclaredApplicationBody = Omit<ReturnType<typeof webApplication>, "clients"> & {
+  $schema: string;
+  clients: [DeclaredWebClient, ...DeclaredWebClient[]];
+};
 
 /**
  * The declared application document for preview or apply. Preview omits
@@ -207,25 +219,28 @@ export const APPLICATION_SCHEMA_REF = "../meta/application.json";
 export function declaredApplicationBody(
   intended: Intended,
   write?: { clientId: string; secretVariable: string },
-): ReturnType<typeof webApplication> & { $schema: string } {
+): DeclaredApplicationBody {
   const base = webApplication({
     slug: intended.slug,
     name: intended.name,
     redirectUris: [...intended.redirectUris] as [string, ...string[]],
   });
-  const client = base.clients[0];
+  const [presetClient] = base.clients;
+  if (presetClient === undefined) {
+    throw new Error("webApplication must return one client");
+  }
+  const client: DeclaredWebClient =
+    write === undefined
+      ? presetClient
+      : {
+          ...presetClient,
+          client_id: write.clientId,
+          secret: `\${{ ${write.secretVariable} }}`,
+        };
   return {
     $schema: APPLICATION_SCHEMA_REF,
     ...base,
-    clients: [
-      write === undefined
-        ? client
-        : {
-            ...client,
-            client_id: write.clientId,
-            secret: `\${{ ${write.secretVariable} }}`,
-          },
-    ],
+    clients: [client],
   };
 }
 

@@ -50,12 +50,7 @@ async function createJson(cwd: string, ...extra: string[]): Promise<unknown> {
 async function createRefusal(cwd: string, flags: string[]): Promise<unknown> {
   const { stdout } = await printing(async () => {
     try {
-      await runCommand(ApplicationCreate, "application:create", [
-        ...flags,
-        "--json",
-        "--cwd",
-        cwd,
-      ]);
+      await runCommand(ApplicationCreate, "application:create", [...flags, "--json", "--cwd", cwd]);
     } catch {
       // Command exits non-zero; stdout still holds the JSON envelope.
     }
@@ -391,5 +386,4 @@ describe("application create, run by a person", () => {
     ) as { clients: { slug: string; type: string }[] };
     expect(written.clients[0]).toMatchObject({ slug: "web", type: "confidential" });
   });
-
 });
