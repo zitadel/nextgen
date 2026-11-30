@@ -1,6 +1,6 @@
 {
   "name": "@zitadel/sdk-svelte",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "Svelte components for the Zitadel auth UI (client-side SPA).",
   "homepage": "https://github.com/zitadel/nextgen/tree/main/packages/sdk-svelte#readme",
   "bugs": {
@@ -15,8 +15,9 @@
   "type": "module",
   "files": [
     "dist",
+    "!dist/api-docs",
     "src/lib",
-    "!src/lib/**/*.spec.ts"
+    "!src/lib/**/*.test.ts"
   ],
   "svelte": "./src/lib/index.ts",
   "types": "./dist/index.d.ts",
@@ -31,14 +32,15 @@
     "access": "public"
   },
   "scripts": {
-    "build": "vite build && attw --pack . --profile=esm-only",
+    "build": "vite build && attw --pack . --profile=esm-only --no-emoji --no-summary",
     "typecheck": "svelte-check --tsconfig ./tsconfig.lib.json && svelte-check --tsconfig ./tsconfig.spec.json",
     "test": "vitest run",
-    "lint": "biome check .",
-    "prepack": "publint --strict"
+    "install-browsers": "playwright install chromium",
+    "lint": "biome check . && knip --directory ../.. --workspace @zitadel/sdk-svelte --reporter symbols --reporter github-actions",
+    "prepack": "publint --strict",
+    "docs:api": "typedoc"
   },
   "dependencies": {
-    "@zitadel/api": "workspace:*",
     "@zitadel/components": "workspace:*",
     "@zitadel/sdk-core": "workspace:*"
   },
@@ -50,12 +52,15 @@
     "@sveltejs/vite-plugin-svelte": "^7.3.1",
     "@testing-library/svelte": "^5.4.2",
     "@types/node": "catalog:",
+    "@vitest/browser": "catalog:",
+    "@vitest/browser-playwright": "catalog:",
     "@vitest/coverage-v8": "catalog:",
+    "@zitadel/api": "workspace:*",
     "@zitadel/api-mock": "workspace:*",
     "@zitadel/client-sdk-contract": "workspace:*",
     "@zitadel/vitest-config": "workspace:*",
-    "jsdom": "catalog:",
     "msw": "catalog:",
+    "playwright": "catalog:",
     "svelte": "^5.57.3",
     "svelte-check": "^4.7.8",
     "svelte2tsx": "^0.7.63",

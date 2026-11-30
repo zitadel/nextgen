@@ -12,9 +12,11 @@ import { signupGate, validSignupProof } from "./fixtures/signup-pow.js";
  * returned by `setupMockHandlers()`.
  *
  * Each call to `setupMockHandlers()` creates an isolated closure — `actor`,
- * `captured`, and `iss` are local to that invocation. Callers own their own
- * `reset` and `getCaptured` references, so parallel test suites never share
- * state even when running in the same worker.
+ * `captured`, and `iss` are local to that invocation, and callers own their own
+ * `reset` and `getCaptured` references. The overlays are not: branding, SSO
+ * providers, the passkey offer, a seeded session and the terminal resume are
+ * module-level and shared by every handle in the process, which is why the
+ * vitest harness clears all five before each test.
  */
 import {
   getCreateFlowMockHandler,
@@ -62,6 +64,8 @@ import {
 } from "./flow-machine.js";
 import { SsoIdentityStore } from "./lib/sso-identities.js";
 import { AuthnStore, type PasskeyProof } from "./lib/authn/index.js";
+import { clearSession, currentSession } from "./session.js";
+import { clearTerminalResume, resumesTerminal } from "./resumed-flow.js";
 
 export type CapturedRequest =
   | { kind: "createFlow"; body: CreateFlowBody }
@@ -299,6 +303,8 @@ export function setupMockHandlers(
     // that a previous test signed up through a provider, which would turn the
     // next first-time sign-in into a straight sign-in.
     ssoIdentities.clear();
+    clearSession();
+    clearTerminalResume();
   }
 
   /** A new walk; a step error parked on the previous one does not carry over. */
@@ -394,13 +400,6 @@ export function setupMockHandlers(
   }
 
   /**
-   * Build the response shape for the current machine state.
-   *
-   * Reads `capturedFields.email` from the actor snapshot to look up the user's
-   * registered credentials in `authn`, then selects and renders the matching
-   * step fixture. Called after every state transition and on `GET /flows/{flow_id}`.
-   */
-  /**
    * The non-branding overlays: identity providers and the passkey offer on the
    * steps that can start a sign-in. Branding is applied per-step inside
    * `renderCurrentStep`; these are applied to every outgoing response. An error
@@ -427,12 +426,10 @@ export function setupMockHandlers(
   }
 
   /**
-   * The current step as a wire response, with the module-level overlays
-   * applied: branding on every response, identity providers on the steps that
-   * can start a sign-in. Both are off unless a caller opted in.
+   * Attaches a parked step error to a response and consumes it, so the next response does not
+   * carry it again. Every path that answers a caller goes through it exactly once.
    */
-  async function currentResponse(): Promise<CreateFlow201> {
-    const response = withOverlays(await renderCurrentStep());
+  function takeStepError(response: CreateFlow201): CreateFlow201 {
     const error = pendingStepError;
     if (!error) {
       return response;
@@ -441,16 +438,54 @@ export function setupMockHandlers(
     return { ...response, step: { ...response.step, error } };
   }
 
-  async function renderCurrentStep(): Promise<CreateFlow201> {
-    const snapshot = actor.getSnapshot();
+  /**
+   * The current step as a wire response, with the module-level overlays
+   * applied: branding on every response, identity providers on the steps that
+   * can start a sign-in. Both are off unless a caller opted in.
+   */
+  async function currentResponse(): Promise<CreateFlow201> {
+    return takeStepError(withOverlays(await renderCurrentStep()));
+  }
+
+  /**
+   * The response a read of a flow answers with while {@link resumesTerminal} holds: the `done`
+   * step, branded like every other response and through the same parked-error handling, so a
+   * terminal read cannot leave an error behind for the next one. The overlays that offer a way to
+   * start a sign-in are not applied: the flow it would start has already finished.
+   */
+  async function terminalResponse(): Promise<CreateFlow201> {
+    return takeStepError(withBranding(await doneStep(stepFixtureInput())));
+  }
+
+  /**
+   * The input every step fixture renders from: the flow id, the session token and whatever the
+   * walk has captured so far.
+   *
+   * @param snapshot - The machine state to read; defaults to the actor's current one, so a caller
+   *   that has not taken a snapshot sees the state as it is now.
+   * @returns The fixture input for that state.
+   */
+  function stepFixtureInput(snapshot = actor.getSnapshot()) {
     const userHandle = snapshot.context.capturedFields.email ?? "";
-    const input = {
+    return {
       flowId: FLOW_ID,
       sessionToken: snapshot.context.sessionToken,
       capturedEmail: snapshot.context.capturedFields.email,
       registeredCredentials: authn.getByUser(userHandle),
       iss,
     };
+  }
+
+  /**
+   * Build the response shape for the current machine state.
+   *
+   * Reads `capturedFields.email` from the actor snapshot to look up the user's
+   * registered credentials in `authn`, then selects and renders the matching
+   * step fixture. Called after every state transition and on `GET /flows/{flow_id}`.
+   */
+  async function renderCurrentStep(): Promise<CreateFlow201> {
+    const snapshot = actor.getSnapshot();
+    const input = stepFixtureInput(snapshot);
     const step = snapshot.value as FlowStepName | "idle";
     switch (step) {
       case "register":
@@ -676,7 +711,7 @@ export function setupMockHandlers(
     }),
     getGetFlowStepMockHandler(async ({ params }) => {
       captured.push({ kind: "getFlowStep", flowId: String(params.flowId) });
-      const response = await currentResponse();
+      const response = resumesTerminal() ? await terminalResponse() : await currentResponse();
       // As on the server, only GET prepares the announced signup challenge.
       if (response.step.gates.signup_pow) {
         response.step.gates = {
@@ -706,14 +741,37 @@ export function setupMockHandlers(
       return HttpResponse.json(exchangedSession(projectId));
     }),
     // The session endpoints `<zitadel-session>` and `<zitadel-logout>` read on
-    // mount and on sign-out. In-process there is no session cookie to present,
-    // so all of them answer the contract's 401 for a signed-out browser.
-    http.get("*/sessions/me", () =>
-      HttpResponse.json(
-        { code: "auth.unauthorized", message: "no session cookie" },
-        { status: 401, headers: { "Cache-Control": "private, no-store" } },
-      ),
-    ),
+    // mount and on sign-out. In-process there is no session cookie to present, so
+    // `GET /sessions/me` answers the session `applySession` seeded, or the contract's
+    // 401 without one; the CSRF read and the sign-out always answer 401.
+    http.get("*/sessions/me", ({ request }) => {
+      const session = currentSession();
+      const headers = { "Cache-Control": "private, no-store" };
+      // A session the server would not hold a user to reads like no session at all: the contract
+      // answers both with the same 401.
+      if (session?.state !== "active") {
+        return HttpResponse.json(
+          { code: "auth.unauthorized", message: "no session cookie" },
+          { status: 401, headers },
+        );
+      }
+      // As the server does (`refuseForProject` in server.ts): a malformed project id is a bad
+      // request, and a session of another project is refused rather than handed over.
+      const projectId = new URL(request.url).searchParams.get("project_id");
+      if (projectId !== null && !/^[a-zA-Z0-9_-]+$/.test(projectId)) {
+        return HttpResponse.json(
+          { code: "req.invalid", message: "project_id is not a valid project id." },
+          { status: 400, headers },
+        );
+      }
+      if (projectId !== null && projectId !== session.project_id) {
+        return HttpResponse.json(
+          { code: "sess.project_mismatch", message: "The session belongs to a different project." },
+          { status: 403, headers },
+        );
+      }
+      return HttpResponse.json(session, { headers });
+    }),
     http.get("*/sessions/me/csrf", () =>
       HttpResponse.json(
         { code: "auth.unauthorized", message: "no session cookie" },

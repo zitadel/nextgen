@@ -164,6 +164,22 @@ func (s AcceptInvitationErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case InvAlreadyMemberAcceptInvitationErrorResponse:
+		e.FieldStart("code")
+		e.Str("inv.already_member")
+		{
+			s := s.InvAlreadyMember
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case InvInviterNotAdminAcceptInvitationErrorResponse:
 		e.FieldStart("code")
 		e.Str("inv.inviter_not_admin")
@@ -330,6 +346,9 @@ func (s *AcceptInvitationErrorResponse) Decode(d *jx.Decoder) error {
 				case "internal":
 					s.Type = InternalAcceptInvitationErrorResponse
 					found = true
+				case "inv.already_member":
+					s.Type = InvAlreadyMemberAcceptInvitationErrorResponse
+					found = true
 				case "inv.inviter_not_admin":
 					s.Type = InvInviterNotAdminAcceptInvitationErrorResponse
 					found = true
@@ -382,6 +401,10 @@ func (s *AcceptInvitationErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case InternalAcceptInvitationErrorResponse:
 		if err := s.Internal.Decode(d); err != nil {
+			return err
+		}
+	case InvAlreadyMemberAcceptInvitationErrorResponse:
+		if err := s.InvAlreadyMember.Decode(d); err != nil {
 			return err
 		}
 	case InvInviterNotAdminAcceptInvitationErrorResponse:
@@ -1971,6 +1994,194 @@ func (s *AppFieldImmutableDetails) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
+func (s *AppIdempotencyKeyReused) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *AppIdempotencyKeyReused) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("code")
+		e.Str("app.idempotency_key_reused")
+	}
+	{
+		e.FieldStart("message")
+		e.Str(s.Message)
+	}
+	{
+		if s.Details.Set {
+			e.FieldStart("details")
+			s.Details.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfAppIdempotencyKeyReused = [3]string{
+	0: "code",
+	1: "message",
+	2: "details",
+}
+
+// Decode decodes AppIdempotencyKeyReused from json.
+func (s *AppIdempotencyKeyReused) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode AppIdempotencyKeyReused to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "code":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Code = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"code\"")
+			}
+		case "message":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Message = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"message\"")
+			}
+		case "details":
+			if err := func() error {
+				s.Details.Reset()
+				if err := s.Details.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"details\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode AppIdempotencyKeyReused")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfAppIdempotencyKeyReused) {
+					name = jsonFieldsNameOfAppIdempotencyKeyReused[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *AppIdempotencyKeyReused) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *AppIdempotencyKeyReused) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s AppIdempotencyKeyReusedDetails) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields implements json.Marshaler.
+func (s AppIdempotencyKeyReusedDetails) encodeFields(e *jx.Encoder) {
+	for k, elem := range s {
+		e.FieldStart(k)
+
+		if len(elem) != 0 {
+			e.Raw(elem)
+		}
+	}
+}
+
+// Decode decodes AppIdempotencyKeyReusedDetails from json.
+func (s *AppIdempotencyKeyReusedDetails) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode AppIdempotencyKeyReusedDetails to nil")
+	}
+	m := s.init()
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		var elem jx.Raw
+		if err := func() error {
+			v, err := d.RawAppend(nil)
+			elem = jx.Raw(v)
+			if err != nil {
+				return err
+			}
+			return nil
+		}(); err != nil {
+			return errors.Wrapf(err, "decode field %q", k)
+		}
+		m[string(k)] = elem
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode AppIdempotencyKeyReusedDetails")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s AppIdempotencyKeyReusedDetails) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *AppIdempotencyKeyReusedDetails) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
 func (s *AppInvalid) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -3473,6 +3684,625 @@ func (s *ApplicationClientSecret) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode implements json.Marshaler.
+func (s *ApplicationClientSecretRotatedEvent) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ApplicationClientSecretRotatedEvent) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("id")
+		e.Str(s.ID)
+	}
+	{
+		e.FieldStart("project_id")
+		s.ProjectID.Encode(e)
+	}
+	{
+		if s.TeamID.Set {
+			e.FieldStart("team_id")
+			s.TeamID.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("event_type")
+		e.Str("application.client_secret.rotated")
+	}
+	{
+		e.FieldStart("category")
+		s.Category.Encode(e)
+	}
+	{
+		e.FieldStart("occurred_at")
+		json.EncodeTimeFormat(e, s.OccurredAt, "2006-01-02T15:04:05.999Z07:00")
+	}
+	{
+		e.FieldStart("created_at")
+		json.EncodeTimeFormat(e, s.CreatedAt, "2006-01-02T15:04:05.999Z07:00")
+	}
+	{
+		if s.ActorID.Set {
+			e.FieldStart("actor_id")
+			s.ActorID.Encode(e)
+		}
+	}
+	{
+		if s.ActorType.Set {
+			e.FieldStart("actor_type")
+			s.ActorType.Encode(e)
+		}
+	}
+	{
+		if s.EntityType.Set {
+			e.FieldStart("entity_type")
+			s.EntityType.Encode(e)
+		}
+	}
+	{
+		if s.EntityID.Set {
+			e.FieldStart("entity_id")
+			s.EntityID.Encode(e)
+		}
+	}
+	{
+		if s.UserID.Set {
+			e.FieldStart("user_id")
+			s.UserID.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("client_id")
+		e.Str(s.ClientID)
+	}
+	{
+		if s.TokenID.Set {
+			e.FieldStart("token_id")
+			s.TokenID.Encode(e)
+		}
+	}
+	{
+		if s.DelegationType.Set {
+			e.FieldStart("delegation_type")
+			s.DelegationType.Encode(e)
+		}
+	}
+	{
+		if s.DelegationID.Set {
+			e.FieldStart("delegation_id")
+			s.DelegationID.Encode(e)
+		}
+	}
+	{
+		if s.Grantor.Set {
+			e.FieldStart("grantor")
+			s.Grantor.Encode(e)
+		}
+	}
+	{
+		if s.Fingerprint.Set {
+			e.FieldStart("fingerprint")
+			s.Fingerprint.Encode(e)
+		}
+	}
+	{
+		if s.RequestID.Set {
+			e.FieldStart("request_id")
+			s.RequestID.Encode(e)
+		}
+	}
+	{
+		if s.SessionID.Set {
+			e.FieldStart("session_id")
+			s.SessionID.Encode(e)
+		}
+	}
+	{
+		if s.FlowID.Set {
+			e.FieldStart("flow_id")
+			s.FlowID.Encode(e)
+		}
+	}
+	{
+		if s.CorrelationID.Set {
+			e.FieldStart("correlation_id")
+			s.CorrelationID.Encode(e)
+		}
+	}
+	{
+		if s.Metadata.Set {
+			e.FieldStart("metadata")
+			s.Metadata.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("payload")
+		s.Payload.Encode(e)
+	}
+}
+
+var jsonFieldsNameOfApplicationClientSecretRotatedEvent = [24]string{
+	0:  "id",
+	1:  "project_id",
+	2:  "team_id",
+	3:  "event_type",
+	4:  "category",
+	5:  "occurred_at",
+	6:  "created_at",
+	7:  "actor_id",
+	8:  "actor_type",
+	9:  "entity_type",
+	10: "entity_id",
+	11: "user_id",
+	12: "client_id",
+	13: "token_id",
+	14: "delegation_type",
+	15: "delegation_id",
+	16: "grantor",
+	17: "fingerprint",
+	18: "request_id",
+	19: "session_id",
+	20: "flow_id",
+	21: "correlation_id",
+	22: "metadata",
+	23: "payload",
+}
+
+// Decode decodes ApplicationClientSecretRotatedEvent from json.
+func (s *ApplicationClientSecretRotatedEvent) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ApplicationClientSecretRotatedEvent to nil")
+	}
+	var requiredBitSet [3]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "id":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.ID = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"id\"")
+			}
+		case "project_id":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.ProjectID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"project_id\"")
+			}
+		case "team_id":
+			if err := func() error {
+				s.TeamID.Reset()
+				if err := s.TeamID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"team_id\"")
+			}
+		case "event_type":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Str()
+				s.EventType = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"event_type\"")
+			}
+		case "category":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				if err := s.Category.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"category\"")
+			}
+		case "occurred_at":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				v, err := json.DecodeTimeFormat(d, "2006-01-02T15:04:05.999Z07:00")
+				s.OccurredAt = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"occurred_at\"")
+			}
+		case "created_at":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				v, err := json.DecodeTimeFormat(d, "2006-01-02T15:04:05.999Z07:00")
+				s.CreatedAt = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"created_at\"")
+			}
+		case "actor_id":
+			if err := func() error {
+				s.ActorID.Reset()
+				if err := s.ActorID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"actor_id\"")
+			}
+		case "actor_type":
+			if err := func() error {
+				s.ActorType.Reset()
+				if err := s.ActorType.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"actor_type\"")
+			}
+		case "entity_type":
+			if err := func() error {
+				s.EntityType.Reset()
+				if err := s.EntityType.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"entity_type\"")
+			}
+		case "entity_id":
+			if err := func() error {
+				s.EntityID.Reset()
+				if err := s.EntityID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"entity_id\"")
+			}
+		case "user_id":
+			if err := func() error {
+				s.UserID.Reset()
+				if err := s.UserID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"user_id\"")
+			}
+		case "client_id":
+			requiredBitSet[1] |= 1 << 4
+			if err := func() error {
+				v, err := d.Str()
+				s.ClientID = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"client_id\"")
+			}
+		case "token_id":
+			if err := func() error {
+				s.TokenID.Reset()
+				if err := s.TokenID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"token_id\"")
+			}
+		case "delegation_type":
+			if err := func() error {
+				s.DelegationType.Reset()
+				if err := s.DelegationType.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"delegation_type\"")
+			}
+		case "delegation_id":
+			if err := func() error {
+				s.DelegationID.Reset()
+				if err := s.DelegationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"delegation_id\"")
+			}
+		case "grantor":
+			if err := func() error {
+				s.Grantor.Reset()
+				if err := s.Grantor.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"grantor\"")
+			}
+		case "fingerprint":
+			if err := func() error {
+				s.Fingerprint.Reset()
+				if err := s.Fingerprint.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"fingerprint\"")
+			}
+		case "request_id":
+			if err := func() error {
+				s.RequestID.Reset()
+				if err := s.RequestID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"request_id\"")
+			}
+		case "session_id":
+			if err := func() error {
+				s.SessionID.Reset()
+				if err := s.SessionID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"session_id\"")
+			}
+		case "flow_id":
+			if err := func() error {
+				s.FlowID.Reset()
+				if err := s.FlowID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"flow_id\"")
+			}
+		case "correlation_id":
+			if err := func() error {
+				s.CorrelationID.Reset()
+				if err := s.CorrelationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"correlation_id\"")
+			}
+		case "metadata":
+			if err := func() error {
+				s.Metadata.Reset()
+				if err := s.Metadata.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"metadata\"")
+			}
+		case "payload":
+			requiredBitSet[2] |= 1 << 7
+			if err := func() error {
+				if err := s.Payload.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"payload\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ApplicationClientSecretRotatedEvent")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [3]uint8{
+		0b01111011,
+		0b00010000,
+		0b10000000,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfApplicationClientSecretRotatedEvent) {
+					name = jsonFieldsNameOfApplicationClientSecretRotatedEvent[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ApplicationClientSecretRotatedEvent) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ApplicationClientSecretRotatedEvent) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ApplicationClientSecretRotatedEventActorType as json.
+func (s ApplicationClientSecretRotatedEventActorType) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes ApplicationClientSecretRotatedEventActorType from json.
+func (s *ApplicationClientSecretRotatedEventActorType) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ApplicationClientSecretRotatedEventActorType to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch ApplicationClientSecretRotatedEventActorType(v) {
+	case ApplicationClientSecretRotatedEventActorTypeHuman:
+		*s = ApplicationClientSecretRotatedEventActorTypeHuman
+	case ApplicationClientSecretRotatedEventActorTypeService:
+		*s = ApplicationClientSecretRotatedEventActorTypeService
+	case ApplicationClientSecretRotatedEventActorTypeSystem:
+		*s = ApplicationClientSecretRotatedEventActorTypeSystem
+	case ApplicationClientSecretRotatedEventActorTypeAgent:
+		*s = ApplicationClientSecretRotatedEventActorTypeAgent
+	default:
+		*s = ApplicationClientSecretRotatedEventActorType(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ApplicationClientSecretRotatedEventActorType) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ApplicationClientSecretRotatedEventActorType) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ApplicationClientSecretRotatedEventCategory as json.
+func (s ApplicationClientSecretRotatedEventCategory) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes ApplicationClientSecretRotatedEventCategory from json.
+func (s *ApplicationClientSecretRotatedEventCategory) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ApplicationClientSecretRotatedEventCategory to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch ApplicationClientSecretRotatedEventCategory(v) {
+	case ApplicationClientSecretRotatedEventCategoryRequest:
+		*s = ApplicationClientSecretRotatedEventCategoryRequest
+	case ApplicationClientSecretRotatedEventCategoryAuth:
+		*s = ApplicationClientSecretRotatedEventCategoryAuth
+	case ApplicationClientSecretRotatedEventCategorySession:
+		*s = ApplicationClientSecretRotatedEventCategorySession
+	case ApplicationClientSecretRotatedEventCategoryAdmin:
+		*s = ApplicationClientSecretRotatedEventCategoryAdmin
+	case ApplicationClientSecretRotatedEventCategoryEntity:
+		*s = ApplicationClientSecretRotatedEventCategoryEntity
+	case ApplicationClientSecretRotatedEventCategorySignal:
+		*s = ApplicationClientSecretRotatedEventCategorySignal
+	default:
+		*s = ApplicationClientSecretRotatedEventCategory(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ApplicationClientSecretRotatedEventCategory) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ApplicationClientSecretRotatedEventCategory) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ApplicationClientSecretRotatedEventDelegationType as json.
+func (s ApplicationClientSecretRotatedEventDelegationType) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes ApplicationClientSecretRotatedEventDelegationType from json.
+func (s *ApplicationClientSecretRotatedEventDelegationType) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ApplicationClientSecretRotatedEventDelegationType to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch ApplicationClientSecretRotatedEventDelegationType(v) {
+	case ApplicationClientSecretRotatedEventDelegationTypeDirect:
+		*s = ApplicationClientSecretRotatedEventDelegationTypeDirect
+	case ApplicationClientSecretRotatedEventDelegationTypeDelegated:
+		*s = ApplicationClientSecretRotatedEventDelegationTypeDelegated
+	case ApplicationClientSecretRotatedEventDelegationTypePatShared:
+		*s = ApplicationClientSecretRotatedEventDelegationTypePatShared
+	case ApplicationClientSecretRotatedEventDelegationTypeExchanged:
+		*s = ApplicationClientSecretRotatedEventDelegationTypeExchanged
+	default:
+		*s = ApplicationClientSecretRotatedEventDelegationType(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ApplicationClientSecretRotatedEventDelegationType) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ApplicationClientSecretRotatedEventDelegationType) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes ApplicationClientType as json.
 func (s ApplicationClientType) Encode(e *jx.Encoder) {
 	e.Str(string(s))
@@ -3633,6 +4463,12 @@ func (s *ApplicationCreatedEvent) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CorrelationID.Set {
+			e.FieldStart("correlation_id")
+			s.CorrelationID.Encode(e)
+		}
+	}
+	{
 		if s.Metadata.Set {
 			e.FieldStart("metadata")
 			s.Metadata.Encode(e)
@@ -3644,7 +4480,7 @@ func (s *ApplicationCreatedEvent) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfApplicationCreatedEvent = [23]string{
+var jsonFieldsNameOfApplicationCreatedEvent = [24]string{
 	0:  "id",
 	1:  "project_id",
 	2:  "team_id",
@@ -3666,8 +4502,9 @@ var jsonFieldsNameOfApplicationCreatedEvent = [23]string{
 	18: "request_id",
 	19: "session_id",
 	20: "flow_id",
-	21: "metadata",
-	22: "payload",
+	21: "correlation_id",
+	22: "metadata",
+	23: "payload",
 }
 
 // Decode decodes ApplicationCreatedEvent from json.
@@ -3899,6 +4736,16 @@ func (s *ApplicationCreatedEvent) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flow_id\"")
 			}
+		case "correlation_id":
+			if err := func() error {
+				s.CorrelationID.Reset()
+				if err := s.CorrelationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"correlation_id\"")
+			}
 		case "metadata":
 			if err := func() error {
 				s.Metadata.Reset()
@@ -3910,7 +4757,7 @@ func (s *ApplicationCreatedEvent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"metadata\"")
 			}
 		case "payload":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				if err := s.Payload.Decode(d); err != nil {
 					return err
@@ -3931,7 +4778,7 @@ func (s *ApplicationCreatedEvent) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b01111011,
 		0b00010000,
-		0b01000000,
+		0b10000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -4109,6 +4956,46 @@ func (s ApplicationCreatedEventDelegationType) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *ApplicationCreatedEventDelegationType) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ApplicationFilterField as json.
+func (s ApplicationFilterField) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes ApplicationFilterField from json.
+func (s *ApplicationFilterField) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ApplicationFilterField to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch ApplicationFilterField(v) {
+	case ApplicationFilterFieldSlug:
+		*s = ApplicationFilterFieldSlug
+	case ApplicationFilterFieldCreatedAt:
+		*s = ApplicationFilterFieldCreatedAt
+	default:
+		*s = ApplicationFilterField(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ApplicationFilterField) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ApplicationFilterField) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -4469,6 +5356,46 @@ func (s *ApplicationResponse) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes ApplicationSortField as json.
+func (s ApplicationSortField) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes ApplicationSortField from json.
+func (s *ApplicationSortField) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ApplicationSortField to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch ApplicationSortField(v) {
+	case ApplicationSortFieldSlug:
+		*s = ApplicationSortFieldSlug
+	case ApplicationSortFieldCreatedAt:
+		*s = ApplicationSortFieldCreatedAt
+	default:
+		*s = ApplicationSortField(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ApplicationSortField) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ApplicationSortField) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode implements json.Marshaler.
 func (s *ApplicationUpdatedEvent) Encode(e *jx.Encoder) {
 	e.ObjStart()
@@ -4591,6 +5518,12 @@ func (s *ApplicationUpdatedEvent) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CorrelationID.Set {
+			e.FieldStart("correlation_id")
+			s.CorrelationID.Encode(e)
+		}
+	}
+	{
 		if s.Metadata.Set {
 			e.FieldStart("metadata")
 			s.Metadata.Encode(e)
@@ -4602,7 +5535,7 @@ func (s *ApplicationUpdatedEvent) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfApplicationUpdatedEvent = [23]string{
+var jsonFieldsNameOfApplicationUpdatedEvent = [24]string{
 	0:  "id",
 	1:  "project_id",
 	2:  "team_id",
@@ -4624,8 +5557,9 @@ var jsonFieldsNameOfApplicationUpdatedEvent = [23]string{
 	18: "request_id",
 	19: "session_id",
 	20: "flow_id",
-	21: "metadata",
-	22: "payload",
+	21: "correlation_id",
+	22: "metadata",
+	23: "payload",
 }
 
 // Decode decodes ApplicationUpdatedEvent from json.
@@ -4857,6 +5791,16 @@ func (s *ApplicationUpdatedEvent) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flow_id\"")
 			}
+		case "correlation_id":
+			if err := func() error {
+				s.CorrelationID.Reset()
+				if err := s.CorrelationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"correlation_id\"")
+			}
 		case "metadata":
 			if err := func() error {
 				s.Metadata.Reset()
@@ -4868,7 +5812,7 @@ func (s *ApplicationUpdatedEvent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"metadata\"")
 			}
 		case "payload":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				if err := s.Payload.Decode(d); err != nil {
 					return err
@@ -4889,7 +5833,7 @@ func (s *ApplicationUpdatedEvent) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b01111011,
 		0b00010000,
-		0b01000000,
+		0b10000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -6737,6 +7681,12 @@ func (s *AuthAttemptCreatedEvent) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CorrelationID.Set {
+			e.FieldStart("correlation_id")
+			s.CorrelationID.Encode(e)
+		}
+	}
+	{
 		if s.Metadata.Set {
 			e.FieldStart("metadata")
 			s.Metadata.Encode(e)
@@ -6748,7 +7698,7 @@ func (s *AuthAttemptCreatedEvent) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfAuthAttemptCreatedEvent = [23]string{
+var jsonFieldsNameOfAuthAttemptCreatedEvent = [24]string{
 	0:  "id",
 	1:  "project_id",
 	2:  "team_id",
@@ -6770,8 +7720,9 @@ var jsonFieldsNameOfAuthAttemptCreatedEvent = [23]string{
 	18: "request_id",
 	19: "session_id",
 	20: "flow_id",
-	21: "metadata",
-	22: "payload",
+	21: "correlation_id",
+	22: "metadata",
+	23: "payload",
 }
 
 // Decode decodes AuthAttemptCreatedEvent from json.
@@ -7003,6 +7954,16 @@ func (s *AuthAttemptCreatedEvent) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flow_id\"")
 			}
+		case "correlation_id":
+			if err := func() error {
+				s.CorrelationID.Reset()
+				if err := s.CorrelationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"correlation_id\"")
+			}
 		case "metadata":
 			if err := func() error {
 				s.Metadata.Reset()
@@ -7014,7 +7975,7 @@ func (s *AuthAttemptCreatedEvent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"metadata\"")
 			}
 		case "payload":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				if err := s.Payload.Decode(d); err != nil {
 					return err
@@ -7035,7 +7996,7 @@ func (s *AuthAttemptCreatedEvent) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b01111011,
 		0b00010000,
-		0b01000000,
+		0b10000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -7339,6 +8300,12 @@ func (s *AuthAttemptHandedOffEvent) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CorrelationID.Set {
+			e.FieldStart("correlation_id")
+			s.CorrelationID.Encode(e)
+		}
+	}
+	{
 		if s.Metadata.Set {
 			e.FieldStart("metadata")
 			s.Metadata.Encode(e)
@@ -7350,7 +8317,7 @@ func (s *AuthAttemptHandedOffEvent) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfAuthAttemptHandedOffEvent = [23]string{
+var jsonFieldsNameOfAuthAttemptHandedOffEvent = [24]string{
 	0:  "id",
 	1:  "project_id",
 	2:  "team_id",
@@ -7372,8 +8339,9 @@ var jsonFieldsNameOfAuthAttemptHandedOffEvent = [23]string{
 	18: "request_id",
 	19: "session_id",
 	20: "flow_id",
-	21: "metadata",
-	22: "payload",
+	21: "correlation_id",
+	22: "metadata",
+	23: "payload",
 }
 
 // Decode decodes AuthAttemptHandedOffEvent from json.
@@ -7605,6 +8573,16 @@ func (s *AuthAttemptHandedOffEvent) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flow_id\"")
 			}
+		case "correlation_id":
+			if err := func() error {
+				s.CorrelationID.Reset()
+				if err := s.CorrelationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"correlation_id\"")
+			}
 		case "metadata":
 			if err := func() error {
 				s.Metadata.Reset()
@@ -7616,7 +8594,7 @@ func (s *AuthAttemptHandedOffEvent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"metadata\"")
 			}
 		case "payload":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				if err := s.Payload.Decode(d); err != nil {
 					return err
@@ -7637,7 +8615,7 @@ func (s *AuthAttemptHandedOffEvent) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b01111011,
 		0b00010000,
-		0b01000000,
+		0b10000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -8262,6 +9240,12 @@ func (s *AuthCheckFailedEvent) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CorrelationID.Set {
+			e.FieldStart("correlation_id")
+			s.CorrelationID.Encode(e)
+		}
+	}
+	{
 		if s.Metadata.Set {
 			e.FieldStart("metadata")
 			s.Metadata.Encode(e)
@@ -8273,7 +9257,7 @@ func (s *AuthCheckFailedEvent) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfAuthCheckFailedEvent = [23]string{
+var jsonFieldsNameOfAuthCheckFailedEvent = [24]string{
 	0:  "id",
 	1:  "project_id",
 	2:  "team_id",
@@ -8295,8 +9279,9 @@ var jsonFieldsNameOfAuthCheckFailedEvent = [23]string{
 	18: "request_id",
 	19: "session_id",
 	20: "flow_id",
-	21: "metadata",
-	22: "payload",
+	21: "correlation_id",
+	22: "metadata",
+	23: "payload",
 }
 
 // Decode decodes AuthCheckFailedEvent from json.
@@ -8528,6 +9513,16 @@ func (s *AuthCheckFailedEvent) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flow_id\"")
 			}
+		case "correlation_id":
+			if err := func() error {
+				s.CorrelationID.Reset()
+				if err := s.CorrelationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"correlation_id\"")
+			}
 		case "metadata":
 			if err := func() error {
 				s.Metadata.Reset()
@@ -8539,7 +9534,7 @@ func (s *AuthCheckFailedEvent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"metadata\"")
 			}
 		case "payload":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				if err := s.Payload.Decode(d); err != nil {
 					return err
@@ -8560,7 +9555,7 @@ func (s *AuthCheckFailedEvent) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b01111011,
 		0b00010000,
-		0b01000000,
+		0b10000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -8994,6 +9989,12 @@ func (s *AuthCheckSucceededEvent) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CorrelationID.Set {
+			e.FieldStart("correlation_id")
+			s.CorrelationID.Encode(e)
+		}
+	}
+	{
 		if s.Metadata.Set {
 			e.FieldStart("metadata")
 			s.Metadata.Encode(e)
@@ -9005,7 +10006,7 @@ func (s *AuthCheckSucceededEvent) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfAuthCheckSucceededEvent = [23]string{
+var jsonFieldsNameOfAuthCheckSucceededEvent = [24]string{
 	0:  "id",
 	1:  "project_id",
 	2:  "team_id",
@@ -9027,8 +10028,9 @@ var jsonFieldsNameOfAuthCheckSucceededEvent = [23]string{
 	18: "request_id",
 	19: "session_id",
 	20: "flow_id",
-	21: "metadata",
-	22: "payload",
+	21: "correlation_id",
+	22: "metadata",
+	23: "payload",
 }
 
 // Decode decodes AuthCheckSucceededEvent from json.
@@ -9260,6 +10262,16 @@ func (s *AuthCheckSucceededEvent) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flow_id\"")
 			}
+		case "correlation_id":
+			if err := func() error {
+				s.CorrelationID.Reset()
+				if err := s.CorrelationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"correlation_id\"")
+			}
 		case "metadata":
 			if err := func() error {
 				s.Metadata.Reset()
@@ -9271,7 +10283,7 @@ func (s *AuthCheckSucceededEvent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"metadata\"")
 			}
 		case "payload":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				if err := s.Payload.Decode(d); err != nil {
 					return err
@@ -9292,7 +10304,7 @@ func (s *AuthCheckSucceededEvent) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b01111011,
 		0b00010000,
-		0b01000000,
+		0b10000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -9784,6 +10796,12 @@ func (s *AuthFactorPasskeyEnrolledEvent) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CorrelationID.Set {
+			e.FieldStart("correlation_id")
+			s.CorrelationID.Encode(e)
+		}
+	}
+	{
 		if s.Metadata.Set {
 			e.FieldStart("metadata")
 			s.Metadata.Encode(e)
@@ -9795,7 +10813,7 @@ func (s *AuthFactorPasskeyEnrolledEvent) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfAuthFactorPasskeyEnrolledEvent = [23]string{
+var jsonFieldsNameOfAuthFactorPasskeyEnrolledEvent = [24]string{
 	0:  "id",
 	1:  "project_id",
 	2:  "team_id",
@@ -9817,8 +10835,9 @@ var jsonFieldsNameOfAuthFactorPasskeyEnrolledEvent = [23]string{
 	18: "request_id",
 	19: "session_id",
 	20: "flow_id",
-	21: "metadata",
-	22: "payload",
+	21: "correlation_id",
+	22: "metadata",
+	23: "payload",
 }
 
 // Decode decodes AuthFactorPasskeyEnrolledEvent from json.
@@ -10050,6 +11069,16 @@ func (s *AuthFactorPasskeyEnrolledEvent) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flow_id\"")
 			}
+		case "correlation_id":
+			if err := func() error {
+				s.CorrelationID.Reset()
+				if err := s.CorrelationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"correlation_id\"")
+			}
 		case "metadata":
 			if err := func() error {
 				s.Metadata.Reset()
@@ -10061,7 +11090,7 @@ func (s *AuthFactorPasskeyEnrolledEvent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"metadata\"")
 			}
 		case "payload":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				if err := s.Payload.Decode(d); err != nil {
 					return err
@@ -10082,7 +11111,7 @@ func (s *AuthFactorPasskeyEnrolledEvent) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b01111011,
 		0b00010000,
-		0b01000000,
+		0b10000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -10386,6 +11415,12 @@ func (s *AuthFactorPasswordSetEvent) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CorrelationID.Set {
+			e.FieldStart("correlation_id")
+			s.CorrelationID.Encode(e)
+		}
+	}
+	{
 		if s.Metadata.Set {
 			e.FieldStart("metadata")
 			s.Metadata.Encode(e)
@@ -10397,7 +11432,7 @@ func (s *AuthFactorPasswordSetEvent) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfAuthFactorPasswordSetEvent = [23]string{
+var jsonFieldsNameOfAuthFactorPasswordSetEvent = [24]string{
 	0:  "id",
 	1:  "project_id",
 	2:  "team_id",
@@ -10419,8 +11454,9 @@ var jsonFieldsNameOfAuthFactorPasswordSetEvent = [23]string{
 	18: "request_id",
 	19: "session_id",
 	20: "flow_id",
-	21: "metadata",
-	22: "payload",
+	21: "correlation_id",
+	22: "metadata",
+	23: "payload",
 }
 
 // Decode decodes AuthFactorPasswordSetEvent from json.
@@ -10652,6 +11688,16 @@ func (s *AuthFactorPasswordSetEvent) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flow_id\"")
 			}
+		case "correlation_id":
+			if err := func() error {
+				s.CorrelationID.Reset()
+				if err := s.CorrelationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"correlation_id\"")
+			}
 		case "metadata":
 			if err := func() error {
 				s.Metadata.Reset()
@@ -10663,7 +11709,7 @@ func (s *AuthFactorPasswordSetEvent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"metadata\"")
 			}
 		case "payload":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				if err := s.Payload.Decode(d); err != nil {
 					return err
@@ -10684,7 +11730,7 @@ func (s *AuthFactorPasswordSetEvent) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b01111011,
 		0b00010000,
-		0b01000000,
+		0b10000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -11339,6 +12385,12 @@ func (s *AuthRequestCreatedEvent) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CorrelationID.Set {
+			e.FieldStart("correlation_id")
+			s.CorrelationID.Encode(e)
+		}
+	}
+	{
 		if s.Metadata.Set {
 			e.FieldStart("metadata")
 			s.Metadata.Encode(e)
@@ -11350,7 +12402,7 @@ func (s *AuthRequestCreatedEvent) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfAuthRequestCreatedEvent = [23]string{
+var jsonFieldsNameOfAuthRequestCreatedEvent = [24]string{
 	0:  "id",
 	1:  "project_id",
 	2:  "team_id",
@@ -11372,8 +12424,9 @@ var jsonFieldsNameOfAuthRequestCreatedEvent = [23]string{
 	18: "request_id",
 	19: "session_id",
 	20: "flow_id",
-	21: "metadata",
-	22: "payload",
+	21: "correlation_id",
+	22: "metadata",
+	23: "payload",
 }
 
 // Decode decodes AuthRequestCreatedEvent from json.
@@ -11605,6 +12658,16 @@ func (s *AuthRequestCreatedEvent) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flow_id\"")
 			}
+		case "correlation_id":
+			if err := func() error {
+				s.CorrelationID.Reset()
+				if err := s.CorrelationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"correlation_id\"")
+			}
 		case "metadata":
 			if err := func() error {
 				s.Metadata.Reset()
@@ -11616,7 +12679,7 @@ func (s *AuthRequestCreatedEvent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"metadata\"")
 			}
 		case "payload":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				if err := s.Payload.Decode(d); err != nil {
 					return err
@@ -11637,7 +12700,7 @@ func (s *AuthRequestCreatedEvent) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b01111011,
 		0b00010000,
-		0b01000000,
+		0b10000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -12037,6 +13100,12 @@ func (s *AuthRequestExchangeFailedEvent) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CorrelationID.Set {
+			e.FieldStart("correlation_id")
+			s.CorrelationID.Encode(e)
+		}
+	}
+	{
 		if s.Metadata.Set {
 			e.FieldStart("metadata")
 			s.Metadata.Encode(e)
@@ -12048,7 +13117,7 @@ func (s *AuthRequestExchangeFailedEvent) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfAuthRequestExchangeFailedEvent = [23]string{
+var jsonFieldsNameOfAuthRequestExchangeFailedEvent = [24]string{
 	0:  "id",
 	1:  "project_id",
 	2:  "team_id",
@@ -12070,8 +13139,9 @@ var jsonFieldsNameOfAuthRequestExchangeFailedEvent = [23]string{
 	18: "request_id",
 	19: "session_id",
 	20: "flow_id",
-	21: "metadata",
-	22: "payload",
+	21: "correlation_id",
+	22: "metadata",
+	23: "payload",
 }
 
 // Decode decodes AuthRequestExchangeFailedEvent from json.
@@ -12303,6 +13373,16 @@ func (s *AuthRequestExchangeFailedEvent) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flow_id\"")
 			}
+		case "correlation_id":
+			if err := func() error {
+				s.CorrelationID.Reset()
+				if err := s.CorrelationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"correlation_id\"")
+			}
 		case "metadata":
 			if err := func() error {
 				s.Metadata.Reset()
@@ -12314,7 +13394,7 @@ func (s *AuthRequestExchangeFailedEvent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"metadata\"")
 			}
 		case "payload":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				if err := s.Payload.Decode(d); err != nil {
 					return err
@@ -12335,7 +13415,7 @@ func (s *AuthRequestExchangeFailedEvent) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b01111011,
 		0b00010000,
-		0b01000000,
+		0b10000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -12804,6 +13884,12 @@ func (s *AuthSSOAuthorizationFailedEvent) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CorrelationID.Set {
+			e.FieldStart("correlation_id")
+			s.CorrelationID.Encode(e)
+		}
+	}
+	{
 		if s.Metadata.Set {
 			e.FieldStart("metadata")
 			s.Metadata.Encode(e)
@@ -12815,7 +13901,7 @@ func (s *AuthSSOAuthorizationFailedEvent) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfAuthSSOAuthorizationFailedEvent = [23]string{
+var jsonFieldsNameOfAuthSSOAuthorizationFailedEvent = [24]string{
 	0:  "id",
 	1:  "project_id",
 	2:  "team_id",
@@ -12837,8 +13923,9 @@ var jsonFieldsNameOfAuthSSOAuthorizationFailedEvent = [23]string{
 	18: "request_id",
 	19: "session_id",
 	20: "flow_id",
-	21: "metadata",
-	22: "payload",
+	21: "correlation_id",
+	22: "metadata",
+	23: "payload",
 }
 
 // Decode decodes AuthSSOAuthorizationFailedEvent from json.
@@ -13070,6 +14157,16 @@ func (s *AuthSSOAuthorizationFailedEvent) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flow_id\"")
 			}
+		case "correlation_id":
+			if err := func() error {
+				s.CorrelationID.Reset()
+				if err := s.CorrelationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"correlation_id\"")
+			}
 		case "metadata":
 			if err := func() error {
 				s.Metadata.Reset()
@@ -13081,7 +14178,7 @@ func (s *AuthSSOAuthorizationFailedEvent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"metadata\"")
 			}
 		case "payload":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				if err := s.Payload.Decode(d); err != nil {
 					return err
@@ -13102,7 +14199,7 @@ func (s *AuthSSOAuthorizationFailedEvent) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b01111011,
 		0b00010000,
-		0b01000000,
+		0b10000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -13406,6 +14503,12 @@ func (s *AuthSSOExchangeFailedEvent) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CorrelationID.Set {
+			e.FieldStart("correlation_id")
+			s.CorrelationID.Encode(e)
+		}
+	}
+	{
 		if s.Metadata.Set {
 			e.FieldStart("metadata")
 			s.Metadata.Encode(e)
@@ -13417,7 +14520,7 @@ func (s *AuthSSOExchangeFailedEvent) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfAuthSSOExchangeFailedEvent = [23]string{
+var jsonFieldsNameOfAuthSSOExchangeFailedEvent = [24]string{
 	0:  "id",
 	1:  "project_id",
 	2:  "team_id",
@@ -13439,8 +14542,9 @@ var jsonFieldsNameOfAuthSSOExchangeFailedEvent = [23]string{
 	18: "request_id",
 	19: "session_id",
 	20: "flow_id",
-	21: "metadata",
-	22: "payload",
+	21: "correlation_id",
+	22: "metadata",
+	23: "payload",
 }
 
 // Decode decodes AuthSSOExchangeFailedEvent from json.
@@ -13672,6 +14776,16 @@ func (s *AuthSSOExchangeFailedEvent) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flow_id\"")
 			}
+		case "correlation_id":
+			if err := func() error {
+				s.CorrelationID.Reset()
+				if err := s.CorrelationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"correlation_id\"")
+			}
 		case "metadata":
 			if err := func() error {
 				s.Metadata.Reset()
@@ -13683,7 +14797,7 @@ func (s *AuthSSOExchangeFailedEvent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"metadata\"")
 			}
 		case "payload":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				if err := s.Payload.Decode(d); err != nil {
 					return err
@@ -13704,7 +14818,7 @@ func (s *AuthSSOExchangeFailedEvent) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b01111011,
 		0b00010000,
-		0b01000000,
+		0b10000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -14008,6 +15122,12 @@ func (s *AuthSSOExchangeSucceededEvent) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CorrelationID.Set {
+			e.FieldStart("correlation_id")
+			s.CorrelationID.Encode(e)
+		}
+	}
+	{
 		if s.Metadata.Set {
 			e.FieldStart("metadata")
 			s.Metadata.Encode(e)
@@ -14019,7 +15139,7 @@ func (s *AuthSSOExchangeSucceededEvent) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfAuthSSOExchangeSucceededEvent = [23]string{
+var jsonFieldsNameOfAuthSSOExchangeSucceededEvent = [24]string{
 	0:  "id",
 	1:  "project_id",
 	2:  "team_id",
@@ -14041,8 +15161,9 @@ var jsonFieldsNameOfAuthSSOExchangeSucceededEvent = [23]string{
 	18: "request_id",
 	19: "session_id",
 	20: "flow_id",
-	21: "metadata",
-	22: "payload",
+	21: "correlation_id",
+	22: "metadata",
+	23: "payload",
 }
 
 // Decode decodes AuthSSOExchangeSucceededEvent from json.
@@ -14274,6 +15395,16 @@ func (s *AuthSSOExchangeSucceededEvent) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flow_id\"")
 			}
+		case "correlation_id":
+			if err := func() error {
+				s.CorrelationID.Reset()
+				if err := s.CorrelationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"correlation_id\"")
+			}
 		case "metadata":
 			if err := func() error {
 				s.Metadata.Reset()
@@ -14285,7 +15416,7 @@ func (s *AuthSSOExchangeSucceededEvent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"metadata\"")
 			}
 		case "payload":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				if err := s.Payload.Decode(d); err != nil {
 					return err
@@ -14306,7 +15437,7 @@ func (s *AuthSSOExchangeSucceededEvent) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b01111011,
 		0b00010000,
-		0b01000000,
+		0b10000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -14610,6 +15741,12 @@ func (s *AuthTokenIssuedEvent) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CorrelationID.Set {
+			e.FieldStart("correlation_id")
+			s.CorrelationID.Encode(e)
+		}
+	}
+	{
 		if s.Metadata.Set {
 			e.FieldStart("metadata")
 			s.Metadata.Encode(e)
@@ -14621,7 +15758,7 @@ func (s *AuthTokenIssuedEvent) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfAuthTokenIssuedEvent = [23]string{
+var jsonFieldsNameOfAuthTokenIssuedEvent = [24]string{
 	0:  "id",
 	1:  "project_id",
 	2:  "team_id",
@@ -14643,8 +15780,9 @@ var jsonFieldsNameOfAuthTokenIssuedEvent = [23]string{
 	18: "request_id",
 	19: "session_id",
 	20: "flow_id",
-	21: "metadata",
-	22: "payload",
+	21: "correlation_id",
+	22: "metadata",
+	23: "payload",
 }
 
 // Decode decodes AuthTokenIssuedEvent from json.
@@ -14876,6 +16014,16 @@ func (s *AuthTokenIssuedEvent) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flow_id\"")
 			}
+		case "correlation_id":
+			if err := func() error {
+				s.CorrelationID.Reset()
+				if err := s.CorrelationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"correlation_id\"")
+			}
 		case "metadata":
 			if err := func() error {
 				s.Metadata.Reset()
@@ -14887,7 +16035,7 @@ func (s *AuthTokenIssuedEvent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"metadata\"")
 			}
 		case "payload":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				if err := s.Payload.Decode(d); err != nil {
 					return err
@@ -14908,7 +16056,7 @@ func (s *AuthTokenIssuedEvent) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b01111011,
 		0b00010000,
-		0b01000000,
+		0b10000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -15305,6 +16453,12 @@ func (s *AuthTokenRevokedEvent) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CorrelationID.Set {
+			e.FieldStart("correlation_id")
+			s.CorrelationID.Encode(e)
+		}
+	}
+	{
 		if s.Metadata.Set {
 			e.FieldStart("metadata")
 			s.Metadata.Encode(e)
@@ -15316,7 +16470,7 @@ func (s *AuthTokenRevokedEvent) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfAuthTokenRevokedEvent = [23]string{
+var jsonFieldsNameOfAuthTokenRevokedEvent = [24]string{
 	0:  "id",
 	1:  "project_id",
 	2:  "team_id",
@@ -15338,8 +16492,9 @@ var jsonFieldsNameOfAuthTokenRevokedEvent = [23]string{
 	18: "request_id",
 	19: "session_id",
 	20: "flow_id",
-	21: "metadata",
-	22: "payload",
+	21: "correlation_id",
+	22: "metadata",
+	23: "payload",
 }
 
 // Decode decodes AuthTokenRevokedEvent from json.
@@ -15571,6 +16726,16 @@ func (s *AuthTokenRevokedEvent) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flow_id\"")
 			}
+		case "correlation_id":
+			if err := func() error {
+				s.CorrelationID.Reset()
+				if err := s.CorrelationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"correlation_id\"")
+			}
 		case "metadata":
 			if err := func() error {
 				s.Metadata.Reset()
@@ -15582,7 +16747,7 @@ func (s *AuthTokenRevokedEvent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"metadata\"")
 			}
 		case "payload":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				if err := s.Payload.Decode(d); err != nil {
 					return err
@@ -15603,7 +16768,7 @@ func (s *AuthTokenRevokedEvent) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b01111011,
 		0b00010000,
-		0b01000000,
+		0b10000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -16095,6 +17260,12 @@ func (s *AuthzGrantedEvent) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CorrelationID.Set {
+			e.FieldStart("correlation_id")
+			s.CorrelationID.Encode(e)
+		}
+	}
+	{
 		if s.Metadata.Set {
 			e.FieldStart("metadata")
 			s.Metadata.Encode(e)
@@ -16106,7 +17277,7 @@ func (s *AuthzGrantedEvent) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfAuthzGrantedEvent = [23]string{
+var jsonFieldsNameOfAuthzGrantedEvent = [24]string{
 	0:  "id",
 	1:  "project_id",
 	2:  "team_id",
@@ -16128,8 +17299,9 @@ var jsonFieldsNameOfAuthzGrantedEvent = [23]string{
 	18: "request_id",
 	19: "session_id",
 	20: "flow_id",
-	21: "metadata",
-	22: "payload",
+	21: "correlation_id",
+	22: "metadata",
+	23: "payload",
 }
 
 // Decode decodes AuthzGrantedEvent from json.
@@ -16361,6 +17533,16 @@ func (s *AuthzGrantedEvent) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flow_id\"")
 			}
+		case "correlation_id":
+			if err := func() error {
+				s.CorrelationID.Reset()
+				if err := s.CorrelationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"correlation_id\"")
+			}
 		case "metadata":
 			if err := func() error {
 				s.Metadata.Reset()
@@ -16372,7 +17554,7 @@ func (s *AuthzGrantedEvent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"metadata\"")
 			}
 		case "payload":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				if err := s.Payload.Decode(d); err != nil {
 					return err
@@ -16393,7 +17575,7 @@ func (s *AuthzGrantedEvent) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b01111011,
 		0b00010000,
-		0b01000000,
+		0b10000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -16794,6 +17976,12 @@ func (s *AuthzRevokedEvent) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CorrelationID.Set {
+			e.FieldStart("correlation_id")
+			s.CorrelationID.Encode(e)
+		}
+	}
+	{
 		if s.Metadata.Set {
 			e.FieldStart("metadata")
 			s.Metadata.Encode(e)
@@ -16805,7 +17993,7 @@ func (s *AuthzRevokedEvent) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfAuthzRevokedEvent = [23]string{
+var jsonFieldsNameOfAuthzRevokedEvent = [24]string{
 	0:  "id",
 	1:  "project_id",
 	2:  "team_id",
@@ -16827,8 +18015,9 @@ var jsonFieldsNameOfAuthzRevokedEvent = [23]string{
 	18: "request_id",
 	19: "session_id",
 	20: "flow_id",
-	21: "metadata",
-	22: "payload",
+	21: "correlation_id",
+	22: "metadata",
+	23: "payload",
 }
 
 // Decode decodes AuthzRevokedEvent from json.
@@ -17060,6 +18249,16 @@ func (s *AuthzRevokedEvent) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flow_id\"")
 			}
+		case "correlation_id":
+			if err := func() error {
+				s.CorrelationID.Reset()
+				if err := s.CorrelationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"correlation_id\"")
+			}
 		case "metadata":
 			if err := func() error {
 				s.Metadata.Reset()
@@ -17071,7 +18270,7 @@ func (s *AuthzRevokedEvent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"metadata\"")
 			}
 		case "payload":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				if err := s.Payload.Decode(d); err != nil {
 					return err
@@ -17092,7 +18291,7 @@ func (s *AuthzRevokedEvent) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b01111011,
 		0b00010000,
-		0b01000000,
+		0b10000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -17947,6 +19146,12 @@ func (s *BrandingCreatedEvent) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CorrelationID.Set {
+			e.FieldStart("correlation_id")
+			s.CorrelationID.Encode(e)
+		}
+	}
+	{
 		if s.Metadata.Set {
 			e.FieldStart("metadata")
 			s.Metadata.Encode(e)
@@ -17958,7 +19163,7 @@ func (s *BrandingCreatedEvent) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfBrandingCreatedEvent = [23]string{
+var jsonFieldsNameOfBrandingCreatedEvent = [24]string{
 	0:  "id",
 	1:  "project_id",
 	2:  "team_id",
@@ -17980,8 +19185,9 @@ var jsonFieldsNameOfBrandingCreatedEvent = [23]string{
 	18: "request_id",
 	19: "session_id",
 	20: "flow_id",
-	21: "metadata",
-	22: "payload",
+	21: "correlation_id",
+	22: "metadata",
+	23: "payload",
 }
 
 // Decode decodes BrandingCreatedEvent from json.
@@ -18213,6 +19419,16 @@ func (s *BrandingCreatedEvent) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flow_id\"")
 			}
+		case "correlation_id":
+			if err := func() error {
+				s.CorrelationID.Reset()
+				if err := s.CorrelationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"correlation_id\"")
+			}
 		case "metadata":
 			if err := func() error {
 				s.Metadata.Reset()
@@ -18224,7 +19440,7 @@ func (s *BrandingCreatedEvent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"metadata\"")
 			}
 		case "payload":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				if err := s.Payload.Decode(d); err != nil {
 					return err
@@ -18245,7 +19461,7 @@ func (s *BrandingCreatedEvent) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b01111011,
 		0b00010000,
-		0b01000000,
+		0b10000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -40514,6 +41730,12 @@ func (s *DeploymentCreatedEvent) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CorrelationID.Set {
+			e.FieldStart("correlation_id")
+			s.CorrelationID.Encode(e)
+		}
+	}
+	{
 		if s.Metadata.Set {
 			e.FieldStart("metadata")
 			s.Metadata.Encode(e)
@@ -40525,7 +41747,7 @@ func (s *DeploymentCreatedEvent) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfDeploymentCreatedEvent = [23]string{
+var jsonFieldsNameOfDeploymentCreatedEvent = [24]string{
 	0:  "id",
 	1:  "project_id",
 	2:  "team_id",
@@ -40547,8 +41769,9 @@ var jsonFieldsNameOfDeploymentCreatedEvent = [23]string{
 	18: "request_id",
 	19: "session_id",
 	20: "flow_id",
-	21: "metadata",
-	22: "payload",
+	21: "correlation_id",
+	22: "metadata",
+	23: "payload",
 }
 
 // Decode decodes DeploymentCreatedEvent from json.
@@ -40780,6 +42003,16 @@ func (s *DeploymentCreatedEvent) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flow_id\"")
 			}
+		case "correlation_id":
+			if err := func() error {
+				s.CorrelationID.Reset()
+				if err := s.CorrelationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"correlation_id\"")
+			}
 		case "metadata":
 			if err := func() error {
 				s.Metadata.Reset()
@@ -40791,7 +42024,7 @@ func (s *DeploymentCreatedEvent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"metadata\"")
 			}
 		case "payload":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				if err := s.Payload.Decode(d); err != nil {
 					return err
@@ -40812,7 +42045,7 @@ func (s *DeploymentCreatedEvent) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b01111011,
 		0b00010000,
-		0b01000000,
+		0b10000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -44256,6 +45489,136 @@ func (s Event) Encode(e *jx.Encoder) {
 
 func (s Event) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case ApplicationClientSecretRotatedEventEvent:
+		e.FieldStart("event_type")
+		e.Str("application.client_secret.rotated")
+		{
+			s := s.ApplicationClientSecretRotatedEvent
+			{
+				e.FieldStart("id")
+				e.Str(s.ID)
+			}
+			{
+				e.FieldStart("project_id")
+				s.ProjectID.Encode(e)
+			}
+			{
+				if s.TeamID.Set {
+					e.FieldStart("team_id")
+					s.TeamID.Encode(e)
+				}
+			}
+			{
+				e.FieldStart("category")
+				s.Category.Encode(e)
+			}
+			{
+				e.FieldStart("occurred_at")
+				json.EncodeTimeFormat(e, s.OccurredAt, "2006-01-02T15:04:05.999Z07:00")
+			}
+			{
+				e.FieldStart("created_at")
+				json.EncodeTimeFormat(e, s.CreatedAt, "2006-01-02T15:04:05.999Z07:00")
+			}
+			{
+				if s.ActorID.Set {
+					e.FieldStart("actor_id")
+					s.ActorID.Encode(e)
+				}
+			}
+			{
+				if s.ActorType.Set {
+					e.FieldStart("actor_type")
+					s.ActorType.Encode(e)
+				}
+			}
+			{
+				if s.EntityType.Set {
+					e.FieldStart("entity_type")
+					s.EntityType.Encode(e)
+				}
+			}
+			{
+				if s.EntityID.Set {
+					e.FieldStart("entity_id")
+					s.EntityID.Encode(e)
+				}
+			}
+			{
+				if s.UserID.Set {
+					e.FieldStart("user_id")
+					s.UserID.Encode(e)
+				}
+			}
+			{
+				e.FieldStart("client_id")
+				e.Str(s.ClientID)
+			}
+			{
+				if s.TokenID.Set {
+					e.FieldStart("token_id")
+					s.TokenID.Encode(e)
+				}
+			}
+			{
+				if s.DelegationType.Set {
+					e.FieldStart("delegation_type")
+					s.DelegationType.Encode(e)
+				}
+			}
+			{
+				if s.DelegationID.Set {
+					e.FieldStart("delegation_id")
+					s.DelegationID.Encode(e)
+				}
+			}
+			{
+				if s.Grantor.Set {
+					e.FieldStart("grantor")
+					s.Grantor.Encode(e)
+				}
+			}
+			{
+				if s.Fingerprint.Set {
+					e.FieldStart("fingerprint")
+					s.Fingerprint.Encode(e)
+				}
+			}
+			{
+				if s.RequestID.Set {
+					e.FieldStart("request_id")
+					s.RequestID.Encode(e)
+				}
+			}
+			{
+				if s.SessionID.Set {
+					e.FieldStart("session_id")
+					s.SessionID.Encode(e)
+				}
+			}
+			{
+				if s.FlowID.Set {
+					e.FieldStart("flow_id")
+					s.FlowID.Encode(e)
+				}
+			}
+			{
+				if s.CorrelationID.Set {
+					e.FieldStart("correlation_id")
+					s.CorrelationID.Encode(e)
+				}
+			}
+			{
+				if s.Metadata.Set {
+					e.FieldStart("metadata")
+					s.Metadata.Encode(e)
+				}
+			}
+			{
+				e.FieldStart("payload")
+				s.Payload.Encode(e)
+			}
+		}
 	case ApplicationCreatedEventEvent:
 		e.FieldStart("event_type")
 		e.Str("application.created")
@@ -44367,6 +45730,12 @@ func (s Event) encodeFields(e *jx.Encoder) {
 				if s.FlowID.Set {
 					e.FieldStart("flow_id")
 					s.FlowID.Encode(e)
+				}
+			}
+			{
+				if s.CorrelationID.Set {
+					e.FieldStart("correlation_id")
+					s.CorrelationID.Encode(e)
 				}
 			}
 			{
@@ -44494,6 +45863,12 @@ func (s Event) encodeFields(e *jx.Encoder) {
 				}
 			}
 			{
+				if s.CorrelationID.Set {
+					e.FieldStart("correlation_id")
+					s.CorrelationID.Encode(e)
+				}
+			}
+			{
 				if s.Metadata.Set {
 					e.FieldStart("metadata")
 					s.Metadata.Encode(e)
@@ -44615,6 +45990,12 @@ func (s Event) encodeFields(e *jx.Encoder) {
 				if s.FlowID.Set {
 					e.FieldStart("flow_id")
 					s.FlowID.Encode(e)
+				}
+			}
+			{
+				if s.CorrelationID.Set {
+					e.FieldStart("correlation_id")
+					s.CorrelationID.Encode(e)
 				}
 			}
 			{
@@ -44742,6 +46123,12 @@ func (s Event) encodeFields(e *jx.Encoder) {
 				}
 			}
 			{
+				if s.CorrelationID.Set {
+					e.FieldStart("correlation_id")
+					s.CorrelationID.Encode(e)
+				}
+			}
+			{
 				if s.Metadata.Set {
 					e.FieldStart("metadata")
 					s.Metadata.Encode(e)
@@ -44863,6 +46250,12 @@ func (s Event) encodeFields(e *jx.Encoder) {
 				if s.FlowID.Set {
 					e.FieldStart("flow_id")
 					s.FlowID.Encode(e)
+				}
+			}
+			{
+				if s.CorrelationID.Set {
+					e.FieldStart("correlation_id")
+					s.CorrelationID.Encode(e)
 				}
 			}
 			{
@@ -44990,6 +46383,12 @@ func (s Event) encodeFields(e *jx.Encoder) {
 				}
 			}
 			{
+				if s.CorrelationID.Set {
+					e.FieldStart("correlation_id")
+					s.CorrelationID.Encode(e)
+				}
+			}
+			{
 				if s.Metadata.Set {
 					e.FieldStart("metadata")
 					s.Metadata.Encode(e)
@@ -45111,6 +46510,12 @@ func (s Event) encodeFields(e *jx.Encoder) {
 				if s.FlowID.Set {
 					e.FieldStart("flow_id")
 					s.FlowID.Encode(e)
+				}
+			}
+			{
+				if s.CorrelationID.Set {
+					e.FieldStart("correlation_id")
+					s.CorrelationID.Encode(e)
 				}
 			}
 			{
@@ -45238,6 +46643,12 @@ func (s Event) encodeFields(e *jx.Encoder) {
 				}
 			}
 			{
+				if s.CorrelationID.Set {
+					e.FieldStart("correlation_id")
+					s.CorrelationID.Encode(e)
+				}
+			}
+			{
 				if s.Metadata.Set {
 					e.FieldStart("metadata")
 					s.Metadata.Encode(e)
@@ -45359,6 +46770,12 @@ func (s Event) encodeFields(e *jx.Encoder) {
 				if s.FlowID.Set {
 					e.FieldStart("flow_id")
 					s.FlowID.Encode(e)
+				}
+			}
+			{
+				if s.CorrelationID.Set {
+					e.FieldStart("correlation_id")
+					s.CorrelationID.Encode(e)
 				}
 			}
 			{
@@ -45486,6 +46903,12 @@ func (s Event) encodeFields(e *jx.Encoder) {
 				}
 			}
 			{
+				if s.CorrelationID.Set {
+					e.FieldStart("correlation_id")
+					s.CorrelationID.Encode(e)
+				}
+			}
+			{
 				if s.Metadata.Set {
 					e.FieldStart("metadata")
 					s.Metadata.Encode(e)
@@ -45607,6 +47030,12 @@ func (s Event) encodeFields(e *jx.Encoder) {
 				if s.FlowID.Set {
 					e.FieldStart("flow_id")
 					s.FlowID.Encode(e)
+				}
+			}
+			{
+				if s.CorrelationID.Set {
+					e.FieldStart("correlation_id")
+					s.CorrelationID.Encode(e)
 				}
 			}
 			{
@@ -45734,6 +47163,12 @@ func (s Event) encodeFields(e *jx.Encoder) {
 				}
 			}
 			{
+				if s.CorrelationID.Set {
+					e.FieldStart("correlation_id")
+					s.CorrelationID.Encode(e)
+				}
+			}
+			{
 				if s.Metadata.Set {
 					e.FieldStart("metadata")
 					s.Metadata.Encode(e)
@@ -45855,6 +47290,12 @@ func (s Event) encodeFields(e *jx.Encoder) {
 				if s.FlowID.Set {
 					e.FieldStart("flow_id")
 					s.FlowID.Encode(e)
+				}
+			}
+			{
+				if s.CorrelationID.Set {
+					e.FieldStart("correlation_id")
+					s.CorrelationID.Encode(e)
 				}
 			}
 			{
@@ -45982,6 +47423,12 @@ func (s Event) encodeFields(e *jx.Encoder) {
 				}
 			}
 			{
+				if s.CorrelationID.Set {
+					e.FieldStart("correlation_id")
+					s.CorrelationID.Encode(e)
+				}
+			}
+			{
 				if s.Metadata.Set {
 					e.FieldStart("metadata")
 					s.Metadata.Encode(e)
@@ -46103,6 +47550,12 @@ func (s Event) encodeFields(e *jx.Encoder) {
 				if s.FlowID.Set {
 					e.FieldStart("flow_id")
 					s.FlowID.Encode(e)
+				}
+			}
+			{
+				if s.CorrelationID.Set {
+					e.FieldStart("correlation_id")
+					s.CorrelationID.Encode(e)
 				}
 			}
 			{
@@ -46230,6 +47683,12 @@ func (s Event) encodeFields(e *jx.Encoder) {
 				}
 			}
 			{
+				if s.CorrelationID.Set {
+					e.FieldStart("correlation_id")
+					s.CorrelationID.Encode(e)
+				}
+			}
+			{
 				if s.Metadata.Set {
 					e.FieldStart("metadata")
 					s.Metadata.Encode(e)
@@ -46351,6 +47810,12 @@ func (s Event) encodeFields(e *jx.Encoder) {
 				if s.FlowID.Set {
 					e.FieldStart("flow_id")
 					s.FlowID.Encode(e)
+				}
+			}
+			{
+				if s.CorrelationID.Set {
+					e.FieldStart("correlation_id")
+					s.CorrelationID.Encode(e)
 				}
 			}
 			{
@@ -46478,6 +47943,12 @@ func (s Event) encodeFields(e *jx.Encoder) {
 				}
 			}
 			{
+				if s.CorrelationID.Set {
+					e.FieldStart("correlation_id")
+					s.CorrelationID.Encode(e)
+				}
+			}
+			{
 				if s.Metadata.Set {
 					e.FieldStart("metadata")
 					s.Metadata.Encode(e)
@@ -46599,6 +48070,12 @@ func (s Event) encodeFields(e *jx.Encoder) {
 				if s.FlowID.Set {
 					e.FieldStart("flow_id")
 					s.FlowID.Encode(e)
+				}
+			}
+			{
+				if s.CorrelationID.Set {
+					e.FieldStart("correlation_id")
+					s.CorrelationID.Encode(e)
 				}
 			}
 			{
@@ -46726,6 +48203,12 @@ func (s Event) encodeFields(e *jx.Encoder) {
 				}
 			}
 			{
+				if s.CorrelationID.Set {
+					e.FieldStart("correlation_id")
+					s.CorrelationID.Encode(e)
+				}
+			}
+			{
 				if s.Metadata.Set {
 					e.FieldStart("metadata")
 					s.Metadata.Encode(e)
@@ -46847,6 +48330,12 @@ func (s Event) encodeFields(e *jx.Encoder) {
 				if s.FlowID.Set {
 					e.FieldStart("flow_id")
 					s.FlowID.Encode(e)
+				}
+			}
+			{
+				if s.CorrelationID.Set {
+					e.FieldStart("correlation_id")
+					s.CorrelationID.Encode(e)
 				}
 			}
 			{
@@ -46974,6 +48463,12 @@ func (s Event) encodeFields(e *jx.Encoder) {
 				}
 			}
 			{
+				if s.CorrelationID.Set {
+					e.FieldStart("correlation_id")
+					s.CorrelationID.Encode(e)
+				}
+			}
+			{
 				if s.Metadata.Set {
 					e.FieldStart("metadata")
 					s.Metadata.Encode(e)
@@ -47095,6 +48590,12 @@ func (s Event) encodeFields(e *jx.Encoder) {
 				if s.FlowID.Set {
 					e.FieldStart("flow_id")
 					s.FlowID.Encode(e)
+				}
+			}
+			{
+				if s.CorrelationID.Set {
+					e.FieldStart("correlation_id")
+					s.CorrelationID.Encode(e)
 				}
 			}
 			{
@@ -47222,6 +48723,12 @@ func (s Event) encodeFields(e *jx.Encoder) {
 				}
 			}
 			{
+				if s.CorrelationID.Set {
+					e.FieldStart("correlation_id")
+					s.CorrelationID.Encode(e)
+				}
+			}
+			{
 				if s.Metadata.Set {
 					e.FieldStart("metadata")
 					s.Metadata.Encode(e)
@@ -47343,6 +48850,12 @@ func (s Event) encodeFields(e *jx.Encoder) {
 				if s.FlowID.Set {
 					e.FieldStart("flow_id")
 					s.FlowID.Encode(e)
+				}
+			}
+			{
+				if s.CorrelationID.Set {
+					e.FieldStart("correlation_id")
+					s.CorrelationID.Encode(e)
 				}
 			}
 			{
@@ -47470,6 +48983,12 @@ func (s Event) encodeFields(e *jx.Encoder) {
 				}
 			}
 			{
+				if s.CorrelationID.Set {
+					e.FieldStart("correlation_id")
+					s.CorrelationID.Encode(e)
+				}
+			}
+			{
 				if s.Metadata.Set {
 					e.FieldStart("metadata")
 					s.Metadata.Encode(e)
@@ -47591,6 +49110,12 @@ func (s Event) encodeFields(e *jx.Encoder) {
 				if s.FlowID.Set {
 					e.FieldStart("flow_id")
 					s.FlowID.Encode(e)
+				}
+			}
+			{
+				if s.CorrelationID.Set {
+					e.FieldStart("correlation_id")
+					s.CorrelationID.Encode(e)
 				}
 			}
 			{
@@ -47718,6 +49243,12 @@ func (s Event) encodeFields(e *jx.Encoder) {
 				}
 			}
 			{
+				if s.CorrelationID.Set {
+					e.FieldStart("correlation_id")
+					s.CorrelationID.Encode(e)
+				}
+			}
+			{
 				if s.Metadata.Set {
 					e.FieldStart("metadata")
 					s.Metadata.Encode(e)
@@ -47839,6 +49370,12 @@ func (s Event) encodeFields(e *jx.Encoder) {
 				if s.FlowID.Set {
 					e.FieldStart("flow_id")
 					s.FlowID.Encode(e)
+				}
+			}
+			{
+				if s.CorrelationID.Set {
+					e.FieldStart("correlation_id")
+					s.CorrelationID.Encode(e)
 				}
 			}
 			{
@@ -47966,6 +49503,12 @@ func (s Event) encodeFields(e *jx.Encoder) {
 				}
 			}
 			{
+				if s.CorrelationID.Set {
+					e.FieldStart("correlation_id")
+					s.CorrelationID.Encode(e)
+				}
+			}
+			{
 				if s.Metadata.Set {
 					e.FieldStart("metadata")
 					s.Metadata.Encode(e)
@@ -48087,6 +49630,12 @@ func (s Event) encodeFields(e *jx.Encoder) {
 				if s.FlowID.Set {
 					e.FieldStart("flow_id")
 					s.FlowID.Encode(e)
+				}
+			}
+			{
+				if s.CorrelationID.Set {
+					e.FieldStart("correlation_id")
+					s.CorrelationID.Encode(e)
 				}
 			}
 			{
@@ -48214,6 +49763,12 @@ func (s Event) encodeFields(e *jx.Encoder) {
 				}
 			}
 			{
+				if s.CorrelationID.Set {
+					e.FieldStart("correlation_id")
+					s.CorrelationID.Encode(e)
+				}
+			}
+			{
 				if s.Metadata.Set {
 					e.FieldStart("metadata")
 					s.Metadata.Encode(e)
@@ -48335,6 +49890,12 @@ func (s Event) encodeFields(e *jx.Encoder) {
 				if s.FlowID.Set {
 					e.FieldStart("flow_id")
 					s.FlowID.Encode(e)
+				}
+			}
+			{
+				if s.CorrelationID.Set {
+					e.FieldStart("correlation_id")
+					s.CorrelationID.Encode(e)
 				}
 			}
 			{
@@ -48462,6 +50023,12 @@ func (s Event) encodeFields(e *jx.Encoder) {
 				}
 			}
 			{
+				if s.CorrelationID.Set {
+					e.FieldStart("correlation_id")
+					s.CorrelationID.Encode(e)
+				}
+			}
+			{
 				if s.Metadata.Set {
 					e.FieldStart("metadata")
 					s.Metadata.Encode(e)
@@ -48583,6 +50150,12 @@ func (s Event) encodeFields(e *jx.Encoder) {
 				if s.FlowID.Set {
 					e.FieldStart("flow_id")
 					s.FlowID.Encode(e)
+				}
+			}
+			{
+				if s.CorrelationID.Set {
+					e.FieldStart("correlation_id")
+					s.CorrelationID.Encode(e)
 				}
 			}
 			{
@@ -48710,6 +50283,12 @@ func (s Event) encodeFields(e *jx.Encoder) {
 				}
 			}
 			{
+				if s.CorrelationID.Set {
+					e.FieldStart("correlation_id")
+					s.CorrelationID.Encode(e)
+				}
+			}
+			{
 				if s.Metadata.Set {
 					e.FieldStart("metadata")
 					s.Metadata.Encode(e)
@@ -48831,6 +50410,12 @@ func (s Event) encodeFields(e *jx.Encoder) {
 				if s.FlowID.Set {
 					e.FieldStart("flow_id")
 					s.FlowID.Encode(e)
+				}
+			}
+			{
+				if s.CorrelationID.Set {
+					e.FieldStart("correlation_id")
+					s.CorrelationID.Encode(e)
 				}
 			}
 			{
@@ -48958,6 +50543,12 @@ func (s Event) encodeFields(e *jx.Encoder) {
 				}
 			}
 			{
+				if s.CorrelationID.Set {
+					e.FieldStart("correlation_id")
+					s.CorrelationID.Encode(e)
+				}
+			}
+			{
 				if s.Metadata.Set {
 					e.FieldStart("metadata")
 					s.Metadata.Encode(e)
@@ -49079,6 +50670,12 @@ func (s Event) encodeFields(e *jx.Encoder) {
 				if s.FlowID.Set {
 					e.FieldStart("flow_id")
 					s.FlowID.Encode(e)
+				}
+			}
+			{
+				if s.CorrelationID.Set {
+					e.FieldStart("correlation_id")
+					s.CorrelationID.Encode(e)
 				}
 			}
 			{
@@ -49206,6 +50803,12 @@ func (s Event) encodeFields(e *jx.Encoder) {
 				}
 			}
 			{
+				if s.CorrelationID.Set {
+					e.FieldStart("correlation_id")
+					s.CorrelationID.Encode(e)
+				}
+			}
+			{
 				if s.Metadata.Set {
 					e.FieldStart("metadata")
 					s.Metadata.Encode(e)
@@ -49327,6 +50930,12 @@ func (s Event) encodeFields(e *jx.Encoder) {
 				if s.FlowID.Set {
 					e.FieldStart("flow_id")
 					s.FlowID.Encode(e)
+				}
+			}
+			{
+				if s.CorrelationID.Set {
+					e.FieldStart("correlation_id")
+					s.CorrelationID.Encode(e)
 				}
 			}
 			{
@@ -49454,6 +51063,12 @@ func (s Event) encodeFields(e *jx.Encoder) {
 				}
 			}
 			{
+				if s.CorrelationID.Set {
+					e.FieldStart("correlation_id")
+					s.CorrelationID.Encode(e)
+				}
+			}
+			{
 				if s.Metadata.Set {
 					e.FieldStart("metadata")
 					s.Metadata.Encode(e)
@@ -49575,6 +51190,12 @@ func (s Event) encodeFields(e *jx.Encoder) {
 				if s.FlowID.Set {
 					e.FieldStart("flow_id")
 					s.FlowID.Encode(e)
+				}
+			}
+			{
+				if s.CorrelationID.Set {
+					e.FieldStart("correlation_id")
+					s.CorrelationID.Encode(e)
 				}
 			}
 			{
@@ -49702,6 +51323,12 @@ func (s Event) encodeFields(e *jx.Encoder) {
 				}
 			}
 			{
+				if s.CorrelationID.Set {
+					e.FieldStart("correlation_id")
+					s.CorrelationID.Encode(e)
+				}
+			}
+			{
 				if s.Metadata.Set {
 					e.FieldStart("metadata")
 					s.Metadata.Encode(e)
@@ -49823,6 +51450,12 @@ func (s Event) encodeFields(e *jx.Encoder) {
 				if s.FlowID.Set {
 					e.FieldStart("flow_id")
 					s.FlowID.Encode(e)
+				}
+			}
+			{
+				if s.CorrelationID.Set {
+					e.FieldStart("correlation_id")
+					s.CorrelationID.Encode(e)
 				}
 			}
 			{
@@ -49950,6 +51583,12 @@ func (s Event) encodeFields(e *jx.Encoder) {
 				}
 			}
 			{
+				if s.CorrelationID.Set {
+					e.FieldStart("correlation_id")
+					s.CorrelationID.Encode(e)
+				}
+			}
+			{
 				if s.Metadata.Set {
 					e.FieldStart("metadata")
 					s.Metadata.Encode(e)
@@ -50071,6 +51710,12 @@ func (s Event) encodeFields(e *jx.Encoder) {
 				if s.FlowID.Set {
 					e.FieldStart("flow_id")
 					s.FlowID.Encode(e)
+				}
+			}
+			{
+				if s.CorrelationID.Set {
+					e.FieldStart("correlation_id")
+					s.CorrelationID.Encode(e)
 				}
 			}
 			{
@@ -50198,6 +51843,12 @@ func (s Event) encodeFields(e *jx.Encoder) {
 				}
 			}
 			{
+				if s.CorrelationID.Set {
+					e.FieldStart("correlation_id")
+					s.CorrelationID.Encode(e)
+				}
+			}
+			{
 				if s.Metadata.Set {
 					e.FieldStart("metadata")
 					s.Metadata.Encode(e)
@@ -50319,6 +51970,12 @@ func (s Event) encodeFields(e *jx.Encoder) {
 				if s.FlowID.Set {
 					e.FieldStart("flow_id")
 					s.FlowID.Encode(e)
+				}
+			}
+			{
+				if s.CorrelationID.Set {
+					e.FieldStart("correlation_id")
+					s.CorrelationID.Encode(e)
 				}
 			}
 			{
@@ -50446,6 +52103,12 @@ func (s Event) encodeFields(e *jx.Encoder) {
 				}
 			}
 			{
+				if s.CorrelationID.Set {
+					e.FieldStart("correlation_id")
+					s.CorrelationID.Encode(e)
+				}
+			}
+			{
 				if s.Metadata.Set {
 					e.FieldStart("metadata")
 					s.Metadata.Encode(e)
@@ -50567,6 +52230,12 @@ func (s Event) encodeFields(e *jx.Encoder) {
 				if s.FlowID.Set {
 					e.FieldStart("flow_id")
 					s.FlowID.Encode(e)
+				}
+			}
+			{
+				if s.CorrelationID.Set {
+					e.FieldStart("correlation_id")
+					s.CorrelationID.Encode(e)
 				}
 			}
 			{
@@ -50694,6 +52363,12 @@ func (s Event) encodeFields(e *jx.Encoder) {
 				}
 			}
 			{
+				if s.CorrelationID.Set {
+					e.FieldStart("correlation_id")
+					s.CorrelationID.Encode(e)
+				}
+			}
+			{
 				if s.Metadata.Set {
 					e.FieldStart("metadata")
 					s.Metadata.Encode(e)
@@ -50815,6 +52490,12 @@ func (s Event) encodeFields(e *jx.Encoder) {
 				if s.FlowID.Set {
 					e.FieldStart("flow_id")
 					s.FlowID.Encode(e)
+				}
+			}
+			{
+				if s.CorrelationID.Set {
+					e.FieldStart("correlation_id")
+					s.CorrelationID.Encode(e)
 				}
 			}
 			{
@@ -50942,6 +52623,12 @@ func (s Event) encodeFields(e *jx.Encoder) {
 				}
 			}
 			{
+				if s.CorrelationID.Set {
+					e.FieldStart("correlation_id")
+					s.CorrelationID.Encode(e)
+				}
+			}
+			{
 				if s.Metadata.Set {
 					e.FieldStart("metadata")
 					s.Metadata.Encode(e)
@@ -51066,6 +52753,12 @@ func (s Event) encodeFields(e *jx.Encoder) {
 				}
 			}
 			{
+				if s.CorrelationID.Set {
+					e.FieldStart("correlation_id")
+					s.CorrelationID.Encode(e)
+				}
+			}
+			{
 				if s.Metadata.Set {
 					e.FieldStart("metadata")
 					s.Metadata.Encode(e)
@@ -51102,6 +52795,9 @@ func (s *Event) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "application.client_secret.rotated":
+					s.Type = ApplicationClientSecretRotatedEventEvent
+					found = true
 				case "application.created":
 					s.Type = ApplicationCreatedEventEvent
 					found = true
@@ -51281,6 +52977,10 @@ func (s *Event) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case ApplicationClientSecretRotatedEventEvent:
+		if err := s.ApplicationClientSecretRotatedEvent.Decode(d); err != nil {
+			return err
+		}
 	case ApplicationCreatedEventEvent:
 		if err := s.ApplicationCreatedEvent.Decode(d); err != nil {
 			return err
@@ -51536,6 +53236,12 @@ func (s *EventMetadata) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.TraceID.Set {
+			e.FieldStart("trace_id")
+			s.TraceID.Encode(e)
+		}
+	}
+	{
 		if s.Client.Set {
 			e.FieldStart("client")
 			s.Client.Encode(e)
@@ -51550,9 +53256,10 @@ func (s *EventMetadata) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfEventMetadata = [2]string{
+var jsonFieldsNameOfEventMetadata = [3]string{
 	0: "authorization",
-	1: "client",
+	1: "trace_id",
+	2: "client",
 }
 
 // Decode decodes EventMetadata from json.
@@ -51573,6 +53280,16 @@ func (s *EventMetadata) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"authorization\"")
+			}
+		case "trace_id":
+			if err := func() error {
+				s.TraceID.Reset()
+				if err := s.TraceID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"trace_id\"")
 			}
 		case "client":
 			if err := func() error {
@@ -58010,6 +59727,12 @@ func (s *FlowSignupChallengeConsumedEvent) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CorrelationID.Set {
+			e.FieldStart("correlation_id")
+			s.CorrelationID.Encode(e)
+		}
+	}
+	{
 		if s.Metadata.Set {
 			e.FieldStart("metadata")
 			s.Metadata.Encode(e)
@@ -58021,7 +59744,7 @@ func (s *FlowSignupChallengeConsumedEvent) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfFlowSignupChallengeConsumedEvent = [23]string{
+var jsonFieldsNameOfFlowSignupChallengeConsumedEvent = [24]string{
 	0:  "id",
 	1:  "project_id",
 	2:  "team_id",
@@ -58043,8 +59766,9 @@ var jsonFieldsNameOfFlowSignupChallengeConsumedEvent = [23]string{
 	18: "request_id",
 	19: "session_id",
 	20: "flow_id",
-	21: "metadata",
-	22: "payload",
+	21: "correlation_id",
+	22: "metadata",
+	23: "payload",
 }
 
 // Decode decodes FlowSignupChallengeConsumedEvent from json.
@@ -58276,6 +60000,16 @@ func (s *FlowSignupChallengeConsumedEvent) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flow_id\"")
 			}
+		case "correlation_id":
+			if err := func() error {
+				s.CorrelationID.Reset()
+				if err := s.CorrelationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"correlation_id\"")
+			}
 		case "metadata":
 			if err := func() error {
 				s.Metadata.Reset()
@@ -58287,7 +60021,7 @@ func (s *FlowSignupChallengeConsumedEvent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"metadata\"")
 			}
 		case "payload":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				if err := s.Payload.Decode(d); err != nil {
 					return err
@@ -58308,7 +60042,7 @@ func (s *FlowSignupChallengeConsumedEvent) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b01111011,
 		0b00010000,
-		0b01000000,
+		0b10000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -58612,6 +60346,12 @@ func (s *FlowSignupChallengeIssuedEvent) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CorrelationID.Set {
+			e.FieldStart("correlation_id")
+			s.CorrelationID.Encode(e)
+		}
+	}
+	{
 		if s.Metadata.Set {
 			e.FieldStart("metadata")
 			s.Metadata.Encode(e)
@@ -58623,7 +60363,7 @@ func (s *FlowSignupChallengeIssuedEvent) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfFlowSignupChallengeIssuedEvent = [23]string{
+var jsonFieldsNameOfFlowSignupChallengeIssuedEvent = [24]string{
 	0:  "id",
 	1:  "project_id",
 	2:  "team_id",
@@ -58645,8 +60385,9 @@ var jsonFieldsNameOfFlowSignupChallengeIssuedEvent = [23]string{
 	18: "request_id",
 	19: "session_id",
 	20: "flow_id",
-	21: "metadata",
-	22: "payload",
+	21: "correlation_id",
+	22: "metadata",
+	23: "payload",
 }
 
 // Decode decodes FlowSignupChallengeIssuedEvent from json.
@@ -58878,6 +60619,16 @@ func (s *FlowSignupChallengeIssuedEvent) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flow_id\"")
 			}
+		case "correlation_id":
+			if err := func() error {
+				s.CorrelationID.Reset()
+				if err := s.CorrelationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"correlation_id\"")
+			}
 		case "metadata":
 			if err := func() error {
 				s.Metadata.Reset()
@@ -58889,7 +60640,7 @@ func (s *FlowSignupChallengeIssuedEvent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"metadata\"")
 			}
 		case "payload":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				if err := s.Payload.Decode(d); err != nil {
 					return err
@@ -58910,7 +60661,7 @@ func (s *FlowSignupChallengeIssuedEvent) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b01111011,
 		0b00010000,
-		0b01000000,
+		0b10000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -60842,6 +62593,12 @@ func (s *FlowdefCreatedEvent) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CorrelationID.Set {
+			e.FieldStart("correlation_id")
+			s.CorrelationID.Encode(e)
+		}
+	}
+	{
 		if s.Metadata.Set {
 			e.FieldStart("metadata")
 			s.Metadata.Encode(e)
@@ -60853,7 +62610,7 @@ func (s *FlowdefCreatedEvent) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfFlowdefCreatedEvent = [23]string{
+var jsonFieldsNameOfFlowdefCreatedEvent = [24]string{
 	0:  "id",
 	1:  "project_id",
 	2:  "team_id",
@@ -60875,8 +62632,9 @@ var jsonFieldsNameOfFlowdefCreatedEvent = [23]string{
 	18: "request_id",
 	19: "session_id",
 	20: "flow_id",
-	21: "metadata",
-	22: "payload",
+	21: "correlation_id",
+	22: "metadata",
+	23: "payload",
 }
 
 // Decode decodes FlowdefCreatedEvent from json.
@@ -61108,6 +62866,16 @@ func (s *FlowdefCreatedEvent) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flow_id\"")
 			}
+		case "correlation_id":
+			if err := func() error {
+				s.CorrelationID.Reset()
+				if err := s.CorrelationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"correlation_id\"")
+			}
 		case "metadata":
 			if err := func() error {
 				s.Metadata.Reset()
@@ -61119,7 +62887,7 @@ func (s *FlowdefCreatedEvent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"metadata\"")
 			}
 		case "payload":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				if err := s.Payload.Decode(d); err != nil {
 					return err
@@ -61140,7 +62908,7 @@ func (s *FlowdefCreatedEvent) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b01111011,
 		0b00010000,
-		0b01000000,
+		0b10000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -61444,6 +63212,12 @@ func (s *FlowdefDeletedEvent) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CorrelationID.Set {
+			e.FieldStart("correlation_id")
+			s.CorrelationID.Encode(e)
+		}
+	}
+	{
 		if s.Metadata.Set {
 			e.FieldStart("metadata")
 			s.Metadata.Encode(e)
@@ -61455,7 +63229,7 @@ func (s *FlowdefDeletedEvent) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfFlowdefDeletedEvent = [23]string{
+var jsonFieldsNameOfFlowdefDeletedEvent = [24]string{
 	0:  "id",
 	1:  "project_id",
 	2:  "team_id",
@@ -61477,8 +63251,9 @@ var jsonFieldsNameOfFlowdefDeletedEvent = [23]string{
 	18: "request_id",
 	19: "session_id",
 	20: "flow_id",
-	21: "metadata",
-	22: "payload",
+	21: "correlation_id",
+	22: "metadata",
+	23: "payload",
 }
 
 // Decode decodes FlowdefDeletedEvent from json.
@@ -61710,6 +63485,16 @@ func (s *FlowdefDeletedEvent) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flow_id\"")
 			}
+		case "correlation_id":
+			if err := func() error {
+				s.CorrelationID.Reset()
+				if err := s.CorrelationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"correlation_id\"")
+			}
 		case "metadata":
 			if err := func() error {
 				s.Metadata.Reset()
@@ -61721,7 +63506,7 @@ func (s *FlowdefDeletedEvent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"metadata\"")
 			}
 		case "payload":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				if err := s.Payload.Decode(d); err != nil {
 					return err
@@ -61742,7 +63527,7 @@ func (s *FlowdefDeletedEvent) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b01111011,
 		0b00010000,
-		0b01000000,
+		0b10000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -63826,6 +65611,12 @@ func (s *FlowdefUpdatedEvent) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CorrelationID.Set {
+			e.FieldStart("correlation_id")
+			s.CorrelationID.Encode(e)
+		}
+	}
+	{
 		if s.Metadata.Set {
 			e.FieldStart("metadata")
 			s.Metadata.Encode(e)
@@ -63837,7 +65628,7 @@ func (s *FlowdefUpdatedEvent) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfFlowdefUpdatedEvent = [23]string{
+var jsonFieldsNameOfFlowdefUpdatedEvent = [24]string{
 	0:  "id",
 	1:  "project_id",
 	2:  "team_id",
@@ -63859,8 +65650,9 @@ var jsonFieldsNameOfFlowdefUpdatedEvent = [23]string{
 	18: "request_id",
 	19: "session_id",
 	20: "flow_id",
-	21: "metadata",
-	22: "payload",
+	21: "correlation_id",
+	22: "metadata",
+	23: "payload",
 }
 
 // Decode decodes FlowdefUpdatedEvent from json.
@@ -64092,6 +65884,16 @@ func (s *FlowdefUpdatedEvent) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flow_id\"")
 			}
+		case "correlation_id":
+			if err := func() error {
+				s.CorrelationID.Reset()
+				if err := s.CorrelationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"correlation_id\"")
+			}
 		case "metadata":
 			if err := func() error {
 				s.Metadata.Reset()
@@ -64103,7 +65905,7 @@ func (s *FlowdefUpdatedEvent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"metadata\"")
 			}
 		case "payload":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				if err := s.Payload.Decode(d); err != nil {
 					return err
@@ -64124,7 +65926,7 @@ func (s *FlowdefUpdatedEvent) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b01111011,
 		0b00010000,
-		0b01000000,
+		0b10000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -77521,6 +79323,12 @@ func (s *IdpCreatedEvent) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CorrelationID.Set {
+			e.FieldStart("correlation_id")
+			s.CorrelationID.Encode(e)
+		}
+	}
+	{
 		if s.Metadata.Set {
 			e.FieldStart("metadata")
 			s.Metadata.Encode(e)
@@ -77532,7 +79340,7 @@ func (s *IdpCreatedEvent) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfIdpCreatedEvent = [23]string{
+var jsonFieldsNameOfIdpCreatedEvent = [24]string{
 	0:  "id",
 	1:  "project_id",
 	2:  "team_id",
@@ -77554,8 +79362,9 @@ var jsonFieldsNameOfIdpCreatedEvent = [23]string{
 	18: "request_id",
 	19: "session_id",
 	20: "flow_id",
-	21: "metadata",
-	22: "payload",
+	21: "correlation_id",
+	22: "metadata",
+	23: "payload",
 }
 
 // Decode decodes IdpCreatedEvent from json.
@@ -77787,6 +79596,16 @@ func (s *IdpCreatedEvent) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flow_id\"")
 			}
+		case "correlation_id":
+			if err := func() error {
+				s.CorrelationID.Reset()
+				if err := s.CorrelationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"correlation_id\"")
+			}
 		case "metadata":
 			if err := func() error {
 				s.Metadata.Reset()
@@ -77798,7 +79617,7 @@ func (s *IdpCreatedEvent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"metadata\"")
 			}
 		case "payload":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				if err := s.Payload.Decode(d); err != nil {
 					return err
@@ -77819,7 +79638,7 @@ func (s *IdpCreatedEvent) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b01111011,
 		0b00010000,
-		0b01000000,
+		0b10000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -78727,6 +80546,12 @@ func (s *IdpIdentityLinkCreatedEvent) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CorrelationID.Set {
+			e.FieldStart("correlation_id")
+			s.CorrelationID.Encode(e)
+		}
+	}
+	{
 		if s.Metadata.Set {
 			e.FieldStart("metadata")
 			s.Metadata.Encode(e)
@@ -78738,7 +80563,7 @@ func (s *IdpIdentityLinkCreatedEvent) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfIdpIdentityLinkCreatedEvent = [23]string{
+var jsonFieldsNameOfIdpIdentityLinkCreatedEvent = [24]string{
 	0:  "id",
 	1:  "project_id",
 	2:  "team_id",
@@ -78760,8 +80585,9 @@ var jsonFieldsNameOfIdpIdentityLinkCreatedEvent = [23]string{
 	18: "request_id",
 	19: "session_id",
 	20: "flow_id",
-	21: "metadata",
-	22: "payload",
+	21: "correlation_id",
+	22: "metadata",
+	23: "payload",
 }
 
 // Decode decodes IdpIdentityLinkCreatedEvent from json.
@@ -78993,6 +80819,16 @@ func (s *IdpIdentityLinkCreatedEvent) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flow_id\"")
 			}
+		case "correlation_id":
+			if err := func() error {
+				s.CorrelationID.Reset()
+				if err := s.CorrelationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"correlation_id\"")
+			}
 		case "metadata":
 			if err := func() error {
 				s.Metadata.Reset()
@@ -79004,7 +80840,7 @@ func (s *IdpIdentityLinkCreatedEvent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"metadata\"")
 			}
 		case "payload":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				if err := s.Payload.Decode(d); err != nil {
 					return err
@@ -79025,7 +80861,7 @@ func (s *IdpIdentityLinkCreatedEvent) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b01111011,
 		0b00010000,
-		0b01000000,
+		0b10000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -80763,6 +82599,12 @@ func (s *IdpUpdatedEvent) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CorrelationID.Set {
+			e.FieldStart("correlation_id")
+			s.CorrelationID.Encode(e)
+		}
+	}
+	{
 		if s.Metadata.Set {
 			e.FieldStart("metadata")
 			s.Metadata.Encode(e)
@@ -80774,7 +82616,7 @@ func (s *IdpUpdatedEvent) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfIdpUpdatedEvent = [23]string{
+var jsonFieldsNameOfIdpUpdatedEvent = [24]string{
 	0:  "id",
 	1:  "project_id",
 	2:  "team_id",
@@ -80796,8 +82638,9 @@ var jsonFieldsNameOfIdpUpdatedEvent = [23]string{
 	18: "request_id",
 	19: "session_id",
 	20: "flow_id",
-	21: "metadata",
-	22: "payload",
+	21: "correlation_id",
+	22: "metadata",
+	23: "payload",
 }
 
 // Decode decodes IdpUpdatedEvent from json.
@@ -81029,6 +82872,16 @@ func (s *IdpUpdatedEvent) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flow_id\"")
 			}
+		case "correlation_id":
+			if err := func() error {
+				s.CorrelationID.Reset()
+				if err := s.CorrelationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"correlation_id\"")
+			}
 		case "metadata":
 			if err := func() error {
 				s.Metadata.Reset()
@@ -81040,7 +82893,7 @@ func (s *IdpUpdatedEvent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"metadata\"")
 			}
 		case "payload":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				if err := s.Payload.Decode(d); err != nil {
 					return err
@@ -81061,7 +82914,7 @@ func (s *IdpUpdatedEvent) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b01111011,
 		0b00010000,
-		0b01000000,
+		0b10000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -81555,6 +83408,194 @@ func (s InternalDetails) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *InternalDetails) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *InvAlreadyMember) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *InvAlreadyMember) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("code")
+		e.Str("inv.already_member")
+	}
+	{
+		e.FieldStart("message")
+		e.Str(s.Message)
+	}
+	{
+		if s.Details.Set {
+			e.FieldStart("details")
+			s.Details.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfInvAlreadyMember = [3]string{
+	0: "code",
+	1: "message",
+	2: "details",
+}
+
+// Decode decodes InvAlreadyMember from json.
+func (s *InvAlreadyMember) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode InvAlreadyMember to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "code":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Code = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"code\"")
+			}
+		case "message":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Message = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"message\"")
+			}
+		case "details":
+			if err := func() error {
+				s.Details.Reset()
+				if err := s.Details.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"details\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode InvAlreadyMember")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfInvAlreadyMember) {
+					name = jsonFieldsNameOfInvAlreadyMember[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *InvAlreadyMember) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *InvAlreadyMember) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s InvAlreadyMemberDetails) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields implements json.Marshaler.
+func (s InvAlreadyMemberDetails) encodeFields(e *jx.Encoder) {
+	for k, elem := range s {
+		e.FieldStart(k)
+
+		if len(elem) != 0 {
+			e.Raw(elem)
+		}
+	}
+}
+
+// Decode decodes InvAlreadyMemberDetails from json.
+func (s *InvAlreadyMemberDetails) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode InvAlreadyMemberDetails to nil")
+	}
+	m := s.init()
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		var elem jx.Raw
+		if err := func() error {
+			v, err := d.RawAppend(nil)
+			elem = jx.Raw(v)
+			if err != nil {
+				return err
+			}
+			return nil
+		}(); err != nil {
+			return errors.Wrapf(err, "decode field %q", k)
+		}
+		m[string(k)] = elem
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode InvAlreadyMemberDetails")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s InvAlreadyMemberDetails) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *InvAlreadyMemberDetails) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -83595,6 +85636,12 @@ func (s *InvitationAcceptedEvent) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CorrelationID.Set {
+			e.FieldStart("correlation_id")
+			s.CorrelationID.Encode(e)
+		}
+	}
+	{
 		if s.Metadata.Set {
 			e.FieldStart("metadata")
 			s.Metadata.Encode(e)
@@ -83606,7 +85653,7 @@ func (s *InvitationAcceptedEvent) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfInvitationAcceptedEvent = [23]string{
+var jsonFieldsNameOfInvitationAcceptedEvent = [24]string{
 	0:  "id",
 	1:  "project_id",
 	2:  "team_id",
@@ -83628,8 +85675,9 @@ var jsonFieldsNameOfInvitationAcceptedEvent = [23]string{
 	18: "request_id",
 	19: "session_id",
 	20: "flow_id",
-	21: "metadata",
-	22: "payload",
+	21: "correlation_id",
+	22: "metadata",
+	23: "payload",
 }
 
 // Decode decodes InvitationAcceptedEvent from json.
@@ -83861,6 +85909,16 @@ func (s *InvitationAcceptedEvent) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flow_id\"")
 			}
+		case "correlation_id":
+			if err := func() error {
+				s.CorrelationID.Reset()
+				if err := s.CorrelationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"correlation_id\"")
+			}
 		case "metadata":
 			if err := func() error {
 				s.Metadata.Reset()
@@ -83872,7 +85930,7 @@ func (s *InvitationAcceptedEvent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"metadata\"")
 			}
 		case "payload":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				if err := s.Payload.Decode(d); err != nil {
 					return err
@@ -83893,7 +85951,7 @@ func (s *InvitationAcceptedEvent) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b01111011,
 		0b00010000,
-		0b01000000,
+		0b10000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -84992,6 +87050,12 @@ func (s *InvitationCancelledEvent) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CorrelationID.Set {
+			e.FieldStart("correlation_id")
+			s.CorrelationID.Encode(e)
+		}
+	}
+	{
 		if s.Metadata.Set {
 			e.FieldStart("metadata")
 			s.Metadata.Encode(e)
@@ -85003,7 +87067,7 @@ func (s *InvitationCancelledEvent) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfInvitationCancelledEvent = [23]string{
+var jsonFieldsNameOfInvitationCancelledEvent = [24]string{
 	0:  "id",
 	1:  "project_id",
 	2:  "team_id",
@@ -85025,8 +87089,9 @@ var jsonFieldsNameOfInvitationCancelledEvent = [23]string{
 	18: "request_id",
 	19: "session_id",
 	20: "flow_id",
-	21: "metadata",
-	22: "payload",
+	21: "correlation_id",
+	22: "metadata",
+	23: "payload",
 }
 
 // Decode decodes InvitationCancelledEvent from json.
@@ -85258,6 +87323,16 @@ func (s *InvitationCancelledEvent) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flow_id\"")
 			}
+		case "correlation_id":
+			if err := func() error {
+				s.CorrelationID.Reset()
+				if err := s.CorrelationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"correlation_id\"")
+			}
 		case "metadata":
 			if err := func() error {
 				s.Metadata.Reset()
@@ -85269,7 +87344,7 @@ func (s *InvitationCancelledEvent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"metadata\"")
 			}
 		case "payload":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				if err := s.Payload.Decode(d); err != nil {
 					return err
@@ -85290,7 +87365,7 @@ func (s *InvitationCancelledEvent) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b01111011,
 		0b00010000,
-		0b01000000,
+		0b10000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -85700,6 +87775,12 @@ func (s *InvitationCreatedEvent) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CorrelationID.Set {
+			e.FieldStart("correlation_id")
+			s.CorrelationID.Encode(e)
+		}
+	}
+	{
 		if s.Metadata.Set {
 			e.FieldStart("metadata")
 			s.Metadata.Encode(e)
@@ -85711,7 +87792,7 @@ func (s *InvitationCreatedEvent) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfInvitationCreatedEvent = [23]string{
+var jsonFieldsNameOfInvitationCreatedEvent = [24]string{
 	0:  "id",
 	1:  "project_id",
 	2:  "team_id",
@@ -85733,8 +87814,9 @@ var jsonFieldsNameOfInvitationCreatedEvent = [23]string{
 	18: "request_id",
 	19: "session_id",
 	20: "flow_id",
-	21: "metadata",
-	22: "payload",
+	21: "correlation_id",
+	22: "metadata",
+	23: "payload",
 }
 
 // Decode decodes InvitationCreatedEvent from json.
@@ -85966,6 +88048,16 @@ func (s *InvitationCreatedEvent) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flow_id\"")
 			}
+		case "correlation_id":
+			if err := func() error {
+				s.CorrelationID.Reset()
+				if err := s.CorrelationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"correlation_id\"")
+			}
 		case "metadata":
 			if err := func() error {
 				s.Metadata.Reset()
@@ -85977,7 +88069,7 @@ func (s *InvitationCreatedEvent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"metadata\"")
 			}
 		case "payload":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				if err := s.Payload.Decode(d); err != nil {
 					return err
@@ -85998,7 +88090,7 @@ func (s *InvitationCreatedEvent) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b01111011,
 		0b00010000,
-		0b01000000,
+		0b10000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -86747,6 +88839,142 @@ func (s *InvitationID) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
+func (s *InvitationLookupMembership) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *InvitationLookupMembership) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("relation")
+		s.Relation.Encode(e)
+	}
+}
+
+var jsonFieldsNameOfInvitationLookupMembership = [1]string{
+	0: "relation",
+}
+
+// Decode decodes InvitationLookupMembership from json.
+func (s *InvitationLookupMembership) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode InvitationLookupMembership to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "relation":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.Relation.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"relation\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode InvitationLookupMembership")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000001,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfInvitationLookupMembership) {
+					name = jsonFieldsNameOfInvitationLookupMembership[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *InvitationLookupMembership) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *InvitationLookupMembership) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes InvitationLookupMembershipRelation as json.
+func (s InvitationLookupMembershipRelation) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes InvitationLookupMembershipRelation from json.
+func (s *InvitationLookupMembershipRelation) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode InvitationLookupMembershipRelation to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch InvitationLookupMembershipRelation(v) {
+	case InvitationLookupMembershipRelationViewer:
+		*s = InvitationLookupMembershipRelationViewer
+	case InvitationLookupMembershipRelationEditor:
+		*s = InvitationLookupMembershipRelationEditor
+	case InvitationLookupMembershipRelationAdmin:
+		*s = InvitationLookupMembershipRelationAdmin
+	default:
+		*s = InvitationLookupMembershipRelation(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s InvitationLookupMembershipRelation) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *InvitationLookupMembershipRelation) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
 func (s *InvitationLookupProjectMemberResponse) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -86797,9 +89025,15 @@ func (s *InvitationLookupProjectMemberResponse) encodeFields(e *jx.Encoder) {
 		e.FieldStart("project_member")
 		s.ProjectMember.Encode(e)
 	}
+	{
+		if s.Membership.Set {
+			e.FieldStart("membership")
+			s.Membership.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfInvitationLookupProjectMemberResponse = [9]string{
+var jsonFieldsNameOfInvitationLookupProjectMemberResponse = [10]string{
 	0: "project_id",
 	1: "project_name",
 	2: "created_by",
@@ -86809,6 +89043,7 @@ var jsonFieldsNameOfInvitationLookupProjectMemberResponse = [9]string{
 	6: "status",
 	7: "type",
 	8: "project_member",
+	9: "membership",
 }
 
 // Decode decodes InvitationLookupProjectMemberResponse from json.
@@ -86913,6 +89148,16 @@ func (s *InvitationLookupProjectMemberResponse) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"project_member\"")
+			}
+		case "membership":
+			if err := func() error {
+				s.Membership.Reset()
+				if err := s.Membership.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"membership\"")
 			}
 		default:
 			return d.Skip()
@@ -87104,6 +89349,12 @@ func (s InvitationLookupResponse) encodeFields(e *jx.Encoder) {
 			{
 				e.FieldStart("project_member")
 				s.ProjectMember.Encode(e)
+			}
+			{
+				if s.Membership.Set {
+					e.FieldStart("membership")
+					s.Membership.Encode(e)
+				}
 			}
 		}
 	case InvitationLookupTeamMemberResponseInvitationLookupResponse:
@@ -88274,6 +90525,12 @@ func (s *InvitationRejectedEvent) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CorrelationID.Set {
+			e.FieldStart("correlation_id")
+			s.CorrelationID.Encode(e)
+		}
+	}
+	{
 		if s.Metadata.Set {
 			e.FieldStart("metadata")
 			s.Metadata.Encode(e)
@@ -88285,7 +90542,7 @@ func (s *InvitationRejectedEvent) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfInvitationRejectedEvent = [23]string{
+var jsonFieldsNameOfInvitationRejectedEvent = [24]string{
 	0:  "id",
 	1:  "project_id",
 	2:  "team_id",
@@ -88307,8 +90564,9 @@ var jsonFieldsNameOfInvitationRejectedEvent = [23]string{
 	18: "request_id",
 	19: "session_id",
 	20: "flow_id",
-	21: "metadata",
-	22: "payload",
+	21: "correlation_id",
+	22: "metadata",
+	23: "payload",
 }
 
 // Decode decodes InvitationRejectedEvent from json.
@@ -88540,6 +90798,16 @@ func (s *InvitationRejectedEvent) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flow_id\"")
 			}
+		case "correlation_id":
+			if err := func() error {
+				s.CorrelationID.Reset()
+				if err := s.CorrelationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"correlation_id\"")
+			}
 		case "metadata":
 			if err := func() error {
 				s.Metadata.Reset()
@@ -88551,7 +90819,7 @@ func (s *InvitationRejectedEvent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"metadata\"")
 			}
 		case "payload":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				if err := s.Payload.Decode(d); err != nil {
 					return err
@@ -88572,7 +90840,7 @@ func (s *InvitationRejectedEvent) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b01111011,
 		0b00010000,
-		0b01000000,
+		0b10000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -98870,6 +101138,12 @@ func (s *OAuthSettingsCreatedEvent) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CorrelationID.Set {
+			e.FieldStart("correlation_id")
+			s.CorrelationID.Encode(e)
+		}
+	}
+	{
 		if s.Metadata.Set {
 			e.FieldStart("metadata")
 			s.Metadata.Encode(e)
@@ -98881,7 +101155,7 @@ func (s *OAuthSettingsCreatedEvent) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfOAuthSettingsCreatedEvent = [23]string{
+var jsonFieldsNameOfOAuthSettingsCreatedEvent = [24]string{
 	0:  "id",
 	1:  "project_id",
 	2:  "team_id",
@@ -98903,8 +101177,9 @@ var jsonFieldsNameOfOAuthSettingsCreatedEvent = [23]string{
 	18: "request_id",
 	19: "session_id",
 	20: "flow_id",
-	21: "metadata",
-	22: "payload",
+	21: "correlation_id",
+	22: "metadata",
+	23: "payload",
 }
 
 // Decode decodes OAuthSettingsCreatedEvent from json.
@@ -99136,6 +101411,16 @@ func (s *OAuthSettingsCreatedEvent) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flow_id\"")
 			}
+		case "correlation_id":
+			if err := func() error {
+				s.CorrelationID.Reset()
+				if err := s.CorrelationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"correlation_id\"")
+			}
 		case "metadata":
 			if err := func() error {
 				s.Metadata.Reset()
@@ -99147,7 +101432,7 @@ func (s *OAuthSettingsCreatedEvent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"metadata\"")
 			}
 		case "payload":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				if err := s.Payload.Decode(d); err != nil {
 					return err
@@ -99168,7 +101453,7 @@ func (s *OAuthSettingsCreatedEvent) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b01111011,
 		0b00010000,
-		0b01000000,
+		0b10000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -100052,6 +102337,40 @@ func (s *OptAppFieldImmutableDetails) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes AppIdempotencyKeyReusedDetails as json.
+func (o OptAppIdempotencyKeyReusedDetails) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes AppIdempotencyKeyReusedDetails from json.
+func (o *OptAppIdempotencyKeyReusedDetails) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptAppIdempotencyKeyReusedDetails to nil")
+	}
+	o.Set = true
+	o.Value = make(AppIdempotencyKeyReusedDetails)
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptAppIdempotencyKeyReusedDetails) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptAppIdempotencyKeyReusedDetails) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes AppInvalidDetails as json.
 func (o OptAppInvalidDetails) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -100218,6 +102537,39 @@ func (s OptAppRevisionConflictDetails) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptAppRevisionConflictDetails) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ApplicationClientSecretRotatedEventDelegationType as json.
+func (o OptApplicationClientSecretRotatedEventDelegationType) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes ApplicationClientSecretRotatedEventDelegationType from json.
+func (o *OptApplicationClientSecretRotatedEventDelegationType) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptApplicationClientSecretRotatedEventDelegationType to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptApplicationClientSecretRotatedEventDelegationType) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptApplicationClientSecretRotatedEventDelegationType) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -105428,6 +107780,40 @@ func (s *OptInternalDetails) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes InvAlreadyMemberDetails as json.
+func (o OptInvAlreadyMemberDetails) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes InvAlreadyMemberDetails from json.
+func (o *OptInvAlreadyMemberDetails) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptInvAlreadyMemberDetails to nil")
+	}
+	o.Set = true
+	o.Value = make(InvAlreadyMemberDetails)
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptInvAlreadyMemberDetails) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptInvAlreadyMemberDetails) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes InvInvalidDetails as json.
 func (o OptInvInvalidDetails) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -106027,6 +108413,55 @@ func (s OptLimit) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptLimit) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ApplicationClientSecretRotatedEventActorType as json.
+func (o OptNilApplicationClientSecretRotatedEventActorType) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	if o.Null {
+		e.Null()
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes ApplicationClientSecretRotatedEventActorType from json.
+func (o *OptNilApplicationClientSecretRotatedEventActorType) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptNilApplicationClientSecretRotatedEventActorType to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v ApplicationClientSecretRotatedEventActorType
+		o.Value = v
+		o.Set = true
+		o.Null = true
+		return nil
+	}
+	o.Set = true
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptNilApplicationClientSecretRotatedEventActorType) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptNilApplicationClientSecretRotatedEventActorType) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -107842,6 +110277,55 @@ func (s OptNilInvitationCreatedEventActorType) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptNilInvitationCreatedEventActorType) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes InvitationLookupMembership as json.
+func (o OptNilInvitationLookupMembership) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	if o.Null {
+		e.Null()
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes InvitationLookupMembership from json.
+func (o *OptNilInvitationLookupMembership) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptNilInvitationLookupMembership to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v InvitationLookupMembership
+		o.Value = v
+		o.Set = true
+		o.Null = true
+		return nil
+	}
+	o.Set = true
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptNilInvitationLookupMembership) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptNilInvitationLookupMembership) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -110311,6 +112795,39 @@ func (s *OptOriginRemovedEventDelegationType) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes PageToken as json.
+func (o OptPageToken) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes PageToken from json.
+func (o *OptPageToken) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptPageToken to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptPageToken) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptPageToken) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes PasskeyChallengePayloadPublicKeyUserVerification as json.
 func (o OptPasskeyChallengePayloadPublicKeyUserVerification) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -111314,6 +113831,39 @@ func (s OptProjectUpdatedEventDelegationType) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptProjectUpdatedEventDelegationType) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes QueryApplicationsRequestSorting as json.
+func (o OptQueryApplicationsRequestSorting) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes QueryApplicationsRequestSorting from json.
+func (o *OptQueryApplicationsRequestSorting) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptQueryApplicationsRequestSorting to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptQueryApplicationsRequestSorting) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptQueryApplicationsRequestSorting) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -115044,6 +117594,12 @@ func (s *OriginAddedEvent) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CorrelationID.Set {
+			e.FieldStart("correlation_id")
+			s.CorrelationID.Encode(e)
+		}
+	}
+	{
 		if s.Metadata.Set {
 			e.FieldStart("metadata")
 			s.Metadata.Encode(e)
@@ -115055,7 +117611,7 @@ func (s *OriginAddedEvent) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfOriginAddedEvent = [23]string{
+var jsonFieldsNameOfOriginAddedEvent = [24]string{
 	0:  "id",
 	1:  "project_id",
 	2:  "team_id",
@@ -115077,8 +117633,9 @@ var jsonFieldsNameOfOriginAddedEvent = [23]string{
 	18: "request_id",
 	19: "session_id",
 	20: "flow_id",
-	21: "metadata",
-	22: "payload",
+	21: "correlation_id",
+	22: "metadata",
+	23: "payload",
 }
 
 // Decode decodes OriginAddedEvent from json.
@@ -115310,6 +117867,16 @@ func (s *OriginAddedEvent) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flow_id\"")
 			}
+		case "correlation_id":
+			if err := func() error {
+				s.CorrelationID.Reset()
+				if err := s.CorrelationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"correlation_id\"")
+			}
 		case "metadata":
 			if err := func() error {
 				s.Metadata.Reset()
@@ -115321,7 +117888,7 @@ func (s *OriginAddedEvent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"metadata\"")
 			}
 		case "payload":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				if err := s.Payload.Decode(d); err != nil {
 					return err
@@ -115342,7 +117909,7 @@ func (s *OriginAddedEvent) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b01111011,
 		0b00010000,
-		0b01000000,
+		0b10000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -116737,6 +119304,12 @@ func (s *OriginRemovedEvent) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CorrelationID.Set {
+			e.FieldStart("correlation_id")
+			s.CorrelationID.Encode(e)
+		}
+	}
+	{
 		if s.Metadata.Set {
 			e.FieldStart("metadata")
 			s.Metadata.Encode(e)
@@ -116748,7 +119321,7 @@ func (s *OriginRemovedEvent) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfOriginRemovedEvent = [23]string{
+var jsonFieldsNameOfOriginRemovedEvent = [24]string{
 	0:  "id",
 	1:  "project_id",
 	2:  "team_id",
@@ -116770,8 +119343,9 @@ var jsonFieldsNameOfOriginRemovedEvent = [23]string{
 	18: "request_id",
 	19: "session_id",
 	20: "flow_id",
-	21: "metadata",
-	22: "payload",
+	21: "correlation_id",
+	22: "metadata",
+	23: "payload",
 }
 
 // Decode decodes OriginRemovedEvent from json.
@@ -117003,6 +119577,16 @@ func (s *OriginRemovedEvent) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flow_id\"")
 			}
+		case "correlation_id":
+			if err := func() error {
+				s.CorrelationID.Reset()
+				if err := s.CorrelationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"correlation_id\"")
+			}
 		case "metadata":
 			if err := func() error {
 				s.Metadata.Reset()
@@ -117014,7 +119598,7 @@ func (s *OriginRemovedEvent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"metadata\"")
 			}
 		case "payload":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				if err := s.Payload.Decode(d); err != nil {
 					return err
@@ -117035,7 +119619,7 @@ func (s *OriginRemovedEvent) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b01111011,
 		0b00010000,
-		0b01000000,
+		0b10000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -121101,6 +123685,12 @@ func (s *PolicyCreatedEvent) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CorrelationID.Set {
+			e.FieldStart("correlation_id")
+			s.CorrelationID.Encode(e)
+		}
+	}
+	{
 		if s.Metadata.Set {
 			e.FieldStart("metadata")
 			s.Metadata.Encode(e)
@@ -121112,7 +123702,7 @@ func (s *PolicyCreatedEvent) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfPolicyCreatedEvent = [23]string{
+var jsonFieldsNameOfPolicyCreatedEvent = [24]string{
 	0:  "id",
 	1:  "project_id",
 	2:  "team_id",
@@ -121134,8 +123724,9 @@ var jsonFieldsNameOfPolicyCreatedEvent = [23]string{
 	18: "request_id",
 	19: "session_id",
 	20: "flow_id",
-	21: "metadata",
-	22: "payload",
+	21: "correlation_id",
+	22: "metadata",
+	23: "payload",
 }
 
 // Decode decodes PolicyCreatedEvent from json.
@@ -121367,6 +123958,16 @@ func (s *PolicyCreatedEvent) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flow_id\"")
 			}
+		case "correlation_id":
+			if err := func() error {
+				s.CorrelationID.Reset()
+				if err := s.CorrelationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"correlation_id\"")
+			}
 		case "metadata":
 			if err := func() error {
 				s.Metadata.Reset()
@@ -121378,7 +123979,7 @@ func (s *PolicyCreatedEvent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"metadata\"")
 			}
 		case "payload":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				if err := s.Payload.Decode(d); err != nil {
 					return err
@@ -121399,7 +124000,7 @@ func (s *PolicyCreatedEvent) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b01111011,
 		0b00010000,
-		0b01000000,
+		0b10000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -121969,6 +124570,12 @@ func (s *PolicyUpdatedEvent) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CorrelationID.Set {
+			e.FieldStart("correlation_id")
+			s.CorrelationID.Encode(e)
+		}
+	}
+	{
 		if s.Metadata.Set {
 			e.FieldStart("metadata")
 			s.Metadata.Encode(e)
@@ -121980,7 +124587,7 @@ func (s *PolicyUpdatedEvent) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfPolicyUpdatedEvent = [23]string{
+var jsonFieldsNameOfPolicyUpdatedEvent = [24]string{
 	0:  "id",
 	1:  "project_id",
 	2:  "team_id",
@@ -122002,8 +124609,9 @@ var jsonFieldsNameOfPolicyUpdatedEvent = [23]string{
 	18: "request_id",
 	19: "session_id",
 	20: "flow_id",
-	21: "metadata",
-	22: "payload",
+	21: "correlation_id",
+	22: "metadata",
+	23: "payload",
 }
 
 // Decode decodes PolicyUpdatedEvent from json.
@@ -122235,6 +124843,16 @@ func (s *PolicyUpdatedEvent) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flow_id\"")
 			}
+		case "correlation_id":
+			if err := func() error {
+				s.CorrelationID.Reset()
+				if err := s.CorrelationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"correlation_id\"")
+			}
 		case "metadata":
 			if err := func() error {
 				s.Metadata.Reset()
@@ -122246,7 +124864,7 @@ func (s *PolicyUpdatedEvent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"metadata\"")
 			}
 		case "payload":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				if err := s.Payload.Decode(d); err != nil {
 					return err
@@ -122267,7 +124885,7 @@ func (s *PolicyUpdatedEvent) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b01111011,
 		0b00010000,
-		0b01000000,
+		0b10000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -122897,6 +125515,12 @@ func (s *PreviewRemovedEvent) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CorrelationID.Set {
+			e.FieldStart("correlation_id")
+			s.CorrelationID.Encode(e)
+		}
+	}
+	{
 		if s.Metadata.Set {
 			e.FieldStart("metadata")
 			s.Metadata.Encode(e)
@@ -122908,7 +125532,7 @@ func (s *PreviewRemovedEvent) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfPreviewRemovedEvent = [23]string{
+var jsonFieldsNameOfPreviewRemovedEvent = [24]string{
 	0:  "id",
 	1:  "project_id",
 	2:  "team_id",
@@ -122930,8 +125554,9 @@ var jsonFieldsNameOfPreviewRemovedEvent = [23]string{
 	18: "request_id",
 	19: "session_id",
 	20: "flow_id",
-	21: "metadata",
-	22: "payload",
+	21: "correlation_id",
+	22: "metadata",
+	23: "payload",
 }
 
 // Decode decodes PreviewRemovedEvent from json.
@@ -123163,6 +125788,16 @@ func (s *PreviewRemovedEvent) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flow_id\"")
 			}
+		case "correlation_id":
+			if err := func() error {
+				s.CorrelationID.Reset()
+				if err := s.CorrelationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"correlation_id\"")
+			}
 		case "metadata":
 			if err := func() error {
 				s.Metadata.Reset()
@@ -123174,7 +125809,7 @@ func (s *PreviewRemovedEvent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"metadata\"")
 			}
 		case "payload":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				if err := s.Payload.Decode(d); err != nil {
 					return err
@@ -123195,7 +125830,7 @@ func (s *PreviewRemovedEvent) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b01111011,
 		0b00010000,
-		0b01000000,
+		0b10000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -125795,6 +128430,12 @@ func (s *ProjectCreatedEvent) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CorrelationID.Set {
+			e.FieldStart("correlation_id")
+			s.CorrelationID.Encode(e)
+		}
+	}
+	{
 		if s.Metadata.Set {
 			e.FieldStart("metadata")
 			s.Metadata.Encode(e)
@@ -125806,7 +128447,7 @@ func (s *ProjectCreatedEvent) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfProjectCreatedEvent = [23]string{
+var jsonFieldsNameOfProjectCreatedEvent = [24]string{
 	0:  "id",
 	1:  "project_id",
 	2:  "team_id",
@@ -125828,8 +128469,9 @@ var jsonFieldsNameOfProjectCreatedEvent = [23]string{
 	18: "request_id",
 	19: "session_id",
 	20: "flow_id",
-	21: "metadata",
-	22: "payload",
+	21: "correlation_id",
+	22: "metadata",
+	23: "payload",
 }
 
 // Decode decodes ProjectCreatedEvent from json.
@@ -126061,6 +128703,16 @@ func (s *ProjectCreatedEvent) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flow_id\"")
 			}
+		case "correlation_id":
+			if err := func() error {
+				s.CorrelationID.Reset()
+				if err := s.CorrelationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"correlation_id\"")
+			}
 		case "metadata":
 			if err := func() error {
 				s.Metadata.Reset()
@@ -126072,7 +128724,7 @@ func (s *ProjectCreatedEvent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"metadata\"")
 			}
 		case "payload":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				if err := s.Payload.Decode(d); err != nil {
 					return err
@@ -126093,7 +128745,7 @@ func (s *ProjectCreatedEvent) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b01111011,
 		0b00010000,
-		0b01000000,
+		0b10000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -126397,6 +129049,12 @@ func (s *ProjectDeletedEvent) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CorrelationID.Set {
+			e.FieldStart("correlation_id")
+			s.CorrelationID.Encode(e)
+		}
+	}
+	{
 		if s.Metadata.Set {
 			e.FieldStart("metadata")
 			s.Metadata.Encode(e)
@@ -126408,7 +129066,7 @@ func (s *ProjectDeletedEvent) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfProjectDeletedEvent = [23]string{
+var jsonFieldsNameOfProjectDeletedEvent = [24]string{
 	0:  "id",
 	1:  "project_id",
 	2:  "team_id",
@@ -126430,8 +129088,9 @@ var jsonFieldsNameOfProjectDeletedEvent = [23]string{
 	18: "request_id",
 	19: "session_id",
 	20: "flow_id",
-	21: "metadata",
-	22: "payload",
+	21: "correlation_id",
+	22: "metadata",
+	23: "payload",
 }
 
 // Decode decodes ProjectDeletedEvent from json.
@@ -126663,6 +129322,16 @@ func (s *ProjectDeletedEvent) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flow_id\"")
 			}
+		case "correlation_id":
+			if err := func() error {
+				s.CorrelationID.Reset()
+				if err := s.CorrelationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"correlation_id\"")
+			}
 		case "metadata":
 			if err := func() error {
 				s.Metadata.Reset()
@@ -126674,7 +129343,7 @@ func (s *ProjectDeletedEvent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"metadata\"")
 			}
 		case "payload":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				if err := s.Payload.Decode(d); err != nil {
 					return err
@@ -126695,7 +129364,7 @@ func (s *ProjectDeletedEvent) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b01111011,
 		0b00010000,
-		0b01000000,
+		0b10000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -128294,6 +130963,12 @@ func (s *ProjectUpdatedEvent) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CorrelationID.Set {
+			e.FieldStart("correlation_id")
+			s.CorrelationID.Encode(e)
+		}
+	}
+	{
 		if s.Metadata.Set {
 			e.FieldStart("metadata")
 			s.Metadata.Encode(e)
@@ -128305,7 +130980,7 @@ func (s *ProjectUpdatedEvent) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfProjectUpdatedEvent = [23]string{
+var jsonFieldsNameOfProjectUpdatedEvent = [24]string{
 	0:  "id",
 	1:  "project_id",
 	2:  "team_id",
@@ -128327,8 +131002,9 @@ var jsonFieldsNameOfProjectUpdatedEvent = [23]string{
 	18: "request_id",
 	19: "session_id",
 	20: "flow_id",
-	21: "metadata",
-	22: "payload",
+	21: "correlation_id",
+	22: "metadata",
+	23: "payload",
 }
 
 // Decode decodes ProjectUpdatedEvent from json.
@@ -128560,6 +131236,16 @@ func (s *ProjectUpdatedEvent) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flow_id\"")
 			}
+		case "correlation_id":
+			if err := func() error {
+				s.CorrelationID.Reset()
+				if err := s.CorrelationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"correlation_id\"")
+			}
 		case "metadata":
 			if err := func() error {
 				s.Metadata.Reset()
@@ -128571,7 +131257,7 @@ func (s *ProjectUpdatedEvent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"metadata\"")
 			}
 		case "payload":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				if err := s.Payload.Decode(d); err != nil {
 					return err
@@ -128592,7 +131278,7 @@ func (s *ProjectUpdatedEvent) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b01111011,
 		0b00010000,
-		0b01000000,
+		0b10000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -128945,6 +131631,22 @@ func (s PublishApplicationErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case AppIdempotencyKeyReusedPublishApplicationErrorResponse:
+		e.FieldStart("code")
+		e.Str("app.idempotency_key_reused")
+		{
+			s := s.AppIdempotencyKeyReused
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AppInvalidPublishApplicationErrorResponse:
 		e.FieldStart("code")
 		e.Str("app.invalid")
@@ -129140,6 +131842,9 @@ func (s *PublishApplicationErrorResponse) Decode(d *jx.Decoder) error {
 				case "app.field_immutable":
 					s.Type = AppFieldImmutablePublishApplicationErrorResponse
 					found = true
+				case "app.idempotency_key_reused":
+					s.Type = AppIdempotencyKeyReusedPublishApplicationErrorResponse
+					found = true
 				case "app.invalid":
 					s.Type = AppInvalidPublishApplicationErrorResponse
 					found = true
@@ -129194,6 +131899,10 @@ func (s *PublishApplicationErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AppFieldImmutablePublishApplicationErrorResponse:
 		if err := s.AppFieldImmutable.Decode(d); err != nil {
+			return err
+		}
+	case AppIdempotencyKeyReusedPublishApplicationErrorResponse:
+		if err := s.AppIdempotencyKeyReused.Decode(d); err != nil {
 			return err
 		}
 	case AppInvalidPublishApplicationErrorResponse:
@@ -129403,6 +132112,44 @@ func (s *PublishApplicationUnauthorized) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *PublishApplicationUnauthorized) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes PublishApplicationUnprocessableEntity as json.
+func (s *PublishApplicationUnprocessableEntity) Encode(e *jx.Encoder) {
+	unwrapped := (*ErrorDetails)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode decodes PublishApplicationUnprocessableEntity from json.
+func (s *PublishApplicationUnprocessableEntity) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PublishApplicationUnprocessableEntity to nil")
+	}
+	var unwrapped ErrorDetails
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = PublishApplicationUnprocessableEntity(unwrapped)
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *PublishApplicationUnprocessableEntity) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PublishApplicationUnprocessableEntity) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -131573,6 +134320,894 @@ func (s PublishSchemaReq) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *PublishSchemaReq) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes QueryApplicationsBadRequest as json.
+func (s *QueryApplicationsBadRequest) Encode(e *jx.Encoder) {
+	unwrapped := (*ErrorDetails)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode decodes QueryApplicationsBadRequest from json.
+func (s *QueryApplicationsBadRequest) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode QueryApplicationsBadRequest to nil")
+	}
+	var unwrapped ErrorDetails
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = QueryApplicationsBadRequest(unwrapped)
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *QueryApplicationsBadRequest) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *QueryApplicationsBadRequest) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes QueryApplicationsErrorResponse as json.
+func (s QueryApplicationsErrorResponse) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+func (s QueryApplicationsErrorResponse) encodeFields(e *jx.Encoder) {
+	switch s.Type {
+	case AppNotFoundQueryApplicationsErrorResponse:
+		e.FieldStart("code")
+		e.Str("app.not_found")
+		{
+			s := s.AppNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case AppPermissionDeniedQueryApplicationsErrorResponse:
+		e.FieldStart("code")
+		e.Str("app.permission_denied")
+		{
+			s := s.AppPermissionDenied
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case AuthCsrfInvalidQueryApplicationsErrorResponse:
+		e.FieldStart("code")
+		e.Str("auth.csrf_invalid")
+		{
+			s := s.AuthCsrfInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case AuthUnauthorizedQueryApplicationsErrorResponse:
+		e.FieldStart("code")
+		e.Str("auth.unauthorized")
+		{
+			s := s.AuthUnauthorized
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case InternalQueryApplicationsErrorResponse:
+		e.FieldStart("code")
+		e.Str("internal")
+		{
+			s := s.Internal
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case NotImplementedQueryApplicationsErrorResponse:
+		e.FieldStart("code")
+		e.Str("not_implemented")
+		{
+			s := s.NotImplemented
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case ReqInvalidQueryApplicationsErrorResponse:
+		e.FieldStart("code")
+		e.Str("req.invalid")
+		{
+			s := s.ReqInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case UnavailableQueryApplicationsErrorResponse:
+		e.FieldStart("code")
+		e.Str("unavailable")
+		{
+			s := s.Unavailable
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	}
+}
+
+// Decode decodes QueryApplicationsErrorResponse from json.
+func (s *QueryApplicationsErrorResponse) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode QueryApplicationsErrorResponse to nil")
+	}
+	// Sum type discriminator.
+	if typ := d.Next(); typ != jx.Object {
+		return errors.Errorf("unexpected json type %q", typ)
+	}
+
+	var found bool
+	if err := d.Capture(func(d *jx.Decoder) error {
+		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
+			if found {
+				return d.Skip()
+			}
+			switch string(key) {
+			case "code":
+				typ, err := d.Str()
+				if err != nil {
+					return err
+				}
+				switch typ {
+				case "app.not_found":
+					s.Type = AppNotFoundQueryApplicationsErrorResponse
+					found = true
+				case "app.permission_denied":
+					s.Type = AppPermissionDeniedQueryApplicationsErrorResponse
+					found = true
+				case "auth.csrf_invalid":
+					s.Type = AuthCsrfInvalidQueryApplicationsErrorResponse
+					found = true
+				case "auth.unauthorized":
+					s.Type = AuthUnauthorizedQueryApplicationsErrorResponse
+					found = true
+				case "internal":
+					s.Type = InternalQueryApplicationsErrorResponse
+					found = true
+				case "not_implemented":
+					s.Type = NotImplementedQueryApplicationsErrorResponse
+					found = true
+				case "req.invalid":
+					s.Type = ReqInvalidQueryApplicationsErrorResponse
+					found = true
+				case "unavailable":
+					s.Type = UnavailableQueryApplicationsErrorResponse
+					found = true
+				default:
+					return errors.Errorf("unknown type %s", typ)
+				}
+				return nil
+			}
+			return d.Skip()
+		})
+	}); err != nil {
+		return errors.Wrap(err, "capture")
+	}
+	if !found {
+		return errors.New("unable to detect sum type variant")
+	}
+	switch s.Type {
+	case AppNotFoundQueryApplicationsErrorResponse:
+		if err := s.AppNotFound.Decode(d); err != nil {
+			return err
+		}
+	case AppPermissionDeniedQueryApplicationsErrorResponse:
+		if err := s.AppPermissionDenied.Decode(d); err != nil {
+			return err
+		}
+	case AuthCsrfInvalidQueryApplicationsErrorResponse:
+		if err := s.AuthCsrfInvalid.Decode(d); err != nil {
+			return err
+		}
+	case AuthUnauthorizedQueryApplicationsErrorResponse:
+		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case InternalQueryApplicationsErrorResponse:
+		if err := s.Internal.Decode(d); err != nil {
+			return err
+		}
+	case NotImplementedQueryApplicationsErrorResponse:
+		if err := s.NotImplemented.Decode(d); err != nil {
+			return err
+		}
+	case ReqInvalidQueryApplicationsErrorResponse:
+		if err := s.ReqInvalid.Decode(d); err != nil {
+			return err
+		}
+	case UnavailableQueryApplicationsErrorResponse:
+		if err := s.Unavailable.Decode(d); err != nil {
+			return err
+		}
+	default:
+		return errors.Errorf("inferred invalid type: %s", s.Type)
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s QueryApplicationsErrorResponse) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *QueryApplicationsErrorResponse) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes QueryApplicationsForbidden as json.
+func (s *QueryApplicationsForbidden) Encode(e *jx.Encoder) {
+	unwrapped := (*ErrorDetails)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode decodes QueryApplicationsForbidden from json.
+func (s *QueryApplicationsForbidden) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode QueryApplicationsForbidden to nil")
+	}
+	var unwrapped ErrorDetails
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = QueryApplicationsForbidden(unwrapped)
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *QueryApplicationsForbidden) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *QueryApplicationsForbidden) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes QueryApplicationsNotFound as json.
+func (s *QueryApplicationsNotFound) Encode(e *jx.Encoder) {
+	unwrapped := (*ErrorDetails)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode decodes QueryApplicationsNotFound from json.
+func (s *QueryApplicationsNotFound) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode QueryApplicationsNotFound to nil")
+	}
+	var unwrapped ErrorDetails
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = QueryApplicationsNotFound(unwrapped)
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *QueryApplicationsNotFound) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *QueryApplicationsNotFound) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *QueryApplicationsRequest) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *QueryApplicationsRequest) encodeFields(e *jx.Encoder) {
+	{
+		if s.Limit.Set {
+			e.FieldStart("limit")
+			s.Limit.Encode(e)
+		}
+	}
+	{
+		if s.PageToken.Set {
+			e.FieldStart("page_token")
+			s.PageToken.Encode(e)
+		}
+	}
+	{
+		if s.Sorting.Set {
+			e.FieldStart("sorting")
+			s.Sorting.Encode(e)
+		}
+	}
+	{
+		if s.Filter != nil {
+			e.FieldStart("filter")
+			e.ArrStart()
+			for _, elem := range s.Filter {
+				elem.Encode(e)
+			}
+			e.ArrEnd()
+		}
+	}
+}
+
+var jsonFieldsNameOfQueryApplicationsRequest = [4]string{
+	0: "limit",
+	1: "page_token",
+	2: "sorting",
+	3: "filter",
+}
+
+// Decode decodes QueryApplicationsRequest from json.
+func (s *QueryApplicationsRequest) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode QueryApplicationsRequest to nil")
+	}
+	s.setDefaults()
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "limit":
+			if err := func() error {
+				s.Limit.Reset()
+				if err := s.Limit.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"limit\"")
+			}
+		case "page_token":
+			if err := func() error {
+				s.PageToken.Reset()
+				if err := s.PageToken.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"page_token\"")
+			}
+		case "sorting":
+			if err := func() error {
+				s.Sorting.Reset()
+				if err := s.Sorting.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"sorting\"")
+			}
+		case "filter":
+			if err := func() error {
+				s.Filter = make([]QueryApplicationsRequestFilterItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem QueryApplicationsRequestFilterItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Filter = append(s.Filter, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"filter\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode QueryApplicationsRequest")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *QueryApplicationsRequest) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *QueryApplicationsRequest) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *QueryApplicationsRequestFilterItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *QueryApplicationsRequestFilterItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("field")
+		s.Field.Encode(e)
+	}
+	{
+		if s.Value.Set {
+			e.FieldStart("value")
+			s.Value.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("operation")
+		s.Operation.Encode(e)
+	}
+}
+
+var jsonFieldsNameOfQueryApplicationsRequestFilterItem = [3]string{
+	0: "field",
+	1: "value",
+	2: "operation",
+}
+
+// Decode decodes QueryApplicationsRequestFilterItem from json.
+func (s *QueryApplicationsRequestFilterItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode QueryApplicationsRequestFilterItem to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "field":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.Field.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"field\"")
+			}
+		case "value":
+			if err := func() error {
+				s.Value.Reset()
+				if err := s.Value.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"value\"")
+			}
+		case "operation":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				if err := s.Operation.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"operation\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode QueryApplicationsRequestFilterItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000101,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfQueryApplicationsRequestFilterItem) {
+					name = jsonFieldsNameOfQueryApplicationsRequestFilterItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *QueryApplicationsRequestFilterItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *QueryApplicationsRequestFilterItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *QueryApplicationsRequestSorting) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *QueryApplicationsRequestSorting) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("field")
+		s.Field.Encode(e)
+	}
+	{
+		e.FieldStart("direction")
+		s.Direction.Encode(e)
+	}
+}
+
+var jsonFieldsNameOfQueryApplicationsRequestSorting = [2]string{
+	0: "field",
+	1: "direction",
+}
+
+// Decode decodes QueryApplicationsRequestSorting from json.
+func (s *QueryApplicationsRequestSorting) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode QueryApplicationsRequestSorting to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "field":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.Field.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"field\"")
+			}
+		case "direction":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.Direction.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"direction\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode QueryApplicationsRequestSorting")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfQueryApplicationsRequestSorting) {
+					name = jsonFieldsNameOfQueryApplicationsRequestSorting[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *QueryApplicationsRequestSorting) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *QueryApplicationsRequestSorting) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *QueryApplicationsResponse) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *QueryApplicationsResponse) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("applications")
+		e.ArrStart()
+		for _, elem := range s.Applications {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+	{
+		if s.NextPageToken.Set {
+			e.FieldStart("next_page_token")
+			s.NextPageToken.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfQueryApplicationsResponse = [2]string{
+	0: "applications",
+	1: "next_page_token",
+}
+
+// Decode decodes QueryApplicationsResponse from json.
+func (s *QueryApplicationsResponse) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode QueryApplicationsResponse to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "applications":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				s.Applications = make([]ApplicationResponse, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem ApplicationResponse
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Applications = append(s.Applications, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"applications\"")
+			}
+		case "next_page_token":
+			if err := func() error {
+				s.NextPageToken.Reset()
+				if err := s.NextPageToken.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"next_page_token\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode QueryApplicationsResponse")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000001,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfQueryApplicationsResponse) {
+					name = jsonFieldsNameOfQueryApplicationsResponse[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *QueryApplicationsResponse) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *QueryApplicationsResponse) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes QueryApplicationsUnauthorized as json.
+func (s *QueryApplicationsUnauthorized) Encode(e *jx.Encoder) {
+	unwrapped := (*ErrorDetails)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode decodes QueryApplicationsUnauthorized from json.
+func (s *QueryApplicationsUnauthorized) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode QueryApplicationsUnauthorized to nil")
+	}
+	var unwrapped ErrorDetails
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = QueryApplicationsUnauthorized(unwrapped)
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *QueryApplicationsUnauthorized) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *QueryApplicationsUnauthorized) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -136992,6 +140627,44 @@ func (s *RejectInvitationBadRequest) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes RejectInvitationConflict as json.
+func (s *RejectInvitationConflict) Encode(e *jx.Encoder) {
+	unwrapped := (*ErrorDetails)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode decodes RejectInvitationConflict from json.
+func (s *RejectInvitationConflict) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode RejectInvitationConflict to nil")
+	}
+	var unwrapped ErrorDetails
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = RejectInvitationConflict(unwrapped)
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *RejectInvitationConflict) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *RejectInvitationConflict) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes RejectInvitationErrorResponse as json.
 func (s RejectInvitationErrorResponse) Encode(e *jx.Encoder) {
 	e.ObjStart()
@@ -137054,6 +140727,22 @@ func (s RejectInvitationErrorResponse) encodeFields(e *jx.Encoder) {
 		e.Str("internal")
 		{
 			s := s.Internal
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case InvAlreadyMemberRejectInvitationErrorResponse:
+		e.FieldStart("code")
+		e.Str("inv.already_member")
+		{
+			s := s.InvAlreadyMember
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -137183,6 +140872,9 @@ func (s *RejectInvitationErrorResponse) Decode(d *jx.Decoder) error {
 				case "internal":
 					s.Type = InternalRejectInvitationErrorResponse
 					found = true
+				case "inv.already_member":
+					s.Type = InvAlreadyMemberRejectInvitationErrorResponse
+					found = true
 				case "inv.not_found":
 					s.Type = InvNotFoundRejectInvitationErrorResponse
 					found = true
@@ -137226,6 +140918,10 @@ func (s *RejectInvitationErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case InternalRejectInvitationErrorResponse:
 		if err := s.Internal.Decode(d); err != nil {
+			return err
+		}
+	case InvAlreadyMemberRejectInvitationErrorResponse:
+		if err := s.InvAlreadyMember.Decode(d); err != nil {
 			return err
 		}
 	case InvNotFoundRejectInvitationErrorResponse:
@@ -139792,6 +143488,12 @@ func (s *ReleaseCreatedEvent) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CorrelationID.Set {
+			e.FieldStart("correlation_id")
+			s.CorrelationID.Encode(e)
+		}
+	}
+	{
 		if s.Metadata.Set {
 			e.FieldStart("metadata")
 			s.Metadata.Encode(e)
@@ -139803,7 +143505,7 @@ func (s *ReleaseCreatedEvent) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfReleaseCreatedEvent = [23]string{
+var jsonFieldsNameOfReleaseCreatedEvent = [24]string{
 	0:  "id",
 	1:  "project_id",
 	2:  "team_id",
@@ -139825,8 +143527,9 @@ var jsonFieldsNameOfReleaseCreatedEvent = [23]string{
 	18: "request_id",
 	19: "session_id",
 	20: "flow_id",
-	21: "metadata",
-	22: "payload",
+	21: "correlation_id",
+	22: "metadata",
+	23: "payload",
 }
 
 // Decode decodes ReleaseCreatedEvent from json.
@@ -140058,6 +143761,16 @@ func (s *ReleaseCreatedEvent) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flow_id\"")
 			}
+		case "correlation_id":
+			if err := func() error {
+				s.CorrelationID.Reset()
+				if err := s.CorrelationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"correlation_id\"")
+			}
 		case "metadata":
 			if err := func() error {
 				s.Metadata.Reset()
@@ -140069,7 +143782,7 @@ func (s *ReleaseCreatedEvent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"metadata\"")
 			}
 		case "payload":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				if err := s.Payload.Decode(d); err != nil {
 					return err
@@ -140090,7 +143803,7 @@ func (s *ReleaseCreatedEvent) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b01111011,
 		0b00010000,
-		0b01000000,
+		0b10000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -141190,6 +144903,12 @@ func (s *ReleaseRevokedEvent) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CorrelationID.Set {
+			e.FieldStart("correlation_id")
+			s.CorrelationID.Encode(e)
+		}
+	}
+	{
 		if s.Metadata.Set {
 			e.FieldStart("metadata")
 			s.Metadata.Encode(e)
@@ -141201,7 +144920,7 @@ func (s *ReleaseRevokedEvent) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfReleaseRevokedEvent = [23]string{
+var jsonFieldsNameOfReleaseRevokedEvent = [24]string{
 	0:  "id",
 	1:  "project_id",
 	2:  "team_id",
@@ -141223,8 +144942,9 @@ var jsonFieldsNameOfReleaseRevokedEvent = [23]string{
 	18: "request_id",
 	19: "session_id",
 	20: "flow_id",
-	21: "metadata",
-	22: "payload",
+	21: "correlation_id",
+	22: "metadata",
+	23: "payload",
 }
 
 // Decode decodes ReleaseRevokedEvent from json.
@@ -141456,6 +145176,16 @@ func (s *ReleaseRevokedEvent) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flow_id\"")
 			}
+		case "correlation_id":
+			if err := func() error {
+				s.CorrelationID.Reset()
+				if err := s.CorrelationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"correlation_id\"")
+			}
 		case "metadata":
 			if err := func() error {
 				s.Metadata.Reset()
@@ -141467,7 +145197,7 @@ func (s *ReleaseRevokedEvent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"metadata\"")
 			}
 		case "payload":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				if err := s.Payload.Decode(d); err != nil {
 					return err
@@ -141488,7 +145218,7 @@ func (s *ReleaseRevokedEvent) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b01111011,
 		0b00010000,
-		0b01000000,
+		0b10000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -143014,6 +146744,12 @@ func (s *RequestAPIEvent) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CorrelationID.Set {
+			e.FieldStart("correlation_id")
+			s.CorrelationID.Encode(e)
+		}
+	}
+	{
 		if s.Metadata.Set {
 			e.FieldStart("metadata")
 			s.Metadata.Encode(e)
@@ -143025,7 +146761,7 @@ func (s *RequestAPIEvent) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfRequestAPIEvent = [23]string{
+var jsonFieldsNameOfRequestAPIEvent = [24]string{
 	0:  "id",
 	1:  "project_id",
 	2:  "team_id",
@@ -143047,8 +146783,9 @@ var jsonFieldsNameOfRequestAPIEvent = [23]string{
 	18: "request_id",
 	19: "session_id",
 	20: "flow_id",
-	21: "metadata",
-	22: "payload",
+	21: "correlation_id",
+	22: "metadata",
+	23: "payload",
 }
 
 // Decode decodes RequestAPIEvent from json.
@@ -143280,6 +147017,16 @@ func (s *RequestAPIEvent) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flow_id\"")
 			}
+		case "correlation_id":
+			if err := func() error {
+				s.CorrelationID.Reset()
+				if err := s.CorrelationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"correlation_id\"")
+			}
 		case "metadata":
 			if err := func() error {
 				s.Metadata.Reset()
@@ -143291,7 +147038,7 @@ func (s *RequestAPIEvent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"metadata\"")
 			}
 		case "payload":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				if err := s.Payload.Decode(d); err != nil {
 					return err
@@ -143312,7 +147059,7 @@ func (s *RequestAPIEvent) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b01111011,
 		0b00010000,
-		0b01000000,
+		0b10000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -148272,6 +152019,12 @@ func (s *SchemaCreatedEvent) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CorrelationID.Set {
+			e.FieldStart("correlation_id")
+			s.CorrelationID.Encode(e)
+		}
+	}
+	{
 		if s.Metadata.Set {
 			e.FieldStart("metadata")
 			s.Metadata.Encode(e)
@@ -148283,7 +152036,7 @@ func (s *SchemaCreatedEvent) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfSchemaCreatedEvent = [23]string{
+var jsonFieldsNameOfSchemaCreatedEvent = [24]string{
 	0:  "id",
 	1:  "project_id",
 	2:  "team_id",
@@ -148305,8 +152058,9 @@ var jsonFieldsNameOfSchemaCreatedEvent = [23]string{
 	18: "request_id",
 	19: "session_id",
 	20: "flow_id",
-	21: "metadata",
-	22: "payload",
+	21: "correlation_id",
+	22: "metadata",
+	23: "payload",
 }
 
 // Decode decodes SchemaCreatedEvent from json.
@@ -148538,6 +152292,16 @@ func (s *SchemaCreatedEvent) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flow_id\"")
 			}
+		case "correlation_id":
+			if err := func() error {
+				s.CorrelationID.Reset()
+				if err := s.CorrelationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"correlation_id\"")
+			}
 		case "metadata":
 			if err := func() error {
 				s.Metadata.Reset()
@@ -148549,7 +152313,7 @@ func (s *SchemaCreatedEvent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"metadata\"")
 			}
 		case "payload":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				if err := s.Payload.Decode(d); err != nil {
 					return err
@@ -148570,7 +152334,7 @@ func (s *SchemaCreatedEvent) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b01111011,
 		0b00010000,
-		0b01000000,
+		0b10000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -152073,6 +155837,12 @@ func (s *SessionDeletedEvent) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CorrelationID.Set {
+			e.FieldStart("correlation_id")
+			s.CorrelationID.Encode(e)
+		}
+	}
+	{
 		if s.Metadata.Set {
 			e.FieldStart("metadata")
 			s.Metadata.Encode(e)
@@ -152084,7 +155854,7 @@ func (s *SessionDeletedEvent) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfSessionDeletedEvent = [23]string{
+var jsonFieldsNameOfSessionDeletedEvent = [24]string{
 	0:  "id",
 	1:  "project_id",
 	2:  "team_id",
@@ -152106,8 +155876,9 @@ var jsonFieldsNameOfSessionDeletedEvent = [23]string{
 	18: "request_id",
 	19: "session_id",
 	20: "flow_id",
-	21: "metadata",
-	22: "payload",
+	21: "correlation_id",
+	22: "metadata",
+	23: "payload",
 }
 
 // Decode decodes SessionDeletedEvent from json.
@@ -152339,6 +156110,16 @@ func (s *SessionDeletedEvent) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flow_id\"")
 			}
+		case "correlation_id":
+			if err := func() error {
+				s.CorrelationID.Reset()
+				if err := s.CorrelationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"correlation_id\"")
+			}
 		case "metadata":
 			if err := func() error {
 				s.Metadata.Reset()
@@ -152350,7 +156131,7 @@ func (s *SessionDeletedEvent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"metadata\"")
 			}
 		case "payload":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				if err := s.Payload.Decode(d); err != nil {
 					return err
@@ -152371,7 +156152,7 @@ func (s *SessionDeletedEvent) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b01111011,
 		0b00010000,
-		0b01000000,
+		0b10000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -152738,6 +156519,12 @@ func (s *SessionEstablishedEvent) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CorrelationID.Set {
+			e.FieldStart("correlation_id")
+			s.CorrelationID.Encode(e)
+		}
+	}
+	{
 		if s.Metadata.Set {
 			e.FieldStart("metadata")
 			s.Metadata.Encode(e)
@@ -152749,7 +156536,7 @@ func (s *SessionEstablishedEvent) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfSessionEstablishedEvent = [23]string{
+var jsonFieldsNameOfSessionEstablishedEvent = [24]string{
 	0:  "id",
 	1:  "project_id",
 	2:  "team_id",
@@ -152771,8 +156558,9 @@ var jsonFieldsNameOfSessionEstablishedEvent = [23]string{
 	18: "request_id",
 	19: "session_id",
 	20: "flow_id",
-	21: "metadata",
-	22: "payload",
+	21: "correlation_id",
+	22: "metadata",
+	23: "payload",
 }
 
 // Decode decodes SessionEstablishedEvent from json.
@@ -153004,6 +156792,16 @@ func (s *SessionEstablishedEvent) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flow_id\"")
 			}
+		case "correlation_id":
+			if err := func() error {
+				s.CorrelationID.Reset()
+				if err := s.CorrelationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"correlation_id\"")
+			}
 		case "metadata":
 			if err := func() error {
 				s.Metadata.Reset()
@@ -153015,7 +156813,7 @@ func (s *SessionEstablishedEvent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"metadata\"")
 			}
 		case "payload":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				if err := s.Payload.Decode(d); err != nil {
 					return err
@@ -153036,7 +156834,7 @@ func (s *SessionEstablishedEvent) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b01111011,
 		0b00010000,
-		0b01000000,
+		0b10000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -157243,6 +161041,12 @@ func (s *TeamCreatedEvent) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CorrelationID.Set {
+			e.FieldStart("correlation_id")
+			s.CorrelationID.Encode(e)
+		}
+	}
+	{
 		if s.Metadata.Set {
 			e.FieldStart("metadata")
 			s.Metadata.Encode(e)
@@ -157254,7 +161058,7 @@ func (s *TeamCreatedEvent) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfTeamCreatedEvent = [23]string{
+var jsonFieldsNameOfTeamCreatedEvent = [24]string{
 	0:  "id",
 	1:  "project_id",
 	2:  "team_id",
@@ -157276,8 +161080,9 @@ var jsonFieldsNameOfTeamCreatedEvent = [23]string{
 	18: "request_id",
 	19: "session_id",
 	20: "flow_id",
-	21: "metadata",
-	22: "payload",
+	21: "correlation_id",
+	22: "metadata",
+	23: "payload",
 }
 
 // Decode decodes TeamCreatedEvent from json.
@@ -157509,6 +161314,16 @@ func (s *TeamCreatedEvent) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flow_id\"")
 			}
+		case "correlation_id":
+			if err := func() error {
+				s.CorrelationID.Reset()
+				if err := s.CorrelationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"correlation_id\"")
+			}
 		case "metadata":
 			if err := func() error {
 				s.Metadata.Reset()
@@ -157520,7 +161335,7 @@ func (s *TeamCreatedEvent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"metadata\"")
 			}
 		case "payload":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				if err := s.Payload.Decode(d); err != nil {
 					return err
@@ -157541,7 +161356,7 @@ func (s *TeamCreatedEvent) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b01111011,
 		0b00010000,
-		0b01000000,
+		0b10000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -157845,6 +161660,12 @@ func (s *TeamDeactivatedEvent) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CorrelationID.Set {
+			e.FieldStart("correlation_id")
+			s.CorrelationID.Encode(e)
+		}
+	}
+	{
 		if s.Metadata.Set {
 			e.FieldStart("metadata")
 			s.Metadata.Encode(e)
@@ -157856,7 +161677,7 @@ func (s *TeamDeactivatedEvent) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfTeamDeactivatedEvent = [23]string{
+var jsonFieldsNameOfTeamDeactivatedEvent = [24]string{
 	0:  "id",
 	1:  "project_id",
 	2:  "team_id",
@@ -157878,8 +161699,9 @@ var jsonFieldsNameOfTeamDeactivatedEvent = [23]string{
 	18: "request_id",
 	19: "session_id",
 	20: "flow_id",
-	21: "metadata",
-	22: "payload",
+	21: "correlation_id",
+	22: "metadata",
+	23: "payload",
 }
 
 // Decode decodes TeamDeactivatedEvent from json.
@@ -158111,6 +161933,16 @@ func (s *TeamDeactivatedEvent) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flow_id\"")
 			}
+		case "correlation_id":
+			if err := func() error {
+				s.CorrelationID.Reset()
+				if err := s.CorrelationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"correlation_id\"")
+			}
 		case "metadata":
 			if err := func() error {
 				s.Metadata.Reset()
@@ -158122,7 +161954,7 @@ func (s *TeamDeactivatedEvent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"metadata\"")
 			}
 		case "payload":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				if err := s.Payload.Decode(d); err != nil {
 					return err
@@ -158143,7 +161975,7 @@ func (s *TeamDeactivatedEvent) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b01111011,
 		0b00010000,
-		0b01000000,
+		0b10000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -159927,6 +163759,12 @@ func (s *TeamUpdatedEvent) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CorrelationID.Set {
+			e.FieldStart("correlation_id")
+			s.CorrelationID.Encode(e)
+		}
+	}
+	{
 		if s.Metadata.Set {
 			e.FieldStart("metadata")
 			s.Metadata.Encode(e)
@@ -159938,7 +163776,7 @@ func (s *TeamUpdatedEvent) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfTeamUpdatedEvent = [23]string{
+var jsonFieldsNameOfTeamUpdatedEvent = [24]string{
 	0:  "id",
 	1:  "project_id",
 	2:  "team_id",
@@ -159960,8 +163798,9 @@ var jsonFieldsNameOfTeamUpdatedEvent = [23]string{
 	18: "request_id",
 	19: "session_id",
 	20: "flow_id",
-	21: "metadata",
-	22: "payload",
+	21: "correlation_id",
+	22: "metadata",
+	23: "payload",
 }
 
 // Decode decodes TeamUpdatedEvent from json.
@@ -160193,6 +164032,16 @@ func (s *TeamUpdatedEvent) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flow_id\"")
 			}
+		case "correlation_id":
+			if err := func() error {
+				s.CorrelationID.Reset()
+				if err := s.CorrelationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"correlation_id\"")
+			}
 		case "metadata":
 			if err := func() error {
 				s.Metadata.Reset()
@@ -160204,7 +164053,7 @@ func (s *TeamUpdatedEvent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"metadata\"")
 			}
 		case "payload":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				if err := s.Payload.Decode(d); err != nil {
 					return err
@@ -160225,7 +164074,7 @@ func (s *TeamUpdatedEvent) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b01111011,
 		0b00010000,
-		0b01000000,
+		0b10000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -164401,6 +168250,12 @@ func (s *UserCreateFailedEvent) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CorrelationID.Set {
+			e.FieldStart("correlation_id")
+			s.CorrelationID.Encode(e)
+		}
+	}
+	{
 		if s.Metadata.Set {
 			e.FieldStart("metadata")
 			s.Metadata.Encode(e)
@@ -164412,7 +168267,7 @@ func (s *UserCreateFailedEvent) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfUserCreateFailedEvent = [23]string{
+var jsonFieldsNameOfUserCreateFailedEvent = [24]string{
 	0:  "id",
 	1:  "project_id",
 	2:  "team_id",
@@ -164434,8 +168289,9 @@ var jsonFieldsNameOfUserCreateFailedEvent = [23]string{
 	18: "request_id",
 	19: "session_id",
 	20: "flow_id",
-	21: "metadata",
-	22: "payload",
+	21: "correlation_id",
+	22: "metadata",
+	23: "payload",
 }
 
 // Decode decodes UserCreateFailedEvent from json.
@@ -164667,6 +168523,16 @@ func (s *UserCreateFailedEvent) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flow_id\"")
 			}
+		case "correlation_id":
+			if err := func() error {
+				s.CorrelationID.Reset()
+				if err := s.CorrelationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"correlation_id\"")
+			}
 		case "metadata":
 			if err := func() error {
 				s.Metadata.Reset()
@@ -164678,7 +168544,7 @@ func (s *UserCreateFailedEvent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"metadata\"")
 			}
 		case "payload":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				if err := s.Payload.Decode(d); err != nil {
 					return err
@@ -164699,7 +168565,7 @@ func (s *UserCreateFailedEvent) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b01111011,
 		0b00010000,
-		0b01000000,
+		0b10000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -165439,6 +169305,12 @@ func (s *UserCreatedEvent) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CorrelationID.Set {
+			e.FieldStart("correlation_id")
+			s.CorrelationID.Encode(e)
+		}
+	}
+	{
 		if s.Metadata.Set {
 			e.FieldStart("metadata")
 			s.Metadata.Encode(e)
@@ -165450,7 +169322,7 @@ func (s *UserCreatedEvent) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfUserCreatedEvent = [23]string{
+var jsonFieldsNameOfUserCreatedEvent = [24]string{
 	0:  "id",
 	1:  "project_id",
 	2:  "team_id",
@@ -165472,8 +169344,9 @@ var jsonFieldsNameOfUserCreatedEvent = [23]string{
 	18: "request_id",
 	19: "session_id",
 	20: "flow_id",
-	21: "metadata",
-	22: "payload",
+	21: "correlation_id",
+	22: "metadata",
+	23: "payload",
 }
 
 // Decode decodes UserCreatedEvent from json.
@@ -165705,6 +169578,16 @@ func (s *UserCreatedEvent) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flow_id\"")
 			}
+		case "correlation_id":
+			if err := func() error {
+				s.CorrelationID.Reset()
+				if err := s.CorrelationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"correlation_id\"")
+			}
 		case "metadata":
 			if err := func() error {
 				s.Metadata.Reset()
@@ -165716,7 +169599,7 @@ func (s *UserCreatedEvent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"metadata\"")
 			}
 		case "payload":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				if err := s.Payload.Decode(d); err != nil {
 					return err
@@ -165737,7 +169620,7 @@ func (s *UserCreatedEvent) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b01111011,
 		0b00010000,
-		0b01000000,
+		0b10000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -166209,6 +170092,12 @@ func (s *UserDeletedEvent) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CorrelationID.Set {
+			e.FieldStart("correlation_id")
+			s.CorrelationID.Encode(e)
+		}
+	}
+	{
 		if s.Metadata.Set {
 			e.FieldStart("metadata")
 			s.Metadata.Encode(e)
@@ -166220,7 +170109,7 @@ func (s *UserDeletedEvent) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfUserDeletedEvent = [23]string{
+var jsonFieldsNameOfUserDeletedEvent = [24]string{
 	0:  "id",
 	1:  "project_id",
 	2:  "team_id",
@@ -166242,8 +170131,9 @@ var jsonFieldsNameOfUserDeletedEvent = [23]string{
 	18: "request_id",
 	19: "session_id",
 	20: "flow_id",
-	21: "metadata",
-	22: "payload",
+	21: "correlation_id",
+	22: "metadata",
+	23: "payload",
 }
 
 // Decode decodes UserDeletedEvent from json.
@@ -166475,6 +170365,16 @@ func (s *UserDeletedEvent) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flow_id\"")
 			}
+		case "correlation_id":
+			if err := func() error {
+				s.CorrelationID.Reset()
+				if err := s.CorrelationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"correlation_id\"")
+			}
 		case "metadata":
 			if err := func() error {
 				s.Metadata.Reset()
@@ -166486,7 +170386,7 @@ func (s *UserDeletedEvent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"metadata\"")
 			}
 		case "payload":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				if err := s.Payload.Decode(d); err != nil {
 					return err
@@ -166507,7 +170407,7 @@ func (s *UserDeletedEvent) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b01111011,
 		0b00010000,
-		0b01000000,
+		0b10000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -169776,6 +173676,12 @@ func (s *UserUpdatedEvent) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CorrelationID.Set {
+			e.FieldStart("correlation_id")
+			s.CorrelationID.Encode(e)
+		}
+	}
+	{
 		if s.Metadata.Set {
 			e.FieldStart("metadata")
 			s.Metadata.Encode(e)
@@ -169787,7 +173693,7 @@ func (s *UserUpdatedEvent) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfUserUpdatedEvent = [23]string{
+var jsonFieldsNameOfUserUpdatedEvent = [24]string{
 	0:  "id",
 	1:  "project_id",
 	2:  "team_id",
@@ -169809,8 +173715,9 @@ var jsonFieldsNameOfUserUpdatedEvent = [23]string{
 	18: "request_id",
 	19: "session_id",
 	20: "flow_id",
-	21: "metadata",
-	22: "payload",
+	21: "correlation_id",
+	22: "metadata",
+	23: "payload",
 }
 
 // Decode decodes UserUpdatedEvent from json.
@@ -170042,6 +173949,16 @@ func (s *UserUpdatedEvent) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flow_id\"")
 			}
+		case "correlation_id":
+			if err := func() error {
+				s.CorrelationID.Reset()
+				if err := s.CorrelationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"correlation_id\"")
+			}
 		case "metadata":
 			if err := func() error {
 				s.Metadata.Reset()
@@ -170053,7 +173970,7 @@ func (s *UserUpdatedEvent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"metadata\"")
 			}
 		case "payload":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				if err := s.Payload.Decode(d); err != nil {
 					return err
@@ -170074,7 +173991,7 @@ func (s *UserUpdatedEvent) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b01111011,
 		0b00010000,
-		0b01000000,
+		0b10000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -172224,6 +176141,12 @@ func (s *VariableRemovedEvent) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CorrelationID.Set {
+			e.FieldStart("correlation_id")
+			s.CorrelationID.Encode(e)
+		}
+	}
+	{
 		if s.Metadata.Set {
 			e.FieldStart("metadata")
 			s.Metadata.Encode(e)
@@ -172235,7 +176158,7 @@ func (s *VariableRemovedEvent) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfVariableRemovedEvent = [23]string{
+var jsonFieldsNameOfVariableRemovedEvent = [24]string{
 	0:  "id",
 	1:  "project_id",
 	2:  "team_id",
@@ -172257,8 +176180,9 @@ var jsonFieldsNameOfVariableRemovedEvent = [23]string{
 	18: "request_id",
 	19: "session_id",
 	20: "flow_id",
-	21: "metadata",
-	22: "payload",
+	21: "correlation_id",
+	22: "metadata",
+	23: "payload",
 }
 
 // Decode decodes VariableRemovedEvent from json.
@@ -172490,6 +176414,16 @@ func (s *VariableRemovedEvent) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flow_id\"")
 			}
+		case "correlation_id":
+			if err := func() error {
+				s.CorrelationID.Reset()
+				if err := s.CorrelationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"correlation_id\"")
+			}
 		case "metadata":
 			if err := func() error {
 				s.Metadata.Reset()
@@ -172501,7 +176435,7 @@ func (s *VariableRemovedEvent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"metadata\"")
 			}
 		case "payload":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				if err := s.Payload.Decode(d); err != nil {
 					return err
@@ -172522,7 +176456,7 @@ func (s *VariableRemovedEvent) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b01111011,
 		0b00010000,
-		0b01000000,
+		0b10000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -172988,6 +176922,12 @@ func (s *VariableSetEvent) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CorrelationID.Set {
+			e.FieldStart("correlation_id")
+			s.CorrelationID.Encode(e)
+		}
+	}
+	{
 		if s.Metadata.Set {
 			e.FieldStart("metadata")
 			s.Metadata.Encode(e)
@@ -172999,7 +176939,7 @@ func (s *VariableSetEvent) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfVariableSetEvent = [23]string{
+var jsonFieldsNameOfVariableSetEvent = [24]string{
 	0:  "id",
 	1:  "project_id",
 	2:  "team_id",
@@ -173021,8 +176961,9 @@ var jsonFieldsNameOfVariableSetEvent = [23]string{
 	18: "request_id",
 	19: "session_id",
 	20: "flow_id",
-	21: "metadata",
-	22: "payload",
+	21: "correlation_id",
+	22: "metadata",
+	23: "payload",
 }
 
 // Decode decodes VariableSetEvent from json.
@@ -173254,6 +177195,16 @@ func (s *VariableSetEvent) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flow_id\"")
 			}
+		case "correlation_id":
+			if err := func() error {
+				s.CorrelationID.Reset()
+				if err := s.CorrelationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"correlation_id\"")
+			}
 		case "metadata":
 			if err := func() error {
 				s.Metadata.Reset()
@@ -173265,7 +177216,7 @@ func (s *VariableSetEvent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"metadata\"")
 			}
 		case "payload":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				if err := s.Payload.Decode(d); err != nil {
 					return err
@@ -173286,7 +177237,7 @@ func (s *VariableSetEvent) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b01111011,
 		0b00010000,
-		0b01000000,
+		0b10000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

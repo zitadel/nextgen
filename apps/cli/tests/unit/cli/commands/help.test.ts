@@ -55,6 +55,7 @@ Sign-in
   branding         Manage the login branding
   flow-definition  View login flows
   policy           View and test policies
+  application      View applications
 
 Project settings
   project          View and update projects
@@ -62,6 +63,7 @@ Project settings
   origin           Manage the project's allowed origins
   variable         Manage project variables
   upgrade          Upgrade this project to the latest Zitadel release
+  settings         Change the project's protocol settings
 
 Releases
   deploy           Apply your local configuration to Zitadel

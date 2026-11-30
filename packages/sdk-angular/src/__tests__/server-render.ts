@@ -1,0 +1,44 @@
+import { Component } from "@angular/core";
+import { bootstrapApplication, provideClientHydration } from "@angular/platform-browser";
+import { provideServerRendering, renderApplication } from "@angular/platform-server";
+
+import { ZitadelLogin } from "../lib/zitadel-login.component";
+import { ZitadelLogout } from "../lib/zitadel-logout.component";
+import { ZitadelSession } from "../lib/zitadel-session.component";
+
+/**
+ * Renders `template` to a document string with the real Angular server renderer.
+ *
+ * It runs in Node (through the command in server-render.command.ts): a browser cannot host
+ * Angular's server platform, which needs a DOM of its own.
+ *
+ * @param template - The template to render, which may bind the names in `bindings`.
+ * @param bindings - The values the template binds, for a property or a callback that has no
+ *   attribute form and so cannot be written into the template itself.
+ * @returns The rendered document.
+ */
+export async function renderServer(
+  template: string,
+  bindings: Readonly<Record<string, unknown>> = {},
+): Promise<string> {
+  @Component({
+    selector: "app-root",
+    standalone: true,
+    imports: [ZitadelLogin, ZitadelLogout, ZitadelSession],
+    template,
+  })
+  class Root {
+    constructor() {
+      Object.assign(this, bindings);
+    }
+  }
+  return renderApplication(
+    (context) =>
+      bootstrapApplication(
+        Root,
+        { providers: [provideServerRendering(), provideClientHydration()] },
+        context,
+      ),
+    { document: "<!doctype html><html><head></head><body><app-root></app-root></body></html>" },
+  );
+}

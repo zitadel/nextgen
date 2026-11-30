@@ -226,9 +226,11 @@ var userBoundSessionOperations = map[api.OperationName]bool{
 	api.QueryIdpsOperation:             true,
 	api.GetIdpOperation:                true,
 	api.GetIdpRevisionOperation:        true,
-	// The application detail page reads one application. Registering one
-	// stays with the project secret.
-	api.GetApplicationOperation: true,
+	// The application detail page reads one application; the list is for the
+	// console's application list, not built yet. Registering one stays with the
+	// project secret.
+	api.QueryApplicationsOperation: true,
+	api.GetApplicationOperation:    true,
 	// The Releases screens read a project's releases and where each went,
 	// deploy one, roll a deployment back and revoke a release.
 	api.ListReleasesOperation:       true,
@@ -472,19 +474,6 @@ func withActorFromToken(ctx context.Context, token *domain.Token) context.Contex
 	}
 	if reqID, ok := middleware.GetRequestIDContext(ctx); ok {
 		ac.RequestID = &reqID
-	}
-	if rc, ok := middleware.GetRequestContext(ctx); ok {
-		if rc.Fingerprint != "" {
-			ac.Fingerprint = rc.Fingerprint
-		}
-		if rc.FlowID != "" {
-			flowID := rc.FlowID
-			ac.FlowID = &flowID
-		}
-		if rc.SessionID != "" && ac.SessionID == nil {
-			sid := rc.SessionID
-			ac.SessionID = &sid
-		}
 	}
 	return audit.WithActorContext(ctx, ac)
 }

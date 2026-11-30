@@ -261,6 +261,21 @@ describe("claim", () => {
     expect(json.data.dashboard_url).toContain(String(claimed.team_id));
   });
 
+  it("records the owning team the platform named in the local secret", async ({ dir: cwd }) => {
+    const project = await makeProject(cwd);
+    await Promise.all([
+      claim(cwd),
+      onChallengeMinted((challengeId) => completeClaimChallenge(challengeId, project.id)),
+    ]);
+    const claimed = await readSecret(cwd);
+    const { claimed_at: _claimedAt, team_id: _teamId, ...withoutClaim } = claimed;
+    await writeSecret(cwd, withoutClaim);
+
+    await claim(cwd);
+
+    expect((await readSecret(cwd)).team_id).toBe(claimed.team_id);
+  });
+
   it("fails with actionable guidance when the link expires", async ({ dir: cwd }) => {
     await makeProject(cwd);
 
@@ -536,6 +551,31 @@ describe("claim", () => {
     expect(await readFile(join(cwd, ".env.production.local"), "utf8")).toContain(
       `ZITADEL_PROJECT_ID=${envProject.id}`,
     );
+  });
+
+  it("records the owning team after a prompted project id when already claimed", async ({
+    dir: cwd,
+  }) => {
+    const project = await makeProject(cwd);
+    await Promise.all([
+      claim(cwd),
+      onChallengeMinted((challengeId) => completeClaimChallenge(challengeId, project.id)),
+    ]);
+    const claimed = await readSecret(cwd);
+    const { claimed_at: _claimedAt, team_id: _teamId, ...withoutClaim } = claimed;
+    await writeSecret(cwd, withoutClaim);
+    await writeFile(
+      join(cwd, ".env.production.local"),
+      [`ZITADEL_URL=${SERVER}`, `ZITADEL_PROJECT_SECRET=${project.project_secret}`, ""].join("\n"),
+      { mode: 0o600 },
+    );
+    answering(project.id);
+
+    await asTerminal(() =>
+      Claim.run(["--cwd", cwd, "--no-open", "--env", "production"], cliPackageRoot),
+    );
+
+    expect((await readSecret(cwd)).team_id).toBe(claimed.team_id);
   });
 
   it("claims from an env file with no local secret present", async ({ dir: cwd }) => {
