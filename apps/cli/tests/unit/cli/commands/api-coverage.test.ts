@@ -125,7 +125,8 @@ const NOT_CALLED: Readonly<Record<string, string>> = {
   // `application create` writes `.zitadel/applications/<slug>.json` instead of
   // calling the API, so it is a command of its own and not built yet.
   publishApplication: "not yet exposed; `application create` is not built (ADR 082 §3)",
-  getApplicationRevision: "reads one revision by revision id; same grammar question as `listIdpRevisions`",
+  getApplicationRevision:
+    "reads one revision by revision id; same grammar question as `listIdpRevisions`",
   // Policies are written from .zitadel/policies/ by `deploy` (ADR 066).
   publishPolicy: "configuration: `deploy` publishes .zitadel/policies/ in the release bundle",
   listPolicyRevisions: "sub-resource listing; same grammar question as `listIdpRevisions`",
