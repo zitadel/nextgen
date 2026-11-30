@@ -52,3 +52,24 @@ export type {
   ZitadelSessionProps,
   ZitadelSignoutDetail,
 } from "@zitadel/sdk-svelte";
+
+/**
+ * The session read of `@zitadel/sdk-svelte`, re-exported by name: the hook that tells a component whether someone is
+ * signed in, and who, plus the helpers and types that go with it. They read the session in the browser only.
+ *
+ * @example
+ * ```tsx
+ * import { zitadelSession } from "@zitadel/sdk-sveltekit/components";
+ * ```
+ */
+export { getSession, sessionStore, zitadelSession } from "@zitadel/sdk-svelte";
+export type {
+  ZitadelClientSession,
+  ZitadelSessionError,
+  ZitadelSessionErrorCode,
+  ZitadelSessionResult,
+  ZitadelSessionSnapshot,
+  ZitadelSessionStatus,
+  ZitadelSessionStore,
+  ZitadelSessionStoreOptions,
+} from "@zitadel/sdk-svelte";
