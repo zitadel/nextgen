@@ -172,6 +172,12 @@ describe("ZitadelLogin", () => {
     await expect.poll(() => titleOf(host)).toContain("Sign in");
   });
 
+  it("shows the register step on a client-only render", async () => {
+    const host = await renderWidget(<ZitadelLogin project={project} purpose="register" />);
+
+    await expect.poll(() => titleOf(host)).toContain("Create your account");
+  });
+
   it("emits the discrete project id and proxy path as attributes", async () => {
     const host = await renderWidget(<ZitadelLogin projectId="proj-test" proxyPath="/__nextgen" />);
 
