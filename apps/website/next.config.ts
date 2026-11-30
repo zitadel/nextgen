@@ -67,6 +67,9 @@ const config: NextConfig = {
       { source: "/operate", destination: "/platform/releases", permanent: true },
       { source: "/investigate", destination: "/platform/events", permanent: true },
       { source: "/govern", destination: "/platform/agent-identity", permanent: true },
+      // The overview of every feature went: the front page's section 02 lists
+      // them.
+      { source: "/platform", destination: "/#what-you-get", permanent: true },
     ];
   },
   async headers() {

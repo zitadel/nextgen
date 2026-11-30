@@ -1,8 +1,7 @@
 // The platform's features, a page each under /platform/ (feature-story.tsx),
-// in the groups the header's
-// Platform menu shows (nav.ts), and the overview that lists them at
-// /platform; the front page's section 02, the footer, the sitemap and
-// /llms.txt read them from here too. FEATURES lists them group by group, in
+// in the groups the header's Platform menu shows (nav.ts); the front page's
+// section 02, the footer, the sitemap and /llms.txt read them from here too.
+// /platform itself redirects to section 02 (next.config.ts). FEATURES lists them group by group, in
 // FEATURE_GROUPS' order. The names follow docs/design/glossary.md: a
 // customer's tenant is a team, never an organization (§9–10).
 
@@ -45,17 +44,6 @@ export type Feature = {
 };
 
 export const FEATURE_GROUPS: readonly FeatureGroup[] = ["Identity", "B2B", "Access", "Control"];
-
-/** The overview of every feature, by group (app/platform/page.tsx). */
-export const PLATFORM = {
-  path: "/platform",
-  name: "Platform",
-  title: "Every piece your agent can run.",
-  line: "How people sign in, what each of your customers gets, who can do what, and every change. Each piece has a page of its own.",
-  metaTitle: "User management, passkeys, B2B teams, single sign-on and OAuth — Zitadel",
-  description:
-    "User management, passkeys and passwords, social login, embedded login, teams, single sign-on, permissions, an OAuth server, releases and events, with SCIM and agent identity planned: the pieces of Zitadel your agent can run.",
-} as const;
 
 export const FEATURES: readonly Feature[] = [
   {

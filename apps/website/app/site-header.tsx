@@ -4,7 +4,7 @@ import { Disclosure } from "./disclosure";
 import { GitHubMark } from "./github-mark";
 import { links } from "./links";
 import { Logo } from "./logo";
-import { NAV, NAV_END, type NavEntry, type NavGroup } from "./nav";
+import { NAV, NAV_END, type NavGroup } from "./nav";
 import type { FeatureSlug } from "./platform";
 import { PlannedTag } from "./sections";
 import { ThemeToggle } from "./theme-toggle";
@@ -60,35 +60,6 @@ function Group({
   );
 }
 
-/** The page that lists a whole menu, at the menu's foot under a hairline. */
-function Overview({ entry, current }: { entry: NavEntry; current?: string }) {
-  return (
-    <div className="border-window-border border-t pt-2">
-      <a
-        href={entry.href}
-        aria-current={current !== undefined && entry.id === current ? "page" : undefined}
-        className="group flex items-center justify-between rounded-xl px-3 py-2 text-sm text-text-secondary transition-colors hover:bg-tint/[0.05] hover:text-text-primary aria-[current=page]:text-text-primary"
-      >
-        {entry.label}
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 16 16"
-          fill="none"
-          className="size-4 transition-transform group-hover:translate-x-0.5"
-        >
-          <path
-            d="M3 8h10M9 4l4 4-4 4"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-      </a>
-    </div>
-  );
-}
-
 function Chevron() {
   return (
     <svg
@@ -132,9 +103,8 @@ function MenuIcon() {
 // the top level of app/nav.ts on the left; the theme (from sm up), GitHub
 // (from md up), nav.ts's links for the right (from a laptop up) and the one
 // primary button on the right. Below a laptop one menu holds the top level:
-// every menu's groups under their headings and the page that lists them,
-// then all the links. The header keeps its place (h-16).
-export function SiteHeader({ current }: { current?: "changelog" | "platform" | FeatureSlug }) {
+// every menu's groups under their headings, then all the links. The header keeps its place (h-16).
+export function SiteHeader({ current }: { current?: "changelog" | FeatureSlug }) {
   const menus = NAV.flatMap((item) => (item.kind === "menu" ? [item] : []));
   const navLinks = [...NAV.flatMap((item) => (item.kind === "link" ? [item] : [])), ...NAV_END];
   return (
@@ -191,11 +161,6 @@ export function SiteHeader({ current }: { current?: "changelog" | "platform" | F
                       />
                     ))}
                   </div>
-                  {item.overview && (
-                    <div className="mt-2">
-                      <Overview entry={item.overview} current={current} />
-                    </div>
-                  )}
                 </Disclosure>
               ),
             )}
@@ -241,7 +206,6 @@ export function SiteHeader({ current }: { current?: "changelog" | "platform" | F
                         lines={false}
                       />
                     ))}
-                    {menu.overview && <Overview entry={menu.overview} current={current} />}
                   </div>
                 ))}
                 <ul className="flex flex-col border-window-border border-t pt-2">

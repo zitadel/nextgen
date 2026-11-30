@@ -5,18 +5,16 @@ import { Logo } from "./logo";
 import { NAV } from "./nav";
 import { ThemeSwitch } from "./theme-toggle";
 
-// The header's menus (nav.ts) as columns, each with every page of its groups
-// and the page that lists them, so the header and the footer never drift
-// apart; then the footer's own.
+// The header's menus (nav.ts) as columns, each with every page of its groups,
+// so the header and the footer never drift apart; then the footer's own.
 const MENU_COLUMNS = NAV.flatMap((item) =>
   item.kind === "menu"
     ? [
         {
           title: item.label,
-          links: [
-            ...item.groups.flatMap(({ entries }) => entries),
-            ...(item.overview ? [item.overview] : []),
-          ].map(({ label, href }) => ({ label, href })),
+          links: item.groups
+            .flatMap(({ entries }) => entries)
+            .map(({ label, href }) => ({ label, href })),
         },
       ]
     : [],

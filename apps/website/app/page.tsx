@@ -13,7 +13,7 @@ import { StartButtons } from "./cta";
 import { worksWith } from "./frameworks";
 import { links } from "./links";
 import { SENTENCE } from "./message";
-import { featureOf, featurePath, PLATFORM } from "./platform";
+import { featureOf, featurePath } from "./platform";
 import { Part, Unbroken } from "./sections";
 import { historyRun } from "./showcase/runs";
 import { SiteFooter } from "./site-footer";
@@ -205,12 +205,7 @@ export default function Home() {
           line="Each piece has its own page with the details."
           divider={<Divider number="02" tag="What you get" shape="sphere" />}
         >
-          <div className="flex flex-col items-start gap-8">
-            <div className="w-full">
-              <Capabilities />
-            </div>
-            <MoreLink href={PLATFORM.path}>See every feature</MoreLink>
-          </div>
+          <Capabilities />
         </Part>
 
         <Part

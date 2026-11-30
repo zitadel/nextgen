@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode } from "react";
 
-// What the front page, /platform and the feature pages (feature-story.tsx)
+// What the front page and the feature pages (feature-story.tsx)
 // are built from: the light, the display title, sections
 // under a heading, and lists set off by hairlines.
 
@@ -134,60 +134,6 @@ export function Part({
         </div>
       </div>
     </section>
-  );
-}
-
-export type TitleRow = {
-  label: string;
-  planned?: boolean;
-  title: string;
-  line: string;
-  href: string;
-};
-
-/**
- * Pages set off by hairlines, a row each: its name in small type, with the
- * Planned tag where it is not built, beside its title and its line.
- */
-export function TitleRows({ rows }: { rows: readonly TitleRow[] }) {
-  return (
-    <ul className="border-border-primary border-b">
-      {rows.map(({ label, planned, title, line, href }) => (
-        <li key={href} className="border-border-primary border-t">
-          <a
-            href={href}
-            className="group grid gap-x-10 gap-y-2 py-6 md:grid-cols-[10rem_minmax(0,1fr)_auto]"
-          >
-            <span className="flex flex-wrap items-center gap-x-2 gap-y-1 self-start font-mono text-text-muted text-xs leading-7">
-              {label}
-              {planned && <PlannedTag />}
-            </span>
-            <span className="flex flex-col gap-1">
-              <span className="text-balance font-heading text-text-primary text-xl leading-7">
-                <Unbroken text={title} />
-              </span>
-              <span className="text-pretty text-text-secondary leading-7 transition-colors group-hover:text-text-primary">
-                {line}
-              </span>
-            </span>
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 16 16"
-              fill="none"
-              className="mt-1.5 hidden size-4 text-text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-text-primary md:block"
-            >
-              <path
-                d="M3 8h10M9 4l4 4-4 4"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </a>
-        </li>
-      ))}
-    </ul>
   );
 }
 

@@ -1,7 +1,8 @@
 # Agent Instructions — `apps/website`
 
-The hosted cloud's front page at `/`, the platform at `/platform` with a
-page per feature (`/platform/*`), its changelog at `/changelog`, with a page
+The hosted cloud's front page at `/`, a page per feature (`/platform/*`;
+`/platform` itself redirects to the front page's section 02), its changelog
+at `/changelog`, with a page
 per entry and a feed under it, and the guide to choosing it or Zitadel v4 at
 `/choose-version`.
 Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
@@ -99,7 +100,7 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
 - The header's links and menus of groups come from `app/nav.ts`: add a menu,
   a group or a link there, never in `site-header.tsx`. The Platform panel
   fits its four groups side by side from 1280px and two by two below.
-- The footer's menu columns, `/platform` and `/llms.txt` read the same data.
+- The footer's menu columns and `/llms.txt` read the same data.
 - A removed page redirects permanently in `next.config.ts`' `redirects()`.
 - It ports `zitadel/new-website`'s narrative redesign
   (`docs/narrative-ia-proposal.md` on that repo's

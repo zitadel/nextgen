@@ -25,7 +25,6 @@ describe("sitemapXml", () => {
     const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
     expect(locs).toEqual([
       "https://preview.zitadel.com/",
-      "https://preview.zitadel.com/platform",
       "https://preview.zitadel.com/platform/user-management",
       "https://preview.zitadel.com/platform/passkeys-and-passwords",
       "https://preview.zitadel.com/platform/social-login",

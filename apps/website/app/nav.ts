@@ -1,5 +1,5 @@
 import { links } from "./links";
-import { FEATURE_GROUPS, FEATURES, featurePath, PLATFORM } from "./platform";
+import { FEATURE_GROUPS, FEATURES, featurePath } from "./platform";
 
 // The header's top level after the logo, left to right (site-header.tsx):
 // each item a link, or a menu whose panel sets its groups side by side and
@@ -23,10 +23,10 @@ export type NavEntry = {
 /** A menu's group of pages under its heading. */
 export type NavGroup = { heading: string; entries: readonly NavEntry[] };
 
-/** A link, or a menu of groups with, at its foot, the page that lists them all. */
+/** A link, or a menu of groups. */
 export type NavItem =
   | { kind: "link"; label: string; href: string; id?: string }
-  | { kind: "menu"; label: string; groups: readonly NavGroup[]; overview?: NavEntry };
+  | { kind: "menu"; label: string; groups: readonly NavGroup[] };
 
 export const NAV: readonly NavItem[] = [
   {
@@ -44,7 +44,6 @@ export const NAV: readonly NavItem[] = [
         }),
       ),
     })),
-    overview: { label: "All of the platform", href: PLATFORM.path, id: "platform" },
   },
   { kind: "link", label: "Docs", href: links.docs },
   { kind: "link", label: "Changelog", href: links.changelog, id: "changelog" },

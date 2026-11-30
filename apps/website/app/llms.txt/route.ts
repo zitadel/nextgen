@@ -1,6 +1,6 @@
 import { commands, deployCommand, dryRunCommand, folderCommand, skillsCommand } from "../commands";
 import { QUESTIONS, SENTENCE } from "../message";
-import { FEATURES, featurePath, PLATFORM } from "../platform";
+import { FEATURES, featurePath } from "../platform";
 import { sessions } from "../showcase/sessions";
 
 // The host's llms.txt (llmstxt.org): what the preview is, the commands, what
@@ -16,13 +16,10 @@ const files = sessions
   .join("\n");
 
 // A feature not built yet says so after its name, as its Planned tag does.
-const featurePages = [
-  `- [${PLATFORM.name}](${PLATFORM.path}): ${PLATFORM.line}`,
-  ...FEATURES.map(
-    ({ slug, name, status, line }) =>
-      `- [${name}](${featurePath(slug)})${status === "planned" ? " (planned)" : ""}: ${line}`,
-  ),
-];
+const featurePages = FEATURES.map(
+  ({ slug, name, status, line }) =>
+    `- [${name}](${featurePath(slug)})${status === "planned" ? " (planned)" : ""}: ${line}`,
+);
 
 // The questions about Zitadel Next as a whole, word for word (message.ts).
 const questions = QUESTIONS.map(({ question, answer }) => `- **${question}** ${answer}`);
