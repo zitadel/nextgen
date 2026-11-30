@@ -9,7 +9,7 @@ import {
 } from "@/lib/orca/patchers/rule/root-component";
 import {
   type ViteSupport,
-  buildViteProxyFileOp,
+  buildViteProxyFileOps,
   buildViteProxyOp,
 } from "@/lib/orca/patchers/rule/vite-support";
 import { appTemplate } from "./templates";
@@ -47,8 +47,8 @@ export class SolidPatcher extends AbstractRulePatcher implements ViteSupport {
     return buildViteProxyOp(devPort, previousPort);
   }
 
-  viteProxyFileOp(server: string): FileOp {
-    return buildViteProxyFileOp(server);
+  viteProxyFileOps(server: string): ReadonlyArray<FileOp> {
+    return buildViteProxyFileOps(server);
   }
 
   protected override async preflight(_ctx: PatchContext, cwd: string): Promise<void> {
@@ -58,7 +58,7 @@ export class SolidPatcher extends AbstractRulePatcher implements ViteSupport {
   protected devPortOps(ctx: PatchContext, previousPort: number | undefined): FileOp[] {
     return [
       this.viteProxyOp(ctx.framework.devPort, previousPort),
-      this.viteProxyFileOp(ctx.server),
+      ...this.viteProxyFileOps(ctx.server),
     ];
   }
 
@@ -66,7 +66,7 @@ export class SolidPatcher extends AbstractRulePatcher implements ViteSupport {
     return [
       { kind: "write", path: ROOT.path, contents: appTemplate(ctx) },
       this.viteProxyOp(ctx.framework.devPort),
-      this.viteProxyFileOp(ctx.server),
+      ...this.viteProxyFileOps(ctx.server),
       // Vite only exposes VITE_-prefixed vars to client code (import.meta.env).
       {
         kind: "merge-env",

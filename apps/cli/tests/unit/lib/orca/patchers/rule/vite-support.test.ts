@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { ManagedFile } from "@/lib/orca/managed-file";
 import {
-  buildViteProxyFileOp,
+  buildViteProxyFileOps,
+  VITE_PROXY_TYPES_FILE,
   buildViteProxyOp,
   VITE_PROXY_FILE,
   viteProxyEdit,
@@ -187,12 +188,22 @@ describe("viteProxyEdit", () => {
   });
 });
 
-describe("buildViteProxyFileOp", () => {
+describe("buildViteProxyFileOps", () => {
   it("writes the proxy file, which the CLI owns, beside the Vite config", () => {
-    expect(buildViteProxyFileOp(SERVER)).toEqual({
+    expect(buildViteProxyFileOps(SERVER)[0]).toEqual({
       kind: "write",
       path: VITE_PROXY_FILE,
       contents: viteProxyFileContents(SERVER),
+    });
+  });
+
+  it("writes the declaration that types the proxy file for a TypeScript config", () => {
+    expect(buildViteProxyFileOps(SERVER)[1]).toEqual({
+      kind: "write",
+      path: VITE_PROXY_TYPES_FILE,
+      contents: expect.stringContaining(
+        "export declare function zitadelProxy(): Record<string, ProxyOptions>;",
+      ),
     });
   });
 });

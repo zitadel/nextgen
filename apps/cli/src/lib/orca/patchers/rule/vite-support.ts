@@ -439,12 +439,36 @@ export function viteProxyEdit(
  * @param server - The address setup ran against, the fallback for `ZITADEL_URL`.
  * @returns The file-op.
  */
-export function buildViteProxyFileOp(server: string): FileOp {
-  return {
-    kind: "write",
-    path: VITE_PROXY_FILE,
-    contents: viteProxyFileContents(server),
-  };
+/** The declaration file that types {@link VITE_PROXY_FILE} for a TypeScript config. */
+export const VITE_PROXY_TYPES_FILE = "zitadel-proxy.d.mts";
+
+/**
+ * The declaration of {@link VITE_PROXY_FILE}, so a TypeScript config that imports
+ * the proxy file type-checks under strict settings.
+ *
+ * @returns The declaration file's text.
+ */
+function viteProxyTypesContents(): string {
+  return `${ManagedFile.MARKER}
+import type { ProxyOptions } from "vite";
+
+/** The dev proxy entries of the app, keyed by path, for \`server.proxy\`. */
+export declare function ${VITE_PROXY_EXPORT}(): Record<string, ProxyOptions>;
+`;
+}
+
+/**
+ * The file-ops that write the proxy file and its declaration. The CLI owns both,
+ * so every setup and upgrade rewrites them whole.
+ *
+ * @param server - The address setup ran against, the fallback for `ZITADEL_URL`.
+ * @returns The file-ops, in the order they are written.
+ */
+export function buildViteProxyFileOps(server: string): ReadonlyArray<FileOp> {
+  return [
+    { kind: "write", path: VITE_PROXY_FILE, contents: viteProxyFileContents(server) },
+    { kind: "write", path: VITE_PROXY_TYPES_FILE, contents: viteProxyTypesContents() },
+  ];
 }
 
 /** Candidate Vite config filenames, in resolution priority. */
@@ -459,8 +483,8 @@ const VITE_CONFIG_PATHS = configCandidates("vite.config");
 export interface ViteSupport {
   /** The `edit` file-op that imports the proxy file into the Vite config and spreads it. */
   viteProxyOp(devPort: number, previousPort?: number): FileOp;
-  /** The `write` file-op that writes the proxy file the config imports. */
-  viteProxyFileOp(server: string): FileOp;
+  /** The `write` file-ops that write the proxy file the config imports, and its declaration. */
+  viteProxyFileOps(server: string): ReadonlyArray<FileOp>;
 }
 
 /**
