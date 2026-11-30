@@ -744,7 +744,7 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
       expect(served.headers.getSetCookie()).toEqual([
         `${SECURE_SESSION}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure`,
       ]);
-      expect(calls.filter(({ method }) => method === "DELETE")).toEqual([
+      expect(calls).toEqual([
         { method: "DELETE", cookie: `${SERVER_SESSION}=current`, csrf: "from-browser" },
       ]);
     });
