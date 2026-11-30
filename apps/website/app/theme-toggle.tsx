@@ -7,7 +7,7 @@ import { SEGMENTS, segment } from "./window";
 /** The visitor's choice: a side, or whatever their system shows. */
 export type ThemeChoice = "system" | "light" | "dark";
 
-// Told on every choice, so the header's toggle and the footer's switch agree.
+// Told on every choice, so the header's switch and the phone menu's agree.
 const CHOICE_EVENT = "zitadel-theme";
 
 function storedChoice(): ThemeChoice {
@@ -102,34 +102,20 @@ export function ThemeIcon({ theme }: { theme: ThemeChoice }) {
   );
 }
 
-/** The header's quick flip between the page's sides; the choice holds from then on. */
-export function ThemeToggle({ className = "" }: { className?: string }) {
-  const light = usePageLight();
-  return (
-    <button
-      type="button"
-      aria-label="Light mode"
-      aria-pressed={light}
-      title={light ? "Switch to dark mode" : "Switch to light mode"}
-      onClick={() => setTheme(light ? "dark" : "light")}
-      className={`cursor-pointer ${className}`}
-    >
-      <ThemeIcon theme={light ? "light" : "dark"} />
-    </button>
-  );
-}
-
 const CHOICES: { value: ThemeChoice; label: string }[] = [
   { value: "system", label: "System" },
   { value: "light", label: "Light" },
   { value: "dark", label: "Dark" },
 ];
 
-/** The footer's switch between the system's theme and either side. */
-export function ThemeSwitch() {
+/**
+ * The switch between the system's theme and either side: in the header from a
+ * small tablet up, and at the foot of the phone menu below that.
+ */
+export function ThemeSwitch({ className = "" }: { className?: string }) {
   const choice = useThemeChoice();
   return (
-    <fieldset className={SEGMENTS}>
+    <fieldset className={`${SEGMENTS} ${className}`}>
       <legend className="sr-only">Theme</legend>
       {CHOICES.map(({ value, label }) => (
         <button

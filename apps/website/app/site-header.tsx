@@ -7,7 +7,7 @@ import { Logo } from "./logo";
 import { NAV, NAV_END, type NavGroup } from "./nav";
 import type { FeatureSlug } from "./platform";
 import { PlannedTag } from "./sections";
-import { ThemeToggle } from "./theme-toggle";
+import { ThemeSwitch } from "./theme-toggle";
 
 const NAV_LINK =
   "flex h-9 items-center rounded-xl px-3 text-text-secondary transition-colors hover:bg-tint/[0.06] hover:text-text-primary aria-[current=page]:text-text-primary";
@@ -167,7 +167,7 @@ export function SiteHeader({ current }: { current?: "changelog" | FeatureSlug })
           </nav>
         </div>
         <div className="flex items-center gap-0.5 text-sm">
-          <ThemeToggle className={`${NAV_LINK} max-sm:hidden`} />
+          <ThemeSwitch className="mr-1.5 max-sm:hidden" />
           <a
             href={links.github}
             aria-label="Zitadel on GitHub"
@@ -223,6 +223,12 @@ export function SiteHeader({ current }: { current?: "changelog" | FeatureSlug })
                     </li>
                   ))}
                 </ul>
+                {/* Below a small tablet the header has no room for the
+                    theme switch, so it closes the menu. */}
+                <div className="flex items-center justify-between border-window-border border-t px-3 pt-3 pb-1 sm:hidden">
+                  <span className="text-sm text-text-secondary">Theme</span>
+                  <ThemeSwitch />
+                </div>
               </div>
             </Disclosure>
           </nav>

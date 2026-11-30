@@ -3,7 +3,6 @@ import { startCommand } from "./commands";
 import { links } from "./links";
 import { Logo } from "./logo";
 import { NAV } from "./nav";
-import { ThemeSwitch } from "./theme-toggle";
 
 // The header's menus (nav.ts) as columns, each with every page of its groups,
 // so the header and the footer never drift apart; then the footer's own.
@@ -59,7 +58,7 @@ const COLUMNS = [
  * The page's end: the logo with the line it stands for and the command that
  * starts Zitadel, to copy on the way out, over (beside, on a wide screen) the
  * ways on into the product's pages, the docs, the project and the legal
- * pages; under them the theme switch with System (theme-toggle.tsx).
+ * pages. The theme switch is in the header (site-header.tsx).
  */
 export function SiteFooter() {
   return (
@@ -96,11 +95,6 @@ export function SiteFooter() {
             </div>
           ))}
         </nav>
-      </div>
-      <div className="border-border-primary border-t">
-        <div className="mx-auto flex max-w-6xl justify-end px-6 py-5">
-          <ThemeSwitch />
-        </div>
       </div>
     </footer>
   );
