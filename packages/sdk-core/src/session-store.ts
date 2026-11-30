@@ -227,6 +227,10 @@ const stores = new Map<string, ZitadelSessionStore>();
 /**
  * Stores a new snapshot and notifies the listeners.
  *
+ * A listener that throws neither stops the others nor rejects the read that published, because
+ * {@link ZitadelSessionStore.refresh} never rejects. The failure is reported to the console and the
+ * read carries on.
+ *
  * @param entry - The shared read.
  * @param snapshot - The new snapshot.
  */
@@ -236,8 +240,6 @@ function publish(entry: Entry, snapshot: ZitadelSessionSnapshot): void {
     try {
       listener();
     } catch (error) {
-      // A listener that throws must neither stop the others nor reject the read that published:
-      // refresh() never rejects, so the failure is reported and the read carries on.
       console.error(error);
     }
   }
@@ -302,14 +304,38 @@ export function sessionStore(options: ZitadelSessionStoreOptions = {}): ZitadelS
 function createStore(key: string, projectId: string, proxyPath: string): ZitadelSessionStore {
   /**
    * Starts a read and returns what resolves with the snapshot of the newest read.
+   *
+   * A read that a later read overtook waits for that later answer instead of publishing its own.
+   *
+   * @param entry - The shared read.
+   * @returns What resolves with the snapshot of the newest read.
    */
   function read(entry: Entry): Promise<ZitadelSessionSnapshot> {
     const generation = ++entry.generation;
     if (entry.snapshot.status !== "loading" && !entry.snapshot.isRefreshing) {
       publish(entry, { ...entry.snapshot, isRefreshing: true });
     }
-    const answer = readOnce(entry.snapshot).then((snapshot) => {
-      // A later read overtook this one: wait for that answer instead.
+    const previous = entry.snapshot;
+    const answer = (async (): Promise<ZitadelSessionSnapshot> => {
+      if (!projectId) {
+        return failed(previous, {
+          code: "session.no_project",
+          message:
+            "No project id is known: pass `project` or `projectId`, or call configureZitadel() first.",
+        });
+      }
+      try {
+        const auth = await getSession({ projectId, proxyPath });
+        return auth.isAuthenticated
+          ? { status: "authenticated", session: auth.session, error: null, isRefreshing: false }
+          : { status: "unauthenticated", session: null, error: null, isRefreshing: false };
+      } catch (error) {
+        return failed(previous, {
+          code: "session.read_failed",
+          message: error instanceof Error ? error.message : String(error),
+        });
+      }
+    })().then((snapshot) => {
       if (generation !== entry.generation) {
         return entry.latest;
       }
@@ -321,31 +347,9 @@ function createStore(key: string, projectId: string, proxyPath: string): Zitadel
   }
 
   /**
-   * Returns the snapshot that one read leads to from the previous snapshot.
-   */
-  async function readOnce(previous: ZitadelSessionSnapshot): Promise<ZitadelSessionSnapshot> {
-    if (!projectId) {
-      return failed(previous, {
-        code: "session.no_project",
-        message:
-          "No project id is known: pass `project` or `projectId`, or call configureZitadel() first.",
-      });
-    }
-    try {
-      const auth = await getSession({ projectId, proxyPath });
-      return auth.isAuthenticated
-        ? { status: "authenticated", session: auth.session, error: null, isRefreshing: false }
-        : { status: "unauthenticated", session: null, error: null, isRefreshing: false };
-    } catch (error) {
-      return failed(previous, {
-        code: "session.read_failed",
-        message: error instanceof Error ? error.message : String(error),
-      });
-    }
-  }
-
-  /**
    * Creates the shared entry and starts its first read.
+   *
+   * @returns The shared entry for this key.
    */
   function ensureEntry(): Entry {
     let entry = entries.get(key);
