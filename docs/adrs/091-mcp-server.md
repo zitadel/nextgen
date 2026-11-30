@@ -127,8 +127,15 @@ its tools may change, and on by default.
 - The list is charged to the agent's context. The 48 read tools weigh about
   60,000 bytes of JSON as a client lists them, with every description cut to
   its first sentence and every example dropped. A test holds them under
-  70,000, so growth is a decision. With writes there are 77 tools and about
-  157,000 bytes (open question 4).
+  70,000, so growth is a decision. With writes there are 76 tools and about
+  153,000 bytes (open question 4).
+- **A hint claims only what the spec says.** A read is marked read-only and
+  closed to the world outside the server. A write the spec marks destructive
+  is marked destructive. Every other write carries neither hint, so a client
+  reads the protocol's defaults: it may overwrite, and it may reach a person
+  outside. The protocol reads "not destructive" as "only adds", which an
+  update is not, and nothing in the spec says which writes only add (open
+  question 12).
 
 ### 4. The spec says what may be a tool
 
@@ -140,7 +147,7 @@ Three facts are marked on the operation in the OpenAPI source, beside
 | --- | --- | --- |
 | `x-zitadel-read-only: true` | A `POST` that changes nothing: a query, the search, a policy evaluation. Every `GET` reads without saying so | Offered without `mcp.allow_writes` |
 | `x-zitadel-plane: app` | An application's backend calls it while a user signs in: an auth attempt, a session's creation or exchange, a passkey registration | Never a tool |
-| `x-zitadel-returns-secret: true` | The response carries a secret shown once, or a token that signs a caller in | Never a tool |
+| `x-zitadel-returns-secret: true` | The response carries a secret shown once, a link that gives a role to whoever opens it, or a token that signs a caller in | Never a tool |
 
 An operation is a tool only when a project secret authenticates it: one only
 a session cookie authenticates, one that reads the flow's cookie, and one that
@@ -159,6 +166,11 @@ that.
   who an agent acted for. `mcp.allow_writes` is for a server a developer
   builds against. A server that serves users keeps it off until a call
   carries a person's token (§8).
+- **Leaving writes off narrows the tools, not the credential.** The client
+  still holds a project secret, and that secret writes over the API. Reading
+  by default stops a tool call an agent was talked into. It does not stop a
+  client that sends the secret elsewhere. Only a credential that itself only
+  reads closes that, which is §8.
 
 ### 6. A destructive call needs the person's yes, for that call
 
@@ -211,7 +223,13 @@ who acts (#3370), `/mcp` does too, and gains:
 - **Discovery and registration.** Protected-resource metadata named in the
   `401` challenge, client ID metadata documents first with an allowlist of
   client hosts, and dynamic registration only when a client that matters
-  cannot register otherwise. Both stay off by default (ADR 082 §9).
+  cannot register otherwise: the protocol deprecated it in revision
+  `2026-07-28`. Both stay off by default (ADR 082 §9).
+- **One protected resource.** The protocol has an MCP server accept only
+  tokens issued for it and pass no token on. A tool call hands the caller's
+  token to the API in-process, so either `/mcp` and the management API are one
+  resource with one audience, or every call exchanges its token (open
+  question 10).
 - **A login-only issuer host**, which on the cloud is not the origin of the
   website, the docs or the console.
 - **Consents with their own lifetime.** Signing out of the console does not
@@ -251,9 +269,12 @@ talks to, without a separate install. It is wanted and not built.
   and a project cannot add one.
 - **The repository already has the skills**: the CLI's (`zitadel-cli`) and one
   per SDK. Which of them a server serves is open question 8.
-- **The library does not carry it yet.** The Go SDK at v1.9.0 has no support
-  for the extension, whose own page says SDK and host support is still being
-  implemented. It is built on the library's resources, or waits for it.
+- **The library has the parts, not the extension.** The Go SDK at v1.9.0 does
+  not implement it, and the extension's own page says SDK and host support is
+  still being implemented. The SDK does register custom methods
+  (`AddReceivingCustomMethod`), declare an extension among the capabilities
+  (`ServerCapabilities.AddExtension`) and serve resources, which is what the
+  extension is made of. So it can be built now, without waiting.
 
 ## Sequence
 
@@ -283,8 +304,12 @@ talks to, without a separate install. It is wanted and not built.
   offered as a write.
 - Per-operation tools grow with the API, and every session pays for the list.
 - A tool call is logged as two requests, the endpoint's and the operation's.
-- An agent cannot register an application through a tool, since
-  `publishApplication` returns a secret. It uses the CLI command instead.
+- An agent cannot register an application or create an invitation through a
+  tool, since `publishApplication` returns a secret and `createInvitation` a
+  link that gives its role to whoever opens it. It uses the CLI command
+  instead.
+- A project secret reaches only a client that lets a person set a request
+  header. A client that signs in through OAuth alone cannot connect until §8.
 - Confirmation reaches only clients on the newest protocol revision; for the
   others a destructive call is refused, which is safe and may surprise.
 
@@ -307,6 +332,19 @@ talks to, without a separate install. It is wanted and not built.
 8. Which skills does the server serve (§10): the CLI's and the SDKs' as they
    are, which assume a shell and a project directory, or ones written for an
    agent that holds only the endpoint's tools?
+9. Does `createProjectClaim` stay a tool? Its `claim_url` lets whoever opens
+   it and signs in claim the project. Handing that URL to the person at the
+   client is the point of the call, and it is also a link in a model's
+   context.
+10. Are `/mcp` and the management API one protected resource with one
+    audience (§8), or two, with a token exchange on every call?
+11. Are the tool names settled before clients store them in permissions and
+    prompts? A tool is named by its `operationId`, and those use several verbs
+    for one kind of action: `delete`, `remove`, `revoke`, `cancel` and
+    `deactivate` for taking something away, `list` and `query` for reading
+    many, and `search` names no resource.
+12. Does the spec mark the writes that only add, so that a create can say it
+    is not destructive (§3)?
 
 ## Rejected alternatives
 
