@@ -333,17 +333,30 @@ takes an access token the platform project's issuer signed for a person
 - **A live session.** Someone already signed in to the Console signs in
   again for a client: no request is answered from a session.
 - **A client that may ask.** The platform project declares no application of
-  its own, so a client exists there only once someone registers one through
-  the API. Public clients are in
+  its own, and no API can register one there: `publishApplication` takes a
+  project secret, and the platform project hands none out. Client documents
+  are how a client gets in.
+- **Registration.** Client ID metadata documents, admitted by default on the
+  platform's issuer and narrowed by an operation policy, with consent on
+  every request for a client nobody vouched for
+  ([ADR 082 §9](082-oauth-and-oidc-server.md#9-registration), amended
+  2026-12-01). Claude, ChatGPT, Codex, VS Code and Zed each publish such a
+  document. Dynamic registration comes only when a client that matters
+  cannot connect otherwise: the protocol deprecated it in revision
+  `2026-07-28`, and it stays off by default.
+- **Clients without a secret.** Every client that runs the sign-in itself is
+  a public client, and Claude and Codex choose their document only when the
+  metadata lists both it and `none`. Public clients for applications are in
   [#3409](https://github.com/zitadel/nextgen/pull/3409).
-- **Registration.** Client ID metadata documents first, with an allowlist of
-  client hosts, and dynamic registration only when a client that matters
-  cannot register otherwise: the protocol deprecated it in revision
-  `2026-07-28`. Both stay off by default (ADR 082 §9).
-- **Refresh tokens.** An access token lasts five minutes.
-- **A login-only issuer host**, which on the cloud is not the origin of the
-  website, the docs or the console, and the cloud's routes for `/oauth/` and
-  `/.well-known/`.
+- **Refresh tokens.** An access token lasts five minutes, and every client
+  depends on refreshing it to stay connected.
+- **The cloud's routes** for `/oauth/` and `/.well-known/`, and a public
+  address: Claude and ChatGPT call the token endpoint and the MCP endpoint
+  from their own servers.
+- **`iss` on every answer.** The sign-in's answers carry it; the
+  authorization endpoint's own error redirects do not, so the metadata
+  cannot advertise it yet. ChatGPT and Codex present one stable client only
+  to a server that does.
 
 MCP needs none of OpenID Connect.
 
