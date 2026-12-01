@@ -1,0 +1,17 @@
+title: ClientAdmitEvaluateRequest
+type: object
+description: A dry run of the client admission policy for one client.
+required:
+  - operation
+  - config
+  - input
+properties:
+  operation:
+    type: string
+    enum:
+      - auth.client.admit
+    description: The operation the policy guards.
+  config:
+    $ref: ../client-admit-config.yaml
+  input:
+    $ref: client-admit-evaluate-input.yaml

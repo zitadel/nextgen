@@ -15,10 +15,12 @@ import (
 )
 
 // normalizedExpression parses a CEL expression and prints it back, so
-// whitespace and redundant parentheses do not count as a change.
+// whitespace and redundant parentheses do not count as a change. Macro calls
+// are tracked, so an expression with one (`all`, `exists`) prints back as it
+// was written.
 func normalizedExpression(t *testing.T, expr string) string {
 	t.Helper()
-	env, err := cel.NewEnv()
+	env, err := cel.NewEnv(cel.EnableMacroCallTracking())
 	require.NoError(t, err)
 	parsed, iss := env.Parse(expr)
 	require.NoError(t, iss.Err(), expr)
@@ -34,6 +36,12 @@ func TestNormalizedExpression(t *testing.T) {
 	assert.NotEqual(t,
 		normalizedExpression(t, "config.min_length <= config.max_length"),
 		normalizedExpression(t, "config.min_length < config.max_length"))
+	assert.Equal(t,
+		normalizedExpression(t, "config.hosts.all(h, h.matches('^[a-z]+$'))"),
+		normalizedExpression(t, "config.hosts.all( h,  (h.matches('^[a-z]+$')) )"))
+	assert.NotEqual(t,
+		normalizedExpression(t, "config.hosts.all(h, h.matches('^[a-z]+$'))"),
+		normalizedExpression(t, "config.hosts.all(h, h.matches('^[a-z0-9]+$'))"))
 }
 
 // compatRecord is what stored instances may depend on, per operation.
