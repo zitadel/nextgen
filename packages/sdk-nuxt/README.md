@@ -271,3 +271,21 @@ const { refresh } = useSession({ project });
 `ZitadelLogin` here is the Vue wrapper from `@zitadel/sdk-nuxt/components`, so its event is the `@flowComplete` listener; a raw `<zitadel-login>` element takes `@zitadel-flow-complete` instead.
 
 Outside components, `sessionStore({ project })` returns the same shared read: `settled()` resolves with the first answer, for a route guard or loader, and `refresh()` reads again. `getSession({ projectId, proxyPath })` makes a single read that resolves to `{ isAuthenticated, session }`.
+
+## Reading the signed-in user in components
+
+`useUser` from `@zitadel/sdk-nuxt/components` is the hook that `sdk-vue` exports, re-exported here by name.
+
+`useUser()` reads who is signed in, for an app's own UI that needs only the user. It is the user view of the session: it shares the read of `useSession()`, so a page that uses both causes one request, and it never carries a token. The options are `project`, `projectId` and `proxyPath`, the same as `useSession()` takes, and unset values fall back to `configureZitadel()`. The result holds `status`, which is `loading`, `authenticated`, `unauthenticated` or `error`; `user`, the client-safe identity or `null`; `error`; `isRefreshing`; and `refresh()`, which reads the session again and updates every component that uses the same project. `status`, `user`, `error` and `isRefreshing` are read-only refs, so destructuring the result keeps them reactive. `loading` means unknown and `error` means no answer yet, and neither means signed out.
+
+```vue
+<script setup lang="ts">
+import { useUser } from '@zitadel/sdk-nuxt/components';
+
+const { status, user } = useUser({ projectId: "296547382910273" });
+</script>
+
+<template>
+  <p v-if="status === 'authenticated'">Hello, {{ user?.display ?? user?.identifier }}</p>
+</template>
+```
