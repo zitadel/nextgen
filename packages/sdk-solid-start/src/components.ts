@@ -66,6 +66,7 @@ export type {
 export { sessionStore, createSession, createUser, userStore } from "@zitadel/sdk-solid";
 export type {
   ZitadelClientSession,
+  ZitadelResourceOptions,
   ZitadelSessionError,
   ZitadelSessionErrorCode,
   ZitadelSessionResult,

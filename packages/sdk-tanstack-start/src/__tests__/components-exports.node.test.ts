@@ -70,6 +70,7 @@ describe("@zitadel/sdk-tanstack-start/components exports", () => {
         "ZitadelSessionProps",
         "ZitadelSignoutDetail",
         "ZitadelClientSession",
+        "ZitadelResourceOptions",
         "ZitadelSessionError",
         "ZitadelSessionErrorCode",
         "ZitadelSessionResult",

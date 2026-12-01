@@ -415,6 +415,7 @@ export { businessLocales } from "@zitadel/components";
 export { sessionStore } from "@zitadel/sdk-core/session";
 export type {
   ZitadelClientSession,
+  ZitadelResourceOptions,
   ZitadelSessionError,
   ZitadelSessionErrorCode,
   ZitadelSessionSnapshot,

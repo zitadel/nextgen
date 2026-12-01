@@ -709,9 +709,8 @@ describe("SDK public API ↔ the standard", () => {
     readonly widgets?: boolean;
     readonly handler?: ReasonedName;
     readonly authReader?: ReasonedName;
-    readonly session?: ReasonedName;
-    readonly user?: ReasonedName;
     readonly extras?: ReadonlyArray<string>;
+    readonly [hook: string]: unknown;
   }
   interface PublicApi {
     readonly entries: Readonly<Record<string, EntryDeclaration>>;
@@ -740,23 +739,23 @@ describe("SDK public API ↔ the standard", () => {
     "ZitadelConfig",
   ];
   /**
-   * The user names every UI SDK and every widget entry exports, beside the session names.
+   * The resources every UI SDK binds to a hook (ADR 090, "Reading the session"), one row each, as
+   * `@zitadel/client-sdk-contract` declares them for its shared cases.
    */
-  const USER_NAMES = ["userStore", "ZitadelUserResult", "ZitadelUserSnapshot", "ZitadelUserStore"];
+  interface HookRow {
+    readonly kind: string;
+    readonly store: string;
+    readonly names: readonly string[];
+    readonly stem: string;
+    readonly summary: string;
+  }
+  const HOOKS = JSON.parse(
+    readFileSync(`${packagesDir}client-sdk-contract/src/hooks.json`, "utf8"),
+  ) as readonly HookRow[];
   /**
-   * The session names every UI SDK and every widget entry exports (ADR 090, "Reading the session").
+   * The names every UI SDK and every widget entry exports for its hooks: each store and its types.
    */
-  const SESSION_NAMES = [
-    "sessionStore",
-    "ZitadelSessionResult",
-    "ZitadelSessionSnapshot",
-    "ZitadelSessionStatus",
-    "ZitadelSessionError",
-    "ZitadelSessionErrorCode",
-    "ZitadelSessionStore",
-    "ZitadelSessionStoreOptions",
-    "ZitadelClientSession",
-  ];
+  const HOOK_NAMES = HOOKS.flatMap((row) => [row.store, ...row.names]);
   const SERVER_TYPES = [
     "ZitadelMiddlewareOptions",
     "ZitadelAuthSession",
@@ -771,8 +770,10 @@ describe("SDK public API ↔ the standard", () => {
     return [
       ...requiredByKind(entry),
       ...(entry.handler ? [entry.handler.name] : []),
-      ...(entry.session ? [entry.session.name] : []),
-      ...(entry.user ? [entry.user.name] : []),
+      ...HOOKS.flatMap((row) => {
+        const hook = entry[row.kind] as ReasonedName | undefined;
+        return hook ? [hook.name] : [];
+      }),
     ];
   }
 
@@ -781,16 +782,9 @@ describe("SDK public API ↔ the standard", () => {
     const components = COMPONENTS;
     switch (entry.kind) {
       case "ui":
-        return [
-          ...components,
-          ...WIDGET_TYPES,
-          ...SETUP,
-          "businessLocales",
-          ...SESSION_NAMES,
-          ...USER_NAMES,
-        ];
+        return [...components, ...WIDGET_TYPES, ...SETUP, "businessLocales", ...HOOK_NAMES];
       case "widgets":
-        return [...components, ...WIDGET_TYPES, ...SESSION_NAMES, ...USER_NAMES];
+        return [...components, ...WIDGET_TYPES, ...HOOK_NAMES];
       case "client":
         return [...SETUP, ...(entry.widgets ? ["businessLocales"] : [])];
       case "server":
@@ -844,21 +838,16 @@ describe("SDK public API ↔ the standard", () => {
     expect(Object.keys(read(dir).entries).sort()).toEqual(exported.sort());
   });
 
-  it.each(sdkDirs)("%s declares the session hook on every UI and widget entry", (dir) => {
-    const undeclared = Object.entries(read(dir).entries)
-      .filter(([, entry]) => entry.kind === "ui" || entry.kind === "widgets")
-      .filter(([, entry]) => !entry.session)
-      .map(([name]) => name);
-    expect(undeclared).toEqual([]);
-  });
-
-  it.each(sdkDirs)("%s declares the user hook on every UI and widget entry", (dir) => {
-    const undeclared = Object.entries(read(dir).entries)
-      .filter(([, entry]) => entry.kind === "ui" || entry.kind === "widgets")
-      .filter(([, entry]) => !entry.user)
-      .map(([name]) => name);
-    expect(undeclared).toEqual([]);
-  });
+  it.each(sdkDirs.flatMap((dir) => HOOKS.map((row) => [dir, row.kind] as const)))(
+    "%s declares the %s hook on every UI and widget entry",
+    (dir, kind) => {
+      const undeclared = Object.entries(read(dir).entries)
+        .filter(([, entry]) => entry.kind === "ui" || entry.kind === "widgets")
+        .filter(([, entry]) => !entry[kind])
+        .map(([name]) => name);
+      expect(undeclared).toEqual([]);
+    },
+  );
 
   describe.each(sdkDirs)("%s", (dir) => {
     const api = existsSync(`${packagesDir}${dir}/public-api.json`) ? read(dir) : { entries: {} };
@@ -1062,31 +1051,27 @@ describe("server SDK sources ↔ the default backend URL", () => {
  */
 describe("UI hook summaries ↔ the shared prose", () => {
   const packagesDir = `${PACKAGES_ROOT}/`;
-  const HOOK_FILES: Record<"session" | "user", Record<string, string>> = {
-    session: {
-      "sdk-react": "sdk-react/src/hooks/session.ts",
-      "sdk-vue": "sdk-vue/src/hooks/session.ts",
-      "sdk-svelte": "sdk-svelte/src/lib/hooks/session.ts",
-      "sdk-solid": "sdk-solid/src/hooks/session.ts",
-      "sdk-angular": "sdk-angular/src/lib/hooks/inject-session.ts",
-      "sdk-qwik": "sdk-qwik/src/hooks/session.ts",
-    },
-    user: {
-      "sdk-react": "sdk-react/src/hooks/user.ts",
-      "sdk-vue": "sdk-vue/src/hooks/user.ts",
-      "sdk-svelte": "sdk-svelte/src/lib/hooks/user.ts",
-      "sdk-solid": "sdk-solid/src/hooks/user.ts",
-      "sdk-angular": "sdk-angular/src/lib/hooks/inject-user.ts",
-      "sdk-qwik": "sdk-qwik/src/hooks/user.ts",
-    },
+  const HOOKS = JSON.parse(
+    readFileSync(`${packagesDir}client-sdk-contract/src/hooks.json`, "utf8"),
+  ) as readonly { readonly kind: string; readonly stem: string; readonly summary: string }[];
+  /**
+   * Where each UI SDK keeps the hook of a resource, from the resource's file stem.
+   */
+  const HOOK_PATHS: Readonly<Record<string, (stem: string) => string>> = {
+    "sdk-react": (stem) => `sdk-react/src/hooks/${stem}.ts`,
+    "sdk-vue": (stem) => `sdk-vue/src/hooks/${stem}.ts`,
+    "sdk-svelte": (stem) => `sdk-svelte/src/lib/hooks/${stem}.ts`,
+    "sdk-solid": (stem) => `sdk-solid/src/hooks/${stem}.ts`,
+    "sdk-angular": (stem) => `sdk-angular/src/lib/hooks/inject-${stem}.ts`,
+    "sdk-qwik": (stem) => `sdk-qwik/src/hooks/${stem}.ts`,
   };
 
   /** The summary prose of the hook's TSDoc block: the lines before the first tag. */
-  function summaryOf(path: string): string {
+  function summaryOf(path: string, summary: string): string {
     const text = readFileSync(`${packagesDir}${path}`, "utf8");
     const block = [...text.matchAll(/\/\*\*[\s\S]*?\*\//g)]
       .map((match) => match[0])
-      .find((candidate) => /Reads (whether a user|the signed-in user)/.test(candidate));
+      .find((candidate) => candidate.includes(summary));
     if (block === undefined) {
       return "";
     }
@@ -1101,11 +1086,14 @@ describe("UI hook summaries ↔ the shared prose", () => {
       .trim();
   }
 
-  it.each(["session", "user"] as const)(
+  it.each(HOOKS.map((row) => [row.kind, row] as const))(
     "the %s hook summary is the same in every UI SDK",
-    (kind) => {
+    (_kind, row) => {
       const summaries = Object.fromEntries(
-        Object.entries(HOOK_FILES[kind]).map(([dir, path]) => [dir, summaryOf(path)]),
+        Object.entries(HOOK_PATHS).map(([dir, path]) => [
+          dir,
+          summaryOf(path(row.stem), row.summary),
+        ]),
       );
       const distinct = new Set(Object.values(summaries));
 

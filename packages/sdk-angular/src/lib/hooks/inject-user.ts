@@ -1,9 +1,5 @@
-import { afterNextRender, computed, DestroyRef, inject, signal } from "@angular/core";
-import {
-  type ZitadelSessionStoreOptions,
-  requireHookContext,
-  userStore,
-} from "@zitadel/sdk-core/session";
+import { type ZitadelResourceOptions, userStore } from "@zitadel/sdk-core/session";
+import { bindResource } from "./bind-resource.js";
 import type { ZitadelUserResult } from "./types.js";
 
 /**
@@ -12,7 +8,9 @@ import type { ZitadelUserResult } from "./types.js";
  * It shares the session read of the same options, so a page that uses both with the same options
  * causes one request. Handles are keyed on the options as passed, and the project is read per
  * request. It has the same status rules: `loading` means unknown, `error` means no answer, and
- * neither means signed out.
+ * neither means signed out. It has the same lifetime too: the answer is kept for one second after
+ * the final leave, and a mounted hook reads again only on refresh, so a change of the
+ * configuration does not restart it.
  *
  * @example
  * ```ts
@@ -35,28 +33,6 @@ import type { ZitadelUserResult } from "./types.js";
  *   reads.
  * @see {@link injectSession}
  */
-export function injectUser(options: ZitadelSessionStoreOptions = {}): ZitadelUserResult {
-  requireHookContext("injectUser");
-  const store = userStore(options);
-  const initial = store.getServerSnapshot();
-  const snapshot = signal(initial);
-  let unsubscribe = (): void => {};
-  afterNextRender(() => {
-    const update = (): void => {
-      snapshot.set(store.getSnapshot());
-    };
-    unsubscribe = store.subscribe(update);
-    update();
-  });
-  const refresh = store.refresh;
-  inject(DestroyRef).onDestroy(() => {
-    unsubscribe();
-  });
-  return {
-    status: computed(() => snapshot().status),
-    user: computed(() => snapshot().user),
-    error: computed(() => snapshot().error),
-    isRefreshing: computed(() => snapshot().isRefreshing),
-    refresh,
-  };
+export function injectUser(options: ZitadelResourceOptions = {}): ZitadelUserResult {
+  return bindResource("injectUser", userStore, options);
 }

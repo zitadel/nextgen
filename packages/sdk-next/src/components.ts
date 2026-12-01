@@ -69,6 +69,7 @@ export type {
 export { sessionStore, useSession, useUser, userStore } from "@zitadel/sdk-react";
 export type {
   ZitadelClientSession,
+  ZitadelResourceOptions,
   ZitadelSessionError,
   ZitadelSessionErrorCode,
   ZitadelSessionResult,

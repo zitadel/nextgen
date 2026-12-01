@@ -63,6 +63,7 @@ export type {
 export { sessionStore, useSession, useUser, userStore } from "@zitadel/sdk-vue";
 export type {
   ZitadelClientSession,
+  ZitadelResourceOptions,
   ZitadelSessionError,
   ZitadelSessionErrorCode,
   ZitadelSessionResult,

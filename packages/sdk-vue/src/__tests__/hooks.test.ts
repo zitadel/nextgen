@@ -34,6 +34,7 @@ const UserProbe = defineComponent({
 });
 
 const glue: HookGlue = {
+  kinds: ["session", "user"],
   reset() {
     cleanup();
     _resetConfigForTesting();

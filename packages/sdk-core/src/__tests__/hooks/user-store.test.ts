@@ -1,10 +1,9 @@
 import { _resetConfigForTesting, configureZitadel } from "@zitadel/api/config";
 import { applySession } from "@zitadel/api-mock";
 import { serveMockFlowApi } from "@zitadel/api-mock/vitest-browser";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { _resetSessionStoresForTesting, sessionStore } from "../../hooks/session-store.js";
-import { userStore } from "../../hooks/user-store.js";
+import { _resetSessionStoresForTesting, sessionStore, userStore } from "../../session.js";
 
 serveMockFlowApi();
 
@@ -20,6 +19,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  _resetSessionStoresForTesting();
+  vi.useRealTimers();
   _resetConfigForTesting();
 });
 
@@ -48,12 +49,16 @@ describe("userStore()", () => {
     expect(userStore()).not.toBe(userStore({ projectId: "proj-1" }));
   });
 
-  it("reads the project configured after the store was created", async () => {
-    applySession(BOB);
+  it("reads the project configured after the store was created on refresh", async () => {
+    applySession({ ...BOB, project_id: "proj-2" });
     const store = userStore();
     configureZitadel({ projectId: "proj-1" });
+    await expect(store.settled()).resolves.toMatchObject({ status: "unauthenticated" });
 
-    await expect(store.settled()).resolves.toMatchObject({
+    _resetConfigForTesting();
+    configureZitadel({ projectId: "proj-2" });
+
+    await expect(store.refresh()).resolves.toMatchObject({
       status: "authenticated",
       user: { userId: "user-1" },
     });
@@ -68,14 +73,47 @@ describe("userStore()", () => {
     expect(store.getSnapshot()).toBe(store.getSnapshot());
   });
 
-  it("shares the session read with the session store", async () => {
+  it("starts with the session's answer and no loading phase, without a read of its own", async () => {
     applySession(BOB);
-    configureZitadel({ projectId: "proj-1" });
-    const user = userStore();
+    const session = sessionStore({ projectId: "proj-1" });
+    session.subscribe(() => {});
+    await session.settled();
+    applySession(null);
+    const user = userStore({ projectId: "proj-1" });
+    const heard: string[] = [];
+
+    user.subscribe(() => heard.push(user.getSnapshot().status));
+    await user.settled();
+
+    expect({ now: user.getSnapshot().status, heard }).toEqual({
+      now: "authenticated",
+      heard: ["authenticated"],
+    });
+  });
+
+  it("follows a refresh of the session store", async () => {
+    applySession(BOB);
+    const user = userStore({ projectId: "proj-1" });
     user.subscribe(() => {});
     await user.settled();
 
-    expect(sessionStore().getSnapshot().status).toBe("authenticated");
+    applySession(null);
+    await sessionStore({ projectId: "proj-1" }).refresh();
+
+    expect(user.getSnapshot()).toMatchObject({ status: "unauthenticated", user: null });
+  });
+
+  it("forgets its answer 1000 ms after the last subscriber leaves", async () => {
+    applySession(BOB);
+    const user = userStore({ projectId: "proj-1" });
+    const unsubscribe = user.subscribe(() => {});
+    await user.settled();
+    vi.useFakeTimers();
+
+    unsubscribe();
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(user.getSnapshot().status).toBe("loading");
   });
 
   it("resolves refresh() with the user view of the newest read", async () => {

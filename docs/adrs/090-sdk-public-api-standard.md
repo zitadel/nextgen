@@ -273,7 +273,22 @@ cannot capture a function.
 
 ## Reading the signed-in user
 
-Every UI SDK exports a user hook beside its session hook, for code that needs only the signed-in identity: `useUser` in React, Vue and Qwik, `zitadelUser` in Svelte, `createUser` in Solid and `injectUser` in Angular. Each is a view of the session read for the same options, so a page that uses both with the same options makes one request; handles are keyed on the options as passed, and the project is read per request. Each user hook has the shape of the session hook, with `userStore` in place of `sessionStore`. Its status rules are those of the session hook, and its shared snapshot is frozen, so one component cannot change what another sees; the hook's result is typed read-only. `sdk-core` exports `userStore` for the same view outside components. The meta-framework SDKs re-export the hook and the store from their `components` entry, and the shared cases in `@zitadel/client-sdk-contract` run the same behaviour in every UI SDK.
+Every UI SDK exports a user hook beside its session hook, for code that needs only the signed-in identity: `useUser` in React, Vue and Qwik, `zitadelUser` in Svelte, `createUser` in Solid and `injectUser` in Angular. `userStore` is a resource store of its own, built like `sessionStore` on `createResourceStore`, whose read takes the session store's snapshot for the same options: its first read uses the session's answer when there is one and waits for the session's read otherwise, its `refresh` refreshes the session, and while it is in use it follows the session store. A page that uses both with the same options therefore makes one request; handles are keyed on the options as passed, and the project is read per request. It has the session store's lifetime: it reads again only on `refresh`, and keeps its answer for 1000 ms after the final leave. Each user hook is one call of the same `bindResource` as the session hook, with `userStore` in place of `sessionStore`, and takes `ZitadelResourceOptions`, the resource-neutral name of the session options, which every UI SDK and widget entry exports beside `userStore`, `ZitadelUserResult`, `ZitadelUserSnapshot` and `ZitadelUserStore`. Its status rules are those of the session hook, and its shared snapshot is frozen, so one component cannot change what another sees; the hook's result is typed read-only. `sdk-core` exports `userStore` for the same view outside components. The meta-framework SDKs re-export the hook and the store from their `components` entry, and the shared cases in `@zitadel/client-sdk-contract` run the same behaviour in every UI SDK.
+
+## Adding a resource
+
+A resource is a shared browser read that every UI SDK binds to a hook, like the session and the user. A new
+resource is these changes, and the contract spec and the shared cases fail until all of them are in:
+
+- the store, in `packages/sdk-core/src/hooks/<name>-store.ts`, built with `createKeyedResource` and
+  `createResourceStore`;
+- its export, in `packages/sdk-core/src/session.ts`;
+- the hook in each of the six UI SDKs, one call of the SDK's `bindResource` (a row in the `RESOURCES` table of
+  `sdk-qwik` too), and its re-export from every widget entry;
+- the hook, declared under the resource word, on every `ui` and `widgets` entry of each SDK's `public-api.json`;
+- one row in `packages/client-sdk-contract/src/hooks.json`, which names the store, its types, the file stem and
+  the start of the hook summary;
+- the glue of the shared cases in each UI SDK, which mounts the hook for the new kind.
 
 ## Naming of types
 

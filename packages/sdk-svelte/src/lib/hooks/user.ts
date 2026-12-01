@@ -1,10 +1,7 @@
-import { type Readable, readable } from "svelte/store";
-import {
-  type ZitadelSessionStoreOptions,
-  requireHookContext,
-  userStore,
-} from "@zitadel/sdk-core/session";
-import type { ZitadelUserResult } from "./types";
+import type { Readable } from "svelte/store";
+import { type ZitadelResourceOptions, userStore } from "@zitadel/sdk-core/session";
+import { bindResource } from "./bind-resource.js";
+import type { ZitadelUserResult } from "./types.js";
 
 /**
  * Reads the signed-in user, for an app's own UI that only needs who is signed in.
@@ -12,7 +9,9 @@ import type { ZitadelUserResult } from "./types";
  * It shares the session read of the same options, so a page that uses both with the same options
  * causes one request. Handles are keyed on the options as passed, and the project is read per
  * request. It has the same status rules: `loading` means unknown, `error` means no answer, and
- * neither means signed out.
+ * neither means signed out. It has the same lifetime too: the answer is kept for one second after
+ * the final leave, and a mounted hook reads again only on refresh, so a change of the
+ * configuration does not restart it.
  *
  * @example
  * ```html
@@ -33,27 +32,7 @@ import type { ZitadelUserResult } from "./types";
  * @see {@link zitadelSession}
  */
 export function zitadelUser(
-  options: ZitadelSessionStoreOptions = {},
+  options: ZitadelResourceOptions = {},
 ): Readable<ZitadelUserResult> & Pick<ZitadelUserResult, "refresh"> {
-  requireHookContext("zitadelUser");
-  const store = userStore(options);
-  const initial: ZitadelUserResult = { ...store.getServerSnapshot(), refresh: store.refresh };
-  const { subscribe } = readable<ZitadelUserResult>(initial, (set) => {
-    let active = true;
-    const update = (): void => {
-      set({ ...store.getSnapshot(), refresh: store.refresh });
-    };
-    const unsubscribe = store.subscribe(update);
-    queueMicrotask(() => {
-      if (active) {
-        update();
-      }
-    });
-    return () => {
-      active = false;
-      unsubscribe();
-    };
-  });
-  const refresh = store.refresh;
-  return { subscribe, refresh };
+  return bindResource("zitadelUser", userStore, options);
 }

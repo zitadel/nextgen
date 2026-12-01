@@ -15,7 +15,8 @@
     // config, every SDK's manifest, docs, public-api.json and sources (the public API standard,
     // the doc-comment rule and the API-import rule read them) and the demo apps' manifests and sources
     // to check that apps go through their SDK, skipping what that check skips
-    // (dependencies, build output and Next's next-env.d.ts).
+    // (dependencies, build output and Next's next-env.d.ts), and the hooks table of
+    // @zitadel/client-sdk-contract, whose rows name the hooks every UI SDK exports.
     "test": {
       "dependsOn": ["install-browsers", "@zitadel/api-mock#build", "@zitadel/components#build", "build"],
       "inputs": [
@@ -69,6 +70,7 @@
         "$TURBO_ROOT$/packages/sdk-qwik-router/src/__tests__/request-handler.edge.test.ts",
         "$TURBO_ROOT$/packages/sdk-tanstack-start/src/__tests__/middleware.edge.test.ts",
         "$TURBO_ROOT$/packages/sdk-*/public-api.json",
+        "$TURBO_ROOT$/packages/client-sdk-contract/src/hooks.json",
         "$TURBO_ROOT$/packages/sdk-*/src/**",
         "$TURBO_ROOT$/packages/sdk-*/package.json",
         "$TURBO_ROOT$/packages/sdk-*/README.md",

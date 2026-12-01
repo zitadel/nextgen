@@ -11,6 +11,7 @@ import { _resetSessionStoresForTesting } from "@zitadel/sdk-core/session";
 import { SessionProbe, UserProbe } from "./hooks-harness";
 
 const glue: HookGlue = {
+  kinds: ["session", "user"],
   reset() {
     document.body.replaceChildren();
     _resetConfigForTesting();

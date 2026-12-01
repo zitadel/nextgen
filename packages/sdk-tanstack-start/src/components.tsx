@@ -64,6 +64,7 @@ export type {
   ZitadelSessionProps,
   ZitadelSignoutDetail,
   ZitadelClientSession,
+  ZitadelResourceOptions,
   ZitadelSessionError,
   ZitadelSessionErrorCode,
   ZitadelSessionResult,

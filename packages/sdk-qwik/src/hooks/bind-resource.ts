@@ -3,8 +3,9 @@ import {
   type ZitadelResourceOptions,
   requireHookContext,
   sessionStore,
+  userStore,
 } from "@zitadel/sdk-core/session";
-import type { ZitadelSessionResult } from "./types.js";
+import type { ZitadelSessionResult, ZitadelUserResult } from "./types.js";
 
 /**
  * The store lookup of each resource, by kind.
@@ -15,6 +16,7 @@ import type { ZitadelSessionResult } from "./types.js";
  */
 const RESOURCES = {
   session: sessionStore,
+  user: userStore,
 } as const;
 
 /**
@@ -22,6 +24,7 @@ const RESOURCES = {
  */
 interface BoundResources {
   session: ZitadelSessionResult;
+  user: ZitadelUserResult;
 }
 
 /**
@@ -63,6 +66,8 @@ export function bindResource<K extends keyof BoundResources>(
     { strategy: "document-ready" },
   );
   const refresh = $(() => RESOURCES[kind](options).refresh());
-  state.refresh = refresh as BoundResources[K]["refresh"];
+  if (state.refresh === undefined) {
+    state.refresh = refresh as BoundResources[K]["refresh"];
+  }
   return state;
 }

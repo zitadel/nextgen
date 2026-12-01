@@ -1,0 +1,25 @@
+[
+  {
+    "kind": "session",
+    "store": "sessionStore",
+    "names": [
+      "ZitadelSessionResult",
+      "ZitadelSessionSnapshot",
+      "ZitadelSessionStatus",
+      "ZitadelSessionError",
+      "ZitadelSessionErrorCode",
+      "ZitadelSessionStore",
+      "ZitadelSessionStoreOptions",
+      "ZitadelClientSession"
+    ],
+    "stem": "session",
+    "summary": "Reads whether a user"
+  },
+  {
+    "kind": "user",
+    "store": "userStore",
+    "names": ["ZitadelUserResult", "ZitadelUserSnapshot", "ZitadelUserStore", "ZitadelResourceOptions"],
+    "stem": "user",
+    "summary": "Reads the signed-in user"
+  }
+]

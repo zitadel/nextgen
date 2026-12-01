@@ -33,6 +33,7 @@ class UserProbe {
 }
 
 const glue: HookGlue = {
+  kinds: ["session", "user"],
   reset() {
     configured = undefined;
     _resetConfigForTesting();

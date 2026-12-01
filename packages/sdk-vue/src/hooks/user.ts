@@ -1,17 +1,5 @@
-import {
-  getCurrentInstance,
-  getCurrentScope,
-  onMounted,
-  onScopeDispose,
-  shallowReactive,
-  toRefs,
-} from "vue";
-import {
-  type ZitadelUserSnapshot,
-  type ZitadelSessionStoreOptions,
-  requireHookContext,
-  userStore,
-} from "@zitadel/sdk-core/session";
+import { type ZitadelResourceOptions, userStore } from "@zitadel/sdk-core/session";
+import { bindResource } from "./bind-resource.js";
 import type { ZitadelUserResult } from "./types.js";
 
 /**
@@ -20,7 +8,9 @@ import type { ZitadelUserResult } from "./types.js";
  * It shares the session read of the same options, so a page that uses both with the same options
  * causes one request. Handles are keyed on the options as passed, and the project is read per
  * request. It has the same status rules: `loading` means unknown, `error` means no answer, and
- * neither means signed out.
+ * neither means signed out. It has the same lifetime too: the answer is kept for one second after
+ * the final leave, and a mounted hook reads again only on refresh, so a change of the
+ * configuration does not restart it.
  *
  * @example
  * ```html
@@ -40,27 +30,6 @@ import type { ZitadelUserResult } from "./types.js";
  *   reads.
  * @see {@link useSession}
  */
-export function useUser(options: ZitadelSessionStoreOptions = {}): ZitadelUserResult {
-  requireHookContext("useUser", getCurrentScope() !== undefined);
-  const store = userStore(options);
-  const initial = store.getServerSnapshot();
-  const state = shallowReactive<ZitadelUserSnapshot>({ ...initial });
-  let unsubscribe = (): void => {};
-  const subscribe = (): void => {
-    const update = (): void => {
-      Object.assign(state, store.getSnapshot());
-    };
-    unsubscribe = store.subscribe(update);
-    update();
-  };
-  if (getCurrentInstance()) {
-    onMounted(subscribe);
-  } else {
-    subscribe();
-  }
-  const refresh = store.refresh;
-  onScopeDispose(() => {
-    unsubscribe();
-  });
-  return { ...toRefs(state), refresh };
+export function useUser(options: ZitadelResourceOptions = {}): ZitadelUserResult {
+  return bindResource("useUser", userStore, options);
 }

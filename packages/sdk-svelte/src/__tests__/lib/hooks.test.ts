@@ -12,6 +12,7 @@ import { zitadelSession, zitadelUser } from "../../lib/index";
 const unsubscribes: Array<() => void> = [];
 
 const glue: HookGlue = {
+  kinds: ["session", "user"],
   reset() {
     for (const unsubscribe of unsubscribes.splice(0)) {
       unsubscribe();

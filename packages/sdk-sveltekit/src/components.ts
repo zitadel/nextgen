@@ -70,6 +70,7 @@ export {
 } from "@zitadel/sdk-svelte";
 export type {
   ZitadelClientSession,
+  ZitadelResourceOptions,
   ZitadelSessionError,
   ZitadelSessionErrorCode,
   ZitadelSessionResult,

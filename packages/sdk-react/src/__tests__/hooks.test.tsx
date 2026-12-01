@@ -31,6 +31,7 @@ function UserProbe({ project }: { project?: ZitadelProject }) {
 }
 
 const glue: HookGlue = {
+  kinds: ["session", "user"],
   reset() {
     cleanup();
     _resetConfigForTesting();

@@ -1,6 +1,46 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-export type HookKind = "session" | "user";
+import table from "./hooks.json" with { type: "json" };
+
+/**
+ * One resource that every UI SDK binds to a hook.
+ *
+ * The contract spec in `sdk-core` reads the same rows from `hooks.json`, so a new resource is one
+ * row there: the shared cases run its hook in every UI SDK, and the contract spec checks its names
+ * and its hook summary.
+ */
+export interface HookRow {
+  /**
+   * The resource word, which keys the hook in each SDK's `public-api.json` entry.
+   */
+  readonly kind: string;
+  /**
+   * The store that every UI SDK and every widget entry exports, such as `sessionStore`.
+   */
+  readonly store: string;
+  /**
+   * The type names that every UI SDK and every widget entry exports for the resource.
+   */
+  readonly names: readonly string[];
+  /**
+   * The file stem of the hook in each UI SDK: `hooks/<stem>.ts`, and `inject-<stem>.ts` in Angular.
+   */
+  readonly stem: string;
+  /**
+   * The start of the hook's TSDoc summary, which finds the block whose prose every SDK shares.
+   */
+  readonly summary: string;
+}
+
+/**
+ * The resources that every UI SDK binds to a hook, one row each.
+ */
+export const HOOKS: readonly HookRow[] = table;
+
+/**
+ * The resource word of a row in {@link HOOKS}.
+ */
+export type HookKind = HookRow["kind"];
 
 export interface HookView {
   status(): string | null;
@@ -9,13 +49,21 @@ export interface HookView {
 }
 
 export interface HookGlue {
+  /**
+   * The kinds this SDK's `mount` can mount, so a row added to {@link HOOKS} without glue fails.
+   */
+  readonly kinds: readonly HookKind[];
   reset(): void;
   signIn(): void;
   mount(kind: HookKind, options: { withoutProject?: boolean }): Promise<HookView>;
 }
 
 export function describeHookCases(glue: HookGlue): void {
-  describe.each(["session", "user"] as const)("the %s hook", (kind) => {
+  it("mounts the hook of every resource in the table", () => {
+    expect([...glue.kinds].sort()).toEqual(HOOKS.map((row) => row.kind).sort());
+  });
+
+  describe.each(HOOKS.map((row) => row.kind))("the %s hook", (kind) => {
     beforeEach(() => {
       glue.reset();
     });

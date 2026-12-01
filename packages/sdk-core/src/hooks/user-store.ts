@@ -1,10 +1,14 @@
 import type { ZitadelClientSession } from "../middleware.js";
+import {
+  createKeyedResource,
+  createResourceStore,
+  type ZitadelResourceOptions,
+} from "./resource-store.js";
 import type {
   ZitadelSessionError,
   ZitadelSessionSnapshot,
   ZitadelSessionStatus,
   ZitadelSessionStore,
-  ZitadelSessionStoreOptions,
 } from "./session-store.js";
 import { sessionStore } from "./session-store.js";
 
@@ -37,8 +41,11 @@ export interface ZitadelUserSnapshot {
 /**
  * The user as a store, shared by everything that passes the same options.
  *
- * It reads the session store and gives the user view of each snapshot. The view for a snapshot is
- * always the same object, so a framework binding does not re-render for an unchanged answer.
+ * It is a resource store whose read takes the session store's snapshot, so it shares the session's
+ * read and gives the user view of each snapshot. The view for a snapshot is always the same object,
+ * so a framework binding does not re-render for an unchanged answer. A store reads again only on
+ * {@link ZitadelUserStore.refresh}, and keeps its answer for 1000 ms after the last subscription,
+ * refresh or wait lets go.
  */
 export interface ZitadelUserStore {
   /**
@@ -66,18 +73,40 @@ export interface ZitadelUserStore {
 }
 
 /**
- * One user store per session store, so every call with the same options returns the same object.
+ * The user snapshot before any answer has arrived.
  */
-const userStores = new WeakMap<ZitadelSessionStore, ZitadelUserStore>();
+const loading: ZitadelUserSnapshot = Object.freeze({
+  status: "loading",
+  user: null,
+  error: null,
+  isRefreshing: false,
+});
+
+/**
+ * The store that a server gets: it reads nothing, keeps no state and renders `loading`.
+ */
+const serverStore: ZitadelUserStore = {
+  getSnapshot: () => loading,
+  getServerSnapshot: () => loading,
+  subscribe: () => () => {},
+  refresh: () => Promise.resolve(loading),
+  settled: () => Promise.resolve(loading),
+};
 
 /**
  * Returns the user store for the options as passed.
  *
- * It shares the read of {@link sessionStore} for the same options, so a page that uses both a
- * session and a user with the same options causes one request. Handles are keyed on the options as
- * passed, and the project is read per request, so a store created before `configureZitadel` runs
- * reads the configured project once it has run. The options and the fallbacks are the same as the
- * session store's.
+ * It is a resource of its own whose read takes the snapshot of {@link sessionStore} for the same
+ * options, so a page that uses both a session and a user with the same options causes one request:
+ * the user store's first read uses the session's answer when there is one and waits for the
+ * session's read otherwise, and its refresh refreshes the session. While it is in use it follows
+ * the session store, so a refresh of the session updates the user too.
+ *
+ * Handles are keyed on the options as passed, and the project is read per request, so a store
+ * created before `configureZitadel` runs reads the configured project once it has run. A store
+ * reads again only on `refresh`: a change of the configuration does not restart a store that holds
+ * an answer. The options, the fallbacks and the lifetime are the session store's. On a server it
+ * returns a store that stays `loading` and reads nothing.
  *
  * @param options - Which project and proxy path to read.
  * @returns The user store for those options.
@@ -91,20 +120,16 @@ const userStores = new WeakMap<ZitadelSessionStore, ZitadelUserStore>();
  * console.log(snapshot.user?.display);
  * ```
  */
-export function userStore(options: ZitadelSessionStoreOptions = {}): ZitadelUserStore {
-  const session: ZitadelSessionStore = sessionStore(options);
-  let store = userStores.get(session);
-  if (!store) {
-    store = createUserStore(session);
-    userStores.set(session, store);
-  }
-  return store;
-}
+export const userStore: (options?: ZitadelResourceOptions) => ZitadelUserStore =
+  createKeyedResource<ZitadelUserStore>({
+    server: serverStore,
+    create: (options) => createUserStore(sessionStore(options)),
+  });
 
 /**
- * Creates the user view of one session store.
+ * Creates the user store over one session store.
  *
- * @param session - The session store to view.
+ * @param session - The session store whose snapshot the user store reads.
  * @returns The user store.
  */
 function createUserStore(session: ZitadelSessionStore): ZitadelUserStore {
@@ -114,21 +139,32 @@ function createUserStore(session: ZitadelSessionStore): ZitadelUserStore {
     if (cached) {
       return cached;
     }
-    const next: ZitadelUserSnapshot = {
+    const next: ZitadelUserSnapshot = Object.freeze({
       status: snapshot.status,
       user: snapshot.session,
       error: snapshot.error,
       isRefreshing: snapshot.isRefreshing,
-    };
-    const frozen = Object.freeze(next);
-    views.set(snapshot, frozen);
-    return frozen;
+    });
+    views.set(snapshot, next);
+    return next;
   };
-  return {
-    getSnapshot: () => view(session.getSnapshot()),
-    getServerSnapshot: () => view(session.getServerSnapshot()),
-    subscribe: session.subscribe,
-    refresh: async () => view(await session.refresh()),
-    settled: async () => view(await session.settled()),
-  };
+  return createResourceStore<ZitadelUserSnapshot>({
+    initial: loading,
+    hasAnswer: (snapshot) => snapshot.status !== "loading",
+    read: (_previous, cause) => {
+      if (cause === "refresh") {
+        return session.refresh().then(view);
+      }
+      const current = session.getSnapshot();
+      if (current.status !== "loading") {
+        return view(current);
+      }
+      return session.settled().then(view);
+    },
+    follow: (publish) => {
+      return session.subscribe(() => {
+        publish(view(session.getSnapshot()));
+      });
+    },
+  });
 }

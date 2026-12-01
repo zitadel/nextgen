@@ -53,6 +53,7 @@ export type {
 export { sessionStore } from "@zitadel/sdk-core/session";
 export type {
   ZitadelClientSession,
+  ZitadelResourceOptions,
   ZitadelSessionError,
   ZitadelSessionErrorCode,
   ZitadelSessionSnapshot,

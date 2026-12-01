@@ -44,6 +44,12 @@ A resource is a shared browser read with a store, like `sessionStore`.
   failure with `keepLastAnswer`.
 - **Test lifetime with fake timers,** and reset with `_resetSessionStoresForTesting()` after each
   test so no clear timer outlives it.
+- **Bind it in each of the six UI SDKs** with one call of their `bindResource` (and a row in the
+  `RESOURCES` table of `sdk-qwik`), and re-export it from every widget entry.
+- **Declare the hook in each `public-api.json`** under the resource word, on every `ui` and
+  `widgets` entry.
+- **Add one row to `client-sdk-contract/src/hooks.json`;** the contract spec and the shared cases
+  read it, and each SDK's glue mounts the new kind ([ADR 090](../../docs/adrs/090-sdk-public-api-standard.md#adding-a-resource)).
 
 ## The contract spec and its cache
 

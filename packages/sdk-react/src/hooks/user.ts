@@ -1,9 +1,5 @@
-import * as React from "react";
-import {
-  type ZitadelSessionStoreOptions,
-  requireHookContext,
-  userStore,
-} from "@zitadel/sdk-core/session";
+import { type ZitadelResourceOptions, userStore } from "@zitadel/sdk-core/session";
+import { useBindResource } from "./bind-resource.js";
 import type { ZitadelUserResult } from "./types.js";
 
 /**
@@ -12,7 +8,9 @@ import type { ZitadelUserResult } from "./types.js";
  * It shares the session read of the same options, so a page that uses both with the same options
  * causes one request. Handles are keyed on the options as passed, and the project is read per
  * request. It has the same status rules: `loading` means unknown, `error` means no answer, and
- * neither means signed out.
+ * neither means signed out. It has the same lifetime too: the answer is kept for one second after
+ * the final leave, and a mounted hook reads again only on refresh, so a change of the
+ * configuration does not restart it.
  *
  * @example
  * ```tsx
@@ -29,11 +27,6 @@ import type { ZitadelUserResult } from "./types.js";
  *   reads.
  * @see {@link useSession}
  */
-export function useUser(options: ZitadelSessionStoreOptions = {}): ZitadelUserResult {
-  requireHookContext("useUser");
-  const store = userStore(options);
-  const initial = store.getServerSnapshot();
-  const snapshot = React.useSyncExternalStore(store.subscribe, store.getSnapshot, () => initial);
-  const refresh = store.refresh;
-  return React.useMemo(() => ({ ...snapshot, refresh }), [snapshot, refresh]);
+export function useUser(options: ZitadelResourceOptions = {}): ZitadelUserResult {
+  return useBindResource("useUser", userStore, options);
 }
