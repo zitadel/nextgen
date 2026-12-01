@@ -58,7 +58,10 @@ function DiffView({
   );
 }
 
-/** The user schema's part of the diff alone, its lines added. */
-export function SchemaDiff() {
-  return <DiffView file={SCHEMA_DIFF} added />;
+/**
+ * The user schema's part of the diff alone, its lines added; `small` where it
+ * shares a row with another window, so its longest line still fits.
+ */
+export function SchemaDiff({ small = false }: { small?: boolean }) {
+  return <DiffView file={SCHEMA_DIFF} added small={small} />;
 }

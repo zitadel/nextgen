@@ -5,16 +5,14 @@ import footerLight from "./brand/footer-light.webp";
 import { HeroFan } from "./brand/hero-fan";
 import { NotchedCard } from "./brand/notched-card";
 import { Capabilities } from "./capabilities";
-import { type Entry, entryPath, readChangelog } from "./changelog/entries";
-import { DATE } from "./changelog/entry";
 import { CommandWords } from "./command-line";
 import { agentAskSubjects, dryRunCommand, eventListCommand, rollbackCommand } from "./commands";
 import { StartButtons } from "./cta";
-import { worksWith } from "./frameworks";
 import { HeroSubject } from "./hero-subject";
 import { links } from "./links";
 import { SENTENCE } from "./message";
 import { featureOf, featurePath } from "./platform";
+import { SchemaDiff } from "./schema-diff-frame";
 import { Part, Unbroken } from "./sections";
 import { historyRun } from "./showcase/runs";
 import { SiteFooter } from "./site-footer";
@@ -87,47 +85,19 @@ function MoreLink({ href, children }: { href: string; children: ReactNode }) {
   );
 }
 
-/**
- * The changelog's newest entry on one quiet line between hairlines: its
- * title, linking its page, the day it landed, and the way on to the rest.
- * Read when the site builds (changelog/entries.ts), so a new entry reaches
- * the front page with the deploy that brings it.
- */
-function Shipped({ entry }: { entry: Entry }) {
-  return (
-    <section aria-label="Recently shipped" className="px-6 py-4 md:py-6">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-baseline gap-x-5 gap-y-1 border-border-primary border-y py-5 text-sm leading-6">
-        <span className="font-mono text-text-muted text-xs">Recently shipped</span>
-        <a
-          href={entryPath(entry.slug)}
-          className="min-w-0 text-text-primary underline decoration-transparent underline-offset-4 transition-colors hover:decoration-border-secondary"
-        >
-          {entry.title}
-        </a>
-        <time dateTime={entry.date} className="font-mono text-text-muted text-xs">
-          {DATE.format(new Date(entry.date))}
-        </time>
-        <span className="sm:ml-auto">
-          <MoreLink href={links.changelog}>See the changelog</MoreLink>
-        </span>
-      </div>
-    </section>
-  );
-}
-
 // The front page says your agent can do the auth work and shows how
 // (AGENTS.md), in the brand's look (app/brand/), one light a screen: that it
 // is open source, the asks it takes and how to start, agent first, over the
 // blade fan; how it works, three moments as stills, each an ask over what
 // came of it, leading to its feature's page (stories.tsx); the whole
-// platform at a glance, a column per group (capabilities.tsx); what stays yours
-// as a bento of notched cards, with the ways on to Releases and Events;
-// what shipped last, on one line; and the ways to start again
-// over the footer's light, with who it fits today and the way to choosing a
-// version. The questions about Zitadel Next as a whole are /llms.txt's
-// (message.ts).
+// platform at a glance, a box per group (capabilities.tsx); what stays
+// yours as a bento, a change's diff beside the deployment history over
+// three notched cards, with the ways on to Releases and Events; and the
+// ways to start again over the footer's light, with who it fits today and
+// the way to choosing a version. What shipped last is the header's
+// Changelog menu's, on every page. The questions about Zitadel Next as a
+// whole are /llms.txt's (message.ts).
 export default function Home() {
-  const newest = readChangelog().entries[0];
   return (
     <>
       <StructuredData />
@@ -167,17 +137,13 @@ export default function Home() {
               </p>
               <StartButtons placement="hero" className="teaser mt-10 lg:justify-start" />
             </div>
-            {/* The start window on the blade fan; below a laptop the fan's
-                first frame is a soft ground behind it. */}
+            {/* The start window on the blade fan, the frameworks at its foot;
+                below a laptop the fan's first frame is a soft ground behind
+                it. */}
             <div className="relative flex min-w-0 items-center justify-center py-10 lg:min-h-[36rem] lg:py-0">
               <HeroFan className="pointer-events-none absolute top-1/2 left-1/2 -z-10 aspect-[550/448] w-[135%] max-w-none -translate-x-1/2 -translate-y-1/2 opacity-45 lg:opacity-100" />
               <div className="teaser w-full max-w-[31.5rem]">
                 <StartWindow placement="hero" />
-                {/* On the page's own ground, so the fan behind never takes
-                    the words' contrast. */}
-                <p className="mx-auto mt-4 w-fit max-w-full text-balance rounded-lg bg-background/85 px-3 py-1 text-center text-sm text-text-secondary leading-6">
-                  {worksWith()}
-                </p>
               </div>
             </div>
           </div>
@@ -186,7 +152,7 @@ export default function Home() {
         <Part
           id="how-it-works"
           title="You ask. Your agent does the work."
-          line="Zitadel is agent-native: every part is something your agent can set up and change."
+          line="Zitadel is agent-native: every part is a command or a file in your repo, so your agent can set it up and change it."
           wide
           divider={<Divider number="01" tag="How it works" shape="slats" />}
         >
@@ -195,7 +161,8 @@ export default function Home() {
 
         <Part
           id="what-you-get"
-          title="Passkeys, SSO, teams, OAuth: what your agent can turn on."
+          // Each "your" stays with its noun, so no line ends on one.
+          title={"Auth for your\u00a0users, your\u00a0customers and your\u00a0apps."}
           wide
           divider={<Divider number="02" tag="What you get" shape="sphere" />}
         >
@@ -208,16 +175,19 @@ export default function Home() {
           wide
           divider={<Divider number="03" tag="You stay in charge" shape="rosette" />}
         >
-          {/* A bento: the recorded deployment history across the top on the
-              section's one light, wide enough for its table, the three
-              points under it as notched cards, each over what is behind it:
-              a row of three from a laptop up, on a tablet two over the last
+          {/* A bento: across the top, on the section's one light, a change
+              as the diff you read (the company asked at sign-up) beside the
+              recorded deployment history that lists it, side by side where
+              both fit a row, else one over the other; under them the three
+              points as notched cards, each over the command behind it: a
+              row of three from a laptop up, on a tablet two over the last
               one wide. */}
           {/* One column on a phone that may shrink below the history's
               table, which then scrolls inside its window. */}
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-            <div className="brand-stage brand-noise flex justify-center rounded-[1.25rem] px-4 py-8 sm:px-8 md:col-span-2 md:py-12 lg:col-span-3">
-              <div className="w-full min-w-0 max-w-[44rem]">
+            <div className="brand-stage brand-noise rounded-[1.25rem] px-4 py-8 sm:px-8 md:col-span-2 md:py-12 lg:col-span-3">
+              <div className="mx-auto grid w-full min-w-0 max-w-[44rem] grid-cols-1 gap-4 xl:max-w-none xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] xl:gap-6">
+                <SchemaDiff small />
                 <RunWindow run={historyRun} placement="decide" />
               </div>
             </div>
@@ -227,15 +197,21 @@ export default function Home() {
                 label={label}
                 className={index === DECIDE.length - 1 ? "md:col-span-2 lg:col-span-1" : ""}
               >
-                <p className="text-pretty text-lg text-text-primary leading-7">{point}</p>
-                {command && (
-                  <p className="mt-4 pl-[2ch] -indent-[2ch] font-mono text-[0.6875rem] text-text-primary leading-5">
-                    <span aria-hidden="true" className="select-none text-text-muted">
-                      ${" "}
-                    </span>
-                    <CommandWords command={command} />
-                  </p>
-                )}
+                {/* The points start on one line under the notches and the
+                    commands on one line at the foot, whatever each one's
+                    length: a command keeps two lines' room where the
+                    longest wraps. */}
+                <div className="flex flex-1 flex-col gap-4">
+                  <p className="text-pretty text-lg text-text-primary leading-7">{point}</p>
+                  {command && (
+                    <p className="mt-auto pl-[2ch] -indent-[2ch] font-mono text-[0.6875rem] text-text-primary leading-5 lg:min-h-10">
+                      <span aria-hidden="true" className="select-none text-text-muted">
+                        ${" "}
+                      </span>
+                      <CommandWords command={command} />
+                    </p>
+                  )}
+                </div>
               </NotchedCard>
             ))}
           </div>
@@ -244,8 +220,6 @@ export default function Home() {
             <MoreLink href={featurePath("events")}>See {featureOf("events").name}</MoreLink>
           </div>
         </Part>
-
-        {newest && <Shipped entry={newest} />}
 
         <section
           aria-labelledby="closing-title"

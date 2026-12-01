@@ -4,7 +4,7 @@ import { type KeyboardEvent, type ReactNode, useId, useRef } from "react";
 import { type Placement, type Snippet, type Tab, trackEvent } from "./analytics";
 import { CopyButton } from "./copy-button";
 import { setStartMode, useStartMode } from "./start-mode";
-import { SEGMENTS, segment, WINDOW_INSET, Window } from "./window";
+import { SEGMENTS, segment, WINDOW_FOOTER, WINDOW_INSET, Window } from "./window";
 
 /** A tab of the start window: its name, and what its copy button copies. */
 export type StartTab = {
@@ -27,12 +27,15 @@ export function StartTabs({
   note,
   tabs,
   panels,
+  foot,
   placement,
 }: {
   title: string;
   note: string;
   tabs: readonly StartTab[];
   panels: readonly ReactNode[];
+  /** A quiet line under both panels, on the window's sunken strip. */
+  foot?: ReactNode;
   placement: Placement;
 }) {
   const mode = useStartMode();
@@ -123,6 +126,13 @@ export function StartTabs({
           {panels[index]}
         </div>
       ))}
+      {foot && (
+        <p
+          className={`${WINDOW_FOOTER} ${WINDOW_INSET} mt-auto text-balance py-3 text-text-secondary text-xs leading-5`}
+        >
+          {foot}
+        </p>
+      )}
     </Window>
   );
 }

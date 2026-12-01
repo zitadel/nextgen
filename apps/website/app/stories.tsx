@@ -194,13 +194,26 @@ export function StoryRow({ story, lead = false }: { story: Story; lead?: boolean
   );
 }
 
+// The rows a narrow tile has room for: her three failed password checks and
+// the passkey she enrolled, without the check of its registration, which
+// says the same on three lines.
+const DANA_TILE = DANA_WHY.filter(([, , check]) => check !== "PasskeyRegistration");
+
 // Dana's rows for a narrow tile: when on a line of its own over what
-// happened and the check, every word as her run printed it.
+// happened and the check, every word as her run printed it. Side by side
+// with the login's card (17.25rem as the atoms draw the first screen), it
+// takes that card's height, its rows sharing the room, so the two cards
+// start and end on the same lines.
 function DanaRows() {
   return (
-    <ol className={`${CARD} divide-y divide-window-border overflow-hidden`}>
-      {DANA_WHY.map(([when, type, check]) => (
-        <li key={`${when} ${type}`} className="px-4 py-2.5 font-mono text-xs leading-5">
+    <ol
+      className={`${CARD} flex flex-col divide-y divide-window-border overflow-hidden lg:h-[17.25rem]`}
+    >
+      {DANA_TILE.map(([when, type, check]) => (
+        <li
+          key={`${when} ${type}`}
+          className="flex flex-1 flex-col justify-center px-4 py-2.5 font-mono text-xs leading-5"
+        >
           <span className="block text-text-muted">{when}</span>
           <span className="flex flex-wrap gap-x-2 text-text-primary">
             <span>{type}</span>
@@ -217,27 +230,29 @@ const [SIGN_IN] = login.screens;
 const [SIGN_IN_WITH_ACME] = loginWithAcmeSso.screens;
 
 // How it works on the front page: three moments you reach for your agent.
-// Each is a still: the ask as you would type it over what came of it, drawn
-// from the recorded run (showcase/), and under it the moment, what your
-// agent did, and the way on to the feature's page. Nothing types or plays.
+// Each reads top to bottom as it happens, in three parts and no more: the
+// moment as the heading over its frame; in the frame the ask as you would
+// type it, plain, over what came of it, drawn from the recorded run
+// (showcase/); and under the frame the way on to the feature's page. No
+// sentence retells what the ask and the picture show. The second moment's
+// picture is the first's login again with Acme's button under its action,
+// whole and unmarked: the founder found a close-up of the button, ringed,
+// out of place beside the whole login. Nothing types or plays.
 const MOMENTS: readonly {
   title: string;
   ask: string;
-  line: string;
   feature: FeatureSlug;
   picture: ReactNode;
 }[] = [
   {
     title: "Your app needs sign-in.",
     ask: "Add sign-in to my app.",
-    line: "Your agent runs setup, and the login is in your app.",
     feature: "embedded-login",
     picture: SIGN_IN && <LoginStill screen={SIGN_IN} label="The login in your app" />,
   },
   {
-    title: "Your first big customer wants its own single sign-on.",
+    title: "Your first big customer wants SSO.",
     ask: "Connect Acme's single sign-on.",
-    line: "It connects Acme's provider and deploys the change. Acme's people get a button of their own.",
     feature: "single-sign-on",
     picture: SIGN_IN_WITH_ACME && (
       <LoginStill
@@ -249,7 +264,6 @@ const MOMENTS: readonly {
   {
     title: "A customer says they can't sign in.",
     ask: "Why couldn't Dana sign in yesterday?",
-    line: "It reads her sign-in events: she signed up with a passkey and never set a password.",
     feature: "events",
     picture: <DanaRows />,
   },
@@ -257,50 +271,55 @@ const MOMENTS: readonly {
 
 /**
  * How it works on the front page: the three moments side by side from a
- * laptop up, their frames sharing a hairline and one height; one under
- * another below, each frame as tall as its picture.
+ * laptop up, their headings standing on their frames, the frames sharing a
+ * hairline and one height. The pictures are one width and start on one
+ * line under their asks, so the two logins read across, title to action,
+ * and the second is taller by the one button it gained; the first and the
+ * last card end on one line too. One under another below, each frame as
+ * tall as its picture.
  */
 export function Stories() {
   return (
     <div className="grid gap-y-12 lg:grid-cols-3">
-      {MOMENTS.map(({ title, ask, line, feature, picture }) => (
+      {MOMENTS.map(({ title, ask, feature, picture }) => (
         <figure key={title} className="flex min-w-0 flex-col lg:not-first:-ml-px">
-          <div className="flex flex-col gap-6 overflow-hidden border border-border-primary p-6 sm:p-8 lg:h-[31.5rem] lg:pb-0">
-            {/* The ask's box keeps two lines' room, which the longest ask
-                takes, so the three results start level. */}
-            <p className="min-h-[4.25rem] rounded-lg border border-window-border bg-window px-3.5 py-2.5">
+          {/* Side by side the headings stand on their frames, so one a
+              narrow column breaks still lines up with the others. */}
+          <figcaption className="mb-4 flex pr-6 lg:flex-1 lg:items-end">
+            <h3 className="text-balance font-heading text-lg text-text-primary leading-7 tracking-[-0.01em]">
+              <Unbroken text={title} />
+            </h3>
+          </figcaption>
+          <div className="flex flex-col overflow-hidden border border-border-primary px-6 sm:px-8 lg:h-[31.5rem]">
+            {/* The ask keeps two lines' room, which the longest takes, so
+                the three pictures share one room. */}
+            <p className="pt-6 sm:pt-8 lg:min-h-[5rem]">
               <Ask ask={ask} />
             </p>
-            <div className="mx-auto w-full min-w-0 max-w-sm">{picture}</div>
+            <div className="flex-1 pt-6 pb-8">
+              <div className="mx-auto w-full min-w-0 max-w-sm">{picture}</div>
+            </div>
           </div>
-          <figcaption className="mt-5 flex max-w-sm flex-col gap-3 pr-6">
-            <p className="text-pretty text-[0.9375rem] text-text-secondary leading-6">
-              <strong className="font-medium text-text-primary">
-                <Unbroken text={title} />
-              </strong>{" "}
-              <Unbroken text={line} />
-            </p>
-            <a
-              href={featurePath(feature)}
-              className="group inline-flex w-fit items-center gap-1.5 text-sm text-text-secondary leading-6 transition-colors hover:text-text-primary"
+          <a
+            href={featurePath(feature)}
+            className="group mt-4 inline-flex w-fit items-center gap-1.5 text-sm text-text-secondary leading-6 transition-colors hover:text-text-primary"
+          >
+            See {featureOf(feature).name}
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 16 16"
+              fill="none"
+              className="size-3.5 transition-transform group-hover:translate-x-0.5"
             >
-              See {featureOf(feature).name}
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 16 16"
-                fill="none"
-                className="size-3.5 transition-transform group-hover:translate-x-0.5"
-              >
-                <path
-                  d="M3 8h10M9 4l4 4-4 4"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            </a>
-          </figcaption>
+              <path
+                d="M3 8h10M9 4l4 4-4 4"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </a>
         </figure>
       ))}
     </div>

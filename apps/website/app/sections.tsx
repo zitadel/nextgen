@@ -86,8 +86,11 @@ export function TitleBlock({
   );
 }
 
+// A front-page section's statement: bold, a step under the hero's title and
+// the closing band's, so the page reads as a few statements down its left
+// edge.
 const H2 =
-  "text-balance font-heading text-2xl leading-8 tracking-[-0.02em] md:text-3xl md:leading-10";
+  "text-balance font-heading text-[clamp(1.75rem,3.4vw,2.5rem)] leading-[1.1] tracking-[-0.025em]";
 
 /**
  * A page's section: its heading and line over its content, or from a laptop
@@ -118,24 +121,26 @@ export function Part({
     <section
       id={id}
       aria-labelledby={`${id}-title`}
-      className="scroll-mt-20 overflow-x-clip px-6 py-12 md:py-16"
+      className="scroll-mt-20 overflow-x-clip px-6 py-12 md:py-20"
     >
       <div className={`mx-auto ${wide ? "max-w-6xl" : "max-w-5xl"}`}>
-        {divider && <div className="mb-10 md:mb-12">{divider}</div>}
+        {divider && <div className="mb-10 md:mb-14">{divider}</div>}
         <div
           className={
             split
               ? "grid items-start gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-14"
-              : "flex flex-col gap-8"
+              : "flex flex-col gap-8 md:gap-12"
           }
         >
           <header
-            className={`flex max-w-2xl flex-col gap-3 ${centered ? "mx-auto items-center text-center" : ""}`}
+            className={`flex max-w-3xl flex-col gap-4 ${centered ? "mx-auto items-center text-center" : ""}`}
           >
             <h2 id={`${id}-title`} className={H2}>
               {title}
             </h2>
-            {line && <p className="text-pretty text-text-secondary leading-7">{line}</p>}
+            {line && (
+              <p className="max-w-2xl text-pretty text-lg text-text-secondary leading-8">{line}</p>
+            )}
           </header>
           <div className="min-w-0">{children}</div>
         </div>

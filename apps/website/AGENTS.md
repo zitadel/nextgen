@@ -40,26 +40,42 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
   this order and nothing else: the hero (on the left only "The open-source
   auth platform", the title, one line and the ways to start; on the right the start window, your
   agent's tab first with its ask typing through the asks, and the frameworks
-  setup scaffolds under it, from `app/frameworks.ts`), How it works (three
+  setup scaffolds at its foot, from `app/frameworks.ts`, never floating over
+  the fan), How it works (three
   moments as stills side by side, `app/stories.tsx`, each linking its
-  feature's page), What your agent can turn on (the whole platform at a
-  glance, a column per group, `app/capabilities.tsx`, and the way to Choose
-  a version's table), You stay in charge (Review, Audit and
-  Roll back under the deployment history, each over its command, and quiet
-  links to Releases and Events), one line with the changelog's newest entry,
+  feature's page), What you get ("Auth for your users, your customers and
+  your apps.", as the boxes under it are named; the whole platform at a
+  glance, a box per group, `app/capabilities.tsx`, and the way to Choose
+  a version's table), You stay in charge (a recorded change as its diff
+  beside the deployment history that lists it, then Review, Audit and Roll
+  back, each over its command, and quiet links to Releases and Events),
   and a closing band with the ways to start, Talk to us, and one line on who
   it fits today that links Choose a version. No questions: `/llms.txt`
-  answers those. No licence names: the footer's Licensing link has them.
+  answers those. No licence names: the footer's Licensing link has them. No
+  line of what shipped last: the header's Changelog menu shows the newest
+  entries on every page, and the founder found the line lost between the
+  sections.
 - The hero's title ends on a word that follows the ask the start window
   types (`app/hero-subject.tsx`, `commands.ts`' `askSubjects`): one word
   for every ask, each something that works today.
 - Say a thing once on the front page: "the same commands you can run
-  yourself" is the hero's line.
+  yourself" is the hero's line, and why Zitadel is agent-native (every part
+  is a command or a file in your repo) is How it works'.
+- A front-page section opens on a bold statement (`Part`, `app/sections.tsx`),
+  a step under the hero's title; the diff is the page's one picture of a
+  file in your repo.
 - Nothing on the front page below the hero types, plays or hides behind a
   tab: the founder found the looping stories noisy and the tabs hid most
-  features. A moment in How it works is a still: the ask in its box over
-  what came of it, drawn from its recorded run, then the moment in bold, one
-  sentence on what your agent did, and its feature's page.
+  features. A moment in How it works reads top to bottom in three parts and
+  no more: the moment as the heading over its frame; in the frame the ask,
+  plain, over what came of it, drawn from its recorded run; and under the
+  frame its feature's page. No box around the ask, no commands under it and
+  no sentence retelling the picture: the founder found the tiles crowded
+  and the text under them too much.
+- The second moment's picture is the first's login again, whole, with the
+  customer's button under its action and no ring: the founder found a
+  ringed close-up of the button out of place. The three cards are one width
+  and start on one line.
 - A story (`Story`, `app/stories.tsx`) leads a feature page on
   `FeatureStoryPage`: the moment as its heading, a strip that types the ask
   and ticks in what your agent ran (`app/agent-story.tsx`), played once, with
