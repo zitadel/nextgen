@@ -341,9 +341,11 @@ takes an access token the platform project's issuer signed for a person
   ([ADR 037](037-token-lifecycle.md#refresh-token-rotation--replay-detection)):
   the one that was just replaced is answered once more for a minute, with
   the token that replaced it, and any older one ends the grant. A grant
-  ends with the session it was given in, with its user, and when its
-  issuer's authorization server is turned off; whatever ended it, the client
-  reads `invalid_grant`. A refresh may name the grant's `resource` again and
+  ends with the session it was given in and with its user, and no refresh
+  is answered while its issuer's authorization server is off: the grant is
+  not deleted then, so it is answered again if the server is turned back on
+  before its session ends. Whatever refused it, the client reads
+  `invalid_grant`. A refresh may name the grant's `resource` again and
   no other, as may the exchange of a code (`invalid_target`).
 - **Clients without a secret.** A public client must send a PKCE challenge,
   returns to a loopback address on any port, and exchanges its code and

@@ -742,6 +742,24 @@ func TestAuthorizeNamesTheIssuerInARefusal(t *testing.T) {
 	assert.Equal(t, "https://app.example.com/login?auth_request=authreq_1", rec.Header().Get("Location"), "the way to the login page carries no iss")
 }
 
+// A redirect URI that carries an `iss` of its own does not get to name the
+// issuer of a refusal: the server's replaces it.
+func TestAuthorizeReplacesAnIssuerTheRedirectURICarries(t *testing.T) {
+	t.Parallel()
+	const registered = "https://app.example.com/callback?iss=https%3A%2F%2Fother.example.com&tenant=a"
+	resolver := clients{"shop": {GrantTypes: []string{"authorization_code"}, RedirectURIs: []string{registered}}}
+	mux := newMux(t, Config{Settings: deployed, Clients: resolver, AuthRequests: &authRequests{}})
+
+	rec := send(t, mux, http.MethodGet, authorizePath+authorizeQuery(map[string]string{"redirect_uri": registered, "state": ""}), "app.example.com", browser)
+
+	require.Equal(t, http.StatusFound, rec.Code, rec.Body.String())
+	answer, err := url.Parse(rec.Header().Get("Location"))
+	require.NoError(t, err)
+	assert.Equal(t, []string{"https://app.example.com/oauth/proj_123"}, answer.Query()["iss"])
+	assert.Equal(t, "a", answer.Query().Get("tenant"))
+	assert.Equal(t, "invalid_request", answer.Query().Get("error"))
+}
+
 // A client that presents a document it cannot be read by learns why, on a
 // page and not at a redirect URI nobody verified: the reason is about its
 // own document. A host that does not answer is no refusal of the client.

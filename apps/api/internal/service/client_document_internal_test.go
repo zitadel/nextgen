@@ -296,7 +296,52 @@ func TestClientDocuments_GetFallsBackOnWhatItReadBefore(t *testing.T) {
 	host.answer = func(w http.ResponseWriter, _ *http.Request, _ string) { w.WriteHeader(http.StatusNotFound) }
 	_, err = documents.Get(t.Context(), host.clientID())
 	assert.ErrorIs(t, err, domain.ErrClientDocumentInvalid(""), "a document its host withdrew describes no client")
+
+	// Withdrawn stays withdrawn: an outage after that does not bring the
+	// document back.
+	host.answer = func(w http.ResponseWriter, _ *http.Request, _ string) { w.WriteHeader(http.StatusServiceUnavailable) }
+	_, err = documents.Get(t.Context(), host.clientID())
+	assert.ErrorIs(t, err, domain.ErrClientDocumentUnavailable(""), "the host is down, and the server holds no document of it any more")
+
+	// It is no remembered refusal either: a document served again is read.
+	host.answer = serveDocument("")
+	again, err := documents.Get(t.Context(), host.clientID())
+	require.NoError(t, err)
+	assert.Equal(t, first, again)
 }
+
+// A redirect, and a body announced as larger than a document may be, are
+// answers of the host, which the hardened client refuses as errors. They
+// withdraw a document as a 404 does: nothing the server read before
+// outlasts them.
+func TestClientDocuments_AnAnswerTheClientRefusesIsStillAnAnswer(t *testing.T) {
+	t.Parallel()
+	for name, refusal := range map[string]error{
+		"a redirect":               httputil.ErrTooManyRedirects,
+		"a redirect to http":       httputil.ErrHTTPSDowngrade,
+		"a body that is too large": httputil.ErrResponseTooLarge,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			host := newDocumentHost(t)
+			now := time.Now()
+			documents := host.documents(&now)
+			_, err := documents.Get(t.Context(), host.clientID())
+			require.NoError(t, err)
+
+			now = now.Add(clientDocumentTTL + time.Second)
+			documents.client = &http.Client{Transport: refusingTransport{err: refusal}}
+			_, err = documents.Get(t.Context(), host.clientID())
+			require.ErrorIs(t, err, domain.ErrClientDocumentInvalid(""))
+		})
+	}
+}
+
+// refusingTransport stands in for the hardened client refusing an answer
+// with err.
+type refusingTransport struct{ err error }
+
+func (r refusingTransport) RoundTrip(*http.Request) (*http.Response, error) { return nil, r.err }
 
 // A host that cannot be reached at all says nothing about its document: a
 // client whose document the server has read keeps its grants through an
