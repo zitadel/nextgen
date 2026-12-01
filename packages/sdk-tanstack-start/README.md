@@ -176,7 +176,7 @@ To test an app that uses this SDK end to end, against a real local Zitadel serve
 
 `useSession` from `@zitadel/sdk-tanstack-start/components` is the hook that `sdk-react` exports, re-exported here by name together with `sessionStore` and the `ZitadelSession*` types. It reads the session in the browser only.
 
-`useSession()` reads whether a user is signed in, and who, for an app's own UI. Use it for header navigation, account menus and route guards, where the stock `ZitadelSession` card is not enough. It binds the framework's reactivity to `sessionStore`. The first component that uses it asks the server, with the same `GET /sessions/me` read that the `ZitadelSession` card performs, and every component that resolves to the same project and proxy path shares that one read, so a header, a menu and a guard cause one request. When the last component leaves, the read is dropped one microtask later, so a later mount reads again.
+`useSession()` reads whether a user is signed in, and who, for an app's own UI. Use it for header navigation, account menus and route guards, where the stock `ZitadelSession` card is not enough. It binds the framework's reactivity to `sessionStore`. The first component that uses it asks the server, with the same `GET /sessions/me` read that the `ZitadelSession` card performs, and every component that resolves to the same project and proxy path shares that one read, so a header, a menu and a guard cause one request. When the last component leaves, the answer is kept for one second and then dropped, so a mount after that reads again.
 
 ```tsx
 import { useSession } from '@zitadel/sdk-tanstack-start/components';
