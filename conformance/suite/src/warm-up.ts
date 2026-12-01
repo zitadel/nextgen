@@ -25,8 +25,10 @@ export default async function warmUp(config: FullConfig): Promise<void> {
   const browser = await chromium.launch();
   try {
     let clean = 0;
+    let lastProblems: string[] = [];
     for (let round = 1; round <= maxRounds; round++) {
       const problems = await visitOnce(browser, baseURL);
+      lastProblems = problems;
       if (problems.length === 0) {
         clean += 1;
         if (clean === cleanRoundsNeeded) {
@@ -39,7 +41,8 @@ export default async function warmUp(config: FullConfig): Promise<void> {
     }
     throw new Error(
       `the dev server at ${baseURL} did not settle after ${maxRounds} warm-up rounds; ` +
-        "check the app's dev log for a dependency that keeps changing.",
+        `the last round reported: ${lastProblems.join("; ") || "nothing"}. ` +
+        "Check the app's dev log for a dependency that keeps changing.",
     );
   } finally {
     await browser.close();
