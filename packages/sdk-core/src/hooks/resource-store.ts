@@ -542,9 +542,14 @@ export interface KeyedResourceOptions<H extends object> {
    * A handle that nothing subscribes to, refreshes or waits on is skipped, so a sign-out reads only
    * what the page shows. A handle counts as held only when {@link createResourceStore} created it.
    *
+   * A promise it returns that rejects is reported to the console, so a failed sign-out read never
+   * leaves an unhandled rejection.
+   *
    * @param handle - A handle that the keyed resource created and that something holds.
+   * @returns Nothing, or a promise that settles when the handler is done; any other value is
+   * ignored.
    */
-  onSignout?: (handle: H) => void;
+  onSignout?: (handle: H) => unknown;
 }
 
 /**
@@ -664,7 +669,9 @@ export function createKeyedResource<H extends object>(
     signout.handlers.add(() => {
       for (const handle of handles.values()) {
         if (holdersOf(handle) > 0) {
-          onSignout(handle);
+          Promise.resolve(onSignout(handle)).then(undefined, (error: unknown) => {
+            console.error(error);
+          });
         }
       }
     });
