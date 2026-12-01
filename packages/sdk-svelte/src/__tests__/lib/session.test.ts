@@ -124,8 +124,7 @@ describe("zitadelSession()", () => {
     });
     await expect.poll(() => value.status).toBe("unauthenticated");
     unsubscribe();
-    await Promise.resolve();
-    await Promise.resolve();
+    await new Promise((resolve) => setTimeout(resolve, 1100));
 
     applySession(BOB);
     const again = store.subscribe((next) => {
