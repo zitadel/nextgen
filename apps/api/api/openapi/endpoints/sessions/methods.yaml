@@ -1,5 +1,7 @@
 post:
   operationId: createSession
+  x-zitadel-plane: app
+  x-zitadel-returns-secret: true
   summary: Create an anonymous session
   description: |
     Creates an anonymous session with no user and no factors (`state: building`).

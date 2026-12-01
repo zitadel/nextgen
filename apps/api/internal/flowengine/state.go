@@ -78,6 +78,12 @@ type State struct {
 	// context (e.g. standalone registration or recovery).
 	AuthRequestID *string
 
+	// Consent is where the flow stands with the consent step the engine
+	// inserts before it answers AuthRequestID (ADR 081 §11). While it is
+	// [ConsentShown] the flow stands on its terminal step and shows the
+	// consent step instead.
+	Consent ConsentProgress `json:",omitempty"`
+
 	// RedirectURI is the terminal redirect destination for `complete:
 	// redirect` flows (typically the OIDC callback). Nil for `complete:
 	// show` flows that end on a success screen.

@@ -1,4 +1,4 @@
-# ADR 092: Policy Decision Events
+# ADR 093: Policy Decision Events
 
 > **Status:** Proposed
 > **Date:** 2026-12-01
