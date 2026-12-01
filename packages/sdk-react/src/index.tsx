@@ -60,8 +60,8 @@ export type {
   ZitadelSessionStore,
   ZitadelSessionStoreOptions,
 } from "@zitadel/sdk-core/session";
-export { useSession } from "./session.js";
-export type { ZitadelSessionResult } from "./session.js";
+export { useSession } from "./hooks/session.js";
+export type { ZitadelSessionResult } from "./hooks/session.js";
 
 /*
  * Re-exported so scaffolded apps can wire the business copy overlay without a
