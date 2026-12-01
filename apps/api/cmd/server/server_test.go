@@ -460,7 +460,7 @@ func TestLoadConfigOAuthClientDocuments(t *testing.T) {
 }
 
 // The MCP endpoint is on unless the environment or the file says otherwise
-// (ADR 091). What a caller is shown follows its credential, not a setting.
+// (ADR 092). What a caller is shown follows its credential, not a setting.
 func TestLoadConfigMCP(t *testing.T) {
 	emptyConfig := func(t *testing.T) string {
 		t.Helper()
