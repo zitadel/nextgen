@@ -1,4 +1,12 @@
-import { afterNextRender, computed, DestroyRef, inject, type Signal, signal } from "@angular/core";
+import {
+  afterNextRender,
+  computed,
+  DestroyRef,
+  Injector,
+  inject,
+  type Signal,
+  signal,
+} from "@angular/core";
 import { type ZitadelResourceOptions, requireHookContext } from "@zitadel/sdk-core/session";
 
 /**
@@ -40,6 +48,24 @@ type BoundResource<S> = {
 };
 
 /**
+ * Tells whether the caller runs in an Angular injection context.
+ *
+ * Angular has no public check that answers without throwing: `assertInInjectionContext` and
+ * `inject` both throw `NG0203` outside one. Catching that error lets the hook report the SDK's
+ * own code instead, the same code the other UI SDKs throw.
+ *
+ * @returns `true` when `inject` can run here, `false` otherwise.
+ */
+function inInjectionContext(): boolean {
+  try {
+    inject(Injector);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Binds one resource store to Angular, in the shape every hook of this SDK shares.
  *
  * Each hook is one call of it, so the hooks cannot drift apart. In order it runs the guard
@@ -59,7 +85,7 @@ export function bindResource<S extends object>(
   lookup: (options: ZitadelResourceOptions) => BindableStore<S>,
   options: ZitadelResourceOptions,
 ): BoundResource<S> {
-  requireHookContext(hook);
+  requireHookContext(hook, inInjectionContext());
   const store = lookup(options);
   const initial = store.getServerSnapshot();
   const snapshot = signal(initial);
