@@ -62,7 +62,13 @@ export type {
  * import { zitadelSession } from "@zitadel/sdk-sveltekit/components";
  * ```
  */
-export { getSession, sessionStore, zitadelSession } from "@zitadel/sdk-svelte";
+export {
+  getSession,
+  sessionStore,
+  zitadelSession,
+  zitadelUser,
+  userStore,
+} from "@zitadel/sdk-svelte";
 export type {
   ZitadelClientSession,
   ZitadelSessionError,
@@ -72,4 +78,7 @@ export type {
   ZitadelSessionStatus,
   ZitadelSessionStore,
   ZitadelSessionStoreOptions,
+  ZitadelUserResult,
+  ZitadelUserSnapshot,
+  ZitadelUserStore,
 } from "@zitadel/sdk-svelte";

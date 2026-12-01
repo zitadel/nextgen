@@ -23,6 +23,8 @@ describe("@zitadel/sdk-sveltekit/components", () => {
     expect(entry.zitadelSession).toBe(ui.zitadelSession);
     expect(entry.getSession).toBe(ui.getSession);
     expect(entry.sessionStore).toBe(ui.sessionStore);
+    expect(entry.zitadelUser).toBe(ui.zitadelUser);
+    expect(entry.userStore).toBe(ui.userStore);
   });
 
   it("exports nothing besides the widgets and the helpers", () => {
@@ -34,7 +36,9 @@ describe("@zitadel/sdk-sveltekit/components", () => {
       "configureZitadel",
       "getSession",
       "sessionStore",
+      "userStore",
       "zitadelSession",
+      "zitadelUser",
     ]);
   });
 });

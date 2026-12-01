@@ -158,3 +158,9 @@ names and defaults against the installed version rather than assuming.
   after the next page load instead. The zero-argument form reads the project
   that `configureZitadel()` set up in this browser page. The README has the
   options, the result fields and the statuses.
+
+- Reading only the signed-in user from components: `zitadelUser` from
+  `@zitadel/sdk-sveltekit/components`, passing the same `project`. It is the
+  user view of the session: it shares the read of `zitadelSession`, loads the
+  same way and never carries a token. The README has the options, the result
+  fields and the statuses.
