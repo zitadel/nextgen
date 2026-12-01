@@ -6,10 +6,7 @@
  * widget cannot survive into the next spec. This package mounts without a testing library, so the
  * teardown empties the body itself instead of calling a framework's `cleanup`.
  */
-import { serveMockFlowApi } from "@zitadel/api-mock/vitest-browser";
 import { afterEach } from "vitest";
-
-serveMockFlowApi();
 
 afterEach(() => {
   document.body.innerHTML = "";

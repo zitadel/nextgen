@@ -625,10 +625,26 @@ export function setupMockHandlers(
           { status: 400 },
         );
       }
+      if (body.session_token !== actor.getSnapshot().context.sessionToken) {
+        return HttpResponse.json(
+          { code: "req.invalid", message: "session_token does not match the flow" },
+          { status: 400 },
+        );
+      }
       if (body.action === "sso") {
         returnTarget = acceptedTarget;
       }
       const fields = (body.fields ?? {}) as Record<string, string>;
+      const declared = (await currentResponse()).step.fields ?? [];
+      const missing = declared.some(
+        (field) => field.required === true && (fields[field.name] ?? "") === "",
+      );
+      if (body.action === "submit" && missing) {
+        return HttpResponse.json(
+          { code: "req.invalid", message: "a required field is empty" },
+          { status: 400 },
+        );
+      }
       const email = fields.email;
       const snapshot = actor.getSnapshot();
       const fixtureInput = {

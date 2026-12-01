@@ -6,10 +6,7 @@
  * rendered, so a component cannot survive into the next spec.
  */
 import { cleanup } from "@testing-library/svelte";
-import { serveMockFlowApi } from "@zitadel/api-mock/vitest-browser";
 import { afterEach } from "vitest";
-
-serveMockFlowApi();
 
 afterEach(() => {
   cleanup();

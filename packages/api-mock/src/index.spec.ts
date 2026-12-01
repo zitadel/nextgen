@@ -81,12 +81,14 @@ describe("setupMockHandlers", () => {
   test("a one-shot submit refusal preserves the current step for retry", async () => {
     const start = await createFlow(client, { purpose: "login", project_id: PROJECT_ID });
     const password = await submitFlowStep(client, start.id, {
+      session_token: start.session_token,
       action: "submit",
       fields: { email: "alice@example.com" },
     });
     mock.rejectNextSubmit("error.invalid_credentials");
     await expect(
       submitFlowStep(client, start.id, {
+        session_token: password.session_token,
         action: "submit",
         fields: { [PASSWORD_FIELD]: "incorrect" },
       }),
@@ -96,6 +98,7 @@ describe("setupMockHandlers", () => {
     });
     expect((await getFlowStep(client, start.id)).step.name).toBe(password.step.name);
     const done = await submitFlowStep(client, start.id, {
+      session_token: password.session_token,
       action: "submit",
       fields: { [PASSWORD_FIELD]: "corrected" },
     });
@@ -112,6 +115,7 @@ describe("setupMockHandlers", () => {
       }),
     );
     const pending = submitFlowStep(client, start.id, {
+      session_token: start.session_token,
       action: "submit",
       fields: { email: "alice@example.com" },
     });
@@ -132,6 +136,7 @@ describe("setupMockHandlers", () => {
     expect(
       (
         await submitFlowStep(client, fresh.id, {
+          session_token: fresh.session_token,
           action: "submit",
           fields: { email: "alice@example.com" },
         })
@@ -462,6 +467,7 @@ describe("setupMockHandlers", () => {
     mock.rejectNextSubmit("error.password_policy");
     await expect(
       submitFlowStep(client, passwordStep.id, {
+        session_token: passwordStep.session_token,
         action: "submit",
         gate_proofs: { signup_pow: signupProof(prepared.session_token) },
         fields: { [PASSWORD_FIELD]: "short" },
@@ -1235,6 +1241,7 @@ describe("a flow read that answers with its terminal step", () => {
   test("hands off the user the flow captured, not a placeholder", async () => {
     const start = await createFlow(client, { purpose: "login", project_id: PROJECT_ID });
     await submitFlowStep(client, start.id, {
+      session_token: start.session_token,
       action: "submit",
       fields: { email: "alice@example.com" },
     });

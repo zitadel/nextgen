@@ -152,13 +152,11 @@ export function registerStep(input: StepFixtureInput): CreateFlow201 {
         name: "given_name",
         type: "text",
         text_key: "register.field.givenName",
-        required: true,
       },
       {
         name: "family_name",
         type: "text",
         text_key: "register.field.familyName",
-        required: true,
       },
       {
         name: "date_of_birth",
