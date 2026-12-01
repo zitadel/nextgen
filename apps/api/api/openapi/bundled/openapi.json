@@ -12459,7 +12459,7 @@
       "post": {
         "operationId": "policyEvaluateAllowed",
         "summary": "policy.evaluate.allowed",
-        "description": "A project's policy admitted an operation. Sent only by a server that\nrecords every policy decision; by default only refusals are recorded.\n\nThe body is the event as `GET /events` returns it.\n",
+        "description": "A project's policy admitted an operation. The event is written when the\npolicy decides: the operation can still fail afterwards, and its own\nevent, joined by `request_id`, says that it happened. Sent only by a\nserver that records every policy decision; by default only refusals are\nrecorded.\n\nThe body is the event as `GET /events` returns it.\n",
         "tags": [
           "Event Webhooks"
         ],
