@@ -11,6 +11,7 @@ The authorization server's issuer is your app's own address, for example `https:
 
 - **An app set up with `zitadel setup`**, on a server SDK: Next.js, Nuxt, SvelteKit, SolidStart, TanStack Start or Qwik Router. Run the commands in that directory. The dev proxies the CLI writes for single-page apps do not forward the OAuth paths yet ([zitadel/nextgen#560](https://github.com/zitadel/nextgen/issues/560)).
 - **A primary origin for every URL that serves the issuer.** Only a project's primary origins get an issuer; a preview origin never does. `zitadel setup` registers your dev URL as one. `npx @zitadel/cli@latest origin list` shows each origin's `kind`, and `origin add <url> --kind primary` adds one ([Origins and previews](/docs/concepts/origins-and-previews)).
+- **A server that runs the authorization server.** It is off unless the server starts with `oauth.enabled` (`NEXTGEN_OAUTH_ENABLED=true`, [Configuration](https://github.com/zitadel/nextgen/blob/main/docs/quick-start/configuration.md)). Without it the console shows **Off on this server** in place of each origin's issuer URL, and every OAuth path answers `404`.
 - **Your project ID**, for the check at the end. Setup writes it to `.env.local` as `ZITADEL_PROJECT_ID`.
 
 ## Turn it on

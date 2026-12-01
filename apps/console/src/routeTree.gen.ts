@@ -17,6 +17,7 @@ import { Route as AuthedProjectRouteRouteImport } from './routes/_authed/project
 import { Route as ClaimIndexRouteImport } from './routes/claim/index'
 import { Route as InvitationsAcceptRouteImport } from './routes/invitations/accept'
 import { Route as AuthedAccountIndexRouteImport } from './routes/_authed/account/index'
+import { Route as AuthedApplicationsIndexRouteImport } from './routes/_authed/applications/index'
 import { Route as AuthedApplicationsApplicationIdRouteImport } from './routes/_authed/applications/$applicationId'
 import { Route as AuthedAuthenticationIndexRouteImport } from './routes/_authed/authentication/index'
 import { Route as AuthedBrandingIndexRouteImport } from './routes/_authed/branding/index'
@@ -80,6 +81,11 @@ const InvitationsAcceptRoute = InvitationsAcceptRouteImport.update({
 const AuthedAccountIndexRoute = AuthedAccountIndexRouteImport.update({
   id: '/account/',
   path: '/account/',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedApplicationsIndexRoute = AuthedApplicationsIndexRouteImport.update({
+  id: '/applications/',
+  path: '/applications/',
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedApplicationsApplicationIdRoute =
@@ -232,6 +238,7 @@ export interface FileRoutesByFullPath {
   '/users/$userId': typeof AuthedUsersUserIdRoute
   '/webhooks/$webhookId': typeof AuthedWebhooksWebhookIdRoute
   '/account/': typeof AuthedAccountIndexRoute
+  '/applications/': typeof AuthedApplicationsIndexRoute
   '/authentication/': typeof AuthedAuthenticationIndexRoute
   '/branding/': typeof AuthedBrandingIndexRoute
   '/deployments/': typeof AuthedDeploymentsIndexRoute
@@ -264,6 +271,7 @@ export interface FileRoutesByTo {
   '/users/$userId': typeof AuthedUsersUserIdRoute
   '/webhooks/$webhookId': typeof AuthedWebhooksWebhookIdRoute
   '/account': typeof AuthedAccountIndexRoute
+  '/applications': typeof AuthedApplicationsIndexRoute
   '/authentication': typeof AuthedAuthenticationIndexRoute
   '/branding': typeof AuthedBrandingIndexRoute
   '/deployments': typeof AuthedDeploymentsIndexRoute
@@ -300,6 +308,7 @@ export interface FileRoutesById {
   '/_authed/users/$userId': typeof AuthedUsersUserIdRoute
   '/_authed/webhooks/$webhookId': typeof AuthedWebhooksWebhookIdRoute
   '/_authed/account/': typeof AuthedAccountIndexRoute
+  '/_authed/applications/': typeof AuthedApplicationsIndexRoute
   '/_authed/authentication/': typeof AuthedAuthenticationIndexRoute
   '/_authed/branding/': typeof AuthedBrandingIndexRoute
   '/_authed/deployments/': typeof AuthedDeploymentsIndexRoute
@@ -336,6 +345,7 @@ export interface FileRouteTypes {
     | '/users/$userId'
     | '/webhooks/$webhookId'
     | '/account/'
+    | '/applications/'
     | '/authentication/'
     | '/branding/'
     | '/deployments/'
@@ -368,6 +378,7 @@ export interface FileRouteTypes {
     | '/users/$userId'
     | '/webhooks/$webhookId'
     | '/account'
+    | '/applications'
     | '/authentication'
     | '/branding'
     | '/deployments'
@@ -403,6 +414,7 @@ export interface FileRouteTypes {
     | '/_authed/users/$userId'
     | '/_authed/webhooks/$webhookId'
     | '/_authed/account/'
+    | '/_authed/applications/'
     | '/_authed/authentication/'
     | '/_authed/branding/'
     | '/_authed/deployments/'
@@ -482,6 +494,13 @@ declare module '@tanstack/react-router' {
       path: '/account'
       fullPath: '/account/'
       preLoaderRoute: typeof AuthedAccountIndexRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/applications/': {
+      id: '/_authed/applications/'
+      path: '/applications'
+      fullPath: '/applications/'
+      preLoaderRoute: typeof AuthedApplicationsIndexRouteImport
       parentRoute: typeof AuthedRoute
     }
     '/_authed/applications/$applicationId': {
@@ -703,6 +722,7 @@ interface AuthedRouteChildren {
   AuthedUsersUserIdRoute: typeof AuthedUsersUserIdRoute
   AuthedWebhooksWebhookIdRoute: typeof AuthedWebhooksWebhookIdRoute
   AuthedAccountIndexRoute: typeof AuthedAccountIndexRoute
+  AuthedApplicationsIndexRoute: typeof AuthedApplicationsIndexRoute
   AuthedAuthenticationIndexRoute: typeof AuthedAuthenticationIndexRoute
   AuthedBrandingIndexRoute: typeof AuthedBrandingIndexRoute
   AuthedDeploymentsIndexRoute: typeof AuthedDeploymentsIndexRoute
@@ -731,6 +751,7 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedUsersUserIdRoute: AuthedUsersUserIdRoute,
   AuthedWebhooksWebhookIdRoute: AuthedWebhooksWebhookIdRoute,
   AuthedAccountIndexRoute: AuthedAccountIndexRoute,
+  AuthedApplicationsIndexRoute: AuthedApplicationsIndexRoute,
   AuthedAuthenticationIndexRoute: AuthedAuthenticationIndexRoute,
   AuthedBrandingIndexRoute: AuthedBrandingIndexRoute,
   AuthedDeploymentsIndexRoute: AuthedDeploymentsIndexRoute,

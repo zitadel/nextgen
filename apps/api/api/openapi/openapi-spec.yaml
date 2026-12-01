@@ -313,6 +313,10 @@ paths:
     $ref: endpoints/teams/query/methods.yaml
   /teams/{team_id}:
     $ref: endpoints/teams/by_id/methods.yaml
+  /teams/{team_id}/memberships:
+    $ref: endpoints/teams/by_id/memberships/methods.yaml
+  /teams/{team_id}/memberships/{user_id}:
+    $ref: endpoints/teams/by_id/memberships/by_id/methods.yaml
   /search:
     $ref: endpoints/search/methods.yaml
   /branding:
