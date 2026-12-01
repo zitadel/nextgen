@@ -48,3 +48,7 @@ func NewSignupProtectionForTest(db StatementPool, keys KeyService, policy *UserC
 	p.sweep = func() bool { return sweep }
 	return p
 }
+
+func EnsureProjectOwnerRemains(ctx context.Context, stmts AllStatements, userID, teamID string) error {
+	return ensureProjectOwnerRemains(ctx, stmts, userID, teamID)
+}

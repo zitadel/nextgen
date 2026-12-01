@@ -383,21 +383,21 @@ func (s authzAssignmentStatements) ListProjectMembers(ctx context.Context, proje
 }
 
 // ListProjectsOwnedThroughMember implements [service.AuthzAssignmentStatements].
-func (s authzAssignmentStatements) ListProjectsOwnedThroughMember(ctx context.Context, userID string) ([]string, error) {
-	return s.listOwnerProjects(ctx, userID, false)
+func (s authzAssignmentStatements) ListProjectsOwnedThroughMember(ctx context.Context, userID, teamID string) ([]string, error) {
+	return s.listOwnerProjects(ctx, userID, teamID, false)
 }
 
 // ListProjectsLosingLastOwner implements [service.AuthzAssignmentStatements].
-func (s authzAssignmentStatements) ListProjectsLosingLastOwner(ctx context.Context, userID string) ([]string, error) {
-	return s.listOwnerProjects(ctx, userID, true)
+func (s authzAssignmentStatements) ListProjectsLosingLastOwner(ctx context.Context, userID, teamID string) ([]string, error) {
+	return s.listOwnerProjects(ctx, userID, teamID, true)
 }
 
-func (s authzAssignmentStatements) listOwnerProjects(ctx context.Context, userID string, losing bool) ([]string, error) {
+func (s authzAssignmentStatements) listOwnerProjects(ctx context.Context, userID, teamID string, losing bool) ([]string, error) {
 	var c statementCompiler
 	if losing {
-		authz.WriteProjectsLosingLastOwner(&c, spannerAuthzEnv(), userID)
+		authz.WriteProjectsLosingLastOwner(&c, spannerAuthzEnv(), userID, teamID)
 	} else {
-		authz.WriteProjectsOwnedThroughMember(&c, spannerAuthzEnv(), userID)
+		authz.WriteProjectsOwnedThroughMember(&c, spannerAuthzEnv(), userID, teamID)
 	}
 	var ids []string
 	err := s.db.Query(ctx, c.statement(), func(iter *spanner.RowIterator) error {
