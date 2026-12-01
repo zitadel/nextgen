@@ -1,16 +1,23 @@
-// The platform's features, a page each under /platform/ (feature-story.tsx),
-// in the groups the header's Platform menu shows (nav.ts); the front page's
-// section 02, the footer, the sitemap and /llms.txt read them from here too.
-// /platform itself redirects to section 02 (next.config.ts). FEATURES lists them group by group, in
-// FEATURE_GROUPS' order. The names follow docs/design/glossary.md: a
-// customer's tenant is a team, never an organization (§9–10).
+// The platform's pages, a page each at /platform/<slug>, in four groups
+// named for who they are about (AGENTS.md): your users, your customers,
+// your apps and agents, your project. A page is placed by who is signing
+// in, never by protocol, so OpenID Connect has a job in three groups: a
+// social account (your users), a customer's provider (your customers) and
+// your other apps (your apps and agents). No group has an overview page: a
+// heading in the menu is enough, and a page of its own repeated its
+// features. The header's Platform menu (nav.ts), the front page's section
+// 02, the footer, the sitemap and /llms.txt read them from here. /platform
+// itself redirects to section 02 (next.config.ts). FEATURES lists them
+// group by group, in FEATURE_GROUPS' order. The names follow
+// docs/design/glossary.md: a customer's tenant is a team, never an
+// organization (§9–10).
 
 export type FeatureSlug =
-  | "user-management"
   | "sign-in-methods"
   | "social-login"
   | "embedded-login"
-  | "teams"
+  | "user-management"
+  | "multi-tenancy"
   | "single-sign-on"
   | "scim"
   | "permissions"
@@ -19,7 +26,7 @@ export type FeatureSlug =
   | "releases"
   | "events";
 
-export type FeatureGroup = "Identity" | "Multi-tenancy" | "Access" | "Control";
+export type FeatureGroup = "Your users" | "Your customers" | "Your apps & agents" | "Your project";
 
 export type Feature = {
   slug: FeatureSlug;
@@ -43,28 +50,18 @@ export type Feature = {
   related: readonly [FeatureSlug, FeatureSlug];
 };
 
+/** The groups, in the menu's order. */
 export const FEATURE_GROUPS: readonly FeatureGroup[] = [
-  "Identity",
-  "Multi-tenancy",
-  "Access",
-  "Control",
+  "Your users",
+  "Your customers",
+  "Your apps & agents",
+  "Your project",
 ];
 
 export const FEATURES: readonly Feature[] = [
   {
-    slug: "user-management",
-    group: "Identity",
-    name: "User management",
-    title: "Your user model, versioned like code.",
-    line: "Each kind of user is a JSON Schema in your repo: its fields, the required and unique ones, and how it signs in. Change it like code, and move existing users when you're ready.",
-    metaTitle: "User management with custom user schemas — Zitadel",
-    description:
-      "Describe each kind of user as a JSON Schema in your repo, with its own fields and ways to sign in. Every change is a new version, and existing users move when you say.",
-    related: ["teams", "events"],
-  },
-  {
     slug: "sign-in-methods",
-    group: "Identity",
+    group: "Your users",
     name: "Sign-in methods",
     title: "Passkeys first. Passwords if you want them.",
     line: "Passkeys, social sign-in and passwords, switched on for each kind of user. Zitadel checks every one on its server.",
@@ -75,7 +72,7 @@ export const FEATURES: readonly Feature[] = [
   },
   {
     slug: "social-login",
-    group: "Identity",
+    group: "Your users",
     name: "Social login",
     title: "Sign in with the accounts people already have.",
     line: "Google or any OpenID Connect provider, added in one change, with what the provider knows in your own fields.",
@@ -86,7 +83,7 @@ export const FEATURES: readonly Feature[] = [
   },
   {
     slug: "embedded-login",
-    group: "Identity",
+    group: "Your users",
     name: "Embedded login",
     title: "You own the experience. Zitadel owns the security.",
     line: "The screens live in your app, in your brand and your flow. Zitadel's server checks every answer, decides the next screen and issues the session.",
@@ -96,31 +93,42 @@ export const FEATURES: readonly Feature[] = [
     related: ["sign-in-methods", "releases"],
   },
   {
-    slug: "teams",
-    group: "Multi-tenancy",
-    name: "Teams",
-    title: "Give every customer its own team.",
+    slug: "user-management",
+    group: "Your users",
+    name: "User management",
+    title: "Your user model, versioned like code.",
+    line: "Each kind of user is a JSON Schema in your repo: its fields, the required and unique ones, and how it signs in. Change it like code, and move existing users when you're ready.",
+    metaTitle: "User management with custom user schemas — Zitadel",
+    description:
+      "Describe each kind of user as a JSON Schema in your repo, with its own fields and ways to sign in. Every change is a new version, and existing users move when you say.",
+    related: ["multi-tenancy", "events"],
+  },
+  {
+    slug: "multi-tenancy",
+    group: "Your customers",
+    name: "Multi-tenancy",
+    title: "One project. A team for every customer.",
     line: "Each customer is a team inside your one project, with its own people.",
     // The one place "organizations" stays: the word people search for.
     metaTitle: "Multi-tenancy for B2B SaaS: customer organizations as teams — Zitadel",
     description:
-      "Give every customer of your B2B app its own team inside one project: a name only it has, its own people, and a record that stays when it leaves.",
+      "Sell your software to companies: every customer gets its own team inside one project, with a name only it has, its own people, and a record that stays when it leaves.",
     related: ["single-sign-on", "permissions"],
   },
   {
     slug: "single-sign-on",
-    group: "Multi-tenancy",
+    group: "Your customers",
     name: "Single sign-on",
     title: "Let every customer bring their own sign-in.",
     line: "Connect a customer's identity provider, and their people sign in with their work accounts.",
     metaTitle: "Single sign-on (SSO) for B2B apps — Zitadel",
     description:
       "Connect a customer's OpenID Connect provider, and their people sign in to your app with their work accounts.",
-    related: ["teams", "scim"],
+    related: ["multi-tenancy", "scim"],
   },
   {
     slug: "scim",
-    group: "Multi-tenancy",
+    group: "Your customers",
     name: "SCIM",
     // Nothing of it is built yet.
     status: "planned",
@@ -129,22 +137,11 @@ export const FEATURES: readonly Feature[] = [
     metaTitle: "SCIM provisioning from Okta and Entra ID, on the roadmap — Zitadel",
     description:
       "SCIM provisioning from your customers' directories is planned for Zitadel Next. Today single sign-on creates each person at their first sign-in, and Zitadel v4 has SCIM now.",
-    related: ["single-sign-on", "teams"],
-  },
-  {
-    slug: "permissions",
-    group: "Access",
-    name: "Permissions",
-    title: "Decide who can change your project.",
-    line: "Give each colleague viewer, editor or admin access to your Zitadel project, and take it away again.",
-    metaTitle: "Viewer, editor and admin roles for your project — Zitadel",
-    description:
-      "Give colleagues viewer, editor or admin access to your Zitadel project with a link or a grant, set when it ends, and take it away again.",
-    related: ["teams", "events"],
+    related: ["single-sign-on", "multi-tenancy"],
   },
   {
     slug: "oauth-server",
-    group: "Access",
+    group: "Your apps & agents",
     name: "OAuth server",
     title: "An authorization server at your app's own address.",
     line: "Turn it on with one switch, and declare your other apps as its clients, each in a file in your repo.",
@@ -155,7 +152,7 @@ export const FEATURES: readonly Feature[] = [
   },
   {
     slug: "agent-identity",
-    group: "Access",
+    group: "Your apps & agents",
     name: "Agent identity",
     // Most of it is not built; drop this line once it ships.
     status: "planned",
@@ -167,8 +164,19 @@ export const FEATURES: readonly Feature[] = [
     related: ["oauth-server", "events"],
   },
   {
+    slug: "permissions",
+    group: "Your project",
+    name: "Permissions",
+    title: "Decide who can change your project.",
+    line: "Give each colleague viewer, editor or admin access to your Zitadel project, and take it away again.",
+    metaTitle: "Viewer, editor and admin roles for your project — Zitadel",
+    description:
+      "Give colleagues viewer, editor or admin access to your Zitadel project with a link or a grant, set when it ends, and take it away again.",
+    related: ["multi-tenancy", "events"],
+  },
+  {
     slug: "releases",
-    group: "Control",
+    group: "Your project",
     name: "Releases",
     title: "Every change is a release you can roll back.",
     line: "Your agent's changes go live as releases. Read each as a diff before it ships, and roll back to the one before.",
@@ -179,7 +187,7 @@ export const FEATURES: readonly Feature[] = [
   },
   {
     slug: "events",
-    group: "Control",
+    group: "Your project",
     name: "Events",
     title: "Ask what happened.",
     line: "Sign-ins, changes and API requests are recorded as events. Your agent reads them and tells you why.",
@@ -190,11 +198,6 @@ export const FEATURES: readonly Feature[] = [
   },
 ];
 
-/** The page of a feature, on this host. */
-export function featurePath(slug: FeatureSlug): string {
-  return `/platform/${slug}`;
-}
-
 /** The feature with `slug`. */
 export function featureOf(slug: FeatureSlug): Feature {
   const feature = FEATURES.find((candidate) => candidate.slug === slug);
@@ -202,4 +205,9 @@ export function featureOf(slug: FeatureSlug): Feature {
     throw new Error(`No feature ${slug}`);
   }
   return feature;
+}
+
+/** The page of a feature, on this host. */
+export function featurePath(slug: FeatureSlug): string {
+  return `/platform/${slug}`;
 }

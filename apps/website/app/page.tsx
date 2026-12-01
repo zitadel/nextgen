@@ -119,8 +119,8 @@ function Shipped({ entry }: { entry: Entry }) {
 // (AGENTS.md), in the brand's look (app/brand/), one light a screen: that it
 // is open source, the asks it takes and how to start, agent first, over the
 // blade fan; how it works, three moments as stills, each an ask over what
-// came of it, leading to its feature's page (stories.tsx); every feature at
-// a glance, a column per Platform group (capabilities.tsx); what stays yours
+// came of it, leading to its feature's page (stories.tsx); the whole
+// platform at a glance, a column per group (capabilities.tsx); what stays yours
 // as a bento of notched cards, with the ways on to Releases and Events;
 // what shipped last, on one line; and the ways to start again
 // over the footer's light, with who it fits today and the way to choosing a

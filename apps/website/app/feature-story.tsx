@@ -171,8 +171,8 @@ function Related({
 /**
  * The page's end, over the footer: the ways to start, the feature's guide in
  * the docs, and the two related features on one quiet line. A planned
- * feature, which nothing can set up yet, ends on the related line alone; a
- * page with no `slug` (a solution's) has none. With `wide`, as a page of
+ * feature, which nothing can set up yet, ends on the related line alone.
+ * With `wide`, as a page of
  * wide sections ends (feature-sections.tsx), it is one line: a heading on
  * the left and the ways to start on the right, the docs guide and the
  * related features quiet under them.

@@ -50,19 +50,16 @@ export function PlannedTag({ className = "" }: { className?: string }) {
  * display look. One face and one size: no label over it and no line under
  * it, since what follows says the rest. A claim of several short sentences
  * breaks between them, never inside one, from a tablet up. A feature not
- * built yet gets the Planned tag after its name. `children` come under it:
- * a solution page's ways to start.
+ * built yet gets the Planned tag after its name.
  */
 export function TitleBlock({
   name,
   title,
   planned = false,
-  children,
 }: {
   name: string;
   title: string;
   planned?: boolean;
-  children?: ReactNode;
 }) {
   const sentences = title.match(/[^.?!]+[.?!]+/g)?.map((each) => each.trim()) ?? [title];
   return (
@@ -84,7 +81,6 @@ export function TitleBlock({
             ))}
           </span>
         </h1>
-        {children && <div className="mt-8">{children}</div>}
       </div>
     </section>
   );

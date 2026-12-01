@@ -14,12 +14,18 @@ export function Disclosure({
   label,
   buttonClassName,
   panelClassName,
+  unanchored = false,
   children,
 }: {
   /** The button's content; give it text a screen reader can read. */
   label: ReactNode;
   buttonClassName: string;
   panelClassName: string;
+  /**
+   * The panel places itself against the nearest positioned element around
+   * the disclosure, such as the header's bar, not against its button.
+   */
+  unanchored?: boolean;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -59,7 +65,7 @@ export function Disclosure({
   }, [open]);
 
   return (
-    <div ref={root} className="relative">
+    <div ref={root} className={unanchored ? "" : "relative"}>
       <button
         ref={button}
         type="button"

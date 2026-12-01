@@ -1,11 +1,10 @@
 import { links } from "./links";
 import { FEATURE_GROUPS, FEATURES, featurePath } from "./platform";
-import { SOLUTIONS, solutionPath } from "./solutions";
 
 // The header's top level after the logo, left to right (site-header.tsx):
 // each item a link, or a menu whose panel sets its groups side by side and
 // whose groups a phone's menu lists one under another, each under its
-// heading. The footer lists each menu as a column (site-footer.tsx). A
+// heading. The footer lists a menu's groups as columns (site-footer.tsx). A
 // Pricing link is one more item here, and another group one more entry in a
 // menu's groups: data, not layout.
 
@@ -16,7 +15,6 @@ import { SOLUTIONS, solutionPath } from "./solutions";
 export type NavEntry = {
   label: string;
   href: string;
-  line?: string;
   id?: string;
   planned?: boolean;
 };
@@ -33,33 +31,18 @@ export const NAV: readonly NavItem[] = [
   {
     kind: "menu",
     label: "Platform",
+    // The platform's groups (platform.ts), each named for who it is about.
     groups: FEATURE_GROUPS.map((group) => ({
       heading: group,
       entries: FEATURES.filter((feature) => feature.group === group).map(
-        ({ slug, name, title, status }) => ({
+        ({ slug, name, status }) => ({
           label: name,
           href: featurePath(slug),
-          line: title,
           id: slug,
           planned: status === "planned",
         }),
       ),
     })),
-  },
-  {
-    kind: "menu",
-    label: "Solutions",
-    groups: [
-      {
-        heading: "Use cases",
-        entries: SOLUTIONS.map(({ slug, name, line }) => ({
-          label: name,
-          href: solutionPath(slug),
-          line,
-          id: slug,
-        })),
-      },
-    ],
   },
   { kind: "link", label: "Docs", href: links.docs },
   { kind: "link", label: "Changelog", href: links.changelog, id: "changelog" },

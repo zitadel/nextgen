@@ -122,8 +122,8 @@ type Events = {
 };
 
 /**
- * A page's stable name: `home` for `/`, a feature page's two segments
- * (`platform/teams`), else its first path segment.
+ * A page's stable name: `home` for `/`, a platform page's two segments
+ * (`platform/multi-tenancy`), else its first path segment.
  */
 export function pageOf(pathname: string): string {
   const [, first = "", second] = pathname.split("/");

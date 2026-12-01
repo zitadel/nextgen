@@ -76,6 +76,11 @@ const config: NextConfig = {
         destination: "/platform/sign-in-methods",
         permanent: true,
       },
+      // Teams became Multi-tenancy's page, and the Solutions menu went: B2B
+      // is the Multi-tenancy page now, and B2C's story leads Sign-in methods.
+      { source: "/platform/teams", destination: "/platform/multi-tenancy", permanent: true },
+      { source: "/solutions/b2b", destination: "/platform/multi-tenancy", permanent: true },
+      { source: "/solutions/b2c", destination: "/platform/sign-in-methods", permanent: true },
     ];
   },
   async headers() {

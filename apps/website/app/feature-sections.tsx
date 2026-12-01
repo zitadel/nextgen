@@ -50,21 +50,52 @@ export function FeatureSection({
   );
 }
 
-/** A point: a bold lead and one sentence, the page's caption. */
-export type Point = { lead: string; line: string };
+/** A way on from a section or a point: a page of the site, by its name. */
+export type More = { href: string; label: string };
+
+/** A quiet link with an arrow, under a section's words or a point. */
+function MoreLink({ href, label }: More) {
+  return (
+    <a
+      href={href}
+      className="group inline-flex w-fit items-center gap-1.5 text-sm text-text-secondary leading-6 transition-colors hover:text-text-primary"
+    >
+      {label}
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 16 16"
+        fill="none"
+        className="size-3.5 transition-transform group-hover:translate-x-0.5"
+      >
+        <path
+          d="M3 8h10M9 4l4 4-4 4"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    </a>
+  );
+}
+
+/** A point: a bold lead and one sentence, the page's caption, and where it has one a way on. */
+export type Point = { lead: string; line: string; more?: More };
 
 /**
  * A section with its picture beside its words, from a laptop up: the
  * statement, its sentence and, where it has them, a few points as rows set
  * off by hairlines, on the left or with `flip` on the right; the picture
  * stands free on the other side, with no frame around it. On a phone the
- * words come first.
+ * words come first. `more` is a way on under the words, as a group's
+ * lead links a statement's feature in another group.
  */
 export function SplitSection({
   id,
   title,
   line,
   points,
+  more,
   flip = false,
   lead = false,
   children,
@@ -73,6 +104,7 @@ export function SplitSection({
   title: string;
   line: string;
   points?: readonly Point[];
+  more?: More;
   flip?: boolean;
   lead?: boolean;
   children: ReactNode;
@@ -97,6 +129,11 @@ export function SplitSection({
                 </li>
               ))}
             </ul>
+          )}
+          {more && (
+            <p className="mt-8">
+              <MoreLink {...more} />
+            </p>
           )}
         </div>
         <div className="min-w-0">{children}</div>
@@ -123,6 +160,11 @@ export function Points({ items, mono = false }: { items: readonly Point[]; mono?
           <p className="mt-2 text-pretty text-[0.9375rem] text-text-secondary leading-6">
             {item.line}
           </p>
+          {item.more && (
+            <p className="mt-3">
+              <MoreLink {...item.more} />
+            </p>
+          )}
         </li>
       ))}
     </ul>

@@ -2,22 +2,43 @@ import { links } from "./links";
 import { FEATURE_GROUPS, FEATURES, featurePath } from "./platform";
 import { PlannedTag } from "./sections";
 
+/** The arrow that shows when an entry is pointed at or focused. */
+function Arrow() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 16 16"
+      fill="none"
+      className="ml-auto size-3.5 shrink-0 text-text-muted opacity-0 transition group-hover:translate-x-0.5 group-hover:opacity-100 group-focus-visible:opacity-100"
+    >
+      <path
+        d="M3 8h10M9 4l4 4-4 4"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 /**
- * Every feature (platform.ts) at a glance: a column per Platform group from
- * a laptop up, two on a tablet, one on a phone. Each feature is its name,
- * tagged Planned where it is not built, over its title, and the whole entry
- * links its page. Nothing is behind a tab, so a reader looking for one
- * feature finds it without a click. Under the columns, the way to the table
- * of what is available today, row by row (choose-version).
+ * The whole platform at a glance (platform.ts): a column per group, named
+ * for who it is about, four across from a laptop up, two on a tablet, one
+ * on a phone. Each page is its name, tagged Planned where it is not built,
+ * over its title, and the whole entry links it.
+ * Nothing is behind a tab, so a reader looking for one feature finds it
+ * without a click. Under the columns, the way to the table of what is
+ * available today, row by row (choose-version).
  */
 export function Capabilities() {
   return (
     <div className="flex flex-col gap-10">
       <div className="grid gap-x-10 gap-y-12 sm:grid-cols-2 lg:grid-cols-4">
-        {FEATURE_GROUPS.map((group) => (
-          <section key={group} aria-labelledby={`features-${group}`}>
+        {FEATURE_GROUPS.map((group, index) => (
+          <section key={group} aria-labelledby={`features-${index}`}>
             <h3
-              id={`features-${group}`}
+              id={`features-${index}`}
               className="border-border-primary border-b pb-3 font-mono text-text-muted text-xs leading-4"
             >
               {group}
@@ -29,20 +50,7 @@ export function Capabilities() {
                     <span className="flex items-center gap-2 font-medium text-text-primary leading-6">
                       {feature.name}
                       {feature.status === "planned" && <PlannedTag />}
-                      <svg
-                        aria-hidden="true"
-                        viewBox="0 0 16 16"
-                        fill="none"
-                        className="ml-auto size-3.5 text-text-muted opacity-0 transition group-hover:translate-x-0.5 group-hover:opacity-100 group-focus-visible:opacity-100"
-                      >
-                        <path
-                          d="M3 8h10M9 4l4 4-4 4"
-                          stroke="currentColor"
-                          strokeWidth="1.5"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        />
-                      </svg>
+                      <Arrow />
                     </span>
                     <span className="text-pretty text-sm text-text-secondary leading-6 transition-colors group-hover:text-text-primary">
                       {feature.title}

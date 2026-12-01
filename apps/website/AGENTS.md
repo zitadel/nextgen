@@ -1,6 +1,6 @@
 # Agent Instructions — `apps/website`
 
-The hosted cloud's front page at `/`, a page per feature (`/platform/*`;
+The hosted cloud's front page at `/`, the platform's pages (`/platform/*`;
 `/platform` itself redirects to the front page's section 02), its changelog
 at `/changelog`, with a page
 per entry and a feed under it, and the guide to choosing it or Zitadel v4 at
@@ -9,10 +9,27 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
 
 - The website says what Zitadel is and why; the docs say how. Never list
   commands to follow: link the feature's docs guide.
-- The header is Platform ▾, Solutions ▾, Docs and Changelog (`app/nav.ts`). The Platform
-  groups and their features, in order, are `app/platform.ts`; a feature's
-  `name` is its one name in the menu, section 02, its page, the footer and
-  `/llms.txt`. Search words go only in its `metaTitle` and `description`.
+- The header is Platform ▾, Docs and Changelog (`app/nav.ts`), in the shape
+  the agency gave zitadel.com's bar: few items, and a menu's panel hanging
+  from the bar's left edge with its groups side by side, each a quiet
+  heading over plain names. No Solutions menu, no second row and no row of
+  six top-level items: the founder tried each and dropped it.
+- The platform's pages are in four groups named for who they are about
+  (`app/platform.ts`): Your users, Your customers, Your apps & agents, Your
+  project. A group is a heading in the menu, never a page: the founder found
+  an overview beside its features redundant ("Login" over "Embedded
+  login"). Addresses are flat, `/platform/<slug>`, so a page can change
+  groups without moving.
+- Place a page by who is signing in, never by protocol. So OpenID Connect
+  has a job in three groups; a customer's directory pushing people to you
+  (SCIM) is Your customers, you pushing people to other apps is Your apps &
+  agents; roles for your colleagues are Your project.
+- Under Your apps & agents, "agents" are the ones you build into your
+  product, as Agent identity's page says; everywhere else "your agent" runs
+  Zitadel for you.
+- A page's `name` is its one name in the menu, section 02, its page, the
+  footer and `/llms.txt`. Search words go only in its `metaTitle` and
+  `description`.
 - A feature that is not built keeps its place with `status: "planned"`: a
   quiet Planned tag (`PlannedTag`, `app/sections.tsx`) beside its name, and
   "(planned)" in `/llms.txt`. Claim nothing else for it.
@@ -25,9 +42,9 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
   agent's tab first with its ask typing through the asks, and the frameworks
   setup scaffolds under it, from `app/frameworks.ts`), How it works (three
   moments as stills side by side, `app/stories.tsx`, each linking its
-  feature's page), What your agent can turn on (every feature at a glance, a
-  column per Platform group, `app/capabilities.tsx`, and the way to Choose a
-  version's table), You stay in charge (Review, Audit and
+  feature's page), What your agent can turn on (the whole platform at a
+  glance, a column per group, `app/capabilities.tsx`, and the way to Choose
+  a version's table), You stay in charge (Review, Audit and
   Roll back under the deployment history, each over its command, and quiet
   links to Releases and Events), one line with the changelog's newest entry,
   and a closing band with the ways to start, Talk to us, and one line on who
@@ -116,25 +133,35 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
 - Optional parts carry a small label, not a large heading.
 - Break a code window's objects and arrays, never a value, so its lines fit
   the window at 1440px (`app/hoods.tsx` says how far).
-- "Solutions" is kept for use-case pages (`app/solutions.ts`,
-  `app/solution-page.tsx`); a feature goes under Platform.
-- A solution page is its title block with the ways to start, then one
-  diagram of how the pieces fit, drawn for the page in HTML, with no code,
-  terminal output or login screens; its parts are numbered, and under it
-  each number gets one sentence and its feature's link.
-- Draw a shipped part solid; draw an unbuilt one dashed with the Planned tag,
-  only from the roadmap (`app/choose-version/features.ts`) or the founder's
-  word, noted beside the data, its sentence saying what exists today.
-- List a solution only once most of it ships, never as Planned.
+- Each page gets a picture and a layout made for its own idea, never
+  another page's with new words: the founder called one page in another's
+  design cheap. Multi-tenancy is structure, so it opens on a map of nodes
+  and lines (`app/platform-map.tsx`) with a row per layer. Sign-in methods
+  is what a person sees, so it opens on the login's own first screen on the
+  brand's stage, a caption on a line to each of its two buttons.
+- The story for consumer apps, which leads Sign-in methods, is that people
+  sign in with what they already have, a passkey or an account elsewhere,
+  so nobody needs a new password: the founder's, and what most vendors lead
+  with. Not a walk from sign-up to signed in.
+- The founder found numbered boxes inside boxes impossible to read, and a
+  tag on a line confusing: a map is names and lines, and a line carries
+  nothing.
+- On a map, draw only what ships, and the next thing of the same kind
+  dashed (a next customer's team). Name what is unbuilt once, in a "Not yet"
+  point or line beside what it belongs to, only from the roadmap
+  (`app/choose-version/features.ts`) or the founder's word, noted beside the
+  data, its sentence saying what exists today.
+- Add a page for something unbuilt only with `status: "planned"`; the
+  groups already say where each future feature goes.
 - Say "team", never "organization" ([glossary](../../docs/design/glossary.md)
-  §9–10), except in the Teams page's title tag, where people search for it.
+  §9–10), except in the Multi-tenancy page's title tag, where people search
+  for it.
 - "Sign-in" is what a user does; "login" is the component (`<zitadel-login>`,
   embedded login).
 - Never put "agent-native" directly before "auth" or "identity".
 - The header's links and menus of groups come from `app/nav.ts`: add a menu,
-  a group or a link there, never in `site-header.tsx`. The Platform panel
-  fits its four groups side by side from 1280px and two by two below.
-- The footer's menu columns and `/llms.txt` read the same data.
+  a group or a link there, never in `site-header.tsx`.
+- The footer's menu columns, the sitemap and `/llms.txt` read the same data.
 - A removed page redirects permanently in `next.config.ts`' `redirects()`.
 - It ports `zitadel/new-website`'s narrative redesign
   (`docs/narrative-ia-proposal.md` on that repo's

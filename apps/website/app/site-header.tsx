@@ -1,4 +1,5 @@
-import type { CSSProperties } from "react";
+import { entryPath, readChangelog } from "./changelog/entries";
+import { DATE } from "./changelog/entry";
 import { GetStartedButton } from "./cta";
 import { Disclosure } from "./disclosure";
 import { GitHubMark } from "./github-mark";
@@ -7,60 +8,84 @@ import { Logo } from "./logo";
 import { NAV, type NavGroup } from "./nav";
 import type { FeatureSlug } from "./platform";
 import { PlannedTag } from "./sections";
-import type { SolutionSlug } from "./solutions";
 import { ThemeMenu, ThemeSwitch } from "./theme-toggle";
 
 const NAV_LINK =
   "flex h-9 items-center rounded-xl px-3 text-text-secondary transition-colors hover:bg-tint/[0.06] hover:text-text-primary aria-[current=page]:text-text-primary";
 
-// A menu's panel: a window raised under its button.
+// A menu's panel: a plane of the bar's glass under it, as the agency drew
+// it.
 const PANEL =
-  "absolute top-full z-50 mt-3 rounded-2xl border border-window-border bg-window p-2 text-left shadow-(--window-shadow)";
+  "absolute top-full z-50 mt-3 rounded-2xl border border-tint/10 bg-window p-3 text-left shadow-(--window-shadow)";
 
 /**
- * A menu's group: `heading` over its pages, each its name, with the Planned
- * tag for a feature not built yet, and, with `lines`, its line. Every entry
- * keeps room for two lines of it, used or not, so the entries of one group
- * stand level with the next group's. The list carries the heading as its
- * name, which a screen reader reads once.
+ * A menu's group: `heading`, quiet, over its pages, each its name alone,
+ * with the Planned tag for a feature not built yet. The list carries the
+ * heading as its name, which a screen reader reads once.
  */
-function Group({
-  group,
-  heading,
-  current,
-  lines = true,
-}: {
-  group: NavGroup;
-  heading: string;
-  current?: string;
-  lines?: boolean;
-}) {
+function Group({ group, current }: { group: NavGroup; current?: string }) {
   return (
     <div className="flex flex-col gap-1">
-      <p aria-hidden="true" className="px-3 pt-2 pb-1 font-mono text-text-muted text-xs leading-4">
-        {heading}
+      <p aria-hidden="true" className="px-3 pt-2 pb-1.5 text-sm text-text-muted leading-5">
+        {group.heading}
       </p>
-      <ul aria-label={heading} className="flex flex-col">
+      <ul aria-label={group.heading} className="flex flex-col">
         {group.entries.map((entry) => (
           <li key={entry.href}>
             <a
               href={entry.href}
               aria-current={current !== undefined && entry.id === current ? "page" : undefined}
-              className={`flex flex-col gap-0.5 rounded-xl px-3 transition-colors hover:bg-tint/[0.05] aria-[current=page]:bg-tint/[0.06] ${lines ? "py-2.5" : "py-2"}`}
+              className="flex h-9 items-center gap-2 whitespace-nowrap rounded-xl px-3 font-semibold text-sm text-text-primary leading-5 transition-colors hover:bg-tint/[0.06] aria-[current=page]:bg-tint/[0.06]"
             >
-              <span className="flex h-5 items-center gap-2 font-semibold text-sm text-text-primary leading-5">
-                {entry.label}
-                {entry.planned && <PlannedTag />}
-              </span>
-              {lines && entry.line && (
-                <span className="line-clamp-2 min-h-10 text-text-secondary text-xs leading-5">
-                  {entry.line}
-                </span>
-              )}
+              {entry.label}
+              {entry.planned && <PlannedTag />}
             </a>
           </li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+// How many of the changelog's newest entries its panel previews.
+const RECENT = 4;
+
+/**
+ * The changelog's panel: its newest entries, each its title over the day it
+ * landed, linking its page, and under them the way to the whole changelog.
+ * Read when the site builds (changelog/entries.ts), so a new entry reaches
+ * the header with the deploy that brings it.
+ */
+function Recent() {
+  const entries = readChangelog().entries.slice(0, RECENT);
+  return (
+    <div className="flex w-[22rem] flex-col">
+      <p aria-hidden="true" className="px-3 pt-2 pb-1.5 text-sm text-text-muted leading-5">
+        Recently shipped
+      </p>
+      <ul aria-label="Recently shipped" className="flex flex-col">
+        {entries.map((entry) => (
+          <li key={entry.slug}>
+            <a
+              href={entryPath(entry.slug)}
+              className="flex flex-col gap-0.5 rounded-xl px-3 py-2 transition-colors hover:bg-tint/[0.06]"
+            >
+              <span className="text-pretty font-semibold text-sm text-text-primary leading-5">
+                {entry.title}
+              </span>
+              <time dateTime={entry.date} className="font-mono text-text-muted text-xs leading-5">
+                {DATE.format(new Date(entry.date))}
+              </time>
+            </a>
+          </li>
+        ))}
+      </ul>
+      <a
+        href={links.changelog}
+        className="mt-1 flex h-9 items-center border-window-border border-t px-3 pt-1 text-sm text-text-secondary transition-colors hover:text-text-primary"
+      >
+        See the changelog
+      </a>
     </div>
   );
 }
@@ -103,24 +128,45 @@ function MenuIcon() {
 }
 
 // The bar over the page, on a plane of frosted glass that floats over the
-// page as it scrolls: the logo and, from a laptop up, the top level of
-// app/nav.ts on the left; the theme's menu (from sm up), GitHub (from md up)
-// and the one primary button on the right. Below a laptop one menu holds the
-// top level: every menu's groups under their headings, then the links, and
-// below sm the theme. The header keeps its place (h-16).
-export function SiteHeader({ current }: { current?: "changelog" | FeatureSlug | SolutionSlug }) {
+// page as it scrolls, in the shape the agency gave zitadel.com's: the logo
+// and, from a laptop up, the top level of app/nav.ts on the left, a menu
+// with a chevron or a plain link; the theme's menu (from sm up), GitHub
+// (from md up) and the one primary button on the right. A menu's panel
+// hangs under the bar from its left edge: its groups side by side, each a
+// quiet heading over plain names, no lines under them. Changelog opens a
+// panel too, under its own button: its newest entries (Recent). Below a laptop one
+// menu holds the top level: every menu's groups under their headings, then
+// the links, and below sm the theme. The bar keeps its place (h-16).
+export function SiteHeader({ current }: { current?: "changelog" | FeatureSlug }) {
   const menus = NAV.flatMap((item) => (item.kind === "menu" ? [item] : []));
   const navLinks = NAV.flatMap((item) => (item.kind === "link" ? [item] : []));
   return (
     <header className="sticky top-0 z-40 h-16 px-3 pt-3 sm:px-4">
-      <div className="mx-auto flex h-12 max-w-6xl items-center justify-between gap-4 rounded-2xl border border-tint/10 bg-glass pr-1.5 pl-4 shadow-(--glass-shadow) backdrop-blur-xl backdrop-saturate-150">
+      <div className="relative mx-auto flex h-12 max-w-6xl items-center justify-between gap-4 rounded-2xl border border-tint/10 bg-glass pr-1.5 pl-4 shadow-(--glass-shadow) backdrop-blur-xl backdrop-saturate-150">
         <div className="flex items-center gap-3">
           <a href="/" aria-label="Zitadel preview home" className="rounded-sm">
             <Logo id="header-logo" className="h-5 w-auto" autoplay />
           </a>
+          {/* Not positioned, so a panel hangs from the bar's own left edge. */}
           <nav aria-label="Main" className="ml-3 hidden items-center gap-0.5 text-sm lg:flex">
             {NAV.map((item) =>
-              item.kind === "link" ? (
+              item.kind === "link" && item.id === "changelog" ? (
+                <Disclosure
+                  key={item.label}
+                  label={
+                    <>
+                      {item.label}
+                      <Chevron />
+                    </>
+                  }
+                  buttonClassName={`group gap-1 ${NAV_LINK} ${
+                    current === "changelog" ? "text-text-primary" : ""
+                  }`}
+                  panelClassName={`${PANEL} left-0`}
+                >
+                  <Recent />
+                </Disclosure>
+              ) : item.kind === "link" ? (
                 <a
                   key={item.label}
                   href={item.href}
@@ -140,26 +186,11 @@ export function SiteHeader({ current }: { current?: "changelog" | FeatureSlug | 
                   }
                   buttonClassName={`group gap-1 ${NAV_LINK}`}
                   panelClassName={`${PANEL} left-0`}
+                  unanchored
                 >
-                  {/* A column per group, side by side from 1280px, narrower
-                      so four fit beside the button; on a smaller laptop two,
-                      the rest under them, so the menu stays on screen. */}
-                  <div
-                    style={
-                      {
-                        "--cols": item.groups.length,
-                        "--cols-lg": Math.min(item.groups.length, 2),
-                      } as CSSProperties
-                    }
-                    className="grid grid-cols-[repeat(var(--cols-lg),17.5rem)] gap-2 xl:grid-cols-[repeat(var(--cols),13.5rem)]"
-                  >
+                  <div className="flex gap-2">
                     {item.groups.map((group) => (
-                      <Group
-                        key={group.heading}
-                        group={group}
-                        heading={group.heading}
-                        current={current}
-                      />
+                      <Group key={group.heading} group={group} current={current} />
                     ))}
                   </div>
                 </Disclosure>
@@ -189,18 +220,10 @@ export function SiteHeader({ current }: { current?: "changelog" | FeatureSlug | 
               panelClassName={`${PANEL} right-0 w-[calc(100vw-2.25rem)] max-w-[24rem]`}
             >
               <div className="flex max-h-[calc(100svh-5.5rem)] flex-col gap-2 overflow-y-auto">
-                {/* A phone's headings name the menu too, and its entries
-                    keep to their names, so the groups fit a screen or two. */}
                 {menus.map((menu) => (
                   <div key={menu.label} className="flex flex-col gap-1">
                     {menu.groups.map((group) => (
-                      <Group
-                        key={group.heading}
-                        group={group}
-                        heading={`${menu.label} · ${group.heading}`}
-                        current={current}
-                        lines={false}
-                      />
+                      <Group key={group.heading} group={group} current={current} />
                     ))}
                   </div>
                 ))}
