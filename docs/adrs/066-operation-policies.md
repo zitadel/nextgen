@@ -146,7 +146,10 @@ One template per operation, defined by Zitadel and versioned with the server.
 ```
 
 `config` declares each setting's type and, for an integer, the bounds the
-server can technically support; there are no defaults. `config_rules`
+server can technically support; there are no defaults. A setting is an
+integer, a boolean, one of a string's listed values or, since the
+[amendment of 2026-12-01](#amendment-2026-12-01-a-setting-may-hold-a-list-of-strings),
+a bounded list of strings. `config_rules`
 constrain the settings among each other and run whenever an instance is
 bound, never per evaluation. `context` is the schema of the derived values the rules receive
 (the raw input stays out of it), and doubles as the CEL type environment.
@@ -713,3 +716,38 @@ password set through the API follows the release
 [ADR 085](085-which-release-serves-a-request.md#amendment-2026-11-05-setuserpassword-follows-its-callers-origin)
 picks for its caller. A release build still reuses only an operation's newest
 revision, so a policy reads back as the config the last build carried.
+
+## Amendment (2026-12-01): a setting may hold a list of strings
+
+Some operations are narrowed by naming things the server cannot list in
+advance: the hosts whose client documents an authorization server admits
+([ADR 082 §9](082-oauth-and-oidc-server.md#9-registration)) are the first case.
+A string setting cannot hold them: it takes one of the values its template
+lists, because a free-form string has no size the startup cost estimate
+could bound a rule by.
+
+A setting may therefore be an `array`: a list of distinct strings.
+
+- **The template bounds it.** An array setting declares `max_items` and
+  `max_length`, how many strings it may hold and how many bytes each may
+  have. Neither may exceed what the cost estimate assumes of any list or
+  string (`Limits.MaxListSize`), so a rule over the list costs no more than
+  it was estimated to. A template without both bounds does not parse.
+- **An entry is one token.** No empty string, no whitespace, no control
+  character, none twice. What the tokens mean (a host, a domain) is the
+  operation's: its context builder derives the value a rule compares them
+  with, in the same form.
+- **An empty list is a value.** The setting is set, its rule is on, and a
+  rule that asks whether something is in the list holds for nothing.
+  Leaving the setting out switches the rule off, as for every setting.
+- **Nothing else changes.** A rule still reads exactly the setting it is
+  named after, and a violation and a constraint carry that setting's value,
+  here the list. The compatibility record
+  (`internal/policy/testdata/settings_compat.json`) holds an array's bounds,
+  and lowering one is the same review signal as narrowing an integer's.
+
+This puts a list inline in the policy that uses it. Lists that several
+operations share, which
+[ADR 088 §4](088-abuse-protection-per-operation.md) sketches in
+`.zitadel/protection.json` and asks about in its second open question, are
+not decided here: a policy could name such a list where it holds one today.
