@@ -2,6 +2,7 @@ package oauth
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -121,10 +122,11 @@ func TestMetadataServesTheAuthorizationServerDocument(t *testing.T) {
 		"authorization_endpoint": "https://app.example.com/oauth/proj_123/authorize",
 		"token_endpoint": "https://api.example.com/oauth/proj_123/token",
 		"jwks_uri": "https://api.example.com/oauth/proj_123/jwks",
+		"scopes_supported": ["offline_access"],
 		"response_types_supported": ["code"],
 		"response_modes_supported": ["query"],
-		"grant_types_supported": ["authorization_code"],
-		"token_endpoint_auth_methods_supported": ["client_secret_basic", "client_secret_post"],
+		"grant_types_supported": ["authorization_code", "refresh_token"],
+		"token_endpoint_auth_methods_supported": ["client_secret_basic", "client_secret_post", "none"],
 		"code_challenge_methods_supported": ["S256"]
 	}`, rec.Body.String())
 	assertNoStore(t, rec)
@@ -246,6 +248,25 @@ func TestMetadataEmptyTenant(t *testing.T) {
 		// Its OpenID Connect Discovery form is routed to the metadata handler
 		// too, where it stays a 404 like every other.
 		assertNoMetadata(t, send(t, mux, http.MethodGet, "/oauth/.well-known/openid-configuration", "api.example.com", https))
+	})
+	// A client asks for offline_access only when the document lists it, and
+	// some clients ask for exactly the scopes it lists, so the platform's
+	// document lists its API's too.
+	t.Run("with the platform's API", func(t *testing.T) {
+		t.Parallel()
+		mux := newMux(t, Config{PlatformEnabled: true, PlatformAPI: platformAPI})
+		rec := send(t, mux, http.MethodGet, metadataPath+"/oauth", "api.example.com", https)
+		require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+		var doc map[string]any
+		require.NoError(t, decodeJSON(rec.Body.String(), &doc))
+		assert.Equal(t, []any{"offline_access", "team.read", "user.read", "user.write"}, doc["scopes_supported"])
+	})
+	t.Run("with an API whose scopes cannot be read", func(t *testing.T) {
+		t.Parallel()
+		api := &ProtectedAPI{Identifiers: platformAPI.Identifiers, Scopes: func() ([]string, error) { return nil, errors.New("boom") }}
+		mux := newMux(t, Config{PlatformEnabled: true, PlatformAPI: api})
+		rec := send(t, mux, http.MethodGet, metadataPath+"/oauth", "api.example.com", https)
+		assert.Equal(t, http.StatusInternalServerError, rec.Code, rec.Body.String())
 	})
 	t.Run("under a public base with a path", func(t *testing.T) {
 		t.Parallel()

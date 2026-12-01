@@ -102,7 +102,9 @@ func assertMetadata(t *testing.T, resp *http.Response, body []byte, issuer, back
 	assert.Equal(t, backChannel+"/token", doc["token_endpoint"])
 	assert.Equal(t, backChannel+"/jwks", doc["jwks_uri"])
 	assert.Equal(t, []any{"code"}, doc["response_types_supported"])
-	assert.Equal(t, []any{"authorization_code"}, doc["grant_types_supported"])
+	assert.Equal(t, []any{"authorization_code", "refresh_token"}, doc["grant_types_supported"])
+	assert.Equal(t, []any{"client_secret_basic", "client_secret_post", "none"}, doc["token_endpoint_auth_methods_supported"])
+	assert.Contains(t, doc["scopes_supported"], "offline_access", "a client asks for a refresh token only when the document lists the scope")
 	assert.Equal(t, []any{"S256"}, doc["code_challenge_methods_supported"])
 	for field, value := range doc {
 		assert.True(t, rfc8414Fields[field], "field %q is not an RFC 8414 metadata field", field)

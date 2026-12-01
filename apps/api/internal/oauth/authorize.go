@@ -12,7 +12,6 @@ import (
 	"net/url"
 	"slices"
 	"strings"
-	"time"
 	"unicode/utf8"
 
 	"github.com/zitadel/oidc/v3/pkg/oidc"
@@ -56,7 +55,7 @@ const (
 // redeems the code the login issued for a request.
 type AuthRequestStore interface {
 	Create(ctx context.Context, request *domain.AuthRequest) (bindingNonce string, err error)
-	RedeemCode(ctx context.Context, input service.RedeemCodeInput) (accessToken string, expiresIn time.Duration, err error)
+	RedeemCode(ctx context.Context, input service.RedeemCodeInput) (service.IssuedTokens, error)
 }
 
 // answeredErrorKey is the context key of the error an opServer method
@@ -144,7 +143,7 @@ func (s opServer) Authorize(ctx context.Context, r *op.ClientRequest[oidc.AuthRe
 	}
 	issuer, _ := IssuerFromContext(ctx)
 	resource := r.Form.Get("resource")
-	scopes, err := s.grantedScopes(issuer, resource, c.requested)
+	scopes, err := s.grantedScopes(issuer, resource, c)
 	if err != nil {
 		return nil, err
 	}
@@ -163,8 +162,9 @@ func (s opServer) Authorize(ctx context.Context, r *op.ClientRequest[oidc.AuthRe
 		ClientID:    c.id,
 		RedirectURI: req.RedirectURI,
 		State:       req.State,
-		// The scopes of the API the request names. The server does not serve
-		// the standard scopes yet, so they are ignored (ADR 082 §2).
+		// The scopes of the API the request names, and offline_access. The
+		// server does not serve the other standard scopes yet, so they are
+		// ignored (ADR 082 §2).
 		// TODO(ADR 082 step 3): keep the scopes the server serves once OpenID
 		// Connect ships.
 		Scopes:        scopes,
@@ -260,6 +260,11 @@ func checkAuthRequest(req *oidc.AuthRequest, requestURI string, c *client) error
 	if slices.Contains(req.Prompt, oidc.PromptNone) {
 		return oidc.ErrInteractionRequired().WithDescription("silent sign-in is not supported yet")
 	}
+	// PKCE is required of a public client, which has no secret to prove
+	// itself with, and optional for a confidential one (ADR 082 §2).
+	if c.public && req.CodeChallenge == "" {
+		return oidc.ErrInvalidRequest().WithDescription("code_challenge is required for a public client")
+	}
 	// A method without a challenge is a client whose PKCE is set up wrong.
 	if req.CodeChallenge != "" || req.CodeChallengeMethod != "" {
 		// The library reads a missing method as plain; this server accepts S256 only.
@@ -289,38 +294,59 @@ type ProtectedAPI struct {
 // issue tokens for.
 const invalidTarget = "invalid_target"
 
-// standardScopes are OpenID Connect's. The server serves none of them yet, so
-// a request may name them and gets none (ADR 082 §2).
+// standardScopes are OpenID Connect's. The server serves offline_access and
+// none of the others yet, so a request may name those and gets none
+// (ADR 082 §2).
 var standardScopes = []string{oidc.ScopeOpenID, oidc.ScopeProfile, oidc.ScopeEmail, oidc.ScopePhone, oidc.ScopeAddress, oidc.ScopeOfflineAccess}
 
-// grantedScopes are the scopes a request's token gets: none without a
-// resource, and with one the requested scopes of that API. Only the platform
-// project's issuer has an API to name, its own. A resource no issuer knows is
-// invalid_target, and a scope the API does not define is invalid_scope: a
-// client that asks for more than exists learns so before anyone signs in.
-func (s opServer) grantedScopes(issuer Issuer, resource string, requested []string) ([]string, error) {
-	if resource == "" {
-		return []string{}, nil
+// grantedScopes are the scopes a request is granted: with a resource the
+// requested scopes of that API, and offline_access when the client asked for
+// it and may refresh, which is what gives the grant a refresh token. Only
+// the platform project's issuer has an API to name, its own. A resource no
+// issuer knows is invalid_target, and a scope the API does not define is
+// invalid_scope: a client that asks for more than exists learns so before
+// anyone signs in.
+func (s opServer) grantedScopes(issuer Issuer, resource string, c *client) ([]string, error) {
+	granted := []string{}
+	if resource != "" {
+		defined, err := s.definedScopes(issuer.Platform, resource)
+		if err != nil {
+			return nil, err
+		}
+		for _, scope := range c.requested {
+			switch {
+			case slices.Contains(standardScopes, scope), slices.Contains(granted, scope):
+			case slices.Contains(defined, scope):
+				granted = append(granted, scope)
+			default:
+				// The scope is not echoed: it is the client's own text.
+				return nil, oidc.ErrInvalidScope().WithDescription("a requested scope is not one of the API's")
+			}
+		}
 	}
-	if !issuer.Platform || s.platformAPI == nil || !slices.Contains(s.platformAPI.Identifiers, resource) {
+	// A client that may not refresh asked for nothing it can use, so the
+	// scope is ignored, as OpenID Connect Core §11 has it.
+	if slices.Contains(c.requested, oidc.ScopeOfflineAccess) && slices.Contains(c.grantTypes, oidc.GrantTypeRefreshToken) {
+		granted = append(granted, oidc.ScopeOfflineAccess)
+	}
+	return granted, nil
+}
+
+// definedScopes are the scopes the API resource names defines. Only the
+// platform project's issuer has an API, its own; any other resource is
+// invalid_target.
+func (s opServer) definedScopes(platform bool, resource string) ([]string, error) {
+	if resource == "" {
+		return nil, nil
+	}
+	if !platform || s.platformAPI == nil || !slices.Contains(s.platformAPI.Identifiers, resource) {
 		return nil, (&oidc.Error{ErrorType: invalidTarget}).WithDescription("resource names no API of this issuer")
 	}
 	defined, err := s.platformAPI.Scopes()
 	if err != nil {
 		return nil, oidc.ErrServerError().WithParent(err)
 	}
-	granted := make([]string, 0, len(requested))
-	for _, scope := range requested {
-		switch {
-		case slices.Contains(standardScopes, scope), slices.Contains(granted, scope):
-		case slices.Contains(defined, scope):
-			granted = append(granted, scope)
-		default:
-			// The scope is not echoed: it is the client's own text.
-			return nil, oidc.ErrInvalidScope().WithDescription("a requested scope is not one of the API's")
-		}
-	}
-	return granted, nil
+	return defined, nil
 }
 
 // loginURL is the issuer's login page: its origin and loginPath, or

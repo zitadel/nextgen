@@ -29,6 +29,8 @@ import (
 const (
 	signInOwnClient     = "own"
 	signInPartnerClient = "partner"
+	// signInKeeperClient is a partner's client that may refresh.
+	signInKeeperClient = "keeper"
 )
 
 // signInIssuerOrigin is the origin the requests' issuer is on, one of the
@@ -94,10 +96,12 @@ func newSignInFixture(t *testing.T) signInFixture {
 
 	own := webClient(signInOwnClient, signInOwnClient)
 	own.FirstParty = api.NewOptBool(true)
+	keeper := webClient(signInKeeperClient, signInKeeperClient)
+	keeper.GrantTypes = append(keeper.GrantTypes, api.ApplicationClientGrantTypesItemRefreshToken)
 	application, err := f.client.PublishApplication(t.Context(), &api.CreateApplicationRequest{Application: api.Application{
 		Slug:    "reports",
 		Name:    "Acme Reports",
-		Clients: []api.ApplicationClient{own, webClient(signInPartnerClient, signInPartnerClient)},
+		Clients: []api.ApplicationClient{own, webClient(signInPartnerClient, signInPartnerClient), keeper},
 	}}, api.PublishApplicationParams{ProjectID: api.ProjectID(project.ID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.PublishApplicationCreated{}, application, helpers.MustMarshal(t, application))
@@ -270,14 +274,14 @@ func redirected(t *testing.T, done signedIn, request *domain.AuthRequest) url.Va
 
 func (f signInFixture) redeem(t *testing.T, request *domain.AuthRequest, code string) (string, error) {
 	t.Helper()
-	token, _, err := service.NewAuthRequestService(harness.EnsureServiceDB(t), harness.EnsureKeyService(t)).
+	issued, err := service.NewAuthRequestService(harness.EnsureServiceDB(t), harness.EnsureKeyService(t)).
 		RedeemCode(middleware.WithCorrelation(t.Context()), service.RedeemCodeInput{
 			ProjectID:   f.project.ID,
 			ClientID:    request.ClientID,
 			Code:        code,
 			RedirectURI: request.RedirectURI,
 		})
-	return token, err
+	return issued.AccessToken, err
 }
 
 // exchange signs the browser in with the flow's handoff, as the login
