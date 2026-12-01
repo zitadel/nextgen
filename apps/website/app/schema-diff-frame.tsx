@@ -2,7 +2,7 @@ import { type FileDiff, SCHEMA_DIFF } from "./showcase/company-diff";
 import { WINDOW_INSET, Window } from "./window";
 
 // User management's recorded change (showcase/company-diff.ts) as a code
-// view: the front page's window for the feature (hoods.tsx).
+// view: the diff Releases shows you read before a change ships.
 
 /**
  * One file's part of the recorded diff as a code view: kept lines plain,
@@ -58,7 +58,7 @@ function DiffView({
   );
 }
 
-/** The user schema's part of the diff alone, its lines added: the front page's window. */
+/** The user schema's part of the diff alone, its lines added. */
 export function SchemaDiff() {
   return <DiffView file={SCHEMA_DIFF} added />;
 }

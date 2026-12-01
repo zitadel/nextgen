@@ -1,10 +1,10 @@
-// Embedded login's picture (login-ownership-frame.tsx): one login, four ways
-// to own more of it. Its Words tab works out the login's text by the
+// Embedded login's stills (its page): one login, four ways to own more of
+// it. The words are worked out by the
 // lookup the docs state (apps/docs/content/docs/guides/customize-copy.mdx,
 // Choose the language) over the dictionaries the component ships
 // (packages/components/src/orchestrator/locales: en.ts, de.ts, it.ts), word
-// for word for the keys the flows below show. Its Flow and Eject tabs show
-// only what the recorded run deployed (showcase/runs.ts). The spec checks
+// for word for the keys the flows below show. The flows and the ejected
+// templates are only what the recorded run deployed (showcase/runs.ts). The spec checks
 // the lookup against the docs' examples.
 
 import type { Screen } from "./types";

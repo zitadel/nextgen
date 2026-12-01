@@ -1,4 +1,4 @@
-// The brand playground (brand-frame.tsx, Embedded login's story): the few
+// Embedded login's look (its page's still): the few
 // --zl-* custom properties an app sets on <zitadel-login> to brand it, as the
 // docs' "Customize the design" page has it, and the base layer the atoms read
 // under them.

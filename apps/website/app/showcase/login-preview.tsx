@@ -162,8 +162,8 @@ export type Design = "centered" | "minimal";
  * `before`'s, stacks in one place and only the shown one is visible: the
  * frame keeps the tallest one's height, so nothing below it moves while the
  * visitor switches or walks. `showResult` picks `screens` over `before`.
- * `choice` sets the --zl-* properties the visitor picked in Embedded login's
- * brand frame (brand-frame.tsx); without one, the design system's own look.
+ * `choice` sets the --zl-* properties of a brand, as Embedded login's still
+ * shows one; without one, the design system's own look.
  * Its light side follows the page's (theme.ts). The
  * atoms load once the first preview nears the viewport; until then, and if
  * they cannot load, it says so instead, at `reserve`'s height when given (a

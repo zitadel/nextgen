@@ -1,7 +1,7 @@
 // Embedded login's recorded run (showcase/runs.ts says how it was
 // recorded): the flow file's diff against setup's for each flow it
 // deployed, as `git diff --no-color` printed it, and each deploy's last
-// line. The picture (login-ownership-frame.tsx) draws them line by line.
+// line. No page draws them now; they stay as the record of that run.
 
 import type { FlowChoice } from "./login-ownership";
 

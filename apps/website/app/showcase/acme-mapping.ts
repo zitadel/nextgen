@@ -1,4 +1,4 @@
-// Social login's picture (mapping-frame.tsx): what the made-up "Acme ID"
+// Social login's stills (its page): what the made-up "Acme ID"
 // sent at a first sign-in, the connection's claim_mapping, and what came of
 // it. The defaults are the recorded run (showcase/runs.ts says how it was
 // recorded); `firstSignIn` works out an edited state by the rules the docs

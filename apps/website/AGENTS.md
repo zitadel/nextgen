@@ -48,13 +48,11 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
   and ticks in what your agent ran (`app/agent-story.tsx`), played once, with
   what the run printed in a fold. A change with no command shows its ask and
   names its file on a quiet line.
-- A story's picture is a live login (`app/brand-frame.tsx`) or rows read
-  from its run (`app/stories.tsx`, `app/feature-pictures.tsx`), never lines
-  typed in.
-- An interactive picture (`app/mapping-frame.tsx`, `app/login-ownership-frame.tsx`;
-  the front page shows each as a still) opens on its recorded run, server-rendered,
-  and works out an edit only by documented rules in a pure, spec-tested
-  function; playgrounds share `app/playground.tsx`.
+- A story's picture is drawn from its run (`app/stories.tsx`,
+  `app/feature-pictures.tsx`), never lines typed in.
+- A still that shows more than a run printed, such as Social login's filled
+  fields, is worked out only by documented rules in a pure, spec-tested
+  function (`app/showcase/`).
 - A story shows a recorded run (`app/showcase/runs.ts`; Dana's sign-ins as
   `danaSignInsRun`), and its result says only what that run shows.
 - Show a figure only where it was measured, with the measurement beside it.
@@ -72,11 +70,8 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
   add offers or ratings.
 - The questions about Zitadel Next as a whole live in `app/message.ts`, word
   for word; the feature pages keep their own.
-- A front-page window renders what another page shows, from the same data or
-  component, never a copy: a feature's is its Under the hood
-  (`app/hoods.tsx`, an entry per feature), Sign-in methods' the live
-  login. Next refuses extra exports from a `page.tsx`, so keep a window both
-  show in `hoods.tsx`, never in the page.
+- A code window a feature page shows lives in `app/hoods.tsx`, never in the
+  page: Next refuses extra exports from a `page.tsx`.
 - Keep logos, badges and star counts off the pages; roadmaps belong on the
   docs and zitadel.com. That covers certification marks: the founder tried
   them in the footer and took them out, since nobody reads them at that
