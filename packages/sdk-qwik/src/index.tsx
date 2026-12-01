@@ -21,7 +21,7 @@ import "./early-events";
  */
 import "@zitadel/components";
 import { component$, useSignal, useVisibleTask$, type QRL, type Signal } from "@qwik.dev/core";
-import { standardAttributes } from "@zitadel/sdk-core/types";
+import { withDetail, standardAttributes } from "@zitadel/sdk-core/types";
 import {
   configureZitadel,
   getApi,
@@ -288,32 +288,6 @@ function bindSessionConfig(el: ZitadelSessionElement, props: ZitadelSessionProps
   setProp(el, "variant", props.variant);
   setProp(el, "theme", props.theme);
   setProp(el, "suppressHeader", props.suppressHeader === true);
-}
-
-/**
- * Forwards a widget event's detail to the app callback and registers the callback's promise on the
- * detail's `waitUntil`.
- *
- * The callback is a Qwik QRL, which loads lazily and runs asynchronously, and the three navigating
- * events (`zitadel-flow-complete`, `zitadel-flow-redirect` and `zitadel-signout`) are followed
- * immediately by a page navigation. Registering the returned promise makes the widget wait for the
- * callback, for at most two seconds, before it navigates, so a callback is not cut off by the page
- * unloading. Other events carry no `waitUntil`, so for them the registration is skipped. A callback
- * that returns nothing delays nothing, and a rejected promise does not block the navigation.
- *
- * @typeParam Detail - The event detail type the handler receives.
- * @param event - The widget event. Anything that is not a `CustomEvent` is ignored.
- * @param handler - The app callback, or `undefined` when the app registered none.
- */
-function withDetail<Detail>(
-  event: Event,
-  handler: ((detail: Detail) => unknown) | undefined,
-): void {
-  if (!(event instanceof CustomEvent) || !handler) {
-    return;
-  }
-  const result = handler(event.detail);
-  event.detail.waitUntil?.(result);
 }
 
 /**

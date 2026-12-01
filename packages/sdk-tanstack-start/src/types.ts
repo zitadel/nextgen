@@ -15,6 +15,5 @@ export type {
   ZitadelMiddlewareOptions,
   // The client-safe auth shapes, which carry no token.
   ZitadelClientSession,
-  ZitadelClientAuthState,
   ZitadelClientAuthResult,
 } from "@zitadel/sdk-core/middleware";

@@ -30,7 +30,8 @@ export default defineConfig({
     lib: {
       entry: Object.fromEntries(
         names.map((name) => {
-          return [name, `src/${name}.ts`];
+          // No extension, so Vite resolves `.ts` and `.tsx` entries alike.
+          return [name, `src/${name}`];
         }),
       ),
       formats: ["es"],
@@ -51,7 +52,7 @@ export default defineConfig({
       },
       output: {
         // One output file per source file, under the same path as in src, so each
-        // "use client" module keeps its directive as the App Router needs.
+        // "use client" module keeps its directive, as React server components need.
         preserveModules: true,
         preserveModulesRoot: "src",
         entryFileNames: `[name]${extension}`,

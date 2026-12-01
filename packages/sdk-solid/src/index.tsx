@@ -12,7 +12,7 @@ import "@zitadel/components";
 import type { JSX } from "solid-js";
 import { Dynamic } from "solid-js/web";
 
-import { standardAttributes, widgetTags } from "@zitadel/sdk-core/types";
+import { withDetail, standardAttributes, widgetTags } from "@zitadel/sdk-core/types";
 import {
   configureZitadel,
   getApi,
@@ -283,32 +283,6 @@ function projectAttributes(props: {
  */
 function flag(value: boolean | undefined): string | undefined {
   return value ? "" : undefined;
-}
-
-/**
- * Forwards a widget event's detail to the app callback and registers the promise the callback
- * returns on the detail's `waitUntil`.
- *
- * The widget navigates right after it dispatches `zitadel-flow-complete`, `zitadel-flow-redirect`
- * and `zitadel-signout`. A handler that is asynchronous, such as one that loads lazily, could be
- * cut off by that navigation, so the promise it returns is registered and the widget waits for it,
- * for at most two seconds, before it navigates. Other events carry no `waitUntil`, so for them
- * registration does nothing. A synchronous callback needs no care: its return value is registered
- * and settles at once.
- *
- * @typeParam Detail - The event detail type the callback receives.
- * @param event - The event the widget dispatched. A value that is not a `CustomEvent` is ignored.
- * @param handler - The app callback, or `undefined` when the app registered none.
- */
-function withDetail<Detail>(
-  event: Event,
-  handler: ((detail: Detail) => unknown) | undefined,
-): void {
-  if (!(event instanceof CustomEvent) || !handler) {
-    return;
-  }
-  const result = handler(event.detail);
-  event.detail.waitUntil?.(result);
 }
 
 /**

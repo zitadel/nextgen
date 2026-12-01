@@ -20,7 +20,7 @@ change needs a changeset, and the whole train versions together.
   needs a changeset. Never deep-import between SDKs; use their published
   entry points.
 - **Framework runtimes are `peerDependencies`**, never `dependencies`: an SDK
-  never pins its host framework. `src/contract.spec.ts` in `sdk-core` checks
+  never pins its host framework. `src/__tests__/contract.test.ts` in `sdk-core` checks
   each README lists its peers.
 - **TypeScript floor**: consumers need TypeScript 5.0 or newer.
   This is the one statement of it; READMEs link here.
@@ -46,7 +46,8 @@ change needs a changeset, and the whole train versions together.
 - **Give a server SDK and `sdk-core` the same `vite.config.ts`** as the others built
   with it; it reads the entries and externals from `package.json`, so never edit one copy.
 - **Keep `preserveModules` and `preserveModulesRoot: "src"` in that config**: one file per
-  source file, at its `src` path, keeps each `"use client"` directive, as the App Router needs.
+  source file, at its `src` path, keeps each `"use client"` directive, as React server
+  components need.
 - **The same-origin proxy is the shared concept**: every SDK fronts the API
   through `/__nextgen/*` on the app's own origin
   ([ADR 036](../docs/adrs/036-api-credential-planes.md), ADR 005). Server SDKs
@@ -130,6 +131,17 @@ shared cases once" above).
   record a constraint (`git log -S'<name>'`).
 - **Deleting a test deletes its guard.** Name the invariant it held and keep the
   test if it still holds; drop it only when the behavior it pinned is gone.
+- **`describeEdgeRender` is what covers the published entry,** because it imports
+  the package by name; no SDK declares a `worker` key, so the edge lane loads the
+  file a Node import loads.
+- **A spec that imports `../index` proves nothing about the published entry,** and
+  a name can still miss `dist`. Blank `dist` and watch a suite fail before trusting it.
+- **`sdk-angular` calls no standard-attribute contract on purpose.** `class`, `id`,
+  `data-*` and `aria-*` stay on its `zitadel-auth-*` host element, where the
+  contract asserts them on the widget inside it.
+- **`sdk-svelte` resolving source is correct, not a gap.** Its `exports` answers the
+  `svelte` condition with `src/lib`, which is what a SvelteKit app resolves, and its
+  `dist` build uses `$effect`, so aliasing a spec to `dist` only breaks it.
 - **A test that reads other packages' files lists them in its turbo `inputs`,**
   or a cached pass hides drift; `scripts/task-graph.test.mjs` proves it per SDK.
 - **`files` is an allowlist:** anything generated inside `dist` ships. Keep
@@ -144,6 +156,11 @@ shared cases once" above).
   changeset's `**Breaking:**` paragraph with it.
 - **Brace every control statement.** `biome lint --only=style/useBlockStatements`
   finds the rest.
+- **Only `sdk-qwik` buffers the widgets' early events** (`early-events.ts`), because its
+  listeners attach in a visible task that runs after the element upgrades. The others bind in
+  the hydration pass, so they need none; every widget SDK carries the case that proves it
+  ("a flow that finishes before the callbacks attach" in `sdk-core`'s contract spec), and a
+  second `early-events.ts` fails that guard.
 
 `sdk-core` has rules of its own: [`sdk-core/AGENTS.md`](sdk-core/AGENTS.md).
 
