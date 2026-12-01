@@ -24,20 +24,11 @@ const glue: HookGlue = {
     });
   },
   async mount(kind, options): Promise<HookView> {
-    const configured = !options.withoutProject;
-    if (configured) {
-      configureZitadel({ projectId: "proj-1" });
-    }
+    const project = options.withoutProject ? undefined : configureZitadel({ projectId: "proj-1" });
+    const Probe = kind === "session" ? SessionProbe : UserProbe;
     const host = document.createElement("div");
     document.body.appendChild(host);
-    await render(
-      host,
-      kind === "session" ? (
-        <SessionProbe configured={configured} />
-      ) : (
-        <UserProbe configured={configured} />
-      ),
-    );
+    await render(host, <Probe project={project} />);
     const text = (id: string): string | null => {
       return host.querySelector(`[data-testid="${id}"]`)?.textContent ?? null;
     };
