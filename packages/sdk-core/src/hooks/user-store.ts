@@ -2,6 +2,7 @@ import type { ZitadelClientSession } from "../middleware.js";
 import {
   createKeyedResource,
   createResourceStore,
+  type ResourceStore,
   whenForgotten,
   type ZitadelResourceOptions,
 } from "./resource-store.js";
@@ -31,7 +32,7 @@ export interface ZitadelUserSnapshot extends Omit<ZitadelSessionSnapshot, "sessi
  * {@link ZitadelUserStore.refresh}, and keeps its answer for 1000 ms after the last subscription,
  * refresh or wait lets go.
  */
-export interface ZitadelUserStore {
+export interface ZitadelUserStore extends ResourceStore<ZitadelUserSnapshot> {
   /**
    * Returns the current user snapshot.
    */
