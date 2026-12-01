@@ -209,20 +209,23 @@ func (p *PasswordPolicy) CheckPassword(ctx context.Context, in SetPasswordInput)
 		return PasswordCheck{}, domain.ErrInternal(err).WithMessage("failed to evaluate the password policy")
 	}
 
-	violations := decision.Violations
-	if _, reported := violations["max_length"]; !reported && length > domain.MaxPasswordLength {
-		if violations == nil {
-			violations = make(map[string]any, 1)
-		}
-		violations["max_length"] = int64(domain.MaxPasswordLength)
-	}
 	if !decision.Allow {
 		// Only a self-service change is known to concern an existing user.
 		var userID string
 		if in.SelfService {
 			userID = in.UserID
 		}
-		p.decisions.denied(ctx, in.ProjectID, userID, resolved, violations)
+		p.decisions.denied(ctx, in.ProjectID, userID, resolved, decision.Violations)
+	}
+
+	// The server's cap is a domain guard: it refuses like a rule and is not
+	// part of the recorded decision.
+	violations := decision.Violations
+	if _, reported := violations["max_length"]; !reported && length > domain.MaxPasswordLength {
+		if violations == nil {
+			violations = make(map[string]any, 1)
+		}
+		violations["max_length"] = int64(domain.MaxPasswordLength)
 	}
 	if len(violations) > 0 {
 		return PasswordCheck{}, domain.ErrUserPasswordPolicyViolation(violations)

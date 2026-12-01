@@ -3,6 +3,8 @@ package service
 import (
 	"context"
 	"fmt"
+	"log/slog"
+	"slices"
 
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
@@ -49,16 +51,29 @@ func NewPolicyDecisionRecorder(cfg PolicyEventsConfig, pool Statementer[AllState
 // gets the denial whether or not the event is written. Without an instance
 // there was no decision to record.
 func (r *PolicyDecisionRecorder) denied(ctx context.Context, projectID, userID string, resolved *ResolvedPolicy, violations map[string]any) {
-	if r == nil || resolved == nil || r.decisions == PolicyDecisionsNone {
+	if !r.records(resolved, PolicyDecisionsDeny, PolicyDecisionsAll) {
 		return
 	}
-	_ = audit.Emit(ctx, r.pool.Statements(), policyDecisionSpec(domain.EventTypePolicyEvaluateDenied, projectID, userID, resolved, violations))
+	spec := policyDecisionSpec(domain.EventTypePolicyEvaluateDenied, projectID, userID, resolved, violations)
+	if err := audit.Emit(ctx, r.pool.Statements(), spec); err != nil {
+		slog.WarnContext(ctx, "policy denial event not written",
+			slog.String("project_id", projectID),
+			slog.String("operation", resolved.Instance.Operation),
+			slog.Any("error", err),
+		)
+	}
+}
+
+// records reports whether a decision of resolved is recorded under one of
+// the selections. Any other configured value records nothing.
+func (r *PolicyDecisionRecorder) records(resolved *ResolvedPolicy, selections ...PolicyDecisions) bool {
+	return r != nil && resolved.instance() != nil && slices.Contains(selections, r.decisions)
 }
 
 // allowed returns the decision for the caller to record in the transaction of
 // the mutation it admits, nil when allowed decisions are not recorded.
 func (r *PolicyDecisionRecorder) allowed(projectID string, resolved *ResolvedPolicy) *AllowedPolicyDecision {
-	if r == nil || resolved == nil || r.decisions != PolicyDecisionsAll {
+	if !r.records(resolved, PolicyDecisionsAll) {
 		return nil
 	}
 	return &AllowedPolicyDecision{projectID: projectID, policy: *resolved}

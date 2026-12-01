@@ -98,6 +98,8 @@ func TestPolicyDecisions_NotRecorded(t *testing.T) {
 	}{
 		"none records no denial":                      {service.PolicyDecisionsNone, minLength12(), "short"},
 		"the server's cap without an instance":        {service.PolicyDecisionsAll, service.NoPolicyResolver{}, string(overCap)},
+		"the server's cap under a policy that allows": {service.PolicyDecisionsDeny, minLength12(), string(overCap)},
+		"an unvalidated selection":                    {"", minLength12(), "short"},
 		"deny records no allowed decision":            {service.PolicyDecisionsDeny, minLength12(), "long enough password"},
 		"an allowed decision is not written by check": {service.PolicyDecisionsAll, minLength12(), "long enough password"},
 	} {

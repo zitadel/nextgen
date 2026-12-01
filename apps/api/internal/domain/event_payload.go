@@ -266,8 +266,8 @@ type PolicyPayload struct {
 
 // PolicyDecisionPayload records the decision of a policy evaluation for
 // policy.evaluate.denied and policy.evaluate.allowed. The policy id is the
-// event's entity_id. Violations is what the denied caller received: each
-// failed rule with its setting, never a value derived from the input.
+// event's entity_id. Violations is each failed rule of that revision with
+// its setting, never a value derived from the input.
 type PolicyDecisionPayload struct {
 	Operation  string         `json:"operation"`
 	RevisionID string         `json:"revision_id"`
