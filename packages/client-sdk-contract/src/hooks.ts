@@ -63,6 +63,10 @@ export function describeHookCases(glue: HookGlue): void {
     expect([...glue.kinds].sort()).toEqual(HOOKS.map((row) => row.kind).sort());
   });
 
+  it("refuses to mount the hook of a kind that is not in the table", async () => {
+    await expect(glue.mount("unknown", {})).rejects.toThrow('"unknown"');
+  });
+
   describe.each(HOOKS.map((row) => row.kind))("the %s hook", (kind) => {
     beforeEach(() => {
       glue.reset();

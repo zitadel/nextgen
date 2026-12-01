@@ -25,8 +25,21 @@ const glue: HookGlue = {
     });
   },
   async mount(kind, options): Promise<HookView> {
+    let Probe: typeof SessionProbe | typeof UserProbe;
+    switch (kind) {
+      case "session": {
+        Probe = SessionProbe;
+        break;
+      }
+      case "user": {
+        Probe = UserProbe;
+        break;
+      }
+      default: {
+        throw new Error(`No glue mounts the hook of the "${kind}" kind.`);
+      }
+    }
     const project = options.withoutProject ? undefined : configureZitadel({ projectId: "proj-1" });
-    const Probe = kind === "session" ? SessionProbe : UserProbe;
     const host = document.createElement("div");
     document.body.appendChild(host);
     const rendered = await render(host, <Probe project={project} />);

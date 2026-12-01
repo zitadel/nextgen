@@ -1,5 +1,5 @@
 import { applySession } from "@zitadel/api-mock";
-import { _resetConfigForTesting, configureZitadel } from "@zitadel/api/config";
+import { _resetConfigForTesting, configureZitadel, type ZitadelProject } from "@zitadel/api/config";
 import {
   describeHookCases,
   type HookGlue,
@@ -28,26 +28,35 @@ const glue: HookGlue = {
     });
   },
   async mount(kind, options): Promise<HookView> {
-    const project = options.withoutProject ? undefined : configureZitadel({ projectId: "proj-1" });
-    const hookOptions = project ? { project } : {};
-    const index = unsubscribes.length;
     let status = "";
     let name = "";
-    if (kind === "session") {
-      unsubscribes.push(
-        zitadelSession(hookOptions).subscribe((value) => {
-          status = value.status;
-          name = value.session?.display ?? "";
-        }),
-      );
-    } else {
-      unsubscribes.push(
-        zitadelUser(hookOptions).subscribe((value) => {
-          status = value.status;
-          name = value.user?.display ?? "";
-        }),
-      );
+    let bind: (hookOptions: { project?: ZitadelProject }) => () => void;
+    switch (kind) {
+      case "session": {
+        bind = (hookOptions) => {
+          return zitadelSession(hookOptions).subscribe((value) => {
+            status = value.status;
+            name = value.session?.display ?? "";
+          });
+        };
+        break;
+      }
+      case "user": {
+        bind = (hookOptions) => {
+          return zitadelUser(hookOptions).subscribe((value) => {
+            status = value.status;
+            name = value.user?.display ?? "";
+          });
+        };
+        break;
+      }
+      default: {
+        throw new Error(`No glue mounts the hook of the "${kind}" kind.`);
+      }
     }
+    const project = options.withoutProject ? undefined : configureZitadel({ projectId: "proj-1" });
+    const index = unsubscribes.length;
+    unsubscribes.push(bind(project ? { project } : {}));
     return {
       status: () => status,
       name: () => name,
