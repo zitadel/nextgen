@@ -25,7 +25,6 @@ export default defineConfig({
     "runtime/paging": "src/runtime/paging.ts",
     "runtime/api-factory": "src/runtime/api-factory.ts",
     "runtime/config": "src/runtime/config.ts",
-    "runtime/proxy-path": "src/runtime/proxy-path.ts",
     "generated/model/index": "src/generated/model/index.ts",
     "generated/endpoints/zitadelNextGen": "src/generated/endpoints/zitadelNextGen.ts",
     "generated/endpoints/zitadelNextGen.msw": "src/generated/endpoints/zitadelNextGen.msw.ts",

@@ -1,4 +1,4 @@
-import { DEFAULT_PROXY_PATH, parseProxyPath } from "@zitadel/api/runtime/proxy-path";
+import { DEFAULT_PROXY_PATH, parseProxyPath } from "@zitadel/api/config";
 import { atom } from "nanostores";
 
 import { getZitadelConfig, type ZitadelProject } from "../config.js";
