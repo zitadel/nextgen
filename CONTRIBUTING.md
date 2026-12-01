@@ -293,6 +293,12 @@ Each run's summary page shows the turbo run's totals, critical path and
 slowest tasks ([`turbo-run-summary.mjs`](scripts/turbo-run-summary.mjs));
 the raw `--summarize` JSON is the run's `turbo-run-summary` artifact.
 
+A run that is not a fork's then uploads each tested package's coverage to
+Codecov, which never fails the check ([`codecov.yml`](codecov.yml) says how
+the flags combine). Only the `test` scripts collect coverage (`vitest run
+--coverage`, the server's `-coverprofile`): the dev lanes that share a
+package's directory with `test` do not.
+
 The Spanner suite (`turbo run test:spanner --filter=@zitadel/server`) is not
 part of `full-pr`. It runs in the separate `spanner` workflow against Spanner
 Omni, weekly on `main` and on demand, and is not a required check. To run it

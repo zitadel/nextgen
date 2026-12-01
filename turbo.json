@@ -161,6 +161,10 @@
       ],
       "outputs": ["dist/**"]
     },
+    // What the `test` scripts write: the junit result and the coverage
+    // report (`--coverage`), so that a cache hit restores them and CI
+    // uploads the coverage of every tested package, restored or not. Without
+    // `outputs` turbo caches only the log.
     "test": {
       "inputs": [
         "$TURBO_DEFAULT$",
@@ -174,7 +178,8 @@
         "!**/LICENSE.md",
         "!docs/**",
         "!skills/**/*.md"
-      ]
+      ],
+      "outputs": ["test-output/vitest/**"]
     },
 
     // ---- Task shapes several packages share.
@@ -330,8 +335,11 @@
         "!.tmp/**"
       ]
     },
+    // The root's own tasks do not take the `test` shape above, so its
+    // reports are listed again.
     "//#test": {
       "dependsOn": ["//#check-openapi-rules"],
+      "outputs": ["test-output/vitest/**"],
       "inputs": [
         "packages/vitest-config/src/vitest.shared.mjs",
         "packages/vitest-config/src/vitest.shared.d.mts",

@@ -187,6 +187,47 @@ jobs:
           # Each journey's work dir, with its diagnostics, under this one.
           JOURNEY_WORK_DIR: ${{ runner.temp }}/ci-journey
 
+      # Each tested package's coverage report, as a Codecov flag of its own
+      # (codecov.yml says how the flags combine). The CLI takes the job's
+      # OIDC token (the repository is public, so there is no upload token),
+      # which a fork's pull request does not get, and an outage of Codecov
+      # never fails the required check. The CLI exits 0 on an API error
+      # unless told otherwise, hence --fail-on-error.
+      - name: Upload coverage to Codecov
+        if: ${{ !cancelled() && !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork) }}
+        continue-on-error: true
+        env:
+          CODECOV_CLI_VERSION: v11.3.2
+          CODECOV_CLI_SHA256: a4b71cac685742e272e7cfd4a390cafc3736f57ebc3cf7ba2e24010f19c7f23f
+        run: |
+          set -o pipefail
+          cli="$RUNNER_TEMP/codecov"
+          curl -fsSL -o "$cli" "https://github.com/codecov/codecov-cli/releases/download/$CODECOV_CLI_VERSION/codecovcli_linux_arm64"
+          echo "$CODECOV_CLI_SHA256  $cli" | sha256sum -c -
+          chmod +x "$cli"
+          CODECOV_TOKEN=$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://codecov.io" | jq -r .value)
+          echo "::add-mask::$CODECOV_TOKEN"
+          if [ -z "$CODECOV_TOKEN" ] || [ "$CODECOV_TOKEN" = null ]; then
+            echo "::error::No OIDC token for Codecov"
+            exit 1
+          fi
+          export CODECOV_TOKEN
+          upload() {
+            "$cli" upload-process --fail-on-error --git-service github --disable-search -F "$1" -f "$2" ||
+              echo "::warning::The coverage upload of $1 failed"
+          }
+          # The flag is the package's name without the scope (the root is
+          # `source`).
+          find . -path '*/node_modules' -prune -o -path '*/test-output/vitest/coverage/lcov.info' -print | while read -r report; do
+            upload "$(jq -r '.name | ltrimstr("@zitadel/")' "${report%/test-output/vitest/coverage/lcov.info}/package.json")" "$report"
+          done
+          # Go names files by import path; Codecov needs them repo-relative.
+          if [ -f apps/server/test-output/go/unit.out ]; then
+            sed 's#^github.com/zitadel/nextgen/#apps/api/#' apps/server/test-output/go/unit.out >"$RUNNER_TEMP/server-unit.out"
+            upload server-unit "$RUNNER_TEMP/server-unit.out"
+          fi
+          "$cli" send-notifications --fail-on-error --git-service github
+
       # The nightly's Go caches, even when a task failed: the compiles that
       # finished are still worth restoring.
       - name: Save the Go caches
