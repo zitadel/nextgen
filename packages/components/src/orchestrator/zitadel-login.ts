@@ -132,6 +132,34 @@ function flowIdFromLocation(): string {
 const FLOW_QUERY_PARAM = "flow";
 
 /**
+ * The query parameter the authorization endpoint sends the browser to the
+ * login page with: the handle of the OAuth authorization request the sign-in
+ * answers.
+ */
+const AUTH_REQUEST_QUERY_PARAM = "auth_request";
+
+/**
+ * The handle of the authorization request this page was opened for, or `""`.
+ * Read from the URL each time it is needed rather than kept from mount: a
+ * restarted flow and a provider's callback both come back to the same URL,
+ * and both still answer the same request.
+ *
+ * The handle is not a capability: the server starts a flow for it only from
+ * the browser that holds the request's cookie, so a handle someone else put
+ * in a link opens nothing.
+ */
+function authRequestFromLocation(): string {
+  if (typeof window === "undefined") {
+    return "";
+  }
+  try {
+    return new URLSearchParams(window.location.search).get(AUTH_REQUEST_QUERY_PARAM) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+/**
  * The page URL the callback sends the browser back to, with this flow's id
  * in the query so the reload resumes the flow (see {@link flowIdFromLocation}).
  * Set, not appended: a page already carrying `?flow=` from an earlier return
@@ -1043,10 +1071,12 @@ export class ZitadelLogin extends ZitadelSurface {
               "`configureZitadel({ projectId })`, or a `project` handle) to start a flow.",
           );
         }
+        const authRequest = authRequestFromLocation();
         const request: CreateFlowBody = {
           project_id: cfg.projectId,
           purpose: this.purpose,
           ...(this.flowName ? { flow_definition_name: this.flowName } : {}),
+          ...(authRequest ? { auth_request_id: authRequest } : {}),
         };
         wire = await apiStartFlow(client, request).catch((error: unknown) => {
           throw describeStartError(error, request);
@@ -1304,12 +1334,37 @@ export class ZitadelLogin extends ZitadelSurface {
     );
 
     if (typeof window === "undefined") return;
+    const handoffToken = response.handoff_token;
     if (behavior === "redirect" && response.redirect_uri) {
+      // The answer to an authorization request carries a code that buys a
+      // token only once the session it is bound to holds the sign-in, so the
+      // handoff is exchanged before the browser leaves for the client. A
+      // refusal carries no handoff and leaves at once. Any other redirect is
+      // the host's own page, which takes the handoff from the event above.
+      if (handoffToken && authRequestFromLocation()) {
+        this.loading = true;
+        try {
+          const { project: cfg, client } = resolveApi(
+            this.project,
+            this.projectAttrs,
+            "<zitadel-login>",
+          );
+          await exchangeSession(
+            client,
+            { handoff_token: handoffToken },
+            { project_id: cfg.projectId },
+          );
+        } catch (error) {
+          this.handleTransportError(error);
+          return;
+        } finally {
+          this.loading = false;
+        }
+      }
       this.navigateTo(response.redirect_uri);
       return;
     }
 
-    const handoffToken = response.handoff_token;
     if (behavior === "show" && handoffToken && this.postSignInUrl) {
       this.loading = true;
       try {
@@ -1345,8 +1400,13 @@ export class ZitadelLogin extends ZitadelSurface {
   }
 
   private renderStep(step: CreateFlow201Step, engine: Liquid, sanitiser: Sanitiser): string {
+    // The consent step is rendered by the built-in template whatever the
+    // project's branding says: a tenant template that left out who asks and
+    // for what would turn the screen into a bare "Allow" button.
     const tenantSource =
-      typeof this.branding?.liquid_template === "string" && this.branding.liquid_template.length > 0
+      !step.consent &&
+      typeof this.branding?.liquid_template === "string" &&
+      this.branding.liquid_template.length > 0
         ? this.branding.liquid_template
         : null;
 
@@ -1404,6 +1464,7 @@ export class ZitadelLogin extends ZitadelSurface {
       // preview renders none at all: the atom starts its ceremony on connect.
       challenge: this.loading || this.preview ? null : (step.challenge ?? null),
       identifier: step.identifier ?? null,
+      consent: step.consent ?? null,
       messages:
         notice && !translations.isHidden(notice) ? [{ level: "info", text_key: notice }] : [],
       identity: this.deriveIdentity(),
@@ -1806,6 +1867,14 @@ export class ZitadelLogin extends ZitadelSurface {
   private moveFocusToFirstField(fieldsOnly = false): void {
     const root = this.shadowRoot;
     if (!root) return;
+    // The consent step puts focus on what is asked, never on a button: the
+    // Enter that sent the password must not also be the one that lets a
+    // client in.
+    const consent = root.querySelector<HTMLElement>(".zl-consent");
+    if (consent) {
+      if (!fieldsOnly) consent.focus();
+      return;
+    }
     const focusables = fieldsOnly
       ? this.fieldAtoms()
       : Array.from(

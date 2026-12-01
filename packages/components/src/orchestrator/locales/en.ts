@@ -105,6 +105,22 @@ export const en: Record<string, string> = {
   "done.title": "You're signed in",
   "done.description": "",
 
+  // ═══════════════════════════════════════════════════════════════════════════
+  // Step: consent (inserted by the server before it answers an OAuth client
+  // that is not the project's own). `{0}` is the client's name. A scope's line
+  // is `consent.scope.<scope>`; without one the scope itself is shown.
+  // ═══════════════════════════════════════════════════════════════════════════
+  "consent.title": "Authorize {0}",
+  "consent.description":
+    "This app is asking to act for you. Check who is asking before you allow it.",
+  "consent.client": "App",
+  "consent.redirect": "Returns you to",
+  "consent.resource": "Asks for access to",
+  "consent.scopes": "Permissions",
+  "consent.no_scopes": "Nothing beyond signing you in.",
+  "consent.action.accept": "Allow",
+  "consent.action.deny": "Deny",
+
   // --- Step-name aliases used by the default login flow ---
   "password.title": "Sign in",
   "password.description": "Enter your password",

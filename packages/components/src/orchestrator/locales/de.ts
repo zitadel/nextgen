@@ -101,6 +101,22 @@ export const de: Locale = {
   "done.title": "Du bist angemeldet",
   "done.description": "",
 
+  // ═══════════════════════════════════════════════════════════════════════════
+  // Step: consent (inserted by the server before it answers an OAuth client
+  // that is not the project's own). `{0}` is the client's name. A scope's line
+  // is `consent.scope.<scope>`; without one the scope itself is shown.
+  // ═══════════════════════════════════════════════════════════════════════════
+  "consent.title": "{0} autorisieren",
+  "consent.description":
+    "Diese App möchte in deinem Namen handeln. Prüfe, wer anfragt, bevor du zustimmst.",
+  "consent.client": "App",
+  "consent.redirect": "Leitet dich zurück zu",
+  "consent.resource": "Fragt Zugriff an auf",
+  "consent.scopes": "Berechtigungen",
+  "consent.no_scopes": "Nichts außer dich anzumelden.",
+  "consent.action.accept": "Zulassen",
+  "consent.action.deny": "Ablehnen",
+
   // --- Step-Name-Aliase für den Standard-Login-Flow ---
   "password.title": "Anmelden",
   "password.description": "Gib dein Passwort ein",
