@@ -26,8 +26,8 @@ export interface FailableSnapshot<E> extends ResourceSnapshot {
 }
 
 /**
- * Why a store reads: `first` for the read that starts a store without an answer, and `refresh`
- * for a read over a store that already reads or holds an answer.
+ * Why a store reads: `first` for the read that a subscriber or a wait starts on a store without an
+ * answer, and `refresh` for every read that `refresh` starts.
  */
 export type ResourceReadCause = "first" | "refresh";
 
@@ -111,8 +111,8 @@ export interface ResourceStoreOptions<S extends ResourceSnapshot> {
   /**
    * Follows another source while the store is active.
    *
-   * The store calls it when it starts reading and calls the function it returns when it forgets
-   * its answer. Each snapshot passed to `publish` becomes the store's snapshot at once.
+   * The store calls it right after it starts its first read, and calls the function it returns
+   * when it forgets its answer. Each snapshot passed to `publish` becomes the store's snapshot at once.
    *
    * @param publish - Publishes a snapshot of the source.
    * @returns The function that stops following.
@@ -199,14 +199,14 @@ export function createResourceStore<S extends ResourceSnapshot>(
     return answer;
   }
 
-  function start(): Promise<S> {
+  function start(cause: ResourceReadCause): Promise<S> {
     if (active) {
       return latest;
     }
     active = true;
-    unfollow = follow?.(publish);
-    const first = read("first");
+    const first = read(cause);
     first.then(undefined, () => {});
+    unfollow = follow?.(publish);
     return first;
   }
 
@@ -264,7 +264,7 @@ export function createResourceStore<S extends ResourceSnapshot>(
         }
       });
       hold();
-      start();
+      start("first");
       let listening = true;
       return () => {
         if (!listening) {
@@ -277,7 +277,7 @@ export function createResourceStore<S extends ResourceSnapshot>(
     },
     refresh() {
       return holdWhile(() => {
-        return active ? read("refresh") : start();
+        return active ? read("refresh") : start("refresh");
       });
     },
     settled() {
@@ -286,7 +286,7 @@ export function createResourceStore<S extends ResourceSnapshot>(
         return Promise.resolve(snapshot);
       }
       return holdWhile(() => {
-        return active ? latest : start();
+        return active ? latest : start("first");
       });
     },
   };
