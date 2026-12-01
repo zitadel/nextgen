@@ -126,6 +126,8 @@ no command answers to.
 - Every `DELETE` is destructive; a `POST` that removes, revokes or rolls back,
   or that replaces what a project serves, as a deployment does, says so with
   `x-zitadel-destructive: true` after its `x-zitadel-cli`.
+- So does a write that replaces a user's credential, as `setUserPassword` does:
+  the one it replaces cannot be put back.
 - A `PATCH` is not marked, though a merge-patch `null` removes what it names:
   updates are not guarded yet, and need a follow-up of their own.
 - The CLI asks before it runs an operation marked destructive: the `api` command and
