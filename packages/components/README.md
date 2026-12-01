@@ -334,13 +334,14 @@ handle's project: a session of another project on the same host, such as the
 Console's on `localhost`, is left signed in. A session that already ended, in
 another tab or by expiring, signs out without an error. It renders only once
 the read names a user: while it loads, when there is no session or it cannot
-be read, and once signed out without a `post-sign-out-url`, it renders nothing. Uses the same token adoption as
-`<zitadel-login>` (`applyBaseTokens`).
+be read, and once signed out without a `post-sign-out-url`, it renders
+nothing. Uses the same token adoption as `<zitadel-login>`
+(`applyBaseTokens`).
 
 | Property | Type | Notes |
 | --- | --- | --- |
 | `project` | `ZitadelProject` | SDK handle from `configureZitadel()`. Object property; falls back to the global handle from `getZitadelConfig()` |
-| `postSignOutUrl` / `post-sign-out-url` | `string` | Navigate here after sign-out |
+| `postSignOutUrl` / `post-sign-out-url` | `string` | Navigate here after sign-out; unset, the menu stops rendering in place |
 
 Supports a light-DOM `<template>` slot for a fully custom menu; default UI is
 the avatar trigger + dropdown.
