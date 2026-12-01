@@ -262,7 +262,7 @@ var (
 	}
 	rn33AllowedHeaders = map[string]string{
 		"GET":  "Authorization",
-		"POST": "Authorization,Content-Type,Idempotency-Key",
+		"POST": "Authorization,Content-Type",
 	}
 	rn41AllowedHeaders = map[string]string{
 		"DELETE": "Authorization",
@@ -270,7 +270,7 @@ var (
 		"PATCH":  "Authorization,Content-Type",
 	}
 	rn129AllowedHeaders = map[string]string{
-		"POST": "Authorization,Idempotency-Key",
+		"POST": "Authorization",
 	}
 )
 

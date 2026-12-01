@@ -479,11 +479,9 @@ type Handler interface {
 	// The `secret` appears only in this response. Store it where the endpoint can read it, and verify each
 	// request with it.
 	//
-	// To recover from a lost response, send `Idempotency-Key` and repeat the request with the same key: it
-	// returns the first response, `secret` included, and creates nothing. Without the key, a repeated
-	// request creates a second webhook. Then find both with `listWebhooks` (`GET /webhooks`), delete one,
-	// and issue a secret for the other with `rotateWebhookSecret`
-	// (`POST /webhooks/{webhook_id}/rotate_secret`).
+	// A repeated request creates a second webhook. To recover from a lost response, find the webhook with
+	// `listWebhooks` (`GET /webhooks`) and issue a secret for it with `rotateWebhookSecret`
+	// (`POST /webhooks/{webhook_id}/rotate_secret`), or delete it and create it again.
 	//
 	// Authenticate with a project secret (`oauth2`), or with the session cookie (`sessionCookie`) of a
 	// signed-in person who can change the project. Cookie requests follow that scheme's CSRF rules.
@@ -1691,11 +1689,10 @@ type Handler interface {
 	// secret, so the endpoint can switch to the new secret without refusing a request. A second rotation
 	// within those 24 hours drops the older of the two secrets at once.
 	//
-	// To recover from a lost response, send `Idempotency-Key` and repeat the request with the same key: it
-	// returns the first response, `secret` included, and rotates nothing. Without the key, a repeated
-	// request rotates again: the secret of the lost response becomes the previous one, and the secret the
-	// endpoint still verifies with stops being valid at once. Give the endpoint the secret of the second
-	// response right away, since it refuses every delivery until it has it.
+	// A repeated request rotates again. After a lost response that means the secret nobody received
+	// becomes the previous one, and the secret the endpoint still verifies with stops being valid at once.
+	// Give the endpoint the secret of the second response right away, since it refuses every delivery
+	// until it has it.
 	//
 	// Authenticate with a project secret (`oauth2`), or with the session cookie (`sessionCookie`) of a
 	// signed-in person who can change the project. Cookie requests follow that scheme's CSRF rules.
