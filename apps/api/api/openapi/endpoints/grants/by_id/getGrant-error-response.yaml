@@ -4,6 +4,7 @@ content:
   application/json:
     schema:
       oneOf:
+        - $ref: '../../../components/schemas/errors/auth-scope_insufficient.yaml'
         - $ref: '../../../components/schemas/errors/auth-unauthorized.yaml'
         - $ref: '../../../components/schemas/errors/grant-not_found.yaml'
         - $ref: '../../../components/schemas/errors/grant-permission_denied.yaml'
@@ -15,6 +16,7 @@ content:
       discriminator:
         propertyName: code
         mapping:
+          auth.scope_insufficient: '../../../components/schemas/errors/auth-scope_insufficient.yaml'
           auth.unauthorized: '../../../components/schemas/errors/auth-unauthorized.yaml'
           grant.not_found: '../../../components/schemas/errors/grant-not_found.yaml'
           grant.permission_denied: '../../../components/schemas/errors/grant-permission_denied.yaml'
@@ -24,6 +26,8 @@ content:
           unavailable: '../../../components/schemas/errors/unavailable.yaml'
           user.permission_denied: '../../../components/schemas/errors/user-permission_denied.yaml'
     examples:
+      auth.scope_insufficient:
+        $ref: '../../../components/examples/errors/auth-scope_insufficient.yaml'
       auth.unauthorized:
         $ref: '../../../components/examples/errors/auth-unauthorized.yaml'
       grant.not_found:

@@ -3,9 +3,15 @@
     <img slot="header" class="zl-card-logo" src="{{ branding.logo_url }}" alt="" />
   {% endif %}
   <zl-card{% if step.complete %} class="zl-card--terminal"{% endif %}>
-    <h1 slot="header" class="zl-card-title">{{ step.texts.title_key | t: identity.display_name }}</h1>
+    {% comment %}
+      The consent step's heading names the client that asks; every other
+      step's may greet the visitor by name.
+    {% endcomment %}
+    {% assign heading_name = identity.display_name %}
+    {% if consent %}{% assign heading_name = consent.client.name %}{% endif %}
+    <h1 slot="header" class="zl-card-title">{{ step.texts.title_key | t: heading_name }}</h1>
     {% if step.texts.description_key %}
-      {% assign card_subtitle = step.texts.description_key | t: identity.display_name %}
+      {% assign card_subtitle = step.texts.description_key | t: heading_name %}
       {% if card_subtitle != "" %}
         <p slot="header" class="zl-card-subtitle">{{ card_subtitle }}</p>
       {% endif %}
@@ -42,6 +48,61 @@
         {% if change_account and sign_in_action == nil %}action="{{ change_account.name }}" label="{{ 'action.use_another_account' | t }}"{% endif %}
         {% unless password_field.autocomplete == "new-password" %}avatar{% endunless %}
       ></zl-account>
+    {% endif %}
+
+    {% comment %}
+      What an OAuth client asks the visitor to allow (`consent`, on the step
+      the server inserts before it answers a client that is not the project's
+      own). The host the answer goes to is shown beside the name: a client
+      can take any name, and cannot take another's redirect host. A client
+      nobody registered is known by the document it publishes, so the host
+      of that document is shown as who vouches for the name; and when its
+      answer goes to a program on the visitor's own device, which any
+      program there could be, the visitor is told. The step's two actions,
+      `accept` and `deny`, render below like any step's. The summary takes
+      focus when the step appears (`tabindex`), so no key pressed on the
+      step before lands on a button.
+    {% endcomment %}
+    {% if consent %}
+      <dl class="zl-consent" data-testid="zitadel-consent" tabindex="-1">
+        <div class="zl-consent__row">
+          <dt>{{ 'consent.client' | t }}</dt>
+          <dd data-testid="zitadel-consent-client">{{ consent.client.name }}</dd>
+        </div>
+        {% if consent.client.document_host and consent.client.document_host != blank %}
+          <div class="zl-consent__row">
+            <dt>{{ 'consent.document' | t }}</dt>
+            <dd data-testid="zitadel-consent-document">{{ consent.client.document_host }}</dd>
+          </div>
+        {% endif %}
+        <div class="zl-consent__row">
+          <dt>{{ 'consent.redirect' | t }}</dt>
+          <dd data-testid="zitadel-consent-redirect">{{ consent.client.redirect_host }}</dd>
+          {% if consent.client.loopback %}
+            <dd class="zl-consent__warning" data-testid="zitadel-consent-loopback">{{ 'consent.loopback_warning' | t }}</dd>
+          {% endif %}
+        </div>
+        {% if consent.resource and consent.resource != blank %}
+          <div class="zl-consent__row">
+            <dt>{{ 'consent.resource' | t }}</dt>
+            <dd data-testid="zitadel-consent-resource">{{ consent.resource }}</dd>
+          </div>
+        {% endif %}
+        <div class="zl-consent__row">
+          <dt>{{ 'consent.scopes' | t }}</dt>
+          <dd>
+            {% if consent.scopes.size > 0 %}
+              <ul class="zl-consent__scopes" data-testid="zitadel-consent-scopes">
+                {% for scope in consent.scopes %}
+                  <li>{{ scope.text_key | t }}</li>
+                {% endfor %}
+              </ul>
+            {% else %}
+              <span data-testid="zitadel-consent-scopes">{{ 'consent.no_scopes' | t }}</span>
+            {% endif %}
+          </dd>
+        </div>
+      </dl>
     {% endif %}
 
     <div class="zl-field-group">

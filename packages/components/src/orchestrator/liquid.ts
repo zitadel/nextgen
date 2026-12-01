@@ -118,7 +118,8 @@ export async function createLiquidEngine(options: CreateLiquidOptions): Promise<
       let template =
         locale[lookupKey] ??
         injectedKeyFallback(locale, lookupKey) ??
-        fieldLabelFallback(lookupKey);
+        fieldLabelFallback(lookupKey) ??
+        consentScopeFallback(lookupKey);
       if (template === undefined) {
         template = lookupKey;
         if (lookupKey !== "" && !warnedMissingKeys.has(lookupKey)) {
@@ -341,6 +342,20 @@ function fieldLabelFallback(key: string): string | undefined {
   const field = key.slice(index + marker.length);
   if (field === "" || field.includes(".")) return undefined;
   return capitaliseFirst(humaniseFieldName(field));
+}
+
+/** The prefix of a consent line's key: `consent.scope.<scope>`. */
+const CONSENT_SCOPE_PREFIX = "consent.scope.";
+
+/**
+ * Fallback for the lines of the consent step (`consent.scope.<scope>`, see
+ * `consentStep` in `internal/flowengine/auth_request.go`). An API defines its
+ * own scopes, so no catalog can enumerate the keys; a miss renders the scope
+ * as the token will carry it rather than the raw key.
+ */
+function consentScopeFallback(key: string): string | undefined {
+  if (!key.startsWith(CONSENT_SCOPE_PREFIX)) return undefined;
+  return key.slice(CONSENT_SCOPE_PREFIX.length) || undefined;
 }
 
 export type FlowErrorKeyContext = {

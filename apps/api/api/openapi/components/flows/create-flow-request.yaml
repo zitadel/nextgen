@@ -45,7 +45,26 @@ properties:
     $ref: ../schemas/session-proof-token.yaml
   auth_request_id:
     type: string
-    description: OIDC/SAML auth request ID (links flow to protocol request).
+    description: |
+      The handle of the OAuth authorization request this flow answers: the
+      `auth_request` query parameter the authorization endpoint sent the
+      browser to the login page with. The login component sends it; page
+      code never needs to.
+
+      The handle alone opens nothing. The flow starts only from the browser
+      the authorization endpoint redirected, which holds the cookie that
+      endpoint set for the request, on the issuer's origin, and only while
+      the request is open: not expired, and not answered. Anything else
+      answers `400` with `flow.auth_request_invalid`, and the client starts
+      its sign-in again.
+
+      Such a flow ends in a `redirect` to the client, whatever its terminal
+      step says: `redirect_uri` is the client's registered redirect URI with
+      `code`, `state` and `iss`. Exchange the `handoff_token` before
+      navigating there, because the code buys a token only once the session
+      it is bound to holds the sign-in. For a client that is not the
+      project's own, the server inserts a `consent` step before that
+      (`step.consent`).
   redirect_uri:
     type: string
     maxLength: 2048

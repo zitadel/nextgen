@@ -628,11 +628,18 @@ create/list/get — `schema.write` covers create today, while update and
 | Session and auth-attempt endpoint scopes were undeclared | `session.*`, `auth_attempt.*` declared | Endpoint references and OAuth declarations now agree. Exchange remains `session.write`, not `auth_attempt.write`. |
 | Planned project configuration scopes were undeclared | `domain.*`, `feature.*`, `origin.*`, `signing_key.*`, `webhook.*` declared | Final names are requestable; endpoint implementation remains separate work. |
 
-**Declared ≠ enforced.** Naming a scope in `oauth2.yaml` and on an operation's
-`security` block records the contract; it does not by itself gate the request.
-`SecurityHandler.HandleOAuth2` (`internal/api/security.go`) verifies the bearer and
-stores the token's scopes in the request context, but ignores the generated
-per-operation requirement list (`oauth2ScopesOAuth2`). Enforcement happens only where
+**Declared ≠ enforced, for a secret.** Naming a scope in `oauth2.yaml` and on
+an operation's `security` block records the contract; for a project secret or a
+preview secret it does not by itself gate the request. A token issued for a
+person is the exception: `SecurityHandler.HandleOAuth2` refuses it with `403
+auth.scope_insufficient` on an operation that names a scope it was not issued
+with, by the generated per-operation requirement list (`oauth2ScopesOAuth2`), and
+its scopes are a ceiling on the person's grants, never a grant
+([ADR 092 §8](../../adrs/092-mcp-server.md#8-a-persons-token-on-the-same-endpoint)).
+For such a token `project.read` covers the project reads that name
+`project.write` (see "`project.read` vs preview secrets" above).
+For a secret, `SecurityHandler.HandleOAuth2` (`internal/api/security.go`) verifies the bearer and
+stores the token's scopes in the request context, but ignores that list. Enforcement happens only where
 a handler calls `requireProjectAccess` — currently schemas, flow definitions, users,
 teams, branding, and project management. Session and auth-attempt handlers do **not**
 check `session.*` / `auth_attempt.*` today, so those names are declarations awaiting

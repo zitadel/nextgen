@@ -61,6 +61,9 @@ type ApplicationService interface {
 	GetRevision(ctx context.Context, projectID, revisionID string) (*domain.Application, error)
 	// Client resolves the client's document for the deployment's release.
 	Client(ctx context.Context, projectID, deploymentID, clientID string) (domain.ApplicationClientDocument, error)
+	// ServedClientOf is [ApplicationService.Client] with the client's
+	// application and stored row.
+	ServedClientOf(ctx context.Context, projectID, deploymentID, clientID string) (*ServedApplicationClient, error)
 	// ServedClient finds the client clientID names, as it serves the request in
 	// ctx: a registered application at its newest revision, a declared one at
 	// the revision the request's release pins (ADR 082 §3).
@@ -770,6 +773,13 @@ func (s *applicationService) Client(ctx context.Context, projectID, deploymentID
 		return domain.ApplicationClientDocument{}, err
 	}
 	return served.Document, nil
+}
+
+func (s *applicationService) ServedClientOf(ctx context.Context, projectID, deploymentID, clientID string) (_ *ServedApplicationClient, err error) {
+	ctx, end := startSpan(ctx, "ApplicationService.ServedClientOf")
+	defer end(&err)
+
+	return s.servedClient(ctx, projectID, deploymentID, clientID)
 }
 
 func (s *applicationService) ServedClient(ctx context.Context, projectID, clientID string) (_ *ServedApplicationClient, err error) {

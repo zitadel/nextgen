@@ -1,0 +1,239 @@
+package mcp
+
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+	"unicode"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	openapibundled "github.com/zitadel/nextgen/api/openapi/bundled"
+)
+
+// listBudget is the most the whole tool list may weigh, in bytes of JSON, as
+// a client whose credential carries every scope is shown it. Every session
+// carries the list in the agent's context, so growth is a cost someone has to
+// decide on (ADR 092 §3).
+const listBudget = 130_000
+
+func embeddedCatalog(t *testing.T) *catalog {
+	t.Helper()
+	c, err := readCatalog(openapibundled.Reader())
+	require.NoError(t, err)
+	return c
+}
+
+func operationNamed(t *testing.T, c *catalog, id string) operation {
+	t.Helper()
+	for _, op := range c.operations {
+		if op.id == id {
+			return op
+		}
+	}
+	require.Failf(t, "no such operation", "the document has no operation %s", id)
+	return operation{}
+}
+
+func TestCatalogOffersWhatAnOperatorCalls(t *testing.T) {
+	t.Parallel()
+	c := embeddedCatalog(t)
+	for _, tt := range []struct {
+		name     string
+		id       string
+		offered  bool
+		readOnly bool
+	}{
+		{name: "a GET", id: "getUser", offered: true, readOnly: true},
+		{name: "a POST the spec marks read-only", id: "queryUsers", offered: true, readOnly: true},
+		{name: "a POST that evaluates and changes nothing", id: "evaluatePolicy", offered: true, readOnly: true},
+		{name: "a create", id: "createUser", offered: true},
+		{name: "a delete", id: "deleteUser", offered: true},
+		{name: "an operation an application calls while a user signs in", id: "createAuthAttempt"},
+		{name: "an operation that returns a client secret", id: "publishApplication"},
+		{name: "an operation that returns a session token", id: "createSession"},
+		{name: "an operation that returns a link anyone can redeem", id: "createInvitation"},
+		{name: "an operation only a session cookie authenticates", id: "getMySession", readOnly: true},
+		{name: "an operation that needs no credential", id: "getLive", readOnly: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			op := operationNamed(t, c, tt.id)
+			assert.Equal(t, tt.offered, op.offered(), "offered")
+			assert.Equal(t, tt.readOnly, op.readOnly, "readOnly")
+		})
+	}
+}
+
+// An operation's scopes are the ones its bearer requirement names in the
+// spec: what the API asks of a credential, and so what the endpoint lists by.
+func TestCatalogReadsTheScopesAnOperationNames(t *testing.T) {
+	t.Parallel()
+	c := embeddedCatalog(t)
+
+	assert.Equal(t, []string{"user.read"}, operationNamed(t, c, "getUser").scopes)
+	assert.Equal(t, []string{"user.delete"}, operationNamed(t, c, "deleteUser").scopes)
+	assert.Equal(t, []string{"user.read", "team_membership.read"}, operationNamed(t, c, "listUserTeams").scopes)
+	for _, op := range c.operations {
+		if op.offered() {
+			assert.NotEmpty(t, op.scopes, "%s names no scope, so no credential would be shown it", op.id)
+		}
+	}
+}
+
+// A client shows a person the tool's title and a model its name. They are the
+// operation's summary and its operationId, so one that says "Revoke" beside a
+// name that says delete tells the two readers different things. The title
+// opens with the verb the name opens with.
+func TestToolTitleOpensWithTheVerbOfItsName(t *testing.T) {
+	t.Parallel()
+	offerings, err := embeddedCatalog(t).tools()
+	require.NoError(t, err)
+	for _, offering := range offerings {
+		op := offering.op
+		verb := op.id[:strings.IndexFunc(op.id+"A", unicode.IsUpper)]
+		title := strings.ToLower(strings.ReplaceAll(op.summary, " ", ""))
+		assert.True(t, strings.HasPrefix(title, verb),
+			"%s is titled %q, which does not open with %q", op.id, op.summary, verb)
+	}
+}
+
+func TestCatalogMarksWhatDestroys(t *testing.T) {
+	t.Parallel()
+	c := embeddedCatalog(t)
+	assert.True(t, operationNamed(t, c, "deleteUser").destructive, "every DELETE")
+	assert.True(t, operationNamed(t, c, "revokeRelease").destructive, "a POST the spec marks")
+	assert.True(t, operationNamed(t, c, "rollbackDeployment").destructive, "a rollback replaces what is live")
+	assert.True(t, operationNamed(t, c, "createDeployment").destructive, "and so does a deployment")
+	assert.False(t, operationNamed(t, c, "createUser").destructive)
+}
+
+func TestInputSchemaNamesParametersAndBody(t *testing.T) {
+	t.Parallel()
+	c := embeddedCatalog(t)
+	schema, err := c.inputSchema(operationNamed(t, c, "updateUser"))
+	require.NoError(t, err)
+
+	properties, ok := schema["properties"].(map[string]any)
+	require.True(t, ok)
+	assert.Contains(t, properties, "user_id")
+	assert.Contains(t, properties, bodyArgument)
+	assert.Equal(t, []string{"user_id"}, schema["required"])
+	assert.Equal(t, false, schema["additionalProperties"])
+}
+
+// A call may leave project_id out, since the credential names a project.
+func TestInputSchemaNeverRequiresTheProject(t *testing.T) {
+	t.Parallel()
+	c := embeddedCatalog(t)
+	schema, err := c.inputSchema(operationNamed(t, c, "listEvents"))
+	require.NoError(t, err)
+
+	assert.NotContains(t, schema, "required")
+	properties, ok := schema["properties"].(map[string]any)
+	require.True(t, ok)
+	project, ok := properties[projectArgument].(map[string]any)
+	require.True(t, ok)
+	assert.Equal(t, projectDefault, project["description"])
+}
+
+// Every tool's schema stands alone: a reference points into its own $defs,
+// and nothing a client has no use for travels with it.
+func TestInputSchemasStandAlone(t *testing.T) {
+	t.Parallel()
+	c := embeddedCatalog(t)
+	for _, op := range c.operations {
+		if !op.offered() {
+			continue
+		}
+		schema, err := c.inputSchema(op)
+		require.NoError(t, err, op.id)
+		defs, _ := schema["$defs"].(map[string]any)
+		walk(schema, func(keyword string, value any) {
+			if keyword == "$ref" {
+				name, ok := strings.CutPrefix(value.(string), defsRefPrefix)
+				require.Truef(t, ok, "%s refers to %v, outside its $defs", op.id, value)
+				require.Containsf(t, defs, name, "%s refers to a schema its $defs lack", op.id)
+			}
+			assert.Falsef(t, droppedKeyword(keyword), "%s carries %s", op.id, keyword)
+		})
+	}
+}
+
+func walk(node any, visit func(keyword string, value any)) {
+	switch value := node.(type) {
+	case []any:
+		for _, item := range value {
+			walk(item, visit)
+		}
+	case map[string]any:
+		for keyword, item := range value {
+			visit(keyword, item)
+			walk(item, visit)
+		}
+	}
+}
+
+func TestToolListStaysWithinItsBudget(t *testing.T) {
+	t.Parallel()
+	offerings, err := embeddedCatalog(t).tools()
+	require.NoError(t, err)
+	listed := make([]any, 0, len(offerings))
+	for _, offering := range offerings {
+		listed = append(listed, offering.tool)
+	}
+	encoded, err := json.Marshal(listed)
+	require.NoError(t, err)
+
+	t.Logf("%d tools weigh %d bytes", len(listed), len(encoded))
+	assert.Less(t, len(encoded), listBudget)
+}
+
+// One tool may not outweigh toolBudget, since every session pays for it. An
+// operation that does is left out, and this names each one, so that the next
+// operation to grow past the budget is dropped by a decision and not by
+// surprise.
+func TestOnlyTheseOperationsOutweighATool(t *testing.T) {
+	t.Parallel()
+	c := embeddedCatalog(t)
+	offerings, err := c.tools()
+	require.NoError(t, err)
+	listed := map[string]bool{}
+	for _, offering := range offerings {
+		listed[offering.op.id] = true
+	}
+	var outweighing []string
+	for _, op := range c.operations {
+		if op.offered() && !listed[op.id] {
+			outweighing = append(outweighing, op.id)
+		}
+	}
+
+	// buildRelease takes the files of .zitadel/ as written on disk, and its
+	// input repeats the schema of every kind of config. An agent publishes
+	// each kind with its own tool and then calls createRelease.
+	assert.Equal(t, []string{"buildRelease"}, outweighing)
+}
+
+func TestFirstSentence(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		name     string
+		markdown string
+		want     string
+	}{
+		{name: "ends at the first full stop", markdown: "Returns a user. It never returns a secret.", want: "Returns a user."},
+		{name: "keeps a code span's full stops", markdown: "Reads `a.b.c` first. Then more.", want: "Reads `a.b.c` first."},
+		{name: "keeps a link's full stops", markdown: "See [the docs](https://a.b/c. D) first. Then more.", want: "See [the docs](https://a.b/c. D) first."},
+		{name: "passes an abbreviation's full stop", markdown: "Takes a value, e.g. Five. Then more.", want: "Takes a value, e.g. Five."},
+		{name: "stops at the first paragraph", markdown: "One line\n\nAnother paragraph.", want: "One line"},
+		{name: "joins a wrapped sentence", markdown: "One\n  sentence over lines. Two.", want: "One sentence over lines."},
+		{name: "is empty for nothing", markdown: "", want: ""},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, firstSentence(tt.markdown))
+		})
+	}
+}

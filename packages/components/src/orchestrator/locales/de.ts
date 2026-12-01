@@ -101,6 +101,30 @@ export const de: Locale = {
   "done.title": "Du bist angemeldet",
   "done.description": "",
 
+  // ═══════════════════════════════════════════════════════════════════════════
+  // Step: consent (inserted by the server before it answers an OAuth client
+  // that is not the project's own). `{0}` is the client's name. A scope's line
+  // is `consent.scope.<scope>`; without one the scope itself is shown.
+  // ═══════════════════════════════════════════════════════════════════════════
+  "consent.title": "{0} autorisieren",
+  "consent.description":
+    "Diese App möchte in deinem Namen handeln. Prüfe, wer anfragt, bevor du zustimmst.",
+  "consent.client": "App",
+  "consent.document": "Name veröffentlicht von",
+  "consent.redirect": "Leitet dich zurück zu",
+  "consent.loopback_warning":
+    "Das geht an ein Programm auf deinem Gerät. Jedes Programm darauf kann den Namen dieser App verwenden. Erlaube es nur, wenn du diese Anmeldung selbst gestartet hast.",
+  "consent.resource": "Fragt Zugriff an auf",
+  "consent.scopes": "Berechtigungen",
+  "consent.no_scopes": "Nichts außer dich anzumelden.",
+  "consent.scope.offline_access": "Zugriff behalten, bis deine Sitzung endet",
+  "consent.action.accept": "Zulassen",
+  "consent.action.deny": "Ablehnen",
+  // Shown when the sign-in page was opened for an OAuth request that has
+  // ended or belongs to another browser (`flow.auth_request_invalid`).
+  "error.auth_request_invalid":
+    "Diese Anmeldeanfrage ist abgelaufen oder wurde in einem anderen Browser geöffnet. Geh zurück zur App und starte erneut.",
+
   // --- Step-Name-Aliase für den Standard-Login-Flow ---
   "password.title": "Anmelden",
   "password.description": "Gib dein Passwort ein",
