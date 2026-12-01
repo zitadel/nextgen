@@ -10472,7 +10472,7 @@
       "post": {
         "operationId": "createWebhook",
         "summary": "Create a webhook",
-        "description": "Creates a webhook for the project in `project_id` and returns it with its\nsigning secret.\n\nThe server then POSTs each of the project's events whose type is in\n`event_types` to `url`, one event per request, signed with the secret.\nDelivery starts with the events stored after this call: a new webhook\ngets no history. A project that is not claimed yet delivers nothing until\nthe [claim](/docs/concepts/project-team-user#claim) succeeds.\n\nThe server refuses a body that breaks one of these rules:\n\n- `url` is `https`, at most 2048 characters, and carries no user info.\n- `event_types` holds at least one entry and no entry twice. Each entry\n  is an event type the server writes, or `*`, and `*` stands alone.\n- A project holds at most 10 webhooks. One more answers `409`\n  `webhook.limit_reached`: delete one with `deleteWebhook`\n  (`DELETE /webhooks/{webhook_id}`) first. Two webhooks may name the\n  same `url`.\n\nThe `secret` appears only in this response. Store it where the endpoint\ncan read it, and verify each request with it.\n\nTo recover from a lost response, send `Idempotency-Key` and repeat the\nrequest with the same key: it returns the first response, `secret`\nincluded, and creates nothing. Without the key, a repeated request\ncreates a second webhook. Then find both with `listWebhooks`\n(`GET /webhooks`), delete one, and issue a secret for the other with\n`rotateWebhookSecret` (`POST /webhooks/{webhook_id}/rotate_secret`).\n\nAuthenticate with a project secret (`oauth2`), or with the session cookie\n(`sessionCookie`) of a signed-in person who can change the project.\nCookie requests follow that scheme's CSRF rules.\n",
+        "description": "Creates a webhook for the project in `project_id` and returns it with its\nsigning secret.\n\nThe server then POSTs each of the project's events whose type is in\n`event_types` to `url`, one event per request, signed with the secret.\nDelivery starts with the events stored after this call: a new webhook\ngets no history. A project that is not claimed yet delivers nothing until\nthe [claim](/docs/concepts/project-team-user#claim) succeeds.\n\nThe server refuses a body that breaks one of these rules:\n\n- `url` is `https`, at most 2048 characters, and carries no user info.\n- `event_types` holds at least one entry and no entry twice. Each entry\n  is an event type the server writes, or `*`, and `*` stands alone.\n- A project holds at most 10 webhooks. One more answers `409`\n  `webhook.limit_reached`: delete one with `deleteWebhook`\n  (`DELETE /webhooks/{webhook_id}`) first. Two webhooks may name the\n  same `url`.\n\nThe `secret` appears only in this response. Store it where the endpoint\ncan read it, and verify each request with it.\n\nA repeated request creates a second webhook. To recover from a lost\nresponse, find the webhook with `listWebhooks` (`GET /webhooks`) and\nissue a secret for it with `rotateWebhookSecret`\n(`POST /webhooks/{webhook_id}/rotate_secret`), or delete it and create it again.\n\nAuthenticate with a project secret (`oauth2`), or with the session cookie\n(`sessionCookie`) of a signed-in person who can change the project.\nCookie requests follow that scheme's CSRF rules.\n",
         "tags": [
           "Webhooks"
         ],
@@ -10489,10 +10489,6 @@
         "parameters": [
           {
             "$ref": "#/components/parameters/project-id"
-          },
-          {
-            "$ref": "#/components/parameters/idempotency-key",
-            "description": "Optional retry key. A retry carrying the same key within the retry\nwindow returns the first response, `secret` included, instead of\ncreating another webhook. Without it, a retry after a lost response\ncreates a second webhook, and the first one's secret is lost.\n"
           }
         ],
         "requestBody": {
@@ -10912,7 +10908,7 @@
       "post": {
         "operationId": "rotateWebhookSecret",
         "summary": "Rotate a webhook's secret",
-        "description": "Issues a new signing secret for a webhook and returns the webhook with\nit.\n\nThe `secret` appears only in this response. The previous secret stays\nvalid for 24 hours, until `previous_secret_expires_at`: during that time\nevery delivery carries two signatures, one per secret, so the endpoint\ncan switch to the new secret without refusing a request. A second\nrotation within those 24 hours drops the older of the two secrets at\nonce.\n\nTo recover from a lost response, send `Idempotency-Key` and repeat the\nrequest with the same key: it returns the first response, `secret`\nincluded, and rotates nothing. Without the key, a repeated request\nrotates again: the secret of the lost response becomes the previous\none, and the secret the endpoint still verifies with stops being valid\nat once. Give the endpoint the secret of the second response right\naway, since it refuses every delivery until it has it.\n\nAuthenticate with a project secret (`oauth2`), or with the session cookie\n(`sessionCookie`) of a signed-in person who can change the project.\nCookie requests follow that scheme's CSRF rules.\n",
+        "description": "Issues a new signing secret for a webhook and returns the webhook with\nit.\n\nThe `secret` appears only in this response. The previous secret stays\nvalid for 24 hours, until `previous_secret_expires_at`: during that time\nevery delivery carries two signatures, one per secret, so the endpoint\ncan switch to the new secret without refusing a request. A second\nrotation within those 24 hours drops the older of the two secrets at\nonce.\n\nA repeated request rotates again. After a lost response that means the\nsecret nobody received becomes the previous one, and the secret the\nendpoint still verifies with stops being valid at once. Give the\nendpoint the secret of the second response right away, since it refuses\nevery delivery until it has it.\n\nAuthenticate with a project secret (`oauth2`), or with the session cookie\n(`sessionCookie`) of a signed-in person who can change the project.\nCookie requests follow that scheme's CSRF rules.\n",
         "tags": [
           "Webhooks"
         ],
@@ -10932,10 +10928,6 @@
           },
           {
             "$ref": "#/components/parameters/project-id"
-          },
-          {
-            "$ref": "#/components/parameters/idempotency-key",
-            "description": "Optional retry key. A retry carrying the same key within the retry\nwindow returns the first response, `secret` included, instead of\nrotating again. Without it, a retry after a lost response rotates a\nsecond time and drops the secret the endpoint still verifies with.\n"
           }
         ],
         "responses": {

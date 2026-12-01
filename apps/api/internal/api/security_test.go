@@ -322,6 +322,12 @@ func TestHandleSessionCookie(t *testing.T) {
 			// Declared ahead of its handler, so it is listed before the
 			// handler could ever run without a principal.
 			api.GetOAuthSettingsOperation,
+			api.ListWebhooksOperation,
+			api.GetWebhookOperation,
+			api.CreateWebhookOperation,
+			api.UpdateWebhookOperation,
+			api.DeleteWebhookOperation,
+			api.RotateWebhookSecretOperation,
 		} {
 			t.Run(string(op), func(t *testing.T) {
 				t.Parallel()
