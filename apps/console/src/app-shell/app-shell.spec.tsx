@@ -52,6 +52,7 @@ vi.mock("@/addon", () => ({
 const NAV_ORDER = [
   "Overview",
   "Teams",
+  "Applications",
   "Users",
   "User schemas",
   "Login flows",
@@ -72,6 +73,7 @@ const ACCOUNT_ORDER = ["Projects", "Settings"];
 const PLATFORM_ROOT_ORDER = [
   "Projects",
   "Teams",
+  "Applications",
   "Users",
   "User schemas",
   "Login flows",
@@ -91,9 +93,9 @@ const PLATFORM_SETTINGS_ORDER = ["Settings", "General", "Members", "Invoices"];
 // The project's Settings list (D40): the heading that leads back, then its pages.
 const PROJECT_SETTINGS_ORDER = ["Settings", "General", "Members"];
 // Absent for two different reasons, both deliberate:
-//   - the first four have no endpoint at all
+//   - the first three have no endpoint at all
 //   - Sessions was built, but `POST /sessions/query` answers 501 (#699)
-const NEVER_SHOWN = ["App groups", "Applications", "Analytics", "Activity Log", "Sessions"];
+const NEVER_SHOWN = ["App groups", "Analytics", "Activity Log", "Sessions"];
 
 // `GET /users/me/projects` is the authorized-projects query (#1228): what the
 // signed-in person can act on, read with the session cookie.

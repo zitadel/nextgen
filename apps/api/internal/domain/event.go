@@ -97,9 +97,10 @@ const (
 	EventTypeUserUpdated      EventType = "user.updated"
 	EventTypeUserDeleted      EventType = "user.deleted"
 
-	EventTypeTeamCreated     EventType = "team.created"
-	EventTypeTeamUpdated     EventType = "team.updated"
-	EventTypeTeamDeactivated EventType = "team.deactivated"
+	EventTypeTeamCreated           EventType = "team.created"
+	EventTypeTeamUpdated           EventType = "team.updated"
+	EventTypeTeamDeactivated       EventType = "team.deactivated"
+	EventTypeTeamMembershipUpdated EventType = "team.membership.updated"
 
 	EventTypeAuthTokenIssued  EventType = "auth.token.issued"
 	EventTypeAuthTokenRevoked EventType = "auth.token.revoked"
@@ -194,7 +195,7 @@ func WrittenEventTypes() []EventType {
 		EventTypeRequestAPI,
 		EventTypeProjectCreated, EventTypeProjectUpdated, EventTypeProjectDeleted,
 		EventTypeUserCreated, EventTypeUserCreateFailed, EventTypeUserUpdated, EventTypeUserDeleted,
-		EventTypeTeamCreated, EventTypeTeamUpdated, EventTypeTeamDeactivated,
+		EventTypeTeamCreated, EventTypeTeamUpdated, EventTypeTeamDeactivated, EventTypeTeamMembershipUpdated,
 		EventTypeAuthTokenIssued, EventTypeAuthTokenRevoked,
 		EventTypeSessionEstablished, EventTypeSessionDeleted,
 		EventTypeSignupChallengeIssued, EventTypeSignupChallengeConsumed,

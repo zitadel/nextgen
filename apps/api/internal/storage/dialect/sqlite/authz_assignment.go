@@ -365,21 +365,21 @@ func (s authzAssignmentStatements) ListProjectMembers(ctx context.Context, proje
 }
 
 // ListProjectsOwnedThroughMember implements [service.AuthzAssignmentStatements].
-func (s authzAssignmentStatements) ListProjectsOwnedThroughMember(ctx context.Context, userID string) ([]string, error) {
-	return s.listOwnerProjects(ctx, userID, false)
+func (s authzAssignmentStatements) ListProjectsOwnedThroughMember(ctx context.Context, userID, teamID string) ([]string, error) {
+	return s.listOwnerProjects(ctx, userID, teamID, false)
 }
 
 // ListProjectsLosingLastOwner implements [service.AuthzAssignmentStatements].
-func (s authzAssignmentStatements) ListProjectsLosingLastOwner(ctx context.Context, userID string) ([]string, error) {
-	return s.listOwnerProjects(ctx, userID, true)
+func (s authzAssignmentStatements) ListProjectsLosingLastOwner(ctx context.Context, userID, teamID string) ([]string, error) {
+	return s.listOwnerProjects(ctx, userID, teamID, true)
 }
 
-func (s authzAssignmentStatements) listOwnerProjects(ctx context.Context, userID string, losing bool) ([]string, error) {
+func (s authzAssignmentStatements) listOwnerProjects(ctx context.Context, userID, teamID string, losing bool) ([]string, error) {
 	var c statementCompiler
 	if losing {
-		authz.WriteProjectsLosingLastOwner(&c, sqliteAuthzEnv(), userID)
+		authz.WriteProjectsLosingLastOwner(&c, sqliteAuthzEnv(), userID, teamID)
 	} else {
-		authz.WriteProjectsOwnedThroughMember(&c, sqliteAuthzEnv(), userID)
+		authz.WriteProjectsOwnedThroughMember(&c, sqliteAuthzEnv(), userID, teamID)
 	}
 	rows, err := s.client.Query(ctx, c.String(), c.args...)
 	if err != nil {
