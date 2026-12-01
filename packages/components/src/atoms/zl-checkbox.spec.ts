@@ -43,6 +43,12 @@ describe("<zl-checkbox> markup", () => {
     expect(marker?.getAttribute("aria-hidden")).toBe("true");
   });
 
+  it("marks a required checkbox with a slotted label too", async () => {
+    const checkbox = mount(`<zl-checkbox name="terms" required>Accept terms</zl-checkbox>`);
+    await checkbox.updateComplete;
+    expect(checkbox.shadowRoot?.querySelector(".zr-checkbox__required")).not.toBeNull();
+  });
+
   it("shows no asterisk on an optional checkbox", async () => {
     const checkbox = mount(`<zl-checkbox name="news" label="Newsletter"></zl-checkbox>`);
     await checkbox.updateComplete;

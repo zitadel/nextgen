@@ -98,6 +98,9 @@ export class ZlCheckbox extends FormAtom {
       "zr-checkbox--disabled": this.isDisabled,
     });
     const labelText = this.label;
+    const required = this.required
+      ? html`<span class="zr-checkbox__required" aria-hidden="true"> *</span>`
+      : nothing;
     return html`
       <div class="zr-checkbox-field" part="field">
         <label class=${rootClass} part="root" data-state=${this.forcedState ?? nothing}>
@@ -124,14 +127,8 @@ export class ZlCheckbox extends FormAtom {
           </span>
           ${
             labelText
-              ? html`<span class="zr-checkbox__label" part="label"
-                  >${labelText}${
-                    this.required
-                      ? html`<span class="zr-checkbox__required" aria-hidden="true"> *</span>`
-                      : nothing
-                  }</span
-                >`
-              : html`<slot></slot>`
+              ? html`<span class="zr-checkbox__label" part="label">${labelText}${required}</span>`
+              : html`<slot></slot>${required}`
           }
         </label>
         <div

@@ -547,6 +547,17 @@ describe("<zitadel-login> form + focus (chromium)", () => {
       return el?.getAttribute("error") ? el : null;
     });
     expect(checkbox?.getAttribute("error") ?? "").toContain("required");
+
+    // Ticking the box clears the error, and the retry goes through.
+    const ticked = checkbox as HTMLElement & { error: string; invalid: boolean };
+    ticked.shadowRoot?.querySelector("input")?.click();
+    await waitFor(() => (ticked.error === "" && !ticked.invalid ? ticked : null));
+    root.querySelector('zl-button[action="submit"]')?.shadowRoot?.querySelector("button")?.click();
+    await waitFor(() => (stub.calls.length > 1 ? stub.calls : null));
+    const body = JSON.parse(String(stub.calls[1]?.init?.body ?? "{}")) as {
+      fields?: Record<string, unknown>;
+    };
+    expect(body.fields).toEqual({ terms: true });
   });
 
   it("applies no length rule to a checkbox, as the server applies none", async () => {
