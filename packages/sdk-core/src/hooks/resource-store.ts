@@ -138,6 +138,22 @@ export interface ResourceStoreOptions<S extends ResourceSnapshot> {
 const pendingClears = new Set<ReturnType<typeof setTimeout>>();
 
 /**
+ * The holder count of every store that {@link createResourceStore} created, by store.
+ */
+const holderCounts = new WeakMap<object, () => number>();
+
+/**
+ * Returns how many subscriptions, refreshes and waits hold a store at this moment.
+ *
+ * @param store - A store that {@link createResourceStore} created.
+ * @returns The number of holders, or `0` for an object that no resource store created.
+ * @internal
+ */
+export function holdersOf(store: object): number {
+  return holderCounts.get(store)?.() ?? 0;
+}
+
+/**
  * Creates a store for one resource.
  *
  * The store keeps its snapshot in a nanostores atom and holds one shared read at a time.
@@ -264,7 +280,7 @@ export function createResourceStore<S extends ResourceSnapshot>(
     return running;
   }
 
-  return {
+  const store: ResourceStore<S> = {
     getSnapshot: () => $snapshot.value,
     getServerSnapshot: () => initial,
     subscribe(listener) {
@@ -306,6 +322,8 @@ export function createResourceStore<S extends ResourceSnapshot>(
       });
     },
   };
+  holderCounts.set(store, () => holders);
+  return store;
 }
 
 /**
@@ -408,7 +426,7 @@ export function resolveResourceProject(options: ZitadelResourceOptions): Resolve
 /**
  * What a keyed resource needs: the store a server gets, and how to create a browser store.
  */
-export interface KeyedResourceOptions<H> {
+export interface KeyedResourceOptions<H extends object> {
   /**
    * The store a server gets: it reads nothing, keeps no state and renders the initial snapshot.
    */
@@ -434,9 +452,13 @@ export interface KeyedResourceOptions<H> {
    */
   keyOf?: (options: ZitadelResourceOptions) => string;
   /**
-   * Runs for every handle when the page announces a sign-out with the `zitadel-signout` event.
+   * Runs for every handle that something holds when the page announces a sign-out with the
+   * `zitadel-signout` event.
    *
-   * @param handle - A handle that the keyed resource created.
+   * A handle that nothing subscribes to, refreshes or waits on is skipped, so a sign-out reads only
+   * what the page shows. A handle counts as held only when {@link createResourceStore} created it.
+   *
+   * @param handle - A handle that the keyed resource created and that something holds.
    */
   onSignout?: (handle: H) => void;
 }
@@ -493,7 +515,7 @@ export function isBrowser(): boolean {
  * @param options - The server store, how to create a browser store, and optionally how to key it.
  * @returns The function that returns the store for the options as passed.
  */
-export function createKeyedResource<H>(
+export function createKeyedResource<H extends object>(
   options: KeyedResourceOptions<H>,
 ): (resourceOptions?: ZitadelResourceOptions) => H {
   const handles = new Map<string, H>();
@@ -502,7 +524,9 @@ export function createKeyedResource<H>(
     const onSignout = options.onSignout;
     signoutHandlers.add(() => {
       for (const handle of handles.values()) {
-        onSignout(handle);
+        if (holdersOf(handle) > 0) {
+          onSignout(handle);
+        }
       }
     });
   }
