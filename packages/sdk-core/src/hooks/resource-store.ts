@@ -677,11 +677,10 @@ export function isBrowser(): boolean {
  * Creates the function that returns one store per set of options.
  *
  * Each call resolves the options against `configureZitadel` at that moment and keys the handle on
- * the resolved project id, so a framework that calls the function again on every
- * render gets a stable object, and `{}` and `{ projectId }` share one handle when `projectId` is
- * the configured one. A handle created under an earlier key keeps working, but a call whose
- * options now resolve to another key gets another handle. On a server it returns the server store,
- * which reads nothing.
+ * the resolved project id, so a framework that calls the function again on every render gets a
+ * stable object, and `{}` and `{ projectId }` share one handle when `projectId` is the configured
+ * one. A handle has one proxy path: a call that resolves to the same key with another proxy path
+ * throws an error. On a server it returns the server store, which reads nothing.
  *
  * A handle that {@link createResourceStore} created is dropped once its store forgets its answer
  * with nothing holding it, so the map does not grow with every key a page has used. The next call
@@ -693,12 +692,12 @@ export function isBrowser(): boolean {
 export function createKeyedResource<H extends object>(
   options: KeyedResourceOptions<H>,
 ): (resourceOptions?: ZitadelResourceOptions) => H {
-  const handles = new Map<string, H>();
+  const handles = new Map<string, { readonly handle: H; readonly proxyPath: string }>();
   handleMaps.add(handles);
   if (options.onSignout) {
     const onSignout = options.onSignout;
     signout.handlers.add(() => {
-      for (const handle of handles.values()) {
+      for (const { handle } of handles.values()) {
         if (holdersOf(handle) > 0) {
           Promise.resolve(onSignout(handle)).then(undefined, (error: unknown) => {
             console.error(error);
@@ -712,21 +711,28 @@ export function createKeyedResource<H extends object>(
       return options.server;
     }
     const key = (options.keyOf ?? keyOfOptions)(resourceOptions);
-    let handle = handles.get(key);
-    if (!handle) {
-      handle = options.create({
-        project: resourceOptions.project,
-        projectId: resourceOptions.projectId,
-        proxyPath: resourceOptions.proxyPath,
-      });
-      const created = handle;
-      handles.set(key, created);
-      whenForgotten(created, () => {
-        if (handles.get(key) === created) {
-          handles.delete(key);
-        }
-      });
+    const { proxyPath } = resolveResourceProject(resourceOptions);
+    const shared = handles.get(key);
+    if (shared) {
+      if (shared.proxyPath !== proxyPath) {
+        throw new Error(
+          `The shared store for this project reads through "${shared.proxyPath}", not "${proxyPath}". Pass the same proxy path everywhere, or set it once with configureZitadel().`,
+        );
+      }
+      return shared.handle;
     }
+    const handle = options.create({
+      project: resourceOptions.project,
+      projectId: resourceOptions.projectId,
+      proxyPath: resourceOptions.proxyPath,
+    });
+    const created = { handle, proxyPath };
+    handles.set(key, created);
+    whenForgotten(handle, () => {
+      if (handles.get(key) === created) {
+        handles.delete(key);
+      }
+    });
     return handle;
   };
 }
