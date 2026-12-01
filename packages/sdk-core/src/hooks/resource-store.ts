@@ -76,7 +76,8 @@ export interface ResourceStore<S extends ResourceSnapshot> {
   /**
    * Resolves with the first snapshot that has an answer.
    *
-   * It never rejects. It holds the store while it waits, like `refresh`. On a server it resolves
+   * It never rejects. It holds the store while it waits, like `refresh`. A snapshot that the store
+   * may not keep is no answer for it: it reads again, as a subscriber would. On a server it resolves
    * at once with the initial snapshot.
    */
   settled: () => Promise<S>;
@@ -254,6 +255,34 @@ export function createResourceStore<S extends ResourceSnapshot>(
     return first;
   }
 
+  /**
+   * Tells whether a later subscriber or wait may get a snapshot without a new read.
+   *
+   * @param snapshot - The snapshot to check.
+   * @returns Whether the store keeps the snapshot.
+   */
+  function kept(snapshot: S): boolean {
+    return retains ? retains(snapshot) : true;
+  }
+
+  /**
+   * Starts the read that a subscriber or a wait needs, or returns the one that runs.
+   *
+   * It starts the store when it is not active, and reads again when the snapshot is one the store
+   * may not keep and no read runs.
+   *
+   * @returns The read the caller waits for.
+   */
+  function ensureRead(): Promise<S> {
+    if (!active) {
+      return start("first");
+    }
+    if (!reading && !kept($snapshot.value)) {
+      return read("refresh");
+    }
+    return latest;
+  }
+
   function cancelClear(): void {
     if (timer !== undefined) {
       clearTimeout(timer);
@@ -309,11 +338,7 @@ export function createResourceStore<S extends ResourceSnapshot>(
         }
       });
       hold();
-      if (active && !reading && retains && !retains($snapshot.value)) {
-        read("refresh").then(undefined, () => {});
-      } else {
-        start("first");
-      }
+      ensureRead().then(undefined, () => {});
       let listening = true;
       return () => {
         if (!listening) {
@@ -331,12 +356,10 @@ export function createResourceStore<S extends ResourceSnapshot>(
     },
     settled() {
       const snapshot = $snapshot.value;
-      if (hasAnswer(snapshot)) {
+      if (hasAnswer(snapshot) && kept(snapshot)) {
         return Promise.resolve(snapshot);
       }
-      return holdWhile(() => {
-        return active ? latest : start("first");
-      });
+      return holdWhile(ensureRead);
     },
   };
   holderCounts.set(store, () => holders);

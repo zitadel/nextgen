@@ -165,8 +165,10 @@ export interface ZitadelSessionStore {
    * Resolves with the first snapshot that is not `loading`.
    *
    * Use it in a route guard or a loader that waits for an answer without subscribing. It never
-   * rejects. On a server it resolves at once with the `loading` snapshot, so do not guard routes
-   * with it during server rendering.
+   * rejects. An answer with the code `session.no_project` is read again, as for a subscriber, so a
+   * wait after `configureZitadel` runs gets the configured project's answer. On a server it
+   * resolves at once with the `loading` snapshot, so do not guard routes with it during server
+   * rendering.
    */
   settled: () => Promise<ZitadelSessionSnapshot>;
 }

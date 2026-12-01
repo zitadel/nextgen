@@ -85,6 +85,18 @@ describe("sessionStore()", () => {
     });
   });
 
+  it("settled() reads again for a no_project answer once configureZitadel has run", async () => {
+    applySession(BOB);
+    const store = sessionStore();
+    store.subscribe(() => {});
+    await vi.waitFor(() => {
+      expect(store.getSnapshot().status).toBe("error");
+    });
+    configureZitadel({ projectId: "proj-1" });
+
+    await expect(store.settled()).resolves.toMatchObject({ status: "authenticated" });
+  });
+
   it("reads the project configured after the handle was created on refresh", async () => {
     applySession({ ...BOB, project_id: "proj-2" });
     const store = sessionStore();
