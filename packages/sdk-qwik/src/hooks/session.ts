@@ -1,38 +1,10 @@
 import { $, useStore, useVisibleTask$ } from "@qwik.dev/core";
 import {
-  type ZitadelSessionSnapshot,
   type ZitadelSessionStoreOptions,
-  sessionStore,
   requireHookContext,
+  sessionStore,
 } from "@zitadel/sdk-core/session";
-
-/**
- * The state {@link useSession} returns: the session snapshot and a way to read it again.
- *
- * The snapshot part is flat plain data: `status`, `session`, `error` and `isRefreshing`. They are
- * documented on {@link ZitadelSessionSnapshot}. Read them in the component's JSX or in a `track`
- * call, and Qwik updates what depends on them when a read finishes. Do not destructure the result
- * before the JSX, because a copied value no longer updates. The session never carries a token,
- * because the token is an `HttpOnly` cookie that client code cannot read.
- */
-export type ZitadelSessionResult = ZitadelSessionSnapshot & {
-  /**
-   * Reads the session again and updates every component that uses the same project.
-   *
-   * Call it after your code changes the session, for example from a sign-out handler, to update
-   * every component that uses the same project without a page load. It resolves with the snapshot
-   * of the newest read, which can be a read that started after this call, and it never rejects. A
-   * failed read resolves with a snapshot whose `error` is set, and the earlier answer stays
-   * visible.
-   *
-   * It is a Qwik QRL, so it is serializable and callable from other QRLs and event handlers.
-   *
-   * @returns The snapshot of the newest read.
-   */
-  refresh: () => Promise<ZitadelSessionSnapshot>;
-};
-
-type Mutable<T> = { -readonly [K in keyof T]: T[K] };
+import type { ZitadelSessionResult } from "./types.js";
 
 /**
  * Reads whether a user is signed in, and who, for an app's own UI.
@@ -41,9 +13,10 @@ type Mutable<T> = { -readonly [K in keyof T]: T[K] };
  * {@link ZitadelSession} card is not enough. It binds the framework's reactivity to
  * {@link sessionStore}. The first component that uses it asks the server, with the same
  * `GET /sessions/me` read that the {@link ZitadelSession} card performs, and every component that
- * resolves to the same project and proxy path shares that one read, so a header, a menu and a guard
- * cause one request. When the last component leaves, the answer is kept for one second and then dropped, so a
- * mount after that reads again.
+ * passes the same options shares that one read, so a header, a menu and a guard cause one request.
+ * Handles are keyed on the options as passed, and the project is read per request. When the last
+ * component leaves, the answer is kept for one second and then dropped, so a mount after that reads
+ * again.
  *
  * On a server, and during hydration, the hook reports the `loading` status and reads nothing, so
  * the first client render matches the server markup. Treat `loading` as unknown, not as signed out.
@@ -100,26 +73,19 @@ type Mutable<T> = { -readonly [K in keyof T]: T[K] };
  */
 export function useSession(options: ZitadelSessionStoreOptions = {}): ZitadelSessionResult {
   requireHookContext("useSession");
-  const state = useStore<Mutable<ZitadelSessionResult>>(
-    {
-      ...sessionStore(options).getServerSnapshot(),
-      refresh: $(() => sessionStore(options).refresh()),
-    },
-    { deep: false },
-  );
+  const initial = sessionStore(options).getServerSnapshot();
+  const refresh = $(() => sessionStore(options).refresh());
+  const state = useStore<ZitadelSessionResult>({ ...initial, refresh }, { deep: false });
   // biome-ignore lint/correctness/noQwikUseVisibleTask: the subscription must start in the browser only, so the server render stays `loading` and reads nothing.
   useVisibleTask$(
     ({ cleanup }) => {
       const store = sessionStore(options);
-      const apply = (): void => {
-        const snapshot = store.getSnapshot();
-        state.status = snapshot.status;
-        state.session = snapshot.session;
-        state.error = snapshot.error;
-        state.isRefreshing = snapshot.isRefreshing;
+      const update = (): void => {
+        Object.assign(state, store.getSnapshot());
       };
-      apply();
-      cleanup(store.subscribe(apply));
+      const unsubscribe = store.subscribe(update);
+      update();
+      cleanup(unsubscribe);
     },
     { strategy: "document-ready" },
   );

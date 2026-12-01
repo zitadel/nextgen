@@ -21,7 +21,7 @@ export type {
   ZitadelSessionStoreOptions,
 } from "@zitadel/sdk-core/session";
 export { zitadelSession } from "./hooks/session";
-export type { ZitadelSessionResult } from "./hooks/session";
+export type { ZitadelSessionResult } from "./hooks/types";
 export { zitadelUser } from "./hooks/user";
 export type { ZitadelUserResult } from "./hooks/user";
 export { userStore } from "@zitadel/sdk-core/session";

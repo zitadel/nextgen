@@ -122,13 +122,14 @@ export interface ZitadelSessionStoreOptions {
 }
 
 /**
- * One session read, shared by everything on the page that reads the same project through the same
- * proxy path.
+ * One session read, shared by everything on the page that passes the same options.
  *
  * It follows the contract of an external store, so a framework SDK binds its reactivity to
  * {@link ZitadelSessionStore.subscribe} and {@link ZitadelSessionStore.getSnapshot}, and uses
  * {@link ZitadelSessionStore.getServerSnapshot} for what a server renders and what hydration starts from.
- * Sharing the read means that a header, a menu and a guard cause one request and not three.
+ * Handles are keyed on the options as passed, and the project is read per request. Sharing the
+ * handle means that a header, a menu and a guard that pass the same options cause one request and
+ * not three.
  */
 export interface ZitadelSessionStore {
   /**
@@ -162,7 +163,7 @@ export interface ZitadelSessionStore {
    * It resolves with the snapshot of the newest read, including one that started after this call,
    * and never rejects: a failed read resolves with a snapshot whose error is set. Call it after
    * your code changes the session, for example from a sign-out handler, to update every component
-   * that uses the same project without a page load. Without subscribers, the answer stays for
+   * that uses the same handle without a page load. Without subscribers, the answer stays for
    * 1000 ms after it arrives and is then forgotten.
    */
   refresh: () => Promise<ZitadelSessionSnapshot>;
@@ -208,22 +209,24 @@ const serverStore: ZitadelSessionStore = {
 const stores = new Map<string, ZitadelSessionStore>();
 
 /**
- * Returns the shared session store for a project.
+ * Returns the session store for the options as passed.
  *
  * The function is pure: it reads nothing and creates no shared state until something subscribes,
- * refreshes or waits. It returns the same handle for the same project and proxy path, so a
- * framework that runs it again on every render gets a stable object.
+ * refreshes or waits. Handles are keyed on the options as passed, so a framework that runs it
+ * again on every render with the same options gets a stable object, while `sessionStore()` and
+ * `sessionStore({ projectId })` are two handles.
  *
- * The project id and the proxy path resolve when the function runs, falling back to
- * `configureZitadel` and `"/__nextgen"`. The store is keyed on what they resolve to, so `{}` and
- * `{ projectId }` share one read when they name the same project. With no project known, the read
- * reports `error` with the code `session.no_project` instead of reading as signed out.
+ * The project is read per request: each read resolves the project id and the proxy path from the
+ * options and `configureZitadel` at that moment, falling back to `"/__nextgen"`. A handle created
+ * before `configureZitadel` runs therefore reads the configured project once it has run. With no
+ * project known, the read reports `error` with the code `session.no_project` instead of reading as
+ * signed out.
  *
  * On a server it returns a store that stays `loading` and reads nothing. The real read starts in
  * the browser after hydration.
  *
  * @param options - Which project and proxy path to read; both fall back to `configureZitadel`.
- * @returns The store for that project.
+ * @returns The store for those options.
  *
  * @example
  * ```ts
@@ -241,32 +244,44 @@ export function sessionStore(options: ZitadelSessionStoreOptions = {}): ZitadelS
   if (typeof window === "undefined") {
     return serverStore;
   }
-  const configured = getZitadelConfig();
-  const projectId = options.project?.projectId || options.projectId || configured?.projectId || "";
-  const proxyPath = apiBaseUrl(
-    options.project?.proxyPath ?? options.proxyPath ?? configured?.proxyPath ?? DEFAULT_PROXY_PATH,
-  );
-  const key = `${projectId}\n${proxyPath}`;
+  const key = JSON.stringify([
+    options.project?.projectId ?? null,
+    options.project?.proxyPath ?? null,
+    options.projectId ?? null,
+    options.proxyPath ?? null,
+  ]);
   let store = stores.get(key);
   if (!store) {
-    store = createStore(projectId, proxyPath);
+    store = createStore({
+      project: options.project,
+      projectId: options.projectId,
+      proxyPath: options.proxyPath,
+    });
     stores.set(key, store);
   }
   return store;
 }
 
 /**
- * Creates the store for one resolved project and proxy path.
+ * Creates the store for one set of options.
  *
- * @param projectId - The resolved project id; empty when none is known.
- * @param proxyPath - The resolved proxy path.
+ * @param options - The options as passed; the project is resolved on each read.
  * @returns The store.
  */
-function createStore(projectId: string, proxyPath: string): ZitadelSessionStore {
+function createStore(options: ZitadelSessionStoreOptions): ZitadelSessionStore {
   return createResourceStore<ZitadelSessionSnapshot>({
     initial: loading,
     hasAnswer: (snapshot) => snapshot.status !== "loading",
     read: async (previous) => {
+      const configured = getZitadelConfig();
+      const projectId =
+        options.project?.projectId || options.projectId || configured?.projectId || "";
+      const proxyPath = apiBaseUrl(
+        options.project?.proxyPath ??
+          options.proxyPath ??
+          configured?.proxyPath ??
+          DEFAULT_PROXY_PATH,
+      );
       if (!projectId) {
         return failed(previous, {
           code: "session.no_project",

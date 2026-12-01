@@ -51,18 +51,26 @@ describe("sessionStore()", () => {
     expect(heard).toContain("authenticated");
   });
 
-  it("returns one handle and shares one read for options that resolve alike", async () => {
+  it("returns one handle for the same options and another for different options", () => {
     configureZitadel({ projectId: "proj-1" });
-    applySession(BOB);
 
     const bare = sessionStore();
-    const explicit = sessionStore({ projectId: "proj-1", proxyPath: "/__nextgen/" });
-    bare.subscribe(() => {});
-    explicit.subscribe(() => {});
-    await bare.settled();
+    const explicit = sessionStore({ projectId: "proj-1" });
 
-    expect(bare).toBe(explicit);
-    expect(explicit.getSnapshot().status).toBe("authenticated");
+    expect(sessionStore()).toBe(bare);
+    expect(sessionStore({ projectId: "proj-1" })).toBe(explicit);
+    expect(bare).not.toBe(explicit);
+  });
+
+  it("reads the project configured after the handle was created", async () => {
+    applySession(BOB);
+    const store = sessionStore();
+    configureZitadel({ projectId: "proj-1" });
+
+    await expect(store.settled()).resolves.toMatchObject({
+      status: "authenticated",
+      session: { userId: "user-1" },
+    });
   });
 
   it("reports a missing project as error session.no_project, not signed out", async () => {

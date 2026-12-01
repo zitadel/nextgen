@@ -1,43 +1,18 @@
 import {
-  type ZitadelSessionSnapshot,
-  type ZitadelSessionStoreOptions,
-  sessionStore,
-  requireHookContext,
-} from "@zitadel/sdk-core/session";
-import {
   getCurrentInstance,
   getCurrentScope,
   onMounted,
   onScopeDispose,
-  type Ref,
   shallowReactive,
   toRefs,
 } from "vue";
-
-/**
- * The state {@link useSession} returns: the session snapshot and a way to read it again.
- *
- * The snapshot part is flat plain data: `status`, `session`, `error` and `isRefreshing`. They are
- * documented on {@link ZitadelSessionSnapshot}. Each one is a read-only ref, so destructuring the
- * result keeps them reactive. The session never carries a token, because the token is an `HttpOnly`
- * cookie that client code cannot read.
- */
-export type ZitadelSessionResult = {
-  readonly [K in keyof ZitadelSessionSnapshot]: Readonly<Ref<ZitadelSessionSnapshot[K]>>;
-} & {
-  /**
-   * Reads the session again and updates every component that uses the same project.
-   *
-   * Call it after your code changes the session, for example from a sign-out handler, to update
-   * every component that uses the same project without a page load. It resolves with the snapshot
-   * of the newest read, which can be a read that started after this call, and it never rejects. A
-   * failed read resolves with a snapshot whose `error` is set, and the earlier answer stays
-   * visible.
-   *
-   * @returns The snapshot of the newest read.
-   */
-  refresh: () => Promise<ZitadelSessionSnapshot>;
-};
+import {
+  type ZitadelSessionSnapshot,
+  type ZitadelSessionStoreOptions,
+  requireHookContext,
+  sessionStore,
+} from "@zitadel/sdk-core/session";
+import type { ZitadelSessionResult } from "./types.js";
 
 /**
  * Reads whether a user is signed in, and who, for an app's own UI.
@@ -46,9 +21,10 @@ export type ZitadelSessionResult = {
  * {@link ZitadelSession} card is not enough. It binds the framework's reactivity to
  * {@link sessionStore}. The first component that uses it asks the server, with the same
  * `GET /sessions/me` read that the {@link ZitadelSession} card performs, and every component that
- * resolves to the same project and proxy path shares that one read, so a header, a menu and a guard
- * cause one request. When the last component leaves, the answer is kept for one second and then dropped, so a
- * mount after that reads again.
+ * passes the same options shares that one read, so a header, a menu and a guard cause one request.
+ * Handles are keyed on the options as passed, and the project is read per request. When the last
+ * component leaves, the answer is kept for one second and then dropped, so a mount after that reads
+ * again.
  *
  * On a server, and during hydration, the hook reports the `loading` status and reads nothing, so
  * the first client render matches the server markup. Treat `loading` as unknown, not as signed out.
@@ -107,18 +83,24 @@ export type ZitadelSessionResult = {
 export function useSession(options: ZitadelSessionStoreOptions = {}): ZitadelSessionResult {
   requireHookContext("useSession", getCurrentScope() !== undefined);
   const store = sessionStore(options);
-  const state = shallowReactive<ZitadelSessionSnapshot>({ ...store.getServerSnapshot() });
-  const bind = (): void => {
-    const sync = (): void => {
+  const initial = store.getServerSnapshot();
+  const state = shallowReactive<ZitadelSessionSnapshot>({ ...initial });
+  let unsubscribe = (): void => {};
+  const subscribe = (): void => {
+    const update = (): void => {
       Object.assign(state, store.getSnapshot());
     };
-    onScopeDispose(store.subscribe(sync));
-    sync();
+    unsubscribe = store.subscribe(update);
+    update();
   };
   if (getCurrentInstance()) {
-    onMounted(bind);
+    onMounted(subscribe);
   } else {
-    bind();
+    subscribe();
   }
-  return { ...toRefs(state), refresh: store.refresh };
+  const refresh = store.refresh;
+  onScopeDispose(() => {
+    unsubscribe();
+  });
+  return { ...toRefs(state), refresh };
 }

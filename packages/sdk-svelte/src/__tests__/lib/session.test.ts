@@ -2,7 +2,7 @@ import { applySession } from "@zitadel/api-mock";
 import { _resetConfigForTesting, configureZitadel } from "@zitadel/api/config";
 import { _resetSessionStoresForTesting } from "@zitadel/sdk-core/session";
 import { get } from "svelte/store";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { zitadelSession } from "../../lib/hooks/session";
 
@@ -22,6 +22,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   _resetConfigForTesting();
 });
 
@@ -115,7 +116,7 @@ describe("zitadelSession()", () => {
     unsubscribe();
   });
 
-  it("drops the read when the last subscriber leaves and reads again for the next", async () => {
+  it("drops the read 1000 ms after the last subscriber leaves and reads again for the next", async () => {
     const project = configureZitadel({ projectId: "proj-1" });
     const store = zitadelSession({ project });
     let value = get(store);
@@ -123,8 +124,10 @@ describe("zitadelSession()", () => {
       value = next;
     });
     await expect.poll(() => value.status).toBe("unauthenticated");
+    vi.useFakeTimers();
     unsubscribe();
-    await new Promise((resolve) => setTimeout(resolve, 1100));
+    await vi.advanceTimersByTimeAsync(1000);
+    vi.useRealTimers();
 
     applySession(BOB);
     const again = store.subscribe((next) => {
