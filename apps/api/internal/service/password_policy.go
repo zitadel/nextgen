@@ -42,31 +42,6 @@ type PasswordCheck struct {
 	CurrentPasswordID string
 }
 
-// ResolvedPolicy is the instance governing an operation and the revision it
-// was read from, which a recorded decision names. The zero value is no
-// policy.
-type ResolvedPolicy struct {
-	Instance   *policy.Instance
-	PolicyID   string
-	RevisionID string
-}
-
-// PolicyResolver returns the project's governing instance for an operation,
-// or the zero value when the project has none: no instance means no policy.
-type PolicyResolver interface {
-	ResolvePolicy(ctx context.Context, projectID, operation string) (ResolvedPolicy, error)
-}
-
-// NoPolicyResolver resolves no instance for any project, so the gate applies
-// only the server's own length cap. The server resolves through
-// [PolicyService]; this stands in where no project's policy matters, such as
-// tests.
-type NoPolicyResolver struct{}
-
-func (NoPolicyResolver) ResolvePolicy(context.Context, string, string) (ResolvedPolicy, error) {
-	return ResolvedPolicy{}, nil
-}
-
 // PasswordPolicy is the gate for [OperationPasswordSet]: it resolves the
 // project's instance, derives the request context from the candidate and
 // evaluates the policy before the password is hashed.

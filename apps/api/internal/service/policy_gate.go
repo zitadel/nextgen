@@ -7,6 +7,30 @@ import (
 	"github.com/zitadel/nextgen/internal/policy"
 )
 
+// ResolvedPolicy is the instance governing an operation and the revision it
+// was read from, which a recorded decision names. The zero value is no
+// policy.
+type ResolvedPolicy struct {
+	Instance   *policy.Instance
+	PolicyID   string
+	RevisionID string
+}
+
+// PolicyResolver returns the project's governing instance for an operation,
+// or the zero value when the project has none: no instance means no policy.
+type PolicyResolver interface {
+	ResolvePolicy(ctx context.Context, projectID, operation string) (ResolvedPolicy, error)
+}
+
+// NoPolicyResolver resolves no instance for any project, so a gate applies
+// only the server's own guards. The server resolves through [PolicyService];
+// this stands in where no project's policy matters, such as tests.
+type NoPolicyResolver struct{}
+
+func (NoPolicyResolver) ResolvePolicy(context.Context, string, string) (ResolvedPolicy, error) {
+	return ResolvedPolicy{}, nil
+}
+
 // operationGate is what the gates of every operation share: it binds the
 // project's instance, evaluates it and records the decision.
 type operationGate struct {
