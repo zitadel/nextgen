@@ -76,11 +76,11 @@ On a server, and during hydration, the hook reports the `loading` status and rea
 Sign-in and sign-out navigate (`postSignInUrl`, `postSignOutUrl`), and the next page load reads the session again. Sign-out can refresh the UI in place: the sign-out handler of the stock session card runs after the session cookie is cleared, so calling `refresh` there updates every component. The stock login widget sets the session cookie only when `post-sign-in-url` is set, after its flow-complete event, so a `refresh` inside the flow-complete handler reads the previous state; read the session after the next page load instead.
 
 ```tsx
-import { ZitadelLogin, useSession } from '@zitadel/sdk-react';
+import { ZitadelSession, useSession } from '@zitadel/sdk-react';
 
-export function SignIn() {
+export function Account() {
   const { refresh } = useSession({ project });
-  return <ZitadelLogin project={project} onFlowComplete={() => refresh()} />;
+  return <ZitadelSession project={project} postSignOutUrl="/login" onSignout={() => refresh()} />;
 }
 ```
 
