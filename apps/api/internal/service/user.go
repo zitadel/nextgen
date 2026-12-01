@@ -1553,7 +1553,7 @@ func (o *DeleteUserAction) Apply(ctx context.Context, stmts AllStatements) error
 	// so there is no owner to keep. The check runs first: DeleteUserByID
 	// drops the membership edges it reads.
 	if exists {
-		if err := ensureProjectOwnerRemains(ctx, stmts, o.UserID); err != nil {
+		if err := ensureProjectOwnerRemains(ctx, stmts, o.UserID, ""); err != nil {
 			return err
 		}
 	}

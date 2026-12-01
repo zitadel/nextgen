@@ -149,7 +149,7 @@ its tools may change, and on by default.
   reads the description and a person the title, so a test holds that the
   title opens with the verb the name opens with.
 - The list is charged to the agent's context. A credential that carries
-  every scope is shown 75 tools, about 124,000 bytes of JSON, with every
+  every scope is shown 76 tools, about 127,000 bytes of JSON, with every
   parameter's description cut to its first sentence and every example
   dropped. A test holds the list under 130,000, so growth is a decision (open
   question 4). A credential with fewer scopes is shown fewer.

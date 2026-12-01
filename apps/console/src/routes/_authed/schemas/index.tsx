@@ -32,7 +32,7 @@ import { Page } from "@/components/layout";
 import { LIST_PAGE_SIZE } from "@/lib/paging";
 
 export const Route = createFileRoute("/_authed/schemas/")({
-  staticData: { scope: "project", nav: { label: "User schemas", order: 4, icon: Braces } },
+  staticData: { scope: "project", nav: { label: "User schemas", order: 5, icon: Braces } },
   loaderDeps: projectScopeDeps,
   loader: async ({ deps }) => {
     const projectId = requireProjectScope(deps.project);

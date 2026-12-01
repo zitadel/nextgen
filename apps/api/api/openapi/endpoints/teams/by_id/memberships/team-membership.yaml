@@ -1,0 +1,33 @@
+title: TeamMembership
+type: object
+description: A user's membership of a team.
+required:
+  - team_id
+  - user_id
+  - status
+  - created_at
+  - updated_at
+properties:
+  team_id:
+    type: string
+    description: The team the user belongs to.
+  user_id:
+    type: string
+    description: The user who belongs to the team.
+  status:
+    type: string
+    description: The user's participation state on the team.
+    enum:
+      - pending
+      - active
+      - inactive
+  created_at:
+    type: string
+    format: date-time
+    description: |
+      The time when the user was first added to the team. Adding a user again
+      after a removal keeps it.
+  updated_at:
+    type: string
+    format: date-time
+    description: The time when the membership last changed.
