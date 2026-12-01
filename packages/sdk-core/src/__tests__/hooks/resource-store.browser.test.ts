@@ -70,21 +70,13 @@ afterEach(() => {
 });
 
 describe("createKeyedResource()", () => {
-  it("keys on the project id by default, so the proxy path does not split a handle", () => {
-    const ignoringProxyPath = createKeyedResource({
-      server: makeStore(),
-      create: () => makeStore(),
-      keyOf: (options) => {
-        return options.projectId ?? "";
-      },
-    });
-    const byDefault = createKeyedResource({ server: makeStore(), create: () => makeStore() });
+  it("keys on the project id, and throws when a later caller names another proxy path", () => {
+    const keyed = createKeyedResource({ server: makeStore(), create: () => makeStore() });
+    const first = keyed({ projectId: "proj-1", proxyPath: "/a" });
 
-    expect(ignoringProxyPath({ projectId: "proj-1", proxyPath: "/a" })).toBe(
-      ignoringProxyPath({ projectId: "proj-1", proxyPath: "/b" }),
-    );
-    expect(byDefault({ projectId: "proj-1", proxyPath: "/a" })).toBe(
-      byDefault({ projectId: "proj-1", proxyPath: "/b" }),
+    expect(keyed({ projectId: "proj-1", proxyPath: "/a" })).toBe(first);
+    expect(() => keyed({ projectId: "proj-1", proxyPath: "/b" })).toThrow(
+      'reads through "/a", not "/b"',
     );
   });
 });

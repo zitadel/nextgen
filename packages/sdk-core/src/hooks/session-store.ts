@@ -112,7 +112,7 @@ export type ZitadelSessionStoreOptions = ZitadelResourceOptions;
  * It follows the contract of an external store, so a framework SDK binds its reactivity to
  * {@link ZitadelSessionStore.subscribe} and {@link ZitadelSessionStore.getSnapshot}, and uses
  * {@link ZitadelSessionStore.getServerSnapshot} for what a server renders and what hydration starts from.
- * Handles are keyed on the project that the options resolve to when the handle is looked up, and
+ * Handles are keyed on the project id that the options resolve to when the handle is looked up, and
  * the project is read again per request. Sharing the handle means that a header, a menu and a
  * guard that resolve to the same project cause one request and not three.
  *
@@ -199,11 +199,11 @@ const serverStore: ZitadelSessionStore = {
  *
  * The function is pure: it reads nothing and creates no shared state until something subscribes,
  * refreshes or waits. Each call resolves the project id and the proxy path from the options and
- * `configureZitadel` at that moment and keys the handle on them, so a framework that runs it again
- * on every render gets a stable object, and `sessionStore()` and `sessionStore({ projectId })`
- * share one handle when `projectId` is the configured one. A handle created under an earlier key,
- * for example before `configureZitadel` ran, keeps working, but is no longer returned for options
- * that now resolve to another project.
+ * `configureZitadel` at that moment and keys the handle on the project id, so a framework that runs
+ * it again on every render gets a stable object, and `sessionStore()` and `sessionStore({ projectId })`
+ * share one handle when `projectId` is the configured one. A handle has one proxy path: a call
+ * whose options resolve to the same project but another proxy path throws an error, so set the
+ * proxy path once with `configureZitadel` and pass it nowhere else.
  *
  * Each read resolves the project id and the proxy path from the options and `configureZitadel` at
  * that moment, falling back to `"/__nextgen"`. A handle created before `configureZitadel` runs
