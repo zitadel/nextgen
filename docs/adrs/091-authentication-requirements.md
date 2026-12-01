@@ -857,6 +857,18 @@ event, with who performed it and when
    `factor_enrollment_link_seconds`. Should the server use a default lifetime
    when `factor_enrollment_link_seconds` is absent, as an invitation link has 72
    hours?
+9. **Base rules without a policy:** The server enforces some rules in every
+   project, also with `mfa: false` and with no policy
+   ([§2](#2-policy-configuration), rule 2). A rule belongs in the base when the
+   rule protects the account itself, not the strength of the sign-in. Are the
+   following two rules base rules?
+   - **External sign-in before an enrollment:** An external sign-in counts for
+     an enrollment only when the `auth_time` is after the attempt started
+     ([§4.5](#45-external-sign-in), rule 5). Does the rule also apply in a
+     project that sets neither `mfa` nor `phishing_resistant`?
+   - **Standalone codes:** A TOTP code or an SMS code is accepted only after
+     another check ([§3](#anti-enumeration-rules), "No standalone codes"). Can
+     a project allow a TOTP code or an SMS code as the first check?
 
 ## Gaps in the server today
 
