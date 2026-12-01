@@ -333,8 +333,8 @@ the SDK handle, and clears the session. The read and the revoke name the
 handle's project: a session of another project on the same host, such as the
 Console's on `localhost`, is left signed in. A session that already ended, in
 another tab or by expiring, signs out without an error. It renders only once
-the read names a user: while it loads, and when there is no session or it
-cannot be read, it renders nothing. Uses the same token adoption as
+the read names a user: while it loads, when there is no session or it cannot
+be read, and once signed out without a `post-sign-out-url`, it renders nothing. Uses the same token adoption as
 `<zitadel-login>` (`applyBaseTokens`).
 
 | Property | Type | Notes |

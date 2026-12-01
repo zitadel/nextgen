@@ -185,10 +185,60 @@ describe("<zitadel-logout>", () => {
     expect(element.shadowRoot?.querySelector(".trigger")).toBeNull();
   });
 
-  it("renders nothing before the session is read", async () => {
+  it("renders nothing until the session read answers", async () => {
+    let answer: (response: Response) => void = () => undefined;
+    const answered = new Promise<Response>((resolve) => {
+      answer = resolve;
+    });
+    server.use(http.get(`${API_BASE}/api/v1/sessions/me`, () => answered));
     const element = mount();
-    await element.updateComplete;
+    await flush(element);
     expect(element.shadowRoot?.querySelector(".trigger")).toBeNull();
+
+    answer(HttpResponse.json(sessionBody("Alice Liddell", "", currentUserId)));
+    await flush(element);
+    expect(shadowQuery<HTMLButtonElement>(element, ".trigger").textContent?.trim()).toBe("A");
+  });
+
+  it("renders nothing for a session of another project", async () => {
+    server.use(
+      http.get(`${API_BASE}/api/v1/sessions/me`, () =>
+        HttpResponse.json(
+          { code: "sess.project_mismatch", message: "The session belongs to a different project." },
+          { status: 403 },
+        ),
+      ),
+    );
+    const element = mount();
+    await flush(element);
+    expect(element.shadowRoot?.querySelector(".trigger")).toBeNull();
+  });
+
+  it("renders nothing once signed out without a post-sign-out-url", async () => {
+    currentName = "Alice Liddell";
+    const element = mount();
+    await flush(element);
+    shadowQuery<HTMLButtonElement>(element, ".trigger").click();
+    await element.updateComplete;
+
+    shadowQuery<HTMLButtonElement>(element, ".signout-btn").click();
+    await flush(element);
+    expect(element.shadowRoot?.querySelector(".trigger")).toBeNull();
+  });
+
+  it("removes the projected template once signed out without a post-sign-out-url", async () => {
+    currentName = "Bob Builder";
+    const element = mount(`
+      <zitadel-logout>
+        <template>
+          <button data-action="logout">Sign out {{display}}</button>
+        </template>
+      </zitadel-logout>
+    `);
+    await flush(element);
+    (element.querySelector("button[data-action='logout']") as HTMLButtonElement).click();
+    await flush(element);
+    expect(element.querySelector("button[data-action='logout']")).toBeNull();
   });
 
   it("projects no template when there is no active session", async () => {

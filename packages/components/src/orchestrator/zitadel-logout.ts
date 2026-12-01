@@ -30,8 +30,8 @@ import "../atoms/zl-icon.js";
  * and optionally navigates to `post-sign-out-url`.
  *
  * It renders only once `GET /sessions/me` names a user: while the request is
- * in flight, and when there is no session or it cannot be read, it renders
- * nothing.
+ * in flight, when there is no session or it cannot be read, and once signed
+ * out without a `post-sign-out-url`, it renders nothing.
  *
  * ## Template-slot mode
  *
@@ -216,8 +216,8 @@ export class ZitadelLogout extends ZitadelConfigured {
     if (tmpl instanceof HTMLTemplateElement) {
       this.templateMode = true;
       this.pendingTemplate = tmpl;
-      // Project immediately so the logout control renders even before (or
-      // without) a resolvable config; it is re-projected once identity loads.
+      // Nothing is projected until the identity read names a user; it is
+      // re-projected once identity settles.
       this.projectTemplate();
     }
 
@@ -245,8 +245,7 @@ export class ZitadelLogout extends ZitadelConfigured {
   }
 
   private get initial(): string {
-    const source = this.session.label;
-    return source ? source.charAt(0).toUpperCase() : "?";
+    return this.session.label.charAt(0).toUpperCase();
   }
 
   /**
@@ -304,17 +303,24 @@ export class ZitadelLogout extends ZitadelConfigured {
     this.session.clearError();
   }
 
-  /** Signs out, closes the menu, then optionally navigates to `postSignOutUrl`. */
+  /**
+   * Signs out and closes the menu, then navigates to `postSignOutUrl` when one
+   * is set, or otherwise stops rendering, since nobody is signed in any more.
+   */
   private async doLogout(): Promise<void> {
     const closeMenu = () => {
       this.open = false;
     };
     if (!(await this.session.signOut(closeMenu))) return;
     if (this.postSignOutUrl && typeof window !== "undefined") {
+      // The page leaves, or the menu shows why the target was refused.
       this.navigateTo(this.postSignOutUrl, (url) => {
         window.location.href = url;
       });
+      return;
     }
+    this.session.clearIdentity();
+    this.projectTemplate();
   }
 
   /**
