@@ -137,7 +137,7 @@ export interface ZitadelSessionStore {
   /**
    * Listens for snapshot changes and returns the function that stops listening.
    *
-   * The first subscriber starts the read. Each call adds one subscription, even for a function
+   * It never calls the listener before it returns. The first subscriber starts the read. Each call adds one subscription, even for a function
    * that already listens, and its returned function removes only that one. The answer stays for
    * 1000 ms after the last subscription ends and is then forgotten, so a later subscriber reads
    * again. A subscriber that comes back within that time, as in the simulated remount of React

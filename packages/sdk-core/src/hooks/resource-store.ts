@@ -56,7 +56,9 @@ export interface ResourceStore<S extends ResourceSnapshot> {
   /**
    * Listens for snapshot changes and returns the function that stops listening.
    *
-   * The first subscriber starts the read. Each call adds one subscription, even for a function
+   * It never calls the listener before it returns: a change that the subscription itself makes,
+   * such as a read that answers at once, reaches the new listener in a microtask. The first
+   * subscriber starts the read. Each call adds one subscription, even for a function
    * that already listens, and its returned function removes only that one. The answer stays for
    * 1000 ms after the last subscription ends and is then forgotten, so a later subscriber reads
    * again. A subscriber that comes within that time keeps the answer, and the 1000 ms start again
@@ -346,22 +348,35 @@ export function createResourceStore<S extends ResourceSnapshot>(
     getSnapshot: () => $snapshot.value,
     getServerSnapshot: () => initial,
     subscribe(listener) {
-      const unlisten = $snapshot.listen(() => {
+      const notify = (): void => {
         try {
           listener();
         } catch (error) {
           console.error(error);
         }
-      });
+      };
+      const before = $snapshot.value;
       hold();
       try {
         ensureRead().then(undefined, () => {});
       } catch (error) {
-        unlisten();
         release();
         throw error;
       }
       let listening = true;
+      let missed = $snapshot.value !== before;
+      const unlisten = $snapshot.listen(() => {
+        missed = false;
+        notify();
+      });
+      if (missed) {
+        queueMicrotask(() => {
+          if (listening && missed) {
+            missed = false;
+            notify();
+          }
+        });
+      }
       return () => {
         if (!listening) {
           return;

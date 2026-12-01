@@ -108,6 +108,29 @@ describe("createResourceStore()", () => {
     expect(store.getSnapshot()).toEqual(item("now"));
   });
 
+  it("does not call a new listener before subscribe() returns", () => {
+    const store = makeStore(() => item("now"));
+    let calls = 0;
+
+    store.subscribe(() => {
+      calls++;
+    });
+
+    expect(calls).toBe(0);
+  });
+
+  it("calls a new listener once, a microtask after subscribe(), for a change it made", async () => {
+    const store = makeStore(() => item("now"));
+    let calls = 0;
+    store.subscribe(() => {
+      calls++;
+    });
+
+    await Promise.resolve();
+
+    expect(calls).toBe(1);
+  });
+
   it("tells the read whether it starts the store or refreshes it", async () => {
     const causes: ResourceReadCause[] = [];
     const store = makeStore(async (_previous, cause) => {
