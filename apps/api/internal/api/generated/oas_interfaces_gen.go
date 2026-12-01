@@ -69,6 +69,10 @@ type CreateSessionRes interface {
 	createSessionRes()
 }
 
+type CreateTeamMembershipRes interface {
+	createTeamMembershipRes()
+}
+
 type CreateTeamRes interface {
 	createTeamRes()
 }
@@ -91,6 +95,10 @@ type DeactivateTeamRes interface {
 
 type DeleteGrantRes interface {
 	deleteGrantRes()
+}
+
+type DeleteTeamMembershipRes interface {
+	deleteTeamMembershipRes()
 }
 
 type DeleteUserRes interface {

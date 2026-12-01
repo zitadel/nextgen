@@ -24661,6 +24661,392 @@ type CreateTeamForbidden ErrorDetails
 
 func (*CreateTeamForbidden) createTeamRes() {}
 
+type CreateTeamMembershipBadRequest ErrorDetails
+
+func (*CreateTeamMembershipBadRequest) createTeamMembershipRes() {}
+
+type CreateTeamMembershipConflict ErrorDetails
+
+func (*CreateTeamMembershipConflict) createTeamMembershipRes() {}
+
+// CreateTeamMembershipErrorResponse represents sum type.
+type CreateTeamMembershipErrorResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                 CreateTeamMembershipErrorResponseType
+	AuthCsrfInvalid      AuthCsrfInvalid
+	AuthUnauthorized     AuthUnauthorized
+	EvtInvalid           EvtInvalid
+	Internal             Internal
+	NotImplemented       NotImplemented
+	ReqInvalid           ReqInvalid
+	TeamTeamNotFound     TeamTeamNotFound
+	TeamPermissionDenied TeamPermissionDenied
+	TeamUserNotActive    TeamUserNotActive
+	Unavailable          Unavailable
+	UserNotFound         UserNotFound
+}
+
+// CreateTeamMembershipErrorResponseType is oneOf type of CreateTeamMembershipErrorResponse.
+type CreateTeamMembershipErrorResponseType string
+
+// Possible values for CreateTeamMembershipErrorResponseType.
+const (
+	AuthCsrfInvalidCreateTeamMembershipErrorResponse      CreateTeamMembershipErrorResponseType = "auth.csrf_invalid"
+	AuthUnauthorizedCreateTeamMembershipErrorResponse     CreateTeamMembershipErrorResponseType = "auth.unauthorized"
+	EvtInvalidCreateTeamMembershipErrorResponse           CreateTeamMembershipErrorResponseType = "evt.invalid"
+	InternalCreateTeamMembershipErrorResponse             CreateTeamMembershipErrorResponseType = "internal"
+	NotImplementedCreateTeamMembershipErrorResponse       CreateTeamMembershipErrorResponseType = "not_implemented"
+	ReqInvalidCreateTeamMembershipErrorResponse           CreateTeamMembershipErrorResponseType = "req.invalid"
+	TeamTeamNotFoundCreateTeamMembershipErrorResponse     CreateTeamMembershipErrorResponseType = "team.team_not_found"
+	TeamPermissionDeniedCreateTeamMembershipErrorResponse CreateTeamMembershipErrorResponseType = "team.permission_denied"
+	TeamUserNotActiveCreateTeamMembershipErrorResponse    CreateTeamMembershipErrorResponseType = "team.user_not_active"
+	UnavailableCreateTeamMembershipErrorResponse          CreateTeamMembershipErrorResponseType = "unavailable"
+	UserNotFoundCreateTeamMembershipErrorResponse         CreateTeamMembershipErrorResponseType = "user.not_found"
+)
+
+// IsAuthCsrfInvalid reports whether CreateTeamMembershipErrorResponse is AuthCsrfInvalid.
+func (s CreateTeamMembershipErrorResponse) IsAuthCsrfInvalid() bool {
+	return s.Type == AuthCsrfInvalidCreateTeamMembershipErrorResponse
+}
+
+// IsAuthUnauthorized reports whether CreateTeamMembershipErrorResponse is AuthUnauthorized.
+func (s CreateTeamMembershipErrorResponse) IsAuthUnauthorized() bool {
+	return s.Type == AuthUnauthorizedCreateTeamMembershipErrorResponse
+}
+
+// IsEvtInvalid reports whether CreateTeamMembershipErrorResponse is EvtInvalid.
+func (s CreateTeamMembershipErrorResponse) IsEvtInvalid() bool {
+	return s.Type == EvtInvalidCreateTeamMembershipErrorResponse
+}
+
+// IsInternal reports whether CreateTeamMembershipErrorResponse is Internal.
+func (s CreateTeamMembershipErrorResponse) IsInternal() bool {
+	return s.Type == InternalCreateTeamMembershipErrorResponse
+}
+
+// IsNotImplemented reports whether CreateTeamMembershipErrorResponse is NotImplemented.
+func (s CreateTeamMembershipErrorResponse) IsNotImplemented() bool {
+	return s.Type == NotImplementedCreateTeamMembershipErrorResponse
+}
+
+// IsReqInvalid reports whether CreateTeamMembershipErrorResponse is ReqInvalid.
+func (s CreateTeamMembershipErrorResponse) IsReqInvalid() bool {
+	return s.Type == ReqInvalidCreateTeamMembershipErrorResponse
+}
+
+// IsTeamTeamNotFound reports whether CreateTeamMembershipErrorResponse is TeamTeamNotFound.
+func (s CreateTeamMembershipErrorResponse) IsTeamTeamNotFound() bool {
+	return s.Type == TeamTeamNotFoundCreateTeamMembershipErrorResponse
+}
+
+// IsTeamPermissionDenied reports whether CreateTeamMembershipErrorResponse is TeamPermissionDenied.
+func (s CreateTeamMembershipErrorResponse) IsTeamPermissionDenied() bool {
+	return s.Type == TeamPermissionDeniedCreateTeamMembershipErrorResponse
+}
+
+// IsTeamUserNotActive reports whether CreateTeamMembershipErrorResponse is TeamUserNotActive.
+func (s CreateTeamMembershipErrorResponse) IsTeamUserNotActive() bool {
+	return s.Type == TeamUserNotActiveCreateTeamMembershipErrorResponse
+}
+
+// IsUnavailable reports whether CreateTeamMembershipErrorResponse is Unavailable.
+func (s CreateTeamMembershipErrorResponse) IsUnavailable() bool {
+	return s.Type == UnavailableCreateTeamMembershipErrorResponse
+}
+
+// IsUserNotFound reports whether CreateTeamMembershipErrorResponse is UserNotFound.
+func (s CreateTeamMembershipErrorResponse) IsUserNotFound() bool {
+	return s.Type == UserNotFoundCreateTeamMembershipErrorResponse
+}
+
+// SetAuthCsrfInvalid sets CreateTeamMembershipErrorResponse to AuthCsrfInvalid.
+func (s *CreateTeamMembershipErrorResponse) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
+	s.Type = AuthCsrfInvalidCreateTeamMembershipErrorResponse
+	s.AuthCsrfInvalid = v
+}
+
+// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if CreateTeamMembershipErrorResponse is AuthCsrfInvalid.
+func (s CreateTeamMembershipErrorResponse) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
+	if !s.IsAuthCsrfInvalid() {
+		return v, false
+	}
+	return s.AuthCsrfInvalid, true
+}
+
+// NewAuthCsrfInvalidCreateTeamMembershipErrorResponse returns new CreateTeamMembershipErrorResponse from AuthCsrfInvalid.
+func NewAuthCsrfInvalidCreateTeamMembershipErrorResponse(v AuthCsrfInvalid) CreateTeamMembershipErrorResponse {
+	var s CreateTeamMembershipErrorResponse
+	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthUnauthorized sets CreateTeamMembershipErrorResponse to AuthUnauthorized.
+func (s *CreateTeamMembershipErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
+	s.Type = AuthUnauthorizedCreateTeamMembershipErrorResponse
+	s.AuthUnauthorized = v
+}
+
+// GetAuthUnauthorized returns AuthUnauthorized and true boolean if CreateTeamMembershipErrorResponse is AuthUnauthorized.
+func (s CreateTeamMembershipErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
+	if !s.IsAuthUnauthorized() {
+		return v, false
+	}
+	return s.AuthUnauthorized, true
+}
+
+// NewAuthUnauthorizedCreateTeamMembershipErrorResponse returns new CreateTeamMembershipErrorResponse from AuthUnauthorized.
+func NewAuthUnauthorizedCreateTeamMembershipErrorResponse(v AuthUnauthorized) CreateTeamMembershipErrorResponse {
+	var s CreateTeamMembershipErrorResponse
+	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetEvtInvalid sets CreateTeamMembershipErrorResponse to EvtInvalid.
+func (s *CreateTeamMembershipErrorResponse) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidCreateTeamMembershipErrorResponse
+	s.EvtInvalid = v
+}
+
+// GetEvtInvalid returns EvtInvalid and true boolean if CreateTeamMembershipErrorResponse is EvtInvalid.
+func (s CreateTeamMembershipErrorResponse) GetEvtInvalid() (v EvtInvalid, ok bool) {
+	if !s.IsEvtInvalid() {
+		return v, false
+	}
+	return s.EvtInvalid, true
+}
+
+// NewEvtInvalidCreateTeamMembershipErrorResponse returns new CreateTeamMembershipErrorResponse from EvtInvalid.
+func NewEvtInvalidCreateTeamMembershipErrorResponse(v EvtInvalid) CreateTeamMembershipErrorResponse {
+	var s CreateTeamMembershipErrorResponse
+	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetInternal sets CreateTeamMembershipErrorResponse to Internal.
+func (s *CreateTeamMembershipErrorResponse) SetInternal(v Internal) {
+	s.Type = InternalCreateTeamMembershipErrorResponse
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if CreateTeamMembershipErrorResponse is Internal.
+func (s CreateTeamMembershipErrorResponse) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalCreateTeamMembershipErrorResponse returns new CreateTeamMembershipErrorResponse from Internal.
+func NewInternalCreateTeamMembershipErrorResponse(v Internal) CreateTeamMembershipErrorResponse {
+	var s CreateTeamMembershipErrorResponse
+	s.SetInternal(v)
+	return s
+}
+
+// SetNotImplemented sets CreateTeamMembershipErrorResponse to NotImplemented.
+func (s *CreateTeamMembershipErrorResponse) SetNotImplemented(v NotImplemented) {
+	s.Type = NotImplementedCreateTeamMembershipErrorResponse
+	s.NotImplemented = v
+}
+
+// GetNotImplemented returns NotImplemented and true boolean if CreateTeamMembershipErrorResponse is NotImplemented.
+func (s CreateTeamMembershipErrorResponse) GetNotImplemented() (v NotImplemented, ok bool) {
+	if !s.IsNotImplemented() {
+		return v, false
+	}
+	return s.NotImplemented, true
+}
+
+// NewNotImplementedCreateTeamMembershipErrorResponse returns new CreateTeamMembershipErrorResponse from NotImplemented.
+func NewNotImplementedCreateTeamMembershipErrorResponse(v NotImplemented) CreateTeamMembershipErrorResponse {
+	var s CreateTeamMembershipErrorResponse
+	s.SetNotImplemented(v)
+	return s
+}
+
+// SetReqInvalid sets CreateTeamMembershipErrorResponse to ReqInvalid.
+func (s *CreateTeamMembershipErrorResponse) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidCreateTeamMembershipErrorResponse
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if CreateTeamMembershipErrorResponse is ReqInvalid.
+func (s CreateTeamMembershipErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidCreateTeamMembershipErrorResponse returns new CreateTeamMembershipErrorResponse from ReqInvalid.
+func NewReqInvalidCreateTeamMembershipErrorResponse(v ReqInvalid) CreateTeamMembershipErrorResponse {
+	var s CreateTeamMembershipErrorResponse
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetTeamTeamNotFound sets CreateTeamMembershipErrorResponse to TeamTeamNotFound.
+func (s *CreateTeamMembershipErrorResponse) SetTeamTeamNotFound(v TeamTeamNotFound) {
+	s.Type = TeamTeamNotFoundCreateTeamMembershipErrorResponse
+	s.TeamTeamNotFound = v
+}
+
+// GetTeamTeamNotFound returns TeamTeamNotFound and true boolean if CreateTeamMembershipErrorResponse is TeamTeamNotFound.
+func (s CreateTeamMembershipErrorResponse) GetTeamTeamNotFound() (v TeamTeamNotFound, ok bool) {
+	if !s.IsTeamTeamNotFound() {
+		return v, false
+	}
+	return s.TeamTeamNotFound, true
+}
+
+// NewTeamTeamNotFoundCreateTeamMembershipErrorResponse returns new CreateTeamMembershipErrorResponse from TeamTeamNotFound.
+func NewTeamTeamNotFoundCreateTeamMembershipErrorResponse(v TeamTeamNotFound) CreateTeamMembershipErrorResponse {
+	var s CreateTeamMembershipErrorResponse
+	s.SetTeamTeamNotFound(v)
+	return s
+}
+
+// SetTeamPermissionDenied sets CreateTeamMembershipErrorResponse to TeamPermissionDenied.
+func (s *CreateTeamMembershipErrorResponse) SetTeamPermissionDenied(v TeamPermissionDenied) {
+	s.Type = TeamPermissionDeniedCreateTeamMembershipErrorResponse
+	s.TeamPermissionDenied = v
+}
+
+// GetTeamPermissionDenied returns TeamPermissionDenied and true boolean if CreateTeamMembershipErrorResponse is TeamPermissionDenied.
+func (s CreateTeamMembershipErrorResponse) GetTeamPermissionDenied() (v TeamPermissionDenied, ok bool) {
+	if !s.IsTeamPermissionDenied() {
+		return v, false
+	}
+	return s.TeamPermissionDenied, true
+}
+
+// NewTeamPermissionDeniedCreateTeamMembershipErrorResponse returns new CreateTeamMembershipErrorResponse from TeamPermissionDenied.
+func NewTeamPermissionDeniedCreateTeamMembershipErrorResponse(v TeamPermissionDenied) CreateTeamMembershipErrorResponse {
+	var s CreateTeamMembershipErrorResponse
+	s.SetTeamPermissionDenied(v)
+	return s
+}
+
+// SetTeamUserNotActive sets CreateTeamMembershipErrorResponse to TeamUserNotActive.
+func (s *CreateTeamMembershipErrorResponse) SetTeamUserNotActive(v TeamUserNotActive) {
+	s.Type = TeamUserNotActiveCreateTeamMembershipErrorResponse
+	s.TeamUserNotActive = v
+}
+
+// GetTeamUserNotActive returns TeamUserNotActive and true boolean if CreateTeamMembershipErrorResponse is TeamUserNotActive.
+func (s CreateTeamMembershipErrorResponse) GetTeamUserNotActive() (v TeamUserNotActive, ok bool) {
+	if !s.IsTeamUserNotActive() {
+		return v, false
+	}
+	return s.TeamUserNotActive, true
+}
+
+// NewTeamUserNotActiveCreateTeamMembershipErrorResponse returns new CreateTeamMembershipErrorResponse from TeamUserNotActive.
+func NewTeamUserNotActiveCreateTeamMembershipErrorResponse(v TeamUserNotActive) CreateTeamMembershipErrorResponse {
+	var s CreateTeamMembershipErrorResponse
+	s.SetTeamUserNotActive(v)
+	return s
+}
+
+// SetUnavailable sets CreateTeamMembershipErrorResponse to Unavailable.
+func (s *CreateTeamMembershipErrorResponse) SetUnavailable(v Unavailable) {
+	s.Type = UnavailableCreateTeamMembershipErrorResponse
+	s.Unavailable = v
+}
+
+// GetUnavailable returns Unavailable and true boolean if CreateTeamMembershipErrorResponse is Unavailable.
+func (s CreateTeamMembershipErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
+	if !s.IsUnavailable() {
+		return v, false
+	}
+	return s.Unavailable, true
+}
+
+// NewUnavailableCreateTeamMembershipErrorResponse returns new CreateTeamMembershipErrorResponse from Unavailable.
+func NewUnavailableCreateTeamMembershipErrorResponse(v Unavailable) CreateTeamMembershipErrorResponse {
+	var s CreateTeamMembershipErrorResponse
+	s.SetUnavailable(v)
+	return s
+}
+
+// SetUserNotFound sets CreateTeamMembershipErrorResponse to UserNotFound.
+func (s *CreateTeamMembershipErrorResponse) SetUserNotFound(v UserNotFound) {
+	s.Type = UserNotFoundCreateTeamMembershipErrorResponse
+	s.UserNotFound = v
+}
+
+// GetUserNotFound returns UserNotFound and true boolean if CreateTeamMembershipErrorResponse is UserNotFound.
+func (s CreateTeamMembershipErrorResponse) GetUserNotFound() (v UserNotFound, ok bool) {
+	if !s.IsUserNotFound() {
+		return v, false
+	}
+	return s.UserNotFound, true
+}
+
+// NewUserNotFoundCreateTeamMembershipErrorResponse returns new CreateTeamMembershipErrorResponse from UserNotFound.
+func NewUserNotFoundCreateTeamMembershipErrorResponse(v UserNotFound) CreateTeamMembershipErrorResponse {
+	var s CreateTeamMembershipErrorResponse
+	s.SetUserNotFound(v)
+	return s
+}
+
+// CreateTeamMembershipErrorResponseStatusCode wraps CreateTeamMembershipErrorResponse with StatusCode.
+type CreateTeamMembershipErrorResponseStatusCode struct {
+	StatusCode int
+	Response   CreateTeamMembershipErrorResponse
+}
+
+// GetStatusCode returns the value of StatusCode.
+func (s *CreateTeamMembershipErrorResponseStatusCode) GetStatusCode() int {
+	return s.StatusCode
+}
+
+// GetResponse returns the value of Response.
+func (s *CreateTeamMembershipErrorResponseStatusCode) GetResponse() CreateTeamMembershipErrorResponse {
+	return s.Response
+}
+
+// SetStatusCode sets the value of StatusCode.
+func (s *CreateTeamMembershipErrorResponseStatusCode) SetStatusCode(val int) {
+	s.StatusCode = val
+}
+
+// SetResponse sets the value of Response.
+func (s *CreateTeamMembershipErrorResponseStatusCode) SetResponse(val CreateTeamMembershipErrorResponse) {
+	s.Response = val
+}
+
+func (*CreateTeamMembershipErrorResponseStatusCode) createTeamMembershipRes() {}
+
+type CreateTeamMembershipForbidden ErrorDetails
+
+func (*CreateTeamMembershipForbidden) createTeamMembershipRes() {}
+
+type CreateTeamMembershipNotFound ErrorDetails
+
+func (*CreateTeamMembershipNotFound) createTeamMembershipRes() {}
+
+// Ref: #
+type CreateTeamMembershipRequest struct {
+	// The user to add: the `id` that `createUser` (`POST /users`) or `queryUsers` (`POST /users/query`)
+	// returns. The user must be active and belong to the team's project.
+	UserID UserID `json:"user_id"`
+}
+
+// GetUserID returns the value of UserID.
+func (s *CreateTeamMembershipRequest) GetUserID() UserID {
+	return s.UserID
+}
+
+// SetUserID sets the value of UserID.
+func (s *CreateTeamMembershipRequest) SetUserID(val UserID) {
+	s.UserID = val
+}
+
+type CreateTeamMembershipUnauthorized ErrorDetails
+
+func (*CreateTeamMembershipUnauthorized) createTeamMembershipRes() {}
+
 type CreateTeamNotFound ErrorDetails
 
 func (*CreateTeamNotFound) createTeamRes() {}
@@ -26749,6 +27135,380 @@ func (*DeleteGrantNotFound) deleteGrantRes() {}
 type DeleteGrantUnauthorized ErrorDetails
 
 func (*DeleteGrantUnauthorized) deleteGrantRes() {}
+
+type DeleteTeamMembershipBadRequest ErrorDetails
+
+func (*DeleteTeamMembershipBadRequest) deleteTeamMembershipRes() {}
+
+type DeleteTeamMembershipConflict ErrorDetails
+
+func (*DeleteTeamMembershipConflict) deleteTeamMembershipRes() {}
+
+// DeleteTeamMembershipErrorResponse represents sum type.
+type DeleteTeamMembershipErrorResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                 DeleteTeamMembershipErrorResponseType
+	AuthCsrfInvalid      AuthCsrfInvalid
+	AuthUnauthorized     AuthUnauthorized
+	EvtInvalid           EvtInvalid
+	Internal             Internal
+	NotImplemented       NotImplemented
+	ProjLastOwner        ProjLastOwner
+	ReqInvalid           ReqInvalid
+	TeamTeamNotFound     TeamTeamNotFound
+	TeamPermissionDenied TeamPermissionDenied
+	Unavailable          Unavailable
+	UserNotFound         UserNotFound
+}
+
+// DeleteTeamMembershipErrorResponseType is oneOf type of DeleteTeamMembershipErrorResponse.
+type DeleteTeamMembershipErrorResponseType string
+
+// Possible values for DeleteTeamMembershipErrorResponseType.
+const (
+	AuthCsrfInvalidDeleteTeamMembershipErrorResponse      DeleteTeamMembershipErrorResponseType = "auth.csrf_invalid"
+	AuthUnauthorizedDeleteTeamMembershipErrorResponse     DeleteTeamMembershipErrorResponseType = "auth.unauthorized"
+	EvtInvalidDeleteTeamMembershipErrorResponse           DeleteTeamMembershipErrorResponseType = "evt.invalid"
+	InternalDeleteTeamMembershipErrorResponse             DeleteTeamMembershipErrorResponseType = "internal"
+	NotImplementedDeleteTeamMembershipErrorResponse       DeleteTeamMembershipErrorResponseType = "not_implemented"
+	ProjLastOwnerDeleteTeamMembershipErrorResponse        DeleteTeamMembershipErrorResponseType = "proj.last_owner"
+	ReqInvalidDeleteTeamMembershipErrorResponse           DeleteTeamMembershipErrorResponseType = "req.invalid"
+	TeamTeamNotFoundDeleteTeamMembershipErrorResponse     DeleteTeamMembershipErrorResponseType = "team.team_not_found"
+	TeamPermissionDeniedDeleteTeamMembershipErrorResponse DeleteTeamMembershipErrorResponseType = "team.permission_denied"
+	UnavailableDeleteTeamMembershipErrorResponse          DeleteTeamMembershipErrorResponseType = "unavailable"
+	UserNotFoundDeleteTeamMembershipErrorResponse         DeleteTeamMembershipErrorResponseType = "user.not_found"
+)
+
+// IsAuthCsrfInvalid reports whether DeleteTeamMembershipErrorResponse is AuthCsrfInvalid.
+func (s DeleteTeamMembershipErrorResponse) IsAuthCsrfInvalid() bool {
+	return s.Type == AuthCsrfInvalidDeleteTeamMembershipErrorResponse
+}
+
+// IsAuthUnauthorized reports whether DeleteTeamMembershipErrorResponse is AuthUnauthorized.
+func (s DeleteTeamMembershipErrorResponse) IsAuthUnauthorized() bool {
+	return s.Type == AuthUnauthorizedDeleteTeamMembershipErrorResponse
+}
+
+// IsEvtInvalid reports whether DeleteTeamMembershipErrorResponse is EvtInvalid.
+func (s DeleteTeamMembershipErrorResponse) IsEvtInvalid() bool {
+	return s.Type == EvtInvalidDeleteTeamMembershipErrorResponse
+}
+
+// IsInternal reports whether DeleteTeamMembershipErrorResponse is Internal.
+func (s DeleteTeamMembershipErrorResponse) IsInternal() bool {
+	return s.Type == InternalDeleteTeamMembershipErrorResponse
+}
+
+// IsNotImplemented reports whether DeleteTeamMembershipErrorResponse is NotImplemented.
+func (s DeleteTeamMembershipErrorResponse) IsNotImplemented() bool {
+	return s.Type == NotImplementedDeleteTeamMembershipErrorResponse
+}
+
+// IsProjLastOwner reports whether DeleteTeamMembershipErrorResponse is ProjLastOwner.
+func (s DeleteTeamMembershipErrorResponse) IsProjLastOwner() bool {
+	return s.Type == ProjLastOwnerDeleteTeamMembershipErrorResponse
+}
+
+// IsReqInvalid reports whether DeleteTeamMembershipErrorResponse is ReqInvalid.
+func (s DeleteTeamMembershipErrorResponse) IsReqInvalid() bool {
+	return s.Type == ReqInvalidDeleteTeamMembershipErrorResponse
+}
+
+// IsTeamTeamNotFound reports whether DeleteTeamMembershipErrorResponse is TeamTeamNotFound.
+func (s DeleteTeamMembershipErrorResponse) IsTeamTeamNotFound() bool {
+	return s.Type == TeamTeamNotFoundDeleteTeamMembershipErrorResponse
+}
+
+// IsTeamPermissionDenied reports whether DeleteTeamMembershipErrorResponse is TeamPermissionDenied.
+func (s DeleteTeamMembershipErrorResponse) IsTeamPermissionDenied() bool {
+	return s.Type == TeamPermissionDeniedDeleteTeamMembershipErrorResponse
+}
+
+// IsUnavailable reports whether DeleteTeamMembershipErrorResponse is Unavailable.
+func (s DeleteTeamMembershipErrorResponse) IsUnavailable() bool {
+	return s.Type == UnavailableDeleteTeamMembershipErrorResponse
+}
+
+// IsUserNotFound reports whether DeleteTeamMembershipErrorResponse is UserNotFound.
+func (s DeleteTeamMembershipErrorResponse) IsUserNotFound() bool {
+	return s.Type == UserNotFoundDeleteTeamMembershipErrorResponse
+}
+
+// SetAuthCsrfInvalid sets DeleteTeamMembershipErrorResponse to AuthCsrfInvalid.
+func (s *DeleteTeamMembershipErrorResponse) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
+	s.Type = AuthCsrfInvalidDeleteTeamMembershipErrorResponse
+	s.AuthCsrfInvalid = v
+}
+
+// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if DeleteTeamMembershipErrorResponse is AuthCsrfInvalid.
+func (s DeleteTeamMembershipErrorResponse) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
+	if !s.IsAuthCsrfInvalid() {
+		return v, false
+	}
+	return s.AuthCsrfInvalid, true
+}
+
+// NewAuthCsrfInvalidDeleteTeamMembershipErrorResponse returns new DeleteTeamMembershipErrorResponse from AuthCsrfInvalid.
+func NewAuthCsrfInvalidDeleteTeamMembershipErrorResponse(v AuthCsrfInvalid) DeleteTeamMembershipErrorResponse {
+	var s DeleteTeamMembershipErrorResponse
+	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthUnauthorized sets DeleteTeamMembershipErrorResponse to AuthUnauthorized.
+func (s *DeleteTeamMembershipErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
+	s.Type = AuthUnauthorizedDeleteTeamMembershipErrorResponse
+	s.AuthUnauthorized = v
+}
+
+// GetAuthUnauthorized returns AuthUnauthorized and true boolean if DeleteTeamMembershipErrorResponse is AuthUnauthorized.
+func (s DeleteTeamMembershipErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
+	if !s.IsAuthUnauthorized() {
+		return v, false
+	}
+	return s.AuthUnauthorized, true
+}
+
+// NewAuthUnauthorizedDeleteTeamMembershipErrorResponse returns new DeleteTeamMembershipErrorResponse from AuthUnauthorized.
+func NewAuthUnauthorizedDeleteTeamMembershipErrorResponse(v AuthUnauthorized) DeleteTeamMembershipErrorResponse {
+	var s DeleteTeamMembershipErrorResponse
+	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetEvtInvalid sets DeleteTeamMembershipErrorResponse to EvtInvalid.
+func (s *DeleteTeamMembershipErrorResponse) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidDeleteTeamMembershipErrorResponse
+	s.EvtInvalid = v
+}
+
+// GetEvtInvalid returns EvtInvalid and true boolean if DeleteTeamMembershipErrorResponse is EvtInvalid.
+func (s DeleteTeamMembershipErrorResponse) GetEvtInvalid() (v EvtInvalid, ok bool) {
+	if !s.IsEvtInvalid() {
+		return v, false
+	}
+	return s.EvtInvalid, true
+}
+
+// NewEvtInvalidDeleteTeamMembershipErrorResponse returns new DeleteTeamMembershipErrorResponse from EvtInvalid.
+func NewEvtInvalidDeleteTeamMembershipErrorResponse(v EvtInvalid) DeleteTeamMembershipErrorResponse {
+	var s DeleteTeamMembershipErrorResponse
+	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetInternal sets DeleteTeamMembershipErrorResponse to Internal.
+func (s *DeleteTeamMembershipErrorResponse) SetInternal(v Internal) {
+	s.Type = InternalDeleteTeamMembershipErrorResponse
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if DeleteTeamMembershipErrorResponse is Internal.
+func (s DeleteTeamMembershipErrorResponse) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalDeleteTeamMembershipErrorResponse returns new DeleteTeamMembershipErrorResponse from Internal.
+func NewInternalDeleteTeamMembershipErrorResponse(v Internal) DeleteTeamMembershipErrorResponse {
+	var s DeleteTeamMembershipErrorResponse
+	s.SetInternal(v)
+	return s
+}
+
+// SetNotImplemented sets DeleteTeamMembershipErrorResponse to NotImplemented.
+func (s *DeleteTeamMembershipErrorResponse) SetNotImplemented(v NotImplemented) {
+	s.Type = NotImplementedDeleteTeamMembershipErrorResponse
+	s.NotImplemented = v
+}
+
+// GetNotImplemented returns NotImplemented and true boolean if DeleteTeamMembershipErrorResponse is NotImplemented.
+func (s DeleteTeamMembershipErrorResponse) GetNotImplemented() (v NotImplemented, ok bool) {
+	if !s.IsNotImplemented() {
+		return v, false
+	}
+	return s.NotImplemented, true
+}
+
+// NewNotImplementedDeleteTeamMembershipErrorResponse returns new DeleteTeamMembershipErrorResponse from NotImplemented.
+func NewNotImplementedDeleteTeamMembershipErrorResponse(v NotImplemented) DeleteTeamMembershipErrorResponse {
+	var s DeleteTeamMembershipErrorResponse
+	s.SetNotImplemented(v)
+	return s
+}
+
+// SetProjLastOwner sets DeleteTeamMembershipErrorResponse to ProjLastOwner.
+func (s *DeleteTeamMembershipErrorResponse) SetProjLastOwner(v ProjLastOwner) {
+	s.Type = ProjLastOwnerDeleteTeamMembershipErrorResponse
+	s.ProjLastOwner = v
+}
+
+// GetProjLastOwner returns ProjLastOwner and true boolean if DeleteTeamMembershipErrorResponse is ProjLastOwner.
+func (s DeleteTeamMembershipErrorResponse) GetProjLastOwner() (v ProjLastOwner, ok bool) {
+	if !s.IsProjLastOwner() {
+		return v, false
+	}
+	return s.ProjLastOwner, true
+}
+
+// NewProjLastOwnerDeleteTeamMembershipErrorResponse returns new DeleteTeamMembershipErrorResponse from ProjLastOwner.
+func NewProjLastOwnerDeleteTeamMembershipErrorResponse(v ProjLastOwner) DeleteTeamMembershipErrorResponse {
+	var s DeleteTeamMembershipErrorResponse
+	s.SetProjLastOwner(v)
+	return s
+}
+
+// SetReqInvalid sets DeleteTeamMembershipErrorResponse to ReqInvalid.
+func (s *DeleteTeamMembershipErrorResponse) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidDeleteTeamMembershipErrorResponse
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if DeleteTeamMembershipErrorResponse is ReqInvalid.
+func (s DeleteTeamMembershipErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidDeleteTeamMembershipErrorResponse returns new DeleteTeamMembershipErrorResponse from ReqInvalid.
+func NewReqInvalidDeleteTeamMembershipErrorResponse(v ReqInvalid) DeleteTeamMembershipErrorResponse {
+	var s DeleteTeamMembershipErrorResponse
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetTeamTeamNotFound sets DeleteTeamMembershipErrorResponse to TeamTeamNotFound.
+func (s *DeleteTeamMembershipErrorResponse) SetTeamTeamNotFound(v TeamTeamNotFound) {
+	s.Type = TeamTeamNotFoundDeleteTeamMembershipErrorResponse
+	s.TeamTeamNotFound = v
+}
+
+// GetTeamTeamNotFound returns TeamTeamNotFound and true boolean if DeleteTeamMembershipErrorResponse is TeamTeamNotFound.
+func (s DeleteTeamMembershipErrorResponse) GetTeamTeamNotFound() (v TeamTeamNotFound, ok bool) {
+	if !s.IsTeamTeamNotFound() {
+		return v, false
+	}
+	return s.TeamTeamNotFound, true
+}
+
+// NewTeamTeamNotFoundDeleteTeamMembershipErrorResponse returns new DeleteTeamMembershipErrorResponse from TeamTeamNotFound.
+func NewTeamTeamNotFoundDeleteTeamMembershipErrorResponse(v TeamTeamNotFound) DeleteTeamMembershipErrorResponse {
+	var s DeleteTeamMembershipErrorResponse
+	s.SetTeamTeamNotFound(v)
+	return s
+}
+
+// SetTeamPermissionDenied sets DeleteTeamMembershipErrorResponse to TeamPermissionDenied.
+func (s *DeleteTeamMembershipErrorResponse) SetTeamPermissionDenied(v TeamPermissionDenied) {
+	s.Type = TeamPermissionDeniedDeleteTeamMembershipErrorResponse
+	s.TeamPermissionDenied = v
+}
+
+// GetTeamPermissionDenied returns TeamPermissionDenied and true boolean if DeleteTeamMembershipErrorResponse is TeamPermissionDenied.
+func (s DeleteTeamMembershipErrorResponse) GetTeamPermissionDenied() (v TeamPermissionDenied, ok bool) {
+	if !s.IsTeamPermissionDenied() {
+		return v, false
+	}
+	return s.TeamPermissionDenied, true
+}
+
+// NewTeamPermissionDeniedDeleteTeamMembershipErrorResponse returns new DeleteTeamMembershipErrorResponse from TeamPermissionDenied.
+func NewTeamPermissionDeniedDeleteTeamMembershipErrorResponse(v TeamPermissionDenied) DeleteTeamMembershipErrorResponse {
+	var s DeleteTeamMembershipErrorResponse
+	s.SetTeamPermissionDenied(v)
+	return s
+}
+
+// SetUnavailable sets DeleteTeamMembershipErrorResponse to Unavailable.
+func (s *DeleteTeamMembershipErrorResponse) SetUnavailable(v Unavailable) {
+	s.Type = UnavailableDeleteTeamMembershipErrorResponse
+	s.Unavailable = v
+}
+
+// GetUnavailable returns Unavailable and true boolean if DeleteTeamMembershipErrorResponse is Unavailable.
+func (s DeleteTeamMembershipErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
+	if !s.IsUnavailable() {
+		return v, false
+	}
+	return s.Unavailable, true
+}
+
+// NewUnavailableDeleteTeamMembershipErrorResponse returns new DeleteTeamMembershipErrorResponse from Unavailable.
+func NewUnavailableDeleteTeamMembershipErrorResponse(v Unavailable) DeleteTeamMembershipErrorResponse {
+	var s DeleteTeamMembershipErrorResponse
+	s.SetUnavailable(v)
+	return s
+}
+
+// SetUserNotFound sets DeleteTeamMembershipErrorResponse to UserNotFound.
+func (s *DeleteTeamMembershipErrorResponse) SetUserNotFound(v UserNotFound) {
+	s.Type = UserNotFoundDeleteTeamMembershipErrorResponse
+	s.UserNotFound = v
+}
+
+// GetUserNotFound returns UserNotFound and true boolean if DeleteTeamMembershipErrorResponse is UserNotFound.
+func (s DeleteTeamMembershipErrorResponse) GetUserNotFound() (v UserNotFound, ok bool) {
+	if !s.IsUserNotFound() {
+		return v, false
+	}
+	return s.UserNotFound, true
+}
+
+// NewUserNotFoundDeleteTeamMembershipErrorResponse returns new DeleteTeamMembershipErrorResponse from UserNotFound.
+func NewUserNotFoundDeleteTeamMembershipErrorResponse(v UserNotFound) DeleteTeamMembershipErrorResponse {
+	var s DeleteTeamMembershipErrorResponse
+	s.SetUserNotFound(v)
+	return s
+}
+
+// DeleteTeamMembershipErrorResponseStatusCode wraps DeleteTeamMembershipErrorResponse with StatusCode.
+type DeleteTeamMembershipErrorResponseStatusCode struct {
+	StatusCode int
+	Response   DeleteTeamMembershipErrorResponse
+}
+
+// GetStatusCode returns the value of StatusCode.
+func (s *DeleteTeamMembershipErrorResponseStatusCode) GetStatusCode() int {
+	return s.StatusCode
+}
+
+// GetResponse returns the value of Response.
+func (s *DeleteTeamMembershipErrorResponseStatusCode) GetResponse() DeleteTeamMembershipErrorResponse {
+	return s.Response
+}
+
+// SetStatusCode sets the value of StatusCode.
+func (s *DeleteTeamMembershipErrorResponseStatusCode) SetStatusCode(val int) {
+	s.StatusCode = val
+}
+
+// SetResponse sets the value of Response.
+func (s *DeleteTeamMembershipErrorResponseStatusCode) SetResponse(val DeleteTeamMembershipErrorResponse) {
+	s.Response = val
+}
+
+func (*DeleteTeamMembershipErrorResponseStatusCode) deleteTeamMembershipRes() {}
+
+type DeleteTeamMembershipForbidden ErrorDetails
+
+func (*DeleteTeamMembershipForbidden) deleteTeamMembershipRes() {}
+
+// DeleteTeamMembershipNoContent is response for DeleteTeamMembership operation.
+type DeleteTeamMembershipNoContent struct{}
+
+func (*DeleteTeamMembershipNoContent) deleteTeamMembershipRes() {}
+
+type DeleteTeamMembershipNotFound ErrorDetails
+
+func (*DeleteTeamMembershipNotFound) deleteTeamMembershipRes() {}
+
+type DeleteTeamMembershipUnauthorized ErrorDetails
+
+func (*DeleteTeamMembershipUnauthorized) deleteTeamMembershipRes() {}
 
 type DeleteUserConflict ErrorDetails
 
@@ -30196,6 +30956,7 @@ type Event struct {
 	SessionEstablishedEvent             SessionEstablishedEvent
 	TeamCreatedEvent                    TeamCreatedEvent
 	TeamDeactivatedEvent                TeamDeactivatedEvent
+	TeamMembershipUpdatedEvent          TeamMembershipUpdatedEvent
 	TeamUpdatedEvent                    TeamUpdatedEvent
 	UserCreateFailedEvent               UserCreateFailedEvent
 	UserCreatedEvent                    UserCreatedEvent
@@ -30263,6 +31024,7 @@ const (
 	SessionEstablishedEventEvent             EventType = "session.established"
 	TeamCreatedEventEvent                    EventType = "team.created"
 	TeamDeactivatedEventEvent                EventType = "team.deactivated"
+	TeamMembershipUpdatedEventEvent          EventType = "team.membership.updated"
 	TeamUpdatedEventEvent                    EventType = "team.updated"
 	UserCreateFailedEventEvent               EventType = "user.create.failed"
 	UserCreatedEventEvent                    EventType = "user.created"
@@ -30438,6 +31200,9 @@ func (s Event) IsTeamCreatedEvent() bool { return s.Type == TeamCreatedEventEven
 
 // IsTeamDeactivatedEvent reports whether Event is TeamDeactivatedEvent.
 func (s Event) IsTeamDeactivatedEvent() bool { return s.Type == TeamDeactivatedEventEvent }
+
+// IsTeamMembershipUpdatedEvent reports whether Event is TeamMembershipUpdatedEvent.
+func (s Event) IsTeamMembershipUpdatedEvent() bool { return s.Type == TeamMembershipUpdatedEventEvent }
 
 // IsTeamUpdatedEvent reports whether Event is TeamUpdatedEvent.
 func (s Event) IsTeamUpdatedEvent() bool { return s.Type == TeamUpdatedEventEvent }
@@ -31498,6 +32263,27 @@ func (s Event) GetTeamDeactivatedEvent() (v TeamDeactivatedEvent, ok bool) {
 func NewTeamDeactivatedEventEvent(v TeamDeactivatedEvent) Event {
 	var s Event
 	s.SetTeamDeactivatedEvent(v)
+	return s
+}
+
+// SetTeamMembershipUpdatedEvent sets Event to TeamMembershipUpdatedEvent.
+func (s *Event) SetTeamMembershipUpdatedEvent(v TeamMembershipUpdatedEvent) {
+	s.Type = TeamMembershipUpdatedEventEvent
+	s.TeamMembershipUpdatedEvent = v
+}
+
+// GetTeamMembershipUpdatedEvent returns TeamMembershipUpdatedEvent and true boolean if Event is TeamMembershipUpdatedEvent.
+func (s Event) GetTeamMembershipUpdatedEvent() (v TeamMembershipUpdatedEvent, ok bool) {
+	if !s.IsTeamMembershipUpdatedEvent() {
+		return v, false
+	}
+	return s.TeamMembershipUpdatedEvent, true
+}
+
+// NewTeamMembershipUpdatedEventEvent returns new Event from TeamMembershipUpdatedEvent.
+func NewTeamMembershipUpdatedEventEvent(v TeamMembershipUpdatedEvent) Event {
+	var s Event
+	s.SetTeamMembershipUpdatedEvent(v)
 	return s
 }
 
@@ -70808,6 +71594,141 @@ func (o NilWebhookEvent5Entity) Or(d WebhookEvent5Entity) WebhookEvent5Entity {
 	return d
 }
 
+// NewNilWebhookEvent60Actor returns new NilWebhookEvent60Actor with value set to v.
+func NewNilWebhookEvent60Actor(v WebhookEvent60Actor) NilWebhookEvent60Actor {
+	return NilWebhookEvent60Actor{
+		Value: v,
+	}
+}
+
+// NilWebhookEvent60Actor is nullable WebhookEvent60Actor.
+type NilWebhookEvent60Actor struct {
+	Value WebhookEvent60Actor
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilWebhookEvent60Actor) SetTo(v WebhookEvent60Actor) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilWebhookEvent60Actor) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilWebhookEvent60Actor) SetToNull() {
+	o.Null = true
+	var v WebhookEvent60Actor
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilWebhookEvent60Actor) Get() (v WebhookEvent60Actor, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilWebhookEvent60Actor) Or(d WebhookEvent60Actor) WebhookEvent60Actor {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilWebhookEvent60ActorType returns new NilWebhookEvent60ActorType with value set to v.
+func NewNilWebhookEvent60ActorType(v WebhookEvent60ActorType) NilWebhookEvent60ActorType {
+	return NilWebhookEvent60ActorType{
+		Value: v,
+	}
+}
+
+// NilWebhookEvent60ActorType is nullable WebhookEvent60ActorType.
+type NilWebhookEvent60ActorType struct {
+	Value WebhookEvent60ActorType
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilWebhookEvent60ActorType) SetTo(v WebhookEvent60ActorType) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilWebhookEvent60ActorType) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilWebhookEvent60ActorType) SetToNull() {
+	o.Null = true
+	var v WebhookEvent60ActorType
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilWebhookEvent60ActorType) Get() (v WebhookEvent60ActorType, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilWebhookEvent60ActorType) Or(d WebhookEvent60ActorType) WebhookEvent60ActorType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilWebhookEvent60Entity returns new NilWebhookEvent60Entity with value set to v.
+func NewNilWebhookEvent60Entity(v WebhookEvent60Entity) NilWebhookEvent60Entity {
+	return NilWebhookEvent60Entity{
+		Value: v,
+	}
+}
+
+// NilWebhookEvent60Entity is nullable WebhookEvent60Entity.
+type NilWebhookEvent60Entity struct {
+	Value WebhookEvent60Entity
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilWebhookEvent60Entity) SetTo(v WebhookEvent60Entity) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilWebhookEvent60Entity) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilWebhookEvent60Entity) SetToNull() {
+	o.Null = true
+	var v WebhookEvent60Entity
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilWebhookEvent60Entity) Get() (v WebhookEvent60Entity, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilWebhookEvent60Entity) Or(d WebhookEvent60Entity) WebhookEvent60Entity {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilWebhookEvent6Actor returns new NilWebhookEvent6Actor with value set to v.
 func NewNilWebhookEvent6Actor(v WebhookEvent6Actor) NilWebhookEvent6Actor {
 	return NilWebhookEvent6Actor{
@@ -85657,6 +86578,74 @@ func (o OptNilTeamDeactivatedEventActorType) Or(d TeamDeactivatedEventActorType)
 	return d
 }
 
+// NewOptNilTeamMembershipUpdatedEventActorType returns new OptNilTeamMembershipUpdatedEventActorType with value set to v.
+func NewOptNilTeamMembershipUpdatedEventActorType(v TeamMembershipUpdatedEventActorType) OptNilTeamMembershipUpdatedEventActorType {
+	return OptNilTeamMembershipUpdatedEventActorType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilTeamMembershipUpdatedEventActorType is optional nullable TeamMembershipUpdatedEventActorType.
+type OptNilTeamMembershipUpdatedEventActorType struct {
+	Value TeamMembershipUpdatedEventActorType
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilTeamMembershipUpdatedEventActorType was set.
+func (o OptNilTeamMembershipUpdatedEventActorType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilTeamMembershipUpdatedEventActorType) Reset() {
+	var v TeamMembershipUpdatedEventActorType
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilTeamMembershipUpdatedEventActorType) SetTo(v TeamMembershipUpdatedEventActorType) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilTeamMembershipUpdatedEventActorType) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilTeamMembershipUpdatedEventActorType) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v TeamMembershipUpdatedEventActorType
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilTeamMembershipUpdatedEventActorType) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilTeamMembershipUpdatedEventActorType) Get() (v TeamMembershipUpdatedEventActorType, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilTeamMembershipUpdatedEventActorType) Or(d TeamMembershipUpdatedEventActorType) TeamMembershipUpdatedEventActorType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptNilTeamResponse returns new OptNilTeamResponse with value set to v.
 func NewOptNilTeamResponse(v TeamResponse) OptNilTeamResponse {
 	return OptNilTeamResponse{
@@ -91461,6 +92450,52 @@ func (o OptTeamLocator) Or(d TeamLocator) TeamLocator {
 	return d
 }
 
+// NewOptTeamMembershipUpdatedEventDelegationType returns new OptTeamMembershipUpdatedEventDelegationType with value set to v.
+func NewOptTeamMembershipUpdatedEventDelegationType(v TeamMembershipUpdatedEventDelegationType) OptTeamMembershipUpdatedEventDelegationType {
+	return OptTeamMembershipUpdatedEventDelegationType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptTeamMembershipUpdatedEventDelegationType is optional TeamMembershipUpdatedEventDelegationType.
+type OptTeamMembershipUpdatedEventDelegationType struct {
+	Value TeamMembershipUpdatedEventDelegationType
+	Set   bool
+}
+
+// IsSet returns true if OptTeamMembershipUpdatedEventDelegationType was set.
+func (o OptTeamMembershipUpdatedEventDelegationType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptTeamMembershipUpdatedEventDelegationType) Reset() {
+	var v TeamMembershipUpdatedEventDelegationType
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptTeamMembershipUpdatedEventDelegationType) SetTo(v TeamMembershipUpdatedEventDelegationType) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptTeamMembershipUpdatedEventDelegationType) Get() (v TeamMembershipUpdatedEventDelegationType, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptTeamMembershipUpdatedEventDelegationType) Or(d TeamMembershipUpdatedEventDelegationType) TeamMembershipUpdatedEventDelegationType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptTeamNameInvalidDetails returns new OptTeamNameInvalidDetails with value set to v.
 func NewOptTeamNameInvalidDetails(v TeamNameInvalidDetails) OptTeamNameInvalidDetails {
 	return OptTeamNameInvalidDetails{
@@ -91823,6 +92858,52 @@ func (o OptTeamUpdatedEventDelegationType) Get() (v TeamUpdatedEventDelegationTy
 
 // Or returns value if set, or given parameter if does not.
 func (o OptTeamUpdatedEventDelegationType) Or(d TeamUpdatedEventDelegationType) TeamUpdatedEventDelegationType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptTeamUserNotActiveDetails returns new OptTeamUserNotActiveDetails with value set to v.
+func NewOptTeamUserNotActiveDetails(v TeamUserNotActiveDetails) OptTeamUserNotActiveDetails {
+	return OptTeamUserNotActiveDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptTeamUserNotActiveDetails is optional TeamUserNotActiveDetails.
+type OptTeamUserNotActiveDetails struct {
+	Value TeamUserNotActiveDetails
+	Set   bool
+}
+
+// IsSet returns true if OptTeamUserNotActiveDetails was set.
+func (o OptTeamUserNotActiveDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptTeamUserNotActiveDetails) Reset() {
+	var v TeamUserNotActiveDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptTeamUserNotActiveDetails) SetTo(v TeamUserNotActiveDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptTeamUserNotActiveDetails) Get() (v TeamUserNotActiveDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptTeamUserNotActiveDetails) Or(d TeamUserNotActiveDetails) TeamUserNotActiveDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -120789,6 +121870,692 @@ func (s *TeamLocator) SetName(val OptString) {
 	s.Name = val
 }
 
+// A user's membership of a team.
+// Ref: #
+type TeamMembership struct {
+	// The team the user belongs to.
+	TeamID string `json:"team_id"`
+	// The user who belongs to the team.
+	UserID string `json:"user_id"`
+	// The user's participation state on the team.
+	Status TeamMembershipStatus `json:"status"`
+	// The time when the user was first added to the team. Adding a user again after a removal keeps it.
+	CreatedAt time.Time `json:"created_at"`
+	// The time when the membership last changed.
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *TeamMembership) GetTeamID() string {
+	return s.TeamID
+}
+
+// GetUserID returns the value of UserID.
+func (s *TeamMembership) GetUserID() string {
+	return s.UserID
+}
+
+// GetStatus returns the value of Status.
+func (s *TeamMembership) GetStatus() TeamMembershipStatus {
+	return s.Status
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *TeamMembership) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetUpdatedAt returns the value of UpdatedAt.
+func (s *TeamMembership) GetUpdatedAt() time.Time {
+	return s.UpdatedAt
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *TeamMembership) SetTeamID(val string) {
+	s.TeamID = val
+}
+
+// SetUserID sets the value of UserID.
+func (s *TeamMembership) SetUserID(val string) {
+	s.UserID = val
+}
+
+// SetStatus sets the value of Status.
+func (s *TeamMembership) SetStatus(val TeamMembershipStatus) {
+	s.Status = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *TeamMembership) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetUpdatedAt sets the value of UpdatedAt.
+func (s *TeamMembership) SetUpdatedAt(val time.Time) {
+	s.UpdatedAt = val
+}
+
+func (*TeamMembership) createTeamMembershipRes() {}
+
+// The user's participation state on the team.
+type TeamMembershipStatus string
+
+const (
+	TeamMembershipStatusPending  TeamMembershipStatus = "pending"
+	TeamMembershipStatusActive   TeamMembershipStatus = "active"
+	TeamMembershipStatusInactive TeamMembershipStatus = "inactive"
+)
+
+// AllValues returns all TeamMembershipStatus values.
+func (TeamMembershipStatus) AllValues() []TeamMembershipStatus {
+	return []TeamMembershipStatus{
+		TeamMembershipStatusPending,
+		TeamMembershipStatusActive,
+		TeamMembershipStatusInactive,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s TeamMembershipStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case TeamMembershipStatusPending:
+		return []byte(s), nil
+	case TeamMembershipStatusActive:
+		return []byte(s), nil
+	case TeamMembershipStatusInactive:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *TeamMembershipStatus) UnmarshalText(data []byte) error {
+	switch TeamMembershipStatus(data) {
+	case TeamMembershipStatusPending:
+		*s = TeamMembershipStatusPending
+		return nil
+	case TeamMembershipStatusActive:
+		*s = TeamMembershipStatusActive
+		return nil
+	case TeamMembershipStatusInactive:
+		*s = TeamMembershipStatusInactive
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Merged schema.
+// Ref: #
+type TeamMembershipUpdatedEvent struct {
+	// The event ID, in the form `evt_<opaque>`.
+	ID        string    `json:"id"`
+	ProjectID ProjectID `json:"project_id"`
+	// The team the actor operated under when the event was emitted, if any.
+	TeamID OptNilString `json:"team_id"`
+	// Merged property.
+	EventType string `json:"event_type"`
+	// The category of the event.
+	Category TeamMembershipUpdatedEventCategory `json:"category"`
+	// When the action happened, on the server's clock, to the millisecond.
+	OccurredAt time.Time `json:"occurred_at"`
+	// When the event was stored, on the server's clock, to the millisecond.
+	CreatedAt time.Time `json:"created_at"`
+	// The ID of the actor that triggered the event.
+	ActorID OptNilString `json:"actor_id"`
+	// The kind of actor that triggered the event.
+	ActorType OptNilTeamMembershipUpdatedEventActorType `json:"actor_type"`
+	// The type of resource the event affected.
+	EntityType OptNilString `json:"entity_type"`
+	// The ID of the resource the event affected.
+	EntityID OptNilString `json:"entity_id"`
+	// The ID of the user the event concerns, whoever triggered it: the user a session, a token, a sign-in
+	// check or a credential belongs to, or the user a change was made to. Absent on an event that concerns
+	// no user.
+	UserID OptNilString `json:"user_id"`
+	// The application or agent that produced the event.
+	ClientID string `json:"client_id"`
+	// The ID of the token in use when the event was emitted, when there was one.
+	TokenID OptString `json:"token_id"`
+	// The kind of delegation. Absent when unset.
+	DelegationType OptTeamMembershipUpdatedEventDelegationType `json:"delegation_type"`
+	DelegationID   OptString                                   `json:"delegation_id"`
+	Grantor        OptString                                   `json:"grantor"`
+	// A device fingerprint ID that correlates events from the same device.
+	Fingerprint OptString `json:"fingerprint"`
+	// The ID of the HTTP request that caused the event. Events of one request share it. Only the
+	// `request.api` event of a request carries `metadata.client`.
+	RequestID OptNilString `json:"request_id"`
+	// The ID of the session the event belongs to.
+	SessionID OptNilString `json:"session_id"`
+	// An ID that correlates the events of one login flow.
+	FlowID OptNilString `json:"flow_id"`
+	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
+	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
+	// flow to the session and the token it ends with. An invitation shares it with its replacements and
+	// its answer, and a project claim from its start to its completion. The server assigns it and never
+	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// correlates those.
+	CorrelationID OptNilString                 `json:"correlation_id"`
+	Metadata      OptEventMetadata             `json:"metadata"`
+	Payload       TeamMembershipUpdatedPayload `json:"payload"`
+}
+
+// GetID returns the value of ID.
+func (s *TeamMembershipUpdatedEvent) GetID() string {
+	return s.ID
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *TeamMembershipUpdatedEvent) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *TeamMembershipUpdatedEvent) GetTeamID() OptNilString {
+	return s.TeamID
+}
+
+// GetEventType returns the value of EventType.
+func (s *TeamMembershipUpdatedEvent) GetEventType() string {
+	return s.EventType
+}
+
+// GetCategory returns the value of Category.
+func (s *TeamMembershipUpdatedEvent) GetCategory() TeamMembershipUpdatedEventCategory {
+	return s.Category
+}
+
+// GetOccurredAt returns the value of OccurredAt.
+func (s *TeamMembershipUpdatedEvent) GetOccurredAt() time.Time {
+	return s.OccurredAt
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *TeamMembershipUpdatedEvent) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetActorID returns the value of ActorID.
+func (s *TeamMembershipUpdatedEvent) GetActorID() OptNilString {
+	return s.ActorID
+}
+
+// GetActorType returns the value of ActorType.
+func (s *TeamMembershipUpdatedEvent) GetActorType() OptNilTeamMembershipUpdatedEventActorType {
+	return s.ActorType
+}
+
+// GetEntityType returns the value of EntityType.
+func (s *TeamMembershipUpdatedEvent) GetEntityType() OptNilString {
+	return s.EntityType
+}
+
+// GetEntityID returns the value of EntityID.
+func (s *TeamMembershipUpdatedEvent) GetEntityID() OptNilString {
+	return s.EntityID
+}
+
+// GetUserID returns the value of UserID.
+func (s *TeamMembershipUpdatedEvent) GetUserID() OptNilString {
+	return s.UserID
+}
+
+// GetClientID returns the value of ClientID.
+func (s *TeamMembershipUpdatedEvent) GetClientID() string {
+	return s.ClientID
+}
+
+// GetTokenID returns the value of TokenID.
+func (s *TeamMembershipUpdatedEvent) GetTokenID() OptString {
+	return s.TokenID
+}
+
+// GetDelegationType returns the value of DelegationType.
+func (s *TeamMembershipUpdatedEvent) GetDelegationType() OptTeamMembershipUpdatedEventDelegationType {
+	return s.DelegationType
+}
+
+// GetDelegationID returns the value of DelegationID.
+func (s *TeamMembershipUpdatedEvent) GetDelegationID() OptString {
+	return s.DelegationID
+}
+
+// GetGrantor returns the value of Grantor.
+func (s *TeamMembershipUpdatedEvent) GetGrantor() OptString {
+	return s.Grantor
+}
+
+// GetFingerprint returns the value of Fingerprint.
+func (s *TeamMembershipUpdatedEvent) GetFingerprint() OptString {
+	return s.Fingerprint
+}
+
+// GetRequestID returns the value of RequestID.
+func (s *TeamMembershipUpdatedEvent) GetRequestID() OptNilString {
+	return s.RequestID
+}
+
+// GetSessionID returns the value of SessionID.
+func (s *TeamMembershipUpdatedEvent) GetSessionID() OptNilString {
+	return s.SessionID
+}
+
+// GetFlowID returns the value of FlowID.
+func (s *TeamMembershipUpdatedEvent) GetFlowID() OptNilString {
+	return s.FlowID
+}
+
+// GetCorrelationID returns the value of CorrelationID.
+func (s *TeamMembershipUpdatedEvent) GetCorrelationID() OptNilString {
+	return s.CorrelationID
+}
+
+// GetMetadata returns the value of Metadata.
+func (s *TeamMembershipUpdatedEvent) GetMetadata() OptEventMetadata {
+	return s.Metadata
+}
+
+// GetPayload returns the value of Payload.
+func (s *TeamMembershipUpdatedEvent) GetPayload() TeamMembershipUpdatedPayload {
+	return s.Payload
+}
+
+// SetID sets the value of ID.
+func (s *TeamMembershipUpdatedEvent) SetID(val string) {
+	s.ID = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *TeamMembershipUpdatedEvent) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *TeamMembershipUpdatedEvent) SetTeamID(val OptNilString) {
+	s.TeamID = val
+}
+
+// SetEventType sets the value of EventType.
+func (s *TeamMembershipUpdatedEvent) SetEventType(val string) {
+	s.EventType = val
+}
+
+// SetCategory sets the value of Category.
+func (s *TeamMembershipUpdatedEvent) SetCategory(val TeamMembershipUpdatedEventCategory) {
+	s.Category = val
+}
+
+// SetOccurredAt sets the value of OccurredAt.
+func (s *TeamMembershipUpdatedEvent) SetOccurredAt(val time.Time) {
+	s.OccurredAt = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *TeamMembershipUpdatedEvent) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetActorID sets the value of ActorID.
+func (s *TeamMembershipUpdatedEvent) SetActorID(val OptNilString) {
+	s.ActorID = val
+}
+
+// SetActorType sets the value of ActorType.
+func (s *TeamMembershipUpdatedEvent) SetActorType(val OptNilTeamMembershipUpdatedEventActorType) {
+	s.ActorType = val
+}
+
+// SetEntityType sets the value of EntityType.
+func (s *TeamMembershipUpdatedEvent) SetEntityType(val OptNilString) {
+	s.EntityType = val
+}
+
+// SetEntityID sets the value of EntityID.
+func (s *TeamMembershipUpdatedEvent) SetEntityID(val OptNilString) {
+	s.EntityID = val
+}
+
+// SetUserID sets the value of UserID.
+func (s *TeamMembershipUpdatedEvent) SetUserID(val OptNilString) {
+	s.UserID = val
+}
+
+// SetClientID sets the value of ClientID.
+func (s *TeamMembershipUpdatedEvent) SetClientID(val string) {
+	s.ClientID = val
+}
+
+// SetTokenID sets the value of TokenID.
+func (s *TeamMembershipUpdatedEvent) SetTokenID(val OptString) {
+	s.TokenID = val
+}
+
+// SetDelegationType sets the value of DelegationType.
+func (s *TeamMembershipUpdatedEvent) SetDelegationType(val OptTeamMembershipUpdatedEventDelegationType) {
+	s.DelegationType = val
+}
+
+// SetDelegationID sets the value of DelegationID.
+func (s *TeamMembershipUpdatedEvent) SetDelegationID(val OptString) {
+	s.DelegationID = val
+}
+
+// SetGrantor sets the value of Grantor.
+func (s *TeamMembershipUpdatedEvent) SetGrantor(val OptString) {
+	s.Grantor = val
+}
+
+// SetFingerprint sets the value of Fingerprint.
+func (s *TeamMembershipUpdatedEvent) SetFingerprint(val OptString) {
+	s.Fingerprint = val
+}
+
+// SetRequestID sets the value of RequestID.
+func (s *TeamMembershipUpdatedEvent) SetRequestID(val OptNilString) {
+	s.RequestID = val
+}
+
+// SetSessionID sets the value of SessionID.
+func (s *TeamMembershipUpdatedEvent) SetSessionID(val OptNilString) {
+	s.SessionID = val
+}
+
+// SetFlowID sets the value of FlowID.
+func (s *TeamMembershipUpdatedEvent) SetFlowID(val OptNilString) {
+	s.FlowID = val
+}
+
+// SetCorrelationID sets the value of CorrelationID.
+func (s *TeamMembershipUpdatedEvent) SetCorrelationID(val OptNilString) {
+	s.CorrelationID = val
+}
+
+// SetMetadata sets the value of Metadata.
+func (s *TeamMembershipUpdatedEvent) SetMetadata(val OptEventMetadata) {
+	s.Metadata = val
+}
+
+// SetPayload sets the value of Payload.
+func (s *TeamMembershipUpdatedEvent) SetPayload(val TeamMembershipUpdatedPayload) {
+	s.Payload = val
+}
+
+type TeamMembershipUpdatedEventActorType string
+
+const (
+	TeamMembershipUpdatedEventActorTypeHuman   TeamMembershipUpdatedEventActorType = "human"
+	TeamMembershipUpdatedEventActorTypeService TeamMembershipUpdatedEventActorType = "service"
+	TeamMembershipUpdatedEventActorTypeSystem  TeamMembershipUpdatedEventActorType = "system"
+	TeamMembershipUpdatedEventActorTypeAgent   TeamMembershipUpdatedEventActorType = "agent"
+)
+
+// AllValues returns all TeamMembershipUpdatedEventActorType values.
+func (TeamMembershipUpdatedEventActorType) AllValues() []TeamMembershipUpdatedEventActorType {
+	return []TeamMembershipUpdatedEventActorType{
+		TeamMembershipUpdatedEventActorTypeHuman,
+		TeamMembershipUpdatedEventActorTypeService,
+		TeamMembershipUpdatedEventActorTypeSystem,
+		TeamMembershipUpdatedEventActorTypeAgent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s TeamMembershipUpdatedEventActorType) MarshalText() ([]byte, error) {
+	switch s {
+	case TeamMembershipUpdatedEventActorTypeHuman:
+		return []byte(s), nil
+	case TeamMembershipUpdatedEventActorTypeService:
+		return []byte(s), nil
+	case TeamMembershipUpdatedEventActorTypeSystem:
+		return []byte(s), nil
+	case TeamMembershipUpdatedEventActorTypeAgent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *TeamMembershipUpdatedEventActorType) UnmarshalText(data []byte) error {
+	switch TeamMembershipUpdatedEventActorType(data) {
+	case TeamMembershipUpdatedEventActorTypeHuman:
+		*s = TeamMembershipUpdatedEventActorTypeHuman
+		return nil
+	case TeamMembershipUpdatedEventActorTypeService:
+		*s = TeamMembershipUpdatedEventActorTypeService
+		return nil
+	case TeamMembershipUpdatedEventActorTypeSystem:
+		*s = TeamMembershipUpdatedEventActorTypeSystem
+		return nil
+	case TeamMembershipUpdatedEventActorTypeAgent:
+		*s = TeamMembershipUpdatedEventActorTypeAgent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The category of the event.
+type TeamMembershipUpdatedEventCategory string
+
+const (
+	TeamMembershipUpdatedEventCategoryRequest TeamMembershipUpdatedEventCategory = "request"
+	TeamMembershipUpdatedEventCategoryAuth    TeamMembershipUpdatedEventCategory = "auth"
+	TeamMembershipUpdatedEventCategorySession TeamMembershipUpdatedEventCategory = "session"
+	TeamMembershipUpdatedEventCategoryAdmin   TeamMembershipUpdatedEventCategory = "admin"
+	TeamMembershipUpdatedEventCategoryEntity  TeamMembershipUpdatedEventCategory = "entity"
+	TeamMembershipUpdatedEventCategorySignal  TeamMembershipUpdatedEventCategory = "signal"
+)
+
+// AllValues returns all TeamMembershipUpdatedEventCategory values.
+func (TeamMembershipUpdatedEventCategory) AllValues() []TeamMembershipUpdatedEventCategory {
+	return []TeamMembershipUpdatedEventCategory{
+		TeamMembershipUpdatedEventCategoryRequest,
+		TeamMembershipUpdatedEventCategoryAuth,
+		TeamMembershipUpdatedEventCategorySession,
+		TeamMembershipUpdatedEventCategoryAdmin,
+		TeamMembershipUpdatedEventCategoryEntity,
+		TeamMembershipUpdatedEventCategorySignal,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s TeamMembershipUpdatedEventCategory) MarshalText() ([]byte, error) {
+	switch s {
+	case TeamMembershipUpdatedEventCategoryRequest:
+		return []byte(s), nil
+	case TeamMembershipUpdatedEventCategoryAuth:
+		return []byte(s), nil
+	case TeamMembershipUpdatedEventCategorySession:
+		return []byte(s), nil
+	case TeamMembershipUpdatedEventCategoryAdmin:
+		return []byte(s), nil
+	case TeamMembershipUpdatedEventCategoryEntity:
+		return []byte(s), nil
+	case TeamMembershipUpdatedEventCategorySignal:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *TeamMembershipUpdatedEventCategory) UnmarshalText(data []byte) error {
+	switch TeamMembershipUpdatedEventCategory(data) {
+	case TeamMembershipUpdatedEventCategoryRequest:
+		*s = TeamMembershipUpdatedEventCategoryRequest
+		return nil
+	case TeamMembershipUpdatedEventCategoryAuth:
+		*s = TeamMembershipUpdatedEventCategoryAuth
+		return nil
+	case TeamMembershipUpdatedEventCategorySession:
+		*s = TeamMembershipUpdatedEventCategorySession
+		return nil
+	case TeamMembershipUpdatedEventCategoryAdmin:
+		*s = TeamMembershipUpdatedEventCategoryAdmin
+		return nil
+	case TeamMembershipUpdatedEventCategoryEntity:
+		*s = TeamMembershipUpdatedEventCategoryEntity
+		return nil
+	case TeamMembershipUpdatedEventCategorySignal:
+		*s = TeamMembershipUpdatedEventCategorySignal
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The kind of delegation. Absent when unset.
+type TeamMembershipUpdatedEventDelegationType string
+
+const (
+	TeamMembershipUpdatedEventDelegationTypeDirect    TeamMembershipUpdatedEventDelegationType = "direct"
+	TeamMembershipUpdatedEventDelegationTypeDelegated TeamMembershipUpdatedEventDelegationType = "delegated"
+	TeamMembershipUpdatedEventDelegationTypePatShared TeamMembershipUpdatedEventDelegationType = "pat_shared"
+	TeamMembershipUpdatedEventDelegationTypeExchanged TeamMembershipUpdatedEventDelegationType = "exchanged"
+)
+
+// AllValues returns all TeamMembershipUpdatedEventDelegationType values.
+func (TeamMembershipUpdatedEventDelegationType) AllValues() []TeamMembershipUpdatedEventDelegationType {
+	return []TeamMembershipUpdatedEventDelegationType{
+		TeamMembershipUpdatedEventDelegationTypeDirect,
+		TeamMembershipUpdatedEventDelegationTypeDelegated,
+		TeamMembershipUpdatedEventDelegationTypePatShared,
+		TeamMembershipUpdatedEventDelegationTypeExchanged,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s TeamMembershipUpdatedEventDelegationType) MarshalText() ([]byte, error) {
+	switch s {
+	case TeamMembershipUpdatedEventDelegationTypeDirect:
+		return []byte(s), nil
+	case TeamMembershipUpdatedEventDelegationTypeDelegated:
+		return []byte(s), nil
+	case TeamMembershipUpdatedEventDelegationTypePatShared:
+		return []byte(s), nil
+	case TeamMembershipUpdatedEventDelegationTypeExchanged:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *TeamMembershipUpdatedEventDelegationType) UnmarshalText(data []byte) error {
+	switch TeamMembershipUpdatedEventDelegationType(data) {
+	case TeamMembershipUpdatedEventDelegationTypeDirect:
+		*s = TeamMembershipUpdatedEventDelegationTypeDirect
+		return nil
+	case TeamMembershipUpdatedEventDelegationTypeDelegated:
+		*s = TeamMembershipUpdatedEventDelegationTypeDelegated
+		return nil
+	case TeamMembershipUpdatedEventDelegationTypePatShared:
+		*s = TeamMembershipUpdatedEventDelegationTypePatShared
+		return nil
+	case TeamMembershipUpdatedEventDelegationTypeExchanged:
+		*s = TeamMembershipUpdatedEventDelegationTypeExchanged
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Payload for `team.membership.updated` events.
+// Ref: #
+type TeamMembershipUpdatedPayload struct {
+	UserID string                             `json:"user_id"`
+	TeamID string                             `json:"team_id"`
+	Status TeamMembershipUpdatedPayloadStatus `json:"status"`
+}
+
+// GetUserID returns the value of UserID.
+func (s *TeamMembershipUpdatedPayload) GetUserID() string {
+	return s.UserID
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *TeamMembershipUpdatedPayload) GetTeamID() string {
+	return s.TeamID
+}
+
+// GetStatus returns the value of Status.
+func (s *TeamMembershipUpdatedPayload) GetStatus() TeamMembershipUpdatedPayloadStatus {
+	return s.Status
+}
+
+// SetUserID sets the value of UserID.
+func (s *TeamMembershipUpdatedPayload) SetUserID(val string) {
+	s.UserID = val
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *TeamMembershipUpdatedPayload) SetTeamID(val string) {
+	s.TeamID = val
+}
+
+// SetStatus sets the value of Status.
+func (s *TeamMembershipUpdatedPayload) SetStatus(val TeamMembershipUpdatedPayloadStatus) {
+	s.Status = val
+}
+
+type TeamMembershipUpdatedPayloadStatus string
+
+const (
+	TeamMembershipUpdatedPayloadStatusPending  TeamMembershipUpdatedPayloadStatus = "pending"
+	TeamMembershipUpdatedPayloadStatusActive   TeamMembershipUpdatedPayloadStatus = "active"
+	TeamMembershipUpdatedPayloadStatusInactive TeamMembershipUpdatedPayloadStatus = "inactive"
+	TeamMembershipUpdatedPayloadStatusRemoved  TeamMembershipUpdatedPayloadStatus = "removed"
+)
+
+// AllValues returns all TeamMembershipUpdatedPayloadStatus values.
+func (TeamMembershipUpdatedPayloadStatus) AllValues() []TeamMembershipUpdatedPayloadStatus {
+	return []TeamMembershipUpdatedPayloadStatus{
+		TeamMembershipUpdatedPayloadStatusPending,
+		TeamMembershipUpdatedPayloadStatusActive,
+		TeamMembershipUpdatedPayloadStatusInactive,
+		TeamMembershipUpdatedPayloadStatusRemoved,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s TeamMembershipUpdatedPayloadStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case TeamMembershipUpdatedPayloadStatusPending:
+		return []byte(s), nil
+	case TeamMembershipUpdatedPayloadStatusActive:
+		return []byte(s), nil
+	case TeamMembershipUpdatedPayloadStatusInactive:
+		return []byte(s), nil
+	case TeamMembershipUpdatedPayloadStatusRemoved:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *TeamMembershipUpdatedPayloadStatus) UnmarshalText(data []byte) error {
+	switch TeamMembershipUpdatedPayloadStatus(data) {
+	case TeamMembershipUpdatedPayloadStatusPending:
+		*s = TeamMembershipUpdatedPayloadStatusPending
+		return nil
+	case TeamMembershipUpdatedPayloadStatusActive:
+		*s = TeamMembershipUpdatedPayloadStatusActive
+		return nil
+	case TeamMembershipUpdatedPayloadStatusInactive:
+		*s = TeamMembershipUpdatedPayloadStatusInactive
+		return nil
+	case TeamMembershipUpdatedPayloadStatusRemoved:
+		*s = TeamMembershipUpdatedPayloadStatusRemoved
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // Merged schema.
 // Ref: #
 type TeamNameInvalid struct {
@@ -121693,6 +123460,59 @@ func (s *TeamUpdatedEventDelegationType) UnmarshalText(data []byte) error {
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+// Merged schema.
+// Ref: #
+type TeamUserNotActive struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptTeamUserNotActiveDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *TeamUserNotActive) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *TeamUserNotActive) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *TeamUserNotActive) GetDetails() OptTeamUserNotActiveDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *TeamUserNotActive) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *TeamUserNotActive) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *TeamUserNotActive) SetDetails(val OptTeamUserNotActiveDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type TeamUserNotActiveDetails map[string]jx.Raw
+
+func (s *TeamUserNotActiveDetails) init() TeamUserNotActiveDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
 }
 
 // Merged schema.
@@ -131741,6 +133561,7 @@ type WebhookEvent struct {
 	WebhookEvent57 WebhookEvent57
 	WebhookEvent58 WebhookEvent58
 	WebhookEvent59 WebhookEvent59
+	WebhookEvent60 WebhookEvent60
 }
 
 // WebhookEventType is oneOf type of WebhookEvent.
@@ -131797,17 +133618,18 @@ const (
 	WebhookEvent46WebhookEvent WebhookEventType = "session.established"
 	WebhookEvent47WebhookEvent WebhookEventType = "team.created"
 	WebhookEvent48WebhookEvent WebhookEventType = "team.deactivated"
-	WebhookEvent49WebhookEvent WebhookEventType = "team.updated"
-	WebhookEvent50WebhookEvent WebhookEventType = "user.create.failed"
-	WebhookEvent51WebhookEvent WebhookEventType = "user.created"
-	WebhookEvent52WebhookEvent WebhookEventType = "user.deleted"
-	WebhookEvent53WebhookEvent WebhookEventType = "user.updated"
-	WebhookEvent54WebhookEvent WebhookEventType = "variable.removed"
-	WebhookEvent55WebhookEvent WebhookEventType = "variable.set"
-	WebhookEvent56WebhookEvent WebhookEventType = "webhook.created"
-	WebhookEvent57WebhookEvent WebhookEventType = "webhook.deleted"
-	WebhookEvent58WebhookEvent WebhookEventType = "webhook.secret_rotated"
-	WebhookEvent59WebhookEvent WebhookEventType = "webhook.updated"
+	WebhookEvent49WebhookEvent WebhookEventType = "team.membership.updated"
+	WebhookEvent50WebhookEvent WebhookEventType = "team.updated"
+	WebhookEvent51WebhookEvent WebhookEventType = "user.create.failed"
+	WebhookEvent52WebhookEvent WebhookEventType = "user.created"
+	WebhookEvent53WebhookEvent WebhookEventType = "user.deleted"
+	WebhookEvent54WebhookEvent WebhookEventType = "user.updated"
+	WebhookEvent55WebhookEvent WebhookEventType = "variable.removed"
+	WebhookEvent56WebhookEvent WebhookEventType = "variable.set"
+	WebhookEvent57WebhookEvent WebhookEventType = "webhook.created"
+	WebhookEvent58WebhookEvent WebhookEventType = "webhook.deleted"
+	WebhookEvent59WebhookEvent WebhookEventType = "webhook.secret_rotated"
+	WebhookEvent60WebhookEvent WebhookEventType = "webhook.updated"
 )
 
 // IsWebhookEvent0 reports whether WebhookEvent is WebhookEvent0.
@@ -131989,6 +133811,9 @@ func (s WebhookEvent) IsWebhookEvent58() bool { return s.Type == WebhookEvent58W
 
 // IsWebhookEvent59 reports whether WebhookEvent is WebhookEvent59.
 func (s WebhookEvent) IsWebhookEvent59() bool { return s.Type == WebhookEvent59WebhookEvent }
+
+// IsWebhookEvent60 reports whether WebhookEvent is WebhookEvent60.
+func (s WebhookEvent) IsWebhookEvent60() bool { return s.Type == WebhookEvent60WebhookEvent }
 
 // SetWebhookEvent0 sets WebhookEvent to WebhookEvent0.
 func (s *WebhookEvent) SetWebhookEvent0(v WebhookEvent0) {
@@ -133247,6 +135072,27 @@ func (s WebhookEvent) GetWebhookEvent59() (v WebhookEvent59, ok bool) {
 func NewWebhookEvent59WebhookEvent(v WebhookEvent59) WebhookEvent {
 	var s WebhookEvent
 	s.SetWebhookEvent59(v)
+	return s
+}
+
+// SetWebhookEvent60 sets WebhookEvent to WebhookEvent60.
+func (s *WebhookEvent) SetWebhookEvent60(v WebhookEvent60) {
+	s.Type = WebhookEvent60WebhookEvent
+	s.WebhookEvent60 = v
+}
+
+// GetWebhookEvent60 returns WebhookEvent60 and true boolean if WebhookEvent is WebhookEvent60.
+func (s WebhookEvent) GetWebhookEvent60() (v WebhookEvent60, ok bool) {
+	if !s.IsWebhookEvent60() {
+		return v, false
+	}
+	return s.WebhookEvent60, true
+}
+
+// NewWebhookEvent60WebhookEvent returns new WebhookEvent from WebhookEvent60.
+func NewWebhookEvent60WebhookEvent(v WebhookEvent60) WebhookEvent {
+	var s WebhookEvent
+	s.SetWebhookEvent60(v)
 	return s
 }
 
@@ -142007,8 +143853,8 @@ type WebhookEvent49 struct {
 	// has neither. When it has only one, the other is `null`: deleting a session revokes its tokens with a
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
-	Entity NilWebhookEvent49Entity `json:"entity"`
-	Data   TeamPayload             `json:"data"`
+	Entity NilWebhookEvent49Entity      `json:"entity"`
+	Data   TeamMembershipUpdatedPayload `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -142042,7 +143888,7 @@ func (s *WebhookEvent49) GetEntity() NilWebhookEvent49Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent49) GetData() TeamPayload {
+func (s *WebhookEvent49) GetData() TeamMembershipUpdatedPayload {
 	return s.Data
 }
 
@@ -142077,7 +143923,7 @@ func (s *WebhookEvent49) SetEntity(val NilWebhookEvent49Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent49) SetData(val TeamPayload) {
+func (s *WebhookEvent49) SetData(val TeamMembershipUpdatedPayload) {
 	s.Data = val
 }
 
@@ -142410,7 +144256,7 @@ type WebhookEvent50 struct {
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
 	Entity NilWebhookEvent50Entity `json:"entity"`
-	Data   UserCreateFailedPayload `json:"data"`
+	Data   TeamPayload             `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -142444,7 +144290,7 @@ func (s *WebhookEvent50) GetEntity() NilWebhookEvent50Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent50) GetData() UserCreateFailedPayload {
+func (s *WebhookEvent50) GetData() TeamPayload {
 	return s.Data
 }
 
@@ -142479,7 +144325,7 @@ func (s *WebhookEvent50) SetEntity(val NilWebhookEvent50Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent50) SetData(val UserCreateFailedPayload) {
+func (s *WebhookEvent50) SetData(val TeamPayload) {
 	s.Data = val
 }
 
@@ -142611,7 +144457,7 @@ type WebhookEvent51 struct {
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
 	Entity NilWebhookEvent51Entity `json:"entity"`
-	Data   UserCreatedPayload      `json:"data"`
+	Data   UserCreateFailedPayload `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -142645,7 +144491,7 @@ func (s *WebhookEvent51) GetEntity() NilWebhookEvent51Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent51) GetData() UserCreatedPayload {
+func (s *WebhookEvent51) GetData() UserCreateFailedPayload {
 	return s.Data
 }
 
@@ -142680,7 +144526,7 @@ func (s *WebhookEvent51) SetEntity(val NilWebhookEvent51Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent51) SetData(val UserCreatedPayload) {
+func (s *WebhookEvent51) SetData(val UserCreateFailedPayload) {
 	s.Data = val
 }
 
@@ -142812,7 +144658,7 @@ type WebhookEvent52 struct {
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
 	Entity NilWebhookEvent52Entity `json:"entity"`
-	Data   EmptyEventPayload       `json:"data"`
+	Data   UserCreatedPayload      `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -142846,7 +144692,7 @@ func (s *WebhookEvent52) GetEntity() NilWebhookEvent52Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent52) GetData() EmptyEventPayload {
+func (s *WebhookEvent52) GetData() UserCreatedPayload {
 	return s.Data
 }
 
@@ -142881,7 +144727,7 @@ func (s *WebhookEvent52) SetEntity(val NilWebhookEvent52Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent52) SetData(val EmptyEventPayload) {
+func (s *WebhookEvent52) SetData(val UserCreatedPayload) {
 	s.Data = val
 }
 
@@ -143013,7 +144859,7 @@ type WebhookEvent53 struct {
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
 	Entity NilWebhookEvent53Entity `json:"entity"`
-	Data   UserUpdatedPayload      `json:"data"`
+	Data   EmptyEventPayload       `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -143047,7 +144893,7 @@ func (s *WebhookEvent53) GetEntity() NilWebhookEvent53Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent53) GetData() UserUpdatedPayload {
+func (s *WebhookEvent53) GetData() EmptyEventPayload {
 	return s.Data
 }
 
@@ -143082,7 +144928,7 @@ func (s *WebhookEvent53) SetEntity(val NilWebhookEvent53Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent53) SetData(val UserUpdatedPayload) {
+func (s *WebhookEvent53) SetData(val EmptyEventPayload) {
 	s.Data = val
 }
 
@@ -143214,7 +145060,7 @@ type WebhookEvent54 struct {
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
 	Entity NilWebhookEvent54Entity `json:"entity"`
-	Data   VariableRemovedPayload  `json:"data"`
+	Data   UserUpdatedPayload      `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -143248,7 +145094,7 @@ func (s *WebhookEvent54) GetEntity() NilWebhookEvent54Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent54) GetData() VariableRemovedPayload {
+func (s *WebhookEvent54) GetData() UserUpdatedPayload {
 	return s.Data
 }
 
@@ -143283,7 +145129,7 @@ func (s *WebhookEvent54) SetEntity(val NilWebhookEvent54Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent54) SetData(val VariableRemovedPayload) {
+func (s *WebhookEvent54) SetData(val UserUpdatedPayload) {
 	s.Data = val
 }
 
@@ -143415,7 +145261,7 @@ type WebhookEvent55 struct {
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
 	Entity NilWebhookEvent55Entity `json:"entity"`
-	Data   VariableSetPayload      `json:"data"`
+	Data   VariableRemovedPayload  `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -143449,7 +145295,7 @@ func (s *WebhookEvent55) GetEntity() NilWebhookEvent55Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent55) GetData() VariableSetPayload {
+func (s *WebhookEvent55) GetData() VariableRemovedPayload {
 	return s.Data
 }
 
@@ -143484,7 +145330,7 @@ func (s *WebhookEvent55) SetEntity(val NilWebhookEvent55Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent55) SetData(val VariableSetPayload) {
+func (s *WebhookEvent55) SetData(val VariableRemovedPayload) {
 	s.Data = val
 }
 
@@ -143616,7 +145462,7 @@ type WebhookEvent56 struct {
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
 	Entity NilWebhookEvent56Entity `json:"entity"`
-	Data   WebhookPayload          `json:"data"`
+	Data   VariableSetPayload      `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -143650,7 +145496,7 @@ func (s *WebhookEvent56) GetEntity() NilWebhookEvent56Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent56) GetData() WebhookPayload {
+func (s *WebhookEvent56) GetData() VariableSetPayload {
 	return s.Data
 }
 
@@ -143685,7 +145531,7 @@ func (s *WebhookEvent56) SetEntity(val NilWebhookEvent56Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent56) SetData(val WebhookPayload) {
+func (s *WebhookEvent56) SetData(val VariableSetPayload) {
 	s.Data = val
 }
 
@@ -143817,7 +145663,7 @@ type WebhookEvent57 struct {
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
 	Entity NilWebhookEvent57Entity `json:"entity"`
-	Data   EmptyEventPayload       `json:"data"`
+	Data   WebhookPayload          `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -143851,7 +145697,7 @@ func (s *WebhookEvent57) GetEntity() NilWebhookEvent57Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent57) GetData() EmptyEventPayload {
+func (s *WebhookEvent57) GetData() WebhookPayload {
 	return s.Data
 }
 
@@ -143886,7 +145732,7 @@ func (s *WebhookEvent57) SetEntity(val NilWebhookEvent57Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent57) SetData(val EmptyEventPayload) {
+func (s *WebhookEvent57) SetData(val WebhookPayload) {
 	s.Data = val
 }
 
@@ -144219,7 +146065,7 @@ type WebhookEvent59 struct {
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
 	Entity NilWebhookEvent59Entity `json:"entity"`
-	Data   WebhookPayload          `json:"data"`
+	Data   EmptyEventPayload       `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -144253,7 +146099,7 @@ func (s *WebhookEvent59) GetEntity() NilWebhookEvent59Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent59) GetData() WebhookPayload {
+func (s *WebhookEvent59) GetData() EmptyEventPayload {
 	return s.Data
 }
 
@@ -144288,7 +146134,7 @@ func (s *WebhookEvent59) SetEntity(val NilWebhookEvent59Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent59) SetData(val WebhookPayload) {
+func (s *WebhookEvent59) SetData(val EmptyEventPayload) {
 	s.Data = val
 }
 
@@ -144600,6 +146446,207 @@ func (s *WebhookEvent6) SetEntity(val NilWebhookEvent6Entity) {
 // SetData sets the value of Data.
 func (s *WebhookEvent6) SetData(val AuthCheckPayload) {
 	s.Data = val
+}
+
+// Merged schema.
+type WebhookEvent60 struct {
+	// The event ID, in the form `evt_<opaque>`. It is the same on every retry, and the `id` that
+	// `getEvent` (`GET /events/{event_id}`) takes.
+	ID string `json:"id"`
+	// Merged property.
+	Type string `json:"type"`
+	// When the event was stored, on the server's clock, in UTC.
+	CreatedAt time.Time `json:"created_at"`
+	ProjectID ProjectID `json:"project_id"`
+	// Who triggered the event: the event's `actor_type` and `actor_id`. `null` when the event has neither.
+	// When it has only one, the other is `null`: a project token acting for no user gives a `type` of
+	// `service` and an `id` of `null`.
+	Actor NilWebhookEvent60Actor `json:"actor"`
+	// The resource the event affected: the event's `entity_type` and `entity_id`. `null` when the event
+	// has neither. When it has only one, the other is `null`: deleting a session revokes its tokens with a
+	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
+	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
+	Entity NilWebhookEvent60Entity `json:"entity"`
+	Data   WebhookPayload          `json:"data"`
+}
+
+// GetID returns the value of ID.
+func (s *WebhookEvent60) GetID() string {
+	return s.ID
+}
+
+// GetType returns the value of Type.
+func (s *WebhookEvent60) GetType() string {
+	return s.Type
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *WebhookEvent60) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *WebhookEvent60) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetActor returns the value of Actor.
+func (s *WebhookEvent60) GetActor() NilWebhookEvent60Actor {
+	return s.Actor
+}
+
+// GetEntity returns the value of Entity.
+func (s *WebhookEvent60) GetEntity() NilWebhookEvent60Entity {
+	return s.Entity
+}
+
+// GetData returns the value of Data.
+func (s *WebhookEvent60) GetData() WebhookPayload {
+	return s.Data
+}
+
+// SetID sets the value of ID.
+func (s *WebhookEvent60) SetID(val string) {
+	s.ID = val
+}
+
+// SetType sets the value of Type.
+func (s *WebhookEvent60) SetType(val string) {
+	s.Type = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *WebhookEvent60) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *WebhookEvent60) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetActor sets the value of Actor.
+func (s *WebhookEvent60) SetActor(val NilWebhookEvent60Actor) {
+	s.Actor = val
+}
+
+// SetEntity sets the value of Entity.
+func (s *WebhookEvent60) SetEntity(val NilWebhookEvent60Entity) {
+	s.Entity = val
+}
+
+// SetData sets the value of Data.
+func (s *WebhookEvent60) SetData(val WebhookPayload) {
+	s.Data = val
+}
+
+type WebhookEvent60Actor struct {
+	// The kind of actor.
+	Type NilWebhookEvent60ActorType `json:"type"`
+	// The ID of the actor, a user's for a `human`.
+	ID NilString `json:"id"`
+}
+
+// GetType returns the value of Type.
+func (s *WebhookEvent60Actor) GetType() NilWebhookEvent60ActorType {
+	return s.Type
+}
+
+// GetID returns the value of ID.
+func (s *WebhookEvent60Actor) GetID() NilString {
+	return s.ID
+}
+
+// SetType sets the value of Type.
+func (s *WebhookEvent60Actor) SetType(val NilWebhookEvent60ActorType) {
+	s.Type = val
+}
+
+// SetID sets the value of ID.
+func (s *WebhookEvent60Actor) SetID(val NilString) {
+	s.ID = val
+}
+
+type WebhookEvent60ActorType string
+
+const (
+	WebhookEvent60ActorTypeHuman   WebhookEvent60ActorType = "human"
+	WebhookEvent60ActorTypeService WebhookEvent60ActorType = "service"
+	WebhookEvent60ActorTypeSystem  WebhookEvent60ActorType = "system"
+	WebhookEvent60ActorTypeAgent   WebhookEvent60ActorType = "agent"
+)
+
+// AllValues returns all WebhookEvent60ActorType values.
+func (WebhookEvent60ActorType) AllValues() []WebhookEvent60ActorType {
+	return []WebhookEvent60ActorType{
+		WebhookEvent60ActorTypeHuman,
+		WebhookEvent60ActorTypeService,
+		WebhookEvent60ActorTypeSystem,
+		WebhookEvent60ActorTypeAgent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s WebhookEvent60ActorType) MarshalText() ([]byte, error) {
+	switch s {
+	case WebhookEvent60ActorTypeHuman:
+		return []byte(s), nil
+	case WebhookEvent60ActorTypeService:
+		return []byte(s), nil
+	case WebhookEvent60ActorTypeSystem:
+		return []byte(s), nil
+	case WebhookEvent60ActorTypeAgent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *WebhookEvent60ActorType) UnmarshalText(data []byte) error {
+	switch WebhookEvent60ActorType(data) {
+	case WebhookEvent60ActorTypeHuman:
+		*s = WebhookEvent60ActorTypeHuman
+		return nil
+	case WebhookEvent60ActorTypeService:
+		*s = WebhookEvent60ActorTypeService
+		return nil
+	case WebhookEvent60ActorTypeSystem:
+		*s = WebhookEvent60ActorTypeSystem
+		return nil
+	case WebhookEvent60ActorTypeAgent:
+		*s = WebhookEvent60ActorTypeAgent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type WebhookEvent60Entity struct {
+	// The type of resource, for example `user`.
+	Type NilString `json:"type"`
+	// The ID of the resource.
+	ID NilString `json:"id"`
+}
+
+// GetType returns the value of Type.
+func (s *WebhookEvent60Entity) GetType() NilString {
+	return s.Type
+}
+
+// GetID returns the value of ID.
+func (s *WebhookEvent60Entity) GetID() NilString {
+	return s.ID
+}
+
+// SetType sets the value of Type.
+func (s *WebhookEvent60Entity) SetType(val NilString) {
+	s.Type = val
+}
+
+// SetID sets the value of ID.
+func (s *WebhookEvent60Entity) SetID(val NilString) {
+	s.ID = val
 }
 
 type WebhookEvent6Actor struct {

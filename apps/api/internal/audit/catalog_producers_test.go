@@ -28,6 +28,7 @@ var livePathBProducers = map[domain.EventType]string{
 	domain.EventTypeTeamCreated:                    "internal/service",
 	domain.EventTypeTeamUpdated:                    "internal/service",
 	domain.EventTypeTeamDeactivated:                "internal/service",
+	domain.EventTypeTeamMembershipUpdated:          "internal/service",
 	domain.EventTypeAuthTokenIssued:                "internal/service",
 	domain.EventTypeAuthTokenRevoked:               "internal/service",
 	domain.EventTypeSessionEstablished:             "internal/service",
