@@ -141,16 +141,17 @@ describe("guidance content", () => {
   });
 
   it("tells each framework how its own chrome reads session state", () => {
-    // Next: the client helper (works on any page), plus the server-side
+    // Next: the sdk-next hook (works on any page), plus the server-side
     // getAuth(), which the every-route matcher lets read the session anywhere.
     const agents = agentsGuidanceSection(ctx);
-    expect(agents).toContain("@zitadel/sdk-next/session");
+    expect(agents).toContain(
+      "`useSession({ projectId: process.env.NEXT_PUBLIC_ZITADEL_PROJECT_ID })` hook from `@zitadel/sdk-next/components`",
+    );
+    expect(agents).toContain("`getAuth()` from `@zitadel/sdk-next/server`");
     expect(agents).toContain("`matcher` covers every route");
     expect(agents).toContain("no-store");
-    expect(agents).toContain("401/auth.unauthorized");
-    expect(agents).toContain("403/sess.project_mismatch");
-    expect(agents).toContain("404/sess.not_found");
-    expect(agents).toContain("non-empty `user_id`");
+    expect(agents).toContain("`error` is unknown, never signed-out");
+    expect(agents).not.toContain("@zitadel/sdk-next/session");
     // The read names the app's project, so another project's session on the
     // same host never reads as signed in.
     expect(agents).toContain("NEXT_PUBLIC_ZITADEL_PROJECT_ID");
@@ -219,7 +220,9 @@ describe("guidance content", () => {
         ...ctx,
         framework: { id, devPort: 5173, url: "http://localhost:5173" },
       } as PatchContext;
-      expect(agentsGuidanceSection(hookCtx)).toContain(`\`${hook}({ project })\` hook from \`${pkg}\``);
+      expect(agentsGuidanceSection(hookCtx)).toContain(
+        `\`${hook}({ project })\` hook from \`${pkg}\``,
+      );
     }
   });
 
