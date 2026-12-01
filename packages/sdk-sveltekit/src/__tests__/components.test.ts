@@ -21,7 +21,6 @@ describe("@zitadel/sdk-sveltekit/components", () => {
 
   it("re-exports the session helpers the UI SDK ships", () => {
     expect(entry.zitadelSession).toBe(ui.zitadelSession);
-    expect(entry.getSession).toBe(ui.getSession);
     expect(entry.sessionStore).toBe(ui.sessionStore);
   });
 
@@ -32,7 +31,6 @@ describe("@zitadel/sdk-sveltekit/components", () => {
       "ZitadelSession",
       "businessLocales",
       "configureZitadel",
-      "getSession",
       "sessionStore",
       "zitadelSession",
     ]);

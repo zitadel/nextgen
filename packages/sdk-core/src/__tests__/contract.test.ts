@@ -742,7 +742,6 @@ describe("SDK public API ↔ the standard", () => {
    * The session names every UI SDK and every widget entry exports (ADR 090, "Reading the session").
    */
   const SESSION_NAMES = [
-    "getSession",
     "sessionStore",
     "ZitadelSessionResult",
     "ZitadelSessionSnapshot",

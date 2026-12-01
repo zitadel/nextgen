@@ -60,7 +60,7 @@ export type {
  * import { useSession } from "@zitadel/sdk-nuxt/components";
  * ```
  */
-export { getSession, sessionStore, useSession } from "@zitadel/sdk-vue";
+export { sessionStore, useSession } from "@zitadel/sdk-vue";
 export type {
   ZitadelClientSession,
   ZitadelSessionError,

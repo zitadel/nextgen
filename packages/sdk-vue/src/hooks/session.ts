@@ -103,7 +103,6 @@ export type ZitadelSessionResult = {
  *   framework reads. The session holds `userId`, `identifier`, `identifierProperty` and `display`,
  *   and never a token.
  * @see {@link sessionStore}
- * @see {@link getSession}
  */
 export function useSession(options: ZitadelSessionStoreOptions = {}): ZitadelSessionResult {
   requireHookContext("useSession", getCurrentScope() !== undefined);

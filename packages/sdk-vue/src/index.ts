@@ -8,7 +8,7 @@ export { default as ZitadelLogin } from "./components/ZitadelLogin.js";
 export { default as ZitadelLogout } from "./components/ZitadelLogout.js";
 export { default as ZitadelSession } from "./components/ZitadelSession.js";
 export { configureZitadel, getApi, getZitadelConfig } from "@zitadel/sdk-core/config";
-export { getSession, sessionStore } from "@zitadel/sdk-core/session";
+export { sessionStore } from "@zitadel/sdk-core/session";
 export type {
   ZitadelClientSession,
   ZitadelSessionError,

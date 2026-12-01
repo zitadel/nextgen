@@ -133,7 +133,6 @@ describe("@zitadel/sdk-tanstack-start/components", () => {
       "ZitadelLogout",
       "ZitadelSession",
       "businessLocales",
-      "getSession",
       "sessionStore",
       "useSession",
     ]);
@@ -141,7 +140,6 @@ describe("@zitadel/sdk-tanstack-start/components", () => {
 
   it("re-exports the session helpers @zitadel/sdk-react ships", () => {
     expect(tanstackReact.useSession).toBe(sdkReact.useSession);
-    expect(tanstackReact.getSession).toBe(sdkReact.getSession);
     expect(tanstackReact.sessionStore).toBe(sdkReact.sessionStore);
   });
 });
