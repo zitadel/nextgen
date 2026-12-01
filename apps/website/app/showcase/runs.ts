@@ -131,6 +131,21 @@ export const departmentRuns: readonly Run[] = [
   },
 ];
 
+// Embedded login's run was recorded on 1 December 2026 with @zitadel/cli
+// 0.10.0 as main built it (108502c9cd, the agent-a42a0e worktree's build),
+// its server from the same commit (`start --runtime binary`), in a new
+// Next.js app's folder set up with `setup --framework next --server local`,
+// on a terminal 100 columns wide without colour. In a browser, the made-up
+// Robin signed up with a password, then signed in with it in a fresh one;
+// `event list --filter correlation_id=…` printed each one's events
+// (showcase/login-ownership.ts keeps the sign-in's, and the sign-up's
+// challenge). Then each flow was written, committed, dry-run and deployed in
+// turn: the passkey-first preset's flow, the email and the password on one
+// screen as the docs show it, and setup's flow again; then `branding eject`
+// with a made-up mark the app served as its `logo_url`, and `branding eject
+// --design minimal --force`, each dry-run and deployed. Their diffs and last
+// lines are in showcase/ownership-recording.ts and login-ownership.ts.
+
 // Sign-in methods' run was recorded on 30 November 2026 with @zitadel/cli
 // 0.10.0 as main built it (108502c9cd, the agent-a42a0e worktree's build),
 // its server from the same commit, against a local server it started

@@ -170,6 +170,27 @@
   width: auto;
 }
 
+/* The minimal design's page (layout-chrome.css' .zl-minimal): the title and
+   the fields straight on the ground, no card. */
+.minimal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--zl-spacing-6);
+  width: min(24rem, 100%);
+  margin-inline: auto;
+}
+
+/* A design's mark over the card (layout-chrome.css' .zl-card-logo). */
+.logo {
+  display: flex;
+  justify-content: center;
+}
+
+.logo svg {
+  height: 2.5rem;
+  width: auto;
+}
+
 .status {
   margin: 0;
   font-size: 0.875rem;

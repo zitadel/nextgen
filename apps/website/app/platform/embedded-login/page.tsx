@@ -1,50 +1,32 @@
-import { BrandFrame } from "../../brand-frame";
-import { FeatureStoryPage, featureMetadata } from "../../feature-story";
-import { HOODS } from "../../hoods";
+import { featureMetadata, FeatureFrame } from "../../feature-story";
+import { LoginOwnershipFrame } from "../../login-ownership-frame";
 
 export const metadata = featureMetadata("embedded-login");
 
-// You own the experience, Zitadel owns the security. The story is the step
-// after the front page's first, which links here: the login's look set in
-// the app's own stylesheet with its --zl-* tokens
-// (apps/docs/content/docs/guides/customize-design.mdx). No CLI command makes
-// that change, so the story names the file, app/globals.css, where a command
-// would show, and has no recorded run; its picture is the stylesheet and the
-// login, live. The asks are what the docs say works today: a step added
-// between two others (guides/edit-login-flow.mdx), and a second flow the
-// partner pages select by `flow-name` while the rest keep the project
-// default (packages/config/defaults/README-flows.md).
+// You own the experience, Zitadel owns the security: start with the login
+// Zitadel maintains, and take over only as much as you need. The picture
+// (login-ownership-frame.tsx) is one login under four tabs, from the look
+// (the app's stylesheet, apps/docs/content/docs/guides/customize-design.mdx)
+// and the words (`locales`, guides/customize-copy.mdx) to the flow
+// (guides/edit-login-flow.mdx, the passkey-first preset) and the whole
+// template (`branding eject`, packages/config/defaults/README-branding.md),
+// each flow and design deployed in the recorded run (showcase/runs.ts);
+// beside it the server's events of a recorded sign-in through setup's flow.
 export default function EmbeddedLoginPage() {
   return (
-    <FeatureStoryPage
+    <FeatureFrame
       slug="embedded-login"
-      content={{
-        story: {
-          title: "The login works, but it doesn't look like your app.",
-          ask: "Make the login match our brand.",
-          result:
-            "Your login takes your colors, corners and type from your own stylesheet. There's nothing to deploy.",
-          runs: [],
-          file: "app/globals.css",
-          picture: <BrandFrame reserve="26rem" />,
-        },
-        asks: [
-          {
-            ask: "Ask for the company on a screen of its own.",
-            outcome: "Sign-up gets a step between the form and the password, once you deploy.",
-          },
-          {
-            ask: "Give the partner portal its own sign-in.",
-            outcome:
-              "A second flow with its own steps. The partner pages name it, and the rest of your app keeps the one it has.",
-          },
-        ],
-        hood: HOODS["embedded-login"],
-        docs: {
-          title: "Customize the login design",
-          href: "/docs/guides/customize-design",
-        },
-      }}
-    />
+      line="Start with the login Zitadel maintains, and take over only as much as you need."
+      docs={{ title: "Customize the login design", href: "/docs/guides/customize-design" }}
+    >
+      <section
+        aria-label="The login in your app"
+        className="overflow-x-clip px-6 pt-4 pb-12 md:pb-16"
+      >
+        <div className="mx-auto max-w-6xl">
+          <LoginOwnershipFrame />
+        </div>
+      </section>
+    </FeatureFrame>
   );
 }

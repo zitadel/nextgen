@@ -48,7 +48,7 @@ function Control({
 }
 
 /** The three choices: a brand color (presets or any color), the corners, the heading face. */
-function Controls({
+export function BrandControls({
   choice,
   change,
 }: {
@@ -144,7 +144,7 @@ export function BrandFrame({ reserve }: { reserve: string }) {
   return (
     <div className="flex flex-col gap-4">
       <Window title="app/globals.css" end={<CopyButton text={stylesheet} label="the stylesheet" />}>
-        <Controls choice={choice} change={change} />
+        <BrandControls choice={choice} change={change} />
         <pre
           className={`overflow-x-auto py-4 font-mono text-(--zl-shiki-foreground) text-xs leading-5 ${WINDOW_INSET}`}
         >

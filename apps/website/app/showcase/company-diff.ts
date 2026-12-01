@@ -45,7 +45,8 @@ export type DiffLine = { kind: "context" | "added" | "removed"; text: string };
 /** One file's part of the diff: its path and its lines, hunk by hunk. */
 export type FileDiff = { path: string; lines: DiffLine[] };
 
-function parse(diff: string): FileDiff[] {
+/** A `git diff`'s files, each its path and its lines, hunk by hunk, without the headers. */
+export function parseGitDiff(diff: string): FileDiff[] {
   const files: FileDiff[] = [];
   for (const line of diff.split("\n")) {
     const header = /^diff --git a\/(\S+) b\//.exec(line);
@@ -63,7 +64,7 @@ function parse(diff: string): FileDiff[] {
   return files;
 }
 
-const FILES = parse(GIT_DIFF);
+const FILES = parseGitDiff(GIT_DIFF);
 
 /** The schema file's part: the new field and its place in `required`. */
 export const SCHEMA_DIFF = FILES.find(({ path }) => path.includes("/schemas/")) as FileDiff;

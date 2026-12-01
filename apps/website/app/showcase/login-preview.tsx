@@ -1,6 +1,6 @@
 "use client";
 
-import { type CSSProperties, useEffect, useId, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Logo } from "../logo";
 import {
   type BrandChoice,
@@ -57,22 +57,18 @@ function Card({
   onAction,
   providers,
   onProvider,
+  design = "centered",
 }: {
   screen: Screen;
   onAction?: () => void;
   providers?: ProviderState;
   onProvider?: () => void;
+  design?: Design;
 }) {
-  return (
-    <zl-card>
-      <h3 slot="header" className="zl-card-title">
-        {screen.title}
-      </h3>
-      {screen.subtitle && (
-        <p slot="header" className="zl-card-subtitle">
-          {screen.subtitle}
-        </p>
-      )}
+  const onSecondary = screen.advanceOn === "secondary" ? onAction : undefined;
+  const onPrimary = screen.advanceOn === "secondary" ? undefined : onAction;
+  const body = (
+    <>
       {screen.fields.length > 0 && (
         <div className="zl-field-group">
           {screen.fields.map((field) => (
@@ -96,7 +92,7 @@ function Card({
             type="button"
             label={screen.action}
             block
-            onClick={onAction}
+            onClick={onPrimary}
           />
         )}
         {screen.providers && (
@@ -115,6 +111,7 @@ function Card({
             type="button"
             label={screen.secondary}
             block
+            onClick={onSecondary}
           />
         )}
         {screen.nav && (
@@ -126,9 +123,36 @@ function Card({
           </p>
         )}
       </div>
+    </>
+  );
+  // The minimal design (packages/config/defaults/branding/minimal/login.liquid):
+  // the title and the fields straight on the page, no card and no line
+  // under the title.
+  if (design === "minimal") {
+    return (
+      <section className={styles.minimal}>
+        <h3 className="zl-card-title">{screen.title}</h3>
+        {body}
+      </section>
+    );
+  }
+  return (
+    <zl-card>
+      <h3 slot="header" className="zl-card-title">
+        {screen.title}
+      </h3>
+      {screen.subtitle && (
+        <p slot="header" className="zl-card-subtitle">
+          {screen.subtitle}
+        </p>
+      )}
+      {body}
     </zl-card>
   );
 }
+
+/** Which shipped design draws the steps: the built-in one, which `centered` copies, or `minimal`. */
+export type Design = "centered" | "minimal";
 
 /**
  * A page of the login, built from the atoms of @zitadel/components, the
@@ -156,6 +180,8 @@ export function LoginPreview({
   reserve,
   providers,
   onProvider,
+  design,
+  logo,
 }: {
   screens: Screen[];
   before?: Screen[];
@@ -167,6 +193,10 @@ export function LoginPreview({
   /** How the shown screen's provider buttons stand, and what choosing one does. */
   providers?: ProviderState;
   onProvider?: () => void;
+  /** The shipped design that draws the steps; the built-in one when unset. */
+  design?: Design;
+  /** A mark over the card, as a design shows branding.json's `logo_url`. */
+  logo?: ReactNode;
 }) {
   const [layers, setLayers] = useState<Layers>();
   const [failed, setFailed] = useState(false);
@@ -250,11 +280,13 @@ export function LoginPreview({
                   aria-hidden={!shown || undefined}
                   inert={!shown || undefined}
                 >
+                  {logo && <div className={styles.logo}>{logo}</div>}
                   <Card
                     screen={screen}
                     onAction={shown ? advance : undefined}
                     providers={shown ? providers : undefined}
                     onProvider={shown ? onProvider : undefined}
+                    design={design}
                   />
                   <p className={styles.trustmark}>
                     Secured with <Logo id={`${logoId}-${flowIndex}-${screenIndex}`} />

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { CodeFile, RowList } from "./blocks";
 import type { FeatureSlug } from "./platform";
+import { LoginOwnershipFrame } from "./login-ownership-frame";
 import { MappingFrame } from "./mapping-frame";
 import { SchemaDiff } from "./schema-diff-frame";
 
@@ -141,23 +142,10 @@ export const HOODS: Record<FeatureSlug, Hood> = {
     artifact: <CodeFile title=".zitadel/flows/default-login.json" code={PASSKEY_STEP} />,
   },
   "embedded-login": {
-    line: "Setup writes the login into your app as files you own. These are the ones that matter in a Next.js app, as setup wrote them in a recorded run with CLI 0.9.0.",
-    artifact: (
-      // The files `setup --framework next --server local` committed in the
-      // Identity pages' recorded run (showcase/runs.ts), cut to the pages,
-      // the proxy and the two files your agent edits.
-      <RowList
-        title="What setup writes"
-        rows={[
-          { term: "app/login/page.tsx", text: "The login page." },
-          { term: "app/register/page.tsx", text: "The sign-up page." },
-          { term: "app/profile/page.tsx", text: "The profile page." },
-          { term: "proxy.ts", text: "The Next.js proxy." },
-          { term: ".zitadel/schemas/default-human-user.json", text: "Your user model." },
-          { term: ".zitadel/flows/default-login.json", text: "Your login flow." },
-        ]}
-      />
-    ),
+    // The page's own picture as it opens, still: the front page shows what
+    // the page shows (AGENTS.md).
+    line: "The login in your app, beside what Zitadel's server did for a recorded sign-in through it.",
+    artifact: <LoginOwnershipFrame still />,
   },
   "single-sign-on": {
     line: "One command connects a provider, and the change is files in your repo. This is what the docs list it writing, under .zitadel/ and on the project.",

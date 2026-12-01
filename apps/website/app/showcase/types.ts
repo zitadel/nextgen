@@ -56,6 +56,8 @@ export type Screen = {
   action?: string;
   providers?: readonly SsoProvider[];
   secondary?: string;
+  /** Which button walks the flow on: the primary action (the default) or the secondary one. */
+  advanceOn?: "action" | "secondary";
   nav?: { lead: string; link: string };
 };
 
