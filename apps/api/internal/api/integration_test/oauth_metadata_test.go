@@ -259,7 +259,7 @@ func TestOAuthPlatformIssuerMetadata(t *testing.T) {
 	deployPlatform := func(oauthEnabled bool) {
 		t.Helper()
 		require.NoError(t, platformbootstrap.EnsureDeployed(t.Context(), helpers.BuiltinSchemaBaseURL, time.Now(),
-			helpers.ConsoleOrigin, oauthEnabled, projects, harness.EnsureReleaseService(t), harness.EnsureDeploymentService(t)))
+			helpers.ConsoleOrigin, platformbootstrap.OAuth{Enabled: oauthEnabled}, projects, harness.EnsureReleaseService(t), harness.EnsureDeploymentService(t)))
 	}
 	deployPlatform(false)
 	resp, body = getMetadata(t, wellKnown("/oauth"), headers)

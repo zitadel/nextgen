@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zitadel/nextgen/internal/cache"
+	"github.com/zitadel/nextgen/internal/policy"
 	"github.com/zitadel/nextgen/internal/service"
 )
 
@@ -22,6 +23,8 @@ type ClientDocumentHost struct {
 	server    *httptest.Server
 	mutex     sync.Mutex
 	documents map[string][]byte
+	// fetches counts the requests for each path, served or not.
+	fetches map[string]int
 }
 
 // Publish serves document at path and returns its URL, the client ID of the
@@ -51,9 +54,17 @@ func (c *ClientDocumentHost) Host() string {
 	return c.server.Listener.Addr().String()
 }
 
+// Fetches is how often the document at path was asked for.
+func (c *ClientDocumentHost) Fetches(path string) int {
+	c.mutex.Lock()
+	defer c.mutex.Unlock()
+	return c.fetches[path]
+}
+
 func (c *ClientDocumentHost) serve(w http.ResponseWriter, r *http.Request) {
 	c.mutex.Lock()
 	body, ok := c.documents[r.URL.Path]
+	c.fetches[r.URL.Path]++
 	c.mutex.Unlock()
 	if !ok {
 		http.NotFound(w, r)
@@ -72,7 +83,7 @@ func (h *Harness) EnsureClientDocumentHost(t testing.TB) *ClientDocumentHost {
 	defer h.clientDocumentHost.mutex.Unlock()
 
 	if h.clientDocumentHost.value == nil {
-		host := &ClientDocumentHost{documents: map[string][]byte{}}
+		host := &ClientDocumentHost{documents: map[string][]byte{}, fetches: map[string]int{}}
 		host.server = httptest.NewTLSServer(http.HandlerFunc(host.serve))
 		h.clientDocumentHost.value = host
 	}
@@ -104,11 +115,14 @@ func (a admittedClientDocuments) AdmitsClientDocuments(ctx context.Context, proj
 
 // EnsureClientDirectory builds the directory of OAuth clients the way
 // cmd/server does, reading client documents from EnsureClientDocumentHost
-// without following a redirect. Nothing is cached, so a test sees every
-// change of a document at once.
+// without following a redirect, and holding each to the client admission
+// policy its deployment's release pins. Nothing is cached, so a test sees
+// every change of a document at once.
 func (h *Harness) EnsureClientDirectory(t testing.TB) *service.ClientDirectory {
 	t.Helper()
 	host := h.EnsureClientDocumentHost(t)
+	policies := h.EnsurePolicyService(t)
+	resolver := h.EnsureRuntimeResolver(t)
 	h.clientDirectory.mutex.Lock()
 	defer h.clientDirectory.mutex.Unlock()
 
@@ -116,8 +130,12 @@ func (h *Harness) EnsureClientDirectory(t testing.TB) *service.ClientDirectory {
 		client := host.server.Client()
 		client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 		documents := service.NewClientDocuments(client, cache.Disabled[string, service.CachedClientDocument]{})
+		engine, err := policy.New()
+		require.NoError(t, err)
+		admission, err := service.NewClientAdmissionPolicy(engine, policies, resolver)
+		require.NoError(t, err)
 		h.clientDirectory.value = service.NewClientDirectory(h.EnsureApplicationService(t), documents,
-			admittedClientDocuments{projects: &h.clientDocumentProjects}, ConsoleOrigin)
+			admittedClientDocuments{projects: &h.clientDocumentProjects}, admission, ConsoleOrigin)
 	}
 	return h.clientDirectory.value
 }
