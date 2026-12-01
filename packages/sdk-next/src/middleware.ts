@@ -61,7 +61,6 @@ function tunnelHeaders(req: NextRequest, extra: Readonly<Record<string, string>>
 
   // This is the only writer of x-zitadel-auth-token: it injects the session
   // token for server components, verified, or off a protected route an opaque
-  // one unchecked, which getAuth() checks. A client-sent one never reaches here.
   for (const [name, value] of Object.entries(extra)) {
     headers.set(name, value);
     headers.set(`x-middleware-request-${name}`, value);

@@ -16,7 +16,6 @@ export type {
   ZitadelUnauthState,
   ZitadelAuthResult,
   ZitadelMiddlewareOptions,
-  // Client-safe auth shapes read by useAuth(): the token is absent on purpose.
   ZitadelClientSession,
   ZitadelClientAuthState,
   ZitadelClientAuthResult,

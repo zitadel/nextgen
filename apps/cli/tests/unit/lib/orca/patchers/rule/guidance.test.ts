@@ -141,7 +141,6 @@ describe("guidance content", () => {
   });
 
   it("tells each framework how its own chrome reads session state", () => {
-    // Next: the sdk-next hook (works on any page), plus the server-side
     // getAuth(), which the every-route matcher lets read the session anywhere.
     const agents = agentsGuidanceSection(ctx);
     expect(agents).toContain(
@@ -177,7 +176,6 @@ describe("guidance content", () => {
     expect(reactAgents).not.toContain("@zitadel/sdk-next/session");
     expect(reactAgents).not.toContain("useAuth()");
 
-    // Vue: the sdk-vue composable, named the way Vue names it (ADR 090).
     const vueCtx = {
       ...ctx,
       framework: { id: "vue", devPort: 5173, url: "http://localhost:5173" },
@@ -186,8 +184,6 @@ describe("guidance content", () => {
     expect(vueAgents).toContain("`useSession({ project })` hook from `@zitadel/sdk-vue`");
     expect(vueAgents).not.toContain("@zitadel/sdk-next/session");
 
-    // A framework with no session hook: the guidance names the raw proxy read
-    // instead of a package that would not resolve.
     const rawCtx = {
       ...ctx,
       framework: { id: "unknown-spa", devPort: 5173, url: "http://localhost:5173" },
@@ -202,7 +198,6 @@ describe("guidance content", () => {
     expect(rawAgents).not.toContain("@zitadel/sdk-next/session");
     expect(rawAgents).not.toContain("useSession");
 
-    // Every framework with a session hook names that hook and its package.
     const hooks: ReadonlyArray<readonly [string, string, string]> = [
       ["react", "useSession", "@zitadel/sdk-react"],
       ["vue", "useSession", "@zitadel/sdk-vue"],

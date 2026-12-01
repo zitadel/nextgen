@@ -85,8 +85,6 @@ export function agentsGuidanceSection(ctx: PatchContext): string {
   // its own — the widgets render their surfaces but never tell the host page
   // whether someone is signed in. Name the framework's supported read path;
   // the contract details live with each helper's own docs.
-  // The hook each framework's SDK exports for the session read, named the way the
-  // framework names it (ADR 090). The guidance names it so the agent reaches for it.
   const SESSION_HOOKS: Record<string, { hook: string; pkg: string }> = {
     react: { hook: "useSession", pkg: "@zitadel/sdk-react" },
     vue: { hook: "useSession", pkg: "@zitadel/sdk-vue" },
@@ -99,7 +97,6 @@ export function agentsGuidanceSection(ctx: PatchContext): string {
     "solid-start": { hook: "createSession", pkg: "@zitadel/sdk-solid-start/components" },
     "qwik-router": { hook: "useSession", pkg: "@zitadel/sdk-qwik-router/components" },
   };
-  // The chrome paragraph for a framework with a session hook: the same read in each.
   const sessionHookParagraph = (id: string): string | undefined => {
     const entry = SESSION_HOOKS[id];
     if (entry === undefined) {
