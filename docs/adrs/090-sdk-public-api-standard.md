@@ -249,9 +249,17 @@ beside it. The result type is `ZitadelSessionResult` in every SDK, which in `sdk
 never rejects. Sign-out can refresh the UI in place: the sign-out handler of the stock session card runs after the session cookie is cleared, so calling `refresh` there updates every component. The stock login widget sets the session cookie only when `post-sign-in-url` is set, after its flow-complete event, so a `refresh` inside the flow-complete handler reads the previous state; read the session after the next page load instead. The zero-argument form reads the project that `configureZitadel()` set up in this browser page. In Qwik Router, pass `project` or `projectId`, because a route's `configureZitadel()` call does not run in the browser.
 Unsubscribing happens when the owner is destroyed.
 
-The options are read when the hook runs. React runs its function on every render, so a changed project reads
-again. The other frameworks run their hook once, when it is created, because their reactive primitives do not
-rerun it; the project handle passed in is therefore the one the hook reads for its whole life.
+Handles are keyed on the options as passed, and the project is read per request: `sessionStore()` and
+`sessionStore({ projectId })` are two handles, and each read resolves the project from the options and
+`configureZitadel()` at that moment, so a handle created before `configureZitadel()` runs reads the configured
+project once it has run. React runs its function on every render, so changed options pick another handle. The
+other frameworks run their hook once, when it is created, because their reactive primitives do not rerun it;
+the options passed in are therefore the ones the hook reads with for its whole life.
+
+Every session hook has the same shape, in this order: the guard (`requireHookContext`), the store lookup, the
+framework's state built from the `initial` snapshot, the subscription (an `update` callback and its
+`unsubscribe`), the `refresh`, the cleanup and the return. Only the framework primitive differs; Qwik looks the
+store up inside its browser-only task, because a QRL cannot capture it.
 
 ## Reading the signed-in user
 
