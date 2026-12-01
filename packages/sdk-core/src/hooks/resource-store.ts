@@ -1,3 +1,4 @@
+import { DEFAULT_PROXY_PATH, parseProxyPath } from "@zitadel/api/runtime/proxy-path";
 import { atom } from "nanostores";
 
 import { getZitadelConfig, type ZitadelProject } from "../config.js";
@@ -534,11 +535,6 @@ export interface ZitadelResourceOptions {
 }
 
 /**
- * The proxy path used when neither the options nor `configureZitadel` name one.
- */
-const DEFAULT_PROXY_PATH = "/__nextgen";
-
-/**
  * The project and proxy path that a set of options resolves to at this moment.
  */
 export interface ResolvedResourceProject {
@@ -563,13 +559,10 @@ export interface ResolvedResourceProject {
  */
 export function resolveResourceProject(options: ZitadelResourceOptions): ResolvedResourceProject {
   const configured = getZitadelConfig();
+  const proxyPath = options.project?.proxyPath ?? options.proxyPath ?? configured?.proxyPath;
   return {
     projectId: options.project?.projectId || options.projectId || configured?.projectId || "",
-    proxyPath:
-      options.project?.proxyPath ??
-      options.proxyPath ??
-      configured?.proxyPath ??
-      DEFAULT_PROXY_PATH,
+    proxyPath: parseProxyPath(proxyPath ?? DEFAULT_PROXY_PATH),
   };
 }
 
@@ -597,8 +590,8 @@ export interface KeyedResourceOptions<H extends object> {
    *
    * @param options - The options as passed.
    * @returns The key of the store for the options.
-   * @defaultValue {@link keyOfOptions}, which keys on the project id and proxy path the options
-   * resolve to at the lookup.
+   * @defaultValue {@link keyOfOptions}, which keys on the project id the options resolve to at the
+   * lookup.
    */
   keyOf?: (options: ZitadelResourceOptions) => string;
   /**
@@ -622,11 +615,10 @@ export interface KeyedResourceOptions<H extends object> {
  * Builds the default key of a keyed resource from the project the options resolve to now.
  *
  * @param options - The options as passed.
- * @returns The key, which differs whenever the resolved project id or proxy path differs.
+ * @returns The key, which differs whenever the resolved project id differs.
  */
 function keyOfOptions(options: ZitadelResourceOptions): string {
-  const { projectId, proxyPath } = resolveResourceProject(options);
-  return JSON.stringify([projectId, proxyPath]);
+  return resolveResourceProject(options).projectId;
 }
 
 /**
@@ -716,7 +708,7 @@ export function isBrowser(): boolean {
  * Creates the function that returns one store per set of options.
  *
  * Each call resolves the options against `configureZitadel` at that moment and keys the handle on
- * the resolved project id and proxy path, so a framework that calls the function again on every
+ * the resolved project id, so a framework that calls the function again on every
  * render gets a stable object, and `{}` and `{ projectId }` share one handle when `projectId` is
  * the configured one. A handle created under an earlier key keeps working, but a call whose
  * options now resolve to another key gets another handle. On a server it returns the server store,
