@@ -282,7 +282,8 @@ func (s *signupProtection) Consume(ctx context.Context, state *flowengine.State,
 	if s.policy == nil {
 		return domain.ErrInternal(errors.New("signup protection has no user create policy"))
 	}
-	if err := s.policy.CheckSolved(ctx, state.ProjectID, domain.SignupGateProvider); err != nil {
+	allowed, err := s.policy.CheckSolved(ctx, state.ProjectID, domain.SignupGateProvider)
+	if err != nil {
 		return err
 	}
 	return s.db.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
@@ -298,6 +299,9 @@ func (s *signupProtection) Consume(ctx context.Context, state *flowengine.State,
 		if !consumed {
 			return domain.ErrFlowProofInvalid()
 		}
-		return audit.Emit(ctx, st, audit.EmitSpec{Type: domain.EventTypeSignupChallengeConsumed, Category: domain.EventCategoryAuth, ProjectID: state.ProjectID, EntityType: "challenge", EntityID: record.ID, Payload: domain.SignupChallengePayload{}})
+		if err := audit.Emit(ctx, st, audit.EmitSpec{Type: domain.EventTypeSignupChallengeConsumed, Category: domain.EventCategoryAuth, ProjectID: state.ProjectID, EntityType: "challenge", EntityID: record.ID, Payload: domain.SignupChallengePayload{}}); err != nil {
+			return err
+		}
+		return allowed.emit(ctx, st, "")
 	})
 }

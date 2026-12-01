@@ -28,7 +28,7 @@ func noPolicyGate(t *testing.T) *service.PasswordPolicy {
 
 func newGate(t testing.TB, resolver service.PolicyResolver, verifier crypto.HashVerifier, pool service.StatementPool) *service.PasswordPolicy {
 	t.Helper()
-	gate, err := service.NewPasswordPolicy(mustPolicyEngine(t), resolver, verifier, pool)
+	gate, err := service.NewPasswordPolicy(mustPolicyEngine(t), resolver, verifier, pool, nil)
 	require.NoError(t, err)
 	return gate
 }
@@ -36,7 +36,7 @@ func newGate(t testing.TB, resolver service.PolicyResolver, verifier crypto.Hash
 func TestNewPasswordPolicy_RequiresTheOperationTemplate(t *testing.T) {
 	empty, err := policy.New(policy.WithTemplates())
 	require.NoError(t, err)
-	_, err = service.NewPasswordPolicy(empty, service.NoPolicyResolver{}, nil, nil)
+	_, err = service.NewPasswordPolicy(empty, service.NoPolicyResolver{}, nil, nil, nil)
 	require.ErrorIs(t, err, policy.ErrUnknownOperation)
 }
 
@@ -50,13 +50,17 @@ func mustPolicyEngine(t testing.TB) *policy.Engine {
 // fixedPolicy resolves the same instance for every project.
 type fixedPolicy struct{ config map[string]any }
 
-func (f fixedPolicy) ResolvePolicy(context.Context, string, string) (*policy.Instance, error) {
-	return &policy.Instance{Kind: policy.KindPolicy, Operation: service.OperationPasswordSet, Config: f.config}, nil
+func (f fixedPolicy) ResolvePolicy(context.Context, string, string) (*service.ResolvedPolicy, error) {
+	return &service.ResolvedPolicy{
+		Instance:   &policy.Instance{Kind: policy.KindPolicy, Operation: service.OperationPasswordSet, Config: f.config},
+		PolicyID:   "pol_1",
+		RevisionID: "polrev_1",
+	}, nil
 }
 
 type failingPolicy struct{}
 
-func (failingPolicy) ResolvePolicy(context.Context, string, string) (*policy.Instance, error) {
+func (failingPolicy) ResolvePolicy(context.Context, string, string) (*service.ResolvedPolicy, error) {
 	return nil, errors.New("storage down")
 }
 

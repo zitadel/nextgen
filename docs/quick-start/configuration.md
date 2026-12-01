@@ -151,6 +151,18 @@ such as a Vercel function, may not get to that write before it is paused. Set
 written, or after that long when the database does not answer. Requests in
 flight together still share a write.
 
+## Policy decision events
+
+| YAML key                  | Environment                       | Default | Description                                  |
+| ------------------------- | --------------------------------- | ------- | -------------------------------------------- |
+| `events.policy.decisions` | `NEXTGEN_EVENTS_POLICY_DECISIONS` | `deny`  | Which policy decisions are written as events |
+
+A project's policy decides on an operation such as setting a password. `deny`
+writes a `policy.evaluate.denied` event for each refusal, `all` also writes
+`policy.evaluate.allowed` for each admitted operation, and `none` writes
+neither. A refusal's event is written separately from the refusal, so it can
+be missing when the database does not answer.
+
 ## Audit event retention
 
 | YAML key                          | Environment                               | Default          | Description                                                    |

@@ -1487,6 +1487,9 @@ func (o *SetPasswordUserAction) Apply(ctx context.Context, stmts AllStatements) 
 	if err := o.checkReplacedPassword(ctx, stmts); err != nil {
 		return err
 	}
+	if err := o.check.Allowed.emit(ctx, stmts, o.UserID); err != nil {
+		return err
+	}
 	return audit.Emit(ctx, stmts, audit.EmitSpec{
 		Type:       domain.EventTypeAuthFactorPasswordSet,
 		Category:   domain.EventCategoryAuth,
