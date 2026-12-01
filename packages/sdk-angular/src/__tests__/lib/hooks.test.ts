@@ -1,4 +1,4 @@
-import { Component } from "@angular/core";
+import { Component, type Type } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { render } from "@testing-library/angular";
 import { applySession } from "@zitadel/api-mock";
@@ -47,7 +47,7 @@ const glue: HookGlue = {
     });
   },
   async mount(kind, options): Promise<HookView> {
-    let Probe: typeof SessionProbe | typeof UserProbe;
+    let Probe: Type<unknown>;
     switch (kind) {
       case "session": {
         Probe = SessionProbe;
