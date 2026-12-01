@@ -38,8 +38,8 @@ export type ZitadelSessionResult = {
  * {@link sessionStore}. The first component that uses it asks the server, with the same
  * `GET /sessions/me` read that the {@link ZitadelSession} card performs, and every component that
  * resolves to the same project and proxy path shares that one read, so a header, a menu and a guard
- * cause one request. When the last component leaves, the read is dropped one microtask later, so a
- * later mount reads again.
+ * cause one request. When the last component leaves, the answer is kept for one second and then dropped, so a
+ * mount after that reads again.
  *
  * On a server, and during hydration, the hook reports the `loading` status and reads nothing, so
  * the first client render matches the server markup. Treat `loading` as unknown, not as signed out.
