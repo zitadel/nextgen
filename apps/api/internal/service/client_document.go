@@ -42,6 +42,11 @@ const (
 type CachedClientDocument struct {
 	Document domain.ApplicationClientDocument
 	FreshFor time.Time
+	// Withdrawn marks a document its host answered for and no longer
+	// serves as one. It stands in for removing the entry, so that no later
+	// outage brings the document back. It is no remembered failure: the
+	// document is fetched again on every request.
+	Withdrawn bool
 }
 
 // ClientDocuments reads the client ID metadata documents clients present as
@@ -72,6 +77,7 @@ func (d *ClientDocuments) Get(ctx context.Context, clientID string) (_ domain.Ap
 	defer end(&err)
 
 	kept, known := d.cache.Get(clientID)
+	known = known && !kept.Withdrawn
 	if known && d.now().Before(kept.FreshFor) {
 		return kept.Document, nil
 	}
@@ -86,6 +92,11 @@ func (d *ClientDocuments) Get(ctx context.Context, clientID string) (_ domain.Ap
 		// the host itself withdraws a document the server has read.
 		if known && (!answered || errors.Is(err, domain.ErrClientDocumentUnavailable(""))) {
 			return kept.Document, nil
+		}
+		// The host answered, and not with the document: what the server
+		// kept is withdrawn, or an outage after this would serve it again.
+		if known {
+			d.cache.Add(clientID, CachedClientDocument{Withdrawn: true})
 		}
 		return domain.ApplicationClientDocument{}, err
 	}
@@ -114,6 +125,16 @@ func (d *ClientDocuments) fetch(ctx context.Context, clientID string, target *ur
 	request.Header.Set("Accept", "application/json")
 	response, err := d.client.Do(request)
 	if err != nil {
+		// The client refuses these itself, after the host answered: a
+		// redirect, or a body announced as too large. That is the host's
+		// answer, so no earlier read of the document outlasts it.
+		switch {
+		case errors.Is(err, httputil.ErrTooManyRedirects), errors.Is(err, httputil.ErrHTTPSDowngrade),
+			errors.Is(err, httputil.ErrInvalidRedirectTarget), errors.Is(err, httputil.ErrCrossOriginRedirectWithBody):
+			return none, 0, true, domain.ErrClientDocumentInvalid("the document's host answered with a redirect").WithParent(err)
+		case errors.Is(err, httputil.ErrResponseTooLarge):
+			return none, 0, true, domain.ErrClientDocumentInvalid(fmt.Sprintf("the document is larger than %d bytes", domain.MaxClientDocumentBytes)).WithParent(err)
+		}
 		return none, 0, false, fetchFailure(err)
 	}
 	defer response.Body.Close()
