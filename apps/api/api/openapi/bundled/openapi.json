@@ -25281,7 +25281,7 @@
         "properties": {
           "url": {
             "type": "string",
-            "description": "The URL the webhook's events are sent to, without its query and\nfragment, which may carry a token.\n"
+            "description": "The scheme and host of the URL the webhook's events are sent to. Its\npath and query are left out: either may be the receiver's credential.\n"
           },
           "description": {
             "type": "string",

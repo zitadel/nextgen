@@ -83,7 +83,7 @@ same TX (shared `request_id`).
 | **Auth check** | `check_id`, `check_type`, `auth_attempt_id` | Challenge/proof JSON |
 | **Auth factor** | `user_id`, `factor_id` | Hash, public key material, challenges |
 | **Variable** | `kind` (the rest of the row key beside `entity_id`); `secret` on set | `name` (it is `entity_id`); the value, plain or as ciphertext |
-| **Webhook** | `url` without its query and fragment, `description`, `event_types`, `enabled` | The signing secret, plain or as ciphertext; the URL's query; delivery state |
+| **Webhook** | The scheme and host of `url`, `description`, `event_types`, `enabled` | The signing secret, plain or as ciphertext; the URL's path and query; delivery state |
 
 `PATCH /projects/{id}` today only renames (`name`). Origins are set on
 **create** and changed only through add/remove (`origin.added` /
@@ -302,5 +302,5 @@ Types planned but not yet emitted by a live producer. Follow-up issues:
 | `session.expired` | [#881](https://github.com/zitadel/nextgen/issues/881) session reaper |
 | `preview.expired` | [#2280](https://github.com/zitadel/nextgen/issues/2280) preview expiry sweep |
 | `schema.deleted` | [#882](https://github.com/zitadel/nextgen/issues/882) schema delete API |
-| `webhook.disabled` | [ADR 091 §4](../../adrs/091-project-webhooks.md): the shipper disabling a webhook that failed for 3 days or answered `410`; lands with delivery |
+| `webhook.disabled` | [ADR 092 §4](../../adrs/092-project-webhooks.md): the shipper disabling a webhook that failed for 3 days or answered `410`; lands with delivery |
 | `auth.factor.password.removed` / TOTP enroll+remove / passkey remove / recovery enroll+remove | [#884](https://github.com/zitadel/nextgen/issues/884) factor remove + TOTP/recovery APIs — same `AuthFactorPayload` rules |

@@ -3,6 +3,7 @@ package domain
 import (
 	"cmp"
 	"encoding/json"
+	"net/url"
 	"time"
 )
 
@@ -507,9 +508,9 @@ type SignupChallengePayload struct{}
 
 // WebhookPayload is shared by webhook.created (snapshot) and webhook.updated
 // (delta: only the fields the update named, with their new values). The
-// signing secret is never part of it, plain or encrypted, and the url is
-// recorded without its query and fragment, which may carry a token
-// (ADR 092 §5).
+// signing secret is never part of it, plain or encrypted, and of the url
+// only the scheme and host are recorded: its path, like its query, may be the
+// receiver's credential (ADR 092 §5).
 //
 // Description and Enabled are pointers so the delta can tell "not named"
 // (absent) from the empty string and false.
@@ -520,11 +521,22 @@ type WebhookPayload struct {
 	Enabled     *bool    `json:"enabled,omitempty"`
 }
 
+// webhookEventURL is a webhook's url as an event records it: scheme and host,
+// port included. A url that does not parse is recorded as nothing rather
+// than whole.
+func webhookEventURL(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" {
+		return ""
+	}
+	return u.Scheme + "://" + u.Host
+}
+
 // WebhookPayloadSnapshot is the allowlisted create snapshot for
 // webhook.created.
 func WebhookPayloadSnapshot(webhook *Webhook) WebhookPayload {
 	return WebhookPayload{
-		URL:         redactSchemaURL(webhook.URL),
+		URL:         webhookEventURL(webhook.URL),
 		Description: &webhook.Description,
 		EventTypes:  webhook.EventTypes,
 		Enabled:     &webhook.Enabled,
@@ -536,7 +548,7 @@ func WebhookPayloadSnapshot(webhook *Webhook) WebhookPayload {
 func WebhookPayloadDelta(update WebhookUpdate, stored *Webhook) WebhookPayload {
 	var payload WebhookPayload
 	if update.URL != nil {
-		payload.URL = redactSchemaURL(stored.URL)
+		payload.URL = webhookEventURL(stored.URL)
 	}
 	if update.Description != nil {
 		payload.Description = &stored.Description
