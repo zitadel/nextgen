@@ -269,6 +269,12 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	if err != nil {
 		return fmt.Errorf("failed to build egress http client: %w", err)
 	}
+	// The same lists as a policy of its own, for refusing a webhook's url when
+	// it is written instead of at its first delivery.
+	egressPolicy, err := httputil.NewPolicy(cfg.HTTPClient.DenyList, cfg.HTTPClient.AllowList)
+	if err != nil {
+		return fmt.Errorf("failed to build egress policy: %w", err)
+	}
 	schemaResolverWithHTTP := domain.NewJSONSchemaResolver(schemaCache, 10, cfg.Schema.ResolveTimeout, egressClient, builtinPublicBase)
 	// storageSchemaResolver without an HTTP client to fetch tenant schemas from the cache/storage
 	storageSchemaResolver := domain.NewJSONSchemaResolver(schemaCache, 10, 0, nil, builtinPublicBase)
@@ -576,7 +582,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			WithPolicyService(policyService).
 			WithOAuthSettingsService(oauthSettingsService).
 			WithInvitationService(invitationService).
-			WithWebhookService(service.NewWebhookService(serviceDBPool, keyService)).
+			WithWebhookService(service.NewWebhookService(serviceDBPool, keyService, egressPolicy)).
 			WithReadinessCheck(pool),
 		// The same platform project the handler resolves: sessions homed there
 		// can reach the platform operator path (ADR 075).

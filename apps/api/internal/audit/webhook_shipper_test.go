@@ -561,8 +561,10 @@ func TestWebhookShipper_SignsWithBothSecretsDuringARotation(t *testing.T) {
 	assert.True(t, verifyStandardWebhook(testWebhookOldSecret, got[0]))
 }
 
-// A secret that cannot be read, or that is not a secret, fails the delivery.
-// Nothing is sent unsigned (ADR 092 §3).
+// A secret that cannot be read, or that is not a secret, sends nothing:
+// nothing goes out unsigned (ADR 092 §3). It is a fault of the server's own,
+// so it is not recorded as the endpoint's failure and never disables the
+// webhook, however long it has been failing.
 func TestWebhookShipper_SendsNothingWithoutASecret(t *testing.T) {
 	for name, set := range map[string]func(*fakeWebhookSource){
 		"cannot be decrypted": func(f *fakeWebhookSource) {
@@ -573,7 +575,10 @@ func TestWebhookShipper_SendsNothingWithoutASecret(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			endpoint := newWebhookEndpoint(t)
-			src := newFakeWebhookSource(testWebhook("hook_1", "proj_a", endpoint.URL))
+			hook := testWebhook("hook_1", "proj_a", endpoint.URL)
+			longAgo := webhookT0.Add(-30 * 24 * time.Hour)
+			hook.FailingSince = &longAgo
+			src := newFakeWebhookSource(hook)
 			set(src)
 			src.addEvents("proj_a", testEvents("proj_a", domain.EventTypeUserCreated)...)
 			clock := &fakeClock{t: webhookT0}
@@ -583,8 +588,10 @@ func TestWebhookShipper_SendsNothingWithoutASecret(t *testing.T) {
 
 			assert.Empty(t, endpoint.deliveries())
 			stored := src.get("hook_1")
-			assert.Equal(t, new(clock.Now()), stored.LastErrorAt)
-			assert.Nil(t, stored.LastErrorStatus)
+			assert.True(t, stored.Enabled, "the server's fault does not disable the webhook")
+			assert.Nil(t, stored.LastErrorAt, "no failed delivery is recorded")
+			assert.Equal(t, &longAgo, stored.FailingSince)
+			assert.Nil(t, stored.LeaseHolder, "the lease is given back")
 			assert.Empty(t, stored.CursorEventID)
 		})
 	}

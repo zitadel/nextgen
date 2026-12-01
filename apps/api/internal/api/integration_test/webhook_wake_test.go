@@ -77,7 +77,7 @@ func TestWebhookWakeUp(t *testing.T) {
 	shipper.Start()
 	t.Cleanup(shipper.Close)
 
-	webhooks := service.NewWebhookService(db, keys)
+	webhooks := service.NewWebhookService(db, keys, nil)
 	hook, _, err := webhooks.Create(t.Context(), service.CreateWebhookInput{
 		ProjectID:  project.ID,
 		URL:        endpoint.URL + "/hooks/zitadel",

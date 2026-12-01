@@ -226,7 +226,7 @@ func (h *Harness) EnsureHandler(t testing.TB) *api.Handler {
 			WithPolicyService(h.EnsurePolicyService(t)).
 			WithOAuthSettingsService(h.EnsureOAuthSettingsService(t)).
 			WithInvitationService(h.EnsureInvitationService(t)).
-			WithWebhookService(service.NewWebhookService(db, h.EnsureKeyService(t)))
+			WithWebhookService(service.NewWebhookService(db, h.EnsureKeyService(t), nil))
 	}
 	return h.handler.value
 }

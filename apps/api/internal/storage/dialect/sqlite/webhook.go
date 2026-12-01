@@ -33,6 +33,8 @@ WHERE (SELECT count(*) FROM webhooks WHERE project_id = ?1) < ?8`
 	// The right-hand sides read the row as it was, so "enabled = 0" is the
 	// state before this update: enabling a disabled webhook moves its cursor
 	// to now, as createWebhookStmt defines it, and nothing else does.
+	// A url the update names is tried at once: whoever fixed it should not
+	// wait out a backoff the old one earned. failing_since stays.
 	updateWebhookStmt = `
 UPDATE webhooks SET
     url = coalesce(?3, url),
@@ -43,7 +45,7 @@ UPDATE webhooks SET
         THEN coalesce((SELECT max(created_at) FROM events WHERE project_id = ?1), 0) + 1
         ELSE cursor_created_at END,
     cursor_event_id = CASE WHEN ?6 AND enabled = 0 THEN '' ELSE cursor_event_id END,
-    next_attempt_at = CASE WHEN ?6 AND enabled = 0 THEN NULL ELSE next_attempt_at END,
+    next_attempt_at = CASE WHEN (?6 AND enabled = 0) OR ?3 IS NOT NULL THEN NULL ELSE next_attempt_at END,
     failing_since = CASE WHEN ?6 AND enabled = 0 THEN NULL ELSE failing_since END,
     lease_holder = CASE WHEN ?6 AND enabled = 0 THEN NULL ELSE lease_holder END,
     lease_expires_at = CASE WHEN ?6 AND enabled = 0 THEN NULL ELSE lease_expires_at END

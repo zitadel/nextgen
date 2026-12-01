@@ -146542,7 +146542,8 @@ func (s *WebhookNotFoundDetails) init() WebhookNotFoundDetails {
 // signing secret is never included.
 // Ref: #
 type WebhookPayload struct {
-	// The URL the webhook's events are sent to, without its query and fragment, which may carry a token.
+	// The scheme and host of the URL the webhook's events are sent to. Its path and query are left out:
+	// either may be the receiver's credential.
 	URL OptString `json:"url"`
 	// The note on what the webhook is for. Empty when it has none.
 	Description OptString `json:"description"`

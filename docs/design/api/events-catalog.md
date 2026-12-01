@@ -83,7 +83,7 @@ same TX (shared `request_id`).
 | **Auth check** | `check_id`, `check_type`, `auth_attempt_id` | Challenge/proof JSON |
 | **Auth factor** | `user_id`, `factor_id` | Hash, public key material, challenges |
 | **Variable** | `kind` (the rest of the row key beside `entity_id`); `secret` on set | `name` (it is `entity_id`); the value, plain or as ciphertext |
-| **Webhook** | `url` without its query and fragment, `description`, `event_types`, `enabled` | The signing secret, plain or as ciphertext; the URL's query; delivery state |
+| **Webhook** | The scheme and host of `url`, `description`, `event_types`, `enabled` | The signing secret, plain or as ciphertext; the URL's path and query; delivery state |
 
 `PATCH /projects/{id}` today only renames (`name`). Origins are set on
 **create** and changed only through add/remove (`origin.added` /

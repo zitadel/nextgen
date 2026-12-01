@@ -37,6 +37,8 @@ RETURNING created_at`
 	// The right-hand sides read the row as it was, so "NOT enabled" is the
 	// state before this update: enabling a disabled webhook moves its cursor
 	// to now, stamped as createWebhookStmt stamps it, and nothing else does.
+	// A url the update names is tried at once: whoever fixed it should not
+	// wait out a backoff the old one earned. failing_since stays.
 	updateWebhookStmt = `
 UPDATE zitadel_nextgen.webhooks SET
     url = COALESCE($3, url),
@@ -45,7 +47,7 @@ UPDATE zitadel_nextgen.webhooks SET
     enabled = COALESCE($6::boolean, enabled),
     cursor_created_at = CASE WHEN $6::boolean AND NOT enabled THEN clock_timestamp() ELSE cursor_created_at END,
     cursor_event_id = CASE WHEN $6::boolean AND NOT enabled THEN '' ELSE cursor_event_id END,
-    next_attempt_at = CASE WHEN $6::boolean AND NOT enabled THEN NULL ELSE next_attempt_at END,
+    next_attempt_at = CASE WHEN ($6::boolean AND NOT enabled) OR $3::text IS NOT NULL THEN NULL ELSE next_attempt_at END,
     failing_since = CASE WHEN $6::boolean AND NOT enabled THEN NULL ELSE failing_since END,
     lease_holder = CASE WHEN $6::boolean AND NOT enabled THEN NULL ELSE lease_holder END,
     lease_expires_at = CASE WHEN $6::boolean AND NOT enabled THEN NULL ELSE lease_expires_at END
