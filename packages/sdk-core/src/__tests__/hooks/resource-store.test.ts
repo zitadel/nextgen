@@ -451,30 +451,29 @@ describe("createResourceStore()", () => {
     expect({ reasons, heard }).toEqual({ reasons: [], heard: [] });
   });
 
-  it("leaves no unhandled rejection when settled() rejects, and rejects for the caller", async () => {
-    vi.useRealTimers();
+  it("resolves settled() with the current snapshot when a read rejects", async () => {
     const store = makeStore(async () => {
       throw new Error("read failed");
     });
 
-    const reasons = await unhandledDuring(async () => {
-      await expect(store.settled()).rejects.toThrow("read failed");
-    });
-
-    expect(reasons).toEqual([]);
+    await expect(store.settled()).resolves.toEqual(initial);
   });
 
-  it("leaves no unhandled rejection when refresh() rejects, and rejects for the caller", async () => {
-    vi.useRealTimers();
+  it("resolves refresh() with the current snapshot when a read rejects", async () => {
     const store = makeStore(async () => {
       throw new Error("read failed");
     });
 
-    const reasons = await unhandledDuring(async () => {
-      await expect(store.refresh()).rejects.toThrow("read failed");
-    });
+    await expect(store.refresh()).resolves.toEqual(initial);
+  });
 
-    expect(reasons).toEqual([]);
+  it("keeps no rejected read as the latest when a read rejects", async () => {
+    const store = makeStore(async () => {
+      throw new Error("read failed");
+    });
+    await store.refresh();
+
+    await expect(store.settled()).resolves.toEqual(initial);
   });
 
   it("leaves no unhandled rejection when a read throws before it returns a promise", async () => {
@@ -534,11 +533,23 @@ describe("createResourceStore()", () => {
     expect(holdersOf(store)).toBe(0);
   });
 
-  it("holds nothing after a refresh whose follow throws", () => {
+  it("holds nothing after a refresh whose follow throws", async () => {
+    const store = followingThatThrows();
+    await store.refresh();
+
+    expect(holdersOf(store)).toBe(0);
+  });
+
+  it("resolves refresh() with the current snapshot when follow throws", async () => {
     const store = followingThatThrows();
 
-    expect(() => store.refresh()).toThrow("follow failed");
-    expect(holdersOf(store)).toBe(0);
+    await expect(store.refresh()).resolves.toEqual(initial);
+  });
+
+  it("resolves settled() with the current snapshot when follow throws", async () => {
+    const store = followingThatThrows();
+
+    await expect(store.settled()).resolves.toEqual(initial);
   });
 
   it("stops following when it forgets its answer", async () => {
