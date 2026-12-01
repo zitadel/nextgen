@@ -15,10 +15,10 @@ import * as React from "react";
  */
 export type ZitadelSessionResult = ZitadelSessionSnapshot & {
   /**
-   * Reads the session again and updates every component that uses the same project.
+   * Reads the session again and updates every component that passes the same options.
    *
    * Call it after your code changes the session, for example from a sign-out handler, to update
-   * every component that uses the same project without a page load. It resolves with the snapshot
+   * every component that passes the same options without a page load. It resolves with the snapshot
    * of the newest read, which can be a read that started after this call, and it never rejects. A
    * failed read resolves with a snapshot whose `error` is set, and the earlier answer stays
    * visible.
@@ -35,9 +35,10 @@ export type ZitadelSessionResult = ZitadelSessionSnapshot & {
  * {@link ZitadelSession} card is not enough. It binds the framework's reactivity to
  * {@link sessionStore}. The first component that uses it asks the server, with the same
  * `GET /sessions/me` read that the {@link ZitadelSession} card performs, and every component that
- * resolves to the same project and proxy path shares that one read, so a header, a menu and a guard
- * cause one request. When the last component leaves, the answer is kept for one second and then dropped, so a
- * mount after that reads again.
+ * passes the same options shares that one read, so a header, a menu and a guard cause one request.
+ * Handles are keyed on the options as passed, and the project is read per request. When the last
+ * component leaves, the answer is kept for one second and then dropped, so a mount after that reads
+ * again.
  *
  * On a server, and during hydration, the hook reports the `loading` status and reads nothing, so
  * the first client render matches the server markup. Treat `loading` as unknown, not as signed out.
