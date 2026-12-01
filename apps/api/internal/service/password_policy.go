@@ -42,22 +42,6 @@ type PasswordCheck struct {
 	CurrentPasswordID string
 }
 
-// PolicyResolver returns the project's governing instance for an operation,
-// or nil when the project has none: no instance means no policy.
-type PolicyResolver interface {
-	ResolvePolicy(ctx context.Context, projectID, operation string) (*policy.Instance, error)
-}
-
-// NoPolicyResolver resolves no instance for any project, so the gate applies
-// only the server's own length cap. The server resolves through
-// [PolicyService]; this stands in where no project's policy matters, such as
-// tests.
-type NoPolicyResolver struct{}
-
-func (NoPolicyResolver) ResolvePolicy(context.Context, string, string) (*policy.Instance, error) {
-	return nil, nil
-}
-
 // PasswordPolicy is the gate for [OperationPasswordSet]: it resolves the
 // project's instance, derives the request context from the candidate and
 // evaluates the policy before the password is hashed.
@@ -116,11 +100,11 @@ func (p *PasswordPolicy) PasswordLengthBounds(ctx context.Context, projectID str
 // rejects, fails closed: the compatibility test is meant to prevent the
 // latter, and refusing is the only safe answer when it happens anyway.
 func (p *PasswordPolicy) bind(ctx context.Context, projectID string) (*policy.Bound, error) {
-	inst, err := p.resolver.ResolvePolicy(ctx, projectID, OperationPasswordSet)
+	resolved, err := p.resolver.ResolvePolicy(ctx, projectID, OperationPasswordSet)
 	if err != nil {
 		return nil, domain.ErrInternal(err).WithMessage("failed to resolve the password policy")
 	}
-	bound, err := p.engine.Bind(ctx, OperationPasswordSet, inst)
+	bound, err := p.engine.Bind(ctx, OperationPasswordSet, resolved.Instance)
 	if err != nil {
 		return nil, domain.ErrInternal(err).WithMessage("failed to bind the password policy")
 	}
