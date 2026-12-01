@@ -117,6 +117,23 @@ export function StartButtons({
 }
 
 /**
+ * The link to talk to us, plain, as a list of links sets it (the footer's):
+ * a click reports `clicked_link` to `contact` with `placement`, as the
+ * closing band's does.
+ */
+export function TalkLink({ placement, className }: { placement: Placement; className: string }) {
+  return (
+    <a
+      href={links.contact}
+      onClick={() => trackEvent("clicked_link", { target: "contact", placement })}
+      className={className}
+    >
+      Talk to us
+    </a>
+  );
+}
+
+/**
  * The header's one primary button, to the docs' quickstart, filled, at the
  * bar's height. A click reports `clicked_link`: the docs' page views cannot
  * say that the header sent the visitor.

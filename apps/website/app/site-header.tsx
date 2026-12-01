@@ -4,11 +4,11 @@ import { Disclosure } from "./disclosure";
 import { GitHubMark } from "./github-mark";
 import { links } from "./links";
 import { Logo } from "./logo";
-import { NAV, NAV_END, type NavGroup } from "./nav";
+import { NAV, type NavGroup } from "./nav";
 import type { FeatureSlug } from "./platform";
 import { PlannedTag } from "./sections";
 import type { SolutionSlug } from "./solutions";
-import { ThemeSwitch } from "./theme-toggle";
+import { ThemeMenu, ThemeSwitch } from "./theme-toggle";
 
 const NAV_LINK =
   "flex h-9 items-center rounded-xl px-3 text-text-secondary transition-colors hover:bg-tint/[0.06] hover:text-text-primary aria-[current=page]:text-text-primary";
@@ -99,15 +99,14 @@ function MenuIcon() {
 }
 
 // The bar over the page, on a plane of frosted glass that floats over the
-// page as it scrolls: the logo, the preview's label (from 360px up, where the
-// bar has room for it beside the button and the menu) and, from a laptop up,
-// the top level of app/nav.ts on the left; the theme (from sm up), GitHub
-// (from md up), nav.ts's links for the right (from a laptop up) and the one
-// primary button on the right. Below a laptop one menu holds the top level:
-// every menu's groups under their headings, then all the links. The header keeps its place (h-16).
+// page as it scrolls: the logo and, from a laptop up, the top level of
+// app/nav.ts on the left; the theme's menu (from sm up), GitHub (from md up)
+// and the one primary button on the right. Below a laptop one menu holds the
+// top level: every menu's groups under their headings, then the links, and
+// below sm the theme. The header keeps its place (h-16).
 export function SiteHeader({ current }: { current?: "changelog" | FeatureSlug | SolutionSlug }) {
   const menus = NAV.flatMap((item) => (item.kind === "menu" ? [item] : []));
-  const navLinks = [...NAV.flatMap((item) => (item.kind === "link" ? [item] : [])), ...NAV_END];
+  const navLinks = NAV.flatMap((item) => (item.kind === "link" ? [item] : []));
   return (
     <header className="sticky top-0 z-40 h-16 px-3 pt-3 sm:px-4">
       <div className="mx-auto flex h-12 max-w-6xl items-center justify-between gap-4 rounded-2xl border border-tint/10 bg-glass pr-1.5 pl-4 shadow-(--glass-shadow) backdrop-blur-xl backdrop-saturate-150">
@@ -115,9 +114,6 @@ export function SiteHeader({ current }: { current?: "changelog" | FeatureSlug | 
           <a href="/" aria-label="Zitadel preview home" className="rounded-sm">
             <Logo id="header-logo" className="h-5 w-auto" autoplay />
           </a>
-          <span className="rounded-full bg-tint/10 px-2 py-0.5 font-semibold text-[0.6875rem] text-text-secondary leading-4 max-[22.5rem]:hidden">
-            Preview
-          </span>
           <nav aria-label="Main" className="ml-3 hidden items-center gap-0.5 text-sm lg:flex">
             {NAV.map((item) =>
               item.kind === "link" ? (
@@ -168,7 +164,7 @@ export function SiteHeader({ current }: { current?: "changelog" | FeatureSlug | 
           </nav>
         </div>
         <div className="flex items-center gap-0.5 text-sm">
-          <ThemeSwitch className="mr-1.5 max-sm:hidden" />
+          <ThemeMenu className="max-sm:hidden" />
           <a
             href={links.github}
             aria-label="Zitadel on GitHub"
@@ -176,11 +172,6 @@ export function SiteHeader({ current }: { current?: "changelog" | FeatureSlug | 
           >
             <GitHubMark className="size-[1.125rem]" />
           </a>
-          {NAV_END.map((item) => (
-            <a key={item.label} href={item.href} className={`${NAV_LINK} max-lg:hidden`}>
-              {item.label}
-            </a>
-          ))}
           <GetStartedButton />
           <nav aria-label="Main" className="lg:hidden">
             <Disclosure
@@ -225,7 +216,7 @@ export function SiteHeader({ current }: { current?: "changelog" | FeatureSlug | 
                   ))}
                 </ul>
                 {/* Below a small tablet the header has no room for the
-                    theme switch, so it closes the menu. */}
+                    theme menu, so its switch closes this one. */}
                 <div className="flex items-center justify-between border-window-border border-t px-3 pt-3 pb-1 sm:hidden">
                   <span className="text-sm text-text-secondary">Theme</span>
                   <ThemeSwitch />

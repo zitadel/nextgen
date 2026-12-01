@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import {
+  type KeyboardEvent as ReactKeyboardEvent,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { THEME_KEY } from "./theme";
 import { SEGMENTS, segment } from "./window";
 
@@ -109,8 +115,8 @@ const CHOICES: { value: ThemeChoice; label: string }[] = [
 ];
 
 /**
- * The switch between the system's theme and either side: in the header from a
- * small tablet up, and at the foot of the phone menu below that.
+ * The switch between the system's theme and either side, as three buttons:
+ * at the foot of the phone menu (the header has ThemeMenu).
  */
 export function ThemeSwitch({ className = "" }: { className?: string }) {
   const choice = useThemeChoice();
@@ -131,5 +137,134 @@ export function ThemeSwitch({ className = "" }: { className?: string }) {
         </button>
       ))}
     </fieldset>
+  );
+}
+
+/**
+ * The header's theme control: one button showing the current choice's icon,
+ * named for it ("Theme: System"), that opens a menu of System, Light and
+ * Dark with the current one checked. The menu button pattern: it opens on
+ * the checked item, the arrow keys, Home and End move through the items,
+ * Enter, Space or a click picks one and closes it, and Escape, Tab or a
+ * click outside closes it, Escape giving the button its focus back.
+ */
+export function ThemeMenu({ className = "" }: { className?: string }) {
+  const choice = useThemeChoice();
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const items = useRef<(HTMLButtonElement | null)[]>([]);
+  const checked = useRef(0);
+  const menu = useId();
+  const current = CHOICES.find(({ value }) => value === choice) ?? CHOICES[0];
+  checked.current = Math.max(
+    0,
+    CHOICES.findIndex(({ value }) => value === choice),
+  );
+
+  useEffect(() => {
+    const element = root.current;
+    if (!open || !element) return;
+    items.current[checked.current]?.focus();
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.target instanceof Node && !element.contains(event.target)) setOpen(false);
+    };
+    const onFocusOut = (event: FocusEvent) => {
+      if (event.relatedTarget instanceof Node && !element.contains(event.relatedTarget)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    element.addEventListener("focusout", onFocusOut);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      element.removeEventListener("focusout", onFocusOut);
+    };
+  }, [open]);
+
+  const onMenuKey = (event: ReactKeyboardEvent) => {
+    const at = items.current.indexOf(document.activeElement as HTMLButtonElement);
+    const last = CHOICES.length - 1;
+    let to: number | undefined;
+    if (event.key === "ArrowDown") to = at >= last ? 0 : at + 1;
+    else if (event.key === "ArrowUp") to = at <= 0 ? last : at - 1;
+    else if (event.key === "Home") to = 0;
+    else if (event.key === "End") to = last;
+    if (to !== undefined) {
+      event.preventDefault();
+      items.current[to]?.focus();
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      setOpen(false);
+      button.current?.focus();
+    } else if (event.key === "Tab") {
+      setOpen(false);
+    }
+  };
+
+  const name = `Theme: ${current?.label ?? "System"}`;
+  return (
+    <div ref={root} className={`relative ${className}`}>
+      <button
+        ref={button}
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={menu}
+        aria-label={name}
+        title={name}
+        onClick={() => setOpen((shown) => !shown)}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+            event.preventDefault();
+            setOpen(true);
+          }
+        }}
+        className="flex size-9 cursor-pointer items-center justify-center rounded-xl text-text-secondary transition-colors hover:bg-tint/[0.06] hover:text-text-primary aria-expanded:bg-tint/[0.06] aria-expanded:text-text-primary"
+      >
+        <ThemeIcon theme={choice} />
+      </button>
+      <div
+        id={menu}
+        role="menu"
+        aria-label="Theme"
+        hidden={!open}
+        onKeyDown={onMenuKey}
+        className="absolute top-full right-0 z-50 mt-3 flex w-36 flex-col rounded-2xl border border-window-border bg-window p-1.5 shadow-(--window-shadow)"
+      >
+        {CHOICES.map(({ value, label }, index) => (
+          <button
+            key={value}
+            ref={(element) => {
+              items.current[index] = element;
+            }}
+            type="button"
+            role="menuitemradio"
+            aria-checked={choice === value}
+            tabIndex={-1}
+            onClick={() => {
+              setTheme(value);
+              setOpen(false);
+              button.current?.focus();
+            }}
+            className="flex h-9 cursor-pointer items-center gap-2.5 rounded-xl px-2.5 text-left text-sm text-text-secondary outline-none transition-colors hover:bg-tint/[0.05] hover:text-text-primary focus-visible:bg-tint/[0.07] focus-visible:text-text-primary aria-checked:text-text-primary"
+          >
+            <ThemeIcon theme={value} />
+            <span className="flex-1">{label}</span>
+            {choice === value && (
+              <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className="size-3.5">
+                <path
+                  d="M3.5 8.5l3 3 6-7"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            )}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }

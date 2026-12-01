@@ -1,8 +1,11 @@
 import { CommandLine } from "./command-line";
 import { startCommand } from "./commands";
+import { TalkLink } from "./cta";
 import { links } from "./links";
 import { Logo } from "./logo";
 import { NAV } from "./nav";
+
+const FOOTER_LINK = "text-text-secondary transition-colors hover:text-text-primary";
 
 // The header's menus (nav.ts) as columns, each with every page of its groups,
 // so the header and the footer never drift apart; then the footer's own.
@@ -38,6 +41,8 @@ const COLUMNS = [
       { label: "Changelog", href: links.changelog },
       { label: "Choose a version", href: links.chooseVersion },
       { label: "zitadel.com", href: links.zitadel },
+      // The way to talk to us, on every page (the header has none).
+      { label: "Talk to us", href: links.contact },
     ],
   },
   {
@@ -58,7 +63,7 @@ const COLUMNS = [
  * The page's end: the logo with the line it stands for and the command that
  * starts Zitadel, to copy on the way out, over (beside, on a wide screen) the
  * ways on into the product's pages, the docs, the project and the legal
- * pages. The theme switch is in the header (site-header.tsx).
+ * pages. The theme menu is in the header (site-header.tsx).
  */
 export function SiteFooter() {
   return (
@@ -85,12 +90,13 @@ export function SiteFooter() {
               <ul className="flex flex-col gap-2">
                 {column.links.map((link) => (
                   <li key={link.label}>
-                    <a
-                      href={link.href}
-                      className="text-text-secondary transition-colors hover:text-text-primary"
-                    >
-                      {link.label}
-                    </a>
+                    {link.href === links.contact ? (
+                      <TalkLink placement="footer" className={FOOTER_LINK} />
+                    ) : (
+                      <a href={link.href} className={FOOTER_LINK}>
+                        {link.label}
+                      </a>
+                    )}
                   </li>
                 ))}
               </ul>
