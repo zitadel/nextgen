@@ -70,6 +70,14 @@ post:
                 challenge: zitadel_pow
               input:
                 solved_challenge: zitadel_pow
+          clientAdmission:
+            summary: A client whose document a host the policy names serves
+            value:
+              operation: auth.client.admit
+              config:
+                document_hosts: [client.example.com]
+              input:
+                client_id: https://client.example.com/oauth/client-metadata.json
   responses:
     '200':
       description: The decision the operation would reach.

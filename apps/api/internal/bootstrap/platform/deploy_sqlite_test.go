@@ -4,6 +4,7 @@ package platform
 
 import (
 	"context"
+	"encoding/json"
 	"net/url"
 	"strings"
 	"testing"
@@ -45,7 +46,7 @@ func TestEnsureDeployedSQLiteServesTheServersBundle(t *testing.T) {
 
 	deploy := func() {
 		t.Helper()
-		require.NoError(t, EnsureDeployed(ctx, testSchemaBase, testBuild, consoleOrigin, false, projects, releases, deployments))
+		require.NoError(t, EnsureDeployed(ctx, testSchemaBase, testBuild, consoleOrigin, OAuth{}, projects, releases, deployments))
 	}
 	served := func() []domain.OriginDeployment {
 		t.Helper()
@@ -104,8 +105,8 @@ func TestEnsureDeployedSQLiteKeepsOAuthAcrossRestarts(t *testing.T) {
 	releases, deployments := newTestReleases(t, pool, keys)
 	require.NoError(t, Ensure(ctx, projects, pool, true))
 
-	require.NoError(t, EnsureDeployed(ctx, testSchemaBase, testBuild, consoleOrigin, true, projects, releases, deployments))
-	require.NoError(t, EnsureDeployed(ctx, testSchemaBase, testBuild, consoleOrigin, true, projects, releases, deployments))
+	require.NoError(t, EnsureDeployed(ctx, testSchemaBase, testBuild, consoleOrigin, OAuth{Enabled: true}, projects, releases, deployments))
+	require.NoError(t, EnsureDeployed(ctx, testSchemaBase, testBuild, consoleOrigin, OAuth{Enabled: true}, projects, releases, deployments))
 
 	served, err := pool.Statements().GetNewestPerOrigin(ctx, domain.PlatformProjectID, []string{consoleOrigin})
 	require.NoError(t, err)
@@ -114,6 +115,60 @@ func TestEnsureDeployedSQLiteKeepsOAuthAcrossRestarts(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, release.Pins(domain.ReleasePointerKindOauth), 1, "the OAuth settings are pinned")
 	assert.NotEmpty(t, release.Pins(domain.ReleasePointerKindFlowDefinition), "the login flows stay")
+}
+
+// A server started with oauth.client_document_hosts deploys the platform
+// project's client admission policy, a restart with other hosts deploys
+// those, and one that names none takes the policy away.
+func TestEnsureDeployedSQLiteDeploysTheClientAdmissionPolicy(t *testing.T) {
+	ctx := t.Context()
+	dbPool, stop, err := dbtest.SQLite(ctx)
+	require.NoError(t, err)
+	t.Cleanup(stop)
+	pool := service.NewPool(dbPool)
+	projects, keys := newTestProjects(t, pool)
+	releases, deployments := newTestReleases(t, pool, keys)
+	require.NoError(t, Ensure(ctx, projects, pool, true))
+
+	// admitted reads the hosts the live release's policy names, nil when it
+	// pins no client admission policy.
+	admitted := func() []any {
+		t.Helper()
+		served, err := pool.Statements().GetNewestPerOrigin(ctx, domain.PlatformProjectID, []string{consoleOrigin})
+		require.NoError(t, err)
+		require.Len(t, served, 1)
+		release, err := releases.Get(ctx, domain.PlatformProjectID, served[0].ReleaseID)
+		require.NoError(t, err)
+		pin, ok := release.Pins(domain.ReleasePointerKindPolicy)[service.OperationClientAdmit]
+		if !ok {
+			return nil
+		}
+		revision, err := pool.Statements().GetPolicyRevision(ctx, domain.PlatformProjectID, pin.RevisionID)
+		require.NoError(t, err)
+		var config map[string][]any
+		require.NoError(t, json.Unmarshal(revision.Config, &config))
+		return config["document_hosts"]
+	}
+	deploy := func(hosts ...string) {
+		t.Helper()
+		require.NoError(t, EnsureDeployed(ctx, testSchemaBase, testBuild, consoleOrigin,
+			OAuth{Enabled: true, ClientDocumentHosts: hosts}, projects, releases, deployments))
+	}
+
+	deploy("claude.ai", "chatgpt.com")
+	assert.Equal(t, []any{"claude.ai", "chatgpt.com"}, admitted())
+	deploy("claude.ai", "chatgpt.com")
+	assert.Equal(t, []any{"claude.ai", "chatgpt.com"}, admitted(), "a restart keeps it")
+
+	deploy("claude.ai")
+	assert.Equal(t, []any{"claude.ai"}, admitted(), "a restart with other hosts deploys those")
+
+	deploy()
+	assert.Nil(t, admitted(), "no host named: the policy is gone, and a document from any host is admitted")
+
+	// A host no policy takes fails the release build, so the start stops.
+	require.Error(t, EnsureDeployed(ctx, testSchemaBase, testBuild, consoleOrigin,
+		OAuth{Enabled: true, ClientDocumentHosts: []string{"https://claude.ai"}}, projects, releases, deployments))
 }
 
 // A server built before the one that made the live deployment leaves the
@@ -127,9 +182,9 @@ func TestEnsureDeployedSQLiteOlderBuildLeavesTheProjectAlone(t *testing.T) {
 	projects, keys := newTestProjects(t, pool)
 	releases, deployments := newTestReleases(t, pool, keys)
 	require.NoError(t, Ensure(ctx, projects, pool, true))
-	require.NoError(t, EnsureDeployed(ctx, testSchemaBase, testBuild, consoleOrigin, false, projects, releases, deployments))
+	require.NoError(t, EnsureDeployed(ctx, testSchemaBase, testBuild, consoleOrigin, OAuth{}, projects, releases, deployments))
 
-	require.NoError(t, EnsureDeployed(ctx, testSchemaBase, testBuild.Add(-time.Hour), "https://old.example.com", false, projects, releases, deployments))
+	require.NoError(t, EnsureDeployed(ctx, testSchemaBase, testBuild.Add(-time.Hour), "https://old.example.com", OAuth{}, projects, releases, deployments))
 
 	project, err := projects.Get(ctx, domain.PlatformProjectID, service.ProjectQueryOptions{})
 	require.NoError(t, err)
@@ -147,7 +202,7 @@ func TestEnsureDeployedSQLiteStartsWhenItsContentIsRevoked(t *testing.T) {
 	projects, keys := newTestProjects(t, pool)
 	releases, deployments := newTestReleases(t, pool, keys)
 	require.NoError(t, Ensure(ctx, projects, pool, true))
-	require.NoError(t, EnsureDeployed(ctx, testSchemaBase, testBuild, consoleOrigin, false, projects, releases, deployments))
+	require.NoError(t, EnsureDeployed(ctx, testSchemaBase, testBuild, consoleOrigin, OAuth{}, projects, releases, deployments))
 
 	read, err := pool.Statements().GetNewestPerOrigin(ctx, domain.PlatformProjectID, []string{consoleOrigin})
 	require.NoError(t, err)
@@ -171,7 +226,7 @@ func TestEnsureDeployedSQLiteStartsWhenItsContentIsRevoked(t *testing.T) {
 	_, err = releases.Revoke(ctx, domain.PlatformProjectID, revoked.ID)
 	require.NoError(t, err)
 
-	require.NoError(t, EnsureDeployed(ctx, testSchemaBase, testBuild, consoleOrigin, false, projects, releases, deployments))
+	require.NoError(t, EnsureDeployed(ctx, testSchemaBase, testBuild, consoleOrigin, OAuth{}, projects, releases, deployments))
 }
 
 // Every start leaves public_base's origin the one primary origin, so a public
@@ -187,11 +242,11 @@ func TestEnsureDeployedSQLiteOwnsThePrimaryOrigins(t *testing.T) {
 	require.NoError(t, Ensure(ctx, projects, pool, true))
 
 	const preview = "https://*-console.example.com"
-	require.NoError(t, EnsureDeployed(ctx, testSchemaBase, testBuild, "https://old.example.com", false, projects, releases, deployments))
+	require.NoError(t, EnsureDeployed(ctx, testSchemaBase, testBuild, "https://old.example.com", OAuth{}, projects, releases, deployments))
 	_, err = projects.AddOrigin(ctx, domain.PlatformProjectID, domain.Origin{Pattern: preview, Kind: domain.OriginKindPreview})
 	require.NoError(t, err)
 
-	require.NoError(t, EnsureDeployed(ctx, testSchemaBase, testBuild, consoleOrigin, false, projects, releases, deployments))
+	require.NoError(t, EnsureDeployed(ctx, testSchemaBase, testBuild, consoleOrigin, OAuth{}, projects, releases, deployments))
 
 	project, err := projects.Get(ctx, domain.PlatformProjectID, service.ProjectQueryOptions{})
 	require.NoError(t, err)
@@ -229,7 +284,7 @@ func TestEnsureDeployedSQLiteRetriesALostBuild(t *testing.T) {
 	require.NoError(t, Ensure(ctx, projects, pool, true))
 
 	losing := &conflictOnce{ReleaseService: releases}
-	require.NoError(t, EnsureDeployed(ctx, testSchemaBase, testBuild, consoleOrigin, false, projects, losing, deployments))
+	require.NoError(t, EnsureDeployed(ctx, testSchemaBase, testBuild, consoleOrigin, OAuth{}, projects, losing, deployments))
 	assert.True(t, losing.lost)
 }
 

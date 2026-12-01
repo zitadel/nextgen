@@ -107,6 +107,12 @@ post:
               operation: user.create
               config:
                 challenge: zitadel_pow
+          clientAdmissionPolicy:
+            summary: A policy that admits client documents from two hosts
+            value:
+              operation: auth.client.admit
+              config:
+                document_hosts: [client.example.com, agent.example.org]
   responses:
     '201':
       description: The published policy revision.
