@@ -714,94 +714,10 @@ password set through the API follows the release
 picks for its caller. A release build still reuses only an operation's newest
 revision, so a policy reads back as the config the last build carried.
 
-## Amendment (2026-12-01): a decision is recorded as a wide event
+## Amendment (2026-12-01): a decision is recorded
 
-When an operation evaluates its policy instance, the decision is recorded as a
-wide event ([ADR 048](048-wide-events-internal-audit-primitive.md)):
-`policy.evaluate.denied` when a rule failed, `policy.evaluate.allowed` when
-every rule held. A user changes their password to one of 9 characters under
-`min_length: 12`:
-
-```json
-{
-  "id": "evt_01KX…",
-  "event_type": "policy.evaluate.denied",
-  "category": "policy",
-  "entity_type": "policy",
-  "entity_id": "pol_01KX…",
-  "request_id": "req_01KX…",
-  "user_id": "user_01KX…",
-  "payload": {
-    "operation": "auth.factor.password.set",
-    "revision_id": "polrev_01KX…",
-    "violations": { "min_length": 12 }
-  }
-}
-```
-
-| Field | What it holds |
-|---|---|
-| `id` | The event's own key, minted per event. Two evaluations are two events; nothing deduplicates them. |
-| `entity_id` | The policy that decided. |
-| `payload.revision_id` | The revision of it that decided. |
-| `payload.violations` | Each failed rule with its setting. Absent on `policy.evaluate.allowed`, which is otherwise the same. |
-| `request_id` | Joins the decision to the operation's own event and to the request. The other envelope fields (`actor_id`, `session_id`, `flow_id`, `correlation_id`) are filled as on any wide event. |
-| `user_id` | The user concerned, only when that user exists. An id from the caller's session is taken as it is; an id the request supplied is looked up first. A sign-up names none: its user does not exist yet. |
-
-The policy context of the evaluation is never recorded: its values are
-derived from the secret.
-
-### An event records an evaluation, written outside the transaction
-
-The gate writes the event when it decides, on its own and best-effort: a
-failed write loses the event and never changes the caller's answer. Other
-wide events commit with the mutation they describe; this one does not,
-because:
-
-- A denial has no transaction: the refused operation mutates nothing.
-- An allowed decision is written the same way, so that one place writes both
-  outcomes and no operation has to write the decision handed to it.
-- The operation's own event (`auth.factor.password.set`, `user.created`)
-  already commits with the mutation and proves it happened. The policy event
-  only says what the policy decided.
-- The decision is made before the transaction opens, and a failed event write
-  must not fail an operation the policy admitted.
-
-So an allowed event can exist for an operation that failed afterwards, and
-either event can be missing. The events have a category of their own,
-`policy`, so a reader can tell them from `auth`, `session`, `admin` and
-`entity` events, which are never lost. `policy.created` and `policy.updated`
-commit with a publish and stay `admin`.
-
-### Which decisions are recorded
-
-The platform chooses, not a project: the server setting
-`events.policy.decisions` (`NEXTGEN_EVENTS_POLICY_DECISIONS`), set by a
-self-hosting operator for their deployment and by Zitadel for the hosted
-cloud. It is not part of a release, applies to every project and operation on
-the server, and is read at startup.
-
-| Value | Events written |
-|---|---|
-| `none` | none |
-| `deny` (default) | `policy.evaluate.denied` |
-| `all` | `policy.evaluate.denied` and `policy.evaluate.allowed` |
-
-### What an operation does
-
-The engine stays stateless and writes nothing. The service layer has one gate
-that resolves the instance, evaluates, and writes the event, so a new
-operation adds no event type and no recording code. It only has to:
-
-- evaluate through that gate, before its transaction opens;
-- mark a check ahead of the operation's own, which records nothing: the
-  operation evaluates again, and the check runs before the request has paid
-  what the operation costs, such as a sign-up's proof of work;
-- mark an evaluation a domain guard refuses anyway, which records a denial
-  and no allowed decision;
-- say whether the user id comes from the caller's session, from the request,
-  or names a user the operation is about to create.
-
-Nothing is recorded without an instance, for a refusal by a domain guard (an
-empty password, the server's length cap), for the `constraints` projection,
-or for `POST /policies/evaluate`.
+An evaluation by a live operation is recorded as a wide event,
+`policy.evaluate.denied` or `policy.evaluate.allowed`, written best-effort by
+the operation's gate. [ADR 092](092-policy-decision-events.md) decides the
+events, their category and the server setting that selects them; they are the
+event type [Enforcement modes](#enforcement-modes) waits for.
