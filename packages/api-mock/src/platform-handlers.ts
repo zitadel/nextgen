@@ -175,6 +175,7 @@ import { schemaFileIssues } from "@zitadel/config/meta-schemas";
 import {
   createFlowDefinitionRequestSchema,
   flowConfigSchema,
+  clientAdmitPolicyFileSchema,
   passwordSetPolicyFileSchema,
   userCreatePolicyFileSchema,
 } from "@zitadel/config/schemas";
@@ -930,11 +931,13 @@ function publishPolicyRevision(
  * `$schema`) is ignored.
  */
 const PublishPolicyLooseBody = z.discriminatedUnion("operation", [
+  clientAdmitPolicyFileSchema.loose(),
   passwordSetPolicyFileSchema.loose(),
   userCreatePolicyFileSchema.loose(),
 ]);
 
-const [passwordSetEvaluateBody, userCreateEvaluateBody] = EvaluatePolicyBody.options;
+const [clientAdmitEvaluateBody, passwordSetEvaluateBody, userCreateEvaluateBody] =
+  EvaluatePolicyBody.options;
 
 /**
  * The evaluate body as the server decodes it. The generated schema is not
@@ -943,6 +946,10 @@ const [passwordSetEvaluateBody, userCreateEvaluateBody] = EvaluatePolicyBody.opt
  * here, per operation, while an extra top-level key is ignored, as on publish.
  */
 const EvaluatePolicyStrictBody = z.discriminatedUnion("operation", [
+  clientAdmitEvaluateBody.extend({
+    config: clientAdmitPolicyFileSchema.shape.config,
+    input: z.strictObject(clientAdmitEvaluateBody.shape.input.shape),
+  }),
   passwordSetEvaluateBody.extend({
     config: passwordSetPolicyFileSchema.shape.config,
     input: z.strictObject(passwordSetEvaluateBody.shape.input.shape),
@@ -965,6 +972,56 @@ function evaluateUserCreate(
 ): { allowed: boolean; code?: string } {
   if (config.challenge !== undefined && config.challenge !== solved) {
     return { allowed: false, code: "flow.proof_invalid" };
+  }
+  return { allowed: true };
+}
+
+/**
+ * The host a client ID names as the server of its metadata document, or
+ * `null` when it is no such URL: the server's `domain.ParseClientDocumentID`.
+ * An `https` URL with a path and no credentials or fragment, spelled as a
+ * URL parser prints it back, which is what keeps its host in lower case.
+ */
+function clientDocumentHost(clientId: string): string | null {
+  if (!URL.canParse(clientId)) {
+    return null;
+  }
+  const url = new URL(clientId);
+  // The server reads the host as the client ID spells it, so a default port
+  // spelled out stays part of it. URL drops that port, so the client ID is
+  // compared with what URL prints once the port is taken out of it too.
+  const authority = /^https:\/\/([^/?#]*)/.exec(clientId)?.[1] ?? "";
+  const withoutDefaultPort = authority.endsWith(":443")
+    ? clientId.replace(`//${authority}`, `//${authority.slice(0, -":443".length)}`)
+    : clientId;
+  const canonical =
+    url.protocol === "https:" &&
+    url.username === "" &&
+    url.password === "" &&
+    url.hash === "" &&
+    !clientId.includes("#") &&
+    url.pathname !== "/" &&
+    url.href === withoutDefaultPort;
+  return canonical ? authority : null;
+}
+
+/**
+ * What `POST /policies/evaluate` answers for a client that presents a
+ * metadata document: the server's `ClientAdmissionPolicy.Check`
+ * (internal/service/client_admission_policy.go). Without a list any host is
+ * admitted; with one, only a host it names, matched whole. Nothing is
+ * fetched.
+ */
+function evaluateClientAdmit(
+  config: { document_hosts?: string[] | undefined },
+  clientId: string,
+): { allowed: boolean; code?: string } {
+  const host = clientDocumentHost(clientId);
+  if (host === null) {
+    return { allowed: false, code: "clientdoc.invalid" };
+  }
+  if (config.document_hosts !== undefined && !config.document_hosts.includes(host)) {
+    return { allowed: false, code: "clientdoc.not_admitted" };
   }
   return { allowed: true };
 }
@@ -4017,13 +4074,19 @@ export function setupPlatformHandlers() {
           { status: 400 },
         );
       }
-      const decision =
-        body.data.operation === "user.create"
-          ? evaluateUserCreate(body.data.config, body.data.input.solved_challenge)
-          : evaluatePasswordSet(body.data.config, body.data.input.password, {
-              self_service: body.data.facts?.self_service ?? true,
-              history_matches: body.data.facts?.history_matches ?? [],
+      const decision = ((evaluation) => {
+        switch (evaluation.operation) {
+          case "auth.client.admit":
+            return evaluateClientAdmit(evaluation.config, evaluation.input.client_id);
+          case "user.create":
+            return evaluateUserCreate(evaluation.config, evaluation.input.solved_challenge);
+          case "auth.factor.password.set":
+            return evaluatePasswordSet(evaluation.config, evaluation.input.password, {
+              self_service: evaluation.facts?.self_service ?? true,
+              history_matches: evaluation.facts?.history_matches ?? [],
             });
+        }
+      })(body.data);
       const out = parseOut(EvaluatePolicyResponse, decision);
       if (!out.ok) {
         return out.response;

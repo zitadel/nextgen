@@ -62,7 +62,7 @@ func newFlowAuthRequestWorld(t *testing.T) *flowAuthRequestWorld {
 	// The directory the server builds, over the mocked applications and a
 	// reader of client documents the test fills.
 	w.documents = clientDocuments{}
-	directory := service.NewClientDirectory(w.clients, w.documents, admitsClientDocuments(true), "https://login.example.test")
+	directory := service.NewClientDirectory(w.clients, w.documents, admitsClientDocuments(true), clientPolicy(admitsEveryClient), "https://login.example.test")
 	w.sut = service.NewFlowAuthRequests(w.requests, directory, service.NewPool(pool))
 	return w
 }
