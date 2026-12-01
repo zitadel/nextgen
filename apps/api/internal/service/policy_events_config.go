@@ -3,7 +3,7 @@ package service
 import "fmt"
 
 // PolicyDecisions selects which policy decisions are recorded as events
-// (ADR 092).
+// (ADR 093).
 type PolicyDecisions string
 
 const (

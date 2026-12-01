@@ -211,16 +211,18 @@ tracked below.
 | `UpdateTeam` | `team.updated` | `admin` | `team` | delta: `name` |
 | `DeactivateTeam` (when status changed) | `team.deactivated` | `admin` | `team` | _(empty)_ |
 | `createTeamMembership` / `deleteTeamMembership` (when the membership changed) | `team.membership.updated` | `admin` | `team` | `user_id`, `team_id`, `status` |
-| `CreateToken` / session mint / `GenerateJWE` / authorization code redemption (`RedeemCode`) | `auth.token.issued` | `auth` | `token` | `scopes[]`, `client_id` (code redemption only) |
+| `CreateToken` / session mint / `GenerateJWE` / authorization code redemption (`RedeemCode`) / a refresh (`RefreshService.Refresh`) | `auth.token.issued` | `auth` | `token` | `scopes[]`, `client_id` (code redemption and refresh only) |
+| `RedeemCode` started a refresh grant, for a request that was granted `offline_access` (`CreateRefreshGrant`) | `auth.token.issued` | `auth` | `refresh_grant` | `scopes[]` (`offline_access` among them), `client_id`; `user_id` and `session_id` columns set. A rotation (`RotateRefreshGrant`) writes no event of its own: the refresh writes the access token's |
 | `DeleteTokenByID` / `RevokeToken` | `auth.token.revoked` | `auth` | `token` | _(empty)_ |
-| Session delete token peers (`DeleteTokensBySessionID`; token ids unavailable) | `auth.token.revoked` | `auth` | `token` | _(empty; `session_id` column set, `entity_id` empty)_ |
+| Session delete token peers (`DeleteTokensBySessionID`, `DeleteRefreshGrantsBySessionID`; ids unavailable) | `auth.token.revoked` | `auth` | `token` | _(empty; `session_id` column set, `entity_id` empty)_ |
+| A refresh ended its grant (`DeleteRefreshGrant`): a refresh token replaced longer ago than a minute was presented, the grant expired, or its session or user is no longer active | `auth.token.revoked` | `auth` | `refresh_grant` | _(empty; `user_id` and `session_id` columns set)_ |
 | `CreateSession` / `ExchangeSession` | `session.established` | `session` | `session` | `user_id` (secondary) |
 | `DeleteSessionByID` (operator/API revoke) | `session.deleted` | `session` | `session` | `reason` (`revoked`) |
 | Signup challenge issued | `flow.signup_challenge.issued` | `auth` | `challenge` | _(empty; challenge ID and flow ID on event columns)_ |
 | Signup proof consumed | `flow.signup_challenge.consumed` | `auth` | `challenge` | _(empty; challenge ID and flow ID on event columns)_ |
 | `CreateAuthAttempt` | `auth.attempt.created` | `auth` | `auth_attempt` | _(empty; `flow_id` / `session_id` columns)_ |
 | `CreateAuthRequest` (OAuth authorization endpoint) | `auth.request.created` | `auth` | `auth_request` | `client_id` |
-| `RedeemCode` refused a code it consumed (an unknown code consumes nothing and writes no event) | `auth.request.exchange.failed` | `auth` | `auth_request` | `client_id` (the client that presented the code), `reason` (`client_mismatch`, `code_expired`, `redirect_uri_mismatch`, `code_verifier_missing`, `code_verifier_invalid`, `code_verifier_unexpected`, `release_revoked`, `session_not_active`, `user_not_active`); `user_id` and `session_id` columns set |
+| `RedeemCode` refused a code it consumed (an unknown code consumes nothing and writes no event) | `auth.request.exchange.failed` | `auth` | `auth_request` | `client_id` (the client that presented the code), `reason` (`client_mismatch`, `code_expired`, `redirect_uri_mismatch`, `code_verifier_missing`, `code_verifier_invalid`, `code_verifier_unexpected`, `resource_mismatch`, `release_revoked`, `session_not_active`, `user_not_active`); `user_id` and `session_id` columns set |
 | `HandoffAuthAttempt` | `auth.attempt.handed_off` | `auth` | `auth_attempt` | _(empty; `session_id` column set)_ |
 | Challenge failed (not a sign-up's identifier that matches no account: that lookup asks whether the identifier is free, and counts only toward the challenge's failures) | `auth.check.failed` | `auth` | `check` | `check_id`, `check_type`, `auth_attempt_id` |
 | Challenge succeeded | `auth.check.succeeded` | `auth` | `check` | `check_id`, `check_type`, `auth_attempt_id` |
@@ -234,7 +236,7 @@ tracked below.
 | ReleaseService build (new OAuth settings revision) | `oauth_settings.created` | `admin` | `oauth_settings` | `enabled` |
 | PolicyService publish (first revision of an operation's policy) | `policy.created` | `admin` | `policy` | `operation`, `revision_id`, `config` |
 | PolicyService publish (later revision) | `policy.updated` | `admin` | `policy` | `operation`, `revision_id`, `config` |
-| A policy gate refuses its operation (best-effort, outside any transaction, so a decision can leave no event; ADR 092) | `policy.evaluate.denied` | `policy` | `policy` | `operation`, `revision_id`, `violations` |
+| A policy gate refuses its operation (best-effort, outside any transaction, so a decision can leave no event; ADR 093) | `policy.evaluate.denied` | `policy` | `policy` | `operation`, `revision_id`, `violations` |
 | A policy gate admits its operation, written the same way when it decides, when the server records every decision | `policy.evaluate.allowed` | `policy` | `policy` | `operation`, `revision_id` |
 | ReleaseService create | `release.created` | `admin` | `release` | `content_hash`, `message`, `git_sha`, `git_dirty`, `pointers` |
 | ReleaseService revoke | `release.revoked` | `admin` | `release` | `content_hash` |
