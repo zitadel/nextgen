@@ -92,23 +92,6 @@ const clientCache = new WeakMap<ZitadelProject, ZitadelClient>();
 export const DEFAULT_PROXY_PATH = "/__nextgen";
 
 /**
- * Checks a proxy path that an app passed in and returns it unchanged.
- *
- * An empty path is refused, because it would send requests to the bare API prefix instead of the
- * proxy. Callers that want the default leave the value out before they call this.
- *
- * @param value - The proxy path as passed.
- * @returns The same path.
- * @throws {Error} When the path is empty.
- */
-export function parseProxyPath(value: string): string {
-  if (value.length === 0) {
-    throw new Error(`proxyPath must not be empty; leave it out to use ${DEFAULT_PROXY_PATH}`);
-  }
-  return value;
-}
-
-/**
  * Initializes app-wide SDK configuration and returns the frozen
  * {@link ZitadelProject} handle.
  *
@@ -118,7 +101,7 @@ export function parseProxyPath(value: string): string {
  * for HMR and framework double-mounts.
  */
 export function configureZitadel(config: ZitadelConfig): ZitadelProject {
-  const resolvedProxyPath = parseProxyPath(config.proxyPath ?? DEFAULT_PROXY_PATH);
+  const resolvedProxyPath = config.proxyPath ?? DEFAULT_PROXY_PATH;
   const existing = readSlot();
 
   if (existing !== null) {

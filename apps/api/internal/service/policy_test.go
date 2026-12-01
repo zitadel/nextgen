@@ -215,20 +215,22 @@ func TestPolicyService_ResolvePolicyFollowsTheRelease(t *testing.T) {
 	t.Run("a release that pins a flow serves the policy revision it pins", func(t *testing.T) {
 		f := newPolicyFixture(t)
 		f.statements.EXPECT().GetPolicyRevision(gomock.Any(), "proj_1", "polrev_1").
-			Return(&domain.Policy{Operation: service.OperationPasswordSet, Config: []byte(`{"min_length":10}`)}, nil)
+			Return(&domain.Policy{ID: "pol_1", RevisionID: "polrev_1", Operation: service.OperationPasswordSet, Config: []byte(`{"min_length":10}`)}, nil)
 
-		inst, err := f.svc.ResolvePolicy(served(t, pinned), "proj_1", service.OperationPasswordSet)
+		resolved, err := f.svc.ResolvePolicy(served(t, pinned), "proj_1", service.OperationPasswordSet)
 		require.NoError(t, err)
-		require.NotNil(t, inst)
-		assert.Equal(t, json.Number("10"), inst.Config["min_length"])
+		require.NotNil(t, resolved.Instance)
+		assert.Equal(t, json.Number("10"), resolved.Instance.Config["min_length"])
+		assert.Equal(t, "pol_1", resolved.PolicyID)
+		assert.Equal(t, "polrev_1", resolved.RevisionID)
 	})
 
 	t.Run("a release that pins a flow and no policy means no policy, not the newest", func(t *testing.T) {
 		f := newPolicyFixture(t)
 
-		inst, err := f.svc.ResolvePolicy(served(t), "proj_1", service.OperationPasswordSet)
+		resolved, err := f.svc.ResolvePolicy(served(t), "proj_1", service.OperationPasswordSet)
 		require.NoError(t, err)
-		assert.Nil(t, inst)
+		assert.Zero(t, resolved)
 	})
 
 	t.Run("a pinned revision the project no longer holds is an internal error", func(t *testing.T) {

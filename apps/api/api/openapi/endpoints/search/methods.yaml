@@ -1,6 +1,7 @@
 post:
   operationId: search
-  summary: Search projects
+  x-zitadel-read-only: true
+  summary: Search resources
   description: |
     Finds the resources of one project, or of the projects a person can act on, that match a text, across resource types.
 

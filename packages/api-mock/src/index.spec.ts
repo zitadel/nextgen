@@ -21,6 +21,7 @@ import {
   clearSession,
   clearSsoProviders,
   clearTerminalResume,
+  MOCK_AUTHORIZATION_CODE,
   PASSWORD_FIELD,
   setupMockHandlers,
 } from "./index.js";
@@ -1214,6 +1215,145 @@ describe("passkey overlay", () => {
 
     const start = await createFlow(client, { purpose: "login", project_id: PROJECT_ID });
     expect(start.step.actions?.some((a) => a.name === "passkey")).toBe(false);
+  });
+});
+
+describe("a flow that answers an authorization request", () => {
+  const request = {
+    id: "authreq_reports",
+    client: { client_id: "client_reports", name: "Acme Reports" },
+    redirect_uri: "https://reports.acme.example/callback",
+    state: "state-1",
+    resource: "https://zitadel.example/api/v1/mcp",
+    scopes: ["user.read", "project.read"],
+  };
+
+  /** Signs in as far as the step after the password. */
+  async function signIn(authRequestId: string) {
+    const start = await createFlow(client, {
+      purpose: "login",
+      project_id: PROJECT_ID,
+      auth_request_id: authRequestId,
+    });
+    await submitFlowStep(client, start.id, {
+      action: "submit",
+      fields: { email: "alice@example.com" },
+    });
+    const next = await submitFlowStep(client, start.id, {
+      action: "submit",
+      fields: { [PASSWORD_FIELD]: "correct" },
+    });
+    return { id: start.id, next };
+  }
+
+  test("asks for consent where the sign-in would end, as the engine renders the step", async () => {
+    mock.openAuthRequest(request);
+
+    const { next } = await signIn(request.id);
+
+    expect(next.step).toMatchObject({
+      name: "consent",
+      texts: { title_key: "consent.title", description_key: "consent.description" },
+      fields: [],
+      actions: [
+        { name: "accept", kind: "submit", text_key: "consent.action.accept", primary: true },
+        { name: "deny", kind: "submit", text_key: "consent.action.deny" },
+      ],
+      consent: {
+        client: {
+          client_id: "client_reports",
+          name: "Acme Reports",
+          redirect_host: "reports.acme.example",
+        },
+        resource: "https://zitadel.example/api/v1/mcp",
+        scopes: [
+          { name: "user.read", text_key: "consent.scope.user.read" },
+          { name: "project.read", text_key: "consent.scope.project.read" },
+        ],
+      },
+    });
+    // Nobody is signed in, and no client is answered, before the visitor says so.
+    expect(next.step.complete).toBeUndefined();
+    expect(next.handoff_token).toBeUndefined();
+    expect(next.redirect_uri).toBeUndefined();
+  });
+
+  test("accepting ends in the client's redirect, with the code and the handoff", async () => {
+    mock.openAuthRequest(request);
+    const { id } = await signIn(request.id);
+
+    const done = await submitFlowStep(client, id, { action: "accept", fields: {} });
+
+    expect(done.step).toMatchObject({ name: "done", complete: "redirect" });
+    const target = new URL(done.redirect_uri as string);
+    expect(target.origin + target.pathname).toBe("https://reports.acme.example/callback");
+    expect(target.searchParams.get("code")).toBe(MOCK_AUTHORIZATION_CODE);
+    expect(target.searchParams.get("state")).toBe("state-1");
+    expect(target.searchParams.get("iss")).toBe("http://localhost:8080");
+    expect(decodeJwtPayload(done.handoff_token as string).sub).toBe("alice@example.com");
+  });
+
+  test("denying ends in the client's redirect with the refusal, and signs nobody in", async () => {
+    mock.openAuthRequest(request);
+    const { id } = await signIn(request.id);
+
+    const done = await submitFlowStep(client, id, { action: "deny", fields: {} });
+
+    expect(done.step).toMatchObject({ name: "done", complete: "redirect" });
+    const target = new URL(done.redirect_uri as string);
+    expect(target.searchParams.get("error")).toBe("access_denied");
+    expect(target.searchParams.get("code")).toBeNull();
+    expect(target.searchParams.get("state")).toBe("state-1");
+    expect(done.handoff_token).toBeUndefined();
+  });
+
+  test("an action the consent step does not have leaves it standing", async () => {
+    mock.openAuthRequest(request);
+    const { id } = await signIn(request.id);
+
+    const still = await submitFlowStep(client, id, { action: "submit", fields: {} });
+
+    expect(still.step.name).toBe("consent");
+    expect(still.handoff_token).toBeUndefined();
+  });
+
+  test("the project's own client is asked no consent", async () => {
+    mock.openAuthRequest({ ...request, client: { ...request.client, first_party: true } });
+
+    const { next } = await signIn(request.id);
+
+    expect(next.step).toMatchObject({ name: "done", complete: "redirect" });
+    expect(new URL(next.redirect_uri as string).searchParams.get("code")).toBe(
+      MOCK_AUTHORIZATION_CODE,
+    );
+    expect(next.handoff_token).toBeTruthy();
+  });
+
+  test("a handle nobody opened starts nothing", async () => {
+    await expect(
+      createFlow(client, {
+        purpose: "login",
+        project_id: PROJECT_ID,
+        auth_request_id: "authreq_of_nobody",
+      }),
+    ).rejects.toMatchObject({ status: 400, body: { code: "flow.auth_request_invalid" } });
+  });
+
+  test("a flow started without a handle ends as it always did", async () => {
+    mock.openAuthRequest(request);
+    const start = await createFlow(client, { purpose: "login", project_id: PROJECT_ID });
+    await submitFlowStep(client, start.id, {
+      action: "submit",
+      fields: { email: "alice@example.com" },
+    });
+
+    const done = await submitFlowStep(client, start.id, {
+      action: "submit",
+      fields: { [PASSWORD_FIELD]: "correct" },
+    });
+
+    expect(done.step).toMatchObject({ name: "done", complete: "show" });
+    expect(done.redirect_uri).toBeUndefined();
   });
 });
 

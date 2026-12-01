@@ -4,6 +4,7 @@ package integration_test
 
 import (
 	"encoding/json"
+	"sync"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -89,6 +90,69 @@ func TestLastProjectOwner(t *testing.T) {
 		resp, err := f.platformClient.DeleteUser(t.Context(), api.DeleteUserParams{UserID: api.UserID(userID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.DeleteUserNoContent{}, resp, helpers.MustMarshal(t, resp))
+	})
+
+	t.Run("removing the last member of an owning team is refused", func(t *testing.T) {
+		t.Parallel()
+		f := newLastOwnerFixture(t)
+		team := createLastOwnerTeam(t, f.platform.ID)
+		cleanupPlatformTeam(t, f.platform.ID, team.ID)
+		userID := platformMember(t, f.platform.ID)
+		addTeamMember(t, f.platformClient, team.ID, userID)
+		harness.SeedOwningTeam(t, f.customer.ID, team.ID)
+
+		resp, err := f.platformClient.DeleteTeamMembership(t.Context(), api.DeleteTeamMembershipParams{TeamID: api.TeamID(team.ID), UserID: api.UserID(userID)})
+		require.NoError(t, err)
+		conflict, ok := resp.(*api.DeleteTeamMembershipConflict)
+		require.True(t, ok, helpers.MustMarshal(t, resp))
+		assertLastOwner(t, conflict.Code, conflict.Message, conflict.Details, f.customer.ID)
+
+		membership, err := harness.EnsureServiceDB(t).Statements().GetTeamMembership(t.Context(), f.platform.ID, team.ID, userID)
+		require.NoError(t, err)
+		assert.Equal(t, domain.MembershipStatusActive, membership.Status)
+	})
+
+	t.Run("two removals at once leave one active member", func(t *testing.T) {
+		t.Parallel()
+		f := newLastOwnerFixture(t)
+		team := createLastOwnerTeam(t, f.platform.ID)
+		cleanupPlatformTeam(t, f.platform.ID, team.ID)
+		members := []string{platformMember(t, f.platform.ID), platformMember(t, f.platform.ID)}
+		for _, userID := range members {
+			addTeamMember(t, f.platformClient, team.ID, userID)
+		}
+		harness.SeedOwningTeam(t, f.customer.ID, team.ID)
+
+		var wg sync.WaitGroup
+		responses := make([]api.DeleteTeamMembershipRes, len(members))
+		for i, userID := range members {
+			wg.Go(func() {
+				resp, err := f.platformClient.DeleteTeamMembership(t.Context(), api.DeleteTeamMembershipParams{TeamID: api.TeamID(team.ID), UserID: api.UserID(userID)})
+				assert.NoError(t, err)
+				responses[i] = resp
+			})
+		}
+		wg.Wait()
+
+		var removed, refused, active int
+		for i, resp := range responses {
+			switch resp.(type) {
+			case *api.DeleteTeamMembershipNoContent:
+				removed++
+			case *api.DeleteTeamMembershipConflict:
+				refused++
+			default:
+				t.Errorf("unexpected answer: %s", helpers.MustMarshal(t, resp))
+			}
+			membership, err := harness.EnsureServiceDB(t).Statements().GetTeamMembership(t.Context(), f.platform.ID, team.ID, members[i])
+			require.NoError(t, err)
+			if membership.Status == domain.MembershipStatusActive {
+				active++
+			}
+		}
+		assert.Equal(t, 1, removed)
+		assert.Equal(t, 1, refused)
+		assert.Equal(t, 1, active)
 	})
 
 	t.Run("deleting an owning team stays team.owns_project", func(t *testing.T) {

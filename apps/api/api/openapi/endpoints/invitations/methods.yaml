@@ -1,6 +1,7 @@
 post:
   operationId: createInvitation
   x-zitadel-cli: invitation create
+  x-zitadel-returns-secret: true
   summary: Create an invitation
   description: |
     Creates an invitation for a project, or replaces an existing one, and

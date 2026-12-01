@@ -59,6 +59,7 @@ export {
 } from "@/lib/zitadel/names";
 export { OAuthSettings } from "@/lib/zitadel/resources/oauth";
 export {
+  CLIENT_ADMIT_POLICY_OPERATION,
   PASSWORD_POLICY_OPERATION,
   PasswordPolicy,
   Policy,
@@ -70,6 +71,7 @@ export {
   type PasswordMinLength,
   type PolicyCase,
   type PolicyCaseResult,
+  type PolicyConfig,
   type PolicyExpectation,
   type PolicyOperation,
 } from "@/lib/zitadel/resources/policies";
