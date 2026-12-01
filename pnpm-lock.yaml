@@ -2377,12 +2377,18 @@ importers:
       '@vitest/coverage-v8':
         specifier: 'catalog:'
         version: 4.1.12(@vitest/browser@4.1.12)(vitest@4.1.12)
+      '@zitadel/api-mock':
+        specifier: workspace:*
+        version: link:../api-mock
       '@zitadel/components':
         specifier: workspace:*
         version: link:../components
       '@zitadel/vitest-config':
         specifier: workspace:*
         version: link:../vitest-config
+      msw:
+        specifier: 'catalog:'
+        version: 2.15.0(@types/node@24.19.2)(typescript@6.0.3)
       playwright:
         specifier: 'catalog:'
         version: 1.65.1

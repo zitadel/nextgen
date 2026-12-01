@@ -1,10 +1,25 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { createResourceStore, type ResourceSnapshot } from "../../hooks/resource-store.js";
 
 type Item = ResourceSnapshot & { value: string | null };
 
 const initial: Item = { value: null, isRefreshing: false };
+
+function item(value: string): Item {
+  return { value, isRefreshing: false };
+}
+
+function readingFrom(answers: (Item | Promise<Item>)[]): (previous: Item) => Promise<Item> {
+  const remaining = [...answers];
+  return async () => {
+    const next = remaining.shift();
+    if (next === undefined) {
+      throw new Error("no answer left to read");
+    }
+    return next;
+  };
+}
 
 function makeStore(read: (previous: Item) => Promise<Item>) {
   return createResourceStore<Item>({
@@ -18,54 +33,45 @@ const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe("createResourceStore()", () => {
   it("reads only once a listener subscribes, and publishes the answer", async () => {
-    const read = vi.fn(async () => ({ value: "a", isRefreshing: false }));
-    const store = makeStore(read);
+    const store = makeStore(readingFrom([item("a"), item("b")]));
 
     expect(store.getSnapshot()).toBe(initial);
-    expect(read).not.toHaveBeenCalled();
 
-    const listener = vi.fn();
-    store.subscribe(listener);
+    const heard: (string | null)[] = [];
+    store.subscribe(() => heard.push(store.getSnapshot().value));
+    await store.settled();
     await flush();
 
-    expect(store.getSnapshot()).toEqual({ value: "a", isRefreshing: false });
-    expect(listener).toHaveBeenCalled();
-    expect(read).toHaveBeenCalledTimes(1);
+    expect(store.getSnapshot()).toEqual(item("a"));
+    expect(heard).toEqual(["a"]);
   });
 
   it("serves the initial snapshot on the server", () => {
-    const store = makeStore(async () => ({ value: "a", isRefreshing: false }));
+    const store = makeStore(readingFrom([item("a")]));
     expect(store.getServerSnapshot()).toBe(initial);
   });
 
   it("resolves an overtaken refresh with the newest read's snapshot", async () => {
     let answerFirst: (value: Item) => void = () => {};
-    const read = vi
-      .fn<(previous: Item) => Promise<Item>>()
-      .mockResolvedValueOnce({ value: "a", isRefreshing: false })
-      .mockReturnValueOnce(new Promise((resolve) => (answerFirst = resolve)))
-      .mockResolvedValueOnce({ value: "b", isRefreshing: false });
-    const store = makeStore(read);
+    const store = makeStore(
+      readingFrom([item("a"), new Promise((resolve) => (answerFirst = resolve)), item("b")]),
+    );
     store.subscribe(() => {});
-    await flush();
+    await store.settled();
 
     const first = store.refresh();
     const second = store.refresh();
     await second;
-    answerFirst({ value: "stale", isRefreshing: false });
+    answerFirst(item("stale"));
 
-    await expect(first).resolves.toEqual({ value: "b", isRefreshing: false });
+    await expect(first).resolves.toEqual(item("b"));
     expect(store.getSnapshot().value).toBe("b");
   });
 
   it("flags isRefreshing while a refresh runs over an answer", async () => {
-    const read = vi
-      .fn<(previous: Item) => Promise<Item>>()
-      .mockResolvedValueOnce({ value: "a", isRefreshing: false })
-      .mockResolvedValueOnce({ value: "a", isRefreshing: false });
-    const store = makeStore(read);
+    const store = makeStore(readingFrom([item("a"), item("a")]));
     store.subscribe(() => {});
-    await flush();
+    await store.settled();
 
     const refreshing = store.refresh();
 
@@ -75,46 +81,45 @@ describe("createResourceStore()", () => {
   });
 
   it("forgets the read once the last listener leaves, so a later one reads again", async () => {
-    const read = vi.fn(async () => ({ value: "a", isRefreshing: false }));
-    const store = makeStore(read);
+    const store = makeStore(readingFrom([item("a"), item("b")]));
     const unsubscribe = store.subscribe(() => {});
-    await flush();
+    await store.settled();
     unsubscribe();
     await flush();
 
     expect(store.getSnapshot()).toBe(initial);
     store.subscribe(() => {});
-    await flush();
+    await store.settled();
 
-    expect(read).toHaveBeenCalledTimes(2);
+    expect(store.getSnapshot().value).toBe("b");
   });
 
   it("keeps the read when a listener leaves and comes straight back", async () => {
-    const read = vi.fn(async () => ({ value: "a", isRefreshing: false }));
-    const store = makeStore(read);
+    const store = makeStore(readingFrom([item("a"), item("b")]));
 
     store.subscribe(() => {})();
     store.subscribe(() => {});
+    await store.settled();
     await flush();
 
-    expect(read).toHaveBeenCalledTimes(1);
+    expect(store.getSnapshot().value).toBe("a");
   });
 
   it("settled() resolves with the first snapshot that has an answer", async () => {
-    const store = makeStore(async () => ({ value: "a", isRefreshing: false }));
-    await expect(store.settled()).resolves.toEqual({ value: "a", isRefreshing: false });
+    const store = makeStore(readingFrom([item("a")]));
+    await expect(store.settled()).resolves.toEqual(item("a"));
   });
 
   it("keeps the other listeners notified when one listener throws", async () => {
-    const store = makeStore(async () => ({ value: "a", isRefreshing: false }));
-    const reached = vi.fn();
+    const store = makeStore(readingFrom([item("a")]));
+    const reached: string[] = [];
     store.subscribe(() => {
       throw new Error("listener failed");
     });
-    store.subscribe(reached);
-    await flush();
+    store.subscribe(() => reached.push("other"));
+    await store.settled();
 
-    expect(reached).toHaveBeenCalled();
+    expect(reached).toEqual(["other"]);
   });
 
   it("does not leave a rejected read unhandled, and still rejects for the caller", async () => {
