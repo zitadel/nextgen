@@ -18,3 +18,13 @@ coverage:
     patch:
       default:
         informational: true
+# Generated code, which no test targets: it would only dilute the numbers. The
+# Go entries are those of GENERATED_GLOBS (scripts/generated-outputs.mjs) that
+# compile into coverage; keep them in step with it.
+ignore:
+  - apps/api/internal/api/generated
+  - apps/api/internal/**/*_enumer.go
+  - apps/api/internal/**/*.mock.go
+  - packages/api/src/generated
+  - packages/design-tokens/src/generated
+  - apps/console/src/routeTree.gen.ts
