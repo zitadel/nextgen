@@ -153,12 +153,26 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
   another page's with new words: the founder called one page in another's
   design cheap. Multi-tenancy is structure, so it opens on a map of nodes
   and lines (`app/platform-map.tsx`) with a row per layer. Sign-in methods
-  is what a person sees, so it opens on the login's own first screen on the
-  brand's stage, a caption on a line to each of its two buttons.
-- The story for consumer apps, which leads Sign-in methods, is that people
-  sign in with what they already have, a passkey or an account elsewhere,
-  so nobody needs a new password: the founder's, and what most vendors lead
-  with. Not a walk from sign-up to signed in.
+  is a choice, so it opens on three cards of one size side by side, each a
+  drawing over a method's name, what it is and who it fits.
+- Sign-in methods is about choice: you pick the methods that fit your
+  users, one or several (the founder's narrative; its title is "Choose how
+  your users sign in."). The choices are passkeys (with the device's
+  fingerprint, face or PIN), username and password (the founder: "email is
+  just a form of username"), and one-time codes, drawn as dashed slots with
+  no Planned tag: the founder took the tag off, since the work is under
+  way. Then mixing them for each kind of user: few sections, each
+  full. The CLI refusing to switch off the last method is an admin's matter
+  and stays off the page, and the rules are the Policies page's.
+- Policies says how a policy works and what one can decide: the founder
+  asked for the page when the rules sat at the foot of Sign-in methods, and
+  found a first version that opened on a config file confusing. It opens
+  on the mechanism, a check on a line (what is asked, your policy, the
+  decision), drawn from the recorded cases; then a card per operation with
+  what it decides (two ship: the password policy and the sign-up policy,
+  `apps/docs` concepts/policies); then testing a rule, the cases beside the
+  recorded `policy test` passing and failing; then how a rule ships. A
+  session's length is no policy: one line says so.
 - The founder found numbered boxes inside boxes impossible to read, and a
   tag on a line confusing: a map is names and lines, and a line carries
   nothing.

@@ -17,6 +17,7 @@ import {
   invitationListCommand,
   oauthDeployCommand,
   oauthEnableCommand,
+  policyCommands,
   teamCreateCommand,
   teamDuplicateCommand,
   teamListCommand,
@@ -444,3 +445,37 @@ export const assistantRun: Run = {
     "}",
   ],
 };
+
+// Policies' run was recorded on 1 December 2026 with the published
+// @zitadel/cli 0.10.0 against a local server it started (`start`), in a new
+// Next.js app's folder set up with `setup --framework next --server local
+// --skip-install --non-interactive`, without colour. Setup wrote the
+// password policy with its default, a minimum length of 15. The test file
+// beside it holds the two cases the docs give
+// (apps/docs/content/docs/guides/test-policies.mdx, shown in hoods.tsx).
+// `policy test` ran once against that policy and once with `min_length`
+// lowered to 6 in the file, which was then restored and never deployed. The
+// output was captured from the command itself, not from a terminal: lines
+// are cut, never reworded, and the failing run's closing line, which names
+// the project, is cut.
+export const policyTestRuns = {
+  pass: {
+    command: policyCommands.test,
+    output: [
+      "auth.factor.password.set  (.zitadel/policies/auth.factor.password.set.json)",
+      "  ✓ too short",
+      "  ✓ long enough",
+      "2 passed",
+    ],
+  },
+  weakened: {
+    command: policyCommands.test,
+    output: [
+      "Error: 1 of 2 policy test cases failed (E_VALIDATION)",
+      "auth.factor.password.set  (.zitadel/policies/auth.factor.password.set.json)",
+      "  ✗ too short: expected refused (min_length), got allowed",
+      "  ✓ long enough",
+      "1 passed, 1 failed",
+    ],
+  },
+} satisfies Record<string, Run>;

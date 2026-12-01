@@ -236,12 +236,19 @@ export function Tile({
   lead,
   line,
   cut = false,
+  top = false,
   bare = false,
   children,
 }: {
   lead: string;
   line: string;
   cut?: boolean;
+  /**
+   * The picture whole, from the frame's top, in a frame of one height from
+   * a tablet up: for pictures of several heights that should start on one
+   * line and whose frames should end on one.
+   */
+  top?: boolean;
   /** The picture alone over its caption, with no frame: for one that has a frame of its own. */
   bare?: boolean;
   children: ReactNode;
@@ -262,14 +269,16 @@ export function Tile({
   return (
     <figure className="flex min-w-0 flex-col md:not-first:-ml-px">
       <div
-        className={`flex overflow-hidden border border-border-primary ${cut ? "h-80" : "min-h-60 md:min-h-80"}`}
+        className={`flex overflow-hidden border border-border-primary ${
+          cut ? "h-80" : top ? "min-h-60 md:h-[25rem]" : "min-h-60 md:min-h-80"
+        }`}
       >
         {/* The fade is the picture's, so the frame's own edge stays whole. */}
         <div
           className={`flex min-w-0 flex-1 px-6 pt-8 sm:px-10 sm:pt-10 ${
             cut
               ? "items-start [mask-image:linear-gradient(to_bottom,black_70%,transparent)]"
-              : "items-center pb-8 sm:pb-10"
+              : `pb-8 sm:pb-10 ${top ? "items-start" : "items-center"}`
           }`}
         >
           <div className="mx-auto w-full min-w-0">{children}</div>

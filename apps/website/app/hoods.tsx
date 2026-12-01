@@ -104,3 +104,50 @@ export const HOODS = {
     artifact: <CodeFile title="auth.check.failed" code={FAILED_CHECK} />,
   },
 } satisfies Record<string, Hood>;
+
+// Policies' files, as its recorded run's setup wrote them (showcase/runs.ts)
+// and, for the cases, as the docs give them
+// (apps/docs/content/docs/guides/test-policies.mdx): the password policy
+// with its default, the sign-up policy with Zitadel's own challenge, and
+// the two cases the recorded `policy test` ran, the first case's
+// expectation broken over lines to fit its window. The page reads the
+// policies' settings and the cases from these, and shows the cases' file.
+export const PASSWORD_POLICY = `{
+  "$schema": "../meta/policy.json",
+  "config": {
+    "min_length": 15
+  },
+  "operation": "auth.factor.password.set"
+}`;
+
+export const SIGN_UP_POLICY = `{
+  "$schema": "../meta/policy.json",
+  "config": {
+    "challenge": "zitadel_pow"
+  },
+  "operation": "user.create"
+}`;
+
+export const PASSWORD_CASES = `{
+  "$schema": "../meta/policy-test.json",
+  "operation": "auth.factor.password.set",
+  "cases": [
+    {
+      "name": "too short",
+      "input": { "password": "short1" },
+      "expect": {
+        "allowed": false,
+        "violations": ["min_length"]
+      }
+    },
+    {
+      "name": "long enough",
+      "input": { "password": "a-long-enough-one" },
+      "expect": { "allowed": true }
+    }
+  ]
+}`;
+
+export const POLICY_CASES_FILE = (
+  <CodeFile title=".zitadel/policies/auth.factor.password.set.test.json" code={PASSWORD_CASES} />
+);

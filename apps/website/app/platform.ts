@@ -21,6 +21,7 @@ export type FeatureSlug =
   | "single-sign-on"
   | "scim"
   | "permissions"
+  | "policies"
   | "oauth-server"
   | "agent-identity"
   | "releases"
@@ -63,12 +64,12 @@ export const FEATURES: readonly Feature[] = [
     slug: "sign-in-methods",
     group: "Your users",
     name: "Sign-in methods",
-    title: "Passkeys first. Passwords if you want them.",
-    line: "Passkeys, social sign-in and passwords, switched on for each kind of user. Zitadel checks every one on its server.",
+    title: "Choose how your users sign in.",
+    line: "Passkeys and passwords, switched on for each kind of user. Zitadel checks every one on its server.",
     metaTitle: "Passkey and passwordless authentication — Zitadel",
     description:
-      "Passkeys, social sign-in and passwords for your app, switched on for each kind of user in your repo, with every sign-up checked for bots.",
-    related: ["social-login", "embedded-login"],
+      "Passkeys and passwords for your app, switched on for each kind of user in your repo. Zitadel checks every one on its server, and every sign-up for bots.",
+    related: ["policies", "social-login"],
   },
   {
     slug: "social-login",
@@ -173,6 +174,17 @@ export const FEATURES: readonly Feature[] = [
     description:
       "Give colleagues viewer, editor or admin access to your Zitadel project with a link or a grant, set when it ends, and take it away again.",
     related: ["multi-tenancy", "events"],
+  },
+  {
+    slug: "policies",
+    group: "Your project",
+    name: "Policies",
+    title: "Set the rules. Zitadel checks them every time.",
+    line: "A policy is a check before something happens: how long a password must be, how a sign-up is protected. You set it in your repo and test it before it applies.",
+    metaTitle: "Password policy and sign-up protection, tested like code — Zitadel",
+    description:
+      "A policy is a rule Zitadel checks before an operation runs. Set how long a password must be and how sign-ups are protected from bots, and test each rule before it applies.",
+    related: ["releases", "sign-in-methods"],
   },
   {
     slug: "releases",

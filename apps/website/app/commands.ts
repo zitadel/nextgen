@@ -161,3 +161,10 @@ export const userTypeCommands = {
     "npx @zitadel/cli@latest user update user_01M8Q77KQTX7R85RZRR55BGR4G --schema sch_01M8Q77Z4BVA0FZHFED4HFEADS --attributes region=EMEA --dry-run",
   move: "npx @zitadel/cli@latest user update user_01M8Q77KQTX7R85RZRR55BGR4G --schema sch_01M8Q77Z4BVA0FZHFED4HFEADS --attributes region=EMEA",
 } as const;
+
+// What Policies' recorded run ran (showcase/runs.ts): the cases beside the
+// password policy, checked by the server. Shown, never copied, so it is no
+// snippet (analytics.ts).
+export const policyCommands = {
+  test: "npx @zitadel/cli@latest policy test",
+} as const;

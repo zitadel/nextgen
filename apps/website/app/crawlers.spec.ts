@@ -35,6 +35,7 @@ describe("sitemapXml", () => {
       "https://preview.zitadel.com/platform/oauth-server",
       "https://preview.zitadel.com/platform/agent-identity",
       "https://preview.zitadel.com/platform/permissions",
+      "https://preview.zitadel.com/platform/policies",
       "https://preview.zitadel.com/platform/releases",
       "https://preview.zitadel.com/platform/events",
       "https://preview.zitadel.com/changelog",
