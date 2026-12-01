@@ -455,6 +455,22 @@ type Invoker interface {
 	//
 	// POST /teams
 	CreateTeam(ctx context.Context, request *CreateTeamRequest, params CreateTeamParams) (CreateTeamRes, error)
+	// CreateTeamMembership invokes createTeamMembership operation.
+	//
+	// Adds an existing user of the team's project to the team as an active member.
+	//
+	// The caller needs the `admin` role on the team's project: a member of a team that owns a project, or
+	// that holds a grant, gets that team's role.
+	//
+	// The request is idempotent. Adding a user who is already an active member answers `201` with the
+	// membership and changes nothing. Adding a user who was removed makes the membership active again and
+	// keeps its `created_at`. Each change sends a `team.membership.updated` event.
+	//
+	// The team must be active: a deactivated team answers `404 team.team_not_found`. A user who is not
+	// active is refused with `409 team.user_not_active`: reactivate the user first.
+	//
+	// POST /teams/{team_id}/memberships
+	CreateTeamMembership(ctx context.Context, request *CreateTeamMembershipRequest, params CreateTeamMembershipParams) (CreateTeamMembershipRes, error)
 	// CreateUser invokes createUser operation.
 	//
 	// Creates a user whose attributes satisfy the user schema named in the request.
@@ -508,6 +524,23 @@ type Invoker interface {
 	//
 	// DELETE /grants/{grant_id}
 	DeleteGrant(ctx context.Context, params DeleteGrantParams) (DeleteGrantRes, error)
+	// DeleteTeamMembership invokes deleteTeamMembership operation.
+	//
+	// Removes a user from a team, and revokes the user's grants that are limited to that team.
+	//
+	// The caller needs the `admin` role on the team's project. The user keeps their sessions and tokens,
+	// but they no longer carry the team's roles.
+	//
+	// The request is idempotent. Removing a user who is not a member, or who was already removed, answers
+	// `204` and changes nothing. A change sends a `team.membership.updated` event, and an `authz.revoked`
+	// event for each revoked grant.
+	//
+	// Removing the last active member of a team that owns a project is refused with `409 proj.last_owner`,
+	// which names those projects: add another member to the team with `createTeamMembership`
+	// (`POST /teams/{team_id}/memberships`), then try again.
+	//
+	// DELETE /teams/{team_id}/memberships/{user_id}
+	DeleteTeamMembership(ctx context.Context, params DeleteTeamMembershipParams) (DeleteTeamMembershipRes, error)
 	// DeleteUser invokes deleteUser operation.
 	//
 	// Deletes a user, removes them from every team they belong to, and revokes every grant they hold, on
@@ -1415,6 +1448,22 @@ type Invoker interface {
 	//
 	// POST /schemas
 	PublishSchema(ctx context.Context, request PublishSchemaReq, params PublishSchemaParams) (PublishSchemaRes, error)
+	// QueryApplications invokes queryApplications operation.
+	//
+	// Returns the applications of a project, paginated with a cursor. Each application appears once, at
+	// its newest revision, with each client's `client_id` in `definition`.
+	//
+	// The list holds both the applications a release declares and the ones registered through
+	// `publishApplication` (`POST /applications`). An entry with `declared: true` comes from a release: to
+	// change it, edit its file under `.zitadel/applications/` and deploy. An entry with `declared: false`
+	// is registered: to change it, call `publishApplication`.
+	//
+	// It never returns a client secret. A registered client's secret is only in the response of the
+	// `publishApplication` call that creates the client. A declared client's `secret` is the `${{ NAME }}`
+	// reference from its file, which names the variable holding the secret.
+	//
+	// POST /applications/query
+	QueryApplications(ctx context.Context, request *QueryApplicationsRequest, params QueryApplicationsParams) (QueryApplicationsRes, error)
 	// QueryGrants invokes queryGrants operation.
 	//
 	// Returns a page of a project's grants.
@@ -1422,7 +1471,9 @@ type Invoker interface {
 	// Only unrevoked grants this API manages are listed, which bind a user or team to the viewer, editor
 	// or admin role. Expired grants are included, so a client can revoke them with `deleteGrant`
 	// (`DELETE /grants/{grant_id}`) before it grants the same binding again. Project-secret setup
-	// (`sk_proj`) and owning-team (`relation=team`) rows are not returned. Requires `project.read`.
+	// (`sk_proj`) and owning-team (`relation=team`) rows are not returned. It answers a project secret,
+	// and a console session whose person holds `viewer` on the project. The scope it declares is
+	// `grant.read`, which the server does not check yet.
 	//
 	// `expand: ["principal"]` adds envelope fields on `user` and `team`. Expanding requires read access to
 	// the principal's home project (the platform project when the server has one), for project secrets and
@@ -4760,6 +4811,175 @@ func (c *Client) sendCreateTeam(ctx context.Context, request *CreateTeamRequest,
 	return result, nil
 }
 
+// CreateTeamMembership invokes createTeamMembership operation.
+//
+// Adds an existing user of the team's project to the team as an active member.
+//
+// The caller needs the `admin` role on the team's project: a member of a team that owns a project, or
+// that holds a grant, gets that team's role.
+//
+// The request is idempotent. Adding a user who is already an active member answers `201` with the
+// membership and changes nothing. Adding a user who was removed makes the membership active again and
+// keeps its `created_at`. Each change sends a `team.membership.updated` event.
+//
+// The team must be active: a deactivated team answers `404 team.team_not_found`. A user who is not
+// active is refused with `409 team.user_not_active`: reactivate the user first.
+//
+// POST /teams/{team_id}/memberships
+func (c *Client) CreateTeamMembership(ctx context.Context, request *CreateTeamMembershipRequest, params CreateTeamMembershipParams) (CreateTeamMembershipRes, error) {
+	res, err := c.sendCreateTeamMembership(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendCreateTeamMembership(ctx context.Context, request *CreateTeamMembershipRequest, params CreateTeamMembershipParams) (res CreateTeamMembershipRes, err error) {
+	// Validate request before sending.
+	if err := func() error {
+		if err := request.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return res, errors.Wrap(err, "validate")
+	}
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("createTeamMembership"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.URLTemplateKey.String("/teams/{team_id}/memberships"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, CreateTeamMembershipOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/teams/"
+	{
+		// Encode "team_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "team_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.TeamID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/memberships"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeCreateTeamMembershipRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, CreateTeamMembershipOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, CreateTeamMembershipOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeCreateTeamMembershipResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // CreateUser invokes createUser operation.
 //
 // Creates a user whose attributes satisfy the user schema named in the request.
@@ -5405,6 +5625,185 @@ func (c *Client) sendDeleteGrant(ctx context.Context, params DeleteGrantParams) 
 
 	stage = "DecodeResponse"
 	result, err := decodeDeleteGrantResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// DeleteTeamMembership invokes deleteTeamMembership operation.
+//
+// Removes a user from a team, and revokes the user's grants that are limited to that team.
+//
+// The caller needs the `admin` role on the team's project. The user keeps their sessions and tokens,
+// but they no longer carry the team's roles.
+//
+// The request is idempotent. Removing a user who is not a member, or who was already removed, answers
+// `204` and changes nothing. A change sends a `team.membership.updated` event, and an `authz.revoked`
+// event for each revoked grant.
+//
+// Removing the last active member of a team that owns a project is refused with `409 proj.last_owner`,
+// which names those projects: add another member to the team with `createTeamMembership`
+// (`POST /teams/{team_id}/memberships`), then try again.
+//
+// DELETE /teams/{team_id}/memberships/{user_id}
+func (c *Client) DeleteTeamMembership(ctx context.Context, params DeleteTeamMembershipParams) (DeleteTeamMembershipRes, error) {
+	res, err := c.sendDeleteTeamMembership(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendDeleteTeamMembership(ctx context.Context, params DeleteTeamMembershipParams) (res DeleteTeamMembershipRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("deleteTeamMembership"),
+		semconv.HTTPRequestMethodKey.String("DELETE"),
+		semconv.URLTemplateKey.String("/teams/{team_id}/memberships/{user_id}"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, DeleteTeamMembershipOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [4]string
+	pathParts[0] = "/teams/"
+	{
+		// Encode "team_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "team_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.TeamID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/memberships/"
+	{
+		// Encode "user_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "user_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.UserID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[3] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "DELETE", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, DeleteTeamMembershipOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, DeleteTeamMembershipOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeDeleteTeamMembershipResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -16957,6 +17356,174 @@ func (c *Client) sendPublishSchema(ctx context.Context, request PublishSchemaReq
 	return result, nil
 }
 
+// QueryApplications invokes queryApplications operation.
+//
+// Returns the applications of a project, paginated with a cursor. Each application appears once, at
+// its newest revision, with each client's `client_id` in `definition`.
+//
+// The list holds both the applications a release declares and the ones registered through
+// `publishApplication` (`POST /applications`). An entry with `declared: true` comes from a release: to
+// change it, edit its file under `.zitadel/applications/` and deploy. An entry with `declared: false`
+// is registered: to change it, call `publishApplication`.
+//
+// It never returns a client secret. A registered client's secret is only in the response of the
+// `publishApplication` call that creates the client. A declared client's `secret` is the `${{ NAME }}`
+// reference from its file, which names the variable holding the secret.
+//
+// POST /applications/query
+func (c *Client) QueryApplications(ctx context.Context, request *QueryApplicationsRequest, params QueryApplicationsParams) (QueryApplicationsRes, error) {
+	res, err := c.sendQueryApplications(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendQueryApplications(ctx context.Context, request *QueryApplicationsRequest, params QueryApplicationsParams) (res QueryApplicationsRes, err error) {
+	// Validate request before sending.
+	if err := func() error {
+		if err := request.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return res, errors.Wrap(err, "validate")
+	}
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("queryApplications"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.URLTemplateKey.String("/applications/query"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, QueryApplicationsOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/applications/query"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "project_id" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "project_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeQueryApplicationsRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, QueryApplicationsOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, QueryApplicationsOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeQueryApplicationsResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // QueryGrants invokes queryGrants operation.
 //
 // Returns a page of a project's grants.
@@ -16964,7 +17531,9 @@ func (c *Client) sendPublishSchema(ctx context.Context, request PublishSchemaReq
 // Only unrevoked grants this API manages are listed, which bind a user or team to the viewer, editor
 // or admin role. Expired grants are included, so a client can revoke them with `deleteGrant`
 // (`DELETE /grants/{grant_id}`) before it grants the same binding again. Project-secret setup
-// (`sk_proj`) and owning-team (`relation=team`) rows are not returned. Requires `project.read`.
+// (`sk_proj`) and owning-team (`relation=team`) rows are not returned. It answers a project secret,
+// and a console session whose person holds `viewer` on the project. The scope it declares is
+// `grant.read`, which the server does not check yet.
 //
 // `expand: ["principal"]` adds envelope fields on `user` and `team`. Expanding requires read access to
 // the principal's home project (the platform project when the server has one), for project secrets and

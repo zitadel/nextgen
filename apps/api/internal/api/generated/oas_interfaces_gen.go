@@ -145,6 +145,10 @@ type CreateSessionRes interface {
 	createSessionRes()
 }
 
+type CreateTeamMembershipRes interface {
+	createTeamMembershipRes()
+}
+
 type CreateTeamRes interface {
 	createTeamRes()
 }
@@ -163,6 +167,10 @@ type DeactivateTeamRes interface {
 
 type DeleteGrantRes interface {
 	deleteGrantRes()
+}
+
+type DeleteTeamMembershipRes interface {
+	deleteTeamMembershipRes()
 }
 
 type DeleteUserRes interface {
@@ -509,6 +517,10 @@ type PublishSchemaRes interface {
 	publishSchemaRes()
 }
 
+type QueryApplicationsRes interface {
+	queryApplicationsRes()
+}
+
 type QueryGrantsRes interface {
 	queryGrantsRes()
 }
@@ -607,6 +619,10 @@ type TeamCreatedRes interface {
 
 type TeamDeactivatedRes interface {
 	teamDeactivatedRes()
+}
+
+type TeamMembershipUpdatedRes interface {
+	teamMembershipUpdatedRes()
 }
 
 type TeamUpdatedRes interface {

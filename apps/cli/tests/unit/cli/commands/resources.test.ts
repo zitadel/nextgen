@@ -9,6 +9,7 @@ import {
   type ListSchemas200,
   type ListSchemasParams,
   QueryGrantsBodyFilterItemOperation,
+  QueryApplicationsBodyFilterItemOperation,
   QueryIdpsBodyFilterItemOperation,
   QueryProjectsBodyFilterItemOperation,
   QuerySessionsBodyFilterItemOperation,
@@ -261,7 +262,7 @@ describe("resource registry", () => {
     }
     // Guard against this check quietly covering nothing, which is what it did
     // when the registry shape changed underneath it.
-    expect(checked.length).toBe(6);
+    expect(checked.length).toBe(7);
   });
 });
 
@@ -2018,7 +2019,7 @@ describe("other resources", () => {
       "--filter",
       "status_class=5xx",
       "--filter",
-      "correlation_id=6c1f0d2be4a94c0f9a3d5b7e8f102a4c",
+      "correlation_id=corr_6c1f0d2be4a94c0f9a3d5b7e8f102a4c",
       "--limit",
       "5",
     ]);
@@ -2027,7 +2028,7 @@ describe("other resources", () => {
     expect(params.get("project_id")).toBe("proj_test");
     expect(params.getAll("category")).toEqual(["entity", "auth"]);
     // The chain one sign-in, invitation or claim took, by its events' ID.
-    expect(params.get("correlation_id")).toBe("6c1f0d2be4a94c0f9a3d5b7e8f102a4c");
+    expect(params.get("correlation_id")).toBe("corr_6c1f0d2be4a94c0f9a3d5b7e8f102a4c");
     expect(params.getAll("operation_id")).toEqual(["createUser"]);
     expect(params.getAll("status_class")).toEqual(["4xx", "5xx"]);
     expect(params.get("created_after")).toBe("2026-01-01T00:00:00Z");
@@ -2433,6 +2434,7 @@ describe("the query resources' filters", () => {
     ["session", QuerySessionsBodyFilterItemOperation],
     ["grant", QueryGrantsBodyFilterItemOperation],
     ["idp", QueryIdpsBodyFilterItemOperation],
+    ["application", QueryApplicationsBodyFilterItemOperation],
     ["project", QueryProjectsBodyFilterItemOperation],
   ] as const)("offer the operations the %s query takes, and no other", (topic, operations) => {
     const offered = new Set<string>(
@@ -2879,6 +2881,7 @@ describe("the paged resources' lists", () => {
     ["event", pagedFunctions.listEvents],
     ["grant", pagedFunctions.queryGrants],
     ["idp", pagedFunctions.queryIdps],
+    ["application", pagedFunctions.queryApplications],
     ["project", pagedFunctions.queryProjects],
     ["release", pagedFunctions.listReleases],
   ] as const)("read %s's pages with the readers the client generates", (topic, readers) => {

@@ -336,6 +336,9 @@ type ApplicationStatements interface {
 	// GetApplicationRevision returns the application at revisionID, newest or
 	// not, as a release pins it. No match returns *database.NoRowFoundError.
 	GetApplicationRevision(ctx context.Context, projectID, revisionID string) (*domain.Application, error)
+	// ListApplications returns a list of applications, with each application
+	// at its newest revision. The caller should set the sort order.
+	ListApplications(ctx context.Context, opts *database.ListOptions[domain.ApplicationField]) (*database.ListResult[*domain.Application], error)
 	// ListApplicationRevisions returns at most limit of the application's
 	// revisions, newest first. An unknown application returns none.
 	ListApplicationRevisions(ctx context.Context, projectID, applicationID string, limit uint32) ([]*domain.Application, error)
@@ -999,13 +1002,14 @@ type AuthzAssignmentStatements interface {
 	ListProjectMembers(ctx context.Context, projectID, minRelation string, page database.Page[domain.ProjectMemberField]) (*database.ListResult[*domain.ProjectMemberRecord], error)
 	// ListProjectsOwnedThroughMember returns the projects, ordered by project
 	// id, whose active owning team has userID as an active member (a
-	// membership edge). Admin grants, platform operators and the project
-	// secret are not owners.
-	ListProjectsOwnedThroughMember(ctx context.Context, userID string) ([]string, error)
+	// membership edge), limited to the projects teamID owns ("" for any
+	// team). Admin grants, platform operators and the project secret are not
+	// owners.
+	ListProjectsOwnedThroughMember(ctx context.Context, userID, teamID string) ([]string, error)
 	// ListProjectsLosingLastOwner returns the projects from
-	// ListProjectsOwnedThroughMember where userID is the owning team's only
-	// active member.
-	ListProjectsLosingLastOwner(ctx context.Context, userID string) ([]string, error)
+	// ListProjectsOwnedThroughMember, with the same teamID, where userID is
+	// the owning team's only active member.
+	ListProjectsLosingLastOwner(ctx context.Context, userID, teamID string) ([]string, error)
 	// GetActiveOwningTeamGrant returns the project's active owning-team grant
 	// (object project, relation team) or NoRowFoundError when the project is
 	// unclaimed. The unique active grant is the claim source of truth

@@ -216,6 +216,8 @@ var userBoundSessionOperations = map[api.OperationName]bool{
 	api.DeleteUserOperation:            true,
 	api.CreateTeamOperation:            true,
 	api.UpdateTeamOperation:            true,
+	api.CreateTeamMembershipOperation:  true,
+	api.DeleteTeamMembershipOperation:  true,
 	api.ListSchemasOperation:           true,
 	api.GetSchemaOperation:             true,
 	api.ListFlowDefinitionsOperation:   true,
@@ -226,9 +228,11 @@ var userBoundSessionOperations = map[api.OperationName]bool{
 	api.QueryIdpsOperation:             true,
 	api.GetIdpOperation:                true,
 	api.GetIdpRevisionOperation:        true,
-	// The application detail page reads one application. Registering one
-	// stays with the project secret.
-	api.GetApplicationOperation: true,
+	// The application detail page reads one application; the list is for the
+	// console's application list, not built yet. Registering one stays with the
+	// project secret.
+	api.QueryApplicationsOperation: true,
+	api.GetApplicationOperation:    true,
 	// The Releases screens read a project's releases and where each went,
 	// deploy one, roll a deployment back and revoke a release.
 	api.ListReleasesOperation:       true,

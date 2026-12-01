@@ -12,7 +12,7 @@
     },
     // api-mock serves the Flow API to the specs (test-setup.ts).
     "test": {
-      "dependsOn": ["@zitadel/api-mock#build", "build", "@zitadel/client-sdk-contract#typecheck"]
+      "dependsOn": ["install-browsers", "@zitadel/api-mock#build", "build", "@zitadel/client-sdk-contract#typecheck"]
     }
   }
 }
