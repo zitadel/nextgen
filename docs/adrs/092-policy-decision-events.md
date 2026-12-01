@@ -25,9 +25,14 @@ whether it may proceed. That decision leaves no record:
 ### 1. Two events record an evaluation
 
 When an operation evaluates its policy instance, the decision is recorded as a
-wide event (ADR 048): `policy.evaluate.denied` when a rule failed,
-`policy.evaluate.allowed` when every rule held. A user changes their password
-to one of 9 characters under `min_length: 12`:
+wide event (ADR 048):
+
+- `policy.evaluate.denied` when a rule failed;
+- `policy.evaluate.allowed` when every rule held.
+
+Example. A project's password policy sets `min_length: 12`, and a user tries
+to change their password to one that is 9 characters long. The policy refuses
+it, and this event is recorded:
 
 ```json
 {
@@ -46,7 +51,7 @@ to one of 9 characters under `min_length: 12`:
 }
 ```
 
-| Field | What it holds |
+| Field of the example | What it holds |
 |---|---|
 | `id` | The event's own key, minted per event. Two evaluations are two events; nothing deduplicates them. |
 | `entity_id` | The policy that decided. |
