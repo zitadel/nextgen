@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
+	"github.com/zitadel/nextgen/internal/api/middleware"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
 )
@@ -203,5 +204,61 @@ func TestAccessTokenThroughTheMCPEndpoint(t *testing.T) {
 		t.Parallel()
 		_, err := connect(t, "client_test_agent", "user.read")
 		require.Error(t, err)
+	})
+}
+
+// The token the token endpoint signs is the token the API takes: the two
+// agree on the issuer, the audience, the scopes and the session claim. A
+// token for a request that named no API is for its client, and the API
+// refuses it.
+func TestTheTokenEndpointsTokenOnTheAPI(t *testing.T) {
+	t.Parallel()
+	project, session := personOn(t, harness.SeedProjectAdmin)
+	platform := harness.EnsurePlatformProject(t)
+	requests := service.NewAuthRequestService(harness.EnsureServiceDB(t), harness.EnsureKeyService(t))
+
+	const redirectURI = "https://agent.example.com/callback"
+	redeem := func(t *testing.T, resource string, scopes ...string) string {
+		t.Helper()
+		request := &domain.AuthRequest{
+			ProjectID:   platform.ID,
+			ClientID:    "client_test_agent",
+			RedirectURI: redirectURI,
+			State:       "xyz",
+			Issuer:      helpers.AccessTokenIssuer,
+			Resource:    resource,
+			Scopes:      scopes,
+		}
+		_, err := requests.Create(middleware.WithCorrelation(t.Context()), request)
+		require.NoError(t, err)
+		code, err := requests.IssueCode(middleware.WithCorrelation(t.Context()), platform.ID, request.ID, *session.UserID, session.ID)
+		require.NoError(t, err)
+		token, _, err := requests.RedeemCode(middleware.WithCorrelation(t.Context()), service.RedeemCodeInput{
+			ProjectID:   platform.ID,
+			ClientID:    "client_test_agent",
+			Code:        code,
+			RedirectURI: redirectURI,
+		})
+		require.NoError(t, err)
+		return token
+	}
+	queryUsers := "/users/query?project_id=" + project.ID
+
+	t.Run("for the API", func(t *testing.T) {
+		t.Parallel()
+		token := redeem(t, helpers.APIAudience, "user.read")
+		status, body := bearerCall(t, token, http.MethodPost, queryUsers, `{}`)
+		require.Equal(t, http.StatusOK, status, body)
+
+		status, body = bearerCall(t, token, http.MethodPost, "/teams?project_id="+project.ID, `{"name":"`+helpers.RandString(8)+`"}`)
+		require.Equal(t, http.StatusForbidden, status, body)
+		assert.Equal(t, "auth.scope_insufficient", errorCode([]byte(body)))
+	})
+
+	t.Run("for the client", func(t *testing.T) {
+		t.Parallel()
+		token := redeem(t, "")
+		status, body := bearerCall(t, token, http.MethodPost, queryUsers, `{}`)
+		require.Equal(t, http.StatusUnauthorized, status, body)
 	})
 }

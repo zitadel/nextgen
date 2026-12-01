@@ -193,6 +193,15 @@ func TestAuthRequestService_RedeemCode(t *testing.T) {
 		// activeSession expires in an hour, after the token.
 		{name: "issued", reach: reachIssue},
 		{
+			// A request that names an API gets a token for the API, which
+			// names the session the API checks on every call.
+			name: "issued_for_an_api",
+			change: func(r *domain.AuthRequest, _ *service.RedeemCodeInput) {
+				r.Resource = "https://zitadel.example.com/api/v1"
+			},
+			reach: reachIssue,
+		},
+		{
 			// The token never outlives its session.
 			name: "issued_until_the_session_expires",
 			session: func() *domain.Session {
@@ -540,12 +549,16 @@ func TestAuthRequestService_RedeemCode(t *testing.T) {
 				"client_id": "shop",
 				"jti":       "tkn_1",
 			}
+			if request.Resource != "" {
+				want["aud"] = []any{request.Resource}
+				want[service.AccessTokenSessionClaim] = "sess_1"
+			}
 			wantPayload := `{"client_id":"shop"}`
 			if len(request.Scopes) > 0 {
 				want["scope"] = "read write"
 				wantPayload = `{"client_id":"shop","scopes":["read","write"]}`
 			}
-			assert.Equal(t, want, claims, "no nbf or sid, and scope only with stored scopes")
+			assert.Equal(t, want, claims, "no nbf, sid only for an API, and scope only with stored scopes")
 
 			require.Len(t, events, 1)
 			event := events[0]

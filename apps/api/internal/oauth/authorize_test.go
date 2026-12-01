@@ -496,3 +496,91 @@ func TestUserinfoRefusalNamesNoBasicChallenge(t *testing.T) {
 	require.Equal(t, http.StatusUnauthorized, rec.Code, rec.Body.String())
 	assert.Empty(t, rec.Header().Get("WWW-Authenticate"))
 }
+
+// platformAPI is the server's own API as the platform issuer signs for it.
+var platformAPI = &ProtectedAPI{
+	Identifiers: []string{"https://api.example.com/api/v1", "https://api.example.com/api/v1/mcp"},
+	Scopes:      func() ([]string, error) { return []string{"team.read", "user.read", "user.write"}, nil },
+}
+
+// The platform project's issuer signs tokens for the server's own API: a
+// request that names the API by one of its identifiers is stored with it and
+// with the scopes it asks of the API's own. OpenID Connect's scopes are
+// ignored, as without a resource.
+func TestAuthorizeForTheAPI(t *testing.T) {
+	t.Parallel()
+	const platformAuthorize = "/oauth/authorize"
+	tests := []struct {
+		name       string
+		resource   string
+		scope      string
+		wantScopes []string
+	}{
+		{name: "the API and two of its scopes", resource: "https://api.example.com/api/v1", scope: "user.read team.read", wantScopes: []string{"user.read", "team.read"}},
+		{name: "the MCP endpoint", resource: "https://api.example.com/api/v1/mcp", scope: "user.read", wantScopes: []string{"user.read"}},
+		{name: "no scope", resource: "https://api.example.com/api/v1", wantScopes: []string{}},
+		{name: "a scope asked for twice", resource: "https://api.example.com/api/v1", scope: "user.read user.read", wantScopes: []string{"user.read"}},
+		{name: "beside the standard scopes", resource: "https://api.example.com/api/v1", scope: "openid offline_access user.write", wantScopes: []string{"user.write"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			store := &authRequests{}
+			mux := newMux(t, Config{PlatformEnabled: true, Settings: deployed, Clients: shop, AuthRequests: store, PlatformAPI: platformAPI})
+
+			rec := send(t, mux, http.MethodGet, platformAuthorize+authorizeQuery(map[string]string{"resource": tt.resource, "scope": tt.scope}), "api.example.com", browser)
+
+			require.Equal(t, http.StatusFound, rec.Code, rec.Body.String())
+			require.Len(t, store.stored, 1, rec.Header().Get("Location"))
+			assert.Equal(t, tt.resource, store.stored[0].Resource)
+			assert.Equal(t, tt.wantScopes, store.stored[0].Scopes)
+			assert.Equal(t, "https://api.example.com/oauth", store.stored[0].Issuer)
+		})
+	}
+}
+
+// A request for a token nobody would take is refused before anyone signs in,
+// and the client is told why: a resource that is no API of the issuer, which
+// for every customer project's issuer is any resource, and a scope the API
+// does not define.
+func TestAuthorizeRefusesAResourceOrScopeItCannotServe(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name      string
+		path      string
+		host      string
+		api       *ProtectedAPI
+		resource  string
+		scope     string
+		wantError string
+	}{
+		{name: "another server's API", path: "/oauth/authorize", host: "api.example.com", api: platformAPI,
+			resource: "https://other.example.com/api/v1", wantError: "invalid_target"},
+		{name: "a path under the API's", path: "/oauth/authorize", host: "api.example.com", api: platformAPI,
+			resource: "https://api.example.com/api/v1/users", wantError: "invalid_target"},
+		{name: "a customer project's issuer has no API yet", path: authorizePath, host: "app.example.com", api: platformAPI,
+			resource: "https://api.example.com/api/v1", wantError: "invalid_target"},
+		{name: "a server that signs for no API", path: "/oauth/authorize", host: "api.example.com",
+			resource: "https://api.example.com/api/v1", wantError: "invalid_target"},
+		{name: "a scope the API does not define", path: "/oauth/authorize", host: "api.example.com", api: platformAPI,
+			resource: "https://api.example.com/api/v1", scope: "user.read billing.write", wantError: "invalid_scope"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			store := &authRequests{}
+			mux := newMux(t, Config{PlatformEnabled: true, Settings: deployed, Clients: shop, AuthRequests: store, PlatformAPI: tt.api})
+
+			rec := send(t, mux, http.MethodGet, tt.path+authorizeQuery(map[string]string{"resource": tt.resource, "scope": tt.scope}), tt.host, browser)
+
+			require.Equal(t, http.StatusFound, rec.Code, rec.Body.String())
+			location, err := url.Parse(rec.Header().Get("Location"))
+			require.NoError(t, err)
+			assert.Equal(t, "app.example.com", location.Host, "the refusal goes back to the client")
+			assert.Equal(t, tt.wantError, location.Query().Get("error"))
+			assert.Equal(t, "xyz", location.Query().Get("state"))
+			assert.NotContains(t, location.Query().Get("error_description"), "billing.write", "the client's own text is not echoed")
+			assert.Empty(t, store.stored, "nothing is stored for a request that is refused")
+		})
+	}
+}

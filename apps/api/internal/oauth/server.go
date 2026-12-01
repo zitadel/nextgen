@@ -29,6 +29,10 @@ type Config struct {
 	// JWKSMaxAge is how long a verifier may cache a project's JWKS: the
 	// propagation window of ADR 039 §1.
 	JWKSMaxAge time.Duration
+	// PlatformAPI is the API the platform project's issuer signs tokens for:
+	// the server's own (ADR 036, amendment of 2026-11-25). Nil, no request
+	// may name a resource.
+	PlatformAPI *ProtectedAPI
 }
 
 // Handlers are the two handlers of the OAuth server. Metadata answers the
@@ -55,6 +59,7 @@ type opServer struct {
 	authRequests    AuthRequestStore
 	signingKeys     SigningKeys
 	jwksMaxAge      time.Duration
+	platformAPI     *ProtectedAPI
 }
 
 // New builds the handlers. Both take the same tenant prefix and the same
@@ -75,6 +80,7 @@ func New(cfg Config) *Handlers {
 		authRequests:    cfg.AuthRequests,
 		signingKeys:     cfg.SigningKeys,
 		jwksMaxAge:      cfg.JWKSMaxAge,
+		platformAPI:     cfg.PlatformAPI,
 	}
 	opHandler := op.RegisterServer(ops, opEndpoints(),
 		op.WithTenantPrefix(Prefix),

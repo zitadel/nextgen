@@ -598,16 +598,22 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			AuthRequests:    authRequestService,
 			SigningKeys:     keyService,
 			JWKSMaxAge:      cfg.OAuth.JWKSMaxAge,
+			// The platform project's issuer signs tokens for the server's
+			// own API, by the API's identifier or the MCP endpoint's, with
+			// the scopes the API's document declares.
+			PlatformAPI: &oauth.ProtectedAPI{
+				Identifiers: []string{apiAudience(publicBase), endpointAudience(publicBase)},
+				Scopes:      api.DeclaredScopes,
+			},
 		})
 		// The API takes the access tokens the platform project's issuer
 		// signs for a person (ADR 036, amendment of 2026-11-25): one issued
 		// for the API, or for the MCP endpoint on the calls it makes. Without
 		// that issuer nothing signs such a token, and the API takes none.
 		if cfg.Platform.ResolvedProjectID() == domain.PlatformProjectID {
-			base := strings.TrimRight(publicBase.String(), "/")
 			securityHandler.WithAccessTokens(
 				service.NewAccessTokenVerifier(keyService, serviceDBPool, domain.PlatformProjectID, oauth.PlatformIssuer(publicBase)),
-				base+client.PathPrefix, base+mcp.Path)
+				apiAudience(publicBase), endpointAudience(publicBase))
 		}
 	}
 
@@ -1221,6 +1227,18 @@ func buildHTTPMux(
 	// 1.0.0 (ADR 077).
 	api.MountAPI(mux, chain, observe, apiServers)
 	return securityheaders.Middleware(mux), nil
+}
+
+// apiAudience is the identifier of the server's API as a token's audience
+// (RFC 8707): the URL its operations are served under.
+func apiAudience(publicBase *url.URL) string {
+	return strings.TrimRight(publicBase.String(), "/") + client.PathPrefix
+}
+
+// endpointAudience is the identifier of the MCP endpoint: its URL, which is
+// what an MCP client names as the resource it wants a token for.
+func endpointAudience(publicBase *url.URL) string {
+	return strings.TrimRight(publicBase.String(), "/") + mcp.Path
 }
 
 // muxMount puts one more handler on the server's mux. chain is the API's

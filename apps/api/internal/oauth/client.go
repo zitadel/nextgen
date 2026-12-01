@@ -42,6 +42,9 @@ type client struct {
 	// settings are the issuer's, read when the client was resolved, so
 	// Authorize stores the deployment the client came from.
 	settings Settings
+	// requested are the scopes an authorization request asked for, as it
+	// sent them: the library drops those it does not know before Authorize.
+	requested []string
 }
 
 // newClient wraps doc, the client holding clientID.
