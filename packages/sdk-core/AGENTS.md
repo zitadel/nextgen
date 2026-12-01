@@ -51,6 +51,19 @@ A resource is a shared browser read with a store, like `sessionStore`.
 - **Add one row to `client-sdk-contract/src/hooks.json`;** the contract spec and the shared cases
   read it, and each SDK's glue mounts the new kind ([ADR 090](../../docs/adrs/090-sdk-public-api-standard.md#adding-a-resource)).
 
+Known limits of every resource hook, from
+[ADR 090](../../docs/adrs/090-sdk-public-api-standard.md#known-limits):
+
+- The first render of a client hook shows `loading` on the server and during hydration, and a cached answer
+  shows after it, so Svelte and Angular may show `loading` for one frame when an answer is already cached.
+- The server renders `loading` and does not send the session to the browser, because there is no server
+  seeding yet.
+- Mounted hooks read again only on `refresh()`, so a sign-in or sign-out in a flow that does not reload the
+  page needs `refresh()`.
+- In frameworks other than React, the options are read when the hook is created, so a changed reactive
+  project or proxy path is not followed.
+- The handle map keeps one handle per distinct options value for the page's lifetime.
+
 ## The contract spec and its cache
 
 - List every file `src/contract.spec.ts` reads in the `test` inputs of `turbo.json`;

@@ -236,8 +236,8 @@ re-export `useSession` from `sdk-react`, `sdk-nuxt` re-exports `useSession` from
 re-exports `zitadelSession` from `sdk-svelte`, `sdk-solid-start` re-exports `createSession` from `sdk-solid`
 and `sdk-qwik-router` re-exports `useSession` from `sdk-qwik`.
 
-Every hook takes `ZitadelSessionStoreOptions` (`project`, `projectId` and `proxyPath`, as the widgets take
-them, falling back to `configureZitadel()` and then to `/__nextgen`) and returns the snapshot's fields
+Every hook takes `ZitadelResourceOptions`, of which `ZitadelSessionStoreOptions` is an alias (`project`,
+`projectId` and `proxyPath`, as the widgets take them, falling back to `configureZitadel()` and then to `/__nextgen`) and returns the snapshot's fields
 (`status`, `session`, `error` and `isRefreshing`) and `refresh` in its framework's reactive form. The
 `status` is `loading`, `authenticated`, `unauthenticated` or `error`. `loading` is unknown, not signed out:
 on a server and during hydration every hook reports it and reads nothing, so the first client render
@@ -270,6 +270,18 @@ the cleanup and the return. Only the framework primitive differs. React names it
 rules of hooks allow hook calls only in functions named `use…`. Qwik takes the resource's kind instead of the
 lookup function and looks the store up again inside its browser-only task and its `refresh`, because a QRL
 cannot capture a function.
+
+### Known limits
+
+- The first render of a client hook shows `loading` on the server and during hydration, and a cached answer
+  shows after it, so Svelte and Angular may show `loading` for one frame when an answer is already cached.
+- The server renders `loading` and does not send the session to the browser, because there is no server
+  seeding yet.
+- Mounted hooks read again only on `refresh()`, so a sign-in or sign-out in a flow that does not reload the
+  page needs `refresh()`.
+- In frameworks other than React, the options are read when the hook is created, so a changed reactive
+  project or proxy path is not followed.
+- The handle map keeps one handle per distinct options value for the page's lifetime.
 
 ## Reading the signed-in user
 

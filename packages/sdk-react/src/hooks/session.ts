@@ -1,4 +1,4 @@
-import { type ZitadelSessionStoreOptions, sessionStore } from "@zitadel/sdk-core/session";
+import { type ZitadelResourceOptions, sessionStore } from "@zitadel/sdk-core/session";
 import { useBindResource } from "./bind-resource.js";
 import type { ZitadelSessionResult } from "./types.js";
 
@@ -67,6 +67,6 @@ import type { ZitadelSessionResult } from "./types.js";
  *   and never a token.
  * @see {@link sessionStore}
  */
-export function useSession(options: ZitadelSessionStoreOptions = {}): ZitadelSessionResult {
+export function useSession(options: ZitadelResourceOptions = {}): ZitadelSessionResult {
   return useBindResource("useSession", sessionStore, options);
 }
