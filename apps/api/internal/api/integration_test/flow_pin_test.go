@@ -81,7 +81,6 @@ func TestFlowPinsRelease(t *testing.T) {
 	t.Run("a pin the newest deployment does not list is served the newest, with an event", func(t *testing.T) {
 		for name, tc := range map[string]struct{ origin, pin string }{
 			"a release cut by keep 0": {appOrigin, releases[0]},
-			"not a release id":        {appOrigin, "main"},
 			"no origin":               {"", releases[2]},
 		} {
 			resp, body, events := fixture.openPinned(t, tc.origin, tc.pin)

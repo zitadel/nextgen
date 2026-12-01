@@ -438,12 +438,12 @@ Each invocation prints one JSON object:
   and still carry `next_page_token`: the server matches some filters over a
   bounded number of events per request. Follow the token, or pass `--all`,
   before you report that nothing matched.
-- `deploy` emits `data.release_id`, `data.content_hash` (the release digest),
-  `data.origins` (the origins it went live on), `data.resources` (how many it
-  pinned). `data.release_id` is the id a build sets as its release variable to
-  pin this release; the human output prints it too, in a line that says so, but
-  a script reads `data.release_id`. A re-run on unchanged config returns the
-  same release. Use it to confirm what went live.
+- `deploy` emits `data.release_id` (the id a build sets as its release
+  variable to pin this release; the human output prints it in a line that says
+  so, but a script reads the field), `data.content_hash` (the release digest),
+  `data.origins` (the origins it went live on) and `data.resources` (how many it
+  pinned). A re-run on unchanged config returns the same release. Use it to
+  confirm what went live.
 - A pinned build sends that release id, unchanged, as `X-Zitadel-Release` when
   a flow starts; no other call sends it. The release variable is the
   framework's public build variable: `NEXT_PUBLIC_ZITADEL_RELEASE` (Next.js, read
@@ -1178,8 +1178,8 @@ it in `data.files_written`; one with nothing to write is `skipped` with
 the release's `oauth` resource, and a release without the file leaves the
 authorization server off. There is no `disable` command yet: remove the file,
 or set `enabled` to `false`, and deploy.
-`settings pinning --keep N` (required, a whole number from 0 to 10) writes
-`{"keep": N}` into `.zitadel/pinning/pinning.json` the same way: one file under
+`settings pinning --keep N` (required) writes `{"keep": N}` into
+`.zitadel/pinning/pinning.json` the same way: one file under
 `.zitadel/pinning/` (a second is refused with `E_VALIDATION`), nothing uploaded,
 `data.keep` and `data.files_written` on `ok`, `skipped` with
 `reason: already-set` when the file already states `N`, and `deploy --dry-run`

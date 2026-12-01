@@ -64,10 +64,8 @@ properties:
   pin_list:
     readOnly: true
     description: |
-      Per target, the earlier deployments a pin may still reach through this
-      deployment, fixed at creation. The live view narrows it as it narrows
-      `targets`: it keeps only the entries of the targets the deployment
-      still serves, so a target a later deployment took over shows no list.
+      Fixed at creation. The live view narrows it as it narrows `targets`,
+      so a target a later deployment took over shows no list.
     $ref: deployment-pin-list.yaml
   release:
     readOnly: true

@@ -144,13 +144,9 @@ straight at the backend (cross-origin), e.g. `proxyPath: "http://localhost:8080"
 
 ## Pinning a release
 
-Set the build's release to the id `zitadel deploy` or `zitadel preview` printed, and pass it to `configureZitadel()`; the login widget sends it as `X-Zitadel-Release` when a flow starts.
+Pin the build to the release id `zitadel deploy` or `zitadel preview` printed, which the login widget sends as `X-Zitadel-Release` when a flow starts; the browser pin keeps a stale tab on its release. Pass `release: import.meta.env.VITE_ZITADEL_RELEASE` to `configureZitadel()`.
 
-```ts
-configureZitadel({ projectId, release: import.meta.env.VITE_ZITADEL_RELEASE });
-```
-
-The pin travels in the browser bundle, so a tab that still runs an older build keeps asking for the release it was built against after a newer one is deployed. The server serves the pinned release while the newest deployment on the page's origin lets a pin reach it (`zitadel settings pinning --keep N`), and its newest release otherwise, never an error. `onFlowStep` reports the release that served as `servedRelease`.
+`onFlowStep` reports the release that served as `servedRelease`. See [`createFlow`](https://preview.zitadel.com/docs/reference/api/flows/createFlow).
 
 ## Testing
 

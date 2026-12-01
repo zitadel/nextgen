@@ -281,6 +281,21 @@ func TestMapBuildReleaseRequestMapsOAuth(t *testing.T) {
 	assert.Nil(t, without.OAuth)
 }
 
+// Pinning settings without keep keep none; a bundle without them sets none.
+func TestMapBuildReleaseRequestMapsPinning(t *testing.T) {
+	t.Parallel()
+
+	input, err := mapBuildReleaseRequest("proj_1", &api.BuildReleaseRequest{
+		Bundle: api.ConfigurationBundle{Pinning: api.NewOptPinningSettings(api.PinningSettings{})},
+	})
+	require.NoError(t, err)
+	assert.Equal(t, new(0), input.PinningKeep)
+
+	without, err := mapBuildReleaseRequest("proj_1", &api.BuildReleaseRequest{})
+	require.NoError(t, err)
+	assert.Nil(t, without.PinningKeep)
+}
+
 // An OAuth settings revision is read back under its own envelope, and its
 // errors map like branding's.
 func TestOAuthSettingsResponses(t *testing.T) {
