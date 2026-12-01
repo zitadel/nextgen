@@ -117,6 +117,13 @@ type CreateTeamParams struct {
 	ProjectID ProjectID
 }
 
+// CreateTeamMembershipParams is parameters of createTeamMembership operation.
+type CreateTeamMembershipParams struct {
+	// The team ID: the `id` that `createTeam` (`POST /teams`) or `queryTeams` (`POST /teams/query`)
+	// returns.
+	TeamID TeamID
+}
+
 // CreateUserParams is parameters of createUser operation.
 type CreateUserParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
@@ -167,6 +174,16 @@ type DeleteGrantParams struct {
 	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
+}
+
+// DeleteTeamMembershipParams is parameters of deleteTeamMembership operation.
+type DeleteTeamMembershipParams struct {
+	// The team ID: the `id` that `createTeam` (`POST /teams`) or `queryTeams` (`POST /teams/query`)
+	// returns.
+	TeamID TeamID
+	// The user ID: the `id` that `createUser` (`POST /users`) or `queryUsers` (`POST /users/query`)
+	// returns.
+	UserID UserID
 }
 
 // DeleteUserParams is parameters of deleteUser operation.
