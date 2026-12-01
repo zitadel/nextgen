@@ -1,4 +1,11 @@
-import { atom, onMount } from "nanostores";
+import { atom } from "nanostores";
+
+import type { ZitadelProject } from "../config.js";
+
+/**
+ * How long a store keeps its answer after the last holder lets go, in milliseconds.
+ */
+const CLEAR_DELAY_MS = 1000;
 
 /**
  * What every resource snapshot carries besides its own answer.
@@ -10,11 +17,30 @@ export interface ResourceSnapshot {
 }
 
 /**
+ * A resource snapshot that can report why its latest read failed.
+ *
+ * @typeParam E - The failure, as plain data.
+ */
+export interface FailableSnapshot<E> extends ResourceSnapshot {
+  readonly error: E | null;
+}
+
+/**
+ * Why a store reads: `first` for the read that starts a store without an answer, and `refresh`
+ * for a read over a store that already reads or holds an answer.
+ */
+export type ResourceReadCause = "first" | "refresh";
+
+/**
  * One resource read, shared by everything that subscribes to it.
  *
  * It follows the contract of an external store, so a framework binds its reactivity to
  * `subscribe` and `getSnapshot`, and uses `getServerSnapshot` for what a server renders and what
  * hydration starts from.
+ *
+ * A store reads when it has no answer and something subscribes, refreshes or waits, and it reads
+ * again only on `refresh`. A store that holds an answer keeps it, even when the configuration it
+ * read from changes, until `refresh` replaces it or the store forgets it.
  */
 export interface ResourceStore<S extends ResourceSnapshot> {
   /**
@@ -31,9 +57,10 @@ export interface ResourceStore<S extends ResourceSnapshot> {
    * Listens for snapshot changes and returns the function that stops listening.
    *
    * The first subscriber starts the read. Each call adds one subscription, even for a function
-   * that already listens, and its returned function removes only that one. When the last one
-   * leaves, the answer stays for 1000 ms and is then forgotten, so a later subscriber reads again,
-   * while a subscriber that comes back within that time keeps the read instead of starting another.
+   * that already listens, and its returned function removes only that one. The answer stays for
+   * 1000 ms after the last subscription ends and is then forgotten, so a later subscriber reads
+   * again. A subscriber that comes within that time keeps the answer, and the 1000 ms start again
+   * when it leaves.
    *
    * @param listener - The function to call after each change.
    */
@@ -41,14 +68,16 @@ export interface ResourceStore<S extends ResourceSnapshot> {
   /**
    * Reads the resource again.
    *
-   * It resolves with the snapshot of the newest read, and never rejects. Without subscribers, the
-   * answer stays for 1000 ms after it arrives and is then forgotten.
+   * It resolves with the snapshot of the newest read, and never rejects. It holds the store while
+   * it reads, and without subscribers the answer stays for 1000 ms after the read finishes and is
+   * then forgotten.
    */
   refresh: () => Promise<S>;
   /**
    * Resolves with the first snapshot that has an answer.
    *
-   * It never rejects. On a server it resolves at once with the initial snapshot.
+   * It never rejects. It holds the store while it waits, like `refresh`. On a server it resolves
+   * at once with the initial snapshot.
    */
   settled: () => Promise<S>;
 }
@@ -71,13 +100,30 @@ export interface ResourceStoreOptions<S extends ResourceSnapshot> {
   /**
    * Reads the resource and returns the snapshot that the read leads to.
    *
-   * It must never reject: a failed read returns a snapshot that reports the failure.
+   * It must never reject: a failed read returns a snapshot that reports the failure. A read that
+   * can answer at once returns the snapshot itself, which the store publishes before it returns.
    *
    * @param previous - The snapshot before the read, so a failed read can keep the last answer.
+   * @param cause - Whether the read starts the store or refreshes it.
    * @returns The snapshot of the read.
    */
-  read: (previous: S) => Promise<S>;
+  read: (previous: S, cause: ResourceReadCause) => S | Promise<S>;
+  /**
+   * Follows another source while the store is active.
+   *
+   * The store calls it when it starts reading and calls the function it returns when it forgets
+   * its answer. Each snapshot passed to `publish` becomes the store's snapshot at once.
+   *
+   * @param publish - Publishes a snapshot of the source.
+   * @returns The function that stops following.
+   */
+  follow?: (publish: (snapshot: S) => void) => () => void;
 }
+
+/**
+ * The clear timers that are pending on this page, so that a test can cancel them.
+ */
+const pendingClears = new Set<ReturnType<typeof setTimeout>>();
 
 /**
  * Creates a store for one resource.
@@ -88,10 +134,10 @@ export interface ResourceStoreOptions<S extends ResourceSnapshot> {
  * because {@link ResourceStore.refresh} never rejects: the failure is reported to the console and
  * the read carries on.
  *
- * The atom mounts on its first listener, which starts the read. When the last listener leaves,
- * the atom keeps its answer for nanostores' `STORE_UNMOUNT_DELAY` and then clears it, unless a
- * listener came back in the meantime. A refresh or a wait without listeners holds the atom while
- * it reads, so its answer stays for the same delay.
+ * Subscriptions, refreshes and waits hold the store. When the last holder lets go, one timer
+ * starts, and when it fires after 1000 ms the store forgets its answer and drops
+ * any read still running. A new holder cancels the timer, so a store has at most one timer and an
+ * earlier timer never clears a later answer.
  *
  * @param options - What the resource reads and when it has an answer.
  * @returns The store.
@@ -99,12 +145,21 @@ export interface ResourceStoreOptions<S extends ResourceSnapshot> {
 export function createResourceStore<S extends ResourceSnapshot>(
   options: ResourceStoreOptions<S>,
 ): ResourceStore<S> {
-  const { initial, hasAnswer, read: readOnce } = options;
+  const { initial, hasAnswer, read: readOnce, follow } = options;
   const $snapshot = atom<S>(initial);
-  let mounted = false;
   /**
-   * Counts reads, so an answer that a later read overtook, or that arrives after the atom
-   * cleared, is dropped.
+   * Whether the store reads or holds an answer.
+   */
+  let active = false;
+  /**
+   * Counts the subscriptions, refreshes and waits that hold the store.
+   */
+  let holders = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let unfollow: (() => void) | undefined;
+  /**
+   * Counts reads, so an answer that a later read overtook, or that arrives after the store
+   * forgot its read, is dropped.
    */
   let generation = 0;
   /**
@@ -116,65 +171,113 @@ export function createResourceStore<S extends ResourceSnapshot>(
     $snapshot.set(Object.freeze(snapshot) as S);
   }
 
-  function read(): Promise<S> {
+  function read(cause: ResourceReadCause): Promise<S> {
     const reading = ++generation;
-    const previous = $snapshot.value;
-    if (hasAnswer(previous) && !previous.isRefreshing) {
-      publish({ ...previous, isRefreshing: true });
+    let result: S | Promise<S>;
+    try {
+      result = readOnce($snapshot.value, cause);
+    } catch (error) {
+      result = Promise.reject(error);
     }
-    const answer = readOnce($snapshot.value).then((snapshot) => {
-      if (reading !== generation) {
-        return latest;
+    if (!(result instanceof Promise)) {
+      publish(result);
+      latest = Promise.resolve($snapshot.value);
+      return latest;
+    }
+    const current = $snapshot.value;
+    if (hasAnswer(current) && !current.isRefreshing) {
+      publish({ ...current, isRefreshing: true });
+    }
+    const answer: Promise<S> = result.then((snapshot) => {
+      if (reading === generation) {
+        publish(snapshot);
+        return snapshot;
       }
-      publish(snapshot);
-      return snapshot;
+      return latest === answer ? $snapshot.value : latest;
     });
     latest = answer;
     return answer;
   }
 
-  /**
-   * Keeps the atom mounted until an answer settles, then lets it go. A failed answer is handled
-   * here too, so the background chain never leaves a rejection unhandled; the caller that awaits
-   * the answer still receives the rejection.
-   *
-   * @param answer - Starts or picks the read to wait for, once the atom is held.
-   * @returns The answer.
-   */
-  function holdUntilSettled(answer: () => Promise<S>): Promise<S> {
-    const release = $snapshot.listen(() => {});
-    const settling = answer();
-    void settling.then(release, release);
-    return settling;
+  function start(): Promise<S> {
+    if (active) {
+      return latest;
+    }
+    active = true;
+    unfollow = follow?.(publish);
+    const first = read("first");
+    first.then(undefined, () => {});
+    return first;
   }
 
-  onMount($snapshot, () => {
-    mounted = true;
-    read();
-    return () => {
-      mounted = false;
-      generation++;
-      latest = Promise.resolve(initial);
-      $snapshot.set(initial);
-    };
-  });
+  function cancelClear(): void {
+    if (timer !== undefined) {
+      clearTimeout(timer);
+      pendingClears.delete(timer);
+      timer = undefined;
+    }
+  }
+
+  function clear(): void {
+    if (timer !== undefined) {
+      pendingClears.delete(timer);
+      timer = undefined;
+    }
+    active = false;
+    generation++;
+    unfollow?.();
+    unfollow = undefined;
+    latest = Promise.resolve(initial);
+    $snapshot.set(initial);
+  }
+
+  function hold(): void {
+    holders++;
+    cancelClear();
+  }
+
+  function release(): void {
+    holders--;
+    if (holders === 0 && active) {
+      cancelClear();
+      timer = setTimeout(clear, CLEAR_DELAY_MS);
+      pendingClears.add(timer);
+    }
+  }
+
+  function holdWhile(run: () => Promise<S>): Promise<S> {
+    hold();
+    const running = run();
+    running.then(release, release);
+    return running;
+  }
 
   return {
     getSnapshot: () => $snapshot.value,
     getServerSnapshot: () => initial,
     subscribe(listener) {
-      return $snapshot.listen(() => {
+      const unlisten = $snapshot.listen(() => {
         try {
           listener();
         } catch (error) {
           console.error(error);
         }
       });
+      hold();
+      start();
+      let listening = true;
+      return () => {
+        if (!listening) {
+          return;
+        }
+        listening = false;
+        unlisten();
+        release();
+      };
     },
     refresh() {
-      const wasMounted = mounted;
-      return holdUntilSettled(() => {
-        return wasMounted ? read() : latest;
+      return holdWhile(() => {
+        return active ? read("refresh") : start();
       });
     },
     settled() {
@@ -182,9 +285,144 @@ export function createResourceStore<S extends ResourceSnapshot>(
       if (hasAnswer(snapshot)) {
         return Promise.resolve(snapshot);
       }
-      return holdUntilSettled(() => {
-        return latest;
+      return holdWhile(() => {
+        return active ? latest : start();
       });
     },
   };
+}
+
+/**
+ * Builds the snapshot of a failed read that keeps the last answer.
+ *
+ * A failed read keeps the last answer and reports the failure beside it, so signed-in chrome does
+ * not disappear on a transient failure. Without an answer to keep, the failure is the snapshot.
+ *
+ * @param previous - The snapshot before the read.
+ * @param keeps - Tells whether a snapshot holds an answer worth keeping.
+ * @param failure - The snapshot to use when there is no answer to keep; its error is reported.
+ * @returns The new snapshot.
+ */
+export function keepLastAnswer<E, S extends FailableSnapshot<E>>(
+  previous: S,
+  keeps: (snapshot: S) => boolean,
+  failure: S,
+): S {
+  if (keeps(previous)) {
+    return { ...previous, error: failure.error, isRefreshing: false };
+  }
+  return failure;
+}
+
+/**
+ * Which project a resource store reads.
+ *
+ * The properties mirror the project props of the widgets. All of them are optional, because each
+ * falls back to what `configureZitadel` configured on the page.
+ *
+ * @example
+ * ```ts
+ * const options: ZitadelResourceOptions = { projectId: "296547382910273" };
+ * ```
+ */
+export interface ZitadelResourceOptions {
+  /**
+   * The project handle that `configureZitadel` returned.
+   *
+   * It wins over {@link ZitadelResourceOptions.projectId} and
+   * {@link ZitadelResourceOptions.proxyPath}.
+   */
+  project?: ZitadelProject;
+  /**
+   * The project id to read for.
+   *
+   * It is read when no project handle is passed. A session of another project reads as signed out.
+   */
+  projectId?: string;
+  /**
+   * The same-origin proxy path that the read calls.
+   *
+   * It is read when no project handle is passed.
+   *
+   * @defaultValue The path from `configureZitadel` when it has run, else "/__nextgen".
+   */
+  proxyPath?: string;
+}
+
+/**
+ * What a keyed resource needs: the store a server gets, and how to create a browser store.
+ */
+export interface KeyedResourceOptions<H> {
+  /**
+   * The store a server gets: it reads nothing, keeps no state and renders the initial snapshot.
+   */
+  server: H;
+  /**
+   * Creates the browser store for one set of options.
+   *
+   * @param options - The options as passed.
+   * @returns The store.
+   */
+  create: (options: ZitadelResourceOptions) => H;
+}
+
+/**
+ * The handle maps of every keyed resource, so that a test can forget them all at once.
+ */
+const handleMaps = new Set<Map<string, unknown>>();
+
+/**
+ * Creates the function that returns one store per set of options.
+ *
+ * Handles are keyed on the options as passed, so a framework that calls the function again on
+ * every render with the same options gets a stable object, while `{}` and `{ projectId }` are
+ * two handles. On a server it returns the server store, which reads nothing.
+ *
+ * @param options - The server store and how to create a browser store.
+ * @returns The function that returns the store for the options as passed.
+ */
+export function createKeyedResource<H>(
+  options: KeyedResourceOptions<H>,
+): (resourceOptions?: ZitadelResourceOptions) => H {
+  const handles = new Map<string, H>();
+  handleMaps.add(handles);
+  return (resourceOptions = {}) => {
+    if (typeof window === "undefined") {
+      return options.server;
+    }
+    const key = JSON.stringify([
+      resourceOptions.project?.projectId ?? null,
+      resourceOptions.project?.proxyPath ?? null,
+      resourceOptions.projectId ?? null,
+      resourceOptions.proxyPath ?? null,
+    ]);
+    let handle = handles.get(key);
+    if (!handle) {
+      handle = options.create({
+        project: resourceOptions.project,
+        projectId: resourceOptions.projectId,
+        proxyPath: resourceOptions.proxyPath,
+      });
+      handles.set(key, handle);
+    }
+    return handle;
+  };
+}
+
+/**
+ * Forgets every shared handle and cancels every pending clear, so that each test starts from a
+ * fresh page and leaves no timer behind.
+ *
+ * It is for tests only. Calling it in an app drops the reads that mounted components still use.
+ *
+ * @internal
+ */
+export function _resetSessionStoresForTesting(): void {
+  for (const handles of handleMaps) {
+    handles.clear();
+  }
+  for (const timer of pendingClears) {
+    clearTimeout(timer);
+  }
+  pendingClears.clear();
 }

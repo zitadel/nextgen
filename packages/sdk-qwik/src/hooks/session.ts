@@ -1,9 +1,5 @@
-import { $, useStore, useVisibleTask$ } from "@qwik.dev/core";
-import {
-  type ZitadelSessionStoreOptions,
-  requireHookContext,
-  sessionStore,
-} from "@zitadel/sdk-core/session";
+import type { ZitadelSessionStoreOptions } from "@zitadel/sdk-core/session";
+import { bindResource } from "./bind-resource.js";
 import type { ZitadelSessionResult } from "./types.js";
 
 /**
@@ -15,8 +11,10 @@ import type { ZitadelSessionResult } from "./types.js";
  * `GET /sessions/me` read that the {@link ZitadelSession} card performs, and every component that
  * passes the same options shares that one read, so a header, a menu and a guard cause one request.
  * Handles are keyed on the options as passed, and the project is read per request. When the last
- * component leaves, the answer is kept for one second and then dropped, so a mount after that reads
- * again.
+ * component leaves, the answer is kept for one second after that final leave and then dropped, so a
+ * mount after that reads again, while a mount within that second keeps the answer. A mounted hook
+ * reads again only on refresh: a change of the configuration does not restart it, and the next
+ * refresh reads the newly configured project.
  *
  * On a server, and during hydration, the hook reports the `loading` status and reads nothing, so
  * the first client render matches the server markup. Treat `loading` as unknown, not as signed out.
@@ -72,22 +70,5 @@ import type { ZitadelSessionResult } from "./types.js";
  * @see {@link sessionStore}
  */
 export function useSession(options: ZitadelSessionStoreOptions = {}): ZitadelSessionResult {
-  requireHookContext("useSession");
-  const initial = sessionStore(options).getServerSnapshot();
-  const refresh = $(() => sessionStore(options).refresh());
-  const state = useStore<ZitadelSessionResult>({ ...initial, refresh }, { deep: false });
-  // biome-ignore lint/correctness/noQwikUseVisibleTask: the subscription must start in the browser only, so the server render stays `loading` and reads nothing.
-  useVisibleTask$(
-    ({ cleanup }) => {
-      const store = sessionStore(options);
-      const update = (): void => {
-        Object.assign(state, store.getSnapshot());
-      };
-      const unsubscribe = store.subscribe(update);
-      update();
-      cleanup(unsubscribe);
-    },
-    { strategy: "document-ready" },
-  );
-  return state;
+  return bindResource("useSession", "session", options);
 }

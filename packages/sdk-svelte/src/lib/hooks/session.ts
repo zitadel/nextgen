@@ -1,10 +1,7 @@
-import { type Readable, readable } from "svelte/store";
-import {
-  type ZitadelSessionStoreOptions,
-  requireHookContext,
-  sessionStore,
-} from "@zitadel/sdk-core/session";
-import type { ZitadelSessionResult } from "./types";
+import type { Readable } from "svelte/store";
+import { type ZitadelSessionStoreOptions, sessionStore } from "@zitadel/sdk-core/session";
+import { bindResource } from "./bind-resource.js";
+import type { ZitadelSessionResult } from "./types.js";
 
 /**
  * Reads whether a user is signed in, and who, for an app's own UI.
@@ -15,8 +12,10 @@ import type { ZitadelSessionResult } from "./types";
  * `GET /sessions/me` read that the {@link ZitadelSession} card performs, and every component that
  * passes the same options shares that one read, so a header, a menu and a guard cause one request.
  * Handles are keyed on the options as passed, and the project is read per request. When the last
- * component leaves, the answer is kept for one second and then dropped, so a mount after that reads
- * again.
+ * component leaves, the answer is kept for one second after that final leave and then dropped, so a
+ * mount after that reads again, while a mount within that second keeps the answer. A mounted hook
+ * reads again only on refresh: a change of the configuration does not restart it, and the next
+ * refresh reads the newly configured project.
  *
  * On a server, and during hydration, the hook reports the `loading` status and reads nothing, so
  * the first client render matches the server markup. Treat `loading` as unknown, not as signed out.
@@ -74,25 +73,5 @@ import type { ZitadelSessionResult } from "./types";
 export function zitadelSession(
   options: ZitadelSessionStoreOptions = {},
 ): Readable<ZitadelSessionResult> & Pick<ZitadelSessionResult, "refresh"> {
-  requireHookContext("zitadelSession");
-  const store = sessionStore(options);
-  const initial: ZitadelSessionResult = { ...store.getServerSnapshot(), refresh: store.refresh };
-  const { subscribe } = readable<ZitadelSessionResult>(initial, (set) => {
-    let active = true;
-    const update = (): void => {
-      set({ ...store.getSnapshot(), refresh: store.refresh });
-    };
-    const unsubscribe = store.subscribe(update);
-    queueMicrotask(() => {
-      if (active) {
-        update();
-      }
-    });
-    return () => {
-      active = false;
-      unsubscribe();
-    };
-  });
-  const refresh = store.refresh;
-  return { subscribe, refresh };
+  return bindResource("zitadelSession", sessionStore, options);
 }

@@ -20,10 +20,10 @@ export type {
   ZitadelSessionStore,
   ZitadelSessionStoreOptions,
 } from "@zitadel/sdk-core/session";
-export { zitadelSession } from "./hooks/session";
-export type { ZitadelSessionResult } from "./hooks/types";
-export { zitadelUser } from "./hooks/user";
-export type { ZitadelUserResult } from "./hooks/types";
+export { zitadelSession } from "./hooks/session.js";
+export type { ZitadelSessionResult } from "./hooks/types.js";
+export { zitadelUser } from "./hooks/user.js";
+export type { ZitadelUserResult } from "./hooks/types.js";
 export { userStore } from "@zitadel/sdk-core/session";
 export type {
   ZitadelUserSnapshot,

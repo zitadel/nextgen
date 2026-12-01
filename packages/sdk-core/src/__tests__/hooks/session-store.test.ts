@@ -5,9 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { _resetSessionStoresForTesting, sessionStore } from "../../session.js";
 
-// What a single read maps a response to is tested in session.spec.ts; these
-// cases cover sharing, ordering, lifetime and the snapshot contract.
-
 const mock = serveMockFlowApi();
 
 const BOB = {
@@ -22,33 +19,33 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  _resetSessionStoresForTesting();
   vi.useRealTimers();
   _resetConfigForTesting();
 });
 
 describe("sessionStore()", () => {
-  it("reads nothing until something subscribes, then publishes the answer", async () => {
+  it("is loading before a subscriber comes, and publishes the answer the subscriber starts", async () => {
     applySession(BOB);
     const store = sessionStore({ projectId: "proj-1" });
+    const before = store.getSnapshot();
 
-    expect(store.getSnapshot().status).toBe("loading");
+    store.subscribe(() => {});
 
-    const heard: string[] = [];
-    store.subscribe(() => heard.push(store.getSnapshot().status));
-    await store.settled();
-
-    expect(store.getSnapshot()).toEqual({
-      status: "authenticated",
-      session: {
-        userId: "user-1",
-        identifier: null,
-        identifierProperty: null,
-        display: "Bob",
-      },
-      error: null,
-      isRefreshing: false,
+    expect(before.status).toBe("loading");
+    await vi.waitFor(() => {
+      expect(store.getSnapshot()).toEqual({
+        status: "authenticated",
+        session: {
+          userId: "user-1",
+          identifier: null,
+          identifierProperty: null,
+          display: "Bob",
+        },
+        error: null,
+        isRefreshing: false,
+      });
     });
-    expect(heard).toContain("authenticated");
   });
 
   it("returns one handle for the same options and another for different options", () => {
@@ -62,14 +59,57 @@ describe("sessionStore()", () => {
     expect(bare).not.toBe(explicit);
   });
 
-  it("reads the project configured after the handle was created", async () => {
-    applySession(BOB);
+  it("reads the project configured after the handle was created on refresh", async () => {
+    applySession({ ...BOB, project_id: "proj-2" });
     const store = sessionStore();
     configureZitadel({ projectId: "proj-1" });
+    await expect(store.settled()).resolves.toMatchObject({ status: "unauthenticated" });
 
-    await expect(store.settled()).resolves.toMatchObject({
+    _resetConfigForTesting();
+    configureZitadel({ projectId: "proj-2" });
+
+    await expect(store.refresh()).resolves.toMatchObject({
       status: "authenticated",
       session: { userId: "user-1" },
+    });
+  });
+
+  it("keeps a mounted handle's answer when configureZitadel changes the project", async () => {
+    applySession({ ...BOB, project_id: "proj-2" });
+    configureZitadel({ projectId: "proj-1" });
+    const store = sessionStore();
+    store.subscribe(() => {});
+    await store.settled();
+
+    _resetConfigForTesting();
+    configureZitadel({ projectId: "proj-2" });
+    await new Promise((resolve) => {
+      setTimeout(resolve, 50);
+    });
+
+    expect(store.getSnapshot().status).toBe("unauthenticated");
+  });
+
+  it("reads the newly configured project on the next refresh of a mounted handle", async () => {
+    applySession({ ...BOB, project_id: "proj-2" });
+    configureZitadel({ projectId: "proj-1" });
+    const store = sessionStore();
+    store.subscribe(() => {});
+    await store.settled();
+
+    _resetConfigForTesting();
+    configureZitadel({ projectId: "proj-2" });
+
+    await expect(store.refresh()).resolves.toMatchObject({ status: "authenticated" });
+  });
+
+  it("reports options it cannot read as error session.read_failed, not a rejection", async () => {
+    const store = sessionStore({ projectId: "proj-1", proxyPath: 42 as unknown as string });
+
+    await expect(store.settled()).resolves.toMatchObject({
+      status: "error",
+      session: null,
+      error: { code: "session.read_failed" },
     });
   });
 
