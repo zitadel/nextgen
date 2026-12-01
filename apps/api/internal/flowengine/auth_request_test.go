@@ -129,6 +129,24 @@ func TestAuthRequestFlow_EndsInTheClientsRedirect(t *testing.T) {
 	assert.Empty(t, result.State.Consent)
 }
 
+// The attempt expired, or was handed off, while the consent step showed: the
+// sign-in ran out, which is no fault of the server's, so a reload tells the
+// browser to start again.
+func TestAuthRequestFlow_ConsentReloadAfterTheSignInRanOut(t *testing.T) {
+	t.Parallel()
+	w := newAuthRequestWorld(t)
+	gomock.InOrder(w.completed(true), w.completed(false))
+	w.requests.EXPECT().Consent(gomock.Any(), forTheRequest(t)).Return(thirdPartyConsent(), nil)
+
+	asked, err := w.signIn(t)
+	require.NoError(t, err)
+	require.Equal(t, flowengine.ConsentShown, asked.State.Consent)
+
+	state := *asked.State
+	_, err = w.sm.Render(t.Context(), served(w.def), &state)
+	require.ErrorIs(t, err, domain.ErrFlowRestartRequired())
+}
+
 // The request of a client that needs consent gets no code, and the person no
 // session, until the person accepts (ADR 081 §11).
 func TestAuthRequestFlow_AsksForConsentFirst(t *testing.T) {

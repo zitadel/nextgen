@@ -1258,6 +1258,30 @@ func TestErrorResponsePasswordHashingBusyIs429(t *testing.T) {
 	require.False(t, domain.IsServerFault(domain.ErrUserPasswordHashingBusy()), "a service span must not end in error for it")
 }
 
+// A token refused for a scope it lacks is told so in the bearer challenge
+// (RFC 6750 §3.1), beside the body. No other refusal carries that challenge.
+func TestOgenErrorHandlerChallengesForAnInsufficientScope(t *testing.T) {
+	t.Parallel()
+	serve := func(err error) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		OgenErrorHandler(time.Second)(t.Context(), rec, httptest.NewRequest(http.MethodGet, "/", nil), err)
+		return rec
+	}
+
+	rec := serve(&ogenerrors.SecurityError{Err: domain.ErrAuthScopeInsufficient()})
+	require.Equal(t, http.StatusForbidden, rec.Code)
+	require.Equal(t, `Bearer error="insufficient_scope"`, rec.Header().Get("WWW-Authenticate"))
+	require.Contains(t, rec.Body.String(), `"auth.scope_insufficient"`)
+
+	for name, err := range map[string]error{
+		"a failed CSRF check": &ogenerrors.SecurityError{Err: domain.ErrAuthCSRFInvalid()},
+		"no credential":       &ogenerrors.SecurityError{Err: ogenerrors.ErrSecurityRequirementIsNotSatisfied},
+		"a missing resource":  domain.ErrUserNotFound(),
+	} {
+		require.Empty(t, serve(err).Header().Get("WWW-Authenticate"), name)
+	}
+}
+
 // Only the password-hashing busy 429 carries Retry-After: the wait in whole
 // seconds, rounded and floored at minRetryAfter. The outermost domain code
 // decides, so a wrapped busy error still gets it and a fault that wraps one

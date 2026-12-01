@@ -234,7 +234,16 @@ func (w *refusalWriter) WriteHeader(status int) {
 		location := w.Header().Get("Location")
 		// The library wrote the query; the issuer is appended to it.
 		if target, err := url.Parse(location); err == nil && !strings.Contains(location, "#") {
-			if query := target.Query(); query.Has("error") && !query.Has("iss") {
+			switch query := target.Query(); {
+			case !query.Has("error"):
+			// A redirect URI may carry an `iss` of the client's own, which
+			// must not stand for this server's: it is replaced, as in the
+			// answer that carries a code.
+			case query.Has("iss"):
+				query.Set("iss", w.issuer)
+				target.RawQuery = query.Encode()
+				w.Header().Set("Location", target.String())
+			default:
 				w.Header().Set("Location", location+"&iss="+url.QueryEscape(w.issuer))
 			}
 		}
