@@ -75,7 +75,9 @@ describe("useSession()", () => {
     document.body.appendChild(host);
     await render(host, <NoProjectHarness />);
 
-    await expect.poll(() => host.querySelector("[data-code]")?.textContent).toBe("session.no_project");
+    await expect
+      .poll(() => host.querySelector("[data-code]")?.textContent)
+      .toBe("session.no_project");
     expect(host.querySelector("[data-status]")?.textContent).toBe("error");
   });
 
@@ -94,6 +96,8 @@ describe("useSession()", () => {
     const first = await mount();
     const second = await mount();
 
-    await expect.poll(() => [status(first), status(second)]).toEqual(["authenticated", "authenticated"]);
+    await expect
+      .poll(() => [status(first), status(second)])
+      .toEqual(["authenticated", "authenticated"]);
   });
 });
