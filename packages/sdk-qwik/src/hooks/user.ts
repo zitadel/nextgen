@@ -22,6 +22,8 @@ export type ZitadelUserResult = ZitadelUserSnapshot & {
   refresh: () => Promise<ZitadelUserSnapshot>;
 };
 
+type Mutable<T> = { -readonly [K in keyof T]: T[K] };
+
 /**
  * Reads the signed-in user, for an app's own UI that only needs who is signed in.
  *
@@ -48,7 +50,7 @@ export type ZitadelUserResult = ZitadelUserSnapshot & {
  * @see {@link useSession}
  */
 export function useUser(options: ZitadelSessionStoreOptions = {}): ZitadelUserResult {
-  const state = useStore<ZitadelUserResult>(
+  const state = useStore<Mutable<ZitadelUserResult>>(
     {
       ...userStore(options).getServerSnapshot(),
       refresh: $(() => userStore(options).refresh()),
