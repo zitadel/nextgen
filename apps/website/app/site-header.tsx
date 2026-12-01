@@ -19,8 +19,10 @@ const PANEL =
 
 /**
  * A menu's group: `heading` over its pages, each its name, with the Planned
- * tag for a feature not built yet, and, with `lines`, its line. The list
- * carries the heading as its name, which a screen reader reads once.
+ * tag for a feature not built yet, and, with `lines`, its line. Every entry
+ * keeps room for two lines of it, used or not, so the entries of one group
+ * stand level with the next group's. The list carries the heading as its
+ * name, which a screen reader reads once.
  */
 function Group({
   group,
@@ -46,12 +48,14 @@ function Group({
               aria-current={current !== undefined && entry.id === current ? "page" : undefined}
               className={`flex flex-col gap-0.5 rounded-xl px-3 transition-colors hover:bg-tint/[0.05] aria-[current=page]:bg-tint/[0.06] ${lines ? "py-2.5" : "py-2"}`}
             >
-              <span className="flex items-center gap-2 font-semibold text-sm text-text-primary leading-5">
+              <span className="flex h-5 items-center gap-2 font-semibold text-sm text-text-primary leading-5">
                 {entry.label}
                 {entry.planned && <PlannedTag />}
               </span>
               {lines && entry.line && (
-                <span className="text-text-secondary text-xs leading-5">{entry.line}</span>
+                <span className="line-clamp-2 min-h-10 text-text-secondary text-xs leading-5">
+                  {entry.line}
+                </span>
               )}
             </a>
           </li>
