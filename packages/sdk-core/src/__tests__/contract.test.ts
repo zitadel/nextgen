@@ -762,6 +762,7 @@ describe("SDK public API ↔ the standard", () => {
     "ZitadelClientAuthResult",
     "ZitadelClientAuthState",
     "ZitadelGetSessionOptions",
+    "getSession",
   ];
   const SERVER_TYPES = [
     "ZitadelMiddlewareOptions",
