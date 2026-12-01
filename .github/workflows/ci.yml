@@ -191,11 +191,14 @@ jobs:
       # (codecov.yml says how the flags combine). The CLI takes the job's
       # OIDC token (the repository is public, so there is no upload token),
       # which a fork's pull request does not get, and an outage of Codecov
-      # never fails the required check. The CLI exits 0 on an API error
-      # unless told otherwise, hence --fail-on-error.
+      # never fails the required check: the step's own deadline stops a
+      # stalled upload before the job's runs out. The CLI exits 0 on an API
+      # error unless told otherwise, hence --fail-on-error, and `noop` skips
+      # its gcov, Xcode and coverage.py scans, which find nothing here.
       - name: Upload coverage to Codecov
         if: ${{ !cancelled() && !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork) }}
         continue-on-error: true
+        timeout-minutes: 4
         env:
           CODECOV_CLI_VERSION: v11.3.2
           CODECOV_CLI_SHA256: a4b71cac685742e272e7cfd4a390cafc3736f57ebc3cf7ba2e24010f19c7f23f
@@ -213,7 +216,7 @@ jobs:
           fi
           export CODECOV_TOKEN
           upload() {
-            "$cli" upload-process --fail-on-error --git-service github --disable-search -F "$1" -f "$2" ||
+            "$cli" upload-process --fail-on-error --git-service github --disable-search --plugin noop -F "$1" -f "$2" ||
               echo "::warning::The coverage upload of $1 failed"
           }
           # The flag is the package's name without the scope (the root is
