@@ -35,7 +35,10 @@ func NewPolicyService(v2Pool *DB, engine *policy.Engine) *PolicyService {
 	return &PolicyService{v2Pool: v2Pool, engine: engine}
 }
 
-var _ PolicyResolver = (*PolicyService)(nil)
+var (
+	_ PolicyResolver           = (*PolicyService)(nil)
+	_ DeploymentPolicyResolver = (*PolicyService)(nil)
+)
 
 // Publish validates the instance against the operation's template and
 // appends it as the operation's newest revision, creating the policy on the
@@ -387,6 +390,29 @@ func (s *PolicyService) ResolvePolicy(ctx context.Context, projectID, operation 
 		return nil, err
 	}
 	return policyInstance(entity.Operation, entity.Config)
+}
+
+// ResolveDeploymentPolicy implements [DeploymentPolicyResolver]: the revision
+// the release of deploymentID pins for the operation, or nil when it pins
+// none. A revoked release serves no policy, as it serves no client.
+//
+// The deployment named wins over one the request resolved: the caller names
+// the deployment its authorization request or its code belongs to. A flow
+// only continues a request of its own deployment, so the two differ in no
+// request the server serves today.
+func (s *PolicyService) ResolveDeploymentPolicy(ctx context.Context, projectID, deploymentID, operation string) (_ *policy.Instance, err error) {
+	ctx, end := startSpan(ctx, "PolicyService.ResolveDeploymentPolicy")
+	defer end(&err)
+
+	if deploymentID != "" {
+		if ctx, err = withDeploymentRelease(ctx, s.v2Pool.Statements(), projectID, deploymentID); err != nil {
+			return nil, err
+		}
+	}
+	if served := RuntimeResolutionFromContext(ctx); served != nil && served.Release != nil && served.Release.Revoked() {
+		return nil, domain.ErrReleaseRevoked()
+	}
+	return s.ResolvePolicy(ctx, projectID, operation)
 }
 
 // policyInstance decodes a stored or canonical config into the instance the

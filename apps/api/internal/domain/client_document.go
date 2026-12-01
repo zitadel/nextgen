@@ -42,6 +42,14 @@ func ErrClientDocumentUnavailable(reason string) Error {
 	return newError(PrefixClientDocument.ErrorCodePrefix("unavailable"), "client document: the client metadata document could not be fetched", reason, nil)
 }
 
+// ErrClientDocumentNotAdmitted refuses a client whose document the project's
+// policy does not admit (ADR 082 §9): its host is not one the policy names.
+// The document was not fetched. The error says nothing of what the policy
+// names.
+func ErrClientDocumentNotAdmitted() Error {
+	return newError(PrefixClientDocument.ErrorCodePrefix("not_admitted"), "client document: this server does not admit clients whose document that host serves", nil, nil)
+}
+
 // IsClientDocumentID reports whether clientID asks to be read as the URL of
 // a client ID metadata document. No application's client has such an id:
 // application.json admits no `:` or `/`.

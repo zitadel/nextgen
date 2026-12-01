@@ -149,9 +149,9 @@ its tools may change, and on by default.
   reads the description and a person the title, so a test holds that the
   title opens with the verb the name opens with.
 - The list is charged to the agent's context. A credential that carries
-  every scope is shown 80 tools, about 132,000 bytes of JSON, with every
+  every scope is shown 80 tools, about 135,000 bytes of JSON, with every
   parameter's description cut to its first sentence and every example
-  dropped. A test holds the list under 133,000, so growth is a decision (open
+  dropped. A test holds the list under 136,000, so growth is a decision (open
   question 4). A credential with fewer scopes is shown fewer.
 - **The list is the caller's to keep.** Its result says `cacheScope: private`
   and a `ttlMs` of five minutes (revision `2026-07-28`): the client that
@@ -397,6 +397,19 @@ takes an access token the platform project's issuer signed for a person
 - **`iss` on every answer.** The authorization endpoint's own error
   redirects carry it too, and the metadata advertises it
   (`authorization_response_iss_parameter_supported`, RFC 9207).
+- **A policy that names the admitted hosts.** `auth.client.admit`
+  ([catalog](../design/policies/catalog.md#authclientadmit)) lists the
+  hosts whose client documents an issuer admits. The server asks it before
+  it fetches a document, so a host it does not name is never contacted,
+  and at every refresh, so a client it stops naming is refused at the next
+  one. Its grant is not deleted: it is answered again if the host returns
+  to the list before the session ends. For a code the token endpoint holds
+  the client to the project's current policy, since the deployment a code
+  names is its sender's word until the code is redeemed. Without the policy
+  a document from any host is admitted. The
+  platform project's policy is the server's `oauth.client_document_hosts`,
+  deployed with the platform's release at start: an operator who wants
+  Claude and ChatGPT and nobody else names `claude.ai` and `chatgpt.com`.
 
 **Not built, and what keeps a client from signing a person in today:**
 
@@ -408,12 +421,12 @@ takes an access token the platform project's issuer signed for a person
   lines of their own yet.
 - **A live session.** Someone already signed in to the Console signs in
   again for a client: no request is answered from a session.
-- **A policy that narrows which clients are admitted.** Every client
-  document is admitted on the platform's issuer, or none: the server
-  setting `oauth.client_documents` is the one switch
-  ([ADR 082 §9](082-oauth-and-oidc-server.md#9-registration)). Naming the
-  admitted hosts needs a policy setting that holds a list
-  ([ADR 066](066-operation-policies.md)).
+- **The rest of the admission policy.**
+  [ADR 082 §9](082-oauth-and-oidc-server.md#9-registration) also has it
+  decide whether a client that returns to a loopback address is admitted,
+  and which scopes a client nobody vouched for may ask. Neither is a
+  setting yet, and a host is matched whole: no pattern admits its
+  subdomains, and no setting names single document URLs.
 - **A client that authenticates with a key.** The token endpoint reads no
   `private_key_jwt` assertion, so a document that offers nothing else is
   refused. None of the clients above needs it.
@@ -489,9 +502,9 @@ talks to, without a separate install. It is wanted and not built.
 1. `/api/v1/mcp` on the server with a project secret, and the rules of §2 to §7.
 2. A person's token on the API and the endpoint, with its scopes checked,
    and a sign-in with consent that answers the request for one (§8, built).
-3. The rest of §8: refresh tokens, clients without a secret and client
-   documents (built), the policy that narrows them, remembered consent, then
-   the cloud.
+3. The rest of §8: refresh tokens, clients without a secret, client
+   documents and the policy that names their hosts (built), remembered
+   consent, then the cloud.
 4. Customers' MCP servers.
 5. Skills on the endpoint (§10). It depends on none of 2 to 4, and can move
    ahead of them.
