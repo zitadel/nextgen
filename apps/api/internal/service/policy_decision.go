@@ -79,7 +79,12 @@ type decisionSubject struct {
 // empty otherwise: an event never names a user that does not exist. A lookup
 // that fails leaves the user out, as the event is best-effort.
 func (r *PolicyDecisionRecorder) existingUser(ctx context.Context, projectID string, subject decisionSubject) string {
-	if subject.userID == "" || subject.confirmed {
+	// The decision concerns no user.
+	if subject.userID == "" {
+		return ""
+	}
+	// The caller's session vouches for the user: no lookup.
+	if subject.confirmed {
 		return subject.userID
 	}
 	exists, err := r.pool.Statements().UserExists(ctx, projectID, subject.userID)
