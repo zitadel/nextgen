@@ -1083,13 +1083,16 @@ describe("UI hook summaries ↔ the shared prose", () => {
       .trim();
   }
 
-  it.each(["session", "user"] as const)("the %s hook summary is the same in every UI SDK", (kind) => {
-    const summaries = Object.fromEntries(
-      Object.entries(HOOK_FILES[kind]).map(([dir, path]) => [dir, summaryOf(path)]),
-    );
-    const distinct = new Set(Object.values(summaries));
+  it.each(["session", "user"] as const)(
+    "the %s hook summary is the same in every UI SDK",
+    (kind) => {
+      const summaries = Object.fromEntries(
+        Object.entries(HOOK_FILES[kind]).map(([dir, path]) => [dir, summaryOf(path)]),
+      );
+      const distinct = new Set(Object.values(summaries));
 
-    expect(summaries["sdk-react"]).not.toBe("");
-    expect(distinct.size).toBe(1);
-  });
+      expect(summaries["sdk-react"]).not.toBe("");
+      expect(distinct.size).toBe(1);
+    },
+  );
 });
