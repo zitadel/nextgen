@@ -148,9 +148,23 @@ export interface ResourceStoreOptions<S extends ResourceSnapshot> {
 const pendingClears = new Set<ReturnType<typeof setTimeout>>();
 
 /**
- * The holder count of every store that {@link createResourceStore} created, by store.
+ * What the module tracks about a store that {@link createResourceStore} created.
  */
-const holderCounts = new WeakMap<object, () => number>();
+interface StoreTracking {
+  /**
+   * Returns how many subscriptions, refreshes and waits hold the store.
+   */
+  readonly holders: () => number;
+  /**
+   * The functions to call when the store, with no holder left, forgets its answer.
+   */
+  readonly forgotten: Set<() => void>;
+}
+
+/**
+ * The tracking of every store that {@link createResourceStore} created, by store.
+ */
+const trackedStores = new WeakMap<object, StoreTracking>();
 
 /**
  * Returns how many subscriptions, refreshes and waits hold a store at this moment.
@@ -160,7 +174,19 @@ const holderCounts = new WeakMap<object, () => number>();
  * @internal
  */
 export function holdersOf(store: object): number {
-  return holderCounts.get(store)?.() ?? 0;
+  return trackedStores.get(store)?.holders() ?? 0;
+}
+
+/**
+ * Calls a function each time a store forgets its answer while nothing holds it, which leaves the
+ * store with no holder and back at its initial snapshot.
+ *
+ * @param store - A store that {@link createResourceStore} created; any other object is ignored.
+ * @param listener - The function to call.
+ * @internal
+ */
+export function whenForgotten(store: object, listener: () => void): void {
+  trackedStores.get(store)?.forgotten.add(listener);
 }
 
 /**
@@ -208,6 +234,10 @@ export function createResourceStore<S extends ResourceSnapshot>(
    * Resolves with the snapshot of the newest read.
    */
   let latest: Promise<S> = Promise.resolve(initial);
+  /**
+   * The functions to call when the store forgets its answer while nothing holds it.
+   */
+  const forgotten = new Set<() => void>();
 
   function publish(snapshot: S): void {
     $snapshot.set(Object.freeze(snapshot) as S);
@@ -321,6 +351,11 @@ export function createResourceStore<S extends ResourceSnapshot>(
     unfollow = undefined;
     latest = Promise.resolve(initial);
     $snapshot.set(initial);
+    if (holders === 0) {
+      for (const listener of forgotten) {
+        listener();
+      }
+    }
   }
 
   function hold(): void {
@@ -406,7 +441,7 @@ export function createResourceStore<S extends ResourceSnapshot>(
       return holdWhile(ensureRead);
     },
   };
-  holderCounts.set(store, () => holders);
+  trackedStores.set(store, { holders: () => holders, forgotten });
   return store;
 }
 
@@ -656,6 +691,10 @@ export function isBrowser(): boolean {
  * options now resolve to another key gets another handle. On a server it returns the server store,
  * which reads nothing.
  *
+ * A handle that {@link createResourceStore} created is dropped once its store forgets its answer
+ * with nothing holding it, so the map does not grow with every key a page has used. The next call
+ * for that key gets a new handle; a holder that kept the old one can still use it.
+ *
  * @param options - The server store, how to create a browser store, and optionally how to key it.
  * @returns The function that returns the store for the options as passed.
  */
@@ -688,7 +727,13 @@ export function createKeyedResource<H extends object>(
         projectId: resourceOptions.projectId,
         proxyPath: resourceOptions.proxyPath,
       });
-      handles.set(key, handle);
+      const created = handle;
+      handles.set(key, created);
+      whenForgotten(created, () => {
+        if (handles.get(key) === created) {
+          handles.delete(key);
+        }
+      });
     }
     return handle;
   };

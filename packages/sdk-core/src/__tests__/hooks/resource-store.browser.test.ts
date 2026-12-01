@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   _resetSessionStoresForTesting,
@@ -66,6 +66,7 @@ async function unhandledDuring(run: () => void): Promise<unknown[]> {
 
 afterEach(() => {
   _resetSessionStoresForTesting();
+  vi.useRealTimers();
 });
 
 describe("createKeyedResource()", () => {
@@ -85,6 +86,28 @@ describe("createKeyedResource()", () => {
     expect(byDefault({ projectId: "proj-1", proxyPath: "/a" })).not.toBe(
       byDefault({ projectId: "proj-1", proxyPath: "/b" }),
     );
+  });
+});
+
+describe("createKeyedResource() after the last holder leaves", () => {
+  it("returns a new handle once the handle's answer is forgotten", async () => {
+    vi.useFakeTimers();
+    const keyed = createKeyedResource({ server: makeStore(), create: () => makeStore() });
+    const first = keyed({ projectId: "proj-1" });
+    first.subscribe(() => {})();
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(keyed({ projectId: "proj-1" })).not.toBe(first);
+  });
+
+  it("keeps the handle while its answer is kept", async () => {
+    vi.useFakeTimers();
+    const keyed = createKeyedResource({ server: makeStore(), create: () => makeStore() });
+    const first = keyed({ projectId: "proj-1" });
+    first.subscribe(() => {})();
+    await vi.advanceTimersByTimeAsync(999);
+
+    expect(keyed({ projectId: "proj-1" })).toBe(first);
   });
 });
 
