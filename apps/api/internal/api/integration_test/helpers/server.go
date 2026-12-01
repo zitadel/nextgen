@@ -66,7 +66,7 @@ func (h *Harness) EnsureTestServer(t testing.TB) *httptest.Server {
 		mux.Handle(api.IDPCallbackPattern, callback)
 		mux.Handle(api.IDPCallbackUpstreamPattern, callback)
 		api.MountAPI(mux, func(next http.Handler) http.Handler {
-			return h.SpecChecked(t, h.withServerLog(api.WithSessionStateNoStore(api.WithCSRFRequest(next))))
+			return h.SpecChecked(t, h.withServerLog(api.WithSessionStateNoStore(api.WithCSRFRequest(api.WithAuthRequestBinding(next)))))
 		}, h.withServerLog, h.EnsureAPIServers(t))
 		// The OAuth authorization server as oauth.enabled mounts it, with
 		// ConsoleOrigin as the server's public base: a forwarded request to
@@ -237,9 +237,12 @@ func (h *Harness) EnsureSecurityHandler(t testing.TB) *api.SecurityHandler {
 	defer h.securityHandler.mutex.Unlock()
 
 	if h.securityHandler.value == nil {
+		platform := h.EnsurePlatformProject(t)
 		h.securityHandler.value = api.NewSecurityHandler(
 			h.EnsureTokenService(t),
-		).WithPlatformProject(h.EnsurePlatformProject(t).ID)
+		).WithPlatformProject(platform.ID).WithAccessTokens(
+			service.NewAccessTokenVerifier(h.EnsureKeyService(t), h.EnsureServiceDB(t), platform.ID, AccessTokenIssuer),
+			APIAudience, EndpointAudience)
 	}
 	return h.securityHandler.value
 }

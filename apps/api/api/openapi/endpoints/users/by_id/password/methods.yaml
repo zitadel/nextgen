@@ -8,11 +8,7 @@ get:
   tags:
     - Users
   parameters:
-    - name: user_id
-      in: path
-      required: true
-      schema:
-        $ref: ../../../../components/schemas/user-id.yaml
+    - $ref: ../../../../components/parameters/user-id.yaml
   security:
     - oauth2:
         - user.read
@@ -52,6 +48,7 @@ get:
       $ref: getUserPasswordState-error-response.yaml
 put:
   operationId: setUserPassword
+  x-zitadel-destructive: true
   summary: Set a user's password
   description: |
     Sets a user's password, hashed with the project's current password hashing

@@ -107,8 +107,8 @@ type TeamMembershipUpdatedPayload struct {
 
 type AuthTokenIssuedPayload struct {
 	Scopes []string `json:"scopes,omitempty"`
-	// ClientID is the client that redeemed an authorization code; empty for
-	// every other token.
+	// ClientID is the client an authorization code or a refresh token was
+	// exchanged by; empty for every other token.
 	ClientID string `json:"client_id,omitempty"`
 }
 
@@ -144,6 +144,7 @@ const (
 	AuthRequestExchangeReasonCodeVerifierMissing    = "code_verifier_missing"
 	AuthRequestExchangeReasonCodeVerifierInvalid    = "code_verifier_invalid"
 	AuthRequestExchangeReasonCodeVerifierUnexpected = "code_verifier_unexpected"
+	AuthRequestExchangeReasonResourceMismatch       = "resource_mismatch"
 	AuthRequestExchangeReasonReleaseRevoked         = "release_revoked"
 	AuthRequestExchangeReasonSessionNotActive       = "session_not_active"
 	AuthRequestExchangeReasonUserNotActive          = "user_not_active"
@@ -510,7 +511,7 @@ type SignupChallengePayload struct{}
 // (delta: only the fields the update named, with their new values). The
 // signing secret is never part of it, plain or encrypted, and of the url
 // only the scheme and host are recorded: its path, like its query, may be the
-// receiver's credential (ADR 092 §5).
+// receiver's credential (ADR 093 §5).
 //
 // Description and Enabled are pointers so the delta can tell "not named"
 // (absent) from the empty string and false.
