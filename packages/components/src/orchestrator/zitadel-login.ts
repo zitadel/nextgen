@@ -1650,7 +1650,7 @@ export class ZitadelLogin extends ZitadelSurface {
     // Schema field names are free-form (dots, quotes, `x-…#…`), so match by
     // attribute value instead of interpolating into a CSS selector.
     for (const field of root.querySelectorAll<HTMLElement & { invalid?: boolean; error?: string }>(
-      "zl-field",
+      "zl-field, zl-checkbox, zl-select",
     )) {
       if (field.getAttribute("name") !== fieldName || !field.invalid) continue;
       field.invalid = false;

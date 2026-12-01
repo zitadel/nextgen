@@ -280,6 +280,14 @@ func TestSchemaFieldResolver_Validate_CheckboxConstMustBeTrue(t *testing.T) {
 	if err := resolver.Validate(fields, map[string]any{"acceptedTermsAndConditions": true}); err != nil {
 		t.Fatalf("Validate returned error for accepted terms: %v", err)
 	}
+
+	// A ticked box pinned to `const: false` was answered, so it is a format
+	// violation, not a missing one.
+	fields.Fields[0].Validation = &domain.FlowFieldValidation{Const: false}
+	err = resolver.Validate(fields, map[string]any{"acceptedTermsAndConditions": true})
+	if !hasValidationRule(t, err, "acceptedTermsAndConditions", domain.FlowFieldValidationRuleFormat) {
+		t.Fatalf("Validate err = %v, want format violation for a ticked const: false box", err)
+	}
 }
 
 func TestSchemaFieldResolver_Validate_StringConst(t *testing.T) {

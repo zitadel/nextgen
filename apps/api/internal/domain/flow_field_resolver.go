@@ -209,7 +209,7 @@ type FlowFieldValidation struct {
 	// Schema `const`) of any type — e.g. a must-accept checkbox uses
 	// `const: true`. A differing submission is reported as
 	// [FlowFieldValidationRuleFormat], or [FlowFieldValidationRuleRequired]
-	// for an unticked checkbox.
+	// for an unticked must-accept checkbox.
 	Const any
 }
 

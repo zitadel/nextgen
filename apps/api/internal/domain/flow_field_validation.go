@@ -49,7 +49,11 @@ func (r *SchemaFieldResolver) Validate(fields FlowResolvedFields, values map[str
 			// A must-accept checkbox pins `const: true`; unticked, it is
 			// missing an answer, as the login reports it.
 			if violatesConst(value, field.Validation) {
-				errs = append(errs, FlowFieldValidationError{Field: name, Rule: FlowFieldValidationRuleRequired})
+				rule := FlowFieldValidationRuleFormat
+				if field.Validation.Const == true {
+					rule = FlowFieldValidationRuleRequired
+				}
+				errs = append(errs, FlowFieldValidationError{Field: name, Rule: rule})
 			}
 			continue
 		}
