@@ -547,6 +547,43 @@ if (!claimMode && !(await seedVariables())) {
 }
 
 /**
+ * Two registered applications, so Applications lists rows: `shop` with seven
+ * clients, more than a row names before folding the rest into `+N`, and
+ * `partner-portal` with one. Best-effort, like the rest.
+ */
+async function seedApplications(): Promise<boolean> {
+  const register = (slug: string, clients: string[]) =>
+    fetch(`${api}/applications?${new URLSearchParams({ project_id: projectId }).toString()}`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${projectSecret}`, "content-type": "application/json" },
+      body: JSON.stringify({
+        application: {
+          slug,
+          name: slug,
+          clients: clients.map((client) => ({
+            slug: client,
+            type: "confidential",
+            grant_types: ["authorization_code"],
+            redirect_uris: [`https://${client}.${slug}.example/callback`],
+          })),
+        },
+      }),
+      signal: AbortSignal.timeout(5_000),
+    }).then((response) => response.ok);
+  try {
+    const shop = await register("shop", ["web", "ios", "android", "admin", "api", "worker", "mcp"]);
+    const portal = await register("partner-portal", ["web"]);
+    return shop && portal;
+  } catch {
+    return false;
+  }
+}
+
+if (!claimMode && !(await seedApplications())) {
+  console.warn("[console-dev-real] could not seed applications; Applications will list none.");
+}
+
+/**
  * Releases pinning the project's configuration, and their deployments, so the
  * release and deployment screens render against real data: one built from a
  * clean tree with a message, pinning the newest revision of every user schema
