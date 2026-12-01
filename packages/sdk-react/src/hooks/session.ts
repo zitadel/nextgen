@@ -1,32 +1,10 @@
-import {
-  type ZitadelSessionSnapshot,
-  type ZitadelSessionStoreOptions,
-  sessionStore,
-  requireHookContext,
-} from "@zitadel/sdk-core/session";
 import * as React from "react";
-
-/**
- * The state {@link useSession} returns: the session snapshot and a way to read it again.
- *
- * The snapshot part is flat plain data: `status`, `session`, `error` and `isRefreshing`. They are
- * documented on {@link ZitadelSessionSnapshot}. The session never carries a token, because the token
- * is an `HttpOnly` cookie that client code cannot read.
- */
-export type ZitadelSessionResult = ZitadelSessionSnapshot & {
-  /**
-   * Reads the session again and updates every component that passes the same options.
-   *
-   * Call it after your code changes the session, for example from a sign-out handler, to update
-   * every component that passes the same options without a page load. It resolves with the snapshot
-   * of the newest read, which can be a read that started after this call, and it never rejects. A
-   * failed read resolves with a snapshot whose `error` is set, and the earlier answer stays
-   * visible.
-   *
-   * @returns The snapshot of the newest read.
-   */
-  refresh: () => Promise<ZitadelSessionSnapshot>;
-};
+import {
+  type ZitadelSessionStoreOptions,
+  requireHookContext,
+  sessionStore,
+} from "@zitadel/sdk-core/session";
+import type { ZitadelSessionResult } from "./types.js";
 
 /**
  * Reads whether a user is signed in, and who, for an app's own UI.
@@ -94,10 +72,8 @@ export type ZitadelSessionResult = ZitadelSessionSnapshot & {
 export function useSession(options: ZitadelSessionStoreOptions = {}): ZitadelSessionResult {
   requireHookContext("useSession");
   const store = sessionStore(options);
-  const snapshot = React.useSyncExternalStore(
-    store.subscribe,
-    store.getSnapshot,
-    store.getServerSnapshot,
-  );
-  return React.useMemo(() => ({ ...snapshot, refresh: store.refresh }), [snapshot, store]);
+  const initial = store.getServerSnapshot();
+  const snapshot = React.useSyncExternalStore(store.subscribe, store.getSnapshot, () => initial);
+  const refresh = store.refresh;
+  return React.useMemo(() => ({ ...snapshot, refresh }), [snapshot, refresh]);
 }

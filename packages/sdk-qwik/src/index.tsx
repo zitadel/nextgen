@@ -62,7 +62,7 @@ export type {
   ZitadelSessionStoreOptions,
 } from "@zitadel/sdk-core/session";
 export { useSession } from "./hooks/session.js";
-export type { ZitadelSessionResult } from "./hooks/session.js";
+export type { ZitadelSessionResult } from "./hooks/types.js";
 export type {
   ZitadelFlowPurpose,
   ZitadelFlowStep,
