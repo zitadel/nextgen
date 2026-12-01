@@ -1,8 +1,17 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createResourceStore, type ResourceSnapshot } from "../../hooks/resource-store.js";
+import {
+  _resetSessionStoresForTesting,
+  createKeyedResource,
+  createResourceStore,
+  keepLastAnswer,
+  type ResourceReadCause,
+  type ResourceSnapshot,
+} from "../../hooks/resource-store.js";
 
 type Item = ResourceSnapshot & { value: string | null };
+
+type Failable = ResourceSnapshot & { value: string | null; error: string | null };
 
 const initial: Item = { value: null, isRefreshing: false };
 
@@ -21,7 +30,7 @@ function readingFrom(answers: (Item | Promise<Item>)[]): (previous: Item) => Pro
   };
 }
 
-function makeStore(read: (previous: Item) => Promise<Item>) {
+function makeStore(read: (previous: Item, cause: ResourceReadCause) => Item | Promise<Item>) {
   return createResourceStore<Item>({
     initial,
     hasAnswer: (snapshot) => snapshot.value !== null,
@@ -29,9 +38,37 @@ function makeStore(read: (previous: Item) => Promise<Item>) {
   });
 }
 
-const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+function deferred(): { promise: Promise<Item>; answer: (value: Item) => void } {
+  let answer: (value: Item) => void = () => {};
+  const promise = new Promise<Item>((resolve) => {
+    answer = resolve;
+  });
+  return { promise, answer };
+}
+
+async function unhandledDuring(run: () => Promise<void>): Promise<unknown[]> {
+  const reasons: unknown[] = [];
+  const record = (reason: unknown) => {
+    reasons.push(reason);
+  };
+  process.on("unhandledRejection", record);
+  try {
+    await run();
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
+  } finally {
+    process.off("unhandledRejection", record);
+  }
+  return reasons;
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
 
 afterEach(() => {
+  _resetSessionStoresForTesting();
   vi.useRealTimers();
 });
 
@@ -44,10 +81,32 @@ describe("createResourceStore()", () => {
     const heard: (string | null)[] = [];
     store.subscribe(() => heard.push(store.getSnapshot().value));
     await store.settled();
-    await flush();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(store.getSnapshot()).toEqual(item("a"));
     expect(heard).toEqual(["a"]);
+  });
+
+  it("publishes a read that answers at once before subscribe() returns", () => {
+    const store = makeStore(() => item("now"));
+
+    store.subscribe(() => {});
+
+    expect(store.getSnapshot()).toEqual(item("now"));
+  });
+
+  it("tells the read whether it starts the store or refreshes it", async () => {
+    const causes: ResourceReadCause[] = [];
+    const store = makeStore(async (_previous, cause) => {
+      causes.push(cause);
+      return item(cause);
+    });
+    store.subscribe(() => {});
+    await store.settled();
+
+    await store.refresh();
+
+    expect(causes).toEqual(["first", "refresh"]);
   });
 
   it("serves the initial snapshot on the server", () => {
@@ -56,19 +115,17 @@ describe("createResourceStore()", () => {
   });
 
   it("resolves an overtaken refresh with the newest read's snapshot", async () => {
-    let answerFirst: (value: Item) => void = () => {};
-    const store = makeStore(
-      readingFrom([item("a"), new Promise((resolve) => (answerFirst = resolve)), item("b")]),
-    );
+    const first = deferred();
+    const store = makeStore(readingFrom([item("a"), first.promise, item("b")]));
     store.subscribe(() => {});
     await store.settled();
 
-    const first = store.refresh();
-    const second = store.refresh();
-    await second;
-    answerFirst(item("stale"));
+    const overtaken = store.refresh();
+    const newest = store.refresh();
+    await newest;
+    first.answer(item("stale"));
 
-    await expect(first).resolves.toEqual(item("b"));
+    await expect(overtaken).resolves.toEqual(item("b"));
     expect(store.getSnapshot().value).toBe("b");
   });
 
@@ -126,7 +183,6 @@ describe("createResourceStore()", () => {
   });
 
   it("keeps the answer for 999 ms after the last listener leaves", async () => {
-    vi.useFakeTimers();
     const store = makeStore(readingFrom([item("a")]));
     const unsubscribe = store.subscribe(() => {});
     await store.settled();
@@ -138,7 +194,6 @@ describe("createResourceStore()", () => {
   });
 
   it("forgets the answer 1000 ms after the last listener leaves", async () => {
-    vi.useFakeTimers();
     const store = makeStore(readingFrom([item("a")]));
     const unsubscribe = store.subscribe(() => {});
     await store.settled();
@@ -149,8 +204,46 @@ describe("createResourceStore()", () => {
     expect(store.getSnapshot()).toBe(initial);
   });
 
+  it("keeps the answer for 1000 ms after the final leave of overlapping visits, not the first", async () => {
+    const store = makeStore(readingFrom([item("a")]));
+    const leaveFirst = store.subscribe(() => {});
+    await store.settled();
+
+    leaveFirst();
+    await vi.advanceTimersByTimeAsync(600);
+    const leaveSecond = store.subscribe(() => {});
+    await vi.advanceTimersByTimeAsync(600);
+    leaveSecond();
+    await vi.advanceTimersByTimeAsync(999);
+
+    expect(store.getSnapshot().value).toBe("a");
+  });
+
+  it("forgets the answer 1000 ms after the final leave of overlapping visits", async () => {
+    const store = makeStore(readingFrom([item("a")]));
+    const leaveFirst = store.subscribe(() => {});
+    await store.settled();
+
+    leaveFirst();
+    await vi.advanceTimersByTimeAsync(600);
+    const leaveSecond = store.subscribe(() => {});
+    await vi.advanceTimersByTimeAsync(600);
+    leaveSecond();
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(store.getSnapshot()).toBe(initial);
+  });
+
+  it("keeps one timer at a time, however often listeners leave and come back", () => {
+    const store = makeStore(readingFrom([item("a")]));
+    store.subscribe(() => {})();
+    store.subscribe(() => {})();
+    store.subscribe(() => {})();
+
+    expect(vi.getTimerCount()).toBe(1);
+  });
+
   it("reads again for a listener that comes after the answer was forgotten", async () => {
-    vi.useFakeTimers();
     const store = makeStore(readingFrom([item("a"), item("b")]));
     store.subscribe(() => {})();
     await vi.advanceTimersByTimeAsync(1000);
@@ -162,7 +255,6 @@ describe("createResourceStore()", () => {
   });
 
   it("keeps the answer without reading again for a listener that comes back within 1000 ms", async () => {
-    vi.useFakeTimers();
     const store = makeStore(readingFrom([item("a"), item("b")]));
     const unsubscribe = store.subscribe(() => {});
     await store.settled();
@@ -176,7 +268,6 @@ describe("createResourceStore()", () => {
   });
 
   it("publishes a refresh without listeners and keeps its answer for 999 ms", async () => {
-    vi.useFakeTimers();
     const store = makeStore(readingFrom([item("a")]));
 
     await store.refresh();
@@ -186,7 +277,6 @@ describe("createResourceStore()", () => {
   });
 
   it("forgets the answer of a refresh without listeners after 1000 ms", async () => {
-    vi.useFakeTimers();
     const store = makeStore(readingFrom([item("a")]));
 
     await store.refresh();
@@ -195,14 +285,50 @@ describe("createResourceStore()", () => {
     expect(store.getSnapshot()).toBe(initial);
   });
 
+  it("holds the store while a refresh reads, so the clear timer of an earlier leave cannot reset it", async () => {
+    const slow = deferred();
+    const store = makeStore(readingFrom([item("a"), slow.promise]));
+    store.subscribe(() => {})();
+    await vi.advanceTimersByTimeAsync(500);
+
+    const refreshing = store.refresh();
+    await vi.advanceTimersByTimeAsync(2000);
+    slow.answer(item("b"));
+
+    await expect(refreshing).resolves.toEqual(item("b"));
+    expect(store.getSnapshot()).toEqual(item("b"));
+  });
+
+  it("starts the clear timer when a refresh without listeners finishes, not when it starts", async () => {
+    const slow = deferred();
+    const store = makeStore(readingFrom([slow.promise]));
+    const refreshing = store.refresh();
+    await vi.advanceTimersByTimeAsync(1500);
+    slow.answer(item("a"));
+    await refreshing;
+
+    await vi.advanceTimersByTimeAsync(999);
+
+    expect(store.getSnapshot().value).toBe("a");
+  });
+
+  it("holds the store while settled() waits without listeners", async () => {
+    const slow = deferred();
+    const store = makeStore(readingFrom([slow.promise]));
+    const settling = store.settled();
+    await vi.advanceTimersByTimeAsync(1500);
+    slow.answer(item("a"));
+
+    await expect(settling).resolves.toEqual(item("a"));
+  });
+
   it("drops an answer that arrives after the store forgot its read", async () => {
-    vi.useFakeTimers();
-    let answerLate: (value: Item) => void = () => {};
-    const store = makeStore(readingFrom([new Promise((resolve) => (answerLate = resolve))]));
+    const late = deferred();
+    const store = makeStore(readingFrom([late.promise]));
     store.subscribe(() => {})();
     await vi.advanceTimersByTimeAsync(1000);
 
-    answerLate(item("late"));
+    late.answer(item("late"));
     await vi.advanceTimersByTimeAsync(0);
 
     expect(store.getSnapshot()).toBe(initial);
@@ -225,12 +351,135 @@ describe("createResourceStore()", () => {
     expect(reached).toEqual(["other"]);
   });
 
-  it("does not leave a rejected read unhandled, and still rejects for the caller", async () => {
+  it("leaves no unhandled rejection when a read used only through subscribe() rejects", async () => {
+    vi.useRealTimers();
+    const heard: Item[] = [];
     const store = makeStore(async () => {
       throw new Error("read failed");
     });
 
-    await expect(store.settled()).rejects.toThrow("read failed");
-    await flush();
+    const reasons = await unhandledDuring(async () => {
+      store.subscribe(() => heard.push(store.getSnapshot()));
+    });
+
+    expect({ reasons, heard }).toEqual({ reasons: [], heard: [] });
+  });
+
+  it("leaves no unhandled rejection when settled() rejects, and rejects for the caller", async () => {
+    vi.useRealTimers();
+    const store = makeStore(async () => {
+      throw new Error("read failed");
+    });
+
+    const reasons = await unhandledDuring(async () => {
+      await expect(store.settled()).rejects.toThrow("read failed");
+    });
+
+    expect(reasons).toEqual([]);
+  });
+
+  it("leaves no unhandled rejection when refresh() rejects, and rejects for the caller", async () => {
+    vi.useRealTimers();
+    const store = makeStore(async () => {
+      throw new Error("read failed");
+    });
+
+    const reasons = await unhandledDuring(async () => {
+      await expect(store.refresh()).rejects.toThrow("read failed");
+    });
+
+    expect(reasons).toEqual([]);
+  });
+
+  it("leaves no unhandled rejection when a read throws before it returns a promise", async () => {
+    vi.useRealTimers();
+    const store = makeStore(() => {
+      throw new Error("read threw");
+    });
+
+    const reasons = await unhandledDuring(async () => {
+      store.subscribe(() => {});
+    });
+
+    expect(reasons).toEqual([]);
+  });
+
+  it("publishes what it follows while active", () => {
+    let send: (snapshot: Item) => void = () => {};
+    const store = createResourceStore<Item>({
+      initial,
+      hasAnswer: (snapshot) => snapshot.value !== null,
+      read: () => item("read"),
+      follow: (publish) => {
+        send = publish;
+        return () => {
+          send = () => {};
+        };
+      },
+    });
+    store.subscribe(() => {});
+
+    send(item("followed"));
+
+    expect(store.getSnapshot()).toEqual(item("followed"));
+  });
+
+  it("stops following when it forgets its answer", async () => {
+    const following: boolean[] = [];
+    const store = createResourceStore<Item>({
+      initial,
+      hasAnswer: (snapshot) => snapshot.value !== null,
+      read: () => item("read"),
+      follow: () => {
+        following.push(true);
+        return () => {
+          following.push(false);
+        };
+      },
+    });
+    store.subscribe(() => {})();
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(following).toEqual([true, false]);
+  });
+});
+
+describe("keepLastAnswer()", () => {
+  const failure: Failable = { value: null, error: "boom", isRefreshing: false };
+
+  it("keeps an answer worth keeping and reports the failure beside it", () => {
+    const previous: Failable = { value: "a", error: null, isRefreshing: true };
+
+    expect(keepLastAnswer(previous, (snapshot) => snapshot.value !== null, failure)).toEqual({
+      value: "a",
+      error: "boom",
+      isRefreshing: false,
+    });
+  });
+
+  it("returns the failure when there is no answer to keep", () => {
+    const previous: Failable = { value: null, error: null, isRefreshing: false };
+
+    expect(keepLastAnswer(previous, (snapshot) => snapshot.value !== null, failure)).toBe(failure);
+  });
+});
+
+describe("createKeyedResource()", () => {
+  it("returns the server store on a server", () => {
+    const server = makeStore(() => item("server"));
+    const keyed = createKeyedResource({ server, create: () => makeStore(() => item("browser")) });
+
+    expect(keyed({ projectId: "proj-1" })).toBe(server);
+  });
+});
+
+describe("_resetSessionStoresForTesting()", () => {
+  it("cancels every pending clear timer", () => {
+    const store = makeStore(readingFrom([item("a")]));
+    store.subscribe(() => {})();
+
+    _resetSessionStoresForTesting();
+
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

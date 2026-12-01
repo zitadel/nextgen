@@ -1,9 +1,14 @@
-import { getZitadelConfig, type ZitadelProject } from "../config.js";
+import { getZitadelConfig } from "../config.js";
 import { apiBaseUrl } from "@zitadel/api/runtime/base-url";
 
 import type { ZitadelClientSession } from "../middleware.js";
 import { getSession } from "../session-read.js";
-import { createResourceStore } from "./resource-store.js";
+import {
+  createKeyedResource,
+  createResourceStore,
+  keepLastAnswer,
+  type ZitadelResourceOptions,
+} from "./resource-store.js";
 
 /**
  * Where the session stands.
@@ -23,7 +28,8 @@ export type ZitadelSessionStatus = "loading" | "authenticated" | "unauthenticate
  * The `session.no_project` code means that no project id is known, because none was passed and
  * `configureZitadel` has not run; it is a misconfiguration. The `session.read_failed` code means
  * that the server answered something other than a session or a signed-out answer, for example
- * through a misrouted proxy or an unreachable backend.
+ * through a misrouted proxy or an unreachable backend, or that the read could not be made, for
+ * example because an option such as `proxyPath` is not a string.
  *
  * The server may add codes, so handle an unknown one with a default branch.
  */
@@ -90,36 +96,15 @@ export interface ZitadelSessionSnapshot {
 /**
  * Which session a store reads.
  *
- * The properties mirror the project props of the widgets. All of them are optional, because each
- * falls back to what `configureZitadel` configured on the page.
+ * It is {@link ZitadelResourceOptions}: the project props of the widgets, each falling back to
+ * what `configureZitadel` configured on the page.
  *
  * @example
  * ```ts
  * const options: ZitadelSessionStoreOptions = { projectId: "296547382910273" };
  * ```
  */
-export interface ZitadelSessionStoreOptions {
-  /**
-   * The project handle that `configureZitadel` returned.
-   *
-   * It wins over {@link ZitadelSessionStoreOptions.projectId} and {@link ZitadelSessionStoreOptions.proxyPath}.
-   */
-  project?: ZitadelProject;
-  /**
-   * The project id to read the session for.
-   *
-   * It is read when no project handle is passed. A session of another project reads as signed out.
-   */
-  projectId?: string;
-  /**
-   * The same-origin proxy path that the read calls.
-   *
-   * It is read when no project handle is passed.
-   *
-   * @defaultValue The path from `configureZitadel` when it has run, else "/__nextgen".
-   */
-  proxyPath?: string;
-}
+export type ZitadelSessionStoreOptions = ZitadelResourceOptions;
 
 /**
  * One session read, shared by everything on the page that passes the same options.
@@ -130,6 +115,10 @@ export interface ZitadelSessionStoreOptions {
  * Handles are keyed on the options as passed, and the project is read per request. Sharing the
  * handle means that a header, a menu and a guard that pass the same options cause one request and
  * not three.
+ *
+ * A handle reads again only on {@link ZitadelSessionStore.refresh}. A change of the configuration
+ * that `configureZitadel` set up does not restart a mounted handle: it keeps its answer until the
+ * next refresh, which reads the newly configured project.
  */
 export interface ZitadelSessionStore {
   /**
@@ -149,10 +138,11 @@ export interface ZitadelSessionStore {
    * Listens for snapshot changes and returns the function that stops listening.
    *
    * The first subscriber starts the read. Each call adds one subscription, even for a function
-   * that already listens, and its returned function removes only that one. When the last one
-   * leaves, the answer stays for 1000 ms and is then forgotten, so a later subscriber reads again,
-   * while a subscriber that comes back within that time, as in the simulated remount of React
-   * StrictMode or a route change, keeps the read instead of starting another.
+   * that already listens, and its returned function removes only that one. The answer stays for
+   * 1000 ms after the last subscription ends and is then forgotten, so a later subscriber reads
+   * again. A subscriber that comes back within that time, as in the simulated remount of React
+   * StrictMode or a route change, keeps the read instead of starting another, and the 1000 ms
+   * start again when it leaves.
    *
    * @param listener - The function to call after each change.
    */
@@ -163,8 +153,9 @@ export interface ZitadelSessionStore {
    * It resolves with the snapshot of the newest read, including one that started after this call,
    * and never rejects: a failed read resolves with a snapshot whose error is set. Call it after
    * your code changes the session, for example from a sign-out handler, to update every component
-   * that uses the same handle without a page load. Without subscribers, the answer stays for
-   * 1000 ms after it arrives and is then forgotten.
+   * that uses the same handle without a page load. It is also the only way a handle that holds an
+   * answer reads a project configured after that answer arrived. Without subscribers, the
+   * answer stays for 1000 ms after the read finishes and is then forgotten.
    */
   refresh: () => Promise<ZitadelSessionSnapshot>;
   /**
@@ -204,11 +195,6 @@ const serverStore: ZitadelSessionStore = {
 };
 
 /**
- * One handle per key, so a framework that runs {@link sessionStore} again gets the same one.
- */
-const stores = new Map<string, ZitadelSessionStore>();
-
-/**
  * Returns the session store for the options as passed.
  *
  * The function is pure: it reads nothing and creates no shared state until something subscribes,
@@ -216,11 +202,14 @@ const stores = new Map<string, ZitadelSessionStore>();
  * again on every render with the same options gets a stable object, while `sessionStore()` and
  * `sessionStore({ projectId })` are two handles.
  *
- * The project is read per request: each read resolves the project id and the proxy path from the
- * options and `configureZitadel` at that moment, falling back to `"/__nextgen"`. A handle created
- * before `configureZitadel` runs therefore reads the configured project once it has run. With no
- * project known, the read reports `error` with the code `session.no_project` instead of reading as
- * signed out.
+ * Each read resolves the project id and the proxy path from the options and `configureZitadel` at
+ * that moment, falling back to `"/__nextgen"`. A handle created before `configureZitadel` runs
+ * therefore reads the configured project once it has run. A handle reads again only on `refresh`:
+ * a change of the configuration does not restart a handle that holds an answer, and the next
+ * `refresh` reads the newly configured project. With no project known, the read reports `error`
+ * with the code `session.no_project` instead of reading as signed out, and options that cannot be
+ * read, such as a `proxyPath` that is not a string, report `error` with the code
+ * `session.read_failed`. A read never rejects.
  *
  * On a server it returns a store that stays `loading` and reads nothing. The real read starts in
  * the browser after hydration.
@@ -240,30 +229,17 @@ const stores = new Map<string, ZitadelSessionStore>();
  * unsubscribe();
  * ```
  */
-export function sessionStore(options: ZitadelSessionStoreOptions = {}): ZitadelSessionStore {
-  if (typeof window === "undefined") {
-    return serverStore;
-  }
-  const key = JSON.stringify([
-    options.project?.projectId ?? null,
-    options.project?.proxyPath ?? null,
-    options.projectId ?? null,
-    options.proxyPath ?? null,
-  ]);
-  let store = stores.get(key);
-  if (!store) {
-    store = createStore({
-      project: options.project,
-      projectId: options.projectId,
-      proxyPath: options.proxyPath,
-    });
-    stores.set(key, store);
-  }
-  return store;
-}
+export const sessionStore: (options?: ZitadelSessionStoreOptions) => ZitadelSessionStore =
+  createKeyedResource<ZitadelSessionStore>({
+    server: serverStore,
+    create: createStore,
+  });
 
 /**
  * Creates the store for one set of options.
+ *
+ * Everything that can throw runs inside the read's `try`, so a read never rejects: a failure
+ * becomes the `error` snapshot with a code.
  *
  * @param options - The options as passed; the project is resolved on each read.
  * @returns The store.
@@ -273,23 +249,23 @@ function createStore(options: ZitadelSessionStoreOptions): ZitadelSessionStore {
     initial: loading,
     hasAnswer: (snapshot) => snapshot.status !== "loading",
     read: async (previous) => {
-      const configured = getZitadelConfig();
-      const projectId =
-        options.project?.projectId || options.projectId || configured?.projectId || "";
-      const proxyPath = apiBaseUrl(
-        options.project?.proxyPath ??
-          options.proxyPath ??
-          configured?.proxyPath ??
-          DEFAULT_PROXY_PATH,
-      );
-      if (!projectId) {
-        return failed(previous, {
-          code: "session.no_project",
-          message:
-            "No project id is known: pass `project` or `projectId`, or call configureZitadel() first.",
-        });
-      }
       try {
+        const configured = getZitadelConfig();
+        const projectId =
+          options.project?.projectId || options.projectId || configured?.projectId || "";
+        const proxyPath = apiBaseUrl(
+          options.project?.proxyPath ??
+            options.proxyPath ??
+            configured?.proxyPath ??
+            DEFAULT_PROXY_PATH,
+        );
+        if (!projectId) {
+          return failed(previous, {
+            code: "session.no_project",
+            message:
+              "No project id is known: pass `project` or `projectId`, or call configureZitadel() first.",
+          });
+        }
         const auth = await getSession({ projectId, proxyPath });
         return auth.isAuthenticated
           ? {
@@ -323,20 +299,9 @@ function failed(
   previous: ZitadelSessionSnapshot,
   error: ZitadelSessionError,
 ): ZitadelSessionSnapshot {
-  const frozen = Object.freeze(error);
-  if (previous.status === "authenticated" || previous.status === "unauthenticated") {
-    return { ...previous, error: frozen, isRefreshing: false };
-  }
-  return { status: "error", session: null, error: frozen, isRefreshing: false };
-}
-
-/**
- * Forgets every shared handle, so that each test starts from a fresh page.
- *
- * It is for tests only. Calling it in an app drops the reads that mounted components still use.
- *
- * @internal
- */
-export function _resetSessionStoresForTesting(): void {
-  stores.clear();
+  return keepLastAnswer(
+    previous,
+    (snapshot) => snapshot.status === "authenticated" || snapshot.status === "unauthenticated",
+    { status: "error", session: null, error: Object.freeze(error), isRefreshing: false },
+  );
 }

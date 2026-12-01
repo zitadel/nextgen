@@ -36,8 +36,10 @@ export type ZitadelSessionResult = ZitadelSessionSnapshot & {
  * `GET /sessions/me` read that the {@link ZitadelSession} card performs, and every component that
  * passes the same options shares that one read, so a header, a menu and a guard cause one request.
  * Handles are keyed on the options as passed, and the project is read per request. When the last
- * component leaves, the answer is kept for one second and then dropped, so a mount after that reads
- * again.
+ * component leaves, the answer is kept for one second after that final leave and then dropped, so a
+ * mount after that reads again, while a mount within that second keeps the answer. A mounted hook
+ * reads again only on refresh: a change of the configuration does not restart it, and the next
+ * refresh reads the newly configured project.
  *
  * On a server, and during hydration, the hook reports the `loading` status and reads nothing, so
  * the first client render matches the server markup. Treat `loading` as unknown, not as signed out.

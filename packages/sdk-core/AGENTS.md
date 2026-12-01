@@ -33,6 +33,18 @@ project configuration from `@zitadel/sdk-core/config`.
 - **Put a new connection setting on `ZitadelProject` and `ZitadelConfig`,**
   never as a new flat shortcut option on an SDK.
 
+## Adding a resource
+
+A resource is a shared browser read with a store, like `sessionStore`.
+
+- **Put the store in `src/hooks/<name>-store.ts`,** built with `createKeyedResource` and
+  `createResourceStore` from `src/hooks/resource-store.ts`; never key or time a store by hand.
+- **Export the store and its types from `src/session.ts`.**
+- **Keep the read from rejecting:** run everything that can throw inside its `try`, and build a
+  failure with `keepLastAnswer`.
+- **Test lifetime with fake timers,** and reset with `_resetSessionStoresForTesting()` after each
+  test so no clear timer outlives it.
+
 ## The contract spec and its cache
 
 - List every file `src/contract.spec.ts` reads in the `test` inputs of `turbo.json`;
