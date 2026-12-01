@@ -86,6 +86,19 @@ export function SignIn() {
 
 Outside components, `sessionStore({ project })` returns the same shared read: `settled()` resolves with the first answer, for a route guard or loader, and `refresh()` reads again. `getSession({ projectId, proxyPath })` makes a single read that resolves to `{ isAuthenticated, session }`.
 
+## Reading the signed-in user
+
+`useUser()` reads who is signed in, for an app's own UI that needs only the user. It is the user view of the session: it shares the read of `useSession()`, so a page that uses both causes one request, and it never carries a token. The options are `project`, `projectId` and `proxyPath`, the same as `useSession()` takes, and unset values fall back to `configureZitadel()`. The result holds `status`, which is `loading`, `authenticated`, `unauthenticated` or `error`; `user`, the client-safe identity or `null`; `error`; `isRefreshing`; and `refresh()`, which reads the session again and updates every component that uses the same project. Call it in a component and read `status` and `user` from the result. `loading` means unknown and `error` means no answer yet, and neither means signed out.
+
+```tsx
+import { useUser } from '@zitadel/sdk-react';
+
+export function Greeting() {
+  const { status, user } = useUser({ projectId: "296547382910273" });
+  return status === 'authenticated' ? <p>Hello, {user?.display ?? user?.identifier}</p> : null;
+}
+```
+
 ## Widget props and events
 
 `ZitadelLogin`, `ZitadelLogout` and `ZitadelSession` take the props below, spelled the same in every SPA SDK. An unset prop keeps the widget's own default.
