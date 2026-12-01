@@ -3,8 +3,11 @@ post:
   operationId: policyEvaluateAllowed
   summary: policy.evaluate.allowed
   description: |
-    A project's policy admitted an operation. Sent only by a server that
-    records every policy decision; by default only refusals are recorded.
+    A project's policy admitted an operation. The event is written when the
+    policy decides: the operation can still fail afterwards, and its own
+    event, joined by `request_id`, says that it happened. Sent only by a
+    server that records every policy decision; by default only refusals are
+    recorded.
 
     Not sent yet: the contract is published ahead of the code that sends it.
 
