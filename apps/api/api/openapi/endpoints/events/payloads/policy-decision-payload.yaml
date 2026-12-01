@@ -18,5 +18,5 @@ properties:
     type: object
     additionalProperties: true
     description: |
-      On a denial, every failed rule with the value of its setting, as the
-      caller received it. Never a value taken from the request.
+      On a denial, every failed rule of that revision with the value of its
+      setting. Never a value taken from the request.
