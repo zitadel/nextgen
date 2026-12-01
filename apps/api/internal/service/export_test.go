@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/policy"
 )
 
 // Test helpers for resolve/reuse paths that stay unexported in production.
@@ -47,4 +48,33 @@ func NewSignupProtectionForTest(db StatementPool, keys KeyService, policy *UserC
 	p := NewSignupProtection(db, keys, policy).(*signupProtection)
 	p.sweep = func() bool { return sweep }
 	return p
+}
+
+// GateEvaluation is one evaluation through the shared policy gate, as an
+// operation's gate runs it.
+type GateEvaluation struct {
+	Operation string
+	ProjectID string
+	// UserID and Confirmed are the decision's subject.
+	UserID    string
+	Confirmed bool
+	Recording GateRecording
+	Context   map[string]any
+}
+
+type GateRecording = decisionRecording
+
+const (
+	RecordDecision = recordDecision
+	RecordDenial   = recordDenial
+	RecordNothing  = recordNothing
+)
+
+func EvaluateThroughGate(ctx context.Context, engine *policy.Engine, resolver PolicyResolver, decisions *PolicyDecisionRecorder, in GateEvaluation) (policy.Decision, error) {
+	gate := operationGate{engine: engine, resolver: resolver, decisions: decisions, operation: in.Operation, label: "test"}
+	bound, err := gate.bind(ctx, in.ProjectID)
+	if err != nil {
+		return policy.Decision{}, err
+	}
+	return bound.evaluate(ctx, decisionSubject{userID: in.UserID, confirmed: in.Confirmed}, in.Recording, in.Context)
 }

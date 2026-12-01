@@ -131,8 +131,8 @@ func userCreateDecision(err error) (*PolicyDecision, error) {
 // the project.
 type instanceResolver struct{ inst *policy.Instance }
 
-func (r instanceResolver) ResolvePolicy(context.Context, string, string) (*policy.Instance, error) {
-	return r.inst, nil
+func (r instanceResolver) ResolvePolicy(context.Context, string, string) (ResolvedPolicy, error) {
+	return ResolvedPolicy{Instance: r.inst}, nil
 }
 
 // statedPasswordHistory is the history a dry run states instead of reading

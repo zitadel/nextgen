@@ -50,14 +50,18 @@ func mustPolicyEngine(t testing.TB) *policy.Engine {
 // fixedPolicy resolves the same instance for every project.
 type fixedPolicy struct{ config map[string]any }
 
-func (f fixedPolicy) ResolvePolicy(context.Context, string, string) (*policy.Instance, error) {
-	return &policy.Instance{Kind: policy.KindPolicy, Operation: service.OperationPasswordSet, Config: f.config}, nil
+func (f fixedPolicy) ResolvePolicy(context.Context, string, string) (service.ResolvedPolicy, error) {
+	return service.ResolvedPolicy{
+		Instance:   &policy.Instance{Kind: policy.KindPolicy, Operation: service.OperationPasswordSet, Config: f.config},
+		PolicyID:   "pol_1",
+		RevisionID: "polrev_1",
+	}, nil
 }
 
 type failingPolicy struct{}
 
-func (failingPolicy) ResolvePolicy(context.Context, string, string) (*policy.Instance, error) {
-	return nil, errors.New("storage down")
+func (failingPolicy) ResolvePolicy(context.Context, string, string) (service.ResolvedPolicy, error) {
+	return service.ResolvedPolicy{}, errors.New("storage down")
 }
 
 // checkErr runs the gate and keeps its verdict only.

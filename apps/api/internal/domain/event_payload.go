@@ -264,6 +264,16 @@ type PolicyPayload struct {
 	Config     json.RawMessage `json:"config"`
 }
 
+// PolicyDecisionPayload records the decision of a policy evaluation for
+// policy.evaluate.denied and policy.evaluate.allowed. The policy id is the
+// event's entity_id. Violations is each failed rule of that revision with
+// its setting, never a value derived from the input.
+type PolicyDecisionPayload struct {
+	Operation  string         `json:"operation"`
+	RevisionID string         `json:"revision_id"`
+	Violations map[string]any `json:"violations,omitempty"`
+}
+
 // ReleasePayload records what a release pinned, so the audit stream answers
 // "what changed" without a join back to the releases table. ContentHash
 // identifies the pinned set; Pointers spell it out.

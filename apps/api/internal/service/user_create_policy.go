@@ -82,11 +82,11 @@ func (p *UserCreatePolicy) CheckSolved(ctx context.Context, projectID, solved st
 // template. A policy that cannot be read, or a stored instance the current
 // template rejects, fails closed, as for passwords.
 func (p *UserCreatePolicy) bind(ctx context.Context, projectID string) (*policy.Bound, error) {
-	inst, err := p.resolver.ResolvePolicy(ctx, projectID, OperationUserCreate)
+	resolved, err := p.resolver.ResolvePolicy(ctx, projectID, OperationUserCreate)
 	if err != nil {
 		return nil, domain.ErrInternal(err).WithMessage("failed to resolve the user create policy")
 	}
-	bound, err := p.engine.Bind(ctx, OperationUserCreate, inst)
+	bound, err := p.engine.Bind(ctx, OperationUserCreate, resolved.Instance)
 	if err != nil {
 		return nil, domain.ErrInternal(err).WithMessage("failed to bind the user create policy")
 	}
