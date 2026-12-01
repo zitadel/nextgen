@@ -1,11 +1,10 @@
-import { getOwner } from "solid-js";
 import {
   type ZitadelSessionSnapshot,
   type ZitadelSessionStoreOptions,
   sessionStore,
   requireHookContext,
 } from "@zitadel/sdk-core/session";
-import { onCleanup, onMount } from "solid-js";
+import { getOwner, onCleanup, onMount } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
 
 /**
@@ -78,11 +77,11 @@ export type ZitadelSessionResult = ZitadelSessionSnapshot & {
  *
  * @example
  * ```tsx
- * import { ZitadelLogin, createSession } from "@zitadel/sdk-solid";
+ * import { ZitadelSession, createSession } from "@zitadel/sdk-solid";
  *
- * export function SignIn() {
+ * export function AccountCard() {
  *   const session = createSession();
- *   return <ZitadelLogin onFlowComplete={() => session.refresh()} />;
+ *   return <ZitadelSession onSignout={() => session.refresh()} />;
  * }
  * ```
  *
@@ -94,7 +93,6 @@ export type ZitadelSessionResult = ZitadelSessionSnapshot & {
  *   framework reads. The session holds `userId`, `identifier`, `identifierProperty` and `display`,
  *   and never a token.
  * @see {@link sessionStore}
- * @see {@link getSession}
  */
 export function createSession(options: ZitadelSessionStoreOptions = {}): ZitadelSessionResult {
   requireHookContext("createSession", getOwner() !== null);

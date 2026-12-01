@@ -75,12 +75,12 @@ export type ZitadelSessionResult = ZitadelSessionSnapshot & {
  * @example
  * ```html
  * <script lang="ts">
- *   import { ZitadelLogin, zitadelSession } from "@zitadel/sdk-svelte";
+ *   import { ZitadelSession, zitadelSession } from "@zitadel/sdk-svelte";
  *
  *   const session = zitadelSession();
  * </script>
  *
- * <ZitadelLogin onFlowComplete={() => session.refresh()} />
+ * <ZitadelSession onSignout={() => session.refresh()} />
  * ```
  *
  * @param options - Which project to read: `project`, `projectId` and `proxyPath`, as the widgets
@@ -91,12 +91,11 @@ export type ZitadelSessionResult = ZitadelSessionSnapshot & {
  *   framework reads. The session holds `userId`, `identifier`, `identifierProperty` and `display`,
  *   and never a token.
  * @see {@link sessionStore}
- * @see {@link getSession}
  */
 export function zitadelSession(
   options: ZitadelSessionStoreOptions = {},
 ): Readable<ZitadelSessionResult> & Pick<ZitadelSessionResult, "refresh"> {
-  requireHookContext("zitadelSession", true);
+  requireHookContext("zitadelSession");
   const store = sessionStore(options);
   const result = (): ZitadelSessionResult => ({ ...store.getSnapshot(), refresh: store.refresh });
   const { subscribe } = readable<ZitadelSessionResult>(

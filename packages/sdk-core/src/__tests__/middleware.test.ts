@@ -2024,7 +2024,7 @@ describe("resolveSession", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  // A render layer that checks the session itself, sdk-next's auth(), is
+  // A render layer that checks the session itself, sdk-next's getAuth(), is
   // handed the token instead: nothing is asked, so nothing is known to clear or
   // copy.
   it.each([

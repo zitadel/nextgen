@@ -16,7 +16,7 @@ const DEMO_PROJECT_ID = process.env.NEXT_PUBLIC_ZITADEL_PROJECT_ID ?? "proj_demo
  * 5. `zitadelMiddleware` validates the opaque session cookie via
  *    `GET /sessions/me` and the client-side `SessionDetails` component
  *    fetches the email through the `/__nextgen` proxy.
- * 6. The root layout seeds `ZitadelProvider` from `auth()` and the client
+ * 6. The root layout seeds `ZitadelProvider` from `getAuth()` and the client
  *    `UserBadge` renders the identity via `useAuth()` — while the raw
  *    session token stays out of the server response entirely (the provider
  *    strips it before the RSC boundary).
@@ -54,7 +54,7 @@ test("signs in via the embedded component and lands on /admin", async ({ page })
   expect(sessionCookie?.httpOnly).toBe(true);
 
   // Layout-seeded auth state: the client UserBadge renders the user ref's
-  // identifier that auth()'s /sessions/me validation resolved server-side.
+  // identifier that getAuth()'s /sessions/me validation resolved server-side.
   // The identity line renders the same identifier, so match the badge as the
   // first occurrence rather than expecting a unique text node.
   await expect(page.getByText(email, { exact: true }).first()).toBeVisible();

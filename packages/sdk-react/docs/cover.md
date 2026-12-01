@@ -9,14 +9,14 @@ React components and hooks for the Zitadel sign-in UI in a client-side SPA. The 
 - {@link ZitadelLogout} renders the sign-out control. Use it in your account menu or profile page.
 - {@link ZitadelSession} renders the signed-in "signed in as" card with a sign-out action.
 - {@link useSession} tells your own components whether a user is signed in and who, for header navigation, account menus and route guards.
-- {@link sessionStore} and {@link getSession} read the same session outside components, for a route guard or loader.
+- {@link sessionStore} reads the same session outside components, for a route guard or loader.
 - {@link businessLocales} is a copy overlay you can pass as the `locales` prop of {@link ZitadelLogin}.
 
 ## How it works
 
 The wrappers are built with `createComponent` from `@lit/react` when the module loads, so they are real React components that forward a `ref` to the underlying element. The `project` handle is bound as a DOM property, and each `zitadel-*` widget event reaches your callback (`onFlowStep`, `onFlowComplete`, `onSignout`, ...) as its `detail` payload. When a callback for a navigating event returns a promise, the widget waits for it (up to two seconds) before it navigates.
 
-On the server, the wrappers write `project-id`, `proxy-path`, `url`, `publishable-key`, `variant`, `theme`, `lang` and the boolean options into the markup as attributes, because a widget that starts before its configuration arrives shows an error instead of the flow. The `project` handle is a property, and React 19 does not apply an object property while hydrating a server-rendered custom element, so on a server-rendered page pass `projectId` and `proxyPath` as strings. The publishable key is browser-safe, so a keyed handle travels as the `publishable-key` attribute and the first request carries it. An unset or empty `resumeFlowId`, `postSignInUrl` and `postSignOutUrl` write no attribute, and an empty `proxyPath` is written as `/`. Every UI SDK exports the same session helpers (`useSession`, `getSession` and `sessionStore`); the shared read lives in `@zitadel/sdk-core/session`.
+On the server, the wrappers write `project-id`, `proxy-path`, `url`, `publishable-key`, `variant`, `theme`, `lang` and the boolean options into the markup as attributes, because a widget that starts before its configuration arrives shows an error instead of the flow. The `project` handle is a property, and React 19 does not apply an object property while hydrating a server-rendered custom element, so on a server-rendered page pass `projectId` and `proxyPath` as strings. The publishable key is browser-safe, so a keyed handle travels as the `publishable-key` attribute and the first request carries it. An unset or empty `resumeFlowId`, `postSignInUrl` and `postSignOutUrl` write no attribute, and an empty `proxyPath` is written as `/`. Every UI SDK exports the same session helpers (`useSession` and `sessionStore`); the shared read lives in `@zitadel/sdk-core/session`.
 
 The custom element definitions exist only in the browser: importing the package registers the elements there and does nothing on the server. The widgets call the backend through the same-origin `/__nextgen` proxy (the default `proxyPath`), so credentials stay on the app's own origin. In production your hosting platform must provide that path.
 

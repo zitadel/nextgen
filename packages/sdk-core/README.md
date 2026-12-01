@@ -50,7 +50,7 @@ Opaque (non-JWT) session tokens are validated against the backend's
 whose render layer checks the session itself can skip it where it decides
 nothing: with `checkOpaqueSession: false`, `resolveSession` hands the token on
 unchecked and touches no cookie. The Next.js middleware does so off its
-protected routes, where `auth()` checks the session.
+protected routes, where `getAuth()` checks the session.
 
 A session belongs to one project, while a browser sends the session cookie
 to every app on the same host, including the Console of a local server. So a
@@ -112,7 +112,7 @@ plant.
   proxy in front of the app forwarded (`X-Forwarded-Proto`, `X-Forwarded-Host`).
 - **Without a project**, the proxy passes the cookies through unchanged.
 
-Framework-specific steps (header tunnelling, `auth()` re-verification) are
+Framework-specific steps (header tunnelling, `getAuth()` re-verification) are
 documented in each framework SDK's README on top of this pipeline.
 
 ## Requirements

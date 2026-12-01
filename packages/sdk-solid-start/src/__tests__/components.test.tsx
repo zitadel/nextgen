@@ -22,7 +22,6 @@ describe("@zitadel/sdk-solid-start/components", () => {
 
   it("re-exports the session helpers @zitadel/sdk-solid ships", () => {
     expect(entry.createSession).toBe(ui.createSession);
-    expect(entry.getSession).toBe(ui.getSession);
     expect(entry.sessionStore).toBe(ui.sessionStore);
     expect(entry.createUser).toBe(ui.createUser);
     expect(entry.userStore).toBe(ui.userStore);
@@ -37,7 +36,6 @@ describe("@zitadel/sdk-solid-start/components", () => {
       "configureZitadel",
       "createSession",
       "createUser",
-      "getSession",
       "sessionStore",
       "userStore",
     ]);

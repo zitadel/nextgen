@@ -219,7 +219,7 @@ To test an app that uses this SDK end to end, against a real local Zitadel serve
 
 ## Reading the session in components
 
-`useSession` from `@zitadel/sdk-nuxt/components` is the hook that `sdk-vue` exports, re-exported here by name together with `getSession`, `sessionStore` and the `ZitadelSession*` types. It reads the session in the browser only.
+`useSession` from `@zitadel/sdk-nuxt/components` is the hook that `sdk-vue` exports, re-exported here by name together with `sessionStore` and the `ZitadelSession*` types. It reads the session in the browser only.
 
 `useSession()` reads whether a user is signed in, and who, for an app's own UI. Use it for header navigation, account menus and route guards, where the stock `ZitadelSession` card is not enough. It binds the framework's reactivity to `sessionStore`. The first component that uses it asks the server, with the same `GET /sessions/me` read that the `ZitadelSession` card performs, and every component that resolves to the same project and proxy path shares that one read, so a header, a menu and a guard cause one request. When the last component leaves, the read is dropped one microtask later, so a later mount reads again.
 
@@ -270,7 +270,7 @@ const { refresh } = useSession({ project });
 
 `ZitadelLogin` here is the Vue wrapper from `@zitadel/sdk-nuxt/components`, so its event is the `@flowComplete` listener; a raw `<zitadel-login>` element takes `@zitadel-flow-complete` instead.
 
-Outside components, `sessionStore({ project })` returns the same shared read: `settled()` resolves with the first answer, for a route guard or loader, and `refresh()` reads again. `getSession({ projectId, proxyPath })` makes a single read that resolves to `{ isAuthenticated, session }`.
+Outside components, `sessionStore({ project })` returns the same shared read: `settled()` resolves with the first answer, for a route guard or loader, and `refresh()` reads again.
 
 ## Reading the signed-in user in components
 

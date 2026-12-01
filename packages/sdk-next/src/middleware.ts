@@ -61,7 +61,7 @@ function tunnelHeaders(req: NextRequest, extra: Readonly<Record<string, string>>
 
   // This is the only writer of x-zitadel-auth-token: it injects the session
   // token for server components, verified, or off a protected route an opaque
-  // one unchecked, which auth() checks. A client-sent one never reaches here.
+  // one unchecked, which getAuth() checks. A client-sent one never reaches here.
   for (const [name, value] of Object.entries(extra)) {
     headers.set(name, value);
     headers.set(`x-middleware-request-${name}`, value);
@@ -80,12 +80,12 @@ function tunnelHeaders(req: NextRequest, extra: Readonly<Record<string, string>>
  * It does three things for each request the `matcher` covers:
  *
  * - It proxies requests under `proxyPath` (default `/__nextgen`) to the Zitadel backend, so the
- *   browser, the widgets and {@link session!getSession | getSession} talk only to the app's own
+ *   browser, the widgets and `useSession` talk only to the app's own
  *   origin.
  * - It judges the session. A JWT is verified on every route through the JWKS, which takes no
  *   backend call. An opaque session token is checked against the backend only on a route in
  *   `protectedRoutes`, where the result decides between a redirect and a `503`. On other routes the
- *   token is handed on unchecked and {@link server!auth | auth} checks it once per render,
+ *   token is handed on unchecked and {@link server!getAuth | getAuth} checks it once per render,
  *   and only on a page that reads the session, so a page that never reads it costs no backend call.
  * - It redirects a signed-out request for a protected route to `loginPath`, with the requested path
  *   and query in `?next=`, where `<zitadel-login>` returns after sign-in.
@@ -373,7 +373,7 @@ interface AuthHandlerOptions extends ZitadelResolveSessionOptions {
  * a protected route is redirected to the login page. When the backend cannot say whether an opaque
  * session is live, a protected route answers `503` instead of a redirect, because the user may well
  * be signed in. Off a protected route an opaque token is handed on unchecked, which
- * {@link server!auth | auth} verifies. Either way the response carries the cookie changes the
+ * {@link server!getAuth | getAuth} verifies. Either way the response carries the cookie changes the
  * judgement asks for.
  *
  * @param req - The incoming edge request.
@@ -472,9 +472,9 @@ export type ZitadelProxyHandler = (req: NextRequest) => Promise<NextResponse | R
  * holds sessions to that project unless `options.projectId` names another. The handler behaves
  * exactly as {@link zitadelMiddleware} does.
  *
- * {@link server!auth | auth} runs in the server runtime, where the middleware's handle may
+ * {@link server!getAuth | getAuth} runs in the server runtime, where the middleware's handle may
  * not be configured. It reads `ZITADEL_PROJECT_ID` or `NEXT_PUBLIC_ZITADEL_PROJECT_ID`, else a
- * handle configured there. When the project lives only in this handle, pass it as `auth({
+ * handle configured there. When the project lives only in this handle, pass it as `getAuth({
  * projectId })` too, or sessions read as signed out on the server.
  *
  * @param config - The project handle from `configureZitadel()`.

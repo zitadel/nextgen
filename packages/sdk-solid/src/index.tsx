@@ -412,7 +412,7 @@ export type {
  */
 export { businessLocales } from "@zitadel/components";
 
-export { getSession, sessionStore } from "@zitadel/sdk-core/session";
+export { sessionStore } from "@zitadel/sdk-core/session";
 export type {
   ZitadelClientSession,
   ZitadelSessionError,

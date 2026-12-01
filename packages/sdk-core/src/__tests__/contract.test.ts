@@ -744,7 +744,6 @@ describe("SDK public API ↔ the standard", () => {
    */
   const USER_NAMES = ["userStore", "ZitadelUserResult", "ZitadelUserSnapshot", "ZitadelUserStore"];
   const SESSION_NAMES = [
-    "getSession",
     "sessionStore",
     "ZitadelSessionResult",
     "ZitadelSessionSnapshot",

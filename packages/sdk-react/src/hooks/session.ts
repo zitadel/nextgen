@@ -73,11 +73,11 @@ export type ZitadelSessionResult = ZitadelSessionSnapshot & {
  *
  * @example
  * ```tsx
- * import { ZitadelLogin, useSession } from "@zitadel/sdk-react";
+ * import { ZitadelSession, useSession } from "@zitadel/sdk-react";
  *
- * export function SignIn() {
+ * export function AccountCard() {
  *   const { refresh } = useSession();
- *   return <ZitadelLogin onFlowComplete={() => refresh()} />;
+ *   return <ZitadelSession onSignout={() => refresh()} />;
  * }
  * ```
  *
@@ -89,10 +89,9 @@ export type ZitadelSessionResult = ZitadelSessionSnapshot & {
  *   framework reads. The session holds `userId`, `identifier`, `identifierProperty` and `display`,
  *   and never a token.
  * @see {@link sessionStore}
- * @see {@link getSession}
  */
 export function useSession(options: ZitadelSessionStoreOptions = {}): ZitadelSessionResult {
-  requireHookContext("useSession", true);
+  requireHookContext("useSession");
   const store = sessionStore(options);
   const snapshot = React.useSyncExternalStore(
     store.subscribe,

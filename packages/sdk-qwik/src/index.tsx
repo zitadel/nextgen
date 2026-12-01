@@ -51,7 +51,7 @@ import type { ZitadelWidgetAttributes } from "./types.js";
 export { configureZitadel, getApi, getZitadelConfig };
 export type { ZitadelConfig, ZitadelProject };
 
-export { getSession, sessionStore } from "@zitadel/sdk-core/session";
+export { sessionStore } from "@zitadel/sdk-core/session";
 export type {
   ZitadelClientSession,
   ZitadelSessionError,

@@ -10,7 +10,7 @@
  * imports stay as they are.
  *
  * {@link useSession} reads whether a user is signed in for your own UI, and {@link sessionStore}
- * and {@link getSession} read the same session outside components.
+ * reads the same session outside components.
  *
  * The sign-in form is drawn in the browser. Call {@link configureZitadel} before the widgets mount,
  * or pass a project handle to each one.
@@ -35,7 +35,6 @@
 export {
   businessLocales,
   configureZitadel,
-  getSession,
   sessionStore,
   useSession,
   useUser,

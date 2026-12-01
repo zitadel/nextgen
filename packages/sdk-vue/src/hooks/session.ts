@@ -85,13 +85,13 @@ export type ZitadelSessionResult = {
  * @example
  * ```html
  * <script setup lang="ts">
- * import { ZitadelLogin, useSession } from "@zitadel/sdk-vue";
+ * import { ZitadelSession, useSession } from "@zitadel/sdk-vue";
  *
  * const { refresh } = useSession();
  * </script>
  *
  * <template>
- *   <ZitadelLogin @flowComplete="() => refresh()" />
+ *   <ZitadelSession @signout="() => refresh()" />
  * </template>
  * ```
  *
@@ -103,7 +103,6 @@ export type ZitadelSessionResult = {
  *   framework reads. The session holds `userId`, `identifier`, `identifierProperty` and `display`,
  *   and never a token.
  * @see {@link sessionStore}
- * @see {@link getSession}
  */
 export function useSession(options: ZitadelSessionStoreOptions = {}): ZitadelSessionResult {
   requireHookContext("useSession", getCurrentScope() !== undefined);

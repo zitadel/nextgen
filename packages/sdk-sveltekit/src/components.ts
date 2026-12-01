@@ -63,7 +63,6 @@ export type {
  * ```
  */
 export {
-  getSession,
   sessionStore,
   zitadelSession,
   zitadelUser,

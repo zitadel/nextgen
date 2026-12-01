@@ -94,10 +94,10 @@ export function agentsGuidanceSection(ctx: PatchContext): string {
     solid: { hook: "createSession", pkg: "@zitadel/sdk-solid" },
     angular: { hook: "injectSession", pkg: "@zitadel/sdk-angular" },
     qwik: { hook: "useSession", pkg: "@zitadel/sdk-qwik" },
-    "tanstack-start": { hook: "useSession", pkg: "@zitadel/sdk-tanstack-start" },
-    sveltekit: { hook: "zitadelSession", pkg: "@zitadel/sdk-sveltekit" },
-    "solid-start": { hook: "createSession", pkg: "@zitadel/sdk-solid-start" },
-    "qwik-router": { hook: "useSession", pkg: "@zitadel/sdk-qwik-router" },
+    "tanstack-start": { hook: "useSession", pkg: "@zitadel/sdk-tanstack-start/components" },
+    sveltekit: { hook: "zitadelSession", pkg: "@zitadel/sdk-sveltekit/components" },
+    "solid-start": { hook: "createSession", pkg: "@zitadel/sdk-solid-start/components" },
+    "qwik-router": { hook: "useSession", pkg: "@zitadel/sdk-qwik-router/components" },
   };
   // The chrome paragraph for a framework with a session hook: the same read in each.
   const sessionHookParagraph = (id: string): string | undefined => {
@@ -109,7 +109,7 @@ export function agentsGuidanceSection(ctx: PatchContext): string {
   };
   const sessionStateParagraph =
     ctx.framework.id === "next"
-      ? "Your app's own chrome (header navigation, account menus) reads session state with `getSession({ projectId: process.env.NEXT_PUBLIC_ZITADEL_PROJECT_ID })` from `@zitadel/sdk-next/session` — a no-store client read of the same-origin `/__nextgen/api/v1/sessions/me?project_id=…` that the session card itself uses. It returns identity only for 200 with a non-empty `user_id` in this app's project, and signed-out for the backend's canonical `401/auth.unauthorized`, `403/sess.project_mismatch` (a session of another project on the same host, such as the console's on localhost) or `404/sess.not_found`; any other response is unknown/error, never signed-out. In Server Components, `auth()` from `@zitadel/sdk-next/server` works too, on every page: the request boundary's `matcher` covers every route, which also makes `protectedRoutes` the one list of routes that need a sign-in (a protected route that a narrower `matcher` leaves out stays public). Sign-in and sign-out navigate (`post-sign-in-url` / `post-sign-out-url`), so chrome re-reads on the next page load without extra wiring."
+      ? "Your app's own chrome (header navigation, account menus) reads session state with the `useSession({ projectId: process.env.NEXT_PUBLIC_ZITADEL_PROJECT_ID })` hook from `@zitadel/sdk-next/components` — a no-store read of the same-origin `/__nextgen/api/v1/sessions/me?project_id=…` that the session card itself uses, shared by every component on the page. Its `status` is `loading`, `authenticated`, `unauthenticated` or `error`; `error` is unknown, never signed-out. In Server Components, `getAuth()` from `@zitadel/sdk-next/server` works too, on every page: the request boundary's `matcher` covers every route, which also makes `protectedRoutes` the one list of routes that need a sign-in (a protected route that a narrower `matcher` leaves out stays public). Sign-in and sign-out navigate (`post-sign-in-url` / `post-sign-out-url`), so chrome re-reads on the next page load without extra wiring."
       : ctx.framework.id === "nuxt"
         ? "Your app's own chrome (header navigation, account menus) reads session state with the auto-imported `useAuth()` composable — seeded from the server on every render by the scaffolded auth plugin. Sign-in and sign-out navigate (`post-sign-in-url` / `post-sign-out-url`), so the state is fresh on every page load."
         : (sessionHookParagraph(ctx.framework.id) ??

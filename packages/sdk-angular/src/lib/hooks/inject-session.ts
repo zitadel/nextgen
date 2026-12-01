@@ -14,22 +14,8 @@ import {
  * a token, because the token is an `HttpOnly` cookie that client code cannot read.
  */
 export type ZitadelSessionResult = {
-  /**
-   * Where the read stands: `loading`, `authenticated`, `unauthenticated` or `error`.
-   */
-  status: Signal<ZitadelSessionSnapshot["status"]>;
-  /**
-   * The signed-in user, or `null`. It holds no token.
-   */
-  session: Signal<ZitadelSessionSnapshot["session"]>;
-  /**
-   * Why the latest read failed, or `null`.
-   */
-  error: Signal<ZitadelSessionSnapshot["error"]>;
-  /**
-   * Whether a read is running while the last answer stays visible.
-   */
-  isRefreshing: Signal<ZitadelSessionSnapshot["isRefreshing"]>;
+  readonly [K in keyof ZitadelSessionSnapshot]: Signal<ZitadelSessionSnapshot[K]>;
+} & {
   /**
    * Reads the session again and updates every component that uses the same project.
    *
@@ -98,10 +84,10 @@ export type ZitadelSessionResult = {
  * import { injectSession } from "@zitadel/sdk-angular";
  *
  * @Component({
- *   selector: "app-sign-in",
- *   template: `<zitadel-auth-login [onFlowComplete]="session.refresh" />`,
+ *   selector: "app-account-card",
+ *   template: `<zitadel-auth-session [onSignout]="session.refresh" />`,
  * })
- * export class SignIn {
+ * export class AccountCard {
  *   protected readonly session = injectSession();
  * }
  * ```
@@ -114,10 +100,9 @@ export type ZitadelSessionResult = {
  *   framework reads. The session holds `userId`, `identifier`, `identifierProperty` and `display`,
  *   and never a token.
  * @see {@link sessionStore}
- * @see {@link getSession}
  */
 export function injectSession(options: ZitadelSessionStoreOptions = {}): ZitadelSessionResult {
-  requireHookContext("injectSession", true);
+  requireHookContext("injectSession");
   const store = sessionStore(options);
   const snapshot = signal(store.getServerSnapshot());
   let unsubscribe: (() => void) | undefined;

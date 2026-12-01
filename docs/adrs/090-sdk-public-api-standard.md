@@ -67,9 +67,9 @@ for each name sits in three places that must agree: the `why` in
 | `sdk-next` | `zitadelMiddleware` | Next.js runs the function that `middleware.ts` (`proxy.ts` from Next.js 16) exports, with each request. `zitadelMiddleware(request, options)` is that function and handles the request itself, so it is not a factory and has no `create`. `createProxy` is the factory. |
 
 The auth reader is `getAuth(event)` in every SDK that is handed the
-framework's event or context, which is synchronous. `sdk-next` is the
-exception: `auth()` reads the request from Next.js's async context, takes no
-request and is `async`, so it keeps the name it has always had.
+framework's event or context, which is synchronous. `sdk-next` differs in
+signature only: `getAuth()` reads the request from Next.js's async context,
+takes no request and is `async`.
 
 In five SDKs the handler is exported from `./server`. `sdk-next` exports
 `zitadelMiddleware` and `createProxy` from `./middleware`, as its
@@ -212,7 +212,7 @@ Rules that follow:
 
 Every UI SDK (`sdk-react`, `sdk-vue`, `sdk-svelte`, `sdk-solid`, `sdk-angular`, `sdk-qwik`) and every
 widget entry (`./components`) exports the same session names, so an app that reads the session in
-one framework reads it the same way in another. The required names are `getSession`, `sessionStore`,
+one framework reads it the same way in another. The required names are `sessionStore`,
 `ZitadelSessionResult`, `ZitadelSessionSnapshot`, `ZitadelSessionStatus`, `ZitadelSessionError`,
 `ZitadelSessionErrorCode`, `ZitadelSessionStore`, `ZitadelSessionStoreOptions` and `ZitadelClientSession`.
 The shared read is `sessionStore` in `@zitadel/sdk-core/session`; each framework binds its reactivity to
@@ -230,7 +230,7 @@ the reason, which the contract spec checks against the export:
 | `sdk-angular` | `injectSession` | read-only signals, which must be called in an injection context |
 | `sdk-qwik` | `useSession` | a Qwik store, started in a browser-only task, which must not be destructured before the JSX |
 
-The meta-framework SDKs that re-export widgets re-export the hook of their UI SDK, with `getSession`,
+The meta-framework SDKs that re-export widgets re-export the hook of their UI SDK, with
 `sessionStore` and the session types, from their `./components` entry: `sdk-next` and `sdk-tanstack-start`
 re-export `useSession` from `sdk-react`, `sdk-nuxt` re-exports `useSession` from `sdk-vue`, `sdk-sveltekit`
 re-exports `zitadelSession` from `sdk-svelte`, `sdk-solid-start` re-exports `createSession` from `sdk-solid`

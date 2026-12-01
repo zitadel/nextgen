@@ -138,7 +138,7 @@ here:
 
 The public exports are `ZitadelLogin`, `ZitadelLogout`, `ZitadelSession`,
 `configureZitadel`, `getApi`, `getZitadelConfig`, `businessLocales`,
-`zitadelSession`, `getSession`, `sessionStore`, plus the `ZitadelConfig` /
+`zitadelSession`, `sessionStore`, plus the `ZitadelConfig` /
 `ZitadelProject` and session types.
 
 ## Gotchas

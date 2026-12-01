@@ -16,7 +16,7 @@ export type {
   ZitadelUserSnapshot,
   ZitadelUserStore,
 } from "@zitadel/sdk-core/session";
-export { getSession, sessionStore } from "@zitadel/sdk-core/session";
+export { sessionStore } from "@zitadel/sdk-core/session";
 export type {
   ZitadelClientSession,
   ZitadelSessionError,

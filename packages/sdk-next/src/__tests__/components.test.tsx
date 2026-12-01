@@ -79,7 +79,6 @@ describe("@zitadel/sdk-next/components", () => {
 
   it("re-exports the session helpers the UI SDK ships", () => {
     expect(entry.useSession).toBe(ui.useSession);
-    expect(entry.getSession).toBe(ui.getSession);
     expect(entry.sessionStore).toBe(ui.sessionStore);
     expect(entry.useUser).toBe(ui.useUser);
     expect(entry.userStore).toBe(ui.userStore);
@@ -92,7 +91,6 @@ describe("@zitadel/sdk-next/components", () => {
       "ZitadelSession",
       "businessLocales",
       "configureZitadel",
-      "getSession",
       "sessionStore",
       "useSession",
       "useUser",

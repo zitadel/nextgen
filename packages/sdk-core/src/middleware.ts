@@ -2166,7 +2166,7 @@ export interface ZitadelResolveSessionOptions {
   /**
    * Whether an opaque session cookie is checked with the backend, a call to
    * the server on every request. `false` leaves it to a render layer that
-   * checks the session itself, as sdk-next's `auth()` does: the result hands
+   * checks the session itself, as sdk-next's `getAuth()` does: the result hands
    * the token on as {@link ZitadelResolvedSession.unchecked}. A JWT is judged either
    * way, without a call.
    *
