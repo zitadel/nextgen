@@ -216,7 +216,7 @@ export function holdersOf(store: object): number {
  * @param listener - The function to call.
  * @internal
  */
-function whenForgotten(store: object, listener: () => void): void {
+export function whenForgotten(store: object, listener: () => void): void {
   trackedStores.get(store)?.forgotten.add(listener);
 }
 
