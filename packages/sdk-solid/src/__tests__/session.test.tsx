@@ -42,6 +42,12 @@ afterEach(() => {
 });
 
 describe("createSession()", () => {
+  it("throws the stable code when it is called outside a root", () => {
+    expect(() => createSession({ projectId: "proj-1" })).toThrowError(
+      expect.objectContaining({ code: "E_ZITADEL_HOOK_OUTSIDE_COMPONENT" }),
+    );
+  });
+
   it("renders loading, then the signed-out status the mock answers", async () => {
     const project = configureZitadel({ projectId: "proj-1" });
 
