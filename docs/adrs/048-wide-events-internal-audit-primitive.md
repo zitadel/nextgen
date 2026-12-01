@@ -1139,3 +1139,17 @@ them requests, that also share a `flow_id`:
 Spanner was not measured: no local Spanner shows a plan. Its statements and
 migrations pass the Spanner lane. There the index takes an entry for every
 event, as each index of the first amendment does.
+
+## Amendment (2026-12-01): a category for policy decisions
+
+`category` gains a seventh value, `policy`, for the decision a policy gate
+makes on an operation ([ADR 066](066-operation-policies.md#amendment-2026-12-01-a-decision-is-recorded-as-a-wide-event)).
+
+| `category` | When emitted | Emission path → durability | Sampling |
+|------------|--------------|----------------------------|----------|
+| `policy` | A policy gate allowed or denied an operation | Path B, on its own, outside any transaction → best-effort; a failed write loses the event | None |
+
+It is the one Path B category that is not transactional audit: its events
+record a decision that mutates nothing, so there is no statement to commit
+with. Compliance readers hold it to Path A's bar, not to the other Path B
+categories'.
