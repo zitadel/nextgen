@@ -162,6 +162,20 @@ shared cases once" above).
   ("a flow that finishes before the callbacks attach" in `sdk-core`'s contract spec), and a
   second `early-events.ts` fails that guard.
 
+### Naming hooks and reads
+
+A browser hook inside a component is `use<Resource>` in React, Vue and Qwik,
+`zitadel<Resource>` in Svelte, `create<Resource>` in Solid and
+`inject<Resource>` in Angular, with the same resource word everywhere.
+
+- Outside a component, browser code uses `<resource>Store`, which every UI SDK
+  exports.
+- A server read is `get<Resource>` and runs only on the server, so the session
+  read is `getAuth`.
+- There is no public browser one-shot read, and no two functions share a name.
+- A new resource is a store, a hook per framework and a server read, all
+  checked by the contract test ([#3489](https://github.com/zitadel/nextgen/issues/3489)).
+
 `sdk-core` has rules of its own: [`sdk-core/AGENTS.md`](sdk-core/AGENTS.md).
 
 ## `packages/api`
