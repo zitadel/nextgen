@@ -1,3 +1,5 @@
+import { atom, onMount } from "nanostores";
+
 /**
  * What every resource snapshot carries besides its own answer.
  *
@@ -28,9 +30,10 @@ export interface ResourceStore<S extends ResourceSnapshot> {
   /**
    * Listens for snapshot changes and returns the function that stops listening.
    *
-   * The first subscriber starts the read. When the last one leaves, the read is forgotten one
-   * microtask later, so a later subscriber reads again, while a subscriber that leaves and comes
-   * straight back keeps the read instead of starting another.
+   * The first subscriber starts the read. Each call adds one subscription, even for a function
+   * that already listens, and its returned function removes only that one. When the last one
+   * leaves, the answer stays for 1000 ms and is then forgotten, so a later subscriber reads again,
+   * while a subscriber that comes back within that time keeps the read instead of starting another.
    *
    * @param listener - The function to call after each change.
    */
@@ -38,7 +41,8 @@ export interface ResourceStore<S extends ResourceSnapshot> {
   /**
    * Reads the resource again.
    *
-   * It resolves with the snapshot of the newest read, and never rejects.
+   * It resolves with the snapshot of the newest read, and never rejects. Without subscribers, the
+   * answer stays for 1000 ms after it arrives and is then forgotten.
    */
   refresh: () => Promise<S>;
   /**
@@ -76,28 +80,18 @@ export interface ResourceStoreOptions<S extends ResourceSnapshot> {
 }
 
 /**
- * The shared state of one read, kept while anything listens to it.
- */
-type Entry<S extends ResourceSnapshot> = {
-  snapshot: S;
-  listeners: Set<() => void>;
-  /**
-   * Counts reads, so an answer that a later read overtook is dropped.
-   */
-  generation: number;
-  /**
-   * Resolves with the snapshot of the newest read.
-   */
-  latest: Promise<S>;
-};
-
-/**
  * Creates a store for one resource.
  *
- * The store holds one shared read at a time. Concurrent refreshes resolve with the newest answer,
- * and the listeners are notified once per change. A listener that throws neither stops the others
- * nor rejects the read that published, because {@link ResourceStore.refresh} never rejects: the
- * failure is reported to the console and the read carries on.
+ * The store keeps its snapshot in a nanostores atom and holds one shared read at a time.
+ * Concurrent refreshes resolve with the newest answer, and the listeners are notified once per
+ * change. A listener that throws neither stops the others nor rejects the read that published,
+ * because {@link ResourceStore.refresh} never rejects: the failure is reported to the console and
+ * the read carries on.
+ *
+ * The atom mounts on its first listener, which starts the read. When the last listener leaves,
+ * the atom keeps its answer for nanostores' `STORE_UNMOUNT_DELAY` and then clears it, unless a
+ * listener came back in the meantime. A refresh or a wait without listeners holds the atom while
+ * it reads, so its answer stays for the same delay.
  *
  * @param options - What the resource reads and when it has an answer.
  * @returns The store.
@@ -106,95 +100,91 @@ export function createResourceStore<S extends ResourceSnapshot>(
   options: ResourceStoreOptions<S>,
 ): ResourceStore<S> {
   const { initial, hasAnswer, read: readOnce } = options;
-  let current: Entry<S> | undefined;
+  const $snapshot = atom<S>(initial);
+  let mounted = false;
+  /**
+   * Counts reads, so an answer that a later read overtook, or that arrives after the atom
+   * cleared, is dropped.
+   */
+  let generation = 0;
+  /**
+   * Resolves with the snapshot of the newest read.
+   */
+  let latest: Promise<S> = Promise.resolve(initial);
 
-  function publish(entry: Entry<S>, snapshot: S): void {
-    entry.snapshot = Object.freeze(snapshot) as S;
-    for (const listener of entry.listeners) {
-      try {
-        listener();
-      } catch (error) {
-        console.error(error);
-      }
-    }
+  function publish(snapshot: S): void {
+    $snapshot.set(Object.freeze(snapshot) as S);
   }
 
-  function read(entry: Entry<S>): Promise<S> {
-    const generation = ++entry.generation;
-    if (hasAnswer(entry.snapshot) && !entry.snapshot.isRefreshing) {
-      publish(entry, { ...entry.snapshot, isRefreshing: true });
+  function read(): Promise<S> {
+    const reading = ++generation;
+    const previous = $snapshot.value;
+    if (hasAnswer(previous) && !previous.isRefreshing) {
+      publish({ ...previous, isRefreshing: true });
     }
-    const answer = readOnce(entry.snapshot).then((snapshot) => {
-      if (generation !== entry.generation) {
-        return entry.latest;
+    const answer = readOnce($snapshot.value).then((snapshot) => {
+      if (reading !== generation) {
+        return latest;
       }
-      publish(entry, snapshot);
+      publish(snapshot);
       return snapshot;
     });
-    entry.latest = answer;
+    latest = answer;
     return answer;
   }
 
-  function ensureEntry(): Entry<S> {
-    if (!current) {
-      current = {
-        snapshot: initial,
-        listeners: new Set(),
-        generation: 0,
-        latest: Promise.resolve(initial),
-      };
-      read(current);
-    }
-    return current;
-  }
-
-  function dropWhenUnused(entry: Entry<S>): void {
-    queueMicrotask(() => {
-      if (entry.listeners.size === 0 && current === entry) {
-        current = undefined;
-      }
-    });
-  }
-
   /**
-   * Releases the entry once its answer settles, if nobody listens by then. A failed answer is
-   * handled here too, so the background chain never leaves a rejection unhandled; the caller that
-   * awaits the answer still receives the rejection.
+   * Keeps the atom mounted until an answer settles, then lets it go. A failed answer is handled
+   * here too, so the background chain never leaves a rejection unhandled; the caller that awaits
+   * the answer still receives the rejection.
+   *
+   * @param answer - Starts or picks the read to wait for, once the atom is held.
+   * @returns The answer.
    */
-  function releaseWhenSettled(entry: Entry<S>, answer: Promise<S>): void {
-    const release = (): void => {
-      if (entry.listeners.size === 0) {
-        dropWhenUnused(entry);
-      }
-    };
-    void answer.then(release, release);
+  function holdUntilSettled(answer: () => Promise<S>): Promise<S> {
+    const release = $snapshot.listen(() => {});
+    const settling = answer();
+    void settling.then(release, release);
+    return settling;
   }
+
+  onMount($snapshot, () => {
+    mounted = true;
+    read();
+    return () => {
+      mounted = false;
+      generation++;
+      latest = Promise.resolve(initial);
+      $snapshot.set(initial);
+    };
+  });
 
   return {
-    getSnapshot: () => current?.snapshot ?? initial,
+    getSnapshot: () => $snapshot.value,
     getServerSnapshot: () => initial,
     subscribe(listener) {
-      const entry = ensureEntry();
-      entry.listeners.add(listener);
-      return () => {
-        entry.listeners.delete(listener);
-        if (entry.listeners.size === 0) {
-          dropWhenUnused(entry);
+      return $snapshot.listen(() => {
+        try {
+          listener();
+        } catch (error) {
+          console.error(error);
         }
-      };
+      });
     },
     refresh() {
-      const existing = current;
-      const entry = existing ?? ensureEntry();
-      const answer = existing ? read(entry) : entry.latest;
-      releaseWhenSettled(entry, answer);
-      return answer;
+      const wasMounted = mounted;
+      return holdUntilSettled(() => {
+        return wasMounted ? read() : latest;
+      });
     },
     settled() {
-      const entry = ensureEntry();
-      const answer = hasAnswer(entry.snapshot) ? Promise.resolve(entry.snapshot) : entry.latest;
-      releaseWhenSettled(entry, answer);
-      return answer;
+      const snapshot = $snapshot.value;
+      if (hasAnswer(snapshot)) {
+        return Promise.resolve(snapshot);
+      }
+      return holdUntilSettled(() => {
+        return latest;
+      });
     },
   };
 }

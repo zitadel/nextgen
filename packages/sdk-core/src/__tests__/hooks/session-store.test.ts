@@ -1,7 +1,7 @@
 import { _resetConfigForTesting, configureZitadel } from "@zitadel/api/config";
 import { applySession } from "@zitadel/api-mock";
 import { serveMockFlowApi } from "@zitadel/api-mock/vitest-browser";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { _resetSessionStoresForTesting, sessionStore } from "../../session.js";
 
@@ -22,6 +22,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   _resetConfigForTesting();
 });
 
@@ -152,13 +153,15 @@ describe("sessionStore()", () => {
     });
   });
 
-  it("forgets the read once the last subscriber leaves, so a later one reads again", async () => {
+  it("forgets the read 1000 ms after the last subscriber leaves, so a later one reads again", async () => {
     applySession(BOB);
     const store = sessionStore({ projectId: "proj-1" });
     const unsubscribe = store.subscribe(() => {});
     await store.settled();
+    vi.useFakeTimers();
     unsubscribe();
-    await Promise.resolve();
+    await vi.advanceTimersByTimeAsync(1000);
+    vi.useRealTimers();
 
     expect(store.getSnapshot().status).toBe("loading");
     applySession(null);
