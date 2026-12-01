@@ -1,7 +1,9 @@
+import { getOwner } from "solid-js";
 import {
   type ZitadelSessionSnapshot,
   type ZitadelSessionStoreOptions,
   sessionStore,
+  requireHookContext,
 } from "@zitadel/sdk-core/session";
 import { onCleanup, onMount } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
@@ -95,6 +97,7 @@ export type ZitadelSessionResult = ZitadelSessionSnapshot & {
  * @see {@link getSession}
  */
 export function createSession(options: ZitadelSessionStoreOptions = {}): ZitadelSessionResult {
+  requireHookContext("createSession", getOwner() !== null);
   const store = sessionStore(options);
   const [snapshot, setSnapshot] = createStore<ZitadelSessionSnapshot>({
     ...store.getServerSnapshot(),
