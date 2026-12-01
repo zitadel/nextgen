@@ -1,6 +1,6 @@
 import { atom } from "nanostores";
 
-import type { ZitadelProject } from "../config.js";
+import { getZitadelConfig, type ZitadelProject } from "../config.js";
 
 /**
  * How long a store keeps its answer after the last holder lets go, in milliseconds.
@@ -109,6 +109,18 @@ export interface ResourceStoreOptions<S extends ResourceSnapshot> {
    */
   read: (previous: S, cause: ResourceReadCause) => S | Promise<S>;
   /**
+   * Tells whether the store may keep a snapshot for a later subscriber.
+   *
+   * A snapshot it may not keep, such as a read that found no project, is read again on the next
+   * subscribe, so a subscriber that comes after the cause was fixed gets a new answer. Holders that
+   * are current keep seeing the snapshot until that read answers.
+   *
+   * @param snapshot - The snapshot to check.
+   * @returns Whether a later subscriber may get the snapshot without a new read.
+   * @defaultValue A function that keeps every snapshot.
+   */
+  retains?: (snapshot: S) => boolean;
+  /**
    * Follows another source while the store is active.
    *
    * The store calls it right after it starts its first read, and calls the function it returns
@@ -145,7 +157,7 @@ const pendingClears = new Set<ReturnType<typeof setTimeout>>();
 export function createResourceStore<S extends ResourceSnapshot>(
   options: ResourceStoreOptions<S>,
 ): ResourceStore<S> {
-  const { initial, hasAnswer, read: readOnce, follow } = options;
+  const { initial, hasAnswer, read: readOnce, follow, retains } = options;
   const $snapshot = atom<S>(initial);
   /**
    * Whether the store reads or holds an answer.
@@ -264,7 +276,11 @@ export function createResourceStore<S extends ResourceSnapshot>(
         }
       });
       hold();
-      start("first");
+      if (active && retains && !retains($snapshot.value)) {
+        read("refresh").then(undefined, () => {});
+      } else {
+        start("first");
+      }
       let listening = true;
       return () => {
         if (!listening) {
@@ -350,6 +366,46 @@ export interface ZitadelResourceOptions {
 }
 
 /**
+ * The proxy path used when neither the options nor `configureZitadel` name one.
+ */
+const DEFAULT_PROXY_PATH = "/__nextgen";
+
+/**
+ * The project and proxy path that a set of options resolves to at this moment.
+ */
+export interface ResolvedResourceProject {
+  /**
+   * The project id, or an empty string when none is known.
+   */
+  readonly projectId: string;
+  /**
+   * The proxy path as given, before it is checked or normalized.
+   */
+  readonly proxyPath: string;
+}
+
+/**
+ * Resolves the project and proxy path of a set of options against `configureZitadel` now.
+ *
+ * The project handle wins over the flat options, which win over what `configureZitadel`
+ * configured. The proxy path falls back to "/__nextgen".
+ *
+ * @param options - The options as passed.
+ * @returns The project id and the proxy path that the options resolve to now.
+ */
+export function resolveResourceProject(options: ZitadelResourceOptions): ResolvedResourceProject {
+  const configured = getZitadelConfig();
+  return {
+    projectId: options.project?.projectId || options.projectId || configured?.projectId || "",
+    proxyPath:
+      options.project?.proxyPath ??
+      options.proxyPath ??
+      configured?.proxyPath ??
+      DEFAULT_PROXY_PATH,
+  };
+}
+
+/**
  * What a keyed resource needs: the store a server gets, and how to create a browser store.
  */
 export interface KeyedResourceOptions<H> {
@@ -368,28 +424,26 @@ export interface KeyedResourceOptions<H> {
    * Builds the key that two option values must share to get the same store.
    *
    * Options with the same key share the store created for the first of them, so a key that leaves
-   * out an option makes that option's later values unread.
+   * out an option makes that option's later values unread. It runs on every lookup, so a key that
+   * reads `configureZitadel` follows the configuration at that moment.
    *
    * @param options - The options as passed.
    * @returns The key of the store for the options.
-   * @defaultValue {@link keyOfOptions}, which keys on all four option values.
+   * @defaultValue {@link keyOfOptions}, which keys on the project id and proxy path the options
+   * resolve to at the lookup.
    */
   keyOf?: (options: ZitadelResourceOptions) => string;
 }
 
 /**
- * Builds the default key of a keyed resource from the four option values as passed.
+ * Builds the default key of a keyed resource from the project the options resolve to now.
  *
  * @param options - The options as passed.
- * @returns The key, which differs whenever one of the four option values differs.
+ * @returns The key, which differs whenever the resolved project id or proxy path differs.
  */
 function keyOfOptions(options: ZitadelResourceOptions): string {
-  return JSON.stringify([
-    options.project?.projectId ?? null,
-    options.project?.proxyPath ?? null,
-    options.projectId ?? null,
-    options.proxyPath ?? null,
-  ]);
+  const { projectId, proxyPath } = resolveResourceProject(options);
+  return JSON.stringify([projectId, proxyPath]);
 }
 
 /**
@@ -400,9 +454,12 @@ const handleMaps = new Set<Map<string, unknown>>();
 /**
  * Creates the function that returns one store per set of options.
  *
- * Handles are keyed on the options as passed, so a framework that calls the function again on
- * every render with the same options gets a stable object, while `{}` and `{ projectId }` are
- * two handles. On a server it returns the server store, which reads nothing.
+ * Each call resolves the options against `configureZitadel` at that moment and keys the handle on
+ * the resolved project id and proxy path, so a framework that calls the function again on every
+ * render gets a stable object, and `{}` and `{ projectId }` share one handle when `projectId` is
+ * the configured one. A handle created under an earlier key keeps working, but a call whose
+ * options now resolve to another key gets another handle. On a server it returns the server store,
+ * which reads nothing.
  *
  * @param options - The server store, how to create a browser store, and optionally how to key it.
  * @returns The function that returns the store for the options as passed.
