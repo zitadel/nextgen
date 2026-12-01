@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"net/url"
+	"strings"
 
 	"github.com/zitadel/nextgen/internal/domain"
 )
@@ -153,13 +154,33 @@ func (d *ClientDirectory) document(ctx context.Context, projectID, deploymentID,
 	if !admitted {
 		return domain.ApplicationClientDocument{}, domain.ErrApplicationClientNotFound()
 	}
-	if target, err := url.Parse(clientID); err == nil && target.Scheme+"://"+target.Host == d.ownOrigin {
+	if d.servedHere(clientID) {
 		return domain.ApplicationClientDocument{}, domain.ErrClientDocumentInvalid("a client's document is not served by this server")
 	}
 	if err := d.policy.Check(ctx, projectID, deploymentID, clientID); err != nil {
 		return domain.ApplicationClientDocument{}, err
 	}
 	return d.documents.Get(ctx, clientID)
+}
+
+// servedHere reports whether clientID is a URL on the server's own origin,
+// however it spells the default port.
+func (d *ClientDirectory) servedHere(clientID string) bool {
+	target, err := url.Parse(clientID)
+	own, ownErr := url.Parse(d.ownOrigin)
+	if err != nil || ownErr != nil || d.ownOrigin == "" {
+		return false
+	}
+	port := func(u *url.URL) string {
+		if u.Port() != "" {
+			return u.Port()
+		}
+		if u.Scheme == "http" {
+			return "80"
+		}
+		return "443"
+	}
+	return target.Scheme == own.Scheme && strings.EqualFold(target.Hostname(), own.Hostname()) && port(target) == port(own)
 }
 
 // clientDocumentHost is the host, and port when it has one, that serves the

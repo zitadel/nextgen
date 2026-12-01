@@ -2,9 +2,14 @@ package service
 
 import (
 	"context"
+	"crypto/x509"
+	"errors"
 	"fmt"
+	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -14,6 +19,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/httputil"
 )
 
 // documentCache is a cache that keeps everything, so a test decides by its
@@ -116,6 +122,7 @@ func TestClientDocuments_FreshnessFollowsCacheControl(t *testing.T) {
 		{cacheControl: "max-age=0", want: minClientDocumentTTL},
 		{cacheControl: "no-store", want: minClientDocumentTTL},
 		{cacheControl: "no-cache, max-age=7200", want: minClientDocumentTTL},
+		{cacheControl: "max-age=86400, no-store", want: minClientDocumentTTL},
 		{cacheControl: "max-age=31536000, immutable", want: MaxClientDocumentTTL},
 		{cacheControl: "max-age=soon", want: clientDocumentTTL},
 		{cacheControl: "MAX-AGE=7200", want: 2 * time.Hour},
@@ -224,6 +231,33 @@ func TestClientDocuments_GetRefusesWhatIsNoDocument(t *testing.T) {
 
 // A host that does not answer in time is a fault that may pass, and the
 // caller's own deadline bounds the wait.
+// A fault of the network on the way to a host says nothing about the
+// document, so a client is told to try again and not that it is refused.
+// What the URL itself causes stays a refusal.
+func TestFetchFailure(t *testing.T) {
+	t.Parallel()
+	unavailable, invalid := domain.ErrClientDocumentUnavailable(""), domain.ErrClientDocumentInvalid("")
+	for name, tt := range map[string]struct {
+		err  error
+		want error
+	}{
+		"a refused connection":                      {&url.Error{Op: "Get", Err: &net.OpError{Op: "dial", Err: errors.New("connection refused")}}, unavailable},
+		"a reset connection":                        {&url.Error{Op: "Get", Err: &net.OpError{Op: "read", Err: errors.New("connection reset by peer")}}, unavailable},
+		"a connection closed":                       {&url.Error{Op: "Get", Err: io.EOF}, unavailable},
+		"a name server that fails":                  {&url.Error{Op: "Get", Err: &net.OpError{Op: "dial", Err: &net.DNSError{Err: "server misbehaving", IsTemporary: true}}}, unavailable},
+		"a deadline":                                {context.DeadlineExceeded, unavailable},
+		"a name that is not there":                  {&url.Error{Op: "Get", Err: &net.OpError{Op: "dial", Err: &net.DNSError{Err: "no such host", IsNotFound: true}}}, invalid},
+		"an address the server does not fetch from": {&url.Error{Op: "Get", Err: &net.OpError{Op: "dial", Err: httputil.NewAddressDeniedError("127.0.0.0/8")}}, invalid},
+		"a certificate that does not verify":        {&url.Error{Op: "Get", Err: x509.UnknownAuthorityError{}}, invalid},
+		"a redirect":                                {&url.Error{Op: "Get", Err: http.ErrUseLastResponse}, invalid},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			assert.ErrorIs(t, fetchFailure(tt.err), tt.want)
+		})
+	}
+}
+
 func TestClientDocuments_GetGivesUpOnASlowHost(t *testing.T) {
 	t.Parallel()
 	host := newDocumentHost(t)
@@ -266,7 +300,8 @@ func TestClientDocuments_GetFallsBackOnWhatItReadBefore(t *testing.T) {
 
 // A host that cannot be reached at all says nothing about its document: a
 // client whose document the server has read keeps its grants through an
-// outage of its vendor's host. A client the server never read is refused.
+// outage of its vendor's host. A client the server never read is not
+// served, and is told to try again: the outage is not its refusal.
 func TestClientDocuments_GetKeepsADocumentThroughAnOutage(t *testing.T) {
 	t.Parallel()
 	host := newDocumentHost(t)
@@ -283,7 +318,7 @@ func TestClientDocuments_GetKeepsADocumentThroughAnOutage(t *testing.T) {
 	assert.Equal(t, first, kept)
 
 	_, err = documents.Get(t.Context(), strings.Replace(clientID, "client-metadata", "another-client", 1))
-	assert.ErrorIs(t, err, domain.ErrClientDocumentInvalid(""))
+	assert.ErrorIs(t, err, domain.ErrClientDocumentUnavailable(""))
 }
 
 // Anyone can name a URL to fetch, so the fetches in flight are bounded: one
