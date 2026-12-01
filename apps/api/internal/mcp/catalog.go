@@ -303,9 +303,11 @@ func (c *catalog) property(schema any, defs map[string]any) (map[string]any, err
 }
 
 // droppedKeyword reports a keyword left out of a tool's input schema: examples weigh much
-// and constrain nothing, and vendor extensions mean nothing to a client.
+// and constrain nothing, and vendor extensions mean nothing to a client. Nor
+// does OpenAPI's discriminator, which is no JSON Schema keyword, and whose
+// mapping names the document's components, where a tool's schema has none.
 func droppedKeyword(keyword string) bool {
-	return keyword == "example" || keyword == "examples" || strings.HasPrefix(keyword, "x-")
+	return keyword == "example" || keyword == "examples" || keyword == "discriminator" || strings.HasPrefix(keyword, "x-")
 }
 
 // namesSchemas reports a keyword whose value maps names to schemas. Its keys
