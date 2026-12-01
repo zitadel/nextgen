@@ -258,7 +258,7 @@ Sign-in and sign-out navigate (`postSignInUrl`, `postSignOutUrl`), and the next 
   const session = zitadelSession({ project });
 </script>
 
-<ZitadelLogin {project} onFlowComplete={() => session.refresh()} />
+<ZitadelLogin {project} />
 ```
 
 Outside components, `sessionStore({ project })` returns the same shared read: `settled()` resolves with the first answer, for a route guard or loader, and `refresh()` reads again.

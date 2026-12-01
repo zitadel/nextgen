@@ -166,7 +166,7 @@ Sign-in and sign-out navigate (`postSignInUrl`, `postSignOutUrl`), and the next 
   const session = zitadelSession({ project });
 </script>
 
-<ZitadelLogin {project} onFlowComplete={() => session.refresh()} />
+<ZitadelLogin {project} />
 ```
 
 `sessionStore` is exported too, for code outside components. The [package README](https://github.com/zitadel/nextgen/blob/main/packages/sdk-svelte/README.md) describes them.

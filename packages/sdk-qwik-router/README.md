@@ -207,7 +207,7 @@ import { ZitadelLogin, useSession } from '@zitadel/sdk-qwik-router/components';
 
 export const SignIn = component$(() => {
   const session = useSession({ project });
-  return <ZitadelLogin project={project} onFlowComplete$={() => session.refresh()} />;
+  return <ZitadelLogin project={project} />;
 });
 ```
 

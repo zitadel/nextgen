@@ -176,7 +176,7 @@ import { ZitadelLogin, injectSession } from "@zitadel/sdk-angular";
   selector: "app-sign-in",
   standalone: true,
   imports: [ZitadelLogin],
-  template: `<zitadel-auth-login [project]="project" [onFlowComplete]="session.refresh" />`,
+  template: `<zitadel-auth-login [project]="project" />`,
 })
 export class SignIn {
   protected readonly session = injectSession({ project });
