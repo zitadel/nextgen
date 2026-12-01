@@ -18,7 +18,6 @@ export default defineConfig({
             "src/__tests__/contract-elements.test.ts",
             "src/__tests__/hooks/resource-store.browser.test.ts",
             "src/__tests__/hooks/session-store.test.ts",
-            "src/__tests__/hooks/user-store.test.ts",
           ],
           exclude: [edgeSpecs],
           browser: {
@@ -41,7 +40,6 @@ export default defineConfig({
             "src/__tests__/contract-elements.test.ts",
             "src/__tests__/hooks/resource-store.browser.test.ts",
             "src/__tests__/hooks/session-store.test.ts",
-            "src/__tests__/hooks/user-store.test.ts",
           ],
         },
       },
