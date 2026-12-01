@@ -12,9 +12,9 @@
       "dependsOn": ["@zitadel/sdk-core#build", "@zitadel/sdk-solid#build"]
     },
     "test": {
-      "dependsOn": ["build", "@zitadel/server-sdk-contract#typecheck"]
+      "dependsOn": ["install-browsers", "@zitadel/api-mock#build", "build", "@zitadel/server-sdk-contract#typecheck"]
     },
-    // tsup's declaration pass resolves the workspace packages, which need
+    // The declaration pass resolves the workspace packages, which need
     // api's generated client and the built dependencies.
     "dev": {
       "dependsOn": ["@zitadel/sdk-core#build", "@zitadel/sdk-solid#build"]

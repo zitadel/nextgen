@@ -1,6 +1,6 @@
 {
   "name": "@zitadel/config",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "Versioned Zitadel local config schemas and defaults",
   "homepage": "https://github.com/zitadel/nextgen/tree/main/packages/config#readme",
   "bugs": {
@@ -90,6 +90,11 @@
       "types": "./dist/template.d.mts",
       "import": "./dist/template.mjs"
     },
+    "./template-tags": {
+      "@zitadel/source": "./src/template-tags.ts",
+      "types": "./dist/template-tags.d.mts",
+      "import": "./dist/template-tags.mjs"
+    },
     "./defaults/default-human-user.json": "./defaults/default-human-user.json",
     "./defaults/default-login.json": "./defaults/default-login.json",
     "./defaults/branding/*": "./defaults/branding/*",
@@ -107,7 +112,7 @@
     "build": "tsdown && attw --pack . --profile=esm-only --no-emoji --no-summary",
     "typecheck": "tsc --noEmit -p tsconfig.lib.json && tsc --noEmit -p tsconfig.spec.json",
     "test": "vitest run",
-    "lint": "biome check .",
+    "lint": "biome check . && knip --directory ../.. --workspace @zitadel/config --reporter symbols --reporter github-actions",
     "prepack": "publint --strict"
   },
   "dependencies": {
