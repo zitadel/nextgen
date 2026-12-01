@@ -99,9 +99,10 @@ const (
 	EventTypeUserUpdated      EventType = "user.updated"
 	EventTypeUserDeleted      EventType = "user.deleted"
 
-	EventTypeTeamCreated     EventType = "team.created"
-	EventTypeTeamUpdated     EventType = "team.updated"
-	EventTypeTeamDeactivated EventType = "team.deactivated"
+	EventTypeTeamCreated           EventType = "team.created"
+	EventTypeTeamUpdated           EventType = "team.updated"
+	EventTypeTeamDeactivated       EventType = "team.deactivated"
+	EventTypeTeamMembershipUpdated EventType = "team.membership.updated"
 
 	EventTypeAuthTokenIssued  EventType = "auth.token.issued"
 	EventTypeAuthTokenRevoked EventType = "auth.token.revoked"

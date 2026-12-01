@@ -231,6 +231,7 @@ export const EVENT_TYPES = [
   "session.established",
   "team.created",
   "team.deactivated",
+  "team.membership.updated",
   "team.updated",
   "user.create.failed",
   "user.created",
@@ -251,11 +252,11 @@ void EVERY_EVENT_TYPE;
 /**
  * The types that record something failing: a sign-in check or a single
  * sign-on step that did not pass, an authorization code that was refused, a
- * user that could not be created. Each is one range of the type index, so the
- * preset fills its pages.
+ * user that could not be created, an operation a policy refused. Each is one
+ * range of the type index, so the preset fills its pages.
  */
-export const FAILURE_TYPES: readonly string[] = EVENT_TYPES.filter((type) =>
-  /\.failed$/.test(type),
+export const FAILURE_TYPES: readonly string[] = EVENT_TYPES.filter(
+  (type) => /\.failed$/.test(type) || type === "policy.evaluate.denied",
 );
 
 /** Whether an event records a failure: a failure type, or a request the server answered with 5xx. */

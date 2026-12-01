@@ -892,6 +892,7 @@ describe("failures", () => {
       "auth.request.exchange.failed",
       "auth.sso.authorization.failed",
       "auth.sso.exchange.failed",
+      "policy.evaluate.denied",
       "user.create.failed",
     ]);
     for (const type of FAILURE_TYPES) expect(EVENT_TYPES).toContain(type);
