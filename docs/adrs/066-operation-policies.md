@@ -746,9 +746,26 @@ every rule held. A user changes their password to one of 9 characters under
 | `payload.revision_id` | The revision of it that decided. |
 | `payload.violations` | Each failed rule with its setting. Absent on `policy.evaluate.allowed`, which is otherwise the same. |
 | `request_id` | Joins the decision to the operation's own event and to the request. The other envelope fields (`actor_id`, `session_id`, `flow_id`, `correlation_id`) are filled as on any wide event. |
-| `user_id` | The user concerned, only when that user is known to exist. Never an id the request supplied or minted, so a sign-up names none. |
+| `user_id` | The user the decision concerns, when one is known to exist. See below. |
 
-Nothing from the context is recorded.
+The event holds the policy's side of the decision only. The evaluation's
+input, the context, is left out: its values (the candidate's length, which
+kept passwords it matched) are derived from the secret, and a record of them
+would say something about a password. `violations` carries settings of the
+policy, never a value from the context.
+
+`user_id` is the user id the operation was called with, and the gate records
+it only when that id is known to name a user:
+
+| Operation called by | Where the id comes from | Recorded |
+|---|---|---|
+| A user changing their own password | their session | yes |
+| An administrator or an API client setting a user's password | the request, unchecked at the time of the decision | no |
+| A sign-up | minted for a user that does not exist yet | no |
+
+Where it is not recorded, `actor_id` and `session_id` still say who made the
+call, and `request_id` and `flow_id` lead to the event that names the user
+(`auth.factor.password.set`, `user.created`).
 
 ### An event records an evaluation, written outside the transaction
 
