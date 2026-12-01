@@ -40,6 +40,8 @@ oneOf:
   - $ref: types/origin-added-event.yaml
   - $ref: types/origin-removed-event.yaml
   - $ref: types/policy-created-event.yaml
+  - $ref: types/policy-evaluate-allowed-event.yaml
+  - $ref: types/policy-evaluate-denied-event.yaml
   - $ref: types/policy-updated-event.yaml
   - $ref: types/preview-removed-event.yaml
   - $ref: types/project-created-event.yaml
@@ -100,6 +102,8 @@ discriminator:
     origin.added: types/origin-added-event.yaml
     origin.removed: types/origin-removed-event.yaml
     policy.created: types/policy-created-event.yaml
+    policy.evaluate.allowed: types/policy-evaluate-allowed-event.yaml
+    policy.evaluate.denied: types/policy-evaluate-denied-event.yaml
     policy.updated: types/policy-updated-event.yaml
     preview.removed: types/preview-removed-event.yaml
     project.created: types/project-created-event.yaml

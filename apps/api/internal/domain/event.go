@@ -19,6 +19,7 @@ const (
 	EventCategoryAdmin   EventCategory = "admin"
 	EventCategoryEntity  EventCategory = "entity"
 	EventCategorySignal  EventCategory = "signal"
+	EventCategoryPolicy  EventCategory = "policy"
 )
 
 // EventCategories lists every category an event is stored under. A read that
@@ -32,6 +33,7 @@ func EventCategories() []EventCategory {
 		EventCategoryAdmin,
 		EventCategoryEntity,
 		EventCategorySignal,
+		EventCategoryPolicy,
 	}
 }
 
@@ -144,6 +146,9 @@ const (
 
 	EventTypePolicyCreated EventType = "policy.created"
 	EventTypePolicyUpdated EventType = "policy.updated"
+
+	EventTypePolicyEvaluateDenied  EventType = "policy.evaluate.denied"
+	EventTypePolicyEvaluateAllowed EventType = "policy.evaluate.allowed"
 
 	EventTypeReleaseCreated EventType = "release.created"
 	EventTypeReleaseRevoked EventType = "release.revoked"

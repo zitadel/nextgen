@@ -108,14 +108,14 @@ export const VIEW_DESCRIPTION: Record<EventView, string> = {
 
 /**
  * The audit categories a list can be narrowed to, as the API names them
- * (`category`). `signal` is an audit category too, and the audit view reads
- * it, but nothing writes one yet, so it is not offered to narrow to.
+ * (`category`). `signal` and `policy` are read by the audit view too, but
+ * nothing writes one yet, so they are not offered to narrow to.
  */
 export const AUDIT_CATEGORIES = ["auth", "session", "admin", "entity"] as const;
 export type AuditCategory = (typeof AUDIT_CATEGORIES)[number];
 
 /** Every category the audit view reads: all but `request`. */
-const AUDIT_VIEW_CATEGORIES = [...AUDIT_CATEGORIES, "signal"] as const;
+const AUDIT_VIEW_CATEGORIES = [...AUDIT_CATEGORIES, "signal", "policy"] as const;
 
 /**
  * How far back the list reads, counted back from when it loads: Vercel's
@@ -216,6 +216,8 @@ export const EVENT_TYPES = [
   "origin.added",
   "origin.removed",
   "policy.created",
+  "policy.evaluate.allowed",
+  "policy.evaluate.denied",
   "policy.updated",
   "preview.removed",
   "project.created",
@@ -250,11 +252,11 @@ void EVERY_EVENT_TYPE;
 /**
  * The types that record something failing: a sign-in check or a single
  * sign-on step that did not pass, an authorization code that was refused, a
- * user that could not be created. Each is one range of the type index, so the
- * preset fills its pages.
+ * user that could not be created, an operation a policy refused. Each is one
+ * range of the type index, so the preset fills its pages.
  */
-export const FAILURE_TYPES: readonly string[] = EVENT_TYPES.filter((type) =>
-  /\.failed$/.test(type),
+export const FAILURE_TYPES: readonly string[] = EVENT_TYPES.filter(
+  (type) => /\.failed$/.test(type) || type === "policy.evaluate.denied",
 );
 
 /** Whether an event records a failure: a failure type, or a request the server answered with 5xx. */

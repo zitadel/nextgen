@@ -53,6 +53,7 @@ get:
             - admin
             - entity
             - signal
+            - policy
     - name: event_type
       in: query
       description: |

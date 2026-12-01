@@ -136,7 +136,7 @@ describe("eventFields", () => {
 });
 
 /** Every category but the requests', which the audit view asks for. */
-const AUDIT = ["auth", "session", "admin", "entity", "signal"];
+const AUDIT = ["auth", "session", "admin", "entity", "signal", "policy"];
 
 describe("parseEventsSearch", () => {
   it("opens on the audit events with nothing narrowing them", () => {
@@ -892,6 +892,7 @@ describe("failures", () => {
       "auth.request.exchange.failed",
       "auth.sso.authorization.failed",
       "auth.sso.exchange.failed",
+      "policy.evaluate.denied",
       "user.create.failed",
     ]);
     for (const type of FAILURE_TYPES) expect(EVENT_TYPES).toContain(type);

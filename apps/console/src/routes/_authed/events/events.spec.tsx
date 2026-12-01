@@ -23,7 +23,7 @@ const EVENTS_URL = "http://localhost/api/v1/events";
 const OCCURRED_AT = "2026-11-10T08:15:43Z";
 const REQUEST_ID = "req_01TESTREQUEST";
 /** Every category but the requests', which the audit view asks for. */
-const AUDIT = ["auth", "session", "admin", "entity", "signal"];
+const AUDIT = ["auth", "session", "admin", "entity", "signal", "policy"];
 /** The filter of the API the list has no field for: it never sends it. */
 const UNOFFERED = ["team_id"];
 /** As many events as the list asks for at once (`LIST_PAGE_SIZE`). */
@@ -966,6 +966,7 @@ describe("events filters", () => {
         "auth.request.exchange.failed",
         "auth.sso.authorization.failed",
         "auth.sso.exchange.failed",
+        "policy.evaluate.denied",
         "user.create.failed",
       ]),
     );
