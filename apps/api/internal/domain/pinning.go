@@ -24,16 +24,12 @@ type ReleasePinning struct {
 	Keep int
 }
 
-// NewReleasePinning validates keep, where nil means 0.
-func NewReleasePinning(keep *int) (*ReleasePinning, error) {
-	pinning := &ReleasePinning{}
-	if keep != nil {
-		pinning.Keep = *keep
-	}
-	if pinning.Keep < 0 || pinning.Keep > MaxPinningKeep {
+// NewReleasePinning validates keep.
+func NewReleasePinning(keep int) (*ReleasePinning, error) {
+	if keep < 0 || keep > MaxPinningKeep {
 		return nil, ErrReleaseInvalid(fmt.Sprintf("pinning keep must be between 0 and %d", MaxPinningKeep), nil)
 	}
-	return pinning, nil
+	return &ReleasePinning{Keep: keep}, nil
 }
 
 // PinningKeep is how many earlier deployments the release keeps for pins; a

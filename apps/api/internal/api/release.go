@@ -204,10 +204,7 @@ func mapBuildReleaseRequest(projectID string, req *api.BuildReleaseRequest) (ser
 	}
 
 	if settings, ok := req.Bundle.Pinning.Get(); ok {
-		input.Pinning = &service.BuildPinning{}
-		if keep, ok := settings.Keep.Get(); ok {
-			input.Pinning.Keep = &keep
-		}
+		input.PinningKeep = new(settings.Keep.Or(0))
 	}
 	return input, nil
 }

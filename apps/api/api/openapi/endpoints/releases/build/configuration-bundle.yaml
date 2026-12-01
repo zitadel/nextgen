@@ -146,8 +146,5 @@ properties:
   pinning:
     $ref: ../../../components/pinning/pinning-settings.yaml
     description: |
-      The release's pinning settings, from `.zitadel/pinning/pinning.json`:
-      how many earlier deployments an `X-Zitadel-Release` pin may still reach
-      once this release is deployed. A release has one set of them, so this
-      is a single object, and the release is its only writer. Omit it to
-      keep none.
+      The release's pinning settings, from `.zitadel/pinning/pinning.json`.
+      Omit it to keep none.

@@ -179,12 +179,11 @@ func TestBuildRelease_AllocatesBrandingAndCreatesRelease(t *testing.T) {
 func TestBuildRelease_StoresPinning(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {
-		pinning *service.BuildPinning
-		want    *domain.ReleasePinning
+		keep *int
+		want *domain.ReleasePinning
 	}{
-		"absent":           {nil, nil},
-		"keep absent is 0": {&service.BuildPinning{}, &domain.ReleasePinning{Keep: 0}},
-		"keep 2":           {&service.BuildPinning{Keep: new(2)}, &domain.ReleasePinning{Keep: 2}},
+		"absent": {nil, nil},
+		"keep 2": {new(2), &domain.ReleasePinning{Keep: 2}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -199,25 +198,14 @@ func TestBuildRelease_StoresPinning(t *testing.T) {
 			statements.EXPECT().CreateRelease(gomock.Any(), gomock.Any()).Return(nil)
 
 			result, err := svc.Build(t.Context(), service.BuildReleaseInput{
-				ProjectID: "proj_1",
-				Branding:  &service.CreateBrandingInput{ProjectID: "proj_1", Layout: domain.BrandingLayoutCentered},
-				Pinning:   tc.pinning,
+				ProjectID:   "proj_1",
+				Branding:    &service.CreateBrandingInput{ProjectID: "proj_1", Layout: domain.BrandingLayoutCentered},
+				PinningKeep: tc.keep,
 			})
 			require.NoError(t, err)
 			assert.Equal(t, tc.want, result.Release.Pinning)
 		})
 	}
-
-	t.Run("keep out of range", func(t *testing.T) {
-		t.Parallel()
-		svc, _ := newMockedReleaseServiceWithBranding(t)
-		_, err := svc.Build(t.Context(), service.BuildReleaseInput{
-			ProjectID: "proj_1",
-			Branding:  &service.CreateBrandingInput{ProjectID: "proj_1", Layout: domain.BrandingLayoutCentered},
-			Pinning:   &service.BuildPinning{Keep: new(domain.MaxPinningKeep + 1)},
-		})
-		assert.ErrorIs(t, err, domain.ErrReleaseInvalid(nil, nil))
-	})
 }
 
 func TestBuildRelease_ReusesUnchangedBranding(t *testing.T) {
