@@ -1341,54 +1341,46 @@ export class ZitadelLogin extends ZitadelSurface {
     if (typeof window === "undefined") return;
     const handoffToken = response.handoff_token;
     if (behavior === "redirect" && response.redirect_uri) {
+      const redirectUri = response.redirect_uri;
       // The answer to an authorization request carries a code that buys a
       // token only once the session it is bound to holds the sign-in, so the
       // handoff is exchanged before the browser leaves for the client. A
       // refusal carries no handoff and leaves at once. Any other redirect is
       // the host's own page, which takes the handoff from the event above.
       if (handoffToken && authRequestFromLocation()) {
-        this.loading = true;
-        try {
-          const { project: cfg, client } = resolveApi(
-            this.project,
-            this.projectAttrs,
-            "<zitadel-login>",
-          );
-          await exchangeSession(
-            client,
-            { handoff_token: handoffToken },
-            { project_id: cfg.projectId },
-          );
-        } catch (error) {
-          this.handleTransportError(error);
-          return;
-        } finally {
-          this.loading = false;
-        }
+        await this.exchangeThenNavigate(handoffToken, () => redirectUri);
+        return;
       }
-      this.navigateTo(response.redirect_uri);
+      this.navigateTo(redirectUri);
       return;
     }
 
     if (behavior === "show" && handoffToken && this.postSignInUrl) {
-      this.loading = true;
-      try {
-        const { project: cfg, client } = resolveApi(
-          this.project,
-          this.projectAttrs,
-          "<zitadel-login>",
-        );
-        await exchangeSession(
-          client,
-          { handoff_token: handoffToken },
-          { project_id: cfg.projectId },
-        );
-        this.navigateTo(this.postSignInTarget());
-      } catch (error) {
-        this.handleTransportError(error);
-      } finally {
-        this.loading = false;
-      }
+      await this.exchangeThenNavigate(handoffToken, () => this.postSignInTarget());
+    }
+  }
+
+  /**
+   * Exchanges the handoff for the session, then sends the browser to
+   * `target`: always in that order, since the page it lands on, or the code
+   * it carries there, is good only once the session holds the sign-in. A
+   * failed exchange is reported and the browser stays. `target` is read after
+   * the exchange.
+   */
+  private async exchangeThenNavigate(handoffToken: string, target: () => string): Promise<void> {
+    this.loading = true;
+    try {
+      const { project: cfg, client } = resolveApi(
+        this.project,
+        this.projectAttrs,
+        "<zitadel-login>",
+      );
+      await exchangeSession(client, { handoff_token: handoffToken }, { project_id: cfg.projectId });
+      this.navigateTo(target());
+    } catch (error) {
+      this.handleTransportError(error);
+    } finally {
+      this.loading = false;
     }
   }
 
@@ -1405,13 +1397,8 @@ export class ZitadelLogin extends ZitadelSurface {
   }
 
   private renderStep(step: CreateFlow201Step, engine: Liquid, sanitiser: Sanitiser): string {
-    // The consent step is rendered by the built-in template whatever the
-    // project's branding says: a tenant template that left out who asks and
-    // for what would turn the screen into a bare "Allow" button.
     const tenantSource =
-      !step.consent &&
-      typeof this.branding?.liquid_template === "string" &&
-      this.branding.liquid_template.length > 0
+      typeof this.branding?.liquid_template === "string" && this.branding.liquid_template.length > 0
         ? this.branding.liquid_template
         : null;
 
@@ -1874,8 +1861,8 @@ export class ZitadelLogin extends ZitadelSurface {
     if (!root) return;
     // The consent step puts focus on what is asked, never on a button: the
     // Enter that sent the password must not also be the one that lets a
-    // client in.
-    const consent = root.querySelector<HTMLElement>(".zl-consent");
+    // client in. `<zl-consent>` takes the focus on its summary.
+    const consent = root.querySelector<HTMLElement>("zl-consent");
     if (consent) {
       if (!fieldsOnly) consent.focus();
       return;

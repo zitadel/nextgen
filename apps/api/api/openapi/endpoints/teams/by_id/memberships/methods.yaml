@@ -1,0 +1,72 @@
+post:
+  operationId: createTeamMembership
+  summary: Create a team membership
+  description: |
+    Adds an existing user of the team's project to the team as an active member.
+
+    The caller needs the `admin` role on the team's project: a member of a team
+    that owns a project, or that holds a grant, gets that team's role.
+
+    The request is idempotent. Adding a user who is already an active member
+    answers `201` with the membership and changes nothing. Adding a user who
+    was removed makes the membership active again and keeps its `created_at`.
+    Each change sends a `team.membership.updated` event.
+
+    The team must be active: a deactivated team answers `404 team.team_not_found`.
+    A user who is not active is refused with `409 team.user_not_active`:
+    reactivate the user first.
+  tags:
+    - Teams
+  parameters:
+    - $ref: ../../../../components/parameters/team-id-path.yaml
+  security:
+    - oauth2:
+        - team_membership.create
+    - sessionCookie: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: create-team-membership-request.yaml
+  responses:
+    '201':
+      description: The user is an active member of the team.
+      content:
+        application/json:
+          schema:
+            $ref: team-membership.yaml
+    '400':
+      description: The provided input was not valid.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/error-details.yaml
+    '401':
+      description: Missing or invalid credentials.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/error-details.yaml
+    '403':
+      description: Insufficient permissions.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/error-details.yaml
+    '404':
+      description: |
+        The team is unknown or deactivated, or the user is unknown or belongs
+        to another project.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/error-details.yaml
+    '409':
+      description: The user is not active.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/error-details.yaml
+    default:
+      $ref: createTeamMembership-error-response.yaml

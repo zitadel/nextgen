@@ -473,13 +473,15 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
   test("GET /console/runtime.json names the project the console signs into", async () => {
     // Not in the OpenAPI spec: the Go server serves it from its root mux
     // (Console ADR 0004 §3). The console's mock dev loop boots on it, so the
-    // path and both fields are the contract. The platform project, so a
-    // console session can complete a claim (see the claim lifecycle below).
+    // path and its fields are the contract. The platform project, so a
+    // console session can complete a claim (see the claim lifecycle below),
+    // and OAuth on, so the console shows the issuers a release serves.
     const res = await fetch(`${BASE}/console/runtime.json`);
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
       mode: "standalone",
       console_project_id: PLATFORM_PROJECT_ID,
+      oauth_enabled: true,
     });
   });
 
@@ -4013,6 +4015,63 @@ describe("api-mock error paths — each refusal a handler names", () => {
       expect(res.status).toBe(400);
       expect(((await res.json()) as { step: { error: string } }).step.error).toBe(
         "error.invalid_credentials",
+      );
+    });
+
+    test("answers an authorization request through the consent step, and refuses a handle nobody opened", async () => {
+      mock.openAuthRequest({
+        id: "authreq_in_process",
+        client: { client_id: "client_reports", name: "Acme Reports" },
+        redirect_uri: "https://reports.acme.example/callback",
+        state: "state-1",
+        resource: "https://zitadel.example/api/v1/mcp",
+        scopes: ["user.read"],
+      });
+      const start = await call("POST", "/flows", {
+        purpose: "login",
+        project_id: "proj_in_process",
+        auth_request_id: "authreq_in_process",
+      });
+      expect(start.status).toBe(201);
+      let flow = (await start.json()) as {
+        id: string;
+        session_token: string;
+        redirect_uri?: string;
+        step: { name: string };
+      };
+      for (const fields of [
+        { email: "in-process@example.com" },
+        { [PASSWORD_FIELD]: "hunter2-hunter2" },
+      ]) {
+        const res = await call("POST", `/flows/${flow.id}/submit`, {
+          session_token: flow.session_token,
+          action: "submit",
+          fields,
+        });
+        expect(res.status).toBe(200);
+        flow = (await res.json()) as typeof flow;
+      }
+      expect(flow.step.name).toBe("consent");
+      expect((await call("GET", `/flows/${flow.id}`)).status).toBe(200);
+
+      const answered = await call("POST", `/flows/${flow.id}/submit`, {
+        session_token: flow.session_token,
+        action: "accept",
+        fields: {},
+      });
+      expect(answered.status).toBe(200);
+      flow = (await answered.json()) as typeof flow;
+      expect(flow.step.name).toBe("done");
+      expect(flow.redirect_uri).toContain("https://reports.acme.example/callback?code=");
+
+      await expectRefusal(
+        await call("POST", "/flows", {
+          purpose: "login",
+          project_id: "proj_in_process",
+          auth_request_id: "authreq_of_nobody",
+        }),
+        400,
+        "flow.auth_request_invalid",
       );
     });
 

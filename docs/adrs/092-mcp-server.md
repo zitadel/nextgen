@@ -149,7 +149,7 @@ its tools may change, and on by default.
   reads the description and a person the title, so a test holds that the
   title opens with the verb the name opens with.
 - The list is charged to the agent's context. A credential that carries
-  every scope is shown 75 tools, about 124,000 bytes of JSON, with every
+  every scope is shown 76 tools, about 127,000 bytes of JSON, with every
   parameter's description cut to its first sentence and every example
   dropped. A test holds the list under 130,000, so growth is a decision (open
   question 4). A credential with fewer scopes is shown fewer.
@@ -343,9 +343,10 @@ takes an access token the platform project's issuer signed for a person
   step `consent` or `account_choice`.
 - **The login component and the Console's page.** `<zitadel-login>` reads
   the handle from the page's `auth_request` parameter and sends it with the
-  flow it starts, renders the consent step with its built-in template
-  whatever the project's branding says, and exchanges the handoff before it
-  follows the redirect to the client. The Console's `/login` keeps the handle
+  flow it starts, renders the consent step with the project's template, and
+  exchanges the handoff before it follows the redirect to the client. What
+  is asked is the `<zl-consent>` atom, which a template places; one that
+  leaves it out gets it back before its first button. The Console's `/login` keeps the handle
   and shows the sign-in to someone it already knows too.
 
 - **Refresh tokens.** A request that is granted `offline_access` is answered

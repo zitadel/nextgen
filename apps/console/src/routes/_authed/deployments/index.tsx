@@ -37,7 +37,7 @@ import { DeploymentRowItem } from "@/features/deployments/components/deployment-
  */
 export const Route = createFileRoute("/_authed/deployments/")({
   // After Branding, as the design's sidebar places it.
-  staticData: { scope: "project", nav: { label: "Deployments", order: 7, icon: Layers3 } },
+  staticData: { scope: "project", nav: { label: "Deployments", order: 8, icon: Layers3 } },
   loaderDeps: projectScopeDeps,
   // The live primary deployment is read on its own: the newest page is not
   // guaranteed to hold the live primary row once previews outnumber it.

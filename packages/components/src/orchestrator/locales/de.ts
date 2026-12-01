@@ -103,10 +103,11 @@ export const de: Locale = {
 
   // ═══════════════════════════════════════════════════════════════════════════
   // Step: consent (inserted by the server before it answers an OAuth client
-  // that is not the project's own). `{0}` is the client's name. A scope's line
+  // that is not the project's own). `{client}` is the client's name, which the
+  // page fills in whatever a template passes to the title. A scope's line
   // is `consent.scope.<scope>`; without one the scope itself is shown.
   // ═══════════════════════════════════════════════════════════════════════════
-  "consent.title": "{0} autorisieren",
+  "consent.title": "{client} autorisieren",
   "consent.description":
     "Diese App möchte in deinem Namen handeln. Prüfe, wer anfragt, bevor du zustimmst.",
   "consent.client": "App",
