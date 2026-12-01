@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createSSRApp, defineComponent, effectScope, h } from "vue";
 import { renderToString } from "vue/server-renderer";
 
-import { useSession } from "../index";
+import { useSession, useUser } from "../index";
 
 const Status = defineComponent({
   props: { project: { type: Object as () => ZitadelProject, required: true } },
@@ -162,6 +162,22 @@ describe("useSession() outside a component", () => {
     const scope = effectScope();
 
     expect(() => scope.run(() => useSession({ project }))).not.toThrow();
+    scope.stop();
+  });
+});
+
+describe("useUser() outside a component", () => {
+  it("throws, because its subscription could never be removed", () => {
+    const project = configureZitadel({ projectId: "proj-1" });
+
+    expect(() => useUser({ project })).toThrow(/in an effect scope/);
+  });
+
+  it("works inside an effect scope", () => {
+    const project = configureZitadel({ projectId: "proj-1" });
+    const scope = effectScope();
+
+    expect(() => scope.run(() => useUser({ project }))).not.toThrow();
     scope.stop();
   });
 });

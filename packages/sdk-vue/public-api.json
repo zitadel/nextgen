@@ -7,6 +7,10 @@
         "name": "useSession",
         "why": "Vue composables are named use*, and useSession returns the session as refs, so destructuring keeps them reactive."
       },
+      "user": {
+        "name": "useUser",
+        "why": "Vue composables are named use*, and useUser returns the signed-in user as refs from the same shared store as useSession."
+      },
       "extras": []
     }
   }

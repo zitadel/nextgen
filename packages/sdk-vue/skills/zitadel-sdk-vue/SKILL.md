@@ -89,6 +89,11 @@ Logout and the signed-in session card take the same `:project` handle:
   session after the next page load instead. The zero-argument form reads the
   project that `configureZitadel()` set up in this browser page. The README has
   the options, the result fields and the statuses.
+- For an app's own UI that needs only who is signed in, read the user with the
+  `useUser()` composable, passing the same `project`. It is the user view of the
+  session: it shares the read of `useSession`, loads the same way and never
+  carries a token. The README has the options, the result fields and the
+  statuses.
 
 ## Widget props and events
 
