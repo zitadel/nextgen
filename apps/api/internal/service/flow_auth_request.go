@@ -46,10 +46,10 @@ func (a *FlowAuthRequests) Consent(ctx context.Context, in flowengine.AuthReques
 	}
 	client, err := a.clients.RequestClient(ctx, in.ProjectID, request.DeploymentID, request.ClientID)
 	// The client, the release that declared it or the document that
-	// describes it went away while the person signed in: nothing is left to
-	// answer.
+	// describes it went away while the person signed in, or the project's
+	// policy stopped admitting it: nothing is left to answer.
 	if errors.Is(err, domain.ErrApplicationClientNotFound()) || errors.Is(err, domain.ErrReleaseRevoked()) ||
-		errors.Is(err, domain.ErrClientDocumentInvalid("")) {
+		errors.Is(err, domain.ErrClientDocumentInvalid("")) || errors.Is(err, domain.ErrClientDocumentNotAdmitted()) {
 		return nil, domain.ErrFlowAuthRequestInvalid()
 	}
 	// The document's host does not answer, and the server kept no copy:

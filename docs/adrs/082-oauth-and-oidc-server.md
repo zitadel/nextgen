@@ -83,6 +83,12 @@
 > ([ADR 066](066-operation-policies.md)), so one that names the admitted
 > hosts needs a setting that holds a list, which that ADR does not have
 > yet.
+>
+> **Amended 2026-12-01** (§9): the policy is `auth.client.admit`, with the
+> list of admitted hosts as its first setting, since
+> [ADR 066](066-operation-policies.md#amendment-2026-12-01-a-setting-may-hold-a-list-of-strings)
+> lets a setting hold a list. The platform project's comes from the
+> server's `oauth.client_document_hosts`.
 
 ## TL;DR
 
@@ -535,6 +541,16 @@ for that user.
   is, and which scopes a client nobody vouched for may ask. Without a
   published policy every client document is admitted. A client the policy
   names is one the project vouches for.
+- The policy is **`auth.client.admit`**
+  ([catalog](../design/policies/catalog.md#authclientadmit)). Built is its
+  list of admitted hosts, `document_hosts`: the server asks it before it
+  fetches a document, so a host it does not name is never contacted, and
+  again at every refresh, so a client it stops naming is refused there
+  (its grant is not deleted, and is answered again if the host returns to
+  the list before the session ends). The
+  platform project's policy is the server's `oauth.client_document_hosts`,
+  deployed with the platform's release at start. Loopback clients and
+  scopes are not settings yet.
 - **What no policy switches off** for a client that is admitted and not
   vouched for:
   - Consent on every request: nothing is remembered for it, and no request
