@@ -271,13 +271,7 @@
       }
     },
     {
-      "source": "/.well-known/oauth-authorization-server/(.*)",
-      "destination": {
-        "service": "server"
-      }
-    },
-    {
-      "source": "/.well-known/oauth-protected-resource/(.*)",
+      "source": "/.well-known/:document(oauth-authorization-server|oauth-protected-resource)/:path(.*)",
       "destination": {
         "service": "server"
       }
