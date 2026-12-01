@@ -240,7 +240,7 @@ export const sessionStore: (options?: ZitadelSessionStoreOptions) => ZitadelSess
     server: serverStore,
     create: createStore,
     onSignout: (handle) => {
-      void handle.refresh();
+      return handle.refresh();
     },
   });
 

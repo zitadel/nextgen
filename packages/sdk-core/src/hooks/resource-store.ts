@@ -136,8 +136,9 @@ export interface ResourceStoreOptions<S extends ResourceSnapshot> {
    *
    * It must never reject: a failed read returns a snapshot that reports the failure. A read that
    * can answer at once returns the snapshot itself, which the store publishes before it returns.
-   * A read that throws before it returns is reported to the console and leaves the snapshot as it
-   * was, with `isRefreshing` cleared, so the store's promises still resolve.
+   * A read that throws before it returns, or returns a promise that rejects, is reported to the
+   * console and leaves the snapshot as it was, with `isRefreshing` cleared, so the store's promises
+   * still resolve.
    *
    * @param previous - The snapshot before the read, so a failed read can keep the last answer.
    * @param cause - Whether the read starts the store or refreshes it.
@@ -161,8 +162,10 @@ export interface ResourceStoreOptions<S extends ResourceSnapshot> {
    * Follows another source while the store is active.
    *
    * The store calls it right after it starts its first read, and calls the function it returns
-   * when it forgets its answer. When it throws, the store forgets the read it started, lets go of
-   * the caller's hold and listener, and rethrows. Each snapshot passed to `publish` becomes the store's snapshot at once.
+   * when it forgets its answer. When it throws, the store forgets the read it started and lets go of
+   * the caller's hold and listener. `subscribe` then rethrows, while `refresh` and `settled` report
+   * the failure to the console and resolve with the current snapshot. Each snapshot passed to
+   * `publish` becomes the store's snapshot at once.
    *
    * @param publish - Publishes a snapshot of the source.
    * @returns The function that stops following.
@@ -176,9 +179,23 @@ export interface ResourceStoreOptions<S extends ResourceSnapshot> {
 const pendingClears = new Set<ReturnType<typeof setTimeout>>();
 
 /**
- * The holder count of every store that {@link createResourceStore} created, by store.
+ * What the module tracks about a store that {@link createResourceStore} created.
  */
-const holderCounts = new WeakMap<object, () => number>();
+interface StoreTracking {
+  /**
+   * Returns how many subscriptions, refreshes and waits hold the store.
+   */
+  readonly holders: () => number;
+  /**
+   * The functions to call when the store, with no holder left, forgets its answer.
+   */
+  readonly forgotten: Set<() => void>;
+}
+
+/**
+ * The tracking of every store that {@link createResourceStore} created, by store.
+ */
+const trackedStores = new WeakMap<object, StoreTracking>();
 
 /**
  * Returns how many subscriptions, refreshes and waits hold a store at this moment.
@@ -188,7 +205,19 @@ const holderCounts = new WeakMap<object, () => number>();
  * @internal
  */
 export function holdersOf(store: object): number {
-  return holderCounts.get(store)?.() ?? 0;
+  return trackedStores.get(store)?.holders() ?? 0;
+}
+
+/**
+ * Calls a function each time a store forgets its answer while nothing holds it, which leaves the
+ * store with no holder and back at its initial snapshot.
+ *
+ * @param store - A store that {@link createResourceStore} created; any other object is ignored.
+ * @param listener - The function to call.
+ * @internal
+ */
+export function whenForgotten(store: object, listener: () => void): void {
+  trackedStores.get(store)?.forgotten.add(listener);
 }
 
 /**
@@ -236,6 +265,10 @@ export function createResourceStore<S extends ResourceSnapshot>(
    * Resolves with the snapshot of the newest read.
    */
   let latest: Promise<S> = Promise.resolve(initial);
+  /**
+   * The functions to call when the store forgets its answer while nothing holds it.
+   */
+  const forgotten = new Set<() => void>();
 
   function publish(snapshot: S): void {
     $snapshot.set(Object.freeze(snapshot) as S);
@@ -272,10 +305,14 @@ export function createResourceStore<S extends ResourceSnapshot>(
         return latest === answer ? $snapshot.value : latest;
       },
       (error: unknown) => {
+        console.error(error);
         if (started === generation) {
           reading = false;
+          const current = $snapshot.value;
+          publish(current.isRefreshing ? { ...current, isRefreshing: false } : current);
+          return $snapshot.value;
         }
-        throw error;
+        return latest === answer ? $snapshot.value : latest;
       },
     );
     latest = answer;
@@ -288,7 +325,6 @@ export function createResourceStore<S extends ResourceSnapshot>(
     }
     active = true;
     const first = read(cause);
-    first.then(undefined, () => {});
     try {
       unfollow = follow?.(publish);
     } catch (error) {
@@ -346,6 +382,11 @@ export function createResourceStore<S extends ResourceSnapshot>(
     unfollow = undefined;
     latest = Promise.resolve(initial);
     $snapshot.set(initial);
+    if (holders === 0) {
+      for (const listener of forgotten) {
+        listener();
+      }
+    }
   }
 
   function hold(): void {
@@ -369,7 +410,8 @@ export function createResourceStore<S extends ResourceSnapshot>(
       running = run();
     } catch (error) {
       release();
-      throw error;
+      console.error(error);
+      return Promise.resolve($snapshot.value);
     }
     running.then(release, release);
     return running;
@@ -389,7 +431,7 @@ export function createResourceStore<S extends ResourceSnapshot>(
       const before = $snapshot.value;
       hold();
       try {
-        ensureRead().then(undefined, () => {});
+        void ensureRead();
       } catch (error) {
         release();
         throw error;
@@ -430,7 +472,7 @@ export function createResourceStore<S extends ResourceSnapshot>(
       return holdWhile(ensureRead);
     },
   };
-  holderCounts.set(store, () => holders);
+  trackedStores.set(store, { holders: () => holders, forgotten });
   return store;
 }
 
@@ -566,9 +608,14 @@ export interface KeyedResourceOptions<H extends object> {
    * A handle that nothing subscribes to, refreshes or waits on is skipped, so a sign-out reads only
    * what the page shows. A handle counts as held only when {@link createResourceStore} created it.
    *
+   * A promise it returns that rejects is reported to the console, so a failed sign-out read never
+   * leaves an unhandled rejection.
+   *
    * @param handle - A handle that the keyed resource created and that something holds.
+   * @returns Nothing, or a promise that settles when the handler is done; any other value is
+   * ignored.
    */
-  onSignout?: (handle: H) => void;
+  onSignout?: (handle: H) => unknown;
 }
 
 /**
@@ -675,6 +722,10 @@ export function isBrowser(): boolean {
  * options now resolve to another key gets another handle. On a server it returns the server store,
  * which reads nothing.
  *
+ * A handle that {@link createResourceStore} created is dropped once its store forgets its answer
+ * with nothing holding it, so the map does not grow with every key a page has used. The next call
+ * for that key gets a new handle; a holder that kept the old one can still use it.
+ *
  * @param options - The server store, how to create a browser store, and optionally how to key it.
  * @returns The function that returns the store for the options as passed.
  */
@@ -688,7 +739,9 @@ export function createKeyedResource<H extends object>(
     signout.handlers.add(() => {
       for (const handle of handles.values()) {
         if (holdersOf(handle) > 0) {
-          onSignout(handle);
+          Promise.resolve(onSignout(handle)).then(undefined, (error: unknown) => {
+            console.error(error);
+          });
         }
       }
     });
@@ -705,7 +758,13 @@ export function createKeyedResource<H extends object>(
         projectId: resourceOptions.projectId,
         proxyPath: resourceOptions.proxyPath,
       });
-      handles.set(key, handle);
+      const created = handle;
+      handles.set(key, created);
+      whenForgotten(created, () => {
+        if (handles.get(key) === created) {
+          handles.delete(key);
+        }
+      });
     }
     return handle;
   };
