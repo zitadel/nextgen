@@ -844,6 +844,14 @@ describe("SDK public API ↔ the standard", () => {
     expect(Object.keys(read(dir).entries).sort()).toEqual(exported.sort());
   });
 
+  it.each(sdkDirs)("%s declares the session hook on every UI and widget entry", (dir) => {
+    const undeclared = Object.entries(read(dir).entries)
+      .filter(([, entry]) => entry.kind === "ui" || entry.kind === "widgets")
+      .filter(([, entry]) => !entry.session)
+      .map(([name]) => name);
+    expect(undeclared).toEqual([]);
+  });
+
   describe.each(sdkDirs)("%s", (dir) => {
     const api = existsSync(`${packagesDir}${dir}/public-api.json`) ? read(dir) : { entries: {} };
     it.each(Object.entries(api.entries))(

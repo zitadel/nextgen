@@ -9,9 +9,9 @@ import { createResourceStore } from "./resource-store.js";
  * Where the session stands.
  *
  * The `authenticated` and `unauthenticated` values are the last answer of the server. The `loading`
- * value means no answer has arrived yet. The `error` value means there is no answer because the
- * read failed or could not be made, which is unknown and never signed out: do not redirect a user
- * to the sign-in page on it.
+ * value means no answer has arrived yet. The `error` value is the answer of a read that failed or
+ * could not be made. It is unknown and never signed out, so do not redirect a user to the sign-in
+ * page on it; a later successful read replaces it.
  *
  * The server may add values, so handle an unknown one with a default branch.
  */

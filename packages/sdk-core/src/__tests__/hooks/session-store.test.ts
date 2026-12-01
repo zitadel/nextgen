@@ -102,6 +102,14 @@ describe("sessionStore()", () => {
     });
   });
 
+  it("freezes the error of a failed read, so a component cannot change it", async () => {
+    fetchMock.mockResolvedValue(broken());
+
+    const snapshot = await sessionStore({ projectId: "proj-1" }).settled();
+
+    expect(Object.isFrozen(snapshot.error)).toBe(true);
+  });
+
   it("refresh() resolves with the new snapshot and flags isRefreshing while it runs", async () => {
     fetchMock.mockResolvedValueOnce(signedIn()).mockResolvedValueOnce(signedOut());
     const store = sessionStore({ projectId: "proj-1" });
