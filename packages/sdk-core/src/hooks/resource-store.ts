@@ -32,6 +32,37 @@ export interface FailableSnapshot<E> extends ResourceSnapshot {
 export type ResourceReadCause = "first" | "refresh";
 
 /**
+ * The part of a resource store that a framework SDK binds a hook to.
+ *
+ * Every store that the resource functions of `@zitadel/sdk-core/session` return, such as
+ * `sessionStore()`, has this shape, so one binding per framework serves every resource. It follows
+ * the contract of an external store: `subscribe` and `getSnapshot` drive the framework's
+ * reactivity, and `getServerSnapshot` is what a server renders and what hydration starts from.
+ *
+ * @typeParam S - The snapshot of the resource.
+ */
+export interface BindableStore<S> {
+  /**
+   * Returns the current snapshot.
+   */
+  getSnapshot: () => S;
+  /**
+   * Returns the snapshot to render on a server and to hydrate from.
+   */
+  getServerSnapshot: () => S;
+  /**
+   * Listens for snapshot changes and returns the function that stops listening.
+   *
+   * @param listener - The function to call after each change.
+   */
+  subscribe: (listener: () => void) => () => void;
+  /**
+   * Reads the resource again and resolves with the snapshot of the newest read.
+   */
+  refresh: () => Promise<S>;
+}
+
+/**
  * One resource read, shared by everything that subscribes to it.
  *
  * It follows the contract of an external store, so a framework binds its reactivity to
@@ -42,7 +73,7 @@ export type ResourceReadCause = "first" | "refresh";
  * again only on `refresh`. A store that holds an answer keeps it, even when the configuration it
  * read from changes, until `refresh` replaces it or the store forgets it.
  */
-export interface ResourceStore<S extends ResourceSnapshot> {
+export interface ResourceStore<S extends ResourceSnapshot> extends BindableStore<S> {
   /**
    * Returns the current snapshot.
    *
