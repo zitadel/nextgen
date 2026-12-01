@@ -746,7 +746,7 @@ every rule held. A user changes their password to one of 9 characters under
 | `payload.revision_id` | The revision of it that decided. |
 | `payload.violations` | Each failed rule with its setting. Absent on `policy.evaluate.allowed`, which is otherwise the same. |
 | `request_id` | Joins the decision to the operation's own event and to the request. The other envelope fields (`actor_id`, `session_id`, `flow_id`, `correlation_id`) are filled as on any wide event. |
-| `user_id` | The user concerned, only when that user is known to exist: a user changing their own password. Never an id the request supplied or minted, so an administrator's set and a sign-up name none. |
+| `user_id` | The user concerned, only when that user exists. An id from the caller's session is taken as it is; an id the request supplied is looked up first. A sign-up names none: its user does not exist yet. |
 
 The policy context of the evaluation is never recorded: its values are
 derived from the secret.
@@ -794,9 +794,11 @@ that resolves the instance, evaluates, and writes the event, so a new
 operation adds no event type and no recording code. It only has to:
 
 - evaluate through that gate, before its transaction opens;
-- mark an evaluation that fails early, ahead of the operation's own, so that
-  an admitted operation leaves one allowed event;
-- name the user only when the user is known to exist.
+- mark an evaluation whose allowed decision is not the operation's (a check
+  ahead of the operation's own, or one a domain guard refuses anyway), so
+  that an admitted operation leaves one allowed event;
+- say whether the user id comes from the caller's session or from the
+  request.
 
 Nothing is recorded without an instance, for a refusal by a domain guard (an
 empty password, the server's length cap), for the `constraints` projection,
