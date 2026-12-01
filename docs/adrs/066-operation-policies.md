@@ -767,8 +767,30 @@ anonymous sign-up has no actor, so its decision is found through the flow.
 
 Both events are best-effort. Each is written on its own, outside any
 transaction, and when that write fails the caller still receives the decision
-and the event is lost, so the stream can undercount. A mandatory write would
-protect nothing: a refused operation stays refused, and an admitted one is
+and the event is lost, so the stream can undercount.
+
+### Why the event is not written in the operation's transaction
+
+Other wide events commit with the mutation they describe. A policy decision
+does not, for these reasons:
+
+- A denial has no transaction. The refused operation mutates nothing, so there
+  is nothing for the event to commit with.
+- An allowed decision could join the operation's transaction, and does not,
+  so that both outcomes are written the same way, by the gate. Otherwise the
+  gate would hand each allowed decision to the operation that owns the
+  transaction, and every new operation would have to remember to write it.
+- The transaction would add nothing. The operation's own event already
+  commits with the mutation and proves it happened; the policy event only has
+  to say what the policy decided.
+- The decision is made before the transaction opens, and an operation that
+  only reads has none. Writing at the decision works for every operation.
+- A failed event write must not fail an operation the policy admitted, and
+  the operation's transaction holds its locks no longer for it.
+
+The cost is accepted: an allowed event can exist for an operation that failed
+afterwards, and either event can be missing. A mandatory write would protect
+nothing, since a refused operation stays refused and an admitted one is
 recorded by its own event.
 
 That is why the events have a category of their own. `auth`, `session`,
@@ -777,8 +799,25 @@ That is why the events have a category of their own. `auth`, `session`,
 `policy.created` and `policy.updated` record a publish, commit with it, and
 stay `admin`.
 
-The server setting `events.policy.decisions` selects what is recorded for
-every operation: `none`, `deny` (default) or `all`.
+### Which decisions are recorded
+
+Whoever runs the server chooses, with the server setting
+`events.policy.decisions` (environment `NEXTGEN_EVENTS_POLICY_DECISIONS`):
+
+| Value | Recorded | Events written |
+|---|---|---|
+| `none` | nothing | none |
+| `deny` (default) | refusals | `policy.evaluate.denied` |
+| `all` | every decision | `policy.evaluate.denied` and `policy.evaluate.allowed` |
+
+- It is the platform's setting, not a project's. A self-hosting operator sets
+  it for their deployment and Zitadel sets it for the hosted cloud. It is not
+  part of a release, and a developer cannot change it from `.zitadel/`.
+- It applies to every project and every operation on that server, and trades
+  audit detail for event volume: `all` writes one more event for each
+  operation a policy admits.
+- The server reads it at startup and refuses to start on any other value, so
+  a change takes a restart.
 
 ### How an operation records its decision
 
