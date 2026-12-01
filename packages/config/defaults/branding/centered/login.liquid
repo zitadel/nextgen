@@ -54,10 +54,14 @@
       What an OAuth client asks the visitor to allow (`consent`, on the step
       the server inserts before it answers a client that is not the project's
       own). The host the answer goes to is shown beside the name: a client
-      can take any name, and cannot take another's redirect host. The step's
-      two actions, `accept` and `deny`, render below like any step's. The
-      summary takes focus when the step appears (`tabindex`), so no key
-      pressed on the step before lands on a button.
+      can take any name, and cannot take another's redirect host. A client
+      nobody registered is known by the document it publishes, so the host
+      of that document is shown as who vouches for the name; and when its
+      answer goes to a program on the visitor's own device, which any
+      program there could be, the visitor is told. The step's two actions,
+      `accept` and `deny`, render below like any step's. The summary takes
+      focus when the step appears (`tabindex`), so no key pressed on the
+      step before lands on a button.
     {% endcomment %}
     {% if consent %}
       <dl class="zl-consent" data-testid="zitadel-consent" tabindex="-1">
@@ -65,9 +69,18 @@
           <dt>{{ 'consent.client' | t }}</dt>
           <dd data-testid="zitadel-consent-client">{{ consent.client.name }}</dd>
         </div>
+        {% if consent.client.document_host and consent.client.document_host != blank %}
+          <div class="zl-consent__row">
+            <dt>{{ 'consent.document' | t }}</dt>
+            <dd data-testid="zitadel-consent-document">{{ consent.client.document_host }}</dd>
+          </div>
+        {% endif %}
         <div class="zl-consent__row">
           <dt>{{ 'consent.redirect' | t }}</dt>
           <dd data-testid="zitadel-consent-redirect">{{ consent.client.redirect_host }}</dd>
+          {% if consent.client.loopback %}
+            <dd class="zl-consent__warning" data-testid="zitadel-consent-loopback">{{ 'consent.loopback_warning' | t }}</dd>
+          {% endif %}
         </div>
         {% if consent.resource and consent.resource != blank %}
           <div class="zl-consent__row">

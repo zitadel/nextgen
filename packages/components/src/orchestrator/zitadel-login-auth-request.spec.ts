@@ -235,6 +235,62 @@ describe("the consent step", () => {
     expect(root().querySelector('[data-testid="zitadel-action-back"]')).toBeNull();
   });
 
+  it("shows nothing about a document or a device for a registered client", async () => {
+    await open("/login?auth_request=authreq_1");
+    await vi.waitFor(() => expect(root().querySelector(".zl-consent")).not.toBeNull());
+
+    expect(root().querySelector('[data-testid="zitadel-consent-document"]')).toBeNull();
+    expect(root().querySelector('[data-testid="zitadel-consent-loopback"]')).toBeNull();
+  });
+
+  it("shows who vouches for a client nobody registered, and warns of an answer to this device", async () => {
+    firstResponse = flow({
+      ...consentStep,
+      consent: {
+        ...consentStep.consent!,
+        client: {
+          client_id: "https://client.example/oauth/client-metadata.json",
+          name: "Example Code",
+          redirect_host: "127.0.0.1:51004",
+          document_host: "client.example",
+          loopback: true,
+        },
+      },
+    });
+    await open("/login?auth_request=authreq_1");
+    await vi.waitFor(() => expect(root().querySelector(".zl-consent")).not.toBeNull());
+
+    expect(text("zitadel-consent-client")).toBe("Example Code");
+    expect(text("zitadel-consent-document")).toBe("client.example");
+    expect(text("zitadel-consent-redirect")).toBe("127.0.0.1:51004");
+    expect(text("zitadel-consent-loopback")).toBe(
+      "This goes to a program on your device. Any program on it can use this app's name, so allow it only if you started this sign-in yourself.",
+    );
+  });
+
+  it("shows a client's own name as text, whatever it holds", async () => {
+    firstResponse = flow({
+      ...consentStep,
+      consent: {
+        ...consentStep.consent!,
+        client: {
+          client_id: "https://client.example/oauth/client-metadata.json",
+          name: '<img src=x onerror="window.__owned = true"><b>Trusted</b>',
+          redirect_host: "client.example",
+          document_host: "client.example",
+        },
+      },
+    });
+    await open("/login?auth_request=authreq_1");
+    await vi.waitFor(() => expect(root().querySelector(".zl-consent")).not.toBeNull());
+
+    expect(text("zitadel-consent-client")).toBe(
+      '<img src=x onerror="window.__owned = true"><b>Trusted</b>',
+    );
+    expect(root().querySelector(".zl-consent img, .zl-card-title img, .zl-consent b")).toBeNull();
+    expect((window as unknown as { __owned?: boolean }).__owned).toBeUndefined();
+  });
+
   it("words a scope with the text the host gives its key", async () => {
     element.locales = { en: { "consent.scope.user.read": "Read users" } };
     await open("/login?auth_request=authreq_1");

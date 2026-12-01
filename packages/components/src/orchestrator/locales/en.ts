@@ -114,7 +114,10 @@ export const en: Record<string, string> = {
   "consent.description":
     "This app is asking to act for you. Check who is asking before you allow it.",
   "consent.client": "App",
+  "consent.document": "Name published by",
   "consent.redirect": "Returns you to",
+  "consent.loopback_warning":
+    "This goes to a program on your device. Any program on it can use this app's name, so allow it only if you started this sign-in yourself.",
   "consent.resource": "Asks for access to",
   "consent.scopes": "Permissions",
   "consent.no_scopes": "Nothing beyond signing you in.",

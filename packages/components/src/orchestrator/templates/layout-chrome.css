@@ -190,6 +190,16 @@ img[data-zl-asset-broken] {
   margin: 0;
   padding-inline-start: var(--zl-spacing-5);
 }
+/* Said under where the answer goes, when that is a program on the visitor's
+   own device: plain weight, so it reads as a sentence and not as a value.
+   The warning colour marks it as a rule beside the text, which keeps the
+   text's own contrast. */
+.zl-consent dd.zl-consent__warning {
+  margin-block-start: var(--zl-spacing-2);
+  padding-inline-start: var(--zl-spacing-3);
+  border-inline-start: 2px solid var(--zl-warning);
+  font-weight: var(--zl-font-weight-normal);
+}
 .zl-card-actions {
   display: flex;
   flex-direction: column;

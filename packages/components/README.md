@@ -331,7 +331,10 @@ the server puts a `consent` step before that. The element renders it with its
 built-in template whatever `branding.liquid_template` says: the client's name,
 the host its answer goes to, the API it asks for and one line per scope, with
 `accept` and `deny`. A scope's line is the text of `consent.scope.<scope>` in
-`locales`, or the scope itself when there is none.
+`locales`, or the scope itself when there is none. For a client nobody
+registered, which is known by the metadata document it publishes, the step
+also shows the host that serves that document, and a warning when the answer
+goes to a program on the visitor's own device.
 
 The orchestrator exposes `::part(form)` for tenant-side CSS hooks. Adopts
 design tokens and `branding.font_url` into its shadow root on each update.

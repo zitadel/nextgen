@@ -109,7 +109,10 @@ export const it: Locale = {
   "consent.description":
     "Questa app chiede di agire per tuo conto. Controlla chi lo chiede prima di consentire.",
   "consent.client": "App",
+  "consent.document": "Nome pubblicato da",
   "consent.redirect": "Ti riporta a",
+  "consent.loopback_warning":
+    "La risposta va a un programma sul tuo dispositivo. Qualsiasi programma può usare il nome di questa app: consenti solo se hai avviato tu questo accesso.",
   "consent.resource": "Chiede l'accesso a",
   "consent.scopes": "Autorizzazioni",
   "consent.no_scopes": "Nient'altro che farti accedere.",
