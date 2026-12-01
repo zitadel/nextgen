@@ -17,7 +17,8 @@ import (
 
 // ProjectsLosingLastOwner reports a project only when the user is the last
 // active member of its owning team. Admin grants are not owners, and a member
-// of two owning teams is reported for the projects where they are alone.
+// of two owning teams is reported for the projects where they are alone. A
+// team id limits both queries to the projects that team owns.
 func TestAuthzAssignmentStatements_ProjectsLosingLastOwner(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {
 		home, schemaURL := ensureUserTestProject(t, d.stmts)
@@ -57,52 +58,73 @@ func TestAuthzAssignmentStatements_ProjectsLosingLastOwner(t *testing.T) {
 			assignment.ApplyScope(domain.NewProjectAssignmentScope())
 			require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(), assignment))
 		}
-		losing := func(userID string) []string {
+		losing := func(userID, teamID string) []string {
 			t.Helper()
-			ids, err := d.stmts.ListProjectsLosingLastOwner(t.Context(), userID)
+			ids, err := d.stmts.ListProjectsLosingLastOwner(t.Context(), userID, teamID)
 			require.NoError(t, err)
 			return ids
 		}
-		ownedThrough := func(userID string) []string {
+		ownedThrough := func(userID, teamID string) []string {
 			t.Helper()
-			ids, err := d.stmts.ListProjectsOwnedThroughMember(t.Context(), userID)
+			ids, err := d.stmts.ListProjectsOwnedThroughMember(t.Context(), userID, teamID)
 			require.NoError(t, err)
 			return ids
 		}
 
 		solo := user("solo")
 		soloProject := owned(team("solo", solo))
-		assert.Equal(t, []string{soloProject}, losing(solo), "the last member is reported")
-		assert.Equal(t, []string{soloProject}, ownedThrough(solo))
+		assert.Equal(t, []string{soloProject}, losing(solo, ""), "the last member is reported")
+		assert.Equal(t, []string{soloProject}, ownedThrough(solo, ""))
 
 		first := user("first")
 		second := user("second")
 		sharedProject := owned(team("shared", first, second))
-		assert.Empty(t, losing(first), "another member remains")
-		assert.Equal(t, []string{sharedProject}, ownedThrough(first))
+		assert.Empty(t, losing(first, ""), "another member remains")
+		assert.Equal(t, []string{sharedProject}, ownedThrough(first, ""))
 
 		admin := user("admin")
 		grantedProject := owned(team("granted", admin))
 		adminGrant(grantedProject, user("other"))
-		assert.Equal(t, []string{grantedProject}, losing(admin), "an admin grant is not an owner")
+		assert.Equal(t, []string{grantedProject}, losing(admin, ""), "an admin grant is not an owner")
 
 		grantee := user("grantee")
 		adminGrant(soloProject, grantee)
-		assert.Empty(t, ownedThrough(grantee), "an admin grant alone owns nothing")
+		assert.Empty(t, ownedThrough(grantee, ""), "an admin grant alone owns nothing")
 
 		span := user("span")
 		mate := user("mate")
-		left := owned(team("left", span))
-		right := owned(team("right", span, mate))
-		assert.Equal(t, []string{left}, losing(span), "only the project that would be left without an owner")
+		leftTeam := team("left", span)
+		rightTeam := team("right", span, mate)
+		left := owned(leftTeam)
+		right := owned(rightTeam)
+		assert.Equal(t, []string{left}, losing(span, ""), "only the project that would be left without an owner")
 		want := []string{left, right}
 		slices.Sort(want)
-		assert.Equal(t, want, ownedThrough(span))
+		assert.Equal(t, want, ownedThrough(span, ""))
+		assert.Empty(t, losing(span, rightTeam), "another member of that team remains")
+		assert.Equal(t, []string{right}, ownedThrough(span, rightTeam), "only the project that team owns")
+		assert.Equal(t, []string{left}, losing(span, leftTeam))
+
+		alone := user("alone")
+		owningTeam := team("alone", alone)
+		aloneProject := owned(owningTeam)
+		idleTeam := team("idle", alone)
+		assert.Empty(t, losing(alone, idleTeam), "a team that owns nothing")
+		assert.Empty(t, ownedThrough(alone, idleTeam))
+		assert.Equal(t, []string{aloneProject}, losing(alone, owningTeam))
+		assert.Equal(t, []string{aloneProject}, ownedThrough(alone, owningTeam))
+
+		many := user("many")
+		manyTeam := team("many", many)
+		both := []string{owned(manyTeam), owned(manyTeam)}
+		slices.Sort(both)
+		assert.Equal(t, both, losing(many, manyTeam), "every project that team owns")
+		assert.Equal(t, both, ownedThrough(many, manyTeam))
 
 		gone := user("gone")
 		owned(team("gone", gone))
 		require.NoError(t, d.stmts.DeleteUserByID(t.Context(), home, gone))
-		assert.Empty(t, ownedThrough(gone), "a deleted user's edges are gone")
+		assert.Empty(t, ownedThrough(gone, ""), "a deleted user's edges are gone")
 	})
 }
 
