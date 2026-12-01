@@ -209,10 +209,10 @@ describe("guidance content", () => {
       ["solid", "createSession", "@zitadel/sdk-solid"],
       ["angular", "injectSession", "@zitadel/sdk-angular"],
       ["qwik", "useSession", "@zitadel/sdk-qwik"],
-      ["tanstack-start", "useSession", "@zitadel/sdk-tanstack-start"],
-      ["sveltekit", "zitadelSession", "@zitadel/sdk-sveltekit"],
-      ["solid-start", "createSession", "@zitadel/sdk-solid-start"],
-      ["qwik-router", "useSession", "@zitadel/sdk-qwik-router"],
+      ["tanstack-start", "useSession", "@zitadel/sdk-tanstack-start/components"],
+      ["sveltekit", "zitadelSession", "@zitadel/sdk-sveltekit/components"],
+      ["solid-start", "createSession", "@zitadel/sdk-solid-start/components"],
+      ["qwik-router", "useSession", "@zitadel/sdk-qwik-router/components"],
     ];
     for (const [id, hook, pkg] of hooks) {
       const hookCtx = {

@@ -94,10 +94,10 @@ export function agentsGuidanceSection(ctx: PatchContext): string {
     solid: { hook: "createSession", pkg: "@zitadel/sdk-solid" },
     angular: { hook: "injectSession", pkg: "@zitadel/sdk-angular" },
     qwik: { hook: "useSession", pkg: "@zitadel/sdk-qwik" },
-    "tanstack-start": { hook: "useSession", pkg: "@zitadel/sdk-tanstack-start" },
-    sveltekit: { hook: "zitadelSession", pkg: "@zitadel/sdk-sveltekit" },
-    "solid-start": { hook: "createSession", pkg: "@zitadel/sdk-solid-start" },
-    "qwik-router": { hook: "useSession", pkg: "@zitadel/sdk-qwik-router" },
+    "tanstack-start": { hook: "useSession", pkg: "@zitadel/sdk-tanstack-start/components" },
+    sveltekit: { hook: "zitadelSession", pkg: "@zitadel/sdk-sveltekit/components" },
+    "solid-start": { hook: "createSession", pkg: "@zitadel/sdk-solid-start/components" },
+    "qwik-router": { hook: "useSession", pkg: "@zitadel/sdk-qwik-router/components" },
   };
   // The chrome paragraph for a framework with a session hook: the same read in each.
   const sessionHookParagraph = (id: string): string | undefined => {
