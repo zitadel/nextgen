@@ -105,8 +105,9 @@ export interface ResourceStoreOptions<S extends ResourceSnapshot> {
    *
    * It must never reject: a failed read returns a snapshot that reports the failure. A read that
    * can answer at once returns the snapshot itself, which the store publishes before it returns.
-   * A read that throws before it returns is reported to the console and leaves the snapshot as it
-   * was, with `isRefreshing` cleared, so the store's promises still resolve.
+   * A read that throws before it returns, or returns a promise that rejects, is reported to the
+   * console and leaves the snapshot as it was, with `isRefreshing` cleared, so the store's promises
+   * still resolve.
    *
    * @param previous - The snapshot before the read, so a failed read can keep the last answer.
    * @param cause - Whether the read starts the store or refreshes it.
@@ -241,10 +242,14 @@ export function createResourceStore<S extends ResourceSnapshot>(
         return latest === answer ? $snapshot.value : latest;
       },
       (error: unknown) => {
+        console.error(error);
         if (started === generation) {
           reading = false;
+          const current = $snapshot.value;
+          publish(current.isRefreshing ? { ...current, isRefreshing: false } : current);
+          return $snapshot.value;
         }
-        throw error;
+        return latest === answer ? $snapshot.value : latest;
       },
     );
     latest = answer;
@@ -257,7 +262,6 @@ export function createResourceStore<S extends ResourceSnapshot>(
     }
     active = true;
     const first = read(cause);
-    first.then(undefined, () => {});
     try {
       unfollow = follow?.(publish);
     } catch (error) {
@@ -358,7 +362,7 @@ export function createResourceStore<S extends ResourceSnapshot>(
       const before = $snapshot.value;
       hold();
       try {
-        ensureRead().then(undefined, () => {});
+        void ensureRead();
       } catch (error) {
         release();
         throw error;
