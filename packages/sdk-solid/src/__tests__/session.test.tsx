@@ -43,7 +43,7 @@ afterEach(() => {
 
 describe("createSession()", () => {
   it("throws the stable code when it is called outside a root", () => {
-    expect(() => createSession({ projectId: "proj-1" })).toThrowError(
+    expect(() => createSession({ projectId: "proj-1" })).toThrow(
       expect.objectContaining({ code: "E_ZITADEL_HOOK_OUTSIDE_COMPONENT" }),
     );
   });
@@ -55,6 +55,18 @@ describe("createSession()", () => {
 
     expect(container.textContent).toBe("loading");
     expect(await findByText("unauthenticated")).toBeTruthy();
+  });
+
+  it("shows a changed identity after a refresh", async () => {
+    const project = configureZitadel({ projectId: "proj-1" });
+    applySession(BOB);
+    const { result } = renderHook(() => createSession({ project }));
+    await waitFor(() => expect(result.session?.display).toBe("Bob"));
+
+    applySession({ ...BOB, user: { ...BOB.user, display: "Alice" } });
+    await result.refresh();
+
+    expect(result.session?.display).toBe("Alice");
   });
 
   it("reports a missing project as an error, never as signed out", async () => {
