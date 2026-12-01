@@ -422,6 +422,10 @@ webhooks:
     $ref: endpoints/events/webhooks/origin-removed.yaml
   policy.created:
     $ref: endpoints/events/webhooks/policy-created.yaml
+  policy.evaluate.allowed:
+    $ref: endpoints/events/webhooks/policy-evaluate-allowed.yaml
+  policy.evaluate.denied:
+    $ref: endpoints/events/webhooks/policy-evaluate-denied.yaml
   policy.updated:
     $ref: endpoints/events/webhooks/policy-updated.yaml
   preview.removed:

@@ -144,6 +144,9 @@ const (
 	EventTypePolicyCreated EventType = "policy.created"
 	EventTypePolicyUpdated EventType = "policy.updated"
 
+	EventTypePolicyEvaluateDenied  EventType = "policy.evaluate.denied"
+	EventTypePolicyEvaluateAllowed EventType = "policy.evaluate.allowed"
+
 	EventTypeReleaseCreated EventType = "release.created"
 	EventTypeReleaseRevoked EventType = "release.revoked"
 

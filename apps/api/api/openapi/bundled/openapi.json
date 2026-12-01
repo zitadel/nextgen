@@ -12454,6 +12454,64 @@
         }
       }
     },
+    "policy.evaluate.allowed": {
+      "post": {
+        "operationId": "policyEvaluateAllowed",
+        "summary": "policy.evaluate.allowed",
+        "description": "A project's policy admitted an operation. Sent only by a server that\nrecords every policy decision; by default only refusals are recorded.\n\nNot sent yet: the contract is published ahead of the code that sends it.\n\nThe body is the event as `GET /events` returns it.\n",
+        "tags": [
+          "Event Webhooks"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/policy-evaluate-allowed-event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/webhook-delivered"
+          },
+          "default": {
+            "$ref": "#/components/responses/webhook-not-delivered"
+          }
+        }
+      }
+    },
+    "policy.evaluate.denied": {
+      "post": {
+        "operationId": "policyEvaluateDenied",
+        "summary": "policy.evaluate.denied",
+        "description": "A project's policy refused an operation, such as setting a password that\nis too short. The payload names the policy revision and the rules that\nfailed. The event is written separately from the refusal and can be\nmissing for one.\n\nNot sent yet: the contract is published ahead of the code that sends it.\n\nThe body is the event as `GET /events` returns it.\n",
+        "tags": [
+          "Event Webhooks"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/policy-evaluate-denied-event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/webhook-delivered"
+          },
+          "default": {
+            "$ref": "#/components/responses/webhook-not-delivered"
+          }
+        }
+      }
+    },
     "policy.updated": {
       "post": {
         "operationId": "policyUpdated",
@@ -25450,6 +25508,80 @@
           }
         ]
       },
+      "policy-decision-payload": {
+        "title": "PolicyDecisionPayload",
+        "type": "object",
+        "description": "Payload for `policy.evaluate.denied` and `policy.evaluate.allowed`, the\ndecision of a project's policy on an operation. The policy ID is the event's\n`entity_id`.\n",
+        "required": [
+          "operation",
+          "revision_id"
+        ],
+        "properties": {
+          "operation": {
+            "type": "string",
+            "description": "The operation the policy guards, for example `auth.factor.password.set`."
+          },
+          "revision_id": {
+            "type": "string",
+            "description": "The policy revision that decided."
+          },
+          "violations": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "On a denial, every failed rule with the value of its setting, as the\ncaller received it. Never a value taken from the request.\n"
+          }
+        }
+      },
+      "policy-evaluate-allowed-event": {
+        "title": "PolicyEvaluateAllowedEvent",
+        "description": "An event of type policy.evaluate.allowed, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "policy.evaluate.allowed"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/policy-decision-payload"
+              }
+            }
+          }
+        ]
+      },
+      "policy-evaluate-denied-event": {
+        "title": "PolicyEvaluateDeniedEvent",
+        "description": "An event of type policy.evaluate.denied, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "policy.evaluate.denied"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/policy-decision-payload"
+              }
+            }
+          }
+        ]
+      },
       "policy-updated-event": {
         "title": "PolicyUpdatedEvent",
         "description": "An event of type policy.updated, with the shared event fields and its own payload.\n",
@@ -26298,6 +26430,12 @@
             "$ref": "#/components/schemas/policy-created-event"
           },
           {
+            "$ref": "#/components/schemas/policy-evaluate-allowed-event"
+          },
+          {
+            "$ref": "#/components/schemas/policy-evaluate-denied-event"
+          },
+          {
             "$ref": "#/components/schemas/policy-updated-event"
           },
           {
@@ -26397,6 +26535,8 @@
             "origin.added": "#/components/schemas/origin-added-event",
             "origin.removed": "#/components/schemas/origin-removed-event",
             "policy.created": "#/components/schemas/policy-created-event",
+            "policy.evaluate.allowed": "#/components/schemas/policy-evaluate-allowed-event",
+            "policy.evaluate.denied": "#/components/schemas/policy-evaluate-denied-event",
             "policy.updated": "#/components/schemas/policy-updated-event",
             "preview.removed": "#/components/schemas/preview-removed-event",
             "project.created": "#/components/schemas/project-created-event",

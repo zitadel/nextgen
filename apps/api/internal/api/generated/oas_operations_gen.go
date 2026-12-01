@@ -151,6 +151,8 @@ const (
 	OriginAddedOperation                     OperationName = "OriginAdded"
 	OriginRemovedOperation                   OperationName = "OriginRemoved"
 	PolicyCreatedOperation                   OperationName = "PolicyCreated"
+	PolicyEvaluateAllowedOperation           OperationName = "PolicyEvaluateAllowed"
+	PolicyEvaluateDeniedOperation            OperationName = "PolicyEvaluateDenied"
 	PolicyUpdatedOperation                   OperationName = "PolicyUpdated"
 	PreviewRemovedOperation                  OperationName = "PreviewRemoved"
 	ProjectCreatedOperation                  OperationName = "ProjectCreated"

@@ -280,7 +280,10 @@ a `domain.EventType` constant and an events API schema, so clients can be
 built against it, but nothing emits it yet. A type moves to Path B with its
 producer.
 
-None today.
+| `event_type` | `category` | `entity_type` | Payload |
+|--------------|------------|---------------|---------|
+| `policy.evaluate.denied` | `auth` | `policy` | `operation`, `revision_id`, `violations` |
+| `policy.evaluate.allowed` | `auth` | `policy` | `operation`, `revision_id` |
 
 ## Deferred
 
