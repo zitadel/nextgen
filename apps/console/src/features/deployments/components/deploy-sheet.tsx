@@ -40,6 +40,16 @@ import {
 } from "@/features/deployments/deployment";
 import { useRequiredProjectScope } from "@/features/projects/project-scope";
 import { listDeployableReleases, type ReleaseSummary } from "@/features/deployments/release";
+import {
+  deploymentOAuth,
+  hasOriginIssuers,
+  lostIssuers,
+  type OAuthState,
+  releaseOAuth,
+  servedIssuers,
+} from "@/features/deployments/oauth";
+import { IssuerLossAlert, lossesOf } from "./issuer-loss-alert";
+import { OAuthLine } from "./oauth-status-badge";
 
 const RELEASE_TRIGGER =
   "w-full *:data-[slot=select-value]:flex-1 *:data-[slot=select-value]:text-left";
@@ -89,6 +99,9 @@ const COPY: Record<DeployIntent, { title: string; submit: string; done: string }
  * serve with the same origins and values writes nothing on the server, which
  * answers with that live deployment; the drawer recognises it and says so
  * rather than reporting a deployment that did not happen.
+ *
+ * Once a release is chosen the card says whether it turns OAuth on or off,
+ * and a warning names each origin that is an issuer now and stops being one.
  */
 export function DeploySheet({
   children,
@@ -142,6 +155,9 @@ function DeployForm({
   const [releaseId, setReleaseId] = useState(release?.id ?? "");
   const [message, setMessage] = useState("");
   const [loadError, setLoadError] = useState<string | undefined>(undefined);
+  // The OAuth state of the live release and of the chosen one; `undefined` while read.
+  const [liveOAuth, setLiveOAuth] = useState<OAuthState | undefined>(undefined);
+  const [nextOAuth, setNextOAuth] = useState<{ releaseId: string; state: OAuthState }>();
 
   // The id, not the object: a row passes a fresh literal on every render.
   const pinnedId = release?.id;
@@ -159,6 +175,10 @@ function DeployForm({
         setOrigins(primary);
         setLive(current);
         if (options) setReleases(options);
+        if (current) {
+          const state = await deploymentOAuth(current);
+          if (!cancelled) setLiveOAuth(state);
+        }
       } catch (cause) {
         if (!cancelled) setLoadError(describeError(cause, "Could not load the project."));
       }
@@ -168,7 +188,31 @@ function DeployForm({
     };
   }, [projectId, pinnedId]);
 
+  useEffect(() => {
+    if (releaseId === "") return;
+    let cancelled = false;
+    void releaseOAuth(projectId, releaseId).then((state) => {
+      if (!cancelled) setNextOAuth({ releaseId, state });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [projectId, releaseId]);
+
   const options = release ? [release] : (releases ?? []);
+  // A state read for an earlier choice is not this one's.
+  const oauth = nextOAuth?.releaseId === releaseId ? nextOAuth.state : undefined;
+  // The live read lists only the origins still primary, and a deploy goes to
+  // all of them, so an issuer is lost only by the release turning OAuth off.
+  const losses = hasOriginIssuers(projectId)
+    ? lossesOf(
+        lostIssuers(servedIssuers(live, liveOAuth), {
+          oauth: oauth ?? "unknown",
+          origins: origins ?? [],
+        }),
+        () => "this release has OAuth off.",
+      )
+    : [];
   const loading = origins === undefined || (!release && releases === undefined);
   const nothingToDeploy = !release && releases !== undefined && releases.length === 0;
 
@@ -248,11 +292,14 @@ function DeployForm({
                 <FieldContent className="gap-3">
                   <FieldTitle className="leading-none">Primary</FieldTitle>
                   <PrimaryOrigins origins={origins} />
+                  {releaseId !== "" && <OAuthLine state={oauth} />}
                 </FieldContent>
-                <RadioGroupItem value="primary" id={primaryId} />
+                {/* Named outright: the card's links keep the wrapping label from naming it. */}
+                <RadioGroupItem value="primary" id={primaryId} aria-label="Primary" />
               </Field>
             </FieldLabel>
           </RadioGroup>
+          <IssuerLossAlert losses={losses} />
         </FieldSet>
 
         <Separator />

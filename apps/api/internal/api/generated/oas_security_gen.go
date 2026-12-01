@@ -94,6 +94,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	CreateTeamOperation: []string{
 		"team.write",
 	},
+	CreateTeamMembershipOperation: []string{
+		"team_membership.create",
+	},
 	CreateUserOperation: []string{
 		"user.write",
 	},
@@ -108,6 +111,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	},
 	DeleteGrantOperation: []string{
 		"grant.delete",
+	},
+	DeleteTeamMembershipOperation: []string{
+		"team_membership.delete",
 	},
 	DeleteUserOperation: []string{
 		"user.delete",
@@ -367,9 +373,11 @@ var operationRolesSessionCookie = map[string][]string{
 	CreateGrantOperation:            []string{},
 	CreateInvitationOperation:       []string{},
 	CreateTeamOperation:             []string{},
+	CreateTeamMembershipOperation:   []string{},
 	CreateUserOperation:             []string{},
 	CreateWebhookOperation:          []string{},
 	DeleteGrantOperation:            []string{},
+	DeleteTeamMembershipOperation:   []string{},
 	DeleteUserOperation:             []string{},
 	DeleteWebhookOperation:          []string{},
 	EvaluatePolicyOperation:         []string{},

@@ -792,6 +792,22 @@ oneOf:
             const: team.deactivated
           data:
             $ref: payloads/empty-event-payload.yaml
+  - title: team.membership.updated
+    description: |
+      A user was added to a team, or removed from it. The payload's `status`
+      is the membership's new state.
+    allOf:
+      - $ref: webhook-event-base.yaml
+      - type: object
+        required:
+          - type
+          - data
+        properties:
+          type:
+            type: string
+            const: team.membership.updated
+          data:
+            $ref: payloads/team-membership-updated-payload.yaml
   - title: team.updated
     description: |
       A team was updated. `data` holds the fields that changed, with their

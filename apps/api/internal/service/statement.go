@@ -1003,13 +1003,14 @@ type AuthzAssignmentStatements interface {
 	ListProjectMembers(ctx context.Context, projectID, minRelation string, page database.Page[domain.ProjectMemberField]) (*database.ListResult[*domain.ProjectMemberRecord], error)
 	// ListProjectsOwnedThroughMember returns the projects, ordered by project
 	// id, whose active owning team has userID as an active member (a
-	// membership edge). Admin grants, platform operators and the project
-	// secret are not owners.
-	ListProjectsOwnedThroughMember(ctx context.Context, userID string) ([]string, error)
+	// membership edge), limited to the projects teamID owns ("" for any
+	// team). Admin grants, platform operators and the project secret are not
+	// owners.
+	ListProjectsOwnedThroughMember(ctx context.Context, userID, teamID string) ([]string, error)
 	// ListProjectsLosingLastOwner returns the projects from
-	// ListProjectsOwnedThroughMember where userID is the owning team's only
-	// active member.
-	ListProjectsLosingLastOwner(ctx context.Context, userID string) ([]string, error)
+	// ListProjectsOwnedThroughMember, with the same teamID, where userID is
+	// the owning team's only active member.
+	ListProjectsLosingLastOwner(ctx context.Context, userID, teamID string) ([]string, error)
 	// GetActiveOwningTeamGrant returns the project's active owning-team grant
 	// (object project, relation team) or NoRowFoundError when the project is
 	// unclaimed. The unique active grant is the claim source of truth
