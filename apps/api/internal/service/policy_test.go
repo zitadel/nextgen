@@ -219,7 +219,7 @@ func TestPolicyService_ResolvePolicyFollowsTheRelease(t *testing.T) {
 
 		resolved, err := f.svc.ResolvePolicy(served(t, pinned), "proj_1", service.OperationPasswordSet)
 		require.NoError(t, err)
-		require.NotNil(t, resolved)
+		require.NotNil(t, resolved.Instance)
 		assert.Equal(t, json.Number("10"), resolved.Instance.Config["min_length"])
 		assert.Equal(t, "pol_1", resolved.PolicyID)
 		assert.Equal(t, "polrev_1", resolved.RevisionID)
@@ -228,9 +228,9 @@ func TestPolicyService_ResolvePolicyFollowsTheRelease(t *testing.T) {
 	t.Run("a release that pins a flow and no policy means no policy, not the newest", func(t *testing.T) {
 		f := newPolicyFixture(t)
 
-		inst, err := f.svc.ResolvePolicy(served(t), "proj_1", service.OperationPasswordSet)
+		resolved, err := f.svc.ResolvePolicy(served(t), "proj_1", service.OperationPasswordSet)
 		require.NoError(t, err)
-		assert.Nil(t, inst)
+		assert.Zero(t, resolved)
 	})
 
 	t.Run("a pinned revision the project no longer holds is an internal error", func(t *testing.T) {

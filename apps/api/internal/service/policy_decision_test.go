@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -16,12 +17,13 @@ import (
 	servicemocks "github.com/zitadel/nextgen/internal/service/mocks"
 )
 
-// decisionFixture is a password gate that records its decisions through a
-// pool whose inserts are captured.
+// decisionFixture is a recorder whose event inserts are captured, and a
+// password gate that records through it.
 type decisionFixture struct {
-	gate   *service.PasswordPolicy
-	stmts  *servicemocks.MockAllStatements
-	events []*domain.Event
+	recorder *service.PolicyDecisionRecorder
+	gate     *service.PasswordPolicy
+	stmts    *servicemocks.MockAllStatements
+	events   []*domain.Event
 }
 
 func newDecisionFixture(t *testing.T, decisions service.PolicyDecisions, resolver service.PolicyResolver, insertErr error) *decisionFixture {
@@ -40,8 +42,8 @@ func newDecisionFixture(t *testing.T, decisions service.PolicyDecisions, resolve
 		return nil
 	}).AnyTimes()
 
-	recorder := service.NewPolicyDecisionRecorder(service.PolicyEventsConfig{Decisions: decisions}, pool)
-	gate, err := service.NewPasswordPolicy(mustPolicyEngine(t), resolver, nil, pool, recorder)
+	f.recorder = service.NewPolicyDecisionRecorder(service.PolicyEventsConfig{Decisions: decisions}, pool)
+	gate, err := service.NewPasswordPolicy(mustPolicyEngine(t), resolver, nil, pool, f.recorder)
 	require.NoError(t, err)
 	f.gate = gate
 	return f
@@ -54,7 +56,7 @@ func minLength12() fixedPolicy {
 func TestPolicyDecisions_DeniedIsRecorded(t *testing.T) {
 	f := newDecisionFixture(t, service.PolicyDecisionsDeny, minLength12(), nil)
 
-	_, err := f.gate.CheckPassword(t.Context(), service.SetPasswordInput{ProjectID: "proj_1", UserID: "user_1", Password: "short"})
+	err := checkErr(t, f.gate, service.SetPasswordInput{ProjectID: "proj_1", UserID: "user_1", Password: "short"})
 	require.ErrorIs(t, err, domain.ErrUserPasswordPolicyViolation(nil))
 
 	require.Len(t, f.events, 1)
@@ -71,7 +73,7 @@ func TestPolicyDecisions_DeniedIsRecorded(t *testing.T) {
 func TestPolicyDecisions_DeniedSelfServiceNamesTheUser(t *testing.T) {
 	f := newDecisionFixture(t, service.PolicyDecisionsDeny, minLength12(), nil)
 
-	_, err := f.gate.CheckPassword(t.Context(), service.SetPasswordInput{ProjectID: "proj_1", UserID: "user_1", Password: "short", SelfService: true})
+	err := checkErr(t, f.gate, service.SetPasswordInput{ProjectID: "proj_1", UserID: "user_1", Password: "short", SelfService: true})
 	require.ErrorIs(t, err, domain.ErrUserPasswordPolicyViolation(nil))
 
 	require.Len(t, f.events, 1)
@@ -82,30 +84,27 @@ func TestPolicyDecisions_DeniedSelfServiceNamesTheUser(t *testing.T) {
 func TestPolicyDecisions_DeniedIsBestEffort(t *testing.T) {
 	f := newDecisionFixture(t, service.PolicyDecisionsDeny, minLength12(), errors.New("storage down"))
 
-	_, err := f.gate.CheckPassword(t.Context(), service.SetPasswordInput{ProjectID: "proj_1", Password: "short"})
+	err := checkErr(t, f.gate, service.SetPasswordInput{ProjectID: "proj_1", Password: "short"})
 	require.ErrorIs(t, err, domain.ErrUserPasswordPolicyViolation(nil), "the caller gets the denial when its event cannot be written")
 }
 
 func TestPolicyDecisions_NotRecorded(t *testing.T) {
-	overCap := make([]byte, domain.MaxPasswordLength+1)
-	for i := range overCap {
-		overCap[i] = 'a'
-	}
+	overCap := strings.Repeat("a", domain.MaxPasswordLength+1)
 	for name, tc := range map[string]struct {
 		decisions service.PolicyDecisions
 		resolver  service.PolicyResolver
 		password  string
 	}{
 		"none records no denial":                      {service.PolicyDecisionsNone, minLength12(), "short"},
-		"the server's cap without an instance":        {service.PolicyDecisionsAll, service.NoPolicyResolver{}, string(overCap)},
-		"the server's cap under a policy that allows": {service.PolicyDecisionsDeny, minLength12(), string(overCap)},
+		"the server's cap without an instance":        {service.PolicyDecisionsAll, service.NoPolicyResolver{}, overCap},
+		"the server's cap under a policy that allows": {service.PolicyDecisionsDeny, minLength12(), overCap},
 		"an unvalidated selection":                    {"", minLength12(), "short"},
 		"deny records no allowed decision":            {service.PolicyDecisionsDeny, minLength12(), "long enough password"},
 		"an allowed decision is not written by check": {service.PolicyDecisionsAll, minLength12(), "long enough password"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := newDecisionFixture(t, tc.decisions, tc.resolver, nil)
-			_, _ = f.gate.CheckPassword(t.Context(), service.SetPasswordInput{ProjectID: "proj_1", Password: tc.password})
+			_ = checkErr(t, f.gate, service.SetPasswordInput{ProjectID: "proj_1", Password: tc.password})
 			assert.Empty(t, f.events)
 		})
 	}
@@ -153,29 +152,20 @@ func TestPolicyDecisions_AllowedIsRecordedWithThePasswordSet(t *testing.T) {
 }
 
 func TestPolicyDecisions_UserCreate(t *testing.T) {
-	ctrl := gomock.NewController(t)
-	pool := servicemocks.NewMockStatementPool(ctrl)
-	stmts := servicemocks.NewMockAllStatements(ctrl)
-	pool.EXPECT().Statements().Return(stmts).AnyTimes()
-	var events []*domain.Event
-	stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, ev *domain.Event) error {
-		events = append(events, ev)
-		return nil
-	}).AnyTimes()
-	recorder := service.NewPolicyDecisionRecorder(service.PolicyEventsConfig{Decisions: service.PolicyDecisionsAll}, pool)
-	gate, err := service.NewUserCreatePolicy(twoChallenges(t), userCreatePolicy{config: map[string]any{"challenge": "turnstile"}}, recorder)
+	f := newDecisionFixture(t, service.PolicyDecisionsAll, service.NoPolicyResolver{}, nil)
+	gate, err := service.NewUserCreatePolicy(twoChallenges(t), userCreatePolicy{config: map[string]any{"challenge": "turnstile"}}, f.recorder)
 	require.NoError(t, err)
 
 	allowed, err := gate.CheckSolved(t.Context(), "proj_1", "turnstile")
 	require.NoError(t, err)
 	assert.NotNil(t, allowed, "the caller records the allowed decision in its transaction")
-	assert.Empty(t, events)
+	assert.Empty(t, f.events)
 
 	_, err = gate.CheckSolved(t.Context(), "proj_1", domain.SignupGateProvider)
 	require.ErrorIs(t, err, domain.ErrFlowProofInvalid())
-	require.Len(t, events, 1)
-	assert.Equal(t, domain.EventTypePolicyEvaluateDenied, events[0].EventType)
-	assert.JSONEq(t, `{"operation":"user.create","revision_id":"polrev_1","violations":{"challenge":"turnstile"}}`, string(events[0].Payload))
+	require.Len(t, f.events, 1)
+	assert.Equal(t, domain.EventTypePolicyEvaluateDenied, f.events[0].EventType)
+	assert.JSONEq(t, `{"operation":"user.create","revision_id":"polrev_1","violations":{"challenge":"turnstile"}}`, string(f.events[0].Payload))
 }
 
 func TestPolicyEventsConfig_Validate(t *testing.T) {

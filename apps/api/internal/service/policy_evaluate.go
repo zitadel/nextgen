@@ -66,9 +66,8 @@ func (s *PolicyService) Evaluate(ctx context.Context, in EvaluatePolicyInput) (_
 			return nil, domain.ErrInternal(errors.New("no password set to evaluate"))
 		}
 		gate := &PasswordPolicy{
-			engine:   s.engine,
-			resolver: instanceResolver{inst},
-			history:  statedPasswordHistory(in.PasswordSet.HistoryMatches),
+			operationGate: passwordGate(s.engine, instanceResolver{inst}, nil),
+			history:       statedPasswordHistory(in.PasswordSet.HistoryMatches),
 		}
 		_, err := gate.CheckPassword(ctx, SetPasswordInput{
 			Password:    in.PasswordSet.Password,
@@ -79,7 +78,7 @@ func (s *PolicyService) Evaluate(ctx context.Context, in EvaluatePolicyInput) (_
 		if in.UserCreate == nil {
 			return nil, domain.ErrInternal(errors.New("no sign-up to evaluate"))
 		}
-		gate := &UserCreatePolicy{engine: s.engine, resolver: instanceResolver{inst}}
+		gate := &UserCreatePolicy{userCreateGate(s.engine, instanceResolver{inst}, nil)}
 		_, err := gate.CheckSolved(ctx, "", in.UserCreate.SolvedChallenge)
 		return userCreateDecision(err)
 	default:
@@ -132,8 +131,8 @@ func userCreateDecision(err error) (*PolicyDecision, error) {
 // the project.
 type instanceResolver struct{ inst *policy.Instance }
 
-func (r instanceResolver) ResolvePolicy(context.Context, string, string) (*ResolvedPolicy, error) {
-	return &ResolvedPolicy{Instance: r.inst}, nil
+func (r instanceResolver) ResolvePolicy(context.Context, string, string) (ResolvedPolicy, error) {
+	return ResolvedPolicy{Instance: r.inst}, nil
 }
 
 // statedPasswordHistory is the history a dry run states instead of reading

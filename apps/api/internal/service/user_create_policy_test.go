@@ -33,8 +33,8 @@ func newUserCreateGate(t testing.TB, engine *policy.Engine, resolver service.Pol
 // userCreatePolicy resolves the same user.create instance for every project.
 type userCreatePolicy struct{ config map[string]any }
 
-func (f userCreatePolicy) ResolvePolicy(_ context.Context, _ string, operation string) (*service.ResolvedPolicy, error) {
-	return &service.ResolvedPolicy{
+func (f userCreatePolicy) ResolvePolicy(_ context.Context, _ string, operation string) (service.ResolvedPolicy, error) {
+	return service.ResolvedPolicy{
 		Instance:   &policy.Instance{Kind: policy.KindPolicy, Operation: operation, Config: f.config},
 		PolicyID:   "pol_1",
 		RevisionID: "polrev_1",

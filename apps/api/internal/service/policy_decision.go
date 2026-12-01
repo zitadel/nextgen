@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"slices"
 
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
@@ -47,11 +46,20 @@ func NewPolicyDecisionRecorder(cfg PolicyEventsConfig, pool Statementer[AllState
 	return &PolicyDecisionRecorder{decisions: cfg.Decisions, pool: pool}
 }
 
+// records reports whether a decision of resolved is recorded. Without an
+// instance there was no decision, and a selection that was not validated
+// records nothing.
+func (r *PolicyDecisionRecorder) records(resolved ResolvedPolicy, denial bool) bool {
+	if r == nil || resolved.Instance == nil {
+		return false
+	}
+	return r.decisions == PolicyDecisionsAll || denial && r.decisions == PolicyDecisionsDeny
+}
+
 // denied records a denial best-effort, outside any transaction: the caller
-// gets the denial whether or not the event is written. Without an instance
-// there was no decision to record.
-func (r *PolicyDecisionRecorder) denied(ctx context.Context, projectID, userID string, resolved *ResolvedPolicy, violations map[string]any) {
-	if !r.records(resolved, PolicyDecisionsDeny, PolicyDecisionsAll) {
+// gets the denial whether or not the event is written.
+func (r *PolicyDecisionRecorder) denied(ctx context.Context, projectID, userID string, resolved ResolvedPolicy, violations map[string]any) {
+	if !r.records(resolved, true) {
 		return
 	}
 	spec := policyDecisionSpec(domain.EventTypePolicyEvaluateDenied, projectID, userID, resolved, violations)
@@ -64,37 +72,33 @@ func (r *PolicyDecisionRecorder) denied(ctx context.Context, projectID, userID s
 	}
 }
 
-// records reports whether a decision of resolved is recorded under one of
-// the selections. Any other configured value records nothing.
-func (r *PolicyDecisionRecorder) records(resolved *ResolvedPolicy, selections ...PolicyDecisions) bool {
-	return r != nil && resolved.instance() != nil && slices.Contains(selections, r.decisions)
-}
-
 // allowed returns the decision for the caller to record in the transaction of
 // the mutation it admits, nil when allowed decisions are not recorded.
-func (r *PolicyDecisionRecorder) allowed(projectID string, resolved *ResolvedPolicy) *AllowedPolicyDecision {
-	if !r.records(resolved, PolicyDecisionsAll) {
+func (r *PolicyDecisionRecorder) allowed(projectID string, resolved ResolvedPolicy) *AllowedPolicyDecision {
+	if !r.records(resolved, false) {
 		return nil
 	}
-	return &AllowedPolicyDecision{projectID: projectID, policy: *resolved}
+	return &AllowedPolicyDecision{spec: policyDecisionSpec(domain.EventTypePolicyEvaluateAllowed, projectID, "", resolved, nil)}
 }
 
 // AllowedPolicyDecision is an allowed decision still to be recorded.
 type AllowedPolicyDecision struct {
-	projectID string
-	policy    ResolvedPolicy
+	spec audit.EmitSpec
 }
 
 // emit records the decision through stmts, the admitted mutation's
-// transaction. A nil decision records nothing.
+// transaction, for the user the mutation concerns. A nil decision records
+// nothing.
 func (d *AllowedPolicyDecision) emit(ctx context.Context, stmts audit.EventInserter, userID string) error {
 	if d == nil {
 		return nil
 	}
-	return audit.Emit(ctx, stmts, policyDecisionSpec(domain.EventTypePolicyEvaluateAllowed, d.projectID, userID, &d.policy, nil))
+	spec := d.spec
+	spec.UserID = userID
+	return audit.Emit(ctx, stmts, spec)
 }
 
-func policyDecisionSpec(eventType domain.EventType, projectID, userID string, resolved *ResolvedPolicy, violations map[string]any) audit.EmitSpec {
+func policyDecisionSpec(eventType domain.EventType, projectID, userID string, resolved ResolvedPolicy, violations map[string]any) audit.EmitSpec {
 	return audit.EmitSpec{
 		Type:       eventType,
 		Category:   domain.EventCategoryAuth,

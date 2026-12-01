@@ -29,10 +29,10 @@ type PasswordGate interface {
 	CheckPassword(ctx context.Context, in SetPasswordInput) (PasswordCheck, error)
 }
 
-// PasswordCheck is what an allowed check depended on that can change before
-// the write. When the candidate was compared with the user's kept passwords,
-// the write must replace the password that was current then; otherwise a
-// change landed in between and the comparison is stale.
+// PasswordCheck is what the write must still do in its transaction after an
+// allowed check. When the candidate was compared with the user's kept
+// passwords, the write must replace the password that was current then;
+// otherwise a change landed in between and the comparison is stale.
 type PasswordCheck struct {
 	// HistoryChecked is true when the candidate was compared with the user's
 	// kept passwords.
@@ -46,25 +46,18 @@ type PasswordCheck struct {
 }
 
 // ResolvedPolicy is the instance governing an operation and the revision it
-// was read from, which a recorded decision names.
+// was read from, which a recorded decision names. The zero value is no
+// policy.
 type ResolvedPolicy struct {
 	Instance   *policy.Instance
 	PolicyID   string
 	RevisionID string
 }
 
-// instance is the instance to bind, nil when the project has none.
-func (r *ResolvedPolicy) instance() *policy.Instance {
-	if r == nil {
-		return nil
-	}
-	return r.Instance
-}
-
 // PolicyResolver returns the project's governing instance for an operation,
-// or nil when the project has none: no instance means no policy.
+// or the zero value when the project has none: no instance means no policy.
 type PolicyResolver interface {
-	ResolvePolicy(ctx context.Context, projectID, operation string) (*ResolvedPolicy, error)
+	ResolvePolicy(ctx context.Context, projectID, operation string) (ResolvedPolicy, error)
 }
 
 // NoPolicyResolver resolves no instance for any project, so the gate applies
@@ -73,18 +66,20 @@ type PolicyResolver interface {
 // tests.
 type NoPolicyResolver struct{}
 
-func (NoPolicyResolver) ResolvePolicy(context.Context, string, string) (*ResolvedPolicy, error) {
-	return nil, nil
+func (NoPolicyResolver) ResolvePolicy(context.Context, string, string) (ResolvedPolicy, error) {
+	return ResolvedPolicy{}, nil
 }
 
 // PasswordPolicy is the gate for [OperationPasswordSet]: it resolves the
 // project's instance, derives the request context from the candidate and
 // evaluates the policy before the password is hashed.
 type PasswordPolicy struct {
-	engine    *policy.Engine
-	resolver  PolicyResolver
-	history   passwordHistory
-	decisions *PolicyDecisionRecorder
+	operationGate
+	history passwordHistory
+}
+
+func passwordGate(engine *policy.Engine, resolver PolicyResolver, decisions *PolicyDecisionRecorder) operationGate {
+	return operationGate{engine: engine, resolver: resolver, decisions: decisions, operation: OperationPasswordSet, label: "password"}
 }
 
 // NewPasswordPolicy builds the gate. verifier is the deployment-wide hash
@@ -98,10 +93,8 @@ func NewPasswordPolicy(engine *policy.Engine, resolver PolicyResolver, verifier 
 		return nil, fmt.Errorf("password policy: %w", err)
 	}
 	return &PasswordPolicy{
-		engine:    engine,
-		resolver:  resolver,
-		history:   storedPasswordHistory{verifier: verifier, pool: pool},
-		decisions: decisions,
+		operationGate: passwordGate(engine, resolver, decisions),
+		history:       storedPasswordHistory{verifier: verifier, pool: pool},
 	}, nil
 }
 
@@ -115,7 +108,7 @@ var _ flowengine.PasswordPolicy = (*PasswordPolicy)(nil)
 // bound it leaves unset, the minimum is 0 and the maximum is the domain cap.
 // Like the gate, it fails closed when the policy cannot be read.
 func (p *PasswordPolicy) PasswordLengthBounds(ctx context.Context, projectID string) (minLength, maxLength int, err error) {
-	bound, _, err := p.bind(ctx, projectID)
+	bound, err := p.bind(ctx, projectID)
 	if err != nil {
 		return 0, 0, err
 	}
@@ -135,22 +128,6 @@ func (p *PasswordPolicy) PasswordLengthBounds(ctx context.Context, projectID str
 		maxLength = int(v)
 	}
 	return minLength, maxLength, nil
-}
-
-// bind resolves the project's password policy and binds it to the template.
-// A policy that cannot be read, or a stored instance the current template
-// rejects, fails closed: the compatibility test is meant to prevent the
-// latter, and refusing is the only safe answer when it happens anyway.
-func (p *PasswordPolicy) bind(ctx context.Context, projectID string) (*policy.Bound, *ResolvedPolicy, error) {
-	resolved, err := p.resolver.ResolvePolicy(ctx, projectID, OperationPasswordSet)
-	if err != nil {
-		return nil, nil, domain.ErrInternal(err).WithMessage("failed to resolve the password policy")
-	}
-	bound, err := p.engine.Bind(ctx, OperationPasswordSet, resolved.instance())
-	if err != nil {
-		return nil, nil, domain.ErrInternal(err).WithMessage("failed to bind the password policy")
-	}
-	return bound, resolved, nil
 }
 
 // intSetting reads an integer setting from the policy's constraints. A
@@ -183,7 +160,7 @@ func (p *PasswordPolicy) CheckPassword(ctx context.Context, in SetPasswordInput)
 	}
 	length := utf8.RuneCountInString(normalized)
 
-	bound, resolved, err := p.bind(ctx, in.ProjectID)
+	bound, err := p.bind(ctx, in.ProjectID)
 	if err != nil {
 		return PasswordCheck{}, err
 	}
@@ -195,27 +172,18 @@ func (p *PasswordPolicy) CheckPassword(ctx context.Context, in SetPasswordInput)
 	var check PasswordCheck
 	matches := []bool{}
 	if in.SelfService && length <= domain.MaxPasswordLength {
-		matches, check, err = p.historyMatches(ctx, bound, in)
+		matches, check, err = p.historyMatches(ctx, bound.Bound, in)
 		if err != nil {
 			return PasswordCheck{}, err
 		}
 	}
-	decision, err := bound.Evaluate(ctx, map[string]any{
+	decision, allowed, err := bound.evaluate(ctx, deniedPasswordUser(in), map[string]any{
 		"candidate":       map[string]any{"length": length},
 		"self_service":    in.SelfService,
 		"history_matches": matches,
 	})
 	if err != nil {
-		return PasswordCheck{}, domain.ErrInternal(err).WithMessage("failed to evaluate the password policy")
-	}
-
-	if !decision.Allow {
-		// Only a self-service change is known to concern an existing user.
-		var userID string
-		if in.SelfService {
-			userID = in.UserID
-		}
-		p.decisions.denied(ctx, in.ProjectID, userID, resolved, decision.Violations)
+		return PasswordCheck{}, err
 	}
 
 	// The server's cap is a domain guard: it refuses like a rule and is not
@@ -230,8 +198,19 @@ func (p *PasswordPolicy) CheckPassword(ctx context.Context, in SetPasswordInput)
 	if len(violations) > 0 {
 		return PasswordCheck{}, domain.ErrUserPasswordPolicyViolation(violations)
 	}
-	check.Allowed = p.decisions.allowed(in.ProjectID, resolved)
+	check.Allowed = allowed
 	return check, nil
+}
+
+// deniedPasswordUser is the user a denied password concerns. Only a
+// self-service change names one: a sign-up mints its user id before the
+// check and an administrator's call takes it from the request, so either can
+// name a user that does not exist.
+func deniedPasswordUser(in SetPasswordInput) string {
+	if in.SelfService {
+		return in.UserID
+	}
+	return ""
 }
 
 // historyMatches compares the candidate with the user's kept passwords
