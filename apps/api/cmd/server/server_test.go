@@ -457,6 +457,30 @@ func TestLoadConfigOAuthClientDocuments(t *testing.T) {
 		assert.True(t, cfg.OAuth.Enabled)
 		assert.False(t, cfg.OAuth.ClientDocuments)
 	})
+
+	t.Run("names no host by default", func(t *testing.T) {
+		t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+		cfg, err := loadConfig(emptyConfig(t))
+		require.NoError(t, err)
+		assert.Empty(t, cfg.OAuth.ClientDocumentHosts)
+	})
+
+	t.Run("names the admitted hosts from the environment", func(t *testing.T) {
+		t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+		t.Setenv("NEXTGEN_OAUTH_CLIENT_DOCUMENT_HOSTS", "claude.ai,chatgpt.com")
+		cfg, err := loadConfig(emptyConfig(t))
+		require.NoError(t, err)
+		assert.Equal(t, []string{"claude.ai", "chatgpt.com"}, cfg.OAuth.ClientDocumentHosts)
+	})
+
+	t.Run("names the admitted hosts from yaml", func(t *testing.T) {
+		t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+		configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
+		require.NoError(t, os.WriteFile(configPath, []byte("oauth:\n  enabled: true\n  client_document_hosts:\n    - claude.ai\n    - vscode.dev\n"), 0o600))
+		cfg, err := loadConfig(configPath)
+		require.NoError(t, err)
+		assert.Equal(t, []string{"claude.ai", "vscode.dev"}, cfg.OAuth.ClientDocumentHosts)
+	})
 }
 
 // The MCP endpoint is on unless the environment or the file says otherwise

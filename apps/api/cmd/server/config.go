@@ -69,9 +69,15 @@ type OAuthConfig struct {
 	// ClientDocuments lets the platform project's issuer serve a client
 	// nobody registered, which presents the URL of its client ID metadata
 	// document as its client ID (ADR 082 §9). On by default; off, only the
-	// clients of the project's applications sign people in. It is the one
-	// switch until an operation policy narrows which documents are admitted.
+	// clients of the project's applications sign people in.
 	ClientDocuments bool `mapstructure:"client_documents"`
+	// ClientDocumentHosts narrows which of those clients the platform
+	// project's issuer admits: only one whose document is served by a host
+	// listed here, spelled as its client IDs spell it (`claude.ai`, with
+	// `:port` when they name one). Empty, the default, admits a document
+	// from any host. The list becomes the platform project's
+	// `auth.client.admit` policy, deployed with its release at start.
+	ClientDocumentHosts []string `mapstructure:"client_document_hosts"`
 }
 
 func (c OAuthConfig) Validate() error {

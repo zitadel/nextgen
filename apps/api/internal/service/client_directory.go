@@ -26,6 +26,12 @@ type ClientDocumentAdmission interface {
 	AdmitsClientDocuments(ctx context.Context, projectID string) (bool, error)
 }
 
+// clientAdmission is the policy a client with a document is held to before
+// its document is fetched: [ClientAdmissionPolicy].
+type clientAdmission interface {
+	Check(ctx context.Context, projectID, deploymentID, clientID string) error
+}
+
 // PlatformClientDocuments admits client documents on the platform project's
 // issuer and on no other: a customer project keeps them off until its OAuth
 // settings can turn them on (ADR 082 §9). The zero value admits none
@@ -57,21 +63,25 @@ type RequestClient struct {
 
 // ClientDirectory finds the client of an OAuth request: a client of the
 // project's applications, or one that presents a client ID metadata
-// document where the project's issuer admits those. Such a client is
-// public, never first-party, and exists nowhere but in its document.
+// document where the project's issuer admits those and its policy admits
+// that one. Such a client is public, never first-party, and exists nowhere
+// but in its document.
 type ClientDirectory struct {
 	applications applicationClients
 	documents    clientDocumentReader
 	admission    ClientDocumentAdmission
+	policy       clientAdmission
 	// ownOrigin is the server's public origin. No client's document is
 	// fetched from it: the server would be asking itself who a client is.
 	ownOrigin string
 }
 
-// NewClientDirectory builds the directory. ownOrigin is the server's public
-// origin, as a browser spells it.
-func NewClientDirectory(applications applicationClients, documents clientDocumentReader, admission ClientDocumentAdmission, ownOrigin string) *ClientDirectory {
-	return &ClientDirectory{applications: applications, documents: documents, admission: admission, ownOrigin: ownOrigin}
+// NewClientDirectory builds the directory. admission says which issuers
+// serve clients by their document at all, and policy which of those clients
+// a project admits. ownOrigin is the server's public origin, as a browser
+// spells it.
+func NewClientDirectory(applications applicationClients, documents clientDocumentReader, admission ClientDocumentAdmission, policy clientAdmission, ownOrigin string) *ClientDirectory {
+	return &ClientDirectory{applications: applications, documents: documents, admission: admission, policy: policy, ownOrigin: ownOrigin}
 }
 
 // AdmitsClientDocuments reports whether the project's issuer serves clients
@@ -80,8 +90,9 @@ func (d *ClientDirectory) AdmitsClientDocuments(ctx context.Context, projectID s
 	return d.admission.AdmitsClientDocuments(ctx, projectID)
 }
 
-// Client finds the client for the release of deploymentID, which a client
-// with a document ignores.
+// Client finds the client for the release of deploymentID: the client that
+// release serves, or for a client with a document, the one its policy
+// admits.
 func (d *ClientDirectory) Client(ctx context.Context, projectID, deploymentID, clientID string) (_ domain.ApplicationClientDocument, err error) {
 	if !domain.IsClientDocumentID(clientID) {
 		return d.applications.Client(ctx, projectID, deploymentID, clientID)
@@ -89,7 +100,7 @@ func (d *ClientDirectory) Client(ctx context.Context, projectID, deploymentID, c
 	ctx, end := startSpan(ctx, "ClientDirectory.Client")
 	defer end(&err)
 
-	return d.document(ctx, projectID, clientID)
+	return d.document(ctx, projectID, deploymentID, clientID)
 }
 
 // AuthenticateClient finds the client when secret is its secret. A client
@@ -107,7 +118,7 @@ func (d *ClientDirectory) RequestClient(ctx context.Context, projectID, deployme
 	defer end(&err)
 
 	if domain.IsClientDocumentID(clientID) {
-		document, err := d.document(ctx, projectID, clientID)
+		document, err := d.document(ctx, projectID, deploymentID, clientID)
 		if err != nil {
 			return nil, err
 		}
@@ -130,8 +141,11 @@ func (d *ClientDirectory) RequestClient(ctx context.Context, projectID, deployme
 }
 
 // document reads the client's document, where the project admits one. A
-// project that admits none has no such client.
-func (d *ClientDirectory) document(ctx context.Context, projectID, clientID string) (domain.ApplicationClientDocument, error) {
+// project that admits none has no such client. The policy of deploymentID's
+// release is asked before the document is fetched, so a host it does not
+// name is never contacted, and a client it stops naming is refused the next
+// time it asks, at either endpoint.
+func (d *ClientDirectory) document(ctx context.Context, projectID, deploymentID, clientID string) (domain.ApplicationClientDocument, error) {
 	admitted, err := d.admission.AdmitsClientDocuments(ctx, projectID)
 	if err != nil {
 		return domain.ApplicationClientDocument{}, err
@@ -141,6 +155,9 @@ func (d *ClientDirectory) document(ctx context.Context, projectID, clientID stri
 	}
 	if target, err := url.Parse(clientID); err == nil && target.Scheme+"://"+target.Host == d.ownOrigin {
 		return domain.ApplicationClientDocument{}, domain.ErrClientDocumentInvalid("a client's document is not served by this server")
+	}
+	if err := d.policy.Check(ctx, projectID, deploymentID, clientID); err != nil {
+		return domain.ApplicationClientDocument{}, err
 	}
 	return d.documents.Get(ctx, clientID)
 }

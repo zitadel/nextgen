@@ -476,9 +476,26 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	}
 	// Without a public base no issuer answers, so no document is asked for.
 	ownOrigin, _ := publicOrigin(cfg.Server.PublicBase)
+	// Which of those clients a project admits is its auth.client.admit
+	// policy. The platform project's comes from oauth.client_document_hosts,
+	// checked here so a list no policy takes stops the start and names the
+	// setting, instead of failing the platform's release build.
+	clientAdmission, err := service.NewClientAdmissionPolicy(policyEngine, policyService)
+	if err != nil {
+		return fmt.Errorf("failed to build the client admission policy: %w", err)
+	}
+	if len(cfg.OAuth.ClientDocumentHosts) > 0 {
+		if err := policyEngine.ValidateInstance(ctx, &policy.Instance{
+			Kind:      policy.KindPolicy,
+			Operation: service.OperationClientAdmit,
+			Config:    service.ClientAdmissionConfig(cfg.OAuth.ClientDocumentHosts),
+		}); err != nil {
+			return fmt.Errorf("oauth.client_document_hosts: %w", err)
+		}
+	}
 	clientDirectory := service.NewClientDirectory(applicationService,
 		service.NewClientDocuments(clientDocumentClient, clientDocumentCache),
-		service.PlatformClientDocuments{Admitted: cfg.OAuth.ClientDocuments}, ownOrigin)
+		service.PlatformClientDocuments{Admitted: cfg.OAuth.ClientDocuments}, clientAdmission, ownOrigin)
 	stateMachine := service.NewFlowEngine(service.FlowEngineDeps{
 		DB:             serviceDBPool,
 		Schemas:        storageSchemaResolver,
@@ -988,6 +1005,9 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	// On (ADR 082 §9): with oauth.enabled, the platform project's issuer
 	// admits any client that presents its metadata document.
 	v.SetDefault("oauth.client_documents", true)
+	// Empty: a document from any host is admitted. Naming hosts makes the
+	// platform project's client admission policy of them.
+	v.SetDefault("oauth.client_document_hosts", []string{})
 	// On (ADR 091): the endpoint takes the credential the API takes and
 	// gives a caller what that credential's scopes give it on the API, so it
 	// opens nothing new.

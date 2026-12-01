@@ -23,9 +23,20 @@ func (f failingAdmission) AdmitsClientDocuments(context.Context, string) (bool, 
 	return false, f.err
 }
 
+// clientPolicy is the directory's admission policy as a function: what the
+// policy of a deployment's release says of a client's document.
+type clientPolicy func(projectID, deploymentID, clientID string) error
+
+func (p clientPolicy) Check(_ context.Context, projectID, deploymentID, clientID string) error {
+	return p(projectID, deploymentID, clientID)
+}
+
+// admitsEveryClient is the policy of a project that published none.
+func admitsEveryClient(string, string, string) error { return nil }
+
 // A client that presents a document exists only where the project's issuer
-// admits documents. Everywhere else its client ID names nobody, as any
-// other unknown client ID does.
+// admits documents and its policy admits that one. Where the issuer admits
+// none its client ID names nobody, as any other unknown client ID does.
 func TestClientDirectory_ClientWithADocument(t *testing.T) {
 	t.Parallel()
 	document := domain.ApplicationClientDocument{Name: "Example Code", Type: "public", GrantTypes: []string{"authorization_code"}}
@@ -34,6 +45,7 @@ func TestClientDirectory_ClientWithADocument(t *testing.T) {
 		name      string
 		clientID  string
 		admission service.ClientDocumentAdmission
+		policy    clientPolicy
 		documents clientDocuments
 		want      domain.ApplicationClientDocument
 		wantErr   error
@@ -48,6 +60,25 @@ func TestClientDirectory_ClientWithADocument(t *testing.T) {
 			wantErr:   domain.ErrClientDocumentUnavailable(""),
 		},
 		{
+			// The policy is asked with the release the request resolved, and
+			// before anyone reads the document, which is there to be read.
+			name: "its host is one the project's policy does not name", admission: admitsClientDocuments(true),
+			policy: func(projectID, deploymentID, clientID string) error {
+				if projectID != "proj_1" || deploymentID != "dep_1" || clientID != directoryDocumentID {
+					return boom
+				}
+				return domain.ErrClientDocumentNotAdmitted()
+			},
+			documents: clientDocuments{directoryDocumentID: boom},
+			wantErr:   domain.ErrClientDocumentNotAdmitted(),
+		},
+		{
+			name: "the policy cannot be read", admission: admitsClientDocuments(true),
+			policy:    func(string, string, string) error { return boom },
+			documents: clientDocuments{directoryDocumentID: document},
+			wantErr:   domain.ErrInternal(nil),
+		},
+		{
 			// The server does not ask itself who a client is.
 			name: "a document on the server's own origin", clientID: "https://zitadel.example.test/oauth/client-metadata.json",
 			admission: admitsClientDocuments(true),
@@ -60,7 +91,11 @@ func TestClientDirectory_ClientWithADocument(t *testing.T) {
 			t.Parallel()
 			// No application is asked: none has a client ID that is a URL.
 			applications := servicemocks.NewMockApplicationService(gomock.NewController(t))
-			directory := service.NewClientDirectory(applications, tt.documents, tt.admission, "https://zitadel.example.test")
+			policy := tt.policy
+			if policy == nil {
+				policy = admitsEveryClient
+			}
+			directory := service.NewClientDirectory(applications, tt.documents, tt.admission, policy, "https://zitadel.example.test")
 			clientID := directoryDocumentID
 			if tt.clientID != "" {
 				clientID = tt.clientID
@@ -92,7 +127,7 @@ func TestClientDirectory_ClientWithADocument(t *testing.T) {
 func TestClientDirectory_ClientOfAnApplication(t *testing.T) {
 	t.Parallel()
 	applications := servicemocks.NewMockApplicationService(gomock.NewController(t))
-	directory := service.NewClientDirectory(applications, clientDocuments{}, admitsClientDocuments(true), "https://zitadel.example.test")
+	directory := service.NewClientDirectory(applications, clientDocuments{}, admitsClientDocuments(true), clientPolicy(admitsEveryClient), "https://zitadel.example.test")
 	document := domain.ApplicationClientDocument{Type: "confidential", IsFirstParty: true}
 	served := &service.ServedApplicationClient{
 		Application: &domain.Application{Document: []byte(`{"slug":"reports","name":"Acme Reports","clients":[]}`)},

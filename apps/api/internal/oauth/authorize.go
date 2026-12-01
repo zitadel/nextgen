@@ -119,6 +119,10 @@ func (s opServer) VerifyAuthRequest(ctx context.Context, r *op.Request[oidc.Auth
 	// reason is about the client's own document, in the server's words.
 	case errors.Is(err, domain.ErrClientDocumentInvalid("")):
 		return nil, op.NewStatusError(oidc.ErrInvalidClient().WithDescription("client metadata document: %s", documentReason(err)).WithParent(err), http.StatusBadRequest)
+	// The project's policy does not admit the client. It learns that, and
+	// not which clients the policy does admit.
+	case errors.Is(err, domain.ErrClientDocumentNotAdmitted()):
+		return nil, op.NewStatusError(oidc.ErrInvalidClient().WithDescription("client metadata document: this server does not admit clients whose document that host serves").WithParent(err), http.StatusBadRequest)
 	case errors.Is(err, domain.ErrClientDocumentUnavailable("")):
 		return nil, op.NewStatusError((&oidc.Error{ErrorType: temporarilyUnavailable}).WithDescription("client metadata document: %s", documentReason(err)).WithParent(err), http.StatusServiceUnavailable)
 	case errors.Is(err, domain.ErrUnavailable()):

@@ -15784,6 +15784,311 @@ func (s *ClaimWindowResponse) SetExpired(val bool) {
 
 func (*ClaimWindowResponse) getProjectClaimWindowRes() {}
 
+// The settings of an `auth.client.admit` policy, checked before the OAuth server serves a client
+// nobody registered: one that presents the URL of its client ID metadata document as its client ID.
+// Every setting is optional; a setting left out switches its rule off, and `{}` switches every rule
+// off, which admits every such client. The policy narrows admission where an issuer admits such
+// clients at all, which today is the platform project's issuer only. It never switches off what holds
+// for every such client: consent on each request, public addresses only for the fetch, and tokens that
+// end with the session.
+// Ref: #
+type ClientAdmitConfig struct {
+	// The hosts whose client documents are admitted. A client is admitted when the host of its client ID
+	// is one of them, spelled as the client ID spells it: lower case, with `:port` when the URL names one,
+	// for example `claude.ai`. A host is matched whole: `claude.ai` does not admit `sub.claude.ai`. An
+	// empty list admits no such client. A document on a host not listed is never fetched.
+	DocumentHosts []string `json:"document_hosts"`
+}
+
+// GetDocumentHosts returns the value of DocumentHosts.
+func (s *ClientAdmitConfig) GetDocumentHosts() []string {
+	return s.DocumentHosts
+}
+
+// SetDocumentHosts sets the value of DocumentHosts.
+func (s *ClientAdmitConfig) SetDocumentHosts(val []string) {
+	s.DocumentHosts = val
+}
+
+// The client as it reaches the OAuth server: the client ID it presents. A dry run fetches nothing: it
+// answers what the policy says of the client ID.
+// Ref: #
+type ClientAdmitEvaluateInput struct {
+	// The client ID the client presents: the `https` URL of its client ID metadata document, for example
+	// `https://client.example.com/oauth/client-metadata.json`.
+	ClientID string `json:"client_id"`
+}
+
+// GetClientID returns the value of ClientID.
+func (s *ClientAdmitEvaluateInput) GetClientID() string {
+	return s.ClientID
+}
+
+// SetClientID sets the value of ClientID.
+func (s *ClientAdmitEvaluateInput) SetClientID(val string) {
+	s.ClientID = val
+}
+
+// A dry run of the client admission policy for one client.
+// Ref: #
+type ClientAdmitEvaluateRequest struct {
+	// The operation the policy guards.
+	Operation ClientAdmitEvaluateRequestOperation `json:"operation"`
+	Config    ClientAdmitConfig                   `json:"config"`
+	Input     ClientAdmitEvaluateInput            `json:"input"`
+}
+
+// GetOperation returns the value of Operation.
+func (s *ClientAdmitEvaluateRequest) GetOperation() ClientAdmitEvaluateRequestOperation {
+	return s.Operation
+}
+
+// GetConfig returns the value of Config.
+func (s *ClientAdmitEvaluateRequest) GetConfig() ClientAdmitConfig {
+	return s.Config
+}
+
+// GetInput returns the value of Input.
+func (s *ClientAdmitEvaluateRequest) GetInput() ClientAdmitEvaluateInput {
+	return s.Input
+}
+
+// SetOperation sets the value of Operation.
+func (s *ClientAdmitEvaluateRequest) SetOperation(val ClientAdmitEvaluateRequestOperation) {
+	s.Operation = val
+}
+
+// SetConfig sets the value of Config.
+func (s *ClientAdmitEvaluateRequest) SetConfig(val ClientAdmitConfig) {
+	s.Config = val
+}
+
+// SetInput sets the value of Input.
+func (s *ClientAdmitEvaluateRequest) SetInput(val ClientAdmitEvaluateInput) {
+	s.Input = val
+}
+
+// The operation the policy guards.
+type ClientAdmitEvaluateRequestOperation string
+
+const (
+	ClientAdmitEvaluateRequestOperationAuthClientAdmit ClientAdmitEvaluateRequestOperation = "auth.client.admit"
+)
+
+// AllValues returns all ClientAdmitEvaluateRequestOperation values.
+func (ClientAdmitEvaluateRequestOperation) AllValues() []ClientAdmitEvaluateRequestOperation {
+	return []ClientAdmitEvaluateRequestOperation{
+		ClientAdmitEvaluateRequestOperationAuthClientAdmit,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ClientAdmitEvaluateRequestOperation) MarshalText() ([]byte, error) {
+	switch s {
+	case ClientAdmitEvaluateRequestOperationAuthClientAdmit:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ClientAdmitEvaluateRequestOperation) UnmarshalText(data []byte) error {
+	switch ClientAdmitEvaluateRequestOperation(data) {
+	case ClientAdmitEvaluateRequestOperationAuthClientAdmit:
+		*s = ClientAdmitEvaluateRequestOperationAuthClientAdmit
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// One revision of a project's `auth.client.admit` policy. `id` is shared by every revision of the
+// operation's policy; `revision_id` names this revision.
+// Ref: #
+type ClientAdmitPolicy struct {
+	ID         PolicyID         `json:"id"`
+	RevisionID PolicyRevisionID `json:"revision_id"`
+	// The project the policy belongs to.
+	ProjectID ProjectID `json:"project_id"`
+	// The operation the policy guards.
+	Operation ClientAdmitPolicyOperation `json:"operation"`
+	Config    ClientAdmitConfig          `json:"config"`
+	// When the operation's policy was first published.
+	CreatedAt time.Time `json:"created_at"`
+	// When this revision was published.
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// GetID returns the value of ID.
+func (s *ClientAdmitPolicy) GetID() PolicyID {
+	return s.ID
+}
+
+// GetRevisionID returns the value of RevisionID.
+func (s *ClientAdmitPolicy) GetRevisionID() PolicyRevisionID {
+	return s.RevisionID
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *ClientAdmitPolicy) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetOperation returns the value of Operation.
+func (s *ClientAdmitPolicy) GetOperation() ClientAdmitPolicyOperation {
+	return s.Operation
+}
+
+// GetConfig returns the value of Config.
+func (s *ClientAdmitPolicy) GetConfig() ClientAdmitConfig {
+	return s.Config
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *ClientAdmitPolicy) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetUpdatedAt returns the value of UpdatedAt.
+func (s *ClientAdmitPolicy) GetUpdatedAt() time.Time {
+	return s.UpdatedAt
+}
+
+// SetID sets the value of ID.
+func (s *ClientAdmitPolicy) SetID(val PolicyID) {
+	s.ID = val
+}
+
+// SetRevisionID sets the value of RevisionID.
+func (s *ClientAdmitPolicy) SetRevisionID(val PolicyRevisionID) {
+	s.RevisionID = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *ClientAdmitPolicy) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetOperation sets the value of Operation.
+func (s *ClientAdmitPolicy) SetOperation(val ClientAdmitPolicyOperation) {
+	s.Operation = val
+}
+
+// SetConfig sets the value of Config.
+func (s *ClientAdmitPolicy) SetConfig(val ClientAdmitConfig) {
+	s.Config = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *ClientAdmitPolicy) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetUpdatedAt sets the value of UpdatedAt.
+func (s *ClientAdmitPolicy) SetUpdatedAt(val time.Time) {
+	s.UpdatedAt = val
+}
+
+// A publish of the client admission policy, checked before a client that presents a client ID metadata
+// document is served.
+// Ref: #
+type ClientAdmitPolicyInput struct {
+	// The operation the policy guards.
+	Operation ClientAdmitPolicyInputOperation `json:"operation"`
+	Config    ClientAdmitConfig               `json:"config"`
+}
+
+// GetOperation returns the value of Operation.
+func (s *ClientAdmitPolicyInput) GetOperation() ClientAdmitPolicyInputOperation {
+	return s.Operation
+}
+
+// GetConfig returns the value of Config.
+func (s *ClientAdmitPolicyInput) GetConfig() ClientAdmitConfig {
+	return s.Config
+}
+
+// SetOperation sets the value of Operation.
+func (s *ClientAdmitPolicyInput) SetOperation(val ClientAdmitPolicyInputOperation) {
+	s.Operation = val
+}
+
+// SetConfig sets the value of Config.
+func (s *ClientAdmitPolicyInput) SetConfig(val ClientAdmitConfig) {
+	s.Config = val
+}
+
+// The operation the policy guards.
+type ClientAdmitPolicyInputOperation string
+
+const (
+	ClientAdmitPolicyInputOperationAuthClientAdmit ClientAdmitPolicyInputOperation = "auth.client.admit"
+)
+
+// AllValues returns all ClientAdmitPolicyInputOperation values.
+func (ClientAdmitPolicyInputOperation) AllValues() []ClientAdmitPolicyInputOperation {
+	return []ClientAdmitPolicyInputOperation{
+		ClientAdmitPolicyInputOperationAuthClientAdmit,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ClientAdmitPolicyInputOperation) MarshalText() ([]byte, error) {
+	switch s {
+	case ClientAdmitPolicyInputOperationAuthClientAdmit:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ClientAdmitPolicyInputOperation) UnmarshalText(data []byte) error {
+	switch ClientAdmitPolicyInputOperation(data) {
+	case ClientAdmitPolicyInputOperationAuthClientAdmit:
+		*s = ClientAdmitPolicyInputOperationAuthClientAdmit
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The operation the policy guards.
+type ClientAdmitPolicyOperation string
+
+const (
+	ClientAdmitPolicyOperationAuthClientAdmit ClientAdmitPolicyOperation = "auth.client.admit"
+)
+
+// AllValues returns all ClientAdmitPolicyOperation values.
+func (ClientAdmitPolicyOperation) AllValues() []ClientAdmitPolicyOperation {
+	return []ClientAdmitPolicyOperation{
+		ClientAdmitPolicyOperationAuthClientAdmit,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ClientAdmitPolicyOperation) MarshalText() ([]byte, error) {
+	switch s {
+	case ClientAdmitPolicyOperationAuthClientAdmit:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ClientAdmitPolicyOperation) UnmarshalText(data []byte) error {
+	switch ClientAdmitPolicyOperation(data) {
+	case ClientAdmitPolicyOperationAuthClientAdmit:
+		*s = ClientAdmitPolicyOperationAuthClientAdmit
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // Merged schema.
 // Ref: #
 type ClientdocInvalid struct {
@@ -15829,6 +16134,59 @@ func (s *ClientdocInvalid) SetDetails(val OptClientdocInvalidDetails) {
 type ClientdocInvalidDetails map[string]jx.Raw
 
 func (s *ClientdocInvalidDetails) init() ClientdocInvalidDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type ClientdocNotAdmitted struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptClientdocNotAdmittedDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *ClientdocNotAdmitted) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *ClientdocNotAdmitted) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *ClientdocNotAdmitted) GetDetails() OptClientdocNotAdmittedDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *ClientdocNotAdmitted) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *ClientdocNotAdmitted) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *ClientdocNotAdmitted) SetDetails(val OptClientdocNotAdmittedDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type ClientdocNotAdmittedDetails map[string]jx.Raw
+
+func (s *ClientdocNotAdmittedDetails) init() ClientdocNotAdmittedDetails {
 	m := *s
 	if m == nil {
 		m = map[string]jx.Raw{}
@@ -29748,6 +30106,7 @@ func (*EvaluatePolicyErrorResponseStatusCode) evaluatePolicyRes() {}
 type EvaluatePolicyRequest struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                       EvaluatePolicyRequestType
+	ClientAdmitEvaluateRequest ClientAdmitEvaluateRequest
 	PasswordSetEvaluateRequest PasswordSetEvaluateRequest
 	UserCreateEvaluateRequest  UserCreateEvaluateRequest
 }
@@ -29757,9 +30116,15 @@ type EvaluatePolicyRequestType string
 
 // Possible values for EvaluatePolicyRequestType.
 const (
+	ClientAdmitEvaluateRequestEvaluatePolicyRequest EvaluatePolicyRequestType = "auth.client.admit"
 	PasswordSetEvaluateRequestEvaluatePolicyRequest EvaluatePolicyRequestType = "auth.factor.password.set"
 	UserCreateEvaluateRequestEvaluatePolicyRequest  EvaluatePolicyRequestType = "user.create"
 )
+
+// IsClientAdmitEvaluateRequest reports whether EvaluatePolicyRequest is ClientAdmitEvaluateRequest.
+func (s EvaluatePolicyRequest) IsClientAdmitEvaluateRequest() bool {
+	return s.Type == ClientAdmitEvaluateRequestEvaluatePolicyRequest
+}
 
 // IsPasswordSetEvaluateRequest reports whether EvaluatePolicyRequest is PasswordSetEvaluateRequest.
 func (s EvaluatePolicyRequest) IsPasswordSetEvaluateRequest() bool {
@@ -29769,6 +30134,27 @@ func (s EvaluatePolicyRequest) IsPasswordSetEvaluateRequest() bool {
 // IsUserCreateEvaluateRequest reports whether EvaluatePolicyRequest is UserCreateEvaluateRequest.
 func (s EvaluatePolicyRequest) IsUserCreateEvaluateRequest() bool {
 	return s.Type == UserCreateEvaluateRequestEvaluatePolicyRequest
+}
+
+// SetClientAdmitEvaluateRequest sets EvaluatePolicyRequest to ClientAdmitEvaluateRequest.
+func (s *EvaluatePolicyRequest) SetClientAdmitEvaluateRequest(v ClientAdmitEvaluateRequest) {
+	s.Type = ClientAdmitEvaluateRequestEvaluatePolicyRequest
+	s.ClientAdmitEvaluateRequest = v
+}
+
+// GetClientAdmitEvaluateRequest returns ClientAdmitEvaluateRequest and true boolean if EvaluatePolicyRequest is ClientAdmitEvaluateRequest.
+func (s EvaluatePolicyRequest) GetClientAdmitEvaluateRequest() (v ClientAdmitEvaluateRequest, ok bool) {
+	if !s.IsClientAdmitEvaluateRequest() {
+		return v, false
+	}
+	return s.ClientAdmitEvaluateRequest, true
+}
+
+// NewClientAdmitEvaluateRequestEvaluatePolicyRequest returns new EvaluatePolicyRequest from ClientAdmitEvaluateRequest.
+func NewClientAdmitEvaluateRequestEvaluatePolicyRequest(v ClientAdmitEvaluateRequest) EvaluatePolicyRequest {
+	var s EvaluatePolicyRequest
+	s.SetClientAdmitEvaluateRequest(v)
+	return s
 }
 
 // SetPasswordSetEvaluateRequest sets EvaluatePolicyRequest to PasswordSetEvaluateRequest.
@@ -29821,8 +30207,8 @@ type EvaluatePolicyResponse struct {
 	// Whether the operation would go ahead.
 	Allowed bool `json:"allowed"`
 	// The error code an API call of the operation would answer with, set only when it would refuse, for
-	// example `user.password_empty`, `user.password_policy_violation` or, for a sign-up,
-	// `flow.proof_invalid`.
+	// example `user.password_empty`, `user.password_policy_violation`, for a sign-up `flow.proof_invalid`,
+	// or for a client `clientdoc.not_admitted`.
 	Code OptString `json:"code"`
 	// Every failed rule keyed by name, with the value of the setting it is named after, for example
 	// `{"min_length": 12}`. It matches the live error's `details.violations`. Set only with
@@ -40644,6 +41030,7 @@ type GetFlowStepErrorResponse struct {
 	AttNotFound                 AttNotFound
 	AuthreqCodeNotIssued        AuthreqCodeNotIssued
 	ClientdocInvalid            ClientdocInvalid
+	ClientdocNotAdmitted        ClientdocNotAdmitted
 	ClientdocUnavailable        ClientdocUnavailable
 	EncKeyDecryptFailed         EncKeyDecryptFailed
 	DepNotFound                 DepNotFound
@@ -40699,6 +41086,7 @@ const (
 	AttNotFoundGetFlowStepErrorResponse                 GetFlowStepErrorResponseType = "att.not_found"
 	AuthreqCodeNotIssuedGetFlowStepErrorResponse        GetFlowStepErrorResponseType = "authreq.code_not_issued"
 	ClientdocInvalidGetFlowStepErrorResponse            GetFlowStepErrorResponseType = "clientdoc.invalid"
+	ClientdocNotAdmittedGetFlowStepErrorResponse        GetFlowStepErrorResponseType = "clientdoc.not_admitted"
 	ClientdocUnavailableGetFlowStepErrorResponse        GetFlowStepErrorResponseType = "clientdoc.unavailable"
 	EncKeyDecryptFailedGetFlowStepErrorResponse         GetFlowStepErrorResponseType = "enc_key.decrypt_failed"
 	DepNotFoundGetFlowStepErrorResponse                 GetFlowStepErrorResponseType = "dep.not_found"
@@ -40779,6 +41167,11 @@ func (s GetFlowStepErrorResponse) IsAuthreqCodeNotIssued() bool {
 // IsClientdocInvalid reports whether GetFlowStepErrorResponse is ClientdocInvalid.
 func (s GetFlowStepErrorResponse) IsClientdocInvalid() bool {
 	return s.Type == ClientdocInvalidGetFlowStepErrorResponse
+}
+
+// IsClientdocNotAdmitted reports whether GetFlowStepErrorResponse is ClientdocNotAdmitted.
+func (s GetFlowStepErrorResponse) IsClientdocNotAdmitted() bool {
+	return s.Type == ClientdocNotAdmittedGetFlowStepErrorResponse
 }
 
 // IsClientdocUnavailable reports whether GetFlowStepErrorResponse is ClientdocUnavailable.
@@ -41146,6 +41539,27 @@ func (s GetFlowStepErrorResponse) GetClientdocInvalid() (v ClientdocInvalid, ok 
 func NewClientdocInvalidGetFlowStepErrorResponse(v ClientdocInvalid) GetFlowStepErrorResponse {
 	var s GetFlowStepErrorResponse
 	s.SetClientdocInvalid(v)
+	return s
+}
+
+// SetClientdocNotAdmitted sets GetFlowStepErrorResponse to ClientdocNotAdmitted.
+func (s *GetFlowStepErrorResponse) SetClientdocNotAdmitted(v ClientdocNotAdmitted) {
+	s.Type = ClientdocNotAdmittedGetFlowStepErrorResponse
+	s.ClientdocNotAdmitted = v
+}
+
+// GetClientdocNotAdmitted returns ClientdocNotAdmitted and true boolean if GetFlowStepErrorResponse is ClientdocNotAdmitted.
+func (s GetFlowStepErrorResponse) GetClientdocNotAdmitted() (v ClientdocNotAdmitted, ok bool) {
+	if !s.IsClientdocNotAdmitted() {
+		return v, false
+	}
+	return s.ClientdocNotAdmitted, true
+}
+
+// NewClientdocNotAdmittedGetFlowStepErrorResponse returns new GetFlowStepErrorResponse from ClientdocNotAdmitted.
+func NewClientdocNotAdmittedGetFlowStepErrorResponse(v ClientdocNotAdmitted) GetFlowStepErrorResponse {
+	var s GetFlowStepErrorResponse
+	s.SetClientdocNotAdmitted(v)
 	return s
 }
 
@@ -67452,6 +67866,52 @@ func (o OptClientdocInvalidDetails) Or(d ClientdocInvalidDetails) ClientdocInval
 	return d
 }
 
+// NewOptClientdocNotAdmittedDetails returns new OptClientdocNotAdmittedDetails with value set to v.
+func NewOptClientdocNotAdmittedDetails(v ClientdocNotAdmittedDetails) OptClientdocNotAdmittedDetails {
+	return OptClientdocNotAdmittedDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptClientdocNotAdmittedDetails is optional ClientdocNotAdmittedDetails.
+type OptClientdocNotAdmittedDetails struct {
+	Value ClientdocNotAdmittedDetails
+	Set   bool
+}
+
+// IsSet returns true if OptClientdocNotAdmittedDetails was set.
+func (o OptClientdocNotAdmittedDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptClientdocNotAdmittedDetails) Reset() {
+	var v ClientdocNotAdmittedDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptClientdocNotAdmittedDetails) SetTo(v ClientdocNotAdmittedDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptClientdocNotAdmittedDetails) Get() (v ClientdocNotAdmittedDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptClientdocNotAdmittedDetails) Or(d ClientdocNotAdmittedDetails) ClientdocNotAdmittedDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptClientdocUnavailableDetails returns new OptClientdocUnavailableDetails with value set to v.
 func NewOptClientdocUnavailableDetails(v ClientdocUnavailableDetails) OptClientdocUnavailableDetails {
 	return OptClientdocUnavailableDetails{
@@ -88759,6 +89219,7 @@ func (s *PolRevisionConflictDetails) init() PolRevisionConflictDetails {
 type Policy struct {
 	// Type selects the active sum variant, switch on this field.
 	Type              PolicyType
+	ClientAdmitPolicy ClientAdmitPolicy
 	PasswordSetPolicy PasswordSetPolicy
 	UserCreatePolicy  UserCreatePolicy
 }
@@ -88768,15 +89229,40 @@ type PolicyType string
 
 // Possible values for PolicyType.
 const (
+	ClientAdmitPolicyPolicy PolicyType = "auth.client.admit"
 	PasswordSetPolicyPolicy PolicyType = "auth.factor.password.set"
 	UserCreatePolicyPolicy  PolicyType = "user.create"
 )
+
+// IsClientAdmitPolicy reports whether Policy is ClientAdmitPolicy.
+func (s Policy) IsClientAdmitPolicy() bool { return s.Type == ClientAdmitPolicyPolicy }
 
 // IsPasswordSetPolicy reports whether Policy is PasswordSetPolicy.
 func (s Policy) IsPasswordSetPolicy() bool { return s.Type == PasswordSetPolicyPolicy }
 
 // IsUserCreatePolicy reports whether Policy is UserCreatePolicy.
 func (s Policy) IsUserCreatePolicy() bool { return s.Type == UserCreatePolicyPolicy }
+
+// SetClientAdmitPolicy sets Policy to ClientAdmitPolicy.
+func (s *Policy) SetClientAdmitPolicy(v ClientAdmitPolicy) {
+	s.Type = ClientAdmitPolicyPolicy
+	s.ClientAdmitPolicy = v
+}
+
+// GetClientAdmitPolicy returns ClientAdmitPolicy and true boolean if Policy is ClientAdmitPolicy.
+func (s Policy) GetClientAdmitPolicy() (v ClientAdmitPolicy, ok bool) {
+	if !s.IsClientAdmitPolicy() {
+		return v, false
+	}
+	return s.ClientAdmitPolicy, true
+}
+
+// NewClientAdmitPolicyPolicy returns new Policy from ClientAdmitPolicy.
+func NewClientAdmitPolicyPolicy(v ClientAdmitPolicy) Policy {
+	var s Policy
+	s.SetClientAdmitPolicy(v)
+	return s
+}
 
 // SetPasswordSetPolicy sets Policy to PasswordSetPolicy.
 func (s *Policy) SetPasswordSetPolicy(v PasswordSetPolicy) {
@@ -89308,6 +89794,7 @@ type PolicyID string
 type PolicyOperation string
 
 const (
+	PolicyOperationAuthClientAdmit       PolicyOperation = "auth.client.admit"
 	PolicyOperationAuthFactorPasswordSet PolicyOperation = "auth.factor.password.set"
 	PolicyOperationUserCreate            PolicyOperation = "user.create"
 )
@@ -89315,6 +89802,7 @@ const (
 // AllValues returns all PolicyOperation values.
 func (PolicyOperation) AllValues() []PolicyOperation {
 	return []PolicyOperation{
+		PolicyOperationAuthClientAdmit,
 		PolicyOperationAuthFactorPasswordSet,
 		PolicyOperationUserCreate,
 	}
@@ -89323,6 +89811,8 @@ func (PolicyOperation) AllValues() []PolicyOperation {
 // MarshalText implements encoding.TextMarshaler.
 func (s PolicyOperation) MarshalText() ([]byte, error) {
 	switch s {
+	case PolicyOperationAuthClientAdmit:
+		return []byte(s), nil
 	case PolicyOperationAuthFactorPasswordSet:
 		return []byte(s), nil
 	case PolicyOperationUserCreate:
@@ -89335,6 +89825,9 @@ func (s PolicyOperation) MarshalText() ([]byte, error) {
 // UnmarshalText implements encoding.TextUnmarshaler.
 func (s *PolicyOperation) UnmarshalText(data []byte) error {
 	switch PolicyOperation(data) {
+	case PolicyOperationAuthClientAdmit:
+		*s = PolicyOperationAuthClientAdmit
+		return nil
 	case PolicyOperationAuthFactorPasswordSet:
 		*s = PolicyOperationAuthFactorPasswordSet
 		return nil
@@ -95033,6 +95526,7 @@ func (*PublishPolicyErrorResponseStatusCode) publishPolicyRes() {}
 type PublishPolicyRequest struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                   PublishPolicyRequestType
+	ClientAdmitPolicyInput ClientAdmitPolicyInput
 	PasswordSetPolicyInput PasswordSetPolicyInput
 	UserCreatePolicyInput  UserCreatePolicyInput
 }
@@ -95042,9 +95536,15 @@ type PublishPolicyRequestType string
 
 // Possible values for PublishPolicyRequestType.
 const (
+	ClientAdmitPolicyInputPublishPolicyRequest PublishPolicyRequestType = "auth.client.admit"
 	PasswordSetPolicyInputPublishPolicyRequest PublishPolicyRequestType = "auth.factor.password.set"
 	UserCreatePolicyInputPublishPolicyRequest  PublishPolicyRequestType = "user.create"
 )
+
+// IsClientAdmitPolicyInput reports whether PublishPolicyRequest is ClientAdmitPolicyInput.
+func (s PublishPolicyRequest) IsClientAdmitPolicyInput() bool {
+	return s.Type == ClientAdmitPolicyInputPublishPolicyRequest
+}
 
 // IsPasswordSetPolicyInput reports whether PublishPolicyRequest is PasswordSetPolicyInput.
 func (s PublishPolicyRequest) IsPasswordSetPolicyInput() bool {
@@ -95054,6 +95554,27 @@ func (s PublishPolicyRequest) IsPasswordSetPolicyInput() bool {
 // IsUserCreatePolicyInput reports whether PublishPolicyRequest is UserCreatePolicyInput.
 func (s PublishPolicyRequest) IsUserCreatePolicyInput() bool {
 	return s.Type == UserCreatePolicyInputPublishPolicyRequest
+}
+
+// SetClientAdmitPolicyInput sets PublishPolicyRequest to ClientAdmitPolicyInput.
+func (s *PublishPolicyRequest) SetClientAdmitPolicyInput(v ClientAdmitPolicyInput) {
+	s.Type = ClientAdmitPolicyInputPublishPolicyRequest
+	s.ClientAdmitPolicyInput = v
+}
+
+// GetClientAdmitPolicyInput returns ClientAdmitPolicyInput and true boolean if PublishPolicyRequest is ClientAdmitPolicyInput.
+func (s PublishPolicyRequest) GetClientAdmitPolicyInput() (v ClientAdmitPolicyInput, ok bool) {
+	if !s.IsClientAdmitPolicyInput() {
+		return v, false
+	}
+	return s.ClientAdmitPolicyInput, true
+}
+
+// NewClientAdmitPolicyInputPublishPolicyRequest returns new PublishPolicyRequest from ClientAdmitPolicyInput.
+func NewClientAdmitPolicyInputPublishPolicyRequest(v ClientAdmitPolicyInput) PublishPolicyRequest {
+	var s PublishPolicyRequest
+	s.SetClientAdmitPolicyInput(v)
+	return s
 }
 
 // SetPasswordSetPolicyInput sets PublishPolicyRequest to PasswordSetPolicyInput.
@@ -110111,6 +110632,7 @@ type SubmitFlowStepErrorResponse struct {
 	AttStaleChallenge           AttStaleChallenge
 	AuthreqCodeNotIssued        AuthreqCodeNotIssued
 	ClientdocInvalid            ClientdocInvalid
+	ClientdocNotAdmitted        ClientdocNotAdmitted
 	ClientdocUnavailable        ClientdocUnavailable
 	EncKeyDecryptFailed         EncKeyDecryptFailed
 	DepNotFound                 DepNotFound
@@ -110169,6 +110691,7 @@ const (
 	AttStaleChallengeSubmitFlowStepErrorResponse           SubmitFlowStepErrorResponseType = "att.stale_challenge"
 	AuthreqCodeNotIssuedSubmitFlowStepErrorResponse        SubmitFlowStepErrorResponseType = "authreq.code_not_issued"
 	ClientdocInvalidSubmitFlowStepErrorResponse            SubmitFlowStepErrorResponseType = "clientdoc.invalid"
+	ClientdocNotAdmittedSubmitFlowStepErrorResponse        SubmitFlowStepErrorResponseType = "clientdoc.not_admitted"
 	ClientdocUnavailableSubmitFlowStepErrorResponse        SubmitFlowStepErrorResponseType = "clientdoc.unavailable"
 	EncKeyDecryptFailedSubmitFlowStepErrorResponse         SubmitFlowStepErrorResponseType = "enc_key.decrypt_failed"
 	DepNotFoundSubmitFlowStepErrorResponse                 SubmitFlowStepErrorResponseType = "dep.not_found"
@@ -110260,6 +110783,11 @@ func (s SubmitFlowStepErrorResponse) IsAuthreqCodeNotIssued() bool {
 // IsClientdocInvalid reports whether SubmitFlowStepErrorResponse is ClientdocInvalid.
 func (s SubmitFlowStepErrorResponse) IsClientdocInvalid() bool {
 	return s.Type == ClientdocInvalidSubmitFlowStepErrorResponse
+}
+
+// IsClientdocNotAdmitted reports whether SubmitFlowStepErrorResponse is ClientdocNotAdmitted.
+func (s SubmitFlowStepErrorResponse) IsClientdocNotAdmitted() bool {
+	return s.Type == ClientdocNotAdmittedSubmitFlowStepErrorResponse
 }
 
 // IsClientdocUnavailable reports whether SubmitFlowStepErrorResponse is ClientdocUnavailable.
@@ -110674,6 +111202,27 @@ func (s SubmitFlowStepErrorResponse) GetClientdocInvalid() (v ClientdocInvalid, 
 func NewClientdocInvalidSubmitFlowStepErrorResponse(v ClientdocInvalid) SubmitFlowStepErrorResponse {
 	var s SubmitFlowStepErrorResponse
 	s.SetClientdocInvalid(v)
+	return s
+}
+
+// SetClientdocNotAdmitted sets SubmitFlowStepErrorResponse to ClientdocNotAdmitted.
+func (s *SubmitFlowStepErrorResponse) SetClientdocNotAdmitted(v ClientdocNotAdmitted) {
+	s.Type = ClientdocNotAdmittedSubmitFlowStepErrorResponse
+	s.ClientdocNotAdmitted = v
+}
+
+// GetClientdocNotAdmitted returns ClientdocNotAdmitted and true boolean if SubmitFlowStepErrorResponse is ClientdocNotAdmitted.
+func (s SubmitFlowStepErrorResponse) GetClientdocNotAdmitted() (v ClientdocNotAdmitted, ok bool) {
+	if !s.IsClientdocNotAdmitted() {
+		return v, false
+	}
+	return s.ClientdocNotAdmitted, true
+}
+
+// NewClientdocNotAdmittedSubmitFlowStepErrorResponse returns new SubmitFlowStepErrorResponse from ClientdocNotAdmitted.
+func NewClientdocNotAdmittedSubmitFlowStepErrorResponse(v ClientdocNotAdmitted) SubmitFlowStepErrorResponse {
+	var s SubmitFlowStepErrorResponse
+	s.SetClientdocNotAdmitted(v)
 	return s
 }
 

@@ -124,8 +124,10 @@ func (s opServer) tokenClientDocument(
 			errors.Is(err, domain.ErrApplicationClientNotFound()),
 			errors.Is(err, domain.ErrApplicationNotFound()),
 			errors.Is(err, domain.ErrApplicationClientSecretInvalid()),
-			// A document that describes no client is no client.
-			errors.Is(err, domain.ErrClientDocumentInvalid("")):
+			// A document that describes no client is no client, and neither
+			// is one the project's policy does not, or no longer, admit.
+			errors.Is(err, domain.ErrClientDocumentInvalid("")),
+			errors.Is(err, domain.ErrClientDocumentNotAdmitted()):
 			return nil
 		// The request names no deployment that serves a declared client:
 		// none, one the project does not have, or one whose release was
