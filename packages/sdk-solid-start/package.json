@@ -60,7 +60,7 @@
   },
   "devDependencies": {
     "@solidjs/router": "^1.0.1",
-    "@solidjs/start": "^2.2.2",
+    "@solidjs/start": "^2.2.3",
     "@solidjs/testing-library": "^0.8.10",
     "@types/node": "catalog:",
     "@vitest/browser": "catalog:",
@@ -70,11 +70,11 @@
     "@zitadel/server-sdk-contract": "workspace:*",
     "@zitadel/vitest-config": "workspace:*",
     "playwright": "catalog:",
-    "solid-js": "^1.9.18",
+    "solid-js": "^1.9.20",
     "typescript": "catalog:",
     "unplugin-dts": "catalog:",
     "vite": "catalog:",
-    "vite-plugin-solid": "^2.11.15",
+    "vite-plugin-solid": "^2.11.17",
     "vitest": "catalog:"
   }
 }
