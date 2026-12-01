@@ -465,7 +465,7 @@ describe("<zitadel-login> form + focus (chromium)", () => {
 
   // A required checkbox must NOT gate submission: it always has a value
   // (`false` when unticked), so it submits real `false` rather than blocking.
-  // A must-accept boolean is a schema concern (`const: true`), not this gate.
+  // Only `validation.const: true` makes it one the user must tick.
   const registerCheckboxStep: CreateFlow201 = {
     id: "flow_1",
     session_id: "sess_1",
@@ -488,16 +488,21 @@ describe("<zitadel-login> form + focus (chromium)", () => {
     },
   };
 
-  it("submits a required, unticked checkbox as false instead of blocking", async () => {
+  async function mountRegisterCheckbox(step = registerCheckboxStep): Promise<ZitadelLogin> {
     stub.restore();
-    stub = installFlowFetchStub([registerCheckboxStep, passkeyUpsellStep]);
+    stub = installFlowFetchStub([step, passkeyUpsellStep]);
     const element = document.createElement("zitadel-login") as ZitadelLogin;
     element.purpose = "register";
     element.project = testProject;
     host.appendChild(element);
-    const root = element.shadowRoot!;
-    await waitFor(() => (root.querySelector("zl-checkbox") ? element : null));
+    await waitFor(() => (element.shadowRoot?.querySelector("zl-checkbox") ? element : null));
     await waitFor(() => (element.getAttribute("aria-busy") === "false" ? element : null));
+    return element;
+  }
+
+  it("submits a required, unticked checkbox as false instead of blocking", async () => {
+    const element = await mountRegisterCheckbox();
+    const root = element.shadowRoot!;
     expect(root.querySelector('zl-checkbox[name="terms"]')?.hasAttribute("required")).toBe(false);
 
     const submit = root.querySelector('zl-button[action="submit"]') as HTMLElement & {
@@ -524,15 +529,8 @@ describe("<zitadel-login> form + focus (chromium)", () => {
         fields: [{ ...field!, validation: { const: true } }],
       },
     };
-    stub.restore();
-    stub = installFlowFetchStub([step, passkeyUpsellStep]);
-    const element = document.createElement("zitadel-login") as ZitadelLogin;
-    element.purpose = "register";
-    element.project = testProject;
-    host.appendChild(element);
+    const element = await mountRegisterCheckbox(step);
     const root = element.shadowRoot!;
-    await waitFor(() => (root.querySelector("zl-checkbox") ? element : null));
-    await waitFor(() => (element.getAttribute("aria-busy") === "false" ? element : null));
     expect(root.querySelector('zl-checkbox[name="terms"]')?.hasAttribute("required")).toBe(true);
 
     const submit = root.querySelector('zl-button[action="submit"]') as HTMLElement & {
@@ -571,15 +569,8 @@ describe("<zitadel-login> form + focus (chromium)", () => {
         fields: [{ ...field!, validation: { min_length: 6 } }],
       },
     };
-    stub.restore();
-    stub = installFlowFetchStub([step, passkeyUpsellStep]);
-    const element = document.createElement("zitadel-login") as ZitadelLogin;
-    element.purpose = "register";
-    element.project = testProject;
-    host.appendChild(element);
+    const element = await mountRegisterCheckbox(step);
     const root = element.shadowRoot!;
-    await waitFor(() => (root.querySelector("zl-checkbox") ? element : null));
-    await waitFor(() => (element.getAttribute("aria-busy") === "false" ? element : null));
     const submit = root.querySelector('zl-button[action="submit"]') as HTMLElement & {
       updateComplete: Promise<unknown>;
     };

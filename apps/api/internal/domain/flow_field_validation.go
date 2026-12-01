@@ -16,7 +16,8 @@ import (
 //   - checkbox field: non-bool value → [FlowFieldValidationRuleFormat]
 //   - non-string value (non-checkbox) → [FlowFieldValidationRuleFormat]
 //   - empty string + [FlowField.Required] → [FlowFieldValidationRuleRequired]
-//   - value differs from a pinned [FlowFieldValidation.Const] → [FlowFieldValidationRuleFormat]
+//   - value differs from a pinned [FlowFieldValidation.Const] → [FlowFieldValidationRuleFormat],
+//     or [FlowFieldValidationRuleRequired] for an unticked must-accept checkbox
 //   - rules in [FlowField.Validation] (MinLength, MaxLength, Format)
 //
 // Validate only visits submitted fields; an omitted required field is
