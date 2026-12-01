@@ -195,7 +195,7 @@ func TestWebhookDelivery(t *testing.T) {
 		require.NoError(t, json.Unmarshal(got[slices.Index(types, "webhook.created")].body, &ev))
 		assert.Equal(t, "webhook", ev.Entity.Type)
 		assert.Equal(t, string(created.ID), ev.Entity.ID)
-		assert.Equal(t, endpoint.URL+"/hooks/zitadel", ev.Data.URL)
+		assert.Equal(t, endpoint.URL, ev.Data.URL, "an event holds the url's scheme and host, never its path")
 		row := stored(t)
 		assert.NotNil(t, row.LastDeliveredAt)
 		assert.Nil(t, row.FailingSince)
