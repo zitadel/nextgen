@@ -14,22 +14,8 @@ import {
  * a token, because the token is an `HttpOnly` cookie that client code cannot read.
  */
 export type ZitadelSessionResult = {
-  /**
-   * Where the read stands: `loading`, `authenticated`, `unauthenticated` or `error`.
-   */
-  status: Signal<ZitadelSessionSnapshot["status"]>;
-  /**
-   * The signed-in user, or `null`. It holds no token.
-   */
-  session: Signal<ZitadelSessionSnapshot["session"]>;
-  /**
-   * Why the latest read failed, or `null`.
-   */
-  error: Signal<ZitadelSessionSnapshot["error"]>;
-  /**
-   * Whether a read is running while the last answer stays visible.
-   */
-  isRefreshing: Signal<ZitadelSessionSnapshot["isRefreshing"]>;
+  readonly [K in keyof ZitadelSessionSnapshot]: Signal<ZitadelSessionSnapshot[K]>;
+} & {
   /**
    * Reads the session again and updates every component that uses the same project.
    *
