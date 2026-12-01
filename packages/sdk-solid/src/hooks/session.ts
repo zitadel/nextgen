@@ -1,11 +1,10 @@
-import { getOwner } from "solid-js";
 import {
   type ZitadelSessionSnapshot,
   type ZitadelSessionStoreOptions,
   sessionStore,
   requireHookContext,
 } from "@zitadel/sdk-core/session";
-import { onCleanup, onMount } from "solid-js";
+import { getOwner, onCleanup, onMount } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
 
 /**
