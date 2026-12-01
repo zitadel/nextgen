@@ -52,7 +52,8 @@ function inInjectionContext(): boolean {
  * (`requireHookContext`), looks the store up for the options as passed, builds the framework's
  * state from the store's initial snapshot, subscribes, takes `refresh` from the store, registers
  * the cleanup and returns the result. It subscribes after the next render, so the server render
- * and hydration show the initial snapshot. It must run in an injection context.
+ * and hydration show the initial snapshot, and not at all when the owner is destroyed before that
+ * render. It must run in an injection context.
  *
  * @param hook - The hook's name, for the guard's message.
  * @param lookup - Returns the store for the options, such as `sessionStore`.
@@ -70,8 +71,12 @@ export function bindResource<S extends object>(
   const store = lookup(options);
   const initial = store.getServerSnapshot();
   const state = signal<S>({ ...initial });
+  let destroyed = false;
   let unsubscribe = (): void => {};
   afterNextRender(() => {
+    if (destroyed) {
+      return;
+    }
     const update = (): void => {
       state.set(store.getSnapshot());
     };
@@ -80,6 +85,7 @@ export function bindResource<S extends object>(
   });
   const refresh = store.refresh;
   inject(DestroyRef).onDestroy(() => {
+    destroyed = true;
     unsubscribe();
   });
   const result = { refresh } as BoundResource<S>;
