@@ -5,7 +5,7 @@
     // contract.spec.ts imports @zitadel/components/events from its dist, and
     // the edge specs import this package's built dist.
     "typecheck": {
-      "dependsOn": ["@zitadel/components#build", "build"]
+      "dependsOn": ["@zitadel/api-mock#build", "@zitadel/components#build", "build"]
     },
     "build": {
       "dependsOn": ["@zitadel/api#build"]
@@ -17,7 +17,7 @@
     // to check that apps go through their SDK, skipping what that check skips
     // (dependencies, build output and Next's next-env.d.ts).
     "test": {
-      "dependsOn": ["install-browsers", "@zitadel/components#build", "build"],
+      "dependsOn": ["install-browsers", "@zitadel/api-mock#build", "@zitadel/components#build", "build"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/packages/vitest-config/src/vitest.shared.mjs",

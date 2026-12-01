@@ -82,6 +82,8 @@ export type MockHandle = {
   delayNextSubmitUntil: (released: Promise<void>) => void;
   /** Fail one exchange with a 503 error envelope. */
   failNextExchange: () => void;
+  /** Fail one session read with a 503 error envelope; the read after it answers as usual. */
+  failNextSessionRead: () => void;
   /**
    * Pre-register a WebAuthn credential so that a subsequent passkey-login
    * submission succeeds without going through the full register flow.
@@ -290,6 +292,7 @@ export function setupMockHandlers(
   let submitError: string | undefined;
   let submitDelay: Promise<void> | undefined;
   let exchangeFails = false;
+  let sessionReadFails = false;
   // Typed emails and the provider's return ask the same store, so an account
   // is one whichever way the visitor arrives.
   const authn = new AuthnStore(options.accounts);
@@ -349,6 +352,7 @@ export function setupMockHandlers(
     submitError = undefined;
     submitDelay = undefined;
     exchangeFails = false;
+    sessionReadFails = false;
     authn.clear();
     // Links too: a caller asking for a clean mock must not inherit an email
     // that a previous test signed up through a provider, which would turn the
@@ -804,6 +808,13 @@ export function setupMockHandlers(
     http.get("*/sessions/me", ({ request }) => {
       const session = currentSession();
       const headers = { "Cache-Control": "private, no-store" };
+      if (sessionReadFails) {
+        sessionReadFails = false;
+        return HttpResponse.json(
+          { code: "unavailable", message: "The session read is temporarily unavailable." },
+          { status: 503, headers },
+        );
+      }
       // A session the server would not hold a user to reads like no session at all: the contract
       // answers both with the same 401.
       if (session?.state !== "active") {
@@ -857,6 +868,9 @@ export function setupMockHandlers(
     },
     failNextExchange: () => {
       exchangeFails = true;
+    },
+    failNextSessionRead: () => {
+      sessionReadFails = true;
     },
   };
 }

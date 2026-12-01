@@ -1377,6 +1377,29 @@ describe("an overlay applied through the handlers", () => {
 
     expect(response.status).toBe(401);
   });
+
+  test("fails one read with a 503 when asked to, and answers the next as usual", async () => {
+    applySession({ project_id: PROJECT_ID, user_id: "user-1" });
+    mock.failNextSessionRead();
+
+    const failed = await fetch("http://localhost/api/v1/sessions/me");
+    const next = await fetch("http://localhost/api/v1/sessions/me");
+
+    expect(failed.status).toBe(503);
+    await expect(failed.json()).resolves.toMatchObject({ code: "unavailable" });
+    expect(next.status).toBe(200);
+  });
+
+  test("forgets a failure it was asked for when reset", async () => {
+    applySession({ project_id: PROJECT_ID, user_id: "user-1" });
+    mock.failNextSessionRead();
+
+    mock.reset();
+    applySession({ project_id: PROJECT_ID, user_id: "user-1" });
+    const response = await fetch("http://localhost/api/v1/sessions/me");
+
+    expect(response.status).toBe(200);
+  });
 });
 
 // The in-process mock is looser than server.ts on purpose: the SDK specs resume flows by a fixed
