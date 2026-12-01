@@ -237,6 +237,9 @@ export const sessionStore: (options?: ZitadelSessionStoreOptions) => ZitadelSess
   createKeyedResource<ZitadelSessionStore>({
     server: serverStore,
     create: createStore,
+    onSignout: (handle) => {
+      void handle.refresh();
+    },
   });
 
 /**

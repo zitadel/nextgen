@@ -244,4 +244,20 @@ describe("sessionStore()", () => {
 
     expect(store.getSnapshot().status).toBe("unauthenticated");
   });
+
+  it("re-reads a mounted store when the page announces a sign-out", async () => {
+    applySession(BOB);
+    const store = sessionStore({ projectId: "proj-1" });
+    store.subscribe(() => {});
+    await vi.waitFor(() => {
+      expect(store.getSnapshot().status).toBe("authenticated");
+    });
+
+    applySession(null);
+    document.dispatchEvent(new CustomEvent("zitadel-signout", { bubbles: true, composed: true }));
+
+    await vi.waitFor(() => {
+      expect(store.getSnapshot().status).toBe("unauthenticated");
+    });
+  });
 });

@@ -433,6 +433,12 @@ export interface KeyedResourceOptions<H> {
    * resolve to at the lookup.
    */
   keyOf?: (options: ZitadelResourceOptions) => string;
+  /**
+   * Runs for every handle when the page announces a sign-out with the `zitadel-signout` event.
+   *
+   * @param handle - A handle that the keyed resource created.
+   */
+  onSignout?: (handle: H) => void;
 }
 
 /**
@@ -450,6 +456,16 @@ function keyOfOptions(options: ZitadelResourceOptions): string {
  * The handle maps of every keyed resource, so that a test can forget them all at once.
  */
 const handleMaps = new Set<Map<string, unknown>>();
+
+const signoutHandlers = new Set<() => void>();
+
+if (typeof document !== "undefined") {
+  document.addEventListener("zitadel-signout", () => {
+    for (const handler of signoutHandlers) {
+      handler();
+    }
+  });
+}
 
 /**
  * Creates the function that returns one store per set of options.
@@ -469,6 +485,14 @@ export function createKeyedResource<H>(
 ): (resourceOptions?: ZitadelResourceOptions) => H {
   const handles = new Map<string, H>();
   handleMaps.add(handles);
+  if (options.onSignout) {
+    const onSignout = options.onSignout;
+    signoutHandlers.add(() => {
+      for (const handle of handles.values()) {
+        onSignout(handle);
+      }
+    });
+  }
   return (resourceOptions = {}) => {
     if (typeof window === "undefined") {
       return options.server;
