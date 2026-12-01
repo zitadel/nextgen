@@ -240,6 +240,9 @@ type Step struct {
 	// Identifier is set only when the step collects a password without
 	// collecting the identifier. Render-only — see [StepIdentifier].
 	Identifier *StepIdentifier
+	// Consent is set on the consent step alone: what the person is asked to
+	// agree to.
+	Consent *StepConsent
 	// Challenge is a pending authentication ceremony the client must
 	// satisfy before re-submitting (e.g. a passkey assertion). Nil unless
 	// the engine just issued one.
@@ -341,6 +344,7 @@ type Runtime struct {
 	ssoIdentities SSOIdentityService
 	ssoRedirects  SSORedirectIssuer
 	passwords     PasswordPolicy
+	authRequests  AuthRequestService
 	now           func() time.Time
 }
 
@@ -357,7 +361,10 @@ type Deps struct {
 	SSOIdentities SSOIdentityService
 	SSORedirects  SSORedirectIssuer
 	Passwords     PasswordPolicy
-	Now           func() time.Time
+	// AuthRequests answers the authorization request a flow was started
+	// for. Nil, such a flow cannot complete.
+	AuthRequests AuthRequestService
+	Now          func() time.Time
 }
 
 // New wires the runtime.
@@ -376,6 +383,7 @@ func New(deps Deps) *Runtime {
 		ssoIdentities: deps.SSOIdentities,
 		ssoRedirects:  deps.SSORedirects,
 		passwords:     deps.Passwords,
+		authRequests:  deps.AuthRequests,
 		now:           now,
 	}
 }
@@ -484,6 +492,11 @@ func (r *Runtime) Process(ctx context.Context, defs Definitions, state *State, i
 		}
 	}
 	pc := &processCtx{ctx: ctx, def: def, state: state, currentStep: currentStep, in: in}
+	// While the consent step shows, a submission answers it and nothing
+	// else: the step the flow stands on is terminal and takes none.
+	if state.Consent == ConsentShown {
+		return r.processConsent(pc)
+	}
 	result, err := r.dispatch(pc)
 	if err != nil {
 		return result, err

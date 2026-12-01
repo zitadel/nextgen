@@ -24,6 +24,14 @@ func ErrFlowCompleted() Error {
 	return newError(PrefixFlow.ErrorCodePrefix("completed"), "flow has already completed", nil, nil)
 }
 
+// ErrFlowAuthRequestInvalid is returned when a flow is started for an
+// authorization request the server will not answer from this browser: the
+// request is unknown, expired or already answered, or the browser does not
+// hold the cookie that binds it to the request (ADR 081 §8).
+func ErrFlowAuthRequestInvalid() Error {
+	return newError(PrefixFlow.ErrorCodePrefix("auth_request_invalid"), "this sign-in request expired or was opened in another browser", nil, nil)
+}
+
 func ErrFlowInvalidPurpose() Error {
 	return newError(PrefixFlow.ErrorCodePrefix("invalid_purpose"), "unknown or unsupported flow purpose", nil, nil)
 }

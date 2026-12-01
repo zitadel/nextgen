@@ -27,6 +27,7 @@ import (
 	"github.com/zitadel/nextgen/internal/api"
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/instrumentation/zotel"
+	"github.com/zitadel/nextgen/internal/mcp"
 	"github.com/zitadel/nextgen/internal/securityheaders"
 )
 
@@ -780,7 +781,7 @@ func TestVercelJSONKeepsTheServerInFrankfurt(t *testing.T) {
 // its path is the server's trigger, and nothing routes it anywhere but the
 // server: a redirect would end the run, which a cron job does not follow, and
 // another service would answer 404. The same holds for the hourly round of
-// webhook delivery, which makes up for a wake-up that was lost (ADR 092 §4).
+// webhook delivery, which makes up for a wake-up that was lost (ADR 093 §4).
 func TestVercelJSONSchedulesTheServersTriggers(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "vercel.json"))
 	require.NoError(t, err)
@@ -872,6 +873,7 @@ func TestVercelJSONSendsTheServerOnlyItsOwnPaths(t *testing.T) {
 		securityheaders.ReportPath,
 		audit.RetentionTriggerPath,
 		audit.WebhookTriggerPath,
+		mcp.Path,
 		api.IDPCallbackUpstreamPath("github"),
 		api.IDPCallbackPath("github"),
 	}
@@ -896,6 +898,7 @@ func TestVercelJSONSendsTheServerOnlyItsOwnPaths(t *testing.T) {
 		"/userss/x":                    "website",
 		"/idp/github":                  "website",
 		"/oauth/proj_1/token":          "website",
+		"/mcp":                         "website",
 		"/schemas/v1/user-schema.json": "schemas",
 		"/console/users":               "console",
 		"/docs/reference/api":          "docs",

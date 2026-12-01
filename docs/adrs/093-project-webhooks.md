@@ -1,4 +1,4 @@
-# ADR 092: Project Webhooks
+# ADR 093: Project Webhooks
 
 > **Status:** Proposed
 > **Date:** 2026-11-11
@@ -13,7 +13,7 @@
 > (a project's webhooks are a resource of their own, not project-scoped sinks)
 > and [ADR 047 §2](047-dialect-id-generation.md) (registers the `hook`
 > prefix).
-> **Related:** ADR 093, proposed apart from this one (versions of event
+> **Related:** ADR 094, proposed apart from this one (versions of event
 > payloads).
 
 ## Context
@@ -164,7 +164,7 @@ webhook-signature: v1,K5oZfzN95Z9UVu1EsfQmfVNQhnkZ2pj9o9NDN/H/pI4=
 
 ### 4. Delivery
 
-![An API request writes an event to the events table; a wake-up starts the delivery engine, which reads the webhooks table and sends signed events to the endpoint; a failed delivery asks for a delayed wake-up.](../assets/adr-092-webhook-system.svg)
+![An API request writes an event to the events table; a wake-up starts the delivery engine, which reads the webhooks table and sends signed events to the endpoint; a failed delivery asks for a delayed wake-up.](../assets/adr-093-webhook-system.svg)
 
 The shipper delivers, with the cursor and the settled-events bound of
 ADR 049. The events table and each webhook's cursor decide what is sent. A
@@ -255,7 +255,7 @@ through `GET /events` and sent on to sinks and to other webhooks.
 ### 6. Versions
 
 A webhook carries no version. Versions of event payloads are proposed apart
-from this ADR, as ADR 093. If they are accepted, a webhook gains a pinned
+from this ADR, as ADR 094. If they are accepted, a webhook gains a pinned
 version then, and every webhook that exists takes the first one: with one
 shape in existence there is nothing to guess.
 

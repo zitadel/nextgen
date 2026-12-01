@@ -1,0 +1,275 @@
+//go:build postgres_integration || spanner_integration || sqlite_integration
+
+package integration_test
+
+import (
+	"io"
+	"net/http"
+	"strings"
+	"testing"
+
+	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
+	"github.com/zitadel/nextgen/internal/api/middleware"
+	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/service"
+)
+
+// sessionCookieOf is the cookie of a session the harness created: what the
+// person's own browser sends for it.
+func sessionCookieOf(t *testing.T, session *domain.Session) *http.Cookie {
+	t.Helper()
+	crypter, err := harness.EnsureKeyService(t).GetProjectCrypter(t.Context(), session.ProjectID, domain.EncryptionKeyPurposeToken)
+	require.NoError(t, err)
+	token, err := session.Token(crypter)
+	require.NoError(t, err)
+	return &http.Cookie{Name: "__Host-zitadel_session", Value: token}
+}
+
+// bearerCall sends a request to the harness's API with a bearer and no
+// cookie, as a client that holds a person's access token does. Every answer
+// is checked against the spec by the harness's server.
+func bearerCall(t *testing.T, bearer, method, path, body string) (int, string) {
+	t.Helper()
+	req, err := http.NewRequestWithContext(t.Context(), method, harness.APIBaseURL(t)+path, strings.NewReader(body))
+	require.NoError(t, err)
+	req.Header.Set("Authorization", "Bearer "+bearer)
+	if body != "" {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	resp, err := harness.EnsureHttpClient(t).Do(req)
+	require.NoError(t, err)
+	defer resp.Body.Close()
+	raw, err := io.ReadAll(resp.Body)
+	require.NoError(t, err)
+	return resp.StatusCode, string(raw)
+}
+
+// personOn signs a new platform user in and gives them role on a project of
+// the test's own.
+func personOn(t *testing.T, seed func(testing.TB, string, string) *domain.AuthzAssignment) (project *domain.Project, session *domain.Session) {
+	t.Helper()
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	require.NoError(t, err)
+	userID := platformUser(t)
+	seed(t, project.ID, userID)
+	return project, harness.CreateActiveSession(t, harness.EnsurePlatformProject(t).ID, userID)
+}
+
+// TestAccessTokenOnTheAPI pins what a token issued for a person does on the
+// management API (ADR 036, amendment of 2026-11-25): the person is the
+// principal, with the grants their Console session has, and the token's
+// scopes are a ceiling on them.
+func TestAccessTokenOnTheAPI(t *testing.T) {
+	t.Parallel()
+	project, session := personOn(t, harness.SeedProjectAdmin)
+	queryUsers := "/users/query?project_id=" + project.ID
+
+	t.Run("a scope the token has, on a project the person is granted", func(t *testing.T) {
+		t.Parallel()
+		token := harness.AccessToken(t, session, helpers.APIAudience, "user.read")
+		status, body := bearerCall(t, token, http.MethodPost, queryUsers, `{}`)
+		require.Equal(t, http.StatusOK, status, body)
+	})
+
+	t.Run("a scope the token lacks is refused, whatever the person may do", func(t *testing.T) {
+		t.Parallel()
+		token := harness.AccessToken(t, session, helpers.APIAudience, "user.read")
+		status, body := bearerCall(t, token, http.MethodPost, "/teams?project_id="+project.ID, `{"name":"`+helpers.RandString(8)+`"}`)
+		require.Equal(t, http.StatusForbidden, status, body)
+		assert.Equal(t, "auth.scope_insufficient", errorCode([]byte(body)))
+		assert.Contains(t, body, "team.write", "the answer names the scope to ask for")
+	})
+
+	t.Run("project.write on a person's token is one scope, not every scope", func(t *testing.T) {
+		t.Parallel()
+		token := harness.AccessToken(t, session, helpers.APIAudience, "project.write", "project.read")
+		status, body := bearerCall(t, token, http.MethodPost, queryUsers, `{}`)
+		require.Equal(t, http.StatusForbidden, status, body)
+		assert.Equal(t, "auth.scope_insufficient", errorCode([]byte(body)))
+	})
+
+	t.Run("the read scope reads the project, and does not write it", func(t *testing.T) {
+		t.Parallel()
+		token := harness.AccessToken(t, session, helpers.APIAudience, "project.read")
+		status, body := bearerCall(t, token, http.MethodGet, "/projects/"+project.ID, "")
+		require.Equal(t, http.StatusOK, status, body)
+
+		status, body = bearerCall(t, token, http.MethodPatch, "/projects/"+project.ID, `{"name":"`+helpers.ProjectName()+`"}`)
+		require.Equal(t, http.StatusForbidden, status, body)
+		assert.Equal(t, "auth.scope_insufficient", errorCode([]byte(body)))
+	})
+
+	t.Run("a scope is no grant: a project the person has no role on stays unknown to them", func(t *testing.T) {
+		t.Parallel()
+		other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		require.NoError(t, err)
+		token := harness.AccessToken(t, session, helpers.APIAudience, "user.read")
+		status, body := bearerCall(t, token, http.MethodPost, "/users/query?project_id="+other.ID, `{}`)
+		cookieStatus, cookieBody := consoleCall(t, sessionCookieOf(t, session), http.MethodPost, "/users/query?project_id="+other.ID, `{}`)
+		assert.Equal(t, cookieStatus, status, "as the person's own session is answered")
+		assert.Equal(t, errorCode([]byte(cookieBody)), errorCode([]byte(body)))
+		assert.NotEqual(t, http.StatusOK, status, body)
+	})
+
+	t.Run("a viewer's token with a write scope still cannot write", func(t *testing.T) {
+		t.Parallel()
+		viewed, viewer := personOn(t, harness.SeedProjectViewer)
+		token := harness.AccessToken(t, viewer, helpers.APIAudience, "team.write", "team.read")
+		status, body := bearerCall(t, token, http.MethodPost, "/teams?project_id="+viewed.ID, `{"name":"`+helpers.RandString(8)+`"}`)
+		require.Equal(t, http.StatusForbidden, status, body)
+		assert.NotEqual(t, "auth.scope_insufficient", errorCode([]byte(body)), "the scope is there; the grant is not")
+	})
+
+	t.Run("an operation only a project secret may call takes no person's token", func(t *testing.T) {
+		t.Parallel()
+		token := harness.AccessToken(t, session, helpers.APIAudience, "application.write", "project.write")
+		status, body := bearerCall(t, token, http.MethodPost, "/projects/"+project.ID+"/claim/init", `{}`)
+		require.Equal(t, http.StatusUnauthorized, status, body)
+	})
+
+	t.Run("a token issued for the MCP endpoint is not taken on the API itself", func(t *testing.T) {
+		t.Parallel()
+		token := harness.AccessToken(t, session, helpers.EndpointAudience, "user.read")
+		status, body := bearerCall(t, token, http.MethodPost, queryUsers, `{}`)
+		require.Equal(t, http.StatusUnauthorized, status, body)
+	})
+
+	t.Run("a token issued for a client is not taken", func(t *testing.T) {
+		t.Parallel()
+		token := harness.AccessToken(t, session, "client_test_agent", "user.read")
+		status, body := bearerCall(t, token, http.MethodPost, queryUsers, `{}`)
+		require.Equal(t, http.StatusUnauthorized, status, body)
+	})
+}
+
+// A token ends with the session it was issued in: signing out is how a person
+// ends what an agent may do for them.
+func TestAccessTokenEndsWithItsSession(t *testing.T) {
+	t.Parallel()
+	project, session := personOn(t, harness.SeedProjectAdmin)
+	token := harness.AccessToken(t, session, helpers.APIAudience, "user.read")
+	path := "/users/query?project_id=" + project.ID
+
+	status, body := bearerCall(t, token, http.MethodPost, path, `{}`)
+	require.Equal(t, http.StatusOK, status, body)
+
+	require.NoError(t, harness.EnsureSessionService(t).Delete(t.Context(), service.DeleteSessionInput{ProjectID: session.ProjectID, SessionID: session.ID}))
+
+	status, body = bearerCall(t, token, http.MethodPost, path, `{}`)
+	require.Equal(t, http.StatusUnauthorized, status, body)
+}
+
+// Through the MCP endpoint a person's token is shown the tools its scopes
+// cover among the operations the API takes it on, and the API still answers
+// a call to a tool it was not shown.
+func TestAccessTokenThroughTheMCPEndpoint(t *testing.T) {
+	t.Parallel()
+	project, session := personOn(t, harness.SeedProjectAdmin)
+	server := newMCPServer(t)
+
+	connect := func(t *testing.T, audience string, scopes ...string) (*sdk.ClientSession, error) {
+		client := sdk.NewClient(&sdk.Implementation{Name: "test", Version: "0"}, nil)
+		return client.Connect(t.Context(), &sdk.StreamableClientTransport{
+			Endpoint:   server.URL,
+			HTTPClient: &http.Client{Transport: projectSecret{secret: harness.AccessToken(t, session, audience, scopes...)}},
+		}, nil)
+	}
+
+	t.Run("a token for the endpoint lists what its scopes cover", func(t *testing.T) {
+		t.Parallel()
+		mcpSession, err := connect(t, helpers.EndpointAudience, "user.read", "team.read")
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = mcpSession.Close() })
+
+		listed, err := mcpSession.ListTools(t.Context(), nil)
+		require.NoError(t, err)
+		names := make([]string, 0, len(listed.Tools))
+		for _, tool := range listed.Tools {
+			names = append(names, tool.Name)
+		}
+		assert.Contains(t, names, "queryUsers")
+		assert.Contains(t, names, "getUser")
+		assert.Contains(t, names, "getTeam")
+		for _, hidden := range []string{"createUser", "deleteUser", "createTeam", "getProject", "createProjectClaim"} {
+			assert.NotContains(t, names, hidden)
+		}
+
+		read, err := mcpSession.CallTool(t.Context(), &sdk.CallToolParams{Name: "queryUsers", Arguments: map[string]any{"project_id": project.ID}})
+		require.NoError(t, err)
+		require.False(t, read.IsError, mcpText(t, read))
+
+		hidden, err := mcpSession.CallTool(t.Context(), &sdk.CallToolParams{
+			Name:      "createTeam",
+			Arguments: map[string]any{"project_id": project.ID, "body": map[string]any{"name": helpers.RandString(8)}},
+		})
+		require.NoError(t, err)
+		require.True(t, hidden.IsError, "the API refuses the call the list left out")
+		assert.Contains(t, mcpText(t, hidden), "auth.scope_insufficient")
+	})
+
+	t.Run("a token for a client is refused before anything is listed", func(t *testing.T) {
+		t.Parallel()
+		_, err := connect(t, "client_test_agent", "user.read")
+		require.Error(t, err)
+	})
+}
+
+// The token the token endpoint signs is the token the API takes: the two
+// agree on the issuer, the audience, the scopes and the session claim. A
+// token for a request that named no API is for its client, and the API
+// refuses it.
+func TestTheTokenEndpointsTokenOnTheAPI(t *testing.T) {
+	t.Parallel()
+	project, session := personOn(t, harness.SeedProjectAdmin)
+	platform := harness.EnsurePlatformProject(t)
+	requests := service.NewAuthRequestService(harness.EnsureServiceDB(t), harness.EnsureKeyService(t))
+
+	const redirectURI = "https://agent.example.com/callback"
+	redeem := func(t *testing.T, resource string, scopes ...string) string {
+		t.Helper()
+		request := &domain.AuthRequest{
+			ProjectID:   platform.ID,
+			ClientID:    "client_test_agent",
+			RedirectURI: redirectURI,
+			State:       "xyz",
+			Issuer:      helpers.AccessTokenIssuer,
+			Resource:    resource,
+			Scopes:      scopes,
+		}
+		_, err := requests.Create(middleware.WithCorrelation(t.Context()), request)
+		require.NoError(t, err)
+		code, err := requests.IssueCode(middleware.WithCorrelation(t.Context()), platform.ID, request.ID, *session.UserID, session.ID)
+		require.NoError(t, err)
+		issued, err := requests.RedeemCode(middleware.WithCorrelation(t.Context()), service.RedeemCodeInput{
+			ProjectID:   platform.ID,
+			ClientID:    "client_test_agent",
+			Code:        code,
+			RedirectURI: redirectURI,
+		})
+		require.NoError(t, err)
+		return issued.AccessToken
+	}
+	queryUsers := "/users/query?project_id=" + project.ID
+
+	t.Run("for the API", func(t *testing.T) {
+		t.Parallel()
+		token := redeem(t, helpers.APIAudience, "user.read")
+		status, body := bearerCall(t, token, http.MethodPost, queryUsers, `{}`)
+		require.Equal(t, http.StatusOK, status, body)
+
+		status, body = bearerCall(t, token, http.MethodPost, "/teams?project_id="+project.ID, `{"name":"`+helpers.RandString(8)+`"}`)
+		require.Equal(t, http.StatusForbidden, status, body)
+		assert.Equal(t, "auth.scope_insufficient", errorCode([]byte(body)))
+	})
+
+	t.Run("for the client", func(t *testing.T) {
+		t.Parallel()
+		token := redeem(t, "")
+		status, body := bearerCall(t, token, http.MethodPost, queryUsers, `{}`)
+		require.Equal(t, http.StatusUnauthorized, status, body)
+	})
+}
