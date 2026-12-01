@@ -41,7 +41,7 @@ export type ZitadelUserResult = {
  *
  * It shares the session read of {@link injectSession}, so a page that uses both causes one request.
  * It has the same status rules: `loading` means unknown, `error` means no answer, and neither means
- * signed out. Call it in an injection context, such as a component constructor.
+ * signed out.
  *
  * @example
  * ```ts
