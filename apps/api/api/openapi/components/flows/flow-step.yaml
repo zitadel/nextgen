@@ -221,3 +221,68 @@ properties:
           `PublicKeyCredentialCreationOptions` (register). Passed directly
           to the browser's `navigator.credentials` API.
         additionalProperties: true
+  consent:
+    type: object
+    required: [client, scopes]
+    description: |
+      What the user is asked to agree to. Present only on the `consent`
+      step, which the server inserts into a flow that answers an OAuth
+      authorization request (`auth_request_id`) from a client that is not
+      the project's own, after the user has signed in and before the client
+      gets its answer. No flow definition holds this step, and none can
+      remove it.
+
+      The step has no fields and two actions, both of kind `submit`:
+      `accept` continues to the client with an authorization code, and
+      `deny` returns to the client with `error=access_denied`. Either way
+      the flow ends in a `redirect`.
+
+      **What the client shows.** Who asks (`client.name`), where the answer
+      goes (`client.redirect_host`, which tells a client from another one
+      that took its name), what for (`resource`), and one line per entry of
+      `scopes`.
+    properties:
+      client:
+        type: object
+        required: [client_id, name, redirect_host]
+        description: The OAuth client that asks.
+        properties:
+          client_id:
+            type: string
+            description: The client's `client_id`.
+            example: client_01JZ8C6Q2B4Y8F2K7N9T5W3X1D
+          name:
+            type: string
+            description: The name of the client's application.
+            example: Acme Reports
+          redirect_host:
+            type: string
+            description: |
+              Host, and port when it has one, of the redirect URI the answer
+              goes to.
+            example: reports.acme.example
+      resource:
+        type: string
+        description: |
+          The API the client asks a token for, by its identifier (RFC 8707).
+          Absent when the request names none: the token is then for the
+          client itself.
+        example: https://zitadel.example/api/v1
+      scopes:
+        type: array
+        description: The scopes the client asks for, in the request's order.
+        items:
+          type: object
+          required: [name, text_key]
+          properties:
+            name:
+              type: string
+              description: The scope, as the token will carry it.
+              example: user.read
+            text_key:
+              type: string
+              description: |
+                Localization key for the scope's line, resolved client-side
+                from a locale dictionary: `consent.scope.<name>`. A client
+                with no text for the key shows `name`.
+              example: consent.scope.user.read

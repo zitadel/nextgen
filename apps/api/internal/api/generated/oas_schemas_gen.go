@@ -1119,6 +1119,59 @@ func (s *AppClientIDTakenDetails) init() AppClientIDTakenDetails {
 
 // Merged schema.
 // Ref: #
+type AppClientNotFound struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptAppClientNotFoundDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *AppClientNotFound) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *AppClientNotFound) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *AppClientNotFound) GetDetails() OptAppClientNotFoundDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *AppClientNotFound) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *AppClientNotFound) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *AppClientNotFound) SetDetails(val OptAppClientNotFoundDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type AppClientNotFoundDetails map[string]jx.Raw
+
+func (s *AppClientNotFoundDetails) init() AppClientNotFoundDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
 type AppDeclared struct {
 	// Merged property.
 	Code string `json:"code"`
@@ -10875,6 +10928,59 @@ func (*AuthUnauthorizedHeaders) getMySessionRes()          {}
 
 // Merged schema.
 // Ref: #
+type AuthreqCodeNotIssued struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptAuthreqCodeNotIssuedDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *AuthreqCodeNotIssued) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *AuthreqCodeNotIssued) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *AuthreqCodeNotIssued) GetDetails() OptAuthreqCodeNotIssuedDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *AuthreqCodeNotIssued) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *AuthreqCodeNotIssued) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *AuthreqCodeNotIssued) SetDetails(val OptAuthreqCodeNotIssuedDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type AuthreqCodeNotIssuedDetails map[string]jx.Raw
+
+func (s *AuthreqCodeNotIssuedDetails) init() AuthreqCodeNotIssuedDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
 type AuthzGrantedEvent struct {
 	// The event ID, in the form `evt_<opaque>`.
 	ID        string    `json:"id"`
@@ -19597,6 +19703,7 @@ type CreateFlowErrorResponse struct {
 	EncKeyEncryptFailed    EncKeyEncryptFailed
 	EncKeyNotFound         EncKeyNotFound
 	EvtInvalid             EvtInvalid
+	FlowAuthRequestInvalid FlowAuthRequestInvalid
 	FlowdefNotFound        FlowdefNotFound
 	FlowdefPurposeMismatch FlowdefPurposeMismatch
 	FlowIntegrity          FlowIntegrity
@@ -19627,6 +19734,7 @@ const (
 	EncKeyEncryptFailedCreateFlowErrorResponse    CreateFlowErrorResponseType = "enc_key.encrypt_failed"
 	EncKeyNotFoundCreateFlowErrorResponse         CreateFlowErrorResponseType = "enc_key.not_found"
 	EvtInvalidCreateFlowErrorResponse             CreateFlowErrorResponseType = "evt.invalid"
+	FlowAuthRequestInvalidCreateFlowErrorResponse CreateFlowErrorResponseType = "flow.auth_request_invalid"
 	FlowdefNotFoundCreateFlowErrorResponse        CreateFlowErrorResponseType = "flowdef.not_found"
 	FlowdefPurposeMismatchCreateFlowErrorResponse CreateFlowErrorResponseType = "flowdef.purpose_mismatch"
 	FlowIntegrityCreateFlowErrorResponse          CreateFlowErrorResponseType = "flow.integrity"
@@ -19670,6 +19778,11 @@ func (s CreateFlowErrorResponse) IsEncKeyNotFound() bool {
 // IsEvtInvalid reports whether CreateFlowErrorResponse is EvtInvalid.
 func (s CreateFlowErrorResponse) IsEvtInvalid() bool {
 	return s.Type == EvtInvalidCreateFlowErrorResponse
+}
+
+// IsFlowAuthRequestInvalid reports whether CreateFlowErrorResponse is FlowAuthRequestInvalid.
+func (s CreateFlowErrorResponse) IsFlowAuthRequestInvalid() bool {
+	return s.Type == FlowAuthRequestInvalidCreateFlowErrorResponse
 }
 
 // IsFlowdefNotFound reports whether CreateFlowErrorResponse is FlowdefNotFound.
@@ -19862,6 +19975,27 @@ func (s CreateFlowErrorResponse) GetEvtInvalid() (v EvtInvalid, ok bool) {
 func NewEvtInvalidCreateFlowErrorResponse(v EvtInvalid) CreateFlowErrorResponse {
 	var s CreateFlowErrorResponse
 	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetFlowAuthRequestInvalid sets CreateFlowErrorResponse to FlowAuthRequestInvalid.
+func (s *CreateFlowErrorResponse) SetFlowAuthRequestInvalid(v FlowAuthRequestInvalid) {
+	s.Type = FlowAuthRequestInvalidCreateFlowErrorResponse
+	s.FlowAuthRequestInvalid = v
+}
+
+// GetFlowAuthRequestInvalid returns FlowAuthRequestInvalid and true boolean if CreateFlowErrorResponse is FlowAuthRequestInvalid.
+func (s CreateFlowErrorResponse) GetFlowAuthRequestInvalid() (v FlowAuthRequestInvalid, ok bool) {
+	if !s.IsFlowAuthRequestInvalid() {
+		return v, false
+	}
+	return s.FlowAuthRequestInvalid, true
+}
+
+// NewFlowAuthRequestInvalidCreateFlowErrorResponse returns new CreateFlowErrorResponse from FlowAuthRequestInvalid.
+func NewFlowAuthRequestInvalidCreateFlowErrorResponse(v FlowAuthRequestInvalid) CreateFlowErrorResponse {
+	var s CreateFlowErrorResponse
+	s.SetFlowAuthRequestInvalid(v)
 	return s
 }
 
@@ -20295,7 +20429,20 @@ type CreateFlowRequest struct {
 	// session implicitly. Requires `session_token`.
 	SessionID    OptString            `json:"session_id"`
 	SessionToken OptSessionProofToken `json:"session_token"`
-	// OIDC/SAML auth request ID (links flow to protocol request).
+	// The handle of the OAuth authorization request this flow answers: the `auth_request` query parameter
+	// the authorization endpoint sent the browser to the login page with. The login component sends it;
+	// page code never needs to.
+	//
+	// The handle alone opens nothing. The flow starts only from the browser the authorization endpoint
+	// redirected, which holds the cookie that endpoint set for the request, on the issuer's origin, and
+	// only while the request is open: not expired, and not answered. Anything else answers `400` with
+	// `flow.auth_request_invalid`, and the client starts its sign-in again.
+	//
+	// Such a flow ends in a `redirect` to the client, whatever its terminal step says: `redirect_uri` is
+	// the client's registered redirect URI with `code`, `state` and `iss`. Exchange the `handoff_token`
+	// before navigating there, because the code buys a token only once the session it is bound to holds
+	// the sign-in. For a client that is not the project's own, the server inserts a `consent` step before
+	// that (`step.consent`).
 	AuthRequestID OptString `json:"auth_request_id"`
 	// The page a finished sign-in sends the browser to, when its terminal step is `redirect`. It must be
 	// on the origin that sent the request, as an absolute URL or a path such as `/dashboard`, so a request
@@ -32844,6 +32991,59 @@ func (s *FlowAudience) SetAppIds(val []string) {
 
 // Merged schema.
 // Ref: #
+type FlowAuthRequestInvalid struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptFlowAuthRequestInvalidDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *FlowAuthRequestInvalid) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *FlowAuthRequestInvalid) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *FlowAuthRequestInvalid) GetDetails() OptFlowAuthRequestInvalidDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *FlowAuthRequestInvalid) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *FlowAuthRequestInvalid) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *FlowAuthRequestInvalid) SetDetails(val OptFlowAuthRequestInvalidDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type FlowAuthRequestInvalidDetails map[string]jx.Raw
+
+func (s *FlowAuthRequestInvalidDetails) init() FlowAuthRequestInvalidDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
 type FlowCompleted struct {
 	// Merged property.
 	Code string `json:"code"`
@@ -33298,6 +33498,9 @@ func (*FlowDefinitionResponse) publishFlowDefinitionRes() {}
 type FlowDefinitionStep struct {
 	// Unique step identifier within this flow. Used as transition targets and returned in the API response
 	// as `step.name`.
+	//
+	// `consent` and `account_choice` are reserved: they name the steps the server inserts into a flow that
+	// answers an OAuth authorization request, which no definition can add, drop or reorder.
 	Name string `json:"name"`
 	// The fields to collect from the user. A field is one input of the step, named after a property in the
 	// flow's user schema. The server resolves field type, validation rules, and implicit outcomes from
@@ -35393,6 +35596,19 @@ type FlowStep struct {
 	// The challenge is NOT present on the initial step. It appears only after the user explicitly selects
 	// a ceremony-based action.
 	Challenge OptFlowStepChallenge `json:"challenge"`
+	// What the user is asked to agree to. Present only on the `consent` step, which the server inserts
+	// into a flow that answers an OAuth authorization request (`auth_request_id`) from a client that is
+	// not the project's own, after the user has signed in and before the client gets its answer. No flow
+	// definition holds this step, and none can remove it.
+	//
+	// The step has no fields and two actions, both of kind `submit`: `accept` continues to the client with
+	// an authorization code, and `deny` returns to the client with `error=access_denied`. Either way the
+	// flow ends in a `redirect`.
+	//
+	// What the client shows. Who asks (`client.name`), where the answer goes (`client.redirect_host`,
+	// which tells a client from another one that took its name), what for (`resource`), and one line per
+	// entry of `scopes`.
+	Consent OptFlowStepConsent `json:"consent"`
 }
 
 // GetName returns the value of Name.
@@ -35460,6 +35676,11 @@ func (s *FlowStep) GetChallenge() OptFlowStepChallenge {
 	return s.Challenge
 }
 
+// GetConsent returns the value of Consent.
+func (s *FlowStep) GetConsent() OptFlowStepConsent {
+	return s.Consent
+}
+
 // SetName sets the value of Name.
 func (s *FlowStep) SetName(val string) {
 	s.Name = val
@@ -35523,6 +35744,11 @@ func (s *FlowStep) SetSSOProviders(val []SSOProvider) {
 // SetChallenge sets the value of Challenge.
 func (s *FlowStep) SetChallenge(val OptFlowStepChallenge) {
 	s.Challenge = val
+}
+
+// SetConsent sets the value of Consent.
+func (s *FlowStep) SetConsent(val OptFlowStepConsent) {
+	s.Consent = val
 }
 
 // An action the server offers on a runtime step. Every declared action of the definition's step
@@ -35805,6 +36031,126 @@ func (s *FlowStepComplete) UnmarshalText(data []byte) error {
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+// What the user is asked to agree to. Present only on the `consent` step, which the server inserts
+// into a flow that answers an OAuth authorization request (`auth_request_id`) from a client that is
+// not the project's own, after the user has signed in and before the client gets its answer. No flow
+// definition holds this step, and none can remove it.
+//
+// The step has no fields and two actions, both of kind `submit`: `accept` continues to the client with
+// an authorization code, and `deny` returns to the client with `error=access_denied`. Either way the
+// flow ends in a `redirect`.
+//
+// What the client shows. Who asks (`client.name`), where the answer goes (`client.redirect_host`,
+// which tells a client from another one that took its name), what for (`resource`), and one line per
+// entry of `scopes`.
+type FlowStepConsent struct {
+	// The OAuth client that asks.
+	Client FlowStepConsentClient `json:"client"`
+	// The API the client asks a token for, by its identifier (RFC 8707). Absent when the request names
+	// none: the token is then for the client itself.
+	Resource OptString `json:"resource"`
+	// The scopes the client asks for, in the request's order.
+	Scopes []FlowStepConsentScopesItem `json:"scopes"`
+}
+
+// GetClient returns the value of Client.
+func (s *FlowStepConsent) GetClient() FlowStepConsentClient {
+	return s.Client
+}
+
+// GetResource returns the value of Resource.
+func (s *FlowStepConsent) GetResource() OptString {
+	return s.Resource
+}
+
+// GetScopes returns the value of Scopes.
+func (s *FlowStepConsent) GetScopes() []FlowStepConsentScopesItem {
+	return s.Scopes
+}
+
+// SetClient sets the value of Client.
+func (s *FlowStepConsent) SetClient(val FlowStepConsentClient) {
+	s.Client = val
+}
+
+// SetResource sets the value of Resource.
+func (s *FlowStepConsent) SetResource(val OptString) {
+	s.Resource = val
+}
+
+// SetScopes sets the value of Scopes.
+func (s *FlowStepConsent) SetScopes(val []FlowStepConsentScopesItem) {
+	s.Scopes = val
+}
+
+// The OAuth client that asks.
+type FlowStepConsentClient struct {
+	// The client's `client_id`.
+	ClientID string `json:"client_id"`
+	// The name of the client's application.
+	Name string `json:"name"`
+	// Host, and port when it has one, of the redirect URI the answer goes to.
+	RedirectHost string `json:"redirect_host"`
+}
+
+// GetClientID returns the value of ClientID.
+func (s *FlowStepConsentClient) GetClientID() string {
+	return s.ClientID
+}
+
+// GetName returns the value of Name.
+func (s *FlowStepConsentClient) GetName() string {
+	return s.Name
+}
+
+// GetRedirectHost returns the value of RedirectHost.
+func (s *FlowStepConsentClient) GetRedirectHost() string {
+	return s.RedirectHost
+}
+
+// SetClientID sets the value of ClientID.
+func (s *FlowStepConsentClient) SetClientID(val string) {
+	s.ClientID = val
+}
+
+// SetName sets the value of Name.
+func (s *FlowStepConsentClient) SetName(val string) {
+	s.Name = val
+}
+
+// SetRedirectHost sets the value of RedirectHost.
+func (s *FlowStepConsentClient) SetRedirectHost(val string) {
+	s.RedirectHost = val
+}
+
+type FlowStepConsentScopesItem struct {
+	// The scope, as the token will carry it.
+	Name string `json:"name"`
+	// Localization key for the scope's line, resolved client-side from a locale dictionary:
+	// `consent.scope.<name>`. A client with no text for the key shows `name`.
+	TextKey string `json:"text_key"`
+}
+
+// GetName returns the value of Name.
+func (s *FlowStepConsentScopesItem) GetName() string {
+	return s.Name
+}
+
+// GetTextKey returns the value of TextKey.
+func (s *FlowStepConsentScopesItem) GetTextKey() string {
+	return s.TextKey
+}
+
+// SetName sets the value of Name.
+func (s *FlowStepConsentScopesItem) SetName(val string) {
+	s.Name = val
+}
+
+// SetTextKey sets the value of TextKey.
+func (s *FlowStepConsentScopesItem) SetTextKey(val string) {
+	s.TextKey = val
 }
 
 // Security gates, the security checks that must be satisfied before the step can be submitted. The
@@ -40146,15 +40492,19 @@ func (*GetFlowStepConflict) getFlowStepRes() {}
 type GetFlowStepErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                        GetFlowStepErrorResponseType
+	AppClientNotFound           AppClientNotFound
 	AttAlreadyHandedOff         AttAlreadyHandedOff
 	AttInvalidRequest           AttInvalidRequest
 	AttInvalidState             AttInvalidState
 	AttNotCompleted             AttNotCompleted
 	AttNotFound                 AttNotFound
+	AuthreqCodeNotIssued        AuthreqCodeNotIssued
 	EncKeyDecryptFailed         EncKeyDecryptFailed
+	DepNotFound                 DepNotFound
 	EncKeyEncryptFailed         EncKeyEncryptFailed
 	EncKeyNotFound              EncKeyNotFound
 	EvtInvalid                  EvtInvalid
+	FlowAuthRequestInvalid      FlowAuthRequestInvalid
 	FlowCompleted               FlowCompleted
 	FlowCookieExpired           FlowCookieExpired
 	FlowCookieInvalid           FlowCookieInvalid
@@ -40195,15 +40545,19 @@ type GetFlowStepErrorResponseType string
 
 // Possible values for GetFlowStepErrorResponseType.
 const (
+	AppClientNotFoundGetFlowStepErrorResponse           GetFlowStepErrorResponseType = "app.client_not_found"
 	AttAlreadyHandedOffGetFlowStepErrorResponse         GetFlowStepErrorResponseType = "att.already_handed_off"
 	AttInvalidRequestGetFlowStepErrorResponse           GetFlowStepErrorResponseType = "att.invalid_request"
 	AttInvalidStateGetFlowStepErrorResponse             GetFlowStepErrorResponseType = "att.invalid_state"
 	AttNotCompletedGetFlowStepErrorResponse             GetFlowStepErrorResponseType = "att.not_completed"
 	AttNotFoundGetFlowStepErrorResponse                 GetFlowStepErrorResponseType = "att.not_found"
+	AuthreqCodeNotIssuedGetFlowStepErrorResponse        GetFlowStepErrorResponseType = "authreq.code_not_issued"
 	EncKeyDecryptFailedGetFlowStepErrorResponse         GetFlowStepErrorResponseType = "enc_key.decrypt_failed"
+	DepNotFoundGetFlowStepErrorResponse                 GetFlowStepErrorResponseType = "dep.not_found"
 	EncKeyEncryptFailedGetFlowStepErrorResponse         GetFlowStepErrorResponseType = "enc_key.encrypt_failed"
 	EncKeyNotFoundGetFlowStepErrorResponse              GetFlowStepErrorResponseType = "enc_key.not_found"
 	EvtInvalidGetFlowStepErrorResponse                  GetFlowStepErrorResponseType = "evt.invalid"
+	FlowAuthRequestInvalidGetFlowStepErrorResponse      GetFlowStepErrorResponseType = "flow.auth_request_invalid"
 	FlowCompletedGetFlowStepErrorResponse               GetFlowStepErrorResponseType = "flow.completed"
 	FlowCookieExpiredGetFlowStepErrorResponse           GetFlowStepErrorResponseType = "flow.cookie_expired"
 	FlowCookieInvalidGetFlowStepErrorResponse           GetFlowStepErrorResponseType = "flow.cookie_invalid"
@@ -40239,6 +40593,11 @@ const (
 	UserPasswordTooLongGetFlowStepErrorResponse         GetFlowStepErrorResponseType = "user.password_too_long"
 )
 
+// IsAppClientNotFound reports whether GetFlowStepErrorResponse is AppClientNotFound.
+func (s GetFlowStepErrorResponse) IsAppClientNotFound() bool {
+	return s.Type == AppClientNotFoundGetFlowStepErrorResponse
+}
+
 // IsAttAlreadyHandedOff reports whether GetFlowStepErrorResponse is AttAlreadyHandedOff.
 func (s GetFlowStepErrorResponse) IsAttAlreadyHandedOff() bool {
 	return s.Type == AttAlreadyHandedOffGetFlowStepErrorResponse
@@ -40264,9 +40623,19 @@ func (s GetFlowStepErrorResponse) IsAttNotFound() bool {
 	return s.Type == AttNotFoundGetFlowStepErrorResponse
 }
 
+// IsAuthreqCodeNotIssued reports whether GetFlowStepErrorResponse is AuthreqCodeNotIssued.
+func (s GetFlowStepErrorResponse) IsAuthreqCodeNotIssued() bool {
+	return s.Type == AuthreqCodeNotIssuedGetFlowStepErrorResponse
+}
+
 // IsEncKeyDecryptFailed reports whether GetFlowStepErrorResponse is EncKeyDecryptFailed.
 func (s GetFlowStepErrorResponse) IsEncKeyDecryptFailed() bool {
 	return s.Type == EncKeyDecryptFailedGetFlowStepErrorResponse
+}
+
+// IsDepNotFound reports whether GetFlowStepErrorResponse is DepNotFound.
+func (s GetFlowStepErrorResponse) IsDepNotFound() bool {
+	return s.Type == DepNotFoundGetFlowStepErrorResponse
 }
 
 // IsEncKeyEncryptFailed reports whether GetFlowStepErrorResponse is EncKeyEncryptFailed.
@@ -40282,6 +40651,11 @@ func (s GetFlowStepErrorResponse) IsEncKeyNotFound() bool {
 // IsEvtInvalid reports whether GetFlowStepErrorResponse is EvtInvalid.
 func (s GetFlowStepErrorResponse) IsEvtInvalid() bool {
 	return s.Type == EvtInvalidGetFlowStepErrorResponse
+}
+
+// IsFlowAuthRequestInvalid reports whether GetFlowStepErrorResponse is FlowAuthRequestInvalid.
+func (s GetFlowStepErrorResponse) IsFlowAuthRequestInvalid() bool {
+	return s.Type == FlowAuthRequestInvalidGetFlowStepErrorResponse
 }
 
 // IsFlowCompleted reports whether GetFlowStepErrorResponse is FlowCompleted.
@@ -40449,6 +40823,27 @@ func (s GetFlowStepErrorResponse) IsUserPasswordTooLong() bool {
 	return s.Type == UserPasswordTooLongGetFlowStepErrorResponse
 }
 
+// SetAppClientNotFound sets GetFlowStepErrorResponse to AppClientNotFound.
+func (s *GetFlowStepErrorResponse) SetAppClientNotFound(v AppClientNotFound) {
+	s.Type = AppClientNotFoundGetFlowStepErrorResponse
+	s.AppClientNotFound = v
+}
+
+// GetAppClientNotFound returns AppClientNotFound and true boolean if GetFlowStepErrorResponse is AppClientNotFound.
+func (s GetFlowStepErrorResponse) GetAppClientNotFound() (v AppClientNotFound, ok bool) {
+	if !s.IsAppClientNotFound() {
+		return v, false
+	}
+	return s.AppClientNotFound, true
+}
+
+// NewAppClientNotFoundGetFlowStepErrorResponse returns new GetFlowStepErrorResponse from AppClientNotFound.
+func NewAppClientNotFoundGetFlowStepErrorResponse(v AppClientNotFound) GetFlowStepErrorResponse {
+	var s GetFlowStepErrorResponse
+	s.SetAppClientNotFound(v)
+	return s
+}
+
 // SetAttAlreadyHandedOff sets GetFlowStepErrorResponse to AttAlreadyHandedOff.
 func (s *GetFlowStepErrorResponse) SetAttAlreadyHandedOff(v AttAlreadyHandedOff) {
 	s.Type = AttAlreadyHandedOffGetFlowStepErrorResponse
@@ -40554,6 +40949,27 @@ func NewAttNotFoundGetFlowStepErrorResponse(v AttNotFound) GetFlowStepErrorRespo
 	return s
 }
 
+// SetAuthreqCodeNotIssued sets GetFlowStepErrorResponse to AuthreqCodeNotIssued.
+func (s *GetFlowStepErrorResponse) SetAuthreqCodeNotIssued(v AuthreqCodeNotIssued) {
+	s.Type = AuthreqCodeNotIssuedGetFlowStepErrorResponse
+	s.AuthreqCodeNotIssued = v
+}
+
+// GetAuthreqCodeNotIssued returns AuthreqCodeNotIssued and true boolean if GetFlowStepErrorResponse is AuthreqCodeNotIssued.
+func (s GetFlowStepErrorResponse) GetAuthreqCodeNotIssued() (v AuthreqCodeNotIssued, ok bool) {
+	if !s.IsAuthreqCodeNotIssued() {
+		return v, false
+	}
+	return s.AuthreqCodeNotIssued, true
+}
+
+// NewAuthreqCodeNotIssuedGetFlowStepErrorResponse returns new GetFlowStepErrorResponse from AuthreqCodeNotIssued.
+func NewAuthreqCodeNotIssuedGetFlowStepErrorResponse(v AuthreqCodeNotIssued) GetFlowStepErrorResponse {
+	var s GetFlowStepErrorResponse
+	s.SetAuthreqCodeNotIssued(v)
+	return s
+}
+
 // SetEncKeyDecryptFailed sets GetFlowStepErrorResponse to EncKeyDecryptFailed.
 func (s *GetFlowStepErrorResponse) SetEncKeyDecryptFailed(v EncKeyDecryptFailed) {
 	s.Type = EncKeyDecryptFailedGetFlowStepErrorResponse
@@ -40572,6 +40988,27 @@ func (s GetFlowStepErrorResponse) GetEncKeyDecryptFailed() (v EncKeyDecryptFaile
 func NewEncKeyDecryptFailedGetFlowStepErrorResponse(v EncKeyDecryptFailed) GetFlowStepErrorResponse {
 	var s GetFlowStepErrorResponse
 	s.SetEncKeyDecryptFailed(v)
+	return s
+}
+
+// SetDepNotFound sets GetFlowStepErrorResponse to DepNotFound.
+func (s *GetFlowStepErrorResponse) SetDepNotFound(v DepNotFound) {
+	s.Type = DepNotFoundGetFlowStepErrorResponse
+	s.DepNotFound = v
+}
+
+// GetDepNotFound returns DepNotFound and true boolean if GetFlowStepErrorResponse is DepNotFound.
+func (s GetFlowStepErrorResponse) GetDepNotFound() (v DepNotFound, ok bool) {
+	if !s.IsDepNotFound() {
+		return v, false
+	}
+	return s.DepNotFound, true
+}
+
+// NewDepNotFoundGetFlowStepErrorResponse returns new GetFlowStepErrorResponse from DepNotFound.
+func NewDepNotFoundGetFlowStepErrorResponse(v DepNotFound) GetFlowStepErrorResponse {
+	var s GetFlowStepErrorResponse
+	s.SetDepNotFound(v)
 	return s
 }
 
@@ -40635,6 +41072,27 @@ func (s GetFlowStepErrorResponse) GetEvtInvalid() (v EvtInvalid, ok bool) {
 func NewEvtInvalidGetFlowStepErrorResponse(v EvtInvalid) GetFlowStepErrorResponse {
 	var s GetFlowStepErrorResponse
 	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetFlowAuthRequestInvalid sets GetFlowStepErrorResponse to FlowAuthRequestInvalid.
+func (s *GetFlowStepErrorResponse) SetFlowAuthRequestInvalid(v FlowAuthRequestInvalid) {
+	s.Type = FlowAuthRequestInvalidGetFlowStepErrorResponse
+	s.FlowAuthRequestInvalid = v
+}
+
+// GetFlowAuthRequestInvalid returns FlowAuthRequestInvalid and true boolean if GetFlowStepErrorResponse is FlowAuthRequestInvalid.
+func (s GetFlowStepErrorResponse) GetFlowAuthRequestInvalid() (v FlowAuthRequestInvalid, ok bool) {
+	if !s.IsFlowAuthRequestInvalid() {
+		return v, false
+	}
+	return s.FlowAuthRequestInvalid, true
+}
+
+// NewFlowAuthRequestInvalidGetFlowStepErrorResponse returns new GetFlowStepErrorResponse from FlowAuthRequestInvalid.
+func NewFlowAuthRequestInvalidGetFlowStepErrorResponse(v FlowAuthRequestInvalid) GetFlowStepErrorResponse {
+	var s GetFlowStepErrorResponse
+	s.SetFlowAuthRequestInvalid(v)
 	return s
 }
 
@@ -63758,6 +64216,52 @@ func (o OptAppClientIDTakenDetails) Or(d AppClientIDTakenDetails) AppClientIDTak
 	return d
 }
 
+// NewOptAppClientNotFoundDetails returns new OptAppClientNotFoundDetails with value set to v.
+func NewOptAppClientNotFoundDetails(v AppClientNotFoundDetails) OptAppClientNotFoundDetails {
+	return OptAppClientNotFoundDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptAppClientNotFoundDetails is optional AppClientNotFoundDetails.
+type OptAppClientNotFoundDetails struct {
+	Value AppClientNotFoundDetails
+	Set   bool
+}
+
+// IsSet returns true if OptAppClientNotFoundDetails was set.
+func (o OptAppClientNotFoundDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptAppClientNotFoundDetails) Reset() {
+	var v AppClientNotFoundDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptAppClientNotFoundDetails) SetTo(v AppClientNotFoundDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptAppClientNotFoundDetails) Get() (v AppClientNotFoundDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptAppClientNotFoundDetails) Or(d AppClientNotFoundDetails) AppClientNotFoundDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptAppDeclaredDetails returns new OptAppDeclaredDetails with value set to v.
 func NewOptAppDeclaredDetails(v AppDeclaredDetails) OptAppDeclaredDetails {
 	return OptAppDeclaredDetails{
@@ -65408,6 +65912,52 @@ func (o OptAuthUnauthorizedDetails) Get() (v AuthUnauthorizedDetails, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptAuthUnauthorizedDetails) Or(d AuthUnauthorizedDetails) AuthUnauthorizedDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptAuthreqCodeNotIssuedDetails returns new OptAuthreqCodeNotIssuedDetails with value set to v.
+func NewOptAuthreqCodeNotIssuedDetails(v AuthreqCodeNotIssuedDetails) OptAuthreqCodeNotIssuedDetails {
+	return OptAuthreqCodeNotIssuedDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptAuthreqCodeNotIssuedDetails is optional AuthreqCodeNotIssuedDetails.
+type OptAuthreqCodeNotIssuedDetails struct {
+	Value AuthreqCodeNotIssuedDetails
+	Set   bool
+}
+
+// IsSet returns true if OptAuthreqCodeNotIssuedDetails was set.
+func (o OptAuthreqCodeNotIssuedDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptAuthreqCodeNotIssuedDetails) Reset() {
+	var v AuthreqCodeNotIssuedDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptAuthreqCodeNotIssuedDetails) SetTo(v AuthreqCodeNotIssuedDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptAuthreqCodeNotIssuedDetails) Get() (v AuthreqCodeNotIssuedDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptAuthreqCodeNotIssuedDetails) Or(d AuthreqCodeNotIssuedDetails) AuthreqCodeNotIssuedDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -68082,6 +68632,52 @@ func (o OptFlowAudience) Or(d FlowAudience) FlowAudience {
 	return d
 }
 
+// NewOptFlowAuthRequestInvalidDetails returns new OptFlowAuthRequestInvalidDetails with value set to v.
+func NewOptFlowAuthRequestInvalidDetails(v FlowAuthRequestInvalidDetails) OptFlowAuthRequestInvalidDetails {
+	return OptFlowAuthRequestInvalidDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptFlowAuthRequestInvalidDetails is optional FlowAuthRequestInvalidDetails.
+type OptFlowAuthRequestInvalidDetails struct {
+	Value FlowAuthRequestInvalidDetails
+	Set   bool
+}
+
+// IsSet returns true if OptFlowAuthRequestInvalidDetails was set.
+func (o OptFlowAuthRequestInvalidDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptFlowAuthRequestInvalidDetails) Reset() {
+	var v FlowAuthRequestInvalidDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptFlowAuthRequestInvalidDetails) SetTo(v FlowAuthRequestInvalidDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptFlowAuthRequestInvalidDetails) Get() (v FlowAuthRequestInvalidDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptFlowAuthRequestInvalidDetails) Or(d FlowAuthRequestInvalidDetails) FlowAuthRequestInvalidDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptFlowCompletedDetails returns new OptFlowCompletedDetails with value set to v.
 func NewOptFlowCompletedDetails(v FlowCompletedDetails) OptFlowCompletedDetails {
 	return OptFlowCompletedDetails{
@@ -69088,6 +69684,52 @@ func (o OptFlowStepComplete) Get() (v FlowStepComplete, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptFlowStepComplete) Or(d FlowStepComplete) FlowStepComplete {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptFlowStepConsent returns new OptFlowStepConsent with value set to v.
+func NewOptFlowStepConsent(v FlowStepConsent) OptFlowStepConsent {
+	return OptFlowStepConsent{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptFlowStepConsent is optional FlowStepConsent.
+type OptFlowStepConsent struct {
+	Value FlowStepConsent
+	Set   bool
+}
+
+// IsSet returns true if OptFlowStepConsent was set.
+func (o OptFlowStepConsent) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptFlowStepConsent) Reset() {
+	var v FlowStepConsent
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptFlowStepConsent) SetTo(v FlowStepConsent) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptFlowStepConsent) Get() (v FlowStepConsent, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptFlowStepConsent) Or(d FlowStepConsent) FlowStepConsent {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -109167,6 +109809,7 @@ func (*SubmitFlowStepBadRequestHeaders) submitFlowStepRes() {}
 type SubmitFlowStepErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                        SubmitFlowStepErrorResponseType
+	AppClientNotFound           AppClientNotFound
 	AttAlreadyHandedOff         AttAlreadyHandedOff
 	AttInvalidRequest           AttInvalidRequest
 	AttInvalidState             AttInvalidState
@@ -109174,10 +109817,13 @@ type SubmitFlowStepErrorResponse struct {
 	AttNotFound                 AttNotFound
 	AttProofRejected            AttProofRejected
 	AttStaleChallenge           AttStaleChallenge
+	AuthreqCodeNotIssued        AuthreqCodeNotIssued
 	EncKeyDecryptFailed         EncKeyDecryptFailed
+	DepNotFound                 DepNotFound
 	EncKeyEncryptFailed         EncKeyEncryptFailed
 	EncKeyNotFound              EncKeyNotFound
 	EvtInvalid                  EvtInvalid
+	FlowAuthRequestInvalid      FlowAuthRequestInvalid
 	FlowCookieExpired           FlowCookieExpired
 	FlowCookieInvalid           FlowCookieInvalid
 	FlowIntegrity               FlowIntegrity
@@ -109219,6 +109865,7 @@ type SubmitFlowStepErrorResponseType string
 
 // Possible values for SubmitFlowStepErrorResponseType.
 const (
+	AppClientNotFoundSubmitFlowStepErrorResponse           SubmitFlowStepErrorResponseType = "app.client_not_found"
 	AttAlreadyHandedOffSubmitFlowStepErrorResponse         SubmitFlowStepErrorResponseType = "att.already_handed_off"
 	AttInvalidRequestSubmitFlowStepErrorResponse           SubmitFlowStepErrorResponseType = "att.invalid_request"
 	AttInvalidStateSubmitFlowStepErrorResponse             SubmitFlowStepErrorResponseType = "att.invalid_state"
@@ -109226,10 +109873,13 @@ const (
 	AttNotFoundSubmitFlowStepErrorResponse                 SubmitFlowStepErrorResponseType = "att.not_found"
 	AttProofRejectedSubmitFlowStepErrorResponse            SubmitFlowStepErrorResponseType = "att.proof_rejected"
 	AttStaleChallengeSubmitFlowStepErrorResponse           SubmitFlowStepErrorResponseType = "att.stale_challenge"
+	AuthreqCodeNotIssuedSubmitFlowStepErrorResponse        SubmitFlowStepErrorResponseType = "authreq.code_not_issued"
 	EncKeyDecryptFailedSubmitFlowStepErrorResponse         SubmitFlowStepErrorResponseType = "enc_key.decrypt_failed"
+	DepNotFoundSubmitFlowStepErrorResponse                 SubmitFlowStepErrorResponseType = "dep.not_found"
 	EncKeyEncryptFailedSubmitFlowStepErrorResponse         SubmitFlowStepErrorResponseType = "enc_key.encrypt_failed"
 	EncKeyNotFoundSubmitFlowStepErrorResponse              SubmitFlowStepErrorResponseType = "enc_key.not_found"
 	EvtInvalidSubmitFlowStepErrorResponse                  SubmitFlowStepErrorResponseType = "evt.invalid"
+	FlowAuthRequestInvalidSubmitFlowStepErrorResponse      SubmitFlowStepErrorResponseType = "flow.auth_request_invalid"
 	FlowCookieExpiredSubmitFlowStepErrorResponse           SubmitFlowStepErrorResponseType = "flow.cookie_expired"
 	FlowCookieInvalidSubmitFlowStepErrorResponse           SubmitFlowStepErrorResponseType = "flow.cookie_invalid"
 	FlowIntegritySubmitFlowStepErrorResponse               SubmitFlowStepErrorResponseType = "flow.integrity"
@@ -109266,6 +109916,11 @@ const (
 	UserPasswordTooLongSubmitFlowStepErrorResponse         SubmitFlowStepErrorResponseType = "user.password_too_long"
 )
 
+// IsAppClientNotFound reports whether SubmitFlowStepErrorResponse is AppClientNotFound.
+func (s SubmitFlowStepErrorResponse) IsAppClientNotFound() bool {
+	return s.Type == AppClientNotFoundSubmitFlowStepErrorResponse
+}
+
 // IsAttAlreadyHandedOff reports whether SubmitFlowStepErrorResponse is AttAlreadyHandedOff.
 func (s SubmitFlowStepErrorResponse) IsAttAlreadyHandedOff() bool {
 	return s.Type == AttAlreadyHandedOffSubmitFlowStepErrorResponse
@@ -109301,9 +109956,19 @@ func (s SubmitFlowStepErrorResponse) IsAttStaleChallenge() bool {
 	return s.Type == AttStaleChallengeSubmitFlowStepErrorResponse
 }
 
+// IsAuthreqCodeNotIssued reports whether SubmitFlowStepErrorResponse is AuthreqCodeNotIssued.
+func (s SubmitFlowStepErrorResponse) IsAuthreqCodeNotIssued() bool {
+	return s.Type == AuthreqCodeNotIssuedSubmitFlowStepErrorResponse
+}
+
 // IsEncKeyDecryptFailed reports whether SubmitFlowStepErrorResponse is EncKeyDecryptFailed.
 func (s SubmitFlowStepErrorResponse) IsEncKeyDecryptFailed() bool {
 	return s.Type == EncKeyDecryptFailedSubmitFlowStepErrorResponse
+}
+
+// IsDepNotFound reports whether SubmitFlowStepErrorResponse is DepNotFound.
+func (s SubmitFlowStepErrorResponse) IsDepNotFound() bool {
+	return s.Type == DepNotFoundSubmitFlowStepErrorResponse
 }
 
 // IsEncKeyEncryptFailed reports whether SubmitFlowStepErrorResponse is EncKeyEncryptFailed.
@@ -109319,6 +109984,11 @@ func (s SubmitFlowStepErrorResponse) IsEncKeyNotFound() bool {
 // IsEvtInvalid reports whether SubmitFlowStepErrorResponse is EvtInvalid.
 func (s SubmitFlowStepErrorResponse) IsEvtInvalid() bool {
 	return s.Type == EvtInvalidSubmitFlowStepErrorResponse
+}
+
+// IsFlowAuthRequestInvalid reports whether SubmitFlowStepErrorResponse is FlowAuthRequestInvalid.
+func (s SubmitFlowStepErrorResponse) IsFlowAuthRequestInvalid() bool {
+	return s.Type == FlowAuthRequestInvalidSubmitFlowStepErrorResponse
 }
 
 // IsFlowCookieExpired reports whether SubmitFlowStepErrorResponse is FlowCookieExpired.
@@ -109491,6 +110161,27 @@ func (s SubmitFlowStepErrorResponse) IsUserPasswordTooLong() bool {
 	return s.Type == UserPasswordTooLongSubmitFlowStepErrorResponse
 }
 
+// SetAppClientNotFound sets SubmitFlowStepErrorResponse to AppClientNotFound.
+func (s *SubmitFlowStepErrorResponse) SetAppClientNotFound(v AppClientNotFound) {
+	s.Type = AppClientNotFoundSubmitFlowStepErrorResponse
+	s.AppClientNotFound = v
+}
+
+// GetAppClientNotFound returns AppClientNotFound and true boolean if SubmitFlowStepErrorResponse is AppClientNotFound.
+func (s SubmitFlowStepErrorResponse) GetAppClientNotFound() (v AppClientNotFound, ok bool) {
+	if !s.IsAppClientNotFound() {
+		return v, false
+	}
+	return s.AppClientNotFound, true
+}
+
+// NewAppClientNotFoundSubmitFlowStepErrorResponse returns new SubmitFlowStepErrorResponse from AppClientNotFound.
+func NewAppClientNotFoundSubmitFlowStepErrorResponse(v AppClientNotFound) SubmitFlowStepErrorResponse {
+	var s SubmitFlowStepErrorResponse
+	s.SetAppClientNotFound(v)
+	return s
+}
+
 // SetAttAlreadyHandedOff sets SubmitFlowStepErrorResponse to AttAlreadyHandedOff.
 func (s *SubmitFlowStepErrorResponse) SetAttAlreadyHandedOff(v AttAlreadyHandedOff) {
 	s.Type = AttAlreadyHandedOffSubmitFlowStepErrorResponse
@@ -109638,6 +110329,27 @@ func NewAttStaleChallengeSubmitFlowStepErrorResponse(v AttStaleChallenge) Submit
 	return s
 }
 
+// SetAuthreqCodeNotIssued sets SubmitFlowStepErrorResponse to AuthreqCodeNotIssued.
+func (s *SubmitFlowStepErrorResponse) SetAuthreqCodeNotIssued(v AuthreqCodeNotIssued) {
+	s.Type = AuthreqCodeNotIssuedSubmitFlowStepErrorResponse
+	s.AuthreqCodeNotIssued = v
+}
+
+// GetAuthreqCodeNotIssued returns AuthreqCodeNotIssued and true boolean if SubmitFlowStepErrorResponse is AuthreqCodeNotIssued.
+func (s SubmitFlowStepErrorResponse) GetAuthreqCodeNotIssued() (v AuthreqCodeNotIssued, ok bool) {
+	if !s.IsAuthreqCodeNotIssued() {
+		return v, false
+	}
+	return s.AuthreqCodeNotIssued, true
+}
+
+// NewAuthreqCodeNotIssuedSubmitFlowStepErrorResponse returns new SubmitFlowStepErrorResponse from AuthreqCodeNotIssued.
+func NewAuthreqCodeNotIssuedSubmitFlowStepErrorResponse(v AuthreqCodeNotIssued) SubmitFlowStepErrorResponse {
+	var s SubmitFlowStepErrorResponse
+	s.SetAuthreqCodeNotIssued(v)
+	return s
+}
+
 // SetEncKeyDecryptFailed sets SubmitFlowStepErrorResponse to EncKeyDecryptFailed.
 func (s *SubmitFlowStepErrorResponse) SetEncKeyDecryptFailed(v EncKeyDecryptFailed) {
 	s.Type = EncKeyDecryptFailedSubmitFlowStepErrorResponse
@@ -109656,6 +110368,27 @@ func (s SubmitFlowStepErrorResponse) GetEncKeyDecryptFailed() (v EncKeyDecryptFa
 func NewEncKeyDecryptFailedSubmitFlowStepErrorResponse(v EncKeyDecryptFailed) SubmitFlowStepErrorResponse {
 	var s SubmitFlowStepErrorResponse
 	s.SetEncKeyDecryptFailed(v)
+	return s
+}
+
+// SetDepNotFound sets SubmitFlowStepErrorResponse to DepNotFound.
+func (s *SubmitFlowStepErrorResponse) SetDepNotFound(v DepNotFound) {
+	s.Type = DepNotFoundSubmitFlowStepErrorResponse
+	s.DepNotFound = v
+}
+
+// GetDepNotFound returns DepNotFound and true boolean if SubmitFlowStepErrorResponse is DepNotFound.
+func (s SubmitFlowStepErrorResponse) GetDepNotFound() (v DepNotFound, ok bool) {
+	if !s.IsDepNotFound() {
+		return v, false
+	}
+	return s.DepNotFound, true
+}
+
+// NewDepNotFoundSubmitFlowStepErrorResponse returns new SubmitFlowStepErrorResponse from DepNotFound.
+func NewDepNotFoundSubmitFlowStepErrorResponse(v DepNotFound) SubmitFlowStepErrorResponse {
+	var s SubmitFlowStepErrorResponse
+	s.SetDepNotFound(v)
 	return s
 }
 
@@ -109719,6 +110452,27 @@ func (s SubmitFlowStepErrorResponse) GetEvtInvalid() (v EvtInvalid, ok bool) {
 func NewEvtInvalidSubmitFlowStepErrorResponse(v EvtInvalid) SubmitFlowStepErrorResponse {
 	var s SubmitFlowStepErrorResponse
 	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetFlowAuthRequestInvalid sets SubmitFlowStepErrorResponse to FlowAuthRequestInvalid.
+func (s *SubmitFlowStepErrorResponse) SetFlowAuthRequestInvalid(v FlowAuthRequestInvalid) {
+	s.Type = FlowAuthRequestInvalidSubmitFlowStepErrorResponse
+	s.FlowAuthRequestInvalid = v
+}
+
+// GetFlowAuthRequestInvalid returns FlowAuthRequestInvalid and true boolean if SubmitFlowStepErrorResponse is FlowAuthRequestInvalid.
+func (s SubmitFlowStepErrorResponse) GetFlowAuthRequestInvalid() (v FlowAuthRequestInvalid, ok bool) {
+	if !s.IsFlowAuthRequestInvalid() {
+		return v, false
+	}
+	return s.FlowAuthRequestInvalid, true
+}
+
+// NewFlowAuthRequestInvalidSubmitFlowStepErrorResponse returns new SubmitFlowStepErrorResponse from FlowAuthRequestInvalid.
+func NewFlowAuthRequestInvalidSubmitFlowStepErrorResponse(v FlowAuthRequestInvalid) SubmitFlowStepErrorResponse {
+	var s SubmitFlowStepErrorResponse
+	s.SetFlowAuthRequestInvalid(v)
 	return s
 }
 

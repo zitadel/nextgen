@@ -148,7 +148,13 @@ func (s opServer) Authorize(ctx context.Context, r *op.ClientRequest[oidc.AuthRe
 	if err != nil {
 		return nil, err
 	}
-	login, err := loginURL(issuer, r.Header.Get(LoginPathHeader))
+	loginPath := r.Header.Get(LoginPathHeader)
+	if issuer.Platform {
+		// The platform project's login is the Console's, wherever it is
+		// mounted; no proxy stands in front to name it.
+		loginPath = s.platformLogin
+	}
+	login, err := loginURL(issuer, loginPath)
 	if err != nil {
 		return nil, op.NewStatusError(oidc.ErrInvalidRequest().WithDescription("invalid login path").WithParent(err), http.StatusBadRequest)
 	}
@@ -240,9 +246,13 @@ func checkAuthRequest(req *oidc.AuthRequest, requestURI string, c *client) error
 	if !slices.Contains(c.grantTypes, oidc.GrantTypeCode) {
 		return oidc.ErrUnauthorizedClient().WithDescription("the client's grant_types do not include authorization_code")
 	}
-	// Until consent ships, a request may not ask for it (ADR 082, step 2).
-	if slices.Contains(req.Prompt, oidc.PromptConsent) {
-		return oidc.ErrUnauthorizedClient().WithDescription("consent is not supported yet")
+	// Any client but the project's own is asked for consent on every request
+	// (ADR 082 §8), so its prompt=consent asks for what it gets. The
+	// project's own client is asked none, and the request's prompt is not
+	// stored for the flow to read, so it cannot ask for one yet.
+	// TODO(#2795): store prompt, and show a first-party client's consent.
+	if c.firstParty && slices.Contains(req.Prompt, oidc.PromptConsent) {
+		return oidc.ErrUnauthorizedClient().WithDescription("consent is not supported for a first-party client yet")
 	}
 	// Silent sign-in does not exist yet, so a request that forbids a page
 	// cannot be answered without one.
@@ -336,6 +346,30 @@ func loginURL(issuer Issuer, loginPath string) (*url.URL, error) {
 	return u, nil
 }
 
+// bindingCookiePrefix is the name of a request's binding cookie before the
+// request's handle. A secure origin's carries the `__Host-` prefix as well.
+const bindingCookiePrefix = "_zauth_"
+
+// BindingNonce is the nonce of the cookie that binds the authorization
+// request with handle to the browser that sent r, or "" when the browser
+// holds none. The flow that answers the request compares its hash with the
+// one the request stores (ADR 081 §8.3). A plain-http loopback origin sets
+// the cookie without the `__Host-` prefix, and only there is that name read.
+func BindingNonce(r *http.Request, handle string) string {
+	if handle == "" {
+		return ""
+	}
+	name := "__Host-" + bindingCookiePrefix + handle
+	if origin := httputil.ForwardedOrigin(r); strings.HasPrefix(origin, "http://") && domain.IsLoopbackOrigin(origin) {
+		name = bindingCookiePrefix + handle
+	}
+	cookie, err := r.Cookie(name)
+	if err != nil {
+		return ""
+	}
+	return cookie.Value
+}
+
 // bindingCookies are the Set-Cookie values of an accepted request. The first
 // binds the request's handle to the browser that started it. Each request has
 // its own cookie, so a second request in the same browser does not end the
@@ -345,7 +379,7 @@ func loginURL(issuer Issuer, loginPath string) (*url.URL, error) {
 // maxBindingCookies.
 func bindingCookies(issuer Issuer, sent http.Header, handle, nonce string) []string {
 	secure := issuer.URL.Scheme != "http" || !domain.IsLoopbackOrigin(issuer.Origin())
-	prefix := "_zauth_"
+	prefix := bindingCookiePrefix
 	if secure {
 		prefix = "__Host-" + prefix
 	}

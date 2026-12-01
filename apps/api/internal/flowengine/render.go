@@ -31,6 +31,18 @@ func (r *Runtime) render(ctx context.Context, def *domain.FlowDefinition, state 
 		result.Reseal = reseal
 		return result, err
 	}
+	// A reload while the consent step shows renders it again, not the
+	// terminal step the flow stands on.
+	if state.Consent == ConsentShown {
+		consent, err := r.askConsent(ctx, state)
+		if err != nil {
+			return StepResult{}, err
+		}
+		if consent == nil {
+			return StepResult{}, fmt.Errorf("%w: the consent step shows and nothing asks for it", domain.ErrFlowIntegrity())
+		}
+		return StepResult{State: state, Step: consent}, nil
+	}
 	step, err := r.renderStep(ctx, def, state)
 	if err != nil {
 		return StepResult{}, err

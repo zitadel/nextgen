@@ -29,6 +29,11 @@ type Config struct {
 	// JWKSMaxAge is how long a verifier may cache a project's JWKS: the
 	// propagation window of ADR 039 §1.
 	JWKSMaxAge time.Duration
+	// PlatformLoginPath is the path of the platform project's login page on
+	// the public base's origin: the Console's sign-in. The platform issuer is
+	// never reached through an app's proxy, so no request names it. Empty,
+	// the issuer sends a browser to the default path.
+	PlatformLoginPath string
 	// PlatformAPI is the API the platform project's issuer signs tokens for:
 	// the server's own (ADR 036, amendment of 2026-11-25). Nil, no request
 	// may name a resource.
@@ -60,6 +65,7 @@ type opServer struct {
 	signingKeys     SigningKeys
 	jwksMaxAge      time.Duration
 	platformAPI     *ProtectedAPI
+	platformLogin   string
 }
 
 // New builds the handlers. Both take the same tenant prefix and the same
@@ -81,6 +87,7 @@ func New(cfg Config) *Handlers {
 		signingKeys:     cfg.SigningKeys,
 		jwksMaxAge:      cfg.JWKSMaxAge,
 		platformAPI:     cfg.PlatformAPI,
+		platformLogin:   cfg.PlatformLoginPath,
 	}
 	opHandler := op.RegisterServer(ops, opEndpoints(),
 		op.WithTenantPrefix(Prefix),

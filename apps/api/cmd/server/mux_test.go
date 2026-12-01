@@ -532,3 +532,23 @@ func TestBuildHTTPMuxLogsTheConsoleRuntimeRequest(t *testing.T) {
 	assert.Equal(t, consoleRuntimePath, request["path"])
 	assert.EqualValues(t, http.StatusOK, request["status"])
 }
+
+// The platform issuer's login is the Console's sign-in page on the public
+// base's origin, under whatever prefixes the base and the Console carry.
+func TestPlatformLoginPath(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		publicBase  string
+		consolePath string
+		want        string
+	}{
+		{publicBase: "https://zitadel.example", consolePath: "/ui/console", want: "/ui/console/login"},
+		{publicBase: "https://zitadel.example/", consolePath: "/console/", want: "/console/login"},
+		{publicBase: "https://example.com/zitadel", consolePath: "/ui/console", want: "/zitadel/ui/console/login"},
+		{publicBase: "https://zitadel.example", consolePath: "/", want: "/login"},
+	} {
+		base, err := url.Parse(tt.publicBase)
+		require.NoError(t, err)
+		assert.Equal(t, tt.want, platformLoginPath(base, tt.consolePath), tt.publicBase+" "+tt.consolePath)
+	}
+}

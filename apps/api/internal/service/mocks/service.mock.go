@@ -19352,6 +19352,45 @@ func (c *MockApplicationServiceServedClientCall) DoAndReturn(f func(context.Cont
 	return c
 }
 
+// ServedClientOf mocks base method.
+func (m *MockApplicationService) ServedClientOf(ctx context.Context, projectID, deploymentID, clientID string) (*service.ServedApplicationClient, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ServedClientOf", ctx, projectID, deploymentID, clientID)
+	ret0, _ := ret[0].(*service.ServedApplicationClient)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ServedClientOf indicates an expected call of ServedClientOf.
+func (mr *MockApplicationServiceMockRecorder) ServedClientOf(ctx, projectID, deploymentID, clientID any) *MockApplicationServiceServedClientOfCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ServedClientOf", reflect.TypeOf((*MockApplicationService)(nil).ServedClientOf), ctx, projectID, deploymentID, clientID)
+	return &MockApplicationServiceServedClientOfCall{Call: call}
+}
+
+// MockApplicationServiceServedClientOfCall wrap *gomock.Call
+type MockApplicationServiceServedClientOfCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockApplicationServiceServedClientOfCall) Return(arg0 *service.ServedApplicationClient, arg1 error) *MockApplicationServiceServedClientOfCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockApplicationServiceServedClientOfCall) Do(f func(context.Context, string, string, string) (*service.ServedApplicationClient, error)) *MockApplicationServiceServedClientOfCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockApplicationServiceServedClientOfCall) DoAndReturn(f func(context.Context, string, string, string) (*service.ServedApplicationClient, error)) *MockApplicationServiceServedClientOfCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // MockProjectHasherResolver is a mock of ProjectHasherResolver interface.
 type MockProjectHasherResolver struct {
 	ctrl     *gomock.Controller

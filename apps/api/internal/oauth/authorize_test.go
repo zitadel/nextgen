@@ -65,6 +65,8 @@ var (
 	shop     = clients{
 		"shop":     {GrantTypes: []string{"authorization_code"}, RedirectURIs: []string{callback, "http://127.0.0.1:3000/callback"}},
 		"no-codes": {GrantTypes: []string{"client_credentials"}, RedirectURIs: []string{callback}},
+		// The project's own client, which is asked no consent.
+		"own": {GrantTypes: []string{"authorization_code"}, RedirectURIs: []string{callback}, IsFirstParty: true},
 	}
 	browser = map[string]string{"X-Forwarded-Proto": "https", "Accept": "text/html"}
 )
@@ -425,7 +427,7 @@ func TestAuthorizeRedirectsRefusalsToTheClient(t *testing.T) {
 		{name: "state_not_utf8", set: map[string]string{"state": "xyz\xff"}, wantError: "invalid_request"},
 		{name: "state_too_long", set: map[string]string{"state": strings.Repeat("s", 2049)}, wantError: "invalid_request"},
 		{name: "no_authorization_code_grant", set: map[string]string{"client_id": "no-codes"}, wantError: "unauthorized_client"},
-		{name: "prompt_consent", set: map[string]string{"prompt": "login consent"}, wantError: "unauthorized_client"},
+		{name: "prompt_consent_of_a_first_party_client", set: map[string]string{"client_id": "own", "prompt": "login consent"}, wantError: "unauthorized_client"},
 		{name: "prompt_none", set: map[string]string{"prompt": "none"}, wantError: "interaction_required"},
 		{name: "fragment_mode", set: map[string]string{"response_mode": "fragment"}, wantError: "invalid_request"},
 		{name: "request_object", set: map[string]string{"request": "eyJhbGciOiJub25lIn0.e30."}, wantError: "request_not_supported"},
@@ -461,6 +463,20 @@ func TestAuthorizeRedirectsRefusalsToTheClient(t *testing.T) {
 			assert.Equal(t, "no-store", rec.Header().Get("Cache-Control"))
 		})
 	}
+}
+
+// A client that is not the project's own is asked for consent on every
+// request, so one that says prompt=consent is let through to the login.
+func TestAuthorizeTakesPromptConsentFromAClientThatIsAskedAnyway(t *testing.T) {
+	t.Parallel()
+	store := &authRequests{}
+	mux := newMux(t, Config{Settings: deployed, Clients: shop, AuthRequests: store})
+
+	rec := send(t, mux, http.MethodGet, authorizePath+authorizeQuery(map[string]string{"prompt": "login consent"}), "app.example.com", browser)
+
+	require.Equal(t, http.StatusFound, rec.Code, rec.Body.String())
+	assert.Equal(t, "https://app.example.com/login?auth_request=authreq_1", rec.Header().Get("Location"))
+	require.Len(t, store.stored, 1)
 }
 
 // bindingCookieNames is the Cookie header of a browser holding n binding
@@ -581,6 +597,90 @@ func TestAuthorizeRefusesAResourceOrScopeItCannotServe(t *testing.T) {
 			assert.Equal(t, "xyz", location.Query().Get("state"))
 			assert.NotContains(t, location.Query().Get("error_description"), "billing.write", "the client's own text is not echoed")
 			assert.Empty(t, store.stored, "nothing is stored for a request that is refused")
+		})
+	}
+}
+
+// The platform project's issuer sends the browser to the Console's sign-in
+// page, wherever the Console is mounted: no SDK proxy stands in front of it
+// to name a login path, and a header that names one is not asked.
+func TestAuthorizeSendsThePlatformToTheConsole(t *testing.T) {
+	t.Parallel()
+	store := &authRequests{}
+	mux := newMux(t, Config{
+		PlatformEnabled: true, Settings: deployed, Clients: shop, AuthRequests: store, PlatformAPI: platformAPI,
+		PlatformLoginPath: "/ui/console/login",
+	})
+	headers := map[string]string{"X-Forwarded-Proto": "https", "Accept": "text/html", LoginPathHeader: "/auth/sign-in"}
+
+	rec := send(t, mux, http.MethodGet, "/oauth/authorize"+authorizeQuery(nil), "api.example.com", headers)
+
+	require.Equal(t, http.StatusFound, rec.Code, rec.Body.String())
+	assert.Equal(t, "https://api.example.com/ui/console/login?auth_request=authreq_1", rec.Header().Get("Location"))
+}
+
+// The flow that answers a request reads the nonce from the cookie the
+// authorization endpoint set for it, under the name it set it with: only the
+// `__Host-` one on a secure origin, which no other host can plant, and only
+// the bare one on plain-http loopback.
+func TestBindingNonce(t *testing.T) {
+	t.Parallel()
+	const handle = "authreq_1"
+	tests := []struct {
+		name    string
+		host    string
+		headers map[string]string
+		handle  string
+		want    string
+	}{
+		{name: "secure origin", host: "app.example.com", headers: map[string]string{"X-Forwarded-Proto": "https", "Cookie": "__Host-_zauth_authreq_1=nonce"}, handle: handle, want: "nonce"},
+		{name: "another request's cookie", host: "app.example.com", headers: map[string]string{"X-Forwarded-Proto": "https", "Cookie": "__Host-_zauth_authreq_2=nonce"}, handle: handle},
+		{name: "a bare cookie on a secure origin", host: "app.example.com", headers: map[string]string{"X-Forwarded-Proto": "https", "Cookie": "_zauth_authreq_1=planted"}, handle: handle},
+		{name: "a bare cookie on a plain-http host that is not loopback", host: "app.example.com", headers: map[string]string{"Cookie": "_zauth_authreq_1=planted"}, handle: handle},
+		{name: "loopback", host: "localhost:8080", headers: map[string]string{"Cookie": "_zauth_authreq_1=nonce"}, handle: handle, want: "nonce"},
+		{name: "a prefixed cookie on loopback", host: "localhost:8080", headers: map[string]string{"Cookie": "__Host-_zauth_authreq_1=nonce"}, handle: handle},
+		{name: "no cookie", host: "app.example.com", headers: map[string]string{"X-Forwarded-Proto": "https"}, handle: handle},
+		{name: "no handle", host: "app.example.com", headers: map[string]string{"X-Forwarded-Proto": "https", "Cookie": "__Host-_zauth_=nonce"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			r := httptest.NewRequest(http.MethodPost, "/api/v1/flows", nil)
+			r.Host = tt.host
+			for k, v := range tt.headers {
+				r.Header.Set(k, v)
+			}
+			assert.Equal(t, tt.want, BindingNonce(r, tt.handle))
+		})
+	}
+}
+
+// What the endpoint sets is what the flow reads back.
+func TestBindingNonceReadsTheCookieAuthorizeSets(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		host    string
+		headers map[string]string
+		query   map[string]string
+	}{
+		"secure":   {host: "app.example.com", headers: browser},
+		"loopback": {host: "localhost:8080", headers: map[string]string{"Accept": "text/html"}, query: map[string]string{"redirect_uri": "http://127.0.0.1:3000/callback"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			mux := newMux(t, Config{Settings: deployed, Clients: shop, AuthRequests: &authRequests{}})
+			rec := send(t, mux, http.MethodGet, authorizePath+authorizeQuery(tc.query), tc.host, tc.headers)
+			require.Equal(t, http.StatusFound, rec.Code, rec.Body.String())
+
+			next := httptest.NewRequest(http.MethodPost, "/api/v1/flows", nil)
+			next.Host = tc.host
+			for k, v := range tc.headers {
+				next.Header.Set(k, v)
+			}
+			for _, cookie := range rec.Result().Cookies() {
+				next.AddCookie(cookie)
+			}
+			assert.Equal(t, "nonce", BindingNonce(next, "authreq_1"))
 		})
 	}
 }

@@ -65,7 +65,9 @@ type ApplicationDocument struct {
 }
 
 type ApplicationClientDocument struct {
-	Slug         string   `json:"slug"`
+	Slug string `json:"slug"`
+	// Name is shown to the user in place of the application's name.
+	Name         string   `json:"name"`
 	ClientID     *string  `json:"client_id"`
 	Type         string   `json:"type"`
 	GrantTypes   []string `json:"grant_types"`

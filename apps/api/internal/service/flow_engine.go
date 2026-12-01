@@ -13,8 +13,13 @@ type FlowEngineDeps struct {
 	// Schemas resolves the schemas the engine renders and validates against.
 	Schemas domain.SchemaResolver
 	// SchemaStore is the store the collaborators create and resolve users with.
-	SchemaStore    domain.JSONSchemaStore
-	AuthAttempts   AuthAttemptService
+	SchemaStore  domain.JSONSchemaStore
+	AuthAttempts AuthAttemptService
+	// AuthRequests issues the code of an authorization request a flow
+	// answers.
+	AuthRequests AuthRequestService
+	// Applications finds the client such a request names, for its consent.
+	Applications   ApplicationService
 	Users          UserService
 	IDPConnections IDPConnectionService
 	Keys           KeyService
@@ -47,5 +52,6 @@ func NewFlowEngine(deps FlowEngineDeps) *flowengine.Runtime {
 		SSOIdentities: NewFlowSSOIdentityResolver(deps.DB, deps.IDPConnections, deps.Users, deps.SchemaStore, deps.Hashers, deps.Passwords),
 		SSORedirects:  NewFlowSSORedirectIssuer(deps.IDPConnections, deps.AuthAttempts, deps.Keys, deps.Variables, deps.HTTPClient),
 		Passwords:     deps.Passwords,
+		AuthRequests:  NewFlowAuthRequests(deps.AuthRequests, deps.Applications, deps.DB),
 	})
 }

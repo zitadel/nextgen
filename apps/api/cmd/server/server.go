@@ -453,6 +453,8 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		Schemas:        storageSchemaResolver,
 		SchemaStore:    schemaStore,
 		AuthAttempts:   authAttemptSvc,
+		AuthRequests:   authRequestService,
+		Applications:   applicationService,
 		Users:          userService,
 		IDPConnections: idpConnectionService,
 		Keys:           keyService,
@@ -600,6 +602,8 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			AuthRequests:    authRequestService,
 			SigningKeys:     keyService,
 			JWKSMaxAge:      cfg.OAuth.JWKSMaxAge,
+			// The platform project's login is the Console's sign-in page.
+			PlatformLoginPath: platformLoginPath(publicBase, cfg.Server.ConsolePath),
 			// The platform project's issuer signs tokens for the server's
 			// own API, by the API's identifier or the MCP endpoint's, with
 			// the scopes the API's document declares.
@@ -1185,6 +1189,7 @@ func buildHTTPMux(
 			middleware.WithUserAgentMiddleware,
 			api.WithSessionStateNoStore,
 			api.WithCSRFRequest,
+			api.WithAuthRequestBinding,
 			func(next http.Handler) http.Handler { return audit.WithRequestEventMiddleware(requestEvents, next) },
 		)
 	}
@@ -1239,6 +1244,13 @@ func buildHTTPMux(
 	// 1.0.0 (ADR 077).
 	api.MountAPI(mux, chain, observe, apiServers)
 	return securityheaders.Middleware(mux), nil
+}
+
+// platformLoginPath is the path of the Console's sign-in page on the public
+// base's origin, which is where the platform project's issuer sends a browser
+// to sign in: the public base's own path, the Console's and its login route.
+func platformLoginPath(publicBase *url.URL, consolePath string) string {
+	return strings.TrimRight(publicBase.Path, "/") + strings.TrimRight(consolePath, "/") + "/login"
 }
 
 // apiAudience is the identifier of the server's API as a token's audience

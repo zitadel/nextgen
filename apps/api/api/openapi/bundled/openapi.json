@@ -15136,7 +15136,7 @@
           },
           "auth_request_id": {
             "type": "string",
-            "description": "OIDC/SAML auth request ID (links flow to protocol request)."
+            "description": "The handle of the OAuth authorization request this flow answers: the\n`auth_request` query parameter the authorization endpoint sent the\nbrowser to the login page with. The login component sends it; page\ncode never needs to.\n\nThe handle alone opens nothing. The flow starts only from the browser\nthe authorization endpoint redirected, which holds the cookie that\nendpoint set for the request, on the issuer's origin, and only while\nthe request is open: not expired, and not answered. Anything else\nanswers `400` with `flow.auth_request_invalid`, and the client starts\nits sign-in again.\n\nSuch a flow ends in a `redirect` to the client, whatever its terminal\nstep says: `redirect_uri` is the client's registered redirect URI with\n`code`, `state` and `iss`. Exchange the `handoff_token` before\nnavigating there, because the code buys a token only once the session\nit is bound to holds the sign-in. For a client that is not the\nproject's own, the server inserts a `consent` step before that\n(`step.consent`).\n"
           },
           "redirect_uri": {
             "type": "string",
@@ -15200,6 +15200,26 @@
               "code": {
                 "type": "string",
                 "const": "enc_key.not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "flow-auth_request_invalid": {
+        "description": "This sign-in request expired or was opened in another browser\n\nError code: flow.auth_request_invalid\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "flow.auth_request_invalid"
               }
             },
             "required": [
@@ -15809,6 +15829,70 @@
                 "additionalProperties": true
               }
             }
+          },
+          "consent": {
+            "type": "object",
+            "required": [
+              "client",
+              "scopes"
+            ],
+            "description": "What the user is asked to agree to. Present only on the `consent`\nstep, which the server inserts into a flow that answers an OAuth\nauthorization request (`auth_request_id`) from a client that is not\nthe project's own, after the user has signed in and before the client\ngets its answer. No flow definition holds this step, and none can\nremove it.\n\nThe step has no fields and two actions, both of kind `submit`:\n`accept` continues to the client with an authorization code, and\n`deny` returns to the client with `error=access_denied`. Either way\nthe flow ends in a `redirect`.\n\n**What the client shows.** Who asks (`client.name`), where the answer\ngoes (`client.redirect_host`, which tells a client from another one\nthat took its name), what for (`resource`), and one line per entry of\n`scopes`.\n",
+            "properties": {
+              "client": {
+                "type": "object",
+                "required": [
+                  "client_id",
+                  "name",
+                  "redirect_host"
+                ],
+                "description": "The OAuth client that asks.",
+                "properties": {
+                  "client_id": {
+                    "type": "string",
+                    "description": "The client's `client_id`.",
+                    "example": "client_01JZ8C6Q2B4Y8F2K7N9T5W3X1D"
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "The name of the client's application.",
+                    "example": "Acme Reports"
+                  },
+                  "redirect_host": {
+                    "type": "string",
+                    "description": "Host, and port when it has one, of the redirect URI the answer\ngoes to.\n",
+                    "example": "reports.acme.example"
+                  }
+                }
+              },
+              "resource": {
+                "type": "string",
+                "description": "The API the client asks a token for, by its identifier (RFC 8707).\nAbsent when the request names none: the token is then for the\nclient itself.\n",
+                "example": "https://zitadel.example/api/v1"
+              },
+              "scopes": {
+                "type": "array",
+                "description": "The scopes the client asks for, in the request's order.",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "name",
+                    "text_key"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "description": "The scope, as the token will carry it.",
+                      "example": "user.read"
+                    },
+                    "text_key": {
+                      "type": "string",
+                      "description": "Localization key for the scope's line, resolved client-side\nfrom a locale dictionary: `consent.scope.<name>`. A client\nwith no text for the key shows `name`.\n",
+                      "example": "consent.scope.user.read"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       },
@@ -16113,6 +16197,26 @@
           }
         }
       },
+      "app-client_not_found": {
+        "description": "Application: no client serving the request holds this client_id\n\nError code: app.client_not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "app.client_not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "att-not_completed": {
         "description": "The auth attempt must be completed for any further action.\n\nError code: att.not_completed\n",
         "allOf": [
@@ -16125,6 +16229,46 @@
               "code": {
                 "type": "string",
                 "const": "att.not_completed"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "authreq-code_not_issued": {
+        "description": "Auth request: the request is unknown or already has a code\n\nError code: authreq.code_not_issued\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "authreq.code_not_issued"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "dep-not_found": {
+        "description": "Deployment: not found\n\nError code: dep.not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "dep.not_found"
               }
             },
             "required": [
@@ -18033,26 +18177,6 @@
           }
         }
       },
-      "dep-not_found": {
-        "description": "Deployment: not found\n\nError code: dep.not_found\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "dep.not_found"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
       "dep-permission_denied": {
         "description": "Deployment: requires an operator-grade token bound to the project (project.write or a deployment.* scope)\n\nError code: dep.permission_denied\n",
         "allOf": [
@@ -19170,8 +19294,14 @@
         "properties": {
           "name": {
             "type": "string",
-            "description": "Unique step identifier within this flow. Used as transition targets\nand returned in the API response as `step.name`.\n",
+            "description": "Unique step identifier within this flow. Used as transition targets\nand returned in the API response as `step.name`.\n\n`consent` and `account_choice` are reserved: they name the steps the\nserver inserts into a flow that answers an OAuth authorization\nrequest, which no definition can add, drop or reorder.\n",
             "pattern": "^[a-z][a-z0-9_-]*$",
+            "not": {
+              "enum": [
+                "consent",
+                "account_choice"
+              ]
+            },
             "x-zitadel-pattern-message": "must start with a lowercase letter and use only lowercase letters, digits, _ and -",
             "example": "login"
           },
@@ -27648,6 +27778,13 @@
           "message": "encryption key not found"
         }
       },
+      "flow-auth_request_invalid": {
+        "summary": "flow.auth_request_invalid",
+        "value": {
+          "code": "flow.auth_request_invalid",
+          "message": "this sign-in request expired or was opened in another browser"
+        }
+      },
       "flowdef-not_found": {
         "summary": "flowdef.not_found",
         "value": {
@@ -27697,11 +27834,32 @@
           "message": "unsupported encryption algorithm"
         }
       },
+      "app-client_not_found": {
+        "summary": "app.client_not_found",
+        "value": {
+          "code": "app.client_not_found",
+          "message": "application: no client serving the request holds this client_id"
+        }
+      },
       "att-not_completed": {
         "summary": "att.not_completed",
         "value": {
           "code": "att.not_completed",
           "message": "The auth attempt must be completed for any further action."
+        }
+      },
+      "authreq-code_not_issued": {
+        "summary": "authreq.code_not_issued",
+        "value": {
+          "code": "authreq.code_not_issued",
+          "message": "auth request: the request is unknown or already has a code"
+        }
+      },
+      "dep-not_found": {
+        "summary": "dep.not_found",
+        "value": {
+          "code": "dep.not_found",
+          "message": "deployment: not found"
         }
       },
       "flow-completed": {
@@ -27940,13 +28098,6 @@
         "value": {
           "code": "origin.permission_denied",
           "message": "origin: permission denied"
-        }
-      },
-      "dep-not_found": {
-        "summary": "dep.not_found",
-        "value": {
-          "code": "dep.not_found",
-          "message": "deployment: not found"
         }
       },
       "dep-permission_denied": {
@@ -30406,6 +30557,9 @@
                   "$ref": "#/components/schemas/evt-invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/flow-auth_request_invalid"
+                },
+                {
                   "$ref": "#/components/schemas/flowdef-not_found"
                 },
                 {
@@ -30468,6 +30622,7 @@
                   "enc_key.encrypt_failed": "#/components/schemas/enc_key-encrypt_failed",
                   "enc_key.not_found": "#/components/schemas/enc_key-not_found",
                   "evt.invalid": "#/components/schemas/evt-invalid",
+                  "flow.auth_request_invalid": "#/components/schemas/flow-auth_request_invalid",
                   "flowdef.not_found": "#/components/schemas/flowdef-not_found",
                   "flowdef.purpose_mismatch": "#/components/schemas/flowdef-purpose_mismatch",
                   "flow.integrity": "#/components/schemas/flow-integrity",
@@ -30504,6 +30659,9 @@
               },
               "evt.invalid": {
                 "$ref": "#/components/examples/evt-invalid"
+              },
+              "flow.auth_request_invalid": {
+                "$ref": "#/components/examples/flow-auth_request_invalid"
               },
               "flowdef.not_found": {
                 "$ref": "#/components/examples/flowdef-not_found"
@@ -30570,6 +30728,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/app-client_not_found"
+                },
+                {
                   "$ref": "#/components/schemas/att-already_handed_off"
                 },
                 {
@@ -30585,7 +30746,13 @@
                   "$ref": "#/components/schemas/att-not_found"
                 },
                 {
+                  "$ref": "#/components/schemas/authreq-code_not_issued"
+                },
+                {
                   "$ref": "#/components/schemas/enc_key-decrypt_failed"
+                },
+                {
+                  "$ref": "#/components/schemas/dep-not_found"
                 },
                 {
                   "$ref": "#/components/schemas/enc_key-encrypt_failed"
@@ -30595,6 +30762,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/flow-auth_request_invalid"
                 },
                 {
                   "$ref": "#/components/schemas/flow-completed"
@@ -30699,15 +30869,19 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "app.client_not_found": "#/components/schemas/app-client_not_found",
                   "att.already_handed_off": "#/components/schemas/att-already_handed_off",
                   "att.invalid_request": "#/components/schemas/att-invalid_request",
                   "att.invalid_state": "#/components/schemas/att-invalid_state",
                   "att.not_completed": "#/components/schemas/att-not_completed",
                   "att.not_found": "#/components/schemas/att-not_found",
+                  "authreq.code_not_issued": "#/components/schemas/authreq-code_not_issued",
                   "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
+                  "dep.not_found": "#/components/schemas/dep-not_found",
                   "enc_key.encrypt_failed": "#/components/schemas/enc_key-encrypt_failed",
                   "enc_key.not_found": "#/components/schemas/enc_key-not_found",
                   "evt.invalid": "#/components/schemas/evt-invalid",
+                  "flow.auth_request_invalid": "#/components/schemas/flow-auth_request_invalid",
                   "flow.completed": "#/components/schemas/flow-completed",
                   "flow.cookie_expired": "#/components/schemas/flow-cookie_expired",
                   "flow.cookie_invalid": "#/components/schemas/flow-cookie_invalid",
@@ -30745,6 +30919,9 @@
               }
             },
             "examples": {
+              "app.client_not_found": {
+                "$ref": "#/components/examples/app-client_not_found"
+              },
               "att.already_handed_off": {
                 "$ref": "#/components/examples/att-already_handed_off"
               },
@@ -30760,8 +30937,14 @@
               "att.not_found": {
                 "$ref": "#/components/examples/att-not_found"
               },
+              "authreq.code_not_issued": {
+                "$ref": "#/components/examples/authreq-code_not_issued"
+              },
               "enc_key.decrypt_failed": {
                 "$ref": "#/components/examples/enc_key-decrypt_failed"
+              },
+              "dep.not_found": {
+                "$ref": "#/components/examples/dep-not_found"
               },
               "enc_key.encrypt_failed": {
                 "$ref": "#/components/examples/enc_key-encrypt_failed"
@@ -30771,6 +30954,9 @@
               },
               "evt.invalid": {
                 "$ref": "#/components/examples/evt-invalid"
+              },
+              "flow.auth_request_invalid": {
+                "$ref": "#/components/examples/flow-auth_request_invalid"
               },
               "flow.completed": {
                 "$ref": "#/components/examples/flow-completed"
@@ -30882,6 +31068,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/app-client_not_found"
+                },
+                {
                   "$ref": "#/components/schemas/att-already_handed_off"
                 },
                 {
@@ -30903,7 +31092,13 @@
                   "$ref": "#/components/schemas/att-stale_challenge"
                 },
                 {
+                  "$ref": "#/components/schemas/authreq-code_not_issued"
+                },
+                {
                   "$ref": "#/components/schemas/enc_key-decrypt_failed"
+                },
+                {
+                  "$ref": "#/components/schemas/dep-not_found"
                 },
                 {
                   "$ref": "#/components/schemas/enc_key-encrypt_failed"
@@ -30913,6 +31108,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/flow-auth_request_invalid"
                 },
                 {
                   "$ref": "#/components/schemas/flow-cookie_expired"
@@ -31020,6 +31218,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "app.client_not_found": "#/components/schemas/app-client_not_found",
                   "att.already_handed_off": "#/components/schemas/att-already_handed_off",
                   "att.invalid_request": "#/components/schemas/att-invalid_request",
                   "att.invalid_state": "#/components/schemas/att-invalid_state",
@@ -31027,10 +31226,13 @@
                   "att.not_found": "#/components/schemas/att-not_found",
                   "att.proof_rejected": "#/components/schemas/att-proof_rejected",
                   "att.stale_challenge": "#/components/schemas/att-stale_challenge",
+                  "authreq.code_not_issued": "#/components/schemas/authreq-code_not_issued",
                   "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
+                  "dep.not_found": "#/components/schemas/dep-not_found",
                   "enc_key.encrypt_failed": "#/components/schemas/enc_key-encrypt_failed",
                   "enc_key.not_found": "#/components/schemas/enc_key-not_found",
                   "evt.invalid": "#/components/schemas/evt-invalid",
+                  "flow.auth_request_invalid": "#/components/schemas/flow-auth_request_invalid",
                   "flow.cookie_expired": "#/components/schemas/flow-cookie_expired",
                   "flow.cookie_invalid": "#/components/schemas/flow-cookie_invalid",
                   "flow.integrity": "#/components/schemas/flow-integrity",
@@ -31069,6 +31271,9 @@
               }
             },
             "examples": {
+              "app.client_not_found": {
+                "$ref": "#/components/examples/app-client_not_found"
+              },
               "att.already_handed_off": {
                 "$ref": "#/components/examples/att-already_handed_off"
               },
@@ -31090,8 +31295,14 @@
               "att.stale_challenge": {
                 "$ref": "#/components/examples/att-stale_challenge"
               },
+              "authreq.code_not_issued": {
+                "$ref": "#/components/examples/authreq-code_not_issued"
+              },
               "enc_key.decrypt_failed": {
                 "$ref": "#/components/examples/enc_key-decrypt_failed"
+              },
+              "dep.not_found": {
+                "$ref": "#/components/examples/dep-not_found"
               },
               "enc_key.encrypt_failed": {
                 "$ref": "#/components/examples/enc_key-encrypt_failed"
@@ -31101,6 +31312,9 @@
               },
               "evt.invalid": {
                 "$ref": "#/components/examples/evt-invalid"
+              },
+              "flow.auth_request_invalid": {
+                "$ref": "#/components/examples/flow-auth_request_invalid"
               },
               "flow.cookie_expired": {
                 "$ref": "#/components/examples/flow-cookie_expired"
