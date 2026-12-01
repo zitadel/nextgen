@@ -519,6 +519,9 @@ talks to, without a separate install. It is wanted and not built.
 - Token exchange and MCP's enterprise-managed authorization (ADR 082 §11).
 - Prompts and sampling over MCP, and resources beyond what skills need
   (§10).
+- MCP Apps, the extension that renders an interface in the client: the
+  sign-in component beside a flow under edit, or a flow's steps as a diagram.
+  A later fit, raised in review and not decided here.
 
 ## Documentation impact
 
