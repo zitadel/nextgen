@@ -35,6 +35,30 @@
       ></zl-account>
     {% endif %}
 
+    {% comment %}
+      What an OAuth client asks the visitor to allow (`consent`, on the step
+      the server inserts before it answers a client that is not the project's
+      own). `<zl-consent>` shows the host the answer goes to beside the name:
+      a client can take any name, and cannot take another's redirect host.
+      The step's two actions, `accept` and `deny`, render below like any
+      step's. A template that leaves the summary out gets it back before its
+      first button: nobody is asked to allow a client they are not shown.
+    {% endcomment %}
+    {% if consent %}
+      <zl-consent
+        data-testid="zitadel-consent"
+        client="{{ consent.client.name }}"
+        redirect-host="{{ consent.client.redirect_host }}"
+        {% if consent.resource and consent.resource != blank %}resource="{{ consent.resource }}"{% endif %}
+        scopes='{{ consent.scopes | consentScopes | json }}'
+        client-label="{{ 'consent.client' | t }}"
+        redirect-label="{{ 'consent.redirect' | t }}"
+        resource-label="{{ 'consent.resource' | t }}"
+        scopes-label="{{ 'consent.scopes' | t }}"
+        no-scopes-label="{{ 'consent.no_scopes' | t }}"
+      ></zl-consent>
+    {% endif %}
+
     <div class="zl-field-group">
     {% for f in fields %}
       {% assign field_placeholder = f.text_key | fieldPlaceholder %}

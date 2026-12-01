@@ -195,16 +195,35 @@ func (s *authRequestService) RedeemCode(ctx context.Context, input RedeemCodeInp
 		if !session.ExpiresAt.IsZero() && session.ExpiresAt.Before(expiresAt) {
 			expiresAt = session.ExpiresAt
 		}
+		// The token is for the API the request named (RFC 8707), and for the
+		// client when it named none (ADR 082 §5): an API must not take a token
+		// that was issued for a client, nor a client's backend one for an API.
+		audience := []string{request.ClientID}
+		if request.Resource != "" {
+			audience = []string{request.Resource}
+		}
+		// A token for an API names the session it was issued in, which the
+		// API reads to check that session on every call
+		// ([AccessTokenVerifier]). A token for the client names none: its
+		// backend has no use for it.
+		var private map[string]any
+		if request.Resource != "" {
+			private = map[string]any{AccessTokenSessionClaim: request.SessionID}
+		}
 		// Set field by field: oidc.NewAccessTokenClaims would add nbf.
-		token, err = crypto.Sign(&oidc.AccessTokenClaims{TokenClaims: oidc.TokenClaims{
-			Issuer:     request.Issuer,
-			Subject:    request.UserID,
-			Audience:   []string{request.ClientID},
-			ClientID:   request.ClientID,
-			IssuedAt:   oidc.FromTime(now),
-			Expiration: oidc.FromTime(expiresAt),
-			JWTID:      tokenID,
-		}, Scopes: request.Scopes}, signer)
+		token, err = crypto.Sign(&oidc.AccessTokenClaims{
+			TokenClaims: oidc.TokenClaims{
+				Issuer:     request.Issuer,
+				Subject:    request.UserID,
+				Audience:   audience,
+				ClientID:   request.ClientID,
+				IssuedAt:   oidc.FromTime(now),
+				Expiration: oidc.FromTime(expiresAt),
+				JWTID:      tokenID,
+			},
+			Scopes: request.Scopes,
+			Claims: private,
+		}, signer)
 		if err != nil {
 			return domain.ErrInternal(err).WithMessage("failed to sign the access token")
 		}

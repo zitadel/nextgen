@@ -67,6 +67,10 @@ type AuthRequest struct {
 	// State is the client's state.
 	State  string
 	Scopes []string
+	// Resource is the API the request asks a token for, by its identifier
+	// (RFC 8707): the token's audience. Empty for a request that names none,
+	// whose token is for the client.
+	Resource string
 	// CodeChallenge is the S256 PKCE challenge, empty without PKCE.
 	CodeChallenge string
 	Issuer        string

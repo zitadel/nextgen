@@ -42,11 +42,11 @@ func newMCPServer(t *testing.T) *httptest.Server {
 		Version:    "0.0.0-test",
 		Document:   openapibundled.Reader(),
 		PathPrefix: client.PathPrefix,
-		API: harness.SpecChecked(t,
-			internalapi.WithSessionStateNoStore(internalapi.WithCSRFRequest(harness.EnsureAPIServers(t).API))),
+		API: internalapi.ThroughEndpoint(harness.SpecChecked(t,
+			internalapi.WithSessionStateNoStore(internalapi.WithCSRFRequest(harness.EnsureAPIServers(t).API)))),
 		Authenticate: func(ctx context.Context, bearer string) (mcp.Credential, bool, error) {
-			credential, ok, err := harness.EnsureSecurityHandler(t).CredentialOfBearer(ctx, bearer)
-			return mcp.Credential{ProjectID: credential.ProjectID, Allows: credential.Allows}, ok, err
+			credential, ok, err := harness.EnsureSecurityHandler(t).CredentialOfBearer(internalapi.ThroughEndpointContext(ctx), bearer)
+			return mcp.Credential{ProjectID: credential.ProjectID, Covers: credential.Covers}, ok, err
 		},
 	})
 	require.NoError(t, err)

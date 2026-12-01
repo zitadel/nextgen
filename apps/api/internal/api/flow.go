@@ -100,6 +100,12 @@ func (h *Handler) CreateFlow(ctx context.Context, req *api.CreateFlowRequest, pa
 	}
 	if id, ok := req.AuthRequestID.Get(); ok {
 		startReq.AuthRequestID = &id
+		// The request is answered only from the browser that started it, on
+		// the origin it was sent to: the service compares both.
+		startReq.AuthRequestBinding = authRequestBinding(ctx, id)
+		if o, ok := params.Origin.Get(); ok && o.Scheme != "" && o.Host != "" {
+			startReq.Origin = o.Scheme + "://" + o.Host
+		}
 	}
 	sessionID, err := h.provenSessionID(ctx, string(req.ProjectID),
 		req.SessionID.Or(""), string(req.SessionToken.Or("")),
@@ -501,6 +507,27 @@ func toFlowStep(step *flowengine.Step) api.FlowStep {
 			Autocomplete: step.Identifier.Autocomplete,
 		})
 	}
+	if step.Consent != nil {
+		out.Consent = api.NewOptFlowStepConsent(toFlowStepConsent(*step.Consent))
+	}
+	return out
+}
+
+func toFlowStepConsent(c flowengine.StepConsent) api.FlowStepConsent {
+	out := api.FlowStepConsent{
+		Client: api.FlowStepConsentClient{
+			ClientID:     c.Client.ID,
+			Name:         c.Client.Name,
+			RedirectHost: c.Client.RedirectHost,
+		},
+		Scopes: make([]api.FlowStepConsentScopesItem, 0, len(c.Scopes)),
+	}
+	if c.Resource != "" {
+		out.Resource = api.NewOptString(c.Resource)
+	}
+	for _, scope := range c.Scopes {
+		out.Scopes = append(out.Scopes, api.FlowStepConsentScopesItem{Name: scope.Name, TextKey: scope.TextKey})
+	}
 	return out
 }
 
@@ -718,7 +745,7 @@ func flowErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 		return errorResponseWithStatusCode(http.StatusGone, err)
 	case codeFlowSessionConflict, codeFlowRestartRequired, codeFlowSSOSchemaMismatch:
 		return errorResponseWithStatusCode(http.StatusConflict, err)
-	case codeFlowInvalidAction, codeFlowUnsupported, codeFlowInvalidPurpose:
+	case codeFlowInvalidAction, codeFlowUnsupported, codeFlowInvalidPurpose, domain.ErrFlowAuthRequestInvalid().Code:
 		return errorResponseWithStatusCode(http.StatusBadRequest, err)
 	default:
 		return internalErrorResponse(err)
@@ -759,6 +786,7 @@ func normalizeFlowError(err error) error {
 		domain.ErrFlowInvalidPurpose(),
 		domain.ErrFlowRestartRequired(),
 		domain.ErrFlowSSOUserSchemaMismatch(),
+		domain.ErrFlowAuthRequestInvalid(),
 	} {
 		if errors.Is(err, sentinel) {
 			if domErr.Code == sentinel.Code {

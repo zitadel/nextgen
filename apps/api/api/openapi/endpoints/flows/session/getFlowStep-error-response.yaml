@@ -4,15 +4,19 @@ content:
   application/json:
     schema:
       oneOf:
+        - $ref: '../../../components/schemas/errors/app-client_not_found.yaml'
         - $ref: '../../../components/schemas/errors/att-already_handed_off.yaml'
         - $ref: '../../../components/schemas/errors/att-invalid_request.yaml'
         - $ref: '../../../components/schemas/errors/att-invalid_state.yaml'
         - $ref: '../../../components/schemas/errors/att-not_completed.yaml'
         - $ref: '../../../components/schemas/errors/att-not_found.yaml'
+        - $ref: '../../../components/schemas/errors/authreq-code_not_issued.yaml'
         - $ref: '../../../components/schemas/errors/enc_key-decrypt_failed.yaml'
+        - $ref: '../../../components/schemas/errors/dep-not_found.yaml'
         - $ref: '../../../components/schemas/errors/enc_key-encrypt_failed.yaml'
         - $ref: '../../../components/schemas/errors/enc_key-not_found.yaml'
         - $ref: '../../../components/schemas/errors/evt-invalid.yaml'
+        - $ref: '../../../components/schemas/errors/flow-auth_request_invalid.yaml'
         - $ref: '../../../components/schemas/errors/flow-completed.yaml'
         - $ref: '../../../components/schemas/errors/flow-cookie_expired.yaml'
         - $ref: '../../../components/schemas/errors/flow-cookie_invalid.yaml'
@@ -49,15 +53,19 @@ content:
       discriminator:
         propertyName: code
         mapping:
+          app.client_not_found: '../../../components/schemas/errors/app-client_not_found.yaml'
           att.already_handed_off: '../../../components/schemas/errors/att-already_handed_off.yaml'
           att.invalid_request: '../../../components/schemas/errors/att-invalid_request.yaml'
           att.invalid_state: '../../../components/schemas/errors/att-invalid_state.yaml'
           att.not_completed: '../../../components/schemas/errors/att-not_completed.yaml'
           att.not_found: '../../../components/schemas/errors/att-not_found.yaml'
+          authreq.code_not_issued: '../../../components/schemas/errors/authreq-code_not_issued.yaml'
           enc_key.decrypt_failed: '../../../components/schemas/errors/enc_key-decrypt_failed.yaml'
+          dep.not_found: '../../../components/schemas/errors/dep-not_found.yaml'
           enc_key.encrypt_failed: '../../../components/schemas/errors/enc_key-encrypt_failed.yaml'
           enc_key.not_found: '../../../components/schemas/errors/enc_key-not_found.yaml'
           evt.invalid: '../../../components/schemas/errors/evt-invalid.yaml'
+          flow.auth_request_invalid: '../../../components/schemas/errors/flow-auth_request_invalid.yaml'
           flow.completed: '../../../components/schemas/errors/flow-completed.yaml'
           flow.cookie_expired: '../../../components/schemas/errors/flow-cookie_expired.yaml'
           flow.cookie_invalid: '../../../components/schemas/errors/flow-cookie_invalid.yaml'
@@ -92,6 +100,8 @@ content:
           user.password_policy_violation: '../../../components/schemas/errors/user-password_policy_violation.yaml'
           user.password_too_long: '../../../components/schemas/errors/user-password_too_long.yaml'
     examples:
+      app.client_not_found:
+        $ref: '../../../components/examples/errors/app-client_not_found.yaml'
       att.already_handed_off:
         $ref: '../../../components/examples/errors/att-already_handed_off.yaml'
       att.invalid_request:
@@ -102,14 +112,20 @@ content:
         $ref: '../../../components/examples/errors/att-not_completed.yaml'
       att.not_found:
         $ref: '../../../components/examples/errors/att-not_found.yaml'
+      authreq.code_not_issued:
+        $ref: '../../../components/examples/errors/authreq-code_not_issued.yaml'
       enc_key.decrypt_failed:
         $ref: '../../../components/examples/errors/enc_key-decrypt_failed.yaml'
+      dep.not_found:
+        $ref: '../../../components/examples/errors/dep-not_found.yaml'
       enc_key.encrypt_failed:
         $ref: '../../../components/examples/errors/enc_key-encrypt_failed.yaml'
       enc_key.not_found:
         $ref: '../../../components/examples/errors/enc_key-not_found.yaml'
       evt.invalid:
         $ref: '../../../components/examples/errors/evt-invalid.yaml'
+      flow.auth_request_invalid:
+        $ref: '../../../components/examples/errors/flow-auth_request_invalid.yaml'
       flow.completed:
         $ref: '../../../components/examples/errors/flow-completed.yaml'
       flow.cookie_expired:

@@ -105,6 +105,27 @@ export const en: Record<string, string> = {
   "done.title": "You're signed in",
   "done.description": "",
 
+  // ═══════════════════════════════════════════════════════════════════════════
+  // Step: consent (inserted by the server before it answers an OAuth client
+  // that is not the project's own). `{client}` is the client's name, which the
+  // page fills in whatever a template passes to the title. A scope's line
+  // is `consent.scope.<scope>`; without one the scope itself is shown.
+  // ═══════════════════════════════════════════════════════════════════════════
+  "consent.title": "Authorize {client}",
+  "consent.description":
+    "This app is asking to act for you. Check who is asking before you allow it.",
+  "consent.client": "App",
+  "consent.redirect": "Returns you to",
+  "consent.resource": "Asks for access to",
+  "consent.scopes": "Permissions",
+  "consent.no_scopes": "Nothing beyond signing you in.",
+  "consent.action.accept": "Allow",
+  "consent.action.deny": "Deny",
+  // Shown when the sign-in page was opened for an OAuth request that has
+  // ended or belongs to another browser (`flow.auth_request_invalid`).
+  "error.auth_request_invalid":
+    "This sign-in request has expired or was opened in another browser. Go back to the app and start again.",
+
   // --- Step-name aliases used by the default login flow ---
   "password.title": "Sign in",
   "password.description": "Enter your password",

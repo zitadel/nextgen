@@ -250,7 +250,7 @@ func TestBuildHTTPMuxMountsTheOAuthServer(t *testing.T) {
 func TestBuildHTTPMuxMountsTheMCPEndpoint(t *testing.T) {
 	resolver := staticResolver(consoleRuntime{Mode: ConsoleModeStandalone, ConsoleProjectID: "proj_first"}, nil)
 	mounted, err := buildHTTPMux(uiConfig(false), idgen.NewULID(), doubleServers(t, echo), idpCallbackEcho(),
-		resolver, nil, nil, nil, mountMCP(api.NewSecurityHandler(nil)))
+		resolver, nil, nil, nil, mountMCP(api.NewSecurityHandler(nil), nil))
 	require.NoError(t, err)
 	unmounted, err := buildHTTPMux(uiConfig(false), idgen.NewULID(), doubleServers(t, echo), idpCallbackEcho(),
 		resolver, nil, nil, nil)
@@ -267,6 +267,45 @@ func TestBuildHTTPMuxMountsTheMCPEndpoint(t *testing.T) {
 	assert.Equal(t, "api", get(t, mounted, mcp.Path+"-not").Header().Get("X-Test-Handler"))
 	assert.Equal(t, "api", get(t, mounted, mcp.Path+"/x").Header().Get("X-Test-Handler"))
 	assert.Equal(t, "root", serve(t, mounted, http.MethodPost, "/mcp").Header().Get("X-Test-Handler"))
+}
+
+// With something signing tokens for it, the MCP endpoint names its metadata in
+// its challenge and serves it at a path of its own, ahead of the OAuth
+// server's well-known subtree. Without, the path is not the endpoint's.
+func TestBuildHTTPMuxServesTheMCPEndpointsMetadata(t *testing.T) {
+	publicBase, err := url.Parse("https://api.example.com")
+	require.NoError(t, err)
+	handlers := oauth.New(oauth.Config{PublicBase: publicBase, Admission: denyAll{}, Settings: notEnabled{}, SigningKeys: noKeys{}})
+	resolver := staticResolver(consoleRuntime{Mode: ConsoleModeStandalone, ConsoleProjectID: "proj_first"}, nil)
+	discovery := &mcp.Discovery{
+		Resource:             "https://api.example.com" + mcp.Path,
+		MetadataURL:          "https://api.example.com" + mcp.MetadataPath,
+		AuthorizationServers: []string{oauth.PlatformIssuer(publicBase)},
+		Scopes:               func() ([]string, error) { return []string{"user.read"}, nil },
+	}
+	discovering, err := buildHTTPMux(uiConfig(false), idgen.NewULID(), doubleServers(t, echo), idpCallbackEcho(),
+		resolver, nil, nil, handlers, mountMCP(api.NewSecurityHandler(nil), discovery))
+	require.NoError(t, err)
+	silent, err := buildHTTPMux(uiConfig(false), idgen.NewULID(), doubleServers(t, echo), idpCallbackEcho(),
+		resolver, nil, nil, nil, mountMCP(api.NewSecurityHandler(nil), nil))
+	require.NoError(t, err)
+
+	challenged := serve(t, discovering, http.MethodPost, mcp.Path)
+	assert.Equal(t, http.StatusUnauthorized, challenged.Code)
+	assert.Equal(t, `Bearer resource_metadata="https://api.example.com/.well-known/oauth-protected-resource/api/v1/mcp"`,
+		challenged.Header().Get("WWW-Authenticate"))
+
+	metadata := get(t, discovering, mcp.MetadataPath)
+	require.Equal(t, http.StatusOK, metadata.Code, metadata.Body.String())
+	assert.JSONEq(t, `{
+		"resource": "https://api.example.com/api/v1/mcp",
+		"authorization_servers": ["https://api.example.com/oauth"],
+		"scopes_supported": ["user.read"],
+		"bearer_methods_supported": ["header"]
+	}`, metadata.Body.String())
+	assert.NotEmpty(t, metadata.Header().Get("X-Request-Id"), "the request ID chain")
+
+	assert.Equal(t, "root", get(t, silent, mcp.MetadataPath).Header().Get("X-Test-Handler"))
 }
 
 // The IdP callback is mounted per connection ahead of the API catch-all: the
@@ -492,4 +531,24 @@ func TestBuildHTTPMuxLogsTheConsoleRuntimeRequest(t *testing.T) {
 	require.True(t, ok, "the request fields are grouped: %v", record)
 	assert.Equal(t, consoleRuntimePath, request["path"])
 	assert.EqualValues(t, http.StatusOK, request["status"])
+}
+
+// The platform issuer's login is the Console's sign-in page on the public
+// base's origin, under whatever prefixes the base and the Console carry.
+func TestPlatformLoginPath(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		publicBase  string
+		consolePath string
+		want        string
+	}{
+		{publicBase: "https://zitadel.example", consolePath: "/ui/console", want: "/ui/console/login"},
+		{publicBase: "https://zitadel.example/", consolePath: "/console/", want: "/console/login"},
+		{publicBase: "https://example.com/zitadel", consolePath: "/ui/console", want: "/zitadel/ui/console/login"},
+		{publicBase: "https://zitadel.example", consolePath: "/", want: "/login"},
+	} {
+		base, err := url.Parse(tt.publicBase)
+		require.NoError(t, err)
+		assert.Equal(t, tt.want, platformLoginPath(base, tt.consolePath), tt.publicBase+" "+tt.consolePath)
+	}
 }

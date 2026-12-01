@@ -34,6 +34,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/auth"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/modelcontextprotocol/go-sdk/oauthex"
 
 	"github.com/zitadel/nextgen/api/client"
 )
@@ -64,6 +65,65 @@ type Config struct {
 	Logger *slog.Logger
 	// Now is the clock a confirmation's age is read from. Nil is time.Now.
 	Now func() time.Time
+	// Discovery says where a client learns how to get a token for the
+	// endpoint. Nil, the endpoint names no such place: it takes a credential
+	// the client was configured with, and nothing signs a token for it.
+	Discovery *Discovery
+}
+
+// Discovery is the endpoint as an OAuth protected resource (RFC 9728): what a
+// client that holds no credential needs to sign a person in and come back
+// with a token.
+type Discovery struct {
+	// Resource is the endpoint's identifier: its URL, which a client names
+	// as the resource it asks a token for (RFC 8707).
+	Resource string
+	// MetadataURL is where the metadata is served, which the endpoint's
+	// challenge names.
+	MetadataURL string
+	// AuthorizationServers are the issuers whose tokens the endpoint takes.
+	AuthorizationServers []string
+	// Scopes reads the scopes a token for the endpoint can be used for.
+	Scopes func() ([]string, error)
+}
+
+// MetadataPath is where the endpoint's protected-resource metadata is served:
+// the well-known string, then the endpoint's path (RFC 9728 §3.1).
+const MetadataPath = "/.well-known/oauth-protected-resource" + Path
+
+// MetadataHandler serves the endpoint's protected-resource metadata. Anyone
+// may read it: it holds nothing a client does not need before it has a
+// credential.
+func MetadataHandler(d Discovery) http.Handler {
+	document := sync.OnceValues(func() (http.Handler, error) {
+		scopes, err := d.Scopes()
+		if err != nil {
+			return nil, err
+		}
+		return auth.ProtectedResourceMetadataHandler(&oauthex.ProtectedResourceMetadata{
+			Resource:               d.Resource,
+			AuthorizationServers:   d.AuthorizationServers,
+			ScopesSupported:        scopes,
+			BearerMethodsSupported: []string{"header"},
+		}), nil
+	})
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		handler, err := document()
+		if err != nil {
+			http.Error(w, "the endpoint could not read its scopes", http.StatusInternalServerError)
+			return
+		}
+		handler.ServeHTTP(w, r)
+	})
+}
+
+// challenge is the WWW-Authenticate value of a 401: the scheme, and where
+// the endpoint's metadata is when it has any (RFC 9728 §5.1).
+func (c Config) challenge() string {
+	if c.Discovery == nil {
+		return "Bearer"
+	}
+	return fmt.Sprintf("Bearer resource_metadata=%q", c.Discovery.MetadataURL)
 }
 
 // Credential is an accepted bearer, as far as the endpoint needs to know it.
@@ -71,20 +131,16 @@ type Credential struct {
 	// ProjectID is the project the credential belongs to. A call that leaves
 	// project_id out means this one.
 	ProjectID string
-	// Allows reports whether the credential carries a scope an operation
-	// names, by the rule the API checks a scope with. The endpoint lists a
-	// tool only to a credential that carries every scope of its operation.
-	// Nil allows nothing.
-	Allows func(scope string) bool
+	// Covers reports whether the credential may be used on an operation
+	// that names scopes, by the rules the API checks one with. The endpoint
+	// lists a tool only to a credential that covers its operation. Nil covers
+	// nothing.
+	Covers func(operationID string, scopes []string) bool
 }
 
-// covers reports whether the credential carries every scope an operation
-// names.
+// covers reports whether the credential may be used on an operation.
 func (c Credential) covers(op operation) bool {
-	if c.Allows == nil {
-		return false
-	}
-	return !slices.ContainsFunc(op.scopes, func(scope string) bool { return !c.Allows(scope) })
+	return c.Covers != nil && c.Covers(op.id, op.scopes)
 }
 
 // credentialExtra is the key a request's credential travels under from the
@@ -139,11 +195,15 @@ func New(cfg Config) (http.Handler, error) {
 		cfg.Now = time.Now
 	}
 	s := &server{cfg: cfg}
-	authenticated := auth.RequireBearerToken(s.verify, &auth.RequireBearerTokenOptions{
+	options := &auth.RequireBearerTokenOptions{
 		// A project secret carries no expiry of its own: rotating it ends it.
 		AllowMissingExpiration: true,
-	})
-	return challenging(authenticated(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	}
+	if cfg.Discovery != nil {
+		options.ResourceMetadataURL = cfg.Discovery.MetadataURL
+	}
+	authenticated := auth.RequireBearerToken(s.verify, options)
+	return challenging(cfg.challenge(), authenticated(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		s.build.Do(func() { s.tools, s.failed = s.buildTools() })
 		if s.failed != nil {
 			s.cfg.Logger.ErrorContext(r.Context(), "mcp: could not build the tools", "error", s.failed)
@@ -198,13 +258,13 @@ func (s *server) buildTools() (http.Handler, error) {
 // RFC 6750 asks for. The library's middleware challenges only a token it
 // refused, and a client that sent none learns from the challenge which scheme
 // to send.
-func challenging(next http.Handler) http.Handler {
+func challenging(challenge string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Read as the library's verifier reads it, two fields and no more,
 		// so no header passes here that it then refuses without a challenge.
 		fields := strings.Fields(r.Header.Get("Authorization"))
 		if len(fields) != 2 || !strings.EqualFold(fields[0], "Bearer") {
-			w.Header().Set("WWW-Authenticate", "Bearer")
+			w.Header().Set("WWW-Authenticate", challenge)
 			http.Error(w, "a bearer credential is required", http.StatusUnauthorized)
 			return
 		}

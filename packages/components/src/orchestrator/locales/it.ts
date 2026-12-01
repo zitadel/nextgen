@@ -100,6 +100,27 @@ export const it: Locale = {
   "done.title": "Sei connesso",
   "done.description": "",
 
+  // ═══════════════════════════════════════════════════════════════════════════
+  // Step: consent (inserted by the server before it answers an OAuth client
+  // that is not the project's own). `{client}` is the client's name, which the
+  // page fills in whatever a template passes to the title. A scope's line
+  // is `consent.scope.<scope>`; without one the scope itself is shown.
+  // ═══════════════════════════════════════════════════════════════════════════
+  "consent.title": "Autorizza {client}",
+  "consent.description":
+    "Questa app chiede di agire per tuo conto. Controlla chi lo chiede prima di consentire.",
+  "consent.client": "App",
+  "consent.redirect": "Ti riporta a",
+  "consent.resource": "Chiede l'accesso a",
+  "consent.scopes": "Autorizzazioni",
+  "consent.no_scopes": "Nient'altro che farti accedere.",
+  "consent.action.accept": "Consenti",
+  "consent.action.deny": "Nega",
+  // Shown when the sign-in page was opened for an OAuth request that has
+  // ended or belongs to another browser (`flow.auth_request_invalid`).
+  "error.auth_request_invalid":
+    "Questa richiesta di accesso è scaduta o è stata aperta in un altro browser. Torna all'app e ricomincia.",
+
   // --- Alias dei nomi step per il flusso login predefinito ---
   "password.title": "Accedi",
   "password.description": "Inserisci la tua password",

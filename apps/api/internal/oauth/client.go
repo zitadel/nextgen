@@ -39,14 +39,20 @@ type client struct {
 	projectID    string
 	redirectURIs []string
 	grantTypes   []oidc.GrantType
+	// firstParty is whether the client is the project's own, which is asked
+	// no consent (ADR 082 §3).
+	firstParty bool
 	// settings are the issuer's, read when the client was resolved, so
 	// Authorize stores the deployment the client came from.
 	settings Settings
+	// requested are the scopes an authorization request asked for, as it
+	// sent them: the library drops those it does not know before Authorize.
+	requested []string
 }
 
 // newClient wraps doc, the client holding clientID.
 func newClient(clientID string, doc domain.ApplicationClientDocument) *client {
-	c := &client{id: clientID, redirectURIs: doc.RedirectURIs}
+	c := &client{id: clientID, redirectURIs: doc.RedirectURIs, firstParty: doc.IsFirstParty}
 	for _, grant := range doc.GrantTypes {
 		c.grantTypes = append(c.grantTypes, oidc.GrantType(grant))
 	}

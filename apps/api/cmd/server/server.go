@@ -453,6 +453,8 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		Schemas:        storageSchemaResolver,
 		SchemaStore:    schemaStore,
 		AuthAttempts:   authAttemptSvc,
+		AuthRequests:   authRequestService,
+		Applications:   applicationService,
 		Users:          userService,
 		IDPConnections: idpConnectionService,
 		Keys:           keyService,
@@ -577,6 +579,8 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	// project's primary origins are its issuers, and the release deployed to
 	// an origin decides whether that issuer answers.
 	var oauthHandlers *oauth.Handlers
+	// mcpDiscovery is set when something signs tokens for the MCP endpoint.
+	var mcpDiscovery *mcp.Discovery
 	if cfg.OAuth.Enabled {
 		publicBase, err := url.Parse(cfg.Server.PublicBase)
 		if err != nil {
@@ -598,13 +602,41 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			AuthRequests:    authRequestService,
 			SigningKeys:     keyService,
 			JWKSMaxAge:      cfg.OAuth.JWKSMaxAge,
+			// The platform project's login is the Console's sign-in page.
+			PlatformLoginPath: platformLoginPath(publicBase, cfg.Server.ConsolePath),
+			// The platform project's issuer signs tokens for the server's
+			// own API, by the API's identifier or the MCP endpoint's, with
+			// the scopes the API's document declares.
+			PlatformAPI: &oauth.ProtectedAPI{
+				Identifiers: []string{apiAudience(publicBase), endpointAudience(publicBase)},
+				Scopes:      api.DeclaredScopes,
+			},
 		})
+		// The API takes the access tokens the platform project's issuer
+		// signs for a person (ADR 036, amendment of 2026-11-25): one issued
+		// for the API, or for the MCP endpoint on the calls it makes. Without
+		// that issuer nothing signs such a token, and the API takes none.
+		if cfg.Platform.ResolvedProjectID() == domain.PlatformProjectID {
+			securityHandler.WithAccessTokens(
+				service.NewAccessTokenVerifier(keyService, serviceDBPool, domain.PlatformProjectID, oauth.PlatformIssuer(publicBase)),
+				apiAudience(publicBase), endpointAudience(publicBase))
+			// A client that holds no credential learns from the endpoint
+			// where to sign a person in (RFC 9728): the metadata names the
+			// platform project's issuer and the scopes a person's token can
+			// be used for.
+			mcpDiscovery = &mcp.Discovery{
+				Resource:             endpointAudience(publicBase),
+				MetadataURL:          strings.TrimRight(publicBase.String(), "/") + mcp.MetadataPath,
+				AuthorizationServers: []string{oauth.PlatformIssuer(publicBase)},
+				Scopes:               api.PersonScopes,
+			}
+		}
 	}
 
 	// The MCP endpoint (ADR 092), unless mcp.enabled turns it off.
 	var mounts []muxMount
 	if cfg.MCP.Enabled {
-		mounts = append(mounts, mountMCP(securityHandler))
+		mounts = append(mounts, mountMCP(securityHandler, mcpDiscovery))
 	}
 
 	mux, err := buildHTTPMux(cfg.Server, idgen.NewULID(), apiServers,
@@ -1157,6 +1189,7 @@ func buildHTTPMux(
 			middleware.WithUserAgentMiddleware,
 			api.WithSessionStateNoStore,
 			api.WithCSRFRequest,
+			api.WithAuthRequestBinding,
 			func(next http.Handler) http.Handler { return audit.WithRequestEventMiddleware(requestEvents, next) },
 		)
 	}
@@ -1213,6 +1246,25 @@ func buildHTTPMux(
 	return securityheaders.Middleware(mux), nil
 }
 
+// platformLoginPath is the path of the Console's sign-in page on the public
+// base's origin, which is where the platform project's issuer sends a browser
+// to sign in: the public base's own path, the Console's and its login route.
+func platformLoginPath(publicBase *url.URL, consolePath string) string {
+	return strings.TrimRight(publicBase.Path, "/") + strings.TrimRight(consolePath, "/") + "/login"
+}
+
+// apiAudience is the identifier of the server's API as a token's audience
+// (RFC 8707): the URL its operations are served under.
+func apiAudience(publicBase *url.URL) string {
+	return strings.TrimRight(publicBase.String(), "/") + client.PathPrefix
+}
+
+// endpointAudience is the identifier of the MCP endpoint: its URL, which is
+// what an MCP client names as the resource it wants a token for.
+func endpointAudience(publicBase *url.URL) string {
+	return strings.TrimRight(publicBase.String(), "/") + mcp.Path
+}
+
 // muxMount puts one more handler on the server's mux. chain is the API's
 // whole middleware, for a handler that answers as the API does; observe is the
 // request ID, the access log and panic recovery, for one that does not.
@@ -1224,26 +1276,35 @@ type muxMount func(mux *http.ServeMux, chain, observe func(http.Handler) http.Ha
 // token nor a session cookie. Each tool call is the operation's own request
 // to the API behind the whole chain, with the caller's credential, so it is
 // authorized, limited and recorded as that request is over HTTP.
-func mountMCP(security *api.SecurityHandler) muxMount {
+func mountMCP(security *api.SecurityHandler, discovery *mcp.Discovery) muxMount {
 	return func(mux *http.ServeMux, chain, observe func(http.Handler) http.Handler, servers api.Servers) error {
 		handler, err := mcp.New(mcp.Config{
 			Version:    build.Version(),
 			Document:   openapibundled.Reader(),
 			PathPrefix: client.PathPrefix,
-			API:        chain(servers.API),
+			// Marked as the endpoint's own, so a token issued for the
+			// endpoint is taken on these calls and on no other.
+			API: api.ThroughEndpoint(chain(servers.API)),
 			// The API says what the bearer is and which scopes it carries,
 			// by the rule it checks a scope with, so the endpoint holds no
 			// rule of its own.
 			Authenticate: func(ctx context.Context, bearer string) (mcp.Credential, bool, error) {
-				credential, ok, err := security.CredentialOfBearer(ctx, bearer)
-				return mcp.Credential{ProjectID: credential.ProjectID, Allows: credential.Allows}, ok, err
+				credential, ok, err := security.CredentialOfBearer(api.ThroughEndpointContext(ctx), bearer)
+				return mcp.Credential{ProjectID: credential.ProjectID, Covers: credential.Covers}, ok, err
 			},
-			Logger: slog.Default(),
+			Logger:    slog.Default(),
+			Discovery: discovery,
 		})
 		if err != nil {
 			return fmt.Errorf("build the MCP endpoint: %w", err)
 		}
 		mux.Handle(mcp.Path, observe(handler))
+		// The endpoint's metadata, at a path of its own ahead of the OAuth
+		// server's well-known subtree. Public: it is what a client reads
+		// before it has a credential.
+		if discovery != nil {
+			mux.Handle(mcp.MetadataPath, observe(mcp.MetadataHandler(*discovery)))
+		}
 		return nil
 	}
 }
