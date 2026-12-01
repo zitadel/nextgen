@@ -14,7 +14,7 @@
       "type": "integer",
       "minimum": 0,
       "maximum": 10,
-      "description": "How many earlier deployments on each target a pin may still reach after\nthis release is deployed there, the newest first. A deployment takes\nthem only from the deployment it replaces and that deployment's own pin\nlist, so `0` cuts every earlier deployment off for good: a later\nrelease with a higher `keep` does not bring them back. Absent means\n`0`.\n",
+      "description": "How many earlier deployments on each target a pin may still reach once\nthis release is deployed there: the deployment's `pin_list`. `0` cuts\nevery earlier deployment off for good; a later release with a higher\n`keep` does not bring them back. Absent means `0`.\n",
       "examples": [
         2
       ]

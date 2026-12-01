@@ -90,7 +90,7 @@ see [§ Drift notes](#drift-notes).
 | `branding` | manage | Immutable revisions: `write` publishes a revision; no update or delete. Already matches OpenAPI. |
 | `policy` | manage | Operation policies (ADR 066), immutable revisions: `write` publishes a revision; no update or delete. |
 | `oauth_settings` | manage | A project's OAuth settings, immutable revisions: `write` publishes a revision through a release (the only writer); no update or delete. |
-| `pinning_settings` | manage | A release's pinning settings: `write` publishes them through a release (the only writer); no read, update or delete of their own. |
+| `pinning_settings` | manage | A release's pinning settings: `write` publishes them through a release (the only writer). |
 | `domain`, `origin`, `webhook` | manage | Project-scoped collections; `write` = create + update; `delete` separate. Class covers the full set; grant `write` and/or `delete`, never a `manage` permission. |
 | `feature` | read-write-only | Project feature configuration has no independent create/delete lifecycle. |
 | `import` | job-lifecycle | Start job (`create`); poll status (`read`). |
@@ -133,7 +133,7 @@ the target catalog for the planned paths in
 | `policy.write` | `POST /policies` | Publish a new immutable policy revision. |
 | `oauth_settings.read` | `GET /oauth_settings/{oauth_settings_id}` | Read an OAuth settings revision. |
 | `oauth_settings.write` | `POST /releases/build` with `oauth` in the bundle | Publish a new immutable OAuth settings revision; a release is the only writer. |
-| `pinning_settings.write` | `POST /releases/build` with `pinning` in the bundle | Publish a release's pinning settings; a release is the only writer. |
+| `pinning_settings.write` | `POST /releases/build` with `pinning` in the bundle | Publish pinning settings; a release is the only writer. |
 | `domain.read` | Read/list `/projects/{id}/domains` | Domain context known to Zitadel; does not imply DNS/TLS infrastructure management. |
 | `domain.write` | Add/update a domain | Create + manage. |
 | `domain.delete` | Remove a domain | |

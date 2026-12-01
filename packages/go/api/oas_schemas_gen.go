@@ -17119,9 +17119,7 @@ type ConfigurationBundle struct {
 	// release is its only writer: there is no per-kind create endpoint. Omit it to leave the project's
 	// OAuth authorization server off.
 	OAuth OptOAuthSettings `json:"oauth"`
-	// The release's pinning settings, from `.zitadel/pinning/pinning.json`: how many earlier deployments
-	// an `X-Zitadel-Release` pin may still reach once this release is deployed. A release has one set of
-	// them, so this is a single object, and the release is its only writer. Omit it to keep none.
+	// The release's pinning settings, from `.zitadel/pinning/pinning.json`. Omit it to keep none.
 	Pinning OptPinningSettings `json:"pinning"`
 }
 
@@ -27927,9 +27925,8 @@ type Deployment struct {
 	// When the deployment was created.
 	DeployedAt time.Time          `json:"deployed_at"`
 	Metadata   DeploymentMetadata `json:"metadata"`
-	// Per target, the earlier deployments a pin may still reach through this deployment, fixed at
-	// creation. The live view narrows it as it narrows `targets`: it keeps only the entries of the targets
-	// the deployment still serves, so a target a later deployment took over shows no list.
+	// Fixed at creation. The live view narrows it as it narrows `targets`, so a target a later deployment
+	// took over shows no list.
 	PinList DeploymentPinList `json:"pin_list"`
 	// The release named by `release_id`, present only when the request asked for it with
 	// `expand: ["release"]`, in the same representation `GET /releases/{release_id}` serves. Absent means
@@ -88037,10 +88034,9 @@ type PinningSettings struct {
 	// Editor affordance: path or URL of this file's JSON meta-schema, so an editor validates and
 	// autocompletes it. The CLI strips it before upload; the platform ignores it.
 	Schema OptString `json:"$schema"`
-	// How many earlier deployments on each target a pin may still reach after this release is deployed
-	// there, the newest first. A deployment takes them only from the deployment it replaces and that
-	// deployment's own pin list, so `0` cuts every earlier deployment off for good: a later release with a
-	// higher `keep` does not bring them back. Absent means `0`.
+	// How many earlier deployments on each target a pin may still reach once this release is deployed
+	// there: the deployment's `pin_list`. `0` cuts every earlier deployment off for good; a later release
+	// with a higher `keep` does not bring them back. Absent means `0`.
 	Keep OptInt `json:"keep"`
 }
 
