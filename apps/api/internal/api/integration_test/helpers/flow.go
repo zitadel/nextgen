@@ -22,7 +22,7 @@ func (h *Harness) EnsureFlowService(t testing.TB) service.FlowService {
 			SchemaStore:    h.EnsureSchemaStore(t),
 			AuthAttempts:   h.EnsureAuthAttemptService(t),
 			AuthRequests:   service.NewAuthRequestService(h.EnsureServiceDB(t), h.EnsureKeyService(t)),
-			Applications:   h.EnsureApplicationService(t),
+			Clients:        h.EnsureClientDirectory(t),
 			Users:          h.EnsureUserService(t),
 			IDPConnections: h.EnsureIDPConnectionService(t),
 			Keys:           h.EnsureKeyService(t),

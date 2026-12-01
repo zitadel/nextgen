@@ -24,6 +24,10 @@ type Config struct {
 	Admission       Admission
 	Settings        SettingsSource
 	Clients         ClientResolver
+	// ClientDocuments says whether a project's issuer admits clients that
+	// present a client ID metadata document, which its metadata then says
+	// too. Nil, none does.
+	ClientDocuments ClientDocumentAdmission
 	AuthRequests    AuthRequestStore
 	// RefreshTokens renews grants. Nil, the refresh grant is not served.
 	RefreshTokens RefreshStore
@@ -77,7 +81,7 @@ type opServer struct {
 func New(cfg Config) *Handlers {
 	s := &server{platformEnabled: cfg.PlatformEnabled, publicBase: cfg.PublicBase, admission: cfg.Admission}
 	metadata := op.RegisterMetadataServer(
-		metadataServer{settings: cfg.Settings, endpoints: NewEndpointFactory(cfg.PublicBase), platformAPI: cfg.PlatformAPI},
+		metadataServer{settings: cfg.Settings, endpoints: NewEndpointFactory(cfg.PublicBase), platformAPI: cfg.PlatformAPI, clientDocuments: cfg.ClientDocuments},
 		op.WithTenantPrefix(Prefix),
 		op.WithHTTPMiddleware(httputil.WithForwardedNoStore, s.withIssuer),
 		op.WithServerCORSOptions(corsOptions()),
@@ -95,7 +99,7 @@ func New(cfg Config) *Handlers {
 	}
 	opHandler := op.RegisterServer(ops, opEndpoints(),
 		op.WithTenantPrefix(Prefix),
-		op.WithHTTPMiddleware(httputil.WithForwardedNoStore, withoutLoggedState, withErrorPages, s.withIssuer),
+		op.WithHTTPMiddleware(httputil.WithForwardedNoStore, withoutLoggedState, withErrorPages, s.withIssuer, withIssuerInRefusals),
 		op.WithServerCORSOptions(corsOptions()),
 	)
 	return &Handlers{Metadata: metadata, OP: opHandler}

@@ -115,6 +115,12 @@ func (s opServer) VerifyAuthRequest(ctx context.Context, r *op.Request[oidc.Auth
 		return nil, unknownClient
 	case errors.Is(err, domain.ErrReleaseRevoked()):
 		return nil, noMetadata()
+	// A client that presents a document learns why it cannot be used: the
+	// reason is about the client's own document, in the server's words.
+	case errors.Is(err, domain.ErrClientDocumentInvalid("")):
+		return nil, op.NewStatusError(oidc.ErrInvalidClient().WithDescription("client metadata document: %s", documentReason(err)).WithParent(err), http.StatusBadRequest)
+	case errors.Is(err, domain.ErrClientDocumentUnavailable("")):
+		return nil, op.NewStatusError((&oidc.Error{ErrorType: temporarilyUnavailable}).WithDescription("client metadata document: %s", documentReason(err)).WithParent(err), http.StatusServiceUnavailable)
 	case errors.Is(err, domain.ErrUnavailable()):
 		return nil, op.NewStatusError((&oidc.Error{ErrorType: temporarilyUnavailable}).WithParent(err), http.StatusServiceUnavailable)
 	case err != nil:
@@ -185,6 +191,55 @@ func (s opServer) Authorize(ctx context.Context, r *op.ClientRequest[oidc.AuthRe
 	header := http.Header{"Set-Cookie": bindingCookies(issuer, r.Header, request.ID, nonce)}
 	return &op.Redirect{URL: login.String(), Header: header}, nil
 }
+
+// documentReason is why a client's document cannot be used, as the domain
+// error says it for the client.
+func documentReason(err error) string {
+	if documentErr, ok := errors.AsType[domain.Error](err); ok {
+		if reason, ok := documentErr.Details.(string); ok && reason != "" {
+			return reason
+		}
+	}
+	return "the document cannot be used"
+}
+
+// withIssuerInRefusals adds `iss` to the answers the authorization endpoint
+// sends a client itself (RFC 9207 §2): the errors it redirects with. The
+// sign-in's answers, the code and a denied consent, carry it already. With
+// it on every answer the metadata can say so, which is what lets a client
+// of several authorization servers tell their answers apart.
+func withIssuerInRefusals(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		issuer, ok := IssuerFromContext(r.Context())
+		if !ok || !strings.HasSuffix(r.URL.Path, AuthorizePath) {
+			next.ServeHTTP(w, r)
+			return
+		}
+		next.ServeHTTP(&refusalWriter{ResponseWriter: w, issuer: issuer.URL.String()}, r)
+	})
+}
+
+// refusalWriter adds the issuer to a redirect that carries an error.
+type refusalWriter struct {
+	http.ResponseWriter
+	issuer string
+}
+
+func (w *refusalWriter) WriteHeader(status int) {
+	if status >= http.StatusMultipleChoices && status < http.StatusBadRequest {
+		location := w.Header().Get("Location")
+		// The library wrote the query; the issuer is appended to it.
+		if target, err := url.Parse(location); err == nil && !strings.Contains(location, "#") {
+			if query := target.Query(); query.Has("error") && !query.Has("iss") {
+				w.Header().Set("Location", location+"&iss="+url.QueryEscape(w.issuer))
+			}
+		}
+	}
+	w.ResponseWriter.WriteHeader(status)
+}
+
+// Unwrap lets http.ResponseController reach the writer below.
+func (w *refusalWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
 // keepError hands the error an opServer method returns to withErrorPages.
 func keepError(ctx context.Context, err error) {

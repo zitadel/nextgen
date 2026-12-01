@@ -367,6 +367,43 @@ func TestTokenPublicClient(t *testing.T) {
 	})
 }
 
+// A client with a document whose document cannot be used is refused like
+// any client that fails to authenticate. One whose document's host does not
+// answer is asked to try again: a client that read a refusal there would
+// drop a grant that still stands.
+func TestTokenClientWithADocument(t *testing.T) {
+	t.Parallel()
+	const clientID = "https://client.example.com/oauth/client-metadata.json"
+	tests := []struct {
+		name       string
+		err        error
+		wantStatus int
+		want       tokenError
+	}{
+		{
+			name: "the document describes no client", err: domain.ErrClientDocumentInvalid("the document's host answered 404, not 200"),
+			wantStatus: http.StatusUnauthorized, want: tokenError{Error: "invalid_client", Description: "client authentication failed"},
+		},
+		{
+			name: "its host does not answer", err: domain.ErrClientDocumentUnavailable("the document's host did not answer in time"),
+			wantStatus: http.StatusServiceUnavailable, want: tokenError{Error: "temporarily_unavailable"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			store := &codes{token: "the-access-token"}
+			mux := newMux(t, Config{Clients: failing{err: tt.err}, AuthRequests: store})
+
+			rec := postToken(t, mux, http.MethodPost, tokenPath, tokenForm(map[string]string{"client_id": clientID}), "", "")
+
+			require.Equal(t, tt.wantStatus, rec.Code, rec.Body.String())
+			assert.Equal(t, tt.want, decodeTokenError(t, rec))
+			assert.Empty(t, store.got)
+		})
+	}
+}
+
 // publicOnly authenticates as the service does: a public client has no
 // secret, so any secret sent for it is wrong.
 type publicOnly struct{ clients }

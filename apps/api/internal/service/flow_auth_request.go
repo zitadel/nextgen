@@ -1,7 +1,6 @@
 package service
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"net/url"
@@ -11,9 +10,10 @@ import (
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
-// authRequestClients finds the client an authorization request names.
-type authRequestClients interface {
-	ServedClientOf(ctx context.Context, projectID, deploymentID, clientID string) (*ServedApplicationClient, error)
+// RequestClients finds the client an authorization request names:
+// [ClientDirectory].
+type RequestClients interface {
+	RequestClient(ctx context.Context, projectID, deploymentID, clientID string) (*RequestClient, error)
 }
 
 // authCodeIssuer is the part of [AuthRequestService] a flow needs.
@@ -24,12 +24,12 @@ type authCodeIssuer interface {
 // FlowAuthRequests answers authorization requests for the flow engine.
 type FlowAuthRequests struct {
 	requests authCodeIssuer
-	clients  authRequestClients
+	clients  RequestClients
 	db       StatementPool
 }
 
 // NewFlowAuthRequests builds the engine's view of the authorization requests.
-func NewFlowAuthRequests(requests authCodeIssuer, clients authRequestClients, db StatementPool) *FlowAuthRequests {
+func NewFlowAuthRequests(requests authCodeIssuer, clients RequestClients, db StatementPool) *FlowAuthRequests {
 	return &FlowAuthRequests{requests: requests, clients: clients, db: db}
 }
 
@@ -44,27 +44,32 @@ func (a *FlowAuthRequests) Consent(ctx context.Context, in flowengine.AuthReques
 	if err != nil {
 		return nil, err
 	}
-	served, err := a.clients.ServedClientOf(ctx, in.ProjectID, request.DeploymentID, request.ClientID)
-	// The client, or the release that declared it, went away while the
-	// person signed in: nothing is left to answer.
-	if errors.Is(err, domain.ErrApplicationClientNotFound()) || errors.Is(err, domain.ErrReleaseRevoked()) {
+	client, err := a.clients.RequestClient(ctx, in.ProjectID, request.DeploymentID, request.ClientID)
+	// The client, the release that declared it or the document that
+	// describes it went away while the person signed in: nothing is left to
+	// answer.
+	if errors.Is(err, domain.ErrApplicationClientNotFound()) || errors.Is(err, domain.ErrReleaseRevoked()) ||
+		errors.Is(err, domain.ErrClientDocumentInvalid("")) {
 		return nil, domain.ErrFlowAuthRequestInvalid()
+	}
+	// The document's host does not answer, and the server kept no copy:
+	// the person may try again.
+	if errors.Is(err, domain.ErrClientDocumentUnavailable("")) {
+		return nil, domain.ErrUnavailable().WithParent(err)
 	}
 	if err != nil {
 		return nil, err
 	}
-	if served.Document.IsFirstParty {
+	if client.FirstParty {
 		return nil, nil
-	}
-	application, err := domain.ParseApplicationDocument(served.Application.Document)
-	if err != nil {
-		return nil, domain.ErrInternal(err).WithMessage("failed to parse stored application")
 	}
 	return &flowengine.Consent{
 		Client: flowengine.ConsentClient{
 			ID:           request.ClientID,
-			Name:         cmp.Or(served.Document.Name, application.Name),
+			Name:         client.Name,
 			RedirectHost: target.Host,
+			DocumentHost: client.DocumentHost,
+			Loopback:     client.Public && domain.IsLoopbackOrigin(target.Scheme+"://"+target.Host),
 		},
 		Resource: request.Resource,
 		Scopes:   request.Scopes,

@@ -54,6 +54,14 @@ type ConsentClient struct {
 	// RedirectHost is the host the answer goes to: what tells one client
 	// from another that took its name.
 	RedirectHost string
+	// DocumentHost is the host that serves the client's metadata document,
+	// the one party that vouches for its name. Empty for a client the
+	// project registered or declared.
+	DocumentHost string
+	// Loopback is whether the answer goes to a loopback address and the
+	// client holds no secret: any program on the person's device can then
+	// present the client and receive the answer (ADR 082 §9).
+	Loopback bool
 }
 
 // ConsentProgress is where a flow stands with the consent step.

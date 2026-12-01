@@ -41,6 +41,17 @@ func (s settings) Get(context.Context, Issuer) (Settings, error) {
 
 var enabled = settings{settings: Settings{Enabled: true}}
 
+// admitsDocuments is a ClientDocumentAdmission over a fixed set of projects.
+// It fails for proj_fail.
+type admitsDocuments map[string]bool
+
+func (a admitsDocuments) AdmitsClientDocuments(_ context.Context, projectID string) (bool, error) {
+	if projectID == "proj_fail" {
+		return false, errors.New("boom")
+	}
+	return a[projectID], nil
+}
+
 // newMux mounts the handlers of cfg as the server does, on a mux whose
 // root answers every other path, with a public base of
 // https://api.example.com.
@@ -127,7 +138,8 @@ func TestMetadataServesTheAuthorizationServerDocument(t *testing.T) {
 		"response_modes_supported": ["query"],
 		"grant_types_supported": ["authorization_code", "refresh_token"],
 		"token_endpoint_auth_methods_supported": ["client_secret_basic", "client_secret_post", "none"],
-		"code_challenge_methods_supported": ["S256"]
+		"code_challenge_methods_supported": ["S256"],
+		"authorization_response_iss_parameter_supported": true
 	}`, rec.Body.String())
 	assertNoStore(t, rec)
 	assert.Equal(t, []admitCall{{ProjectID: "proj_123", Origin: "https://app.example.com"}}, admitted.calls)
@@ -260,6 +272,32 @@ func TestMetadataEmptyTenant(t *testing.T) {
 		var doc map[string]any
 		require.NoError(t, decodeJSON(rec.Body.String(), &doc))
 		assert.Equal(t, []any{"offline_access", "team.read", "user.read", "user.write"}, doc["scopes_supported"])
+	})
+	// A client presents its document only to a server whose metadata says
+	// it reads them, so the document says it exactly where it is true.
+	t.Run("where client documents are admitted", func(t *testing.T) {
+		t.Parallel()
+		mux := newMux(t, Config{PlatformEnabled: true, ClientDocuments: admitsDocuments{domain.PlatformProjectID: true}})
+		for path, want := range map[string]any{
+			metadataPath + "/oauth":          true,
+			metadataPath + "/oauth/proj_123": nil,
+		} {
+			host := "api.example.com"
+			if want == nil {
+				host = "app.example.com"
+			}
+			rec := send(t, mux, http.MethodGet, path, host, https)
+			require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+			var doc map[string]any
+			require.NoError(t, decodeJSON(rec.Body.String(), &doc))
+			assert.Equal(t, want, doc["client_id_metadata_document_supported"], path)
+		}
+	})
+	t.Run("where the admission cannot be read", func(t *testing.T) {
+		t.Parallel()
+		mux := newMux(t, Config{PlatformEnabled: true, ClientDocuments: admitsDocuments{}})
+		rec := send(t, mux, http.MethodGet, metadataPath+"/oauth/proj_fail", "app.example.com", https)
+		assert.Equal(t, http.StatusInternalServerError, rec.Code, rec.Body.String())
 	})
 	t.Run("with an API whose scopes cannot be read", func(t *testing.T) {
 		t.Parallel()

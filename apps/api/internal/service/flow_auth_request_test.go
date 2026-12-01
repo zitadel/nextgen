@@ -23,7 +23,9 @@ type flowAuthRequestWorld struct {
 	stmts    *servicemocks.MockAllStatements
 	requests *codeIssuer
 	clients  *servicemocks.MockApplicationService
-	sut      *service.FlowAuthRequests
+	// documents are the client documents the directory can read.
+	documents clientDocuments
+	sut       *service.FlowAuthRequests
 }
 
 var flowAuthRequestInput = flowengine.AuthRequestInput{
@@ -57,8 +59,34 @@ func newFlowAuthRequestWorld(t *testing.T) *flowAuthRequestWorld {
 		clients:  servicemocks.NewMockApplicationService(ctrl),
 	}
 	pool.EXPECT().Statements().Return(w.stmts).AnyTimes()
-	w.sut = service.NewFlowAuthRequests(w.requests, w.clients, service.NewPool(pool))
+	// The directory the server builds, over the mocked applications and a
+	// reader of client documents the test fills.
+	w.documents = clientDocuments{}
+	directory := service.NewClientDirectory(w.clients, w.documents, admitsClientDocuments(true), "https://login.example.test")
+	w.sut = service.NewFlowAuthRequests(w.requests, directory, service.NewPool(pool))
 	return w
+}
+
+// clientDocuments is a reader of client documents over a fixed set: the
+// document a client ID names, or the error reading it fails with.
+type clientDocuments map[string]any
+
+func (c clientDocuments) Get(_ context.Context, clientID string) (domain.ApplicationClientDocument, error) {
+	switch got := c[clientID].(type) {
+	case domain.ApplicationClientDocument:
+		return got, nil
+	case error:
+		return domain.ApplicationClientDocument{}, got
+	}
+	return domain.ApplicationClientDocument{}, domain.ErrClientDocumentInvalid("the document's host answered 404, not 200")
+}
+
+// admitsClientDocuments is a [service.ClientDocumentAdmission] with one
+// answer for every project.
+type admitsClientDocuments bool
+
+func (a admitsClientDocuments) AdmitsClientDocuments(context.Context, string) (bool, error) {
+	return bool(a), nil
 }
 
 // codeIssuer issues want for the request under test, once, when a test
@@ -150,6 +178,102 @@ func TestFlowAuthRequests_Consent(t *testing.T) {
 			consent, err := w.sut.Consent(t.Context(), flowAuthRequestInput)
 			require.ErrorIs(t, err, tc.want)
 			assert.Nil(t, consent)
+		})
+	}
+}
+
+// A client nobody registered is known by its document alone, so the person
+// is shown the one party that vouches for its name: the host that serves the
+// document. When the answer goes to a loopback address, any program on the
+// person's device could be the one asking.
+func TestFlowAuthRequests_ConsentForAClientWithADocument(t *testing.T) {
+	t.Parallel()
+	const clientID = "https://client.example.test/oauth/client-metadata.json"
+	stored := func(w *flowAuthRequestWorld, redirectURI string) {
+		request := storedFlowAuthRequest()
+		request.ClientID, request.RedirectURI = clientID, redirectURI
+		w.stmts.EXPECT().GetAuthRequest(gomock.Any(), "proj_1", "authreq_1").Return(request, nil)
+	}
+	document := domain.ApplicationClientDocument{Name: "Example Code", Type: "public"}
+
+	for name, tc := range map[string]struct {
+		redirectURI string
+		document    domain.ApplicationClientDocument
+		want        flowengine.ConsentClient
+	}{
+		"hosted": {
+			redirectURI: "https://client.example.test/callback", document: document,
+			want: flowengine.ConsentClient{ID: clientID, Name: "Example Code", RedirectHost: "client.example.test", DocumentHost: "client.example.test"},
+		},
+		"on the person's device": {
+			redirectURI: "http://127.0.0.1:51004/callback", document: document,
+			want: flowengine.ConsentClient{ID: clientID, Name: "Example Code", RedirectHost: "127.0.0.1:51004", DocumentHost: "client.example.test", Loopback: true},
+		},
+		"on the person's device, by name": {
+			redirectURI: "http://localhost:51004/callback", document: document,
+			want: flowengine.ConsentClient{ID: clientID, Name: "Example Code", RedirectHost: "localhost:51004", DocumentHost: "client.example.test", Loopback: true},
+		},
+		// A document that names nobody is shown by the host that serves it.
+		"without a name": {
+			redirectURI: "https://client.example.test/callback", document: domain.ApplicationClientDocument{Type: "public"},
+			want: flowengine.ConsentClient{ID: clientID, Name: "client.example.test", RedirectHost: "client.example.test", DocumentHost: "client.example.test"},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			w := newFlowAuthRequestWorld(t)
+			stored(w, tc.redirectURI)
+			w.documents[clientID] = tc.document
+			consent, err := w.sut.Consent(t.Context(), flowAuthRequestInput)
+			require.NoError(t, err)
+			require.NotNil(t, consent, "a client with a document is never the project's own")
+			assert.Equal(t, tc.want, consent.Client)
+		})
+	}
+
+	for name, tc := range map[string]struct {
+		read error
+		want error
+	}{
+		"the document is gone":                {read: domain.ErrClientDocumentInvalid("the document's host answered 404, not 200"), want: domain.ErrFlowAuthRequestInvalid()},
+		"the document's host does not answer": {read: domain.ErrClientDocumentUnavailable("the document's host did not answer in time"), want: domain.ErrUnavailable()},
+		"reading it fails":                    {read: domain.ErrInternal(errors.New("boom")), want: domain.ErrInternal(nil)},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			w := newFlowAuthRequestWorld(t)
+			stored(w, "https://client.example.test/callback")
+			w.documents[clientID] = tc.read
+			consent, err := w.sut.Consent(t.Context(), flowAuthRequestInput)
+			require.ErrorIs(t, err, tc.want)
+			assert.Nil(t, consent)
+		})
+	}
+}
+
+// A registered public client that returns to a loopback address is as easy
+// to stand in for as one with a document; a client that holds a secret is
+// not, wherever its answer goes.
+func TestFlowAuthRequests_ConsentWarnsOfALoopbackAnswer(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		document domain.ApplicationClientDocument
+		want     bool
+	}{
+		"a public client":       {document: domain.ApplicationClientDocument{Type: "public"}, want: true},
+		"a confidential client": {document: domain.ApplicationClientDocument{Type: "confidential"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			w := newFlowAuthRequestWorld(t)
+			request := storedFlowAuthRequest()
+			request.RedirectURI = "http://[::1]:4000/callback"
+			w.stmts.EXPECT().GetAuthRequest(gomock.Any(), "proj_1", "authreq_1").Return(request, nil)
+			w.client(tc.document)
+			consent, err := w.sut.Consent(t.Context(), flowAuthRequestInput)
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, consent.Client.Loopback)
+			assert.Empty(t, consent.Client.DocumentHost)
 		})
 	}
 }
