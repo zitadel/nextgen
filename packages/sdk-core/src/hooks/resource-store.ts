@@ -364,6 +364,32 @@ export interface KeyedResourceOptions<H> {
    * @returns The store.
    */
   create: (options: ZitadelResourceOptions) => H;
+  /**
+   * Builds the key that two option values must share to get the same store.
+   *
+   * Options with the same key share the store created for the first of them, so a key that leaves
+   * out an option makes that option's later values unread.
+   *
+   * @param options - The options as passed.
+   * @returns The key of the store for the options.
+   * @defaultValue {@link keyOfOptions}, which keys on all four option values.
+   */
+  keyOf?: (options: ZitadelResourceOptions) => string;
+}
+
+/**
+ * Builds the default key of a keyed resource from the four option values as passed.
+ *
+ * @param options - The options as passed.
+ * @returns The key, which differs whenever one of the four option values differs.
+ */
+function keyOfOptions(options: ZitadelResourceOptions): string {
+  return JSON.stringify([
+    options.project?.projectId ?? null,
+    options.project?.proxyPath ?? null,
+    options.projectId ?? null,
+    options.proxyPath ?? null,
+  ]);
 }
 
 /**
@@ -378,7 +404,7 @@ const handleMaps = new Set<Map<string, unknown>>();
  * every render with the same options gets a stable object, while `{}` and `{ projectId }` are
  * two handles. On a server it returns the server store, which reads nothing.
  *
- * @param options - The server store and how to create a browser store.
+ * @param options - The server store, how to create a browser store, and optionally how to key it.
  * @returns The function that returns the store for the options as passed.
  */
 export function createKeyedResource<H>(
@@ -390,12 +416,7 @@ export function createKeyedResource<H>(
     if (typeof window === "undefined") {
       return options.server;
     }
-    const key = JSON.stringify([
-      resourceOptions.project?.projectId ?? null,
-      resourceOptions.project?.proxyPath ?? null,
-      resourceOptions.projectId ?? null,
-      resourceOptions.proxyPath ?? null,
-    ]);
+    const key = (options.keyOf ?? keyOfOptions)(resourceOptions);
     let handle = handles.get(key);
     if (!handle) {
       handle = options.create({
