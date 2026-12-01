@@ -1,5 +1,5 @@
 // Package mcp serves the management API to an AI agent as Model Context
-// Protocol tools (ADR 091): one tool per operation an operator calls,
+// Protocol tools (ADR 092): one tool per operation an operator calls,
 // generated from the OpenAPI document the binary embeds.
 //
 // A tool call is the operation's own request, made in-process against the
@@ -266,7 +266,7 @@ func challenging(challenge string, next http.Handler) http.Handler {
 // JSON. Every session carries the whole list in the agent's context, so one
 // operation whose input repeats many schemas would cost every session more
 // than the tool is worth to it: such an operation stays an operation of the
-// API and is not a tool (ADR 091 §3).
+// API and is not a tool (ADR 092 §3).
 const toolBudget = 16_000
 
 // offering is an operation with the tool a client is shown for it.

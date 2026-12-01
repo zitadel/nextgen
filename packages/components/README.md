@@ -343,14 +343,20 @@ identity from `getMySession` (`GET /sessions/me`) — the same source as
 `<zitadel-session>` — calls `revokeMySession` (`DELETE /sessions/me`) through
 the SDK handle, and clears the session. The read and the revoke name the
 handle's project: a session of another project on the same host, such as the
-Console's on `localhost`, shows no identity and stays signed in. A session that
-already ended, in another tab or by expiring, signs out without an error. Uses
-the same token adoption as `<zitadel-login>` (`applyBaseTokens`).
+Console's on `localhost`, is left signed in. A session that already ended, in
+another tab or by expiring, signs out without an error. It renders only once
+the read names a user: while it loads, when there is no session or it cannot
+be read, and once signed out without a `post-sign-out-url`, it renders
+nothing. It reads the session once per page load, when a project first
+resolves, so a sign-in, a sign-out elsewhere or a recovered outage shows after
+the next load. An app that signs out in place moves focus in
+its `zitadel-signout` listener, since the menu that held it is gone. Uses the
+same token adoption as `<zitadel-login>` (`applyBaseTokens`).
 
 | Property | Type | Notes |
 | --- | --- | --- |
 | `project` | `ZitadelProject` | SDK handle from `configureZitadel()`. Object property; falls back to the global handle from `getZitadelConfig()` |
-| `postSignOutUrl` / `post-sign-out-url` | `string` | Navigate here after sign-out |
+| `postSignOutUrl` / `post-sign-out-url` | `string` | Navigate here after sign-out; unset, the menu stops rendering in place |
 
 Supports a light-DOM `<template>` slot for a fully custom menu; default UI is
 the avatar trigger + dropdown.
