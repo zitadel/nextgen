@@ -15,7 +15,7 @@ import (
 const decisionWriteTimeout = 2 * time.Second
 
 // PolicyDecisions selects which policy decisions are recorded as events
-// (ADR 066).
+// (ADR 092).
 type PolicyDecisions string
 
 const (
