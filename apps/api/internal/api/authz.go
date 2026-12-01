@@ -846,3 +846,15 @@ func (h *Handler) requireTeamDelete(ctx context.Context, teamID string) (project
 	}
 	return projectID, nil
 }
+
+// requireTeamAdmin asks project.admin (opDelete) for adding or removing a
+// team member: a membership in the team that owns the project, or in a team
+// with an admin grant, carries admin, so an editor could raise its own role.
+// An unknown team is a 404 here, not the idempotent 204 of deactivateTeam.
+func (h *Handler) requireTeamAdmin(ctx context.Context, teamID string) (projectID string, err error) {
+	projectID, err = h.requireResourceAccess(ctx, teamID, teamAccess, opDelete)
+	if errors.Is(err, errResourceGone) {
+		return "", domain.ErrTeamNotFound()
+	}
+	return projectID, err
+}
