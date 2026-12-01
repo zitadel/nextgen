@@ -1,4 +1,4 @@
-import { DEFAULT_PROXY_PATH, parseProxyPath } from "@zitadel/api/config";
+import { DEFAULT_PROXY_PATH } from "@zitadel/api/config";
 import { atom } from "nanostores";
 
 import { getZitadelConfig, type ZitadelProject } from "../config.js";
@@ -531,7 +531,7 @@ export function resolveResourceProject(options: ZitadelResourceOptions): Resolve
   const proxyPath = options.project?.proxyPath ?? options.proxyPath ?? configured?.proxyPath;
   return {
     projectId: options.project?.projectId || options.projectId || configured?.projectId || "",
-    proxyPath: parseProxyPath(proxyPath ?? DEFAULT_PROXY_PATH),
+    proxyPath: proxyPath ?? DEFAULT_PROXY_PATH,
   };
 }
 

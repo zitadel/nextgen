@@ -70,7 +70,7 @@ afterEach(() => {
 });
 
 describe("createKeyedResource()", () => {
-  it("shares a handle across what keyOf ignores, and keys on the resolved project by default", () => {
+  it("keys on the project id by default, so the proxy path does not split a handle", () => {
     const ignoringProxyPath = createKeyedResource({
       server: makeStore(),
       create: () => makeStore(),
@@ -83,7 +83,7 @@ describe("createKeyedResource()", () => {
     expect(ignoringProxyPath({ projectId: "proj-1", proxyPath: "/a" })).toBe(
       ignoringProxyPath({ projectId: "proj-1", proxyPath: "/b" }),
     );
-    expect(byDefault({ projectId: "proj-1", proxyPath: "/a" })).not.toBe(
+    expect(byDefault({ projectId: "proj-1", proxyPath: "/a" })).toBe(
       byDefault({ projectId: "proj-1", proxyPath: "/b" }),
     );
   });
