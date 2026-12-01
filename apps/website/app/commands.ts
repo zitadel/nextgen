@@ -55,6 +55,22 @@ export const agentAsks = [
   "Why couldn't Dana sign in yesterday?",
 ] as const;
 
+// What each ask ships, in a word or two: the hero's title ends on the one of
+// the ask the start window types (hero-subject.tsx). One for every ask, each
+// something that works today, and never a word that promises more than its
+// ask does: reading users is user management, not roles for your app.
+const askSubjects = {
+  [signInAsk]: "sign-in",
+  "Add passkeys to sign-up.": "passkeys",
+  "Connect Acme's Okta for single sign-on.": "SSO",
+  "Give each customer its own team.": "multi-tenancy",
+  "Let support read users, but not change them.": "user management",
+  "Why couldn't Dana sign in yesterday?": "audit trails",
+} satisfies Record<(typeof agentAsks)[number], string>;
+
+/** The asks' subjects, in the asks' order. */
+export const agentAskSubjects = agentAsks.map((ask) => askSubjects[ask]);
+
 // The quickstart with your agent, the front page's start window's first tab:
 // the skills, then the ask (`ask`, at the agent's prompt, not the shell's),
 // which types through `asks`.

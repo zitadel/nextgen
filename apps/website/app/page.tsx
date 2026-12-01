@@ -8,9 +8,10 @@ import { Capabilities } from "./capabilities";
 import { type Entry, entryPath, readChangelog } from "./changelog/entries";
 import { DATE } from "./changelog/entry";
 import { CommandWords } from "./command-line";
-import { dryRunCommand, eventListCommand, rollbackCommand } from "./commands";
+import { agentAskSubjects, dryRunCommand, eventListCommand, rollbackCommand } from "./commands";
 import { StartButtons } from "./cta";
 import { worksWith } from "./frameworks";
+import { HeroSubject } from "./hero-subject";
 import { links } from "./links";
 import { SENTENCE } from "./message";
 import { featureOf, featurePath } from "./platform";
@@ -144,18 +145,22 @@ export default function Home() {
               one row beside the start window at 1440px. */}
           <div className="mx-auto grid max-w-6xl items-center gap-14 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-12">
             <div className="flex min-w-0 flex-col items-center lg:items-start">
-              <p className="mb-5 font-mono text-text-muted text-xs leading-4">Open source</p>
+              <p className="mb-5 font-mono text-text-muted text-xs leading-4">
+                The open-source auth platform
+              </p>
               <h1
                 id="hero-title"
                 style={TITLE_COLORS}
-                className="hero-title lg:text-left lg:text-[3.5rem]"
+                className="hero-title lg:text-left lg:text-[2.75rem] xl:text-[3.5rem]"
               >
                 <span className="display-title">
-                  The auth platform <br className="max-sm:hidden" />
-                  {/* "agent run." never splits, so a narrow column breaks
-                      before "agent" and leaves no word alone. */}
-                  you and your agent{" "}run.
-                </span>
+                  Bring your agent. <br />
+                  Ship
+                </span>{" "}
+                {/* Below a laptop the title is centered, so the word takes a
+                    line of its own and the lines above never move. */}
+                <br className="lg:hidden" />
+                <HeroSubject subjects={agentAskSubjects} />
               </h1>
               <p className="teaser mt-6 max-w-[34rem] text-pretty text-center text-lg text-text-secondary leading-8 lg:text-left">
                 <Unbroken text={LINE} />

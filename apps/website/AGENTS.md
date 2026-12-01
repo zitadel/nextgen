@@ -20,8 +20,8 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
   `apps/docs`. Shared copy (`app/message.ts`, `commands.ts`' `agentAsks`,
   section 02's heading) names no planned feature.
 - The front page says your agent can do the auth work and shows how, in
-  this order and nothing else: the hero (on the left only "Open source", the
-  title, one line and the ways to start; on the right the start window, your
+  this order and nothing else: the hero (on the left only "The open-source
+  auth platform", the title, one line and the ways to start; on the right the start window, your
   agent's tab first with its ask typing through the asks, and the frameworks
   setup scaffolds under it, from `app/frameworks.ts`), How it works (three
   stories with their result, `app/stories.tsx`, each linking its feature's
@@ -32,6 +32,9 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
   and a closing band with the ways to start, Talk to us, and one line on who
   it fits today that links Choose a version. No questions: `/llms.txt`
   answers those. No licence names: the footer's Licensing link has them.
+- The hero's title ends on a word that follows the ask the start window
+  types (`app/hero-subject.tsx`, `commands.ts`' `askSubjects`): one word
+  for every ask, each something that works today.
 - Say a thing once on the front page: "the same commands you can run
   yourself" is the hero's line.
 - A story (`Story`, `app/stories.tsx`) is one row: the moment as its
@@ -218,8 +221,8 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
 - `layout.tsx` imports the share image (`app/og.jpg`) and sets no
   `metadataBase`: on Vercel, Next makes its URL absolute with the deployment's
   host. Render it from `scripts/og.html` at 1200×630 as a JPEG (quality 88),
-  and change both when the hero's title, `app/message.ts`'s sentence or the
-  quickstart's commands change.
+  and change both when the footer's tagline, which it shows as its title,
+  `app/message.ts`'s sentence or the quickstart's commands change.
 
 ## The commands and the recordings
 
