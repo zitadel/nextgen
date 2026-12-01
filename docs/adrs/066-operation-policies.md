@@ -726,16 +726,27 @@ wide event ([ADR 048](048-wide-events-internal-audit-primitive.md)) of category
 | `policy.evaluate.allowed` | every rule held | in the transaction of the mutation the decision admits |
 
 ```json
-// policy.evaluate.denied: a password of 9 characters under min_length 12
+// policy.evaluate.denied: a user changes their password to one of 9
+// characters under min_length 12 (envelope shortened)
 {
-  "operation": "auth.factor.password.set",
-  "revision_id": "polrev_01KX…",
-  "violations": { "min_length": 12 }
+  "event_type": "policy.evaluate.denied",
+  "category": "auth",
+  "entity_type": "policy",
+  "entity_id": "pol_01KX…",
+  "user_id": "user_01KX…",
+  "actor_id": "user_01KX…",
+  "session_id": "sess_01KX…",
+  "request_id": "req_01KX…",
+  "payload": {
+    "operation": "auth.factor.password.set",
+    "revision_id": "polrev_01KX…",
+    "violations": { "min_length": 12 }
+  }
 }
 ```
 
 ```json
-// policy.evaluate.allowed
+// payload of policy.evaluate.allowed
 {
   "operation": "auth.factor.password.set",
   "revision_id": "polrev_01KX…"
@@ -744,6 +755,13 @@ wide event ([ADR 048](048-wide-events-internal-audit-primitive.md)) of category
 
 `violations` holds each failed rule of that revision with its setting. Nothing
 from the context is recorded.
+
+The payload names the policy; the envelope every wide event carries ties the
+decision to the rest. `request_id` joins it to the request's `request.api`
+event, which holds the caller's IP and user agent, and to the operation's own
+event. `actor_id`, `session_id` and `token_id` name who asked, and `flow_id`
+and `correlation_id` the flow a sign-up belongs to. An anonymous sign-up has
+no actor, so its denial is found through the flow.
 
 A denial is best-effort. It is written outside any transaction, and when that
 write fails the caller still receives the denial and the event is lost, so the
