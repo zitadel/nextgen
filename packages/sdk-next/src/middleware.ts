@@ -43,6 +43,9 @@ import { NextResponse } from "next/server";
  * Clones the incoming request headers, injects extra headers, and registers them with the Next.js
  * header-tunnelling mechanism so that Server Components can read them through `headers()`.
  *
+ * It is the only writer of `x-zitadel-auth-token`: the header is set only here, on the server, and
+ * the middleware refuses a request that carries it, so a client-sent header never reaches the read.
+ *
  * @param req - The incoming edge request.
  * @param extra - The headers to inject, for example `x-zitadel-auth-token`.
  * @returns A new `Headers` instance that carries the injected values, registered for tunnelling.
@@ -59,8 +62,6 @@ function tunnelHeaders(req: NextRequest, extra: Readonly<Record<string, string>>
 
   const injectedNames = [];
 
-  // This is the only writer of x-zitadel-auth-token: it injects the session
-  // token for server components, verified, or off a protected route an opaque
   for (const [name, value] of Object.entries(extra)) {
     headers.set(name, value);
     headers.set(`x-middleware-request-${name}`, value);

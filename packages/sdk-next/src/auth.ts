@@ -101,6 +101,10 @@ const checkOpaqueSession = cache(
  * session in the browser with `useSession` from
  * `@zitadel/sdk-next/components` instead, which works on any page.
  *
+ * The `x-zitadel-auth-token` header is set only by the middleware on the server, so a client-sent
+ * header never reaches this read on a covered route. A JWT in it that fails verification therefore
+ * came from a route the `matcher` leaves out, or the JWKS endpoint is unreachable from this server.
+ *
  * The backend URL comes from `options.url`, else the `ZITADEL_URL` environment variable the
  * middleware reads, else `http://localhost:8080`. An empty value counts as unset. Reading
  * `headers()` makes the route dynamic, so a page that calls this function is rendered per request and cannot be statically generated.
@@ -186,11 +190,6 @@ export async function getAuth(options: ZitadelAuthOptions = {}): Promise<Zitadel
       return { isAuthenticated: false, session: null };
     }
 
-    // A middleware-tunnelled JWT always verifies (the middleware applied the
-    // same checks moments earlier). Reaching this branch means the header was
-    // NOT vetted by the middleware — a route outside the `matcher` received a
-    // client-forged header — or the JWKS endpoint is unreachable from this
-    // middleware's.
     console.warn(
       "[zitadel] getAuth(): rejected an x-zitadel-auth-token header that failed JWT " +
         "verification. If this route is not covered by the middleware matcher, this was " +
