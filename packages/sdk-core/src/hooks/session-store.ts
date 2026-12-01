@@ -7,6 +7,7 @@ import {
   createResourceStore,
   keepLastAnswer,
   resolveResourceProject,
+  type ResourceStore,
   type ZitadelResourceOptions,
 } from "./resource-store.js";
 
@@ -120,7 +121,7 @@ export type ZitadelSessionStoreOptions = ZitadelResourceOptions;
  * that `configureZitadel` set up does not restart a mounted handle: it keeps its answer until the
  * next refresh, which reads the newly configured project.
  */
-export interface ZitadelSessionStore {
+export interface ZitadelSessionStore extends ResourceStore<ZitadelSessionSnapshot> {
   /**
    * Returns the current snapshot.
    *
