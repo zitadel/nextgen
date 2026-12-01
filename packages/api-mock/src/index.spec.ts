@@ -1342,6 +1342,59 @@ describe("a seeded session", () => {
 
     expect(response.status).toBe(401);
   });
+
+  test("refuses one read with the given status and body, then answers the session again", async () => {
+    applySession({ project_id: PROJECT_ID, user_id: "user-1" });
+    mock.refuseNextSessionRead(502, { error: "boom" });
+
+    const refused = await fetch("http://localhost/api/v1/sessions/me");
+    const resumed = await fetch("http://localhost/api/v1/sessions/me");
+
+    expect(refused.status).toBe(502);
+    await expect(refused.json()).resolves.toEqual({ error: "boom" });
+    expect(resumed.status).toBe(200);
+  });
+
+  test("holds one read until released, then answers the session", async () => {
+    applySession({ project_id: PROJECT_ID, user_id: "user-1" });
+    const releases: Array<() => void> = [];
+    mock.delayNextSessionReadUntil(
+      new Promise<void>((resolve) => {
+        releases.push(resolve);
+      }),
+    );
+
+    const held = fetch("http://localhost/api/v1/sessions/me");
+    const settled = await Promise.race([held.then(() => "answered"), Promise.resolve("waiting")]);
+    releases.forEach((release) => release());
+
+    expect(settled).toBe("waiting");
+    expect((await held).status).toBe(200);
+  });
+
+  test("fails one read as a network error, then answers the session again", async () => {
+    applySession({ project_id: PROJECT_ID, user_id: "user-1" });
+    mock.failNextSessionReadWithNetworkError();
+
+    const failed = fetch("http://localhost/api/v1/sessions/me");
+    const resumed = await fetch("http://localhost/api/v1/sessions/me");
+
+    await expect(failed).rejects.toBeInstanceOf(TypeError);
+    expect(resumed.status).toBe(200);
+  });
+
+  test("reset clears a pending refusal, a pending delay and a pending network error", async () => {
+    applySession({ project_id: PROJECT_ID, user_id: "user-1" });
+    mock.refuseNextSessionRead(502, { error: "boom" });
+    mock.failNextSessionReadWithNetworkError();
+    mock.delayNextSessionReadUntil(new Promise<void>(() => {}));
+    mock.reset();
+    applySession({ project_id: PROJECT_ID, user_id: "user-1" });
+
+    const response = await fetch("http://localhost/api/v1/sessions/me");
+
+    expect(response.status).toBe(200);
+  });
 });
 
 describe("an overlay applied through the handlers", () => {

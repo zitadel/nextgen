@@ -86,6 +86,12 @@ default flow's switch between sign-in and sign-up (its JSDoc has the rules).
 - `applySession(...)` is how a test reaches the signed-in state: `GET /sessions/me` then answers
   with that session, so a session read reports an authenticated user without driving a flow.
   `clearSession()` and `reset()` put it back to signed out.
+- `refuseNextSessionRead(status, body)` makes the next `GET /sessions/me` answer that status and
+  body once, then the normal answer resumes; use it for every refusal case, not a per-status helper.
+- `delayNextSessionReadUntil(released)` holds the next `GET /sessions/me` until the promise
+  resolves, then answers normally; `reset()` clears both.
+- `failNextSessionReadWithNetworkError()` makes the next `GET /sessions/me` fail as a network error
+  (the caller's `fetch` rejects) once; use it for every unreachable-backend case. `reset()` clears it.
 - Seed the `project_id` of the project the test configured. A reader counts a session of another
   project as signed out, which is the case to seed deliberately rather than by accident.
 - It is the one seam every framework's session read tests through, so a new SDK that gains

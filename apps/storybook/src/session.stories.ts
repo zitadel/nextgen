@@ -1,6 +1,5 @@
-import { applyBranding, clearBranding } from "@zitadel/api-mock";
+import { applyBranding, applySession, clearBranding } from "@zitadel/api-mock";
 import type { Meta, StoryObj } from "@storybook/web-components-vite";
-import { http, HttpResponse } from "msw";
 import { html } from "lit";
 
 import "@zitadel/components";
@@ -9,34 +8,12 @@ import { brandingPresets, type BrandingPresetId } from "./branding-presets.js";
 
 const STORY_IDENTIFIER = "qwertz@acme.com";
 
-const sessionHandlers = [
-  http.get("*/sessions/me", () =>
-    HttpResponse.json({
-      session_id: "sess_story",
-      project_id: "storybook",
-      state: "active",
-      user_id: "user_story",
-      factors: [],
-      assurance_levels: [],
-      created_at: new Date().toISOString(),
-      expires_at: new Date(Date.now() + 3_600_000).toISOString(),
-      user: {
-        user_id: "user_story",
-        identifier: STORY_IDENTIFIER,
-        identifier_property: "email",
-      },
-    }),
-  ),
-  http.delete("*/sessions/me", () => new HttpResponse(null, { status: 204 })),
-];
-
 /**
  * `<zitadel-session>` is the post-sign-in "signed in" card
  * — the companion to `<zitadel-login>` for the "go straight to /login" flow.
  *
  * It fetches the signed-in identity (the user ref's display → identifier
- * chain) from `GET /sessions/me`; here that endpoint is
- * mocked via `msw-storybook-addon`. The Sign out action calls the real
+ * chain) from `GET /sessions/me`; here the api-mock seeds that session. The Sign out action calls the real
  * `revokeMySession` endpoint, so the story is excluded from the Storybook test
  * run (`no-test`).
  */
@@ -47,7 +24,7 @@ interface SessionArgs {
 const meta: Meta<SessionArgs> = {
   title: "Orchestrator/Session",
   tags: ["no-test"],
-  parameters: { layout: "fullscreen", msw: { handlers: sessionHandlers } },
+  parameters: { layout: "fullscreen" },
   args: { branding: "centered" },
   argTypes: {
     branding: {
@@ -58,6 +35,15 @@ const meta: Meta<SessionArgs> = {
   },
   beforeEach: ({ args }) => {
     clearBranding();
+    applySession({
+      project_id: "storybook",
+      user_id: "user_story",
+      user: {
+        user_id: "user_story",
+        identifier: STORY_IDENTIFIER,
+        identifier_property: "email",
+      },
+    });
     applyBranding(brandingPresets[args.branding]);
   },
   // The fullscreen story shows the dedicated signed-in route, which opts
