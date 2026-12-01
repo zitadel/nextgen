@@ -46,7 +46,7 @@ func newMCPServer(t *testing.T) *httptest.Server {
 			internalapi.WithSessionStateNoStore(internalapi.WithCSRFRequest(harness.EnsureAPIServers(t).API)))),
 		Authenticate: func(ctx context.Context, bearer string) (mcp.Credential, bool, error) {
 			credential, ok, err := harness.EnsureSecurityHandler(t).CredentialOfBearer(internalapi.ThroughEndpointContext(ctx), bearer)
-			return mcp.Credential{ProjectID: credential.ProjectID, Allows: credential.Allows, Admits: credential.Admits}, ok, err
+			return mcp.Credential{ProjectID: credential.ProjectID, Covers: credential.Covers}, ok, err
 		},
 	})
 	require.NoError(t, err)

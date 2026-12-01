@@ -40,3 +40,51 @@ var DeclaredScopes = sync.OnceValues(func() ([]string, error) {
 	slices.Sort(scopes)
 	return scopes, nil
 })
+
+// PersonScopes are the scopes a token issued for a person can be used for:
+// those named by the operations that take such a token. A client that asks
+// for every scope the MCP endpoint lists asks for these, so the list holds
+// none a person's token could never use.
+var PersonScopes = sync.OnceValues(func() ([]string, error) {
+	var document struct {
+		Paths map[string]map[string]json.RawMessage `json:"paths"`
+	}
+	if err := json.NewDecoder(openapibundled.Reader()).Decode(&document); err != nil {
+		return nil, fmt.Errorf("read the API document's operations: %w", err)
+	}
+	var scopes []string
+	for _, item := range document.Paths {
+		for _, raw := range item {
+			var operation struct {
+				OperationID string                `json:"operationId"`
+				Security    []map[string][]string `json:"security"`
+			}
+			// What is not an operation, such as a path's shared parameters,
+			// does not decode as one or names no operation.
+			if json.Unmarshal(raw, &operation) != nil || operation.OperationID == "" {
+				continue
+			}
+			name, admitted := personOperation(operation.OperationID)
+			if !admitted {
+				continue
+			}
+			for _, requirement := range operation.Security {
+				named := requirement["oauth2"]
+				// A project read is read with project.read ([projectReads]).
+				if projectReads[name] && slices.Contains(named, scopeProjectWrite) {
+					named = append(slices.Clone(named), scopeProjectRead)
+				}
+				for _, scope := range named {
+					if !slices.Contains(scopes, scope) {
+						scopes = append(scopes, scope)
+					}
+				}
+			}
+		}
+	}
+	if len(scopes) == 0 {
+		return nil, fmt.Errorf("no operation that takes a person's token names a scope")
+	}
+	slices.Sort(scopes)
+	return scopes, nil
+})

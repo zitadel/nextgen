@@ -92,6 +92,17 @@ func TestAccessTokenOnTheAPI(t *testing.T) {
 		assert.Equal(t, "auth.scope_insufficient", errorCode([]byte(body)))
 	})
 
+	t.Run("the read scope reads the project, and does not write it", func(t *testing.T) {
+		t.Parallel()
+		token := harness.AccessToken(t, session, helpers.APIAudience, "project.read")
+		status, body := bearerCall(t, token, http.MethodGet, "/projects/"+project.ID, "")
+		require.Equal(t, http.StatusOK, status, body)
+
+		status, body = bearerCall(t, token, http.MethodPatch, "/projects/"+project.ID, `{"name":"`+helpers.ProjectName()+`"}`)
+		require.Equal(t, http.StatusForbidden, status, body)
+		assert.Equal(t, "auth.scope_insufficient", errorCode([]byte(body)))
+	})
+
 	t.Run("a scope is no grant: a project the person has no role on stays unknown to them", func(t *testing.T) {
 		t.Parallel()
 		other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)

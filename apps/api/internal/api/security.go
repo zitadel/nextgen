@@ -124,7 +124,7 @@ func (s SecurityHandler) handleAccessToken(ctx context.Context, operationName ap
 			return nil, ogenerrors.ErrSecurityRequirementIsNotSatisfied
 		}
 		for _, scope := range t.Scopes {
-			if !slices.Contains(token.Scopes, scope) {
+			if !personScopeCovers(token.Scopes, operationName, scope) {
 				return nil, domain.ErrAuthScopeInsufficient().WithMessage("The token was not issued with the scope " + scope + ", which this operation needs.")
 			}
 		}
@@ -152,6 +152,33 @@ func (s SecurityHandler) handleAccessToken(ctx context.Context, operationName ap
 		scope.PlatformProjectID = s.platformProjectID
 	}
 	return WithScopeContext(ctx, scope), nil
+}
+
+// projectReads are the operations that only read and name project.write. They
+// name it because project.read is the preview secret's scope until the
+// credential planes split (permission catalog, "project.read vs preview
+// secrets"). A person's token is no secret, so for it project.read is the
+// scope these are read with, as the catalog has it for an operator.
+var projectReads = map[api.OperationName]bool{
+	api.GetProjectOperation:         true,
+	api.ListProjectMembersOperation: true,
+	api.SearchOperation:             true,
+}
+
+const (
+	scopeProjectRead  = "project.read"
+	scopeProjectWrite = "project.write"
+)
+
+// personScopeCovers reports whether a token issued for a person with granted
+// may be used on operation as far as needed, one of the scopes the operation
+// names, goes: granted holds it, or it is the write scope a project read
+// names and granted holds the read scope.
+func personScopeCovers(granted []string, operation api.OperationName, needed string) bool {
+	if slices.Contains(granted, needed) {
+		return true
+	}
+	return needed == scopeProjectWrite && projectReads[operation] && slices.Contains(granted, scopeProjectRead)
 }
 
 // issuedFor reports whether a token with these audiences may be used on this
@@ -251,28 +278,30 @@ type BearerCredential struct {
 	person bool
 }
 
-// Allows reports whether the credential carries a scope an operation names,
-// by the rule the API checks a scope with.
-func (c BearerCredential) Allows(scope string) bool {
-	if c.person {
-		return slices.Contains(c.granted, scope)
-	}
-	return scopeGranted(c.granted, scope)
-}
-
-// Admits reports whether the API takes the credential on the operation at
-// all, whatever its scopes: a secret on every operation that takes a bearer,
-// a person's token on those a Console session may call. operationID is the
-// operation's ID as the spec spells it.
-func (c BearerCredential) Admits(operationID string) bool {
+// Covers reports whether the credential may be used on an operation that
+// names scopes, by the rules the API checks one with: a secret by its scopes,
+// a person's token by its scopes and only where a Console session may call.
+// operationID is the operation's ID as the spec spells it.
+func (c BearerCredential) Covers(operationID string, scopes []string) bool {
 	if !c.person {
-		return true
+		return !slices.ContainsFunc(scopes, func(scope string) bool { return !scopeGranted(c.granted, scope) })
 	}
-	if operationID == "" {
+	operation, ok := personOperation(operationID)
+	if !ok {
 		return false
 	}
+	return !slices.ContainsFunc(scopes, func(scope string) bool { return !personScopeCovers(c.granted, operation, scope) })
+}
+
+// personOperation is the operation with operationID when the API takes a
+// person's token on it: one a Console session may call.
+func personOperation(operationID string) (api.OperationName, bool) {
+	if operationID == "" {
+		return "", false
+	}
 	// The generated server names an operation after its ID, capitalized.
-	return userBoundSessionOperations[api.OperationName(strings.ToUpper(operationID[:1])+operationID[1:])]
+	operation := api.OperationName(strings.ToUpper(operationID[:1]) + operationID[1:])
+	return operation, userBoundSessionOperations[operation]
 }
 
 // CredentialOfBearer says what a bearer is. ok is false for a credential

@@ -577,6 +577,8 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	// project's primary origins are its issuers, and the release deployed to
 	// an origin decides whether that issuer answers.
 	var oauthHandlers *oauth.Handlers
+	// mcpDiscovery is set when something signs tokens for the MCP endpoint.
+	var mcpDiscovery *mcp.Discovery
 	if cfg.OAuth.Enabled {
 		publicBase, err := url.Parse(cfg.Server.PublicBase)
 		if err != nil {
@@ -614,13 +616,23 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			securityHandler.WithAccessTokens(
 				service.NewAccessTokenVerifier(keyService, serviceDBPool, domain.PlatformProjectID, oauth.PlatformIssuer(publicBase)),
 				apiAudience(publicBase), endpointAudience(publicBase))
+			// A client that holds no credential learns from the endpoint
+			// where to sign a person in (RFC 9728): the metadata names the
+			// platform project's issuer and the scopes a person's token can
+			// be used for.
+			mcpDiscovery = &mcp.Discovery{
+				Resource:             endpointAudience(publicBase),
+				MetadataURL:          strings.TrimRight(publicBase.String(), "/") + mcp.MetadataPath,
+				AuthorizationServers: []string{oauth.PlatformIssuer(publicBase)},
+				Scopes:               api.PersonScopes,
+			}
 		}
 	}
 
 	// The MCP endpoint (ADR 091), unless mcp.enabled turns it off.
 	var mounts []muxMount
 	if cfg.MCP.Enabled {
-		mounts = append(mounts, mountMCP(securityHandler))
+		mounts = append(mounts, mountMCP(securityHandler, mcpDiscovery))
 	}
 
 	mux, err := buildHTTPMux(cfg.Server, idgen.NewULID(), apiServers,
@@ -1252,7 +1264,7 @@ type muxMount func(mux *http.ServeMux, chain, observe func(http.Handler) http.Ha
 // token nor a session cookie. Each tool call is the operation's own request
 // to the API behind the whole chain, with the caller's credential, so it is
 // authorized, limited and recorded as that request is over HTTP.
-func mountMCP(security *api.SecurityHandler) muxMount {
+func mountMCP(security *api.SecurityHandler, discovery *mcp.Discovery) muxMount {
 	return func(mux *http.ServeMux, chain, observe func(http.Handler) http.Handler, servers api.Servers) error {
 		handler, err := mcp.New(mcp.Config{
 			Version:    build.Version(),
@@ -1266,14 +1278,21 @@ func mountMCP(security *api.SecurityHandler) muxMount {
 			// rule of its own.
 			Authenticate: func(ctx context.Context, bearer string) (mcp.Credential, bool, error) {
 				credential, ok, err := security.CredentialOfBearer(api.ThroughEndpointContext(ctx), bearer)
-				return mcp.Credential{ProjectID: credential.ProjectID, Allows: credential.Allows, Admits: credential.Admits}, ok, err
+				return mcp.Credential{ProjectID: credential.ProjectID, Covers: credential.Covers}, ok, err
 			},
-			Logger: slog.Default(),
+			Logger:    slog.Default(),
+			Discovery: discovery,
 		})
 		if err != nil {
 			return fmt.Errorf("build the MCP endpoint: %w", err)
 		}
 		mux.Handle(mcp.Path, observe(handler))
+		// The endpoint's metadata, at a path of its own ahead of the OAuth
+		// server's well-known subtree. Public: it is what a client reads
+		// before it has a credential.
+		if discovery != nil {
+			mux.Handle(mcp.MetadataPath, observe(mcp.MetadataHandler(*discovery)))
+		}
 		return nil
 	}
 }

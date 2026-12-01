@@ -2,10 +2,12 @@ package mcp
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -21,7 +23,7 @@ import (
 const (
 	testSecret = "secret_1"
 	userReader = "secret_user_reader"
-	// personToken carries every scope, and the API takes it on two operations.
+	// personToken is one the API takes on two operations and no other.
 	personToken = "token_person"
 	testProject = "proj_1"
 	// brokenSecret is a credential the server cannot check: the store is down.
@@ -82,6 +84,14 @@ func everyScope(string) bool         { return true }
 func readScopes(scope string) bool   { return strings.HasSuffix(scope, ".read") }
 func userReadOnly(scope string) bool { return scope == "user.read" }
 
+// byScope is a credential that covers an operation when allows says so of
+// every scope the operation names, whatever the operation.
+func byScope(allows func(scope string) bool) func(string, []string) bool {
+	return func(_ string, scopes []string) bool {
+		return !slices.ContainsFunc(scopes, func(scope string) bool { return !allows(scope) })
+	}
+}
+
 // newEndpoint serves the endpoint over a fake API. testSecret carries the
 // scopes allows says; userReader carries user.read and nothing else.
 func newEndpoint(t *testing.T, allows func(scope string) bool, api *fakeAPI) endpoint {
@@ -94,11 +104,11 @@ func newEndpoint(t *testing.T, allows func(scope string) bool, api *fakeAPI) end
 		Authenticate: func(_ context.Context, bearer string) (Credential, bool, error) {
 			switch bearer {
 			case testSecret:
-				return Credential{ProjectID: testProject, Allows: allows}, true, nil
+				return Credential{ProjectID: testProject, Covers: byScope(allows)}, true, nil
 			case userReader:
-				return Credential{ProjectID: testProject, Allows: userReadOnly}, true, nil
+				return Credential{ProjectID: testProject, Covers: byScope(userReadOnly)}, true, nil
 			case personToken:
-				return Credential{ProjectID: testProject, Allows: everyScope, Admits: func(operationID string) bool {
+				return Credential{ProjectID: testProject, Covers: func(operationID string, _ []string) bool {
 					return operationID == "getUser" || operationID == "createTeam"
 				}}, true, nil
 			case brokenSecret:
@@ -262,7 +272,7 @@ func newEndpointOver(t *testing.T, document io.Reader) endpoint {
 		PathPrefix: apiPrefix,
 		API:        &fakeAPI{status: http.StatusOK},
 		Authenticate: func(_ context.Context, bearer string) (Credential, bool, error) {
-			return Credential{ProjectID: testProject, Allows: everyScope}, bearer == testSecret, nil
+			return Credential{ProjectID: testProject, Covers: byScope(everyScope)}, bearer == testSecret, nil
 		},
 	})
 	require.NoError(t, err)
@@ -652,4 +662,81 @@ func TestDestructiveCallIsRefusedWhenTheClientCannotAsk(t *testing.T) {
 	assert.Contains(t, string(body), "this client cannot ask its user to confirm, so it was not sent")
 	assert.Contains(t, string(body), `"isError":true`)
 	assert.Empty(t, api.requests())
+}
+
+var testDiscovery = &Discovery{
+	Resource:             "https://zitadel.example/api/v1/mcp",
+	MetadataURL:          "https://zitadel.example/.well-known/oauth-protected-resource/api/v1/mcp",
+	AuthorizationServers: []string{"https://zitadel.example/oauth"},
+	Scopes:               func() ([]string, error) { return []string{"team.read", "user.read"}, nil },
+}
+
+// An endpoint something signs tokens for tells a client where to learn how
+// to get one (RFC 9728 §5.1): in the challenge of a request without a
+// credential, and of one whose credential it refuses. An endpoint nothing
+// signs tokens for names the scheme alone.
+func TestChallengeNamesTheEndpointsMetadata(t *testing.T) {
+	t.Parallel()
+	endpointWith := func(discovery *Discovery) http.Handler {
+		handler, err := New(Config{
+			Document:   openapibundled.Reader(),
+			PathPrefix: apiPrefix,
+			API:        &fakeAPI{status: http.StatusOK},
+			Authenticate: func(_ context.Context, bearer string) (Credential, bool, error) {
+				return Credential{ProjectID: testProject, Covers: byScope(everyScope)}, bearer == testSecret, nil
+			},
+			Discovery: discovery,
+		})
+		require.NoError(t, err)
+		return handler
+	}
+	challenge := func(handler http.Handler, authorization string) string {
+		req := httptest.NewRequest(http.MethodPost, Path, strings.NewReader(`{}`))
+		if authorization != "" {
+			req.Header.Set("Authorization", authorization)
+		}
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		require.Equal(t, http.StatusUnauthorized, rec.Code)
+		return rec.Header().Get("WWW-Authenticate")
+	}
+
+	const named = `Bearer resource_metadata="https://zitadel.example/.well-known/oauth-protected-resource/api/v1/mcp"`
+	discovering := endpointWith(testDiscovery)
+	assert.Equal(t, named, challenge(discovering, ""))
+	assert.Equal(t, `Bearer error="invalid_token", resource_metadata="https://zitadel.example/.well-known/oauth-protected-resource/api/v1/mcp"`,
+		challenge(discovering, "Bearer refused"), "a refused credential is told the same place, and that it was refused")
+
+	assert.Equal(t, "Bearer", challenge(endpointWith(nil), ""))
+}
+
+// The metadata names the endpoint as the resource, the issuers whose tokens
+// it takes and the scopes such a token can be used for, at the path RFC 9728
+// gives the endpoint's URL.
+func TestMetadataHandler(t *testing.T) {
+	t.Parallel()
+	assert.Equal(t, "/.well-known/oauth-protected-resource/api/v1/mcp", MetadataPath)
+
+	rec := httptest.NewRecorder()
+	MetadataHandler(*testDiscovery).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, MetadataPath, nil))
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	assert.Equal(t, "application/json", rec.Header().Get("Content-Type"))
+	var document map[string]any
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &document))
+	assert.Equal(t, map[string]any{
+		"resource":                 "https://zitadel.example/api/v1/mcp",
+		"authorization_servers":    []any{"https://zitadel.example/oauth"},
+		"scopes_supported":         []any{"team.read", "user.read"},
+		"bearer_methods_supported": []any{"header"},
+	}, document)
+
+	t.Run("an endpoint that cannot read its scopes says so, and names none", func(t *testing.T) {
+		t.Parallel()
+		broken := *testDiscovery
+		broken.Scopes = func() ([]string, error) { return nil, errors.New("the document is unreadable") }
+		rec := httptest.NewRecorder()
+		MetadataHandler(broken).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, MetadataPath, nil))
+		assert.Equal(t, http.StatusInternalServerError, rec.Code)
+		assert.NotContains(t, rec.Body.String(), "unreadable")
+	})
 }

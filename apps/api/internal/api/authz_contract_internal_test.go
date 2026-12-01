@@ -895,6 +895,9 @@ type specOperation struct {
 	schemes map[string]bool
 	// scopes are the scopes its oauth2 requirement names.
 	scopes []string
+	// readOnly says the operation changes nothing: a GET, or a POST the spec
+	// marks x-zitadel-read-only.
+	readOnly bool
 }
 
 var bundledOperationsOnce = sync.OnceValues(func() (map[string]specOperation, error) {
@@ -915,6 +918,7 @@ var bundledOperationsOnce = sync.OnceValues(func() (map[string]specOperation, er
 			var op struct {
 				OperationID string                `json:"operationId"`
 				Security    []map[string][]string `json:"security"`
+				ReadOnly    bool                  `json:"x-zitadel-read-only"`
 			}
 			if err := json.Unmarshal(raw, &op); err != nil {
 				return nil, fmt.Errorf("%s %s: %w", method, path, err)
@@ -937,7 +941,10 @@ var bundledOperationsOnce = sync.OnceValues(func() (map[string]specOperation, er
 					}
 				}
 			}
-			ops[name] = specOperation{method: strings.ToUpper(method), path: path, schemes: schemes, scopes: scopes}
+			ops[name] = specOperation{
+				method: strings.ToUpper(method), path: path, schemes: schemes, scopes: scopes,
+				readOnly: method == "get" || op.ReadOnly,
+			}
 		}
 	}
 	return ops, nil

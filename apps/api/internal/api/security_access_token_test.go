@@ -232,12 +232,11 @@ func TestCredentialOfBearerForAPersonsToken(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, ok)
 	assert.Equal(t, domain.PlatformProjectID, credential.ProjectID)
-	assert.True(t, credential.Allows("user.read"))
-	assert.True(t, credential.Allows("project.write"))
-	assert.False(t, credential.Allows("user.delete"), "project.write stands for no other scope")
-	assert.True(t, credential.Admits("queryUsers"), "by the ID the spec spells")
-	assert.False(t, credential.Admits("publishApplication"))
-	assert.False(t, credential.Admits(""))
+	assert.True(t, credential.Covers("queryUsers", []string{"user.read"}), "by the ID the spec spells")
+	assert.True(t, credential.Covers("updateProject", []string{"project.write"}))
+	assert.False(t, credential.Covers("deleteUser", []string{"user.delete"}), "project.write stands for no other scope")
+	assert.False(t, credential.Covers("publishApplication", []string{"project.write"}), "a Console session cannot call it")
+	assert.False(t, credential.Covers("", nil))
 }
 
 // Every operation that takes a person's token names at least one scope: an
@@ -266,4 +265,48 @@ func TestEveryOperationAPersonsTokenReachesNamesAScope(t *testing.T) {
 		require.ErrorIs(t, err, domain.ErrAuthScopeInsufficient(), operation)
 	}
 	require.NotZero(t, reached)
+}
+
+// A read of the project names project.write, which guards it from the
+// preview secret. A person's token reads it with project.read, and that scope
+// lets it write nothing.
+func TestAPersonsTokenReadsTheProjectWithTheReadScope(t *testing.T) {
+	t.Parallel()
+	reader := accessTokenHandler(&stubAccessTokens{token: personToken(testAPIAudience, "project.read")})
+	for operation := range projectReads {
+		_, err := reader.HandleOAuth2(t.Context(), operation, api.OAuth2{Token: testAccessToken, Scopes: []string{"project.write"}})
+		require.NoError(t, err, operation)
+	}
+	_, err := reader.HandleOAuth2(t.Context(), api.UpdateProjectOperation, api.OAuth2{Token: testAccessToken, Scopes: []string{"project.write"}})
+	require.ErrorIs(t, err, domain.ErrAuthScopeInsufficient(), "the read scope does not write")
+
+	credential, ok, err := reader.CredentialOfBearer(t.Context(), testAccessToken)
+	require.NoError(t, err)
+	require.True(t, ok)
+	assert.True(t, credential.Covers("getProject", []string{"project.write"}))
+	assert.False(t, credential.Covers("updateProject", []string{"project.write"}))
+
+	// The list is exactly the reads of the spec that name project.write among
+	// the operations a person's token reaches: a new one is added here, and
+	// one that stops being such a read is taken out.
+	want := map[api.OperationName]bool{}
+	for name, operation := range bundledOperations(t) {
+		if operation.readOnly && operation.schemes["oauth2"] && slices.Contains(operation.scopes, "project.write") &&
+			userBoundSessionOperations[api.OperationName(name)] {
+			want[api.OperationName(name)] = true
+		}
+	}
+	assert.Equal(t, want, projectReads)
+}
+
+// The umbrella is a secret's: project.write on a project secret covers every
+// operation, as before a person's token existed.
+func TestASecretsCredentialCoversByItsScopes(t *testing.T) {
+	t.Parallel()
+	full := BearerCredential{granted: []string{"project.write", "project.read"}}
+	assert.True(t, full.Covers("deleteUser", []string{"user.delete"}))
+	assert.True(t, full.Covers("publishApplication", []string{"application.write"}))
+	preview := BearerCredential{granted: []string{"project.read"}}
+	assert.False(t, preview.Covers("getProject", []string{"project.write"}), "the read scope is a person's way in, not the preview secret's")
+	assert.False(t, preview.Covers("queryUsers", []string{"user.read"}))
 }

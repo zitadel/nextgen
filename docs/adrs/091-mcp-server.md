@@ -192,27 +192,26 @@ that.
 - **The list is narrowed; authorization stays the API's** (§2). A call to a
   tool a client was not shown is still the operation's own request, and the
   API answers it by its own checks.
-- **The API does not check an operation's scopes yet.** It authorizes a call
-  by the credential's ceiling and the caller's grants, and checks a scope in
-  two places only: where an `expand` reads a related resource, and for each
-  kind of resource a release bundle holds. The scope names are the
-  [system permission catalog](../design/api/system-permission-catalog.md)'s,
-  which says of itself that a declared scope is not an enforced one and
-  leaves open where the check belongs. Nothing is exposed today, since the
-  only credential the API takes covers every scope. Before a narrower one
-  reaches it, the API must check each operation's scopes itself, or a client
-  could call what it was not shown (open question 14).
+- **The API checks an operation's scopes for a person's token, and for no
+  secret.** A token issued for a person is refused, with `403` and
+  `auth.scope_insufficient`, on an operation that names a scope it was not
+  issued with (§8). The check sits in the security handler, which reads the
+  scopes each operation names from the generated server. For the two secrets
+  the API still authorizes by the credential's ceiling and the caller's
+  grants, and checks a scope in two places only: where an `expand` reads a
+  related resource, and for each kind of resource a release bundle holds. The
+  preview secret carries a scope no operation names, so the same check on a
+  secret would refuse it everywhere. The scope names are the
+  [system permission catalog](../design/api/system-permission-catalog.md)'s.
 - **Who may write is decided where an agent is connected.** A client that
   signs a person in asks for the scopes it wants, the person agrees to them,
   and the token carries them (§8). An agent that asked to read is shown the
   tools that read.
-- **Today the only credential is a project secret, and it covers every
-  scope.** It carries two, `project.write` and `project.read`, and the API
-  reads `project.write` as all of them until credentials with single scopes
-  exist. So a client that holds one is shown every tool,
-  writes among them, as the CLI with that secret can call every operation.
-  An agent that should only read needs a credential that only reads, and the
-  management API takes none yet (open question 13).
+- **A project secret covers every scope.** It carries two, `project.write`
+  and `project.read`, and the API reads `project.write` as all of them. So a
+  client that holds one is shown every tool, writes among them, as the CLI
+  with that secret can call every operation. An agent that should only read
+  needs a person's token with the scopes that read (§8).
 - A project secret names no person, so no event says who an agent acted for.
   A person's token closes that (§8).
 - **What stands between an agent and a write** is the client, which asks its
@@ -262,35 +261,66 @@ serves as a rollback does.
 
 ### 8. A person's token, on the same endpoint
 
-The endpoint takes whatever the API takes. Once the management API accepts an
-access token of the platform project's issuer and a call made for a user names
-who acts (#3370), the endpoint does too, and gains:
+The endpoint takes whatever the API takes, and with `oauth.enabled` the API
+takes an access token the platform project's issuer signed for a person
+([ADR 036](036-api-credential-planes.md#amendment-2026-11-25-the-management-api-accepts-platform-bearers)).
 
-- **Scopes that narrow the agent.** The per-resource scopes the spec lists
-  become the consent's lines, and a token carries the person's grants narrowed
-  by the scopes they agreed to. Until checks do that, no third-party client
-  gets a tool: a consented agent would hold everything its user holds.
-- **Discovery and registration.** Protected-resource metadata named in the
-  `401` challenge, client ID metadata documents first with an allowlist of
+**Built:**
+
+- **The person is the principal.** They act with the grants their Console
+  session has, on the operations a Console session may call, and the events
+  name them and the client that acted for them.
+- **Scopes narrow the agent and never widen it.** The token is refused on an
+  operation that names a scope it was not issued with. `project.write` is one
+  scope among the others, not the umbrella it is for a project secret. Where a
+  session's grants waive a scope on an expanded read, a token still needs the
+  scope. So a tool list that follows the scopes (§5) is now a list the API
+  holds to.
+- **Reading the project takes `project.read`.** Three reads a person's token
+  reaches, `getProject`, `listProjectMembers` and `search`, name
+  `project.write`, because `project.read` is the preview secret's scope until
+  the credential planes split. For a person's token `project.read` covers
+  them, as the catalog has it for an operator, and writes nothing.
+- **The token ends with its session.** It names the session it was issued in,
+  and the API checks that session on every call. Signing out ends what an
+  agent may do.
+- **The issuer signs for the API.** An authorization request names the API
+  with `resource` (RFC 8707) and asks for scopes the API's document declares;
+  the token carries the resource as its audience. A resource the issuer has
+  no API for is `invalid_target`, and a scope the API does not define
+  `invalid_scope`.
+- **Two identifiers, one token per client.** The API's identifier is its URL
+  and the endpoint's is its own. A token issued for the endpoint is what an
+  MCP client asks for. The API takes it on the calls the endpoint makes and on
+  no other, so a tool call needs no exchange, and a client that holds such a
+  token cannot call an operation the endpoint offers no tool for, such as one
+  that returns a secret.
+- **Discovery.** The endpoint serves its protected-resource metadata
+  (RFC 9728) at `/.well-known/oauth-protected-resource/api/v1/mcp` and names
+  it in the challenge of a `401`. The metadata names the issuer and the
+  scopes a person's token can be used for.
+
+**Not built, and what keeps a client from signing a person in today:**
+
+- **The sign-in itself.** The login does not answer an authorization request
+  yet ([#2795](https://github.com/zitadel/nextgen/issues/2795)), and for the
+  platform project the login is the Console's.
+- **A client that may ask.** Until consent exists the server refuses every
+  third-party client (ADR 082, step 2), and the platform project declares no
+  application of its own. Public clients are in
+  [#3409](https://github.com/zitadel/nextgen/pull/3409).
+- **Consent**, whose lines are the scopes above, with its stored consents and
+  the list a person ends an agent's access from.
+- **Registration.** Client ID metadata documents first, with an allowlist of
   client hosts, and dynamic registration only when a client that matters
   cannot register otherwise: the protocol deprecated it in revision
   `2026-07-28`. Both stay off by default (ADR 082 §9).
-- **One protected resource.** The protocol has an MCP server accept only
-  tokens issued for it and pass no token on. A tool call hands the caller's
-  token to the API in-process, so either the endpoint and the management API are one
-  resource with one audience, or every call exchanges its token (open
-  question 10).
+- **Refresh tokens.** An access token lasts five minutes.
 - **A login-only issuer host**, which on the cloud is not the origin of the
-  website, the docs or the console.
-- **Consents with their own lifetime.** Signing out of the console does not
-  end an agent's sign-in; the person ends it from the list of connected
-  applications.
+  website, the docs or the console, and the cloud's routes for `/oauth/` and
+  `/.well-known/`.
 
-The OAuth pieces this needs come after
-[#2795](https://github.com/zitadel/nextgen/issues/2795) and **before OpenID
-Connect**, which MCP does not need: public clients with PKCE, `resource` with
-one API as the token's audience, rotating refresh tokens, the consent step and
-its stored consents, protected-resource metadata, and registration.
+MCP needs none of OpenID Connect.
 
 Most of these were built once, as a prototype that was closed unmerged and is
 kept as a reference:
@@ -342,8 +372,10 @@ talks to, without a separate install. It is wanted and not built.
 ## Sequence
 
 1. `/api/v1/mcp` on the server with a project secret, and the rules of §2 to §7.
-2. The OAuth pieces of §8.
-3. A person's token on the endpoint, on the platform project's issuer.
+2. A person's token on the API and the endpoint, with its scopes checked (§8,
+   built).
+3. The rest of §8: sign-in through the Console's login, consent, client
+   documents and refresh tokens, then the cloud.
 4. Customers' MCP servers.
 5. Skills on the endpoint (§10). It depends on none of 2 to 4, and can move
    ahead of them.
@@ -407,8 +439,10 @@ talks to, without a separate install. It is wanted and not built.
    it and signs in claim the project. Handing that URL to the person at the
    client is the point of the call, and it is also a link in a model's
    context.
-10. Are the endpoint and the management API one protected resource with one
-    audience (§8), or two, with a token exchange on every call?
+10. Which scopes does the endpoint's metadata list? A client that asks for
+    all of them asks for every scope a person's token can use, deletes among
+    them. Named sets, such as one that reads, would give a consent screen
+    fewer lines to choose from.
 11. Are the tool names settled before clients store them in permissions and
     prompts? Most follow a written rule: `list` is a `GET` and `query` a
     `POST …/query` (ADR 031), and `delete` means the resource is gone while
@@ -420,14 +454,15 @@ talks to, without a separate install. It is wanted and not built.
     release or not at all.
 12. Does the spec mark the writes that only add, so that a create can say it
     is not destructive (§3)?
-13. Which credential only reads, before a person's token exists? The preview
-    token carries `project.read` alone, and the management API refuses it.
-14. Where does the API check an operation's scopes, and which scopes are
-    still to settle? The permission catalog leaves the place open. Deliberate
-    and temporary: seven operations that only read name `project.write`
-    (`getProject` and `search` among them), because `project.read` is the
-    preview secret's scope until ADR 036 splits the credential planes, so a
-    credential that only reads is shown none of them. Also deliberate, and
+13. Does a project get a secret that only reads? A person's token can be
+    held to the scopes that read (§8). The preview token carries
+    `project.read` alone, and the management API refuses it.
+14. Does the API check an operation's scopes for a secret too, and which
+    scopes are still to settle? It checks them for a person's token (§5).
+    Deliberate and temporary: seven operations that only read name
+    `project.write`, because `project.read` is the preview secret's scope
+    until ADR 036 splits the credential planes. A person's token reads the
+    three of them it reaches with `project.read` (§8). Also deliberate, and
     marked open in the API's gate contract test: `deleteVariable`,
     `removeProjectPreview`, `revokeRelease` and `cancelInvitation` remove
     under a `.write` scope, against the catalog's rule that `write` never
