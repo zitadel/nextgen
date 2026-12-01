@@ -9,3 +9,4 @@
  */
 export * from "./session-read.js";
 export * from "./hooks/session-store.js";
+export { requireHookContext } from "./hooks/guard.js";
