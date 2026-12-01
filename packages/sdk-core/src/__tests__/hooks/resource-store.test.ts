@@ -533,11 +533,23 @@ describe("createResourceStore()", () => {
     expect(holdersOf(store)).toBe(0);
   });
 
-  it("holds nothing after a refresh whose follow throws", () => {
+  it("holds nothing after a refresh whose follow throws", async () => {
+    const store = followingThatThrows();
+    await store.refresh();
+
+    expect(holdersOf(store)).toBe(0);
+  });
+
+  it("resolves refresh() with the current snapshot when follow throws", async () => {
     const store = followingThatThrows();
 
-    expect(() => store.refresh()).toThrow("follow failed");
-    expect(holdersOf(store)).toBe(0);
+    await expect(store.refresh()).resolves.toEqual(initial);
+  });
+
+  it("resolves settled() with the current snapshot when follow throws", async () => {
+    const store = followingThatThrows();
+
+    await expect(store.settled()).resolves.toEqual(initial);
   });
 
   it("stops following when it forgets its answer", async () => {
