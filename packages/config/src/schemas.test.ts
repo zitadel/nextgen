@@ -12,6 +12,7 @@ import {
   DEFAULT_USER_CREATE_POLICY,
   flowConfigSchema,
   oauthConfigSchema,
+  pinningConfigSchema,
   policyConfigSchema,
   policyTestFileSchema,
   schemaConfigSchema,
@@ -394,6 +395,21 @@ describe("oauthConfigSchema", () => {
   it("refuses a missing switch and an unknown key", () => {
     expect(parses({})).toBe(false);
     expect(parses({ enabled: true, enabeld: false })).toBe(false);
+  });
+});
+
+describe("pinningConfigSchema", () => {
+  const parses = (value: object): boolean => pinningConfigSchema.safeParse(value).success;
+
+  it("takes keep with the editor's $schema pointer, and an empty file", () => {
+    expect(parses({ $schema: "../meta/pinning-settings.json", keep: 2 })).toBe(true);
+    expect(parses({})).toBe(true);
+  });
+
+  it("refuses a negative or fractional keep and an unknown key", () => {
+    expect(parses({ keep: -1 })).toBe(false);
+    expect(parses({ keep: 1.5 })).toBe(false);
+    expect(parses({ keep: 2, kepe: 1 })).toBe(false);
   });
 });
 

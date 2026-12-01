@@ -37,6 +37,7 @@ function record(
     metadata: {
       reason: extra.reason ?? "deploy",
     },
+    pin_list: [],
   };
 }
 

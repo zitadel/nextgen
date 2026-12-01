@@ -2168,6 +2168,38 @@ func decodeCreateFlowResponse(resp *http.Response) (res CreateFlowRes, _ error) 
 					return res, errors.Wrap(err, "parse Set-Cookie header")
 				}
 			}
+			// Parse "X-Zitadel-Release" header.
+			{
+				cfg := uri.HeaderParameterDecodingConfig{
+					Name:    "X-Zitadel-Release",
+					Explode: false,
+				}
+				if err := func() error {
+					if err := h.HasParam(cfg); err == nil {
+						if err := h.DecodeParam(cfg, func(d uri.Decoder) error {
+							val, err := d.DecodeValue()
+							if err != nil {
+								return err
+							}
+
+							c, err := conv.ToString(val)
+							if err != nil {
+								return err
+							}
+
+							wrapper.XZitadelRelease = c
+							return nil
+						}); err != nil {
+							return err
+						}
+					} else {
+						return err
+					}
+					return nil
+				}(); err != nil {
+					return res, errors.Wrap(err, "parse X-Zitadel-Release header")
+				}
+			}
 			return &wrapper, nil
 		default:
 			return res, validate.InvalidContentType(ct)
@@ -6934,6 +6966,38 @@ func decodeGetFlowStepResponse(resp *http.Response) (res GetFlowStepRes, _ error
 					return nil
 				}(); err != nil {
 					return res, errors.Wrap(err, "parse Set-Cookie header")
+				}
+			}
+			// Parse "X-Zitadel-Release" header.
+			{
+				cfg := uri.HeaderParameterDecodingConfig{
+					Name:    "X-Zitadel-Release",
+					Explode: false,
+				}
+				if err := func() error {
+					if err := h.HasParam(cfg); err == nil {
+						if err := h.DecodeParam(cfg, func(d uri.Decoder) error {
+							val, err := d.DecodeValue()
+							if err != nil {
+								return err
+							}
+
+							c, err := conv.ToString(val)
+							if err != nil {
+								return err
+							}
+
+							wrapper.XZitadelRelease = c
+							return nil
+						}); err != nil {
+							return err
+						}
+					} else {
+						return err
+					}
+					return nil
+				}(); err != nil {
+					return res, errors.Wrap(err, "parse X-Zitadel-Release header")
 				}
 			}
 			return &wrapper, nil
@@ -19489,6 +19553,38 @@ func decodeSubmitFlowStepResponse(resp *http.Response) (res SubmitFlowStepRes, _
 					return nil
 				}(); err != nil {
 					return res, errors.Wrap(err, "parse Set-Cookie header")
+				}
+			}
+			// Parse "X-Zitadel-Release" header.
+			{
+				cfg := uri.HeaderParameterDecodingConfig{
+					Name:    "X-Zitadel-Release",
+					Explode: false,
+				}
+				if err := func() error {
+					if err := h.HasParam(cfg); err == nil {
+						if err := h.DecodeParam(cfg, func(d uri.Decoder) error {
+							val, err := d.DecodeValue()
+							if err != nil {
+								return err
+							}
+
+							c, err := conv.ToString(val)
+							if err != nil {
+								return err
+							}
+
+							wrapper.XZitadelRelease = c
+							return nil
+						}); err != nil {
+							return err
+						}
+					} else {
+						return err
+					}
+					return nil
+				}(); err != nil {
+					return res, errors.Wrap(err, "parse X-Zitadel-Release header")
 				}
 			}
 			return &wrapper, nil

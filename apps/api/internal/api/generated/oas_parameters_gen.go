@@ -834,6 +834,15 @@ type CreateFlowParams struct {
 	// Browsers send it automatically; no client action is required. Absent when the caller is not a
 	// browser.
 	Origin OptURI `json:",omitempty,omitzero"`
+	// Pins the flow to the release the app was built against. Send the release id that `zitadel deploy` or
+	// `zitadel preview` printed, as it was printed, without reading it. The release id, `rel_` followed by
+	// letters, digits, `_` or `-`, is the one form a pin can be served by.
+	//
+	// The `Origin` header picks the target and its newest deployment first, as it does without a pin. The
+	// pinned release serves when it is that deployment's release, or the release of a deployment that
+	// deployment still lets a pin reach. Any other pin is served the newest deployment, as if the request
+	// carried none, and never fails the request.
+	XZitadelRelease OptString `json:",omitempty,omitzero"`
 }
 
 func unpackCreateFlowParams(packed middleware.Parameters) (params CreateFlowParams) {
@@ -844,6 +853,15 @@ func unpackCreateFlowParams(packed middleware.Parameters) (params CreateFlowPara
 		}
 		if v, ok := packed[key]; ok {
 			params.Origin = v.(OptURI)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "X-Zitadel-Release",
+			In:   "header",
+		}
+		if v, ok := packed[key]; ok {
+			params.XZitadelRelease = v.(OptString)
 		}
 	}
 	return params
@@ -886,6 +904,45 @@ func decodeCreateFlowParams(args [0]string, argsEscaped bool, r *http.Request) (
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "Origin",
+			In:   "header",
+			Err:  err,
+		}
+	}
+	// Decode header: X-Zitadel-Release.
+	if err := func() error {
+		cfg := uri.HeaderParameterDecodingConfig{
+			Name:    "X-Zitadel-Release",
+			Explode: false,
+		}
+		if err := h.HasParam(cfg); err == nil {
+			if err := h.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotXZitadelReleaseVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotXZitadelReleaseVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.XZitadelRelease.SetTo(paramsDotXZitadelReleaseVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "X-Zitadel-Release",
 			In:   "header",
 			Err:  err,
 		}

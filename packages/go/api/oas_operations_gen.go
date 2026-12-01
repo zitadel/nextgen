@@ -137,6 +137,7 @@ const (
 	AuthzRevokedOperation                    OperationName = "AuthzRevoked"
 	BrandingCreatedOperation                 OperationName = "BrandingCreated"
 	DeploymentCreatedOperation               OperationName = "DeploymentCreated"
+	FlowPinNotServedOperation                OperationName = "FlowPinNotServed"
 	FlowSignupChallengeConsumedOperation     OperationName = "FlowSignupChallengeConsumed"
 	FlowSignupChallengeIssuedOperation       OperationName = "FlowSignupChallengeIssued"
 	FlowdefCreatedOperation                  OperationName = "FlowdefCreated"

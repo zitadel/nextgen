@@ -76,6 +76,15 @@ type CreateFlowParams struct {
 	// Browsers send it automatically; no client action is required. Absent when the caller is not a
 	// browser.
 	Origin OptURI `json:",omitempty,omitzero"`
+	// Pins the flow to the release the app was built against. Send the release id that `zitadel deploy` or
+	// `zitadel preview` printed, as it was printed, without reading it. The release id, `rel_` followed by
+	// letters, digits, `_` or `-`, is the one form a pin can be served by.
+	//
+	// The `Origin` header picks the target and its newest deployment first, as it does without a pin. The
+	// pinned release serves when it is that deployment's release, or the release of a deployment that
+	// deployment still lets a pin reach. Any other pin is served the newest deployment, as if the request
+	// carried none, and never fails the request.
+	XZitadelRelease OptString `json:",omitempty,omitzero"`
 }
 
 // CreateGrantParams is parameters of createGrant operation.

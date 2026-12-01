@@ -1,0 +1,18 @@
+title: FlowPinNotServedPayload
+type: object
+description: |
+  Payload for `flow.pin_not_served`. The flow ID is the event's `entity_id`.
+  The flow was served the newest deployment on its target instead of the
+  release its `X-Zitadel-Release` header named.
+required:
+  - requested_release
+  - served_release_id
+properties:
+  requested_release:
+    type: string
+    description: |
+      The `X-Zitadel-Release` header as the request sent it. It need not be
+      a release id, nor a release of the project.
+  served_release_id:
+    type: string
+    description: The release that served the flow.

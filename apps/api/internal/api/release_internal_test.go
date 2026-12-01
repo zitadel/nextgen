@@ -230,6 +230,19 @@ func TestRequireBuildKindScopes(t *testing.T) {
 		assert.Contains(t, err.Error(), "oauth_settings.write")
 	})
 
+	t.Run("missing pinning_settings.write is named", func(t *testing.T) {
+		ctx := WithScopeContext(context.Background(), ScopeContext{
+			ProjectID: "proj_a",
+			Scope:     []string{"release.write"},
+		})
+		err := requireBuildKindScopes(ctx, api.ConfigurationBundle{
+			Pinning: api.NewOptPinningSettings(api.PinningSettings{}),
+		})
+		require.Error(t, err)
+		assertDomainCode(t, err, domain.ErrReleasePermissionDenied().Code)
+		assert.Contains(t, err.Error(), "pinning_settings.write")
+	})
+
 	t.Run("empty kinds need no extra scope", func(t *testing.T) {
 		ctx := WithScopeContext(context.Background(), ScopeContext{
 			ProjectID: "proj_a",

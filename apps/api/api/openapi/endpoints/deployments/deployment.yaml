@@ -21,6 +21,7 @@ required:
   - status
   - deployed_at
   - metadata
+  - pin_list
 properties:
   id:
     readOnly: true
@@ -60,6 +61,9 @@ properties:
   metadata:
     readOnly: true
     $ref: deployment-metadata.yaml
+  pin_list:
+    readOnly: true
+    $ref: deployment-pin-list.yaml
   release:
     readOnly: true
     description: |

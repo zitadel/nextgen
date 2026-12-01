@@ -159,6 +159,10 @@ const (
 
 	EventTypeDeploymentCreated EventType = "deployment.created"
 
+	// Contracted, no producer yet: a flow's release pin that its target did
+	// not serve.
+	EventTypeFlowPinNotServed EventType = "flow.pin_not_served"
+
 	EventTypeOriginAdded   EventType = "origin.added"
 	EventTypeOriginRemoved EventType = "origin.removed"
 

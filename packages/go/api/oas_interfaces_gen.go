@@ -193,6 +193,10 @@ type ExchangeHandoffRes interface {
 	exchangeHandoffRes()
 }
 
+type FlowPinNotServedRes interface {
+	flowPinNotServedRes()
+}
+
 type FlowSignupChallengeConsumedRes interface {
 	flowSignupChallengeConsumedRes()
 }

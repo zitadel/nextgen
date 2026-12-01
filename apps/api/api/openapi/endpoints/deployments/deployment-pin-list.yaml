@@ -1,0 +1,17 @@
+title: DeploymentPinList
+type: array
+description: |
+  The earlier deployments a pin may still reach through this deployment: an
+  `X-Zitadel-Release` header on `createFlow` (`POST /flows`) naming the
+  release of one of them is served that deployment while this one is the
+  newest on the target.
+
+  One entry per target that keeps at least one earlier deployment, in the
+  order of `targets`. The release this deployment made live sets how many
+  each target keeps with `keep` in its pinning settings. Each target's list
+  is taken from the deployment it replaced there and that deployment's own
+  list, newest first, so a deployment whose release keeps `0` cuts every
+  earlier one off for good. Empty when the release keeps none.
+maxItems: 50
+items:
+  $ref: deployment-pin-list-target.yaml

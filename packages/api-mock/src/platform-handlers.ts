@@ -1651,6 +1651,9 @@ function bundleDigestEntries(
       content: bundle.oauth,
     });
   }
+  if (isObject(bundle.pinning)) {
+    entries.push({ kind: "pinning", handle: "default", content: bundle.pinning });
+  }
   return entries;
 }
 
@@ -2091,6 +2094,8 @@ function deploymentResponse(
       deployed_by: null,
       deployed_by_type: "service",
     },
+    // The mock keeps no earlier deployments for pins.
+    pin_list: [],
   };
   if (expand?.release) {
     const release = store.releases.get(deployment.releaseId);

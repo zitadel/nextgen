@@ -5,7 +5,8 @@ post:
   description: |
     A release was deployed, or a deployment rolled back. One event per
     deployment, however many targets it has. A deployment makes a release
-    live on a set of origins.
+    live on a set of origins. The payload's `pin_list` names, per target,
+    the earlier deployments a pin may still reach.
 
     The body is the event as `GET /events` returns it.
   tags:

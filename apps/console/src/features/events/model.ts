@@ -200,6 +200,7 @@ export const EVENT_TYPES = [
   "authz.revoked",
   "branding.created",
   "deployment.created",
+  "flow.pin_not_served",
   "flow.signup_challenge.consumed",
   "flow.signup_challenge.issued",
   "flowdef.created",

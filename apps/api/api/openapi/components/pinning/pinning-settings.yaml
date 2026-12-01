@@ -1,0 +1,31 @@
+x-meta-schema: true
+type: object
+description: |
+  The pinning settings of a release: how many earlier deployments a pin may
+  still reach once the release is deployed. It is the `pinning` resource of
+  the bundle `buildRelease` (`POST /releases/build`) takes. Locally it is the
+  `.zitadel/pinning/pinning.json` descriptor that `zitadel deploy` publishes
+  with the rest of the bundle.
+
+  A release is the only writer: there is no operation that publishes pinning
+  settings on their own. A release without `pinning` keeps none, as `keep: 0`
+  does.
+additionalProperties: false
+properties:
+  "$schema":
+    type: string
+    description: |
+      Editor affordance: path or URL of this file's JSON meta-schema, so an
+      editor validates and autocompletes it. The CLI strips it before upload;
+      the platform ignores it.
+  keep:
+    type: integer
+    minimum: 0
+    description: |
+      How many earlier deployments on each target a pin may still reach after
+      this release is deployed there, the newest first. A deployment takes
+      them only from the deployment it replaces and that deployment's own pin
+      list, so `0` cuts every earlier deployment off for good: a later
+      release with a higher `keep` does not bring them back. Absent means
+      `0`.
+    example: 2

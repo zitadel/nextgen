@@ -325,9 +325,30 @@ type DeploymentPayload struct {
 	Reason     string   `json:"reason,omitempty"`
 	Message    string   `json:"message,omitempty"`
 	RollbackTo string   `json:"rollback_to,omitempty"`
+	// PinList is, per target, the earlier deployments a pin may still reach.
+	PinList []DeploymentPinListTargetPayload `json:"pin_list,omitempty"`
+}
+
+// DeploymentPinListTargetPayload is one target's entry of a pin list.
+type DeploymentPinListTargetPayload struct {
+	Origin      string                          `json:"origin"`
+	Deployments []DeploymentPinListEntryPayload `json:"deployments"`
+}
+
+// DeploymentPinListEntryPayload is a deployment a pin may reach, newest first.
+type DeploymentPinListEntryPayload struct {
+	DeploymentID string `json:"deployment_id"`
+	ReleaseID    string `json:"release_id"`
 }
 
 type DeploymentCreatedPayload = DeploymentPayload
+
+// FlowPinNotServedPayload records a release pin that its target did not
+// serve; the flow ID is the event's entity_id.
+type FlowPinNotServedPayload struct {
+	RequestedRelease string `json:"requested_release"`
+	ServedReleaseID  string `json:"served_release_id"`
+}
 
 // DeploymentPayloadSnapshot is the allowlisted create snapshot for deployment
 // events.

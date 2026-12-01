@@ -240,6 +240,7 @@ describe("Publisher.deploy", () => {
         deployed_at: "2026-01-01T00:00:00Z",
         targets: [{ origin: PRIMARY_ORIGIN }],
         metadata: { reason: "deploy" },
+        pin_list: [],
       };
       expect(outcome.publication).toEqual({
         outcome: "deployed",

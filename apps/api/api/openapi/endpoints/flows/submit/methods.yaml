@@ -102,6 +102,8 @@ post:
           $ref: ../../../components/headers/set-cookie-flow.yaml
         Cache-Control:
           $ref: ../../../components/headers/cache-control-private-no-store.yaml
+        X-Zitadel-Release:
+          $ref: ../../../components/headers/release.yaml
       content:
         application/json:
           schema:

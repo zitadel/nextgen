@@ -420,3 +420,13 @@ export const oauthConfigSchema = z.strictObject({
   $schema: z.string().optional(),
   ...BuildReleaseBody.shape.bundle.shape.oauth.unwrap().shape,
 });
+
+/**
+ * The local `.zitadel/pinning/pinning.json` dialect: the bundle's `pinning`
+ * shape (the meta-schema `pinning-settings.json` mirrors this), strict so a
+ * misspelt key fails the dry run instead of being dropped by the server.
+ */
+export const pinningConfigSchema = z.strictObject({
+  $schema: z.string().optional(),
+  ...BuildReleaseBody.shape.bundle.shape.pinning.unwrap().shape,
+});

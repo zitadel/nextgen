@@ -89,9 +89,10 @@ type Invoker interface {
 	//
 	// Building writes revisions, so besides `release.write` it needs the write scope of every kind the
 	// bundle carries a resource of: `schema.write`, `flow_definition.write`, `branding.write`,
-	// `idp.write`, `application.write`, `policy.write` and `oauth_settings.write`, as the per-kind create
-	// endpoints do. A missing scope answers `403` with `rel.permission_denied`, naming the kind. Request a
-	// token with that scope. An empty kind needs no scope.
+	// `idp.write`, `application.write`, `policy.write`, `oauth_settings.write` and
+	// `pinning_settings.write`, as the per-kind create endpoints do. A missing scope answers `403` with
+	// `rel.permission_denied`, naming the kind. Request a token with that scope. An empty kind needs no
+	// scope.
 	//
 	// Building a release does not deploy it. A release is not tied to an origin, and the same release can
 	// later be deployed to any number of origins unchanged. Pass the returned `id` to `createDeployment`
@@ -285,6 +286,13 @@ type Invoker interface {
 	//    deployment can name it. Add it with `zitadel origin add <origin> --kind primary`, then run
 	//    `zitadel deploy`.
 	//  - A revoked release answers `409` with `rel.revoked`.
+	//
+	// An app may pin the release it was built against with the `X-Zitadel-Release` header. The pinned
+	// release serves only when the newest deployment on the target allows it: that deployment's release,
+	// or a release on its pin list, which the release it deploys sets with
+	// `.zitadel/pinning/pinning.json`. Any other pin is served the newest deployment with the same `201`,
+	// and records a `flow.pin_not_served` event. The `X-Zitadel-Release` response header always names the
+	// release that serves the flow, so an app can compare it with its pin.
 	//
 	// A request with no `Origin` passes the check, and so does the server's own origin, from which its
 	// console previews a project's login. Both are served the project's newest primary deployment unless
@@ -2262,9 +2270,10 @@ func (c *Client) sendAddProjectOrigin(ctx context.Context, request *ProjectOrigi
 //
 // Building writes revisions, so besides `release.write` it needs the write scope of every kind the
 // bundle carries a resource of: `schema.write`, `flow_definition.write`, `branding.write`,
-// `idp.write`, `application.write`, `policy.write` and `oauth_settings.write`, as the per-kind create
-// endpoints do. A missing scope answers `403` with `rel.permission_denied`, naming the kind. Request a
-// token with that scope. An empty kind needs no scope.
+// `idp.write`, `application.write`, `policy.write`, `oauth_settings.write` and
+// `pinning_settings.write`, as the per-kind create endpoints do. A missing scope answers `403` with
+// `rel.permission_denied`, naming the kind. Request a token with that scope. An empty kind needs no
+// scope.
 //
 // Building a release does not deploy it. A release is not tied to an origin, and the same release can
 // later be deployed to any number of origins unchanged. Pass the returned `id` to `createDeployment`
@@ -3609,6 +3618,13 @@ func (c *Client) sendCreateDeployment(ctx context.Context, request *CreateDeploy
 //     `zitadel deploy`.
 //   - A revoked release answers `409` with `rel.revoked`.
 //
+// An app may pin the release it was built against with the `X-Zitadel-Release` header. The pinned
+// release serves only when the newest deployment on the target allows it: that deployment's release,
+// or a release on its pin list, which the release it deploys sets with
+// `.zitadel/pinning/pinning.json`. Any other pin is served the newest deployment with the same `201`,
+// and records a `flow.pin_not_served` event. The `X-Zitadel-Release` response header always names the
+// release that serves the flow, so an app can compare it with its pin.
+//
 // A request with no `Origin` passes the check, and so does the server's own origin, from which its
 // console previews a project's login. Both are served the project's newest primary deployment unless
 // the project lists that origin; with no primary deployment they answer `409` with `rel.no_default`. A
@@ -3697,6 +3713,20 @@ func (c *Client) sendCreateFlow(ctx context.Context, request *CreateFlowRequest,
 		if err := h.EncodeParam(cfg, func(e uri.Encoder) error {
 			if val, ok := params.Origin.Get(); ok {
 				return e.EncodeValue(conv.URLToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode header")
+		}
+	}
+	{
+		cfg := uri.HeaderParameterEncodingConfig{
+			Name:    "X-Zitadel-Release",
+			Explode: false,
+		}
+		if err := h.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.XZitadelRelease.Get(); ok {
+				return e.EncodeValue(conv.StringToString(val))
 			}
 			return nil
 		}); err != nil {

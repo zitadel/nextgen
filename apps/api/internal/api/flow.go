@@ -116,8 +116,10 @@ func (h *Handler) CreateFlow(ctx context.Context, req *api.CreateFlowRequest, pa
 	if err != nil {
 		return nil, normalizeFlowError(err)
 	}
+	releaseID := ""
 	if result.State != nil {
 		bindFlowRequest(ctx, result.State)
+		releaseID = result.State.ReleaseID
 	}
 
 	cookieValue, err := h.sealState(ctx, result.State)
@@ -127,9 +129,10 @@ func (h *Handler) CreateFlow(ctx context.Context, req *api.CreateFlowRequest, pa
 
 	resp := h.buildFlowResponse(ctx, result, false)
 	return &api.FlowResponseHeaders{
-		SetCookie:    []string{flowSetCookie(ctx, cookieValue, false)},
-		CacheControl: api.NewOptString(sessionStateCacheControl),
-		Response:     resp,
+		SetCookie:       []string{flowSetCookie(ctx, cookieValue, false)},
+		CacheControl:    api.NewOptString(sessionStateCacheControl),
+		XZitadelRelease: releaseID,
+		Response:        resp,
 	}, nil
 }
 
@@ -294,9 +297,10 @@ func (h *Handler) SubmitFlowStep(ctx context.Context, req *api.FlowSubmitRequest
 		cookies = append(cookies, ssoBindingSetCookie(ctx, result.SSOBindingNonce))
 	}
 	return &api.FlowResponseHeaders{
-		SetCookie:    cookies,
-		CacheControl: api.NewOptString(sessionStateCacheControl),
-		Response:     flowResp,
+		SetCookie:       cookies,
+		CacheControl:    api.NewOptString(sessionStateCacheControl),
+		XZitadelRelease: state.ReleaseID,
+		Response:        flowResp,
 	}, nil
 }
 
@@ -347,9 +351,10 @@ func (h *Handler) GetFlowStep(ctx context.Context, params api.GetFlowStepParams)
 		logFlowStepFailure(ctx, state.ProjectID, result.Step)
 	}
 	return &api.FlowResponseHeaders{
-		SetCookie:    setCookie,
-		CacheControl: api.NewOptString(sessionStateCacheControl),
-		Response:     h.buildFlowResponse(ctx, result, terminal),
+		SetCookie:       setCookie,
+		CacheControl:    api.NewOptString(sessionStateCacheControl),
+		XZitadelRelease: state.ReleaseID,
+		Response:        h.buildFlowResponse(ctx, result, terminal),
 	}, nil
 }
 

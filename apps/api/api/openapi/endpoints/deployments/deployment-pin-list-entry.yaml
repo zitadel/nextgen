@@ -1,0 +1,13 @@
+title: DeploymentPinListEntry
+type: object
+description: |
+  A deployment a pin may reach, with the release it made live. A pin names
+  the release; the deployment says which variable values serve it.
+required:
+  - deployment_id
+  - release_id
+properties:
+  deployment_id:
+    $ref: ../../components/schemas/deployment-id.yaml
+  release_id:
+    $ref: ../../components/schemas/release-id.yaml

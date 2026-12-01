@@ -1,0 +1,8 @@
+description: |
+  The id of the release that serves the flow. Every step of a flow is
+  served by the release that started it. On `createFlow` it differs from
+  the request's `X-Zitadel-Release` when that pin was not served.
+required: true
+schema:
+  type: string
+example: rel_01KB3F7Y4Q2M8XVN

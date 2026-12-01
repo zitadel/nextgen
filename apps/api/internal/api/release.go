@@ -100,6 +100,7 @@ func requireBuildKindScopes(ctx context.Context, bundle api.ConfigurationBundle)
 		{len(bundle.Policies) > 0, "policy.write", "policies"},
 		{bundle.Branding.IsSet(), "branding.write", "branding"},
 		{bundle.OAuth.IsSet(), "oauth_settings.write", "oauth"},
+		{bundle.Pinning.IsSet(), "pinning_settings.write", "pinning"},
 	}
 	for _, check := range checks {
 		if !check.needed {

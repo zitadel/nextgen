@@ -17,3 +17,5 @@ properties:
     type: string
   rollback_to:
     type: string
+  pin_list:
+    $ref: ../../deployments/deployment-pin-list.yaml

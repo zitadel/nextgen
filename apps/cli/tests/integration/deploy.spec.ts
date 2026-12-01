@@ -1505,6 +1505,7 @@ describe("deploy", () => {
                 deployed_by: null,
                 deployed_by_type: "service",
               },
+              pin_list: [],
             },
           },
         });

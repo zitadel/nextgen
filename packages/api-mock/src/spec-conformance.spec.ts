@@ -33,7 +33,7 @@ import { OUT_OF_SPEC_ROUTES } from "./__tests__/spec-exceptions.js";
 import { specOperations } from "./__tests__/spec-contract.js";
 import { signHandoffToken } from "./crypto.js";
 import { PASSWORD_FIELD } from "./fixtures/login.js";
-import { setupMockHandlers } from "./handlers.js";
+import { NEWEST_RELEASE_ID, setupMockHandlers } from "./handlers.js";
 import {
   acceptInvitation,
   expireInvitation,
@@ -3806,6 +3806,23 @@ describe("api-mock error paths — each refusal a handler names", () => {
       expect(next.status).toBe(200);
     });
 
+    test("lets a browser send a release pin and read the release that serves", async () => {
+      const preflight = await fetch(`${API}/flows`, {
+        method: "OPTIONS",
+        headers: { origin: BASE, "access-control-request-headers": "x-zitadel-release" },
+      });
+      expect(preflight.headers.get("access-control-allow-headers")).toContain("X-Zitadel-Release");
+      const res = await send(
+        "POST",
+        "/flows",
+        { purpose: "login", project_id: "proj_error_paths" },
+        { origin: BASE, "x-zitadel-release": "rel_01KB3F7Y4Q2M8XVN" },
+      );
+      expect(res.status).toBe(201);
+      expect(res.headers.get("access-control-expose-headers")).toContain("X-Zitadel-Release");
+      expect(res.headers.get("x-zitadel-release")).toBe("rel_01KB3F7Y4Q2M8XVN");
+    });
+
     test("refuses an sso submission without return_target, and any submit on sso-redirect", async () => {
       const flow = await start("login");
       const sso = {
@@ -3940,6 +3957,44 @@ describe("api-mock error paths — each refusal a handler names", () => {
       expect(((await res.json()) as { step: { error: string } }).step.error).toBe(
         "error.invalid_credentials",
       );
+    });
+
+    test("records a release pin, serves it, and serves the newest release once told to ignore pins", async () => {
+      const pinned = (release: string) =>
+        fetch(`${IN_PROCESS_ORIGIN}${API_PREFIX}/flows`, {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-zitadel-release": release },
+          body: JSON.stringify({ purpose: "login", project_id: "proj_in_process" }),
+        });
+
+      const served = await pinned("rel_01KB3F7Y4Q2M8XVN");
+      expect(served.status).toBe(201);
+      expect(served.headers.get("x-zitadel-release")).toBe("rel_01KB3F7Y4Q2M8XVN");
+      expect(mock.getCaptured().at(-1)).toEqual(
+        expect.objectContaining({ kind: "createFlow", release: "rel_01KB3F7Y4Q2M8XVN" }),
+      );
+      const flow = (await served.json()) as { id: string };
+      const step = await call("GET", `/flows/${flow.id}`);
+      expect(step.headers.get("x-zitadel-release"), "later steps name it too").toBe(
+        "rel_01KB3F7Y4Q2M8XVN",
+      );
+
+      const notAnId = await pinned("main");
+      expect(notAnId.status, "a pin is never refused").toBe(201);
+      expect(notAnId.headers.get("x-zitadel-release")).toBe(NEWEST_RELEASE_ID);
+
+      mock.ignorePins();
+      const ignored = await pinned("rel_01KB3F7Y4Q2M8XVN");
+      expect(ignored.status).toBe(201);
+      expect(ignored.headers.get("x-zitadel-release")).toBe(NEWEST_RELEASE_ID);
+
+      const unpinned = await call("POST", "/flows", {
+        purpose: "login",
+        project_id: "proj_in_process",
+      });
+      expect(unpinned.headers.get("x-zitadel-release")).toBe(NEWEST_RELEASE_ID);
+      expect(mock.getCaptured().at(-1)).not.toHaveProperty("release");
+      mock.reset();
     });
 
     test("answers the session reads and sign-out of a signed-out browser with 401", async () => {

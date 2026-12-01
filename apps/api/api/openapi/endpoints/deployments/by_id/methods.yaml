@@ -52,5 +52,6 @@ get:
                   rollback_to: null
                   deployed_by: user_01KWH3B72K7M7F0N9WD3P2E4YM
                   deployed_by_type: human
+                pin_list: []
     default:
       $ref: getDeployment-error-response.yaml

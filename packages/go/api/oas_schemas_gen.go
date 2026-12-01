@@ -17053,11 +17053,12 @@ func NewPasskeyFactorPayloadCompletedFactorPayload(v PasskeyFactorPayload) Compl
 //   - a schema without an `objectType`.
 //
 // Each kind is optional, and the arrays may be empty: a project that never ejected its branding omits
-// `branding`, and one that never turned on its OAuth authorization server omits `oauth`. `branding`
-// and `oauth` are single objects, because a project has one of each. The bundle carries at least one
-// resource. The release it builds pins at most 50 resources, which counts the resources the bundle
-// carries plus those resolved from the project. The server refuses anything outside that with
-// `rel.invalid`. Unknown keys are refused.
+// `branding`, one that never turned on its OAuth authorization server omits `oauth`, and one that
+// keeps no earlier deployments for pins omits `pinning`. `branding`, `oauth` and `pinning` are single
+// objects, because a project has one of each. The bundle carries at least one resource. The release it
+// builds pins at most 50 resources, which counts the resources the bundle carries plus those resolved
+// from the project. The server refuses anything outside that with `rel.invalid`. Unknown keys are
+// refused.
 // Ref: #
 type ConfigurationBundle struct {
 	// User schemas, one per `.zitadel/schemas/*.json`, in either form `POST /schemas` takes.
@@ -17118,6 +17119,10 @@ type ConfigurationBundle struct {
 	// release is its only writer: there is no per-kind create endpoint. Omit it to leave the project's
 	// OAuth authorization server off.
 	OAuth OptOAuthSettings `json:"oauth"`
+	// The release's pinning settings, from `.zitadel/pinning/pinning.json`: how many earlier deployments
+	// an `X-Zitadel-Release` pin may still reach once this release is deployed. A release has one set of
+	// them, so this is a single object, and the release is its only writer. Omit it to keep none.
+	Pinning OptPinningSettings `json:"pinning"`
 }
 
 // GetSchemas returns the value of Schemas.
@@ -17155,6 +17160,11 @@ func (s *ConfigurationBundle) GetOAuth() OptOAuthSettings {
 	return s.OAuth
 }
 
+// GetPinning returns the value of Pinning.
+func (s *ConfigurationBundle) GetPinning() OptPinningSettings {
+	return s.Pinning
+}
+
 // SetSchemas sets the value of Schemas.
 func (s *ConfigurationBundle) SetSchemas(val []ConfigurationBundleSchemasItem) {
 	s.Schemas = val
@@ -17188,6 +17198,11 @@ func (s *ConfigurationBundle) SetBranding(val OptBranding) {
 // SetOAuth sets the value of OAuth.
 func (s *ConfigurationBundle) SetOAuth(val OptOAuthSettings) {
 	s.OAuth = val
+}
+
+// SetPinning sets the value of Pinning.
+func (s *ConfigurationBundle) SetPinning(val OptPinningSettings) {
+	s.Pinning = val
 }
 
 // ConfigurationBundleSchemasItem represents sum type.
@@ -27912,6 +27927,7 @@ type Deployment struct {
 	// When the deployment was created.
 	DeployedAt time.Time          `json:"deployed_at"`
 	Metadata   DeploymentMetadata `json:"metadata"`
+	PinList    DeploymentPinList  `json:"pin_list"`
 	// The release named by `release_id`, present only when the request asked for it with
 	// `expand: ["release"]`, in the same representation `GET /releases/{release_id}` serves. Absent means
 	// it was not requested.
@@ -27958,6 +27974,11 @@ func (s *Deployment) GetMetadata() DeploymentMetadata {
 	return s.Metadata
 }
 
+// GetPinList returns the value of PinList.
+func (s *Deployment) GetPinList() DeploymentPinList {
+	return s.PinList
+}
+
 // GetRelease returns the value of Release.
 func (s *Deployment) GetRelease() OptRelease {
 	return s.Release
@@ -28001,6 +28022,11 @@ func (s *Deployment) SetDeployedAt(val time.Time) {
 // SetMetadata sets the value of Metadata.
 func (s *Deployment) SetMetadata(val DeploymentMetadata) {
 	s.Metadata = val
+}
+
+// SetPinList sets the value of PinList.
+func (s *Deployment) SetPinList(val DeploymentPinList) {
+	s.PinList = val
 }
 
 // SetRelease sets the value of Release.
@@ -28568,10 +28594,11 @@ func (s *DeploymentCreatedEventDelegationType) UnmarshalText(data []byte) error 
 type DeploymentCreatedPayload struct {
 	ReleaseID OptString `json:"release_id"`
 	// The origins the release went live on, sorted.
-	Targets    []string  `json:"targets"`
-	Reason     OptString `json:"reason"`
-	Message    OptString `json:"message"`
-	RollbackTo OptString `json:"rollback_to"`
+	Targets    []string          `json:"targets"`
+	Reason     OptString         `json:"reason"`
+	Message    OptString         `json:"message"`
+	RollbackTo OptString         `json:"rollback_to"`
+	PinList    DeploymentPinList `json:"pin_list"`
 }
 
 // GetReleaseID returns the value of ReleaseID.
@@ -28599,6 +28626,11 @@ func (s *DeploymentCreatedPayload) GetRollbackTo() OptString {
 	return s.RollbackTo
 }
 
+// GetPinList returns the value of PinList.
+func (s *DeploymentCreatedPayload) GetPinList() DeploymentPinList {
+	return s.PinList
+}
+
 // SetReleaseID sets the value of ReleaseID.
 func (s *DeploymentCreatedPayload) SetReleaseID(val OptString) {
 	s.ReleaseID = val
@@ -28622,6 +28654,11 @@ func (s *DeploymentCreatedPayload) SetMessage(val OptString) {
 // SetRollbackTo sets the value of RollbackTo.
 func (s *DeploymentCreatedPayload) SetRollbackTo(val OptString) {
 	s.RollbackTo = val
+}
+
+// SetPinList sets the value of PinList.
+func (s *DeploymentCreatedPayload) SetPinList(val DeploymentPinList) {
+	s.PinList = val
 }
 
 // A related object to embed on each returned deployment.
@@ -28885,6 +28922,64 @@ func (s *DeploymentMetadataDeployedByType) UnmarshalText(data []byte) error {
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+type DeploymentPinList []DeploymentPinListTarget
+
+// A deployment a pin may reach, with the release it made live. A pin names the release; the deployment
+// says which variable values serve it.
+// Ref: #
+type DeploymentPinListEntry struct {
+	DeploymentID DeploymentID `json:"deployment_id"`
+	ReleaseID    ReleaseID    `json:"release_id"`
+}
+
+// GetDeploymentID returns the value of DeploymentID.
+func (s *DeploymentPinListEntry) GetDeploymentID() DeploymentID {
+	return s.DeploymentID
+}
+
+// GetReleaseID returns the value of ReleaseID.
+func (s *DeploymentPinListEntry) GetReleaseID() ReleaseID {
+	return s.ReleaseID
+}
+
+// SetDeploymentID sets the value of DeploymentID.
+func (s *DeploymentPinListEntry) SetDeploymentID(val DeploymentID) {
+	s.DeploymentID = val
+}
+
+// SetReleaseID sets the value of ReleaseID.
+func (s *DeploymentPinListEntry) SetReleaseID(val ReleaseID) {
+	s.ReleaseID = val
+}
+
+// The earlier deployments on one target that a pin may still reach.
+// Ref: #
+type DeploymentPinListTarget struct {
+	Origin Origin `json:"origin"`
+	// The deployments a pin may reach on this target, newest first.
+	Deployments []DeploymentPinListEntry `json:"deployments"`
+}
+
+// GetOrigin returns the value of Origin.
+func (s *DeploymentPinListTarget) GetOrigin() Origin {
+	return s.Origin
+}
+
+// GetDeployments returns the value of Deployments.
+func (s *DeploymentPinListTarget) GetDeployments() []DeploymentPinListEntry {
+	return s.Deployments
+}
+
+// SetOrigin sets the value of Origin.
+func (s *DeploymentPinListTarget) SetOrigin(val Origin) {
+	s.Origin = val
+}
+
+// SetDeployments sets the value of Deployments.
+func (s *DeploymentPinListTarget) SetDeployments(val []DeploymentPinListEntry) {
+	s.Deployments = val
 }
 
 type DeploymentPreviewUrls []string
@@ -30069,6 +30164,7 @@ type Event struct {
 	AuthzRevokedEvent                   AuthzRevokedEvent
 	BrandingCreatedEvent                BrandingCreatedEvent
 	DeploymentCreatedEvent              DeploymentCreatedEvent
+	FlowPinNotServedEvent               FlowPinNotServedEvent
 	FlowSignupChallengeConsumedEvent    FlowSignupChallengeConsumedEvent
 	FlowSignupChallengeIssuedEvent      FlowSignupChallengeIssuedEvent
 	FlowdefCreatedEvent                 FlowdefCreatedEvent
@@ -30133,6 +30229,7 @@ const (
 	AuthzRevokedEventEvent                   EventType = "authz.revoked"
 	BrandingCreatedEventEvent                EventType = "branding.created"
 	DeploymentCreatedEventEvent              EventType = "deployment.created"
+	FlowPinNotServedEventEvent               EventType = "flow.pin_not_served"
 	FlowSignupChallengeConsumedEventEvent    EventType = "flow.signup_challenge.consumed"
 	FlowSignupChallengeIssuedEventEvent      EventType = "flow.signup_challenge.issued"
 	FlowdefCreatedEventEvent                 EventType = "flowdef.created"
@@ -30241,6 +30338,9 @@ func (s Event) IsBrandingCreatedEvent() bool { return s.Type == BrandingCreatedE
 
 // IsDeploymentCreatedEvent reports whether Event is DeploymentCreatedEvent.
 func (s Event) IsDeploymentCreatedEvent() bool { return s.Type == DeploymentCreatedEventEvent }
+
+// IsFlowPinNotServedEvent reports whether Event is FlowPinNotServedEvent.
+func (s Event) IsFlowPinNotServedEvent() bool { return s.Type == FlowPinNotServedEventEvent }
 
 // IsFlowSignupChallengeConsumedEvent reports whether Event is FlowSignupChallengeConsumedEvent.
 func (s Event) IsFlowSignupChallengeConsumedEvent() bool {
@@ -30776,6 +30876,27 @@ func (s Event) GetDeploymentCreatedEvent() (v DeploymentCreatedEvent, ok bool) {
 func NewDeploymentCreatedEventEvent(v DeploymentCreatedEvent) Event {
 	var s Event
 	s.SetDeploymentCreatedEvent(v)
+	return s
+}
+
+// SetFlowPinNotServedEvent sets Event to FlowPinNotServedEvent.
+func (s *Event) SetFlowPinNotServedEvent(v FlowPinNotServedEvent) {
+	s.Type = FlowPinNotServedEventEvent
+	s.FlowPinNotServedEvent = v
+}
+
+// GetFlowPinNotServedEvent returns FlowPinNotServedEvent and true boolean if Event is FlowPinNotServedEvent.
+func (s Event) GetFlowPinNotServedEvent() (v FlowPinNotServedEvent, ok bool) {
+	if !s.IsFlowPinNotServedEvent() {
+		return v, false
+	}
+	return s.FlowPinNotServedEvent, true
+}
+
+// NewFlowPinNotServedEventEvent returns new Event from FlowPinNotServedEvent.
+func NewFlowPinNotServedEventEvent(v FlowPinNotServedEvent) Event {
+	var s Event
+	s.SetFlowPinNotServedEvent(v)
 	return s
 }
 
@@ -34454,6 +34575,514 @@ func (s *FlowNotFoundDetails) init() FlowNotFoundDetails {
 
 // Merged schema.
 // Ref: #
+type FlowPinNotServedEvent struct {
+	// The event ID, in the form `evt_<opaque>`.
+	ID        string    `json:"id"`
+	ProjectID ProjectID `json:"project_id"`
+	// The team the actor operated under when the event was emitted, if any.
+	TeamID OptNilString `json:"team_id"`
+	// Merged property.
+	EventType string `json:"event_type"`
+	// The category of the event.
+	Category FlowPinNotServedEventCategory `json:"category"`
+	// When the action happened, on the server's clock, to the millisecond.
+	OccurredAt time.Time `json:"occurred_at"`
+	// When the event was stored, on the server's clock, to the millisecond.
+	CreatedAt time.Time `json:"created_at"`
+	// The ID of the actor that triggered the event.
+	ActorID OptNilString `json:"actor_id"`
+	// The kind of actor that triggered the event.
+	ActorType OptNilFlowPinNotServedEventActorType `json:"actor_type"`
+	// The type of resource the event affected.
+	EntityType OptNilString `json:"entity_type"`
+	// The ID of the resource the event affected.
+	EntityID OptNilString `json:"entity_id"`
+	// The ID of the user the event concerns, whoever triggered it: the user a session, a token, a sign-in
+	// check or a credential belongs to, or the user a change was made to. Absent on an event that concerns
+	// no user.
+	UserID OptNilString `json:"user_id"`
+	// The application or agent that produced the event.
+	ClientID string `json:"client_id"`
+	// The ID of the token in use when the event was emitted, when there was one.
+	TokenID OptString `json:"token_id"`
+	// The kind of delegation. Absent when unset.
+	DelegationType OptFlowPinNotServedEventDelegationType `json:"delegation_type"`
+	DelegationID   OptString                              `json:"delegation_id"`
+	Grantor        OptString                              `json:"grantor"`
+	// A device fingerprint ID that correlates events from the same device.
+	Fingerprint OptString `json:"fingerprint"`
+	// The ID of the HTTP request that caused the event. Events of one request share it. Only the
+	// `request.api` event of a request carries `metadata.client`.
+	RequestID OptNilString `json:"request_id"`
+	// The ID of the session the event belongs to.
+	SessionID OptNilString `json:"session_id"`
+	// An ID that correlates the events of one login flow.
+	FlowID OptNilString `json:"flow_id"`
+	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
+	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
+	// flow to the session and the token it ends with. An invitation shares it with its replacements and
+	// its answer, and a project claim from its start to its completion. The server assigns it and never
+	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// correlates those.
+	CorrelationID OptNilString            `json:"correlation_id"`
+	Metadata      OptEventMetadata        `json:"metadata"`
+	Payload       FlowPinNotServedPayload `json:"payload"`
+}
+
+// GetID returns the value of ID.
+func (s *FlowPinNotServedEvent) GetID() string {
+	return s.ID
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *FlowPinNotServedEvent) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *FlowPinNotServedEvent) GetTeamID() OptNilString {
+	return s.TeamID
+}
+
+// GetEventType returns the value of EventType.
+func (s *FlowPinNotServedEvent) GetEventType() string {
+	return s.EventType
+}
+
+// GetCategory returns the value of Category.
+func (s *FlowPinNotServedEvent) GetCategory() FlowPinNotServedEventCategory {
+	return s.Category
+}
+
+// GetOccurredAt returns the value of OccurredAt.
+func (s *FlowPinNotServedEvent) GetOccurredAt() time.Time {
+	return s.OccurredAt
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *FlowPinNotServedEvent) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetActorID returns the value of ActorID.
+func (s *FlowPinNotServedEvent) GetActorID() OptNilString {
+	return s.ActorID
+}
+
+// GetActorType returns the value of ActorType.
+func (s *FlowPinNotServedEvent) GetActorType() OptNilFlowPinNotServedEventActorType {
+	return s.ActorType
+}
+
+// GetEntityType returns the value of EntityType.
+func (s *FlowPinNotServedEvent) GetEntityType() OptNilString {
+	return s.EntityType
+}
+
+// GetEntityID returns the value of EntityID.
+func (s *FlowPinNotServedEvent) GetEntityID() OptNilString {
+	return s.EntityID
+}
+
+// GetUserID returns the value of UserID.
+func (s *FlowPinNotServedEvent) GetUserID() OptNilString {
+	return s.UserID
+}
+
+// GetClientID returns the value of ClientID.
+func (s *FlowPinNotServedEvent) GetClientID() string {
+	return s.ClientID
+}
+
+// GetTokenID returns the value of TokenID.
+func (s *FlowPinNotServedEvent) GetTokenID() OptString {
+	return s.TokenID
+}
+
+// GetDelegationType returns the value of DelegationType.
+func (s *FlowPinNotServedEvent) GetDelegationType() OptFlowPinNotServedEventDelegationType {
+	return s.DelegationType
+}
+
+// GetDelegationID returns the value of DelegationID.
+func (s *FlowPinNotServedEvent) GetDelegationID() OptString {
+	return s.DelegationID
+}
+
+// GetGrantor returns the value of Grantor.
+func (s *FlowPinNotServedEvent) GetGrantor() OptString {
+	return s.Grantor
+}
+
+// GetFingerprint returns the value of Fingerprint.
+func (s *FlowPinNotServedEvent) GetFingerprint() OptString {
+	return s.Fingerprint
+}
+
+// GetRequestID returns the value of RequestID.
+func (s *FlowPinNotServedEvent) GetRequestID() OptNilString {
+	return s.RequestID
+}
+
+// GetSessionID returns the value of SessionID.
+func (s *FlowPinNotServedEvent) GetSessionID() OptNilString {
+	return s.SessionID
+}
+
+// GetFlowID returns the value of FlowID.
+func (s *FlowPinNotServedEvent) GetFlowID() OptNilString {
+	return s.FlowID
+}
+
+// GetCorrelationID returns the value of CorrelationID.
+func (s *FlowPinNotServedEvent) GetCorrelationID() OptNilString {
+	return s.CorrelationID
+}
+
+// GetMetadata returns the value of Metadata.
+func (s *FlowPinNotServedEvent) GetMetadata() OptEventMetadata {
+	return s.Metadata
+}
+
+// GetPayload returns the value of Payload.
+func (s *FlowPinNotServedEvent) GetPayload() FlowPinNotServedPayload {
+	return s.Payload
+}
+
+// SetID sets the value of ID.
+func (s *FlowPinNotServedEvent) SetID(val string) {
+	s.ID = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *FlowPinNotServedEvent) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *FlowPinNotServedEvent) SetTeamID(val OptNilString) {
+	s.TeamID = val
+}
+
+// SetEventType sets the value of EventType.
+func (s *FlowPinNotServedEvent) SetEventType(val string) {
+	s.EventType = val
+}
+
+// SetCategory sets the value of Category.
+func (s *FlowPinNotServedEvent) SetCategory(val FlowPinNotServedEventCategory) {
+	s.Category = val
+}
+
+// SetOccurredAt sets the value of OccurredAt.
+func (s *FlowPinNotServedEvent) SetOccurredAt(val time.Time) {
+	s.OccurredAt = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *FlowPinNotServedEvent) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetActorID sets the value of ActorID.
+func (s *FlowPinNotServedEvent) SetActorID(val OptNilString) {
+	s.ActorID = val
+}
+
+// SetActorType sets the value of ActorType.
+func (s *FlowPinNotServedEvent) SetActorType(val OptNilFlowPinNotServedEventActorType) {
+	s.ActorType = val
+}
+
+// SetEntityType sets the value of EntityType.
+func (s *FlowPinNotServedEvent) SetEntityType(val OptNilString) {
+	s.EntityType = val
+}
+
+// SetEntityID sets the value of EntityID.
+func (s *FlowPinNotServedEvent) SetEntityID(val OptNilString) {
+	s.EntityID = val
+}
+
+// SetUserID sets the value of UserID.
+func (s *FlowPinNotServedEvent) SetUserID(val OptNilString) {
+	s.UserID = val
+}
+
+// SetClientID sets the value of ClientID.
+func (s *FlowPinNotServedEvent) SetClientID(val string) {
+	s.ClientID = val
+}
+
+// SetTokenID sets the value of TokenID.
+func (s *FlowPinNotServedEvent) SetTokenID(val OptString) {
+	s.TokenID = val
+}
+
+// SetDelegationType sets the value of DelegationType.
+func (s *FlowPinNotServedEvent) SetDelegationType(val OptFlowPinNotServedEventDelegationType) {
+	s.DelegationType = val
+}
+
+// SetDelegationID sets the value of DelegationID.
+func (s *FlowPinNotServedEvent) SetDelegationID(val OptString) {
+	s.DelegationID = val
+}
+
+// SetGrantor sets the value of Grantor.
+func (s *FlowPinNotServedEvent) SetGrantor(val OptString) {
+	s.Grantor = val
+}
+
+// SetFingerprint sets the value of Fingerprint.
+func (s *FlowPinNotServedEvent) SetFingerprint(val OptString) {
+	s.Fingerprint = val
+}
+
+// SetRequestID sets the value of RequestID.
+func (s *FlowPinNotServedEvent) SetRequestID(val OptNilString) {
+	s.RequestID = val
+}
+
+// SetSessionID sets the value of SessionID.
+func (s *FlowPinNotServedEvent) SetSessionID(val OptNilString) {
+	s.SessionID = val
+}
+
+// SetFlowID sets the value of FlowID.
+func (s *FlowPinNotServedEvent) SetFlowID(val OptNilString) {
+	s.FlowID = val
+}
+
+// SetCorrelationID sets the value of CorrelationID.
+func (s *FlowPinNotServedEvent) SetCorrelationID(val OptNilString) {
+	s.CorrelationID = val
+}
+
+// SetMetadata sets the value of Metadata.
+func (s *FlowPinNotServedEvent) SetMetadata(val OptEventMetadata) {
+	s.Metadata = val
+}
+
+// SetPayload sets the value of Payload.
+func (s *FlowPinNotServedEvent) SetPayload(val FlowPinNotServedPayload) {
+	s.Payload = val
+}
+
+type FlowPinNotServedEventActorType string
+
+const (
+	FlowPinNotServedEventActorTypeHuman   FlowPinNotServedEventActorType = "human"
+	FlowPinNotServedEventActorTypeService FlowPinNotServedEventActorType = "service"
+	FlowPinNotServedEventActorTypeSystem  FlowPinNotServedEventActorType = "system"
+	FlowPinNotServedEventActorTypeAgent   FlowPinNotServedEventActorType = "agent"
+)
+
+// AllValues returns all FlowPinNotServedEventActorType values.
+func (FlowPinNotServedEventActorType) AllValues() []FlowPinNotServedEventActorType {
+	return []FlowPinNotServedEventActorType{
+		FlowPinNotServedEventActorTypeHuman,
+		FlowPinNotServedEventActorTypeService,
+		FlowPinNotServedEventActorTypeSystem,
+		FlowPinNotServedEventActorTypeAgent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FlowPinNotServedEventActorType) MarshalText() ([]byte, error) {
+	switch s {
+	case FlowPinNotServedEventActorTypeHuman:
+		return []byte(s), nil
+	case FlowPinNotServedEventActorTypeService:
+		return []byte(s), nil
+	case FlowPinNotServedEventActorTypeSystem:
+		return []byte(s), nil
+	case FlowPinNotServedEventActorTypeAgent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FlowPinNotServedEventActorType) UnmarshalText(data []byte) error {
+	switch FlowPinNotServedEventActorType(data) {
+	case FlowPinNotServedEventActorTypeHuman:
+		*s = FlowPinNotServedEventActorTypeHuman
+		return nil
+	case FlowPinNotServedEventActorTypeService:
+		*s = FlowPinNotServedEventActorTypeService
+		return nil
+	case FlowPinNotServedEventActorTypeSystem:
+		*s = FlowPinNotServedEventActorTypeSystem
+		return nil
+	case FlowPinNotServedEventActorTypeAgent:
+		*s = FlowPinNotServedEventActorTypeAgent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The category of the event.
+type FlowPinNotServedEventCategory string
+
+const (
+	FlowPinNotServedEventCategoryRequest FlowPinNotServedEventCategory = "request"
+	FlowPinNotServedEventCategoryAuth    FlowPinNotServedEventCategory = "auth"
+	FlowPinNotServedEventCategorySession FlowPinNotServedEventCategory = "session"
+	FlowPinNotServedEventCategoryAdmin   FlowPinNotServedEventCategory = "admin"
+	FlowPinNotServedEventCategoryEntity  FlowPinNotServedEventCategory = "entity"
+	FlowPinNotServedEventCategorySignal  FlowPinNotServedEventCategory = "signal"
+)
+
+// AllValues returns all FlowPinNotServedEventCategory values.
+func (FlowPinNotServedEventCategory) AllValues() []FlowPinNotServedEventCategory {
+	return []FlowPinNotServedEventCategory{
+		FlowPinNotServedEventCategoryRequest,
+		FlowPinNotServedEventCategoryAuth,
+		FlowPinNotServedEventCategorySession,
+		FlowPinNotServedEventCategoryAdmin,
+		FlowPinNotServedEventCategoryEntity,
+		FlowPinNotServedEventCategorySignal,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FlowPinNotServedEventCategory) MarshalText() ([]byte, error) {
+	switch s {
+	case FlowPinNotServedEventCategoryRequest:
+		return []byte(s), nil
+	case FlowPinNotServedEventCategoryAuth:
+		return []byte(s), nil
+	case FlowPinNotServedEventCategorySession:
+		return []byte(s), nil
+	case FlowPinNotServedEventCategoryAdmin:
+		return []byte(s), nil
+	case FlowPinNotServedEventCategoryEntity:
+		return []byte(s), nil
+	case FlowPinNotServedEventCategorySignal:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FlowPinNotServedEventCategory) UnmarshalText(data []byte) error {
+	switch FlowPinNotServedEventCategory(data) {
+	case FlowPinNotServedEventCategoryRequest:
+		*s = FlowPinNotServedEventCategoryRequest
+		return nil
+	case FlowPinNotServedEventCategoryAuth:
+		*s = FlowPinNotServedEventCategoryAuth
+		return nil
+	case FlowPinNotServedEventCategorySession:
+		*s = FlowPinNotServedEventCategorySession
+		return nil
+	case FlowPinNotServedEventCategoryAdmin:
+		*s = FlowPinNotServedEventCategoryAdmin
+		return nil
+	case FlowPinNotServedEventCategoryEntity:
+		*s = FlowPinNotServedEventCategoryEntity
+		return nil
+	case FlowPinNotServedEventCategorySignal:
+		*s = FlowPinNotServedEventCategorySignal
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The kind of delegation. Absent when unset.
+type FlowPinNotServedEventDelegationType string
+
+const (
+	FlowPinNotServedEventDelegationTypeDirect    FlowPinNotServedEventDelegationType = "direct"
+	FlowPinNotServedEventDelegationTypeDelegated FlowPinNotServedEventDelegationType = "delegated"
+	FlowPinNotServedEventDelegationTypePatShared FlowPinNotServedEventDelegationType = "pat_shared"
+	FlowPinNotServedEventDelegationTypeExchanged FlowPinNotServedEventDelegationType = "exchanged"
+)
+
+// AllValues returns all FlowPinNotServedEventDelegationType values.
+func (FlowPinNotServedEventDelegationType) AllValues() []FlowPinNotServedEventDelegationType {
+	return []FlowPinNotServedEventDelegationType{
+		FlowPinNotServedEventDelegationTypeDirect,
+		FlowPinNotServedEventDelegationTypeDelegated,
+		FlowPinNotServedEventDelegationTypePatShared,
+		FlowPinNotServedEventDelegationTypeExchanged,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FlowPinNotServedEventDelegationType) MarshalText() ([]byte, error) {
+	switch s {
+	case FlowPinNotServedEventDelegationTypeDirect:
+		return []byte(s), nil
+	case FlowPinNotServedEventDelegationTypeDelegated:
+		return []byte(s), nil
+	case FlowPinNotServedEventDelegationTypePatShared:
+		return []byte(s), nil
+	case FlowPinNotServedEventDelegationTypeExchanged:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FlowPinNotServedEventDelegationType) UnmarshalText(data []byte) error {
+	switch FlowPinNotServedEventDelegationType(data) {
+	case FlowPinNotServedEventDelegationTypeDirect:
+		*s = FlowPinNotServedEventDelegationTypeDirect
+		return nil
+	case FlowPinNotServedEventDelegationTypeDelegated:
+		*s = FlowPinNotServedEventDelegationTypeDelegated
+		return nil
+	case FlowPinNotServedEventDelegationTypePatShared:
+		*s = FlowPinNotServedEventDelegationTypePatShared
+		return nil
+	case FlowPinNotServedEventDelegationTypeExchanged:
+		*s = FlowPinNotServedEventDelegationTypeExchanged
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Payload for `flow.pin_not_served`. The flow ID is the event's `entity_id`. The flow was served the
+// newest deployment on its target instead of the release its `X-Zitadel-Release` header named.
+// Ref: #
+type FlowPinNotServedPayload struct {
+	// The `X-Zitadel-Release` header as the request sent it. It need not be a release id, nor a release of
+	// the project.
+	RequestedRelease string `json:"requested_release"`
+	// The release that served the flow.
+	ServedReleaseID string `json:"served_release_id"`
+}
+
+// GetRequestedRelease returns the value of RequestedRelease.
+func (s *FlowPinNotServedPayload) GetRequestedRelease() string {
+	return s.RequestedRelease
+}
+
+// GetServedReleaseID returns the value of ServedReleaseID.
+func (s *FlowPinNotServedPayload) GetServedReleaseID() string {
+	return s.ServedReleaseID
+}
+
+// SetRequestedRelease sets the value of RequestedRelease.
+func (s *FlowPinNotServedPayload) SetRequestedRelease(val string) {
+	s.RequestedRelease = val
+}
+
+// SetServedReleaseID sets the value of ServedReleaseID.
+func (s *FlowPinNotServedPayload) SetServedReleaseID(val string) {
+	s.ServedReleaseID = val
+}
+
+// Merged schema.
+// Ref: #
 type FlowProofInvalid struct {
 	// Merged property.
 	Code string `json:"code"`
@@ -34663,9 +35292,10 @@ func (s *FlowResponse) SetHandoffTokenExpiresAt(val OptDateTime) {
 
 // FlowResponseHeaders wraps FlowResponse with response headers.
 type FlowResponseHeaders struct {
-	CacheControl OptString
-	SetCookie    []string
-	Response     FlowResponse
+	CacheControl    OptString
+	SetCookie       []string
+	XZitadelRelease string
+	Response        FlowResponse
 }
 
 // GetCacheControl returns the value of CacheControl.
@@ -34676,6 +35306,11 @@ func (s *FlowResponseHeaders) GetCacheControl() OptString {
 // GetSetCookie returns the value of SetCookie.
 func (s *FlowResponseHeaders) GetSetCookie() []string {
 	return s.SetCookie
+}
+
+// GetXZitadelRelease returns the value of XZitadelRelease.
+func (s *FlowResponseHeaders) GetXZitadelRelease() string {
+	return s.XZitadelRelease
 }
 
 // GetResponse returns the value of Response.
@@ -34691,6 +35326,11 @@ func (s *FlowResponseHeaders) SetCacheControl(val OptString) {
 // SetSetCookie sets the value of SetCookie.
 func (s *FlowResponseHeaders) SetSetCookie(val []string) {
 	s.SetCookie = val
+}
+
+// SetXZitadelRelease sets the value of XZitadelRelease.
+func (s *FlowResponseHeaders) SetXZitadelRelease(val string) {
+	s.XZitadelRelease = val
 }
 
 // SetResponse sets the value of Response.
@@ -68089,6 +68729,52 @@ func (o OptFlowNotFoundDetails) Or(d FlowNotFoundDetails) FlowNotFoundDetails {
 	return d
 }
 
+// NewOptFlowPinNotServedEventDelegationType returns new OptFlowPinNotServedEventDelegationType with value set to v.
+func NewOptFlowPinNotServedEventDelegationType(v FlowPinNotServedEventDelegationType) OptFlowPinNotServedEventDelegationType {
+	return OptFlowPinNotServedEventDelegationType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptFlowPinNotServedEventDelegationType is optional FlowPinNotServedEventDelegationType.
+type OptFlowPinNotServedEventDelegationType struct {
+	Value FlowPinNotServedEventDelegationType
+	Set   bool
+}
+
+// IsSet returns true if OptFlowPinNotServedEventDelegationType was set.
+func (o OptFlowPinNotServedEventDelegationType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptFlowPinNotServedEventDelegationType) Reset() {
+	var v FlowPinNotServedEventDelegationType
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptFlowPinNotServedEventDelegationType) SetTo(v FlowPinNotServedEventDelegationType) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptFlowPinNotServedEventDelegationType) Get() (v FlowPinNotServedEventDelegationType, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptFlowPinNotServedEventDelegationType) Or(d FlowPinNotServedEventDelegationType) FlowPinNotServedEventDelegationType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptFlowProofInvalidDetails returns new OptFlowProofInvalidDetails with value set to v.
 func NewOptFlowProofInvalidDetails(v FlowProofInvalidDetails) OptFlowProofInvalidDetails {
 	return OptFlowProofInvalidDetails{
@@ -73835,6 +74521,74 @@ func (o OptNilFlowDefinitionStepTransitionsItemPurpose) Or(d FlowDefinitionStepT
 	return d
 }
 
+// NewOptNilFlowPinNotServedEventActorType returns new OptNilFlowPinNotServedEventActorType with value set to v.
+func NewOptNilFlowPinNotServedEventActorType(v FlowPinNotServedEventActorType) OptNilFlowPinNotServedEventActorType {
+	return OptNilFlowPinNotServedEventActorType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilFlowPinNotServedEventActorType is optional nullable FlowPinNotServedEventActorType.
+type OptNilFlowPinNotServedEventActorType struct {
+	Value FlowPinNotServedEventActorType
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilFlowPinNotServedEventActorType was set.
+func (o OptNilFlowPinNotServedEventActorType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilFlowPinNotServedEventActorType) Reset() {
+	var v FlowPinNotServedEventActorType
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilFlowPinNotServedEventActorType) SetTo(v FlowPinNotServedEventActorType) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilFlowPinNotServedEventActorType) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilFlowPinNotServedEventActorType) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v FlowPinNotServedEventActorType
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilFlowPinNotServedEventActorType) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilFlowPinNotServedEventActorType) Get() (v FlowPinNotServedEventActorType, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilFlowPinNotServedEventActorType) Or(d FlowPinNotServedEventActorType) FlowPinNotServedEventActorType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptNilFlowSignupChallengeConsumedEventActorType returns new OptNilFlowSignupChallengeConsumedEventActorType with value set to v.
 func NewOptNilFlowSignupChallengeConsumedEventActorType(v FlowSignupChallengeConsumedEventActorType) OptNilFlowSignupChallengeConsumedEventActorType {
 	return OptNilFlowSignupChallengeConsumedEventActorType{
@@ -78443,6 +79197,52 @@ func (o OptPatchUserRequestAttributes) Get() (v PatchUserRequestAttributes, ok b
 
 // Or returns value if set, or given parameter if does not.
 func (o OptPatchUserRequestAttributes) Or(d PatchUserRequestAttributes) PatchUserRequestAttributes {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptPinningSettings returns new OptPinningSettings with value set to v.
+func NewOptPinningSettings(v PinningSettings) OptPinningSettings {
+	return OptPinningSettings{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPinningSettings is optional PinningSettings.
+type OptPinningSettings struct {
+	Value PinningSettings
+	Set   bool
+}
+
+// IsSet returns true if OptPinningSettings was set.
+func (o OptPinningSettings) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPinningSettings) Reset() {
+	var v PinningSettings
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPinningSettings) SetTo(v PinningSettings) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPinningSettings) Get() (v PinningSettings, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPinningSettings) Or(d PinningSettings) PinningSettings {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -87219,6 +88019,45 @@ func (s *PatchUserRequestAttributes) init() PatchUserRequestAttributes {
 		*s = m
 	}
 	return m
+}
+
+// The pinning settings of a release: how many earlier deployments a pin may still reach once the
+// release is deployed. It is the `pinning` resource of the bundle `buildRelease`
+// (`POST /releases/build`) takes. Locally it is the `.zitadel/pinning/pinning.json` descriptor that
+// `zitadel deploy` publishes with the rest of the bundle.
+//
+// A release is the only writer: there is no operation that publishes pinning settings on their own. A
+// release without `pinning` keeps none, as `keep: 0` does.
+// Ref: #
+type PinningSettings struct {
+	// Editor affordance: path or URL of this file's JSON meta-schema, so an editor validates and
+	// autocompletes it. The CLI strips it before upload; the platform ignores it.
+	Schema OptString `json:"$schema"`
+	// How many earlier deployments on each target a pin may still reach after this release is deployed
+	// there, the newest first. A deployment takes them only from the deployment it replaces and that
+	// deployment's own pin list, so `0` cuts every earlier deployment off for good: a later release with a
+	// higher `keep` does not bring them back. Absent means `0`.
+	Keep OptInt `json:"keep"`
+}
+
+// GetSchema returns the value of Schema.
+func (s *PinningSettings) GetSchema() OptString {
+	return s.Schema
+}
+
+// GetKeep returns the value of Keep.
+func (s *PinningSettings) GetKeep() OptInt {
+	return s.Keep
+}
+
+// SetSchema sets the value of Schema.
+func (s *PinningSettings) SetSchema(val OptString) {
+	s.Schema = val
+}
+
+// SetKeep sets the value of Keep.
+func (s *PinningSettings) SetKeep(val OptInt) {
+	s.Keep = val
 }
 
 // Merged schema.
@@ -121069,6 +121908,7 @@ func (*WebhookDelivered) authzGrantedRes()                   {}
 func (*WebhookDelivered) authzRevokedRes()                   {}
 func (*WebhookDelivered) brandingCreatedRes()                {}
 func (*WebhookDelivered) deploymentCreatedRes()              {}
+func (*WebhookDelivered) flowPinNotServedRes()               {}
 func (*WebhookDelivered) flowSignupChallengeConsumedRes()    {}
 func (*WebhookDelivered) flowSignupChallengeIssuedRes()      {}
 func (*WebhookDelivered) flowdefCreatedRes()                 {}
@@ -121142,6 +121982,7 @@ func (*WebhookNotDelivered) authzGrantedRes()                   {}
 func (*WebhookNotDelivered) authzRevokedRes()                   {}
 func (*WebhookNotDelivered) brandingCreatedRes()                {}
 func (*WebhookNotDelivered) deploymentCreatedRes()              {}
+func (*WebhookNotDelivered) flowPinNotServedRes()               {}
 func (*WebhookNotDelivered) flowSignupChallengeConsumedRes()    {}
 func (*WebhookNotDelivered) flowSignupChallengeIssuedRes()      {}
 func (*WebhookNotDelivered) flowdefCreatedRes()                 {}

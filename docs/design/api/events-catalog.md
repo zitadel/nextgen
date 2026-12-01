@@ -283,7 +283,12 @@ a `domain.EventType` constant and an events API schema, so clients can be
 built against it, but nothing emits it yet. A type moves to Path B with its
 producer.
 
-None today.
+| `event_type` | `category` | `entity_type` | Payload properties | Producer |
+|--------------|------------|---------------|--------------------|----------|
+| `flow.pin_not_served` | `auth` | `flow` | `requested_release` (the `X-Zitadel-Release` value as sent), `served_release_id` | [#1310](https://github.com/zitadel/nextgen/issues/1310): flow start serving the newest deployment instead of the pin |
+
+The deploy event's `pin_list` payload property is contracted the same way:
+the deployment service fills it once deployments keep pin lists (#1310).
 
 ## Deferred
 
