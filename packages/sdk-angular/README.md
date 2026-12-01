@@ -153,6 +153,27 @@ export class SignIn {
 
 Outside components, `sessionStore({ project })` returns the same shared read: `settled()` resolves with the first answer, for a route guard or loader, and `refresh()` reads again. `getSession({ projectId, proxyPath })` makes a single read that resolves to `{ isAuthenticated, session }`.
 
+## Reading the signed-in user
+
+`injectUser()` reads who is signed in, for an app's own UI that needs only the user. It is the user view of the session: it shares the read of `injectSession()`, so a page that uses both causes one request, and it never carries a token. The options are `project`, `projectId` and `proxyPath`, the same as `injectSession()` takes, and unset values fall back to `configureZitadel()`. The result holds `status`, which is `loading`, `authenticated`, `unauthenticated` or `error`; `user`, the client-safe identity or `null`; `error`; `isRefreshing`; and `refresh()`, which reads the session again and updates every component that uses the same project. Call it in an injection context; `status`, `user`, `error` and `isRefreshing` are read-only signals, read as `user.status()`. `loading` means unknown and `error` means no answer yet, and neither means signed out.
+
+```ts
+import { Component } from '@angular/core';
+import { injectUser } from '@zitadel/sdk-angular';
+
+@Component({
+  selector: 'app-greeting',
+  template: `
+    @if (user.status() === 'authenticated') {
+      <p>Hello, {{ user.user()?.display ?? user.user()?.identifier }}</p>
+    }
+  `,
+})
+export class Greeting {
+  protected readonly user = injectUser({ projectId: "296547382910273" });
+}
+```
+
 ## Standard HTML attributes
 
 The Angular components are tags (`zitadel-auth-login`, `zitadel-auth-logout` and `zitadel-auth-session`), and a tag already carries the standard HTML attributes: put `class`, `style`, `id`, `data-*` or `aria-*` on it and Angular applies them to the tag, the host element, not to the widget inside it. A host `id` or `class` therefore never reaches the `<zitadel-login>`, `<zitadel-logout>` or `<zitadel-session>` element.

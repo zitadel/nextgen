@@ -137,6 +137,12 @@ The widget's events are callback inputs — `onFlowStep`, `onFlowInput`, `onFlow
   that `configureZitadel()` set up in this browser page. The README has the
   options, the result fields and the statuses.
 
+- For an app's own UI that needs only who is signed in, read the user with the
+  `injectUser()` function, passing the same `project`. It is the user view of
+  the session: it shares the read of `injectSession`, loads the same way and
+  never carries a token. The README has the options, the result fields and the
+  statuses.
+
 ## Read these, don't guess
 
 This skill shows the *pattern*; it is not an API catalog and will drift. For
