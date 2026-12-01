@@ -1,6 +1,7 @@
 import { OAuthSwitchPicture } from "../../feature-pictures";
-import { FeatureStoryPage, featureMetadata } from "../../feature-story";
-import { oauthRuns } from "../../showcase/runs";
+import { FeatureSection, Points, SplitSection } from "../../feature-sections";
+import { ComingNext, FeatureFrame, featureMetadata } from "../../feature-story";
+import { HOODS } from "../../hoods";
 
 export const metadata = featureMetadata("oauth-server");
 
@@ -12,45 +13,62 @@ export const metadata = featureMetadata("oauth-server");
 // no authorization codes (the 0.10.0 changelog entry,
 // apps/website/changelog/turn-on-oauth-from-the-cli.md on main), so nothing
 // here says another app signs people in today. No OpenID Connect, MCP or
-// partner APIs either. The story is the recorded run (showcase/runs.ts);
-// Coming next is the roadmap's (choose-version/features.ts): the OpenID
-// Connect and OAuth 2.0 provider for other apps, MCP authorization and
-// dynamic client registration.
+// partner APIs either. The first picture is the recorded run
+// (showcase/runs.ts), the second the metadata as the docs give it
+// (hoods.tsx); Coming next is the roadmap's (choose-version/features.ts):
+// the OpenID Connect and OAuth 2.0 provider for other apps, MCP
+// authorization and dynamic client registration.
 export default function OAuthServerPage() {
   return (
-    <FeatureStoryPage
+    <FeatureFrame
       slug="oauth-server"
-      content={{
-        story: {
-          title: "Your admin dashboard should sign people in through your app.",
-          ask: "Turn on our OAuth server.",
-          result:
-            "The switch is a file in your repo now, and it went live as a release on your app's address.",
-          runs: oauthRuns,
-          picture: <OAuthSwitchPicture />,
-        },
-        asks: [
-          {
-            ask: "Give our dashboard its own client.",
-            outcome:
-              "Its client is a file in your repo, its secret a project variable, and it goes live with your next deploy.",
-          },
-          {
-            ask: "Turn the OAuth server off.",
-            outcome:
-              "The switch goes off in your repo, and the issuer stops answering at your next deploy.",
-          },
-        ],
-        next: [
+      docs={{ title: "Turn on the OAuth authorization server", href: "/docs/guides/enable-oauth" }}
+      wide
+    >
+      <SplitSection
+        id="switch"
+        title="You turn it on with one switch."
+        line="The switch is a file in your repo, and it goes live as a release."
+        lead
+      >
+        <OAuthSwitchPicture />
+      </SplitSection>
+
+      <SplitSection
+        id="address"
+        title="It answers at your app's own address."
+        line="The issuer is your domain, not ours. This is the metadata it serves once the switch is live."
+        flip
+      >
+        {HOODS["oauth-server"].artifact}
+      </SplitSection>
+
+      <FeatureSection id="clients" title="You declare what may connect.">
+        <Points
+          items={[
+            {
+              lead: "Each app is a client.",
+              line: "Give your dashboard its own client: a file in your repo, live with your next deploy.",
+            },
+            {
+              lead: "Secrets stay out of files.",
+              line: "A client's secret is a project variable, never a line in your repo.",
+            },
+            {
+              lead: "Off is one change too.",
+              line: "Turn the switch off, and the issuer stops answering at your next deploy.",
+            },
+          ]}
+        />
+      </FeatureSection>
+
+      <ComingNext
+        items={[
           "Your other apps sign people in through your login, with OAuth 2.0 and OpenID Connect.",
           "Sign-in for agents calling MCP servers.",
           "Agents and MCP clients register themselves.",
-        ],
-        docs: {
-          title: "Turn on the OAuth authorization server",
-          href: "/docs/guides/enable-oauth",
-        },
-      }}
-    />
+        ]}
+      />
+    </FeatureFrame>
   );
 }

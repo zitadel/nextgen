@@ -1,50 +1,83 @@
-import { FeatureStoryPage, featureMetadata } from "../../feature-story";
-import { HOODS } from "../../hoods";
+import { FeatureSection, Points, SplitSection } from "../../feature-sections";
+import { ComingNext, FeatureFrame, featureMetadata } from "../../feature-story";
 import { acmeSsoRuns } from "../../showcase/runs";
-import { SSO_HEIGHT } from "../../stories";
-import { SsoFrame } from "../../sso-frame";
+import { login, loginWithAcmeSso } from "../../showcase/sessions";
+import { LoginStill, TerminalStill } from "../../stills";
 
 export const metadata = featureMetadata("single-sign-on");
 
-// The story is the front page's second (stories.tsx), told from the moment
-// Acme's details arrive. Its result says only what the recorded run shows
-// (showcase/runs.ts): the connection written to one file, and the release
-// live. The asks are what the docs say works today
-// (apps/docs/content/docs/guides/social-sign-in.mdx): `idp list`, and
-// `auth-method sso disable`, which keeps the connection's file and variables.
-// Only OpenID Connect providers connect today, so Coming next names the
-// roadmap's SAML and plain OAuth 2.0 providers (choose-version/features.ts).
+// The page tells the front page's second story (stories.tsx) in three
+// statements: the login with Acme's button as the recorded run left it
+// (showcase/sessions.ts, showcase/runs.ts), what the docs list the command
+// writing (apps/docs/content/docs/guides/social-sign-in.mdx, What the
+// command writes), and turning it off, `auth-method sso disable`, which
+// keeps the connection's file and variables. Only OpenID Connect providers
+// connect today, so Coming next names the roadmap's SAML and plain OAuth 2.0
+// providers (choose-version/features.ts).
 export default function SingleSignOnPage() {
+  const [withAcme] = loginWithAcmeSso.screens;
+  const [without] = login.screens;
   return (
-    <FeatureStoryPage
+    <FeatureFrame
       slug="single-sign-on"
-      content={{
-        story: {
-          title: "Acme sends you the details of their single sign-on.",
-          ask: "Connect Acme's single sign-on with the details they sent.",
-          result:
-            "Your login offers Acme SSO now, so Acme's people sign in at their own provider. The connection is a file in your repo, and it went live as a release.",
-          runs: acmeSsoRuns,
-          picture: <SsoFrame reserve={SSO_HEIGHT} />,
-        },
-        asks: [
-          {
-            ask: "Which sign-in providers are connected?",
-            outcome: "Each connection, with the name on its button and when it was added.",
-          },
-          {
-            ask: "Turn off Acme's single sign-on.",
-            outcome:
-              "Its button leaves your login at the next deploy, and turning it back on won't ask for the secret again.",
-          },
-        ],
-        hood: HOODS["single-sign-on"],
-        next: ["Customers' SAML identity providers.", "Plain OAuth 2.0 providers."],
-        docs: {
-          title: "Connect an OpenID Connect provider",
-          href: "/docs/guides/social-sign-in#connect-any-other-openid-connect-provider",
-        },
+      docs={{
+        title: "Connect an OpenID Connect provider",
+        href: "/docs/guides/social-sign-in#connect-any-other-openid-connect-provider",
       }}
-    />
+      wide
+    >
+      <SplitSection
+        id="connect"
+        title="You connect a customer's own sign-in."
+        line="Acme sends the details of its identity provider. One command later, Acme's people sign in with their work accounts."
+        lead
+      >
+        <div className="flex flex-col gap-8">
+          {withAcme && (
+            <LoginStill screen={withAcme} label="The login with a Continue with Acme SSO button" />
+          )}
+          <TerminalStill runs={acmeSsoRuns} />
+        </div>
+      </SplitSection>
+
+      <FeatureSection
+        id="files"
+        title="You keep the connection in your repo."
+        line="The command writes files you can read, review and roll back. The secret never lands in one."
+      >
+        <Points
+          mono
+          items={[
+            {
+              lead: "idps/<slug>.json",
+              line: "The connection: protocol, issuer, scopes, claim mapping, and the credentials as references.",
+            },
+            {
+              lead: "schemas/<schema>.json",
+              line: "The connection added to the user schema's single sign-on providers.",
+            },
+            {
+              lead: "flows/<flow>.json",
+              line: "The connection offered on the steps that sign in, and steps for a first sign-in.",
+            },
+            {
+              lead: "Project variables",
+              line: "The client ID and the client secret, the secret encrypted.",
+            },
+          ]}
+        />
+      </FeatureSection>
+
+      <SplitSection
+        id="off"
+        title="You turn it off without losing it."
+        line="Its button leaves your login at the next deploy. Turning it back on won't ask for the secret again."
+        flip
+      >
+        {without && <LoginStill screen={without} label="The login without the provider's button" />}
+      </SplitSection>
+
+      <ComingNext items={["Customers' SAML identity providers.", "Plain OAuth 2.0 providers."]} />
+    </FeatureFrame>
   );
 }

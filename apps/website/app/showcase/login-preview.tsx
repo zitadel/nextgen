@@ -182,6 +182,7 @@ export function LoginPreview({
   onProvider,
   design,
   logo,
+  bare = false,
 }: {
   screens: Screen[];
   before?: Screen[];
@@ -197,6 +198,8 @@ export function LoginPreview({
   design?: Design;
   /** A mark over the card, as a design shows branding.json's `logo_url`. */
   logo?: ReactNode;
+  /** The card alone on the page's own ground, with no ground or room of its own around it. */
+  bare?: boolean;
 }) {
   const [layers, setLayers] = useState<Layers>();
   const [failed, setFailed] = useState(false);
@@ -265,7 +268,7 @@ export function LoginPreview({
   ];
 
   return (
-    <div ref={root} className={styles.preview} style={style}>
+    <div ref={root} className={`${styles.preview} ${bare ? styles.bare : ""}`} style={style}>
       {layers ? (
         <div ref={stack} className={styles.stack}>
           {flows.flatMap((flow, flowIndex) =>

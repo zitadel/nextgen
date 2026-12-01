@@ -3,8 +3,7 @@
 import { Fragment, type ReactNode } from "react";
 import { WINDOW_INSET, Window } from "./window";
 
-// What the feature pages' playgrounds share (mapping-frame.tsx,
-// schema-playground-frame.tsx): their controls, a check box, and JSON as
+// What the feature pages' playgrounds share (mapping-frame.tsx): their controls, a check box, and JSON as
 // the docs colour it.
 
 /** A text box or select inside a playground's window. */

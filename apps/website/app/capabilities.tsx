@@ -12,8 +12,8 @@ import { SEGMENTS } from "./window";
 /**
  * What to see of a feature: the window its page shows under the hood
  * (hoods.tsx); for Sign-in methods, the login itself, live
- * (login-preview.tsx), passkey-first, as its page's switchboard opens on it
- * (showcase/sessions.ts).
+ * (login-preview.tsx), passkey-first, one of the sets of methods its page
+ * shows (showcase/sessions.ts).
  */
 function Shown({ feature }: { feature: Feature }) {
   if (feature.slug === "sign-in-methods") {

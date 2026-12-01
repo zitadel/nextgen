@@ -1,12 +1,13 @@
 import { TeamsPicture } from "../../feature-pictures";
-import { FeatureStoryPage, featureMetadata } from "../../feature-story";
-import { teamsRuns } from "../../showcase/runs";
+import { BandSection, FeatureSection, Points, SplitSection } from "../../feature-sections";
+import { ComingNext, FeatureFrame, featureMetadata } from "../../feature-story";
+import { HOODS } from "../../hoods";
 
 export const metadata = featureMetadata("teams");
 
-// The story is the recorded run (showcase/runs.ts): Acme's team created, a
-// second team called "acme" refused, and the one team listed; its result says
-// only that. What a team is today comes from the API
+// The page leads with the recorded run as one picture in a band
+// (feature-pictures.tsx, showcase/runs.ts): Acme's team in the project, a
+// second team called "acme" refused. What a team is today comes from the API
 // (apps/api/api/openapi/endpoints/teams): a name unique in the project
 // whatever its case, and a deactivate that ends its memberships, deactivates
 // the users it owns and leaves it readable. A team has no admins, sign-in or
@@ -17,34 +18,53 @@ export const metadata = featureMetadata("teams");
 // built on teams.
 export default function TeamsPage() {
   return (
-    <FeatureStoryPage
+    <FeatureFrame
       slug="teams"
-      content={{
-        story: {
-          title: "Your app just signed its first business customer.",
-          ask: "Give Acme its own team.",
-          result:
-            "Acme is a team in your project now, and its name is Acme's alone: a second team called acme was refused.",
-          runs: teamsRuns,
-          picture: <TeamsPicture />,
-        },
-        asks: [
-          {
-            ask: "Who's in Acme's team?",
-            outcome: "The people who belong to Acme, from your project's users.",
-          },
-          {
-            ask: "Acme left. Turn off their team.",
-            outcome:
-              "Its memberships end, the users it owns are deactivated, and the team stays on record.",
-          },
-        ],
-        next: ["Your customers administer their own people.", "Groups of users, built on teams."],
-        docs: {
-          title: "Teams API",
-          href: "/docs/reference/api/teams",
-        },
-      }}
-    />
+      docs={{ title: "Teams API", href: "/docs/reference/api/teams" }}
+      wide
+    >
+      <BandSection
+        id="team"
+        title="You give every customer a team of its own."
+        line="Each customer is a team inside your one project, with its own people."
+        lead
+      >
+        <div className="[&>div]:rounded-b-none [&>div]:border-b-0">
+          <TeamsPicture />
+        </div>
+      </BandSection>
+
+      <FeatureSection id="what-a-team-is" title="A team is the customer's, start to finish.">
+        <Points
+          items={[
+            {
+              lead: "A name only it has.",
+              line: "No other team in the project can take it, whatever the case: a second team called acme was refused.",
+            },
+            {
+              lead: "Its own people.",
+              line: "The people who belong to a customer, from your project's users.",
+            },
+            {
+              lead: "A record that stays.",
+              line: "Turn a team off when a customer leaves. Its memberships end, the users it owns are deactivated, and the team stays on record.",
+            },
+          ]}
+        />
+      </FeatureSection>
+
+      <SplitSection
+        id="api"
+        title="You create teams from the CLI or the API."
+        line="One command for you or your agent, or one request from your app when a customer signs up."
+        flip
+      >
+        {HOODS.teams.artifact}
+      </SplitSection>
+
+      <ComingNext
+        items={["Your customers administer their own people.", "Groups of users, built on teams."]}
+      />
+    </FeatureFrame>
   );
 }

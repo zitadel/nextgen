@@ -160,7 +160,7 @@ export const departmentRuns: readonly Run[] = [
 // none (for passkey and password with the flow's own steps taken out
 // first, never deployed).
 
-/** The flips the Sign-in methods picture can show (switchboard-frame.tsx). */
+/** The flips of a method's switch the Sign-in methods run recorded. */
 export type Flip =
   | "setup"
   | "passkeyOff"

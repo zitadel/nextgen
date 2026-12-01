@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { Ask, RunsFold } from "./blocks";
 import { StartButtons } from "./cta";
+import { SECTION_TITLE } from "./feature-sections";
 import { pageMetadata } from "./page-metadata";
 import { type FeatureSlug, featureOf, featurePath } from "./platform";
 import { type LinkRow, LinkRows, PlannedTag, TitleBlock, TopLight, Unbroken } from "./sections";
@@ -53,23 +54,6 @@ export type FeatureStoryContent = {
  * what your agent ran for it in a fold.
  */
 export type Exchange = { ask: string; outcome: string; runs?: readonly Run[] };
-
-/**
- * What a feature page says where its picture is the thing to use, a
- * switchboard or a mapping, and a story's heading over it would only say
- * the title again:
- * - `label`: what the picture is, for a reader who can't see it.
- * - `picture`: straight under the title block, at the page's full width; it
- *   keeps its own recorded run in a fold.
- * The rest as FeatureStoryContent's.
- */
-export type FeaturePictureContent = {
-  label: string;
-  picture: ReactNode;
-  asks?: FeatureStoryContent["asks"];
-  next?: FeatureStoryContent["next"];
-  docs: FeatureStoryContent["docs"];
-};
 
 /**
  * What the page of a feature that is not built says (platform.ts' `status`),
@@ -149,9 +133,17 @@ function QuietLink({ href, children }: { href: string; children: ReactNode }) {
 }
 
 /** The two features beside `slug` as one quiet line, each tagged Planned where it is not built. */
-function Related({ slug }: { slug: FeatureSlug }) {
+function Related({
+  slug,
+  className = "justify-center",
+}: {
+  slug: FeatureSlug;
+  className?: string;
+}) {
   return (
-    <p className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-sm text-text-muted leading-6">
+    <p
+      className={`flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-text-muted leading-6 ${className}`}
+    >
       <span>Related:</span>
       {featureOf(slug).related.map((other, index) => {
         const { name, status } = featureOf(other);
@@ -180,15 +172,43 @@ function Related({ slug }: { slug: FeatureSlug }) {
  * The page's end, over the footer: the ways to start, the feature's guide in
  * the docs, and the two related features on one quiet line. A planned
  * feature, which nothing can set up yet, ends on the related line alone; a
- * page with no `slug` (a solution's) has none.
+ * page with no `slug` (a solution's) has none. With `wide`, as a page of
+ * wide sections ends (feature-sections.tsx), it is one line: a heading on
+ * the left and the ways to start on the right, the docs guide and the
+ * related features quiet under them.
  */
 export function Closing({
   slug,
   docs,
+  wide = false,
 }: {
   slug?: FeatureSlug;
   docs?: FeatureStoryContent["docs"];
+  wide?: boolean;
 }) {
+  if (wide && docs) {
+    return (
+      <section
+        aria-labelledby="closing-label"
+        className="border-border-primary border-t px-6 py-14 md:py-24"
+      >
+        <div className="mx-auto max-w-6xl">
+          <div className="flex flex-col gap-8 lg:flex-row lg:items-center lg:justify-between">
+            <h2 id="closing-label" className={SECTION_TITLE}>
+              Try it on your app.
+            </h2>
+            <StartButtons placement="feature" start />
+          </div>
+          <div className="mt-10 flex flex-col gap-3 text-sm leading-6 sm:flex-row sm:items-center sm:justify-between md:mt-14">
+            <p>
+              <QuietLink href={docs.href}>In the docs: {docs.title}</QuietLink>
+            </p>
+            {slug && <Related slug={slug} className="justify-start" />}
+          </div>
+        </div>
+      </section>
+    );
+  }
   return (
     <section
       aria-labelledby="closing-label"
@@ -220,10 +240,13 @@ export function Closing({
 export function FeatureFrame({
   slug,
   docs,
+  wide = false,
   children,
 }: {
   slug: FeatureSlug;
   docs?: FeatureStoryContent["docs"];
+  /** The closing as one line, for a page of wide sections. */
+  wide?: boolean;
   children: ReactNode;
 }) {
   const feature = featureOf(slug);
@@ -240,7 +263,7 @@ export function FeatureFrame({
 
         {children}
 
-        <Closing slug={slug} docs={docs} />
+        <Closing slug={slug} docs={docs} wide={wide} />
       </main>
       <SiteFooter />
     </>
@@ -318,38 +341,8 @@ function AlsoAsk({ asks }: { asks: NonNullable<FeatureStoryContent["asks"]> }) {
   );
 }
 
-/**
- * A built feature's page that leads with a picture to use (AGENTS.md): the
- * title block; the picture at full width; the asks; Coming next; and the
- * closing band.
- */
-export function FeaturePicturePage({
-  slug,
-  content,
-}: {
-  slug: FeatureSlug;
-  content: FeaturePictureContent;
-}) {
-  return (
-    <FeatureFrame slug={slug} docs={content.docs}>
-      <section
-        id="picture"
-        aria-label={content.label}
-        className="scroll-mt-20 overflow-x-clip px-6 pt-8 pb-12 md:pt-10 md:pb-16"
-      >
-        <div className="mx-auto max-w-6xl">
-          {content.picture}
-          {content.asks && <AlsoAsk asks={content.asks} />}
-        </div>
-      </section>
-
-      {content.next && <ComingNext items={content.next} />}
-    </FeatureFrame>
-  );
-}
-
 /** What comes next, a line each tagged Planned, under a quiet label. */
-function ComingNext({ items }: { items: readonly string[] }) {
+export function ComingNext({ items }: { items: readonly string[] }) {
   return (
     <Quiet id="coming-next" label="Coming next">
       <ul className="max-w-3xl border-border-primary border-b">

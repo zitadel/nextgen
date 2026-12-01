@@ -1,5 +1,5 @@
-// User management's second and third pictures (user-types-frame.tsx,
-// revisions-frame.tsx): the user types and revisions of the partner run
+// User management's pictures of the user types and the revisions
+// (user-management-pictures.tsx): those of the partner run
 // (showcase/runs.ts), as its files and its commands printed them. Nothing
 // here is worked out; every value is the run's.
 

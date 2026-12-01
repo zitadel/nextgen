@@ -44,8 +44,8 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
 - A story's picture is a live login (`app/sso-frame.tsx`,
   `app/brand-frame.tsx`) or rows read from its run (`app/stories.tsx`,
   `app/feature-pictures.tsx`), never lines typed in.
-- An interactive picture (`app/switchboard-frame.tsx`, `app/mapping-frame.tsx`,
-  `app/schema-playground-frame.tsx`) opens on its recorded run, server-rendered,
+- An interactive picture (`app/mapping-frame.tsx`, `app/login-ownership-frame.tsx`;
+  the front page shows each as a still) opens on its recorded run, server-rendered,
   and works out an edit only by documented rules in a pure, spec-tested
   function; playgrounds share `app/playground.tsx`.
 - A story shows a recorded run (`app/showcase/runs.ts`; Dana's sign-ins as
@@ -84,15 +84,17 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
 - Give a block two kinds of text at most, a heading and one sentence: no
   mono label or number over a heading, and no tag that says what the block
   already shows. The founder found three kinds in one block too many.
-- A built feature uses `FeatureStoryPage`. Its core adds one story with its
-  picture, saying more than the front page's row, and at most two more
-  asks, each one line with a one-line outcome, only what works now.
-- A feature whose picture is the thing to use (Sign-in methods' switchboard,
-  Social login's mapping) uses `FeaturePicturePage`: the picture straight
-  under the title, with no story heading over it, then the asks.
-- A feature with several parts to show (User management, Embedded login)
-  uses `FeatureFrame` with sections: a short heading and one sentence beside
-  or over each picture (`app/feature-sections.tsx`), never the title again.
+- A built feature's page is `FeatureFrame` with `wide`, told in a few bold
+  statements, most starting with "You": what the customer controls. Each has
+  one sentence and still pictures, read from its recordings; only what works
+  now. Start from the points the founder gave for the page.
+- Nothing on a feature page is to be operated: the founder found
+  interactive pictures too noisy. Stills are in `app/stills.tsx`.
+- Vary the layout from page to page with `app/feature-sections.tsx`: a
+  hairline grid of tiles with captions, a picture beside its statement, a
+  band of the brand's light (one a page), points with no picture, a table.
+- Agent identity, mostly unbuilt, keeps `FeatureStoryPage`: one story and
+  its asks.
 - Every other part is optional and shows only where it passes its test:
   - Under the hood: one artifact that proves the story's claim, such as the
     files a command writes; never an API call or a schema's description.

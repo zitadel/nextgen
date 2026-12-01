@@ -1,19 +1,20 @@
 import { FeatureSection } from "../../feature-sections";
 import { FeatureFrame, featureMetadata } from "../../feature-story";
-import { RevisionsFrame } from "../../revisions-frame";
-import { SchemaPlaygroundFrame } from "../../schema-playground-frame";
-import { companyRuns, partnerRuns, revisionRuns } from "../../showcase/runs";
-import { UserTypesFrame } from "../../user-types-frame";
+import {
+  FieldsPictures,
+  ManagePictures,
+  RevisionsPictures,
+  TypesPictures,
+} from "../../user-management-pictures";
 
 export const metadata = featureMetadata("user-management");
 
-// The page is about the user model as code, in three parts rather than one
-// story, each beside its picture. The schema playground opens on the
-// recorded company run and works out every edit by the docs' rules
-// (showcase/schema-playground.ts). The user types and the revisions are the
-// partner run's, word for word (showcase/user-types.ts): the docs say users
-// stay on their revision until moved
-// (apps/docs/content/docs/guides/migrate-user-schema.mdx).
+// The page says one thing four ways: you are in control of your users. Each
+// section is a bold statement and one sentence over two or three stills
+// (feature-sections.tsx, user-management-pictures.tsx), read from the
+// recorded company and partner runs. Nothing on it is to be operated: the
+// docs say how (apps/docs/content/docs/guides/edit-login-flow.mdx,
+// migrate-user-schema.mdx).
 export default function UserManagementPage() {
   return (
     <FeatureFrame
@@ -22,31 +23,36 @@ export default function UserManagementPage() {
         title: "Collect a new field at sign-up",
         href: "/docs/guides/edit-login-flow#collect-a-new-field-at-sign-up",
       }}
+      wide
     >
       <FeatureSection
-        id="schema"
-        title="Your users' fields are a schema in your repo."
-        line="Edit the fields, and the schema file, the sign-up and the dry run follow."
-        runs={companyRuns}
+        id="fields"
+        title="You define the fields."
+        line="A user holds what your app needs. Add a field to the schema, and sign-up asks for it."
+        lead
       >
-        <SchemaPlaygroundFrame />
+        <FieldsPictures />
       </FeatureSection>
       <FeatureSection
         id="user-types"
-        title="A user type for every audience."
-        line="Each kind of user is a schema of its own, with its own fields, sign-in and sign-up."
-        runs={partnerRuns}
-        flip
+        title="You define the user types."
+        line="Customers and partners are not the same. Each kind of user gets a schema of its own, with its own fields and ways to sign in."
       >
-        <UserTypesFrame />
+        <TypesPictures />
       </FeatureSection>
       <FeatureSection
         id="revisions"
-        title="Versions you move users through."
-        line="Every change to a type is a new revision. People stay on theirs until you move them, after a dry run."
-        runs={revisionRuns}
+        title="You change it when you're ready."
+        line="Update a schema whenever your app changes. Nobody is moved to the new version until you say so."
       >
-        <RevisionsFrame />
+        <RevisionsPictures />
+      </FeatureSection>
+      <FeatureSection
+        id="manage"
+        title="You manage users your way."
+        line="Create, read, update and delete users from the CLI or in the console."
+      >
+        <ManagePictures />
       </FeatureSection>
     </FeatureFrame>
   );

@@ -1,7 +1,7 @@
-// User management's playground (schema-playground-frame.tsx): the user
-// schema as fields to edit, the files it writes as a diff, the sign-up it
-// asks with, and the dry run's answer. The default is User management's
-// recorded run (showcase/runs.ts): setup's schema with the company added,
+// What User management's pictures of the fields read
+// (user-management-pictures.tsx): for a set of fields, the schema file, the
+// sign-up it asks with and the dry run's answer. The page shows User
+// management's recorded run (showcase/runs.ts): setup's schema with the company added,
 // required and asked at sign-up. Everything else is worked out here by the
 // rules the docs state (apps/docs/content/docs/guides/edit-login-flow.mdx;
 // packages/config/defaults/README-schemas.md), and the spec checks it
@@ -150,11 +150,12 @@ export type DiffLine = FileDiff["lines"][number] | { kind: "gap"; text: "" };
 
 /**
  * The lines that changed between `before` and `after`, as `git diff` shows
- * them: each run of changes with up to three unchanged lines around it,
- * runs closer than that joined, a removed line before the one that replaced
- * it.
+ * them: each run of changes with up to `context` unchanged lines around it
+ * (git's three), runs closer than that joined, a removed line before the
+ * one that replaced it. With an endless `context`, the whole file, changed
+ * or not.
  */
-export function lineDiff(before: string, after: string): DiffLine[] {
+export function lineDiff(before: string, after: string, context = 3): DiffLine[] {
   const a = before.split("\n");
   const b = after.split("\n");
   // lcs(i, j): the longest common run of a[i..] and b[j..], row by row.
@@ -183,10 +184,12 @@ export function lineDiff(before: string, after: string): DiffLine[] {
       j++;
     }
   }
+  if (context === Number.POSITIVE_INFINITY) return ops;
   const changed = ops.flatMap((op, index) => (op.kind === "context" ? [] : [index]));
   const keep = new Set<number>();
   for (const index of changed) {
-    for (let k = Math.max(0, index - 3); k <= Math.min(ops.length - 1, index + 3); k++) keep.add(k);
+    for (let k = Math.max(0, index - context); k <= Math.min(ops.length - 1, index + context); k++)
+      keep.add(k);
   }
   const lines: DiffLine[] = [];
   let last = -1;
@@ -206,6 +209,33 @@ export function diffs(fields: readonly Field[]): { path: string; lines: DiffLine
     { path: SCHEMA_PATH, lines: lineDiff(SETUP_SCHEMA, schemaText(fields)) },
     { path: FLOW_PATH, lines: lineDiff(SETUP_REGISTER, registerText(fields)) },
   ];
+}
+
+/** A line of the schema file as the page's picture shows it, a property's lines naming their field. */
+export type SchemaLine = FileDiff["lines"][number] & { field?: string };
+
+/**
+ * The schema file for `fields` from its properties to its required list,
+ * the part a field changes: every line, marked as git would against
+ * setup's file, and each line of a property's block naming its field, so
+ * the picture can tell where a field stands in the file.
+ */
+export function schemaView(fields: readonly Field[]): SchemaLine[] {
+  const lines = lineDiff(SETUP_SCHEMA, schemaText(fields), Number.POSITIVE_INFINITY).flatMap(
+    (line) => (line.kind === "gap" ? [] : [line]),
+  );
+  const start = lines.findIndex((line) => line.text === '  "properties": {');
+  const required = lines.findIndex((line) => line.text === '  "required": [');
+  const end = lines.findIndex((line, index) => index > required && line.text === "  ],");
+  let field: string | undefined;
+  return lines.slice(start, end + 1).map((line) => {
+    // A removed line is setup's, not the file's: it belongs to no block.
+    if (line.kind === "removed") return line;
+    field = /^ {4}"(.+)": \{$/.exec(line.text)?.[1] ?? field;
+    const named = field ? { ...line, field } : line;
+    if (/^ {4}\},?$/.test(line.text)) field = undefined;
+    return named;
+  });
 }
 
 /** What the recorded dry run said with nothing wrong: it deploys the project's four resources. */

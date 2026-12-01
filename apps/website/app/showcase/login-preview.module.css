@@ -31,6 +31,15 @@
     color 300ms ease;
 }
 
+/* The card alone, at the top of whatever it stands on
+   (user-management-pictures.tsx): no ground, no dots and no room around it. */
+.bare {
+  min-height: 0;
+  align-items: flex-start;
+  padding: 0;
+  background: none;
+}
+
 /* Every screen of a step in one place, each with its trustmark under it: the
    stack takes the tallest one's height, and each starts at its top, so
    switching or walking adds or removes a field where it would appear. */

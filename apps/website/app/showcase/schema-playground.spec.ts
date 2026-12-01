@@ -9,6 +9,7 @@ import {
   nameProblem,
   RECORDED_FIELDS,
   schemaText,
+  schemaView,
   signUpScreen,
   WOULD_DEPLOY,
 } from "./schema-playground";
@@ -127,6 +128,37 @@ describe("lineDiff", () => {
     const before = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"].join("\n");
     const after = before.replace("1", "one").replace("10", "ten");
     expect(lineDiff(before, after).filter((line) => line.kind === "gap")).toHaveLength(1);
+  });
+});
+
+describe("schemaView", () => {
+  it("shows the recorded file from its properties to its required list", () => {
+    const view = schemaView(RECORDED_FIELDS);
+    expect(view[0]?.text).toBe('  "properties": {');
+    expect(view.at(-1)?.text).toBe("  ],");
+    // Without setup's lines, it is the committed file's own text.
+    const kept = view.filter((line) => line.kind !== "removed").map((line) => line.text);
+    expect(schemaText(RECORDED_FIELDS)).toContain(kept.join("\n"));
+  });
+
+  it("names the field of every line of a property's block", () => {
+    const view = schemaView(RECORDED_FIELDS);
+    const of = (name: string) => view.filter((line) => line.field === name).map((l) => l.text);
+    expect(of("email")[0]).toBe('    "email": {');
+    expect(of("email").at(-1)).toBe("    },");
+    expect(of("company")).toEqual([
+      '    "company": {',
+      '      "description": "The company the user works for.",',
+      '      "type": "string"',
+      "    }",
+    ]);
+    expect(view.find((line) => line.text === '  "required": [')?.field).toBeUndefined();
+  });
+
+  it("marks what the run added and leaves setup's lines unmarked", () => {
+    const view = schemaView(RECORDED_FIELDS);
+    expect(view.find((line) => line.text === '    "company": {')?.kind).toBe("added");
+    expect(view.find((line) => line.text === '    "email": {')?.kind).toBe("context");
   });
 });
 
