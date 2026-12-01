@@ -109,6 +109,18 @@ describe("createResourceStore()", () => {
     expect(causes).toEqual(["first", "refresh"]);
   });
 
+  it("tells the read it refreshes when refresh() starts a store without an answer", async () => {
+    const causes: ResourceReadCause[] = [];
+    const store = makeStore(async (_previous, cause) => {
+      causes.push(cause);
+      return item(cause);
+    });
+
+    await store.refresh();
+
+    expect(causes).toEqual(["refresh"]);
+  });
+
   it("serves the initial snapshot on the server", () => {
     const store = makeStore(readingFrom([item("a")]));
     expect(store.getServerSnapshot()).toBe(initial);
