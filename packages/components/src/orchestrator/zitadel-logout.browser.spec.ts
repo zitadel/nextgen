@@ -1,6 +1,7 @@
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-
-import { configureZitadel } from "@zitadel/api/config";
+import { _resetConfigForTesting, configureZitadel } from "@zitadel/api/config";
+import { applySession } from "@zitadel/api-mock";
+import { serveMockFlowApi } from "@zitadel/api-mock/vitest-browser";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import "./zitadel-logout.js";
 import type { ZitadelLogout } from "./zitadel-logout.js";
@@ -8,115 +9,63 @@ import type { ZitadelLogout } from "./zitadel-logout.js";
 /**
  * Real-browser checks for `<zitadel-logout>`. Outside-click + Escape close
  * behaviour and focus restoration depend on a real platform; the unit spec
- * covers identity fetching, template-slot mode, and aria attributes.
+ * covers identity fetching, template-slot mode, the sign-out requests and aria
+ * attributes.
  *
- * Network calls go through the typed `revokeMySession` operation in
- * `@zitadel/api` (`DELETE /sessions/me`). We swap `globalThis.fetch` for a
- * lightweight stub (rather than running `msw/browser`) because vitest's
- * browser provider does not register a service worker out of the box. The
- * stub answers the one-shot `GET /sessions/me` with a signed-in session, since
- * the element renders only for a signed-in visitor.
+ * The api-mock answers `GET /sessions/me` through `msw/browser` with a seeded
+ * signed-in session, since the element renders only for a signed-in visitor.
  */
-const API_BASE = "https://logout.test.invalid";
+const PROJECT_ID = "proj_demo";
 
-beforeAll(() => {
-  configureZitadel({ proxyPath: API_BASE, projectId: "test" });
+serveMockFlowApi();
+let logout: ZitadelLogout;
+
+beforeEach(() => {
+  _resetConfigForTesting();
+  applySession({ project_id: PROJECT_ID, user_id: "user_test" });
+  logout = document.createElement("zitadel-logout");
+  logout.project = configureZitadel({ proxyPath: "/__nextgen", projectId: PROJECT_ID });
+  document.body.appendChild(logout);
 });
 
-function shadowQuery<T extends Element>(host: Element, selector: string): T {
-  const root = host.shadowRoot;
-  if (!root) {
-    throw new Error(`shadowQuery: ${host.tagName} has no shadow root`);
-  }
-  const found = root.querySelector<T>(selector);
-  if (!found) {
-    throw new Error(`shadowQuery: no element matched ${selector}`);
-  }
-  return found;
-}
+afterEach(() => {
+  logout.remove();
+});
 
-async function waitFor<T>(probe: () => T | null | undefined, timeout = 1500): Promise<T> {
-  const start = performance.now();
-  while (performance.now() - start < timeout) {
-    const value = probe();
-    if (value) return value;
-    await new Promise((resolve) => setTimeout(resolve, 16));
-  }
-  throw new Error("waitFor timed out");
+/**
+ * Resolves the avatar trigger once the session read has named a user.
+ *
+ * @returns The trigger button in the element's shadow root.
+ */
+async function trigger(): Promise<HTMLButtonElement> {
+  return vi.waitFor(() => {
+    const found = logout.shadowRoot?.querySelector(".trigger");
+    if (!(found instanceof HTMLButtonElement)) {
+      throw new Error("the avatar trigger has not rendered");
+    }
+    return found;
+  });
 }
 
 describe("<zitadel-logout> open/close (chromium)", () => {
-  let host: HTMLDivElement;
-  let originalFetch: typeof fetch;
-
-  beforeEach(() => {
-    host = document.createElement("div");
-    document.body.appendChild(host);
-    originalFetch = globalThis.fetch;
-    globalThis.fetch = (async () =>
-      Response.json({
-        session_id: "sess_test",
-        project_id: "test",
-        user_id: "user_test",
-      })) as unknown as typeof fetch;
-  });
-
-  afterEach(() => {
-    host.remove();
-    globalThis.fetch = originalFetch;
-  });
-
-  async function mount(): Promise<ZitadelLogout> {
-    host.innerHTML = `<zitadel-logout></zitadel-logout>`;
-    const element = host.querySelector("zitadel-logout") as ZitadelLogout;
-    await waitFor(() => element.shadowRoot?.querySelector(".trigger"));
-    return element;
-  }
-
   it("closes when a click lands outside the element", async () => {
-    const element = await mount();
-    const trigger = shadowQuery<HTMLButtonElement>(element, ".trigger");
-    trigger.click();
-    await element.updateComplete;
-    expect(element.shadowRoot?.querySelector(".dropdown")).toBeTruthy();
+    (await trigger()).click();
+    await logout.updateComplete;
+    expect(logout.shadowRoot?.querySelector(".dropdown")).not.toBeNull();
 
     document.body.click();
-    await element.updateComplete;
-    expect(element.shadowRoot?.querySelector(".dropdown")).toBeNull();
+    await logout.updateComplete;
+    expect(logout.shadowRoot?.querySelector(".dropdown")).toBeNull();
   });
 
   it("closes on Escape and returns focus to the trigger", async () => {
-    const element = await mount();
-    const trigger = shadowQuery<HTMLButtonElement>(element, ".trigger");
-    trigger.click();
-    await element.updateComplete;
+    const button = await trigger();
+    button.click();
+    await logout.updateComplete;
 
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
-    await element.updateComplete;
-    expect(element.shadowRoot?.querySelector(".dropdown")).toBeNull();
-    expect(element.shadowRoot?.activeElement).toBe(trigger);
-  });
-
-  it("calls DELETE /sessions/me with credentials and the session's CSRF token", async () => {
-    const element = await mount();
-    const fetchMock = vi.fn(async (url: string) =>
-      String(url).includes("/sessions/me/csrf")
-        ? Response.json({ csrf_token: "csrf_test" })
-        : new Response(null, { status: 204 }),
-    );
-    globalThis.fetch = fetchMock as unknown as typeof fetch;
-    element.postSignOutUrl = "";
-
-    shadowQuery<HTMLButtonElement>(element, ".trigger").click();
-    await element.updateComplete;
-    shadowQuery<HTMLButtonElement>(element, ".signout-btn").click();
-    await waitFor(() => (fetchMock.mock.calls.length > 1 ? fetchMock : null));
-    const [tokenUrl] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
-    expect(String(tokenUrl).startsWith(`${API_BASE}/api/v1/sessions/me/csrf`)).toBe(true);
-    const [url, init] = fetchMock.mock.calls[1] as unknown as [string, RequestInit];
-    expect(String(url).startsWith(`${API_BASE}/api/v1/sessions/me`)).toBe(true);
-    expect(init.method).toBe("DELETE");
-    expect(init.credentials).toBe("include");
-    expect(new Headers(init.headers).get("X-Zitadel-CSRF")).toBe("csrf_test");
+    await logout.updateComplete;
+    expect(logout.shadowRoot?.querySelector(".dropdown")).toBeNull();
+    expect(logout.shadowRoot?.activeElement).toBe(button);
   });
 });
