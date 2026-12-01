@@ -967,6 +967,7 @@ describe("events filters", () => {
         "auth.request.exchange.failed",
         "auth.sso.authorization.failed",
         "auth.sso.exchange.failed",
+        "policy.evaluate.denied",
         "user.create.failed",
       ]),
     );

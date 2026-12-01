@@ -50,6 +50,10 @@ func NewSignupProtectionForTest(db StatementPool, keys KeyService, policy *UserC
 	return p
 }
 
+func EnsureProjectOwnerRemains(ctx context.Context, stmts AllStatements, userID, teamID string) error {
+	return ensureProjectOwnerRemains(ctx, stmts, userID, teamID)
+}
+
 // GateEvaluation is one evaluation through the shared policy gate, as an
 // operation's gate runs it.
 type GateEvaluation struct {
