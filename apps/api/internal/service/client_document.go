@@ -15,6 +15,7 @@ import (
 
 	"github.com/zitadel/nextgen/internal/cache"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/httputil"
 )
 
 const (
@@ -144,13 +145,28 @@ func (d *ClientDocuments) fetch(ctx context.Context, clientID string, target *ur
 }
 
 // fetchFailure says whether a failed fetch may pass. A host that did not
-// answer in time may answer later. Anything else is the URL's own: an
-// address the server does not fetch from, a redirect, a certificate that
-// does not verify. The cause stays in the log: it can name an address
-// inside the server's network.
+// answer in time may answer later, and so may one the network did not
+// reach: a refused or reset connection, a name server that failed. A client
+// must not read either as its own refusal and drop its grant. Anything else
+// is the URL's own: an address the server does not fetch from, a name that
+// does not exist, a redirect, a certificate that does not verify. The cause
+// stays in the log: it can name an address inside the server's network.
 func fetchFailure(err error) error {
 	if timeout, ok := errors.AsType[net.Error](err); (ok && timeout.Timeout()) || errors.Is(err, context.DeadlineExceeded) {
 		return domain.ErrClientDocumentUnavailable("the document's host did not answer in time").WithParent(err)
+	}
+	if _, denied := errors.AsType[*httputil.AddressDeniedError](err); denied {
+		return domain.ErrClientDocumentInvalid("the document could not be fetched from the client_id").WithParent(err)
+	}
+	if lookup, ok := errors.AsType[*net.DNSError](err); ok {
+		if lookup.IsNotFound {
+			return domain.ErrClientDocumentInvalid("the document could not be fetched from the client_id").WithParent(err)
+		}
+		return domain.ErrClientDocumentUnavailable("the document's host could not be reached").WithParent(err)
+	}
+	// A connection the host refused, reset or closed early.
+	if _, ok := errors.AsType[*net.OpError](err); ok || errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
+		return domain.ErrClientDocumentUnavailable("the document's host could not be reached").WithParent(err)
 	}
 	return domain.ErrClientDocumentInvalid("the document could not be fetched from the client_id").WithParent(err)
 }
@@ -160,9 +176,11 @@ func fetchFailure(err error) error {
 // host that asks not to be cached is read again after the lower bound all
 // the same, since every token request reads the client.
 func clientDocumentFreshness(header http.Header) time.Duration {
+	freshness := clientDocumentTTL
 	for directive := range strings.SplitSeq(header.Get("Cache-Control"), ",") {
 		name, value, _ := strings.Cut(strings.TrimSpace(directive), "=")
 		switch strings.ToLower(name) {
+		// Wherever it stands among the directives.
 		case "no-store", "no-cache":
 			return minClientDocumentTTL
 		case "max-age":
@@ -170,8 +188,8 @@ func clientDocumentFreshness(header http.Header) time.Duration {
 			if err != nil {
 				continue
 			}
-			return min(max(time.Duration(seconds)*time.Second, minClientDocumentTTL), MaxClientDocumentTTL)
+			freshness = min(max(time.Duration(seconds)*time.Second, minClientDocumentTTL), MaxClientDocumentTTL)
 		}
 	}
-	return clientDocumentTTL
+	return freshness
 }

@@ -54,6 +54,12 @@ func TestClientDirectory_ClientWithADocument(t *testing.T) {
 			documents: clientDocuments{"https://zitadel.example.test/oauth/client-metadata.json": document},
 			wantErr:   domain.ErrClientDocumentInvalid(""),
 		},
+		{
+			name: "the server's own origin with its port spelled out", clientID: "https://zitadel.example.test:443/oauth/client-metadata.json",
+			admission: admitsClientDocuments(true),
+			documents: clientDocuments{"https://zitadel.example.test:443/oauth/client-metadata.json": document},
+			wantErr:   domain.ErrClientDocumentInvalid(""),
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
