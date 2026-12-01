@@ -424,6 +424,13 @@ export type {
 } from "@zitadel/sdk-core/session";
 export { createSession } from "./hooks/session.js";
 export type { ZitadelSessionResult } from "./hooks/session.js";
+export { createUser } from "./hooks/user.js";
+export type { ZitadelUserResult } from "./hooks/user.js";
+export { userStore } from "@zitadel/sdk-core/session";
+export type {
+  ZitadelUserSnapshot,
+  ZitadelUserStore,
+} from "@zitadel/sdk-core/session";
 
 /**
  * Renders the `<zitadel-login>` sign-in flow widget.

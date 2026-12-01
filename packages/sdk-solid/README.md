@@ -125,6 +125,24 @@ export function SignIn() {
 
 Outside components, `sessionStore({ project })` returns the same shared read: `settled()` resolves with the first answer, for a route guard or loader, and `refresh()` reads again. `getSession({ projectId, proxyPath })` makes a single read that resolves to `{ isAuthenticated, session }`.
 
+## Reading the signed-in user
+
+`createUser()` reads who is signed in, for an app's own UI that needs only the user. It is the user view of the session: it shares the read of `createSession()`, so a page that uses both causes one request, and it never carries a token. The options are `project`, `projectId` and `proxyPath`, the same as `createSession()` takes, and unset values fall back to `configureZitadel()`. The result holds `status`, which is `loading`, `authenticated`, `unauthenticated` or `error`; `user`, the client-safe identity or `null`; `error`; `isRefreshing`; and `refresh()`, which reads the session again and updates every component that uses the same project. Read the result by property access, as in `user.status`, so it stays reactive in JSX; do not destructure it. `loading` means unknown and `error` means no answer yet, and neither means signed out.
+
+```tsx
+import { createUser } from '@zitadel/sdk-solid';
+import { Show } from 'solid-js';
+
+export function Greeting() {
+  const user = createUser({ projectId: "296547382910273" });
+  return (
+    <Show when={user.status === 'authenticated'}>
+      <p>Hello, {user.user?.display ?? user.user?.identifier}</p>
+    </Show>
+  );
+}
+```
+
 ## Standard HTML attributes
 
 `ZitadelLogin`, `ZitadelLogout` and `ZitadelSession` also take the standard HTML attributes (`class`, `style`, `id`, `title`, `slot`, `hidden`, `role`, `tabindex`, `data-*` and `aria-*`) and pass them to the widget element, so you can position, style and label the widget without an extra wrapper element. Nothing else reaches the element: any other prop is ignored.
