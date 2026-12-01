@@ -265,6 +265,24 @@
       }
     },
     {
+      "source": "/oauth/(.*)",
+      "destination": {
+        "service": "server"
+      }
+    },
+    {
+      "source": "/.well-known/oauth-authorization-server/(.*)",
+      "destination": {
+        "service": "server"
+      }
+    },
+    {
+      "source": "/.well-known/oauth-protected-resource/(.*)",
+      "destination": {
+        "service": "server"
+      }
+    },
+    {
       "source": "/:resource(auth_attempts|branding|deployments|events|flow|flow_definitions|grants|idps|policies|projects|releases|schemas|sessions|teams|users|variables)/:path(.*)?",
       "destination": {
         "service": "server"
