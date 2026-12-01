@@ -10576,6 +10576,12 @@
                 "text": "string"
               },
               "privacy": "private",
+              "description": "The avatar's letter: the first character of the identity label, upper-cased.\n\nRead only once `session.userId` is set, so the label is never empty.",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
               "readonly": true
             },
             {
@@ -10620,7 +10626,7 @@
                   "text": "Promise<void>"
                 }
               },
-              "description": "Signs out and closes the menu, then navigates to `postSignOutUrl` when one\nis set, or otherwise stops rendering, since nobody is signed in any more."
+              "description": "Signs out and closes the menu, then navigates to `postSignOutUrl` when one\nis set, or otherwise stops rendering, since nobody is signed in any more.\nA refused `postSignOutUrl` keeps the avatar menu, which shows why; a\nprojected template has nowhere to show it, so it stops rendering too."
             },
             {
               "kind": "method",
@@ -10628,7 +10634,7 @@
               "privacy": "private",
               "return": {
                 "type": {
-                  "text": "void"
+                  "text": ""
                 }
               },
               "parameters": [

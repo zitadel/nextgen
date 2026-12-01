@@ -241,6 +241,21 @@ describe("<zitadel-logout>", () => {
     expect(element.querySelector("button[data-action='logout']")).toBeNull();
   });
 
+  it("removes the projected template when post-sign-out-url is refused", async () => {
+    currentName = "Bob Builder";
+    const element = mount(`
+      <zitadel-logout post-sign-out-url="javascript:alert(1)">
+        <template>
+          <button data-action="logout">Sign out {{display}}</button>
+        </template>
+      </zitadel-logout>
+    `);
+    await flush(element);
+    (element.querySelector("button[data-action='logout']") as HTMLButtonElement).click();
+    await flush(element);
+    expect(element.querySelector("button[data-action='logout']")).toBeNull();
+  });
+
   it("projects no template when there is no active session", async () => {
     sessionStatus = 401;
     const element = mount(`
@@ -288,9 +303,6 @@ describe("<zitadel-logout>", () => {
   });
 
   it("re-projects the template with identity when project is assigned after mount", async () => {
-    // No config resolvable at connect: nothing is projected. When a framework
-    // assigns `project` post-mount and the fetch succeeds, the template is
-    // projected with the identity.
     _resetConfigForTesting();
     try {
       currentName = "Carol Danvers";

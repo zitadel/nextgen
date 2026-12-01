@@ -216,8 +216,6 @@ export class ZitadelLogout extends ZitadelConfigured {
     if (tmpl instanceof HTMLTemplateElement) {
       this.templateMode = true;
       this.pendingTemplate = tmpl;
-      // Nothing is projected until the identity read names a user; it is
-      // re-projected once identity settles.
       this.projectTemplate();
     }
 
@@ -244,6 +242,13 @@ export class ZitadelLogout extends ZitadelConfigured {
     stampTheme(this, this.themeController);
   }
 
+  /**
+   * The avatar's letter: the first character of the identity label, upper-cased.
+   *
+   * Read only once `session.userId` is set, so the label is never empty.
+   *
+   * @returns The initial shown on the avatar and in the `{{initial}}` token.
+   */
   private get initial(): string {
     return this.session.label.charAt(0).toUpperCase();
   }
@@ -306,6 +311,8 @@ export class ZitadelLogout extends ZitadelConfigured {
   /**
    * Signs out and closes the menu, then navigates to `postSignOutUrl` when one
    * is set, or otherwise stops rendering, since nobody is signed in any more.
+   * A refused `postSignOutUrl` keeps the avatar menu, which shows why; a
+   * projected template has nowhere to show it, so it stops rendering too.
    */
   private async doLogout(): Promise<void> {
     const closeMenu = () => {
@@ -313,11 +320,12 @@ export class ZitadelLogout extends ZitadelConfigured {
     };
     if (!(await this.session.signOut(closeMenu))) return;
     if (this.postSignOutUrl && typeof window !== "undefined") {
-      // The page leaves, or the menu shows why the target was refused.
-      this.navigateTo(this.postSignOutUrl, (url) => {
+      const navigated = this.navigateTo(this.postSignOutUrl, (url) => {
         window.location.href = url;
       });
-      return;
+      if (navigated || !this.templateMode) {
+        return;
+      }
     }
     this.session.clearIdentity();
     this.projectTemplate();
@@ -330,8 +338,9 @@ export class ZitadelLogout extends ZitadelConfigured {
    *
    * @param target - The app-supplied URL to navigate to.
    * @param assign - Performs the navigation once the scheme is allowed.
+   * @returns Whether the navigation went ahead.
    */
-  private navigateTo(target: string, assign: (url: string) => void): void {
+  private navigateTo(target: string, assign: (url: string) => void): boolean {
     let allowed = false;
     try {
       const { protocol } = new URL(target, document.baseURI);
@@ -343,9 +352,10 @@ export class ZitadelLogout extends ZitadelConfigured {
       this.session.errorMessage = "Refused to navigate: the target URL must use http or https.";
       this.open = true;
       this.requestUpdate();
-      return;
+      return false;
     }
     assign(target);
+    return true;
   }
 
   private handleSignOutClick(event: Event): void {
