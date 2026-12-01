@@ -257,6 +257,12 @@ func OgenErrorHandler(retryAfter time.Duration) ogenerrors.ErrorHandler {
 		if logged.Code == passwordHashingBusyCode {
 			w.Header().Set("Retry-After", seconds)
 		}
+		// RFC 6750 §3.1: a token refused for a scope it lacks is answered
+		// with the bearer challenge that says so, which is where an OAuth
+		// client looks before it reads a body.
+		if status == http.StatusForbidden && logged.Code == scopeInsufficientCode {
+			w.Header().Set("WWW-Authenticate", `Bearer error="insufficient_scope"`)
+		}
 		writeErrorResponse(ctx, w, &api.ErrorDetailsStatusCode{StatusCode: status, Response: details})
 	}
 }
