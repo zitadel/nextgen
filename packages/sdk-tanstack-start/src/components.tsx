@@ -71,13 +71,16 @@ export type {
   ZitadelSessionStatus,
   ZitadelSessionStore,
   ZitadelSessionStoreOptions,
+  ZitadelUserResult,
+  ZitadelUserSnapshot,
+  ZitadelUserStore,
 } from "@zitadel/sdk-react";
 
 /*
  * The session read of the React SDK. It is not a widget, so it is a plain re-export: it reads the
  * session on the client only, and renders the loading state on the server.
  */
-export { getSession, sessionStore, useSession } from "@zitadel/sdk-react";
+export { getSession, sessionStore, useSession, useUser, userStore } from "@zitadel/sdk-react";
 
 /**
  * Subscribes to nothing.

@@ -136,6 +136,8 @@ describe("@zitadel/sdk-tanstack-start/components", () => {
       "getSession",
       "sessionStore",
       "useSession",
+      "useUser",
+      "userStore",
     ]);
   });
 
@@ -143,6 +145,8 @@ describe("@zitadel/sdk-tanstack-start/components", () => {
     expect(tanstackReact.useSession).toBe(sdkReact.useSession);
     expect(tanstackReact.getSession).toBe(sdkReact.getSession);
     expect(tanstackReact.sessionStore).toBe(sdkReact.sessionStore);
+    expect(tanstackReact.useUser).toBe(sdkReact.useUser);
+    expect(tanstackReact.userStore).toBe(sdkReact.userStore);
   });
 });
 
