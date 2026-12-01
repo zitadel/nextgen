@@ -28,12 +28,16 @@ type ClientDocumentAdmission interface {
 
 // PlatformClientDocuments admits client documents on the platform project's
 // issuer and on no other: a customer project keeps them off until its OAuth
-// settings can turn them on (ADR 082 §9).
-type PlatformClientDocuments struct{}
+// settings can turn them on (ADR 082 §9). The zero value admits none
+// anywhere.
+type PlatformClientDocuments struct {
+	// Admitted is the server's oauth.client_documents setting.
+	Admitted bool
+}
 
 // AdmitsClientDocuments implements [ClientDocumentAdmission].
-func (PlatformClientDocuments) AdmitsClientDocuments(_ context.Context, projectID string) (bool, error) {
-	return projectID == domain.PlatformProjectID, nil
+func (p PlatformClientDocuments) AdmitsClientDocuments(_ context.Context, projectID string) (bool, error) {
+	return p.Admitted && projectID == domain.PlatformProjectID, nil
 }
 
 // RequestClient is what the sign-in shows of the client of an authorization

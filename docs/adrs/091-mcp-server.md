@@ -341,9 +341,10 @@ takes an access token the platform project's issuer signed for a person
 - **Client documents.** The platform project's issuer serves a client that
   presents the URL of its client ID metadata document as its client ID
   ([ADR 082 §9](082-oauth-and-oidc-server.md#9-registration)), and its
-  metadata says so (`client_id_metadata_document_supported`). No customer
-  project's issuer does. Such a client is public, never the project's own,
-  and exists nowhere but in its document:
+  metadata says so (`client_id_metadata_document_supported`), unless the
+  server's `oauth.client_documents` is off. No customer project's issuer
+  does. Such a client is public, never the project's own, and exists
+  nowhere but in its document:
   - The document is fetched with the egress policy
     ([ADR 061](061-egress-policy-user-injectable-urls.md)): from public
     addresses only, without following a redirect, as JSON of at most 16 KiB,
@@ -379,8 +380,11 @@ takes an access token the platform project's issuer signed for a person
 - **A live session.** Someone already signed in to the Console signs in
   again for a client: no request is answered from a session.
 - **A policy that narrows which clients are admitted.** Every client
-  document is admitted on the platform's issuer today
-  ([ADR 082 §9](082-oauth-and-oidc-server.md#9-registration)).
+  document is admitted on the platform's issuer, or none: the server
+  setting `oauth.client_documents` is the one switch
+  ([ADR 082 §9](082-oauth-and-oidc-server.md#9-registration)). Naming the
+  admitted hosts needs a policy setting that holds a list
+  ([ADR 066](066-operation-policies.md)).
 - **A client that authenticates with a key.** The token endpoint reads no
   `private_key_jwt` assertion, so a document that offers nothing else is
   refused. None of the clients above needs it.

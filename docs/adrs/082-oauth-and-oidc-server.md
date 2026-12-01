@@ -75,6 +75,14 @@
 > offers only `private_key_jwt` is refused until the token endpoint reads a
 > client's key. Every answer of the authorization endpoint carries `iss`,
 > its own error redirects too, and the metadata says so.
+>
+> **Amended 2026-12-01** (§9): until an operation policy narrows which
+> client documents the platform's issuer admits, a server setting turns
+> them off as a whole: `oauth.client_documents`, on by default. A policy's
+> settings are numbers, booleans and enumerated strings
+> ([ADR 066](066-operation-policies.md)), so one that names the admitted
+> hosts needs a setting that holds a list, which that ADR does not have
+> yet.
 
 ## TL;DR
 

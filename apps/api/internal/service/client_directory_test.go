@@ -114,12 +114,23 @@ func TestClientDirectory_ClientOfAnApplication(t *testing.T) {
 }
 
 // Client documents are admitted on the platform project's issuer and on no
-// other (ADR 082 §9).
+// other (ADR 082 §9), and nowhere on a server whose operator turned them
+// off.
 func TestPlatformClientDocuments(t *testing.T) {
 	t.Parallel()
-	for projectID, want := range map[string]bool{domain.PlatformProjectID: true, "proj_1": false, "": false} {
-		got, err := service.PlatformClientDocuments{}.AdmitsClientDocuments(t.Context(), projectID)
+	for _, tt := range []struct {
+		admitted  bool
+		projectID string
+		want      bool
+	}{
+		{admitted: true, projectID: domain.PlatformProjectID, want: true},
+		{admitted: true, projectID: "proj_1"},
+		{admitted: true, projectID: ""},
+		{admitted: false, projectID: domain.PlatformProjectID},
+		{admitted: false, projectID: "proj_1"},
+	} {
+		got, err := service.PlatformClientDocuments{Admitted: tt.admitted}.AdmitsClientDocuments(t.Context(), tt.projectID)
 		require.NoError(t, err)
-		assert.Equal(t, want, got, projectID)
+		assert.Equal(t, tt.want, got, "admitted %v, project %q", tt.admitted, tt.projectID)
 	}
 }

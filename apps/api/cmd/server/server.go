@@ -477,7 +477,8 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	// Without a public base no issuer answers, so no document is asked for.
 	ownOrigin, _ := publicOrigin(cfg.Server.PublicBase)
 	clientDirectory := service.NewClientDirectory(applicationService,
-		service.NewClientDocuments(clientDocumentClient, clientDocumentCache), service.PlatformClientDocuments{}, ownOrigin)
+		service.NewClientDocuments(clientDocumentClient, clientDocumentCache),
+		service.PlatformClientDocuments{Admitted: cfg.OAuth.ClientDocuments}, ownOrigin)
 	stateMachine := service.NewFlowEngine(service.FlowEngineDeps{
 		DB:             serviceDBPool,
 		Schemas:        storageSchemaResolver,
@@ -984,6 +985,9 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	v.SetDefault("oauth.enabled", false)
 	// ADR 039's default propagation window.
 	v.SetDefault("oauth.jwks_max_age", 5*time.Minute)
+	// On (ADR 082 §9): with oauth.enabled, the platform project's issuer
+	// admits any client that presents its metadata document.
+	v.SetDefault("oauth.client_documents", true)
 	// On (ADR 091): the endpoint takes the credential the API takes and
 	// gives a caller what that credential's scopes give it on the API, so it
 	// opens nothing new.

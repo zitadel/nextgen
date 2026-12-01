@@ -99,7 +99,7 @@ func (a admittedClientDocuments) AdmitsClientDocuments(ctx context.Context, proj
 	if _, ok := a.projects.Load(projectID); ok {
 		return true, nil
 	}
-	return service.PlatformClientDocuments{}.AdmitsClientDocuments(ctx, projectID)
+	return service.PlatformClientDocuments{Admitted: true}.AdmitsClientDocuments(ctx, projectID)
 }
 
 // EnsureClientDirectory builds the directory of OAuth clients the way
