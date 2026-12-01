@@ -205,20 +205,22 @@ and deployed with a release.
     "phishing_resistant": true,
     "max_age_seconds": 43200,
     "recent_check_seconds": 3600,
-    "first_enrollment": "admin"
+    "first_enrollment": "admin",
+    "factor_enrollment_link_seconds": 86400
   }
 }
 ```
 
 The table shows the meaning of each setting.
 
-| Setting                | Type    | Meaning                                                                                                                                                                                                                                                                                                             |
-| ---------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `mfa`                  | boolean | Proof must contain at least two different factor types.                                                                                                                                                                                                                                                             |
-| `phishing_resistant`   | boolean | Proof must include a method a fake login page cannot capture and replay (passkeys qualify; password + TOTP does not).                                                                                                                                                                                               |
-| `max_age_seconds`      | integer | Maximum age for every check needed to satisfy the requirement. Not compared when a token is refreshed or a session is read ([§4.1](#41-sign-in-and-session-reuse)).                                                                                                                                                 |
-| `recent_check_seconds` | integer | Maximum age of the newest qualifying check ([§1](#1-model)). Older checks remain valid (up to `max_age_seconds`, if set). Must be smaller than `max_age_seconds` when both are set. Like `max_age_seconds`, it is compared at sign-in and at session reuse, and not when a token is refreshed or a session is read. |
-| `first_enrollment`     | enum    | Verification required before enrolling a mandated method ([§4.3](#43-first-enrollment)).                                                                                                                                                                                                                            |
+| Setting                          | Type    | Meaning                                                                                                                                                                                                                                                                                                             |
+| -------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mfa`                            | boolean | Proof must contain at least two different factor types.                                                                                                                                                                                                                                                             |
+| `phishing_resistant`             | boolean | Proof must include a method a fake login page cannot capture and replay (passkeys qualify; password + TOTP does not).                                                                                                                                                                                               |
+| `max_age_seconds`                | integer | Maximum age for every check needed to satisfy the requirement. Not compared when a token is refreshed or a session is read ([§4.1](#41-sign-in-and-session-reuse)).                                                                                                                                                 |
+| `recent_check_seconds`           | integer | Maximum age of the newest qualifying check ([§1](#1-model)). Older checks remain valid (up to `max_age_seconds`, if set). Must be smaller than `max_age_seconds` when both are set. Like `max_age_seconds`, it is compared at sign-in and at session reuse, and not when a token is refreshed or a session is read. |
+| `first_enrollment`               | enum    | Verification required before enrolling a mandated method ([§4.3](#43-first-enrollment)).                                                                                                                                                                                                                            |
+| `factor_enrollment_link_seconds` | integer | How long the link of an admin-authorized enrollment is valid after an administrator issues it ([§4.3](#43-first-enrollment), rule 3).                                                                                                                                                                               |
 
 The following rules apply to the settings:
 
@@ -256,11 +258,12 @@ The following rules apply to the settings:
 
 The policy is invalid and rejected by the release in the following cases:
 
-| Case                                                                                                                                             | Reason                                                                                       |
-| ------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
-| A user schema that enables a sign-in method cannot satisfy the policy, such as password-only under `mfa` ([§4.1](#41-sign-in-and-session-reuse)) | No user of that schema could sign in                                                         |
-| `mfa` or `phishing_resistant` is set without `first_enrollment` ([§4.3](#43-first-enrollment))                                                   | The policy requires a method and does not say who may enroll it                              |
-| `recent_check_seconds` is not smaller than `max_age_seconds`                                                                                     | The recent check would have no effect, and swapped values make every user repeat every check |
+| Case                                                                                                                                             | Reason                                                                                         |
+| ------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| A user schema that enables a sign-in method cannot satisfy the policy, such as password-only under `mfa` ([§4.1](#41-sign-in-and-session-reuse)) | No user of that schema could sign in                                                           |
+| `mfa` or `phishing_resistant` is set without `first_enrollment` ([§4.3](#43-first-enrollment))                                                   | The policy requires a method and does not say who may enroll it                                |
+| `recent_check_seconds` is not smaller than `max_age_seconds`                                                                                     | The recent check would have no effect, and swapped values make every user repeat every check   |
+| `first_enrollment` is `admin` and `factor_enrollment_link_seconds` is not set ([§4.3](#43-first-enrollment))                                     | No administrator could issue an authorization, so a user without a method could not enroll one |
 
 ### 3. Determining `required_factors`
 
@@ -543,9 +546,15 @@ takeover via stolen credentials through the following rules:
    has other methods gets an authorization ([§4.4](#44-account-recovery),
    `first_enrollment: admin`), it stands in only for the checks of rule 1 that
    the user cannot complete, so the user still completes the others. The server
-   returns the authorization in the API response and the administrator delivers
-   it to the user, as `createInvitation` does for its link. Which permission
-   issues it is open ([Open question 6](#open-questions)).
+   returns the authorization in the API response as a link to the project's
+   login page, and the administrator delivers it to the user, as
+   `createInvitation` does for its link. The link is valid for
+   `factor_enrollment_link_seconds` ([§2](#2-policy-configuration)) after the
+   administrator issues the link. The server has no default for
+   `factor_enrollment_link_seconds`, so the server issues no authorization when
+   the policy does not set `factor_enrollment_link_seconds`
+   ([Open question 8](#open-questions)). Which permission issues it is open
+   ([Open question 6](#open-questions)).
 
 **The `first_enrollment` policy setting** governs users who only have a password
 or external sign-in:
@@ -837,6 +846,17 @@ event, with who performed it and when
    ([RFC 9396](https://www.rfc-editor.org/rfc/rfc9396)) and a single-use
    token. A method change in Zitadel already needs a check in the same attempt
    ([§4.6](#46-changing-authentication-methods)) and could be its first use.
+8. **Default lifetime of an enrollment link:** `factor_enrollment_link_seconds`
+   has no server default
+   ([ADR 066](066-operation-policies.md#no-server-defaults)). An administrator
+   therefore cannot issue an authorization in a project whose policy does not
+   set `factor_enrollment_link_seconds`, including a project with no policy. The
+   enrollment rules apply in a project with no policy too
+   ([§2](#2-policy-configuration), rule 2), so a user who lost every passkey
+   stays locked out until the customer deploys a policy with
+   `factor_enrollment_link_seconds`. Should the server use a default lifetime
+   when `factor_enrollment_link_seconds` is absent, as an invitation link has 72
+   hours?
 
 ## Gaps in the server today
 
