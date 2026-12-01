@@ -2,7 +2,7 @@ import { configureZitadel } from "@zitadel/api/config";
 import { get } from "svelte/store";
 import { describe, expect, it } from "vitest";
 
-import { zitadelSession } from "../../lib/session";
+import { zitadelSession } from "../../lib/hooks/session";
 
 describe("zitadelSession() on a server", () => {
   it("holds the loading status and reads nothing", () => {

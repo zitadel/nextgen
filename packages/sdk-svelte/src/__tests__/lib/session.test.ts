@@ -4,7 +4,7 @@ import { _resetSessionStoresForTesting } from "@zitadel/sdk-core/session";
 import { get } from "svelte/store";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { zitadelSession } from "../../lib/session";
+import { zitadelSession } from "../../lib/hooks/session";
 
 const BOB = {
   project_id: "proj-1",
