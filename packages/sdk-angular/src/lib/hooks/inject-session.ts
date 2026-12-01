@@ -117,7 +117,7 @@ export type ZitadelSessionResult = {
  * @see {@link getSession}
  */
 export function injectSession(options: ZitadelSessionStoreOptions = {}): ZitadelSessionResult {
-  requireHookContext("injectSession", true);
+  requireHookContext("injectSession");
   const store = sessionStore(options);
   const snapshot = signal(store.getServerSnapshot());
   let unsubscribe: (() => void) | undefined;

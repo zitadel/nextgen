@@ -92,7 +92,7 @@ export type ZitadelSessionResult = ZitadelSessionSnapshot & {
  * @see {@link getSession}
  */
 export function useSession(options: ZitadelSessionStoreOptions = {}): ZitadelSessionResult {
-  requireHookContext("useSession", true);
+  requireHookContext("useSession");
   const store = sessionStore(options);
   const snapshot = React.useSyncExternalStore(
     store.subscribe,
