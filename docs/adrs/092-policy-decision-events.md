@@ -118,9 +118,18 @@ operation adds no event type and no recording code. It only has to:
 - say whether the user id comes from the caller's session, from the request,
   or names a user the operation is about to create.
 
-Nothing is recorded without an instance, for a refusal by a domain guard (an
-empty password, the server's length cap), for the `constraints` projection,
-or for `POST /policies/evaluate`.
+Nothing is recorded without an instance, for the `constraints` projection, or
+for `POST /policies/evaluate`.
+
+A domain guard is not a policy rule, and its refusal is never an event of its
+own:
+
+- A guard that refuses before the policy is evaluated, such as an empty
+  password, leaves no event: there was no decision.
+- A guard that refuses a request the policy also evaluates, such as the
+  server's length cap, changes only what is recorded of that evaluation. A
+  denial by the policy is recorded as usual; an allowed decision is not,
+  because the operation was not admitted.
 
 ## Consequences
 
