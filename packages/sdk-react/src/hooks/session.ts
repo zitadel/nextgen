@@ -1,9 +1,5 @@
-import * as React from "react";
-import {
-  type ZitadelSessionStoreOptions,
-  requireHookContext,
-  sessionStore,
-} from "@zitadel/sdk-core/session";
+import { type ZitadelSessionStoreOptions, sessionStore } from "@zitadel/sdk-core/session";
+import { useBindResource } from "./bind-resource.js";
 import type { ZitadelSessionResult } from "./types.js";
 
 /**
@@ -72,10 +68,5 @@ import type { ZitadelSessionResult } from "./types.js";
  * @see {@link sessionStore}
  */
 export function useSession(options: ZitadelSessionStoreOptions = {}): ZitadelSessionResult {
-  requireHookContext("useSession");
-  const store = sessionStore(options);
-  const initial = store.getServerSnapshot();
-  const snapshot = React.useSyncExternalStore(store.subscribe, store.getSnapshot, () => initial);
-  const refresh = store.refresh;
-  return React.useMemo(() => ({ ...snapshot, refresh }), [snapshot, refresh]);
+  return useBindResource("useSession", sessionStore, options);
 }

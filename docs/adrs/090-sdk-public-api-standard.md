@@ -256,10 +256,20 @@ project once it has run. React runs its function on every render, so changed opt
 other frameworks run their hook once, when it is created, because their reactive primitives do not rerun it;
 the options passed in are therefore the ones the hook reads with for its whole life.
 
-Every session hook has the same shape, in this order: the guard (`requireHookContext`), the store lookup, the
-framework's state built from the `initial` snapshot, the subscription (an `update` callback and its
-`unsubscribe`), the `refresh`, the cleanup and the return. Only the framework primitive differs; Qwik looks the
-store up inside its browser-only task, because a QRL cannot capture it.
+A handle reads again only on `refresh()`. A change of the configuration does not restart a mounted handle: it
+keeps its answer until the next `refresh()`, which reads the newly configured project. The store keeps its answer
+for 1000 ms after the last subscription, refresh or wait lets go, with one timer per store: a subscriber that comes
+back within that time cancels the timer, and the next leave starts it again, so the answer lives 1000 ms after the
+final leave. A read never rejects: a configuration that cannot be read becomes the `error` snapshot with the code
+`session.read_failed`.
+
+Every session hook is one call of its framework's `bindResource` in `hooks/bind-resource.ts`, which has the
+same shape in every SDK, in this order: the guard (`requireHookContext`), the store lookup, the framework's state
+built from the `initial` snapshot, the subscription (an `update` callback and its `unsubscribe`), the `refresh`,
+the cleanup and the return. Only the framework primitive differs. React names it `useBindResource`, because the
+rules of hooks allow hook calls only in functions named `use…`. Qwik takes the resource's kind instead of the
+lookup function and looks the store up again inside its browser-only task and its `refresh`, because a QRL
+cannot capture a function.
 
 ## Naming of types
 

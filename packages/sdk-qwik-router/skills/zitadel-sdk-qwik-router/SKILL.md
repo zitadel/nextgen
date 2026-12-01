@@ -137,5 +137,5 @@ names and defaults against the installed version rather than assuming.
   after the next page load instead. The zero-argument form reads the project
   that `configureZitadel()` set up in this browser page; in Qwik Router, pass
   `project` or `projectId`, because a route's `configureZitadel()` call does not
-  run in the browser. The README has the options, the result fields and the
+  run in the browser. A mounted hook reads again only on `refresh`. The README has the options, the result fields and the
   statuses.

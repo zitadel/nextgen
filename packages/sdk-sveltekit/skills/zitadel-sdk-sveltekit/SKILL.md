@@ -156,5 +156,5 @@ names and defaults against the installed version rather than assuming.
   `post-sign-in-url` is set, after its flow-complete event, so a `refresh`
   inside the flow-complete handler reads the previous state; read the session
   after the next page load instead. The zero-argument form reads the project
-  that `configureZitadel()` set up in this browser page. The README has the
+  that `configureZitadel()` set up in this browser page. A mounted hook reads again only on `refresh`. The README has the
   options, the result fields and the statuses.
