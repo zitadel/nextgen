@@ -4,12 +4,15 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"time"
 
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/policy"
-	"github.com/zitadel/nextgen/internal/storage/database"
 )
+
+// decisionWriteTimeout bounds what recording a decision can add to a request.
+const decisionWriteTimeout = 2 * time.Second
 
 // PolicyDecisions selects which policy decisions are recorded as events
 // (ADR 066).
@@ -65,6 +68,10 @@ func (r *PolicyDecisionRecorder) recordDecision(ctx context.Context, projectID s
 	if !recorded {
 		return
 	}
+	// The write outlives a caller that gave up on the request, and never
+	// holds the decision back for longer than the timeout.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), decisionWriteTimeout)
+	defer cancel()
 	err := audit.Emit(ctx, r.pool.Statements(), audit.EmitSpec{
 		Type:       eventType,
 		Category:   domain.EventCategoryPolicy,
@@ -89,7 +96,7 @@ func (r *PolicyDecisionRecorder) recordDecision(ctx context.Context, projectID s
 
 // decisionSubject is the user a decision concerns, empty when it concerns
 // none. An id the caller's session vouches for is confirmed; one the request
-// supplied, or a sign-up minted, is looked up before it is recorded.
+// supplied is looked up before it is recorded.
 type decisionSubject struct {
 	userID    string
 	confirmed bool
@@ -102,11 +109,8 @@ func (r *PolicyDecisionRecorder) existingUser(ctx context.Context, projectID str
 	if subject.userID == "" || subject.confirmed {
 		return subject.userID
 	}
-	user, err := r.pool.Statements().GetUser(ctx, database.And(
-		database.Equal(database.Col(domain.UserFieldProjectID), projectID),
-		database.Equal(database.Col(domain.UserFieldID), subject.userID),
-	), UserQueryOptions{})
-	if err != nil || user == nil {
+	exists, err := r.pool.Statements().UserExists(ctx, projectID, subject.userID)
+	if err != nil || !exists {
 		return ""
 	}
 	return subject.userID

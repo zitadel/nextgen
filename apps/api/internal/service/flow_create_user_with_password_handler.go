@@ -87,6 +87,7 @@ func (h *FlowCreateUserWithPasswordHandler) Handle(ctx context.Context, in flowe
 			ProjectID: in.ProjectID,
 			UserID:    userID,
 			Password:  password,
+			NewUser:   true,
 		},
 		h.hashers,
 		h.passwords,

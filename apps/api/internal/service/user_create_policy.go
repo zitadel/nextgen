@@ -46,7 +46,7 @@ func (p *UserCreatePolicy) Challenge(ctx context.Context, projectID string) (str
 	if err != nil {
 		return "", err
 	}
-	constraints, err := bound.Constraints()
+	constraints, err := bound.policy.Constraints()
 	if err != nil {
 		return "", domain.ErrInternal(err).WithMessage("failed to read the user create policy")
 	}
@@ -72,7 +72,7 @@ func (p *UserCreatePolicy) CheckSolved(ctx context.Context, projectID, solved st
 	if err != nil {
 		return err
 	}
-	decision, err := bound.evaluate(ctx, decisionSubject{}, false, map[string]any{"solved_challenge": solved})
+	decision, err := bound.evaluate(ctx, decisionSubject{}, recordDecision, map[string]any{"solved_challenge": solved})
 	if err != nil {
 		return err
 	}

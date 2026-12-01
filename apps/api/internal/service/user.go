@@ -56,8 +56,11 @@ type SetPasswordInput struct {
 	// administrator must not learn whether a guess matches an old one. No
 	// caller sets it yet; the self-service change and reset journeys will.
 	SelfService bool
+	// NewUser is true when the set is part of creating the user, who does not
+	// exist when the password is checked.
+	NewUser bool
 	// EarlyCheck is true for a check ahead of the set itself, which checks
-	// again: its allowed decision is not recorded.
+	// again: its decision is not recorded.
 	EarlyCheck bool
 }
 

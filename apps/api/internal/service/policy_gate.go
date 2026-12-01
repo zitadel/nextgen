@@ -18,9 +18,11 @@ type operationGate struct {
 	label string
 }
 
-// boundOperation is a project's instance bound for one evaluation.
+// boundOperation is a project's instance bound for one evaluation. The bound
+// policy is a field, not embedded, so that evaluate is the one way to decide:
+// it records, and policy.Bound.Evaluate does not.
 type boundOperation struct {
-	*policy.Bound
+	policy    *policy.Bound
 	gate      operationGate
 	projectID string
 	resolved  ResolvedPolicy
@@ -39,20 +41,35 @@ func (g operationGate) bind(ctx context.Context, projectID string) (boundOperati
 	if err != nil {
 		return boundOperation{}, domain.ErrInternal(err).WithMessage("failed to bind the " + g.label + " policy")
 	}
-	return boundOperation{Bound: bound, gate: g, projectID: projectID, resolved: resolved}, nil
+	return boundOperation{policy: bound, gate: g, projectID: projectID, resolved: resolved}, nil
 }
 
-// evaluate decides on the request context and records the decision. early
-// marks an evaluation whose allowed decision is not the operation's: a check
-// ahead of the operation's own, which evaluates again, or one a domain guard
-// refuses anyway. Its allowed decision is not recorded, so an admitted
-// operation leaves one event.
-func (b boundOperation) evaluate(ctx context.Context, subject decisionSubject, early bool, requestContext map[string]any) (policy.Decision, error) {
-	decision, err := b.Evaluate(ctx, requestContext)
+// decisionRecording says which outcomes of one evaluation are recorded.
+type decisionRecording int
+
+const (
+	// recordDecision records either outcome: the evaluation is the
+	// operation's own.
+	recordDecision decisionRecording = iota
+	// recordDenial records a denial only: a domain guard refuses the
+	// operation anyway, so an allowed decision would not be the operation's.
+	recordDenial
+	// recordNothing is for a check ahead of the operation's own, which
+	// evaluates again. It also runs before the request has paid what the
+	// operation costs, such as a sign-up's proof of work, so recording it
+	// would let an anonymous caller write events for free.
+	recordNothing
+)
+
+// evaluate decides on the request context and records the decision, so that
+// an admitted operation leaves one allowed event however often it was
+// evaluated. subject is the user the decision concerns.
+func (b boundOperation) evaluate(ctx context.Context, subject decisionSubject, recording decisionRecording, requestContext map[string]any) (policy.Decision, error) {
+	decision, err := b.policy.Evaluate(ctx, requestContext)
 	if err != nil {
 		return policy.Decision{}, domain.ErrInternal(err).WithMessage("failed to evaluate the " + b.gate.label + " policy")
 	}
-	if !decision.Allow || !early {
+	if recording == recordDecision || recording == recordDenial && !decision.Allow {
 		b.gate.decisions.recordDecision(ctx, b.projectID, subject, b.resolved, decision)
 	}
 	return decision, nil

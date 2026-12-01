@@ -109,7 +109,7 @@ func (p *PasswordPolicy) PasswordLengthBounds(ctx context.Context, projectID str
 	if err != nil {
 		return 0, 0, err
 	}
-	constraints, err := bound.Constraints()
+	constraints, err := bound.policy.Constraints()
 	if err != nil {
 		return 0, 0, domain.ErrInternal(err).WithMessage("failed to read the password policy")
 	}
@@ -169,16 +169,12 @@ func (p *PasswordPolicy) CheckPassword(ctx context.Context, in SetPasswordInput)
 	var check PasswordCheck
 	matches := []bool{}
 	if in.SelfService && length <= domain.MaxPasswordLength {
-		matches, check, err = p.historyMatches(ctx, bound.Bound, in)
+		matches, check, err = p.historyMatches(ctx, bound.policy, in)
 		if err != nil {
 			return PasswordCheck{}, err
 		}
 	}
-	// Over the server's cap the candidate is refused whatever the policy says,
-	// so an allowed decision would not be the set's.
-	early := in.EarlyCheck || length > domain.MaxPasswordLength
-	subject := decisionSubject{userID: in.UserID, confirmed: in.SelfService}
-	decision, err := bound.evaluate(ctx, subject, early, map[string]any{
+	decision, err := bound.evaluate(ctx, passwordSubject(in), passwordRecording(in, length), map[string]any{
 		"candidate":       map[string]any{"length": length},
 		"self_service":    in.SelfService,
 		"history_matches": matches,
@@ -300,4 +296,25 @@ func (h storedPasswordHistory) matches(ctx context.Context, in SetPasswordInput,
 		}
 	}
 	return matches, currentID, nil
+}
+
+// passwordSubject is the user a password decision concerns. A new user does
+// not exist when the gate decides, so a sign-up names none.
+func passwordSubject(in SetPasswordInput) decisionSubject {
+	if in.NewUser {
+		return decisionSubject{}
+	}
+	return decisionSubject{userID: in.UserID, confirmed: in.SelfService}
+}
+
+func passwordRecording(in SetPasswordInput, length int) decisionRecording {
+	switch {
+	case in.EarlyCheck:
+		return recordNothing
+	case length > domain.MaxPasswordLength:
+		// The server's cap refuses the candidate whatever the policy says.
+		return recordDenial
+	default:
+		return recordDecision
+	}
 }
