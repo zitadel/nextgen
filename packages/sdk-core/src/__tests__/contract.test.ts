@@ -754,8 +754,8 @@ describe("SDK public API ↔ the standard", () => {
     "ZitadelClientSession",
   ];
   /**
-   * The SDKs that do not export the session names yet. The follow-up pull request that adds the session
-   * hook to these SDKs removes each one from this list in the same change. Until then their entries are
+   * The SDKs that do not export the session names yet. The follow-up tracked in #3489 adds the session
+   * hook to these SDKs and removes each one from this list in the same change. Until then their entries are
    * checked without the session names, because the hook is not part of their public API yet.
    */
   const SESSION_PENDING: ReadonlySet<string> = new Set([
