@@ -782,6 +782,10 @@ revision:
   event, so the write costs one more insert and meets ADR 048's bar for
   `auth` events without an exception.
 
+The transaction does not grow by the evaluation. Resolving the instance,
+building the context and evaluating all happen before it opens, so it holds
+its locks for one insert longer, and only under `all`.
+
 So an allowed decision whose operation fails afterwards leaves no event: the
 stream records admitted operations, not evaluations. For `user.create` the
 mutation is the consumption of the solved challenge, not the creation of the
@@ -806,10 +810,11 @@ follows the same rules:
    failed rules of the instance as `violations`. A refusal by a domain guard
    (an empty password, the server's length cap) is not a decision and writes
    no event.
-4. The gate returns an allowed decision to its caller, which writes it in the
-   transaction of the mutation the decision admits, next to the operation's
-   own event. An operation that mutates nothing writes it like a denial, on
-   its own and best-effort.
+4. The gate evaluates before the operation's transaction opens and returns an
+   allowed decision to its caller, which writes it in the transaction of the
+   mutation the decision admits, next to the operation's own event. Only that
+   insert happens inside the transaction. An operation that mutates nothing
+   writes the decision like a denial, on its own and best-effort.
 5. An evaluation that only fails early, ahead of the operation's own, records
    its denial and drops its allowed decision, so an admitted operation leaves
    one event however often it was evaluated.
