@@ -184,6 +184,33 @@ describe("the request's handle", () => {
   });
 });
 
+describe("a request this browser cannot answer", () => {
+  it("says what happened and what to do, in place of the server's message", async () => {
+    server.use(
+      http.post("*/flows", () => {
+        calls.push("start");
+        return HttpResponse.json(
+          {
+            code: "flow.auth_request_invalid",
+            message: "this sign-in request expired or was opened in another browser",
+          },
+          { status: 400 },
+        );
+      }),
+    );
+    const failed = vi.fn();
+    element.addEventListener("zitadel-flow-error", failed);
+    await open("/login?auth_request=authreq_gone");
+
+    const message =
+      "This sign-in request has expired or was opened in another browser. Go back to the app and start again.";
+    await vi.waitFor(() =>
+      expect(root().querySelector("zl-alert")?.textContent?.trim()).toBe(message),
+    );
+    expect(failed).toHaveBeenCalledWith(expect.objectContaining({ detail: { message } }));
+  });
+});
+
 describe("the consent step", () => {
   it("shows who asks, where the answer goes and what for", async () => {
     await open("/login?auth_request=authreq_1");

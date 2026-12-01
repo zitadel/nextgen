@@ -116,6 +116,10 @@ export const de: Locale = {
   "consent.no_scopes": "Nichts außer dich anzumelden.",
   "consent.action.accept": "Zulassen",
   "consent.action.deny": "Ablehnen",
+  // Shown when the sign-in page was opened for an OAuth request that has
+  // ended or belongs to another browser (`flow.auth_request_invalid`).
+  "error.auth_request_invalid":
+    "Diese Anmeldeanfrage ist abgelaufen oder wurde in einem anderen Browser geöffnet. Geh zurück zur App und starte erneut.",
 
   // --- Step-Name-Aliase für den Standard-Login-Flow ---
   "password.title": "Anmelden",

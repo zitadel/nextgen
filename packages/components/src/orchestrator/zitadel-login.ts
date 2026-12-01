@@ -183,6 +183,11 @@ function clearFlowIdFromLocation(): void {
   history.replaceState(history.state, "", url);
 }
 
+/** API error codes the element words itself, by the text key it shows for each. */
+const KNOWN_ERROR_TEXT_KEYS: Readonly<Record<string, string>> = {
+  "flow.auth_request_invalid": "error.auth_request_invalid",
+};
+
 /** Autocomplete tokens that mark a field's value as a credential. */
 const SECRET_AUTOCOMPLETE_TOKENS = ["current-password", "new-password", "one-time-code"];
 
@@ -2194,13 +2199,24 @@ export class ZitadelLogin extends ZitadelSurface {
   }
 
   /**
+   * The words for an error the visitor can act on, in their language, or
+   * `undefined` to show what the server said. The server's own message for a
+   * sign-in link that is not this browser's to use says what happened; the
+   * visitor also needs to know what to do next.
+   */
+  private knownErrorText(error: unknown): string | undefined {
+    const key = KNOWN_ERROR_TEXT_KEYS[apiErrorCode(error) ?? ""];
+    return key ? this.resolveLocale()[key] : undefined;
+  }
+
+  /**
    * Logs an error and announces it with `zitadel-flow-error`.
    *
    * @param error - What was thrown.
    * @returns The message shown for it.
    */
   private reportError(error: unknown): string {
-    const message = errorMessage(error);
+    const message = this.knownErrorText(error) ?? errorMessage(error);
     console.error("[zitadel-login]", error);
     emit(this, "zitadel-flow-error", { message });
     return message;

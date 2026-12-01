@@ -120,6 +120,10 @@ export const en: Record<string, string> = {
   "consent.no_scopes": "Nothing beyond signing you in.",
   "consent.action.accept": "Allow",
   "consent.action.deny": "Deny",
+  // Shown when the sign-in page was opened for an OAuth request that has
+  // ended or belongs to another browser (`flow.auth_request_invalid`).
+  "error.auth_request_invalid":
+    "This sign-in request has expired or was opened in another browser. Go back to the app and start again.",
 
   // --- Step-name aliases used by the default login flow ---
   "password.title": "Sign in",

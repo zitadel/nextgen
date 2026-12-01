@@ -115,6 +115,10 @@ export const it: Locale = {
   "consent.no_scopes": "Nient'altro che farti accedere.",
   "consent.action.accept": "Consenti",
   "consent.action.deny": "Nega",
+  // Shown when the sign-in page was opened for an OAuth request that has
+  // ended or belongs to another browser (`flow.auth_request_invalid`).
+  "error.auth_request_invalid":
+    "Questa richiesta di accesso è scaduta o è stata aperta in un altro browser. Torna all'app e ricomincia.",
 
   // --- Alias dei nomi step per il flusso login predefinito ---
   "password.title": "Accedi",
