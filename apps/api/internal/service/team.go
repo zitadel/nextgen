@@ -358,19 +358,7 @@ func (s *TeamService) AddMember(ctx context.Context, input AddTeamMemberInput) (
 				return err
 			}
 		}
-		return audit.Emit(ctx, stmts, audit.EmitSpec{
-			Type:       domain.EventTypeTeamMembershipUpdated,
-			Category:   domain.EventCategoryAdmin,
-			ProjectID:  input.ProjectID,
-			EntityType: "team",
-			EntityID:   input.TeamID,
-			UserID:     input.UserID,
-			Payload: domain.TeamMembershipUpdatedPayload{
-				UserID: input.UserID,
-				TeamID: input.TeamID,
-				Status: membership.Status.String(),
-			},
-		})
+		return emitMembershipUpdated(ctx, stmts, input.ProjectID, input.TeamID, input.UserID, membership.Status)
 	})
 	if _, ok := errors.AsType[*database.UniqueError](err); ok {
 		// A second request inserted the same membership first: it wrote the
@@ -435,34 +423,11 @@ func (s *TeamService) RemoveMember(ctx context.Context, projectID, teamID, userI
 			if asgn.ScopeKind != domain.AuthzScopeKindTeam || asgn.ScopeTeamID == nil || *asgn.ScopeTeamID != teamID {
 				continue
 			}
-			if err := stmts.RevokeAuthzAssignment(ctx, projectID, asgn.ID); err != nil {
-				// Revoked since the read: already cleared.
-				if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-					continue
-				}
-				return err
-			}
-			if err := emitManagedGrant(ctx, stmts, domain.EventTypeAuthzRevoked, asgn, domain.AuthzRevokedPayload{
-				PrincipalType: asgn.PrincipalType.String(),
-				PrincipalID:   asgn.PrincipalID,
-				Relation:      asgn.Relation,
-			}); err != nil {
+			if err := revokeManagedGrant(ctx, stmts, projectID, asgn); err != nil {
 				return err
 			}
 		}
-		return audit.Emit(ctx, stmts, audit.EmitSpec{
-			Type:       domain.EventTypeTeamMembershipUpdated,
-			Category:   domain.EventCategoryAdmin,
-			ProjectID:  projectID,
-			EntityType: "team",
-			EntityID:   teamID,
-			UserID:     userID,
-			Payload: domain.TeamMembershipUpdatedPayload{
-				UserID: userID,
-				TeamID: teamID,
-				Status: domain.MembershipStatusRemoved.String(),
-			},
-		})
+		return emitMembershipUpdated(ctx, stmts, projectID, teamID, userID, domain.MembershipStatusRemoved)
 	})
 	if err != nil {
 		if de, ok := errors.AsType[domain.Error](err); ok {
@@ -471,6 +436,22 @@ func (s *TeamService) RemoveMember(ctx context.Context, projectID, teamID, userI
 		return domain.ErrInternal(err).WithMessage("failed to remove team member")
 	}
 	return nil
+}
+
+func emitMembershipUpdated(ctx context.Context, stmts AllStatements, projectID, teamID, userID string, status domain.MembershipStatus) error {
+	return audit.Emit(ctx, stmts, audit.EmitSpec{
+		Type:       domain.EventTypeTeamMembershipUpdated,
+		Category:   domain.EventCategoryAdmin,
+		ProjectID:  projectID,
+		EntityType: "team",
+		EntityID:   teamID,
+		UserID:     userID,
+		Payload: domain.TeamMembershipUpdatedPayload{
+			UserID: userID,
+			TeamID: teamID,
+			Status: status.String(),
+		},
+	})
 }
 
 // Delete deactivates the team and cascades to its memberships and the users

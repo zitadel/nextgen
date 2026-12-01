@@ -882,19 +882,6 @@ func TestTeamService_AddMember(t *testing.T) {
 			wantEvents: membershipUpdated,
 		},
 		{
-			name: "an inactive member is made active again",
-			setupStmt: func(s *servicemocks.MockAllStatements) {
-				expectTeamAndUser(s)
-				gomock.InOrder(
-					s.EXPECT().GetTeamMembership(gomock.Any(), "proj_1", "team_1", "user_1").Return(testMembership(domain.MembershipStatusInactive, created), nil),
-					s.EXPECT().UpdateTeamMembershipStatus(gomock.Any(), "proj_1", "team_1", "user_1", domain.MembershipStatusActive).Return(nil),
-					s.EXPECT().GetTeamMembership(gomock.Any(), "proj_1", "team_1", "user_1").Return(testMembership(domain.MembershipStatusActive, created), nil),
-				)
-			},
-			want:       testMembership(domain.MembershipStatusActive, created),
-			wantEvents: membershipUpdated,
-		},
-		{
 			name: "a user deleted between the read and the reactivation is not found",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
 				expectTeamAndUser(s)

@@ -70,14 +70,8 @@ func (h *Handler) DeactivateTeam(ctx context.Context, params api.DeactivateTeamP
 }
 
 func (h *Handler) CreateTeamMembership(ctx context.Context, req *api.CreateTeamMembershipRequest, params api.CreateTeamMembershipParams) (api.CreateTeamMembershipRes, error) {
-	// opDelete, for its project.admin check: a membership in the team that
-	// owns the project, or in a team with an admin grant, carries admin, so
-	// an editor adding one could raise its own role.
-	projectID, err := h.requireResourceAccess(ctx, string(params.TeamID), teamAccess, opDelete)
+	projectID, err := h.requireTeamAdmin(ctx, string(params.TeamID))
 	if err != nil {
-		if errors.Is(err, errResourceGone) {
-			return nil, domain.ErrTeamNotFound()
-		}
 		return nil, err
 	}
 	membership, err := h.teamService.AddMember(ctx, service.AddTeamMemberInput{
@@ -98,13 +92,8 @@ func (h *Handler) CreateTeamMembership(ctx context.Context, req *api.CreateTeamM
 }
 
 func (h *Handler) DeleteTeamMembership(ctx context.Context, params api.DeleteTeamMembershipParams) (api.DeleteTeamMembershipRes, error) {
-	// opDelete, for its project.admin check, as every removal asks. An unknown
-	// team is a 404 here, not the idempotent 204 of deactivateTeam.
-	projectID, err := h.requireResourceAccess(ctx, string(params.TeamID), teamAccess, opDelete)
+	projectID, err := h.requireTeamAdmin(ctx, string(params.TeamID))
 	if err != nil {
-		if errors.Is(err, errResourceGone) {
-			return nil, domain.ErrTeamNotFound()
-		}
 		return nil, err
 	}
 	if err := h.teamService.RemoveMember(ctx, projectID, string(params.TeamID), string(params.UserID)); err != nil {

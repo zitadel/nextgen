@@ -80,6 +80,28 @@ func TestTeamMembershipRefusals(t *testing.T) {
 		removeTeamMember(t, f.platformClient, team.ID, userID)
 	})
 
+	t.Run("a user of another project is not found", func(t *testing.T) {
+		t.Parallel()
+		f := newLastOwnerFixture(t)
+		team := createLastOwnerTeam(t, f.platform.ID)
+		cleanupPlatformTeam(t, f.platform.ID, team.ID)
+		userID := harness.CreateUserWithTeam(t, f.customer.ID)
+
+		added, err := f.platformClient.CreateTeamMembership(t.Context(),
+			&api.CreateTeamMembershipRequest{UserID: api.UserID(userID)},
+			api.CreateTeamMembershipParams{TeamID: api.TeamID(team.ID)})
+		require.NoError(t, err)
+		addNotFound, ok := added.(*api.CreateTeamMembershipNotFound)
+		require.True(t, ok, helpers.MustMarshal(t, added))
+		assert.Equal(t, api.ErrorCode("user.not_found"), addNotFound.Code)
+
+		removed, err := f.platformClient.DeleteTeamMembership(t.Context(), api.DeleteTeamMembershipParams{TeamID: api.TeamID(team.ID), UserID: api.UserID(userID)})
+		require.NoError(t, err)
+		removeNotFound, ok := removed.(*api.DeleteTeamMembershipNotFound)
+		require.True(t, ok, helpers.MustMarshal(t, removed))
+		assert.Equal(t, api.ErrorCode("user.not_found"), removeNotFound.Code)
+	})
+
 	t.Run("a user who is not active is refused", func(t *testing.T) {
 		t.Parallel()
 		f := newLastOwnerFixture(t)
