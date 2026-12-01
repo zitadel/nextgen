@@ -62,9 +62,10 @@ func NewClientDocuments(client *http.Client, documents cache.Cache[string, Cache
 
 // Get returns the client the document at clientID describes. A document
 // that cannot be used is [domain.ErrClientDocumentInvalid], and one whose
-// host does not answer [domain.ErrClientDocumentUnavailable], unless an
-// earlier read of it is still kept. Neither failure is remembered: a client
-// that fixes its document is served on its next request.
+// host does not answer in time [domain.ErrClientDocumentUnavailable]. While
+// an earlier read of the document is kept, a host that cannot be reached
+// changes nothing. No failure is remembered: a client that fixes its
+// document is served on its next request.
 func (d *ClientDocuments) Get(ctx context.Context, clientID string) (_ domain.ApplicationClientDocument, err error) {
 	ctx, end := startSpan(ctx, "ClientDocuments.Get")
 	defer end(&err)
@@ -77,11 +78,12 @@ func (d *ClientDocuments) Get(ctx context.Context, clientID string) (_ domain.Ap
 	if err != nil {
 		return domain.ApplicationClientDocument{}, domain.ErrClientDocumentInvalid(err.Error())
 	}
-	document, freshFor, err := d.fetch(ctx, clientID, target)
+	document, freshFor, answered, err := d.fetch(ctx, clientID, target)
 	if err != nil {
-		// The host is down, not the document gone: what it said last still
-		// describes the client.
-		if known && errors.Is(err, domain.ErrClientDocumentUnavailable("")) {
+		// The host is down, slow or out of reach, not the document gone:
+		// what it said last still describes the client. Only an answer of
+		// the host itself withdraws a document the server has read.
+		if known && (!answered || errors.Is(err, domain.ErrClientDocumentUnavailable(""))) {
 			return kept.Document, nil
 		}
 		return domain.ApplicationClientDocument{}, err
@@ -92,8 +94,9 @@ func (d *ClientDocuments) Get(ctx context.Context, clientID string) (_ domain.Ap
 
 // fetch reads the document once: one GET that follows no redirect, answered
 // with 200 and JSON of at most [domain.MaxClientDocumentBytes], within
-// [ClientDocumentTimeout].
-func (d *ClientDocuments) fetch(ctx context.Context, clientID string, target *url.URL) (domain.ApplicationClientDocument, time.Duration, error) {
+// [ClientDocumentTimeout]. answered reports whether the host answered at
+// all: a failure before that says nothing about the document.
+func (d *ClientDocuments) fetch(ctx context.Context, clientID string, target *url.URL) (_ domain.ApplicationClientDocument, _ time.Duration, answered bool, _ error) {
 	none := domain.ApplicationClientDocument{}
 	ctx, cancel := context.WithTimeout(ctx, ClientDocumentTimeout)
 	defer cancel()
@@ -101,43 +104,43 @@ func (d *ClientDocuments) fetch(ctx context.Context, clientID string, target *ur
 	case d.slots <- struct{}{}:
 		defer func() { <-d.slots }()
 	case <-ctx.Done():
-		return none, 0, domain.ErrClientDocumentUnavailable("too many client metadata documents are being fetched")
+		return none, 0, false, domain.ErrClientDocumentUnavailable("too many client metadata documents are being fetched")
 	}
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, target.String(), nil)
 	if err != nil {
-		return none, 0, domain.ErrClientDocumentInvalid("the client_id is not a URL")
+		return none, 0, false, domain.ErrClientDocumentInvalid("the client_id is not a URL")
 	}
 	request.Header.Set("Accept", "application/json")
 	response, err := d.client.Do(request)
 	if err != nil {
-		return none, 0, fetchFailure(err)
+		return none, 0, false, fetchFailure(err)
 	}
 	defer response.Body.Close()
 	switch {
 	case response.StatusCode == http.StatusOK:
 	// The host says it may answer later.
 	case response.StatusCode >= http.StatusInternalServerError, response.StatusCode == http.StatusTooManyRequests:
-		return none, 0, domain.ErrClientDocumentUnavailable(fmt.Sprintf("the document's host answered %d", response.StatusCode))
+		return none, 0, true, domain.ErrClientDocumentUnavailable(fmt.Sprintf("the document's host answered %d", response.StatusCode))
 	// A redirect too: the document is at the client_id or nowhere.
 	default:
-		return none, 0, domain.ErrClientDocumentInvalid(fmt.Sprintf("the document's host answered %d, not 200", response.StatusCode))
+		return none, 0, true, domain.ErrClientDocumentInvalid(fmt.Sprintf("the document's host answered %d, not 200", response.StatusCode))
 	}
 	if mediaType, _, err := mime.ParseMediaType(response.Header.Get("Content-Type")); err != nil ||
 		(mediaType != "application/json" && !strings.HasSuffix(mediaType, "+json")) {
-		return none, 0, domain.ErrClientDocumentInvalid("the document is not served as JSON")
+		return none, 0, true, domain.ErrClientDocumentInvalid("the document is not served as JSON")
 	}
 	body, err := io.ReadAll(io.LimitReader(response.Body, domain.MaxClientDocumentBytes+1))
 	if err != nil {
-		return none, 0, fetchFailure(err)
+		return none, 0, true, fetchFailure(err)
 	}
 	if len(body) > domain.MaxClientDocumentBytes {
-		return none, 0, domain.ErrClientDocumentInvalid(fmt.Sprintf("the document is larger than %d bytes", domain.MaxClientDocumentBytes))
+		return none, 0, true, domain.ErrClientDocumentInvalid(fmt.Sprintf("the document is larger than %d bytes", domain.MaxClientDocumentBytes))
 	}
 	document, err := domain.ParseClientDocument(clientID, body)
 	if err != nil {
-		return none, 0, domain.ErrClientDocumentInvalid(err.Error())
+		return none, 0, true, domain.ErrClientDocumentInvalid(err.Error())
 	}
-	return document, clientDocumentFreshness(response.Header), nil
+	return document, clientDocumentFreshness(response.Header), true, nil
 }
 
 // fetchFailure says whether a failed fetch may pass. A host that did not

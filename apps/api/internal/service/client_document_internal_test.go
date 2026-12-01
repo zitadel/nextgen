@@ -264,6 +264,28 @@ func TestClientDocuments_GetFallsBackOnWhatItReadBefore(t *testing.T) {
 	assert.ErrorIs(t, err, domain.ErrClientDocumentInvalid(""), "a document its host withdrew describes no client")
 }
 
+// A host that cannot be reached at all says nothing about its document: a
+// client whose document the server has read keeps its grants through an
+// outage of its vendor's host. A client the server never read is refused.
+func TestClientDocuments_GetKeepsADocumentThroughAnOutage(t *testing.T) {
+	t.Parallel()
+	host := newDocumentHost(t)
+	now := time.Now()
+	documents := host.documents(&now)
+	clientID := host.clientID()
+	first, err := documents.Get(t.Context(), clientID)
+	require.NoError(t, err)
+
+	host.Close()
+	now = now.Add(clientDocumentTTL + time.Second)
+	kept, err := documents.Get(t.Context(), clientID)
+	require.NoError(t, err, "nothing answers at the host's address any more")
+	assert.Equal(t, first, kept)
+
+	_, err = documents.Get(t.Context(), strings.Replace(clientID, "client-metadata", "another-client", 1))
+	assert.ErrorIs(t, err, domain.ErrClientDocumentInvalid(""))
+}
+
 // Anyone can name a URL to fetch, so the fetches in flight are bounded: one
 // more waits for a slot, and gives up with its caller.
 func TestClientDocuments_GetBoundsTheFetchesInFlight(t *testing.T) {
