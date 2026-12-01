@@ -4,6 +4,7 @@ import {
   _resetSessionStoresForTesting,
   createKeyedResource,
   createResourceStore,
+  isBrowser,
   keepLastAnswer,
   type ResourceReadCause,
   type ResourceSnapshot,
@@ -498,6 +499,12 @@ describe("createKeyedResource()", () => {
     const keyed = createKeyedResource({ server, create: () => makeStore(() => item("browser")) });
 
     expect(keyed({ projectId: "proj-1" })).toBe(server);
+  });
+});
+
+describe("isBrowser()", () => {
+  it("is false where neither window nor document exists", () => {
+    expect(isBrowser()).toBe(false);
   });
 });
 

@@ -468,6 +468,19 @@ if (typeof document !== "undefined") {
 }
 
 /**
+ * Tells whether the code runs in a browser page.
+ *
+ * A browser page defines both `window` and `document`. A server runtime may define one of them,
+ * such as a `window` shim, so it takes the server path unless it defines both.
+ *
+ * @returns `true` when both `window` and `document` exist, `false` otherwise.
+ * @internal
+ */
+export function isBrowser(): boolean {
+  return typeof window !== "undefined" && typeof document !== "undefined";
+}
+
+/**
  * Creates the function that returns one store per set of options.
  *
  * Each call resolves the options against `configureZitadel` at that moment and keys the handle on
@@ -494,7 +507,7 @@ export function createKeyedResource<H>(
     });
   }
   return (resourceOptions = {}) => {
-    if (typeof window === "undefined") {
+    if (!isBrowser()) {
       return options.server;
     }
     const key = (options.keyOf ?? keyOfOptions)(resourceOptions);

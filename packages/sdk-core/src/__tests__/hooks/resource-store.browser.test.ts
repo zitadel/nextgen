@@ -4,6 +4,7 @@ import {
   _resetSessionStoresForTesting,
   createKeyedResource,
   createResourceStore,
+  isBrowser,
   type ResourceSnapshot,
 } from "../../hooks/resource-store.js";
 
@@ -40,5 +41,11 @@ describe("createKeyedResource()", () => {
     expect(byDefault({ projectId: "proj-1", proxyPath: "/a" })).not.toBe(
       byDefault({ projectId: "proj-1", proxyPath: "/b" }),
     );
+  });
+});
+
+describe("isBrowser()", () => {
+  it("is true in a browser page, which defines both window and document", () => {
+    expect(isBrowser()).toBe(true);
   });
 });
