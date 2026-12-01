@@ -29,7 +29,7 @@ interface BoundResources {
  *
  * Each hook is one call of it, so the hooks cannot drift apart. In order it runs the guard
  * (`requireHookContext`), looks the store up for the options as passed, builds the framework's
- * state from the store's initial snapshot, subscribes, takes `refresh` from the store, registers
+ * state from the store's initial snapshot and `refresh`, subscribes, registers
  * the cleanup and returns the result. The store is looked up again inside the browser-only task and inside
  * `refresh`, because a QRL cannot capture it.
  *
@@ -40,7 +40,7 @@ interface BoundResources {
  * @throws {ZitadelRuntimeError} With the code `E_ZITADEL_HOOK_OUTSIDE_COMPONENT` when the hook
  *   runs where the framework cannot clean up after it.
  */
-export function bindResource<K extends keyof BoundResources>(
+export function useBindResource<K extends keyof BoundResources>(
   hook: string,
   kind: K,
   options: ZitadelResourceOptions,
@@ -48,7 +48,10 @@ export function bindResource<K extends keyof BoundResources>(
   requireHookContext(hook);
   const store = RESOURCES[kind](options);
   const initial = store.getServerSnapshot();
-  const state = useStore<BoundResources[K]>({ ...initial } as BoundResources[K], { deep: false });
+  const refresh = $(() => RESOURCES[kind](options).refresh());
+  const state = useStore<BoundResources[K]>({ ...initial, refresh } as BoundResources[K], {
+    deep: false,
+  });
   // biome-ignore lint/correctness/noQwikUseVisibleTask: the subscription must start in the browser only, so the server render stays `loading` and reads nothing.
   useVisibleTask$(
     ({ cleanup }) => {
@@ -62,9 +65,5 @@ export function bindResource<K extends keyof BoundResources>(
     },
     { strategy: "document-ready" },
   );
-  const refresh = $(() => RESOURCES[kind](options).refresh());
-  if (state.refresh === undefined) {
-    state.refresh = refresh as BoundResources[K]["refresh"];
-  }
   return state;
 }
