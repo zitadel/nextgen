@@ -39,8 +39,8 @@ func (c *codeRecorder) Unwrap() http.ResponseWriter {
 //
 // Send the plaintext token from the invitation link fragment. Acceptance grants the invitation's role
 // (a project grant for `project_member`) when the invitation is pending and unexpired, the project is
-// active and claimed, and the creator still holds `admin` unless `created_by` is null. The inviter
-// cannot accept their own invitation. Every unknown or finished token answers the same opaque `404`.
+// claimed, and the creator still holds `admin` unless `created_by` is null. The inviter cannot accept
+// their own invitation. Every unknown or finished token answers the same opaque `404`.
 //
 // Authenticate with a platform-project user session cookie (`sessionCookie`). Cookie requests follow
 // that scheme's CSRF rules.
@@ -2674,11 +2674,12 @@ func (s *Server) handleCreateGrantRequest(args [0]string, argsEscaped bool, w ht
 // `admin`). `team_member` takes `team_id` and `role`, and answers `501` `not_implemented` until team
 // invitations ship. Optional `metadata.name` (1–200 characters) labels who the link is for. Optional
 // `replaces_invitation_id` replaces that invitation: the new row keeps the original's `journey_id`,
-// and the original is deleted in the same transaction unless it was accepted.
+// and the original is deleted in the same transaction. An accepted original cannot be replaced: the
+// request answers `404`.
 //
-// The `link` appears only in this response. Share it out of band; whoever opens it and is signed in
-// can redeem the role. It expires in 72 hours. Refused for an unclaimed project, on a server without a
-// platform project, and when the project already has 100 pending unexpired invitations.
+// The `link` appears only in this response. Send it to the recipient yourself; whoever opens it and is
+// signed in can redeem the role. It expires in 72 hours. Refused for an unclaimed project, on a server
+// without a platform project, and when the project already has 100 pending unexpired invitations.
 //
 // Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`).
 // Creation needs the same project `admin` check as `createGrant` (`POST /grants`). Cookie requests
@@ -12727,11 +12728,11 @@ func (s *Server) handleListDeploymentsRequest(args [0]string, argsEscaped bool, 
 //
 // Filters combine. These are answered from an index and fill their pages: no filter, `category`,
 // `event_type`, `status_class`, `operation_id` with or without `status_class`, `request_id`,
-// `flow_id`, and `session_id`, `entity_id`, `user_id`, `actor_id` or `entity_type` with or without
-// `category`, each with or without the time bounds. Any other filter or combination is matched event
-// by event, over at most a few thousand events per request. Such a page can hold fewer events than
-// `limit`, or none, and still carry `next_page_token`: keep passing the token until a response has
-// none.
+// `flow_id`, `correlation_id`, and `session_id`, `entity_id`, `user_id`, `actor_id` or `entity_type`
+// with or without `category`, each with or without the time bounds. Any other filter or combination is
+// matched event by event, over at most a few thousand events per request. Such a page can hold fewer
+// events than `limit`, or none, and still carry `next_page_token`: keep passing the token until a
+// response has none.
 //
 // [claim]: /docs/concepts/project-team-user#claim
 //
@@ -12924,6 +12925,10 @@ func (s *Server) handleListEventsRequest(args [0]string, argsEscaped bool, w htt
 					Name: "flow_id",
 					In:   "query",
 				}: params.FlowID,
+				{
+					Name: "correlation_id",
+					In:   "query",
+				}: params.CorrelationID,
 				{
 					Name: "request_id",
 					In:   "query",
@@ -16714,6 +16719,9 @@ func (s *Server) handleListVariablesRequest(args [0]string, argsEscaped bool, w 
 // Returns a lean view of the invitation for the signed-in accept page: project, role, inviter and
 // expiry.
 //
+// It also returns the access the signed-in user already has to the project as `membership`; a user
+// with access can neither accept nor decline the invitation.
+//
 // Send the plaintext token from the invitation link fragment. Every unknown or finished token answers
 // the same opaque `404`. Authenticate with a platform-project user session cookie (`sessionCookie`).
 // Lookup is a read: same-origin cookie requests need no `X-Zitadel-CSRF` token (accept and reject
@@ -16908,14 +16916,14 @@ func (s *Server) handleLookupInvitationRequest(args [0]string, argsEscaped bool,
 // does not already exist in the project, a new application is created. If one with that slug already
 // exists, a revision is created.
 //
-// A revision gets a new `revision_id` and does not modify the application's `id`. Sending an unchanged
-// document also creates a revision. Each client is matched to the stored one by its slug and keeps its
-// `client_id`: a revision that changes a client's `client_id` is rejected with `app.field_immutable`.
-// A revision keeps every client of the stored document: one that omits a client is also rejected with
-// `app.field_immutable`, since removing a client is not available yet. A client with a new slug is a
-// new client. It takes the `client_id` the document supplies, or the server generates one, and every
-// response carries it in `definition`. A `client_id` another client of the project holds, or ever
-// held, is rejected with `app.client_id_taken`.
+// A revision gets a new `revision_id` and does not modify the application's `id`. Without an
+// `Idempotency-Key`, sending an unchanged document also creates a revision. Each client is matched to
+// the stored one by its slug and keeps its `client_id`: a revision that changes a client's `client_id`
+// is rejected with `app.field_immutable`. A revision keeps every client of the stored document: one
+// that omits a client is also rejected with `app.field_immutable`, since removing a client is not
+// available yet. A client with a new slug is a new client. It takes the `client_id` the document
+// supplies, or the server generates one, and every response carries it in `definition`. A `client_id`
+// another client of the project holds, or ever held, is rejected with `app.client_id_taken`.
 //
 // Every new client gets a secret, generated by the server and returned once in `client_secrets`. The
 // server stores only its hash, so no later read returns it.
@@ -18211,6 +18219,236 @@ func (s *Server) handlePublishSchemaRequest(args [0]string, argsEscaped bool, w 
 	}
 }
 
+// handleQueryApplicationsRequest handles queryApplications operation.
+//
+// Returns the applications of a project, paginated with a cursor. Each application appears once, at
+// its newest revision, with each client's `client_id` in `definition`.
+//
+// The list holds both the applications a release declares and the ones registered through
+// `publishApplication` (`POST /applications`). An entry with `declared: true` comes from a release: to
+// change it, edit its file under `.zitadel/applications/` and deploy. An entry with `declared: false`
+// is registered: to change it, call `publishApplication`.
+//
+// It never returns a client secret. A registered client's secret is only in the response of the
+// `publishApplication` call that creates the client. A declared client's `secret` is the `${{ NAME }}`
+// reference from its file, which names the variable holding the secret.
+//
+// POST /applications/query
+func (s *Server) handleQueryApplicationsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("queryApplications"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.HTTPRouteKey.String("/applications/query"),
+	}
+	// Add attributes from config.
+	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
+
+	// Start a span for this request.
+	ctx, span := s.cfg.Tracer.Start(r.Context(), QueryApplicationsOperation,
+		trace.WithAttributes(otelAttrs...),
+		serverSpanKind,
+	)
+	defer span.End()
+
+	// Add Labeler to context.
+	labeler := &Labeler{attrs: otelAttrs}
+	ctx = contextWithLabeler(ctx, labeler)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		elapsedDuration := time.Since(startTime)
+
+		attrSet := labeler.AttributeSet()
+		attrs := attrSet.ToSlice()
+		code := statusWriter.status
+		if code != 0 {
+			codeAttr := semconv.HTTPResponseStatusCode(code)
+			attrs = append(attrs, codeAttr)
+			span.SetAttributes(attrs...)
+		}
+		attrOpt := metric.WithAttributes(attrs...)
+
+		// Increment request counter.
+		s.requests.Add(ctx, 1, attrOpt)
+
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
+	}()
+
+	var (
+		recordError = func(stage string, err error) {
+			span.RecordError(err)
+
+			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
+			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
+			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
+			// max redirects exceeded), in which case status MUST be set to Error.
+			code := statusWriter.status
+			if code < 100 || code >= 500 {
+				span.SetStatus(codes.Error, stage)
+			}
+
+			attrSet := labeler.AttributeSet()
+			attrs := attrSet.ToSlice()
+			if code != 0 {
+				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
+			}
+
+			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
+		}
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: QueryApplicationsOperation,
+			ID:   "queryApplications",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securityOAuth2(ctx, QueryApplicationsOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "OAuth2",
+					Err:              err,
+				}
+				defer recordError("Security:OAuth2", err)
+				s.cfg.ErrorHandler(ctx, w, r, err)
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+		{
+			sctx, ok, err := s.securitySessionCookie(ctx, QueryApplicationsOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "SessionCookie",
+					Err:              err,
+				}
+				defer recordError("Security:SessionCookie", err)
+				s.cfg.ErrorHandler(ctx, w, r, err)
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 1
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			defer recordError("Security", err)
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+	}
+	params, err := decodeQueryApplicationsParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeQueryApplicationsRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response QueryApplicationsRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    QueryApplicationsOperation,
+			OperationSummary: "Query applications",
+			OperationID:      "queryApplications",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "project_id",
+					In:   "query",
+				}: params.ProjectID,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *QueryApplicationsRequest
+			Params   = QueryApplicationsParams
+			Response = QueryApplicationsRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackQueryApplicationsParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.QueryApplications(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.QueryApplications(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeQueryApplicationsResponse(response, w, span); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleQueryGrantsRequest handles queryGrants operation.
 //
 // Returns a page of a project's grants.
@@ -18218,7 +18456,9 @@ func (s *Server) handlePublishSchemaRequest(args [0]string, argsEscaped bool, w 
 // Only unrevoked grants this API manages are listed, which bind a user or team to the viewer, editor
 // or admin role. Expired grants are included, so a client can revoke them with `deleteGrant`
 // (`DELETE /grants/{grant_id}`) before it grants the same binding again. Project-secret setup
-// (`sk_proj`) and owning-team (`relation=team`) rows are not returned. Requires `project.read`.
+// (`sk_proj`) and owning-team (`relation=team`) rows are not returned. It answers a project secret,
+// and a console session whose person holds `viewer` on the project. The scope it declares is
+// `grant.read`, which the server does not check yet.
 //
 // `expand: ["principal"]` adds envelope fields on `user` and `team`. Expanding requires read access to
 // the principal's home project (the platform project when the server has one), for project secrets and

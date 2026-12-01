@@ -189,7 +189,7 @@ describe("project members", () => {
     expect(self.queryByRole("button", { name: /Actions for/ })).not.toBeInTheDocument();
   });
 
-  it("says why the owning team has no action", async () => {
+  it("badges the owning team as owner, with no action", async () => {
     const owners = { team_id: "team_owners", name: "Owners" };
     stubProject({ members: [member(ADA, "admin", [{ type: "owning_team", team: owners }])] });
     await renderProject();
@@ -197,6 +197,7 @@ describe("project members", () => {
     await openMembers();
     const team = row("Owners");
     expect(team.getByText("Owner")).toBeInTheDocument();
+    expect(team.getByText("Team")).toBeInTheDocument();
     expect(team.queryByRole("button", { name: /Actions for/ })).not.toBeInTheDocument();
   });
 

@@ -2,6 +2,11 @@
   "$schema": "https://turborepo.dev/schema.json",
   "extends": ["//"],
   "tasks": {
+    // knip loads vitest.config.ts, which imports @zitadel/api-mock's built
+    // public-dir entry.
+    "lint": {
+      "dependsOn": ["@zitadel/api-mock#build"]
+    },
     // The edge spec imports this package's built dist.
     // The specs run the cases of @zitadel/client-sdk-contract; its typecheck edge
     // puts their source in the typecheck and test hashes.
@@ -16,7 +21,9 @@
     },
     // The suite runs in real Chromium (Qwik 2's client render and the wrapped
     // Lit components need a real DOM); api-mock serves the Flow API to the
-    // specs. The script retries a failed suite (#1490).
+    // specs. The script retries a failed suite (#1490). The spec now resets the global config
+    // after each test, as the other SDKs do, so the retry may no longer be needed; three local
+    // runs passed without it, which is not enough to drop it on a slower CI machine.
     "test": {
       "dependsOn": [
         "@zitadel/api-mock#build",

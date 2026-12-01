@@ -9,6 +9,10 @@ type AddProjectOriginRes interface {
 	addProjectOriginRes()
 }
 
+type ApplicationClientSecretRotatedRes interface {
+	applicationClientSecretRotatedRes()
+}
+
 type ApplicationCreatedRes interface {
 	applicationCreatedRes()
 }
@@ -503,6 +507,10 @@ type PublishPolicyRes interface {
 
 type PublishSchemaRes interface {
 	publishSchemaRes()
+}
+
+type QueryApplicationsRes interface {
+	queryApplicationsRes()
 }
 
 type QueryGrantsRes interface {

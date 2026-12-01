@@ -184,13 +184,18 @@ nothing; `data.skills` and `data.directories` say what it added where.
   in it).
 - **Project credentials are not an OAuth client.** The project id and project
   secret are how the app and the CLI prove they belong to the project. They are
-  **not** an OAuth or OIDC client id and secret: the CLI manages no OIDC
-  application, and a project `setup` made has none. When asked whether the
-  project has a client id or secret, answer **no**, say it has a project id and
-  project secret instead, and name where they live. The only `client_id` and
-  `client_secret` fields the CLI knows belong to an external sign-in provider's
-  connection (`idp`, `auth-method sso`), which exists only once someone adds
-  one.
+  **not** an OAuth or OIDC client id and secret, and a project `setup` made has
+  no OAuth client. When asked whether the project has a client id or secret,
+  say the project id and project secret are not one, name where they live, and
+  check `application list` for the project's OAuth clients. A `client_secret`
+  field the CLI knows belongs to an external sign-in provider's connection
+  (`idp`, `auth-method sso`), which exists only once someone adds one.
+- **Applications are read only.** `zitadel application list` and
+  `application get <id>` read the project's applications and each OAuth
+  client's `client_id`. `declared: true` marks an application a release
+  declares from `.zitadel/applications/`; `declared: false` marks one registered
+  through the API. Neither command returns a client secret, and the CLI has no
+  command that creates or changes an application.
 - **Origins.** `zitadel origin add <url> --kind primary|preview`, `origin list`
   and `origin rm <url>` manage the URLs a project serves: a `primary` origin is
   where the app is served, a `preview` pattern (it may hold a `*`) is where
@@ -317,7 +322,7 @@ installed version. **Do not guess a command name.** Before running any command y
 are not certain of, look it up first and use the exact name the CLI prints:
 command and resource names and the exact verb are whatever the CLI shows, never
 what you would assume. A resource's noun is singular (`user list`,
-`policy get`, `flow-definition list`); `branding` has no other form. The
+`policy get`, `flow-definition list`); `branding` and `settings` have no other form. The
 plural runs the same command (`users list`), but nothing lists it, and every
 output names the singular. A wrong guess costs a failed call and a round of
 recovery; one cheap lookup up front avoids it. `zitadel --help` lists each
@@ -372,6 +377,14 @@ made to the user. Add `--filter category=auth` for the sign-ins alone.
 `--filter actor_id=<user-id>` is the other question, what that user did. Only
 events recorded by a server that has this filter carry `user_id`.
 
+To read everything one sign-in, invitation or project claim wrote, whoever
+sent each request: take the `correlation_id` of any of its events and run
+`event list --filter correlation_id=<id> --json`. A sign-in shares one ID
+from the OAuth authorization request, or the first step of its login flow, to
+the session and the token it ends with. An event whose request was the whole
+of its work has no `correlation_id`; its `request_id` joins what that request
+wrote. Only events recorded by a server that has this filter carry it.
+
 To find the API requests that failed: `event list --filter status_class=4xx
 --filter status_class=5xx --json`, and add `--filter operation_id=<operation>`
 (such as `createUser`) for one operation. Only requests recorded by a server
@@ -393,7 +406,8 @@ Each invocation prints one JSON object:
 - `--dry-run` is taken only by a command that changes something, and `--force` only by one
   that asks consent; any other command refuses either as an unknown flag.
 - `--server` is taken only by a command that reads a server: `start`, `stop`, `reset`, `logs`,
-  `tests add`, `skills add`, `upgrade`, `eject` and `branding eject` refuse it as an unknown flag.
+  `tests add`, `skills add`, `upgrade`, `eject`, `branding eject` and `settings oauth enable`
+  refuse it as an unknown flag.
 - A dry run (`--dry-run`) answers `ok` with `data.dry_run: true` and a headline
   ending in `(dry run)` as `data.title`, never `skipped`, and `next_commands` holds
   the real command to run.
@@ -550,7 +564,8 @@ Each invocation prints one JSON object:
   one `{path, status, previous_path?, patch}` per changed file (`status` is
   `added`, `modified`, `deleted`, `renamed` or `copied`; `patch` is its unified
   diff), including rapid same-size edits and untracked configuration files.
-  It covers `schemas/`, `flows/`, `branding/` and `idps/` under `.zitadel/`,
+  It covers `schemas/`, `flows/`, `branding/`, `idps/`, `applications/` and
+  `oauth/` under `.zitadel/`,
   the `*.json` files at the top of `.zitadel/policies/` but not their
   `*.test.json` test files, and any file a branding descriptor's `$file`
   inlines. Review it before you deploy. `files` is `[]` when nothing changed
@@ -1116,9 +1131,21 @@ generated by the CLI, not config: never edit them. `doctor` warns when one is
 missing or outdated (after an upgrade that changed a dialect), and
 `doctor --fix` writes the current ones, unless the project pins a newer
 `@zitadel/*` version (run that version's `doctor --fix`) or a symlink is on
-the path. `setup` and `branding eject` write a missing one and replace an
+the path. `setup`, `branding eject` and `settings oauth enable` write a missing one and replace an
 outdated one the same way, and never replace one when the project pins a newer
 `@zitadel/*` package. `deploy --dry-run` validates without them either way.
+The project's OAuth authorization server is a switch in the release:
+`settings oauth enable` writes `{"enabled": true}` into `.zitadel/oauth/oauth.json`
+(the one file under `.zitadel/oauth/`, like branding's descriptor; a second file
+there is refused with `E_VALIDATION`, as `deploy` refuses it) and uploads nothing, reporting the files in
+`data.files_written` (the meta-schema beside them when it was missing) and
+`deploy --dry-run` then `deploy` in `data.next_commands`. A run that finds the
+switch on still writes a missing or outdated meta-schema and answers `ok` with
+it in `data.files_written`; one with nothing to write is `skipped` with
+`reason: already-enabled`, and its dry run is `ok`. The next `deploy` pins the settings as
+the release's `oauth` resource, and a release without the file leaves the
+authorization server off. There is no `disable` command yet: remove the file,
+or set `enabled` to `false`, and deploy.
 `doctor`'s `schema` check holds every file under `.zitadel/` to the rules
 `deploy` validates with: it fails on an error and warns on a warning. It holds
 no environment, so `environment/missing-variable` is checked only by `deploy`.
@@ -1142,6 +1169,33 @@ is in `next_commands`, not in the hint. Warnings in
 `warnings` start with the file's path. The server still applies its own
 release rules when the build is submitted, such as handles being unique, so a
 passing dry run does not promise the release is accepted.
+
+`deploy` sends every `.zitadel/applications/<slug>.json` with the release; a
+release declares those applications, and `POST /applications` may not write
+one (`app.declared`). `.zitadel/meta/application.json` is the file's schema;
+it checks the shape only, not the two rules that follow. Each client sets its
+`client_id`, and each confidential client names its secret as
+`"secret": "${{ NAME }}"`, never the value (`contract/application`). Two files
+with one `slug` (`application/duplicate-slug`), two clients with one
+`client_id` (`application/duplicate-client-id`), and a secret variable that
+another client or a connection's `client_id` or `client_secret` names
+(`application/shared-variable`) are issues of the same `E_VALIDATION`. Before
+the release is built, a secret variable the project lacks fails with
+`E_CREDENTIAL_MISSING`, and one that is not a secret with `E_VALIDATION`; both
+name the file and client, with `variable set NAME --secret` in
+`next_commands`.
+
+Only the server, once the build is submitted, refuses these, as
+`application <slug>: …` lines in the `E_VALIDATION` hint:
+
+- a slug an application registered through `POST /applications` holds
+  (`app.registered`): pick another slug;
+- a changed `client_id` on a client a release deployed
+  (`app.field_immutable`): a client keeps its `client_id`;
+- a `client_id` another client of the project holds or once held
+  (`app.client_id_taken`). Renaming an application's slug declares a new
+  application, so keeping its old `client_id`s is refused too: rename the
+  slug and give its clients new `client_id`s, or keep the slug.
 
 A flow is matched to a local schema by the schema's `objectType`, its `$id`, an
 id `.zitadel/state.json` records for it, or, for a schema with no `$id`, the
@@ -1253,9 +1307,18 @@ waits for the person to finish, returns `data.dashboard_url`, and records the
 owning team in `.zitadel/secret`. When the link expires, or `--challenge-id`
 names one the platform does not know (`E_NOT_FOUND`), `next_commands` starts a
 new `--no-wait` link. A project that already has a team is `skipped` with
-`reason: "already-claimed"` and carries `data.console_url`, the link to the
-project's console; one past its 14 days fails with `E_VALIDATION` and no
+`reason: "already-claimed"`, carries `data.console_url`, the link to the
+project's console, and records the owning team in the project's own
+`.zitadel/secret`; one past its 14 days fails with `E_VALIDATION` and no
 `next_commands`, since a new link cannot reopen it.
+For a project on the hosted cloud, `status` and `doctor` read the owning team
+from `.zitadel/secret` and ask the server when it names none, so a project
+claimed from another machine reads as claimed
+(`data.project.claim.kind: "attached"`) with `recorded: false`. `status` then
+suggests `claim`, and `doctor` warns (`details.recorded: false`) and suggests
+`doctor --fix`; either writes the team into the record. A team learned this way
+has no `claimed_at`. When the server cannot be reached they report the local
+record.
 
 To get a person to the console of a project on a hosted or self-hosted server,
 run `console --no-open --json`: with no local server started in the directory it

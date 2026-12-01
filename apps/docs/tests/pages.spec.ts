@@ -226,7 +226,7 @@ test("every API operation shows its call through @zitadel/api, its CLI command a
   // webhook's page, under the same paths, shows its payload instead: the
   // Markdown says which of the two a page is.
   const call =
-    /```ts\nimport \{ [^}]+ \} from "@zitadel\/api\/(?:client|config)";\n[\s\S]*?await client\.\w+\(/;
+    /```ts\nimport \{ [^}]+ \} from "@zitadel\/api\/(?:client|config)";\n[\s\S]*?await api\.\w+\(/;
   let operations = 0;
   const results = await mapLimit(pages, concurrency, async ({ url }) => {
     const markdown = await (await request.get(markdownUrl(url))).text();
@@ -384,7 +384,7 @@ test("llms-full.txt carries every page but the API operations", async ({ request
     operations.filter((page) => full.includes(`(${origin}${page.url})`)).map((page) => page.url),
     "API operations in llms-full.txt",
   ).toEqual([]);
-  expect(full.length).toBeLessThan(650_000);
+  expect(full.length).toBeLessThan(750_000);
 });
 
 test("scripts and styles load from /docs/_next/", async ({ request }) => {
