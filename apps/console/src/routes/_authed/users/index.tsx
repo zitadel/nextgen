@@ -67,8 +67,8 @@ const LEGACY_LATEST = "latest";
 export const Route = createFileRoute("/_authed/users/")({
   // `User`, not `Users`: the single-person glyph. The plural two-person one
   // reads as a group.
-  // Order 3: Teams sits at 2.
-  staticData: { scope: "project", nav: { label: "Users", order: 3, icon: User } },
+  // Order 4: Teams sits at 2, Applications at 3.
+  staticData: { scope: "project", nav: { label: "Users", order: 4, icon: User } },
   // The filter lives in the URL, as the Teams tabs do: it is a server-side
   // filter, so it belongs to the request the loader makes, is linkable and
   // survives a reload. Only what the filter can send is kept: a revision

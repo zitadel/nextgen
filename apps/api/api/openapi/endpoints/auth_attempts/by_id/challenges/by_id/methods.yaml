@@ -1,5 +1,6 @@
 post:
   operationId: verifyAuthAttemptChallenge
+  x-zitadel-plane: app
   summary: Verify a challenge proof
   description: |
     Verifies a challenge by submitting its proof: the credential, code or assertion for the factor.

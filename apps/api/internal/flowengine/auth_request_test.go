@@ -1,0 +1,273 @@
+package flowengine_test
+
+import (
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/ianlancetaylor/jsonschema"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"go.uber.org/mock/gomock"
+
+	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/flowengine"
+	flowenginemock "github.com/zitadel/nextgen/internal/flowengine/mock"
+)
+
+const (
+	authRequestID      = "authreq_01TEST"
+	authRequestSession = "sess-1"
+	authRequestUser    = "user_alice"
+	authRequestAttempt = "att_01TEST"
+	authRequestAnswer  = "https://client.example.test/callback?code=c&state=s&iss=i"
+	authRequestRefusal = "https://client.example.test/callback?error=access_denied&state=s&iss=i"
+)
+
+// authRequestWorld is a login flow started for an authorization request, with
+// the collaborators that answer it.
+type authRequestWorld struct {
+	*flowTestWorld
+	requests *flowenginemock.MockAuthRequestService
+	sm       *flowengine.Runtime
+	def      *domain.FlowDefinition
+}
+
+func newAuthRequestWorld(t *testing.T) *authRequestWorld {
+	t.Helper()
+	w := newFlowTestWorld(t)
+	requests := flowenginemock.NewMockAuthRequestService(w.mock)
+	deps := w.deps
+	deps.AuthRequests = requests
+
+	w.schemaResolver.EXPECT().
+		Resolve(gomock.Any(), gomock.Any(), gomock.Any(), defaultSchemaURL, gomock.Any()).
+		Return(mustUnmarshal[jsonschema.Schema](t, defaultSchemaContent), nil).
+		AnyTimes()
+	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return(authRequestAttempt, nil)
+	w.authAttemptService.EXPECT().SubmitIdentifier(gomock.Any(), gomock.Any()).Return(authRequestUser, nil).AnyTimes()
+	w.authAttemptService.EXPECT().SubmitPassword(gomock.Any(), gomock.Any()).AnyTimes()
+	return &authRequestWorld{flowTestWorld: w, requests: requests, sm: flowengine.New(deps), def: loginDefinition()}
+}
+
+// signIn starts the flow for the request and submits the credentials: the
+// submission that reaches the definition's terminal step.
+func (w *authRequestWorld) signIn(t *testing.T) (flowengine.StepResult, error) {
+	t.Helper()
+	start, err := w.sm.Start(t.Context(), flowengine.StartInput{
+		Definition:    w.def,
+		Purpose:       domain.FlowDefinitionPurposeLogin,
+		Session:       flowengine.SessionRef{ID: authRequestSession, Version: 1},
+		AuthRequest:   &flowengine.AuthRequestRef{ID: authRequestID},
+		UserSchemaURL: defaultSchemaURL,
+	})
+	require.NoError(t, err)
+	return w.sm.Process(t.Context(), served(w.def), start.State, flowengine.SubmitInput{
+		Action: flowengine.ActionSubmit,
+		Fields: map[string]any{"email": "alice@example.com", "x-auth-methods#password": "correct-horse-battery-staple"},
+	})
+}
+
+// forTheRequest matches the input every call about the request carries.
+func forTheRequest(t *testing.T) gomock.Matcher {
+	return gomock.Cond(func(in flowengine.AuthRequestInput) bool {
+		return assert.Equal(t, flowengine.AuthRequestInput{
+			ProjectID: testProjectID,
+			RequestID: authRequestID,
+			UserID:    authRequestUser,
+			SessionID: authRequestSession,
+		}, in)
+	})
+}
+
+func (w *authRequestWorld) completed(completed bool) *flowenginemock.MockAuthAttemptServiceCompletedCall {
+	return w.authAttemptService.EXPECT().Completed(gomock.Any(), testProjectID, authRequestAttempt).Return(completed, nil)
+}
+
+func (w *authRequestWorld) handsOff() *flowenginemock.MockAuthAttemptServiceHandoffCall {
+	return w.authAttemptService.EXPECT().Handoff(gomock.Any(), gomock.Any()).
+		Return(flowengine.HandoffOutput{Token: "handoff_01TEST", ExpiresAt: time.Unix(1700000060, 0).UTC()}, nil)
+}
+
+func thirdPartyConsent() *flowengine.Consent {
+	return &flowengine.Consent{
+		Client:   flowengine.ConsentClient{ID: "client_1", Name: "Acme Reports", RedirectHost: "client.example.test"},
+		Resource: "https://api.example.test/api/v1",
+		Scopes:   []string{"user.read", "project.read"},
+	}
+}
+
+func requireRedirect(t *testing.T, result flowengine.StepResult, uri string) {
+	t.Helper()
+	require.NotNil(t, result.Step)
+	assert.Equal(t, "done", result.Step.Name, "the definition's terminal step")
+	require.NotNil(t, result.Step.Complete)
+	assert.Equal(t, domain.FlowStepCompleteRedirect, *result.Step.Complete, "whatever the terminal step says")
+	require.NotNil(t, result.Step.RedirectURL)
+	assert.Equal(t, uri, *result.Step.RedirectURL)
+	require.NotNil(t, result.State.RedirectURI, "the response's redirect_uri is read from the state")
+	assert.Equal(t, uri, *result.State.RedirectURI)
+}
+
+// A flow started for an authorization request ends in the redirect that
+// carries the code to the client (ADR 081 §9). The code is issued after the
+// handoff, which is what proves the sign-in complete.
+func TestAuthRequestFlow_EndsInTheClientsRedirect(t *testing.T) {
+	t.Parallel()
+	w := newAuthRequestWorld(t)
+	w.completed(true)
+	w.requests.EXPECT().Consent(gomock.Any(), forTheRequest(t)).Return(nil, nil)
+	gomock.InOrder(
+		w.handsOff(),
+		w.requests.EXPECT().Answer(gomock.Any(), forTheRequest(t)).Return(authRequestAnswer, nil),
+	)
+
+	result, err := w.signIn(t)
+	require.NoError(t, err)
+	requireRedirect(t, result, authRequestAnswer)
+	assert.Equal(t, "handoff_01TEST", result.HandoffToken)
+	assert.Empty(t, result.State.Consent)
+}
+
+// The attempt expired, or was handed off, while the consent step showed: the
+// sign-in ran out, which is no fault of the server's, so a reload tells the
+// browser to start again.
+func TestAuthRequestFlow_ConsentReloadAfterTheSignInRanOut(t *testing.T) {
+	t.Parallel()
+	w := newAuthRequestWorld(t)
+	gomock.InOrder(w.completed(true), w.completed(false))
+	w.requests.EXPECT().Consent(gomock.Any(), forTheRequest(t)).Return(thirdPartyConsent(), nil)
+
+	asked, err := w.signIn(t)
+	require.NoError(t, err)
+	require.Equal(t, flowengine.ConsentShown, asked.State.Consent)
+
+	state := *asked.State
+	_, err = w.sm.Render(t.Context(), served(w.def), &state)
+	require.ErrorIs(t, err, domain.ErrFlowRestartRequired())
+}
+
+// The request of a client that needs consent gets no code, and the person no
+// session, until the person accepts (ADR 081 §11).
+func TestAuthRequestFlow_AsksForConsentFirst(t *testing.T) {
+	t.Parallel()
+	w := newAuthRequestWorld(t)
+	w.completed(true).AnyTimes()
+	w.requests.EXPECT().Consent(gomock.Any(), forTheRequest(t)).Return(thirdPartyConsent(), nil).AnyTimes()
+
+	asked, err := w.signIn(t)
+	require.NoError(t, err)
+	requireConsentStep := func(t *testing.T, result flowengine.StepResult) {
+		t.Helper()
+		require.NotNil(t, result.Step)
+		assert.Equal(t, domain.FlowStepNameConsent, result.Step.Name)
+		assert.Nil(t, result.Step.Complete, "the flow is not over")
+		assert.Empty(t, result.HandoffToken)
+		assert.Empty(t, result.Step.Fields)
+		assert.Equal(t, flowengine.StepTexts{TitleKey: "consent.title", DescriptionKey: "consent.description"}, result.Step.Texts)
+		assert.Equal(t, []flowengine.StepAction{
+			{Name: flowengine.ConsentActionAccept, Kind: domain.FlowActionKindSubmit, TextKey: "consent.action.accept", Primary: true},
+			{Name: flowengine.ConsentActionDeny, Kind: domain.FlowActionKindSubmit, TextKey: "consent.action.deny"},
+		}, result.Step.Actions, "no back: the sign-in is not undone from here")
+		assert.Equal(t, &flowengine.StepConsent{
+			Client:   thirdPartyConsent().Client,
+			Resource: "https://api.example.test/api/v1",
+			Scopes: []flowengine.ConsentScope{
+				{Name: "user.read", TextKey: "consent.scope.user.read"},
+				{Name: "project.read", TextKey: "consent.scope.project.read"},
+			},
+		}, result.Step.Consent)
+		assert.Equal(t, flowengine.ConsentShown, result.State.Consent)
+		assert.Equal(t, "done", result.State.CurrentStep, "the flow stands on its terminal step meanwhile")
+	}
+	requireConsentStep(t, asked)
+
+	t.Run("a reload shows the step again", func(t *testing.T) {
+		state := *asked.State
+		reloaded, err := w.sm.Render(t.Context(), served(w.def), &state)
+		require.NoError(t, err)
+		requireConsentStep(t, reloaded)
+	})
+
+	t.Run("only accept and deny answer it", func(t *testing.T) {
+		for _, action := range []string{flowengine.ActionSubmit, domain.FlowBackActionName, ""} {
+			state := *asked.State
+			_, err := w.sm.Process(t.Context(), served(w.def), &state, flowengine.SubmitInput{Action: action})
+			require.ErrorIs(t, err, domain.ErrFlowInvalidAction(), action)
+		}
+	})
+
+	t.Run("accept answers the request", func(t *testing.T) {
+		state := *asked.State
+		gomock.InOrder(
+			w.handsOff(),
+			w.requests.EXPECT().Answer(gomock.Any(), forTheRequest(t)).Return(authRequestAnswer, nil),
+		)
+		result, err := w.sm.Process(t.Context(), served(w.def), &state, flowengine.SubmitInput{Action: flowengine.ConsentActionAccept})
+		require.NoError(t, err)
+		requireRedirect(t, result, authRequestAnswer)
+		assert.Equal(t, "handoff_01TEST", result.HandoffToken)
+		assert.Equal(t, flowengine.ConsentGiven, result.State.Consent)
+	})
+
+	t.Run("deny returns the refusal and signs nobody in", func(t *testing.T) {
+		state := *asked.State
+		w.requests.EXPECT().Deny(gomock.Any(), forTheRequest(t)).Return(authRequestRefusal, nil)
+		result, err := w.sm.Process(t.Context(), served(w.def), &state, flowengine.SubmitInput{Action: flowengine.ConsentActionDeny})
+		require.NoError(t, err)
+		requireRedirect(t, result, authRequestRefusal)
+		assert.Empty(t, result.HandoffToken, "no handoff: the mock would fail an unexpected one")
+		assert.Equal(t, flowengine.ConsentDenied, result.State.Consent)
+	})
+}
+
+// Consent is asked of a person who proved who they are. An attempt that is
+// not complete is asked nothing, and the handoff refuses it before any code
+// is issued.
+func TestAuthRequestFlow_IncompleteSignInGetsNoConsentAndNoCode(t *testing.T) {
+	t.Parallel()
+	w := newAuthRequestWorld(t)
+	w.completed(false)
+	notCompleted := errors.New("attempt is not completed")
+	w.authAttemptService.EXPECT().Handoff(gomock.Any(), gomock.Any()).Return(flowengine.HandoffOutput{}, notCompleted)
+
+	_, err := w.signIn(t)
+	require.ErrorIs(t, err, notCompleted)
+}
+
+// A request that went away while the person signed in ends the flow with the
+// service's refusal, not with a session.
+func TestAuthRequestFlow_RequestThatCannotBeAnswered(t *testing.T) {
+	t.Parallel()
+
+	t.Run("at consent", func(t *testing.T) {
+		t.Parallel()
+		w := newAuthRequestWorld(t)
+		w.completed(true)
+		w.requests.EXPECT().Consent(gomock.Any(), gomock.Any()).Return(nil, domain.ErrFlowAuthRequestInvalid())
+		_, err := w.signIn(t)
+		require.ErrorIs(t, err, domain.ErrFlowAuthRequestInvalid())
+	})
+
+	t.Run("at the answer", func(t *testing.T) {
+		t.Parallel()
+		w := newAuthRequestWorld(t)
+		w.completed(true)
+		w.requests.EXPECT().Consent(gomock.Any(), gomock.Any()).Return(nil, nil)
+		w.handsOff()
+		w.requests.EXPECT().Answer(gomock.Any(), gomock.Any()).Return("", domain.ErrFlowAuthRequestInvalid())
+		result, err := w.signIn(t)
+		require.ErrorIs(t, err, domain.ErrFlowAuthRequestInvalid())
+		assert.Empty(t, result.HandoffToken, "the handoff minted for it is not returned")
+	})
+}
+
+// An engine without the request service fails closed rather than signing the
+// person in and dropping the request.
+func TestAuthRequestFlow_WithoutTheRequestService(t *testing.T) {
+	t.Parallel()
+	w := newAuthRequestWorld(t)
+	w.sm = flowengine.New(w.deps)
+	_, err := w.signIn(t)
+	require.ErrorIs(t, err, domain.ErrFlowIntegrity())
+}

@@ -321,6 +321,24 @@ the promises its listeners pass, up to two seconds, before it navigates.
 that follows them. The framework wrappers surface it as `onFlowRedirect`, except
 Vue and Angular, which emit `flowRedirect`, and Qwik, which takes
 `onFlowRedirect$`.
+A login page the OAuth authorization endpoint sends a browser to carries the
+request's handle in its `auth_request` query parameter. The element reads it
+there and sends it with the flow it starts, so the page needs no code for it.
+Such a flow ends in a redirect to the OAuth client: the element exchanges the
+`handoff_token` first, so the visitor is signed in on the login's origin too,
+and then follows `redirect_uri`. For a client that is not the project's own,
+the server puts a `consent` step before that. A template renders it like any
+step, with `<zl-consent>` for what is asked: the client's name, the host its
+answer goes to, the API it asks for and one line per scope, above the step's
+`accept` and `deny`. A template that leaves the summary out, such as one
+written before the step existed, gets it back before its first button. A
+scope's line is the text of `consent.scope.<scope>` in `locales`, or the
+scope itself when there is none. The step's title names the client through
+`{client}` in `consent.title`, whatever the template passes to its title. For
+a client nobody registered, which is known by the metadata document it
+publishes, the summary also shows the host that serves that document, and a
+warning when the answer goes to a program on the visitor's own device.
+
 The orchestrator exposes `::part(form)` for tenant-side CSS hooks. Adopts
 design tokens and `branding.font_url` into its shadow root on each update.
 
@@ -331,14 +349,20 @@ identity from `getMySession` (`GET /sessions/me`) — the same source as
 `<zitadel-session>` — calls `revokeMySession` (`DELETE /sessions/me`) through
 the SDK handle, and clears the session. The read and the revoke name the
 handle's project: a session of another project on the same host, such as the
-Console's on `localhost`, shows no identity and stays signed in. A session that
-already ended, in another tab or by expiring, signs out without an error. Uses
-the same token adoption as `<zitadel-login>` (`applyBaseTokens`).
+Console's on `localhost`, is left signed in. A session that already ended, in
+another tab or by expiring, signs out without an error. It renders only once
+the read names a user: while it loads, when there is no session or it cannot
+be read, and once signed out without a `post-sign-out-url`, it renders
+nothing. It reads the session once per page load, when a project first
+resolves, so a sign-in, a sign-out elsewhere or a recovered outage shows after
+the next load. An app that signs out in place moves focus in
+its `zitadel-signout` listener, since the menu that held it is gone. Uses the
+same token adoption as `<zitadel-login>` (`applyBaseTokens`).
 
 | Property | Type | Notes |
 | --- | --- | --- |
 | `project` | `ZitadelProject` | SDK handle from `configureZitadel()`. Object property; falls back to the global handle from `getZitadelConfig()` |
-| `postSignOutUrl` / `post-sign-out-url` | `string` | Navigate here after sign-out |
+| `postSignOutUrl` / `post-sign-out-url` | `string` | Navigate here after sign-out; unset, the menu stops rendering in place |
 
 Supports a light-DOM `<template>` slot for a fully custom menu; default UI is
 the avatar trigger + dropdown.

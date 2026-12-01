@@ -1,84 +1,99 @@
-import { chromium, type FullConfig } from "@playwright/test";
+import { chromium, type FullConfig, type Page, type Request } from "@playwright/test";
+import { flowField } from "@zitadel/testing/playwright";
 
-/** The routes a cold dev server has to pre-bundle before the lane's tests use them. */
-const warmRoutes = ["/login", "/profile"];
-
-/** Clean rounds in a row required before the dev server counts as settled. */
-const cleanRoundsNeeded = 2;
-
-/** Rounds tried before the warm-up gives up and fails the run with a clear message. */
-const maxRounds = 6;
+/** How long `/login` must go with no request in flight and no navigation before the dev server counts as settled. */
+const QUIET_MS = 10_000;
+/** The whole warm-up's budget: a cold dev server compiles and pre-bundles in it. */
+const BUDGET_MS = 180_000;
 
 /**
- * Playwright's global setup for every fixture. The dev server pre-bundles a
- * fixture's dependencies on the first browser visit, and when it finds new
- * ones it answers `504 (Outdated Optimize Dep)` and makes the page reload.
- * Visiting the routes here, until two rounds in a row load with no 504 and no
- * failed dynamic import, moves that work out of the tests, so a test never
- * meets the reload and the overlay it causes.
+ * Loads `/login` in a browser before the first test and waits until the page
+ * stops reloading.
+ *
+ * A fixture runs the SDKs linked from the workspace, so a Vite dev server only
+ * discovers the widget's dependencies (lit, liquidjs, lucide…) when a browser
+ * first imports them; it then pre-bundles them and reloads the page. Here that
+ * reload lands before any test. The page closes only with no request in flight,
+ * because a request aborted while no page is connected comes back as Vite's
+ * error overlay on the next page that connects.
  */
 export default async function warmUp(config: FullConfig): Promise<void> {
   const baseURL = config.projects[0]?.use.baseURL;
   if (!baseURL) {
-    throw new Error("conformance warm-up needs a baseURL on the chromium project");
+    return;
   }
+  const started = Date.now();
   const browser = await chromium.launch();
   try {
-    let clean = 0;
-    let lastProblems: string[] = [];
-    for (let round = 1; round <= maxRounds; round++) {
-      const problems = await visitOnce(browser, baseURL);
-      lastProblems = problems;
-      if (problems.length === 0) {
-        clean += 1;
-        if (clean === cleanRoundsNeeded) {
-          return;
-        }
-      } else {
-        clean = 0;
-        console.warn(`conformance warm-up round ${round}: ${problems.join("; ")}`);
-      }
-    }
-    throw new Error(
-      `the dev server at ${baseURL} did not settle after ${maxRounds} warm-up rounds; ` +
-        `the last round reported: ${lastProblems.join("; ") || "nothing"}. ` +
-        "Check the app's dev log for a dependency that keeps changing.",
+    const page = await browser.newPage({ baseURL });
+    const activity = watchActivity(page);
+    await page.goto("/login");
+    await flowField(page, "email", { label: /email/i }).waitFor({ timeout: BUDGET_MS });
+    await activity.quiet(started);
+    await page.close();
+    console.log(
+      `[conformance] warm-up: /login settled in ${Math.round((Date.now() - started) / 1000)}s after ${activity.navigations()} navigation(s)`,
     );
   } finally {
     await browser.close();
   }
 }
 
-/** Loads every warm route in a fresh context and returns what went wrong. */
-async function visitOnce(
-  browser: Awaited<ReturnType<typeof chromium.launch>>,
-  baseURL: string,
-): Promise<string[]> {
-  const context = await browser.newContext({ baseURL });
-  const page = await context.newPage();
-  const problems: string[] = [];
-  page.on("response", (response) => {
-    if (response.status() === 504) {
-      problems.push(`504 for ${response.url()}`);
+interface Activity {
+  /** Main-frame navigations after the first: Vite's reload, and any the app makes itself. */
+  navigations: () => number;
+  /**
+   * Resolves once a full quiet window has passed with no request in flight and
+   * no navigation; throws when the budget cannot fit one.
+   */
+  quiet: (started: number) => Promise<void>;
+}
+
+/** Tracks the page's requests and main-frame navigations from before its first load. */
+function watchActivity(page: Page): Activity {
+  const inFlight = new Set<Request>();
+  let lastActivity = Date.now();
+  let navigations = -1;
+  const touch = (): void => {
+    lastActivity = Date.now();
+  };
+  const settle = (request: Request): void => {
+    inFlight.delete(request);
+    touch();
+  };
+  page.on("request", (request) => {
+    // An event stream (a dev tool's console pipe, say) stays open for the
+    // page's life; closing it is a normal disconnect, not an aborted request.
+    if (request.resourceType() !== "eventsource") {
+      inFlight.add(request);
+    }
+    touch();
+  });
+  page.on("requestfinished", settle);
+  page.on("requestfailed", settle);
+  page.on("framenavigated", (frame) => {
+    if (frame === page.mainFrame()) {
+      navigations += 1;
+      touch();
     }
   });
-  page.on("console", (message) => {
-    if (
-      message.type() === "error" &&
-      /Failed to fetch dynamically imported module/.test(message.text())
-    ) {
-      problems.push(message.text());
-    }
-  });
-  try {
-    for (const route of warmRoutes) {
-      await page.goto(route);
-      await page.waitForLoadState("networkidle", { timeout: 30_000 });
-    }
-  } catch (error) {
-    problems.push(error instanceof Error ? error.message : String(error));
-  } finally {
-    await context.close();
-  }
-  return problems;
+  return {
+    navigations: () => navigations,
+    quiet: async (started) => {
+      for (;;) {
+        const now = Date.now();
+        if (inFlight.size === 0 && now - lastActivity >= QUIET_MS) {
+          return;
+        }
+        if (now - started > BUDGET_MS) {
+          throw new Error(
+            `conformance warm-up: /login was never quiet for ${QUIET_MS / 1000}s within ${BUDGET_MS / 1000}s ` +
+              `(in flight: ${[...inFlight].map((request) => request.url()).join(", ") || "none"}); ` +
+              "the dev server did not settle",
+          );
+        }
+        await page.waitForTimeout(250);
+      }
+    },
+  };
 }

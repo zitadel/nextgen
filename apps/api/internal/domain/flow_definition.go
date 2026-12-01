@@ -115,6 +115,20 @@ const FlowActionSSO = "sso"
 // FlowBackActionName is the name attached to the injected back action.
 const FlowBackActionName = "back"
 
+// The names of the steps the engine inserts into a flow that answers an
+// authorization request (ADR 081 §11). No definition may hold a step by
+// either name.
+const (
+	FlowStepNameConsent       = "consent"
+	FlowStepNameAccountChoice = "account_choice"
+)
+
+// reservedStepNames are the step names a definition cannot use.
+var reservedStepNames = map[string]struct{}{
+	FlowStepNameConsent:       {},
+	FlowStepNameAccountChoice: {},
+}
+
 // FlowDefinition is a customer-configured directed graph of authentication steps.
 // It is immutable: modifications produce a new revision with a new SchemaVersion.
 type FlowDefinition struct {

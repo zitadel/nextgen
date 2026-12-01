@@ -69,6 +69,39 @@ func (h *Handler) DeactivateTeam(ctx context.Context, params api.DeactivateTeamP
 	return &api.DeactivateTeamNoContent{}, nil
 }
 
+func (h *Handler) CreateTeamMembership(ctx context.Context, req *api.CreateTeamMembershipRequest, params api.CreateTeamMembershipParams) (api.CreateTeamMembershipRes, error) {
+	projectID, err := h.requireTeamAdmin(ctx, string(params.TeamID))
+	if err != nil {
+		return nil, err
+	}
+	membership, err := h.teamService.AddMember(ctx, service.AddTeamMemberInput{
+		ProjectID: projectID,
+		TeamID:    string(params.TeamID),
+		UserID:    string(req.UserID),
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &api.TeamMembership{
+		TeamID:    membership.TeamID,
+		UserID:    membership.UserID,
+		Status:    api.TeamMembershipStatus(membership.Status),
+		CreatedAt: membership.CreatedAt,
+		UpdatedAt: membership.UpdatedAt,
+	}, nil
+}
+
+func (h *Handler) DeleteTeamMembership(ctx context.Context, params api.DeleteTeamMembershipParams) (api.DeleteTeamMembershipRes, error) {
+	projectID, err := h.requireTeamAdmin(ctx, string(params.TeamID))
+	if err != nil {
+		return nil, err
+	}
+	if err := h.teamService.RemoveMember(ctx, projectID, string(params.TeamID), string(params.UserID)); err != nil {
+		return nil, err
+	}
+	return &api.DeleteTeamMembershipNoContent{}, nil
+}
+
 func (h *Handler) QueryTeams(ctx context.Context, req *api.QueryTeamsRequest, params api.QueryTeamsParams) (api.QueryTeamsRes, error) {
 	projectID := listProjectID(ctx, params.ProjectID)
 	ctx, _, err := h.requireProjectListAccess(ctx, projectID, teamAccess, domain.ResourceKindTeam)
@@ -142,6 +175,8 @@ func teamErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 	case domain.ErrTeamPermissionDenied().Code:
 		return errorResponseWithStatusCode(http.StatusForbidden, err)
 	case domain.ErrTeamAlreadyExists().Code:
+		return errorResponseWithStatusCode(http.StatusConflict, err)
+	case domain.ErrTeamUserNotActive().Code:
 		return errorResponseWithStatusCode(http.StatusConflict, err)
 	// Conflict, not forbidden: the caller has the permission, the team's
 	// current state is what refuses.

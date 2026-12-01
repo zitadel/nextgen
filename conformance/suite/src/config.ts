@@ -60,10 +60,11 @@ export function conformanceConfig(options: {
     globalTimeout: 600_000,
     fullyParallel: false,
     workers: 1,
+    // A fixture is served by a dev server, which pre-bundles the widget's dependencies on a
+    // browser's first visit and reloads the page once it has. `warm-up.ts` makes that visit
+    // before the first test, so the reload never lands mid-test.
     globalSetup: join(import.meta.dirname, "warm-up.ts"),
-    /**
-     * One retry covers a dev-server reload that lands mid-test.
-     */
+    // Absorbs any other flake: read the HTML report for tests marked flaky.
     retries: 1,
     forbidOnly: true,
     outputDir: "test-results",

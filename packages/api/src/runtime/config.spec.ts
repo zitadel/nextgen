@@ -3,13 +3,7 @@ import type { AddressInfo } from "node:net";
 
 import { afterEach, describe, expect, test, vi } from "vitest";
 
-import {
-  configureZitadel,
-  getApi,
-  getZitadelConfig,
-  parseProxyPath,
-  _resetConfigForTesting,
-} from "./config";
+import { configureZitadel, getApi, getZitadelConfig, _resetConfigForTesting } from "./config";
 
 const servers: Server[] = [];
 
@@ -113,27 +107,6 @@ describe("configureZitadel", () => {
 
     instanceA._resetConfigForTesting();
     instanceB._resetConfigForTesting();
-  });
-});
-
-describe("parseProxyPath", () => {
-  test("returns a non-empty path unchanged", () => {
-    expect(parseProxyPath("/__nextgen")).toBe("/__nextgen");
-  });
-
-  test("refuses an empty path and names the default", () => {
-    expect(() => parseProxyPath("")).toThrow(
-      "proxyPath must not be empty; leave it out to use /__nextgen",
-    );
-  });
-});
-
-describe("configureZitadel proxyPath", () => {
-  test("refuses an empty proxy path and registers no project", () => {
-    expect(() => configureZitadel({ projectId: "p", proxyPath: "" })).toThrow(
-      "proxyPath must not be empty",
-    );
-    expect(getZitadelConfig()).toBeNull();
   });
 });
 

@@ -2,8 +2,12 @@ package service
 
 import (
 	"context"
+	"crypto/subtle"
 	"errors"
 	"fmt"
+	"net/url"
+	"strings"
+	"time"
 
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
@@ -33,8 +37,13 @@ type StartFlowRequest struct {
 	Purpose       domain.FlowDefinitionPurpose
 	RedirectURI   *string
 	AuthRequestID *string
-	SessionID     *string
-	UserAgent     *domain.UserAgent
+	// AuthRequestBinding is the nonce of the cookie that binds the
+	// authorization request to the browser, and Origin the origin the browser
+	// sent this request from. Both are read only with AuthRequestID.
+	AuthRequestBinding string
+	Origin             string
+	SessionID          *string
+	UserAgent          *domain.UserAgent
 }
 
 type SubmitFlowRequest struct {
@@ -201,7 +210,7 @@ func (s *flowService) Start(ctx context.Context, req StartFlowRequest) (res flow
 	// for it: both store the chain this request is in from here on. A flow
 	// created for an authorization request is in that request's chain.
 	if req.AuthRequestID != nil {
-		if err := s.joinAuthRequest(ctx, req.Definition.ProjectID, *req.AuthRequestID); err != nil {
+		if err := s.joinAuthRequest(ctx, req); err != nil {
 			return flowengine.StepResult{}, err
 		}
 	}
@@ -234,20 +243,48 @@ func (s *flowService) Start(ctx context.Context, req StartFlowRequest) (res flow
 	return s.stateMachine.Start(ctx, in)
 }
 
-// joinAuthRequest puts the request into the chain of the authorization
-// request a flow is created for. A request the project does not hold starts
-// no chain and is not an error here: the flow keeps the ID it was given, as
-// before, and whatever redeems it decides.
-func (s *flowService) joinAuthRequest(ctx context.Context, projectID, authRequestID string) error {
-	request, err := s.v2Pool.Statements().GetAuthRequest(ctx, projectID, authRequestID)
+// joinAuthRequest admits a flow that is created for an authorization request
+// and puts it into the request's chain. The handle is no capability
+// (ADR 081 §8): the flow starts only for a request of the flow's project that
+// is still open, from the browser that holds the request's binding cookie, on
+// the issuer's own origin, and against the deployment the request resolved
+// (§10). Every refusal is the same error, so a caller learns nothing about a
+// request it does not hold.
+func (s *flowService) joinAuthRequest(ctx context.Context, req StartFlowRequest) error {
+	request, err := s.v2Pool.Statements().GetAuthRequest(ctx, req.Definition.ProjectID, *req.AuthRequestID)
 	if err != nil {
 		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-			return nil
+			return domain.ErrFlowAuthRequestInvalid()
 		}
 		return fmt.Errorf("flow service: read auth request: %w", err)
 	}
+	if !authRequestOpenFor(request, req, time.Now()) {
+		return domain.ErrFlowAuthRequestInvalid()
+	}
+	if resolution := RuntimeResolutionFromContext(ctx); resolution != nil && resolution.Deployment != nil &&
+		request.DeploymentID != "" && resolution.Deployment.ID != request.DeploymentID {
+		return domain.ErrFlowAuthRequestInvalid()
+	}
 	audit.JoinCorrelation(ctx, request.CorrelationID)
 	return nil
+}
+
+// authRequestOpenFor reports whether request may still be answered by a flow
+// started with req: it has no code yet, has not expired, is bound to the
+// browser that sent req, and was sent to the origin req came from.
+func authRequestOpenFor(request *domain.AuthRequest, req StartFlowRequest, now time.Time) bool {
+	if request.CodeHash != "" || !now.Before(request.ExpiresAt) {
+		return false
+	}
+	if req.AuthRequestBinding == "" || request.BindingHash == "" ||
+		subtle.ConstantTimeCompare([]byte(domain.HashSecret(req.AuthRequestBinding)), []byte(request.BindingHash)) != 1 {
+		return false
+	}
+	issuer, err := url.Parse(request.Issuer)
+	if err != nil || req.Origin == "" {
+		return false
+	}
+	return strings.EqualFold(issuer.Scheme+"://"+issuer.Host, req.Origin)
 }
 
 func (s *flowService) Submit(ctx context.Context, req SubmitFlowRequest) (res flowengine.StepResult, err error) {
