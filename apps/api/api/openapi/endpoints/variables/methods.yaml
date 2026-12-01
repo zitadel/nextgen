@@ -1,7 +1,7 @@
 get:
   operationId: listVariables
   x-zitadel-cli: variable list
-  summary: Get a project's variables
+  summary: List a project's variables
   description: |
     Returns the project's variables, keyed by name, each with its value for
     each kind: `primary` for primary origins and `preview` for preview URLs.
@@ -31,7 +31,7 @@ get:
 patch:
   operationId: setVariables
   x-zitadel-cli: variable set
-  summary: Update a project's variables
+  summary: Set a project's variables
   description: |
     Sets, replaces and removes the project's variables for the requested
     kind, in one request. Names not in the body are untouched. Existing

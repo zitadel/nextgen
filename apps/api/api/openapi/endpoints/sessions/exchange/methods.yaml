@@ -1,5 +1,7 @@
 post:
   operationId: exchangeHandoff
+  x-zitadel-plane: app
+  x-zitadel-returns-secret: true
   summary: Exchange a handoff token for a session
   description: |
     Exchanges a handoff token for a session and a `session_token`.

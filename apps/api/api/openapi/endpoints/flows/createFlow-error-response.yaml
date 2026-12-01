@@ -9,6 +9,7 @@ content:
         - $ref: '../../components/schemas/errors/enc_key-encrypt_failed.yaml'
         - $ref: '../../components/schemas/errors/enc_key-not_found.yaml'
         - $ref: '../../components/schemas/errors/evt-invalid.yaml'
+        - $ref: '../../components/schemas/errors/flow-auth_request_invalid.yaml'
         - $ref: '../../components/schemas/errors/flowdef-not_found.yaml'
         - $ref: '../../components/schemas/errors/flowdef-purpose_mismatch.yaml'
         - $ref: '../../components/schemas/errors/flow-integrity.yaml'
@@ -35,6 +36,7 @@ content:
           enc_key.encrypt_failed: '../../components/schemas/errors/enc_key-encrypt_failed.yaml'
           enc_key.not_found: '../../components/schemas/errors/enc_key-not_found.yaml'
           evt.invalid: '../../components/schemas/errors/evt-invalid.yaml'
+          flow.auth_request_invalid: '../../components/schemas/errors/flow-auth_request_invalid.yaml'
           flowdef.not_found: '../../components/schemas/errors/flowdef-not_found.yaml'
           flowdef.purpose_mismatch: '../../components/schemas/errors/flowdef-purpose_mismatch.yaml'
           flow.integrity: '../../components/schemas/errors/flow-integrity.yaml'
@@ -64,6 +66,8 @@ content:
         $ref: '../../components/examples/errors/enc_key-not_found.yaml'
       evt.invalid:
         $ref: '../../components/examples/errors/evt-invalid.yaml'
+      flow.auth_request_invalid:
+        $ref: '../../components/examples/errors/flow-auth_request_invalid.yaml'
       flowdef.not_found:
         $ref: '../../components/examples/errors/flowdef-not_found.yaml'
       flowdef.purpose_mismatch:

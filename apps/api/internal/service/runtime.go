@@ -301,6 +301,40 @@ func RuntimeResolutionFromContext(ctx context.Context) *RuntimeResolution {
 	return resolution
 }
 
+// deploymentReleaseReader reads what [withDeploymentRelease] needs.
+type deploymentReleaseReader interface {
+	GetDeploymentByID(ctx context.Context, projectID, id string) (*domain.Deployment, error)
+	GetReleaseByID(ctx context.Context, projectID, id string) (*domain.Release, error)
+}
+
+// withDeploymentRelease returns a context that resolves the release
+// deploymentID serves, for a caller that knows its deployment and not its
+// request's release: the OAuth endpoints, which resolve a deployment from
+// the issuer or from a code. A request that already resolved that
+// deployment keeps what it resolved; one that resolved another gets the
+// deployment it names, which is the caller's to refuse where it must not
+// happen. A deployment the project does not have is
+// [domain.ErrDeploymentNotFound]; whether the release was revoked is the
+// caller's to check.
+func withDeploymentRelease(ctx context.Context, stmts deploymentReleaseReader, projectID, deploymentID string) (context.Context, error) {
+	resolution := RuntimeResolutionFromContext(ctx)
+	if resolution != nil && resolution.Deployment != nil && resolution.Release != nil && resolution.Deployment.ID == deploymentID {
+		return ctx, nil
+	}
+	deployment, err := stmts.GetDeploymentByID(ctx, projectID, deploymentID)
+	if isNoRowFound(err) {
+		return nil, domain.ErrDeploymentNotFound()
+	}
+	if err != nil {
+		return nil, err
+	}
+	release, err := stmts.GetReleaseByID(ctx, projectID, deployment.ReleaseID)
+	if err != nil {
+		return nil, err
+	}
+	return WithRuntimeResolution(ctx, &RuntimeResolution{Deployment: deployment, Release: release}), nil
+}
+
 // runtimePins is what the request's release pins of one kind, by handle. A
 // request with no release is not deployed.
 func runtimePins(ctx context.Context, kind domain.ReleasePointerKind) (domain.ReleasePins, error) {

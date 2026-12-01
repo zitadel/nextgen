@@ -634,7 +634,13 @@ func hasOperatorProjectWrite(granted []string) bool {
 
 func hasGranularOrOperator(ctx context.Context, scope string) bool {
 	sc, ok := GetScopeContext(ctx)
-	return ok && (slices.Contains(sc.Scope, scope) || hasOperatorProjectWrite(sc.Scope))
+	return ok && scopeGranted(sc.Scope, scope)
+}
+
+// scopeGranted reports whether a credential's granted scopes carry scope:
+// it is among them, or the credential is the full project secret.
+func scopeGranted(granted []string, scope string) bool {
+	return slices.Contains(granted, scope) || hasOperatorProjectWrite(granted)
 }
 
 // requireExpandScope gates an ADR 059 expand that reads a related resource.
@@ -645,6 +651,15 @@ func requireExpandScope(ctx context.Context, scope string, denied func() domain.
 		return nil
 	}
 	return denied().WithMessage(msg)
+}
+
+// withinCeiling reports whether the credential may use scope at all. Only a
+// token issued for a person has a ceiling ([ScopeContext.Ceiling]): it may
+// use the scopes it was issued with and no other. Every other credential is
+// not limited here.
+func withinCeiling(ctx context.Context, scope string) bool {
+	sc, ok := GetScopeContext(ctx)
+	return !ok || !sc.Limited || slices.Contains(sc.Ceiling, scope)
 }
 
 // userReadsProject reports whether the credential is a user principal (the
@@ -683,7 +698,9 @@ func (h *Handler) requireMembershipReadIn(ctx context.Context, projectID string)
 // is a session with read on the whole project (the list check's project-wide
 // decision on POST /users/query, or requireMembershipReadIn).
 func requireMembershipReadUnless(ctx context.Context, sessionReadsProject bool) error {
-	if sessionReadsProject {
+	// The waiver is for what the person may read. A token of theirs still
+	// needs the scope: its ceiling is not lifted by their grants.
+	if sessionReadsProject && withinCeiling(ctx, "team_membership.read") {
 		return nil
 	}
 	return requireMembershipRead(ctx)
@@ -839,4 +856,16 @@ func (h *Handler) requireTeamDelete(ctx context.Context, teamID string) (project
 		return "", domain.ErrTeamPermissionDenied().WithParent(err)
 	}
 	return projectID, nil
+}
+
+// requireTeamAdmin asks project.admin (opDelete) for adding or removing a
+// team member: a membership in the team that owns the project, or in a team
+// with an admin grant, carries admin, so an editor could raise its own role.
+// An unknown team is a 404 here, not the idempotent 204 of deactivateTeam.
+func (h *Handler) requireTeamAdmin(ctx context.Context, teamID string) (projectID string, err error) {
+	projectID, err = h.requireResourceAccess(ctx, teamID, teamAccess, opDelete)
+	if errors.Is(err, errResourceGone) {
+		return "", domain.ErrTeamNotFound()
+	}
+	return projectID, err
 }
