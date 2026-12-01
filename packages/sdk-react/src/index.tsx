@@ -252,6 +252,7 @@ const ZitadelLoginElementReact = createComponent({
     "resumeFlowId",
     "postSignInUrl",
     "url",
+    "release",
     "variant",
     "theme",
     "lang",
@@ -417,6 +418,7 @@ export const ZitadelLogin = React.forwardRef<ZitadelLoginElement, ZitadelLoginPr
         force-post-sign-in-url={flag(props.forcePostSignInUrl)}
         flow-name={props.flowName}
         {...projectAttributes(props)}
+        release={props.project?.release}
         resume-flow-id={resumeFlowId || undefined}
         post-sign-in-url={postSignInUrl || undefined}
         onZitadelFlowStep={onFlowStep && ((event) => withDetail(event, onFlowStep))}

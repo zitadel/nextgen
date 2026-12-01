@@ -439,6 +439,44 @@ describe("a handoff exchange", () => {
   });
 });
 
+describe("a flow start", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("is pinned to the ZITADEL_RELEASE Qwik Router's env carries", async () => {
+    const pins: (string | null)[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: RequestInit) => {
+        pins.push(new Headers(init.headers).get("x-zitadel-release"));
+        return new Response("{}", { status: 200 });
+      }),
+    );
+    const url = "http://localhost:3000/__nextgen/api/v1/flows";
+    const ev = {
+      request: new Request(url, { method: "POST" }),
+      url: new URL(url),
+      sharedMap: new Map<string, unknown>(),
+      clientConn: {},
+      cookie: {
+        get: () => null,
+        getAll: () => ({}),
+        set: () => undefined,
+        delete: () => undefined,
+      },
+      headers: new Headers(),
+      send: () => undefined,
+      redirect: () => undefined,
+      env: { get: (name: string) => (name === "ZITADEL_RELEASE" ? "rel_env_local" : undefined) },
+    } as unknown as ZitadelQwikRequestEvent;
+
+    await createZitadelOnRequest({ url: "http://localhost:4000" })(ev);
+
+    expect(pins).toEqual(["rel_env_local"]);
+  });
+});
+
 describe("a login redirect", () => {
   it("is an absolute URL on the origin of the request and carries the requested path", async () => {
     const served = await serve(

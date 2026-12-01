@@ -4,6 +4,7 @@ import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import * as client from "../client";
 import { configureZitadel } from "../client";
 import * as entry from "../components";
 import { ZitadelLogin } from "../components";
@@ -72,8 +73,8 @@ describe("@zitadel/sdk-next/components", () => {
     expect(entry.ZitadelSession).toBe(ui.ZitadelSession);
   });
 
-  it("re-exports the helpers @zitadel/sdk-react ships", () => {
-    expect(entry.configureZitadel).toBe(ui.configureZitadel);
+  it("re-exports the helpers @zitadel/sdk-react ships, with the Next.js configureZitadel", () => {
+    expect(entry.configureZitadel).toBe(client.configureZitadel);
     expect(entry.businessLocales).toBe(ui.businessLocales);
   });
 

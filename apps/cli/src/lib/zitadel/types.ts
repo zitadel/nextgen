@@ -58,6 +58,7 @@ export const CONFIG_KINDS = [
   "branding",
   "applications",
   "oauth",
+  "pinning",
 ] as const;
 
 /**
@@ -76,6 +77,7 @@ export const CONFIG_DIRECTORIES = {
   branding: ".zitadel/branding",
   applications: ".zitadel/applications",
   oauth: ".zitadel/oauth",
+  pinning: ".zitadel/pinning",
 } as const satisfies Record<ConfigKind, `.zitadel/${string}`>;
 
 /**
@@ -291,6 +293,11 @@ export type ConfigurationBundle = {
    * the project's authorization server off.
    */
   readonly oauth?: JsonObject;
+  /**
+   * The pinning settings' wire body; absent when there are none, which keeps
+   * no earlier deployment for a pin.
+   */
+  readonly pinning?: JsonObject;
 };
 
 /**

@@ -39,9 +39,10 @@ On success it prints how many resources the release pins (includes), then the st
 ```text
 Deployed <n> resources
 Release sha256:<first 12 digits> is now live on <origin>.
+To pin a build to this release, set its release variable to rel_<id>
 ```
 
-The full digest is `content_hash` in the `--json` envelope.
+The full digest is `content_hash` in the `--json` envelope. The release id is `release_id`: a build that sets it as its release variable (`NEXT_PUBLIC_ZITADEL_RELEASE` in Next.js, or the `release` option of `configureZitadel()`) sends it as `X-Zitadel-Release` when a sign-in starts, and is served that release while the newest deployment lets a pin reach it.
 
 Under `--json` the result is one envelope on stdout. `data` carries `release_id`, `content_hash`, `deployment_id`, `resources`, `origins` and `diff`, and `data.next_commands` suggests `deployment list`. `diff.files` lists each changed file with its `status` and its `patch`, the file's part of the diff. It is `null` when there is nothing to diff against yet, such as before the first deploy, and `diff.note` says why.
 

@@ -30,6 +30,7 @@ import {
   filterResponseHeaders,
   loginRedirectUrl,
   matchesRoutes,
+  pinFlowStart,
   proxyRoute,
   proxySessionCookies,
   refusedProxyResponse,
@@ -198,7 +199,15 @@ export async function zitadelMiddleware(
     return refusedProxyResponse();
   }
   if (route) {
-    return proxyRequest(req, url, route, projectId, proxyTimeoutMs, options.projectSecret);
+    return proxyRequest(
+      req,
+      url,
+      route,
+      projectId,
+      proxyTimeoutMs,
+      options.projectSecret,
+      options.release,
+    );
   }
 
   return handleAuth(req, {
@@ -244,6 +253,8 @@ export async function zitadelMiddleware(
  * @param proxyTimeoutMs - The time in milliseconds to wait for the backend.
  * @param projectSecretOption - The `projectSecret` option, which wins over the
  *   `ZITADEL_PROJECT_SECRET` environment variable, or `undefined` when none is set.
+ * @param releaseOption - The `release` option, which wins over the `ZITADEL_RELEASE` environment
+ *   variable, or `undefined` when none is set.
  * @returns The proxied upstream response.
  */
 async function proxyRequest(
@@ -253,6 +264,7 @@ async function proxyRequest(
   projectId: string | undefined,
   proxyTimeoutMs: number,
   projectSecretOption: string | undefined,
+  releaseOption: string | undefined,
 ): Promise<Response> {
   const url = new URL(req.url);
   const suffix = route.path;
@@ -323,6 +335,8 @@ async function proxyRequest(
       upstreamHeaders.set("authorization", `Bearer ${secret}`);
     }
   }
+
+  pinFlowStart(req.method, suffix, upstreamHeaders, releaseOption || process.env.ZITADEL_RELEASE);
 
   // Read body eagerly so undici receives a concrete buffer rather than a
   // WinterCG ReadableStream, which is incompatible with Node.js fetch body
@@ -468,8 +482,10 @@ export type ZitadelProxyHandler = (req: NextRequest) => Promise<NextResponse | R
  * returns, so the project, backend URL and proxy path are configured once.
  *
  * Use it when the app already calls `configureZitadel()`, and use {@link zitadelMiddleware}
- * to configure the middleware inline. The handle supplies `url` and `proxyPath`, and its project id
- * holds sessions to that project unless `options.projectId` names another. The handler behaves
+ * to configure the middleware inline. The handle supplies `url` and `proxyPath`, its project id
+ * holds sessions to that project unless `options.projectId` names another, and its `release` pins
+ * a flow start the browser left unpinned when neither `options.release` nor `ZITADEL_RELEASE`
+ * names one. The handler behaves
  * exactly as {@link zitadelMiddleware} does.
  *
  * {@link server!auth | auth} runs in the server runtime, where the middleware's handle may
@@ -511,6 +527,8 @@ export function createProxy(
   const mergedOptions: ZitadelMiddlewareOptions = {
     ...options,
     projectId: options.projectId ?? (config.projectId || undefined),
+    // The handle's release is the last fallback, after the option and ZITADEL_RELEASE.
+    release: options.release || process.env.ZITADEL_RELEASE || config.release,
     proxyPath: config.proxyPath,
     url: config.url,
   };

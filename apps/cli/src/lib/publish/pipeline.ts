@@ -45,7 +45,8 @@ export type ConfigurationType =
   | "policy"
   | "branding"
   | "application"
-  | "oauth";
+  | "oauth"
+  | "pinning";
 
 /**
  * What every step is handed. The bundle is built once by the command and shared

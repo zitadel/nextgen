@@ -35,9 +35,9 @@
  * @module
  */
 
+export { configureZitadel } from "./configure.js";
 export {
   businessLocales,
-  configureZitadel,
   ZitadelLogin,
   ZitadelLogout,
   ZitadelSession,

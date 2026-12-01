@@ -9,7 +9,13 @@ import { filled, reads, type Refused } from "@/cli/core/flags";
 import { type Refusal, refusalError } from "@/cli/core/refusal";
 import { prose } from "@/lib/oclif/rendering";
 import { PreviewExpiries, PreviewUrls } from "@/lib/preview";
-import { deployMessage, MESSAGE_MAX_LENGTH, messageTooLong, Publisher } from "@/lib/publish";
+import {
+  deployMessage,
+  MESSAGE_MAX_LENGTH,
+  messageTooLong,
+  pinLine,
+  Publisher,
+} from "@/lib/publish";
 import { runsInCi } from "@/lib/telemetry/dimensions/ci-provider";
 import { escapeControlCharacters } from "@/lib/terminal-text";
 import { Ttl, TtlError } from "@/lib/ttl";
@@ -218,8 +224,7 @@ export async function refusePrimaryOrigins(
  * into a failure for a trusted build that expects the token. Outside a preview
  * or development environment there is nothing to preview — even with an explicit
  * `--origin` — so it says so and exits cleanly without writing. The last line it
- * prints is the release digest as `NEXT_PUBLIC_ZITADEL_RELEASE`, for the build
- * to pin.
+ * prints names the release id, for the build to pin.
  */
 export default class Preview extends Telemetered(Previewable(ServerCommand(PreviewCommand))) {
   static override description =
@@ -389,7 +394,6 @@ export default class Preview extends Telemetered(Previewable(ServerCommand(Previ
         content_hash: release.content_hash,
         deployment_id: deployment.id,
         previews,
-        release_env: `NEXT_PUBLIC_ZITADEL_RELEASE=${release.content_hash}`,
       },
       pretty: prose(
         [
@@ -399,7 +403,7 @@ export default class Preview extends Telemetered(Previewable(ServerCommand(Previ
               ? `  - ${preview.url}`
               : `  - ${preview.url} (until ${preview.expires_at})`;
           }),
-          `NEXT_PUBLIC_ZITADEL_RELEASE=${release.content_hash}`,
+          pinLine(release.id),
         ].join("\n"),
       ),
       summary: {
@@ -411,7 +415,7 @@ export default class Preview extends Telemetered(Previewable(ServerCommand(Previ
               ? `  - ${escapeControlCharacters(preview.url)}`
               : `  - ${escapeControlCharacters(preview.url)} (until ${escapeControlCharacters(preview.expires_at)})`;
           }),
-          `NEXT_PUBLIC_ZITADEL_RELEASE=${escapeControlCharacters(release.content_hash)}`,
+          pinLine(escapeControlCharacters(release.id)),
         ],
       },
     };

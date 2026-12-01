@@ -125,8 +125,9 @@ type ModuleOptions = Omit<ZitadelMiddlewareOptions, "projectSecret">;
  *   `NUXT_ZITADEL_PROJECT_SECRET` or `ZITADEL_PROJECT_SECRET` when it runs and sends it upstream
  *   only on the session-exchange call. It is never copied into the build output or the client
  *   bundle, because a build that copied it would leak it to anyone who can read `.output/`.
- * - Publishes `proxyPath` and the project id in the public runtime config, so the client plugin
- *   can hand them to the widgets and the browser calls the path the server serves.
+ * - Publishes `proxyPath`, the project id and the release a build pins
+ *   (`NUXT_PUBLIC_ZITADEL_RELEASE`) in the public runtime config, so the client plugin can hand
+ *   them to the widgets and the browser calls the path the server serves.
  * - Registers a global Nitro server middleware that proxies `proxyPath` (default `/__nextgen`) to
  *   the Zitadel backend on the app's own origin, verifies the session on every other request,
  *   stores the result for {@link server!getAuth} and `useAuth()`, and redirects visitors of
@@ -213,6 +214,7 @@ const zitadelModule: NuxtModule<ModuleOptions> = defineNuxtModule<ModuleOptions>
       proxyTimeoutMs: options.proxyTimeoutMs,
       opaqueTokenTimeoutMs: options.opaqueTokenTimeoutMs,
       jwtKey: options.jwtKey,
+      release: options.release,
       // Server-only. Never filled from the build environment, which would
       // copy it into `.output/`: the running server reads it from
       // `NUXT_ZITADEL_PROJECT_SECRET` or `ZITADEL_PROJECT_SECRET`. Only
@@ -229,6 +231,12 @@ const zitadelModule: NuxtModule<ModuleOptions> = defineNuxtModule<ModuleOptions>
     // when empty, so `NUXT_PUBLIC_ZITADEL_PROJECT_ID` can still fill it at
     // runtime.
     publicConfig.zitadelProjectId ||= setting("NUXT_PUBLIC_ZITADEL_PROJECT_ID") ?? "";
+    // The release this build pins, as `zitadel deploy` printed it: a public
+    // release wins, then `zitadel.release`, so the widgets pin what the proxy
+    // does. Empty pins nothing; set even when empty, so
+    // `NUXT_PUBLIC_ZITADEL_RELEASE` can still fill it at runtime.
+    publicConfig.zitadelRelease ||=
+      setting("NUXT_PUBLIC_ZITADEL_RELEASE") ?? (options.release || "");
 
     addPlugin(resolve("./runtime/plugin"));
     // Loads the widget elements in the browser, so the app does not depend on

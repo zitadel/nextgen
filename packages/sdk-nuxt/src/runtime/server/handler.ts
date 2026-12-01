@@ -52,6 +52,15 @@ function finiteNumber(value: unknown): number | undefined {
 }
 
 /**
+ * The process environment, or an empty map when there is none.
+ *
+ * `process` is undefined in some edge and serverless runtimes, so the environment is read
+ * defensively and the fallback never throws a `ReferenceError`.
+ */
+const PROCESS_ENV: Record<string, string | undefined> =
+  typeof process !== "undefined" && process.env ? process.env : {};
+
+/**
  * Turns the module's `runtimeConfig.zitadel` into middleware options.
  *
  * Nitro stores an option the app left unset as an empty string, which keeps it settable at
@@ -62,7 +71,8 @@ function finiteNumber(value: unknown): number | undefined {
  * token for the audience `""`.
  *
  * The project id is `zitadel.projectId`, then the public project id the widgets sign users in
- * to. With neither, the middleware falls back to `ZITADEL_PROJECT_ID`. A session counts only in
+ * to. With neither, the middleware falls back to `ZITADEL_PROJECT_ID`. The release is
+ * `zitadel.release`, then `ZITADEL_RELEASE`, then the public release the widgets pin. A session counts only in
  * that project. The `jwtKey` option is not passed on, because offline verification is reserved
  * and unused.
  *
@@ -92,17 +102,14 @@ export function middlewareOptions(
     jwksTimeoutMs: finiteNumber(zitadel.jwksTimeoutMs),
     proxyTimeoutMs: finiteNumber(zitadel.proxyTimeoutMs),
     opaqueTokenTimeoutMs: finiteNumber(zitadel.opaqueTokenTimeoutMs),
+    // The release a flow start is pinned to, then ZITADEL_RELEASE, then the
+    // one the widgets pin.
+    release:
+      nonEmptyString(zitadel.release) ??
+      nonEmptyString(PROCESS_ENV.ZITADEL_RELEASE) ??
+      nonEmptyString(publicConfig.zitadelRelease),
   };
 }
-
-/**
- * The process environment, or an empty map when there is none.
- *
- * `process` is undefined in some edge and serverless runtimes, so the environment is read
- * defensively and the fallback never throws a `ReferenceError`.
- */
-const PROCESS_ENV: Record<string, string | undefined> =
-  typeof process !== "undefined" && process.env ? process.env : {};
 
 const config = useRuntimeConfig() as {
   nextgen?: unknown;

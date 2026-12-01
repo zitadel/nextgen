@@ -6,6 +6,9 @@ const configureZitadel = vi.hoisted(() => vi.fn());
 const privateReads = vi.hoisted(() => ({ count: 0 }));
 const request = vi.hoisted(() => ({ event: undefined as unknown }));
 const seeded = vi.hoisted(() => ({ key: "", value: undefined as unknown }));
+const publicConfig = vi.hoisted(
+  (): Record<string, string> => ({ zitadelProxyPath: "/__nextgen", zitadelProjectId: "proj-1" }),
+);
 
 vi.mock("@zitadel/api/config", () => ({ configureZitadel }));
 
@@ -21,7 +24,7 @@ vi.mock("#imports", () => ({
     return { value: seeded.value };
   },
   useRuntimeConfig: () => ({
-    public: { zitadelProxyPath: "/__nextgen", zitadelProjectId: "proj-1" },
+    public: publicConfig,
     get zitadel() {
       privateReads.count += 1;
       return { url: "http://zitadel.example" };
@@ -36,6 +39,25 @@ describe("zitadel plugin", () => {
     request.event = undefined;
     seeded.key = "";
     seeded.value = undefined;
+    delete publicConfig.zitadelRelease;
+  });
+
+  it("hands the release a build pins to configureZitadel", () => {
+    publicConfig.zitadelRelease = "rel_build";
+
+    (plugin as unknown as () => void)();
+
+    expect(configureZitadel).toHaveBeenCalledWith(
+      expect.objectContaining({ release: "rel_build" }),
+    );
+  });
+
+  it("pins nothing for an empty release", () => {
+    publicConfig.zitadelRelease = "";
+
+    (plugin as unknown as () => void)();
+
+    expect(configureZitadel.mock.calls[0]?.[0]).toHaveProperty("release", undefined);
   });
 
   it("does not read the server-only runtime config outside the server", () => {

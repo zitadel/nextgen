@@ -17,6 +17,7 @@ import {
   refusedProxyResponse,
   SESSION_COOKIE_CACHE_CONTROL,
   requiresProjectSecret,
+  pinFlowStart,
   resolveSession,
 } from "@zitadel/sdk-core/middleware";
 
@@ -325,6 +326,7 @@ function buildUpstreamHeaders(ev: ZitadelQwikRequestEvent): Headers {
  * @param projectId - The project id the session cookie is scoped to, or `undefined` when none is
  *   configured.
  * @param projectSecret - The project secret, or `undefined` when none is configured.
+ * @param release - The release a flow start is pinned to, or `undefined` when none is configured.
  * @param proxyTimeoutMs - The time in milliseconds after which the upstream call is aborted.
  * @returns The response to send to the browser.
  * @throws The `TimeoutError` of `AbortSignal.timeout` when the backend does not answer within
@@ -336,6 +338,7 @@ async function proxyResponse(
   route: ZitadelProxyRoute,
   projectId: string | undefined,
   projectSecret: string | undefined,
+  release: string | undefined,
   proxyTimeoutMs: number,
 ): Promise<Response> {
   const suffix = route.path;
@@ -379,6 +382,7 @@ async function proxyResponse(
   ) {
     upstreamHeaders.set("authorization", `Bearer ${projectSecret}`);
   }
+  pinFlowStart(method, suffix, upstreamHeaders, release);
 
   const upstream = await fetch(target, {
     method,
@@ -588,6 +592,7 @@ export function createZitadelOnRequest(
     proxyTimeoutMs = 5000,
     opaqueTokenTimeoutMs = 5000,
     projectSecret: projectSecretOption,
+    release: releaseOption,
   } = options;
 
   // Guard against open-redirect: loginPath must be a relative path.
@@ -620,6 +625,7 @@ export function createZitadelOnRequest(
       projectSecretOption ||
       ev.env?.get("ZITADEL_PROJECT_SECRET") ||
       PROCESS_ENV.ZITADEL_PROJECT_SECRET;
+    const release = releaseOption || ev.env?.get("ZITADEL_RELEASE") || PROCESS_ENV.ZITADEL_RELEASE;
     const projectId =
       projectIdOption ??
       (ev.env?.get("ZITADEL_PROJECT_ID") ||
@@ -639,7 +645,9 @@ export function createZitadelOnRequest(
       return;
     }
     if (route) {
-      ev.send(await proxyResponse(ev, url, route, projectId, projectSecret, proxyTimeoutMs));
+      ev.send(
+        await proxyResponse(ev, url, route, projectId, projectSecret, release, proxyTimeoutMs),
+      );
       return;
     }
 

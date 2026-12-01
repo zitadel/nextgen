@@ -10,7 +10,8 @@ import type { ZitadelClientAuthResult } from "./types";
  * On the server it reads the session the middleware stored on the request and copies it into the
  * state behind `useAuth()` with the raw token removed, so the signed-in state hydrates in the
  * browser without the bearer token entering the server-rendered payload, where scripts on the page
- * could read it. It then calls `configureZitadel` with the proxy path, project id and backend URL,
+ * could read it. It then calls `configureZitadel` with the proxy path, project id, backend URL and
+ * the release a build pins (`runtimeConfig.public.zitadelRelease`),
  * so the widgets and `useZitadelApi()` find the proxy and the project without per-element
  * attributes. Configuration is skipped when either the proxy path or the project id is empty.
  *
@@ -57,6 +58,7 @@ export default defineNuxtPlugin(() => {
     (publicConfig.zitadelApiBase as string | undefined) ??
     "/__nextgen";
   const projectId = (publicConfig.zitadelProjectId as string | undefined) ?? "";
+  const release = (publicConfig.zitadelRelease as string | undefined) || undefined;
   // `runtimeConfig.zitadel` is private, so it exists only on the server;
   // reading it in the browser makes Nuxt warn (NUXT_E1003). The browser keeps
   // the default, as it always did.
@@ -64,6 +66,6 @@ export default defineNuxtPlugin(() => {
   const url = import.meta.server ? resolveUrl(privateConfig) : DEFAULT_URL;
 
   if (proxyPath && projectId) {
-    configureZitadel({ proxyPath, projectId, url });
+    configureZitadel({ proxyPath, projectId, url, release });
   }
 });

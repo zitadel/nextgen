@@ -24,6 +24,7 @@ const CONFIG_PATHS = [
   `${CONFIG_DIRECTORIES.connections}/`,
   `${CONFIG_DIRECTORIES.applications}/`,
   `${CONFIG_DIRECTORIES.oauth}/`,
+  `${CONFIG_DIRECTORIES.pinning}/`,
 ] as const;
 
 /**

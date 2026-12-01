@@ -3,7 +3,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "PinningSettings",
   "type": "object",
-  "description": "The pinning settings of a release: how many earlier deployments a pin may\nstill reach once the release is deployed. It is the `pinning` resource of\nthe bundle `buildRelease` (`POST /releases/build`) takes, and locally the\n`.zitadel/pinning/pinning.json` file, which `zitadel deploy` does not\npublish yet.\n\nA release is the only writer: there is no operation that publishes pinning\nsettings on their own. A release without `pinning` keeps none, as `keep: 0`\ndoes.\n",
+  "description": "The pinning settings of a release: how many earlier deployments a pin may\nstill reach once the release is deployed. It is the `pinning` resource of\nthe bundle `buildRelease` (`POST /releases/build`) takes, and locally the\n`.zitadel/pinning/pinning.json` file, which `zitadel settings pinning`\nwrites and `zitadel deploy` publishes.\n\nA release is the only writer: there is no operation that publishes pinning\nsettings on their own. A release without `pinning` keeps none, as `keep: 0`\ndoes.\n",
   "additionalProperties": false,
   "properties": {
     "$schema": {

@@ -293,6 +293,7 @@ Cloudflare Workers and Vercel Edge have no DOM, and bundlers target them with th
 | `locales` | `Record<string, Locale>` | Custom locale dictionaries keyed by language code; spread over the built-in dictionary so partial overrides work. The `en` entries also fill whatever another language has no text for. The widget loads the built-in translation for the page's language itself; import one from `@zitadel/components/locales` only to extend it |
 | `postSignInUrl` / `post-sign-in-url` | `string` | After `complete: "show"`, exchange the `handoff_token` for a session cookie and navigate here, or back to the path in the page's `next` query parameter when that is a path on the page's origin: every server SDK's middleware sends a signed-out visit to a protected route to the login page with `?next=<path>`. A `next` that is a URL, starts with `//`, or holds a `\` or a control character is ignored |
 | `forcePostSignInUrl` / `force-post-sign-in-url` | `boolean` | Navigate to `post-sign-in-url` even when the page's `next` query parameter names a path, for a page that uses `next` for something of its own |
+| `release` | `string` | The release this bundle was built against, as `zitadel deploy` or `zitadel preview` printed it, sent unchanged as `X-Zitadel-Release` when the flow starts and on no other call. A project handle that carries a `release` (`configureZitadel({ release })`) wins, as a handle wins over every attribute. The server serves the pinned release while the newest deployment on the page's origin lets a pin reach it, and the newest release otherwise, never an error. Without either, the newest release serves the flow |
 | `resumeFlowId` / `resume-flow-id` | `string` | Resume an existing flow handle instead of starting fresh. Unset, `null` or `""` fall back to the `flow` query parameter. Every SDK's login wrapper takes it as `resumeFlowId` |
 | `previewState` / `preview-state` | `'default' \| 'validation_error' \| 'submission_error' \| 'loading' \| 'success'` | Preview mode for operator surfaces such as the console's branding screen. The flow still starts, so the step is the one the project serves; the element then shows it in this state and submits nothing. Only the purpose's entry step can be previewed. `LOGIN_PREVIEW_STATES` lists the values, and `loginPreviewStatesFor(step)` the ones that show a served step differently from `default`; any other value runs the flow for real |
 | `previewSuccessStep` / `preview-success-step` | `string` | The terminal step the `success` preview paints, for a flow definition that names it differently from the default flow's `done` |
@@ -306,7 +307,10 @@ switches between them by itself when an email does or does not have an account,
 and then shows the visitor a notice saying why. To hide the notice, set its text
 to `""` in `locales` (`notice.user_not_found`, `notice.user_already_exists`,
 `notice.sso_user_not_found`). An `""` under `en` hides it in every language,
-unless that language has its own text for it.
+unless that language has its own text for it. Its detail also carries
+`servedRelease`, the release the server named in `X-Zitadel-Release` as serving
+the flow: when it differs from the pinned `release`, the pin was not served and
+the newest release serves the flow instead.
 
 `zitadel-flow-redirect` fires when a step hands the browser to an identity
 provider, carrying the URL to send it to. The widget then navigates there

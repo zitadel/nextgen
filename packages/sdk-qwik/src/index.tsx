@@ -173,6 +173,7 @@ function flag(value: boolean | undefined): string | undefined {
 function loginAttrs(props: ZitadelLoginProps): Attrs {
   return {
     ...projectAttrs(props),
+    release: props.project?.release,
     purpose: props.purpose ?? "login",
     "flow-name": props.flowName,
     "post-sign-in-url": props.postSignInUrl || undefined,

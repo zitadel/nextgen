@@ -258,6 +258,17 @@ describe("deploy", () => {
         });
       });
 
+      it("builds another release once pinning keeps earlier deployments", async () => {
+        const app = await aSetUpApp();
+        await app.addPrimaryOrigin(PRIMARY_ORIGIN);
+        const unpinned = await app.deployData();
+        expect(await app.setPinning(2)).toSucceed();
+
+        const pinned = await app.deployData();
+
+        expect(pinned.content_hash).not.toBe(unpinned.content_hash);
+      });
+
       it("pins the OAuth settings once they are enabled", async () => {
         const app = await aSetUpApp();
         await app.addPrimaryOrigin(PRIMARY_ORIGIN);
@@ -2086,6 +2097,18 @@ describe("deploy", () => {
         const result = await app.deployRendered();
 
         expect(result).toPrint(`is now live on http://localhost:3000 and ${PRIMARY_ORIGIN}.`);
+      });
+
+      it("names the release id a build sets to pin it", async () => {
+        const app = await aSetUpApp();
+        await app.addPrimaryOrigin(PRIMARY_ORIGIN);
+        const { release_id } = await app.deployData();
+
+        const result = await app.deployRendered();
+
+        expect(result).toPrint(
+          `To pin a build to this release, set its release variable to ${release_id}`,
+        );
       });
 
       it("sets the release line apart from the title when piped, as the terminal does", async () => {

@@ -236,6 +236,26 @@ describe("@zitadel/sdk-nuxt module", () => {
     expect(named.zitadel.projectId).toBe("proj_config");
   });
 
+  it("reads the release a build pins from NUXT_PUBLIC_ZITADEL_RELEASE", async () => {
+    vi.stubEnv("NUXT_PUBLIC_ZITADEL_RELEASE", "rel_env");
+
+    const runtime = await install();
+
+    expect(runtime.public.zitadelRelease).toBe("rel_env");
+  });
+
+  it("hands the release set in nuxt.config to the widgets too", async () => {
+    const runtime = await install({ zitadel: { release: "rel_config" } });
+
+    expect(runtime.public.zitadelRelease).toBe("rel_config");
+  });
+
+  it("leaves the release empty, for runtime to fill, when nothing sets it", async () => {
+    const runtime = await install();
+
+    expect(runtime.public.zitadelRelease).toBe("");
+  });
+
   it("prefers the environment over .env.local for the project id", async () => {
     vi.stubEnv("NUXT_PUBLIC_ZITADEL_PROJECT_ID", "proj_env");
 

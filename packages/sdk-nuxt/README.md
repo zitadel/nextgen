@@ -50,6 +50,12 @@ environment has none:
 | `NUXT_PUBLIC_ZITADEL_PROJECT_ID` | `runtimeConfig.public.zitadelProjectId`, unless `nuxt.config.ts` sets it | the plugin skips `configureZitadel()`, `useZitadelProject()` returns `null`, and the login widget cannot initialize |
 | `ZITADEL_PROJECT_SECRET` | the server-only secret, unless `NUXT_ZITADEL_PROJECT_SECRET` sets it | sign-in cannot finish: the session exchange has no credential |
 
+A build pins the release it was built against with
+`NUXT_PUBLIC_ZITADEL_RELEASE`, the id `zitadel deploy` printed
+(`runtimeConfig.public.zitadelRelease`): the widget sends it as
+`X-Zitadel-Release` when a flow starts, and the proxy sends it for a flow start
+the browser left unpinned. Without it, the newest release serves every flow.
+
 The backend URL and the project secret default to `ZITADEL_URL` and
 `ZITADEL_PROJECT_SECRET` from the server environment; set `zitadel.url` or the
 `NUXT_ZITADEL_*` variables only to override. A built server reads `ZITADEL_URL`
@@ -145,7 +151,7 @@ The widgets are plain custom elements, so each event is a DOM `CustomEvent` that
 
 | Widget event | Fires when | Detail | Widgets |
 | --- | --- | --- | --- |
-| `zitadel-flow-step` | Login shows a step, the first one included. | `{ step }` | Login |
+| `zitadel-flow-step` | Login shows a step, the first one included. | `{ step, servedRelease? }` | Login |
 | `zitadel-flow-input` | The visitor edits a field. | `{ name, value }` | Login |
 | `zitadel-flow-complete` | The flow reaches a terminal step. | `{ behavior, redirect_uri?, handoff_token?, handoff_token_expires_at? }` | Login |
 | `zitadel-flow-redirect` | The widget hands the browser to an identity provider; nobody is signed in yet. | `{ redirect_url, step }` | Login |
@@ -191,6 +197,7 @@ A list option that arrives as a plain string from `NUXT_ZITADEL_*`, such as `/a,
 | ------------------- | -------------------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
 | `url`                 | `string`             | `ZITADEL_URL` env, read when the server starts (`nuxt dev` also reads `.env.local`), else `http://localhost:8080` | Full URL of the Zitadel auth backend. A trailing slash is ignored.                                                         |
 | `projectId`         | `string`             | the public project id (`runtimeConfig.public.zitadelProjectId`), else `ZITADEL_PROJECT_ID` at runtime; `createZitadelMiddleware` alone: `ZITADEL_PROJECT_ID`, else `NUXT_PUBLIC_ZITADEL_PROJECT_ID` | The project this app signs its users in to. A session of any other project on the server reads as signed out and keeps its cookie; with no project, no session counts. A built server takes it from `NUXT_ZITADEL_PROJECT_ID` |
+| `release`           | `string`             | `ZITADEL_RELEASE` at runtime, else the public release (`runtimeConfig.public.zitadelRelease`) | The release a flow start the browser sent without `X-Zitadel-Release` is pinned to. A pin the browser sent wins |
 | `proxyPath`         | `string`             | `"/__nextgen"`           | Path prefix proxied to the auth backend. Sign-in with an external provider currently requires the default: the provider returns to `/__nextgen/idp/{slug}/callback` |
 | `protectedRoutes`   | `string[]`           | `[]`                     | Paths requiring a valid session. Trailing `*` matches sub-paths                                                            |
 | `ignoredRoutes`     | `string[]`           | `[]`                     | Paths skipped entirely — no JWT check, no tunnelling. Useful for webhooks or health checks. Trailing `*` matches sub-paths |
@@ -212,6 +219,12 @@ The verification pipeline is shared across SDKs and documented once in
 On top of it, the Nitro middleware refuses with a 400 any request that carries
 an `x-zitadel-auth-token` header: that header is an internal channel, so a
 client never sends it.
+
+## Pinning a release
+
+Set `NUXT_PUBLIC_ZITADEL_RELEASE` (or `zitadel.release` in `nuxt.config.ts`) to the id `zitadel deploy` or `zitadel preview` printed for the build. The plugin passes it to `configureZitadel()`, and the login widget sends it as `X-Zitadel-Release` when a flow starts.
+
+The pin travels in the browser bundle, so a tab that still runs an older build keeps asking for the release it was built against after a newer one is deployed. The proxy pins a flow start the browser sent without a pin to `zitadel.release`, else `ZITADEL_RELEASE`, else the public release. The server serves the pinned release while the newest deployment on the page's origin lets a pin reach it (`zitadel settings pinning --keep N`), and its newest release otherwise, never an error. `onFlowStep` reports the release that served as `servedRelease`.
 
 ## Testing
 

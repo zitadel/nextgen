@@ -89,6 +89,10 @@ declare module "solid-js" {
          */
         "publishable-key"?: string;
         /**
+         * The release attribute a flow start pins, which is not a secret.
+         */
+        release?: string;
+        /**
          * The flow purpose attribute.
          */
         purpose?: string;
@@ -470,6 +474,7 @@ export function ZitadelLogin(props: ZitadelLoginProps): JSX.Element {
       prop:locales={props.locales}
       lang={props.lang}
       {...projectAttributes(props)}
+      release={props.project?.release}
       purpose={props.purpose ?? "login"}
       flow-name={props.flowName}
       post-sign-in-url={props.postSignInUrl || undefined}

@@ -5891,7 +5891,7 @@
           "name": "startFlow",
           "return": {
             "type": {
-              "text": "Promise<CreateFlow201>"
+              "text": "Promise<ServedFlow>"
             }
           },
           "parameters": [
@@ -5906,8 +5906,40 @@
               "type": {
                 "text": "CreateFlowBody"
               }
+            },
+            {
+              "name": "release",
+              "optional": true,
+              "type": {
+                "text": "string"
+              }
             }
-          ]
+          ],
+          "description": "Starts a flow. `release` pins it to the release the bundle was built\nagainst, sent as given: the server decides whether it serves it, and\nserves the newest release otherwise. A blank pin pins nothing, and one no\nheader can carry is dropped with a warning rather than failing the start."
+        },
+        {
+          "kind": "function",
+          "name": "resumeFlow",
+          "return": {
+            "type": {
+              "text": "Promise<ServedFlow>"
+            }
+          },
+          "parameters": [
+            {
+              "name": "client",
+              "type": {
+                "text": "ZitadelClient"
+              }
+            },
+            {
+              "name": "id",
+              "type": {
+                "text": "string"
+              }
+            }
+          ],
+          "description": "Reads the current step of a flow being resumed, and the release that serves it."
         },
         {
           "kind": "function",
@@ -6046,6 +6078,14 @@
           "name": "startFlow",
           "declaration": {
             "name": "startFlow",
+            "module": "src/orchestrator/api-client.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "resumeFlow",
+          "declaration": {
+            "name": "resumeFlow",
             "module": "src/orchestrator/api-client.ts"
           }
         },
@@ -8998,6 +9038,16 @@
             },
             {
               "kind": "field",
+              "name": "release",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\"",
+              "description": "The release this bundle was built against, as `zitadel deploy` or\n`zitadel preview` printed it, sent unchanged as `X-Zitadel-Release` when\nthe flow starts and on no other call. A project handle (the `project`\nproperty or `configureZitadel()`) that carries a `release` wins, as a\nhandle wins over every attribute; this applies when none does. The server\nserves the pinned release while the newest deployment on this page's\norigin lets a pin reach it, and the newest release otherwise, never an\nerror; `zitadel-flow-step` names the release that served as\n`servedRelease`. A blank value pins nothing, and one no header can carry\nis dropped with a warning.",
+              "attribute": "release"
+            },
+            {
+              "kind": "field",
               "name": "postSignInUrl",
               "type": {
                 "text": "string"
@@ -9431,6 +9481,34 @@
               "privacy": "private",
               "default": "\"error.flow_restart_required\"",
               "description": "The step error the fresh flow opens with, set by the refusal that restarted it."
+            },
+            {
+              "kind": "field",
+              "name": "servedRelease",
+              "type": {
+                "text": "string | undefined"
+              },
+              "privacy": "private",
+              "description": "The release the server says serves the current flow, from the\n`X-Zitadel-Release` of the response that started or resumed it. Every\nstep of a flow is served by the release that started it."
+            },
+            {
+              "kind": "method",
+              "name": "emitStep",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "wire",
+                  "type": {
+                    "text": "CreateFlow201"
+                  }
+                }
+              ],
+              "description": "Announces a step the flow entered, with the release that serves the flow."
             },
             {
               "kind": "method",
@@ -10265,6 +10343,15 @@
               "default": "\"\"",
               "description": "Name of the flow definition to run, matching the `name` in its flow\nfile. When set, the server resolves that definition directly instead\nof picking one by audience. Omit to run the project's default flow.",
               "fieldName": "flowName"
+            },
+            {
+              "name": "release",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\"",
+              "description": "The release this bundle was built against, as `zitadel deploy` or\n`zitadel preview` printed it, sent unchanged as `X-Zitadel-Release` when\nthe flow starts and on no other call. A project handle (the `project`\nproperty or `configureZitadel()`) that carries a `release` wins, as a\nhandle wins over every attribute; this applies when none does. The server\nserves the pinned release while the newest deployment on this page's\norigin lets a pin reach it, and the newest release otherwise, never an\nerror; `zitadel-flow-step` names the release that served as\n`servedRelease`. A blank value pins nothing, and one no header can carry\nis dropped with a warning.",
+              "fieldName": "release"
             },
             {
               "name": "post-sign-in-url",

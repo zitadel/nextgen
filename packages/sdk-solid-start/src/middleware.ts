@@ -17,6 +17,7 @@ import {
   refusedProxyResponse,
   SESSION_COOKIE_CACHE_CONTROL,
   requiresProjectSecret,
+  pinFlowStart,
   resolveSession,
   serializeSessionCookie,
 } from "@zitadel/sdk-core/middleware";
@@ -223,6 +224,7 @@ function buildUpstreamHeaders(event: ZitadelSolidFetchEvent, url: URL): Headers 
  * @param route - Where the request goes ({@link proxyRoute}).
  * @param projectId - The project id, or `undefined` when none is configured.
  * @param projectSecret - The project secret, or `undefined` when none is configured.
+ * @param release - The release a flow start is pinned to, or `undefined` when none is configured.
  * @param proxyTimeoutMs - The time in milliseconds after which the upstream call is aborted.
  * @returns The response to send to the browser.
  * @throws Error when the upstream call fails or times out.
@@ -234,6 +236,7 @@ async function proxyRequest(
   route: ZitadelProxyRoute,
   projectId: string | undefined,
   projectSecret: string | undefined,
+  release: string | undefined,
   proxyTimeoutMs: number,
 ): Promise<Response> {
   const suffix = route.path;
@@ -277,6 +280,7 @@ async function proxyRequest(
   ) {
     upstreamHeaders.set("authorization", `Bearer ${projectSecret}`);
   }
+  pinFlowStart(method, suffix, upstreamHeaders, release);
 
   const upstream = await fetch(target, {
     method,
@@ -491,6 +495,7 @@ export function createZitadelMiddleware(
   } = options;
   const url = options.url || PROCESS_ENV.ZITADEL_URL || "http://localhost:8080";
   const projectSecret = options.projectSecret || PROCESS_ENV.ZITADEL_PROJECT_SECRET;
+  const release = options.release || PROCESS_ENV.ZITADEL_RELEASE;
 
   // Guard against open-redirect: loginPath must be a relative path.
   if (!loginPath.startsWith("/") || loginPath.startsWith("//") || loginPath.includes("\\")) {
@@ -522,7 +527,16 @@ export function createZitadelMiddleware(
       return refusedProxyResponse();
     }
     if (route) {
-      return proxyRequest(event, url2, url, route, projectId, projectSecret, proxyTimeoutMs);
+      return proxyRequest(
+        event,
+        url2,
+        url,
+        route,
+        projectId,
+        projectSecret,
+        release,
+        proxyTimeoutMs,
+      );
     }
 
     return handleAuth(event, url2, {

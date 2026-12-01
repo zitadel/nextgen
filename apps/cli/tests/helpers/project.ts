@@ -1270,6 +1270,26 @@ export class ScaffoldedApp {
     return this.cli(["settings", "oauth", "enable", "--json", ...extraArgs]);
   }
 
+  /** Set how many earlier deployments a pin may still reach with `settings pinning`. */
+  setPinning(keep: number, extraArgs: string[] = []): Promise<CliResult> {
+    return this.cli(["settings", "pinning", "--keep", String(keep), "--json", ...extraArgs]);
+  }
+
+  /**
+   * Writes pinning settings under `.zitadel/pinning/` by hand, as a project
+   * whose settings someone edited holds them.
+   *
+   * @param name - The file's name under `.zitadel/pinning/`.
+   * @param body - The settings as the file states them.
+   * @returns The file's project-relative path.
+   */
+  async writePinningSettings(name: string, body: Record<string, unknown>): Promise<string> {
+    const path = `.zitadel/pinning/${name}`;
+    await mkdir(join(this.path, ".zitadel/pinning"), { recursive: true });
+    await this.writeProjectFile(path, `${JSON.stringify(body, null, 2)}\n`);
+    return path;
+  }
+
   /**
    * Writes OAuth settings under `.zitadel/oauth/` by hand, as a project set up
    * before the command existed holds them.

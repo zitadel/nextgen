@@ -284,6 +284,18 @@ describe("diffStep", () => {
       expect(result?.learned?.changedConfiguration).toEqual(["oauth"]);
     });
 
+    it("counts the pinning settings as their own kind of configuration", async ({
+      dir,
+      server,
+    }) => {
+      const sha = await aLiveCommit(dir);
+      await write(dir, { ".zitadel/pinning/pinning.json": '{ "keep": 2 }\n' });
+
+      const result = await diffStep.run(aRunIn(server, dir, [{ targets: [PRIMARY], sha }]));
+
+      expect(result?.learned?.changedConfiguration).toEqual(["pinning"]);
+    });
+
     it("records application and OAuth changes together without triggering lockout checks", async ({
       dir,
       server,

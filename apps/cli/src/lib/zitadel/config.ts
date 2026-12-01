@@ -24,6 +24,8 @@ import { Flow } from "@/lib/zitadel/resources/flows";
 import { Flows } from "@/lib/zitadel/resources/flows";
 import { OAuthSettingsCollection } from "@/lib/zitadel/resources/oauth";
 import { OAuthSettings } from "@/lib/zitadel/resources/oauth";
+import { PinningSettingsCollection } from "@/lib/zitadel/resources/pinning";
+import { PinningSettings } from "@/lib/zitadel/resources/pinning";
 import { Policies } from "@/lib/zitadel/resources/policies";
 import { PasswordPolicy } from "@/lib/zitadel/resources/policies";
 import type { DocumentKind } from "@/lib/zitadel/resources/document";
@@ -66,7 +68,8 @@ export type AnyDocument =
   | PolicyTest
   | Branding
   | Application
-  | OAuthSettings;
+  | OAuthSettings
+  | PinningSettings;
 
 /**
  * What a configuration knows beyond its files, which the caller keeps
@@ -107,6 +110,7 @@ type Parts = {
   readonly brandings: readonly Branding[];
   readonly applications: readonly Application[];
   readonly oauth: readonly OAuthSettings[];
+  readonly pinning: readonly PinningSettings[];
   readonly broken: readonly BrokenFile[];
   readonly read: readonly (AnyDocument | BrokenFile)[];
   readonly options: ConfigOptions;
@@ -123,7 +127,8 @@ type ListEdit = <T extends AnyDocument>(documents: readonly T[], document: T) =>
 /**
  * A project's whole configuration under `.zitadel/`: its user schemas, login
  * flows, identity-provider connections, operation policies, branding,
- * declared applications and OAuth settings, read and written together.
+ * declared applications, OAuth settings and pinning settings, read and
+ * written together.
  *
  * @remarks
  * Immutable. Each kind of document is a collection, and every question and
@@ -177,10 +182,16 @@ export class ZitadelConfig {
   readonly oauth: OAuthSettingsCollection;
 
   /**
+   * The pinning settings under `.zitadel/pinning/`; a deploy refuses more
+   * than one file.
+   */
+  readonly pinning: PinningSettingsCollection;
+
+  /**
    * The files read that their kind's contract refuses, so no collection holds
-   * them: schemas, flows, connections, policies, policy test files, branding
-   * applications and OAuth settings, in that order and each kind in the order
-   * it was read.
+   * them: schemas, flows, connections, policies, policy test files, branding,
+   * applications, OAuth settings and pinning settings, in that order and each
+   * kind in the order it was read.
    */
   readonly broken: readonly BrokenFile[];
 
@@ -209,6 +220,7 @@ export class ZitadelConfig {
     this.branding = new Brandings(this, parts.brandings);
     this.applications = new Applications(this, parts.applications);
     this.oauth = new OAuthSettingsCollection(this, parts.oauth);
+    this.pinning = new PinningSettingsCollection(this, parts.pinning);
     this.broken = parts.broken;
     this.options = parts.options;
     this.read = parts.read;
@@ -269,7 +281,7 @@ export class ZitadelConfig {
    * @returns The configuration, with the kinds not named empty.
    * @throws The error the read of the first named kind in the kinds' fixed
    *   order (schemas, flows, connections, policies, branding, applications,
-   *   oauth) failed with.
+   *   oauth, pinning) failed with.
    */
   static async loadKinds(
     store: ConfigStore,
@@ -284,6 +296,7 @@ export class ZitadelConfig {
       ZitadelConfig.readKind(store, kinds, "branding"),
       ZitadelConfig.readKind(store, kinds, "applications"),
       ZitadelConfig.readKind(store, kinds, "oauth"),
+      ZitadelConfig.readKind(store, kinds, "pinning"),
     ]);
     return ZitadelConfig.of(
       {
@@ -294,6 +307,7 @@ export class ZitadelConfig {
         branding: ZitadelConfig.unwrap(settled[4]),
         applications: ZitadelConfig.unwrap(settled[5]),
         oauth: ZitadelConfig.unwrap(settled[6]),
+        pinning: ZitadelConfig.unwrap(settled[7]),
       },
       options,
     );
@@ -326,7 +340,7 @@ export class ZitadelConfig {
    * @remarks
    * The reads run together, so the kinds are unwrapped one after another in
    * their fixed order (schemas, flows, connections, policies, branding,
-   * applications, oauth). When
+   * applications, oauth, pinning). When
    * several fail, the same one is named every time, rather than whichever
    * settled first.
    *
@@ -371,6 +385,7 @@ export class ZitadelConfig {
     const brandings = files.branding.map(Branding.read);
     const applications = files.applications.map(Application.read);
     const oauth = files.oauth.map(OAuthSettings.read);
+    const pinning = files.pinning.map(PinningSettings.read);
     const readings = [
       ...schemas,
       ...flows,
@@ -380,6 +395,7 @@ export class ZitadelConfig {
       ...brandings,
       ...applications,
       ...oauth,
+      ...pinning,
     ];
     return new ZitadelConfig({
       schemas: ZitadelConfig.documentsIn(schemas),
@@ -390,6 +406,7 @@ export class ZitadelConfig {
       brandings: ZitadelConfig.documentsIn(brandings),
       applications: ZitadelConfig.documentsIn(applications),
       oauth: ZitadelConfig.documentsIn(oauth),
+      pinning: ZitadelConfig.documentsIn(pinning),
       broken: readings.filter((reading): reading is BrokenFile => {
         return reading instanceof BrokenFile;
       }),
@@ -419,6 +436,7 @@ export class ZitadelConfig {
       branding: [],
       applications: [],
       oauth: [],
+      pinning: [],
     });
   }
 
@@ -455,16 +473,20 @@ export class ZitadelConfig {
    * @param store - Where branding's referenced files are read from.
    * @returns The bundle and how many resources it carries.
    * @throws {@link ConfigError} When there is nothing to deploy, more than one
-   *   branding or OAuth settings file, or more resources than a release may pin.
+   *   branding, OAuth settings or pinning settings file, or more resources
+   *   than a release may pin.
    */
   bundle(store: ConfigStore): BuiltBundle {
-    // A project has one branding and one OAuth settings file, so the bundle
-    // carries a single one of each. The cap below would not catch a second
-    // file, so it is refused here, before anything is inlined or sent.
+    // A project has one branding, one OAuth settings and one pinning settings
+    // file, so the bundle carries a single one of each. The cap below would
+    // not catch a second file, so it is refused here, before anything is
+    // inlined or sent.
     this.refuseSecond("branding", this.branding.all.length, "branding");
     this.refuseSecondOAuth();
+    this.refuseSecondPinning();
     const branding = this.branding.all[0]?.toWireBody(store);
     const oauth = this.oauth.all[0]?.toWireBody(store);
+    const pinning = this.pinning.all[0]?.toWireBody(store);
     const policyBodies = this.policies.all.map((policy) => {
       return policy.toWireBody(store);
     });
@@ -475,6 +497,7 @@ export class ZitadelConfig {
     });
     const applications = applicationBodies.length === 0 ? {} : { applications: applicationBodies };
     const oauthPart = oauth === undefined ? {} : { oauth };
+    const pinningPart = pinning === undefined ? {} : { pinning };
     const bundle: ConfigurationBundle = {
       schemas: this.schemas.all.map((schema) => {
         return schema.toWireBody(store);
@@ -489,6 +512,7 @@ export class ZitadelConfig {
       ...brandingPart,
       ...applications,
       ...oauthPart,
+      ...pinningPart,
     };
     const resourceCount =
       this.schemas.all.length +
@@ -497,7 +521,8 @@ export class ZitadelConfig {
       this.policies.all.length +
       this.branding.all.length +
       this.applications.all.length +
-      this.oauth.all.length;
+      this.oauth.all.length +
+      this.pinning.all.length;
     // A broken file is left out of the bundle, which a deploy never sends
     // while one is there, but it still counts: its validation names it.
     const fileCount =
@@ -507,7 +532,7 @@ export class ZitadelConfig {
       }).length;
     if (fileCount === 0) {
       throw new ConfigError("There is nothing in .zitadel/ to deploy", {
-        hint: "Add a schema, flow, policy, branding, application or OAuth settings under .zitadel/, or run `zitadel setup` to scaffold one.",
+        hint: "Add a schema, flow, policy, branding, application, OAuth settings or pinning settings under .zitadel/, or run `zitadel setup` to scaffold one.",
       });
     }
     if (fileCount > ZitadelConfig.MAX_BUNDLE_RESOURCES) {
@@ -528,6 +553,19 @@ export class ZitadelConfig {
    */
   refuseSecondOAuth(): ZitadelConfig {
     this.refuseSecond("oauth", this.oauth.all.length, "OAuth settings file");
+    return this;
+  }
+
+  /**
+   * Refuses a second pinning settings file, as building the bundle does, so a
+   * command that edits the one a release carries finds the problem before
+   * `deploy` does.
+   *
+   * @returns This configuration.
+   * @throws {@link ConfigError} When `.zitadel/pinning/` holds more than one file.
+   */
+  refuseSecondPinning(): ZitadelConfig {
+    this.refuseSecond("pinning", this.pinning.all.length, "pinning settings file");
     return this;
   }
 
@@ -779,6 +817,7 @@ export class ZitadelConfig {
         ...this.branding.all,
         ...this.applications.all,
         ...this.oauth.all,
+        ...this.pinning.all,
         ...this.broken,
       ].map((file) => {
         return file.path;
@@ -805,6 +844,7 @@ export class ZitadelConfig {
       ...this.branding.all,
       ...this.applications.all,
       ...this.oauth.all,
+      ...this.pinning.all,
     ];
     return documents.filter((document) => {
       return document.isUnsaved;
@@ -910,6 +950,7 @@ export class ZitadelConfig {
       brandings: this.branding.all,
       applications: this.applications.all,
       oauth: this.oauth.all,
+      pinning: this.pinning.all,
       broken: this.broken,
       read: this.read,
       options: this.options,
@@ -954,6 +995,9 @@ export class ZitadelConfig {
       }
       case "oauth": {
         return { ...parts, oauth: edit(parts.oauth, document) };
+      }
+      case "pinning": {
+        return { ...parts, pinning: edit(parts.pinning, document) };
       }
     }
   }

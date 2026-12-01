@@ -14,7 +14,8 @@ import { CONFIG_DIRECTORIES, POLICY_TEST_SUFFIX } from "@/lib/zitadel";
  * whether the lockout step reads them.
  *
  * @remarks
- * Branding, policies, connections, applications and OAuth settings cannot lock anyone out.
+ * Branding, policies, connections, applications, OAuth settings and pinning
+ * settings cannot lock anyone out.
  */
 const LOCKOUT_DIRECTORIES = [CONFIG_DIRECTORIES.schemas, CONFIG_DIRECTORIES.flows] as const;
 
@@ -29,6 +30,7 @@ const CONFIGURATION_TYPES: readonly (readonly [string, ConfigurationType])[] = [
   [CONFIG_DIRECTORIES.branding, "branding"],
   [CONFIG_DIRECTORIES.applications, "application"],
   [CONFIG_DIRECTORIES.oauth, "oauth"],
+  [CONFIG_DIRECTORIES.pinning, "pinning"],
 ];
 
 /**

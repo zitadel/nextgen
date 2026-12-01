@@ -8,3 +8,15 @@ export function abbreviate(hash: string): string {
   const separator = hash.indexOf(":");
   return `${separator < 0 ? "" : hash.slice(0, separator + 1)}${hash.slice(separator + 1, separator + 13)}`;
 }
+
+/**
+ * The line `deploy` and `preview` end a release's summary with: the release id
+ * a build sets as its release variable, which the SDKs send as
+ * `X-Zitadel-Release` when a flow starts.
+ *
+ * @param releaseId - The release id, already escaped for the terminal.
+ * @returns The line.
+ */
+export function pinLine(releaseId: string): string {
+  return `To pin a build to this release, set its release variable to ${releaseId}`;
+}

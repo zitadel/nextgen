@@ -63,7 +63,7 @@ Each widget event reaches the callback in the last column, which receives the ev
 
 | Widget event | Fires when | Detail | Widgets | Callback |
 | --- | --- | --- | --- | --- |
-| `zitadel-flow-step` | Login shows a step, the first one included. | `{ step }` | Login | `onFlowStep` |
+| `zitadel-flow-step` | Login shows a step, the first one included. | `{ step, servedRelease? }` | Login | `onFlowStep` |
 | `zitadel-flow-input` | The visitor edits a field. | `{ name, value }` | Login | `onFlowInput` |
 | `zitadel-flow-complete` | The flow reaches a terminal step. | `{ behavior, redirect_uri?, handoff_token?, handoff_token_expires_at? }` | Login | `onFlowComplete` |
 | `zitadel-flow-redirect` | The widget hands the browser to an identity provider; nobody is signed in yet. | `{ redirect_url, step }` | Login | `onFlowRedirect` |
@@ -116,6 +116,16 @@ CLI dev proxy covers local development.
 For local development you can also skip the proxy and point `proxyPath`
 straight at the backend (cross-origin), e.g. `proxyPath: "http://localhost:8080"`
 (the `zitadel start` local runtime default port).
+
+## Pinning a release
+
+Set the build's release to the id `zitadel deploy` or `zitadel preview` printed, and pass it to `configureZitadel()`; the login widget sends it as `X-Zitadel-Release` when a flow starts.
+
+```ts
+configureZitadel({ projectId, release: import.meta.env.VITE_ZITADEL_RELEASE });
+```
+
+The pin travels in the browser bundle, so a tab that still runs an older build keeps asking for the release it was built against after a newer one is deployed. The server serves the pinned release while the newest deployment on the page's origin lets a pin reach it (`zitadel settings pinning --keep N`), and its newest release otherwise, never an error. `onFlowStep` reports the release that served as `servedRelease`.
 
 ## Testing
 

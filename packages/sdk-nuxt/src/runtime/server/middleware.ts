@@ -19,6 +19,7 @@ import {
   refusedProxyResponse,
   SESSION_COOKIE_CACHE_CONTROL,
   requiresProjectSecret,
+  pinFlowStart,
   resolveSession,
   serializeSessionCookie,
 } from "@zitadel/sdk-core/middleware";
@@ -237,6 +238,7 @@ export function createZitadelMiddleware(options: ZitadelMiddlewareOptions = {}):
         projectId,
         proxyTimeoutMs,
         options.projectSecret,
+        options.release,
       );
     }
 
@@ -278,6 +280,8 @@ export function createZitadelMiddleware(options: ZitadelMiddlewareOptions = {}):
  *   aborted.
  * @param projectSecretOption - The `projectSecret` option, which wins over the runtime config and
  *   the environment, or `undefined` when none is set.
+ * @param releaseOption - The `release` option, which wins over `ZITADEL_RELEASE`, or `undefined`
+ *   when none is set.
  * @returns The upstream response body stream.
  */
 async function proxyRequest(
@@ -288,6 +292,7 @@ async function proxyRequest(
   projectId: string | undefined,
   proxyTimeoutMs: number,
   projectSecretOption: string | undefined,
+  releaseOption: string | undefined,
 ): Promise<ReadableStream<Uint8Array> | null> {
   const suffix = route.path;
   const target = `${joinURL(authUrl, suffix)}${url.search}`;
@@ -336,6 +341,8 @@ async function proxyRequest(
       upstreamHeaders.set("authorization", `Bearer ${projectSecret}`);
     }
   }
+
+  pinFlowStart(method, suffix, upstreamHeaders, releaseOption || PROCESS_ENV.ZITADEL_RELEASE);
 
   const upstream = await fetch(target, {
     method,

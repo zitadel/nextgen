@@ -117,4 +117,7 @@ export const CONTRACT_RULES: readonly Rule[] = [
   documentRule("oauth", (config) => {
     return config.oauth.all;
   }),
+  documentRule("pinning", (config) => {
+    return config.pinning.all;
+  }),
 ];

@@ -406,8 +406,8 @@ Each invocation prints one JSON object:
 - `--dry-run` is taken only by a command that changes something, and `--force` only by one
   that asks consent; any other command refuses either as an unknown flag.
 - `--server` is taken only by a command that reads a server: `start`, `stop`, `reset`, `logs`,
-  `tests add`, `skills add`, `upgrade`, `eject`, `branding eject` and `settings oauth enable`
-  refuse it as an unknown flag.
+  `tests add`, `skills add`, `upgrade`, `eject`, `branding eject`, `settings oauth enable` and
+  `settings pinning` refuse it as an unknown flag.
 - A dry run (`--dry-run`) answers `ok` with `data.dry_run: true` and a headline
   ending in `(dry run)` as `data.title`, never `skipped`, and `next_commands` holds
   the real command to run.
@@ -438,10 +438,41 @@ Each invocation prints one JSON object:
   and still carry `next_page_token`: the server matches some filters over a
   bounded number of events per request. Follow the token, or pass `--all`,
   before you report that nothing matched.
-- `deploy` emits `data.content_hash` (the release digest), `data.origins`
-  (the origins it went live on) and `data.resources` (how many it pinned). A
-  re-run on unchanged config returns the same digest. Use it to confirm what
-  went live.
+- `deploy` emits `data.release_id`, `data.content_hash` (the release digest),
+  `data.origins` (the origins it went live on), `data.resources` (how many it
+  pinned). `data.release_id` is the id a build sets as its release variable to
+  pin this release; the human output prints it too, in a line that says so, but
+  a script reads `data.release_id`. A re-run on unchanged config returns the
+  same release. Use it to confirm what went live.
+- A pinned build sends that release id, unchanged, as `X-Zitadel-Release` when
+  a flow starts; no other call sends it. The release variable is the
+  framework's public build variable: `NEXT_PUBLIC_ZITADEL_RELEASE` (Next.js, read
+  by its `configureZitadel()`), `NUXT_PUBLIC_ZITADEL_RELEASE` (Nuxt), and
+  otherwise the `release` option of `configureZitadel()` fed from the
+  framework's own public variable (`import.meta.env.VITE_ZITADEL_RELEASE` in a
+  Vite app); each SDK's README names it. The browser pin is what keeps a stale
+  tab on its release. A server SDK's proxy also pins a flow start the browser
+  sent unpinned to its `release` option, else `ZITADEL_RELEASE`. A blank value
+  pins nothing, and one no header can carry is dropped with a warning. The
+  server serves the pinned release only while the newest deployment on the
+  page's origin, or a deployment on that deployment's pin list, is that
+  release; any other pin, a revoked release included, gets the newest release,
+  never an error. The response's `X-Zitadel-Release` names the release that
+  served, and the widget hands it to the app as `servedRelease` on every
+  `zitadel-flow-step` (`onFlowStep`); when it differs from the pin, the app was
+  served the newest release. The project sees each miss as a
+  `flow.pin_not_served` event (`event list`).
+- How far back a pin reaches is the release's own setting:
+  `.zitadel/pinning/pinning.json`, `{"keep": N}` with `N` from 0 to 10, written
+  by `settings pinning --keep N`. Deploying a release takes up to `keep` earlier
+  deployments on each target into the new deployment's pin list, only from the
+  deployment it replaces and that deployment's own list, newest first. Without
+  the file `keep` is 0, so a project that never sets it pins nothing. `keep: 0`
+  is a permanent cut: no deployment before it can be pinned again, even after a
+  later release raises `keep`; only a new deploy of an older release brings it
+  back, for everyone. Set `keep: 0` in a release that tightens security (MFA, a
+  stricter password policy, a removed provider) so no older release stays
+  reachable through a pin.
 - When the server refuses a release, `deploy` fails with `E_VALIDATION` and
   the `hint` lists each refused resource as `<kind> <handle>: <reason>`, such
   as `schema human-user: …` or `flow default-login: …`. A connection's line
@@ -486,12 +517,13 @@ Each invocation prints one JSON object:
   incomplete, not that users are locked out, and it never stops the deploy.
 - `preview` is `deploy` for a pull-request build: it deploys the release to the
   build's preview URLs (from the platform, or `--origin`) for `--ttl` and emits
-  `data.previews` plus `data.release_env` (the `NEXT_PUBLIC_ZITADEL_RELEASE`
-  line to pin). Each `data.previews[]` entry is `{ url, expires_at }`, where
+  `data.previews` plus `data.release_id`, the id a build sets as its release
+  variable to pin this release (its human output ends with a line naming it).
+  Each `data.previews[]` entry is `{ url, expires_at }`, where
   `expires_at` is the live preview's expiry read after the deploy; a later
   deploy to the URL renews it (`preview list` reads it again). Every preview
   expires, so `expires_at: null` means that read failed: the run still answers
-  `ok` with a warning, and the preview and `data.release_env` stand. It uses `ZITADEL_PROJECT_SECRET` until the server accepts the narrower preview token (#1575), never the other credential, and
+  `ok` with a warning, and the preview and `data.release_id` stand. It uses `ZITADEL_PROJECT_SECRET` until the server accepts the narrower preview token (#1575), never the other credential, and
   outside a preview or development build it is a no-op — even with an explicit
   `--origin`, which selects targets but never authorizes a preview deploy. A CI
   build other than Vercel or Netlify must set `ZITADEL_ENV=preview`, or it is
@@ -1131,7 +1163,7 @@ generated by the CLI, not config: never edit them. `doctor` warns when one is
 missing or outdated (after an upgrade that changed a dialect), and
 `doctor --fix` writes the current ones, unless the project pins a newer
 `@zitadel/*` version (run that version's `doctor --fix`) or a symlink is on
-the path. `setup`, `branding eject` and `settings oauth enable` write a missing one and replace an
+the path. `setup`, `branding eject`, `settings oauth enable` and `settings pinning` write a missing one and replace an
 outdated one the same way, and never replace one when the project pins a newer
 `@zitadel/*` package. `deploy --dry-run` validates without them either way.
 The project's OAuth authorization server is a switch in the release:
@@ -1146,6 +1178,17 @@ it in `data.files_written`; one with nothing to write is `skipped` with
 the release's `oauth` resource, and a release without the file leaves the
 authorization server off. There is no `disable` command yet: remove the file,
 or set `enabled` to `false`, and deploy.
+`settings pinning --keep N` (required, a whole number from 0 to 10) writes
+`{"keep": N}` into `.zitadel/pinning/pinning.json` the same way: one file under
+`.zitadel/pinning/` (a second is refused with `E_VALIDATION`), nothing uploaded,
+`data.keep` and `data.files_written` on `ok`, `skipped` with
+`reason: already-set` when the file already states `N`, and `deploy --dry-run`
+then `deploy` in `data.next_commands`. A settings file the contract refuses,
+such as `keep: 99`, is refused with `E_VALIDATION` naming the file and what is
+wrong, and nothing is written: fix or remove the file, then run it again. The
+next `deploy` sends it as the
+release's `pinning` settings; there is no command that reads them back from a
+release, so `pull` leaves the file as it is.
 `doctor`'s `schema` check holds every file under `.zitadel/` to the rules
 `deploy` validates with: it fails on an error and warns on a warning. It holds
 no environment, so `environment/missing-variable` is checked only by `deploy`.

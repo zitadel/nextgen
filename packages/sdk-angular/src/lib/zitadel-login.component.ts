@@ -78,6 +78,7 @@ import "@zitadel/components";
     [attr.proxy-path]="proxyPathAttr()"
     [attr.url]="project()?.url ?? null"
     [attr.publishable-key]="project()?.publishableKey ?? null"
+    [attr.release]="project()?.release ?? null"
     [locales]="locales()"
     [attr.lang]="lang() ?? null"
     [attr.purpose]="purpose()"

@@ -52,6 +52,13 @@ describe("configureZitadel", () => {
     expect(p1).toBe(p2);
   });
 
+  test.each([
+    ["carries the release a build pins", "rel_01", "rel_01"],
+    ["pins nothing for an empty release", "", undefined],
+  ])("%s", (_case, release, pinned) => {
+    expect(configureZitadel({ projectId: "proj_1", release }).release).toBe(pinned);
+  });
+
   test("different-value re-call warns and is ignored", () => {
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(vi.fn());
     const p1 = configureZitadel({ proxyPath: "/__nextgen", projectId: "proj_1" });

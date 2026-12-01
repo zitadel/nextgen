@@ -59,11 +59,75 @@ const apiRequestInit: RequestInit = { credentials: "include" };
  */
 export type SessionIdentity = GetMySession200;
 
+/**
+ * The header a flow start pins a release with, and every flow response names
+ * the release that serves the flow in.
+ */
+const RELEASE_HEADER = "X-Zitadel-Release";
+
+/** A flow response, and the release its `X-Zitadel-Release` says served it. */
+export interface ServedFlow {
+  readonly wire: CreateFlow201;
+  readonly servedRelease: string | undefined;
+}
+
+/**
+ * Starts a flow. `release` pins it to the release the bundle was built
+ * against, sent as given: the server decides whether it serves it, and
+ * serves the newest release otherwise. A blank pin pins nothing, and one no
+ * header can carry is dropped with a warning rather than failing the start.
+ */
 export async function startFlow(
   client: ZitadelClient,
   input: CreateFlowBody,
-): Promise<CreateFlow201> {
-  return createFlow(client, input, apiRequestInit);
+  release?: string,
+): Promise<ServedFlow> {
+  const pin = carriedPin(release);
+  const init =
+    pin === undefined ? apiRequestInit : { ...apiRequestInit, headers: { [RELEASE_HEADER]: pin } };
+  return served(client, (reading) => createFlow(reading, input, init));
+}
+
+/** The pin as a header can carry it, or `undefined` for none. */
+function carriedPin(release: string | undefined): string | undefined {
+  if (release === undefined || release.trim() === "") {
+    return undefined;
+  }
+  try {
+    new Headers([[RELEASE_HEADER, release]]);
+    return release;
+  } catch {
+    console.warn(
+      "[zitadel-login] the release pin is not a valid header value; starting the flow unpinned.",
+    );
+    return undefined;
+  }
+}
+
+/** Reads the current step of a flow being resumed, and the release that serves it. */
+export async function resumeFlow(client: ZitadelClient, id: string): Promise<ServedFlow> {
+  return served(client, (reading) => getFlowStep(reading, id, apiRequestInit));
+}
+
+/**
+ * Runs one flow call through a copy of `client` that reads the response's
+ * `X-Zitadel-Release`, which the generated operations do not return.
+ */
+async function served(
+  client: ZitadelClient,
+  call: (reading: ZitadelClient) => Promise<CreateFlow201>,
+): Promise<ServedFlow> {
+  let servedRelease: string | undefined;
+  const send = client.fetch;
+  const reading = client.with({
+    fetch: async (url, init) => {
+      const response = await (send ?? fetch)(url, init);
+      servedRelease = response.headers.get(RELEASE_HEADER) ?? undefined;
+      return response;
+    },
+  });
+  const wire = await call(reading);
+  return { wire, servedRelease };
 }
 
 // Field validation errors come back as 400 with the step echoed and

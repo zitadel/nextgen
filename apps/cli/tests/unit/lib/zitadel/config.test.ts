@@ -30,6 +30,7 @@ import {
   aGoogleConnection,
   aLoginFlow,
   anOAuthSettings,
+  aPinningSettings,
   anOidcConnection,
   aPasswordPolicy,
   aStore,
@@ -913,6 +914,7 @@ describe("ZitadelConfig.bundle", () => {
     ["a schema, a flow and a connection", ONE_OF_EACH, 3],
     ["a schema and the branding", SCHEMA_AND_BRANDING, 2],
     ["the OAuth settings", { oauth: { "oauth.json": anOAuthSettings() } }, 1],
+    ["the pinning settings", { pinning: { "pinning.json": aPinningSettings() } }, 1],
     ["a policy file", POLICY_WITH_POINTER, 1],
     ["a policy file but not its test file", POLICY_AND_BROKEN_TEST, 1],
     ["exactly fifty resources", { schemas: schemas(50) }, 50],
@@ -954,6 +956,41 @@ describe("ZitadelConfig.bundle", () => {
     expect(error).toBeInstanceOf(ConfigError);
     expect(error).toMatchObject({
       message: "A release carries at most one OAuth settings file, but .zitadel/oauth/ holds 2",
+    });
+  });
+
+  it("sends the pinning settings as one object under `pinning`, without their $schema pointer", () => {
+    const config = aConfig({
+      pinning: {
+        "pinning.json": { $schema: "../meta/pinning-settings.json", ...aPinningSettings() },
+      },
+    });
+
+    const { bundle } = config.bundle(new MemoryStore());
+
+    expect(bundle.pinning).toEqual(aPinningSettings());
+  });
+
+  it("leaves `pinning` out of a bundle without the settings", () => {
+    const config = aConfig(SCHEMA_AND_BRANDING);
+
+    const { bundle } = config.bundle(new MemoryStore());
+
+    expect(bundle).not.toHaveProperty("pinning");
+  });
+
+  it("refuses more than one pinning settings file", () => {
+    const config = aConfig({
+      pinning: { "one.json": aPinningSettings(), "two.json": {} },
+    });
+
+    const error = thrownBy(() => {
+      return config.bundle(new MemoryStore());
+    });
+
+    expect(error).toBeInstanceOf(ConfigError);
+    expect(error).toMatchObject({
+      message: "A release carries at most one pinning settings file, but .zitadel/pinning/ holds 2",
     });
   });
 

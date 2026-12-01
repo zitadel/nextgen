@@ -182,6 +182,7 @@ An empty `url` or `projectSecret`, whether in the options or in the environment,
 | ------------------- | -------------------- | -------------------- | ---------------------------------------------------------------------------------------------- |
 | `url`               | `string`             | `ZITADEL_URL` env    | Full URL of the Zitadel auth backend. A trailing slash is ignored.                             |
 | `projectSecret`     | `string`             | `ZITADEL_PROJECT_SECRET` env | Project secret, sent as the bearer on the handoff exchange only (server-only)               |
+| `release`           | `string`             | `ZITADEL_RELEASE` env | The release a flow start the browser sent without `X-Zitadel-Release` is pinned to; a pin the browser sent wins |
 | `projectId`         | `string`             | `ZITADEL_PROJECT_ID`, else `VITE_ZITADEL_PROJECT_ID` env | The project this app signs its users in to. A session of any other project on the server reads as signed out and keeps its cookie; with no project, no session counts |
 | `proxyPath`         | `string`             | `"/__nextgen"`       | Path prefix proxied to the auth backend                                                        |
 | `protectedRoutes`   | `string[]`           | `[]`                 | Paths requiring a valid session. Trailing `*` matches sub-paths                                |
@@ -206,6 +207,18 @@ A signed-out request for a protected route is redirected with an absolute URL on
 6. `iss` must be present and must equal `url`
 7. `exp` must be present and in the future (with `clockSkewMs` tolerance); `nbf` and `iat` are validated when present
 8. Opaque (non-JWT) tokens fall back to validation via `GET /sessions/me`
+
+## Pinning a release
+
+Set the build's release to the id `zitadel deploy` or `zitadel preview` printed, and pass it to `configureZitadel()`; the login widget sends it as `X-Zitadel-Release` when a flow starts.
+
+```ts
+import { PUBLIC_ZITADEL_RELEASE } from "$env/static/public";
+
+configureZitadel({ projectId, release: PUBLIC_ZITADEL_RELEASE });
+```
+
+The pin travels in the browser bundle, so a tab that still runs an older build keeps asking for the release it was built against after a newer one is deployed. The server-side proxy also pins a flow start the browser sent without a pin to the `release` option, else `ZITADEL_RELEASE`; that covers a bundle without a pin, not a stale tab. The server serves the pinned release while the newest deployment on the page's origin lets a pin reach it (`zitadel settings pinning --keep N`), and its newest release otherwise, never an error. `onFlowStep` reports the release that served as `servedRelease`.
 
 ## Testing
 

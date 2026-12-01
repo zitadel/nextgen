@@ -31,6 +31,7 @@ const DOCUMENT_KINDS = [
   "branding",
   "application",
   "oauth",
+  "pinning",
 ] as const;
 
 /**

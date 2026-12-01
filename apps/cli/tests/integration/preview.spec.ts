@@ -140,7 +140,6 @@ describe("preview", () => {
             previews: [
               { url: PREVIEW_URL, expires_at: expect.stringMatching(/^\d{4}-\d\d-\d\dT/) },
             ],
-            release_env: expect.stringMatching(/^NEXT_PUBLIC_ZITADEL_RELEASE=sha256:[0-9a-f]{64}$/),
           },
           warnings: [],
         });
@@ -163,7 +162,6 @@ describe("preview", () => {
             content_hash: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
             deployment_id: expect.stringMatching(/^dep_/),
             previews: [{ url: PREVIEW_URL, expires_at: null }],
-            release_env: expect.stringMatching(/^NEXT_PUBLIC_ZITADEL_RELEASE=sha256:[0-9a-f]{64}$/),
           },
           warnings: [expect.stringContaining("Could not read when the previews expire")],
         });
@@ -195,7 +193,6 @@ describe("preview", () => {
               { url: PREVIEW_URL, expires_at: expect.stringMatching(/^\d{4}-\d\d-\d\dT/) },
               { url: OTHER_URL, expires_at: expect.stringMatching(/^\d{4}-\d\d-\d\dT/) },
             ],
-            release_env: expect.stringMatching(/^NEXT_PUBLIC_ZITADEL_RELEASE=sha256:[0-9a-f]{64}$/),
           },
           warnings: [],
         });
@@ -206,7 +203,7 @@ describe("preview", () => {
 
         const result = await app.run(["preview", "--origin", PREVIEW_URL, "--json"]);
 
-        const { data } = app.envelopeOf<{ content_hash: string; release_env: string }>(result);
+        const { data } = app.envelopeOf<{ content_hash: string }>(result);
         expect(app.envelopeOf(result)).toEqual({
           status: "ok",
           cli_version: expect.any(String),
@@ -220,7 +217,6 @@ describe("preview", () => {
             previews: [
               { url: PREVIEW_URL, expires_at: expect.stringMatching(/^\d{4}-\d\d-\d\dT/) },
             ],
-            release_env: `NEXT_PUBLIC_ZITADEL_RELEASE=${data.content_hash}`,
           },
           warnings: [],
         });
@@ -255,7 +251,6 @@ describe("preview", () => {
             previews: [
               { url: PREVIEW_URL, expires_at: expect.stringMatching(/^\d{4}-\d\d-\d\dT/) },
             ],
-            release_env: expect.stringMatching(/^NEXT_PUBLIC_ZITADEL_RELEASE=sha256:[0-9a-f]{64}$/),
           },
           warnings: [],
         });
@@ -334,7 +329,6 @@ describe("preview", () => {
             previews: [
               { url: PREVIEW_URL, expires_at: expect.stringMatching(/^\d{4}-\d\d-\d\dT/) },
             ],
-            release_env: expect.stringMatching(/^NEXT_PUBLIC_ZITADEL_RELEASE=sha256:[0-9a-f]{64}$/),
           },
           warnings: [],
         });
@@ -360,7 +354,6 @@ describe("preview", () => {
             previews: [
               { url: PREVIEW_URL, expires_at: expect.stringMatching(/^\d{4}-\d\d-\d\dT/) },
             ],
-            release_env: expect.stringMatching(/^NEXT_PUBLIC_ZITADEL_RELEASE=sha256:[0-9a-f]{64}$/),
           },
           warnings: [],
         });
@@ -522,7 +515,6 @@ describe("preview", () => {
             previews: [
               { url: PREVIEW_URL, expires_at: expect.stringMatching(/^\d{4}-\d\d-\d\dT/) },
             ],
-            release_env: expect.stringMatching(/^NEXT_PUBLIC_ZITADEL_RELEASE=sha256:[0-9a-f]{64}$/),
           },
           warnings: [],
         });
@@ -636,7 +628,6 @@ describe("preview", () => {
             previews: [
               { url: PREVIEW_URL, expires_at: expect.stringMatching(/^\d{4}-\d\d-\d\dT/) },
             ],
-            release_env: expect.stringMatching(/^NEXT_PUBLIC_ZITADEL_RELEASE=sha256:[0-9a-f]{64}$/),
           },
           warnings: [],
         });
@@ -664,7 +655,6 @@ describe("preview", () => {
             previews: [
               { url: PREVIEW_URL, expires_at: expect.stringMatching(/^\d{4}-\d\d-\d\dT/) },
             ],
-            release_env: expect.stringMatching(/^NEXT_PUBLIC_ZITADEL_RELEASE=sha256:[0-9a-f]{64}$/),
           },
           warnings: [],
         });
@@ -705,7 +695,6 @@ describe("preview", () => {
             previews: [
               { url: PREVIEW_URL, expires_at: expect.stringMatching(/^\d{4}-\d\d-\d\dT/) },
             ],
-            release_env: expect.stringMatching(/^NEXT_PUBLIC_ZITADEL_RELEASE=sha256:[0-9a-f]{64}$/),
           },
           warnings: [],
         });
@@ -874,13 +863,13 @@ describe("preview", () => {
     });
 
     describe("rendered for a terminal", () => {
-      it("prints the release pin as the last line", async () => {
+      it("prints the release id to pin as the last line", async () => {
         const app = await anAppAdmittingPreviews();
 
         const result = await app.run(["preview", "--origin", PREVIEW_URL]);
 
         expect(result.stdout.trimEnd().split("\n").at(-1)).toMatch(
-          /^NEXT_PUBLIC_ZITADEL_RELEASE=sha256:[0-9a-f]{64}$/,
+          /^To pin a build to this release, set its release variable to rel_[A-Za-z0-9_-]+$/,
         );
       });
 

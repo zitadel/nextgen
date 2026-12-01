@@ -256,6 +256,58 @@ export function requiresProjectSecret(
   }
 }
 
+/**
+ * The header that pins a flow start to the release the app was built against.
+ */
+const RELEASE_HEADER = "x-zitadel-release";
+
+/**
+ * Pins a proxied flow start to the release this deployment of the app was built against, when the
+ * browser sent no pin of its own.
+ *
+ * Only the flow start, `POST /flows`, takes a pin, so every other call goes upstream unchanged. A
+ * pin the browser sent wins: a tab that still runs an older build keeps asking for the release it
+ * was built against after the server side was deployed again. The value is sent as it is given,
+ * never parsed: the server serves the pinned release while the newest deployment on the page's
+ * origin lets a pin reach it, and the newest release otherwise, never an error. The path matches
+ * with or without the API prefix. A value no header can carry, such as one with a line break, is
+ * dropped with a warning, so it never fails the flow start.
+ *
+ * @param method - The HTTP method of the proxied request, in any case.
+ * @param pathname - The path after the proxy prefix, for example `/flows` or `/api/v1/flows`.
+ * @param headers - The headers that go upstream, changed in place.
+ * @param release - The release id the app was built against, such as the `ZITADEL_RELEASE`
+ * environment variable, or `undefined` for none. A blank string counts as unset.
+ *
+ * @example
+ * ```ts
+ * pinFlowStart(request.method, pathAfterProxyPrefix, upstreamHeaders, process.env.ZITADEL_RELEASE);
+ * ```
+ */
+export function pinFlowStart(
+  method: string,
+  pathname: string,
+  headers: Headers,
+  release: string | undefined,
+): void {
+  if (
+    release === undefined ||
+    release.trim() === "" ||
+    method.toUpperCase() !== "POST" ||
+    operationPath(pathname) !== "/flows" ||
+    headers.has(RELEASE_HEADER)
+  ) {
+    return;
+  }
+  try {
+    headers.set(RELEASE_HEADER, release);
+  } catch {
+    console.warn(
+      "[zitadel] The release is not a valid header value, so this flow start goes unpinned.",
+    );
+  }
+}
+
 // ─── Proxy routing ───────────────────────────────────────────────────────────
 
 /**
@@ -1556,6 +1608,28 @@ export interface ZitadelMiddlewareOptions {
    * @example process.env.ZITADEL_PROJECT_SECRET
    */
   projectSecret?: string;
+
+  /**
+   * The release this deployment of the app was built against, as `zitadel deploy` or
+   * `zitadel preview` printed it.
+   *
+   * The proxy sends it as the `X-Zitadel-Release` header of a flow start (`POST /flows`) that the
+   * browser sent without one, and of no other request, so a widget whose build carries no pin still
+   * starts on this release. A pin the browser sent itself wins. The value is sent as it is, never
+   * parsed. The server serves the pinned release while the newest deployment on the page's origin
+   * lets a pin reach it, and the newest release otherwise; the response names the release that
+   * served. An empty string counts as unset, and with no release the proxy sends no header.
+   *
+   * The browser's own pin is what keeps a tab that still runs an older build on its release; this
+   * one only covers a widget whose build carries none, and it changes with each deploy of the
+   * server side.
+   *
+   * @defaultValue process.env.ZITADEL_RELEASE (Qwik Router also reads it from `ev.env`). Where the
+   * SDK holds a public release besides, it comes last: the project handle's `release` for
+   * `createProxy` in `sdk-next`, and `runtimeConfig.public.zitadelRelease` in `sdk-nuxt`.
+   * @example "rel_01KB3F7Y4Q2M8XVN"
+   */
+  release?: string;
 
   /**
    * The URL path prefix that is reverse-proxied to the auth backend.

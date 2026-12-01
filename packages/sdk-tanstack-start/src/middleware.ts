@@ -16,6 +16,7 @@ import {
   refusedProxyResponse,
   SESSION_COOKIE_CACHE_CONTROL,
   requiresProjectSecret,
+  pinFlowStart,
   resolveSession,
   serializeSessionCookie,
 } from "@zitadel/sdk-core/middleware";
@@ -188,6 +189,7 @@ function buildUpstreamHeaders(
  * @param route - Where the request goes ({@link proxyRoute}).
  * @param projectId - The project id, used to name the project's session cookie.
  * @param projectSecret - The project secret, sent only on the session handoff.
+ * @param release - The release a flow start is pinned to, or `undefined` when none is configured.
  * @param clientAddress - The direct client address to append to `X-Forwarded-For`.
  * @param proxyTimeoutMs - The upstream timeout in milliseconds.
  * @returns The backend's answer, with the session cookie renamed for the browser.
@@ -199,6 +201,7 @@ async function proxyRequest(
   route: ZitadelProxyRoute,
   projectId: string | undefined,
   projectSecret: string | undefined,
+  release: string | undefined,
   clientAddress: string | undefined,
   proxyTimeoutMs: number,
 ): Promise<Response> {
@@ -243,6 +246,7 @@ async function proxyRequest(
   ) {
     upstreamHeaders.set("authorization", `Bearer ${projectSecret}`);
   }
+  pinFlowStart(method, suffix, upstreamHeaders, release);
 
   const upstream = await fetch(target, {
     method,
@@ -381,6 +385,7 @@ export async function handleZitadelRequest(
   } = options;
   const url = options.url || PROCESS_ENV.ZITADEL_URL || "http://localhost:8080";
   const projectSecret = options.projectSecret || PROCESS_ENV.ZITADEL_PROJECT_SECRET;
+  const release = options.release || PROCESS_ENV.ZITADEL_RELEASE;
 
   // Guard against open-redirect: loginPath must be a relative path.
   if (!loginPath.startsWith("/") || loginPath.startsWith("//") || loginPath.includes("\\")) {
@@ -418,6 +423,7 @@ export async function handleZitadelRequest(
       route,
       projectId,
       projectSecret,
+      release,
       clientAddress,
       proxyTimeoutMs,
     );

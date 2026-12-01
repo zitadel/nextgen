@@ -41,6 +41,7 @@ import Reset from "./cli/commands/server/reset";
 import { RESOURCE_COMMANDS, type ResourceTable } from "./cli/commands/resources";
 import ResourcesList from "./cli/commands/resources-list";
 import SettingsOauthEnable from "./cli/commands/settings/oauth/enable";
+import SettingsPinning from "./cli/commands/settings/pinning";
 import Setup from "./cli/commands/setup/index";
 import SkillsAdd from "./cli/commands/skills/add";
 import Start from "./cli/commands/server/start";
@@ -113,6 +114,7 @@ export const WORKFLOW_COMMANDS = {
   "release:create": ReleaseCreate,
   "release:revoke": ReleaseRevoke,
   "settings:oauth:enable": SettingsOauthEnable,
+  "settings:pinning": SettingsPinning,
   "skills:add": SkillsAdd,
   "tests:add": TestsAdd,
   "variable:set": VariableSet,

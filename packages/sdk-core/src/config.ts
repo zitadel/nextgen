@@ -66,6 +66,23 @@ export interface ZitadelConfig {
    * @defaultValue unset
    */
   readonly publishableKey?: string;
+  /**
+   * The release this build was made against, as `zitadel deploy` or `zitadel preview` printed it.
+   *
+   * The login widget sends it unchanged as the `X-Zitadel-Release` header when a flow starts, and on
+   * no other call. It is not a secret. The server serves the pinned release while the newest
+   * deployment on the page's origin lets a pin reach it, and the newest release otherwise, never an
+   * error; the widget's `zitadel-flow-step` event names the release that served as `servedRelease`,
+   * so the app can tell when its pin was not served. An empty value pins nothing.
+   *
+   * Pass the public build variable the app sets to the id `zitadel deploy` printed, such as
+   * `import.meta.env.VITE_ZITADEL_RELEASE`. The pin travels with the browser bundle, so a tab that
+   * still runs an older build keeps asking for the release it was built against. The Next.js and
+   * Nuxt SDKs fill it from `NEXT_PUBLIC_ZITADEL_RELEASE` and `NUXT_PUBLIC_ZITADEL_RELEASE`.
+   *
+   * @defaultValue unset
+   */
+  readonly release?: string;
 }
 
 /**
@@ -98,6 +115,10 @@ export interface ZitadelProject {
    * The publishable key of the project, sent as the bearer on the public calls when it is set.
    */
   readonly publishableKey?: string;
+  /**
+   * The release a flow start pins, sent as `X-Zitadel-Release` when it is set.
+   */
+  readonly release?: string;
 }
 
 /**
@@ -120,7 +141,8 @@ export type { ZitadelApi };
  * The handle is also kept on the global object, so copies of an SDK that end up twice in a bundle
  * still agree on one project.
  *
- * @param config - The project id and, optionally, the proxy path, server URL and publishable key.
+ * @param config - The project id and, optionally, the proxy path, server URL, publishable key and
+ * release.
  * @returns The frozen handle to pass to the widgets as `project`.
  *
  * @example

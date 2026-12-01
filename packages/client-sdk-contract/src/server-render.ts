@@ -44,7 +44,14 @@ const SERVER_RENDER_CASES: readonly ServerRenderCase[] = [
       "proxy-path": "/__handle",
       url: "https://auth.example.com",
     },
-    absent: ["publishable-key"],
+    absent: ["publishable-key", "release"],
+  },
+  {
+    title: "puts the release a project handle pins into the login markup",
+    widget: "login",
+    props: { project: { ...SERVER_RENDER_HANDLE, release: "rel_build" } },
+    present: { "project-id": "proj-handle", release: "rel_build" },
+    absent: [],
   },
   {
     title: "lets the project handle win over conflicting discrete props in the login markup",
@@ -245,6 +252,20 @@ const SERVER_RENDER_CASES: readonly ServerRenderCase[] = [
       "publishable-key": "pk_test_123",
     },
     absent: [],
+  },
+  {
+    title: "keeps the release a project handle pins out of the session markup",
+    widget: "session",
+    props: { project: { ...SERVER_RENDER_HANDLE, release: "rel_build" } },
+    present: { "project-id": "proj-handle" },
+    absent: ["release"],
+  },
+  {
+    title: "keeps the release a project handle pins out of the logout markup",
+    widget: "logout",
+    props: { project: { ...SERVER_RENDER_HANDLE, release: "rel_build" } },
+    present: { "project-id": "proj-handle" },
+    absent: ["release"],
   },
   {
     title: "puts the discrete project props into the logout markup",

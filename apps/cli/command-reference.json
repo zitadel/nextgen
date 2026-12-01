@@ -4134,6 +4134,33 @@
       "examples": []
     },
     {
+      "id": "settings pinning",
+      "group": "Project settings",
+      "description": "Set how many earlier deployments a release pin may still reach: write keep into .zitadel/pinning/.",
+      "args": [],
+      "flags": [
+        {
+          "name": "keep",
+          "description": "How many earlier deployments on each target a pin may still reach after the next deploy, newest first. 0 cuts every earlier deployment off for good.",
+          "type": "option",
+          "required": true
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        }
+      ],
+      "examples": [
+        {
+          "command": "settings pinning --keep 2"
+        },
+        {
+          "command": "settings pinning --keep 0"
+        }
+      ]
+    },
+    {
       "id": "deploy",
       "group": "Releases",
       "description": "Apply your local configuration to Zitadel.\n\nBuilds a release from .zitadel/ and deploys it to the project. Use --dry-run to preview what would change.",

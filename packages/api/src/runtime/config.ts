@@ -28,6 +28,13 @@ export interface ZitadelConfig {
    * proxy instead.
    */
   publishableKey?: string;
+
+  /**
+   * The release this build was made against, as `zitadel deploy` or
+   * `zitadel preview` printed it, sent unchanged as `X-Zitadel-Release` when
+   * a flow starts. Optional — empty or omitted, no flow start is pinned.
+   */
+  release?: string;
 }
 
 /**
@@ -46,6 +53,9 @@ export interface ZitadelProject {
 
   /** The project's publishable key (ADR 036), sent as the bearer when set. */
   readonly publishableKey?: string;
+
+  /** The release a flow start pins, sent as `X-Zitadel-Release` when set. */
+  readonly release?: string;
 }
 
 export type { ZitadelApi };
@@ -97,6 +107,8 @@ const clientCache = new WeakMap<ZitadelProject, ZitadelClient>();
  */
 export function configureZitadel(config: ZitadelConfig): ZitadelProject {
   const resolvedProxyPath = config.proxyPath ?? "/__nextgen";
+  // An empty value, as an unset build variable often is, pins nothing.
+  const release = config.release || undefined;
   const existing = readSlot();
 
   if (existing !== null) {
@@ -104,7 +116,8 @@ export function configureZitadel(config: ZitadelConfig): ZitadelProject {
       existing.proxyPath === resolvedProxyPath &&
       existing.projectId === config.projectId &&
       existing.url === config.url &&
-      existing.publishableKey === config.publishableKey
+      existing.publishableKey === config.publishableKey &&
+      existing.release === release
     ) {
       return existing;
     }
@@ -120,6 +133,7 @@ export function configureZitadel(config: ZitadelConfig): ZitadelProject {
     projectId: config.projectId,
     url: config.url,
     publishableKey: config.publishableKey,
+    release,
   });
   writeSlot(project);
   return project;

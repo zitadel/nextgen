@@ -146,6 +146,19 @@ export interface ZitadelFlowStepDetail {
    * listener should ignore a step name it does not know.
    */
   readonly step: ZitadelFlowStep;
+  /**
+   * The id of the release that serves the flow, as the server named it in the `X-Zitadel-Release`
+   * header of the response that started or resumed the flow.
+   *
+   * Every step of a flow is served by the release that started it, so the value is the same on
+   * every step. Compare it with the `release` of the project handle to tell whether the pin was
+   * served: the server never refuses a pin, and serves its newest release instead of one the
+   * newest deployment on the page's origin does not let a pin reach. It is unset when the server
+   * named no release.
+   *
+   * @defaultValue unset
+   */
+  readonly servedRelease?: string;
 }
 
 /**

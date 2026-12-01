@@ -14,7 +14,7 @@ import type { Served, ServeInit, ServeOptions } from "@zitadel/server-sdk-contra
 
 import { describeServerMiddleware } from "@zitadel/server-sdk-contract/middleware";
 
-import { zitadelMiddleware } from "../middleware";
+import { createProxy, zitadelMiddleware } from "../middleware";
 
 const mockHeaders = vi.hoisted(() => new Map<string, string>());
 
@@ -87,6 +87,44 @@ describeServerMiddleware({
   readAuth,
   expectHandlerType,
   checksSessionsOnPublicRoutes: false,
+});
+
+describe("the release createProxy pins a flow start to", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  /** Starts a flow through a proxy made from a handle, and returns the pin it sent upstream. */
+  async function pinFrom(handleRelease: string | undefined, option?: string) {
+    const pins: (string | null)[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: RequestInit) => {
+        pins.push(new Headers(init.headers).get("x-zitadel-release"));
+        return new Response("{}", { status: 200 });
+      }),
+    );
+    const handle = {
+      projectId: "project",
+      proxyPath: "/__nextgen",
+      url: "http://localhost:4000",
+      release: handleRelease,
+    };
+    const proxy = createProxy(handle, option === undefined ? {} : { release: option });
+    await proxy(new NextRequest("http://localhost:3000/__nextgen/flows", { method: "POST" }));
+    return pins[0];
+  }
+
+  it.each([
+    ["the option", "rel_option", "rel_env", "rel_option"],
+    ["ZITADEL_RELEASE", undefined, "rel_env", "rel_env"],
+    ["the handle's release", undefined, "", "rel_handle"],
+  ])("is %s first", async (_label, option, environment, expected) => {
+    vi.stubEnv("ZITADEL_RELEASE", environment);
+
+    expect(await pinFrom("rel_handle", option)).toBe(expected);
+  });
 });
 
 describe("protected routes and encoded paths", () => {
