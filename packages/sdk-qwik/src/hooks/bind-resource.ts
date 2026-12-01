@@ -51,10 +51,11 @@ export function useBindResource<K extends keyof BoundResources>(
   requireHookContext(hook);
   const store = RESOURCES[kind](options);
   const initial = store.getServerSnapshot();
-  const refresh = $(() => RESOURCES[kind](options).refresh());
-  const state = useStore<BoundResources[K]>({ ...initial, refresh } as BoundResources[K], {
-    deep: false,
-  });
+  const refresh = $(() => RESOURCES[kind](options).refresh()) as BoundResources[K]["refresh"];
+  const state = useStore<BoundResources[K]>(
+    { ...(initial as BoundResources[K]), refresh },
+    { deep: false },
+  );
   // biome-ignore lint/correctness/noQwikUseVisibleTask: the subscription must start in the browser only, so the server render stays `loading` and reads nothing.
   useVisibleTask$(
     ({ cleanup }) => {
