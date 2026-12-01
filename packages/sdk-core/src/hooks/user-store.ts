@@ -5,13 +5,8 @@ import {
   whenForgotten,
   type ZitadelResourceOptions,
 } from "./resource-store.js";
-import type {
-  ZitadelSessionError,
-  ZitadelSessionSnapshot,
-  ZitadelSessionStatus,
-  ZitadelSessionStore,
-} from "./session-store.js";
-import { sessionStore } from "./session-store.js";
+import type { ZitadelSessionSnapshot, ZitadelSessionStore } from "./session-store.js";
+import { hasSessionAnswer, retainsSessionAnswer, sessionStore } from "./session-store.js";
 
 /**
  * The signed-in user as a store holds it: the same answer as the session, without the flags that
@@ -20,23 +15,11 @@ import { sessionStore } from "./session-store.js";
  * `user` is the client-safe identity of the signed-in user, or `null` when nobody is signed in or
  * the answer is not known yet. It never carries the session token.
  */
-export interface ZitadelUserSnapshot {
-  /**
-   * Where the read stands. It has the same meaning as {@link ZitadelSessionSnapshot.status}.
-   */
-  readonly status: ZitadelSessionStatus;
+export interface ZitadelUserSnapshot extends Omit<ZitadelSessionSnapshot, "session"> {
   /**
    * The client-safe identity of the signed-in user, or `null`.
    */
   readonly user: Readonly<ZitadelClientSession> | null;
-  /**
-   * Why the latest read failed, or `null`.
-   */
-  readonly error: ZitadelSessionError | null;
-  /**
-   * Whether a read is running while an earlier answer is shown.
-   */
-  readonly isRefreshing: boolean;
 }
 
 /**
@@ -182,8 +165,8 @@ function createUserStore(options: ZitadelResourceOptions): ZitadelUserStore {
   };
   const store = createResourceStore<ZitadelUserSnapshot>({
     initial: loading,
-    hasAnswer: (snapshot) => snapshot.status !== "loading",
-    retains: (snapshot) => snapshot.error?.code !== "session.no_project",
+    hasAnswer: hasSessionAnswer,
+    retains: retainsSessionAnswer,
     read: (_previous, cause) => {
       if (cause === "refresh") {
         return session().refresh().then(view);

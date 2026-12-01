@@ -245,6 +245,27 @@ export const sessionStore: (options?: ZitadelSessionStoreOptions) => ZitadelSess
   });
 
 /**
+ * Whether a snapshot has an answer, which is any status but `loading`.
+ *
+ * @param snapshot - The snapshot to check.
+ * @returns `true` once the server has answered.
+ */
+export function hasSessionAnswer(snapshot: Pick<ZitadelSessionSnapshot, "status">): boolean {
+  return snapshot.status !== "loading";
+}
+
+/**
+ * Whether a snapshot is kept for the next subscriber. A `session.no_project` answer is not kept,
+ * so the next subscriber reads again once the project is configured.
+ *
+ * @param snapshot - The snapshot to check.
+ * @returns `false` for a `session.no_project` answer, otherwise `true`.
+ */
+export function retainsSessionAnswer(snapshot: Pick<ZitadelSessionSnapshot, "error">): boolean {
+  return snapshot.error?.code !== "session.no_project";
+}
+
+/**
  * Creates the store for one set of options.
  *
  * Everything that can throw runs inside the read's `try`, so a read never rejects: a failure
@@ -256,8 +277,8 @@ export const sessionStore: (options?: ZitadelSessionStoreOptions) => ZitadelSess
 function createStore(options: ZitadelSessionStoreOptions): ZitadelSessionStore {
   return createResourceStore<ZitadelSessionSnapshot>({
     initial: loading,
-    hasAnswer: (snapshot) => snapshot.status !== "loading",
-    retains: (snapshot) => snapshot.error?.code !== "session.no_project",
+    hasAnswer: hasSessionAnswer,
+    retains: retainsSessionAnswer,
     read: async (previous) => {
       try {
         const resolved = resolveResourceProject(options);
