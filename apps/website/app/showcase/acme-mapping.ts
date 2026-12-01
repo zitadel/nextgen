@@ -158,8 +158,4 @@ export function firstSignIn(state: MappingState): Outcome {
   return { kind: "created", attributes };
 }
 
-/** A property's name made readable, as the login labels it: `familyName` → "Family name". */
-export function labelOf(property: Property): string {
-  const words = property.replace(/([A-Z])/g, " $1").toLowerCase();
-  return words.charAt(0).toUpperCase() + words.slice(1);
-}
+export { labelOf } from "./property-label";

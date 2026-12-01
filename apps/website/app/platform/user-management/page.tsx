@@ -1,48 +1,57 @@
-import { FeatureStoryPage, featureMetadata } from "../../feature-story";
-import { SchemaDiffFrame } from "../../schema-diff-frame";
-import { companyRuns } from "../../showcase/runs";
+import { FeatureSection } from "../../feature-sections";
+import { FeatureFrame, featureMetadata } from "../../feature-story";
+import { RevisionsFrame } from "../../revisions-frame";
+import { SchemaPlaygroundFrame } from "../../schema-playground-frame";
+import { companyRuns, partnerRuns, revisionRuns } from "../../showcase/runs";
+import { UserTypesFrame } from "../../user-types-frame";
 
 export const metadata = featureMetadata("user-management");
 
-// The page is about the user model as code. The story is the recorded run
-// (showcase/runs.ts): the company added to the user schema and required, the
-// sign-up step asking for it, dry-run and deployed. Its picture is that
-// commit's diff (showcase/company-diff.ts), the sign-up after it and the
-// release bar, full width under the words. The asks are what an earlier run
-// did with the same CLI 0.10.0: a partner user type added beside setup's,
-// with its own fields and sign-in methods, and a partner moved to a newer
-// revision with a dry run first.
+// The page is about the user model as code, in three parts rather than one
+// story, each beside its picture. The schema playground opens on the
+// recorded company run and works out every edit by the docs' rules
+// (showcase/schema-playground.ts). The user types and the revisions are the
+// partner run's, word for word (showcase/user-types.ts): the docs say users
+// stay on their revision until moved
+// (apps/docs/content/docs/guides/migrate-user-schema.mdx).
 export default function UserManagementPage() {
   return (
-    <FeatureStoryPage
+    <FeatureFrame
       slug="user-management"
-      content={{
-        story: {
-          title: "Sales wants to know which company each new user works for.",
-          ask: "Ask for the company at sign-up, and make it required.",
-          result:
-            "Sign-up asks for the company now, and a new user can't finish without one. It went live as one release you can roll back.",
-          runs: companyRuns,
-          picture: <SchemaDiffFrame />,
-          stacked: true,
-        },
-        asks: [
-          {
-            ask: "Add a partner user type with its own fields.",
-            outcome:
-              "Partners get a schema of their own beside your users, with their own fields and way to sign in.",
-          },
-          {
-            ask: "Move Sam to the partner type's newest revision.",
-            outcome:
-              "Sam moves once a dry run says the server would accept it. Everyone else stays on their revision.",
-          },
-        ],
-        docs: {
-          title: "Collect a new field at sign-up",
-          href: "/docs/guides/edit-login-flow#collect-a-new-field-at-sign-up",
-        },
+      line="Your users' fields live in a JSON Schema in your repo."
+      docs={{
+        title: "Collect a new field at sign-up",
+        href: "/docs/guides/edit-login-flow#collect-a-new-field-at-sign-up",
       }}
-    />
+    >
+      <FeatureSection
+        id="schema"
+        number="01"
+        title="Change the schema like code."
+        line="Edit the fields, and the schema file, the sign-up and the dry run follow."
+        runs={companyRuns}
+      >
+        <SchemaPlaygroundFrame />
+      </FeatureSection>
+      <FeatureSection
+        id="user-types"
+        number="02"
+        title="A user type for every audience."
+        line="Each kind of user is a schema of its own, with its own fields, sign-in and sign-up."
+        runs={partnerRuns}
+        flip
+      >
+        <UserTypesFrame />
+      </FeatureSection>
+      <FeatureSection
+        id="revisions"
+        number="03"
+        title="Versions you move users through."
+        line="Every change to a type is a new revision. People stay on theirs until you move them, after a dry run."
+        runs={revisionRuns}
+      >
+        <RevisionsFrame />
+      </FeatureSection>
+    </FeatureFrame>
   );
 }

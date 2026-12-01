@@ -187,15 +187,18 @@ function Closing({ slug, docs }: { slug: FeatureSlug; docs?: FeatureStoryContent
 /**
  * What every feature page shares around its own parts: the light, the
  * header, its group, title and line (with the Planned tag where it is not
- * built), then its parts, the closing band, and the footer.
+ * built), then its parts, the closing band, and the footer. `line` takes the
+ * place of platform.ts' for a page that says it shorter.
  */
-function FeatureFrame({
+export function FeatureFrame({
   slug,
   docs,
+  line,
   children,
 }: {
   slug: FeatureSlug;
   docs?: FeatureStoryContent["docs"];
+  line?: string;
   children: ReactNode;
 }) {
   const feature = featureOf(slug);
@@ -207,7 +210,7 @@ function FeatureFrame({
         <TitleBlock
           name={feature.group}
           title={feature.title}
-          line={feature.line}
+          line={line ?? feature.line}
           planned={feature.status === "planned"}
         />
 

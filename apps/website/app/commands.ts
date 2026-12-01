@@ -129,3 +129,17 @@ export const authMethodCommands = {
 // What User management's recorded run ran (showcase/runs.ts), as it ran it:
 // the required company deployed, after `dryRunCommand`.
 export const companyDeployCommand = `npx @zitadel/cli@latest deploy -m "Require the company at sign-up"`;
+
+// What User management's partner run ran (showcase/runs.ts), as it ran it,
+// shown in its sections' folds and never offered to copy: the partner type
+// deployed, the user types and their revisions listed, the region added and
+// deployed, and Sam moved to its revision, with a dry run first.
+export const userTypeCommands = {
+  partnerDeploy: `npx @zitadel/cli@latest deploy -m "Add a partner user type with its own fields"`,
+  schemaList: "npx @zitadel/cli@latest schema list",
+  regionDeploy: `npx @zitadel/cli@latest deploy -m "Ask partners for their region"`,
+  revisions: "npx @zitadel/cli@latest schema list --filter revisions=equals:all",
+  moveDryRun:
+    "npx @zitadel/cli@latest user update user_01M8Q77KQTX7R85RZRR55BGR4G --schema sch_01M8Q77Z4BVA0FZHFED4HFEADS --attributes region=EMEA --dry-run",
+  move: "npx @zitadel/cli@latest user update user_01M8Q77KQTX7R85RZRR55BGR4G --schema sch_01M8Q77Z4BVA0FZHFED4HFEADS --attributes region=EMEA",
+} as const;

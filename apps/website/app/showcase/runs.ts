@@ -8,6 +8,7 @@ import {
   dryRunCommand,
   departmentDeployCommand,
   googleSsoCommand,
+  userTypeCommands,
   setupCommand,
 } from "../commands";
 import {
@@ -243,6 +244,64 @@ export const companyRuns: readonly Run[] = [
   {
     command: companyDeployCommand,
     output: ["Release sha256:ba0a0a247eaf is now live on http://localhost:3000."],
+  },
+];
+
+// The dry runs recorded beside it, each edit taken back after (their
+// answers in showcase/schema-playground.ts): a date field added and asked,
+// and the company made unique, each would deploy the same four resources;
+// the company no longer asked, and with it a second required field
+// (`aRegion`, then `region`) no step asked for, each stopped.
+
+// User management's partner run was recorded the same day the same way, in
+// another app's folder: a partner user type added beside setup's
+// (.zitadel/schemas/partner.json, in showcase/user-types.ts) with a flow of
+// its own scoped to the partner portal's app
+// (.zitadel/flows/partner-login.json), committed, dry-run and deployed; the
+// user types listed; a made-up partner, Sam, created; a region added to the
+// partner type and deployed; Sam moved to that revision, first with
+// --dry-run. Tables are cut to their rows, without their rule.
+
+// The partner type's deploy and the user types it left.
+export const partnerRuns: readonly Run[] = [
+  {
+    command: userTypeCommands.partnerDeploy,
+    output: ["Release sha256:188f03d072d5 is now live on http://localhost:3000."],
+  },
+  {
+    command: userTypeCommands.schemaList,
+    output: [
+      "  id                               objectType   kind          created_at",
+      "  sch_01M8Q770EAPDA7EWMS3MRRR8J9   partner      user-schema   2026-11-30T21:54:11Z",
+      "  sch_01M8Q760GKSN1B0Z25H6E8NB2R   human-user   user-schema   2026-11-30T21:53:38Z",
+    ],
+  },
+];
+
+// The region deployed, the revisions it left, and Sam's move.
+export const revisionRuns: readonly Run[] = [
+  {
+    command: userTypeCommands.regionDeploy,
+    output: ["Release sha256:5e70c4867f39 is now live on http://localhost:3000."],
+  },
+  {
+    command: userTypeCommands.revisions,
+    output: [
+      "  id                               objectType   kind          created_at",
+      "  sch_01M8Q77Z4BVA0FZHFED4HFEADS   partner      user-schema   2026-11-30T21:54:42Z",
+      "  sch_01M8Q770EAPDA7EWMS3MRRR8J9   partner      user-schema   2026-11-30T21:54:11Z",
+      "  sch_01M8Q760GKSN1B0Z25H6E8NB2R   human-user   user-schema   2026-11-30T21:53:38Z",
+    ],
+  },
+  {
+    command: userTypeCommands.moveDryRun,
+    output: ["The server would accept this. Nothing changed."],
+  },
+  {
+    command: userTypeCommands.move,
+    output: [
+      "Updated user user_01M8Q77KQTX7R85RZRR55BGR4G · project proj_01M8Q760AVTB2MF40Z8YBZ3QSR on localhost:8080",
+    ],
   },
 ];
 

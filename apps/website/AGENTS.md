@@ -40,9 +40,10 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
 - A story's picture is a live login (`app/sso-frame.tsx`,
   `app/brand-frame.tsx`) or rows read from its run (`app/stories.tsx`,
   `app/feature-pictures.tsx`), never lines typed in.
-- An interactive picture (`app/switchboard-frame.tsx`,
-  `app/mapping-frame.tsx`) opens on its recorded run, server-rendered, and
-  works out an edit only by documented rules in a pure, spec-tested function.
+- An interactive picture (`app/switchboard-frame.tsx`, `app/mapping-frame.tsx`,
+  `app/schema-playground-frame.tsx`) opens on its recorded run, server-rendered,
+  and works out an edit only by documented rules in a pure, spec-tested
+  function; playgrounds share `app/playground.tsx`.
 - A story shows a recorded run (`app/showcase/runs.ts`; Dana's sign-ins as
   `danaSignInsRun`), and its result says only what that run shows.
 - Show a figure only where it was measured, with the measurement beside it.
@@ -76,6 +77,9 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
 - A built feature uses `FeatureStoryPage`. Its core adds one story with its
   picture, saying more than the front page's row, and at most two more
   asks, each one line with a one-line outcome, only what works now.
+- A feature with several parts to show (User management) uses `FeatureFrame`
+  with numbered `FeatureSection`s (`app/feature-sections.tsx`) instead: a
+  short heading and one sentence beside each picture, sides alternating.
 - Every other part is optional and shows only where it passes its test:
   - Under the hood: one artifact that proves the story's claim, such as the
     files a command writes; never an API call or a schema's description.
