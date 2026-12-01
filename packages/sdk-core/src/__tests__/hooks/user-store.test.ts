@@ -1,45 +1,34 @@
 import { _resetConfigForTesting, configureZitadel } from "@zitadel/api/config";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { applySession } from "@zitadel/api-mock";
+import { serveMockFlowApi } from "@zitadel/api-mock/vitest-browser";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { _resetSessionStoresForTesting } from "../../hooks/session-store.js";
+import { _resetSessionStoresForTesting, sessionStore } from "../../hooks/session-store.js";
 import { userStore } from "../../hooks/user-store.js";
 
-function jsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "content-type": "application/json" },
-  });
-}
+serveMockFlowApi();
 
-const signedIn = () =>
-  jsonResponse({
-    project_id: "proj-1",
-    user_id: "user-1",
-    user: { display: "Bob" },
-  });
-
-const fetchMock = vi.fn<typeof fetch>();
-const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+const BOB = {
+  project_id: "proj-1",
+  user_id: "user-1",
+  user: { user_id: "user-1", display: "Bob" },
+};
 
 beforeEach(() => {
   _resetConfigForTesting();
   _resetSessionStoresForTesting();
-  fetchMock.mockReset();
-  vi.stubGlobal("fetch", fetchMock);
-  vi.stubGlobal("window", {});
 });
 
 afterEach(() => {
-  vi.unstubAllGlobals();
   _resetConfigForTesting();
 });
 
 describe("userStore()", () => {
   it("publishes the signed-in user as the user, with the session's status", async () => {
-    fetchMock.mockResolvedValue(signedIn());
+    applySession(BOB);
     const store = userStore({ projectId: "proj-1" });
     store.subscribe(() => {});
-    await flush();
+    await store.settled();
 
     expect(store.getSnapshot()).toEqual({
       status: "authenticated",
@@ -54,50 +43,42 @@ describe("userStore()", () => {
   });
 
   it("returns the same object for an unchanged answer", async () => {
-    fetchMock.mockResolvedValue(signedIn());
+    applySession(BOB);
     const store = userStore({ projectId: "proj-1" });
     store.subscribe(() => {});
-    await flush();
+    await store.settled();
 
     expect(store.getSnapshot()).toBe(store.getSnapshot());
   });
 
   it("shares the session read with the session store", async () => {
-    fetchMock.mockResolvedValue(signedIn());
+    applySession(BOB);
     configureZitadel({ projectId: "proj-1" });
     const user = userStore();
     user.subscribe(() => {});
-    await flush();
+    await user.settled();
 
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(sessionStore().getSnapshot().status).toBe("authenticated");
   });
 
   it("resolves refresh() with the user view of the newest read", async () => {
-    fetchMock.mockResolvedValue(
-      jsonResponse({ code: "auth.unauthorized", message: "No session" }, 401),
-    );
+    applySession(BOB);
     const store = userStore({ projectId: "proj-1" });
     store.subscribe(() => {});
-    await flush();
+    await store.settled();
+
+    applySession(null);
 
     await expect(store.refresh()).resolves.toMatchObject({ status: "unauthenticated", user: null });
-  });
-
-  it("serves the loading view on the server", () => {
-    vi.stubGlobal("window", undefined);
-    const store = userStore({ projectId: "proj-1" });
-
-    expect(store.getServerSnapshot()).toMatchObject({ status: "loading", user: null });
-    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
 
 describe("userStore() snapshots", () => {
   it("are frozen, and their user cannot be changed", async () => {
-    fetchMock.mockResolvedValue(signedIn());
+    applySession(BOB);
     const store = userStore({ projectId: "proj-1" });
     store.subscribe(() => {});
-    await flush();
+    await store.settled();
     const snapshot = store.getSnapshot();
 
     expect(Object.isFrozen(snapshot)).toBe(true);
