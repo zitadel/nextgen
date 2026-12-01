@@ -16,6 +16,10 @@ export default defineConfig({
     },
   },
   plugins: [
-    dts({ tsconfigPath: "./tsconfig.lib.json", include: ["src"], exclude: ["src/**/*.spec.*"] }),
+    dts({
+      tsconfigPath: "./tsconfig.lib.json",
+      include: ["src"],
+      exclude: ["src/**/*.test.*", "src/**/__tests__/**", "src/browser-commands.d.ts"],
+    }),
   ],
 });

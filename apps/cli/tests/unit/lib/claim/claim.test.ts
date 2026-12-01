@@ -1,6 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { http, HttpResponse } from "msw";
+import { describe, expect } from "vitest";
 
 import { Claim } from "@/lib/claim";
+import { ZitadelError } from "@/lib/errors";
+import { it } from "@tests/fixtures";
 import { aSuggest } from "@tests/helpers/suggestions";
 
 /** A run that named no environment, so its suggestions carry no selector. */
@@ -20,9 +23,15 @@ function claimState(input: Parameters<typeof Claim.state>[0]): ReturnType<typeof
 const ATTACHED = { claimed_at: "2026-08-01T10:00:00.000Z", team_id: "team-001" };
 const DETACHED = {};
 
+/** The Zitadel cloud, where the claim nudges apply. */
+const CLOUD = "https://preview.zitadel.com";
+
+/** A local server, where they do not. */
+const LOCAL = "http://localhost:8080";
+
 describe("claim state", () => {
   it("reads an attached project from the local secret", () => {
-    expect(claimState({ secret: ATTACHED, cloud: true })).toEqual({
+    expect(claimState({ secret: ATTACHED, server: CLOUD })).toEqual({
       kind: "attached",
       team_id: "team-001",
       claimed_at: "2026-08-01T10:00:00.000Z",
@@ -32,7 +41,7 @@ describe("claim state", () => {
   // Without a creation time the window cannot be classified, so the state is
   // lenient (claimable, no deadline): the server enforces, the CLI advises.
   it("reads a project with neither field as detached and claimable", () => {
-    expect(claimState({ secret: DETACHED, cloud: true })).toEqual({
+    expect(claimState({ secret: DETACHED, server: CLOUD })).toEqual({
       kind: "detached",
       claimable: true,
     });
@@ -40,42 +49,159 @@ describe("claim state", () => {
 
   it("classifies the claim window from the recorded creation time", () => {
     const recent = new Date(Date.now() - 60_000).toISOString();
-    expect(claimState({ secret: { created_at: recent }, cloud: true })).toEqual({
+    expect(claimState({ secret: { created_at: recent }, server: CLOUD })).toEqual({
       kind: "detached",
       claimable: true,
       deadline: Claim.deadline(recent).toISOString(),
     });
 
     const stale = "2026-01-01T00:00:00.000Z";
-    expect(claimState({ secret: { created_at: stale }, cloud: true })).toEqual({
+    expect(claimState({ secret: { created_at: stale }, server: CLOUD })).toEqual({
       kind: "detached",
       claimable: false,
       deadline: Claim.deadline(stale).toISOString(),
     });
   });
 
-  // Mirrors the predicate `zitadel claim` uses before it decides to skip: a
-  // half-written record is not an attachment, so the nudge stays and the
-  // command can still recover the real answer from the platform.
-  it("treats a half-written record as detached", () => {
-    expect(claimState({ secret: { team_id: "team-001" }, cloud: true })).toEqual({
+  it("reads a team without a claim time as attached", () => {
+    expect(claimState({ secret: { team_id: "team-001" }, server: CLOUD })).toEqual({
+      kind: "attached",
+      team_id: "team-001",
+    });
+  });
+
+  it("reads a claim time without a team as detached", () => {
+    expect(claimState({ secret: { claimed_at: ATTACHED.claimed_at }, server: CLOUD })).toEqual({
       kind: "detached",
       claimable: true,
     });
-    expect(
-      claimState({
-        secret: { claimed_at: ATTACHED.claimed_at },
-        cloud: true,
-      }),
-    ).toEqual({ kind: "detached", claimable: true });
   });
 
   // Local stays not-applicable even though a bootstrapped local server can
   // host a claim: this classifier is offline by design, and only `setup`
   // (online anyway) probes the local server's runtime document to nudge.
   it("is not applicable off the cloud, attached or not", () => {
-    expect(claimState({ secret: DETACHED, cloud: false })).toEqual({ kind: "not-applicable" });
-    expect(claimState({ secret: ATTACHED, cloud: false })).toEqual({ kind: "not-applicable" });
+    expect(claimState({ secret: DETACHED, server: LOCAL })).toEqual({ kind: "not-applicable" });
+    expect(claimState({ secret: ATTACHED, server: LOCAL })).toEqual({ kind: "not-applicable" });
+  });
+});
+
+/** The credential and server {@link Claim.confirmed} asks with. */
+const REMOTE = {
+  server: "https://preview.zitadel.com",
+  secret: { project_id: "proj-001", project_secret: "sk_proj_test" },
+} as const;
+
+/** A claimed answer from the server, for a project the record calls unclaimed. */
+const CLAIMED = { owning_team_id: "team-002" };
+
+describe("confirmed claim state", () => {
+  it("takes the server's owning team over a record that says unclaimed", async ({ server }) => {
+    server.use(
+      http.get("*/projects/proj-001", () => {
+        return HttpResponse.json(CLAIMED);
+      }),
+    );
+
+    const state = await Claim.confirmed({
+      ...REMOTE,
+      signal: new AbortController().signal,
+    });
+
+    expect(state).toEqual({
+      kind: "attached",
+      team_id: "team-002",
+      recorded: false,
+    });
+  });
+
+  it("keeps the record when the server says unclaimed", async ({ server }) => {
+    server.use(
+      http.get("*/projects/proj-001", () => {
+        return HttpResponse.json({ owning_team_id: null });
+      }),
+    );
+
+    const state = await Claim.confirmed({
+      ...REMOTE,
+      signal: new AbortController().signal,
+    });
+
+    expect(state).toEqual({ kind: "detached", claimable: true });
+  });
+
+  it.for([
+    ["refuses the secret", () => HttpResponse.json({ code: "auth.unauthorized" }, { status: 401 })],
+    ["cannot be reached", () => HttpResponse.error()],
+  ] as const)("keeps the record when the server %s", async ([, answer], { server }) => {
+    server.use(http.get("*/projects/proj-001", answer));
+
+    const state = await Claim.confirmed({
+      ...REMOTE,
+      signal: new AbortController().signal,
+    });
+
+    expect(state).toEqual({ kind: "detached", claimable: true });
+  });
+
+  it("keeps an attached record whatever the server would say", async ({ server }) => {
+    server.use(
+      http.get("*/projects/proj-001", () => {
+        return HttpResponse.json(CLAIMED);
+      }),
+    );
+
+    const state = await Claim.confirmed({
+      ...REMOTE,
+      secret: { ...REMOTE.secret, ...ATTACHED },
+      signal: new AbortController().signal,
+    });
+
+    expect(state).toEqual({ kind: "attached", ...ATTACHED });
+  });
+
+  it("stays not applicable off the cloud, whatever the server would say", async ({ server }) => {
+    server.use(
+      http.get("*/projects/proj-001", () => {
+        return HttpResponse.json(CLAIMED);
+      }),
+    );
+
+    const state = await Claim.confirmed({
+      ...REMOTE,
+      server: LOCAL,
+      signal: new AbortController().signal,
+    });
+
+    expect(state).toEqual({ kind: "not-applicable" });
+  });
+
+  it.for(["http://preview.zitadel.com", "https://preview.zitadel.com:8443"])(
+    "asks nothing of %s, keeping the record",
+    async (server, { server: msw }) => {
+      msw.use(
+        http.get("*/projects/proj-001", () => {
+          return HttpResponse.json(CLAIMED);
+        }),
+      );
+
+      const state = await Claim.confirmed({
+        ...REMOTE,
+        server,
+        signal: new AbortController().signal,
+      });
+
+      expect(state).toEqual({ kind: "detached", claimable: true });
+    },
+  );
+
+  it("stops when the run is cancelled, rather than guessing", async () => {
+    const cancelled = new AbortController();
+    cancelled.abort(new ZitadelError("E_CANCELLED", "cancelled"));
+
+    await expect(Claim.confirmed({ ...REMOTE, signal: cancelled.signal })).rejects.toMatchObject({
+      code: "E_CANCELLED",
+    });
   });
 });
 
@@ -85,7 +211,7 @@ describe("attachment predicate", () => {
   it("answers from the record alone, ignoring the server", () => {
     expect(Claim.isAttached(ATTACHED)).toBe(true);
     expect(Claim.isAttached(DETACHED)).toBe(false);
-    expect(Claim.isAttached({ team_id: "team-001" })).toBe(false);
+    expect(Claim.isAttached({ team_id: "team-001" })).toBe(true);
     expect(Claim.isAttached({ claimed_at: ATTACHED.claimed_at })).toBe(false);
   });
 });

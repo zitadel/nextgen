@@ -509,7 +509,7 @@ type SignupChallengePayload struct{}
 // (delta: only the fields the update named, with their new values). The
 // signing secret is never part of it, plain or encrypted, and the url is
 // recorded without its query and fragment, which may carry a token
-// (ADR 091 §5).
+// (ADR 092 §5).
 //
 // Description and Enabled are pointers so the delta can tell "not named"
 // (absent) from the empty string and false.

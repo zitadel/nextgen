@@ -63,10 +63,25 @@ export interface StandardAttributeGlue<Forwarded, Props extends Record<ZitadelWi
   readonly staleOnRemoval: readonly string[];
   /** `true`: type-checks only when every widget's props accept `Partial<Forwarded>`. */
   readonly accepted: Named<Forwarded, NoneOf<Unaccepted<Forwarded, Props>>>;
-  /** `true`: type-checks only when no widget's props take `dir`, `classList` or `onClick`. */
+  /**
+   * `true`: type-checks only when no widget's props take `dir`, `classList` or `onClick`.
+   *
+   * Nothing asserts it at run time, because the value is a literal the caller writes; `tsc` over
+   * the SDK's spec is what rejects a wrong props type.
+   */
   readonly rejected: Named<Forwarded, NoneOf<Unforwarded<Props>>>;
 }
 
+/**
+ * One CSS declaration as a single-entry record, for comparing a `style` attribute by value rather
+ * than by its serialized text.
+ *
+ * It takes one `property: value` pair, which is all any case needs; a second declaration or a
+ * value containing a colon would not survive the split.
+ *
+ * @param style - A single CSS declaration, such as `"color: red"`.
+ * @returns The property mapped to its value.
+ */
 export function cssProperties(style: string): Record<string, string> {
   const [property = "", value = ""] = style.split(":").map((part) => part.trim());
   return { [property]: value };
@@ -203,16 +218,6 @@ export function describeStandardAttributes<
       const { container, ref } = await mountWidget(widget, {});
       expect(ref()).toBe(container.querySelector(tag));
       expect(ref()?.tagName.toLowerCase()).toBe(tag);
-    });
-
-    // Both are proven where the SDK calls describeStandardAttributes: its
-    // `accepted` and `rejected` type-check only when the props are right.
-    it("accepts the standard attributes in its props", () => {
-      expect(glue.accepted).toBe(true);
-    });
-
-    it("rejects the attributes it does not forward in its props", () => {
-      expect(glue.rejected).toBe(true);
     });
   });
 }
