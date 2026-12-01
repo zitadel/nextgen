@@ -38,7 +38,7 @@ func (d deploymentPolicy) ResolveDeploymentPolicy(_ context.Context, projectID, 
 
 func newClientAdmission(t testing.TB, resolver service.DeploymentPolicyResolver) *service.ClientAdmissionPolicy {
 	t.Helper()
-	gate, err := service.NewClientAdmissionPolicy(mustPolicyEngine(t), resolver)
+	gate, err := service.NewClientAdmissionPolicy(mustPolicyEngine(t), resolver, nil)
 	require.NoError(t, err)
 	return gate
 }
@@ -46,7 +46,7 @@ func newClientAdmission(t testing.TB, resolver service.DeploymentPolicyResolver)
 func TestNewClientAdmissionPolicy_RequiresTheOperationTemplate(t *testing.T) {
 	empty, err := policy.New(policy.WithTemplates())
 	require.NoError(t, err)
-	_, err = service.NewClientAdmissionPolicy(empty, deploymentPolicy{})
+	_, err = service.NewClientAdmissionPolicy(empty, deploymentPolicy{}, nil)
 	require.Error(t, err)
 }
 
@@ -70,6 +70,9 @@ func TestClientAdmissionPolicy_Check(t *testing.T) {
 		{name: "a host under one the policy names", config: named, clientID: "https://attacker.claude.ai/client.json", wantErr: domain.ErrClientDocumentNotAdmitted()},
 		{name: "a named host on another port", config: named, clientID: "https://claude.ai:8443/client.json", wantErr: domain.ErrClientDocumentNotAdmitted()},
 		{name: "a named host without its port", config: named, clientID: "https://vscode.dev/client.json", wantErr: domain.ErrClientDocumentNotAdmitted()},
+		// A default port a client ID spells out is part of its host too.
+		{name: "a default port spelled out and named", config: map[string]any{"document_hosts": []any{"claude.ai:443"}}, clientID: "https://claude.ai:443/client.json"},
+		{name: "a default port spelled out and not named", config: named, clientID: "https://claude.ai:443/client.json", wantErr: domain.ErrClientDocumentNotAdmitted()},
 		{name: "a policy that names no host admits none", config: map[string]any{"document_hosts": []any{}}, clientID: claude, wantErr: domain.ErrClientDocumentNotAdmitted()},
 		// A host longer than a list entry may be is in no list. Asked of
 		// the rule, it would cost more than the rule was estimated to.
@@ -121,6 +124,69 @@ func TestClientAdmissionPolicy_FailsClosed(t *testing.T) {
 			require.ErrorIs(t, err, tt.wantErr)
 		})
 	}
+}
+
+// currentDeployment is the project's newest primary deployment as a fixed
+// answer.
+type currentDeployment struct {
+	deploymentID string
+	err          error
+}
+
+func (c currentDeployment) ResolvePrimary(context.Context, string) (*service.RuntimeResolution, error) {
+	if c.err != nil {
+		return nil, c.err
+	}
+	return &service.RuntimeResolution{Deployment: &domain.Deployment{ID: c.deploymentID}, Release: &domain.Release{}}, nil
+}
+
+// resolvedPolicy answers with the policy of the deployment the request
+// resolved, as the policy service does for a caller that names none.
+type resolvedPolicy map[string]map[string]any
+
+func (r resolvedPolicy) ResolveDeploymentPolicy(ctx context.Context, _, deploymentID, operation string) (*policy.Instance, error) {
+	if deploymentID != "" {
+		return nil, errors.New("a deployment was named")
+	}
+	resolution := service.RuntimeResolutionFromContext(ctx)
+	if resolution == nil || resolution.Deployment == nil {
+		return nil, domain.ErrReleaseNotDeployed(nil)
+	}
+	config, ok := r[resolution.Deployment.ID]
+	if !ok {
+		return nil, nil
+	}
+	return &policy.Instance{Kind: policy.KindPolicy, Operation: operation, Config: config}, nil
+}
+
+// A caller that names no deployment cannot choose a policy: the client is
+// held to the one the project serves now. The token endpoint is such a
+// caller for a code, whose deployment is its sender's word until the code
+// is redeemed.
+func TestClientAdmissionPolicy_NoDeploymentNamedMeansTheCurrentPolicy(t *testing.T) {
+	t.Parallel()
+	const clientID = "https://client.example.com/client.json"
+	policies := resolvedPolicy{
+		"dep_now": {"document_hosts": []any{"claude.ai"}},
+		// dep_before pinned no policy, and admitted a document from any host.
+	}
+	gate := func(current service.CurrentDeployment) *service.ClientAdmissionPolicy {
+		gate, err := service.NewClientAdmissionPolicy(mustPolicyEngine(t), policies, current)
+		require.NoError(t, err)
+		return gate
+	}
+
+	err := gate(currentDeployment{deploymentID: "dep_now"}).Check(t.Context(), "proj_1", "", clientID)
+	require.ErrorIs(t, err, domain.ErrClientDocumentNotAdmitted())
+	require.NoError(t, gate(currentDeployment{deploymentID: "dep_now"}).Check(t.Context(), "proj_1", "", "https://claude.ai/client.json"))
+	require.NoError(t, gate(currentDeployment{deploymentID: "dep_before"}).Check(t.Context(), "proj_1", "", clientID))
+
+	// Nothing deployed, or no current deployment to be found: nobody is
+	// admitted.
+	err = gate(currentDeployment{err: domain.ErrReleaseNotDeployed(nil)}).Check(t.Context(), "proj_1", "", clientID)
+	require.ErrorIs(t, err, domain.ErrReleaseNotDeployed(nil))
+	err = gate(currentDeployment{err: errors.New("boom")}).Check(t.Context(), "proj_1", "", clientID)
+	require.ErrorIs(t, err, domain.ErrInternal(nil))
 }
 
 func TestClientAdmissionConfig(t *testing.T) {

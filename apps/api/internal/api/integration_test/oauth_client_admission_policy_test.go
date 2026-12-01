@@ -87,6 +87,12 @@ func TestOAuthClientAdmissionPolicy(t *testing.T) {
 	require.Equal(t, http.StatusOK, resp.StatusCode, renewed)
 	resp, raw := client.authorize(t, nil)
 	require.Equal(t, http.StatusFound, resp.StatusCode, string(raw))
+	// The deployment that admits the host, which a later request will name.
+	location, err := resp.Location()
+	require.NoError(t, err)
+	admitting, err := harness.EnsureServiceDB(t).Statements().GetAuthRequest(t.Context(), f.project.ID, location.Query().Get("auth_request"))
+	require.NoError(t, err)
+	require.NotEmpty(t, admitting.DeploymentID)
 	read, err := f.client.GetPolicyRevision(t.Context(), api.GetPolicyRevisionParams{ProjectID: project, RevisionID: published.RevisionID})
 	require.NoError(t, err)
 	require.IsType(t, &api.Policy{}, read, helpers.MustMarshal(t, read))
@@ -120,6 +126,19 @@ func TestOAuthClientAdmissionPolicy(t *testing.T) {
 	resp, raw = unseen.authorize(t, nil)
 	require.Equal(t, http.StatusBadRequest, resp.StatusCode, string(raw))
 	assert.Zero(t, host.Fetches(path), "the server asked a host its policy does not name")
+
+	// A made-up code that names the deployment which admitted the host
+	// chooses no policy: the token endpoint cannot vouch for a code it has
+	// not redeemed, so the client is held to today's policy, and its
+	// document is not fetched.
+	forged, forgedPath := publishClient(t)
+	resp, body = forged.token(t, url.Values{
+		"grant_type": {"authorization_code"}, "code": {admitting.DeploymentID + ".made-up"},
+		"redirect_uri": {forged.redirectURI}, "code_verifier": {forged.verifier},
+	})
+	require.Equal(t, http.StatusUnauthorized, resp.StatusCode, body)
+	assert.Equal(t, "invalid_client", body["error"])
+	assert.Zero(t, host.Fetches(forgedPath), "a made-up code had a document fetched that the policy does not admit")
 
 	// A policy that names no host admits none, and one that sets nothing
 	// admits any again.

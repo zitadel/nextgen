@@ -122,6 +122,7 @@ func (h *Harness) EnsureClientDirectory(t testing.TB) *service.ClientDirectory {
 	t.Helper()
 	host := h.EnsureClientDocumentHost(t)
 	policies := h.EnsurePolicyService(t)
+	resolver := h.EnsureRuntimeResolver(t)
 	h.clientDirectory.mutex.Lock()
 	defer h.clientDirectory.mutex.Unlock()
 
@@ -131,7 +132,7 @@ func (h *Harness) EnsureClientDirectory(t testing.TB) *service.ClientDirectory {
 		documents := service.NewClientDocuments(client, cache.Disabled[string, service.CachedClientDocument]{})
 		engine, err := policy.New()
 		require.NoError(t, err)
-		admission, err := service.NewClientAdmissionPolicy(engine, policies)
+		admission, err := service.NewClientAdmissionPolicy(engine, policies, resolver)
 		require.NoError(t, err)
 		h.clientDirectory.value = service.NewClientDirectory(h.EnsureApplicationService(t), documents,
 			admittedClientDocuments{projects: &h.clientDocumentProjects}, admission, ConsoleOrigin)

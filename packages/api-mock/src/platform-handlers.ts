@@ -987,6 +987,13 @@ function clientDocumentHost(clientId: string): string | null {
     return null;
   }
   const url = new URL(clientId);
+  // The server reads the host as the client ID spells it, so a default port
+  // spelled out stays part of it. URL drops that port, so the client ID is
+  // compared with what URL prints once the port is taken out of it too.
+  const authority = /^https:\/\/([^/?#]*)/.exec(clientId)?.[1] ?? "";
+  const withoutDefaultPort = authority.endsWith(":443")
+    ? clientId.replace(`//${authority}`, `//${authority.slice(0, -":443".length)}`)
+    : clientId;
   const canonical =
     url.protocol === "https:" &&
     url.username === "" &&
@@ -994,8 +1001,8 @@ function clientDocumentHost(clientId: string): string | null {
     url.hash === "" &&
     !clientId.includes("#") &&
     url.pathname !== "/" &&
-    url.href === clientId;
-  return canonical ? url.host : null;
+    url.href === withoutDefaultPort;
+  return canonical ? authority : null;
 }
 
 /**

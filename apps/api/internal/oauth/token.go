@@ -90,6 +90,16 @@ func (s opServer) VerifyClient(ctx context.Context, r *op.Request[op.ClientCrede
 		if !storable(deploymentID) || len(deploymentID) > maxDeploymentIDLength {
 			deploymentID = ""
 		}
+		// A client with a document is admitted by the policy of the
+		// deployment it is looked up in, before its document is fetched. The
+		// code is not redeemed yet, so the deployment it names is the
+		// caller's word: such a client is looked up with none, which holds
+		// it to the project's current policy. Otherwise whoever sends a
+		// made-up code would choose an older release's policy and have a
+		// document fetched that today's does not admit.
+		if domain.IsClientDocumentID(r.Data.ClientID) {
+			deploymentID = ""
+		}
 	case oidc.GrantTypeRefreshToken:
 		refreshing, deploymentID, err = s.refreshDeployment(ctx, projectID, platform, r.Form.Get("refresh_token"))
 		if err != nil {

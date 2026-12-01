@@ -480,7 +480,8 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	// policy. The platform project's comes from oauth.client_document_hosts,
 	// which the configuration's own validation holds to the policy's
 	// template.
-	clientAdmission, err := service.NewClientAdmissionPolicy(policyEngine, policyService)
+	runtimeResolver := service.NewRuntimeResolver(serviceDBPool, releaseService, consoleHosts...)
+	clientAdmission, err := service.NewClientAdmissionPolicy(policyEngine, policyService, runtimeResolver)
 	if err != nil {
 		return fmt.Errorf("failed to build the client admission policy: %w", err)
 	}
@@ -569,7 +570,6 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	pinger.Start()
 	defer pinger.Close()
 
-	runtimeResolver := service.NewRuntimeResolver(serviceDBPool, releaseService, consoleHosts...)
 	// The same platform project the handler resolves: sessions homed there
 	// can reach the platform operator path (ADR 075).
 	securityHandler := api.NewSecurityHandler(tokenService).WithPlatformProject(cfg.Platform.ResolvedProjectID())

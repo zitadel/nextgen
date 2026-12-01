@@ -2345,6 +2345,20 @@ describe("api-mock releases and deployments", () => {
     }
     // No host named admits none.
     expect(await decision([], client)).toEqual({ allowed: false, code: "clientdoc.not_admitted" });
+    // A default port a client ID spells out is part of its host, as on the
+    // server, which compares the host as written.
+    const spelled = ["client.example.com:443"];
+    expect(await decision(spelled, "https://client.example.com:443/client.json")).toEqual({
+      allowed: true,
+    });
+    expect(await decision(spelled, client)).toEqual({
+      allowed: false,
+      code: "clientdoc.not_admitted",
+    });
+    expect(await decision(named, "https://client.example.com:443/client.json")).toEqual({
+      allowed: false,
+      code: "clientdoc.not_admitted",
+    });
     for (const noDocumentUrl of [
       "http://client.example.com/client.json",
       "https://client.example.com",

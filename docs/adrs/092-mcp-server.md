@@ -385,8 +385,12 @@ takes an access token the platform project's issuer signed for a person
   ([catalog](../design/policies/catalog.md#authclientadmit)) lists the
   hosts whose client documents an issuer admits. The server asks it before
   it fetches a document, so a host it does not name is never contacted,
-  and at every refresh, so a client it stops naming loses its grant at the
-  next one. Without the policy a document from any host is admitted. The
+  and at every refresh, so a client it stops naming is refused at the next
+  one. Its grant is not deleted: it is answered again if the host returns
+  to the list before the session ends. For a code the token endpoint holds
+  the client to the project's current policy, since the deployment a code
+  names is its sender's word until the code is redeemed. Without the policy
+  a document from any host is admitted. The
   platform project's policy is the server's `oauth.client_document_hosts`,
   deployed with the platform's release at start: an operator who wants
   Claude and ChatGPT and nobody else names `claude.ai` and `chatgpt.com`.

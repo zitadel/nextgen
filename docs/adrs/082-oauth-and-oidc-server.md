@@ -545,7 +545,9 @@ for that user.
   ([catalog](../design/policies/catalog.md#authclientadmit)). Built is its
   list of admitted hosts, `document_hosts`: the server asks it before it
   fetches a document, so a host it does not name is never contacted, and
-  again at every refresh, so a client it stops naming loses its grant. The
+  again at every refresh, so a client it stops naming is refused there
+  (its grant is not deleted, and is answered again if the host returns to
+  the list before the session ends). The
   platform project's policy is the server's `oauth.client_document_hosts`,
   deployed with the platform's release at start. Loopback clients and
   scopes are not settings yet.

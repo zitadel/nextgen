@@ -44,16 +44,26 @@ type DeploymentPolicyResolver interface {
 type ClientAdmissionPolicy struct {
 	engine   *policy.Engine
 	resolver DeploymentPolicyResolver
+	// current finds the project's newest primary deployment, for a caller
+	// that names none. Nil, such a caller is held to what its request
+	// resolved.
+	current CurrentDeployment
+}
+
+// CurrentDeployment finds the release a project serves now: its newest
+// primary deployment. [RuntimeResolver] is one.
+type CurrentDeployment interface {
+	ResolvePrimary(ctx context.Context, projectID string) (*RuntimeResolution, error)
 }
 
 // NewClientAdmissionPolicy builds the gate. It fails when the catalog has no
 // template for [OperationClientAdmit], so a renamed template stops the
 // server at startup instead of failing every sign-in.
-func NewClientAdmissionPolicy(engine *policy.Engine, resolver DeploymentPolicyResolver) (*ClientAdmissionPolicy, error) {
+func NewClientAdmissionPolicy(engine *policy.Engine, resolver DeploymentPolicyResolver, current CurrentDeployment) (*ClientAdmissionPolicy, error) {
 	if _, err := engine.Template(OperationClientAdmit); err != nil {
 		return nil, fmt.Errorf("client admission policy: %w", err)
 	}
-	return &ClientAdmissionPolicy{engine: engine, resolver: resolver}, nil
+	return &ClientAdmissionPolicy{engine: engine, resolver: resolver, current: current}, nil
 }
 
 // Check evaluates the policy of deploymentID's release for the client that
@@ -61,10 +71,24 @@ func NewClientAdmissionPolicy(engine *policy.Engine, resolver DeploymentPolicyRe
 // URL is [domain.ErrClientDocumentInvalid], and a client the policy does
 // not admit [domain.ErrClientDocumentNotAdmitted]. Like the other gates, it
 // fails closed when the policy cannot be read.
+//
+// A caller that cannot vouch for a deployment names none, and the client is
+// held to the policy the project serves now: the token endpoint does so for
+// a code, whose deployment is the caller's word until the code is redeemed.
 func (p *ClientAdmissionPolicy) Check(ctx context.Context, projectID, deploymentID, clientID string) error {
 	target, err := domain.ParseClientDocumentID(clientID)
 	if err != nil {
 		return domain.ErrClientDocumentInvalid(err.Error())
+	}
+	if deploymentID == "" && p.current != nil {
+		resolution, err := p.current.ResolvePrimary(ctx, projectID)
+		if err != nil {
+			if de, ok := errors.AsType[domain.Error](err); ok {
+				return de
+			}
+			return domain.ErrInternal(err).WithMessage("failed to resolve the project's current deployment")
+		}
+		ctx = WithRuntimeResolution(ctx, resolution)
 	}
 	inst, err := p.resolver.ResolveDeploymentPolicy(ctx, projectID, deploymentID, OperationClientAdmit)
 	if err != nil {
