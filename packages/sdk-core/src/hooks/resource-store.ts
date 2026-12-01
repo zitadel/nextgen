@@ -103,6 +103,8 @@ export interface ResourceStoreOptions<S extends ResourceSnapshot> {
    *
    * It must never reject: a failed read returns a snapshot that reports the failure. A read that
    * can answer at once returns the snapshot itself, which the store publishes before it returns.
+   * A read that throws before it returns is reported to the console and leaves the snapshot as it
+   * was, with `isRefreshing` cleared, so the store's promises still resolve.
    *
    * @param previous - The snapshot before the read, so a failed read can keep the last answer.
    * @param cause - Whether the read starts the store or refreshes it.
@@ -212,7 +214,9 @@ export function createResourceStore<S extends ResourceSnapshot>(
     try {
       result = readOnce($snapshot.value, cause);
     } catch (error) {
-      result = Promise.reject(error);
+      console.error(error);
+      const current = $snapshot.value;
+      result = current.isRefreshing ? { ...current, isRefreshing: false } : current;
     }
     if (!(result instanceof Promise)) {
       reading = false;

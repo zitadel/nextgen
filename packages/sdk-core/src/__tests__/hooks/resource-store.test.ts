@@ -467,6 +467,23 @@ describe("createResourceStore()", () => {
     expect(reasons).toEqual([]);
   });
 
+  it("resolves refresh() when a read throws before it returns a promise", async () => {
+    const store = makeStore(() => {
+      throw new Error("read threw");
+    });
+
+    await expect(store.refresh()).resolves.toEqual(initial);
+  });
+
+  it("keeps no rejected read as the latest when a read throws before it returns a promise", async () => {
+    const store = makeStore(() => {
+      throw new Error("read threw");
+    });
+    store.subscribe(() => {});
+
+    await expect(store.settled()).resolves.toEqual(initial);
+  });
+
   it("publishes what it follows while active", () => {
     let send: (snapshot: Item) => void = () => {};
     const store = createResourceStore<Item>({
