@@ -224,7 +224,7 @@ the reason, which the contract spec checks against the export:
 | SDK | Hook | Reactive form of the snapshot fields |
 | --- | --- | --- |
 | `sdk-react` | `useSession` | plain fields, updated through `useSyncExternalStore` |
-| `sdk-vue` | `useSession` | read-only refs (`toRefs` of a `shallowReactive` state) |
+| `sdk-vue` | `useSession` | refs typed read-only (`toRefs` of a `shallowReactive` state) |
 | `sdk-svelte` | `zitadelSession` | a readable Svelte store of the result, with `refresh` also on the store |
 | `sdk-solid` | `createSession` | a Solid store read by property access, which must not be destructured |
 | `sdk-angular` | `injectSession` | read-only signals, which must be called in an injection context |
