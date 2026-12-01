@@ -1,4 +1,4 @@
-# ADR 091: Authentication Requirements
+# ADR 092: Authentication Requirements
 
 > **Status:** Draft  
 > **Date:** 2026-11-17  
