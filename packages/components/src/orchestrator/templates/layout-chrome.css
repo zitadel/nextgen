@@ -155,41 +155,6 @@ img[data-zl-asset-broken] {
 .zl-field-group:not(:has(*)) {
   display: none;
 }
-/* The consent step's summary: who asks, where the answer goes, what for.
-   Label over value, so a long API identifier or scope line wraps on its own
-   row rather than squeezing a column. */
-.zl-consent {
-  display: flex;
-  flex-direction: column;
-  gap: var(--zl-spacing-3);
-  margin: 0;
-  font-family: var(--zl-font-family-sans);
-  font-size: var(--zl-text-sm-size);
-  line-height: var(--zl-text-sm-leading);
-}
-/* Focus lands here when the step appears, so a screen reader starts at what
-   is asked. It is not a control, so it draws no ring. */
-.zl-consent:focus {
-  outline: none;
-}
-.zl-consent__row {
-  display: flex;
-  flex-direction: column;
-}
-.zl-consent dt {
-  color: var(--zl-muted-foreground);
-  font-weight: var(--zl-font-weight-normal);
-}
-.zl-consent dd {
-  margin: 0;
-  color: var(--zl-card-foreground);
-  font-weight: var(--zl-font-weight-medium);
-  overflow-wrap: anywhere;
-}
-.zl-consent__scopes {
-  margin: 0;
-  padding-inline-start: var(--zl-spacing-5);
-}
 .zl-card-actions {
   display: flex;
   flex-direction: column;

@@ -343,9 +343,10 @@ takes an access token the platform project's issuer signed for a person
   step `consent` or `account_choice`.
 - **The login component and the Console's page.** `<zitadel-login>` reads
   the handle from the page's `auth_request` parameter and sends it with the
-  flow it starts, renders the consent step with its built-in template
-  whatever the project's branding says, and exchanges the handoff before it
-  follows the redirect to the client. The Console's `/login` keeps the handle
+  flow it starts, renders the consent step with the project's template, and
+  exchanges the handoff before it follows the redirect to the client. What
+  is asked is the `<zl-consent>` atom, which a template places; one that
+  leaves it out gets it back before its first button. The Console's `/login` keeps the handle
   and shows the sign-in to someone it already knows too.
 
 **Not built, and what keeps a client from signing a person in today:**

@@ -107,10 +107,11 @@ export const en: Record<string, string> = {
 
   // ═══════════════════════════════════════════════════════════════════════════
   // Step: consent (inserted by the server before it answers an OAuth client
-  // that is not the project's own). `{0}` is the client's name. A scope's line
+  // that is not the project's own). `{client}` is the client's name, which the
+  // page fills in whatever a template passes to the title. A scope's line
   // is `consent.scope.<scope>`; without one the scope itself is shown.
   // ═══════════════════════════════════════════════════════════════════════════
-  "consent.title": "Authorize {0}",
+  "consent.title": "Authorize {client}",
   "consent.description":
     "This app is asking to act for you. Check who is asking before you allow it.",
   "consent.client": "App",

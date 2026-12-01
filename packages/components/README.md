@@ -327,11 +327,14 @@ there and sends it with the flow it starts, so the page needs no code for it.
 Such a flow ends in a redirect to the OAuth client: the element exchanges the
 `handoff_token` first, so the visitor is signed in on the login's origin too,
 and then follows `redirect_uri`. For a client that is not the project's own,
-the server puts a `consent` step before that. The element renders it with its
-built-in template whatever `branding.liquid_template` says: the client's name,
-the host its answer goes to, the API it asks for and one line per scope, with
-`accept` and `deny`. A scope's line is the text of `consent.scope.<scope>` in
-`locales`, or the scope itself when there is none.
+the server puts a `consent` step before that. A template renders it like any
+step, with `<zl-consent>` for what is asked: the client's name, the host its
+answer goes to, the API it asks for and one line per scope, above the step's
+`accept` and `deny`. A template that leaves the summary out, such as one
+written before the step existed, gets it back before its first button. A
+scope's line is the text of `consent.scope.<scope>` in `locales`, or the
+scope itself when there is none. The step's title names the client through
+`{client}` in `consent.title`, whatever the template passes to its title.
 
 The orchestrator exposes `::part(form)` for tenant-side CSS hooks. Adopts
 design tokens and `branding.font_url` into its shadow root on each update.
