@@ -33,9 +33,11 @@ const (
 	oauthPreviewOrigin  = "https://pr-1.preview.example.com"
 )
 
-// rfc8414Fields are the metadata names RFC 8414 §2 defines (and RFC 8628
-// adds device_authorization_endpoint). Every field the server emits must be
-// one of them.
+// rfc8414Fields are the metadata names RFC 8414 §2 defines, and those
+// registered for it since: RFC 8628's device_authorization_endpoint, RFC
+// 9207's authorization_response_iss_parameter_supported and the client ID
+// metadata document draft's client_id_metadata_document_supported. Every
+// field the server emits must be one of them.
 var rfc8414Fields = map[string]bool{
 	"issuer": true, "authorization_endpoint": true, "token_endpoint": true, "jwks_uri": true,
 	"registration_endpoint": true, "scopes_supported": true, "response_types_supported": true,
@@ -46,7 +48,9 @@ var rfc8414Fields = map[string]bool{
 	"revocation_endpoint_auth_signing_alg_values_supported": true, "introspection_endpoint": true,
 	"introspection_endpoint_auth_methods_supported":            true,
 	"introspection_endpoint_auth_signing_alg_values_supported": true, "code_challenge_methods_supported": true,
-	"device_authorization_endpoint": true,
+	"device_authorization_endpoint":                  true,
+	"authorization_response_iss_parameter_supported": true,
+	"client_id_metadata_document_supported":          true,
 }
 
 // forwarded is the header set of a request that reached the server through
@@ -102,7 +106,9 @@ func assertMetadata(t *testing.T, resp *http.Response, body []byte, issuer, back
 	assert.Equal(t, backChannel+"/token", doc["token_endpoint"])
 	assert.Equal(t, backChannel+"/jwks", doc["jwks_uri"])
 	assert.Equal(t, []any{"code"}, doc["response_types_supported"])
-	assert.Equal(t, []any{"authorization_code"}, doc["grant_types_supported"])
+	assert.Equal(t, []any{"authorization_code", "refresh_token"}, doc["grant_types_supported"])
+	assert.Equal(t, []any{"client_secret_basic", "client_secret_post", "none"}, doc["token_endpoint_auth_methods_supported"])
+	assert.Contains(t, doc["scopes_supported"], "offline_access", "a client asks for a refresh token only when the document lists the scope")
 	assert.Equal(t, []any{"S256"}, doc["code_challenge_methods_supported"])
 	for field, value := range doc {
 		assert.True(t, rfc8414Fields[field], "field %q is not an RFC 8414 metadata field", field)

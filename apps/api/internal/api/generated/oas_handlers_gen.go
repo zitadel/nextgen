@@ -3206,7 +3206,7 @@ func (s *Server) handleCreateProjectClaimRequest(args [1]string, argsEscaped boo
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    CreateProjectClaimOperation,
-			OperationSummary: "Initialize a project claim",
+			OperationSummary: "Create a project claim",
 			OperationID:      "createProjectClaim",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -4095,7 +4095,7 @@ func (s *Server) handleCreateTeamMembershipRequest(args [1]string, argsEscaped b
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    CreateTeamMembershipOperation,
-			OperationSummary: "Add a user to a team",
+			OperationSummary: "Create a team membership",
 			OperationID:      "createTeamMembership",
 			Body:             request,
 			RawBody:          rawBody,
@@ -5190,7 +5190,7 @@ func (s *Server) handleDeleteGrantRequest(args [1]string, argsEscaped bool, w ht
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    DeleteGrantOperation,
-			OperationSummary: "Revoke a grant",
+			OperationSummary: "Delete a grant",
 			OperationID:      "deleteGrant",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -5410,7 +5410,7 @@ func (s *Server) handleDeleteTeamMembershipRequest(args [2]string, argsEscaped b
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    DeleteTeamMembershipOperation,
-			OperationSummary: "Remove a member from a team",
+			OperationSummary: "Delete a team membership",
 			OperationID:      "deleteTeamMembership",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -13540,7 +13540,7 @@ func (s *Server) handleListDeploymentVariablesRequest(args [1]string, argsEscape
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ListDeploymentVariablesOperation,
-			OperationSummary: "Get a deployment's variables",
+			OperationSummary: "List a deployment's variables",
 			OperationID:      "listDeploymentVariables",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -17792,7 +17792,7 @@ func (s *Server) handleListVariablesRequest(args [0]string, argsEscaped bool, w 
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ListVariablesOperation,
-			OperationSummary: "Get a project's variables",
+			OperationSummary: "List a project's variables",
 			OperationID:      "listVariables",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -18442,7 +18442,7 @@ func (s *Server) handlePublishApplicationRequest(args [0]string, argsEscaped boo
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    PublishApplicationOperation,
-			OperationSummary: "Create or revise a registered application",
+			OperationSummary: "Publish an application",
 			OperationID:      "publishApplication",
 			Body:             request,
 			RawBody:          rawBody,
@@ -19085,7 +19085,7 @@ func (s *Server) handlePublishIdpRequest(args [0]string, argsEscaped bool, w htt
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    PublishIdpOperation,
-			OperationSummary: "Create or revise an identity provider",
+			OperationSummary: "Publish an identity provider",
 			OperationID:      "publishIdp",
 			Body:             request,
 			RawBody:          rawBody,
@@ -23039,7 +23039,7 @@ func (s *Server) handleSearchRequest(args [0]string, argsEscaped bool, w http.Re
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    SearchOperation,
-			OperationSummary: "Search projects",
+			OperationSummary: "Search resources",
 			OperationID:      "search",
 			Body:             request,
 			RawBody:          rawBody,
@@ -23485,7 +23485,7 @@ func (s *Server) handleSetVariablesRequest(args [0]string, argsEscaped bool, w h
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    SetVariablesOperation,
-			OperationSummary: "Update a project's variables",
+			OperationSummary: "Set a project's variables",
 			OperationID:      "setVariables",
 			Body:             request,
 			RawBody:          rawBody,
