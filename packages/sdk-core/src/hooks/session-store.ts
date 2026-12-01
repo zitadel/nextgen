@@ -96,7 +96,7 @@ export interface ZitadelSessionSnapshot {
 /**
  * Which session a store reads.
  *
- * It is {@link ZitadelResourceOptions}: the project props of the widgets, each falling back to
+ * It is `ZitadelResourceOptions`: the project props of the widgets, each falling back to
  * what `configureZitadel` configured on the page.
  *
  * @example
