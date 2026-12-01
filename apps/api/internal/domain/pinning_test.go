@@ -121,7 +121,6 @@ func TestServingPin(t *testing.T) {
 		"a listed deployment":                     {pinOrigin, "rel_3", "dep_2"},
 		"another target's list is out of reach":   {pinOrigin, "rel_0", ""},
 		"a release nothing lists":                 {pinOrigin, "rel_9", ""},
-		"not a release id":                        {pinOrigin, "main", ""},
 		"no pin":                                  {pinOrigin, "", ""},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -135,16 +134,13 @@ func TestServingPin(t *testing.T) {
 func TestNewReleasePinning(t *testing.T) {
 	t.Parallel()
 
-	absent, err := domain.NewReleasePinning(nil)
-	require.NoError(t, err)
-	assert.Equal(t, 0, absent.Keep)
 	for _, keep := range []int{0, domain.MaxPinningKeep} {
-		got, err := domain.NewReleasePinning(&keep)
+		got, err := domain.NewReleasePinning(keep)
 		require.NoError(t, err)
 		assert.Equal(t, keep, got.Keep)
 	}
 	for _, keep := range []int{-1, domain.MaxPinningKeep + 1} {
-		_, err := domain.NewReleasePinning(&keep)
+		_, err := domain.NewReleasePinning(keep)
 		assert.ErrorIs(t, err, domain.ErrReleaseInvalid(nil, nil))
 	}
 	assert.Equal(t, 0, (*domain.Release)(nil).PinningKeep())

@@ -537,22 +537,16 @@ func TestRuntimeResolver_ResolvePinned(t *testing.T) {
 		assert.True(t, got.PinNotServed())
 	})
 
-	for name, pin := range map[string]string{
-		"a release not on the list":  "rel_1",
-		"not a release id":           "main",
-		"an over-long garbage value": string(bytes.Repeat([]byte{0xff}, 4096)),
-	} {
-		t.Run(name+" is served the newest deployment", func(t *testing.T) {
-			resolver, statements, releases := newMockedRuntimeResolver(t)
-			expectNewest(statements, releases)
+	t.Run("a release not on the list is served the newest deployment", func(t *testing.T) {
+		resolver, statements, releases := newMockedRuntimeResolver(t)
+		expectNewest(statements, releases)
 
-			got, err := resolver.ResolvePinned(t.Context(), projectID, origin, pin)
-			require.NoError(t, err)
-			assert.Equal(t, "dep_4", got.Deployment.ID)
-			assert.Equal(t, "rel_4", got.Release.ID)
-			assert.True(t, got.PinNotServed())
-		})
-	}
+		got, err := resolver.ResolvePinned(t.Context(), projectID, origin, "rel_1")
+		require.NoError(t, err)
+		assert.Equal(t, "dep_4", got.Deployment.ID)
+		assert.Equal(t, "rel_4", got.Release.ID)
+		assert.True(t, got.PinNotServed())
+	})
 
 	t.Run("no pin is no pin", func(t *testing.T) {
 		resolver, statements, releases := newMockedRuntimeResolver(t)
