@@ -18,15 +18,17 @@ import { signupGate, validSignupProof } from "./fixtures/signup-pow.js";
  * module-level and shared by every handle in the process, which is why the
  * vitest harness clears all five before each test.
  */
-import { getGetFlowStepMockHandler } from "@zitadel/api/generated/endpoints/zitadelNextGen.msw";
 import type {
   CreateFlow201,
   CreateFlow201StepPurpose,
+  CreateFlow400,
   CreateFlowBody,
   CreateFlowBodyPurpose,
   ExchangeHandoff200,
   ExchangeHandoffBody,
+  GetFlowStep409,
   GetMySession200,
+  SubmitFlowStep409,
   SubmitFlowStepBody,
 } from "@zitadel/api/generated/model";
 import { http, HttpResponse, type RequestHandler } from "msw";
@@ -66,7 +68,7 @@ import { clearSession, currentSession } from "./session.js";
 import { clearTerminalResume, resumesTerminal } from "./resumed-flow.js";
 
 export type CapturedRequest =
-  | { kind: "createFlow"; body: CreateFlowBody }
+  | { kind: "createFlow"; body: CreateFlowBody; authorization?: string }
   | { kind: "submitFlowStep"; flowId: string; body: SubmitFlowStepBody }
   | { kind: "getFlowStep"; flowId: string }
   | { kind: "exchangeHandoff"; body: ExchangeHandoffBody; projectId?: string }
@@ -79,23 +81,60 @@ export type CapturedRequest =
       csrfToken?: string;
     };
 
+/** The flow operations a test can answer with a step body of its own. */
+export type FlowOperation = "createFlow" | "submitFlowStep" | "getFlowStep";
+
+/** The operations a test can hold, fail or disconnect; each is the `kind` it is captured as. */
+export type MockOperation = FlowOperation | "exchangeHandoff" | "getMySession" | "revokeMySession";
+
+/**
+ * The error payload the API answers a failed request with. Every error model the spec declares
+ * (`CreateFlow400`, `SubmitFlowStep409`, `GetFlowStep409`, …) has this one shape.
+ */
+export type ErrorEnvelope = CreateFlow400 | SubmitFlowStep409 | GetFlowStep409;
+
+/** An answer a test queued for one request, in place of the one the mock would give. */
+type QueuedAnswer =
+  | { kind: "body"; body: CreateFlow201; status: number }
+  | { kind: "error"; status: number; envelope: ErrorEnvelope }
+  | { kind: "network" };
+
+/** The status each flow operation answers a step body with on the server. */
+const SUCCESS_STATUS: Record<FlowOperation, number> = {
+  createFlow: 201,
+  submitFlowStep: 200,
+  getFlowStep: 200,
+};
+
 export type MockHandle = {
   handlers: RequestHandler[];
   /** Reset the actor to idle and clear captured requests. */
   reset: () => void;
   /** Return captured request bodies for test assertions. */
   getCaptured: () => readonly CapturedRequest[];
+  /**
+   * Answer the next request of `operation` with exactly `body`, untouched by branding or any other
+   * overlay, and without moving the flow; the request is still captured. Calls queue, so a test
+   * can line up a sequence. `status` defaults to the operation's success status.
+   */
+  serveNext: (operation: FlowOperation, body: CreateFlow201, status?: number) => void;
+  /** Answer the next request of `operation` with `status` and the error `envelope`; calls queue. */
+  failNext: (operation: MockOperation, status: number, envelope: ErrorEnvelope) => void;
+  /** Answer the next request of `operation` with a network error; calls queue. */
+  disconnectNext: (operation: MockOperation) => void;
+  /** Hold the next captured request of `operation` until `released` settles; calls queue. */
+  delayNext: (operation: MockOperation, released: Promise<void>) => void;
   /** Reject one submit with a step error, without advancing the flow. */
   rejectNextSubmit: (errorKey: string) => void;
-  /** Hold one captured submit until the test releases it; callers must settle the promise. */
+  /** Hold one captured submit until the test releases it; `delayNext("submitFlowStep", …)`. */
   delayNextSubmitUntil: (released: Promise<void>) => void;
-  /** Fail one exchange with a 503 error envelope. */
+  /** Fail one exchange with a 503 error envelope; a `failNext("exchangeHandoff", …)`. */
   failNextExchange: () => void;
-  /** Hold one `GET /sessions/me` until the test releases it; callers must settle the promise. */
+  /** Hold one `GET /sessions/me` until the test releases it; `delayNext("getMySession", …)`. */
   delayNextSessionReadUntil: (released: Promise<void>) => void;
-  /** Fail one `GET /sessions/me` with a 503 error envelope. */
+  /** Fail one `GET /sessions/me` with a 503; a `failNext("getMySession", …)`. */
   failNextSessionRead: () => void;
-  /** Fail one `DELETE /sessions/me` with a 503 error envelope, leaving the session as it was. */
+  /** Fail one `DELETE /sessions/me` with a 503, leaving the session; a `failNext("revokeMySession", …)`. */
   failNextSignOut: () => void;
   /**
    * Answer `GET /sessions/me` as a server that predates its `project_id` parameter: with the
@@ -279,6 +318,21 @@ function exchangedSession(projectId: string | undefined): ExchangeHandoff200 {
   };
 }
 
+/** How a mock set up by {@link setupMockHandlers} behaves. */
+export type MockHandlerOptions = {
+  /** Issuer URL embedded in the handoff token. */
+  iss?: string;
+  /**
+   * Emails that already have an account (case-insensitive). Passing a list,
+   * even an empty one, routes typed emails as the default flow does: an
+   * unknown one signing in moves to sign-up, a known one signing up moves to
+   * sign-in, and a sign-up the mock completes joins the list until `reset()`.
+   * The `exists@example.com` registration error gives way to that switch.
+   * Omit it to keep every typed email on the happy path.
+   */
+  accounts?: readonly string[];
+};
+
 /**
  * Build the MSW handlers. Each call creates an independent closure (actor,
  * captured log, iss) so parallel test suites never share state. Callers
@@ -289,31 +343,16 @@ function exchangedSession(projectId: string | undefined): ExchangeHandoff200 {
  *   `"http://localhost:4000"`). Pass the server's own origin so that
  *   `verifyHandoffToken` can enforce issuer consistency.
  */
-export function setupMockHandlers(
-  options: {
-    iss?: string;
-    /**
-     * Emails that already have an account (case-insensitive). Passing a list,
-     * even an empty one, routes typed emails as the default flow does: an
-     * unknown one signing in moves to sign-up, a known one signing up moves to
-     * sign-in, and a sign-up the mock completes joins the list until `reset()`.
-     * The `exists@example.com` registration error gives way to that switch.
-     * Omit it to keep every typed email on the happy path.
-     */
-    accounts?: readonly string[];
-  } = {},
-): MockHandle {
+export function setupMockHandlers(options: MockHandlerOptions = {}): MockHandle {
   const iss = options.iss ?? "http://localhost:8080";
   const routesByAccount = options.accounts !== undefined;
   let actor: FlowActor = startFlowActor();
   let captured: CapturedRequest[] = [];
   let submitError: string | undefined;
-  let submitDelay: Promise<void> | undefined;
-  let exchangeFails = false;
-  let sessionReadDelay: Promise<void> | undefined;
-  let sessionReadFails = false;
-  let signOutFails = false;
   let sessionReadIgnoresProject = false;
+  // What a test queued for the next requests of each operation, in the order it queued them.
+  let answers = new Map<MockOperation, QueuedAnswer[]>();
+  let holds = new Map<MockOperation, Promise<void>[]>();
   // Typed emails and the provider's return ask the same store, so an account
   // is one whichever way the visitor arrives.
   const authn = new AuthnStore(options.accounts);
@@ -371,12 +410,9 @@ export function setupMockHandlers(
     pendingStepError = null;
     captured = [];
     submitError = undefined;
-    submitDelay = undefined;
-    exchangeFails = false;
-    sessionReadDelay = undefined;
-    sessionReadFails = false;
-    signOutFails = false;
     sessionReadIgnoresProject = false;
+    answers = new Map();
+    holds = new Map();
     authn.clear();
     // Links too: a caller asking for a clean mock must not inherit an email
     // that a previous test signed up through a provider, which would turn the
@@ -476,6 +512,68 @@ export function setupMockHandlers(
 
   function getCaptured(): readonly CapturedRequest[] {
     return captured;
+  }
+
+  /**
+   * Queues an answer or a hold for the next request of an operation.
+   *
+   * @param queues - The answers or the holds, keyed by operation.
+   * @param operation - The operation whose next request it applies to.
+   * @param entry - What to queue.
+   */
+  function enqueue<T>(queues: Map<MockOperation, T[]>, operation: MockOperation, entry: T): void {
+    const queue = queues.get(operation) ?? [];
+    queue.push(entry);
+    queues.set(operation, queue);
+  }
+
+  /**
+   * Takes what a test queued for this request of `operation`, synchronously, so a request that
+   * arrives while this one is held does not take it too.
+   *
+   * @param operation - The operation of the request being answered.
+   * @returns The hold to wait on and the answer to give, each when one was queued.
+   */
+  function takeQueued(operation: MockOperation): {
+    hold?: Promise<void>;
+    answer?: QueuedAnswer;
+  } {
+    return { hold: holds.get(operation)?.shift(), answer: answers.get(operation)?.shift() };
+  }
+
+  /**
+   * The response for an answer a test queued.
+   *
+   * @param answer - The queued answer.
+   * @param headers - Headers the operation always answers with.
+   * @returns The response to send.
+   */
+  function respond(answer: QueuedAnswer, headers?: Record<string, string>): Response {
+    if (answer.kind === "network") {
+      return HttpResponse.error();
+    }
+    if (answer.kind === "error") {
+      return HttpResponse.json(answer.envelope, { status: answer.status, headers });
+    }
+    return HttpResponse.json(answer.body, { status: answer.status, headers });
+  }
+
+  /**
+   * Waits out a hold and gives the queued answer of a request, when the test queued either.
+   *
+   * @param operation - The operation of the request being answered.
+   * @param headers - Headers the operation always answers with.
+   * @returns The queued answer, or `undefined` for the mock to answer as it would.
+   */
+  async function queuedResponse(
+    operation: MockOperation,
+    headers?: Record<string, string>,
+  ): Promise<Response | undefined> {
+    const { hold, answer } = takeQueued(operation);
+    if (hold) {
+      await hold;
+    }
+    return answer ? respond(answer, headers) : undefined;
   }
 
   /**
@@ -601,7 +699,12 @@ export function setupMockHandlers(
     // with whatever it is given, and the refusal below is a 400.
     http.post("*/flows", async ({ request }) => {
       const body = (await request.clone().json()) as CreateFlowBody;
-      captured.push({ kind: "createFlow", body });
+      const authorization = request.headers.get("authorization") ?? undefined;
+      captured.push({ kind: "createFlow", body, ...(authorization ? { authorization } : {}) });
+      const queued = await queuedResponse("createFlow");
+      if (queued) {
+        return queued;
+      }
       const refusal = redirectUriRefusal(request, body);
       if (refusal !== null) {
         return HttpResponse.json({ code: "req.invalid", message: refusal }, { status: 400 });
@@ -616,11 +719,18 @@ export function setupMockHandlers(
       const flowId = String(params.flow_id);
       const body = (await request.clone().json()) as SubmitFlowStepBody;
       captured.push({ kind: "submitFlowStep", flowId, body });
-      const delayed = submitDelay;
-      const rejected = submitError;
-      submitDelay = undefined;
-      submitError = undefined;
-      if (delayed) await delayed;
+      const { hold, answer } = takeQueued("submitFlowStep");
+      // A queued answer replaces the mock's, so it leaves a pending refusal for the next submit.
+      const rejected = answer ? undefined : submitError;
+      if (!answer) {
+        submitError = undefined;
+      }
+      if (hold) {
+        await hold;
+      }
+      if (answer) {
+        return respond(answer);
+      }
       if (rejected) {
         const response = await currentResponse();
         return HttpResponse.json(
@@ -794,8 +904,14 @@ export function setupMockHandlers(
           : response,
       );
     }),
-    getGetFlowStepMockHandler(async ({ params }) => {
-      captured.push({ kind: "getFlowStep", flowId: String(params.flowId) });
+    // Hand-written rather than the generated wrapper: that one answers 200 with whatever it is
+    // given, and a test can queue an error or a network failure in its place.
+    http.get("*/flows/:flow_id", async ({ params }) => {
+      captured.push({ kind: "getFlowStep", flowId: String(params.flow_id) });
+      const queued = await queuedResponse("getFlowStep");
+      if (queued) {
+        return queued;
+      }
       const response = resumesTerminal() ? await terminalResponse() : await currentResponse();
       // As on the server, only GET prepares the announced signup challenge.
       if (response.step.gates.signup_pow) {
@@ -804,7 +920,7 @@ export function setupMockHandlers(
           ...signupGate(actor.getSnapshot().context.sessionToken),
         };
       }
-      return response;
+      return HttpResponse.json(response, { status: 200 });
     }),
     // Both mounts the engine serves (`internal/api/flow_sso.go`): the
     // published path, and the one an SDK proxy forwards after stripping its
@@ -816,12 +932,9 @@ export function setupMockHandlers(
       const url = new URL(request.url);
       const projectId = url.searchParams.get("project_id") ?? undefined;
       captured.push({ kind: "exchangeHandoff", body, projectId });
-      if (exchangeFails) {
-        exchangeFails = false;
-        return HttpResponse.json(
-          { code: "unavailable", message: "Session exchange is temporarily unavailable." },
-          { status: 503 },
-        );
+      const queued = await queuedResponse("exchangeHandoff");
+      if (queued) {
+        return queued;
       }
       return HttpResponse.json(exchangedSession(projectId));
     }),
@@ -836,16 +949,9 @@ export function setupMockHandlers(
         projectId: projectIdOf(request),
         credentials: request.credentials,
       });
-      const delayed = sessionReadDelay;
-      const fails = sessionReadFails;
-      sessionReadDelay = undefined;
-      sessionReadFails = false;
-      if (delayed) await delayed;
-      if (fails) {
-        return HttpResponse.json(
-          { code: "unavailable", message: "The session store is temporarily unavailable." },
-          { status: 503, headers: SESSION_HEADERS },
-        );
+      const queued = await queuedResponse("getMySession", SESSION_HEADERS);
+      if (queued) {
+        return queued;
       }
       const session = currentSession();
       if (session?.state !== "active") {
@@ -869,7 +975,7 @@ export function setupMockHandlers(
         HttpResponse.json({ csrf_token: csrfTokenOf(session) }, { headers: SESSION_HEADERS })
       );
     }),
-    http.delete("*/sessions/me", ({ request }) => {
+    http.delete("*/sessions/me", async ({ request }) => {
       const csrfToken = request.headers.get("x-zitadel-csrf") ?? undefined;
       captured.push({
         kind: "revokeMySession",
@@ -877,13 +983,9 @@ export function setupMockHandlers(
         credentials: request.credentials,
         csrfToken,
       });
-      const fails = signOutFails;
-      signOutFails = false;
-      if (fails) {
-        return HttpResponse.json(
-          { code: "unavailable", message: "The session store is temporarily unavailable." },
-          { status: 503 },
-        );
+      const queued = await queuedResponse("revokeMySession", SESSION_HEADERS);
+      if (queued) {
+        return queued;
       }
       const session = currentSession();
       if (session?.state !== "active") {
@@ -914,29 +1016,55 @@ export function setupMockHandlers(
     getCaptured,
     registerCredential,
     returnFromProvider,
+    serveNext: (operation, body, status = SUCCESS_STATUS[operation]) => {
+      enqueue(answers, operation, { kind: "body", body, status });
+    },
+    failNext: (operation, status, envelope) => {
+      enqueue(answers, operation, { kind: "error", status, envelope });
+    },
+    disconnectNext: (operation) => {
+      enqueue(answers, operation, { kind: "network" });
+    },
+    delayNext: (operation, released) => {
+      enqueue(holds, operation, released);
+    },
     rejectNextSubmit: (errorKey) => {
       submitError = errorKey;
     },
     delayNextSubmitUntil: (released) => {
-      submitDelay = released;
+      enqueue(holds, "submitFlowStep", released);
     },
     failNextExchange: () => {
-      exchangeFails = true;
+      enqueue(answers, "exchangeHandoff", {
+        kind: "error",
+        status: 503,
+        envelope: { code: "unavailable", message: "Session exchange is temporarily unavailable." },
+      });
     },
     delayNextSessionReadUntil: (released) => {
-      sessionReadDelay = released;
+      enqueue(holds, "getMySession", released);
     },
     failNextSessionRead: () => {
-      sessionReadFails = true;
+      enqueue(answers, "getMySession", { kind: "error", status: 503, envelope: STORE_UNAVAILABLE });
     },
     failNextSignOut: () => {
-      signOutFails = true;
+      enqueue(answers, "revokeMySession", {
+        kind: "error",
+        status: 503,
+        envelope: STORE_UNAVAILABLE,
+      });
     },
     ignoreProjectOnSessionRead: () => {
       sessionReadIgnoresProject = true;
     },
   };
 }
+
+/** The outage a session read or sign-out answers with when a test fails one. */
+const STORE_UNAVAILABLE: ErrorEnvelope = {
+  code: "unavailable",
+  message: "The session store is temporarily unavailable.",
+};
 
 /** Session answers are session state: none of them may be stored. */
 const SESSION_HEADERS = { "Cache-Control": "private, no-store" } as const;

@@ -8,7 +8,7 @@ import type { RequestHandler } from "msw";
 import { afterAll, beforeAll, beforeEach } from "vitest";
 
 import { clearBranding } from "./branding.js";
-import { setupMockHandlers, type MockHandle } from "./handlers.js";
+import { setupMockHandlers, type MockHandle, type MockHandlerOptions } from "./handlers.js";
 import { clearPasskey } from "./passkey.js";
 import { clearTerminalResume } from "./resumed-flow.js";
 import { clearSession } from "./session.js";
@@ -32,11 +32,16 @@ export interface MockSubstrate {
  * substrate stops after the last test. Handlers are swapped before a test
  * rather than cleared after it, so a request a widget sends while being
  * unmounted is still answered.
+ *
+ * @param create - Starts the MSW substrate on the first handler set.
+ * @param options - How every test's mock behaves, such as the accounts that already exist.
+ * @returns The mock serving the current test.
  */
 export function registerMockFlowApi(
   create: (handlers: RequestHandler[]) => MockSubstrate,
+  options: MockHandlerOptions = {},
 ): MockFlowApi {
-  let handle = setupMockHandlers();
+  let handle = setupMockHandlers(options);
   const substrate = create(handle.handlers);
 
   beforeAll(async () => {
@@ -44,7 +49,7 @@ export function registerMockFlowApi(
   });
 
   beforeEach(() => {
-    handle = setupMockHandlers();
+    handle = setupMockHandlers(options);
     substrate.use(handle.handlers);
     clearBranding();
     clearSsoProviders();

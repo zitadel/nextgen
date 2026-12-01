@@ -6,6 +6,7 @@ import {
   getFlowStep,
   submitFlowStep,
 } from "@zitadel/api/generated/endpoints/zitadelNextGen";
+import type { CreateFlow201 } from "@zitadel/api/generated/model";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 
@@ -1498,6 +1499,198 @@ describe("a session read or sign-out held or failed by the test", () => {
     expect((await fetch("http://localhost/api/v1/sessions/me?project_id=proj_other")).status).toBe(
       403,
     );
+  });
+});
+
+describe("a flow request answered, failed or held by the test", () => {
+  /** A step the mock's own flow never produces, so an answer with it can only be the queued one. */
+  const queuedStep: CreateFlow201 = {
+    id: "flow_queued",
+    session_id: "sess_queued",
+    step: {
+      name: "queued",
+      fields: [],
+      actions: [{ name: "submit", kind: "submit", primary: true }],
+      gates: {},
+    },
+  };
+
+  test("answers the next flow start with the queued body, captured and with no overlay", async () => {
+    applyBranding({ layout: "split" });
+    mock.serveNext("createFlow", queuedStep);
+
+    const response = await fetch("http://localhost/api/v1/flows", {
+      method: "POST",
+      body: JSON.stringify({ purpose: "login", project_id: PROJECT_ID }),
+    });
+
+    expect(response.status).toBe(201);
+    await expect(response.json()).resolves.toEqual(queuedStep);
+    expect(mock.getCaptured()).toEqual([
+      { kind: "createFlow", body: { purpose: "login", project_id: PROJECT_ID } },
+    ]);
+  });
+
+  test("answers queued bodies in order, then answers as the mock would", async () => {
+    const start = await createFlow(client, { purpose: "login", project_id: PROJECT_ID });
+    mock.serveNext("submitFlowStep", queuedStep, 400);
+    mock.serveNext("submitFlowStep", { ...queuedStep, id: "flow_second" });
+
+    await expect(
+      submitFlowStep(client, start.id, { action: "submit", fields: { email: "a@example.com" } }),
+    ).rejects.toMatchObject({ status: 400, body: queuedStep });
+    await expect(
+      submitFlowStep(client, start.id, { action: "submit", fields: { email: "a@example.com" } }),
+    ).resolves.toMatchObject({ id: "flow_second" });
+    await expect(
+      submitFlowStep(client, start.id, { action: "submit", fields: { email: "a@example.com" } }),
+    ).resolves.toMatchObject({ step: { name: "password" } });
+  });
+
+  test("answers the next step read with the queued body without moving the flow", async () => {
+    const start = await createFlow(client, { purpose: "login", project_id: PROJECT_ID });
+    mock.serveNext("getFlowStep", queuedStep);
+
+    await expect(getFlowStep(client, start.id)).resolves.toEqual(queuedStep);
+    await expect(getFlowStep(client, start.id)).resolves.toMatchObject({
+      step: { name: "identifier" },
+    });
+  });
+
+  test("fails the next request of an operation with the queued status and envelope", async () => {
+    const start = await createFlow(client, { purpose: "login", project_id: PROJECT_ID });
+    const restart = { code: "flow.restart_required", message: "the flow must be restarted" };
+    mock.failNext("getFlowStep", 409, restart);
+
+    await expect(getFlowStep(client, start.id)).rejects.toMatchObject({
+      status: 409,
+      body: restart,
+    });
+    await expect(getFlowStep(client, start.id)).resolves.toMatchObject({
+      step: { name: "identifier" },
+    });
+  });
+
+  test("fails a flow start before the mock starts a flow", async () => {
+    const notFound = { code: "flowdef.not_found", message: "flow definition: not found" };
+    mock.failNext("createFlow", 404, notFound);
+
+    await expect(
+      createFlow(client, { purpose: "login", project_id: PROJECT_ID }),
+    ).rejects.toMatchObject({ status: 404, body: notFound });
+    expect(mock.getCaptured()).toHaveLength(1);
+  });
+
+  test("answers the next request of an operation with a network error", async () => {
+    mock.disconnectNext("createFlow");
+
+    await expect(
+      fetch("http://localhost/api/v1/flows", {
+        method: "POST",
+        body: JSON.stringify({ purpose: "login", project_id: PROJECT_ID }),
+      }),
+    ).rejects.toThrow(TypeError);
+    expect(mock.getCaptured()).toMatchObject([{ kind: "createFlow" }]);
+    await expect(
+      createFlow(client, { purpose: "login", project_id: PROJECT_ID }),
+    ).resolves.toMatchObject({ step: { name: "identifier" } });
+  });
+
+  test("answers a held step read only once the test releases it", async () => {
+    const start = await createFlow(client, { purpose: "login", project_id: PROJECT_ID });
+    let release!: () => void;
+    mock.delayNext(
+      "getFlowStep",
+      new Promise<void>((resolve) => {
+        release = resolve;
+      }),
+    );
+    let answered = false;
+    const read = getFlowStep(client, start.id).then((response) => {
+      answered = true;
+      return response;
+    });
+    try {
+      await vi.waitFor(() =>
+        expect(mock.getCaptured().some((r) => r.kind === "getFlowStep")).toBe(true),
+      );
+      expect(answered).toBe(false);
+    } finally {
+      release();
+    }
+    await expect(read).resolves.toMatchObject({ step: { name: "identifier" } });
+  });
+
+  test("holds a request and then gives it the queued answer", async () => {
+    const start = await createFlow(client, { purpose: "login", project_id: PROJECT_ID });
+    let release!: () => void;
+    mock.delayNext(
+      "submitFlowStep",
+      new Promise<void>((resolve) => {
+        release = resolve;
+      }),
+    );
+    mock.serveNext("submitFlowStep", queuedStep);
+    const submitted = submitFlowStep(client, start.id, {
+      action: "submit",
+      fields: { email: "a@example.com" },
+    });
+    await vi.waitFor(() =>
+      expect(mock.getCaptured().some((r) => r.kind === "submitFlowStep")).toBe(true),
+    );
+    release();
+
+    await expect(submitted).resolves.toEqual(queuedStep);
+  });
+
+  test("leaves a pending submit refusal for the submit after a queued answer", async () => {
+    const start = await createFlow(client, { purpose: "login", project_id: PROJECT_ID });
+    mock.rejectNextSubmit("error.invalid_credentials");
+    mock.serveNext("submitFlowStep", queuedStep);
+
+    await expect(
+      submitFlowStep(client, start.id, { action: "submit", fields: { email: "a@example.com" } }),
+    ).resolves.toEqual(queuedStep);
+    await expect(
+      submitFlowStep(client, start.id, { action: "submit", fields: { email: "a@example.com" } }),
+    ).rejects.toMatchObject({
+      status: 400,
+      body: { step: { error: "error.invalid_credentials" } },
+    });
+  });
+
+  test("records the bearer a flow start carries", async () => {
+    await fetch("http://localhost/api/v1/flows", {
+      method: "POST",
+      headers: { authorization: "Bearer pk_test_123" },
+      body: JSON.stringify({ purpose: "login", project_id: PROJECT_ID }),
+    });
+
+    expect(mock.getCaptured()).toEqual([
+      {
+        kind: "createFlow",
+        body: { purpose: "login", project_id: PROJECT_ID },
+        authorization: "Bearer pk_test_123",
+      },
+    ]);
+  });
+
+  test("reset drops every queued answer and hold", async () => {
+    mock.serveNext("createFlow", queuedStep);
+    mock.failNext("getFlowStep", 409, { code: "flow.restart_required", message: "restart" });
+    mock.disconnectNext("submitFlowStep");
+    mock.delayNext("getFlowStep", new Promise<void>(() => undefined));
+
+    mock.reset();
+    const start = await createFlow(client, { purpose: "login", project_id: PROJECT_ID });
+
+    expect(start.step.name).toBe("identifier");
+    await expect(getFlowStep(client, start.id)).resolves.toMatchObject({
+      step: { name: "identifier" },
+    });
+    await expect(
+      submitFlowStep(client, start.id, { action: "submit", fields: { email: "a@example.com" } }),
+    ).resolves.toMatchObject({ step: { name: "password" } });
   });
 });
 

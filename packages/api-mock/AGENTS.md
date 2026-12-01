@@ -100,6 +100,16 @@ default flow's switch between sign-in and sign-up (its JSDoc has the rules).
   `getSession` or a session hook (ADR 090 keeps them off the standard surface for now) needs no
   new mock support.
 
+## Answers a test queues
+
+- `serveNext(operation, body, status?)` answers the next `createFlow`, `submitFlowStep` or
+  `getFlowStep` with exactly that `CreateFlow201`, for a step the flow cannot reach; calls queue.
+- `failNext(operation, status, envelope)` answers one request with an error envelope,
+  `disconnectNext(operation)` with a network error, and `delayNext(operation, released)` holds one
+  until the promise settles; each takes the captured kinds of the flow and session operations.
+- A queued answer is still captured and never moves the flow; `reset()` drops every queued one.
+- `serveMockFlowApi(options)` hands its options (`accounts`) to every test's mock.
+
 ## Branding
 
 - `applyBranding(...)` overlays every response; clear it between tests with
