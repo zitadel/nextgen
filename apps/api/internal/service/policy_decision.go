@@ -7,6 +7,7 @@ import (
 
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/policy"
 )
 
 // PolicyDecisions selects which policy decisions are recorded as events
@@ -46,62 +47,26 @@ func NewPolicyDecisionRecorder(cfg PolicyEventsConfig, pool Statementer[AllState
 	return &PolicyDecisionRecorder{decisions: cfg.Decisions, pool: pool}
 }
 
-// records reports whether a decision of resolved is recorded. Without an
-// instance there was no decision, and a selection that was not validated
-// records nothing.
-func (r *PolicyDecisionRecorder) records(resolved ResolvedPolicy, denial bool) bool {
+// recordDecision writes the decision as an event, best-effort and outside any
+// transaction: the caller gets the decision whether or not the event is
+// written. Without an instance there was no decision, and a selection that
+// was not validated records nothing.
+func (r *PolicyDecisionRecorder) recordDecision(ctx context.Context, projectID, userID string, resolved ResolvedPolicy, decision policy.Decision) {
 	if r == nil || resolved.Instance == nil {
-		return false
-	}
-	return r.decisions == PolicyDecisionsAll || denial && r.decisions == PolicyDecisionsDeny
-}
-
-// denied records a denial best-effort, outside any transaction: the caller
-// gets the denial whether or not the event is written.
-func (r *PolicyDecisionRecorder) denied(ctx context.Context, projectID, userID string, resolved ResolvedPolicy, violations map[string]any) {
-	if !r.records(resolved, true) {
 		return
 	}
-	spec := policyDecisionSpec(domain.EventTypePolicyEvaluateDenied, projectID, userID, resolved, violations)
-	if err := audit.Emit(ctx, r.pool.Statements(), spec); err != nil {
-		slog.WarnContext(ctx, "policy denial event not written",
-			slog.String("project_id", projectID),
-			slog.String("operation", resolved.Instance.Operation),
-			slog.Any("error", err),
-		)
+	eventType := domain.EventTypePolicyEvaluateAllowed
+	recorded := r.decisions == PolicyDecisionsAll
+	if !decision.Allow {
+		eventType = domain.EventTypePolicyEvaluateDenied
+		recorded = recorded || r.decisions == PolicyDecisionsDeny
 	}
-}
-
-// allowed returns the decision for the caller to record in the transaction of
-// the mutation it admits, nil when allowed decisions are not recorded.
-func (r *PolicyDecisionRecorder) allowed(projectID string, resolved ResolvedPolicy) *AllowedPolicyDecision {
-	if !r.records(resolved, false) {
-		return nil
+	if !recorded {
+		return
 	}
-	return &AllowedPolicyDecision{spec: policyDecisionSpec(domain.EventTypePolicyEvaluateAllowed, projectID, "", resolved, nil)}
-}
-
-// AllowedPolicyDecision is an allowed decision still to be recorded.
-type AllowedPolicyDecision struct {
-	spec audit.EmitSpec
-}
-
-// emit records the decision through stmts, the admitted mutation's
-// transaction, for the user the mutation concerns. A nil decision records
-// nothing.
-func (d *AllowedPolicyDecision) emit(ctx context.Context, stmts audit.EventInserter, userID string) error {
-	if d == nil {
-		return nil
-	}
-	spec := d.spec
-	spec.UserID = userID
-	return audit.Emit(ctx, stmts, spec)
-}
-
-func policyDecisionSpec(eventType domain.EventType, projectID, userID string, resolved ResolvedPolicy, violations map[string]any) audit.EmitSpec {
-	return audit.EmitSpec{
+	err := audit.Emit(ctx, r.pool.Statements(), audit.EmitSpec{
 		Type:       eventType,
-		Category:   domain.EventCategoryAuth,
+		Category:   domain.EventCategoryPolicy,
 		ProjectID:  projectID,
 		EntityType: "policy",
 		EntityID:   resolved.PolicyID,
@@ -109,7 +74,14 @@ func policyDecisionSpec(eventType domain.EventType, projectID, userID string, re
 		Payload: domain.PolicyDecisionPayload{
 			Operation:  resolved.Instance.Operation,
 			RevisionID: resolved.RevisionID,
-			Violations: violations,
+			Violations: decision.Violations,
 		},
+	})
+	if err != nil {
+		slog.WarnContext(ctx, "policy decision event not written",
+			slog.String("project_id", projectID),
+			slog.String("operation", resolved.Instance.Operation),
+			slog.Any("error", err),
+		)
 	}
 }

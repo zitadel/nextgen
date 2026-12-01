@@ -66,19 +66,18 @@ func (p *UserCreatePolicy) Challenge(ctx context.Context, projectID string) (str
 // CheckSolved evaluates the policy for a sign-up that solved the named
 // challenge. One the policy does not name is refused as an invalid proof,
 // so the client refreshes the step and gets the challenge the policy asks
-// for. An allowed sign-up comes with the decision the caller records in the
-// transaction that consumes the challenge, nil when it is not recorded.
-func (p *UserCreatePolicy) CheckSolved(ctx context.Context, projectID, solved string) (*AllowedPolicyDecision, error) {
+// for.
+func (p *UserCreatePolicy) CheckSolved(ctx context.Context, projectID, solved string) error {
 	bound, err := p.bind(ctx, projectID)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	decision, allowed, err := bound.evaluate(ctx, "", map[string]any{"solved_challenge": solved})
+	decision, err := bound.evaluate(ctx, "", false, map[string]any{"solved_challenge": solved})
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if !decision.Allow {
-		return nil, domain.ErrFlowProofInvalid()
+		return domain.ErrFlowProofInvalid()
 	}
-	return allowed, nil
+	return nil
 }

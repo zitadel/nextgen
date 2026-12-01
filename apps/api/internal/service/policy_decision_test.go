@@ -2,7 +2,6 @@ package service_test
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -49,6 +48,14 @@ func newDecisionFixture(t *testing.T, decisions service.PolicyDecisions, resolve
 	return f
 }
 
+func (f *decisionFixture) eventTypes() []domain.EventType {
+	types := make([]domain.EventType, len(f.events))
+	for i, ev := range f.events {
+		types[i] = ev.EventType
+	}
+	return types
+}
+
 func minLength12() fixedPolicy {
 	return fixedPolicy{config: map[string]any{"min_length": 12}}
 }
@@ -62,7 +69,7 @@ func TestPolicyDecisions_DeniedIsRecorded(t *testing.T) {
 	require.Len(t, f.events, 1)
 	ev := f.events[0]
 	assert.Equal(t, domain.EventTypePolicyEvaluateDenied, ev.EventType)
-	assert.Equal(t, domain.EventCategoryAuth, ev.Category)
+	assert.Equal(t, domain.EventCategoryPolicy, ev.Category)
 	assert.Equal(t, "proj_1", ev.ProjectID)
 	require.NotNil(t, ev.EntityID)
 	assert.Equal(t, "pol_1", *ev.EntityID)
@@ -70,85 +77,77 @@ func TestPolicyDecisions_DeniedIsRecorded(t *testing.T) {
 	assert.JSONEq(t, `{"operation":"auth.factor.password.set","revision_id":"polrev_1","violations":{"min_length":12}}`, string(ev.Payload))
 }
 
-func TestPolicyDecisions_DeniedSelfServiceNamesTheUser(t *testing.T) {
-	f := newDecisionFixture(t, service.PolicyDecisionsDeny, minLength12(), nil)
+func TestPolicyDecisions_AllowedIsRecordedAtEvaluation(t *testing.T) {
+	f := newDecisionFixture(t, service.PolicyDecisionsAll, minLength12(), nil)
 
-	err := checkErr(t, f.gate, service.SetPasswordInput{ProjectID: "proj_1", UserID: "user_1", Password: "short", SelfService: true})
-	require.ErrorIs(t, err, domain.ErrUserPasswordPolicyViolation(nil))
+	in := service.SetPasswordInput{ProjectID: "proj_1", UserID: "user_1", Password: "long enough password", SelfService: true}
+	require.NoError(t, checkErr(t, f.gate, in))
 
 	require.Len(t, f.events, 1)
-	require.NotNil(t, f.events[0].UserID)
-	assert.Equal(t, "user_1", *f.events[0].UserID)
+	ev := f.events[0]
+	assert.Equal(t, domain.EventTypePolicyEvaluateAllowed, ev.EventType)
+	assert.Equal(t, domain.EventCategoryPolicy, ev.Category)
+	require.NotNil(t, ev.UserID)
+	assert.Equal(t, "user_1", *ev.UserID)
+	assert.JSONEq(t, `{"operation":"auth.factor.password.set","revision_id":"polrev_1"}`, string(ev.Payload))
 }
 
-func TestPolicyDecisions_DeniedIsBestEffort(t *testing.T) {
-	f := newDecisionFixture(t, service.PolicyDecisionsDeny, minLength12(), errors.New("storage down"))
+func TestPolicyDecisions_BestEffort(t *testing.T) {
+	f := newDecisionFixture(t, service.PolicyDecisionsAll, minLength12(), errors.New("storage down"))
 
 	err := checkErr(t, f.gate, service.SetPasswordInput{ProjectID: "proj_1", Password: "short"})
 	require.ErrorIs(t, err, domain.ErrUserPasswordPolicyViolation(nil), "the caller gets the denial when its event cannot be written")
+	require.NoError(t, checkErr(t, f.gate, service.SetPasswordInput{ProjectID: "proj_1", Password: "long enough password"}),
+		"an admitted password is not refused when its event cannot be written")
 }
 
-func TestPolicyDecisions_NotRecorded(t *testing.T) {
+func TestPolicyDecisions_Selection(t *testing.T) {
 	overCap := strings.Repeat("a", domain.MaxPasswordLength+1)
+	denied := []domain.EventType{domain.EventTypePolicyEvaluateDenied}
+	allowed := []domain.EventType{domain.EventTypePolicyEvaluateAllowed}
 	for name, tc := range map[string]struct {
 		decisions service.PolicyDecisions
 		resolver  service.PolicyResolver
-		password  string
+		in        service.SetPasswordInput
+		want      []domain.EventType
 	}{
-		"none records no denial":                      {service.PolicyDecisionsNone, minLength12(), "short"},
-		"the server's cap without an instance":        {service.PolicyDecisionsAll, service.NoPolicyResolver{}, overCap},
-		"the server's cap under a policy that allows": {service.PolicyDecisionsDeny, minLength12(), overCap},
-		"an unvalidated selection":                    {"", minLength12(), "short"},
-		"deny records no allowed decision":            {service.PolicyDecisionsDeny, minLength12(), "long enough password"},
-		"an allowed decision is not written by check": {service.PolicyDecisionsAll, minLength12(), "long enough password"},
+		"none records no denial":            {service.PolicyDecisionsNone, minLength12(), service.SetPasswordInput{Password: "short"}, nil},
+		"an unvalidated selection":          {"", minLength12(), service.SetPasswordInput{Password: "short"}, nil},
+		"deny records no allowed decision":  {service.PolicyDecisionsDeny, minLength12(), service.SetPasswordInput{Password: "long enough password"}, nil},
+		"no instance, no decision":          {service.PolicyDecisionsAll, service.NoPolicyResolver{}, service.SetPasswordInput{Password: overCap}, nil},
+		"an early check records its denial": {service.PolicyDecisionsAll, minLength12(), service.SetPasswordInput{Password: "short", EarlyCheck: true}, denied},
+		"an early check records no allowed decision": {service.PolicyDecisionsAll, minLength12(),
+			service.SetPasswordInput{Password: "long enough password", EarlyCheck: true}, nil},
+		// The policy admits the candidate and the server's cap, a domain
+		// guard, refuses it: the decision recorded is the policy's.
+		"the server's cap under a policy that allows": {service.PolicyDecisionsAll, minLength12(), service.SetPasswordInput{Password: overCap}, allowed},
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := newDecisionFixture(t, tc.decisions, tc.resolver, nil)
-			_ = checkErr(t, f.gate, service.SetPasswordInput{ProjectID: "proj_1", Password: tc.password})
-			assert.Empty(t, f.events)
+			tc.in.ProjectID = "proj_1"
+			_ = checkErr(t, f.gate, tc.in)
+			assert.ElementsMatch(t, tc.want, f.eventTypes())
 		})
 	}
 }
 
-func TestPolicyDecisions_AllowedIsRecordedWithThePasswordSet(t *testing.T) {
-	for name, tc := range map[string]struct {
-		decisions service.PolicyDecisions
-		want      []domain.EventType
-	}{
-		"all":  {service.PolicyDecisionsAll, []domain.EventType{domain.EventTypePolicyEvaluateAllowed, domain.EventTypeAuthFactorPasswordSet}},
-		"deny": {service.PolicyDecisionsDeny, []domain.EventType{domain.EventTypeAuthFactorPasswordSet}},
-	} {
-		t.Run(name, func(t *testing.T) {
-			ctrl := gomock.NewController(t)
-			f := newDecisionFixture(t, tc.decisions, minLength12(), nil)
-			hasher := cryptomock.NewMockPasswordHasher(ctrl)
-			hasher.EXPECT().Hash(gomock.Any(), gomock.Any()).Return("hash", nil)
+// The set evaluates in Prepare, before its transaction: the decision is on
+// record when the write begins, and the write adds only its own event.
+func TestPolicyDecisions_PasswordSetWritesNothingMoreInItsTransaction(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	f := newDecisionFixture(t, service.PolicyDecisionsAll, minLength12(), nil)
+	hasher := cryptomock.NewMockPasswordHasher(ctrl)
+	hasher.EXPECT().Hash(gomock.Any(), gomock.Any()).Return("hash", nil)
 
-			action := service.NewSetUserPasswordAction(
-				service.SetPasswordInput{ProjectID: "proj_1", UserID: "user_1", Password: "long enough password"},
-				service.FixedProjectHasherResolver{Hasher: hasher}, f.gate)
-			require.NoError(t, action.Prepare(t.Context()))
-			require.Empty(t, f.events, "nothing is written before the transaction")
+	action := service.NewSetUserPasswordAction(
+		service.SetPasswordInput{ProjectID: "proj_1", UserID: "user_1", Password: "long enough password"},
+		service.FixedProjectHasherResolver{Hasher: hasher}, f.gate)
+	require.NoError(t, action.Prepare(t.Context()))
+	assert.Equal(t, []domain.EventType{domain.EventTypePolicyEvaluateAllowed}, f.eventTypes())
 
-			f.stmts.EXPECT().SetUserPassword(gomock.Any(), gomock.Any()).Return(nil)
-			require.NoError(t, action.Apply(t.Context(), f.stmts))
-
-			got := make([]domain.EventType, len(f.events))
-			for i, ev := range f.events {
-				got[i] = ev.EventType
-			}
-			assert.Equal(t, tc.want, got)
-			if tc.decisions != service.PolicyDecisionsAll {
-				return
-			}
-			allowed := f.events[0]
-			require.NotNil(t, allowed.UserID)
-			assert.Equal(t, "user_1", *allowed.UserID)
-			var payload domain.PolicyDecisionPayload
-			require.NoError(t, json.Unmarshal(allowed.Payload, &payload))
-			assert.Equal(t, domain.PolicyDecisionPayload{Operation: service.OperationPasswordSet, RevisionID: "polrev_1"}, payload)
-		})
-	}
+	f.stmts.EXPECT().SetUserPassword(gomock.Any(), gomock.Any()).Return(nil)
+	require.NoError(t, action.Apply(t.Context(), f.stmts))
+	assert.Equal(t, []domain.EventType{domain.EventTypePolicyEvaluateAllowed, domain.EventTypeAuthFactorPasswordSet}, f.eventTypes())
 }
 
 func TestPolicyDecisions_UserCreate(t *testing.T) {
@@ -156,16 +155,14 @@ func TestPolicyDecisions_UserCreate(t *testing.T) {
 	gate, err := service.NewUserCreatePolicy(twoChallenges(t), userCreatePolicy{config: map[string]any{"challenge": "turnstile"}}, f.recorder)
 	require.NoError(t, err)
 
-	allowed, err := gate.CheckSolved(t.Context(), "proj_1", "turnstile")
-	require.NoError(t, err)
-	assert.NotNil(t, allowed, "the caller records the allowed decision in its transaction")
-	assert.Empty(t, f.events)
-
-	_, err = gate.CheckSolved(t.Context(), "proj_1", domain.SignupGateProvider)
+	require.NoError(t, gate.CheckSolved(t.Context(), "proj_1", "turnstile"))
+	err = gate.CheckSolved(t.Context(), "proj_1", domain.SignupGateProvider)
 	require.ErrorIs(t, err, domain.ErrFlowProofInvalid())
-	require.Len(t, f.events, 1)
-	assert.Equal(t, domain.EventTypePolicyEvaluateDenied, f.events[0].EventType)
-	assert.JSONEq(t, `{"operation":"user.create","revision_id":"polrev_1","violations":{"challenge":"turnstile"}}`, string(f.events[0].Payload))
+
+	require.Equal(t, []domain.EventType{domain.EventTypePolicyEvaluateAllowed, domain.EventTypePolicyEvaluateDenied}, f.eventTypes())
+	assert.JSONEq(t, `{"operation":"user.create","revision_id":"polrev_1"}`, string(f.events[0].Payload))
+	assert.JSONEq(t, `{"operation":"user.create","revision_id":"polrev_1","violations":{"challenge":"turnstile"}}`, string(f.events[1].Payload))
+	assert.Nil(t, f.events[0].UserID, "a sign-up names no user")
 }
 
 func TestPolicyEventsConfig_Validate(t *testing.T) {

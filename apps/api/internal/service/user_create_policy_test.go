@@ -97,7 +97,7 @@ func TestUserCreatePolicy_FailsClosed(t *testing.T) {
 			gate := newUserCreateGate(t, mustPolicyEngine(t), resolver)
 			_, err := gate.Challenge(ctx, "project")
 			require.ErrorIs(t, err, domain.ErrInternal(nil))
-			_, err = gate.CheckSolved(ctx, "project", domain.SignupGateProvider)
+			err = gate.CheckSolved(ctx, "project", domain.SignupGateProvider)
 			require.ErrorIs(t, err, domain.ErrInternal(nil))
 		})
 	}
@@ -105,13 +105,11 @@ func TestUserCreatePolicy_FailsClosed(t *testing.T) {
 
 func TestUserCreatePolicy_CheckSolved(t *testing.T) {
 	ctx := t.Context()
-	_, err := builtinChallenge(t).CheckSolved(ctx, "project", domain.SignupGateProvider)
-	require.NoError(t, err)
+	require.NoError(t, builtinChallenge(t).CheckSolved(ctx, "project", domain.SignupGateProvider))
 
 	gate := newUserCreateGate(t, twoChallenges(t), userCreatePolicy{config: map[string]any{"challenge": "turnstile"}})
-	_, err = gate.CheckSolved(ctx, "project", "turnstile")
-	require.NoError(t, err)
-	_, err = gate.CheckSolved(ctx, "project", domain.SignupGateProvider)
+	require.NoError(t, gate.CheckSolved(ctx, "project", "turnstile"))
+	err := gate.CheckSolved(ctx, "project", domain.SignupGateProvider)
 	require.ErrorIs(t, err, domain.ErrFlowProofInvalid(), "a proof of work where the policy names another challenge")
 }
 

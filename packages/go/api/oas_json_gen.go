@@ -4239,6 +4239,8 @@ func (s *ApplicationClientSecretRotatedEventCategory) Decode(d *jx.Decoder) erro
 		*s = ApplicationClientSecretRotatedEventCategoryEntity
 	case ApplicationClientSecretRotatedEventCategorySignal:
 		*s = ApplicationClientSecretRotatedEventCategorySignal
+	case ApplicationClientSecretRotatedEventCategoryPolicy:
+		*s = ApplicationClientSecretRotatedEventCategoryPolicy
 	default:
 		*s = ApplicationClientSecretRotatedEventCategory(v)
 	}
@@ -4896,6 +4898,8 @@ func (s *ApplicationCreatedEventCategory) Decode(d *jx.Decoder) error {
 		*s = ApplicationCreatedEventCategoryEntity
 	case ApplicationCreatedEventCategorySignal:
 		*s = ApplicationCreatedEventCategorySignal
+	case ApplicationCreatedEventCategoryPolicy:
+		*s = ApplicationCreatedEventCategoryPolicy
 	default:
 		*s = ApplicationCreatedEventCategory(v)
 	}
@@ -5951,6 +5955,8 @@ func (s *ApplicationUpdatedEventCategory) Decode(d *jx.Decoder) error {
 		*s = ApplicationUpdatedEventCategoryEntity
 	case ApplicationUpdatedEventCategorySignal:
 		*s = ApplicationUpdatedEventCategorySignal
+	case ApplicationUpdatedEventCategoryPolicy:
+		*s = ApplicationUpdatedEventCategoryPolicy
 	default:
 		*s = ApplicationUpdatedEventCategory(v)
 	}
@@ -8114,6 +8120,8 @@ func (s *AuthAttemptCreatedEventCategory) Decode(d *jx.Decoder) error {
 		*s = AuthAttemptCreatedEventCategoryEntity
 	case AuthAttemptCreatedEventCategorySignal:
 		*s = AuthAttemptCreatedEventCategorySignal
+	case AuthAttemptCreatedEventCategoryPolicy:
+		*s = AuthAttemptCreatedEventCategoryPolicy
 	default:
 		*s = AuthAttemptCreatedEventCategory(v)
 	}
@@ -8733,6 +8741,8 @@ func (s *AuthAttemptHandedOffEventCategory) Decode(d *jx.Decoder) error {
 		*s = AuthAttemptHandedOffEventCategoryEntity
 	case AuthAttemptHandedOffEventCategorySignal:
 		*s = AuthAttemptHandedOffEventCategorySignal
+	case AuthAttemptHandedOffEventCategoryPolicy:
+		*s = AuthAttemptHandedOffEventCategoryPolicy
 	default:
 		*s = AuthAttemptHandedOffEventCategory(v)
 	}
@@ -9673,6 +9683,8 @@ func (s *AuthCheckFailedEventCategory) Decode(d *jx.Decoder) error {
 		*s = AuthCheckFailedEventCategoryEntity
 	case AuthCheckFailedEventCategorySignal:
 		*s = AuthCheckFailedEventCategorySignal
+	case AuthCheckFailedEventCategoryPolicy:
+		*s = AuthCheckFailedEventCategoryPolicy
 	default:
 		*s = AuthCheckFailedEventCategory(v)
 	}
@@ -10422,6 +10434,8 @@ func (s *AuthCheckSucceededEventCategory) Decode(d *jx.Decoder) error {
 		*s = AuthCheckSucceededEventCategoryEntity
 	case AuthCheckSucceededEventCategorySignal:
 		*s = AuthCheckSucceededEventCategorySignal
+	case AuthCheckSucceededEventCategoryPolicy:
+		*s = AuthCheckSucceededEventCategoryPolicy
 	default:
 		*s = AuthCheckSucceededEventCategory(v)
 	}
@@ -11229,6 +11243,8 @@ func (s *AuthFactorPasskeyEnrolledEventCategory) Decode(d *jx.Decoder) error {
 		*s = AuthFactorPasskeyEnrolledEventCategoryEntity
 	case AuthFactorPasskeyEnrolledEventCategorySignal:
 		*s = AuthFactorPasskeyEnrolledEventCategorySignal
+	case AuthFactorPasskeyEnrolledEventCategoryPolicy:
+		*s = AuthFactorPasskeyEnrolledEventCategoryPolicy
 	default:
 		*s = AuthFactorPasskeyEnrolledEventCategory(v)
 	}
@@ -11848,6 +11864,8 @@ func (s *AuthFactorPasswordSetEventCategory) Decode(d *jx.Decoder) error {
 		*s = AuthFactorPasswordSetEventCategoryEntity
 	case AuthFactorPasswordSetEventCategorySignal:
 		*s = AuthFactorPasswordSetEventCategorySignal
+	case AuthFactorPasswordSetEventCategoryPolicy:
+		*s = AuthFactorPasswordSetEventCategoryPolicy
 	default:
 		*s = AuthFactorPasswordSetEventCategory(v)
 	}
@@ -12818,6 +12836,8 @@ func (s *AuthRequestCreatedEventCategory) Decode(d *jx.Decoder) error {
 		*s = AuthRequestCreatedEventCategoryEntity
 	case AuthRequestCreatedEventCategorySignal:
 		*s = AuthRequestCreatedEventCategorySignal
+	case AuthRequestCreatedEventCategoryPolicy:
+		*s = AuthRequestCreatedEventCategoryPolicy
 	default:
 		*s = AuthRequestCreatedEventCategory(v)
 	}
@@ -13533,6 +13553,8 @@ func (s *AuthRequestExchangeFailedEventCategory) Decode(d *jx.Decoder) error {
 		*s = AuthRequestExchangeFailedEventCategoryEntity
 	case AuthRequestExchangeFailedEventCategorySignal:
 		*s = AuthRequestExchangeFailedEventCategorySignal
+	case AuthRequestExchangeFailedEventCategoryPolicy:
+		*s = AuthRequestExchangeFailedEventCategoryPolicy
 	default:
 		*s = AuthRequestExchangeFailedEventCategory(v)
 	}
@@ -14317,6 +14339,8 @@ func (s *AuthSSOAuthorizationFailedEventCategory) Decode(d *jx.Decoder) error {
 		*s = AuthSSOAuthorizationFailedEventCategoryEntity
 	case AuthSSOAuthorizationFailedEventCategorySignal:
 		*s = AuthSSOAuthorizationFailedEventCategorySignal
+	case AuthSSOAuthorizationFailedEventCategoryPolicy:
+		*s = AuthSSOAuthorizationFailedEventCategoryPolicy
 	default:
 		*s = AuthSSOAuthorizationFailedEventCategory(v)
 	}
@@ -14936,6 +14960,8 @@ func (s *AuthSSOExchangeFailedEventCategory) Decode(d *jx.Decoder) error {
 		*s = AuthSSOExchangeFailedEventCategoryEntity
 	case AuthSSOExchangeFailedEventCategorySignal:
 		*s = AuthSSOExchangeFailedEventCategorySignal
+	case AuthSSOExchangeFailedEventCategoryPolicy:
+		*s = AuthSSOExchangeFailedEventCategoryPolicy
 	default:
 		*s = AuthSSOExchangeFailedEventCategory(v)
 	}
@@ -15555,6 +15581,8 @@ func (s *AuthSSOExchangeSucceededEventCategory) Decode(d *jx.Decoder) error {
 		*s = AuthSSOExchangeSucceededEventCategoryEntity
 	case AuthSSOExchangeSucceededEventCategorySignal:
 		*s = AuthSSOExchangeSucceededEventCategorySignal
+	case AuthSSOExchangeSucceededEventCategoryPolicy:
+		*s = AuthSSOExchangeSucceededEventCategoryPolicy
 	default:
 		*s = AuthSSOExchangeSucceededEventCategory(v)
 	}
@@ -16174,6 +16202,8 @@ func (s *AuthTokenIssuedEventCategory) Decode(d *jx.Decoder) error {
 		*s = AuthTokenIssuedEventCategoryEntity
 	case AuthTokenIssuedEventCategorySignal:
 		*s = AuthTokenIssuedEventCategorySignal
+	case AuthTokenIssuedEventCategoryPolicy:
+		*s = AuthTokenIssuedEventCategoryPolicy
 	default:
 		*s = AuthTokenIssuedEventCategory(v)
 	}
@@ -16886,6 +16916,8 @@ func (s *AuthTokenRevokedEventCategory) Decode(d *jx.Decoder) error {
 		*s = AuthTokenRevokedEventCategoryEntity
 	case AuthTokenRevokedEventCategorySignal:
 		*s = AuthTokenRevokedEventCategorySignal
+	case AuthTokenRevokedEventCategoryPolicy:
+		*s = AuthTokenRevokedEventCategoryPolicy
 	default:
 		*s = AuthTokenRevokedEventCategory(v)
 	}
@@ -17693,6 +17725,8 @@ func (s *AuthzGrantedEventCategory) Decode(d *jx.Decoder) error {
 		*s = AuthzGrantedEventCategoryEntity
 	case AuthzGrantedEventCategorySignal:
 		*s = AuthzGrantedEventCategorySignal
+	case AuthzGrantedEventCategoryPolicy:
+		*s = AuthzGrantedEventCategoryPolicy
 	default:
 		*s = AuthzGrantedEventCategory(v)
 	}
@@ -18409,6 +18443,8 @@ func (s *AuthzRevokedEventCategory) Decode(d *jx.Decoder) error {
 		*s = AuthzRevokedEventCategoryEntity
 	case AuthzRevokedEventCategorySignal:
 		*s = AuthzRevokedEventCategorySignal
+	case AuthzRevokedEventCategoryPolicy:
+		*s = AuthzRevokedEventCategoryPolicy
 	default:
 		*s = AuthzRevokedEventCategory(v)
 	}
@@ -19579,6 +19615,8 @@ func (s *BrandingCreatedEventCategory) Decode(d *jx.Decoder) error {
 		*s = BrandingCreatedEventCategoryEntity
 	case BrandingCreatedEventCategorySignal:
 		*s = BrandingCreatedEventCategorySignal
+	case BrandingCreatedEventCategoryPolicy:
+		*s = BrandingCreatedEventCategoryPolicy
 	default:
 		*s = BrandingCreatedEventCategory(v)
 	}
@@ -42163,6 +42201,8 @@ func (s *DeploymentCreatedEventCategory) Decode(d *jx.Decoder) error {
 		*s = DeploymentCreatedEventCategoryEntity
 	case DeploymentCreatedEventCategorySignal:
 		*s = DeploymentCreatedEventCategorySignal
+	case DeploymentCreatedEventCategoryPolicy:
+		*s = DeploymentCreatedEventCategoryPolicy
 	default:
 		*s = DeploymentCreatedEventCategory(v)
 	}
@@ -60434,6 +60474,8 @@ func (s *FlowSignupChallengeConsumedEventCategory) Decode(d *jx.Decoder) error {
 		*s = FlowSignupChallengeConsumedEventCategoryEntity
 	case FlowSignupChallengeConsumedEventCategorySignal:
 		*s = FlowSignupChallengeConsumedEventCategorySignal
+	case FlowSignupChallengeConsumedEventCategoryPolicy:
+		*s = FlowSignupChallengeConsumedEventCategoryPolicy
 	default:
 		*s = FlowSignupChallengeConsumedEventCategory(v)
 	}
@@ -61053,6 +61095,8 @@ func (s *FlowSignupChallengeIssuedEventCategory) Decode(d *jx.Decoder) error {
 		*s = FlowSignupChallengeIssuedEventCategoryEntity
 	case FlowSignupChallengeIssuedEventCategorySignal:
 		*s = FlowSignupChallengeIssuedEventCategorySignal
+	case FlowSignupChallengeIssuedEventCategoryPolicy:
+		*s = FlowSignupChallengeIssuedEventCategoryPolicy
 	default:
 		*s = FlowSignupChallengeIssuedEventCategory(v)
 	}
@@ -63300,6 +63344,8 @@ func (s *FlowdefCreatedEventCategory) Decode(d *jx.Decoder) error {
 		*s = FlowdefCreatedEventCategoryEntity
 	case FlowdefCreatedEventCategorySignal:
 		*s = FlowdefCreatedEventCategorySignal
+	case FlowdefCreatedEventCategoryPolicy:
+		*s = FlowdefCreatedEventCategoryPolicy
 	default:
 		*s = FlowdefCreatedEventCategory(v)
 	}
@@ -63919,6 +63965,8 @@ func (s *FlowdefDeletedEventCategory) Decode(d *jx.Decoder) error {
 		*s = FlowdefDeletedEventCategoryEntity
 	case FlowdefDeletedEventCategorySignal:
 		*s = FlowdefDeletedEventCategorySignal
+	case FlowdefDeletedEventCategoryPolicy:
+		*s = FlowdefDeletedEventCategoryPolicy
 	default:
 		*s = FlowdefDeletedEventCategory(v)
 	}
@@ -66318,6 +66366,8 @@ func (s *FlowdefUpdatedEventCategory) Decode(d *jx.Decoder) error {
 		*s = FlowdefUpdatedEventCategoryEntity
 	case FlowdefUpdatedEventCategorySignal:
 		*s = FlowdefUpdatedEventCategorySignal
+	case FlowdefUpdatedEventCategoryPolicy:
+		*s = FlowdefUpdatedEventCategoryPolicy
 	default:
 		*s = FlowdefUpdatedEventCategory(v)
 	}
@@ -80030,6 +80080,8 @@ func (s *IdpCreatedEventCategory) Decode(d *jx.Decoder) error {
 		*s = IdpCreatedEventCategoryEntity
 	case IdpCreatedEventCategorySignal:
 		*s = IdpCreatedEventCategorySignal
+	case IdpCreatedEventCategoryPolicy:
+		*s = IdpCreatedEventCategoryPolicy
 	default:
 		*s = IdpCreatedEventCategory(v)
 	}
@@ -81253,6 +81305,8 @@ func (s *IdpIdentityLinkCreatedEventCategory) Decode(d *jx.Decoder) error {
 		*s = IdpIdentityLinkCreatedEventCategoryEntity
 	case IdpIdentityLinkCreatedEventCategorySignal:
 		*s = IdpIdentityLinkCreatedEventCategorySignal
+	case IdpIdentityLinkCreatedEventCategoryPolicy:
+		*s = IdpIdentityLinkCreatedEventCategoryPolicy
 	default:
 		*s = IdpIdentityLinkCreatedEventCategory(v)
 	}
@@ -83306,6 +83360,8 @@ func (s *IdpUpdatedEventCategory) Decode(d *jx.Decoder) error {
 		*s = IdpUpdatedEventCategoryEntity
 	case IdpUpdatedEventCategorySignal:
 		*s = IdpUpdatedEventCategorySignal
+	case IdpUpdatedEventCategoryPolicy:
+		*s = IdpUpdatedEventCategoryPolicy
 	default:
 		*s = IdpUpdatedEventCategory(v)
 	}
@@ -86343,6 +86399,8 @@ func (s *InvitationAcceptedEventCategory) Decode(d *jx.Decoder) error {
 		*s = InvitationAcceptedEventCategoryEntity
 	case InvitationAcceptedEventCategorySignal:
 		*s = InvitationAcceptedEventCategorySignal
+	case InvitationAcceptedEventCategoryPolicy:
+		*s = InvitationAcceptedEventCategoryPolicy
 	default:
 		*s = InvitationAcceptedEventCategory(v)
 	}
@@ -87757,6 +87815,8 @@ func (s *InvitationCancelledEventCategory) Decode(d *jx.Decoder) error {
 		*s = InvitationCancelledEventCategoryEntity
 	case InvitationCancelledEventCategorySignal:
 		*s = InvitationCancelledEventCategorySignal
+	case InvitationCancelledEventCategoryPolicy:
+		*s = InvitationCancelledEventCategoryPolicy
 	default:
 		*s = InvitationCancelledEventCategory(v)
 	}
@@ -88482,6 +88542,8 @@ func (s *InvitationCreatedEventCategory) Decode(d *jx.Decoder) error {
 		*s = InvitationCreatedEventCategoryEntity
 	case InvitationCreatedEventCategorySignal:
 		*s = InvitationCreatedEventCategorySignal
+	case InvitationCreatedEventCategoryPolicy:
+		*s = InvitationCreatedEventCategoryPolicy
 	default:
 		*s = InvitationCreatedEventCategory(v)
 	}
@@ -91232,6 +91294,8 @@ func (s *InvitationRejectedEventCategory) Decode(d *jx.Decoder) error {
 		*s = InvitationRejectedEventCategoryEntity
 	case InvitationRejectedEventCategorySignal:
 		*s = InvitationRejectedEventCategorySignal
+	case InvitationRejectedEventCategoryPolicy:
+		*s = InvitationRejectedEventCategoryPolicy
 	default:
 		*s = InvitationRejectedEventCategory(v)
 	}
@@ -101845,6 +101909,8 @@ func (s *OAuthSettingsCreatedEventCategory) Decode(d *jx.Decoder) error {
 		*s = OAuthSettingsCreatedEventCategoryEntity
 	case OAuthSettingsCreatedEventCategorySignal:
 		*s = OAuthSettingsCreatedEventCategorySignal
+	case OAuthSettingsCreatedEventCategoryPolicy:
+		*s = OAuthSettingsCreatedEventCategoryPolicy
 	default:
 		*s = OAuthSettingsCreatedEventCategory(v)
 	}
@@ -118499,6 +118565,8 @@ func (s *OriginAddedEventCategory) Decode(d *jx.Decoder) error {
 		*s = OriginAddedEventCategoryEntity
 	case OriginAddedEventCategorySignal:
 		*s = OriginAddedEventCategorySignal
+	case OriginAddedEventCategoryPolicy:
+		*s = OriginAddedEventCategoryPolicy
 	default:
 		*s = OriginAddedEventCategory(v)
 	}
@@ -120209,6 +120277,8 @@ func (s *OriginRemovedEventCategory) Decode(d *jx.Decoder) error {
 		*s = OriginRemovedEventCategoryEntity
 	case OriginRemovedEventCategorySignal:
 		*s = OriginRemovedEventCategorySignal
+	case OriginRemovedEventCategoryPolicy:
+		*s = OriginRemovedEventCategoryPolicy
 	default:
 		*s = OriginRemovedEventCategory(v)
 	}
@@ -124590,6 +124660,8 @@ func (s *PolicyCreatedEventCategory) Decode(d *jx.Decoder) error {
 		*s = PolicyCreatedEventCategoryEntity
 	case PolicyCreatedEventCategorySignal:
 		*s = PolicyCreatedEventCategorySignal
+	case PolicyCreatedEventCategoryPolicy:
+		*s = PolicyCreatedEventCategoryPolicy
 	default:
 		*s = PolicyCreatedEventCategory(v)
 	}
@@ -125397,6 +125469,8 @@ func (s *PolicyEvaluateAllowedEventCategory) Decode(d *jx.Decoder) error {
 		*s = PolicyEvaluateAllowedEventCategoryEntity
 	case PolicyEvaluateAllowedEventCategorySignal:
 		*s = PolicyEvaluateAllowedEventCategorySignal
+	case PolicyEvaluateAllowedEventCategoryPolicy:
+		*s = PolicyEvaluateAllowedEventCategoryPolicy
 	default:
 		*s = PolicyEvaluateAllowedEventCategory(v)
 	}
@@ -126016,6 +126090,8 @@ func (s *PolicyEvaluateDeniedEventCategory) Decode(d *jx.Decoder) error {
 		*s = PolicyEvaluateDeniedEventCategoryEntity
 	case PolicyEvaluateDeniedEventCategorySignal:
 		*s = PolicyEvaluateDeniedEventCategorySignal
+	case PolicyEvaluateDeniedEventCategoryPolicy:
+		*s = PolicyEvaluateDeniedEventCategoryPolicy
 	default:
 		*s = PolicyEvaluateDeniedEventCategory(v)
 	}
@@ -126901,6 +126977,8 @@ func (s *PolicyUpdatedEventCategory) Decode(d *jx.Decoder) error {
 		*s = PolicyUpdatedEventCategoryEntity
 	case PolicyUpdatedEventCategorySignal:
 		*s = PolicyUpdatedEventCategorySignal
+	case PolicyUpdatedEventCategoryPolicy:
+		*s = PolicyUpdatedEventCategoryPolicy
 	default:
 		*s = PolicyUpdatedEventCategory(v)
 	}
@@ -127846,6 +127924,8 @@ func (s *PreviewRemovedEventCategory) Decode(d *jx.Decoder) error {
 		*s = PreviewRemovedEventCategoryEntity
 	case PreviewRemovedEventCategorySignal:
 		*s = PreviewRemovedEventCategorySignal
+	case PreviewRemovedEventCategoryPolicy:
+		*s = PreviewRemovedEventCategoryPolicy
 	default:
 		*s = PreviewRemovedEventCategory(v)
 	}
@@ -130761,6 +130841,8 @@ func (s *ProjectCreatedEventCategory) Decode(d *jx.Decoder) error {
 		*s = ProjectCreatedEventCategoryEntity
 	case ProjectCreatedEventCategorySignal:
 		*s = ProjectCreatedEventCategorySignal
+	case ProjectCreatedEventCategoryPolicy:
+		*s = ProjectCreatedEventCategoryPolicy
 	default:
 		*s = ProjectCreatedEventCategory(v)
 	}
@@ -131380,6 +131462,8 @@ func (s *ProjectDeletedEventCategory) Decode(d *jx.Decoder) error {
 		*s = ProjectDeletedEventCategoryEntity
 	case ProjectDeletedEventCategorySignal:
 		*s = ProjectDeletedEventCategorySignal
+	case ProjectDeletedEventCategoryPolicy:
+		*s = ProjectDeletedEventCategoryPolicy
 	default:
 		*s = ProjectDeletedEventCategory(v)
 	}
@@ -133294,6 +133378,8 @@ func (s *ProjectUpdatedEventCategory) Decode(d *jx.Decoder) error {
 		*s = ProjectUpdatedEventCategoryEntity
 	case ProjectUpdatedEventCategorySignal:
 		*s = ProjectUpdatedEventCategorySignal
+	case ProjectUpdatedEventCategoryPolicy:
+		*s = ProjectUpdatedEventCategoryPolicy
 	default:
 		*s = ProjectUpdatedEventCategory(v)
 	}
@@ -145819,6 +145905,8 @@ func (s *ReleaseCreatedEventCategory) Decode(d *jx.Decoder) error {
 		*s = ReleaseCreatedEventCategoryEntity
 	case ReleaseCreatedEventCategorySignal:
 		*s = ReleaseCreatedEventCategorySignal
+	case ReleaseCreatedEventCategoryPolicy:
+		*s = ReleaseCreatedEventCategoryPolicy
 	default:
 		*s = ReleaseCreatedEventCategory(v)
 	}
@@ -147234,6 +147322,8 @@ func (s *ReleaseRevokedEventCategory) Decode(d *jx.Decoder) error {
 		*s = ReleaseRevokedEventCategoryEntity
 	case ReleaseRevokedEventCategorySignal:
 		*s = ReleaseRevokedEventCategorySignal
+	case ReleaseRevokedEventCategoryPolicy:
+		*s = ReleaseRevokedEventCategoryPolicy
 	default:
 		*s = ReleaseRevokedEventCategory(v)
 	}
@@ -149075,6 +149165,8 @@ func (s *RequestAPIEventCategory) Decode(d *jx.Decoder) error {
 		*s = RequestAPIEventCategoryEntity
 	case RequestAPIEventCategorySignal:
 		*s = RequestAPIEventCategorySignal
+	case RequestAPIEventCategoryPolicy:
+		*s = RequestAPIEventCategoryPolicy
 	default:
 		*s = RequestAPIEventCategory(v)
 	}
@@ -154350,6 +154442,8 @@ func (s *SchemaCreatedEventCategory) Decode(d *jx.Decoder) error {
 		*s = SchemaCreatedEventCategoryEntity
 	case SchemaCreatedEventCategorySignal:
 		*s = SchemaCreatedEventCategorySignal
+	case SchemaCreatedEventCategoryPolicy:
+		*s = SchemaCreatedEventCategoryPolicy
 	default:
 		*s = SchemaCreatedEventCategory(v)
 	}
@@ -158168,6 +158262,8 @@ func (s *SessionDeletedEventCategory) Decode(d *jx.Decoder) error {
 		*s = SessionDeletedEventCategoryEntity
 	case SessionDeletedEventCategorySignal:
 		*s = SessionDeletedEventCategorySignal
+	case SessionDeletedEventCategoryPolicy:
+		*s = SessionDeletedEventCategoryPolicy
 	default:
 		*s = SessionDeletedEventCategory(v)
 	}
@@ -158850,6 +158946,8 @@ func (s *SessionEstablishedEventCategory) Decode(d *jx.Decoder) error {
 		*s = SessionEstablishedEventCategoryEntity
 	case SessionEstablishedEventCategorySignal:
 		*s = SessionEstablishedEventCategorySignal
+	case SessionEstablishedEventCategoryPolicy:
+		*s = SessionEstablishedEventCategoryPolicy
 	default:
 		*s = SessionEstablishedEventCategory(v)
 	}
@@ -163372,6 +163470,8 @@ func (s *TeamCreatedEventCategory) Decode(d *jx.Decoder) error {
 		*s = TeamCreatedEventCategoryEntity
 	case TeamCreatedEventCategorySignal:
 		*s = TeamCreatedEventCategorySignal
+	case TeamCreatedEventCategoryPolicy:
+		*s = TeamCreatedEventCategoryPolicy
 	default:
 		*s = TeamCreatedEventCategory(v)
 	}
@@ -163991,6 +164091,8 @@ func (s *TeamDeactivatedEventCategory) Decode(d *jx.Decoder) error {
 		*s = TeamDeactivatedEventCategoryEntity
 	case TeamDeactivatedEventCategorySignal:
 		*s = TeamDeactivatedEventCategorySignal
+	case TeamDeactivatedEventCategoryPolicy:
+		*s = TeamDeactivatedEventCategoryPolicy
 	default:
 		*s = TeamDeactivatedEventCategory(v)
 	}
@@ -166090,6 +166192,8 @@ func (s *TeamUpdatedEventCategory) Decode(d *jx.Decoder) error {
 		*s = TeamUpdatedEventCategoryEntity
 	case TeamUpdatedEventCategorySignal:
 		*s = TeamUpdatedEventCategorySignal
+	case TeamUpdatedEventCategoryPolicy:
+		*s = TeamUpdatedEventCategoryPolicy
 	default:
 		*s = TeamUpdatedEventCategory(v)
 	}
@@ -170581,6 +170685,8 @@ func (s *UserCreateFailedEventCategory) Decode(d *jx.Decoder) error {
 		*s = UserCreateFailedEventCategoryEntity
 	case UserCreateFailedEventCategorySignal:
 		*s = UserCreateFailedEventCategorySignal
+	case UserCreateFailedEventCategoryPolicy:
+		*s = UserCreateFailedEventCategoryPolicy
 	default:
 		*s = UserCreateFailedEventCategory(v)
 	}
@@ -171636,6 +171742,8 @@ func (s *UserCreatedEventCategory) Decode(d *jx.Decoder) error {
 		*s = UserCreatedEventCategoryEntity
 	case UserCreatedEventCategorySignal:
 		*s = UserCreatedEventCategorySignal
+	case UserCreatedEventCategoryPolicy:
+		*s = UserCreatedEventCategoryPolicy
 	default:
 		*s = UserCreatedEventCategory(v)
 	}
@@ -172423,6 +172531,8 @@ func (s *UserDeletedEventCategory) Decode(d *jx.Decoder) error {
 		*s = UserDeletedEventCategoryEntity
 	case UserDeletedEventCategorySignal:
 		*s = UserDeletedEventCategorySignal
+	case UserDeletedEventCategoryPolicy:
+		*s = UserDeletedEventCategoryPolicy
 	default:
 		*s = UserDeletedEventCategory(v)
 	}
@@ -176007,6 +176117,8 @@ func (s *UserUpdatedEventCategory) Decode(d *jx.Decoder) error {
 		*s = UserUpdatedEventCategoryEntity
 	case UserUpdatedEventCategorySignal:
 		*s = UserUpdatedEventCategorySignal
+	case UserUpdatedEventCategoryPolicy:
+		*s = UserUpdatedEventCategoryPolicy
 	default:
 		*s = UserUpdatedEventCategory(v)
 	}
@@ -178472,6 +178584,8 @@ func (s *VariableRemovedEventCategory) Decode(d *jx.Decoder) error {
 		*s = VariableRemovedEventCategoryEntity
 	case VariableRemovedEventCategorySignal:
 		*s = VariableRemovedEventCategorySignal
+	case VariableRemovedEventCategoryPolicy:
+		*s = VariableRemovedEventCategoryPolicy
 	default:
 		*s = VariableRemovedEventCategory(v)
 	}
@@ -179253,6 +179367,8 @@ func (s *VariableSetEventCategory) Decode(d *jx.Decoder) error {
 		*s = VariableSetEventCategoryEntity
 	case VariableSetEventCategorySignal:
 		*s = VariableSetEventCategorySignal
+	case VariableSetEventCategoryPolicy:
+		*s = VariableSetEventCategoryPolicy
 	default:
 		*s = VariableSetEventCategory(v)
 	}

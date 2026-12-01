@@ -42,18 +42,17 @@ func (g operationGate) bind(ctx context.Context, projectID string) (boundOperati
 	return boundOperation{Bound: bound, gate: g, projectID: projectID, resolved: resolved}, nil
 }
 
-// evaluate decides on the request context and records a denial. An allowed
-// decision comes back for the caller to record in the transaction of the
-// mutation it admits, nil when it is not recorded. userID names the user a
-// denial concerns, empty when it concerns none.
-func (b boundOperation) evaluate(ctx context.Context, userID string, requestContext map[string]any) (policy.Decision, *AllowedPolicyDecision, error) {
+// evaluate decides on the request context and records the decision. userID
+// names the user the decision concerns, empty when it concerns none. early
+// marks a check ahead of the operation's own, which evaluates again: its
+// allowed decision is not recorded, so an admitted operation leaves one event.
+func (b boundOperation) evaluate(ctx context.Context, userID string, early bool, requestContext map[string]any) (policy.Decision, error) {
 	decision, err := b.Evaluate(ctx, requestContext)
 	if err != nil {
-		return policy.Decision{}, nil, domain.ErrInternal(err).WithMessage("failed to evaluate the " + b.gate.label + " policy")
+		return policy.Decision{}, domain.ErrInternal(err).WithMessage("failed to evaluate the " + b.gate.label + " policy")
 	}
-	if !decision.Allow {
-		b.gate.decisions.denied(ctx, b.projectID, userID, b.resolved, decision.Violations)
-		return decision, nil, nil
+	if !decision.Allow || !early {
+		b.gate.decisions.recordDecision(ctx, b.projectID, userID, b.resolved, decision)
 	}
-	return decision, b.gate.decisions.allowed(b.projectID, b.resolved), nil
+	return decision, nil
 }

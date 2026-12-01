@@ -29,10 +29,10 @@ type PasswordGate interface {
 	CheckPassword(ctx context.Context, in SetPasswordInput) (PasswordCheck, error)
 }
 
-// PasswordCheck is what the write must still do in its transaction after an
-// allowed check. When the candidate was compared with the user's kept
-// passwords, the write must replace the password that was current then;
-// otherwise a change landed in between and the comparison is stale.
+// PasswordCheck is what an allowed check depended on that can change before
+// the write. When the candidate was compared with the user's kept passwords,
+// the write must replace the password that was current then; otherwise a
+// change landed in between and the comparison is stale.
 type PasswordCheck struct {
 	// HistoryChecked is true when the candidate was compared with the user's
 	// kept passwords.
@@ -40,9 +40,6 @@ type PasswordCheck struct {
 	// CurrentPasswordID is the id of the password that was current when the
 	// candidate was compared, empty when the user had none.
 	CurrentPasswordID string
-	// Allowed is the decision the write records in its transaction, nil when
-	// allowed decisions are not recorded.
-	Allowed *AllowedPolicyDecision
 }
 
 // ResolvedPolicy is the instance governing an operation and the revision it
@@ -177,7 +174,7 @@ func (p *PasswordPolicy) CheckPassword(ctx context.Context, in SetPasswordInput)
 			return PasswordCheck{}, err
 		}
 	}
-	decision, allowed, err := bound.evaluate(ctx, deniedPasswordUser(in), map[string]any{
+	decision, err := bound.evaluate(ctx, decisionUser(in), in.EarlyCheck, map[string]any{
 		"candidate":       map[string]any{"length": length},
 		"self_service":    in.SelfService,
 		"history_matches": matches,
@@ -187,7 +184,7 @@ func (p *PasswordPolicy) CheckPassword(ctx context.Context, in SetPasswordInput)
 	}
 
 	// The server's cap is a domain guard: it refuses like a rule and is not
-	// part of the recorded decision.
+	// part of the decision that was recorded.
 	violations := decision.Violations
 	if _, reported := violations["max_length"]; !reported && length > domain.MaxPasswordLength {
 		if violations == nil {
@@ -198,15 +195,14 @@ func (p *PasswordPolicy) CheckPassword(ctx context.Context, in SetPasswordInput)
 	if len(violations) > 0 {
 		return PasswordCheck{}, domain.ErrUserPasswordPolicyViolation(violations)
 	}
-	check.Allowed = allowed
 	return check, nil
 }
 
-// deniedPasswordUser is the user a denied password concerns. Only a
-// self-service change names one: a sign-up mints its user id before the
-// check and an administrator's call takes it from the request, so either can
-// name a user that does not exist.
-func deniedPasswordUser(in SetPasswordInput) string {
+// decisionUser is the user a password decision concerns. Only a self-service
+// change names one: a sign-up mints its user id before the check and an
+// administrator's call takes it from the request, so either can name a user
+// that does not exist.
+func decisionUser(in SetPasswordInput) string {
 	if in.SelfService {
 		return in.UserID
 	}

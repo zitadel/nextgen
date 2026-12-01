@@ -150,12 +150,12 @@ event's payload equals its `correlation_id`.
 - A credential or an identity of a user: `auth.factor.password.set`,
   `auth.factor.passkey.enrolled`, `idp.identity_link.created`.
 - A grant to a user: `authz.granted`, `authz.revoked`.
-- A policy decision on a user's own password change or on a password that
-  was set: `policy.evaluate.denied`, `policy.evaluate.allowed`.
+- A policy decision on a user's own password change:
+  `policy.evaluate.denied`, `policy.evaluate.allowed`.
 
 An event of these types that concerns no user leaves it empty: an anonymous
 session, a check before the identifier resolved, a grant to a team or a key,
-a policy decision at sign-up.
+a policy decision at sign-up or on an administrator's password set.
 `TestUserEventsSetUserID` holds the emitters to this list. The payload's
 `user_id` stays where it is.
 
@@ -232,8 +232,8 @@ tracked below.
 | ReleaseService build (new OAuth settings revision) | `oauth_settings.created` | `admin` | `oauth_settings` | `enabled` |
 | PolicyService publish (first revision of an operation's policy) | `policy.created` | `admin` | `policy` | `operation`, `revision_id`, `config` |
 | PolicyService publish (later revision) | `policy.updated` | `admin` | `policy` | `operation`, `revision_id`, `config` |
-| A policy gate refuses its operation (best-effort, outside any transaction, so a refusal can leave no event; ADR 066) | `policy.evaluate.denied` | `auth` | `policy` | `operation`, `revision_id`, `violations` |
-| A policy gate admits its operation, in the admitted mutation's transaction, when the server records every decision | `policy.evaluate.allowed` | `auth` | `policy` | `operation`, `revision_id` |
+| A policy gate refuses its operation (best-effort, outside any transaction, so a decision can leave no event; ADR 066) | `policy.evaluate.denied` | `policy` | `policy` | `operation`, `revision_id`, `violations` |
+| A policy gate admits its operation, written the same way when it decides, when the server records every decision | `policy.evaluate.allowed` | `policy` | `policy` | `operation`, `revision_id` |
 | ReleaseService create | `release.created` | `admin` | `release` | `content_hash`, `message`, `git_sha`, `git_dirty`, `pointers` |
 | ReleaseService revoke | `release.revoked` | `admin` | `release` | `content_hash` |
 | IDPConnectionService create (new slug) | `idp.created` | `admin` | `idp_connection` | `slug`, `protocol`, `template`, `display_name`, `revision_id` |

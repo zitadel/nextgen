@@ -79,8 +79,7 @@ func (s *PolicyService) Evaluate(ctx context.Context, in EvaluatePolicyInput) (_
 			return nil, domain.ErrInternal(errors.New("no sign-up to evaluate"))
 		}
 		gate := &UserCreatePolicy{userCreateGate(s.engine, instanceResolver{inst}, nil)}
-		_, err := gate.CheckSolved(ctx, "", in.UserCreate.SolvedChallenge)
-		return userCreateDecision(err)
+		return userCreateDecision(gate.CheckSolved(ctx, "", in.UserCreate.SolvedChallenge))
 	default:
 		// The config passed its template, so the operation exists; it only has
 		// no dry run yet. TestPolicyService_EvaluateCoversEveryTemplate fails
