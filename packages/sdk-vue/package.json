@@ -1,6 +1,6 @@
 {
   "name": "@zitadel/sdk-vue",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "Vue 3 components for the Zitadel auth UI (client-side SPA).",
   "homepage": "https://github.com/zitadel/nextgen/tree/main/packages/sdk-vue#readme",
   "bugs": {
@@ -32,6 +32,7 @@
     "test": "vitest run",
     "lint": "biome check . && knip --directory ../.. --workspace @zitadel/sdk-vue --reporter symbols --reporter github-actions",
     "docs:api": "typedoc",
+    "install-browsers": "playwright install chromium",
     "prepack": "publint --strict"
   },
   "dependencies": {
@@ -44,13 +45,15 @@
   "devDependencies": {
     "@testing-library/vue": "^8.1.0",
     "@types/node": "catalog:",
+    "@vitest/browser": "catalog:",
+    "@vitest/browser-playwright": "catalog:",
     "@vitest/coverage-v8": "catalog:",
     "@zitadel/api": "workspace:*",
     "@zitadel/api-mock": "workspace:*",
     "@zitadel/client-sdk-contract": "workspace:*",
     "@zitadel/vitest-config": "workspace:*",
-    "jsdom": "catalog:",
     "msw": "catalog:",
+    "playwright": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vite-plugin-dts": "catalog:",
