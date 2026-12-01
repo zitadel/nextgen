@@ -28,8 +28,8 @@ export type ZitadelSessionResult = {
 /**
  * The state {@link injectUser} returns: the user snapshot as signals and a way to read it again.
  *
- * The snapshot part is `status`, `user`, `error` and `isRefreshing`, each a read-only signal and
- * documented on {@link ZitadelUserSnapshot}. The user never carries a token.
+ * The snapshot part is `status`, `user`, `error` and `isRefreshing`, documented on
+ * {@link ZitadelUserSnapshot}. Each one is a read-only signal. The user never carries a token.
  */
 export type ZitadelUserResult = {
   readonly [K in keyof ZitadelUserSnapshot]: Signal<ZitadelUserSnapshot[K]>;

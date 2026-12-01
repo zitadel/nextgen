@@ -29,9 +29,9 @@ export type ZitadelSessionResult = {
 /**
  * The state {@link useUser} returns: the user snapshot and a way to read it again.
  *
- * The snapshot part is flat plain data: `status`, `user`, `error` and `isRefreshing`. They are
- * documented on {@link ZitadelUserSnapshot}. Each one is a read-only ref, so destructuring the
- * result keeps them reactive. The user never carries a token.
+ * The snapshot part is `status`, `user`, `error` and `isRefreshing`, documented on
+ * {@link ZitadelUserSnapshot}. Each one is a read-only ref, so destructuring the result keeps them
+ * reactive. The user never carries a token.
  */
 export type ZitadelUserResult = {
   readonly [K in keyof ZitadelUserSnapshot]: Readonly<Ref<ZitadelUserSnapshot[K]>>;
