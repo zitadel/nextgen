@@ -1,0 +1,15 @@
+{
+  "operation": "auth.client.admit",
+  "config": {
+    "document_hosts": { "type": "array", "max_items": 64, "max_length": 64 }
+  },
+  "config_rules": [
+    { "name": "document_hosts_are_hosts", "expression": "config.document_hosts.all(h, h.matches('^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]{1,5})?$'))" }
+  ],
+  "context": {
+    "document_host": "string"
+  },
+  "rules": [
+    { "name": "document_hosts", "expression": "document_host in config.document_hosts" }
+  ]
+}
