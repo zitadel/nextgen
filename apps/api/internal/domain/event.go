@@ -19,9 +19,7 @@ const (
 	EventCategoryAdmin   EventCategory = "admin"
 	EventCategoryEntity  EventCategory = "entity"
 	EventCategorySignal  EventCategory = "signal"
-	// EventCategoryPolicy holds policy decisions, which are written
-	// best-effort, outside any transaction (ADR 092).
-	EventCategoryPolicy EventCategory = "policy"
+	EventCategoryPolicy  EventCategory = "policy"
 )
 
 // EventCategories lists every category an event is stored under. A read that
