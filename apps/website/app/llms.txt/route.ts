@@ -1,20 +1,33 @@
 import { commands, deployCommand, dryRunCommand, folderCommand, skillsCommand } from "../commands";
+import { QUESTIONS, SENTENCE } from "../message";
+import { FEATURES, featurePath } from "../platform";
 import { sessions } from "../showcase/sessions";
 
 // The host's llms.txt (llmstxt.org): what the preview is, the commands, what
-// they leave behind and how to change it, then where an agent reads on. The
-// files come from the showcase's data (showcase/sessions.ts), so the page and
-// this file never disagree. The docs keep the index of their own pages at
-// /docs/llms.txt. Served at /llms.txt through a rewrite of its own in the
-// repo-root vercel.json (AGENTS.md).
+// they leave behind and how to change it, the questions about it, the site's
+// platform pages, then where an agent reads on. The files come
+// from the recorded session (showcase/sessions.ts) and the pages from
+// platform.ts, so the pages and this file never disagree. The docs keep the index of their
+// own pages at /docs/llms.txt. Served at /llms.txt through a rewrite of its
+// own in the repo-root vercel.json (AGENTS.md).
 const files = sessions
   .flatMap(({ scaffold }) => scaffold?.entries ?? [])
   .map(({ path, note }) => `- \`${path}\`: ${note}`)
   .join("\n");
 
+// The platform's pages. A feature not built yet says so after its name, as
+// its Planned tag does.
+const featurePages = FEATURES.map(
+  ({ slug, name, status, line }) =>
+    `- [${name}](${featurePath(slug)})${status === "planned" ? " (planned)" : ""}: ${line}`,
+);
+
+// The questions about Zitadel Next as a whole, word for word (message.ts).
+const questions = QUESTIONS.map(({ question, answer }) => `- **${question}** ${answer}`);
+
 const body = `# Zitadel (developer preview)
 
-> Your login in one minute. Zitadel is open-source auth for users, services, and AI agents that lives in the app's repo: one terminal session gives an app a local Zitadel with login, registration, and profile pages, and the user model, the login flow, and the styling are files in the repo. This is the preview of the next Zitadel: APIs, CLI flags and packages still change.
+> ${SENTENCE} One terminal session gives an app a local Zitadel with login, registration, and profile pages, and the user model, the login flow, and the styling are files in the app's repo. This is the preview of the next Zitadel: APIs, CLI flags and packages still change.
 
 Run it locally with the published CLI (Node.js 24 or newer), in a new folder for a Next.js app. Every Zitadel command takes \`--non-interactive --json\` and prints one JSON envelope on stdout:
 
@@ -34,6 +47,15 @@ Install the Zitadel skills into a skills-compatible agent: \`${skillsCommand}\`.
 
 - Account linking: a social sign-in never links to an existing account. A user with a password account who signs in with Google lands on "You already have an account" every time.
 - Password recovery: the login has no "forgot password" step, because the server sends no email yet (the dev inbox, ADR 050, and recovery, ADR 038, are still proposals).
+- Sign-in through a project's OAuth server: the switch, its metadata and your apps' clients ship, but the login issues no authorization codes yet, so another app can't sign people in through it.
+
+## Questions
+
+${questions.join("\n")}
+
+## Platform
+
+${featurePages.join("\n")}
 
 ## Docs
 

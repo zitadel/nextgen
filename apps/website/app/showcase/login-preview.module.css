@@ -31,6 +31,15 @@
     color 300ms ease;
 }
 
+/* The card alone, at the top of whatever it stands on
+   (user-management-pictures.tsx): no ground, no dots and no room around it. */
+.bare {
+  min-height: 0;
+  align-items: flex-start;
+  padding: 0;
+  background: none;
+}
+
 /* Every screen of a step in one place, each with its trustmark under it: the
    stack takes the tallest one's height, and each starts at its top, so
    switching or walking adds or removes a field where it would appear. */
@@ -127,6 +136,34 @@
   outline-offset: var(--zl-focus-offset);
 }
 
+/* The provider buttons a change added, ringed in the
+   card's own ink (sso-frame.tsx): a hairline ring, never the accent's glow. */
+.preview :global(zl-sso-providers) {
+  display: block;
+  border-radius: var(--zl-radius-md);
+  transition: box-shadow 500ms ease;
+}
+
+.preview :global(zl-field[data-marked]) {
+  display: block;
+  border-radius: var(--zl-radius-md);
+  box-shadow:
+    0 0 0 4px var(--zl-card),
+    0 0 0 5px color-mix(in srgb, var(--zl-foreground) 60%, transparent);
+}
+
+.preview :global(zl-sso-providers[data-marked]) {
+  box-shadow:
+    0 0 0 3px var(--zl-card),
+    0 0 0 4px color-mix(in srgb, var(--zl-foreground) 60%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .preview :global(zl-sso-providers) {
+    transition: none;
+  }
+}
+
 .trustmark {
   display: inline-flex;
   align-items: center;
@@ -139,6 +176,27 @@
 
 .trustmark svg {
   height: 1rem;
+  width: auto;
+}
+
+/* The minimal design's page (layout-chrome.css' .zl-minimal): the title and
+   the fields straight on the ground, no card. */
+.minimal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--zl-spacing-6);
+  width: min(24rem, 100%);
+  margin-inline: auto;
+}
+
+/* A design's mark over the card (layout-chrome.css' .zl-card-logo). */
+.logo {
+  display: flex;
+  justify-content: center;
+}
+
+.logo svg {
+  height: 2.5rem;
   width: auto;
 }
 

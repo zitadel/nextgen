@@ -46,25 +46,85 @@ const signInWithPassword: Screen = { ...signIn, fields: [email, password] };
 const done: Screen = { title: "You're signed in", fields: [], action: "Sign out" };
 
 // The default login flow, identifier → password → done, at the URL setup's
-// login page serves it.
-const login: Page = { url: "localhost:3000/login", screens: [signIn, enterPassword, done] };
+// login page serves it; the front page's Sign-in shows it too.
+export const login: Page = { url: "localhost:3000/login", screens: [signIn, enterPassword, done] };
 
 const registration: Page = { url: "localhost:3000/register", screens: [register] };
 
-// The login after the flow change, the identifier step asking for the
-// password too; the brand step themes it.
-export const loginAfterFlowChange: Page = { url: login.url, screens: [signInWithPassword, done] };
+// The login once Acme's single sign-on is connected: the identifier step
+// offers its provider under the action, as default.liquid places it, by the
+// slug and the display name the front page's recorded run gave it
+// (showcase/runs.ts). A custom OpenID Connect provider has no catalog
+// template, so its button has no mark.
+export const loginWithAcmeSso: Page = {
+  url: login.url,
+  screens: [{ ...signIn, providers: [{ id: "acme-sso", name: "Acme SSO" }] }, enterPassword, done],
+};
 
-// The showcase's recorded steps, from zitadel/new-website's narrative redesign
-// (its homepage's terminalSection), re-recorded on 10 November 2026 with
-// @zitadel/cli 0.5.0, the hero's commands: the first step is what that
-// session's start printed; the second the files its setup wrote (the rest it
-// summed up as "env, project config, the editable user schema and login
-// flow"); the next two its recorded diffs and command output, each change
-// committed before its dry run and each deploy's digest cut short. The pages
-// beside them are the screens above, as that session's app served them.
-// Re-record rather than edit when the CLI changes (AGENTS.md). The last step,
-// the brand, is live (brand-row.tsx).
+// The login after the flow change, the identifier step asking for the
+// password too.
+const loginAfterFlowChange: Page = { url: login.url, screens: [signInWithPassword, done] };
+
+// The Identity pages' before and after, each the change its recorded run
+// deployed (showcase/runs.ts), drawn as default.liquid draws it.
+
+// Sign-up once the company is required: the property's name made readable
+// is its label (the docs' Collect a new field at sign-up), required as the
+// schema makes it, and marked as the change (User management's picture).
+export const registrationWithRequiredCompany = {
+  before: registration,
+  after: {
+    url: registration.url,
+    screens: [{ ...register, fields: [email, { label: "Company", required: true, marked: true }] }],
+  },
+} satisfies { before: Page; after: Page };
+
+// Google's button, with its mark, as a step with providers draws it.
+const google = [{ id: "google", name: "Google", template: "google" }] as const;
+
+/** Which sign-in methods a user schema has on: a key of ENTRY_SCREENS. */
+export type MethodSet = "P" | "W" | "G" | "PW" | "PG" | "WG" | "PWG";
+
+// The passkey-first preset's entry step (packages/config/defaults/presets/
+// passkey-first/login.json): no fields, the passkey as its primary action,
+// "Sign in another way" to the email and password steps as a secondary one,
+// and the register link, in the copy of en.ts' passkey-first keys. A step
+// with providers asks for its `.description.sso`, which passkey-first has
+// none of, so its line stays the passkey's.
+const passkeyFirst: Screen = {
+  title: "Sign in",
+  subtitle: "Use your passkey to continue",
+  fields: [],
+  action: "Continue with passkey",
+  secondary: "Sign in another way",
+  nav: signIn.nav,
+};
+
+// The login's first screen for each set of methods Sign-in methods' recorded
+// run deployed (showcase/runs.ts), each flow's entry step as default.liquid
+// draws it: the passkey-first step while a passkey is on, without its way to
+// the password steps once passwords are off and with no primary action once
+// passkeys are too; the email step while only passwords are; Google's button
+// under the primary action wherever Google is on.
+export const ENTRY_SCREENS: Record<MethodSet, Screen> = {
+  PW: passkeyFirst,
+  PWG: { ...passkeyFirst, providers: google },
+  P: { ...passkeyFirst, secondary: undefined },
+  PG: { ...passkeyFirst, secondary: undefined, providers: google },
+  G: { ...passkeyFirst, action: undefined, secondary: undefined, providers: google },
+  W: signIn,
+  WG: { ...signIn, providers: google },
+};
+
+// A recorded quickstart session, from zitadel/new-website's narrative
+// redesign (its homepage's terminalSection), re-recorded on 10 November 2026
+// with @zitadel/cli 0.5.0, the quickstart's commands: the first step is what
+// that session's start printed; the second the files its setup wrote (the
+// rest it summed up as "env, project config, the editable user schema and
+// login flow"), which /llms.txt lists; the next two its recorded diffs and
+// command output, each change committed before its dry run and each deploy's
+// digest cut short. Re-record rather than edit when the CLI changes
+// (AGENTS.md).
 export const sessions: Session[] = [
   {
     label: "Start Zitadel",
@@ -103,6 +163,7 @@ export const sessions: Session[] = [
     label: "Add a field",
     description:
       "Add a property to the user schema, ask for it on the registration step, commit, do a dry run, deploy. The form shows it.",
+    ask: "Ask for the company at sign-up.",
     artifact: {
       files: [
         {
@@ -149,6 +210,7 @@ export const sessions: Session[] = [
     label: "Change the flow",
     description:
       "Change what a step asks for and where it goes next, commit, do a dry run, deploy. The login follows.",
+    ask: "Ask for email and password on one screen.",
     artifact: {
       // After the change the identifier step asks for the password too: its
       // pill shows it, or the flow would look like it lost the password.
@@ -189,11 +251,3 @@ export const sessions: Session[] = [
     result: { ...loginAfterFlowChange, before: login.screens },
   },
 ];
-
-// The last step, live (brand-row.tsx): no recording, only its words, here so
-// the hero can point to it by name.
-export const brandStep = {
-  label: "Match your brand",
-  description:
-    "Set the login's design tokens in your own stylesheet. The look follows your app. Try it here.",
-};

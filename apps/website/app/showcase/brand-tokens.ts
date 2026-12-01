@@ -1,8 +1,7 @@
-import type { FileLine } from "./types";
-
-// The brand playground (brand-row.tsx): the few --zl-* custom properties an
-// app sets on <zitadel-login> to brand it, as the docs' "Customize the design"
-// page has it, and the base layer the atoms read under them.
+// Embedded login's look (its page's still): the few
+// --zl-* custom properties an app sets on <zitadel-login> to brand it, as the
+// docs' "Customize the design" page has it, and the base layer the atoms read
+// under them.
 
 export type Corners = "sharp" | "soft" | "round";
 export type Headings = "sans" | "serif" | "mono";
@@ -95,13 +94,6 @@ function brandProperties({ color, corners, headings }: BrandChoice): Property[] 
 export function brandStylesheet(choice: BrandChoice): string {
   const declarations = brandProperties(choice).map(({ name, css }) => `  ${name}: ${css};`);
   return ["zitadel-login {", ...declarations, "}"].join("\n");
-}
-
-/** The rule as the editor card's lines, every one of them added. */
-export function brandLines(choice: BrandChoice): FileLine[] {
-  return brandStylesheet(choice)
-    .split("\n")
-    .map((text) => ({ type: "added", text }));
 }
 
 /** The same properties as this page paints them. */

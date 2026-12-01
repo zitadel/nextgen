@@ -24,7 +24,8 @@
     "react-dom": "catalog:",
     "react-markdown": "catalog:",
     "remark-gfm": "catalog:",
-    "semver": "catalog:"
+    "semver": "catalog:",
+    "shiki": "catalog:"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "catalog:",

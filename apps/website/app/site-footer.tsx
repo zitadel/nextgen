@@ -1,10 +1,27 @@
 import { CommandLine } from "./command-line";
 import { startCommand } from "./commands";
+import { TalkLink } from "./cta";
 import { links } from "./links";
 import { Logo } from "./logo";
-import { ThemeSwitch } from "./theme-toggle";
+import { NAV } from "./nav";
 
-const COLUMNS = [
+const FOOTER_LINK = "text-text-secondary transition-colors hover:text-text-primary";
+
+type Column = { title: string; links: readonly { label: string; href: string }[] };
+
+// The header's menus (nav.ts) as columns, a column per group with its
+// pages, so the header and the footer never drift apart; then the footer's
+// own.
+const MENU_COLUMNS: readonly Column[] = NAV.flatMap((item) =>
+  item.kind === "menu"
+    ? item.groups.map((group) => ({
+        title: group.heading,
+        links: group.entries.map(({ label, href }) => ({ label, href })),
+      }))
+    : [],
+);
+
+const COLUMNS: readonly Column[] = [
   {
     title: "Get started",
     links: [
@@ -22,70 +39,79 @@ const COLUMNS = [
       { label: "Changelog", href: links.changelog },
       { label: "Choose a version", href: links.chooseVersion },
       { label: "zitadel.com", href: links.zitadel },
+      // The way to talk to us, on every page (the header has none).
+      { label: "Talk to us", href: links.contact },
     ],
   },
   {
-    // Zitadel's policies, how to report a vulnerability, and the split
-    // licensing: the server's AGPL beside the SDKs' and components' MIT
-    // (repo-root LICENSING.md).
+    // Zitadel's policies, how to report a vulnerability, its trust center,
+    // and the split licensing: the server's AGPL beside the SDKs' and
+    // components' MIT (repo-root LICENSING.md).
     title: "Legal",
     links: [
       { label: "Privacy", href: links.privacy },
       { label: "Terms", href: links.terms },
       { label: "Security", href: links.security },
+      { label: "Trust center", href: links.trust },
       { label: "Licensing", href: links.licensing },
     ],
   },
 ];
 
+/** A footer column: its heading over its links. */
+function Block({ column }: { column: Column }) {
+  return (
+    <div className="flex flex-col gap-3">
+      <h2 className="font-mono text-text-muted text-xs leading-4">{column.title}</h2>
+      <ul className="flex flex-col gap-2">
+        {column.links.map((link) => (
+          <li key={link.label}>
+            {link.href === links.contact ? (
+              <TalkLink placement="footer" className={FOOTER_LINK} />
+            ) : (
+              <a href={link.href} className={FOOTER_LINK}>
+                {link.label}
+              </a>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 /**
- * The page's end: the logo with the line it stands for and the command that
- * starts Zitadel, to copy on the way out, beside the ways on into the docs
- * and the project and the legal pages; under them the theme switch with
- * System (theme-toggle.tsx).
+ * The page's end: the logo with the line it stands for beside the command
+ * that starts Zitadel, to copy on the way out, over the ways on: the
+ * platform's groups, a column each, then the docs, the project and the
+ * legal pages, the trust center among them. The theme menu is in the header
+ * (site-header.tsx).
  */
 export function SiteFooter() {
   return (
     <footer className="border-border-primary border-t">
-      <div className="mx-auto grid max-w-6xl gap-10 px-6 py-12 md:grid-cols-[1fr_auto] md:gap-16 md:py-16">
-        <div className="flex max-w-sm flex-col items-start gap-4">
-          <a href="/" aria-label="Zitadel preview home" className="rounded-sm">
-            <Logo id="footer-logo" className="h-6 w-auto" autoplay />
-          </a>
-          <p className="text-sm text-text-muted leading-6">
-            Open-source auth that lives in your repo.
-          </p>
-          <div className="mt-1 rounded-lg border border-window-border bg-window px-3 py-1 font-mono text-xs leading-7">
+      <div className="mx-auto flex max-w-6xl flex-col gap-12 px-6 py-12 md:gap-14 md:py-16">
+        <div className="flex flex-col items-start gap-x-10 gap-y-4 md:flex-row md:items-center md:justify-between">
+          <div className="flex flex-col items-start gap-3">
+            <a href="/" aria-label="Zitadel preview home" className="rounded-sm">
+              <Logo id="footer-logo" className="h-6 w-auto" autoplay />
+            </a>
+            <p className="text-sm text-text-muted leading-6">
+              The auth platform you and your agent run.
+            </p>
+          </div>
+          <div className="rounded-lg border border-window-border bg-window px-3 py-1 font-mono text-xs leading-7">
             <CommandLine command={startCommand} placement="footer" />
           </div>
         </div>
         <nav
           aria-label="Footer"
-          className="grid grid-cols-2 gap-x-12 gap-y-8 text-sm sm:grid-cols-3 sm:gap-x-16"
+          className="grid grid-cols-2 gap-x-8 gap-y-10 text-sm sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7"
         >
-          {COLUMNS.map((column) => (
-            <div key={column.title} className="flex flex-col gap-3">
-              <h2 className="font-mono text-text-muted text-xs leading-4">{column.title}</h2>
-              <ul className="flex flex-col gap-2">
-                {column.links.map((link) => (
-                  <li key={link.label}>
-                    <a
-                      href={link.href}
-                      className="text-text-secondary transition-colors hover:text-text-primary"
-                    >
-                      {link.label}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </div>
+          {[...MENU_COLUMNS, ...COLUMNS].map((column) => (
+            <Block key={column.title} column={column} />
           ))}
         </nav>
-      </div>
-      <div className="border-border-primary border-t">
-        <div className="mx-auto flex max-w-6xl justify-end px-6 py-5">
-          <ThemeSwitch />
-        </div>
       </div>
     </footer>
   );

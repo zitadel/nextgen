@@ -1,4 +1,4 @@
-import type { ZlField } from "@zitadel/components/atoms";
+import type { SsoProvider, ZlField } from "@zitadel/components/atoms";
 
 /**
  * What setup writes into the app, under `root`: the `command` that writes
@@ -37,14 +37,27 @@ export type Artifact = {
 
 /**
  * A step of the login as the default template renders it, in its English
- * copy: the title and the line under it, the fields, the action, and the line
- * under the action with its link.
+ * copy: the title and the line under it, the fields, the action, the identity
+ * providers the step offers under it, a secondary action under those (the
+ * passkey's), and the line under them all with its link.
  */
 export type Screen = {
   title: string;
   subtitle?: string;
-  fields: { label: string; type?: ZlField["type"]; placeholder?: string; required?: boolean }[];
-  action: string;
+  /** `marked`: ringed by the site as the field a change added, not part of the login. */
+  fields: {
+    label: string;
+    type?: ZlField["type"];
+    placeholder?: string;
+    required?: boolean;
+    marked?: boolean;
+  }[];
+  /** The primary action; none on a step whose only ways on are providers and links. */
+  action?: string;
+  providers?: readonly SsoProvider[];
+  secondary?: string;
+  /** Which button walks the flow on: the primary action (the default) or the secondary one. */
+  advanceOn?: "action" | "secondary";
   nav?: { lead: string; link: string };
 };
 
@@ -60,17 +73,19 @@ export type Page = { url: string; screens: Screen[] };
  */
 export type Result = Page & { before?: Screen[] };
 
-/** A command of the hero and the lines it printed, in a terminal window titled `title`. */
+/** A command of the quickstart and the lines it printed, in a terminal window titled `title`. */
 export type Recording = { title: string; command: string; output: string[] };
 
 /**
  * One step of the showcase: what a command printed, what setup wrote, or the
  * changed files, beside the result when there is a page to show. In
- * `description`, text between backticks is code.
+ * `description`, text between backticks is code; `ask` is what a person
+ * would tell their agent to get the same change.
  */
 export type Session = {
   label: string;
   description: string;
+  ask?: string;
   recording?: Recording;
   scaffold?: Scaffold;
   artifact?: Artifact;

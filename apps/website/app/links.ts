@@ -8,6 +8,11 @@ export const origin = "https://preview.zitadel.com";
 export const links = {
   docs: "/docs",
   quickstart: "/docs/get-started/quickstart",
+  // The cloud's sign-up, the console's unlisted page for it
+  // (docs/runbooks/cloud.md, apps/cloud-console/src/screens/sign-up.tsx).
+  signUp: "/console/signup",
+  // Talking to Zitadel's team, on zitadel.com.
+  contact: "https://zitadel.com/contact",
   llms: "/llms.txt",
   changelog: "/changelog",
   chooseVersion: "/choose-version",
@@ -23,6 +28,8 @@ export const links = {
   // vulnerability (SECURITY.md, which /.well-known/security.txt follows).
   licensing: "https://github.com/zitadel/nextgen/blob/main/LICENSING.md",
   security: "https://github.com/zitadel/nextgen/blob/main/SECURITY.md",
+  // Zitadel's trust center: its audits, reports and policies.
+  trust: "https://zitadel.com/trust",
   // Zitadel's policies, on zitadel.com.
   privacy: "https://zitadel.com/docs/legal/policies/privacy-policy",
   terms: "https://zitadel.com/docs/legal/terms-of-service",

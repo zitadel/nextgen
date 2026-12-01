@@ -1436,6 +1436,9 @@ importers:
       semver:
         specifier: 'catalog:'
         version: 7.8.6
+      shiki:
+        specifier: 'catalog:'
+        version: 4.6.0
     devDependencies:
       '@tailwindcss/postcss':
         specifier: 'catalog:'

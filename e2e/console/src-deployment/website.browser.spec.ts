@@ -1,14 +1,20 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 import { recordPolicyViolations } from "../support/policy";
+
+/** Picks a theme from the header's theme menu. */
+async function chooseTheme(page: Page, name: "Light" | "Dark") {
+  await page.getByRole("button", { name: /^Theme:/ }).click();
+  await page.getByRole("menuitemradio", { name, exact: true }).click();
+}
 
 test("the website hydrates and navigates under its enforced hash policy", async ({ page }) => {
   const violations = await recordPolicyViolations(page);
   await page.goto("/");
   await expect(page.locator("html")).toHaveAttribute("data-theme", /light|dark/);
-  await page.getByRole("button", { name: "Light", exact: true }).click();
+  await chooseTheme(page, "Light");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-  await page.getByRole("button", { name: "Dark", exact: true }).click();
+  await chooseTheme(page, "Dark");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await page.getByRole("link", { name: "Changelog", exact: true }).first().click();
   await expect(page).toHaveURL(/\/changelog$/);
@@ -42,7 +48,7 @@ test("an unknown website URL hydrates under the 404's hash policy", async ({ pag
   expect(response?.status()).toBe(404);
   await expect(page.getByRole("heading", { level: 1, name: "Not found" })).toBeVisible();
   // The header's theme toggle works only once the page has hydrated.
-  await page.getByRole("button", { name: "Light", exact: true }).click();
+  await chooseTheme(page, "Light");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   expect(violations, "policy violations").toEqual([]);
 });

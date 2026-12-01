@@ -1,5 +1,5 @@
 // The page's theme, light or dark, as data-theme on <html> (globals.css):
-// the visitor's choice from the header's toggle (theme-toggle.tsx), kept in
+// the visitor's choice from the header's switch (theme-toggle.tsx), kept in
 // localStorage under THEME_KEY, or else their system's. A module of its own,
 // without "use client", so the layout can inline the script.
 export const THEME_KEY = "theme";

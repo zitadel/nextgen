@@ -60,6 +60,27 @@ const config: NextConfig = {
         destination: "https://zitadel.com/.well-known/security.txt",
         permanent: false,
       },
+      // The phase pages the site had before its feature pages took them
+      // over: the quickstart moved to the docs, the rest to the feature
+      // that tells it now (app/platform.ts).
+      { source: "/get-started", destination: "/docs/get-started/quickstart", permanent: true },
+      { source: "/operate", destination: "/platform/releases", permanent: true },
+      { source: "/investigate", destination: "/platform/events", permanent: true },
+      { source: "/govern", destination: "/platform/agent-identity", permanent: true },
+      // The overview of every feature went: the front page's section 02 lists
+      // them.
+      { source: "/platform", destination: "/#what-you-get", permanent: true },
+      // The page's first name, before it was about every way to sign in.
+      {
+        source: "/platform/passkeys-and-passwords",
+        destination: "/platform/sign-in-methods",
+        permanent: true,
+      },
+      // Teams became Multi-tenancy's page, and the Solutions menu went: B2B
+      // is the Multi-tenancy page now, and B2C's story leads Sign-in methods.
+      { source: "/platform/teams", destination: "/platform/multi-tenancy", permanent: true },
+      { source: "/solutions/b2b", destination: "/platform/multi-tenancy", permanent: true },
+      { source: "/solutions/b2c", destination: "/platform/sign-in-methods", permanent: true },
     ];
   },
   async headers() {

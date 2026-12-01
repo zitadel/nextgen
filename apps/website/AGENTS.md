@@ -1,14 +1,198 @@
 # Agent Instructions — `apps/website`
 
-The hosted cloud's front page at `/`, its changelog at `/changelog`, with a
-page per entry and a feed under it, and the guide to choosing it or Zitadel v4
-at `/choose-version`.
+The hosted cloud's front page at `/`, the platform's pages (`/platform/*`;
+`/platform` itself redirects to the front page's section 02), its changelog
+at `/changelog`, with a page
+per entry and a feed under it, and the guide to choosing it or Zitadel v4 at
+`/choose-version`.
 Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
 
-- The front page says the benefit, then proves it, and nothing else: the
-  hero with the commands, then the showcase's steps, ending on the
-  quickstart. Feature lists, ways in and roadmaps belong on the docs and
-  zitadel.com.
+- The website says what Zitadel is and why; the docs say how. Never list
+  commands to follow: link the feature's docs guide.
+- The header is Platform ▾, Docs and Changelog (`app/nav.ts`), in the shape
+  the agency gave zitadel.com's bar: few items, and a menu's panel hanging
+  from the bar's left edge with its groups side by side, each a quiet
+  heading over plain names. No Solutions menu, no second row and no row of
+  six top-level items: the founder tried each and dropped it.
+- The platform's pages are in four groups named for who they are about
+  (`app/platform.ts`): Your users, Your customers, Your apps & agents, Your
+  project. A group is a heading in the menu, never a page: the founder found
+  an overview beside its features redundant ("Login" over "Embedded
+  login"). Addresses are flat, `/platform/<slug>`, so a page can change
+  groups without moving.
+- Place a page by who is signing in, never by protocol. So OpenID Connect
+  has a job in three groups; a customer's directory pushing people to you
+  (SCIM) is Your customers, you pushing people to other apps is Your apps &
+  agents; roles for your colleagues are Your project.
+- Under Your apps & agents, "agents" are the ones you build into your
+  product, as Agent identity's page says; everywhere else "your agent" runs
+  Zitadel for you.
+- A page's `name` is its one name in the menu, section 02, its page, the
+  footer and `/llms.txt`. Search words go only in its `metaTitle` and
+  `description`.
+- A feature that is not built keeps its place with `status: "planned"`: a
+  quiet Planned tag (`PlannedTag`, `app/sections.tsx`) beside its name, and
+  "(planned)" in `/llms.txt`. Claim nothing else for it.
+- Claim only what ships today; check `apps/cli`, the OpenAPI source and
+  `apps/docs`. Shared copy (`app/message.ts`, `commands.ts`' `agentAsks`,
+  section 02's heading) names no planned feature.
+- The front page says your agent can do the auth work and shows how, in
+  this order and nothing else: the hero (on the left only "The open-source
+  auth platform", the title, one line and the ways to start; on the right the start window, your
+  agent's tab first with its ask typing through the asks, and the frameworks
+  setup scaffolds at its foot, from `app/frameworks.ts`, never floating over
+  the fan), How it works (three
+  moments as stills side by side, `app/stories.tsx`, each linking its
+  feature's page), What you get ("Auth for your users, your customers and
+  your apps.", as the boxes under it are named; the whole platform at a
+  glance, a box per group, `app/capabilities.tsx`, and the way to Choose
+  a version's table), You stay in charge (a recorded change as its diff
+  beside the deployment history that lists it, then Review, Audit and Roll
+  back, each over its command, and quiet links to Releases and Events),
+  and a closing band with the ways to start, Talk to us, and one line on who
+  it fits today that links Choose a version. No questions: `/llms.txt`
+  answers those. No licence names: the footer's Licensing link has them. No
+  line of what shipped last: the header's Changelog menu shows the newest
+  entries on every page, and the founder found the line lost between the
+  sections.
+- The hero's title ends on a word that follows the ask the start window
+  types (`app/hero-subject.tsx`, `commands.ts`' `askSubjects`): one word
+  for every ask, each something that works today.
+- Say a thing once on the front page: "the same commands you can run
+  yourself" is the hero's line, and why Zitadel is agent-native (every part
+  is a command or a file in your repo) is How it works'.
+- A front-page section opens on a bold statement (`Part`, `app/sections.tsx`),
+  a step under the hero's title; the diff is the page's one picture of a
+  file in your repo.
+- Nothing on the front page below the hero types, plays or hides behind a
+  tab: the founder found the looping stories noisy and the tabs hid most
+  features. A moment in How it works reads top to bottom in three parts and
+  no more: the moment as the heading over its frame; in the frame the ask,
+  plain, over what came of it, drawn from its recorded run; and under the
+  frame its feature's page. No box around the ask, no commands under it and
+  no sentence retelling the picture: the founder found the tiles crowded
+  and the text under them too much.
+- The second moment's picture is the first's login again, whole, with the
+  customer's button under its action and no ring: the founder found a
+  ringed close-up of the button out of place. The three cards are one width
+  and start on one line.
+- A story (`Story`, `app/stories.tsx`) leads a feature page on
+  `FeatureStoryPage`: the moment as its heading, a strip that types the ask
+  and ticks in what your agent ran (`app/agent-story.tsx`), played once, with
+  what the run printed in a fold. A change with no command shows its ask and
+  names its file on a quiet line.
+- A story's picture is drawn from its run (`app/stories.tsx`,
+  `app/feature-pictures.tsx`), never lines typed in.
+- A still that shows more than a run printed, such as Social login's filled
+  fields, is worked out only by documented rules in a pure, spec-tested
+  function (`app/showcase/`).
+- A story shows a recorded run (`app/showcase/runs.ts`; Dana's sign-ins as
+  `danaSignInsRun`), and its result says only what that run shows.
+- Show a figure only where it was measured, with the measurement beside it.
+- The ways to start (`app/cta.tsx`) are two buttons, Start in our cloud and
+  Copy prompt for your agent, and quiet links; never more than three buttons
+  in a row. Run it yourself and the header's Get started open the docs'
+  quickstart.
+- What Zitadel Next is lives in `app/message.ts` as `SENTENCE`: the share
+  image, `/llms.txt`, the closing band and the first question's answer, not
+  the hero's lines. Render it from there, never as a copy.
+- The front page's meta description, for search and shares, is
+  `DESCRIPTION` beside it (`app/layout.tsx`), not the sentence.
+- The front page's JSON-LD is `app/structured-data.tsx`, built from
+  `message.ts`, `links.ts` and the CLI's and server's `package.json`; never
+  add offers or ratings.
+- The questions about Zitadel Next as a whole live in `app/message.ts`, word
+  for word; the feature pages keep their own.
+- A code window a feature page shows lives in `app/hoods.tsx`, never in the
+  page: Next refuses extra exports from a `page.tsx`.
+- Keep logos, badges and star counts off the pages; roadmaps belong on the
+  docs and zitadel.com. That covers certification marks: the founder tried
+  them in the footer and took them out, since nobody reads them at that
+  size. The footer's Legal column links Zitadel's trust center
+  (`links.trust`), which says who vouches for Zitadel; no page gets a trust
+  section.
+- A feature page uses a template in `app/feature-story.tsx`, its content in
+  its own `page.tsx`. Every page has the same core: its title block, and at
+  the end a closing band (the ways to start, its docs guide, and the two
+  related features on one quiet line).
+- A page's title block (`TitleBlock`, `app/sections.tsx`) is one heading on
+  the page's left edge: its name, as the menu has it, over its claim, in one
+  face. No label over it and no line under it; a claim never repeats the name.
+- Give a block two kinds of text at most, a heading and one sentence: no
+  mono label or number over a heading, and no tag that says what the block
+  already shows. The founder found three kinds in one block too many.
+- A built feature's page is `FeatureFrame` with `wide`, told in a few bold
+  statements, most starting with "You": what the customer controls. Each has
+  one sentence and still pictures, read from its recordings; only what works
+  now. Start from the points the founder gave for the page.
+- Nothing on a feature page is to be operated: the founder found
+  interactive pictures too noisy. Stills are in `app/stills.tsx`.
+- Vary the layout from page to page with `app/feature-sections.tsx`: a
+  hairline grid of tiles with captions, a picture beside its statement, a
+  band of the brand's light (one a page), points with no picture, a table.
+- A built feature's page names nothing planned and has no Coming next: the
+  founder removed it. A caveat the page would be false without is a point
+  in its text (OAuth server's "Not yet").
+- Agent identity, mostly unbuilt, keeps `FeatureStoryPage`: one story and
+  its asks.
+- Every other part is optional and shows only where it passes its test:
+  - Under the hood: one artifact that proves the story's claim, such as the
+    files a command writes; never an API call or a schema's description.
+  - Coming next: only where a page partly ships, at most three lines from
+    the founder or `app/choose-version/features.ts`' roadmap.
+- Never add a list of points (What you get) or Questions to a feature page:
+  the founder found them confusing. A caveat the page would be false
+  without goes in the story's result or Coming next.
+- A planned feature uses `FeaturePlannedPage`: Where it stands, one window
+  of what works in its place today; Until it ships, one or two links; and
+  the related line, with no ways to start.
+- Optional parts carry a small label, not a large heading.
+- Break a code window's objects and arrays, never a value, so its lines fit
+  the window at 1440px (`app/hoods.tsx` says how far).
+- Each page gets a picture and a layout made for its own idea, never
+  another page's with new words: the founder called one page in another's
+  design cheap. Multi-tenancy is structure, so it opens on a map of nodes
+  and lines (`app/platform-map.tsx`) with a row per layer. Sign-in methods
+  is a choice, so it opens on three cards of one size side by side, each a
+  drawing over a method's name, what it is and who it fits.
+- Sign-in methods is about choice: you pick the methods that fit your
+  users, one or several (the founder's narrative; its title is "Choose how
+  your users sign in."). The choices are passkeys (with the device's
+  fingerprint, face or PIN), username and password (the founder: "email is
+  just a form of username"), and one-time codes, drawn as dashed slots with
+  no Planned tag: the founder took the tag off, since the work is under
+  way. Then mixing them for each kind of user: few sections, each
+  full. The CLI refusing to switch off the last method is an admin's matter
+  and stays off the page, and the rules are the Policies page's.
+- Policies says how a policy works and what one can decide: the founder
+  asked for the page when the rules sat at the foot of Sign-in methods, and
+  found a first version that opened on a config file confusing. It opens
+  on the mechanism, a check on a line (what is asked, your policy, the
+  decision), drawn from the recorded cases; then a card per operation with
+  what it decides (two ship: the password policy and the sign-up policy,
+  `apps/docs` concepts/policies); then testing a rule, the cases beside the
+  recorded `policy test` passing and failing; then how a rule ships. A
+  session's length is no policy: one line says so.
+- The founder found numbered boxes inside boxes impossible to read, and a
+  tag on a line confusing: a map is names and lines, and a line carries
+  nothing.
+- On a map, draw only what ships, and the next thing of the same kind
+  dashed (a next customer's team). Name what is unbuilt once, in a "Not yet"
+  point or line beside what it belongs to, only from the roadmap
+  (`app/choose-version/features.ts`) or the founder's word, noted beside the
+  data, its sentence saying what exists today.
+- Add a page for something unbuilt only with `status: "planned"`; the
+  groups already say where each future feature goes.
+- Say "team", never "organization" ([glossary](../../docs/design/glossary.md)
+  §9–10), except in the Multi-tenancy page's title tag, where people search
+  for it.
+- "Sign-in" is what a user does; "login" is the component (`<zitadel-login>`,
+  embedded login).
+- Never put "agent-native" directly before "auth" or "identity".
+- The header's links and menus of groups come from `app/nav.ts`: add a menu,
+  a group or a link there, never in `site-header.tsx`.
+- The footer's menu columns, the sitemap and `/llms.txt` read the same data.
+- A removed page redirects permanently in `next.config.ts`' `redirects()`.
 - It ports `zitadel/new-website`'s narrative redesign
   (`docs/narrative-ia-proposal.md` on that repo's
   `claude/zitadel-narrative-redesign-377a49` branch) and follows that repo's
@@ -53,6 +237,30 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
 
 - Dark and light share one set of names in `app/globals.css`: add a color as
   a token with a value on both sides, never a `white`/`black` literal.
+- Build from the site's own pieces (windows, command blocks, the steps' labels
+  and hairlines, the display title) and the brand's graphic pieces, never a
+  color per section or phase.
+- The brand's pieces are its gradient shapes (the hero's blade fan, the
+  dividers'), orange light falling to black or the paper, the noise grain
+  and the notched cards: components and assets in `app/brand/`.
+- Their classes and tokens are `app/globals.css`' brand block and the
+  `--color-brand*`, `--color-notch-*` and `--fan-*` tokens.
+- At most one glowing element on any screen at 1440px: drop a glow rather
+  than add one.
+- Zitadel's orange is the only color for buttons, links and state; no brand
+  color marks state, such as the current page.
+- No colored card borders: the notched cards' hairline (`.notch-edge`) is the
+  theme's neutral ink.
+- The hero's fan is the agency's animation as an H.264 video over its first
+  frame (`app/brand/hero-fan.tsx`), loaded from 1024px when idle, never for
+  reduced motion or Save-Data. It beat the Lottie, an animated WebP and a
+  WebM on size and looks.
+- Keep the fan's first frame under 0.05 bits a pixel at 550×448, so the title
+  stays the largest paint. Remake both from the agency's frames a shade darker
+  (`lutrgb` minus 3), the video with `libx264 -crf 19 -tune animation`.
+- Colour code where the page is built: JSON with Shiki and the docs' theme
+  (`app/code.tsx`), a command's words in `app/command-line.tsx`; never ship a
+  highlighter. The `--zl-shiki-*` tokens copy the docs': change both.
 - `app/theme.ts` sets `data-theme` before the first paint, from the header
   toggle's choice or the system's; the login previews follow it.
 
@@ -71,17 +279,27 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
 - `layout.tsx` imports the share image (`app/og.jpg`) and sets no
   `metadataBase`: on Vercel, Next makes its URL absolute with the deployment's
   host. Render it from `scripts/og.html` at 1200×630 as a JPEG (quality 88),
-  and change both when the hero's title, line or commands change.
+  and change both when the footer's tagline, which it shows as its title,
+  `app/message.ts`'s sentence or the quickstart's commands change.
 
-## The commands and the showcase
+## The commands and the recordings
 
-- `app/commands.ts` feeds the hero and `/llms.txt`. The commands follow the
-  README's quick start; never add `--force`. When that journey changes,
-  change the commands and the showcase, and run them once against the
-  published CLI.
-- Steps 1 to 4 replay a recorded session (`app/showcase/sessions.ts`).
-  Re-record rather than edit when what the CLI prints, the files setup writes
-  or the flow format change.
+- `app/commands.ts` holds every command, ask and prompt the site shows. Its
+  `quickstart`, in the hero's terminal tab, follows the README's quick start;
+  never add `--force`. When that journey changes, change the commands, and
+  run them once against the published CLI.
+- `/llms.txt` lists the files of a recorded session's setup
+  (`app/showcase/sessions.ts`). Re-record rather than edit when what the CLI
+  prints, the files setup writes or the flow format change.
+- CLI output anywhere on the site comes from recorded runs
+  (`app/showcase/runs.ts`): cut lines, never reword them; re-record rather
+  than edit when the CLI's output changes.
+- Record against a local server only (`start`, then `setup --framework next
+  --server local` in a new app), on a terminal 100 columns wide with
+  `NO_COLOR=1` and `ZITADEL_TELEMETRY_ENV=development`, with made-up names,
+  IDs and secrets. Cut any link or secret the run prints.
+- Each run's comment says when, how and with which CLI version it was
+  recorded; text on a page that names a version names its run's.
 - `login-preview.tsx` draws each login screen from `@zitadel/components`'
   atoms in the default template's English copy. When that copy or a step's
   fields change, change the screens.
