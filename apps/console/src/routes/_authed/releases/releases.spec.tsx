@@ -2,7 +2,7 @@ import { RouterProvider, createMemoryHistory } from "@tanstack/react-router";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ALREADY_LIVE_MESSAGE } from "@/features/deployments/components/deploy-sheet";
 import { formatDateTime } from "@/lib/date";
 import { scopedPath } from "@/test/project-scope.fixture";
@@ -49,6 +49,18 @@ function summary(id: string, overrides: Record<string, unknown> = {}) {
 const SCHEMA = { title: "Customer", objectType: "human-user", type: "object" };
 const FLOW = { name: "default-login", user_schema: "human-user", steps: [] };
 const BRANDING = { theme: { primary: "#ff0000" } };
+
+/**
+ * `GET /releases/{id}` for a release a test does not stub: it pins nothing, so
+ * its OAuth authorization server is off. The drawers read it to say so.
+ */
+beforeEach(() =>
+  server.use(
+    http.get(`${RELEASES_URL}/:releaseId`, ({ params }) =>
+      HttpResponse.json({ ...summary(String(params.releaseId)), pointers: [] }),
+    ),
+  ),
+);
 
 /** `GET /releases/{id}`: the summary plus the pinned set. */
 function release(overrides: Record<string, unknown> = {}) {
@@ -630,5 +642,40 @@ describe("redeploy", () => {
       targets: "primary",
       expected_deployment_id: "dep_live",
     });
+  });
+});
+
+describe("release OAuth", () => {
+  /** The row under Release content: the label's parent is the row. */
+  async function oauthRow() {
+    return (await screen.findByText("OAuth authorization server")).parentElement;
+  }
+
+  it("says Off for a release that pins no OAuth settings", async () => {
+    server.use(http.get(`${RELEASES_URL}/rel_1`, () => HttpResponse.json(release())));
+    servePointers();
+    await renderAt("/releases/rel_1");
+
+    expect(await oauthRow()).toHaveTextContent("OAuth authorization serverOff");
+  });
+
+  it("reads the pinned switch without opening its document", async () => {
+    server.use(
+      http.get(`${RELEASES_URL}/rel_1`, () =>
+        HttpResponse.json(
+          release({
+            pointers: [{ kind: "oauth", handle: "default", revision_id: "oauthset_1" }],
+          }),
+        ),
+      ),
+      http.get(`${API}/oauth_settings/oauthset_1`, () =>
+        HttpResponse.json({ id: "oauthset_1", created_at: CREATED_AT, oauth: { enabled: true } }),
+      ),
+    );
+    serveDeployments();
+    await renderAt("/releases/rel_1");
+
+    expect(await oauthRow()).toHaveTextContent("OAuth authorization serverOn");
+    expect(document.querySelector("pre")).toBeNull();
   });
 });

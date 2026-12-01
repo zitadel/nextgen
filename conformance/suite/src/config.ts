@@ -60,6 +60,10 @@ export function conformanceConfig(options: {
     globalTimeout: 600_000,
     fullyParallel: false,
     workers: 1,
+    // A fixture is served by a dev server, which pre-bundles the widget's dependencies on the
+    // first request and reloads the page once it has. That reload lands mid-test on a slow
+    // machine; by the retry the pre-bundling is done, so the reload cannot happen again.
+    retries: 1,
     forbidOnly: true,
     outputDir: "test-results",
     reporter: [["list"], ["html", { open: "never", outputFolder: "playwright-report" }]],

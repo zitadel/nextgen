@@ -473,13 +473,15 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
   test("GET /console/runtime.json names the project the console signs into", async () => {
     // Not in the OpenAPI spec: the Go server serves it from its root mux
     // (Console ADR 0004 §3). The console's mock dev loop boots on it, so the
-    // path and both fields are the contract. The platform project, so a
-    // console session can complete a claim (see the claim lifecycle below).
+    // path and its fields are the contract. The platform project, so a
+    // console session can complete a claim (see the claim lifecycle below),
+    // and OAuth on, so the console shows the issuers a release serves.
     const res = await fetch(`${BASE}/console/runtime.json`);
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
       mode: "standalone",
       console_project_id: PLATFORM_PROJECT_ID,
+      oauth_enabled: true,
     });
   });
 
@@ -3822,6 +3824,46 @@ describe("api-mock error paths — each refusal a handler names", () => {
         await send("POST", `/flows/${flow.id}/submit`, { action: "submit", fields: {} }),
         400,
         "flow.invalid_action",
+      );
+    });
+
+    test.each([
+      ["a path", "/dashboard"],
+      ["an absolute URL on the request origin", `${BASE}/dashboard?tab=1`],
+    ])("starts a flow whose redirect_uri is %s", async (_title, redirectUri) => {
+      const res = await send(
+        "POST",
+        "/flows",
+        { purpose: "login", project_id: "proj_error_paths", redirect_uri: redirectUri },
+        { origin: BASE },
+      );
+      expect(res.status).toBe(201);
+    });
+
+    test.each([
+      ["on another site", { redirect_uri: "https://evil.example/login" }, { origin: BASE }],
+      ["naming another host with //", { redirect_uri: "//evil.example/login" }, { origin: BASE }],
+      ["without a request origin", { redirect_uri: `${BASE}/dashboard` }, {}],
+      [
+        "whose host leaves out the origin's explicit default port",
+        { redirect_uri: "https://app.test/dashboard" },
+        { origin: "https://app.test:443" },
+      ],
+      [
+        "sent with auth_request_id",
+        { redirect_uri: `${BASE}/dashboard`, auth_request_id: "authreq_1" },
+        { origin: BASE },
+      ],
+    ])("refuses a redirect_uri %s", async (_title, fields, headers) => {
+      await expectRefusal(
+        await send(
+          "POST",
+          "/flows",
+          { purpose: "login", project_id: "proj_error_paths", ...fields },
+          headers,
+        ),
+        400,
+        "req.invalid",
       );
     });
 
