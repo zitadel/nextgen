@@ -391,13 +391,6 @@ func (s *TeamService) RemoveMember(ctx context.Context, projectID, teamID, userI
 		if !exists {
 			return domain.ErrUserNotFound()
 		}
-		// Before the membership read and every write: the check locks the
-		// projects the team owns, so a concurrent removal from the same team
-		// waits here and then reads what the first one committed. A write
-		// before the lock could deadlock against a user deletion.
-		if err := ensureProjectOwnerRemains(ctx, stmts, userID, teamID); err != nil {
-			return err
-		}
 		membership, err := stmts.GetTeamMembership(ctx, projectID, teamID, userID)
 		if err != nil {
 			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
@@ -407,6 +400,16 @@ func (s *TeamService) RemoveMember(ctx context.Context, projectID, teamID, userI
 		}
 		if membership.Status == domain.MembershipStatusRemoved {
 			return nil
+		}
+		// After the read and before any write. After the read, so the check
+		// counts the membership this removal is about: run earlier, it could
+		// miss a member added in between and let another removal take the
+		// team's last other owner. Before any write, because the check locks
+		// the projects the team owns: a concurrent removal from the same team
+		// waits there, and a write before that lock could deadlock against a
+		// user deletion.
+		if err := ensureProjectOwnerRemains(ctx, stmts, userID, teamID); err != nil {
+			return err
 		}
 		if err := stmts.UpdateTeamMembershipStatus(ctx, projectID, teamID, userID, domain.MembershipStatusRemoved); err != nil {
 			// The user was deleted since the read, with their memberships.

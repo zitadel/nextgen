@@ -969,15 +969,24 @@ func TestTeamService_RemoveMember(t *testing.T) {
 	}
 	projectScoped := &domain.AuthzAssignment{ID: "asgn_project", ProjectID: "proj_1", PrincipalType: domain.AuthzPrincipalTypeUser, PrincipalID: "user_1", Relation: domain.ProjectRoleAdmin}
 	projectScoped.ApplyScope(domain.NewProjectAssignmentScope())
-	// expectGuard pins the last-owner check between the user read and the
-	// membership read: it locks the owned projects before anything is read or
-	// written for the membership.
-	expectGuard := func(s *servicemocks.MockAllStatements, membership any) {
+	// expectRead expects the user and then the membership, and returns the
+	// membership read for the calls that must follow it.
+	expectRead := func(s *servicemocks.MockAllStatements, membership *domain.TeamMembership, err error) any {
+		read := s.EXPECT().GetTeamMembership(gomock.Any(), "proj_1", "team_1", "user_1").Return(membership, err)
+		gomock.InOrder(s.EXPECT().UserExists(gomock.Any(), "proj_1", "user_1").Return(true, nil), read)
+		return read
+	}
+	// expectRemoval pins the last-owner check between the membership read and
+	// the write, for a team that owns no project.
+	expectRemoval := func(s *servicemocks.MockAllStatements, update any) {
 		gomock.InOrder(
-			s.EXPECT().UserExists(gomock.Any(), "proj_1", "user_1").Return(true, nil),
+			expectRead(s, testMembership(domain.MembershipStatusActive, created), nil),
 			s.EXPECT().ListProjectsOwnedThroughMember(gomock.Any(), "user_1", "team_1").Return(nil, nil),
-			membership,
+			update,
 		)
+	}
+	removeStatus := func(s *servicemocks.MockAllStatements) *servicemocks.MockAllStatementsUpdateTeamMembershipStatusCall {
+		return s.EXPECT().UpdateTeamMembershipStatus(gomock.Any(), "proj_1", "team_1", "user_1", domain.MembershipStatusRemoved)
 	}
 
 	tests := []struct {
@@ -989,8 +998,21 @@ func TestTeamService_RemoveMember(t *testing.T) {
 		{
 			name: "an active member is removed",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				expectGuard(s, s.EXPECT().GetTeamMembership(gomock.Any(), "proj_1", "team_1", "user_1").Return(testMembership(domain.MembershipStatusActive, created), nil))
-				s.EXPECT().UpdateTeamMembershipStatus(gomock.Any(), "proj_1", "team_1", "user_1", domain.MembershipStatusRemoved).Return(nil)
+				expectRemoval(s, removeStatus(s).Return(nil))
+				s.EXPECT().ListAuthzAssignments(gomock.Any(), "proj_1", domain.AuthzPrincipalTypeUser, "user_1", false).Return(nil, nil)
+			},
+			wantEvents: []domain.EventType{domain.EventTypeTeamMembershipUpdated},
+		},
+		{
+			name: "a member of an owning team with another active member is removed after the check",
+			setupStmt: func(s *servicemocks.MockAllStatements) {
+				gomock.InOrder(
+					expectRead(s, testMembership(domain.MembershipStatusActive, created), nil),
+					s.EXPECT().ListProjectsOwnedThroughMember(gomock.Any(), "user_1", "team_1").Return([]string{"proj_c"}, nil),
+					s.EXPECT().LockProject(gomock.Any(), "proj_c").Return(nil),
+					s.EXPECT().ListProjectsLosingLastOwner(gomock.Any(), "user_1", "team_1").Return(nil, nil),
+					removeStatus(s).Return(nil),
+				)
 				s.EXPECT().ListAuthzAssignments(gomock.Any(), "proj_1", domain.AuthzPrincipalTypeUser, "user_1", false).Return(nil, nil)
 			},
 			wantEvents: []domain.EventType{domain.EventTypeTeamMembershipUpdated},
@@ -998,8 +1020,7 @@ func TestTeamService_RemoveMember(t *testing.T) {
 		{
 			name: "only the assignments limited to this team are revoked",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				expectGuard(s, s.EXPECT().GetTeamMembership(gomock.Any(), "proj_1", "team_1", "user_1").Return(testMembership(domain.MembershipStatusActive, created), nil))
-				s.EXPECT().UpdateTeamMembershipStatus(gomock.Any(), "proj_1", "team_1", "user_1", domain.MembershipStatusRemoved).Return(nil)
+				expectRemoval(s, removeStatus(s).Return(nil))
 				s.EXPECT().ListAuthzAssignments(gomock.Any(), "proj_1", domain.AuthzPrincipalTypeUser, "user_1", false).Return([]*domain.AuthzAssignment{
 					teamScoped("asgn_this_team", "team_1"),
 					teamScoped("asgn_other_team", "team_2"),
@@ -1012,21 +1033,20 @@ func TestTeamService_RemoveMember(t *testing.T) {
 		{
 			name: "a user deleted between the read and the removal is not found",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				expectGuard(s, s.EXPECT().GetTeamMembership(gomock.Any(), "proj_1", "team_1", "user_1").Return(testMembership(domain.MembershipStatusActive, created), nil))
-				s.EXPECT().UpdateTeamMembershipStatus(gomock.Any(), "proj_1", "team_1", "user_1", domain.MembershipStatusRemoved).Return(database.NewNoRowFoundError(nil))
+				expectRemoval(s, removeStatus(s).Return(database.NewNoRowFoundError(nil)))
 			},
 			wantErr: domain.ErrUserNotFound(),
 		},
 		{
-			name: "a missing membership changes nothing",
+			name: "a missing membership changes nothing and runs no check",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				expectGuard(s, s.EXPECT().GetTeamMembership(gomock.Any(), "proj_1", "team_1", "user_1").Return(nil, database.NewNoRowFoundError(nil)))
+				expectRead(s, nil, database.NewNoRowFoundError(nil))
 			},
 		},
 		{
-			name: "a removed membership changes nothing",
+			name: "a removed membership changes nothing and runs no check",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				expectGuard(s, s.EXPECT().GetTeamMembership(gomock.Any(), "proj_1", "team_1", "user_1").Return(testMembership(domain.MembershipStatusRemoved, created), nil))
+				expectRead(s, testMembership(domain.MembershipStatusRemoved, created), nil)
 			},
 		},
 		{
@@ -1037,10 +1057,10 @@ func TestTeamService_RemoveMember(t *testing.T) {
 			wantErr: domain.ErrUserNotFound(),
 		},
 		{
-			name: "the last active member of an owning team is refused",
+			name: "the last active member of an owning team is refused before any write",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
 				gomock.InOrder(
-					s.EXPECT().UserExists(gomock.Any(), "proj_1", "user_1").Return(true, nil),
+					expectRead(s, testMembership(domain.MembershipStatusActive, created), nil),
 					s.EXPECT().ListProjectsOwnedThroughMember(gomock.Any(), "user_1", "team_1").Return([]string{"proj_c"}, nil),
 					s.EXPECT().LockProject(gomock.Any(), "proj_c").Return(nil),
 					s.EXPECT().ListProjectsLosingLastOwner(gomock.Any(), "user_1", "team_1").Return([]string{"proj_c"}, nil),
