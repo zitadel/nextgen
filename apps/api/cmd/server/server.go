@@ -674,7 +674,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 
 	mux, err := buildHTTPMux(cfg.Server, idgen.NewULID(), apiServers,
 		api.NewIDPCallbackHandler(ssoCallback),
-		standaloneRuntimeResolver(projectService, tokenService, keyService, cfg.Platform.ResolvedProjectID()),
+		standaloneRuntimeResolver(projectService, tokenService, keyService, cfg.Platform.ResolvedProjectID(), cfg.OAuth.Enabled),
 		requestEventBuf,
 		retentionJob.Trigger(),
 		oauthHandlers,

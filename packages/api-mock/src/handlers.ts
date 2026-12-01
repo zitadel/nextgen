@@ -39,6 +39,8 @@ import {
 } from "./redirect-target.js";
 import { withSsoProviders } from "./sso-providers.js";
 import {
+  answeredStep,
+  consentStep,
   doneStep,
   identifierStep,
   passkeyLoginStep,
@@ -52,6 +54,7 @@ import {
   registerSsoStep,
   ssoConflictStep,
   ssoRedirectStep,
+  type MockAuthRequest,
 } from "./fixtures/login.js";
 import {
   startFlowActor,
@@ -114,6 +117,16 @@ export type MockHandle = {
     purpose?: CreateFlowBodyPurpose;
     error?: string;
   }) => string;
+  /**
+   * Open an OAuth authorization request, as the authorization endpoint does
+   * before it sends the browser to the login page. A flow started with the
+   * request's `id` as `auth_request_id` answers it: after the sign-in it shows
+   * the `consent` step, unless the client is the project's own, and ends in a
+   * redirect to the client. A handle nobody opened is refused with
+   * `flow.auth_request_invalid`, as the engine refuses one that has ended or
+   * belongs to another browser. Open requests last until `reset()`.
+   */
+  openAuthRequest: (request: MockAuthRequest) => void;
 };
 
 const FLOW_ID = "flow_mock";
@@ -302,6 +315,10 @@ export function setupMockHandlers(
   // flow waits in `sso-redirect`, which every HTTP path enters through that
   // submission, so it is never stale when read.
   let returnTarget: string | null = null;
+  // The authorization requests a test opened, by handle, and the one the
+  // current flow answers.
+  const authRequests = new Map<string, MockAuthRequest>();
+  let answering: MockAuthRequest | null = null;
   // A failed provider return parks its key here, and the next render of the
   // originating step shows it once, as the engine's replay guard does.
   let pendingStepError: string | null = null;
@@ -354,15 +371,26 @@ export function setupMockHandlers(
     // that a previous test signed up through a provider, which would turn the
     // next first-time sign-in into a straight sign-in.
     ssoIdentities.clear();
+    authRequests.clear();
+    answering = null;
     clearSession();
     clearTerminalResume();
   }
 
-  /** A new walk; a step error parked on the previous one does not carry over. */
-  function startFlow(purpose: CreateFlowBodyPurpose): void {
+  /**
+   * A new walk; a step error parked on the previous one does not carry over.
+   * `request` is the authorization request the walk answers, whose client is
+   * asked for consent unless it is the project's own.
+   */
+  function startFlow(purpose: CreateFlowBodyPurpose, request: MockAuthRequest | null = null): void {
     actor = startFlowActor();
     pendingStepError = null;
-    actor.send({ type: "START", purpose });
+    answering = request;
+    actor.send({
+      type: "START",
+      purpose,
+      consent: request !== null && !request.client.first_party,
+    });
   }
 
   function registerCredential(userHandle: string, credentialId: string): void {
@@ -561,8 +589,15 @@ export function setupMockHandlers(
         return withBranding(registerSsoStep(input));
       case "sso-conflict":
         return withBranding(ssoConflictStep(input));
+      case "consent":
+        // The machine enters it only for a flow that answers a request.
+        return withBranding(answering ? consentStep(input, answering) : await doneStep(input));
       case "done":
-        return withBranding(await doneStep(input));
+        return withBranding(
+          answering
+            ? await answeredStep(input, answering, snapshot.context.consent === "denied")
+            : await doneStep(input),
+        );
       default:
         return withBranding(identifierStep(input));
     }
@@ -578,7 +613,18 @@ export function setupMockHandlers(
       if (refusal !== null) {
         return HttpResponse.json({ code: "req.invalid", message: refusal }, { status: 400 });
       }
-      startFlow(body.purpose);
+      // As on the engine: a handle that names no open request starts nothing.
+      const answered = body.auth_request_id ? authRequests.get(body.auth_request_id) : null;
+      if (answered === undefined) {
+        return HttpResponse.json(
+          {
+            code: "flow.auth_request_invalid",
+            message: "The authorization request has ended or was opened in another browser.",
+          },
+          { status: 400 },
+        );
+      }
+      startFlow(body.purpose, answered);
       return HttpResponse.json(await currentResponse(), { status: 201 });
     }),
     // Hand-written rather than the generated wrapper: that one answers 200
@@ -849,6 +895,9 @@ export function setupMockHandlers(
     getCaptured,
     registerCredential,
     returnFromProvider,
+    openAuthRequest: (request) => {
+      authRequests.set(request.id, request);
+    },
     rejectNextSubmit: (errorKey) => {
       submitError = errorKey;
     },
