@@ -699,8 +699,108 @@ func TestAuthorizeRefusesAResourceOrScopeItCannotServe(t *testing.T) {
 			assert.Equal(t, "app.example.com", location.Host, "the refusal goes back to the client")
 			assert.Equal(t, tt.wantError, location.Query().Get("error"))
 			assert.Equal(t, "xyz", location.Query().Get("state"))
+			wantIssuer := "https://api.example.com/oauth"
+			if tt.host == "app.example.com" {
+				wantIssuer = "https://app.example.com/oauth/proj_123"
+			}
+			assert.Equal(t, wantIssuer, location.Query().Get("iss"), "RFC 9207: a refusal names the issuer too")
 			assert.NotContains(t, location.Query().Get("error_description"), "billing.write", "the client's own text is not echoed")
 			assert.Empty(t, store.stored, "nothing is stored for a request that is refused")
+		})
+	}
+}
+
+// Every answer of the authorization endpoint names the issuer (RFC 9207),
+// the refusals it redirects with among them, so the metadata can say so and
+// a client of several servers can tell whose answer it holds. The browser's
+// way to the login page is left alone.
+func TestAuthorizeNamesTheIssuerInARefusal(t *testing.T) {
+	t.Parallel()
+	const registered = "https://app.example.com/callback?tenant=a%20b&z=1&a=2"
+	resolver := clients{"shop": {GrantTypes: []string{"authorization_code"}, RedirectURIs: []string{registered}}}
+	store := &authRequests{}
+	mux := newMux(t, Config{Settings: deployed, Clients: resolver, AuthRequests: store})
+
+	rec := send(t, mux, http.MethodGet, authorizePath+authorizeQuery(map[string]string{"redirect_uri": registered, "state": ""}), "app.example.com", browser)
+
+	require.Equal(t, http.StatusFound, rec.Code, rec.Body.String())
+	answer, err := url.Parse(rec.Header().Get("Location"))
+	require.NoError(t, err)
+	assert.Equal(t, "https://app.example.com/callback", answer.Scheme+"://"+answer.Host+answer.Path)
+	assert.Equal(t, url.Values{
+		"error":             {"invalid_request"},
+		"error_description": {"state is required"},
+		"iss":               {"https://app.example.com/oauth/proj_123"},
+		// What the client's own redirect URI carries stays.
+		"tenant": {"a b"},
+		"z":      {"1"},
+		"a":      {"2"},
+	}, answer.Query())
+
+	rec = send(t, mux, http.MethodGet, authorizePath+authorizeQuery(map[string]string{"redirect_uri": registered}), "app.example.com", browser)
+	require.Equal(t, http.StatusFound, rec.Code, rec.Body.String())
+	assert.Equal(t, "https://app.example.com/login?auth_request=authreq_1", rec.Header().Get("Location"), "the way to the login page carries no iss")
+}
+
+// A redirect URI that carries an `iss` of its own does not get to name the
+// issuer of a refusal: the server's replaces it.
+func TestAuthorizeReplacesAnIssuerTheRedirectURICarries(t *testing.T) {
+	t.Parallel()
+	const registered = "https://app.example.com/callback?iss=https%3A%2F%2Fother.example.com&tenant=a"
+	resolver := clients{"shop": {GrantTypes: []string{"authorization_code"}, RedirectURIs: []string{registered}}}
+	mux := newMux(t, Config{Settings: deployed, Clients: resolver, AuthRequests: &authRequests{}})
+
+	rec := send(t, mux, http.MethodGet, authorizePath+authorizeQuery(map[string]string{"redirect_uri": registered, "state": ""}), "app.example.com", browser)
+
+	require.Equal(t, http.StatusFound, rec.Code, rec.Body.String())
+	answer, err := url.Parse(rec.Header().Get("Location"))
+	require.NoError(t, err)
+	assert.Equal(t, []string{"https://app.example.com/oauth/proj_123"}, answer.Query()["iss"])
+	assert.Equal(t, "a", answer.Query().Get("tenant"))
+	assert.Equal(t, "invalid_request", answer.Query().Get("error"))
+}
+
+// A client that presents a document it cannot be read by learns why, on a
+// page and not at a redirect URI nobody verified: the reason is about its
+// own document. A host that does not answer is no refusal of the client.
+func TestAuthorizeRefusesAClientWhoseDocumentCannotBeUsed(t *testing.T) {
+	t.Parallel()
+	const clientID = "https://client.example.com/oauth/client-metadata.json"
+	tests := []struct {
+		name       string
+		err        error
+		wantStatus int
+		wantError  string
+		wantText   string
+	}{
+		{
+			name:       "the document describes no client",
+			err:        domain.ErrClientDocumentInvalid("redirect_uris lists no https URL and no http URL on a loopback host"),
+			wantStatus: http.StatusBadRequest, wantError: "invalid_client",
+			wantText: "client metadata document: redirect_uris lists no https URL and no http URL on a loopback host",
+		},
+		{
+			name:       "its host does not answer",
+			err:        domain.ErrClientDocumentUnavailable("the document's host did not answer in time"),
+			wantStatus: http.StatusServiceUnavailable, wantError: "temporarily_unavailable",
+			wantText: "client metadata document: the document's host did not answer in time",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			store := &authRequests{}
+			mux := newMux(t, Config{Settings: deployed, Clients: failing{err: tt.err}, AuthRequests: store})
+
+			// A program reads the answer as JSON.
+			rec := send(t, mux, http.MethodGet, authorizePath+authorizeQuery(map[string]string{"client_id": clientID}), "app.example.com", https)
+
+			require.Equal(t, tt.wantStatus, rec.Code, rec.Body.String())
+			assert.Empty(t, rec.Header().Get("Location"), "nothing is sent to a redirect URI nobody verified")
+			var body tokenError
+			require.NoError(t, decodeJSON(rec.Body.String(), &body))
+			assert.Equal(t, tokenError{Error: tt.wantError, Description: tt.wantText}, body)
+			assert.Empty(t, store.stored)
 		})
 	}
 }

@@ -68,6 +68,42 @@ describe("<zl-consent>", () => {
     expect(summary.querySelectorAll("dd")).toHaveLength(3);
   });
 
+  it("names who vouches for a client nobody registered, and warns under where its answer goes", async () => {
+    const element = await mount(
+      `<zl-consent
+        client="Example Code"
+        document-host="client.example"
+        redirect-host="127.0.0.1:51004"
+        loopback-warning="This goes to a program on your device."
+        document-label="Name published by"
+      ></zl-consent>`,
+    );
+
+    expect(rows(element).slice(0, 2)).toEqual([
+      ["App", "Example Code"],
+      ["Name published by", "client.example"],
+    ]);
+    const warning = element.shadowRoot!.querySelector('[data-testid="zitadel-consent-loopback"]')!;
+    expect(warning.textContent?.trim()).toBe("This goes to a program on your device.");
+    expect(warning.getAttribute("part")).toBe("warning");
+    // It is said in the row of the host it is about.
+    expect(
+      warning.parentElement?.querySelector('[data-testid="zitadel-consent-redirect"]')?.textContent,
+    ).toBe("127.0.0.1:51004");
+  });
+
+  it("says nothing of a document or a device for a registered client", async () => {
+    const element = await mount(
+      `<zl-consent client="Acme Reports" redirect-host="reports.acme.example"></zl-consent>`,
+    );
+    expect(
+      element.shadowRoot!.querySelector('[data-testid="zitadel-consent-document"]'),
+    ).toBeNull();
+    expect(
+      element.shadowRoot!.querySelector('[data-testid="zitadel-consent-loopback"]'),
+    ).toBeNull();
+  });
+
   it("leaves the API's row out when the client names none", async () => {
     const element = await mount(
       `<zl-consent client="Acme Reports" redirect-host="reports.acme.example"></zl-consent>`,

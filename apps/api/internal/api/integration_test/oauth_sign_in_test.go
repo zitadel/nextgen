@@ -165,6 +165,8 @@ type flowAnswer struct {
 				ClientID     string `json:"client_id"`
 				Name         string `json:"name"`
 				RedirectHost string `json:"redirect_host"`
+				DocumentHost string `json:"document_host"`
+				Loopback     bool   `json:"loopback"`
 			} `json:"client"`
 			Resource string `json:"resource"`
 			Scopes   []struct {

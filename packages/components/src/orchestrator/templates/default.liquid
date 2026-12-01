@@ -48,7 +48,11 @@
       What an OAuth client asks the visitor to allow (`consent`, on the step
       the server inserts before it answers a client that is not the project's
       own). `<zl-consent>` shows the host the answer goes to beside the name:
-      a client can take any name, and cannot take another's redirect host.
+      a client can take any name, and cannot take another's redirect host. A
+      client nobody registered is known by the document it publishes, so the
+      host of that document is shown as who vouches for the name; and when
+      its answer goes to a program on the visitor's own device, which any
+      program there could be, the visitor is told.
       The step's two actions, `accept` and `deny`, render below like any
       step's. A template that leaves the summary out gets it back before its
       first button: nobody is asked to allow a client they are not shown.
@@ -57,10 +61,13 @@
       <zl-consent
         data-testid="zitadel-consent"
         client="{{ consent.client.name }}"
+        {% if consent.client.document_host and consent.client.document_host != blank %}document-host="{{ consent.client.document_host }}"{% endif %}
         redirect-host="{{ consent.client.redirect_host }}"
+        {% if consent.client.loopback %}loopback-warning="{{ 'consent.loopback_warning' | t }}"{% endif %}
         {% if consent.resource and consent.resource != blank %}resource="{{ consent.resource }}"{% endif %}
         scopes='{{ consent.scopes | consentScopes | json }}'
         client-label="{{ 'consent.client' | t }}"
+        document-label="{{ 'consent.document' | t }}"
         redirect-label="{{ 'consent.redirect' | t }}"
         resource-label="{{ 'consent.resource' | t }}"
         scopes-label="{{ 'consent.scopes' | t }}"

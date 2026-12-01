@@ -522,6 +522,12 @@ func toFlowStepConsent(c flowengine.StepConsent) api.FlowStepConsent {
 		},
 		Scopes: make([]api.FlowStepConsentScopesItem, 0, len(c.Scopes)),
 	}
+	if c.Client.DocumentHost != "" {
+		out.Client.DocumentHost = api.NewOptString(c.Client.DocumentHost)
+	}
+	if c.Client.Loopback {
+		out.Client.Loopback = api.NewOptBool(true)
+	}
 	if c.Resource != "" {
 		out.Resource = api.NewOptString(c.Resource)
 	}

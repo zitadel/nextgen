@@ -515,6 +515,37 @@ describe("the consent step's summary in the shipped designs", () => {
     });
   }
 
+  for (const design of BRANDING_DESIGNS) {
+    it(`${design}: who vouches for a client nobody registered, and the warning for this device`, async () => {
+      const engine = await createLiquidEngine({ locale: en });
+      const render = (client: Record<string, unknown>) => {
+        const doc = document.createElement("template");
+        doc.innerHTML = sanitiser.sanitise(
+          engine.parseAndRenderSync(templateFor(design), {
+            ...consentStep,
+            consent: { ...consentStep.consent, client },
+          }),
+        );
+        return doc.content.querySelector("zl-consent")!;
+      };
+
+      const unregistered = render({
+        client_id: "https://client.example/oauth/client-metadata.json",
+        name: "Example Code",
+        redirect_host: "127.0.0.1:51004",
+        document_host: "client.example",
+        loopback: true,
+      });
+      expect(unregistered.getAttribute("document-host")).toBe("client.example");
+      expect(unregistered.getAttribute("document-label")).toBe(en["consent.document"]);
+      expect(unregistered.getAttribute("loopback-warning")).toBe(en["consent.loopback_warning"]);
+
+      const registered = render(consentStep.consent.client);
+      expect(registered.hasAttribute("document-host")).toBe(false);
+      expect(registered.hasAttribute("loopback-warning")).toBe(false);
+    });
+  }
+
   it("no shipped design shows the summary on a step that asks for no consent", async () => {
     const engine = await createLiquidEngine({ locale });
     for (const design of BRANDING_DESIGNS) {

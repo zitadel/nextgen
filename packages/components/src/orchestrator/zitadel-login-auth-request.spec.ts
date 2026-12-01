@@ -186,6 +186,55 @@ describe("the consent step", () => {
     expect(root().querySelector('[data-testid="zitadel-action-back"]')).toBeNull();
   });
 
+  it("shows nothing about a document or a device for a registered client", async () => {
+    const summary = await signIn();
+
+    expect(
+      summary.shadowRoot?.querySelector('[data-testid="zitadel-consent-document"]'),
+    ).toBeNull();
+    expect(
+      summary.shadowRoot?.querySelector('[data-testid="zitadel-consent-loopback"]'),
+    ).toBeNull();
+  });
+
+  it("shows who vouches for a client nobody registered, and warns of an answer to this device", async () => {
+    mock.openAuthRequest({
+      ...REQUEST,
+      client: {
+        client_id: "https://client.example/oauth/client-metadata.json",
+        name: "Example Code",
+        document_host: "client.example",
+      },
+      redirect_uri: "http://127.0.0.1:51004/callback",
+    });
+    const summary = await signIn();
+
+    expect(shown(summary, "zitadel-consent-client")).toBe("Example Code");
+    expect(shown(summary, "zitadel-consent-document")).toBe("client.example");
+    expect(shown(summary, "zitadel-consent-redirect")).toBe("127.0.0.1:51004");
+    expect(shown(summary, "zitadel-consent-loopback")).toBe(
+      "This goes to a program on your device. Any program on it can use this app's name, so allow it only if you started this sign-in yourself.",
+    );
+  });
+
+  it("warns of no device when such a client's answer goes to a host of its own", async () => {
+    mock.openAuthRequest({
+      ...REQUEST,
+      client: {
+        client_id: "https://client.example/oauth/client-metadata.json",
+        name: "Example Code",
+        document_host: "client.example",
+      },
+      redirect_uri: "https://client.example/callback",
+    });
+    const summary = await signIn();
+
+    expect(shown(summary, "zitadel-consent-document")).toBe("client.example");
+    expect(
+      summary.shadowRoot?.querySelector('[data-testid="zitadel-consent-loopback"]'),
+    ).toBeNull();
+  });
+
   it("words a scope with the text the host gives its key", async () => {
     element.locales = { en: { "consent.scope.user.read": "Read users" } };
     const summary = await signIn();
@@ -204,13 +253,21 @@ describe("the consent step", () => {
   });
 
   it("shows what the client calls itself as text", async () => {
-    const name = '<img src=x onerror="alert(1)">';
-    mock.openAuthRequest({ ...REQUEST, client: { client_id: "client_1", name } });
+    const name = '<img src=x onerror="window.__owned = true"><b>Trusted</b>';
+    mock.openAuthRequest({
+      ...REQUEST,
+      client: {
+        client_id: "https://client.example/oauth/client-metadata.json",
+        name,
+        document_host: "client.example",
+      },
+    });
     const summary = await signIn();
 
-    expect(summary.shadowRoot?.querySelector("img")).toBeNull();
-    expect(root().querySelector(".zl-card-title img")).toBeNull();
+    expect(summary.shadowRoot?.querySelector("img, b")).toBeNull();
+    expect(root().querySelector(".zl-card-title img, .zl-card-title b")).toBeNull();
     expect(shown(summary, "zitadel-consent-client")).toBe(name);
+    expect((window as unknown as { __owned?: boolean }).__owned).toBeUndefined();
   });
 });
 

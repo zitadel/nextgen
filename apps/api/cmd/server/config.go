@@ -66,6 +66,12 @@ type OAuthConfig struct {
 	// this long before it signs, reading this same value, or a verifier's
 	// cached set misses its kid.
 	JWKSMaxAge time.Duration `mapstructure:"jwks_max_age"`
+	// ClientDocuments lets the platform project's issuer serve a client
+	// nobody registered, which presents the URL of its client ID metadata
+	// document as its client ID (ADR 082 §9). On by default; off, only the
+	// clients of the project's applications sign people in. It is the one
+	// switch until an operation policy narrows which documents are admitted.
+	ClientDocuments bool `mapstructure:"client_documents"`
 }
 
 func (c OAuthConfig) Validate() error {

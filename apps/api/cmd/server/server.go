@@ -78,6 +78,11 @@ const flagDisableMasterKeyGeneration = "disable-master-key-generation"
 // by hand has no deploy step that seeded its database.
 const flagSeed = "seed"
 
+// clientDocumentCacheSize is how many client metadata documents the server
+// keeps. Each is a client that signs people in, of which a deployment sees a
+// handful; the bound is for the URLs anyone can make it fetch.
+const clientDocumentCacheSize = 1024
+
 func NewCommand() *cobra.Command {
 	var configPath string
 	var userFiles []string
@@ -448,13 +453,39 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		return err
 	}
 	signupProtection := service.NewSignupProtection(serviceDBPool, keyService, userCreatePolicy)
+	// A client of an OAuth request is an application's, or one that presents
+	// the URL of its metadata document (ADR 082 §9). That URL is an unknown
+	// caller's choice, so it is fetched with the egress policy, without a
+	// redirect, and within the bounds of a document.
+	clientDocumentConfig := cfg.HTTPClient
+	clientDocumentConfig.MaxRedirects = 0
+	clientDocumentConfig.Timeout = service.ClientDocumentTimeout
+	if clientDocumentConfig.MaxBodySize == 0 || clientDocumentConfig.MaxBodySize > domain.MaxClientDocumentBytes+1 {
+		// One byte more than a document may have, so the reader tells a
+		// document that is too large from one that just fits.
+		clientDocumentConfig.MaxBodySize = domain.MaxClientDocumentBytes + 1
+	}
+	clientDocumentClient, err := clientDocumentConfig.NewClient()
+	if err != nil {
+		return fmt.Errorf("failed to build the client document http client: %w", err)
+	}
+	clientDocumentCache, err := cache.NewMeteredExpirableLRU[string, service.CachedClientDocument](
+		cache.NameClientDocument, clientDocumentCacheSize, service.MaxClientDocumentTTL, cacheMeter)
+	if err != nil {
+		return fmt.Errorf("failed to build client document cache: %w", err)
+	}
+	// Without a public base no issuer answers, so no document is asked for.
+	ownOrigin, _ := publicOrigin(cfg.Server.PublicBase)
+	clientDirectory := service.NewClientDirectory(applicationService,
+		service.NewClientDocuments(clientDocumentClient, clientDocumentCache),
+		service.PlatformClientDocuments{Admitted: cfg.OAuth.ClientDocuments}, ownOrigin)
 	stateMachine := service.NewFlowEngine(service.FlowEngineDeps{
 		DB:             serviceDBPool,
 		Schemas:        storageSchemaResolver,
 		SchemaStore:    schemaStore,
 		AuthAttempts:   authAttemptSvc,
 		AuthRequests:   authRequestService,
-		Applications:   applicationService,
+		Clients:        clientDirectory,
 		Users:          userService,
 		IDPConnections: idpConnectionService,
 		Keys:           keyService,
@@ -598,7 +629,8 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			PlatformEnabled: cfg.Platform.ResolvedProjectID() == domain.PlatformProjectID,
 			Admission:       oauth.NewProjectAdmission(projectService, consoleHosts),
 			Settings:        oauth.NewReleaseSettings(runtimeResolver, oauthSettingsService),
-			Clients:         applicationService,
+			Clients:         clientDirectory,
+			ClientDocuments: clientDirectory,
 			AuthRequests:    authRequestService,
 			RefreshTokens:   service.NewRefreshService(serviceDBPool, keyService),
 			SigningKeys:     keyService,
@@ -953,6 +985,9 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	v.SetDefault("oauth.enabled", false)
 	// ADR 039's default propagation window.
 	v.SetDefault("oauth.jwks_max_age", 5*time.Minute)
+	// On (ADR 082 §9): with oauth.enabled, the platform project's issuer
+	// admits any client that presents its metadata document.
+	v.SetDefault("oauth.client_documents", true)
 	// On (ADR 092): the endpoint takes the credential the API takes and
 	// gives a caller what that credential's scopes give it on the API, so it
 	// opens nothing new.

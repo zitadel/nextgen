@@ -69,6 +69,20 @@
 > has it since the same day. The token response names `scope` whenever the
 > request was granted any. A token request may name the `resource` of its
 > grant again and no other. §7 says what a refresh checks.
+>
+> **Amended 2026-12-01** (§2, §9): the first client documents are read as
+> §9 has it, with `none` as the one authentication method: a document that
+> offers only `private_key_jwt` is refused until the token endpoint reads a
+> client's key. Every answer of the authorization endpoint carries `iss`,
+> its own error redirects too, and the metadata says so.
+>
+> **Amended 2026-12-01** (§9): until an operation policy narrows which
+> client documents the platform's issuer admits, a server setting turns
+> them off as a whole: `oauth.client_documents`, on by default. A policy's
+> settings are numbers, booleans and enumerated strings
+> ([ADR 066](066-operation-policies.md)), so one that names the admitted
+> hosts needs a setting that holds a list, which that ADR does not have
+> yet.
 
 ## TL;DR
 

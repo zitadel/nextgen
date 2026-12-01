@@ -34,8 +34,14 @@ function parseScopes(value: string | null): readonly string[] {
  * The template passes what the step carries (`step.consent`):
  *
  *   client          the client's name
+ *   document-host   for a client nobody registered, the host that serves the
+ *                   document it is known by: who vouches for the name. Left
+ *                   out, the row is too
  *   redirect-host   the host the answer goes to, shown beside the name: a
  *                   client can take any name, and cannot take another's host
+ *   loopback-warning  what to say under that host when the answer goes to a
+ *                   program on the visitor's own device, which any program
+ *                   there could be. Left out, nothing is said
  *   resource        the API the token is for; left out, the row is too
  *   scopes          a JSON array of the lines to show, already worded
  *
@@ -53,7 +59,12 @@ export class ZlConsent extends LitElement {
 
   @property() accessor client = "";
 
+  @property({ attribute: "document-host" }) accessor documentHost: string | undefined = undefined;
+
   @property({ attribute: "redirect-host" }) accessor redirectHost = "";
+
+  @property({ attribute: "loopback-warning" })
+  accessor loopbackWarning: string | undefined = undefined;
 
   @property() accessor resource: string | undefined = undefined;
 
@@ -61,6 +72,8 @@ export class ZlConsent extends LitElement {
   accessor scopes: readonly string[] = [];
 
   @property({ attribute: "client-label" }) accessor clientLabel = "App";
+
+  @property({ attribute: "document-label" }) accessor documentLabel = "Name published by";
 
   @property({ attribute: "redirect-label" }) accessor redirectLabel = "Returns you to";
 
@@ -79,7 +92,8 @@ export class ZlConsent extends LitElement {
   override render() {
     return html`<dl class="zr-consent" part="summary" tabindex="-1">
       ${this.row(this.clientLabel, this.client, "client")}
-      ${this.row(this.redirectLabel, this.redirectHost, "redirect")}
+      ${this.documentHost ? this.row(this.documentLabel, this.documentHost, "document") : nothing}
+      ${this.row(this.redirectLabel, this.redirectHost, "redirect", this.loopbackWarning)}
       ${this.resource ? this.row(this.resourceLabel, this.resource, "resource") : nothing}
       <div class="zr-consent__row">
         <dt part="label">${this.scopesLabel}</dt>
@@ -96,10 +110,17 @@ export class ZlConsent extends LitElement {
     </dl>`;
   }
 
-  private row(label: string, value: string, name: string) {
+  private row(label: string, value: string, name: string, warning?: string) {
     return html`<div class="zr-consent__row">
       <dt part="label">${label}</dt>
       <dd part="value" data-testid=${`zitadel-consent-${name}`}>${value}</dd>
+      ${
+        warning
+          ? html`<dd class="zr-consent__warning" part="warning" data-testid="zitadel-consent-loopback">
+            ${warning}
+          </dd>`
+          : nothing
+      }
     </div>`;
   }
 }
@@ -108,16 +129,19 @@ export const zlConsentManifest: AtomManifest = {
   tag: "zl-consent",
   attrs: [
     "client",
+    "document-host",
     "redirect-host",
+    "loopback-warning",
     "resource",
     "scopes",
     "client-label",
+    "document-label",
     "redirect-label",
     "resource-label",
     "scopes-label",
     "no-scopes-label",
   ],
-  parts: ["summary", "label", "value"],
+  parts: ["summary", "label", "value", "warning"],
   slots: [],
   events: [],
 } as const;

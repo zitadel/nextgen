@@ -16057,7 +16057,7 @@
               "client",
               "scopes"
             ],
-            "description": "What the user is asked to agree to. Present only on the `consent`\nstep, which the server inserts into a flow that answers an OAuth\nauthorization request (`auth_request_id`) from a client that is not\nthe project's own, after the user has signed in and before the client\ngets its answer. No flow definition holds this step, and none can\nremove it.\n\nThe step has no fields and two actions, both of kind `submit`:\n`accept` continues to the client with an authorization code, and\n`deny` returns to the client with `error=access_denied`. Either way\nthe flow ends in a `redirect`.\n\n**What the client shows.** Who asks (`client.name`), where the answer\ngoes (`client.redirect_host`, which tells a client from another one\nthat took its name), what for (`resource`), and one line per entry of\n`scopes`.\n",
+            "description": "What the user is asked to agree to. Present only on the `consent`\nstep, which the server inserts into a flow that answers an OAuth\nauthorization request (`auth_request_id`) from a client that is not\nthe project's own, after the user has signed in and before the client\ngets its answer. No flow definition holds this step, and none can\nremove it.\n\nThe step has no fields and two actions, both of kind `submit`:\n`accept` continues to the client with an authorization code, and\n`deny` returns to the client with `error=access_denied`. Either way\nthe flow ends in a `redirect`.\n\n**What the client shows.** Who asks (`client.name`), who says so\n(`client.document_host`, for a client nobody registered), where the\nanswer goes (`client.redirect_host`, which tells a client from another\none that took its name), a warning when `client.loopback` is set, what\nfor (`resource`), and one line per entry of `scopes`. The name is the\nclient's own text: show it as text, never as markup.\n",
             "properties": {
               "client": {
                 "type": "object",
@@ -16082,6 +16082,15 @@
                     "type": "string",
                     "description": "Host, and port when it has one, of the redirect URI the answer\ngoes to.\n",
                     "example": "reports.acme.example"
+                  },
+                  "document_host": {
+                    "type": "string",
+                    "description": "Host, and port when it has one, that serves the client's\nmetadata document: the one party that vouches for `name`.\nPresent only for a client that nobody registered with the\nproject and that identifies itself by the URL of that document\n(its `client_id`).\n",
+                    "example": "claude.ai"
+                  },
+                  "loopback": {
+                    "type": "boolean",
+                    "description": "`true` when the answer goes to a loopback address of the\nuser's device and the client holds no secret. Any program on\nthat device can then present this client's name and receive\nthe answer, so warn the user to allow only a sign-in they\nstarted themselves. Absent otherwise.\n"
                   }
                 }
               },
@@ -16470,6 +16479,46 @@
               "code": {
                 "type": "string",
                 "const": "authreq.code_not_issued"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "clientdoc-invalid": {
+        "description": "Client document: the client metadata document cannot be used\n\nError code: clientdoc.invalid\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "clientdoc.invalid"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "clientdoc-unavailable": {
+        "description": "Client document: the client metadata document could not be fetched\n\nError code: clientdoc.unavailable\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "clientdoc.unavailable"
               }
             },
             "required": [
@@ -28206,6 +28255,20 @@
           "message": "auth request: the request is unknown or already has a code"
         }
       },
+      "clientdoc-invalid": {
+        "summary": "clientdoc.invalid",
+        "value": {
+          "code": "clientdoc.invalid",
+          "message": "client document: the client metadata document cannot be used"
+        }
+      },
+      "clientdoc-unavailable": {
+        "summary": "clientdoc.unavailable",
+        "value": {
+          "code": "clientdoc.unavailable",
+          "message": "client document: the client metadata document could not be fetched"
+        }
+      },
       "dep-not_found": {
         "summary": "dep.not_found",
         "value": {
@@ -31107,6 +31170,12 @@
                   "$ref": "#/components/schemas/authreq-code_not_issued"
                 },
                 {
+                  "$ref": "#/components/schemas/clientdoc-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/clientdoc-unavailable"
+                },
+                {
                   "$ref": "#/components/schemas/enc_key-decrypt_failed"
                 },
                 {
@@ -31234,6 +31303,8 @@
                   "att.not_completed": "#/components/schemas/att-not_completed",
                   "att.not_found": "#/components/schemas/att-not_found",
                   "authreq.code_not_issued": "#/components/schemas/authreq-code_not_issued",
+                  "clientdoc.invalid": "#/components/schemas/clientdoc-invalid",
+                  "clientdoc.unavailable": "#/components/schemas/clientdoc-unavailable",
                   "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
                   "dep.not_found": "#/components/schemas/dep-not_found",
                   "enc_key.encrypt_failed": "#/components/schemas/enc_key-encrypt_failed",
@@ -31297,6 +31368,12 @@
               },
               "authreq.code_not_issued": {
                 "$ref": "#/components/examples/authreq-code_not_issued"
+              },
+              "clientdoc.invalid": {
+                "$ref": "#/components/examples/clientdoc-invalid"
+              },
+              "clientdoc.unavailable": {
+                "$ref": "#/components/examples/clientdoc-unavailable"
               },
               "enc_key.decrypt_failed": {
                 "$ref": "#/components/examples/enc_key-decrypt_failed"
@@ -31453,6 +31530,12 @@
                   "$ref": "#/components/schemas/authreq-code_not_issued"
                 },
                 {
+                  "$ref": "#/components/schemas/clientdoc-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/clientdoc-unavailable"
+                },
+                {
                   "$ref": "#/components/schemas/enc_key-decrypt_failed"
                 },
                 {
@@ -31585,6 +31668,8 @@
                   "att.proof_rejected": "#/components/schemas/att-proof_rejected",
                   "att.stale_challenge": "#/components/schemas/att-stale_challenge",
                   "authreq.code_not_issued": "#/components/schemas/authreq-code_not_issued",
+                  "clientdoc.invalid": "#/components/schemas/clientdoc-invalid",
+                  "clientdoc.unavailable": "#/components/schemas/clientdoc-unavailable",
                   "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
                   "dep.not_found": "#/components/schemas/dep-not_found",
                   "enc_key.encrypt_failed": "#/components/schemas/enc_key-encrypt_failed",
@@ -31655,6 +31740,12 @@
               },
               "authreq.code_not_issued": {
                 "$ref": "#/components/examples/authreq-code_not_issued"
+              },
+              "clientdoc.invalid": {
+                "$ref": "#/components/examples/clientdoc-invalid"
+              },
+              "clientdoc.unavailable": {
+                "$ref": "#/components/examples/clientdoc-unavailable"
               },
               "enc_key.decrypt_failed": {
                 "$ref": "#/components/examples/enc_key-decrypt_failed"

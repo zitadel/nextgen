@@ -334,7 +334,10 @@ answer goes to, the API it asks for and one line per scope, above the step's
 written before the step existed, gets it back before its first button. A
 scope's line is the text of `consent.scope.<scope>` in `locales`, or the
 scope itself when there is none. The step's title names the client through
-`{client}` in `consent.title`, whatever the template passes to its title.
+`{client}` in `consent.title`, whatever the template passes to its title. For
+a client nobody registered, which is known by the metadata document it
+publishes, the summary also shows the host that serves that document, and a
+warning when the answer goes to a program on the visitor's own device.
 
 The orchestrator exposes `::part(form)` for tenant-side CSS hooks. Adopts
 design tokens and `branding.font_url` into its shadow root on each update.

@@ -90,7 +90,8 @@ describe("DomPurifySanitiser", () => {
 
   it("keeps the consent summary and what the template tells it", () => {
     const markup =
-      `<zl-consent client="Acme Reports" redirect-host="reports.acme.example" resource="https://zitadel.example/api/v1" ` +
+      `<zl-consent client="Acme Reports" document-host="client.example" redirect-host="reports.acme.example" ` +
+      `loopback-warning="On this device" document-label="Name published by" resource="https://zitadel.example/api/v1" ` +
       `scopes="[&quot;Read users&quot;]" client-label="App" redirect-label="Returns you to" ` +
       `resource-label="Asks for access to" scopes-label="Permissions" no-scopes-label="Nothing">`;
     const out = sanitiser.sanitise(`${markup}</zl-consent>`);

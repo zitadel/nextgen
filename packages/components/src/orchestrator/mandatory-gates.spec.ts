@@ -148,7 +148,9 @@ describe("patchMandatoryGates", () => {
 describe("patchMandatoryGates on the consent step", () => {
   const consentLocale: Record<string, string> = {
     "consent.client": "App",
+    "consent.document": "Name published by",
     "consent.redirect": "Returns you to",
+    "consent.loopback_warning": "This goes to a program on your device.",
     "consent.resource": "Asks for access to",
     "consent.scopes": "Permissions",
     "consent.no_scopes": "Nothing beyond signing you in.",
@@ -199,6 +201,35 @@ describe("patchMandatoryGates on the consent step", () => {
     expect(summary.getAttribute("redirect-label")).toBe("Returns you to");
     expect(summary.getAttribute("scopes-label")).toBe("Permissions");
     expect(out.querySelectorAll("zl-consent")).toHaveLength(1);
+  });
+
+  it("says who vouches for a client nobody registered, and warns of an answer to this device", () => {
+    const unregistered: CreateFlow201Step = {
+      ...consentStep,
+      consent: {
+        ...consentStep.consent!,
+        client: {
+          client_id: "https://client.example/oauth/client-metadata.json",
+          name: "Example Code",
+          redirect_host: "127.0.0.1:51004",
+          document_host: "client.example",
+          loopback: true,
+        },
+      },
+    };
+    const html = `<zl-button hierarchy="primary" action="accept"></zl-button>`;
+    const summary = parse(patchMandatoryGates(html, unregistered, consentLocale)).querySelector(
+      "zl-consent",
+    )!;
+    expect(summary.getAttribute("document-host")).toBe("client.example");
+    expect(summary.getAttribute("document-label")).toBe("Name published by");
+    expect(summary.getAttribute("loopback-warning")).toBe("This goes to a program on your device.");
+
+    const registered = parse(patchMandatoryGates(html, consentStep, consentLocale)).querySelector(
+      "zl-consent",
+    )!;
+    expect(registered.hasAttribute("document-host")).toBe(false);
+    expect(registered.hasAttribute("loopback-warning")).toBe(false);
   });
 
   it("puts it ahead of the button it builds for a template that renders none", () => {

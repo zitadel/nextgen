@@ -106,7 +106,13 @@ function missingConsent(
   const el = document.createElement("zl-consent");
   el.setAttribute("data-testid", "zitadel-consent");
   el.setAttribute("client", consent.client.name);
+  if (consent.client.document_host) {
+    el.setAttribute("document-host", consent.client.document_host);
+  }
   el.setAttribute("redirect-host", consent.client.redirect_host);
+  if (consent.client.loopback) {
+    el.setAttribute("loopback-warning", lookup(locale, "consent.loopback_warning"));
+  }
   if (consent.resource) {
     el.setAttribute("resource", consent.resource);
   }
@@ -115,6 +121,7 @@ function missingConsent(
     JSON.stringify((consent.scopes ?? []).map((scope) => locale[scope.text_key] ?? scope.name)),
   );
   el.setAttribute("client-label", lookup(locale, "consent.client"));
+  el.setAttribute("document-label", lookup(locale, "consent.document"));
   el.setAttribute("redirect-label", lookup(locale, "consent.redirect"));
   el.setAttribute("resource-label", lookup(locale, "consent.resource"));
   el.setAttribute("scopes-label", lookup(locale, "consent.scopes"));

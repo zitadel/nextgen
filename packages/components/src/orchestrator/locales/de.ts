@@ -111,7 +111,10 @@ export const de: Locale = {
   "consent.description":
     "Diese App möchte in deinem Namen handeln. Prüfe, wer anfragt, bevor du zustimmst.",
   "consent.client": "App",
+  "consent.document": "Name veröffentlicht von",
   "consent.redirect": "Leitet dich zurück zu",
+  "consent.loopback_warning":
+    "Das geht an ein Programm auf deinem Gerät. Jedes Programm darauf kann den Namen dieser App verwenden. Erlaube es nur, wenn du diese Anmeldung selbst gestartet hast.",
   "consent.resource": "Fragt Zugriff an auf",
   "consent.scopes": "Berechtigungen",
   "consent.no_scopes": "Nichts außer dich anzumelden.",

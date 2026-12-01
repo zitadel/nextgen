@@ -363,11 +363,40 @@ takes an access token the platform project's issuer signed for a person
   before its session ends. Whatever refused it, the client reads
   `invalid_grant`. A refresh may name the grant's `resource` again and
   no other, as may the exchange of a code (`invalid_target`).
-- **Clients without a secret at the endpoints.** A public client must send
-  a PKCE challenge, returns to a loopback address on any port, and
-  exchanges its code and refreshes with its client ID alone. The metadata
-  lists `none` among the authentication methods. Nothing can create such a
-  client yet: see below.
+- **Clients without a secret.** A public client must send a PKCE challenge,
+  returns to a loopback address on any port, and exchanges its code and
+  refreshes with its client ID alone. The metadata lists `none` among the
+  authentication methods.
+- **Client documents.** The platform project's issuer serves a client that
+  presents the URL of its client ID metadata document as its client ID
+  ([ADR 082 §9](082-oauth-and-oidc-server.md#9-registration)), and its
+  metadata says so (`client_id_metadata_document_supported`), unless the
+  server's `oauth.client_documents` is off. No customer project's issuer
+  does. Such a client is public, never the project's own, and exists
+  nowhere but in its document:
+  - The document is fetched with the egress policy
+    ([ADR 061](061-egress-policy-user-injectable-urls.md)): from public
+    addresses only, without following a redirect, as JSON of at most 16 KiB,
+    within five seconds. Its `client_id` must be the URL it was fetched
+    from. It is read again after an hour, or after what its `Cache-Control`
+    says between five minutes and a day; while its host does not answer,
+    what it said last stands. A failed fetch is not remembered.
+  - Of its redirect URIs the server keeps the `https` ones and the `http`
+    ones on a loopback host, and of its grant types the two it serves. Its
+    authentication method must be `none`, or its list of methods
+    (`token_endpoint_auth_methods_supported`) must offer `none`: ChatGPT's
+    document prefers `private_key_jwt` and lists both, and is served as a
+    public client. Any other document is refused, with the reason, on a
+    page.
+  - The documents Claude, Claude Code, ChatGPT, Codex, VS Code, Zed, goose
+    and Antigravity published on 2026-12-01 are all read as clients.
+  - The consent step shows the host that serves the document
+    (`client.document_host`) beside the client's name, and warns when the
+    answer goes to a loopback address of the person's device
+    (`client.loopback`). The name is shown as text.
+- **`iss` on every answer.** The authorization endpoint's own error
+  redirects carry it too, and the metadata advertises it
+  (`authorization_response_iss_parameter_supported`, RFC 9207).
 
 **Not built, and what keeps a client from signing a person in today:**
 
@@ -379,22 +408,23 @@ takes an access token the platform project's issuer signed for a person
   lines of their own yet.
 - **A live session.** Someone already signed in to the Console signs in
   again for a client: no request is answered from a session.
-- **A client that may ask.** The platform project declares no application of
-  its own, and no API can register one there: `publishApplication` takes a
-  project secret, and the platform project hands none out. Client documents
-  are how a client gets in.
-- **Registration.** Client ID metadata documents, admitted by default on the
-  platform's issuer and narrowed by an operation policy, with consent on
-  every request for a client nobody vouched for
-  ([ADR 082 §9](082-oauth-and-oidc-server.md#9-registration), amended
-  2026-12-01). Claude, ChatGPT, Codex, VS Code and Zed each publish such a
+- **A policy that narrows which clients are admitted.** Every client
+  document is admitted on the platform's issuer, or none: the server
+  setting `oauth.client_documents` is the one switch
+  ([ADR 082 §9](082-oauth-and-oidc-server.md#9-registration)). Naming the
+  admitted hosts needs a policy setting that holds a list
+  ([ADR 066](066-operation-policies.md)).
+- **A client that authenticates with a key.** The token endpoint reads no
+  `private_key_jwt` assertion, so a document that offers nothing else is
+  refused. None of the clients above needs it.
+- **Clients that register themselves.** Cursor and Gemini CLI present no
   document. Dynamic registration comes only when a client that matters
   cannot connect otherwise: the protocol deprecated it in revision
-  `2026-07-28`, and it stays off by default.
-- **A client without a secret to sign in with.** The endpoints serve one,
-  and no document can declare one: `application.json` knows only
-  `confidential`. Client documents bring the first, and public clients for
-  applications are in [#3409](https://github.com/zitadel/nextgen/pull/3409).
+  `2026-07-28`, and it stays off by default. Until then such a client needs
+  a client ID entered by hand, and no API can register one on the platform
+  project: `publishApplication` takes a project secret, and the platform
+  project hands none out. Public clients for applications are in
+  [#3409](https://github.com/zitadel/nextgen/pull/3409).
 - **A grant that outlives its session.** A session lasts a day by default
   and using it does not extend it, so a connected agent asks the person to
   sign in again every day. A client the project vouches for could keep its
@@ -404,10 +434,6 @@ takes an access token the platform project's issuer signed for a person
 - **The cloud's routes** for `/oauth/` and `/.well-known/`, and a public
   address: Claude and ChatGPT call the token endpoint and the MCP endpoint
   from their own servers.
-- **`iss` on every answer.** The sign-in's answers carry it; the
-  authorization endpoint's own error redirects do not, so the metadata
-  cannot advertise it yet. ChatGPT and Codex present one stable client only
-  to a server that does.
 
 MCP needs none of OpenID Connect.
 
@@ -463,9 +489,9 @@ talks to, without a separate install. It is wanted and not built.
 1. `/api/v1/mcp` on the server with a project secret, and the rules of §2 to §7.
 2. A person's token on the API and the endpoint, with its scopes checked,
    and a sign-in with consent that answers the request for one (§8, built).
-3. The rest of §8: refresh tokens and clients without a secret (built),
-   client documents and the policy that narrows them, remembered consent,
-   then the cloud.
+3. The rest of §8: refresh tokens, clients without a secret and client
+   documents (built), the policy that narrows them, remembered consent, then
+   the cloud.
 4. Customers' MCP servers.
 5. Skills on the endpoint (§10). It depends on none of 2 to 4, and can move
    ahead of them.

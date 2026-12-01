@@ -15784,6 +15784,112 @@ func (s *ClaimWindowResponse) SetExpired(val bool) {
 
 func (*ClaimWindowResponse) getProjectClaimWindowRes() {}
 
+// Merged schema.
+// Ref: #
+type ClientdocInvalid struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptClientdocInvalidDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *ClientdocInvalid) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *ClientdocInvalid) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *ClientdocInvalid) GetDetails() OptClientdocInvalidDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *ClientdocInvalid) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *ClientdocInvalid) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *ClientdocInvalid) SetDetails(val OptClientdocInvalidDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type ClientdocInvalidDetails map[string]jx.Raw
+
+func (s *ClientdocInvalidDetails) init() ClientdocInvalidDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type ClientdocUnavailable struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptClientdocUnavailableDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *ClientdocUnavailable) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *ClientdocUnavailable) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *ClientdocUnavailable) GetDetails() OptClientdocUnavailableDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *ClientdocUnavailable) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *ClientdocUnavailable) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *ClientdocUnavailable) SetDetails(val OptClientdocUnavailableDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type ClientdocUnavailableDetails map[string]jx.Raw
+
+func (s *ClientdocUnavailableDetails) init() ClientdocUnavailableDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
 // The request to complete a project claim.
 // Ref: #
 type CompleteClaimRequest struct {
@@ -36455,9 +36561,10 @@ type FlowStep struct {
 	// an authorization code, and `deny` returns to the client with `error=access_denied`. Either way the
 	// flow ends in a `redirect`.
 	//
-	// What the client shows. Who asks (`client.name`), where the answer goes (`client.redirect_host`,
-	// which tells a client from another one that took its name), what for (`resource`), and one line per
-	// entry of `scopes`.
+	// What the client shows. Who asks (`client.name`), who says so (`client.document_host`, for a client
+	// nobody registered), where the answer goes (`client.redirect_host`, which tells a client from another
+	// one that took its name), a warning when `client.loopback` is set, what for (`resource`), and one
+	// line per entry of `scopes`. The name is the client's own text: show it as text, never as markup.
 	Consent OptFlowStepConsent `json:"consent"`
 }
 
@@ -36892,9 +36999,10 @@ func (s *FlowStepComplete) UnmarshalText(data []byte) error {
 // an authorization code, and `deny` returns to the client with `error=access_denied`. Either way the
 // flow ends in a `redirect`.
 //
-// What the client shows. Who asks (`client.name`), where the answer goes (`client.redirect_host`,
-// which tells a client from another one that took its name), what for (`resource`), and one line per
-// entry of `scopes`.
+// What the client shows. Who asks (`client.name`), who says so (`client.document_host`, for a client
+// nobody registered), where the answer goes (`client.redirect_host`, which tells a client from another
+// one that took its name), a warning when `client.loopback` is set, what for (`resource`), and one
+// line per entry of `scopes`. The name is the client's own text: show it as text, never as markup.
 type FlowStepConsent struct {
 	// The OAuth client that asks.
 	Client FlowStepConsentClient `json:"client"`
@@ -36943,6 +37051,14 @@ type FlowStepConsentClient struct {
 	Name string `json:"name"`
 	// Host, and port when it has one, of the redirect URI the answer goes to.
 	RedirectHost string `json:"redirect_host"`
+	// Host, and port when it has one, that serves the client's metadata document: the one party that
+	// vouches for `name`. Present only for a client that nobody registered with the project and that
+	// identifies itself by the URL of that document (its `client_id`).
+	DocumentHost OptString `json:"document_host"`
+	// `true` when the answer goes to a loopback address of the user's device and the client holds no
+	// secret. Any program on that device can then present this client's name and receive the answer, so
+	// warn the user to allow only a sign-in they started themselves. Absent otherwise.
+	Loopback OptBool `json:"loopback"`
 }
 
 // GetClientID returns the value of ClientID.
@@ -36960,6 +37076,16 @@ func (s *FlowStepConsentClient) GetRedirectHost() string {
 	return s.RedirectHost
 }
 
+// GetDocumentHost returns the value of DocumentHost.
+func (s *FlowStepConsentClient) GetDocumentHost() OptString {
+	return s.DocumentHost
+}
+
+// GetLoopback returns the value of Loopback.
+func (s *FlowStepConsentClient) GetLoopback() OptBool {
+	return s.Loopback
+}
+
 // SetClientID sets the value of ClientID.
 func (s *FlowStepConsentClient) SetClientID(val string) {
 	s.ClientID = val
@@ -36973,6 +37099,16 @@ func (s *FlowStepConsentClient) SetName(val string) {
 // SetRedirectHost sets the value of RedirectHost.
 func (s *FlowStepConsentClient) SetRedirectHost(val string) {
 	s.RedirectHost = val
+}
+
+// SetDocumentHost sets the value of DocumentHost.
+func (s *FlowStepConsentClient) SetDocumentHost(val OptString) {
+	s.DocumentHost = val
+}
+
+// SetLoopback sets the value of Loopback.
+func (s *FlowStepConsentClient) SetLoopback(val OptBool) {
+	s.Loopback = val
 }
 
 type FlowStepConsentScopesItem struct {
@@ -41349,6 +41485,8 @@ type GetFlowStepErrorResponse struct {
 	AttNotCompleted             AttNotCompleted
 	AttNotFound                 AttNotFound
 	AuthreqCodeNotIssued        AuthreqCodeNotIssued
+	ClientdocInvalid            ClientdocInvalid
+	ClientdocUnavailable        ClientdocUnavailable
 	EncKeyDecryptFailed         EncKeyDecryptFailed
 	DepNotFound                 DepNotFound
 	EncKeyEncryptFailed         EncKeyEncryptFailed
@@ -41402,6 +41540,8 @@ const (
 	AttNotCompletedGetFlowStepErrorResponse             GetFlowStepErrorResponseType = "att.not_completed"
 	AttNotFoundGetFlowStepErrorResponse                 GetFlowStepErrorResponseType = "att.not_found"
 	AuthreqCodeNotIssuedGetFlowStepErrorResponse        GetFlowStepErrorResponseType = "authreq.code_not_issued"
+	ClientdocInvalidGetFlowStepErrorResponse            GetFlowStepErrorResponseType = "clientdoc.invalid"
+	ClientdocUnavailableGetFlowStepErrorResponse        GetFlowStepErrorResponseType = "clientdoc.unavailable"
 	EncKeyDecryptFailedGetFlowStepErrorResponse         GetFlowStepErrorResponseType = "enc_key.decrypt_failed"
 	DepNotFoundGetFlowStepErrorResponse                 GetFlowStepErrorResponseType = "dep.not_found"
 	EncKeyEncryptFailedGetFlowStepErrorResponse         GetFlowStepErrorResponseType = "enc_key.encrypt_failed"
@@ -41476,6 +41616,16 @@ func (s GetFlowStepErrorResponse) IsAttNotFound() bool {
 // IsAuthreqCodeNotIssued reports whether GetFlowStepErrorResponse is AuthreqCodeNotIssued.
 func (s GetFlowStepErrorResponse) IsAuthreqCodeNotIssued() bool {
 	return s.Type == AuthreqCodeNotIssuedGetFlowStepErrorResponse
+}
+
+// IsClientdocInvalid reports whether GetFlowStepErrorResponse is ClientdocInvalid.
+func (s GetFlowStepErrorResponse) IsClientdocInvalid() bool {
+	return s.Type == ClientdocInvalidGetFlowStepErrorResponse
+}
+
+// IsClientdocUnavailable reports whether GetFlowStepErrorResponse is ClientdocUnavailable.
+func (s GetFlowStepErrorResponse) IsClientdocUnavailable() bool {
+	return s.Type == ClientdocUnavailableGetFlowStepErrorResponse
 }
 
 // IsEncKeyDecryptFailed reports whether GetFlowStepErrorResponse is EncKeyDecryptFailed.
@@ -41817,6 +41967,48 @@ func (s GetFlowStepErrorResponse) GetAuthreqCodeNotIssued() (v AuthreqCodeNotIss
 func NewAuthreqCodeNotIssuedGetFlowStepErrorResponse(v AuthreqCodeNotIssued) GetFlowStepErrorResponse {
 	var s GetFlowStepErrorResponse
 	s.SetAuthreqCodeNotIssued(v)
+	return s
+}
+
+// SetClientdocInvalid sets GetFlowStepErrorResponse to ClientdocInvalid.
+func (s *GetFlowStepErrorResponse) SetClientdocInvalid(v ClientdocInvalid) {
+	s.Type = ClientdocInvalidGetFlowStepErrorResponse
+	s.ClientdocInvalid = v
+}
+
+// GetClientdocInvalid returns ClientdocInvalid and true boolean if GetFlowStepErrorResponse is ClientdocInvalid.
+func (s GetFlowStepErrorResponse) GetClientdocInvalid() (v ClientdocInvalid, ok bool) {
+	if !s.IsClientdocInvalid() {
+		return v, false
+	}
+	return s.ClientdocInvalid, true
+}
+
+// NewClientdocInvalidGetFlowStepErrorResponse returns new GetFlowStepErrorResponse from ClientdocInvalid.
+func NewClientdocInvalidGetFlowStepErrorResponse(v ClientdocInvalid) GetFlowStepErrorResponse {
+	var s GetFlowStepErrorResponse
+	s.SetClientdocInvalid(v)
+	return s
+}
+
+// SetClientdocUnavailable sets GetFlowStepErrorResponse to ClientdocUnavailable.
+func (s *GetFlowStepErrorResponse) SetClientdocUnavailable(v ClientdocUnavailable) {
+	s.Type = ClientdocUnavailableGetFlowStepErrorResponse
+	s.ClientdocUnavailable = v
+}
+
+// GetClientdocUnavailable returns ClientdocUnavailable and true boolean if GetFlowStepErrorResponse is ClientdocUnavailable.
+func (s GetFlowStepErrorResponse) GetClientdocUnavailable() (v ClientdocUnavailable, ok bool) {
+	if !s.IsClientdocUnavailable() {
+		return v, false
+	}
+	return s.ClientdocUnavailable, true
+}
+
+// NewClientdocUnavailableGetFlowStepErrorResponse returns new GetFlowStepErrorResponse from ClientdocUnavailable.
+func NewClientdocUnavailableGetFlowStepErrorResponse(v ClientdocUnavailable) GetFlowStepErrorResponse {
+	var s GetFlowStepErrorResponse
+	s.SetClientdocUnavailable(v)
 	return s
 }
 
@@ -68050,6 +68242,98 @@ func (o OptClaimPersonalTeamNotActiveDetails) Get() (v ClaimPersonalTeamNotActiv
 
 // Or returns value if set, or given parameter if does not.
 func (o OptClaimPersonalTeamNotActiveDetails) Or(d ClaimPersonalTeamNotActiveDetails) ClaimPersonalTeamNotActiveDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptClientdocInvalidDetails returns new OptClientdocInvalidDetails with value set to v.
+func NewOptClientdocInvalidDetails(v ClientdocInvalidDetails) OptClientdocInvalidDetails {
+	return OptClientdocInvalidDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptClientdocInvalidDetails is optional ClientdocInvalidDetails.
+type OptClientdocInvalidDetails struct {
+	Value ClientdocInvalidDetails
+	Set   bool
+}
+
+// IsSet returns true if OptClientdocInvalidDetails was set.
+func (o OptClientdocInvalidDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptClientdocInvalidDetails) Reset() {
+	var v ClientdocInvalidDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptClientdocInvalidDetails) SetTo(v ClientdocInvalidDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptClientdocInvalidDetails) Get() (v ClientdocInvalidDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptClientdocInvalidDetails) Or(d ClientdocInvalidDetails) ClientdocInvalidDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptClientdocUnavailableDetails returns new OptClientdocUnavailableDetails with value set to v.
+func NewOptClientdocUnavailableDetails(v ClientdocUnavailableDetails) OptClientdocUnavailableDetails {
+	return OptClientdocUnavailableDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptClientdocUnavailableDetails is optional ClientdocUnavailableDetails.
+type OptClientdocUnavailableDetails struct {
+	Value ClientdocUnavailableDetails
+	Set   bool
+}
+
+// IsSet returns true if OptClientdocUnavailableDetails was set.
+func (o OptClientdocUnavailableDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptClientdocUnavailableDetails) Reset() {
+	var v ClientdocUnavailableDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptClientdocUnavailableDetails) SetTo(v ClientdocUnavailableDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptClientdocUnavailableDetails) Get() (v ClientdocUnavailableDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptClientdocUnavailableDetails) Or(d ClientdocUnavailableDetails) ClientdocUnavailableDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -110828,6 +111112,8 @@ type SubmitFlowStepErrorResponse struct {
 	AttProofRejected            AttProofRejected
 	AttStaleChallenge           AttStaleChallenge
 	AuthreqCodeNotIssued        AuthreqCodeNotIssued
+	ClientdocInvalid            ClientdocInvalid
+	ClientdocUnavailable        ClientdocUnavailable
 	EncKeyDecryptFailed         EncKeyDecryptFailed
 	DepNotFound                 DepNotFound
 	EncKeyEncryptFailed         EncKeyEncryptFailed
@@ -110884,6 +111170,8 @@ const (
 	AttProofRejectedSubmitFlowStepErrorResponse            SubmitFlowStepErrorResponseType = "att.proof_rejected"
 	AttStaleChallengeSubmitFlowStepErrorResponse           SubmitFlowStepErrorResponseType = "att.stale_challenge"
 	AuthreqCodeNotIssuedSubmitFlowStepErrorResponse        SubmitFlowStepErrorResponseType = "authreq.code_not_issued"
+	ClientdocInvalidSubmitFlowStepErrorResponse            SubmitFlowStepErrorResponseType = "clientdoc.invalid"
+	ClientdocUnavailableSubmitFlowStepErrorResponse        SubmitFlowStepErrorResponseType = "clientdoc.unavailable"
 	EncKeyDecryptFailedSubmitFlowStepErrorResponse         SubmitFlowStepErrorResponseType = "enc_key.decrypt_failed"
 	DepNotFoundSubmitFlowStepErrorResponse                 SubmitFlowStepErrorResponseType = "dep.not_found"
 	EncKeyEncryptFailedSubmitFlowStepErrorResponse         SubmitFlowStepErrorResponseType = "enc_key.encrypt_failed"
@@ -110969,6 +111257,16 @@ func (s SubmitFlowStepErrorResponse) IsAttStaleChallenge() bool {
 // IsAuthreqCodeNotIssued reports whether SubmitFlowStepErrorResponse is AuthreqCodeNotIssued.
 func (s SubmitFlowStepErrorResponse) IsAuthreqCodeNotIssued() bool {
 	return s.Type == AuthreqCodeNotIssuedSubmitFlowStepErrorResponse
+}
+
+// IsClientdocInvalid reports whether SubmitFlowStepErrorResponse is ClientdocInvalid.
+func (s SubmitFlowStepErrorResponse) IsClientdocInvalid() bool {
+	return s.Type == ClientdocInvalidSubmitFlowStepErrorResponse
+}
+
+// IsClientdocUnavailable reports whether SubmitFlowStepErrorResponse is ClientdocUnavailable.
+func (s SubmitFlowStepErrorResponse) IsClientdocUnavailable() bool {
+	return s.Type == ClientdocUnavailableSubmitFlowStepErrorResponse
 }
 
 // IsEncKeyDecryptFailed reports whether SubmitFlowStepErrorResponse is EncKeyDecryptFailed.
@@ -111357,6 +111655,48 @@ func (s SubmitFlowStepErrorResponse) GetAuthreqCodeNotIssued() (v AuthreqCodeNot
 func NewAuthreqCodeNotIssuedSubmitFlowStepErrorResponse(v AuthreqCodeNotIssued) SubmitFlowStepErrorResponse {
 	var s SubmitFlowStepErrorResponse
 	s.SetAuthreqCodeNotIssued(v)
+	return s
+}
+
+// SetClientdocInvalid sets SubmitFlowStepErrorResponse to ClientdocInvalid.
+func (s *SubmitFlowStepErrorResponse) SetClientdocInvalid(v ClientdocInvalid) {
+	s.Type = ClientdocInvalidSubmitFlowStepErrorResponse
+	s.ClientdocInvalid = v
+}
+
+// GetClientdocInvalid returns ClientdocInvalid and true boolean if SubmitFlowStepErrorResponse is ClientdocInvalid.
+func (s SubmitFlowStepErrorResponse) GetClientdocInvalid() (v ClientdocInvalid, ok bool) {
+	if !s.IsClientdocInvalid() {
+		return v, false
+	}
+	return s.ClientdocInvalid, true
+}
+
+// NewClientdocInvalidSubmitFlowStepErrorResponse returns new SubmitFlowStepErrorResponse from ClientdocInvalid.
+func NewClientdocInvalidSubmitFlowStepErrorResponse(v ClientdocInvalid) SubmitFlowStepErrorResponse {
+	var s SubmitFlowStepErrorResponse
+	s.SetClientdocInvalid(v)
+	return s
+}
+
+// SetClientdocUnavailable sets SubmitFlowStepErrorResponse to ClientdocUnavailable.
+func (s *SubmitFlowStepErrorResponse) SetClientdocUnavailable(v ClientdocUnavailable) {
+	s.Type = ClientdocUnavailableSubmitFlowStepErrorResponse
+	s.ClientdocUnavailable = v
+}
+
+// GetClientdocUnavailable returns ClientdocUnavailable and true boolean if SubmitFlowStepErrorResponse is ClientdocUnavailable.
+func (s SubmitFlowStepErrorResponse) GetClientdocUnavailable() (v ClientdocUnavailable, ok bool) {
+	if !s.IsClientdocUnavailable() {
+		return v, false
+	}
+	return s.ClientdocUnavailable, true
+}
+
+// NewClientdocUnavailableSubmitFlowStepErrorResponse returns new SubmitFlowStepErrorResponse from ClientdocUnavailable.
+func NewClientdocUnavailableSubmitFlowStepErrorResponse(v ClientdocUnavailable) SubmitFlowStepErrorResponse {
+	var s SubmitFlowStepErrorResponse
+	s.SetClientdocUnavailable(v)
 	return s
 }
 

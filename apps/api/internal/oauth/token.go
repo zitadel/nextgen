@@ -123,7 +123,9 @@ func (s opServer) tokenClientDocument(
 		case err == nil,
 			errors.Is(err, domain.ErrApplicationClientNotFound()),
 			errors.Is(err, domain.ErrApplicationNotFound()),
-			errors.Is(err, domain.ErrApplicationClientSecretInvalid()):
+			errors.Is(err, domain.ErrApplicationClientSecretInvalid()),
+			// A document that describes no client is no client.
+			errors.Is(err, domain.ErrClientDocumentInvalid("")):
 			return nil
 		// The request names no deployment that serves a declared client:
 		// none, one the project does not have, or one whose release was
@@ -132,7 +134,9 @@ func (s opServer) tokenClientDocument(
 			errors.Is(err, domain.ErrDeploymentNotFound()),
 			errors.Is(err, domain.ErrReleaseRevoked()):
 			return nil
-		case errors.Is(err, domain.ErrUnavailable()):
+		// The host of the client's document does not answer: the client
+		// must not read that as its own refusal and drop its grant.
+		case errors.Is(err, domain.ErrUnavailable()), errors.Is(err, domain.ErrClientDocumentUnavailable("")):
 			return op.NewStatusError((&oidc.Error{ErrorType: temporarilyUnavailable}).WithParent(err), http.StatusServiceUnavailable)
 		}
 		return op.NewStatusError(oidc.ErrServerError().WithParent(err), http.StatusInternalServerError)
@@ -141,6 +145,11 @@ func (s opServer) tokenClientDocument(
 		doc, err := s.clients.Client(ctx, projectID, deploymentID, clientID)
 		if answer := fault(err); answer != nil {
 			return domain.ApplicationClientDocument{}, answer
+		}
+		// A client with a document has no secret to send, so one whose
+		// document cannot be used is told no more than that it is refused.
+		if err != nil && domain.IsClientDocumentID(clientID) {
+			return domain.ApplicationClientDocument{}, refused(err)
 		}
 		if err != nil || !doc.IsPublic() {
 			return domain.ApplicationClientDocument{}, op.NewStatusError(

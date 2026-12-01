@@ -11,6 +11,8 @@ content:
         - $ref: '../../../components/schemas/errors/att-not_completed.yaml'
         - $ref: '../../../components/schemas/errors/att-not_found.yaml'
         - $ref: '../../../components/schemas/errors/authreq-code_not_issued.yaml'
+        - $ref: '../../../components/schemas/errors/clientdoc-invalid.yaml'
+        - $ref: '../../../components/schemas/errors/clientdoc-unavailable.yaml'
         - $ref: '../../../components/schemas/errors/enc_key-decrypt_failed.yaml'
         - $ref: '../../../components/schemas/errors/dep-not_found.yaml'
         - $ref: '../../../components/schemas/errors/enc_key-encrypt_failed.yaml'
@@ -60,6 +62,8 @@ content:
           att.not_completed: '../../../components/schemas/errors/att-not_completed.yaml'
           att.not_found: '../../../components/schemas/errors/att-not_found.yaml'
           authreq.code_not_issued: '../../../components/schemas/errors/authreq-code_not_issued.yaml'
+          clientdoc.invalid: '../../../components/schemas/errors/clientdoc-invalid.yaml'
+          clientdoc.unavailable: '../../../components/schemas/errors/clientdoc-unavailable.yaml'
           enc_key.decrypt_failed: '../../../components/schemas/errors/enc_key-decrypt_failed.yaml'
           dep.not_found: '../../../components/schemas/errors/dep-not_found.yaml'
           enc_key.encrypt_failed: '../../../components/schemas/errors/enc_key-encrypt_failed.yaml'
@@ -114,6 +118,10 @@ content:
         $ref: '../../../components/examples/errors/att-not_found.yaml'
       authreq.code_not_issued:
         $ref: '../../../components/examples/errors/authreq-code_not_issued.yaml'
+      clientdoc.invalid:
+        $ref: '../../../components/examples/errors/clientdoc-invalid.yaml'
+      clientdoc.unavailable:
+        $ref: '../../../components/examples/errors/clientdoc-unavailable.yaml'
       enc_key.decrypt_failed:
         $ref: '../../../components/examples/errors/enc_key-decrypt_failed.yaml'
       dep.not_found:

@@ -563,6 +563,12 @@ export type MockAuthRequest = {
     name: string;
     /** The project's own client, which is asked no consent. */
     first_party?: boolean;
+    /**
+     * For a client nobody registered: the host that serves the metadata
+     * document it is known by. Such a client is public, so an answer to a
+     * loopback address is one any program on the device could take.
+     */
+    document_host?: string;
   };
   /** The client's redirect URI, where its answer goes. */
   redirect_uri: string;
@@ -598,11 +604,28 @@ export function consentStep(input: StepFixtureInput, request: MockAuthRequest): 
         client_id: request.client.client_id,
         name: request.client.name,
         redirect_host: new URL(request.redirect_uri).host,
+        ...(request.client.document_host
+          ? {
+              document_host: request.client.document_host,
+              ...(answersOnThisDevice(request.redirect_uri) ? { loopback: true } : {}),
+            }
+          : {}),
       },
       ...(request.resource ? { resource: request.resource } : {}),
       scopes: (request.scopes ?? []).map((name) => ({ name, text_key: `consent.scope.${name}` })),
     },
   });
+}
+
+/** Whether a redirect URI is on a loopback address, as `domain.IsLoopbackOrigin` reads one. */
+function answersOnThisDevice(redirectUri: string): boolean {
+  const { hostname } = new URL(redirectUri);
+  return (
+    hostname === "localhost" ||
+    hostname.endsWith(".localhost") ||
+    hostname.startsWith("127.") ||
+    hostname === "[::1]"
+  );
 }
 
 /**
