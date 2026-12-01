@@ -43,7 +43,7 @@
     "turbo": "catalog:",
     "typedoc": "catalog:",
     "typescript": "catalog:",
-    "verdaccio": "6.11.1",
+    "verdaccio": "6.11.3",
     "vite": "catalog:",
     "vitest": "catalog:",
     "yaml": "catalog:"
