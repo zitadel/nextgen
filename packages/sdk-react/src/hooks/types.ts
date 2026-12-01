@@ -4,8 +4,8 @@ import type { ZitadelSessionSnapshot, ZitadelUserSnapshot } from "@zitadel/sdk-c
  * The state {@link useSession} returns: the session snapshot and a way to read it again.
  *
  * The snapshot part is flat plain data: `status`, `session`, `error` and `isRefreshing`. They are
- * documented on {@link ZitadelSessionSnapshot}. The session never carries a token, because the token
- * is an `HttpOnly` cookie that client code cannot read.
+ * documented on {@link ZitadelSessionSnapshot}. The session never carries a token, because the
+ * token is an `HttpOnly` cookie that client code cannot read.
  */
 export type ZitadelSessionResult = ZitadelSessionSnapshot & {
   /**

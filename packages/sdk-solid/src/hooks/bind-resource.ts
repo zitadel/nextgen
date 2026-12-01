@@ -44,8 +44,8 @@ type BoundResource<S> = S & {
  * Each hook is one call of it, so the hooks cannot drift apart. In order it runs the guard
  * (`requireHookContext`), looks the store up for the options as passed, builds the framework's
  * state from the store's initial snapshot, subscribes, takes `refresh` from the store, registers
- * the cleanup and returns the result. Each snapshot field is a getter on the result, so a reader tracks it by
- * property access and must not destructure the result.
+ * the cleanup and returns the result. Each snapshot field is a getter on the result, so a reader
+ * tracks it by property access and must not destructure the result.
  *
  * @param hook - The hook's name, for the guard's message.
  * @param lookup - Returns the store for the options, such as `sessionStore`.

@@ -33,8 +33,8 @@ interface BoundResources {
  * Each hook is one call of it, so the hooks cannot drift apart. In order it runs the guard
  * (`requireHookContext`), looks the store up for the options as passed, builds the framework's
  * state from the store's initial snapshot, subscribes, takes `refresh` from the store, registers
- * the cleanup and returns the result. The store is looked up again inside the browser-only task and inside
- * `refresh`, because a QRL cannot capture it.
+ * the cleanup and returns the result. The store is looked up again inside the browser-only task and
+ * inside `refresh`, because a QRL cannot capture it.
  *
  * @param hook - The hook's name, for the guard's message.
  * @param kind - Which resource to bind, such as `session`.
