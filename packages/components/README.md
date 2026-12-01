@@ -335,8 +335,10 @@ Console's on `localhost`, is left signed in. A session that already ended, in
 another tab or by expiring, signs out without an error. It renders only once
 the read names a user: while it loads, when there is no session or it cannot
 be read, and once signed out without a `post-sign-out-url`, it renders
-nothing. Uses the same token adoption as `<zitadel-login>`
-(`applyBaseTokens`).
+nothing. It reads the session once, when it connects, so a sign-in in another
+tab shows only after a reload. An app that signs out in place moves focus in
+its `zitadel-signout` listener, since the menu that held it is gone. Uses the
+same token adoption as `<zitadel-login>` (`applyBaseTokens`).
 
 | Property | Type | Notes |
 | --- | --- | --- |

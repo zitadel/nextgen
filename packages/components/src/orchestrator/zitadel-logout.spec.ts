@@ -186,16 +186,18 @@ describe("<zitadel-logout>", () => {
   });
 
   it("renders nothing until the session read answers", async () => {
-    let answer: (response: Response) => void = () => undefined;
-    const answered = new Promise<Response>((resolve) => {
-      answer = resolve;
-    });
-    server.use(http.get(`${API_BASE}/api/v1/sessions/me`, () => answered));
+    const release = new AbortController();
+    server.use(
+      http.get(`${API_BASE}/api/v1/sessions/me`, async () => {
+        await new Promise((resolve) => release.signal.addEventListener("abort", resolve));
+        return HttpResponse.json(sessionBody("Alice Liddell", "", currentUserId));
+      }),
+    );
     const element = mount();
     await flush(element);
     expect(element.shadowRoot?.querySelector(".trigger")).toBeNull();
 
-    answer(HttpResponse.json(sessionBody("Alice Liddell", "", currentUserId)));
+    release.abort();
     await flush(element);
     expect(shadowQuery<HTMLButtonElement>(element, ".trigger").textContent?.trim()).toBe("A");
   });

@@ -263,6 +263,7 @@ export class ZitadelLogout extends ZitadelConfigured {
    * Re-runnable: each call replaces the previously projected clone, so a late
    * identity fetch (or a `project` assigned post-mount) updates the rendered
    * markup instead of leaving the placeholders stuck on their initial values.
+   * With no signed-in user it removes any projected clone and projects nothing.
    */
   private projectTemplate(): void {
     if (!this.templateMode || !this.pendingTemplate) return;

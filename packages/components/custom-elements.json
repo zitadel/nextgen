@@ -10593,7 +10593,7 @@
                   "text": "void"
                 }
               },
-              "description": "Clones the consumer-supplied `<template>` into the light DOM, fills the\n`{{display}}`, `{{identifier}}`, and `{{initial}}` tokens (plus the\nlegacy `{{name}}`/`{{email}}` aliases) via a TreeWalker, and\nwires every element with `data-action=\"logout\"` to trigger sign-out.\nLight-DOM mounting is deliberate so the consumer's existing CSS applies.\n\nRe-runnable: each call replaces the previously projected clone, so a late\nidentity fetch (or a `project` assigned post-mount) updates the rendered\nmarkup instead of leaving the placeholders stuck on their initial values."
+              "description": "Clones the consumer-supplied `<template>` into the light DOM, fills the\n`{{display}}`, `{{identifier}}`, and `{{initial}}` tokens (plus the\nlegacy `{{name}}`/`{{email}}` aliases) via a TreeWalker, and\nwires every element with `data-action=\"logout\"` to trigger sign-out.\nLight-DOM mounting is deliberate so the consumer's existing CSS applies.\n\nRe-runnable: each call replaces the previously projected clone, so a late\nidentity fetch (or a `project` assigned post-mount) updates the rendered\nmarkup instead of leaving the placeholders stuck on their initial values.\nWith no signed-in user it removes any projected clone and projects nothing."
             },
             {
               "kind": "field",
