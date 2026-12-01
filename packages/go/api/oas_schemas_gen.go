@@ -8288,6 +8288,7 @@ const (
 	AuthRequestExchangeFailedPayloadReasonCodeVerifierMissing    AuthRequestExchangeFailedPayloadReason = "code_verifier_missing"
 	AuthRequestExchangeFailedPayloadReasonCodeVerifierInvalid    AuthRequestExchangeFailedPayloadReason = "code_verifier_invalid"
 	AuthRequestExchangeFailedPayloadReasonCodeVerifierUnexpected AuthRequestExchangeFailedPayloadReason = "code_verifier_unexpected"
+	AuthRequestExchangeFailedPayloadReasonResourceMismatch       AuthRequestExchangeFailedPayloadReason = "resource_mismatch"
 	AuthRequestExchangeFailedPayloadReasonReleaseRevoked         AuthRequestExchangeFailedPayloadReason = "release_revoked"
 	AuthRequestExchangeFailedPayloadReasonSessionNotActive       AuthRequestExchangeFailedPayloadReason = "session_not_active"
 	AuthRequestExchangeFailedPayloadReasonUserNotActive          AuthRequestExchangeFailedPayloadReason = "user_not_active"
@@ -8302,6 +8303,7 @@ func (AuthRequestExchangeFailedPayloadReason) AllValues() []AuthRequestExchangeF
 		AuthRequestExchangeFailedPayloadReasonCodeVerifierMissing,
 		AuthRequestExchangeFailedPayloadReasonCodeVerifierInvalid,
 		AuthRequestExchangeFailedPayloadReasonCodeVerifierUnexpected,
+		AuthRequestExchangeFailedPayloadReasonResourceMismatch,
 		AuthRequestExchangeFailedPayloadReasonReleaseRevoked,
 		AuthRequestExchangeFailedPayloadReasonSessionNotActive,
 		AuthRequestExchangeFailedPayloadReasonUserNotActive,
@@ -8322,6 +8324,8 @@ func (s AuthRequestExchangeFailedPayloadReason) MarshalText() ([]byte, error) {
 	case AuthRequestExchangeFailedPayloadReasonCodeVerifierInvalid:
 		return []byte(s), nil
 	case AuthRequestExchangeFailedPayloadReasonCodeVerifierUnexpected:
+		return []byte(s), nil
+	case AuthRequestExchangeFailedPayloadReasonResourceMismatch:
 		return []byte(s), nil
 	case AuthRequestExchangeFailedPayloadReasonReleaseRevoked:
 		return []byte(s), nil
@@ -8354,6 +8358,9 @@ func (s *AuthRequestExchangeFailedPayloadReason) UnmarshalText(data []byte) erro
 		return nil
 	case AuthRequestExchangeFailedPayloadReasonCodeVerifierUnexpected:
 		*s = AuthRequestExchangeFailedPayloadReasonCodeVerifierUnexpected
+		return nil
+	case AuthRequestExchangeFailedPayloadReasonResourceMismatch:
+		*s = AuthRequestExchangeFailedPayloadReasonResourceMismatch
 		return nil
 	case AuthRequestExchangeFailedPayloadReasonReleaseRevoked:
 		*s = AuthRequestExchangeFailedPayloadReasonReleaseRevoked
@@ -10334,7 +10341,8 @@ func (s *AuthTokenIssuedEventDelegationType) UnmarshalText(data []byte) error {
 // Ref: #
 type AuthTokenIssuedPayload struct {
 	Scopes []string `json:"scopes"`
-	// The client that redeemed the authorization code. Only a token issued for a code has it.
+	// The client the token was issued to, for a token an authorization code or a refresh token was
+	// exchanged for. No other token has it.
 	ClientID OptString `json:"client_id"`
 }
 

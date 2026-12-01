@@ -2300,6 +2300,8 @@ func (s AuthRequestExchangeFailedPayloadReason) Validate() error {
 		return nil
 	case "code_verifier_unexpected":
 		return nil
+	case "resource_mismatch":
+		return nil
 	case "release_revoked":
 		return nil
 	case "session_not_active":

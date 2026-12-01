@@ -25,7 +25,9 @@ type Config struct {
 	Settings        SettingsSource
 	Clients         ClientResolver
 	AuthRequests    AuthRequestStore
-	SigningKeys     SigningKeys
+	// RefreshTokens renews grants. Nil, the refresh grant is not served.
+	RefreshTokens RefreshStore
+	SigningKeys   SigningKeys
 	// JWKSMaxAge is how long a verifier may cache a project's JWKS: the
 	// propagation window of ADR 039 §1.
 	JWKSMaxAge time.Duration
@@ -62,6 +64,7 @@ type opServer struct {
 	settings        SettingsSource
 	clients         ClientResolver
 	authRequests    AuthRequestStore
+	refreshTokens   RefreshStore
 	signingKeys     SigningKeys
 	jwksMaxAge      time.Duration
 	platformAPI     *ProtectedAPI
@@ -74,7 +77,7 @@ type opServer struct {
 func New(cfg Config) *Handlers {
 	s := &server{platformEnabled: cfg.PlatformEnabled, publicBase: cfg.PublicBase, admission: cfg.Admission}
 	metadata := op.RegisterMetadataServer(
-		metadataServer{settings: cfg.Settings, endpoints: NewEndpointFactory(cfg.PublicBase)},
+		metadataServer{settings: cfg.Settings, endpoints: NewEndpointFactory(cfg.PublicBase), platformAPI: cfg.PlatformAPI},
 		op.WithTenantPrefix(Prefix),
 		op.WithHTTPMiddleware(httputil.WithForwardedNoStore, s.withIssuer),
 		op.WithServerCORSOptions(corsOptions()),
@@ -84,6 +87,7 @@ func New(cfg Config) *Handlers {
 		settings:        cfg.Settings,
 		clients:         cfg.Clients,
 		authRequests:    cfg.AuthRequests,
+		refreshTokens:   cfg.RefreshTokens,
 		signingKeys:     cfg.SigningKeys,
 		jwksMaxAge:      cfg.JWKSMaxAge,
 		platformAPI:     cfg.PlatformAPI,

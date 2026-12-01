@@ -244,14 +244,14 @@ func TestTheTokenEndpointsTokenOnTheAPI(t *testing.T) {
 		require.NoError(t, err)
 		code, err := requests.IssueCode(middleware.WithCorrelation(t.Context()), platform.ID, request.ID, *session.UserID, session.ID)
 		require.NoError(t, err)
-		token, _, err := requests.RedeemCode(middleware.WithCorrelation(t.Context()), service.RedeemCodeInput{
+		issued, err := requests.RedeemCode(middleware.WithCorrelation(t.Context()), service.RedeemCodeInput{
 			ProjectID:   platform.ID,
 			ClientID:    "client_test_agent",
 			Code:        code,
 			RedirectURI: redirectURI,
 		})
 		require.NoError(t, err)
-		return token
+		return issued.AccessToken
 	}
 	queryUsers := "/users/query?project_id=" + project.ID
 

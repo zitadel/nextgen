@@ -24770,6 +24770,7 @@
               "code_verifier_missing",
               "code_verifier_invalid",
               "code_verifier_unexpected",
+              "resource_mismatch",
               "release_revoked",
               "session_not_active",
               "user_not_active"
@@ -24890,7 +24891,7 @@
           },
           "client_id": {
             "type": "string",
-            "description": "The client that redeemed the authorization code. Only a token issued for a code has it."
+            "description": "The client the token was issued to, for a token an authorization code or a refresh token was exchanged for. No other token has it."
           }
         }
       },

@@ -48,8 +48,8 @@ func (f failing) AuthenticateClient(context.Context, string, string, string, str
 }
 
 // RedeemCode is never reached in the authorization endpoint's tests.
-func (a *authRequests) RedeemCode(context.Context, service.RedeemCodeInput) (string, time.Duration, error) {
-	return "", 0, errors.New("authRequests redeems no codes")
+func (a *authRequests) RedeemCode(context.Context, service.RedeemCodeInput) (service.IssuedTokens, error) {
+	return service.IssuedTokens{}, errors.New("authRequests redeems no codes")
 }
 
 // declared is a ClientResolver for client shop as a deployment declares it.
@@ -96,11 +96,14 @@ func (r *recording) AuthenticateClient(ctx context.Context, projectID, deploymen
 }
 
 // codes is a fake AuthRequestStore that records the redemptions it gets and
-// answers each with token, expiresIn or err.
+// answers each with token and expiresIn, with refresh and scopes when set,
+// or with err.
 type codes struct {
 	got       []service.RedeemCodeInput
 	token     string
 	expiresIn time.Duration
+	refresh   string
+	scopes    []string
 	err       error
 }
 
@@ -108,9 +111,12 @@ func (c *codes) Create(context.Context, *domain.AuthRequest) (string, error) {
 	return "", errors.New("codes stores no requests")
 }
 
-func (c *codes) RedeemCode(_ context.Context, input service.RedeemCodeInput) (string, time.Duration, error) {
+func (c *codes) RedeemCode(_ context.Context, input service.RedeemCodeInput) (service.IssuedTokens, error) {
 	c.got = append(c.got, input)
-	return c.token, c.expiresIn, c.err
+	if c.err != nil {
+		return service.IssuedTokens{}, c.err
+	}
+	return service.IssuedTokens{AccessToken: c.token, ExpiresIn: c.expiresIn, RefreshToken: c.refresh, Scopes: c.scopes}, nil
 }
 
 // tokenForm is a valid code exchange, with set applied; an empty value
@@ -278,6 +284,100 @@ func TestTokenExchangesACode(t *testing.T) {
 	}
 }
 
+// A request that was granted offline_access is answered with a refresh token
+// beside the access token, and with the scopes that were granted. The
+// resource the token request names goes to the store, which compares it
+// with the authorization request's.
+func TestTokenAnswersARefreshTokenAndTheScopes(t *testing.T) {
+	t.Parallel()
+	store := &codes{token: "the-access-token", expiresIn: domain.AccessTokenTTL, refresh: "the-refresh-token", scopes: []string{"user.read", "offline_access"}}
+	mux := newMux(t, Config{Clients: shop, AuthRequests: store})
+
+	rec := postToken(t, mux, http.MethodPost, tokenPath, tokenForm(map[string]string{"resource": "https://api.example.com/api/v1/mcp"}), "shop", clientSecret)
+
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	var body map[string]any
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+	assert.Equal(t, map[string]any{
+		"access_token":  "the-access-token",
+		"token_type":    "Bearer",
+		"expires_in":    float64(300),
+		"refresh_token": "the-refresh-token",
+		"scope":         "user.read offline_access",
+	}, body)
+	require.Len(t, store.got, 1)
+	assert.Equal(t, "https://api.example.com/api/v1/mcp", store.got[0].Resource)
+}
+
+// A public client holds no secret: it exchanges its code with its client ID
+// alone, and PKCE proves it (ADR 082 §2). A confidential client that sends
+// no secret is refused, and so is a secret for a public client.
+func TestTokenPublicClient(t *testing.T) {
+	t.Parallel()
+	resolver := clients{
+		"native": {Type: "public", GrantTypes: []string{"authorization_code"}, RedirectURIs: []string{"http://127.0.0.1/callback"}},
+		"shop":   shop["shop"],
+	}
+	t.Run("exchanges a code without a secret", func(t *testing.T) {
+		t.Parallel()
+		store := &codes{token: "the-access-token", expiresIn: domain.AccessTokenTTL}
+		mux := newMux(t, Config{Clients: resolver, AuthRequests: store})
+
+		rec := postToken(t, mux, http.MethodPost, tokenPath, tokenForm(map[string]string{"client_id": "native", "redirect_uri": "http://127.0.0.1:51004/callback"}), "", "")
+
+		require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+		require.Len(t, store.got, 1)
+		assert.Equal(t, "native", store.got[0].ClientID)
+		assert.Equal(t, verifier, store.got[0].CodeVerifier)
+	})
+	// A confidential client and an unknown one get the same answer, so the
+	// endpoint does not tell which client IDs exist.
+	for name, clientID := range map[string]string{"a confidential client needs its secret": "shop", "an unknown client": "nobody"} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			store := &codes{token: "the-access-token"}
+			mux := newMux(t, Config{Clients: resolver, AuthRequests: store})
+
+			rec := postToken(t, mux, http.MethodPost, tokenPath, tokenForm(map[string]string{"client_id": clientID}), "", "")
+
+			require.Equal(t, http.StatusUnauthorized, rec.Code, rec.Body.String())
+			assert.Equal(t, tokenError{Error: "invalid_client", Description: "the client must authenticate with its client secret"}, decodeTokenError(t, rec))
+			assert.Empty(t, store.got)
+		})
+	}
+	t.Run("a lookup that fails is a fault, with or without a secret", func(t *testing.T) {
+		t.Parallel()
+		mux := newMux(t, Config{Clients: failing{err: domain.ErrUnavailable()}, AuthRequests: &codes{}})
+
+		rec := postToken(t, mux, http.MethodPost, tokenPath, tokenForm(map[string]string{"client_id": "native"}), "", "")
+
+		require.Equal(t, http.StatusServiceUnavailable, rec.Code, rec.Body.String())
+		assert.Equal(t, "temporarily_unavailable", decodeTokenError(t, rec).Error)
+	})
+	t.Run("a public client has no secret to send", func(t *testing.T) {
+		t.Parallel()
+		store := &codes{token: "the-access-token"}
+		mux := newMux(t, Config{Clients: publicOnly{resolver}, AuthRequests: store})
+
+		rec := postToken(t, mux, http.MethodPost, tokenPath, tokenForm(nil), "native", clientSecret)
+
+		require.Equal(t, http.StatusUnauthorized, rec.Code, rec.Body.String())
+		assert.Equal(t, "invalid_client", decodeTokenError(t, rec).Error)
+		assert.Empty(t, store.got)
+	})
+}
+
+// publicOnly authenticates as the service does: a public client has no
+// secret, so any secret sent for it is wrong.
+type publicOnly struct{ clients }
+
+func (p publicOnly) AuthenticateClient(ctx context.Context, projectID, deploymentID, clientID, secret string) (*service.ServedApplicationClient, error) {
+	if doc, err := p.Client(ctx, projectID, deploymentID, clientID); err == nil && doc.IsPublic() {
+		return nil, domain.ErrApplicationClientSecretInvalid()
+	}
+	return p.clients.AuthenticateClient(ctx, projectID, deploymentID, clientID, secret)
+}
+
 // A client that does not authenticate is refused before its code is read.
 // An unknown client and a wrong secret get the same answer, so the endpoint
 // does not tell which client IDs exist. A 401 names the Basic scheme
@@ -336,7 +436,7 @@ func TestTokenRefusesTheClient(t *testing.T) {
 		{
 			// Only an authorization code names a deployment; another grant
 			// with a stray code names none.
-			name: "declared_other_grant_with_a_code", set: map[string]string{"grant_type": "refresh_token", "refresh_token": "a-token", "code": "dep_1.the-code"}, user: "shop", password: clientSecret,
+			name: "declared_other_grant_with_a_code", set: map[string]string{"grant_type": "client_credentials", "code": "dep_1.the-code"}, user: "shop", password: clientSecret,
 			clients: declared{}, wantStatus: http.StatusUnauthorized, want: refused, wantChallenge: true, wantDeploymentIDs: []string{""},
 		},
 		{
@@ -357,7 +457,7 @@ func TestTokenRefusesTheClient(t *testing.T) {
 			name:       "client_assertion",
 			set:        map[string]string{"client_id": "shop", "client_assertion": "a.b.c", "client_assertion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer"},
 			wantStatus: http.StatusUnauthorized,
-			want:       tokenError{Error: "invalid_client", Description: "the client must authenticate with its client secret"},
+			want:       tokenError{Error: "invalid_client", Description: "client assertions are not supported"},
 		},
 		{
 			// The client ID is never looked up: a NUL byte is text no
@@ -581,6 +681,14 @@ func TestTokenRefusesTheCode(t *testing.T) {
 			err:        domain.ErrAuthCodeVerifierUnexpected(),
 			wantStatus: http.StatusBadRequest,
 			want:       tokenError{Error: "invalid_grant", Description: "code_verifier was sent, but the authorization request had no code_challenge"},
+		},
+		{
+			// RFC 8707 §2.2: the token request may name the resource again,
+			// and only the one the authorization request named.
+			name:       "resource_mismatch",
+			err:        domain.ErrAuthCodeResourceMismatch(),
+			wantStatus: http.StatusBadRequest,
+			want:       tokenError{Error: "invalid_target", Description: "resource does not match the authorization request"},
 		},
 		{
 			name:       "unavailable",

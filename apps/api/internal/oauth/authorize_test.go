@@ -555,6 +555,110 @@ func TestAuthorizeForTheAPI(t *testing.T) {
 	}
 }
 
+// offline_access is what gives a grant its refresh token, so it is stored
+// with the request, where the consent screen shows it, for a client that
+// may refresh. A client that may not asked for nothing it can use: the scope
+// is ignored, with or without a resource.
+func TestAuthorizeKeepsOfflineAccessForAClientThatMayRefresh(t *testing.T) {
+	t.Parallel()
+	resolver := clients{
+		"shop":    shop["shop"],
+		"refresh": {GrantTypes: []string{"authorization_code", "refresh_token"}, RedirectURIs: []string{callback}},
+	}
+	tests := []struct {
+		name       string
+		clientID   string
+		resource   string
+		scope      string
+		wantScopes []string
+	}{
+		{name: "with the API's scopes", clientID: "refresh", resource: "https://api.example.com/api/v1/mcp", scope: "user.read offline_access", wantScopes: []string{"user.read", "offline_access"}},
+		{name: "asked for twice", clientID: "refresh", resource: "https://api.example.com/api/v1/mcp", scope: "offline_access user.read offline_access", wantScopes: []string{"user.read", "offline_access"}},
+		{name: "without a resource", clientID: "refresh", scope: "openid offline_access", wantScopes: []string{"offline_access"}},
+		{name: "not asked for", clientID: "refresh", resource: "https://api.example.com/api/v1/mcp", scope: "user.read", wantScopes: []string{"user.read"}},
+		{name: "a client that may not refresh", clientID: "shop", resource: "https://api.example.com/api/v1/mcp", scope: "user.read offline_access", wantScopes: []string{"user.read"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			store := &authRequests{}
+			mux := newMux(t, Config{PlatformEnabled: true, Settings: deployed, Clients: resolver, AuthRequests: store, PlatformAPI: platformAPI})
+
+			rec := send(t, mux, http.MethodGet, "/oauth/authorize"+authorizeQuery(map[string]string{"client_id": tt.clientID, "resource": tt.resource, "scope": tt.scope}), "api.example.com", browser)
+
+			require.Equal(t, http.StatusFound, rec.Code, rec.Body.String())
+			require.Len(t, store.stored, 1, rec.Header().Get("Location"))
+			assert.Equal(t, tt.wantScopes, store.stored[0].Scopes)
+		})
+	}
+}
+
+// A public client has no secret, so PKCE is what proves that the caller of
+// the token endpoint started the request (ADR 082 §2). It may return to a
+// loopback address on any port (RFC 8252 §7.3), and nowhere else it did not
+// register.
+func TestAuthorizePublicClient(t *testing.T) {
+	t.Parallel()
+	resolver := clients{"native": {
+		Type: "public", GrantTypes: []string{"authorization_code", "refresh_token"},
+		RedirectURIs: []string{"http://127.0.0.1/callback", "https://client.example.com/callback"},
+	}}
+	pkce := map[string]string{"client_id": "native", "code_challenge": challenge, "code_challenge_method": "S256"}
+	with := func(set map[string]string) map[string]string {
+		query := map[string]string{}
+		for k, v := range pkce {
+			query[k] = v
+		}
+		for k, v := range set {
+			query[k] = v
+		}
+		return query
+	}
+	tests := []struct {
+		name       string
+		query      map[string]string
+		wantStored bool
+		// wantError is the error the client is sent, when the redirect URI is
+		// one of its own.
+		wantError string
+		// wantStatus is the answer when the redirect URI is refused.
+		wantStatus int
+	}{
+		{name: "loopback on the port it listens on", query: with(map[string]string{"redirect_uri": "http://127.0.0.1:51004/callback"}), wantStored: true},
+		{name: "loopback by name", query: with(map[string]string{"redirect_uri": "http://localhost:51004/callback"}), wantStored: true},
+		{name: "its https redirect", query: with(map[string]string{"redirect_uri": "https://client.example.com/callback"}), wantStored: true},
+		{name: "without PKCE", query: with(map[string]string{"redirect_uri": "http://127.0.0.1:51004/callback", "code_challenge": "", "code_challenge_method": ""}), wantError: "invalid_request"},
+		{name: "another loopback path", query: with(map[string]string{"redirect_uri": "http://127.0.0.1:51004/other"}), wantStatus: http.StatusBadRequest},
+		{name: "another host", query: with(map[string]string{"redirect_uri": "https://evil.example.com/callback"}), wantStatus: http.StatusBadRequest},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			store := &authRequests{}
+			mux := newMux(t, Config{Settings: deployed, Clients: resolver, AuthRequests: store})
+
+			rec := send(t, mux, http.MethodGet, authorizePath+authorizeQuery(tt.query), "app.example.com", browser)
+
+			if tt.wantStatus != 0 {
+				assert.Equal(t, tt.wantStatus, rec.Code, rec.Body.String())
+				assert.Empty(t, rec.Header().Get("Location"), "an unregistered redirect URI is never followed")
+				assert.Empty(t, store.stored)
+				return
+			}
+			require.Equal(t, http.StatusFound, rec.Code, rec.Body.String())
+			if tt.wantError != "" {
+				location, err := url.Parse(rec.Header().Get("Location"))
+				require.NoError(t, err)
+				assert.Equal(t, tt.wantError, location.Query().Get("error"))
+				assert.Empty(t, store.stored)
+				return
+			}
+			require.Len(t, store.stored, 1, rec.Header().Get("Location"))
+			assert.Equal(t, tt.query["redirect_uri"], store.stored[0].RedirectURI)
+		})
+	}
+}
+
 // A request for a token nobody would take is refused before anyone signs in,
 // and the client is told why: a resource that is no API of the issuer, which
 // for every customer project's issuer is any resource, and a scope the API

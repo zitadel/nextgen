@@ -55,6 +55,20 @@
 > its actor (§7). A consent is a delegation: one record per user, client and
 > API, holding a set of scopes, with a `delegation_id` that its tokens and
 > their events share. Token exchange is delegation, never impersonation.
+>
+> **Amended 2026-12-01** (§9): the platform project's issuer admits any
+> client that presents a client ID metadata document, by default, and an
+> operation policy ([ADR 066](066-operation-policies.md)) narrows which. What
+> no policy switches off is listed in §9. A customer project keeps both
+> registration paths off until its OAuth settings turn them on, and dynamic
+> client registration still needs a login-only issuer everywhere.
+>
+> **Amended 2026-12-01** (§2, §7): refresh tokens are issued, to a request
+> that was granted `offline_access`, and rotate as
+> [ADR 037](037-token-lifecycle.md#refresh-token-rotation--replay-detection)
+> has it since the same day. The token response names `scope` whenever the
+> request was granted any. A token request may name the `resource` of its
+> grant again and no other. §7 says what a refresh checks.
 
 ## TL;DR
 
@@ -412,8 +426,36 @@ A refused redemption is recorded as `auth.request.exchange.failed` with the
 reason. A replayed code is refused and revokes nothing.
 [RFC 6749 §4.1.2](https://www.rfc-editor.org/rfc/rfc6749#section-4.1.2) asks
 to revoke the tokens issued for a code that is used twice, when possible.
-ADR 037 stores nothing for access tokens, so there is nothing to revoke until
-refresh tokens ship.
+ADR 037 stores nothing for access tokens, and a refresh grant does not
+record the code it came from, so a replayed code does not end it yet.
+
+**Amended 2026-12-01.** A token request that names a `resource` must name
+the one its authorization request named
+([RFC 8707 §2.2](https://www.rfc-editor.org/rfc/rfc8707#section-2.2)); any
+other is `invalid_target`, and on a code it is recorded with the reason
+`resource_mismatch`.
+
+A refresh (`grant_type=refresh_token`) is answered with an access token and
+the refresh token that replaces the one presented. Before that the endpoint:
+
+- reads the issuer from the refresh token and resolves the newest
+  deployment to it (§4), which is the deployment a declared client's secret
+  is checked in. An issuer whose authorization server is off by now, or
+  whose release was revoked, serves no grant: unlike a code, which lives a
+  minute, a grant would otherwise outlive the switch;
+- authenticates the client as for a code, and a public client by its client
+  ID alone, which is why its refresh tokens rotate;
+- checks that the token is the client's, that the session the grant was
+  given in is still active and its user's, and that the user is active;
+- drops from the grant every scope its API no longer defines (ADR 081 §10).
+  A `scope` parameter narrows that answer's access token to some of the
+  granted scopes and leaves the grant as it is; a scope the grant does not
+  hold is `invalid_scope`.
+
+Every refusal of the token is `invalid_grant` with one description. The
+refresh token is sealed with the project's token key (ADR 037) and read as
+one only when that key sealed it as one, so a session token, which the same
+key seals, is none, and a refresh token is no bearer for the API.
 
 #### A token issued for a user names who acts
 
@@ -466,9 +508,31 @@ for that user.
   are third-party.
 - **Dynamic client registration** (RFC 7591), kept for compatibility with
   clients that register no other way.
-- Both are **off by default** in each project, because open registration is an
-  abuse surface (ADR 078); a project turns them on in its OAuth settings
-  (§12).
+- In a **customer project** both are **off by default**, because open
+  registration is an abuse surface (ADR 078); the project turns them on in
+  its OAuth settings (§12). A customer decides whether third parties may ask
+  its users for anything.
+- The **platform project's issuer admits client ID metadata documents by
+  default.** Its API and its MCP endpoint (§10) are what an agent connects
+  to, and an agent a person picked connects without anyone registering it
+  first. Dynamic client registration stays off there by default.
+- **An operation policy narrows admission** (ADR 066): which document URLs
+  or hosts are admitted, whether a client that returns to a loopback address
+  is, and which scopes a client nobody vouched for may ask. Without a
+  published policy every client document is admitted. A client the policy
+  names is one the project vouches for.
+- **What no policy switches off** for a client that is admitted and not
+  vouched for:
+  - Consent on every request: nothing is remembered for it, and no request
+    of its is answered without a page (`prompt=none`, a live session).
+  - The consent screen shows the host that serves the client's document and
+    the host its answer goes to, and says so when that host is a loopback
+    address: any local program can present another client's document and
+    listen there.
+  - Its tokens and refresh tokens end with the session they were issued in.
+  - The document is fetched from public addresses only, without following a
+    redirect, within a size and a time limit, and a failed fetch is never
+    cached.
 - A client registered either way **belongs to the issuer's project**, which
   answers #375's question of how dynamically registered clients map to
   projects. It registers at the project, since an endpoint per application
@@ -481,13 +545,23 @@ for that user.
   API is refused. Until its first request it belongs to no application,
   where [#1283](https://github.com/zitadel/nextgen/issues/1283) has every
   client belong to one.
-- Both need a **login-only issuer.** Any script on the issuer's origin acts
+- Dynamic client registration needs a **login-only issuer**, and so does
+  either path in a customer project. Any script on the issuer's origin acts
   with the user's session (ADR 081's risks), so with open registration it
   could bring its own client, accept that client's consent itself and keep a
   refresh token. The release accepts either switch only when the OAuth
   settings declare the issuer login-only; the SDK then serves the login page
   with a strict content security policy and `frame-ancestors 'none'`, and
   `doctor` warns when the application serves other pages.
+- The platform project's issuer admits client documents **without a
+  login-only host**, on these grounds: a script on that origin already holds
+  the person's session and everything it reaches, and a token or refresh
+  token issued to a client it approved ends with that same session, so
+  approving a client gains it nothing it does not have. This holds only
+  while the rule above on tokens does, which is why no policy switches it
+  off. A login-only host for the platform's issuer stays the stronger
+  design, and can replace this without a client noticing more than a new
+  issuer.
 
 ### 10. MCP
 

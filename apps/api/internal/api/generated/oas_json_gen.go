@@ -13947,6 +13947,8 @@ func (s *AuthRequestExchangeFailedPayloadReason) Decode(d *jx.Decoder) error {
 		*s = AuthRequestExchangeFailedPayloadReasonCodeVerifierInvalid
 	case AuthRequestExchangeFailedPayloadReasonCodeVerifierUnexpected:
 		*s = AuthRequestExchangeFailedPayloadReasonCodeVerifierUnexpected
+	case AuthRequestExchangeFailedPayloadReasonResourceMismatch:
+		*s = AuthRequestExchangeFailedPayloadReasonResourceMismatch
 	case AuthRequestExchangeFailedPayloadReasonReleaseRevoked:
 		*s = AuthRequestExchangeFailedPayloadReasonReleaseRevoked
 	case AuthRequestExchangeFailedPayloadReasonSessionNotActive:

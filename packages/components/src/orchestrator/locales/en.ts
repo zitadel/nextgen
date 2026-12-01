@@ -119,6 +119,7 @@ export const en: Record<string, string> = {
   "consent.resource": "Asks for access to",
   "consent.scopes": "Permissions",
   "consent.no_scopes": "Nothing beyond signing you in.",
+  "consent.scope.offline_access": "Keep access until your session ends",
   "consent.action.accept": "Allow",
   "consent.action.deny": "Deny",
   // Shown when the sign-in page was opened for an OAuth request that has
