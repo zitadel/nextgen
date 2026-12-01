@@ -240,7 +240,7 @@ const { status, session } = useSession({ project });
 </template>
 ```
 
-`status`, `session`, `error` and `isRefreshing` are read-only refs, so destructuring the result keeps them reactive. `refresh` is a plain function.
+`status`, `session`, `error` and `isRefreshing` are refs typed as read-only, so destructuring the result keeps them reactive. `refresh` is a plain function.
 
 The options are `project`, `projectId` and `proxyPath`, as the widgets take them. Unset values fall back to `configureZitadel()`, and the proxy path then to `/__nextgen`. Without any project id the snapshot is an `error` with the code `session.no_project`, which is a misconfiguration and not a signed-out visitor. The zero-argument form reads the project that `configureZitadel()` set up in this browser page. The result holds the snapshot's fields and `refresh`:
 

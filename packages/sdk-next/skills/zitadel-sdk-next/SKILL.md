@@ -148,7 +148,7 @@ Confirm names against those before writing code.
 
 - **Never import the package root from a `"use client"` module.** The root
   re-exports the server-only `getAuth()`; pulling it into a client graph fails the
-  build. Client code imports from `/react` or `/session` only.
+  build. Client code imports `useSession` and `sessionStore` from `/components`, `useAuth` and `AuthContextProvider` from `/react`, and client types from `/session`.
 - **`ZitadelProvider` is server-only** and must not be re-exported through a
   `"use client"` `providers.tsx` wrapper — that would leak the unstripped token
   into the RSC flight payload. To seed from client state, use
