@@ -24,4 +24,18 @@ describe("bindResource()", () => {
       "error,isRefreshing,refresh,session,status",
     );
   });
+
+  it("renders again with the answer and keeps rendering the same fields", async () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+
+    await render(host, <BindResourceHarness />);
+
+    await expect
+      .poll(() => host.querySelector("[data-status]")?.textContent)
+      .toBe("unauthenticated");
+    expect(host.querySelector("[data-keys]")?.textContent).toBe(
+      "error,isRefreshing,refresh,session,status",
+    );
+  });
 });
