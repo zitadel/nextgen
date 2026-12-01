@@ -59,6 +59,8 @@ export interface ZitadelUserStore {
   /**
    * Listens for changes and returns the function that stops listening.
    *
+   * It never calls the listener before it returns.
+   *
    * @param listener - The function to call after each change.
    */
   subscribe: (listener: () => void) => () => void;
@@ -68,6 +70,8 @@ export interface ZitadelUserStore {
   refresh: () => Promise<ZitadelUserSnapshot>;
   /**
    * Resolves with the first user snapshot that is not `loading`.
+   *
+   * An answer with the code `session.no_project` is read again, as for a subscriber.
    */
   settled: () => Promise<ZitadelUserSnapshot>;
 }
