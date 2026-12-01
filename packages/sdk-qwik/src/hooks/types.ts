@@ -1,4 +1,4 @@
-import type { ZitadelSessionSnapshot } from "@zitadel/sdk-core/session";
+import type { ZitadelSessionSnapshot, ZitadelUserSnapshot } from "@zitadel/sdk-core/session";
 
 /**
  * The state {@link useSession} returns: the session snapshot and a way to read it again.
@@ -24,4 +24,21 @@ export type ZitadelSessionResult = ZitadelSessionSnapshot & {
    * @returns The snapshot of the newest read.
    */
   refresh: () => Promise<ZitadelSessionSnapshot>;
+};
+
+/**
+ * The state {@link useUser} returns: the user snapshot and a way to read it again.
+ *
+ * The snapshot part is flat plain data: `status`, `user`, `error` and `isRefreshing`. They are
+ * documented on {@link ZitadelUserSnapshot}. The user never carries a token.
+ */
+export type ZitadelUserResult = ZitadelUserSnapshot & {
+  /**
+   * Reads the session again and updates every component that passes the same options.
+   *
+   * It is a Qwik QRL, so it is serializable and callable from other QRLs and event handlers.
+   *
+   * @returns The user snapshot of the newest read.
+   */
+  refresh: () => Promise<ZitadelUserSnapshot>;
 };

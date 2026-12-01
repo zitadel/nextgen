@@ -1,34 +1,20 @@
-import { getOwner } from "solid-js";
-import {
-  type ZitadelSessionStoreOptions,
-  type ZitadelUserSnapshot,
-  userStore,
-  requireHookContext,
-} from "@zitadel/sdk-core/session";
-import { onCleanup, onMount } from "solid-js";
+import { getOwner, onCleanup, onMount } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
-
-/**
- * The state {@link createUser} returns: the user snapshot and a way to read it again.
- *
- * The snapshot part is flat plain data: `status`, `user`, `error` and `isRefreshing`. They are
- * documented on {@link ZitadelUserSnapshot}. Read them through the result, as in `user.status`,
- * so the read stays reactive. The user never carries a token.
- */
-export type ZitadelUserResult = ZitadelUserSnapshot & {
-  /**
-   * Reads the session again and updates every component that uses the same project.
-   *
-   * @returns The user snapshot of the newest read.
-   */
-  refresh: () => Promise<ZitadelUserSnapshot>;
-};
+import {
+  type ZitadelUserSnapshot,
+  type ZitadelSessionStoreOptions,
+  requireHookContext,
+  userStore,
+} from "@zitadel/sdk-core/session";
+import type { ZitadelUserResult } from "./types.js";
 
 /**
  * Reads the signed-in user, for an app's own UI that only needs who is signed in.
  *
- * It shares the session read, so a page that uses both causes one request. It has the same status
- * rules: `loading` means unknown, `error` means no answer, and neither means signed out.
+ * It shares the session read of the same options, so a page that uses both with the same options
+ * causes one request. Handles are keyed on the options as passed, and the project is read per
+ * request. It has the same status rules: `loading` means unknown, `error` means no answer, and
+ * neither means signed out.
  *
  * @example
  * ```tsx
@@ -52,16 +38,19 @@ export type ZitadelUserResult = ZitadelUserSnapshot & {
 export function createUser(options: ZitadelSessionStoreOptions = {}): ZitadelUserResult {
   requireHookContext("createUser", getOwner() !== null);
   const store = userStore(options);
-  const [snapshot, setSnapshot] = createStore<ZitadelUserSnapshot>({
-    ...store.getServerSnapshot(),
-  });
+  const initial = store.getServerSnapshot();
+  const [snapshot, setSnapshot] = createStore<ZitadelUserSnapshot>({ ...initial });
+  let unsubscribe = (): void => {};
   onMount(() => {
     const update = (): void => {
       setSnapshot(reconcile({ ...store.getSnapshot() }));
     };
-    const unsubscribe = store.subscribe(update);
+    unsubscribe = store.subscribe(update);
     update();
-    onCleanup(unsubscribe);
+  });
+  const refresh = store.refresh;
+  onCleanup(() => {
+    unsubscribe();
   });
   return {
     get status() {
@@ -76,6 +65,6 @@ export function createUser(options: ZitadelSessionStoreOptions = {}): ZitadelUse
     get isRefreshing() {
       return snapshot.isRefreshing;
     },
-    refresh: store.refresh,
+    refresh,
   };
 }

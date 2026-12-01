@@ -10,7 +10,7 @@ export { ZitadelSession } from "./lib/zitadel-session.component.js";
 export { injectSession } from "./lib/hooks/inject-session.js";
 export type { ZitadelSessionResult } from "./lib/hooks/types.js";
 export { injectUser } from "./lib/hooks/inject-user.js";
-export type { ZitadelUserResult } from "./lib/hooks/inject-user.js";
+export type { ZitadelUserResult } from "./lib/hooks/types.js";
 export { userStore } from "@zitadel/sdk-core/session";
 export type {
   ZitadelUserSnapshot,

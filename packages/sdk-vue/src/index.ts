@@ -21,7 +21,7 @@ export type {
 export { useSession } from "./hooks/session.js";
 export type { ZitadelSessionResult } from "./hooks/types.js";
 export { useUser } from "./hooks/user.js";
-export type { ZitadelUserResult } from "./hooks/user.js";
+export type { ZitadelUserResult } from "./hooks/types.js";
 export { userStore } from "@zitadel/sdk-core/session";
 export type {
   ZitadelUserSnapshot,

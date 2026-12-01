@@ -1,4 +1,4 @@
-import type { ZitadelSessionSnapshot } from "@zitadel/sdk-core/session";
+import type { ZitadelSessionSnapshot, ZitadelUserSnapshot } from "@zitadel/sdk-core/session";
 
 /**
  * The state {@link zitadelSession} holds: the session snapshot and a way to read it again.
@@ -20,4 +20,19 @@ export type ZitadelSessionResult = ZitadelSessionSnapshot & {
    * @returns The snapshot of the newest read.
    */
   refresh: () => Promise<ZitadelSessionSnapshot>;
+};
+
+/**
+ * The state {@link zitadelUser} holds: the user snapshot and a way to read it again.
+ *
+ * The snapshot part is flat plain data: `status`, `user`, `error` and `isRefreshing`. They are
+ * documented on {@link ZitadelUserSnapshot}. The user never carries a token.
+ */
+export type ZitadelUserResult = ZitadelUserSnapshot & {
+  /**
+   * Reads the session again and updates every component that passes the same options.
+   *
+   * @returns The user snapshot of the newest read.
+   */
+  refresh: () => Promise<ZitadelUserSnapshot>;
 };

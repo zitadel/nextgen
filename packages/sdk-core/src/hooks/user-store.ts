@@ -35,7 +35,7 @@ export interface ZitadelUserSnapshot {
 }
 
 /**
- * The user as a store, shared by everything that reads the same project through the same proxy path.
+ * The user as a store, shared by everything that passes the same options.
  *
  * It reads the session store and gives the user view of each snapshot. The view for a snapshot is
  * always the same object, so a framework binding does not re-render for an unchanged answer.
@@ -66,18 +66,30 @@ export interface ZitadelUserStore {
 }
 
 /**
- * One user store per session store, so every call for the same project returns the same object.
+ * One user store per session store, so every call with the same options returns the same object.
  */
 const userStores = new WeakMap<ZitadelSessionStore, ZitadelUserStore>();
 
 /**
- * Returns the shared user store for a project.
+ * Returns the user store for the options as passed.
  *
- * It shares the read of {@link sessionStore}, so a page that uses both a session and a user causes
- * one request. The options and the fallbacks are the same as the session store's.
+ * It shares the read of {@link sessionStore} for the same options, so a page that uses both a
+ * session and a user with the same options causes one request. Handles are keyed on the options as
+ * passed, and the project is read per request, so a store created before `configureZitadel` runs
+ * reads the configured project once it has run. The options and the fallbacks are the same as the
+ * session store's.
  *
  * @param options - Which project and proxy path to read.
- * @returns The user store for that project.
+ * @returns The user store for those options.
+ *
+ * @example
+ * ```ts
+ * import { userStore } from "@zitadel/sdk-core/session";
+ *
+ * const store = userStore({ projectId: "296547382910273" });
+ * const snapshot = await store.settled();
+ * console.log(snapshot.user?.display);
+ * ```
  */
 export function userStore(options: ZitadelSessionStoreOptions = {}): ZitadelUserStore {
   const session: ZitadelSessionStore = sessionStore(options);

@@ -38,8 +38,25 @@ describe("userStore()", () => {
     });
   });
 
-  it("returns the same store for the same project", () => {
+  it("returns the same store for the same options", () => {
     expect(userStore({ projectId: "proj-1" })).toBe(userStore({ projectId: "proj-1" }));
+  });
+
+  it("returns another store for options that differ as passed", () => {
+    configureZitadel({ projectId: "proj-1" });
+
+    expect(userStore()).not.toBe(userStore({ projectId: "proj-1" }));
+  });
+
+  it("reads the project configured after the store was created", async () => {
+    applySession(BOB);
+    const store = userStore();
+    configureZitadel({ projectId: "proj-1" });
+
+    await expect(store.settled()).resolves.toMatchObject({
+      status: "authenticated",
+      user: { userId: "user-1" },
+    });
   });
 
   it("returns the same object for an unchanged answer", async () => {

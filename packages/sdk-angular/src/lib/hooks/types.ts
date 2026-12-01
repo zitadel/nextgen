@@ -1,5 +1,5 @@
 import type { Signal } from "@angular/core";
-import type { ZitadelSessionSnapshot } from "@zitadel/sdk-core/session";
+import type { ZitadelSessionSnapshot, ZitadelUserSnapshot } from "@zitadel/sdk-core/session";
 
 /**
  * The state {@link injectSession} returns: the session snapshot and a way to read it again.
@@ -23,4 +23,21 @@ export type ZitadelSessionResult = {
    * @returns The snapshot of the newest read.
    */
   refresh: () => Promise<ZitadelSessionSnapshot>;
+};
+
+/**
+ * The state {@link injectUser} returns: the user snapshot as signals and a way to read it again.
+ *
+ * The snapshot part is `status`, `user`, `error` and `isRefreshing`, each a read-only signal and
+ * documented on {@link ZitadelUserSnapshot}. The user never carries a token.
+ */
+export type ZitadelUserResult = {
+  readonly [K in keyof ZitadelUserSnapshot]: Signal<ZitadelUserSnapshot[K]>;
+} & {
+  /**
+   * Reads the session again and updates every component that passes the same options.
+   *
+   * @returns The user snapshot of the newest read.
+   */
+  refresh: () => Promise<ZitadelUserSnapshot>;
 };

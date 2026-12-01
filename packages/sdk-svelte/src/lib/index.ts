@@ -23,7 +23,7 @@ export type {
 export { zitadelSession } from "./hooks/session";
 export type { ZitadelSessionResult } from "./hooks/types";
 export { zitadelUser } from "./hooks/user";
-export type { ZitadelUserResult } from "./hooks/user";
+export type { ZitadelUserResult } from "./hooks/types";
 export { userStore } from "@zitadel/sdk-core/session";
 export type {
   ZitadelUserSnapshot,

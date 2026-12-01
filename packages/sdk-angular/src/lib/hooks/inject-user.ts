@@ -1,33 +1,18 @@
-import { afterNextRender, computed, DestroyRef, inject, signal, type Signal } from "@angular/core";
+import { afterNextRender, computed, DestroyRef, inject, signal } from "@angular/core";
 import {
   type ZitadelSessionStoreOptions,
-  type ZitadelUserSnapshot,
-  userStore,
   requireHookContext,
+  userStore,
 } from "@zitadel/sdk-core/session";
-
-/**
- * The state {@link injectUser} returns: the user snapshot as signals and a way to read it again.
- *
- * The snapshot part is `status`, `user`, `error` and `isRefreshing`, each a read-only signal and
- * documented on {@link ZitadelUserSnapshot}. The user never carries a token.
- */
-export type ZitadelUserResult = {
-  readonly [K in keyof ZitadelUserSnapshot]: Signal<ZitadelUserSnapshot[K]>;
-} & {
-  /**
-   * Reads the session again and updates every component that uses the same project.
-   *
-   * @returns The user snapshot of the newest read.
-   */
-  refresh: () => Promise<ZitadelUserSnapshot>;
-};
+import type { ZitadelUserResult } from "./types.js";
 
 /**
  * Reads the signed-in user, for an app's own UI that only needs who is signed in.
  *
- * It shares the session read, so a page that uses both causes one request. It has the same status
- * rules: `loading` means unknown, `error` means no answer, and neither means signed out.
+ * It shares the session read of the same options, so a page that uses both with the same options
+ * causes one request. Handles are keyed on the options as passed, and the project is read per
+ * request. It has the same status rules: `loading` means unknown, `error` means no answer, and
+ * neither means signed out.
  *
  * @example
  * ```ts
@@ -46,26 +31,32 @@ export type ZitadelUserResult = {
  * ```
  *
  * @param options - Which project to read, as {@link injectSession} takes them.
- * @returns The user snapshot as signals and {@link ZitadelUserResult | refresh}.
+ * @returns The user snapshot and {@link ZitadelUserResult | refresh}, in the form the framework
+ *   reads.
  * @see {@link injectSession}
  */
 export function injectUser(options: ZitadelSessionStoreOptions = {}): ZitadelUserResult {
   requireHookContext("injectUser");
   const store = userStore(options);
-  const snapshot = signal(store.getServerSnapshot());
-  let unsubscribe: (() => void) | undefined;
+  const initial = store.getServerSnapshot();
+  const snapshot = signal(initial);
+  let unsubscribe = (): void => {};
   afterNextRender(() => {
-    unsubscribe = store.subscribe(() => snapshot.set(store.getSnapshot()));
-    snapshot.set(store.getSnapshot());
+    const update = (): void => {
+      snapshot.set(store.getSnapshot());
+    };
+    unsubscribe = store.subscribe(update);
+    update();
   });
+  const refresh = store.refresh;
   inject(DestroyRef).onDestroy(() => {
-    unsubscribe?.();
+    unsubscribe();
   });
   return {
     status: computed(() => snapshot().status),
     user: computed(() => snapshot().user),
     error: computed(() => snapshot().error),
     isRefreshing: computed(() => snapshot().isRefreshing),
-    refresh: store.refresh,
+    refresh,
   };
 }

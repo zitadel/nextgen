@@ -1,42 +1,26 @@
 import {
-  type ZitadelSessionStoreOptions,
-  type ZitadelUserSnapshot,
-  userStore,
-  requireHookContext,
-} from "@zitadel/sdk-core/session";
-import {
   getCurrentInstance,
   getCurrentScope,
   onMounted,
   onScopeDispose,
-  type Ref,
   shallowReactive,
   toRefs,
 } from "vue";
-
-/**
- * The state {@link useUser} returns: the user snapshot and a way to read it again.
- *
- * The snapshot part is flat plain data: `status`, `user`, `error` and `isRefreshing`. They are
- * documented on {@link ZitadelUserSnapshot}. Each one is a read-only ref, so destructuring the
- * result keeps them reactive. The user never carries a token.
- */
-export type ZitadelUserResult = {
-  readonly [K in keyof ZitadelUserSnapshot]: Readonly<Ref<ZitadelUserSnapshot[K]>>;
-} & {
-  /**
-   * Reads the session again and updates every component that uses the same project.
-   *
-   * @returns The user snapshot of the newest read.
-   */
-  refresh: () => Promise<ZitadelUserSnapshot>;
-};
+import {
+  type ZitadelUserSnapshot,
+  type ZitadelSessionStoreOptions,
+  requireHookContext,
+  userStore,
+} from "@zitadel/sdk-core/session";
+import type { ZitadelUserResult } from "./types.js";
 
 /**
  * Reads the signed-in user, for an app's own UI that only needs who is signed in.
  *
- * It shares the session read, so a page that uses both causes one request. It has the same status
- * rules: `loading` means unknown, `error` means no answer, and neither means signed out.
+ * It shares the session read of the same options, so a page that uses both with the same options
+ * causes one request. Handles are keyed on the options as passed, and the project is read per
+ * request. It has the same status rules: `loading` means unknown, `error` means no answer, and
+ * neither means signed out.
  *
  * @example
  * ```html
@@ -59,18 +43,24 @@ export type ZitadelUserResult = {
 export function useUser(options: ZitadelSessionStoreOptions = {}): ZitadelUserResult {
   requireHookContext("useUser", getCurrentScope() !== undefined);
   const store = userStore(options);
-  const state = shallowReactive<ZitadelUserSnapshot>({ ...store.getServerSnapshot() });
-  const bind = (): void => {
-    const sync = (): void => {
+  const initial = store.getServerSnapshot();
+  const state = shallowReactive<ZitadelUserSnapshot>({ ...initial });
+  let unsubscribe = (): void => {};
+  const subscribe = (): void => {
+    const update = (): void => {
       Object.assign(state, store.getSnapshot());
     };
-    onScopeDispose(store.subscribe(sync));
-    sync();
+    unsubscribe = store.subscribe(update);
+    update();
   };
   if (getCurrentInstance()) {
-    onMounted(bind);
+    onMounted(subscribe);
   } else {
-    bind();
+    subscribe();
   }
-  return { ...toRefs(state), refresh: store.refresh };
+  const refresh = store.refresh;
+  onScopeDispose(() => {
+    unsubscribe();
+  });
+  return { ...toRefs(state), refresh };
 }
