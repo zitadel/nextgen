@@ -740,9 +740,12 @@ describe("SDK public API ↔ the standard", () => {
     "ZitadelConfig",
   ];
   /**
-   * The session names every UI SDK and every widget entry exports (ADR 090, "Reading the session").
+   * The user names every UI SDK and every widget entry exports, beside the session names.
    */
   const USER_NAMES = ["userStore", "ZitadelUserResult", "ZitadelUserSnapshot", "ZitadelUserStore"];
+  /**
+   * The session names every UI SDK and every widget entry exports (ADR 090, "Reading the session").
+   */
   const SESSION_NAMES = [
     "sessionStore",
     "ZitadelSessionResult",
