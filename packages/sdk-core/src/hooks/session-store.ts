@@ -275,7 +275,12 @@ function createStore(projectId: string, proxyPath: string): ZitadelSessionStore 
       try {
         const auth = await getSession({ projectId, proxyPath });
         return auth.isAuthenticated
-          ? { status: "authenticated", session: Object.freeze(auth.session), error: null, isRefreshing: false }
+          ? {
+              status: "authenticated",
+              session: Object.freeze(auth.session),
+              error: null,
+              isRefreshing: false,
+            }
           : { status: "unauthenticated", session: null, error: null, isRefreshing: false };
       } catch (error) {
         return failed(previous, {
