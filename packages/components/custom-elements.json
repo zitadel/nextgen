@@ -8203,6 +8203,16 @@
             },
             {
               "kind": "method",
+              "name": "clearIdentity",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "description": "Forgets the identity the last read named, so a host that renders only for\na signed-in visitor stops rendering once the session is revoked."
+            },
+            {
+              "kind": "method",
               "name": "signOut",
               "return": {
                 "type": {
@@ -10505,7 +10515,7 @@
       "declarations": [
         {
           "kind": "class",
-          "description": "`<zitadel-logout>` — orchestrator-tier element that lets the signed-in user\nsign out without touching the flow API.\n\nReads the user's identity from the typed `getMySession` operation\n(`GET /sessions/me`, credentialed) — the same source as `<zitadel-session>`,\nso both signed-in surfaces stay consistent and work against the real backend.\nThe avatar/preview show `name`, then `email`, then the always-present\n`user_id`. NOTE: the current server response includes only the `user_id`, so\nthe avatar falls back to the id until the backend returns a human-readable\n`name`/`email`.\n\nIt renders an avatar trigger with a dropdown that exposes a \"Sign out\"\naction, and calls the typed `revokeMySession` operation in `@zitadel/api`\n(`DELETE /sessions/me`). The server clears the session cookie via\n`Set-Cookie: Max-Age=0`; on success the element fires `zitadel-signout`\nand optionally navigates to `post-sign-out-url`.\n\n## Template-slot mode\n\nWhen the consumer projects a `<template>` child the element renders the\ntemplate's clone into its light DOM with `{{display}}`, `{{identifier}}`,\nand `{{initial}}` substituted (`{{name}}` and `{{email}}` fill as legacy\naliases of the first two). Any element with `data-action=\"logout\"` inside\nthe cloned template triggers the sign-out flow. This mirrors the\nplaceholder element's contract so existing markup keeps working.\n\nDefault styles consume the `--zl-*` design tokens so tenant branding\napplies automatically.",
+          "description": "`<zitadel-logout>` — orchestrator-tier element that lets the signed-in user\nsign out without touching the flow API.\n\nReads the user's identity from the typed `getMySession` operation\n(`GET /sessions/me`, credentialed) — the same source as `<zitadel-session>`,\nso both signed-in surfaces stay consistent and work against the real backend.\nThe avatar/preview show `name`, then `email`, then the always-present\n`user_id`. NOTE: the current server response includes only the `user_id`, so\nthe avatar falls back to the id until the backend returns a human-readable\n`name`/`email`.\n\nIt renders an avatar trigger with a dropdown that exposes a \"Sign out\"\naction, and calls the typed `revokeMySession` operation in `@zitadel/api`\n(`DELETE /sessions/me`). The server clears the session cookie via\n`Set-Cookie: Max-Age=0`; on success the element fires `zitadel-signout`\nand optionally navigates to `post-sign-out-url`.\n\nIt renders only once `GET /sessions/me` names a user: while the request is\nin flight, when there is no session or it cannot be read, and once signed\nout without a `post-sign-out-url`, it renders nothing.\n\n## Template-slot mode\n\nWhen the consumer projects a `<template>` child the element renders the\ntemplate's clone into its light DOM with `{{display}}`, `{{identifier}}`,\nand `{{initial}}` substituted (`{{name}}` and `{{email}}` fill as legacy\naliases of the first two). Any element with `data-action=\"logout\"` inside\nthe cloned template triggers the sign-out flow. This mirrors the\nplaceholder element's contract so existing markup keeps working.\n\nDefault styles consume the `--zl-*` design tokens so tenant branding\napplies automatically.",
           "name": "ZitadelLogout",
           "members": [
             {
@@ -10585,6 +10595,12 @@
                 "text": "string"
               },
               "privacy": "private",
+              "description": "The avatar's letter: the first character of the identity label, upper-cased.\n\nRead only once `session.userId` is set, so the label is never empty.",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
               "readonly": true
             },
             {
@@ -10596,7 +10612,7 @@
                   "text": "void"
                 }
               },
-              "description": "Clones the consumer-supplied `<template>` into the light DOM, fills the\n`{{display}}`, `{{identifier}}`, and `{{initial}}` tokens (plus the\nlegacy `{{name}}`/`{{email}}` aliases) via a TreeWalker, and\nwires every element with `data-action=\"logout\"` to trigger sign-out.\nLight-DOM mounting is deliberate so the consumer's existing CSS applies.\n\nRe-runnable: each call replaces the previously projected clone, so a late\nidentity fetch (or a `project` assigned post-mount) updates the rendered\nmarkup instead of leaving the placeholders stuck on their initial values."
+              "description": "Clones the consumer-supplied `<template>` into the light DOM, fills the\n`{{display}}`, `{{identifier}}`, and `{{initial}}` tokens (plus the\nlegacy `{{name}}`/`{{email}}` aliases) via a TreeWalker, and\nwires every element with `data-action=\"logout\"` to trigger sign-out.\nLight-DOM mounting is deliberate so the consumer's existing CSS applies.\n\nRe-runnable: each call replaces the previously projected clone, so a late\nidentity fetch (or a `project` assigned post-mount) updates the rendered\nmarkup instead of leaving the placeholders stuck on their initial values.\nWith no signed-in user it removes any projected clone and projects nothing."
             },
             {
               "kind": "field",
@@ -10626,10 +10642,10 @@
               "privacy": "private",
               "return": {
                 "type": {
-                  "text": "Promise<void>"
+                  "text": ""
                 }
               },
-              "description": "Signs out, closes the menu, then optionally navigates to `postSignOutUrl`."
+              "description": "Signs out and closes the menu, then navigates to `postSignOutUrl` when one\nis set, or otherwise stops rendering, since nobody is signed in any more.\nA refused `postSignOutUrl` keeps the avatar menu, which shows why; a\nprojected template has nowhere to show it, so it stops rendering too."
             },
             {
               "kind": "method",
@@ -10637,7 +10653,7 @@
               "privacy": "private",
               "return": {
                 "type": {
-                  "text": "void"
+                  "text": ""
                 }
               },
               "parameters": [

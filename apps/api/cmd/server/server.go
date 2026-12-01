@@ -674,7 +674,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		}
 	}
 
-	// The MCP endpoint (ADR 091), unless mcp.enabled turns it off.
+	// The MCP endpoint (ADR 092), unless mcp.enabled turns it off.
 	var mounts []muxMount
 	if cfg.MCP.Enabled {
 		mounts = append(mounts, mountMCP(securityHandler, mcpDiscovery))
@@ -999,7 +999,7 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	// Empty: a document from any host is admitted. Naming hosts makes the
 	// platform project's client admission policy of them.
 	v.SetDefault("oauth.client_document_hosts", []string{})
-	// On (ADR 091): the endpoint takes the credential the API takes and
+	// On (ADR 092): the endpoint takes the credential the API takes and
 	// gives a caller what that credential's scopes give it on the API, so it
 	// opens nothing new.
 	v.SetDefault("mcp.enabled", true)
@@ -1317,7 +1317,7 @@ func endpointAudience(publicBase *url.URL) string {
 // request ID, the access log and panic recovery, for one that does not.
 type muxMount func(mux *http.ServeMux, chain, observe func(http.Handler) http.Handler, servers api.Servers) error
 
-// mountMCP mounts the MCP endpoint at mcp.Path (ADR 091), under the API's
+// mountMCP mounts the MCP endpoint at mcp.Path (ADR 092), under the API's
 // prefix and ahead of its catch-all there. The endpoint sits
 // outside the API's chain: an MCP client's request carries neither the CSRF
 // token nor a session cookie. Each tool call is the operation's own request

@@ -72,7 +72,7 @@ with `=`: `--seed false` is refused.
 
 Experimental: its tools may change. The endpoint serves the API's operations
 to an AI agent as [Model Context Protocol](https://modelcontextprotocol.io)
-tools, one tool per operation ([ADR 091](../adrs/091-mcp-server.md)).
+tools, one tool per operation ([ADR 092](../adrs/092-mcp-server.md)).
 
 | YAML key           | Environment                | Default | Description |
 | ------------------ | -------------------------- | ------- | ----------- |
@@ -101,7 +101,7 @@ tools, one tool per operation ([ADR 091](../adrs/091-mcp-server.md)).
   `401`. The issuer sends a person to the Console's sign-in page, which asks
   for their consent when the client is not the platform project's own. What a
   client still needs to get that far is in
-  [ADR 091 §8](../adrs/091-mcp-server.md#8-a-persons-token-on-the-same-endpoint).
+  [ADR 092 §8](../adrs/092-mcp-server.md#8-a-persons-token-on-the-same-endpoint).
 - Connect a client that sends a header, for example
   `claude mcp add --transport http zitadel http://localhost:8080/api/v1/mcp --header "Authorization: Bearer $ZITADEL_PROJECT_SECRET"`.
 
