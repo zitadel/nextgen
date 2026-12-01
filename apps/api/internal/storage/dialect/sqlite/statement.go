@@ -45,6 +45,7 @@ type statements struct {
 	variableSetStatements
 	claimStatements
 	authRequestStatements
+	refreshGrantStatements
 	invitationStatements
 	resourceScopeStatements
 	searchEntryStatements
@@ -95,6 +96,7 @@ func newStatements(client queryExecutor) statements {
 		variableSetStatements:         newVariableSetStatements(client),
 		claimStatements:               newClaimStatements(client),
 		authRequestStatements:         newAuthRequestStatements(client),
+		refreshGrantStatements:        newRefreshGrantStatements(client),
 		invitationStatements:          newInvitationStatements(client),
 		resourceScopeStatements:       newResourceScopeStatements(client),
 		searchEntryStatements:         newSearchEntryStatements(client),

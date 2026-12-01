@@ -3555,7 +3555,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 						switch method {
 						case "POST":
 							r.name = PublishApplicationOperation
-							r.summary = "Create or revise a registered application"
+							r.summary = "Publish an application"
 							r.operationID = "publishApplication"
 							r.operationGroup = ""
 							r.pathPattern = "/applications"
@@ -4030,7 +4030,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 								switch method {
 								case "GET":
 									r.name = ListDeploymentVariablesOperation
-									r.summary = "Get a deployment's variables"
+									r.summary = "List a deployment's variables"
 									r.operationID = "listDeploymentVariables"
 									r.operationGroup = ""
 									r.pathPattern = "/deployments/{deployment_id}/variables"
@@ -4354,7 +4354,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 						switch method {
 						case "DELETE":
 							r.name = DeleteGrantOperation
-							r.summary = "Revoke a grant"
+							r.summary = "Delete a grant"
 							r.operationID = "deleteGrant"
 							r.operationGroup = ""
 							r.pathPattern = "/grants/{grant_id}"
@@ -4401,7 +4401,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 						switch method {
 						case "POST":
 							r.name = PublishIdpOperation
-							r.summary = "Create or revise an identity provider"
+							r.summary = "Publish an identity provider"
 							r.operationID = "publishIdp"
 							r.operationGroup = ""
 							r.pathPattern = "/idps"
@@ -5095,7 +5095,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										switch method {
 										case "POST":
 											r.name = CreateProjectClaimOperation
-											r.summary = "Initialize a project claim"
+											r.summary = "Create a project claim"
 											r.operationID = "createProjectClaim"
 											r.operationGroup = ""
 											r.pathPattern = "/projects/{project_id}/claim/init"
@@ -5565,7 +5565,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 							switch method {
 							case "POST":
 								r.name = SearchOperation
-								r.summary = "Search projects"
+								r.summary = "Search resources"
 								r.operationID = "search"
 								r.operationGroup = ""
 								r.pathPattern = "/search"
@@ -5886,7 +5886,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 							switch method {
 							case "POST":
 								r.name = CreateTeamMembershipOperation
-								r.summary = "Add a user to a team"
+								r.summary = "Create a team membership"
 								r.operationID = "createTeamMembership"
 								r.operationGroup = ""
 								r.pathPattern = "/teams/{team_id}/memberships"
@@ -5920,7 +5920,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 								switch method {
 								case "DELETE":
 									r.name = DeleteTeamMembershipOperation
-									r.summary = "Remove a member from a team"
+									r.summary = "Delete a team membership"
 									r.operationID = "deleteTeamMembership"
 									r.operationGroup = ""
 									r.pathPattern = "/teams/{team_id}/memberships/{user_id}"
@@ -6486,7 +6486,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 					switch method {
 					case "GET":
 						r.name = ListVariablesOperation
-						r.summary = "Get a project's variables"
+						r.summary = "List a project's variables"
 						r.operationID = "listVariables"
 						r.operationGroup = ""
 						r.pathPattern = "/variables"
@@ -6495,7 +6495,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 						return r, true
 					case "PATCH":
 						r.name = SetVariablesOperation
-						r.summary = "Update a project's variables"
+						r.summary = "Set a project's variables"
 						r.operationID = "setVariables"
 						r.operationGroup = ""
 						r.pathPattern = "/variables"
