@@ -28,7 +28,7 @@ func noPolicyGate(t *testing.T) *service.PasswordPolicy {
 
 func newGate(t testing.TB, resolver service.PolicyResolver, verifier crypto.HashVerifier, pool service.StatementPool) *service.PasswordPolicy {
 	t.Helper()
-	gate, err := service.NewPasswordPolicy(mustPolicyEngine(t), resolver, verifier, pool)
+	gate, err := service.NewPasswordPolicy(mustPolicyEngine(t), resolver, verifier, pool, nil)
 	require.NoError(t, err)
 	return gate
 }
@@ -36,7 +36,7 @@ func newGate(t testing.TB, resolver service.PolicyResolver, verifier crypto.Hash
 func TestNewPasswordPolicy_RequiresTheOperationTemplate(t *testing.T) {
 	empty, err := policy.New(policy.WithTemplates())
 	require.NoError(t, err)
-	_, err = service.NewPasswordPolicy(empty, service.NoPolicyResolver{}, nil, nil)
+	_, err = service.NewPasswordPolicy(empty, service.NoPolicyResolver{}, nil, nil, nil)
 	require.ErrorIs(t, err, policy.ErrUnknownOperation)
 }
 

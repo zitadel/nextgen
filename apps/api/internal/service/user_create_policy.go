@@ -20,18 +20,22 @@ const OperationUserCreate = "user.create"
 // are never challenged (ADR 088 §3), so creating a user through the API does
 // not call it.
 type UserCreatePolicy struct {
-	engine   *policy.Engine
-	resolver PolicyResolver
+	operationGate
+}
+
+func userCreateGate(engine *policy.Engine, resolver PolicyResolver, decisions *PolicyDecisionRecorder) operationGate {
+	return operationGate{engine: engine, resolver: resolver, decisions: decisions, operation: OperationUserCreate, label: "user create"}
 }
 
 // NewUserCreatePolicy builds the gate. It fails when the catalog has no
 // template for [OperationUserCreate], so a renamed template stops the server
-// at startup instead of failing every sign-up.
-func NewUserCreatePolicy(engine *policy.Engine, resolver PolicyResolver) (*UserCreatePolicy, error) {
+// at startup instead of failing every sign-up. decisions records the gate's
+// decisions as events; nil records none.
+func NewUserCreatePolicy(engine *policy.Engine, resolver PolicyResolver, decisions *PolicyDecisionRecorder) (*UserCreatePolicy, error) {
 	if _, err := engine.Template(OperationUserCreate); err != nil {
 		return nil, fmt.Errorf("user create policy: %w", err)
 	}
-	return &UserCreatePolicy{engine: engine, resolver: resolver}, nil
+	return &UserCreatePolicy{userCreateGate(engine, resolver, decisions)}, nil
 }
 
 // Challenge is the challenge a sign-up in the project must solve: the one
@@ -42,7 +46,7 @@ func (p *UserCreatePolicy) Challenge(ctx context.Context, projectID string) (str
 	if err != nil {
 		return "", err
 	}
-	constraints, err := bound.Constraints()
+	constraints, err := bound.policy.Constraints()
 	if err != nil {
 		return "", domain.ErrInternal(err).WithMessage("failed to read the user create policy")
 	}
@@ -68,27 +72,12 @@ func (p *UserCreatePolicy) CheckSolved(ctx context.Context, projectID, solved st
 	if err != nil {
 		return err
 	}
-	decision, err := bound.Evaluate(ctx, map[string]any{"solved_challenge": solved})
+	decision, err := bound.evaluate(ctx, decisionSubject{}, recordDecision, map[string]any{"solved_challenge": solved})
 	if err != nil {
-		return domain.ErrInternal(err).WithMessage("failed to evaluate the user create policy")
+		return err
 	}
 	if !decision.Allow {
 		return domain.ErrFlowProofInvalid()
 	}
 	return nil
-}
-
-// bind resolves the project's user create policy and binds it to the
-// template. A policy that cannot be read, or a stored instance the current
-// template rejects, fails closed, as for passwords.
-func (p *UserCreatePolicy) bind(ctx context.Context, projectID string) (*policy.Bound, error) {
-	resolved, err := p.resolver.ResolvePolicy(ctx, projectID, OperationUserCreate)
-	if err != nil {
-		return nil, domain.ErrInternal(err).WithMessage("failed to resolve the user create policy")
-	}
-	bound, err := p.engine.Bind(ctx, OperationUserCreate, resolved.Instance)
-	if err != nil {
-		return nil, domain.ErrInternal(err).WithMessage("failed to bind the user create policy")
-	}
-	return bound, nil
 }

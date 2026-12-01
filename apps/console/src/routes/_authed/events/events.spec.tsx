@@ -23,7 +23,7 @@ const EVENTS_URL = "http://localhost/api/v1/events";
 const OCCURRED_AT = "2026-11-10T08:15:43Z";
 const REQUEST_ID = "req_01TESTREQUEST";
 /** Every category but the requests', which the audit view asks for. */
-const AUDIT = ["auth", "session", "admin", "entity", "signal", "policy"];
+const AUDIT = ["auth", "session", "admin", "entity", "policy", "signal"];
 /** The filter of the API the list has no field for: it never sends it. */
 const UNOFFERED = ["team_id"];
 /** As many events as the list asks for at once (`LIST_PAGE_SIZE`). */
@@ -786,12 +786,13 @@ describe("events filters", () => {
     // The API's own values, all in sight, none ticked: every category.
     const group = within((await filters()).getByRole("group", { name: "Category" }));
     const boxes = group.getAllByRole("checkbox");
-    expect(boxes.map((box) => box.getAttribute("aria-checked"))).toEqual(Array(4).fill("false"));
+    expect(boxes.map((box) => box.getAttribute("aria-checked"))).toEqual(Array(5).fill("false"));
     expect(group.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
       "Auth",
       "Session",
       "Admin",
       "Entity",
+      "Policy",
     ]);
 
     await tick("Auth");
