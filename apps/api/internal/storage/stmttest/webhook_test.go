@@ -577,5 +577,22 @@ func TestWebhookStatements_EnableClearsDeliveryState(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, &now, got.FailingSince)
 		assert.Equal(t, new(now.Add(time.Hour)), got.NextAttemptAt)
+
+		// Another field leaves the backoff alone; a url is tried at once, and
+		// the webhook is still failing since the first failure.
+		_, err = d.stmts.UpdateWebhook(t.Context(), projectID, hook.ID, domain.WebhookUpdate{Description: new("fixed")})
+		require.NoError(t, err)
+		got, err = d.stmts.GetWebhook(t.Context(), projectID, hook.ID)
+		require.NoError(t, err)
+		assert.Equal(t, new(now.Add(time.Hour)), got.NextAttemptAt)
+		updated, err := d.stmts.UpdateWebhook(t.Context(), projectID, hook.ID, domain.WebhookUpdate{URL: new(testWebhookURL + "/fixed")})
+		require.NoError(t, err)
+		got, err = d.stmts.GetWebhook(t.Context(), projectID, hook.ID)
+		require.NoError(t, err)
+		for name, got := range map[string]*domain.Webhook{"returned": updated, "read": got} {
+			assert.Nil(t, got.NextAttemptAt, name)
+			assert.Equal(t, &now, got.FailingSince, name)
+		}
+		assert.Equal(t, []string{hook.ID}, leaseDue(t, d.stmts, projectID, "server-b", now, time.Minute), "due at once")
 	})
 }

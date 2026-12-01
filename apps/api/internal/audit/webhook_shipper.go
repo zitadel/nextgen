@@ -344,7 +344,7 @@ func (s *WebhookShipper) deliverPending(ctx context.Context, hook *domain.Webhoo
 				if secrets == nil {
 					secrets, err = s.src.WebhookSecrets(ctx, hook, at)
 					if err != nil {
-						failure = &webhookFailure{at: at, eventID: ev.ID, cause: err}
+						failure = &webhookFailure{at: at, eventID: ev.ID, cause: err, fault: true}
 						break
 					}
 				}
@@ -364,6 +364,11 @@ func (s *WebhookShipper) deliverPending(ctx context.Context, hook *domain.Webhoo
 			if err != nil {
 				return !leaseLost(err), ignoreLeaseLost(err)
 			}
+		}
+		if failure != nil && failure.fault {
+			// Nothing was sent, so there is no failed delivery to record:
+			// the lease goes back and the next round tries again.
+			return true, fmt.Errorf("prepare delivery of event %s: %w", failure.eventID, failure.cause)
 		}
 		if failure != nil {
 			if ctx.Err() != nil {
@@ -434,6 +439,11 @@ type webhookFailure struct {
 	// retryAfter is what webhookRetryAfter read from the answer.
 	retryAfter time.Duration
 	cause      error
+	// fault says the server could not prepare the delivery and nothing was
+	// sent: a secret it cannot decrypt, an event it cannot encode. It is the
+	// server's to fix, so it is retried and never counts against the
+	// endpoint.
+	fault bool
 }
 
 // reason is the failure for a log line. An error of the HTTP client is cut
@@ -454,6 +464,9 @@ func (f *webhookFailure) reason() string {
 func (s *WebhookShipper) send(ctx context.Context, hook *domain.Webhook, ev *domain.Event, secrets []string, at time.Time) (failure *webhookFailure) {
 	failure = &webhookFailure{at: at, eventID: ev.ID}
 	defer func() {
+		if failure != nil && failure.fault {
+			return // no attempt was made
+		}
 		result := metrics.WebhookDelivered
 		if failure != nil {
 			result = metrics.WebhookFailed
@@ -463,12 +476,12 @@ func (s *WebhookShipper) send(ctx context.Context, hook *domain.Webhook, ev *dom
 
 	body, err := marshalWebhookEvent(ev)
 	if err != nil {
-		failure.cause = err
+		failure.cause, failure.fault = err, true
 		return failure
 	}
 	signature, err := signWebhook(secrets, ev.ID, at, body)
 	if err != nil {
-		failure.cause = err
+		failure.cause, failure.fault = err, true
 		return failure
 	}
 	// The API stores only such a URL; a row that holds another is not sent
