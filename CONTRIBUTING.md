@@ -297,7 +297,11 @@ A run that is not a fork's then uploads each tested package's coverage to
 Codecov, which never fails the check ([`codecov.yml`](codecov.yml) says how
 the flags combine). Only the `test` scripts collect coverage (`vitest run
 --coverage`, the server's `-coverprofile`): the dev lanes that share a
-package's directory with `test` do not.
+package's directory with `test` do not. The sunburst shows the coverage of
+`main` by directory; the innermost ring is the repository, and each ring out
+is one level deeper:
+
+[![Codecov sunburst of the coverage of main by directory](https://codecov.io/gh/zitadel/nextgen/graphs/sunburst.svg?token=PzTbkDryfs)](https://codecov.io/gh/zitadel/nextgen)
 
 The Spanner suite (`turbo run test:spanner --filter=@zitadel/server`) is not
 part of `full-pr`. It runs in the separate `spanner` workflow against Spanner
