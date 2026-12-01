@@ -51,13 +51,22 @@ function Control({
 export function BrandControls({
   choice,
   change,
+  bare = false,
 }: {
   choice: BrandChoice;
   change: (part: Partial<BrandChoice>) => void;
+  /** Plain on the ground around it, without a window's inset and rule. */
+  bare?: boolean;
 }) {
   const custom = !COLORS.some(({ value }) => value === choice.color);
   return (
-    <div className={`flex flex-col gap-2.5 border-window-border border-b py-3.5 ${WINDOW_INSET}`}>
+    <div
+      className={
+        bare
+          ? "flex flex-col gap-2.5"
+          : `flex flex-col gap-2.5 border-window-border border-b py-3.5 ${WINDOW_INSET}`
+      }
+    >
       <Control label="Color">
         {COLORS.map(({ name, value }) => (
           <button
