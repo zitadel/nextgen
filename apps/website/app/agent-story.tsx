@@ -211,23 +211,3 @@ export function AgentStrip({ ask, commands }: { ask: string; commands: readonly 
     </div>
   );
 }
-
-/**
- * A picture with no play of its own, such as a window of events: its list
- * items fade in once the story reaches the result, one after another, and
- * the window around them stays, so it holds its place. Always shown outside
- * a story.
- */
-export function ShownOnResult({ children }: { children: ReactNode }) {
-  const story = useStoryPlay();
-  const shown = !story || story.phase === "result";
-  return (
-    <div
-      className={`[&_li]:transition-opacity [&_li]:duration-500 motion-reduce:[&_li]:transition-none [&_li:nth-child(2)]:delay-100 [&_li:nth-child(3)]:delay-200 [&_li:nth-child(4)]:delay-300 [&_li:nth-child(5)]:delay-[400ms] ${
-        shown ? "" : "[&_li]:opacity-0 [&_li]:delay-0"
-      }`}
-    >
-      {children}
-    </div>
-  );
-}

@@ -24,9 +24,10 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
   auth platform", the title, one line and the ways to start; on the right the start window, your
   agent's tab first with its ask typing through the asks, and the frameworks
   setup scaffolds under it, from `app/frameworks.ts`), How it works (three
-  stories with their result, `app/stories.tsx`, each linking its feature's
-  page), What your agent can turn on (a tab per Platform group, each feature
-  its name, a window and its page), You stay in charge (Review, Audit and
+  moments as stills side by side, `app/stories.tsx`, each linking its
+  feature's page), What your agent can turn on (every feature at a glance, a
+  column per Platform group, `app/capabilities.tsx`, and the way to Choose a
+  version's table), You stay in charge (Review, Audit and
   Roll back under the deployment history, each over its command, and quiet
   links to Releases and Events), one line with the changelog's newest entry,
   and a closing band with the ways to start, Talk to us, and one line on who
@@ -37,16 +38,19 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
   for every ask, each something that works today.
 - Say a thing once on the front page: "the same commands you can run
   yourself" is the hero's line.
-- A story (`Story`, `app/stories.tsx`) is one row: the moment as its
-  heading, a strip that types the ask and ticks in what your agent ran
-  (`app/agent-story.tsx`), a result of one or two sentences where the
-  picture needs one, and a picture of the result beside it (the live login,
-  before and after; recorded events as rows). The front page loops it; a
-  feature page plays it once and keeps what the run printed in a fold. A
-  change with no command shows its ask and names its file on a quiet line.
-- A story's picture is a live login (`app/sso-frame.tsx`,
-  `app/brand-frame.tsx`) or rows read from its run (`app/stories.tsx`,
-  `app/feature-pictures.tsx`), never lines typed in.
+- Nothing on the front page below the hero types, plays or hides behind a
+  tab: the founder found the looping stories noisy and the tabs hid most
+  features. A moment in How it works is a still: the ask in its box over
+  what came of it, drawn from its recorded run, then the moment in bold, one
+  sentence on what your agent did, and its feature's page.
+- A story (`Story`, `app/stories.tsx`) leads a feature page on
+  `FeatureStoryPage`: the moment as its heading, a strip that types the ask
+  and ticks in what your agent ran (`app/agent-story.tsx`), played once, with
+  what the run printed in a fold. A change with no command shows its ask and
+  names its file on a quiet line.
+- A story's picture is a live login (`app/brand-frame.tsx`) or rows read
+  from its run (`app/stories.tsx`, `app/feature-pictures.tsx`), never lines
+  typed in.
 - An interactive picture (`app/mapping-frame.tsx`, `app/login-ownership-frame.tsx`;
   the front page shows each as a still) opens on its recorded run, server-rendered,
   and works out an edit only by documented rules in a pure, spec-tested
@@ -58,8 +62,6 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
   Copy prompt for your agent, and quiet links; never more than three buttons
   in a row. Run it yourself and the header's Get started open the docs'
   quickstart.
-- A feature's window on the front page stops at the default one's height
-  (`app/brand/capped.tsx`) and links its page, which shows it whole.
 - What Zitadel Next is lives in `app/message.ts` as `SENTENCE`: the share
   image, `/llms.txt`, the closing band and the first question's answer, not
   the hero's lines. Render it from there, never as a copy.
@@ -75,8 +77,12 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
   (`app/hoods.tsx`, an entry per feature), Sign-in methods' the live
   login. Next refuses extra exports from a `page.tsx`, so keep a window both
   show in `hoods.tsx`, never in the page.
-- Keep logos, badges and star counts off the front page; roadmaps belong on
-  the docs and zitadel.com.
+- Keep logos, badges and star counts off the pages; roadmaps belong on the
+  docs and zitadel.com. That covers certification marks: the founder tried
+  them in the footer and took them out, since nobody reads them at that
+  size. The footer's Legal column links Zitadel's trust center
+  (`links.trust`), which says who vouches for Zitadel; no page gets a trust
+  section.
 - A feature page uses a template in `app/feature-story.tsx`, its content in
   its own `page.tsx`. Every page has the same core: its title block, and at
   the end a closing band (the ways to start, its docs guide, and the two
@@ -193,9 +199,6 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
   color marks state, such as the current page.
 - No colored card borders: the notched cards' hairline (`.notch-edge`) is the
   theme's neutral ink.
-- Play a Lottie only with `lottie-web`'s light player (`lottie_light`), after
-  the first paint (`app/brand/lottie-icon.tsx`): the full player needs
-  `'unsafe-eval'`. Give reduced motion its first frame.
 - The hero's fan is the agency's animation as an H.264 video over its first
   frame (`app/brand/hero-fan.tsx`), loaded from 1024px when idle, never for
   reduced motion or Save-Data. It beat the Lottie, an animated WebP and a

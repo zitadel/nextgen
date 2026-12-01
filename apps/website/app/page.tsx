@@ -96,7 +96,7 @@ function MoreLink({ href, children }: { href: string; children: ReactNode }) {
 function Shipped({ entry }: { entry: Entry }) {
   return (
     <section aria-label="Recently shipped" className="px-6 py-4 md:py-6">
-      <div className="mx-auto flex max-w-5xl flex-wrap items-baseline gap-x-5 gap-y-1 border-border-primary border-y py-5 text-sm leading-6">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-baseline gap-x-5 gap-y-1 border-border-primary border-y py-5 text-sm leading-6">
         <span className="font-mono text-text-muted text-xs">Recently shipped</span>
         <a
           href={entryPath(entry.slug)}
@@ -118,11 +118,11 @@ function Shipped({ entry }: { entry: Entry }) {
 // The front page says your agent can do the auth work and shows how
 // (AGENTS.md), in the brand's look (app/brand/), one light a screen: that it
 // is open source, the asks it takes and how to start, agent first, over the
-// blade fan; how it works, three stories of an ask and what came of it beside
-// what it changed or found, each leading to its feature's page (stories.tsx);
-// the features, a tab per Platform group, each with a window and its page;
-// what stays yours as a bento of notched cards, with the ways on to Releases
-// and Events; what shipped last, on one line; and the ways to start again
+// blade fan; how it works, three moments as stills, each an ask over what
+// came of it, leading to its feature's page (stories.tsx); every feature at
+// a glance, a column per Platform group (capabilities.tsx); what stays yours
+// as a bento of notched cards, with the ways on to Releases and Events;
+// what shipped last, on one line; and the ways to start again
 // over the footer's light, with who it fits today and the way to choosing a
 // version. The questions about Zitadel Next as a whole are /llms.txt's
 // (message.ts).
@@ -187,7 +187,6 @@ export default function Home() {
           id="how-it-works"
           title="You ask. Your agent does the work."
           line="Zitadel is agent-native: every part is something your agent can set up and change."
-          centered
           wide
           divider={<Divider number="01" tag="How it works" shape="slats" />}
         >
@@ -197,6 +196,7 @@ export default function Home() {
         <Part
           id="what-you-get"
           title="Passkeys, SSO, teams, OAuth: what your agent can turn on."
+          wide
           divider={<Divider number="02" tag="What you get" shape="sphere" />}
         >
           <Capabilities />
@@ -205,6 +205,7 @@ export default function Home() {
         <Part
           id="in-charge"
           title="Review, audit and roll back every change."
+          wide
           divider={<Divider number="03" tag="You stay in charge" shape="rosette" />}
         >
           {/* A bento: the recorded deployment history across the top on the

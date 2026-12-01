@@ -1,20 +1,13 @@
 import type { ReactNode } from "react";
-import { AgentStory, AgentStrip, ShownOnResult } from "./agent-story";
+import { AgentStory, AgentStrip } from "./agent-story";
 import { Ask, RunsFold } from "./blocks";
 import { CommandWords } from "./command-line";
 import { type FeatureSlug, featureOf, featurePath } from "./platform";
 import { Unbroken } from "./sections";
-import { acmeSsoRuns, danaSignInsRun, historyRun, type Run, setupRun } from "./showcase/runs";
-import { SignInFrame } from "./sign-in-frame";
-import { SsoFrame } from "./sso-frame";
+import { danaSignInsRun, historyRun, type Run } from "./showcase/runs";
+import { login, loginWithAcmeSso } from "./showcase/sessions";
+import { CARD, LoginStill } from "./stills";
 import { WINDOW_INSET, Window } from "./window";
-
-// The height the single sign-on frame's login takes once its atoms have
-// loaded, its tallest screen's, the identifier step with Acme's provider
-// button (28rem at 320px, 26.75rem from 390px up), held while they load so
-// nothing below moves. The sign-in frame's (25rem at most) fits the
-// preview's own 26rem.
-export const SSO_HEIGHT = "28rem";
 
 // Dana's sign-in events as her recorded run listed them (showcase/runs.ts),
 // each row's columns as the terminal set them apart: when, what happened
@@ -95,15 +88,13 @@ export function Deployments() {
 }
 
 /**
- * A moment you reach for your agent, as How it works and a feature page's
- * lead tell it (feature-story.tsx): the moment as its heading, a strip that
- * types the ask and ticks in what your agent ran (agent-story.tsx,
- * showcase/runs.ts), what came of it, a way on (`link`), and the picture of
- * what it changed or found beside it. The result says only what the run
- * shows, and only where the picture can't: the front page leaves it out
- * where the picture says it. A change your agent makes with no command,
- * such as a stylesheet's, shows its ask alone and names its `file` on a
- * quiet line.
+ * A moment you reach for your agent, as a feature page's lead tells it
+ * (feature-story.tsx): the moment as its heading, a strip that types the
+ * ask and ticks in what your agent ran (agent-story.tsx, showcase/runs.ts),
+ * what came of it, a way on (`link`), and the picture of what it changed or
+ * found beside it. The result says only what the run shows, and only where
+ * the picture can't. A change your agent makes with no command, such as a
+ * stylesheet's, shows its ask alone and names its `file` on a quiet line.
  */
 export type Story = {
   title: string;
@@ -113,90 +104,22 @@ export type Story = {
   file?: string;
   picture: ReactNode;
   link?: { href: string; label: string };
-  /**
-   * On the front page, how long the result holds, in milliseconds, before
-   * the story starts over (agent-story.tsx): long enough for the picture's
-   * own play to finish and be read.
-   */
-  hold?: number;
 };
 
-/** The way on from a front-page story: its feature's page, by the feature's name. */
-function featureLink(slug: FeatureSlug): Story["link"] {
-  return { href: featurePath(slug), label: `See ${featureOf(slug).name}` };
-}
-
-const STORIES: readonly Story[] = [
-  {
-    title: "Your app needs sign-in.",
-    ask: "Add sign-in to my app.",
-    // The picture is the result: the login, signed in.
-    runs: [setupRun],
-    link: featureLink("embedded-login"),
-    picture: <SignInFrame />,
-    hold: 5000,
-  },
-  {
-    // The login's before and after is the result.
-    title: "Your first big customer wants its own single sign-on.",
-    ask: "Connect Acme's single sign-on.",
-    runs: acmeSsoRuns,
-    link: featureLink("single-sign-on"),
-    picture: <SsoFrame reserve={SSO_HEIGHT} />,
-    // The button arrives, is chosen and comes back to rest by 4.7 s.
-    hold: 6200,
-  },
-  {
-    // Nothing was timed. The answer, the one result the events need beside
-    // them, says what they show, nothing more: a passkey enrolled at sign-up,
-    // failed password checks, and no password ever set.
-    title: "A customer says they can't sign in.",
-    ask: "Why couldn't Dana sign in yesterday?",
-    result: "She signed up with a passkey and never set a password.",
-    runs: [danaSignInsRun],
-    link: featureLink("events"),
-    picture: (
-      <ShownOnResult>
-        <DanaEvents />
-      </ShownOnResult>
-    ),
-    hold: 5000,
-  },
-];
-
 /**
- * A story as a row: its words on the left, the picture beside them, or from
- * a laptop up with `flip` the picture on the left, so the front page's rows
- * zig-zag; under the words on a phone either way. The words keep three
- * levels: the heading, an `h2` where the story leads its page (`lead`), else
- * an `h3`; the strip and the result; and a quiet footer. The row plays
- * (agent-story.tsx): under the heading the strip types the ask and ticks in
- * what your agent ran, then the picture plays the result. `brief`, as the
- * front page tells them, loops it and ends on the way on to the feature's
- * page; a feature page plays it once and keeps what the run printed in a
+ * A story as a row: its words on the left, the picture beside them, under
+ * the words on a phone. The words keep three levels: the heading, an `h2`
+ * where the story leads its page (`lead`), else an `h3`; the strip and the
+ * result; and a quiet footer. The row plays once (agent-story.tsx): under
+ * the heading the strip types the ask and ticks in what your agent ran,
+ * then the picture plays the result, and what the run printed stays in a
  * fold, closed and in the HTML without script.
  */
-export function StoryRow({
-  story,
-  lead = false,
-  flip = false,
-  brief = false,
-}: {
-  story: Story;
-  lead?: boolean;
-  flip?: boolean;
-  brief?: boolean;
-}) {
+export function StoryRow({ story, lead = false }: { story: Story; lead?: boolean }) {
   const Heading = lead ? "h2" : "h3";
   const played = story.runs.length > 0 && !story.file;
   const row = (
-    <div
-      className={`grid items-center gap-10 lg:gap-16 ${
-        flip
-          ? "lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]"
-          : "lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]"
-      }`}
-    >
+    <div className="grid items-center gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-16">
       <div className="flex min-w-0 flex-col">
         <Heading
           id={lead ? "story-title" : undefined}
@@ -233,12 +156,8 @@ export function StoryRow({
             <Unbroken text={story.result} />
           </p>
         )}
-        <div
-          className={`${brief ? "mt-6" : "mt-8"} flex flex-wrap items-center gap-x-6 gap-y-3 text-sm leading-6 empty:hidden`}
-        >
-          {played && !brief && (
-            <RunsFold runs={story.runs} label="What it printed" className="open:w-full" />
-          )}
+        <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm leading-6 empty:hidden">
+          {played && <RunsFold runs={story.runs} label="What it printed" className="open:w-full" />}
           {story.link && (
             <a
               href={story.link.href}
@@ -263,11 +182,11 @@ export function StoryRow({
           )}
         </div>
       </div>
-      <div className={`min-w-0 ${flip ? "lg:order-first" : ""}`}>{story.picture}</div>
+      <div className="min-w-0">{story.picture}</div>
     </div>
   );
   return played ? (
-    <AgentStory ask={story.ask} count={story.runs.length} hold={story.hold ?? 5000} once={!brief}>
+    <AgentStory ask={story.ask} count={story.runs.length} hold={5000} once>
       {row}
     </AgentStory>
   ) : (
@@ -275,15 +194,114 @@ export function StoryRow({
   );
 }
 
+// Dana's rows for a narrow tile: when on a line of its own over what
+// happened and the check, every word as her run printed it.
+function DanaRows() {
+  return (
+    <ol className={`${CARD} divide-y divide-window-border overflow-hidden`}>
+      {DANA_WHY.map(([when, type, check]) => (
+        <li key={`${when} ${type}`} className="px-4 py-2.5 font-mono text-xs leading-5">
+          <span className="block text-text-muted">{when}</span>
+          <span className="flex flex-wrap gap-x-2 text-text-primary">
+            <span>{type}</span>
+            {check && <span className="text-text-secondary">{check}</span>}
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+// The login's first screen as setup leaves it, and with Acme's provider.
+const [SIGN_IN] = login.screens;
+const [SIGN_IN_WITH_ACME] = loginWithAcmeSso.screens;
+
+// How it works on the front page: three moments you reach for your agent.
+// Each is a still: the ask as you would type it over what came of it, drawn
+// from the recorded run (showcase/), and under it the moment, what your
+// agent did, and the way on to the feature's page. Nothing types or plays.
+const MOMENTS: readonly {
+  title: string;
+  ask: string;
+  line: string;
+  feature: FeatureSlug;
+  picture: ReactNode;
+}[] = [
+  {
+    title: "Your app needs sign-in.",
+    ask: "Add sign-in to my app.",
+    line: "Your agent runs setup, and the login is in your app.",
+    feature: "embedded-login",
+    picture: SIGN_IN && <LoginStill screen={SIGN_IN} label="The login in your app" />,
+  },
+  {
+    title: "Your first big customer wants its own single sign-on.",
+    ask: "Connect Acme's single sign-on.",
+    line: "It connects Acme's provider and deploys the change. Acme's people get a button of their own.",
+    feature: "single-sign-on",
+    picture: SIGN_IN_WITH_ACME && (
+      <LoginStill
+        screen={SIGN_IN_WITH_ACME}
+        label="The login with a button to continue with Acme SSO"
+      />
+    ),
+  },
+  {
+    title: "A customer says they can't sign in.",
+    ask: "Why couldn't Dana sign in yesterday?",
+    line: "It reads her sign-in events: she signed up with a passkey and never set a password.",
+    feature: "events",
+    picture: <DanaRows />,
+  },
+];
+
 /**
- * How it works on the front page: the stories, a row each, far apart, the
- * second's picture on the left from a laptop up, each told briefly.
+ * How it works on the front page: the three moments side by side from a
+ * laptop up, their frames sharing a hairline and one height; one under
+ * another below, each frame as tall as its picture.
  */
 export function Stories() {
   return (
-    <div className="flex flex-col gap-24 md:gap-32">
-      {STORIES.map((story, index) => (
-        <StoryRow key={story.title} story={story} flip={index % 2 === 1} brief />
+    <div className="grid gap-y-12 lg:grid-cols-3">
+      {MOMENTS.map(({ title, ask, line, feature, picture }) => (
+        <figure key={title} className="flex min-w-0 flex-col lg:not-first:-ml-px">
+          <div className="flex flex-col gap-6 overflow-hidden border border-border-primary p-6 sm:p-8 lg:h-[31.5rem] lg:pb-0">
+            {/* The ask's box keeps two lines' room, which the longest ask
+                takes, so the three results start level. */}
+            <p className="min-h-[4.25rem] rounded-lg border border-window-border bg-window px-3.5 py-2.5">
+              <Ask ask={ask} />
+            </p>
+            <div className="mx-auto w-full min-w-0 max-w-sm">{picture}</div>
+          </div>
+          <figcaption className="mt-5 flex max-w-sm flex-col gap-3 pr-6">
+            <p className="text-pretty text-[0.9375rem] text-text-secondary leading-6">
+              <strong className="font-medium text-text-primary">
+                <Unbroken text={title} />
+              </strong>{" "}
+              <Unbroken text={line} />
+            </p>
+            <a
+              href={featurePath(feature)}
+              className="group inline-flex w-fit items-center gap-1.5 text-sm text-text-secondary leading-6 transition-colors hover:text-text-primary"
+            >
+              See {featureOf(feature).name}
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 16 16"
+                fill="none"
+                className="size-3.5 transition-transform group-hover:translate-x-0.5"
+              >
+                <path
+                  d="M3 8h10M9 4l4 4-4 4"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </a>
+          </figcaption>
+        </figure>
       ))}
     </div>
   );

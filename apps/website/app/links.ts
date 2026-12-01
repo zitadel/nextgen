@@ -28,6 +28,8 @@ export const links = {
   // vulnerability (SECURITY.md, which /.well-known/security.txt follows).
   licensing: "https://github.com/zitadel/nextgen/blob/main/LICENSING.md",
   security: "https://github.com/zitadel/nextgen/blob/main/SECURITY.md",
+  // Zitadel's trust center: its audits, reports and policies.
+  trust: "https://zitadel.com/trust",
   // Zitadel's policies, on zitadel.com.
   privacy: "https://zitadel.com/docs/legal/policies/privacy-policy",
   terms: "https://zitadel.com/docs/legal/terms-of-service",

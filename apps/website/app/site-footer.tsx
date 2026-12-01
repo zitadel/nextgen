@@ -54,6 +54,7 @@ const COLUMNS = [
       { label: "Privacy", href: links.privacy },
       { label: "Terms", href: links.terms },
       { label: "Security", href: links.security },
+      { label: "Trust center", href: links.trust },
       { label: "Licensing", href: links.licensing },
     ],
   },
@@ -63,7 +64,8 @@ const COLUMNS = [
  * The page's end: the logo with the line it stands for and the command that
  * starts Zitadel, to copy on the way out, over (beside, on a wide screen) the
  * ways on into the product's pages, the docs, the project and the legal
- * pages. The theme menu is in the header (site-header.tsx).
+ * pages, the trust center among them. The theme menu is in the header
+ * (site-header.tsx).
  */
 export function SiteFooter() {
   return (
