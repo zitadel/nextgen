@@ -4,11 +4,6 @@ import { describe, it, expect } from "vitest";
 
 import type { ZitadelAuthResult, ZitadelClientAuthResult, ZitadelAuthSession } from "../types";
 
-// useAuth/AuthContextProvider come through the public client entry — the same
-// path consumers use. ZitadelProvider is server-only (it accepts the
-// token-bearing getAuth() result), so its public homes are /server and the root;
-// tests import the defining module directly (the vitest alias stubs the
-// server-only guard).
 import { ZitadelProvider } from "../provider";
 import { AuthContextProvider, useAuth } from "../react";
 

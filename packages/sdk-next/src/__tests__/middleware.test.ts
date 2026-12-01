@@ -42,8 +42,6 @@ async function serve(
       inbound.set(name.slice("x-middleware-request-".length), value);
     }
   }
-  // A server component reads the session with getAuth(), which checks the token
-  // the middleware handed on: off a protected route, an opaque one unchecked.
   const auth = continued
     ? await readAuth({ "x-zitadel-auth-token": inbound.get("x-zitadel-auth-token") ?? "" }, options)
     : undefined;
