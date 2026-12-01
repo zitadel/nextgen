@@ -82,7 +82,7 @@ func (h *Harness) EnsurePasswordPolicy(t testing.TB) *service.PasswordPolicy {
 	if h.passwordPolicy.value == nil {
 		engine, err := policy.New()
 		require.NoError(t, err)
-		h.passwordPolicy.value, err = service.NewPasswordPolicy(engine, policies, hasherFactory.Default(), db, nil)
+		h.passwordPolicy.value, err = service.NewPasswordPolicy(engine, policies, hasherFactory.Default(), db, policyDecisions(db))
 		require.NoError(t, err)
 	}
 	return h.passwordPolicy.value
@@ -100,7 +100,7 @@ func (h *Harness) EnsureUserCreatePolicy(t testing.TB) *service.UserCreatePolicy
 	if h.userCreatePolicy.value == nil {
 		engine, err := policy.New()
 		require.NoError(t, err)
-		h.userCreatePolicy.value, err = service.NewUserCreatePolicy(engine, policies, nil)
+		h.userCreatePolicy.value, err = service.NewUserCreatePolicy(engine, policies, policyDecisions(h.EnsureServiceDB(t)))
 		require.NoError(t, err)
 	}
 	return h.userCreatePolicy.value
@@ -161,4 +161,10 @@ func (h *Harness) EnsureMasterKey(t testing.TB) *domain.MasterKeys {
 		require.NoError(t, err)
 	}
 	return h.masterKeys.value
+}
+
+// policyDecisions records the gates' decisions as the server does by default:
+// denials only.
+func policyDecisions(db service.StatementPool) *service.PolicyDecisionRecorder {
+	return service.NewPolicyDecisionRecorder(service.PolicyEventsConfig{Decisions: service.PolicyDecisionsDeny}, db)
 }

@@ -72,7 +72,7 @@ func (p *UserCreatePolicy) CheckSolved(ctx context.Context, projectID, solved st
 	if err != nil {
 		return err
 	}
-	decision, err := bound.evaluate(ctx, "", false, map[string]any{"solved_challenge": solved})
+	decision, err := bound.evaluate(ctx, decisionSubject{}, false, map[string]any{"solved_challenge": solved})
 	if err != nil {
 		return err
 	}

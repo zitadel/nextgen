@@ -108,14 +108,14 @@ export const VIEW_DESCRIPTION: Record<EventView, string> = {
 
 /**
  * The audit categories a list can be narrowed to, as the API names them
- * (`category`). The audit view reads `signal` and `policy` too: nothing writes
- * a `signal` yet, and `policy` decisions are not offered to narrow to.
+ * (`category`). `signal` is an audit category too, and the audit view reads
+ * it, but nothing writes one yet, so it is not offered to narrow to.
  */
-export const AUDIT_CATEGORIES = ["auth", "session", "admin", "entity"] as const;
+export const AUDIT_CATEGORIES = ["auth", "session", "admin", "entity", "policy"] as const;
 export type AuditCategory = (typeof AUDIT_CATEGORIES)[number];
 
 /** Every category the audit view reads: all but `request`. */
-const AUDIT_VIEW_CATEGORIES = [...AUDIT_CATEGORIES, "signal", "policy"] as const;
+const AUDIT_VIEW_CATEGORIES = [...AUDIT_CATEGORIES, "signal"] as const;
 
 /**
  * How far back the list reads, counted back from when it loads: Vercel's

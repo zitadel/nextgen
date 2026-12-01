@@ -14,6 +14,7 @@ import (
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
 	servicemocks "github.com/zitadel/nextgen/internal/service/mocks"
+	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
 // decisionFixture is a recorder whose event inserts are captured, and a
@@ -63,7 +64,7 @@ func minLength12() fixedPolicy {
 func TestPolicyDecisions_DeniedIsRecorded(t *testing.T) {
 	f := newDecisionFixture(t, service.PolicyDecisionsDeny, minLength12(), nil)
 
-	err := checkErr(t, f.gate, service.SetPasswordInput{ProjectID: "proj_1", UserID: "user_1", Password: "short"})
+	err := checkErr(t, f.gate, service.SetPasswordInput{ProjectID: "proj_1", Password: "short"})
 	require.ErrorIs(t, err, domain.ErrUserPasswordPolicyViolation(nil))
 
 	require.Len(t, f.events, 1)
@@ -73,7 +74,7 @@ func TestPolicyDecisions_DeniedIsRecorded(t *testing.T) {
 	assert.Equal(t, "proj_1", ev.ProjectID)
 	require.NotNil(t, ev.EntityID)
 	assert.Equal(t, "pol_1", *ev.EntityID)
-	assert.Nil(t, ev.UserID, "only a self-service change is known to concern an existing user")
+	assert.Nil(t, ev.UserID)
 	assert.JSONEq(t, `{"operation":"auth.factor.password.set","revision_id":"polrev_1","violations":{"min_length":12}}`, string(ev.Payload))
 }
 
@@ -90,6 +91,36 @@ func TestPolicyDecisions_AllowedIsRecordedAtEvaluation(t *testing.T) {
 	require.NotNil(t, ev.UserID)
 	assert.Equal(t, "user_1", *ev.UserID)
 	assert.JSONEq(t, `{"operation":"auth.factor.password.set","revision_id":"polrev_1"}`, string(ev.Payload))
+}
+
+// A user id the request supplied is recorded only when it names a user: a
+// sign-up mints its id before the user exists, and an API caller can name
+// anyone.
+func TestPolicyDecisions_NamesOnlyAnExistingUser(t *testing.T) {
+	for name, tc := range map[string]struct {
+		user    *domain.User
+		readErr error
+		named   bool
+	}{
+		"a user that exists":       {user: &domain.User{ID: "user_1"}, named: true},
+		"no such user":             {readErr: new(database.NoRowFoundError)},
+		"the lookup cannot answer": {readErr: errors.New("storage down")},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newDecisionFixture(t, service.PolicyDecisionsDeny, minLength12(), nil)
+			f.stmts.EXPECT().GetUser(gomock.Any(), gomock.Any(), gomock.Any()).Return(tc.user, tc.readErr)
+
+			err := checkErr(t, f.gate, service.SetPasswordInput{ProjectID: "proj_1", UserID: "user_1", Password: "short"})
+			require.ErrorIs(t, err, domain.ErrUserPasswordPolicyViolation(nil))
+			require.Len(t, f.events, 1)
+			if !tc.named {
+				assert.Nil(t, f.events[0].UserID)
+				return
+			}
+			require.NotNil(t, f.events[0].UserID)
+			assert.Equal(t, "user_1", *f.events[0].UserID)
+		})
+	}
 }
 
 func TestPolicyDecisions_BestEffort(t *testing.T) {
@@ -119,8 +150,9 @@ func TestPolicyDecisions_Selection(t *testing.T) {
 		"an early check records no allowed decision": {service.PolicyDecisionsAll, minLength12(),
 			service.SetPasswordInput{Password: "long enough password", EarlyCheck: true}, nil},
 		// The policy admits the candidate and the server's cap, a domain
-		// guard, refuses it: the decision recorded is the policy's.
-		"the server's cap under a policy that allows": {service.PolicyDecisionsAll, minLength12(), service.SetPasswordInput{Password: overCap}, allowed},
+		// guard, refuses it: no set was admitted, so nothing says one was.
+		"the server's cap under a policy that allows": {service.PolicyDecisionsAll, minLength12(), service.SetPasswordInput{Password: overCap}, nil},
+		"an admitted password":                        {service.PolicyDecisionsAll, minLength12(), service.SetPasswordInput{Password: "long enough password"}, allowed},
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := newDecisionFixture(t, tc.decisions, tc.resolver, nil)
@@ -138,6 +170,8 @@ func TestPolicyDecisions_PasswordSetWritesNothingMoreInItsTransaction(t *testing
 	f := newDecisionFixture(t, service.PolicyDecisionsAll, minLength12(), nil)
 	hasher := cryptomock.NewMockPasswordHasher(ctrl)
 	hasher.EXPECT().Hash(gomock.Any(), gomock.Any()).Return("hash", nil)
+
+	f.stmts.EXPECT().GetUser(gomock.Any(), gomock.Any(), gomock.Any()).Return(&domain.User{ID: "user_1"}, nil)
 
 	action := service.NewSetUserPasswordAction(
 		service.SetPasswordInput{ProjectID: "proj_1", UserID: "user_1", Password: "long enough password"},

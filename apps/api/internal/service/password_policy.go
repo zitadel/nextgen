@@ -174,7 +174,11 @@ func (p *PasswordPolicy) CheckPassword(ctx context.Context, in SetPasswordInput)
 			return PasswordCheck{}, err
 		}
 	}
-	decision, err := bound.evaluate(ctx, decisionUser(in), in.EarlyCheck, map[string]any{
+	// Over the server's cap the candidate is refused whatever the policy says,
+	// so an allowed decision would not be the set's.
+	early := in.EarlyCheck || length > domain.MaxPasswordLength
+	subject := decisionSubject{userID: in.UserID, confirmed: in.SelfService}
+	decision, err := bound.evaluate(ctx, subject, early, map[string]any{
 		"candidate":       map[string]any{"length": length},
 		"self_service":    in.SelfService,
 		"history_matches": matches,
@@ -196,17 +200,6 @@ func (p *PasswordPolicy) CheckPassword(ctx context.Context, in SetPasswordInput)
 		return PasswordCheck{}, domain.ErrUserPasswordPolicyViolation(violations)
 	}
 	return check, nil
-}
-
-// decisionUser is the user a password decision concerns. Only a self-service
-// change names one: a sign-up mints its user id before the check and an
-// administrator's call takes it from the request, so either can name a user
-// that does not exist.
-func decisionUser(in SetPasswordInput) string {
-	if in.SelfService {
-		return in.UserID
-	}
-	return ""
 }
 
 // historyMatches compares the candidate with the user's kept passwords
