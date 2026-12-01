@@ -1036,3 +1036,60 @@ describe("server SDK sources ↔ the default backend URL", () => {
     }
   });
 });
+
+/**
+ * The summary of each UI SDK's hooks is the same prose in every framework: the lines of its
+ * TSDoc block before the tags. A framework-specific sentence would make the reference of each SDK
+ * say a different thing, so the check reads the source of every UI hook and compares the prose.
+ */
+describe("UI hook summaries ↔ the shared prose", () => {
+  const packagesDir = `${PACKAGES_ROOT}/`;
+  const HOOK_FILES: Record<"session" | "user", Record<string, string>> = {
+    session: {
+      "sdk-react": "sdk-react/src/hooks/session.ts",
+      "sdk-vue": "sdk-vue/src/hooks/session.ts",
+      "sdk-svelte": "sdk-svelte/src/lib/hooks/session.ts",
+      "sdk-solid": "sdk-solid/src/hooks/session.ts",
+      "sdk-angular": "sdk-angular/src/lib/hooks/inject-session.ts",
+      "sdk-qwik": "sdk-qwik/src/hooks/session.ts",
+    },
+    user: {
+      "sdk-react": "sdk-react/src/hooks/user.ts",
+      "sdk-vue": "sdk-vue/src/hooks/user.ts",
+      "sdk-svelte": "sdk-svelte/src/lib/hooks/user.ts",
+      "sdk-solid": "sdk-solid/src/hooks/user.ts",
+      "sdk-angular": "sdk-angular/src/lib/hooks/inject-user.ts",
+      "sdk-qwik": "sdk-qwik/src/hooks/user.ts",
+    },
+  };
+
+  /** The summary prose of the hook's TSDoc block: the lines before the first tag. */
+  function summaryOf(path: string): string {
+    const text = readFileSync(`${packagesDir}${path}`, "utf8");
+    const block = [...text.matchAll(/\/\*\*[\s\S]*?\*\//g)]
+      .map((match) => match[0])
+      .find((candidate) => /Reads (whether a user|the signed-in user)/.test(candidate));
+    if (block === undefined) {
+      return "";
+    }
+    const lines = block
+      .split("\n")
+      .slice(1, -1)
+      .map((line) => line.replace(/^\s*\* ?/, ""));
+    const firstTag = lines.findIndex((line) => line.startsWith("@"));
+    return lines
+      .slice(0, firstTag === -1 ? lines.length : firstTag)
+      .join("\n")
+      .trim();
+  }
+
+  it.each(["session", "user"] as const)("the %s hook summary is the same in every UI SDK", (kind) => {
+    const summaries = Object.fromEntries(
+      Object.entries(HOOK_FILES[kind]).map(([dir, path]) => [dir, summaryOf(path)]),
+    );
+    const distinct = new Set(Object.values(summaries));
+
+    expect(summaries["sdk-react"]).not.toBe("");
+    expect(distinct.size).toBe(1);
+  });
+});

@@ -34,9 +34,8 @@ export type ZitadelUserResult = {
 /**
  * Reads the signed-in user, for an app's own UI that only needs who is signed in.
  *
- * It shares the session read of {@link useSession}, so a page that uses both causes one request. It
- * has the same status rules: `loading` means unknown, `error` means no answer, and neither means
- * signed out.
+ * It shares the session read, so a page that uses both causes one request. It has the same status
+ * rules: `loading` means unknown, `error` means no answer, and neither means signed out.
  *
  * @example
  * ```html
