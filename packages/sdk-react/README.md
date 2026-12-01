@@ -46,7 +46,7 @@ as `ZitadelSession`).
 
 ## Reading the session in your own UI
 
-`useSession()` reads whether a user is signed in, and who, for an app's own UI. Use it for header navigation, account menus and route guards, where the stock `ZitadelSession` card is not enough. It binds the framework's reactivity to `sessionStore`. The first component that uses it asks the server, with the same `GET /sessions/me` read that the `ZitadelSession` card performs, and every component that passes the same options shares that one read, so a header, a menu and a guard cause one request. Handles are keyed on the options as passed, and the project is read per request, so `useSession()` and `useSession({ projectId })` are two reads. When the last component leaves, the read is dropped one microtask later, so a later mount reads again.
+`useSession()` reads whether a user is signed in, and who, for an app's own UI. Use it for header navigation, account menus and route guards, where the stock `ZitadelSession` card is not enough. It binds the framework's reactivity to `sessionStore`. The first component that uses it asks the server, with the same `GET /sessions/me` read that the `ZitadelSession` card performs, and every component that passes the same options shares that one read, so a header, a menu and a guard cause one request. Handles are keyed on the options as passed, and the project is read per request, so `useSession()` and `useSession({ projectId })` are two reads. When the last component leaves, the answer is kept for one second and then dropped, so a mount after that reads again.
 
 ```tsx
 import { useSession } from '@zitadel/sdk-react';
