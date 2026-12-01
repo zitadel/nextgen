@@ -39,6 +39,19 @@ describe("bindResource()", () => {
     expect(result?.refresh).toBe(sessionStore({ projectId: "proj-1" }).refresh);
   });
 
+  it("returns refs that a component cannot write to", () => {
+    const scope = effectScope();
+    const result = scope.run(() => {
+      return bindResource("useThing", sessionStore, { projectId: "proj-1" });
+    });
+    const status = result?.status as unknown as { value: string };
+
+    status.value = "authenticated";
+    scope.stop();
+
+    expect(status.value).toBe("loading");
+  });
+
   it("names the hook it is given when it runs outside a scope", () => {
     expect(() => bindResource("useThing", sessionStore, { projectId: "proj-1" })).toThrowError(
       /^useThing\(\) must be called/,

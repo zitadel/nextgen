@@ -5,6 +5,7 @@ import {
   onScopeDispose,
   type Ref,
   shallowReactive,
+  shallowReadonly,
   toRefs,
 } from "vue";
 import {
@@ -34,7 +35,8 @@ type BoundResource<S> = {
  * (`requireHookContext`), looks the store up for the options as passed, builds the framework's
  * state from the store's initial snapshot, subscribes, takes `refresh` from the store, registers
  * the cleanup and returns the result. In a component it subscribes on mount, so the server render
- * and hydration show the initial snapshot; in a bare effect scope it subscribes at once.
+ * and hydration show the initial snapshot; in a bare effect scope it subscribes at once. The refs
+ * are read-only, so a component cannot change what the other components of the page see.
  *
  * @param hook - The hook's name, for the guard's message.
  * @param lookup - Returns the store for the options, such as `sessionStore`.
@@ -69,5 +71,5 @@ export function bindResource<S extends object>(
   onScopeDispose(() => {
     unsubscribe();
   });
-  return { ...toRefs(state), refresh } as BoundResource<S>;
+  return { ...toRefs(shallowReadonly(state)), refresh } as BoundResource<S>;
 }
