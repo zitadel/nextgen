@@ -786,12 +786,13 @@ describe("events filters", () => {
     // The API's own values, all in sight, none ticked: every category.
     const group = within((await filters()).getByRole("group", { name: "Category" }));
     const boxes = group.getAllByRole("checkbox");
-    expect(boxes.map((box) => box.getAttribute("aria-checked"))).toEqual(Array(4).fill("false"));
+    expect(boxes.map((box) => box.getAttribute("aria-checked"))).toEqual(Array(5).fill("false"));
     expect(group.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
       "Auth",
       "Session",
       "Admin",
       "Entity",
+      "Policy",
     ]);
 
     await tick("Auth");
