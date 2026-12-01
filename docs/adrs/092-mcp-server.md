@@ -116,11 +116,17 @@ its tools may change, and on by default.
 - A tool is named by its `operationId`. Its arguments are the path and query
   parameters by name and the JSON body as `body`. Its input schema is the
   spec's, with the component schemas it refers to in its own `$defs`.
+  Examples, vendor extensions and OpenAPI's `discriminator` are left out: the
+  last is no JSON Schema keyword, and its mapping names components a tool's
+  schema does not hold.
 - A call becomes the operation's HTTP request and is served **in-process by
   the API's handler behind the whole chain**, with the caller's
   `Authorization`, address and user agent. Authentication, authorization,
   validation, limits, the access log and the request's event are the API's.
   The endpoint adds no second copy of any of them, so the two cannot drift.
+- The operation's request keeps the request ID of the MCP request that
+  carried it, so its log line and its event are found by the ID the client
+  was answered with (`X-Request-Id`).
 - The API's answer is the result: the response body on success, and for a
   refused request an error result with the status and the API's error body,
   whose code lets the agent correct the call.
@@ -147,6 +153,12 @@ its tools may change, and on by default.
   parameter's description cut to its first sentence and every example
   dropped. A test holds the list under 130,000, so growth is a decision (open
   question 4). A credential with fewer scopes is shown fewer.
+- **The list is the caller's to keep.** Its result says `cacheScope: private`
+  and a `ttlMs` of five minutes (revision `2026-07-28`): the client that
+  asked may keep it, and nothing between it and the server may hand it to
+  another caller, since the credential's scopes decide it (§5). For one
+  credential the list changes only with the server's version. The protocol's
+  default, `public`, would be wrong here.
 - **One tool may weigh 16,000 bytes at most.** An operation whose tool would
   weigh more is not a tool, and a test names each one. Today that is
   `buildRelease`: its input repeats the schema of every kind of config, which
@@ -220,11 +232,13 @@ that.
 
 ### 6. A destructive call needs the person's yes, for that call
 
-A tool whose operation deletes, revokes, rolls back or deploys asks the
-person at the client before anything is sent. Which operations those are is
-the spec's to say: every `DELETE`, and a `POST` marked `x-zitadel-destructive`,
-which `createDeployment` now is, since a deployment replaces what a project
-serves as a rollback does.
+A tool whose operation deletes, revokes, rolls back, deploys or replaces a
+user's credential asks the person at the client before anything is sent.
+Which operations those are is the spec's to say: every `DELETE`, and a write
+marked `x-zitadel-destructive`. `createDeployment` now is, since a deployment
+replaces what a project serves as a rollback does, and so is
+`setUserPassword`: the password it replaces cannot be put back, and whoever
+sets one can sign in as that user.
 
 - The server answers the call with a question, and the client sends the call
   again with the answer (the protocol's multi round-trip requests, revision
@@ -234,7 +248,8 @@ serves as a rollback does.
   as given, since the path alone does not say which project, release or
   target a call names. The arguments are the client's text: they are shown
   as JSON in ASCII, so no character in them rearranges the question, and cut
-  at 600 bytes.
+  at 600 bytes. A number is shown, and bound to the question, as it was
+  written.
 - The question travels with a state that only this call's request, arguments
   and credential produce, keyed by the credential as the CSRF token is keyed
   by the session cookie. A yes counts for the call that was asked about and
@@ -503,10 +518,18 @@ talks to, without a separate install. It is wanted and not built.
   list. The guards are the client's own question before a tool that is not
   read-only, and the endpoint's before a destructive one.
 - A tool call is logged as two requests, the endpoint's and the operation's.
-- An agent cannot register an application or create an invitation through a
-  tool, since `publishApplication` returns a secret and `createInvitation` a
-  link that gives its role to whoever opens it. It uses the CLI command
-  instead. Nor can it build a release from files in one call (§3).
+- An agent cannot register an application, create an invitation or start a
+  project's claim through a tool, since `publishApplication` returns a secret,
+  `createInvitation` a link that gives its role to whoever opens it, and
+  `createProjectClaim` a link that gives the project to the team of whoever
+  opens it and signs in. A result that carries text of someone else's could
+  ask an agent to make such a link and post it. The agent uses the CLI
+  command instead, which hands the link to the person at the terminal. Nor
+  can it build a release from files in one call (§3).
+- A password an agent sets passes through the model as an argument, and the
+  question shows it to the person at the client. The CLI has no command for
+  it either, short of `api`, until a password can be given without passing
+  through an agent.
 - A project secret reaches only a client that lets a person set a request
   header. A client that signs in through OAuth alone cannot connect until §8.
 - Confirmation reaches only clients on the newest protocol revision; for the
@@ -526,7 +549,10 @@ talks to, without a separate install. It is wanted and not built.
 4. Above which size does the tool list move to tags chosen by the client, or
    to a few generic tools?
 5. Does an event say that its request came through the endpoint, and from
-   which client?
+   which client? Today it does not. A tool call is recorded as the
+   operation's own `request.api` event, with the caller, the client's address
+   and user agent, and the request ID of the MCP request that carried it
+   (§2), which is the one thing that ties it to the endpoint.
 6. Does the cloud's edge limit the endpoint by address? A request without an
    accepted credential costs the server one refusal, as on the API, and
    nothing in the server counts them (ADR 078).
@@ -535,10 +561,9 @@ talks to, without a separate install. It is wanted and not built.
 8. Which skills does the server serve (§10): the CLI's and the SDKs' as they
    are, which assume a shell and a project directory, or ones written for an
    agent that holds only the endpoint's tools?
-9. Does `createProjectClaim` stay a tool? Its `claim_url` lets whoever opens
-   it and signs in claim the project. Handing that URL to the person at the
-   client is the point of the call, and it is also a link in a model's
-   context.
+9. Decided in review: `createProjectClaim` is no tool. Its `claim_url` gives
+   the project to the team of whoever opens it and signs in, so it is marked
+   `x-zitadel-returns-secret` as an invitation is (§4, Risks).
 10. Which scopes does the endpoint's metadata list? A client that asks for
     all of them asks for every scope a person's token can use, deletes among
     them. Named sets, such as one that reads, would give a consent screen
@@ -618,6 +643,9 @@ talks to, without a separate install. It is wanted and not built.
 - Token exchange and MCP's enterprise-managed authorization (ADR 082 §11).
 - Prompts and sampling over MCP, and resources beyond what skills need
   (§10).
+- MCP Apps, the extension that renders an interface in the client: the
+  sign-in component beside a flow under edit, or a flow's steps as a diagram.
+  A later fit, raised in review and not decided here.
 
 ## Documentation impact
 
