@@ -2312,6 +2312,82 @@ describe("api-mock releases and deployments", () => {
     expect(listed.policies).toEqual([]);
   });
 
+  test("evaluates a client admission policy as the OAuth server would, fetching nothing", async () => {
+    const project = await newProject("policy-evaluate-client");
+    const evaluate = (body: object): Promise<Response> =>
+      fetch(`${BASE}/policies/evaluate?project_id=${project.id}`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${project.secret}`, "content-type": "application/json" },
+        body: JSON.stringify({ operation: "auth.client.admit", ...body }),
+      });
+    const decision = async (hosts: string[] | undefined, client_id: string): Promise<unknown> => {
+      const config = hosts === undefined ? {} : { document_hosts: hosts };
+      return (await evaluate({ config, input: { client_id } })).json();
+    };
+    const named = ["client.example.com", "agent.example.org:8443"];
+    const client = "https://client.example.com/oauth/client-metadata.json";
+
+    expect(await decision(named, client)).toEqual({ allowed: true });
+    expect(await decision(named, "https://agent.example.org:8443/client.json")).toEqual({
+      allowed: true,
+    });
+    expect(await decision(undefined, "https://other.example.com/client.json")).toEqual({
+      allowed: true,
+    });
+    for (const refused of [
+      "https://other.example.com/client.json",
+      // A host is matched whole, with the port its client IDs name.
+      "https://sub.client.example.com/client.json",
+      "https://agent.example.org/client.json",
+    ]) {
+      expect(await decision(named, refused), refused).toEqual({
+        allowed: false,
+        code: "clientdoc.not_admitted",
+      });
+    }
+    // No host named admits none.
+    expect(await decision([], client)).toEqual({ allowed: false, code: "clientdoc.not_admitted" });
+    // A default port a client ID spells out is part of its host, as on the
+    // server, which compares the host as written.
+    const spelled = ["client.example.com:443"];
+    expect(await decision(spelled, "https://client.example.com:443/client.json")).toEqual({
+      allowed: true,
+    });
+    expect(await decision(spelled, client)).toEqual({
+      allowed: false,
+      code: "clientdoc.not_admitted",
+    });
+    expect(await decision(named, "https://client.example.com:443/client.json")).toEqual({
+      allowed: false,
+      code: "clientdoc.not_admitted",
+    });
+    for (const noDocumentUrl of [
+      "http://client.example.com/client.json",
+      "https://client.example.com",
+      "https://Client.example.com/client.json",
+      "https://client.example.com/client.json#fragment",
+      "client_1",
+    ]) {
+      expect(await decision(named, noDocumentUrl), noDocumentUrl).toEqual({
+        allowed: false,
+        code: "clientdoc.invalid",
+      });
+    }
+
+    for (const malformed of [
+      { config: { hosts: named }, input: { client_id: client } },
+      { config: { document_hosts: ["https://client.example.com"] }, input: { client_id: client } },
+      { config: { document_hosts: ["Client.example.com"] }, input: { client_id: client } },
+      { config: { document_hosts: [client, client] }, input: { client_id: client } },
+      { config: { document_hosts: named }, input: { host: "client.example.com" } },
+      { config: { document_hosts: named }, input: { client_id: client, facts: {} } },
+    ]) {
+      const res = await evaluate(malformed);
+      expect(res.status, JSON.stringify(malformed)).toBe(400);
+      expect(((await res.json()) as { code: string }).code).toBe("req.invalid");
+    }
+  });
+
   test("builds a release whose bundle carries a policy, revising it only when it changes", async () => {
     const project = await newProject("release-build-policies");
     const policy = (min_length: number) => ({

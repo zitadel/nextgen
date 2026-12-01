@@ -23,9 +23,28 @@ func (f failingAdmission) AdmitsClientDocuments(context.Context, string) (bool, 
 	return false, f.err
 }
 
+// clientPolicy is the directory's admission policy as a function: what the
+// policy of a deployment's release says of a client's document.
+type clientPolicy func(projectID, deploymentID, clientID string) error
+
+func (p clientPolicy) Check(_ context.Context, projectID, deploymentID, clientID string) error {
+	return p(projectID, deploymentID, clientID)
+}
+
+// currentDeploymentPolicy is the deployment a clientPolicy is asked with
+// when its caller named none: the one the project serves now.
+const currentDeploymentPolicy = "(the current deployment)"
+
+func (p clientPolicy) CheckCurrent(_ context.Context, projectID, clientID string) error {
+	return p(projectID, currentDeploymentPolicy, clientID)
+}
+
+// admitsEveryClient is the policy of a project that published none.
+func admitsEveryClient(string, string, string) error { return nil }
+
 // A client that presents a document exists only where the project's issuer
-// admits documents. Everywhere else its client ID names nobody, as any
-// other unknown client ID does.
+// admits documents and its policy admits that one. Where the issuer admits
+// none its client ID names nobody, as any other unknown client ID does.
 func TestClientDirectory_ClientWithADocument(t *testing.T) {
 	t.Parallel()
 	document := domain.ApplicationClientDocument{Name: "Example Code", Type: "public", GrantTypes: []string{"authorization_code"}}
@@ -34,6 +53,7 @@ func TestClientDirectory_ClientWithADocument(t *testing.T) {
 		name      string
 		clientID  string
 		admission service.ClientDocumentAdmission
+		policy    clientPolicy
 		documents clientDocuments
 		want      domain.ApplicationClientDocument
 		wantErr   error
@@ -46,6 +66,25 @@ func TestClientDirectory_ClientWithADocument(t *testing.T) {
 			name: "its host does not answer", admission: admitsClientDocuments(true),
 			documents: clientDocuments{directoryDocumentID: domain.ErrClientDocumentUnavailable("the document's host did not answer in time")},
 			wantErr:   domain.ErrClientDocumentUnavailable(""),
+		},
+		{
+			// The policy is asked with the release the request resolved, and
+			// before anyone reads the document, which is there to be read.
+			name: "its host is one the project's policy does not name", admission: admitsClientDocuments(true),
+			policy: func(projectID, deploymentID, clientID string) error {
+				if projectID != "proj_1" || deploymentID != "dep_1" || clientID != directoryDocumentID {
+					return boom
+				}
+				return domain.ErrClientDocumentNotAdmitted()
+			},
+			documents: clientDocuments{directoryDocumentID: boom},
+			wantErr:   domain.ErrClientDocumentNotAdmitted(),
+		},
+		{
+			name: "the policy cannot be read", admission: admitsClientDocuments(true),
+			policy:    func(string, string, string) error { return boom },
+			documents: clientDocuments{directoryDocumentID: document},
+			wantErr:   domain.ErrInternal(nil),
 		},
 		{
 			// The server does not ask itself who a client is.
@@ -66,7 +105,11 @@ func TestClientDirectory_ClientWithADocument(t *testing.T) {
 			t.Parallel()
 			// No application is asked: none has a client ID that is a URL.
 			applications := servicemocks.NewMockApplicationService(gomock.NewController(t))
-			directory := service.NewClientDirectory(applications, tt.documents, tt.admission, "https://zitadel.example.test")
+			policy := tt.policy
+			if policy == nil {
+				policy = admitsEveryClient
+			}
+			directory := service.NewClientDirectory(applications, tt.documents, tt.admission, policy, "https://zitadel.example.test")
 			clientID := directoryDocumentID
 			if tt.clientID != "" {
 				clientID = tt.clientID
@@ -93,12 +136,51 @@ func TestClientDirectory_ClientWithADocument(t *testing.T) {
 	}
 }
 
+// A caller that names no deployment does not choose the policy: the client
+// is held to the one the project serves now, which the sign-in never asks
+// for, because an authorization request names its deployment.
+func TestClientDirectory_NoDeploymentNamedAsksTheCurrentPolicy(t *testing.T) {
+	t.Parallel()
+	document := domain.ApplicationClientDocument{Name: "Example Code", Type: "public", GrantTypes: []string{"authorization_code"}}
+	var asked []string
+	policy := clientPolicy(func(_, deploymentID, _ string) error {
+		asked = append(asked, deploymentID)
+		if deploymentID == currentDeploymentPolicy {
+			return domain.ErrClientDocumentNotAdmitted()
+		}
+		return nil
+	})
+	applications := servicemocks.NewMockApplicationService(gomock.NewController(t))
+	// The document is there to be read, and nobody reads it for a client the
+	// current policy refuses.
+	documents := clientDocuments{directoryDocumentID: domain.ErrInternal(errors.New("boom"))}
+	directory := service.NewClientDirectory(applications, documents, admitsClientDocuments(true), policy, "https://zitadel.example.test")
+
+	_, err := directory.Client(t.Context(), "proj_1", "", directoryDocumentID)
+	require.ErrorIs(t, err, domain.ErrClientDocumentNotAdmitted())
+	assert.Equal(t, []string{currentDeploymentPolicy}, asked)
+
+	// A project whose issuer admits no document has no such client, and its
+	// policy is not asked at all.
+	asked = nil
+	closed := service.NewClientDirectory(applications, documents, admitsClientDocuments(false), policy, "https://zitadel.example.test")
+	_, err = closed.Client(t.Context(), "proj_1", "", directoryDocumentID)
+	require.ErrorIs(t, err, domain.ErrApplicationClientNotFound())
+	assert.Empty(t, asked)
+
+	// The current policy admits it: the document is read.
+	admitted := service.NewClientDirectory(applications, clientDocuments{directoryDocumentID: document}, admitsClientDocuments(true), clientPolicy(admitsEveryClient), "https://zitadel.example.test")
+	got, err := admitted.Client(t.Context(), "proj_1", "", directoryDocumentID)
+	require.NoError(t, err)
+	assert.Equal(t, document, got)
+}
+
 // Every other client is an application's, and the directory adds nothing to
 // what the applications say of it.
 func TestClientDirectory_ClientOfAnApplication(t *testing.T) {
 	t.Parallel()
 	applications := servicemocks.NewMockApplicationService(gomock.NewController(t))
-	directory := service.NewClientDirectory(applications, clientDocuments{}, admitsClientDocuments(true), "https://zitadel.example.test")
+	directory := service.NewClientDirectory(applications, clientDocuments{}, admitsClientDocuments(true), clientPolicy(admitsEveryClient), "https://zitadel.example.test")
 	document := domain.ApplicationClientDocument{Type: "confidential", IsFirstParty: true}
 	served := &service.ServedApplicationClient{
 		Application: &domain.Application{Document: []byte(`{"slug":"reports","name":"Acme Reports","clients":[]}`)},
