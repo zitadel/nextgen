@@ -81,6 +81,8 @@ describe("@zitadel/sdk-next/components", () => {
     expect(entry.useSession).toBe(ui.useSession);
     expect(entry.getSession).toBe(ui.getSession);
     expect(entry.sessionStore).toBe(ui.sessionStore);
+    expect(entry.useUser).toBe(ui.useUser);
+    expect(entry.userStore).toBe(ui.userStore);
   });
 
   it("exports nothing besides the widgets and the helpers", () => {
@@ -93,6 +95,8 @@ describe("@zitadel/sdk-next/components", () => {
       "getSession",
       "sessionStore",
       "useSession",
+      "useUser",
+      "userStore",
     ]);
   });
 });

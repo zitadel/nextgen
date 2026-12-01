@@ -66,7 +66,7 @@ export type {
  * import { useSession } from "@zitadel/sdk-next/components";
  * ```
  */
-export { getSession, sessionStore, useSession } from "@zitadel/sdk-react";
+export { getSession, sessionStore, useSession, useUser, userStore } from "@zitadel/sdk-react";
 export type {
   ZitadelClientSession,
   ZitadelSessionError,
@@ -76,4 +76,7 @@ export type {
   ZitadelSessionStatus,
   ZitadelSessionStore,
   ZitadelSessionStoreOptions,
+  ZitadelUserResult,
+  ZitadelUserSnapshot,
+  ZitadelUserStore,
 } from "@zitadel/sdk-react";
