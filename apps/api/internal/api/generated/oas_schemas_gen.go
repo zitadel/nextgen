@@ -25040,18 +25040,19 @@ func (*CreateTeamMembershipConflict) createTeamMembershipRes() {}
 // CreateTeamMembershipErrorResponse represents sum type.
 type CreateTeamMembershipErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                 CreateTeamMembershipErrorResponseType
-	AuthCsrfInvalid      AuthCsrfInvalid
-	AuthUnauthorized     AuthUnauthorized
-	EvtInvalid           EvtInvalid
-	Internal             Internal
-	NotImplemented       NotImplemented
-	ReqInvalid           ReqInvalid
-	TeamTeamNotFound     TeamTeamNotFound
-	TeamPermissionDenied TeamPermissionDenied
-	TeamUserNotActive    TeamUserNotActive
-	Unavailable          Unavailable
-	UserNotFound         UserNotFound
+	Type                  CreateTeamMembershipErrorResponseType
+	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthScopeInsufficient AuthScopeInsufficient
+	AuthUnauthorized      AuthUnauthorized
+	EvtInvalid            EvtInvalid
+	Internal              Internal
+	NotImplemented        NotImplemented
+	ReqInvalid            ReqInvalid
+	TeamTeamNotFound      TeamTeamNotFound
+	TeamPermissionDenied  TeamPermissionDenied
+	TeamUserNotActive     TeamUserNotActive
+	Unavailable           Unavailable
+	UserNotFound          UserNotFound
 }
 
 // CreateTeamMembershipErrorResponseType is oneOf type of CreateTeamMembershipErrorResponse.
@@ -25059,22 +25060,28 @@ type CreateTeamMembershipErrorResponseType string
 
 // Possible values for CreateTeamMembershipErrorResponseType.
 const (
-	AuthCsrfInvalidCreateTeamMembershipErrorResponse      CreateTeamMembershipErrorResponseType = "auth.csrf_invalid"
-	AuthUnauthorizedCreateTeamMembershipErrorResponse     CreateTeamMembershipErrorResponseType = "auth.unauthorized"
-	EvtInvalidCreateTeamMembershipErrorResponse           CreateTeamMembershipErrorResponseType = "evt.invalid"
-	InternalCreateTeamMembershipErrorResponse             CreateTeamMembershipErrorResponseType = "internal"
-	NotImplementedCreateTeamMembershipErrorResponse       CreateTeamMembershipErrorResponseType = "not_implemented"
-	ReqInvalidCreateTeamMembershipErrorResponse           CreateTeamMembershipErrorResponseType = "req.invalid"
-	TeamTeamNotFoundCreateTeamMembershipErrorResponse     CreateTeamMembershipErrorResponseType = "team.team_not_found"
-	TeamPermissionDeniedCreateTeamMembershipErrorResponse CreateTeamMembershipErrorResponseType = "team.permission_denied"
-	TeamUserNotActiveCreateTeamMembershipErrorResponse    CreateTeamMembershipErrorResponseType = "team.user_not_active"
-	UnavailableCreateTeamMembershipErrorResponse          CreateTeamMembershipErrorResponseType = "unavailable"
-	UserNotFoundCreateTeamMembershipErrorResponse         CreateTeamMembershipErrorResponseType = "user.not_found"
+	AuthCsrfInvalidCreateTeamMembershipErrorResponse       CreateTeamMembershipErrorResponseType = "auth.csrf_invalid"
+	AuthScopeInsufficientCreateTeamMembershipErrorResponse CreateTeamMembershipErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedCreateTeamMembershipErrorResponse      CreateTeamMembershipErrorResponseType = "auth.unauthorized"
+	EvtInvalidCreateTeamMembershipErrorResponse            CreateTeamMembershipErrorResponseType = "evt.invalid"
+	InternalCreateTeamMembershipErrorResponse              CreateTeamMembershipErrorResponseType = "internal"
+	NotImplementedCreateTeamMembershipErrorResponse        CreateTeamMembershipErrorResponseType = "not_implemented"
+	ReqInvalidCreateTeamMembershipErrorResponse            CreateTeamMembershipErrorResponseType = "req.invalid"
+	TeamTeamNotFoundCreateTeamMembershipErrorResponse      CreateTeamMembershipErrorResponseType = "team.team_not_found"
+	TeamPermissionDeniedCreateTeamMembershipErrorResponse  CreateTeamMembershipErrorResponseType = "team.permission_denied"
+	TeamUserNotActiveCreateTeamMembershipErrorResponse     CreateTeamMembershipErrorResponseType = "team.user_not_active"
+	UnavailableCreateTeamMembershipErrorResponse           CreateTeamMembershipErrorResponseType = "unavailable"
+	UserNotFoundCreateTeamMembershipErrorResponse          CreateTeamMembershipErrorResponseType = "user.not_found"
 )
 
 // IsAuthCsrfInvalid reports whether CreateTeamMembershipErrorResponse is AuthCsrfInvalid.
 func (s CreateTeamMembershipErrorResponse) IsAuthCsrfInvalid() bool {
 	return s.Type == AuthCsrfInvalidCreateTeamMembershipErrorResponse
+}
+
+// IsAuthScopeInsufficient reports whether CreateTeamMembershipErrorResponse is AuthScopeInsufficient.
+func (s CreateTeamMembershipErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientCreateTeamMembershipErrorResponse
 }
 
 // IsAuthUnauthorized reports whether CreateTeamMembershipErrorResponse is AuthUnauthorized.
@@ -25145,6 +25152,27 @@ func (s CreateTeamMembershipErrorResponse) GetAuthCsrfInvalid() (v AuthCsrfInval
 func NewAuthCsrfInvalidCreateTeamMembershipErrorResponse(v AuthCsrfInvalid) CreateTeamMembershipErrorResponse {
 	var s CreateTeamMembershipErrorResponse
 	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthScopeInsufficient sets CreateTeamMembershipErrorResponse to AuthScopeInsufficient.
+func (s *CreateTeamMembershipErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientCreateTeamMembershipErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if CreateTeamMembershipErrorResponse is AuthScopeInsufficient.
+func (s CreateTeamMembershipErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientCreateTeamMembershipErrorResponse returns new CreateTeamMembershipErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientCreateTeamMembershipErrorResponse(v AuthScopeInsufficient) CreateTeamMembershipErrorResponse {
+	var s CreateTeamMembershipErrorResponse
+	s.SetAuthScopeInsufficient(v)
 	return s
 }
 
@@ -27023,18 +27051,19 @@ func (*DeleteTeamMembershipConflict) deleteTeamMembershipRes() {}
 // DeleteTeamMembershipErrorResponse represents sum type.
 type DeleteTeamMembershipErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                 DeleteTeamMembershipErrorResponseType
-	AuthCsrfInvalid      AuthCsrfInvalid
-	AuthUnauthorized     AuthUnauthorized
-	EvtInvalid           EvtInvalid
-	Internal             Internal
-	NotImplemented       NotImplemented
-	ProjLastOwner        ProjLastOwner
-	ReqInvalid           ReqInvalid
-	TeamTeamNotFound     TeamTeamNotFound
-	TeamPermissionDenied TeamPermissionDenied
-	Unavailable          Unavailable
-	UserNotFound         UserNotFound
+	Type                  DeleteTeamMembershipErrorResponseType
+	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthScopeInsufficient AuthScopeInsufficient
+	AuthUnauthorized      AuthUnauthorized
+	EvtInvalid            EvtInvalid
+	Internal              Internal
+	NotImplemented        NotImplemented
+	ProjLastOwner         ProjLastOwner
+	ReqInvalid            ReqInvalid
+	TeamTeamNotFound      TeamTeamNotFound
+	TeamPermissionDenied  TeamPermissionDenied
+	Unavailable           Unavailable
+	UserNotFound          UserNotFound
 }
 
 // DeleteTeamMembershipErrorResponseType is oneOf type of DeleteTeamMembershipErrorResponse.
@@ -27042,22 +27071,28 @@ type DeleteTeamMembershipErrorResponseType string
 
 // Possible values for DeleteTeamMembershipErrorResponseType.
 const (
-	AuthCsrfInvalidDeleteTeamMembershipErrorResponse      DeleteTeamMembershipErrorResponseType = "auth.csrf_invalid"
-	AuthUnauthorizedDeleteTeamMembershipErrorResponse     DeleteTeamMembershipErrorResponseType = "auth.unauthorized"
-	EvtInvalidDeleteTeamMembershipErrorResponse           DeleteTeamMembershipErrorResponseType = "evt.invalid"
-	InternalDeleteTeamMembershipErrorResponse             DeleteTeamMembershipErrorResponseType = "internal"
-	NotImplementedDeleteTeamMembershipErrorResponse       DeleteTeamMembershipErrorResponseType = "not_implemented"
-	ProjLastOwnerDeleteTeamMembershipErrorResponse        DeleteTeamMembershipErrorResponseType = "proj.last_owner"
-	ReqInvalidDeleteTeamMembershipErrorResponse           DeleteTeamMembershipErrorResponseType = "req.invalid"
-	TeamTeamNotFoundDeleteTeamMembershipErrorResponse     DeleteTeamMembershipErrorResponseType = "team.team_not_found"
-	TeamPermissionDeniedDeleteTeamMembershipErrorResponse DeleteTeamMembershipErrorResponseType = "team.permission_denied"
-	UnavailableDeleteTeamMembershipErrorResponse          DeleteTeamMembershipErrorResponseType = "unavailable"
-	UserNotFoundDeleteTeamMembershipErrorResponse         DeleteTeamMembershipErrorResponseType = "user.not_found"
+	AuthCsrfInvalidDeleteTeamMembershipErrorResponse       DeleteTeamMembershipErrorResponseType = "auth.csrf_invalid"
+	AuthScopeInsufficientDeleteTeamMembershipErrorResponse DeleteTeamMembershipErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedDeleteTeamMembershipErrorResponse      DeleteTeamMembershipErrorResponseType = "auth.unauthorized"
+	EvtInvalidDeleteTeamMembershipErrorResponse            DeleteTeamMembershipErrorResponseType = "evt.invalid"
+	InternalDeleteTeamMembershipErrorResponse              DeleteTeamMembershipErrorResponseType = "internal"
+	NotImplementedDeleteTeamMembershipErrorResponse        DeleteTeamMembershipErrorResponseType = "not_implemented"
+	ProjLastOwnerDeleteTeamMembershipErrorResponse         DeleteTeamMembershipErrorResponseType = "proj.last_owner"
+	ReqInvalidDeleteTeamMembershipErrorResponse            DeleteTeamMembershipErrorResponseType = "req.invalid"
+	TeamTeamNotFoundDeleteTeamMembershipErrorResponse      DeleteTeamMembershipErrorResponseType = "team.team_not_found"
+	TeamPermissionDeniedDeleteTeamMembershipErrorResponse  DeleteTeamMembershipErrorResponseType = "team.permission_denied"
+	UnavailableDeleteTeamMembershipErrorResponse           DeleteTeamMembershipErrorResponseType = "unavailable"
+	UserNotFoundDeleteTeamMembershipErrorResponse          DeleteTeamMembershipErrorResponseType = "user.not_found"
 )
 
 // IsAuthCsrfInvalid reports whether DeleteTeamMembershipErrorResponse is AuthCsrfInvalid.
 func (s DeleteTeamMembershipErrorResponse) IsAuthCsrfInvalid() bool {
 	return s.Type == AuthCsrfInvalidDeleteTeamMembershipErrorResponse
+}
+
+// IsAuthScopeInsufficient reports whether DeleteTeamMembershipErrorResponse is AuthScopeInsufficient.
+func (s DeleteTeamMembershipErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientDeleteTeamMembershipErrorResponse
 }
 
 // IsAuthUnauthorized reports whether DeleteTeamMembershipErrorResponse is AuthUnauthorized.
@@ -27128,6 +27163,27 @@ func (s DeleteTeamMembershipErrorResponse) GetAuthCsrfInvalid() (v AuthCsrfInval
 func NewAuthCsrfInvalidDeleteTeamMembershipErrorResponse(v AuthCsrfInvalid) DeleteTeamMembershipErrorResponse {
 	var s DeleteTeamMembershipErrorResponse
 	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthScopeInsufficient sets DeleteTeamMembershipErrorResponse to AuthScopeInsufficient.
+func (s *DeleteTeamMembershipErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientDeleteTeamMembershipErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if DeleteTeamMembershipErrorResponse is AuthScopeInsufficient.
+func (s DeleteTeamMembershipErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientDeleteTeamMembershipErrorResponse returns new DeleteTeamMembershipErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientDeleteTeamMembershipErrorResponse(v AuthScopeInsufficient) DeleteTeamMembershipErrorResponse {
+	var s DeleteTeamMembershipErrorResponse
+	s.SetAuthScopeInsufficient(v)
 	return s
 }
 

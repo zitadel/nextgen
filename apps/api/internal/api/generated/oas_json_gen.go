@@ -37946,6 +37946,22 @@ func (s CreateTeamMembershipErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case AuthScopeInsufficientCreateTeamMembershipErrorResponse:
+		e.FieldStart("code")
+		e.Str("auth.scope_insufficient")
+		{
+			s := s.AuthScopeInsufficient
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthUnauthorizedCreateTeamMembershipErrorResponse:
 		e.FieldStart("code")
 		e.Str("auth.unauthorized")
@@ -38135,6 +38151,9 @@ func (s *CreateTeamMembershipErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.csrf_invalid":
 					s.Type = AuthCsrfInvalidCreateTeamMembershipErrorResponse
 					found = true
+				case "auth.scope_insufficient":
+					s.Type = AuthScopeInsufficientCreateTeamMembershipErrorResponse
+					found = true
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedCreateTeamMembershipErrorResponse
 					found = true
@@ -38181,6 +38200,10 @@ func (s *CreateTeamMembershipErrorResponse) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case AuthCsrfInvalidCreateTeamMembershipErrorResponse:
 		if err := s.AuthCsrfInvalid.Decode(d); err != nil {
+			return err
+		}
+	case AuthScopeInsufficientCreateTeamMembershipErrorResponse:
+		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
 	case AuthUnauthorizedCreateTeamMembershipErrorResponse:
@@ -40956,6 +40979,22 @@ func (s DeleteTeamMembershipErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case AuthScopeInsufficientDeleteTeamMembershipErrorResponse:
+		e.FieldStart("code")
+		e.Str("auth.scope_insufficient")
+		{
+			s := s.AuthScopeInsufficient
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthUnauthorizedDeleteTeamMembershipErrorResponse:
 		e.FieldStart("code")
 		e.Str("auth.unauthorized")
@@ -41145,6 +41184,9 @@ func (s *DeleteTeamMembershipErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.csrf_invalid":
 					s.Type = AuthCsrfInvalidDeleteTeamMembershipErrorResponse
 					found = true
+				case "auth.scope_insufficient":
+					s.Type = AuthScopeInsufficientDeleteTeamMembershipErrorResponse
+					found = true
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedDeleteTeamMembershipErrorResponse
 					found = true
@@ -41191,6 +41233,10 @@ func (s *DeleteTeamMembershipErrorResponse) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case AuthCsrfInvalidDeleteTeamMembershipErrorResponse:
 		if err := s.AuthCsrfInvalid.Decode(d); err != nil {
+			return err
+		}
+	case AuthScopeInsufficientDeleteTeamMembershipErrorResponse:
+		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
 	case AuthUnauthorizedDeleteTeamMembershipErrorResponse:
