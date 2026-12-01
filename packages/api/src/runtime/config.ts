@@ -1,5 +1,6 @@
 import { createZitadelApi, type ZitadelApi } from "./api-factory";
 import { ZitadelClient } from "./client";
+import { DEFAULT_PROXY_PATH, parseProxyPath } from "./proxy-path";
 
 /**
  * Input options for {@link configureZitadel}.
@@ -96,7 +97,7 @@ const clientCache = new WeakMap<ZitadelProject, ZitadelClient>();
  * for HMR and framework double-mounts.
  */
 export function configureZitadel(config: ZitadelConfig): ZitadelProject {
-  const resolvedProxyPath = config.proxyPath ?? "/__nextgen";
+  const resolvedProxyPath = parseProxyPath(config.proxyPath ?? DEFAULT_PROXY_PATH);
   const existing = readSlot();
 
   if (existing !== null) {

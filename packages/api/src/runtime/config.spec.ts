@@ -110,6 +110,15 @@ describe("configureZitadel", () => {
   });
 });
 
+describe("configureZitadel proxyPath", () => {
+  test("refuses an empty proxy path and registers no project", () => {
+    expect(() => configureZitadel({ projectId: "p", proxyPath: "" })).toThrow(
+      "proxyPath must not be empty",
+    );
+    expect(getZitadelConfig()).toBeNull();
+  });
+});
+
 describe("getApi", () => {
   test("returns a typed API client with all generated functions", () => {
     const project = configureZitadel({ proxyPath: "/__nextgen", projectId: "proj_1" });
