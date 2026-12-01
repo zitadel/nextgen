@@ -4095,7 +4095,7 @@ func (s *Server) handleCreateTeamMembershipRequest(args [1]string, argsEscaped b
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    CreateTeamMembershipOperation,
-			OperationSummary: "Add a user to a team",
+			OperationSummary: "Create a team membership",
 			OperationID:      "createTeamMembership",
 			Body:             request,
 			RawBody:          rawBody,
@@ -5162,7 +5162,7 @@ func (s *Server) handleDeleteTeamMembershipRequest(args [2]string, argsEscaped b
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    DeleteTeamMembershipOperation,
-			OperationSummary: "Remove a member from a team",
+			OperationSummary: "Delete a team membership",
 			OperationID:      "deleteTeamMembership",
 			Body:             nil,
 			RawBody:          rawBody,

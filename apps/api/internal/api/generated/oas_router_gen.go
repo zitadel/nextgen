@@ -5774,7 +5774,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 							switch method {
 							case "POST":
 								r.name = CreateTeamMembershipOperation
-								r.summary = "Add a user to a team"
+								r.summary = "Create a team membership"
 								r.operationID = "createTeamMembership"
 								r.operationGroup = ""
 								r.pathPattern = "/teams/{team_id}/memberships"
@@ -5808,7 +5808,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 								switch method {
 								case "DELETE":
 									r.name = DeleteTeamMembershipOperation
-									r.summary = "Remove a member from a team"
+									r.summary = "Delete a team membership"
 									r.operationID = "deleteTeamMembership"
 									r.operationGroup = ""
 									r.pathPattern = "/teams/{team_id}/memberships/{user_id}"
