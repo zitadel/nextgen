@@ -57,7 +57,6 @@ const glue: HookGlue = {
       name: () => text("name"),
       unmount: () => {
         fixture.destroy();
-        // The test bed holds one module per test; resetting it lets a later copy render.
         TestBed.resetTestingModule();
       },
     };

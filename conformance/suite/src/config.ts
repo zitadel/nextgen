@@ -60,9 +60,6 @@ export function conformanceConfig(options: {
     globalTimeout: 600_000,
     fullyParallel: false,
     workers: 1,
-    // The dev server pre-bundles the widget's dependencies on the first browser visit and
-    // reloads the page once it has. The global setup makes those visits before any test runs,
-    // so no test meets that reload. The retry stays as a backstop for a reload that still lands.
     globalSetup: join(import.meta.dirname, "warm-up.ts"),
     retries: 1,
     forbidOnly: true,
