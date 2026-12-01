@@ -78,11 +78,11 @@ export type ZitadelSessionResult = ZitadelSessionSnapshot & {
  *
  * @example
  * ```tsx
- * import { ZitadelLogin, createSession } from "@zitadel/sdk-solid";
+ * import { ZitadelSession, createSession } from "@zitadel/sdk-solid";
  *
- * export function SignIn() {
+ * export function AccountCard() {
  *   const session = createSession();
- *   return <ZitadelLogin onFlowComplete={() => session.refresh()} />;
+ *   return <ZitadelSession onSignout={() => session.refresh()} />;
  * }
  * ```
  *

@@ -75,12 +75,12 @@ export type ZitadelSessionResult = ZitadelSessionSnapshot & {
  * @example
  * ```html
  * <script lang="ts">
- *   import { ZitadelLogin, zitadelSession } from "@zitadel/sdk-svelte";
+ *   import { ZitadelSession, zitadelSession } from "@zitadel/sdk-svelte";
  *
  *   const session = zitadelSession();
  * </script>
  *
- * <ZitadelLogin onFlowComplete={() => session.refresh()} />
+ * <ZitadelSession onSignout={() => session.refresh()} />
  * ```
  *
  * @param options - Which project to read: `project`, `projectId` and `proxyPath`, as the widgets

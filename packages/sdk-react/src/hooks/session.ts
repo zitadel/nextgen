@@ -73,11 +73,11 @@ export type ZitadelSessionResult = ZitadelSessionSnapshot & {
  *
  * @example
  * ```tsx
- * import { ZitadelLogin, useSession } from "@zitadel/sdk-react";
+ * import { ZitadelSession, useSession } from "@zitadel/sdk-react";
  *
- * export function SignIn() {
+ * export function AccountCard() {
  *   const { refresh } = useSession();
- *   return <ZitadelLogin onFlowComplete={() => refresh()} />;
+ *   return <ZitadelSession onSignout={() => refresh()} />;
  * }
  * ```
  *

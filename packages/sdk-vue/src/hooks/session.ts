@@ -85,13 +85,13 @@ export type ZitadelSessionResult = {
  * @example
  * ```html
  * <script setup lang="ts">
- * import { ZitadelLogin, useSession } from "@zitadel/sdk-vue";
+ * import { ZitadelSession, useSession } from "@zitadel/sdk-vue";
  *
  * const { refresh } = useSession();
  * </script>
  *
  * <template>
- *   <ZitadelLogin @flowComplete="() => refresh()" />
+ *   <ZitadelSession @signout="() => refresh()" />
  * </template>
  * ```
  *

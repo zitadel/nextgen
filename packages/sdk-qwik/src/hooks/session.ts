@@ -81,11 +81,11 @@ type Mutable<T> = { -readonly [K in keyof T]: T[K] };
  * @example
  * ```tsx
  * import { component$ } from "@qwik.dev/core";
- * import { ZitadelLogin, useSession } from "@zitadel/sdk-qwik";
+ * import { ZitadelSession, useSession } from "@zitadel/sdk-qwik";
  *
- * export const SignIn = component$(() => {
+ * export const AccountCard = component$(() => {
  *   const session = useSession();
- *   return <ZitadelLogin onFlowComplete$={() => session.refresh()} />;
+ *   return <ZitadelSession onSignout$={() => session.refresh()} />;
  * });
  * ```
  *

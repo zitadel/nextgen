@@ -98,10 +98,10 @@ export type ZitadelSessionResult = {
  * import { injectSession } from "@zitadel/sdk-angular";
  *
  * @Component({
- *   selector: "app-sign-in",
- *   template: `<zitadel-auth-login [onFlowComplete]="session.refresh" />`,
+ *   selector: "app-account-card",
+ *   template: `<zitadel-auth-session [onSignout]="session.refresh" />`,
  * })
- * export class SignIn {
+ * export class AccountCard {
  *   protected readonly session = injectSession();
  * }
  * ```
