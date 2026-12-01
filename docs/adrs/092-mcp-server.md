@@ -1,4 +1,4 @@
-# ADR 091: MCP — the API as Tools on the Server, and the MCP Servers Zitadel Protects
+# ADR 092: MCP — the API as Tools on the Server, and the MCP Servers Zitadel Protects
 
 > **Status:** Proposed
 > **Date:** 2026-11-30

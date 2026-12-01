@@ -635,7 +635,7 @@ person is the exception: `SecurityHandler.HandleOAuth2` refuses it with `403
 auth.scope_insufficient` on an operation that names a scope it was not issued
 with, by the generated per-operation requirement list (`oauth2ScopesOAuth2`), and
 its scopes are a ceiling on the person's grants, never a grant
-([ADR 091 §8](../../adrs/091-mcp-server.md#8-a-persons-token-on-the-same-endpoint)).
+([ADR 092 §8](../../adrs/092-mcp-server.md#8-a-persons-token-on-the-same-endpoint)).
 For such a token `project.read` covers the project reads that name
 `project.write` (see "`project.read` vs preview secrets" above).
 For a secret, `SecurityHandler.HandleOAuth2` (`internal/api/security.go`) verifies the bearer and

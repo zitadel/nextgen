@@ -221,7 +221,7 @@ func (c *catalog) bodyHas(op operation, property string) bool {
 
 // offered reports whether an operation can be a tool at all: a project secret
 // authenticates it, it needs nothing only a browser carries, an operator has a
-// use for it, and its response holds no credential (ADR 091 §4).
+// use for it, and its response holds no credential (ADR 092 §4).
 func (op operation) offered() bool {
 	return op.secret && !op.cookie && !op.appPlane && !op.returnsSecret
 }
