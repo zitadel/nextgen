@@ -132,10 +132,10 @@ neutral.
 
 | Tone | Token | Meaning | Statuses |
 | --- | --- | --- | --- |
-| `positive` | `success` | in force and working | `active`, `live` |
+| `positive` | `success` | in force and working | `active`, `live`, `on` |
 | `caution` | `warning` | held for now; someone can lift it | `suspended` |
 | `critical` | `destructive` | on its way out, or gone, not coming back by itself | `pending_purge`, `expired` |
-| `neutral` | `muted-foreground` | off, or not yet on | `deactivated`, `inactive`, `draft` |
+| `neutral` | `muted-foreground` | off, or not yet on | `deactivated`, `inactive`, `draft`, `off` |
 
 A hard stop that is not one state among several (a revoked release) is the
 tinted `destructive` `Badge` with no dot, not a tone.
