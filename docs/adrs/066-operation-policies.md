@@ -769,13 +769,37 @@ stream records admitted operations, not evaluations. For `user.create` the
 mutation is the consumption of the solved challenge, not the creation of the
 user.
 
-The engine is unchanged: it stays stateless and writes nothing. The gate
-writes a denial itself and hands an allowed decision to the operation that
-owns the transaction.
-
-Nothing is recorded without an instance, for the `constraints` projection, or
-for `POST /policies/evaluate`. A flow step refuses a password outside the
-length bounds before the gate runs, so that refusal leaves no event.
-
 The server setting `events.policy.decisions` selects what is recorded for
 every operation: `none`, `deny` (default) or `all`.
+
+### How an operation records its decision
+
+The engine is unchanged: it stays stateless and writes nothing. Recording
+belongs to the operation's gate, the service code that builds the context and
+evaluates. Every gate, today's and each one added with a new operation,
+follows the same rules:
+
+1. Evaluate through the gate the service layer shares, never through the
+   engine directly. It resolves the instance, evaluates, and reads the server
+   setting; no gate or operation reads the setting itself.
+2. A new operation adds no event type. Both events serve every operation, and
+   the payload's `operation` tells them apart.
+3. The gate writes a denial itself, at the evaluation that refuses, with the
+   failed rules of the instance as `violations`. A refusal by a domain guard
+   (an empty password, the server's length cap) is not a decision and writes
+   no event.
+4. The gate returns an allowed decision to its caller, which writes it in the
+   transaction of the mutation the decision admits, next to the operation's
+   own event. An operation that mutates nothing writes it like a denial, on
+   its own and best-effort.
+5. An evaluation that only fails early, ahead of the operation's own, records
+   its denial and drops its allowed decision, so an admitted operation leaves
+   one event however often it was evaluated.
+6. `user_id` names a user only when that user is known to exist: on a denial,
+   never an id the request supplied or minted; on an allowed decision, the
+   user the mutation wrote.
+7. Nothing is recorded without an instance, for the `constraints` projection,
+   or for `POST /policies/evaluate`, which evaluates without a recorder.
+
+A flow step refuses a password outside the length bounds before the gate
+runs, so that refusal leaves no event.
