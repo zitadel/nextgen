@@ -3,6 +3,7 @@ import {
   type ZitadelSessionSnapshot,
   type ZitadelSessionStoreOptions,
   sessionStore,
+  requireHookContext,
 } from "@zitadel/sdk-core/session";
 
 /**
@@ -99,6 +100,7 @@ type Mutable<T> = { -readonly [K in keyof T]: T[K] };
  * @see {@link getSession}
  */
 export function useSession(options: ZitadelSessionStoreOptions = {}): ZitadelSessionResult {
+  requireHookContext("useSession", true);
   const state = useStore<Mutable<ZitadelSessionResult>>(
     {
       ...sessionStore(options).getServerSnapshot(),
