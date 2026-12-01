@@ -171,12 +171,104 @@ describe("<zitadel-logout>", () => {
     expect(trigger.textContent?.trim()).toBe("U");
   });
 
-  it("falls back to a placeholder initial when there is no active session", async () => {
+  it("renders nothing when there is no active session", async () => {
     sessionStatus = 401;
     const element = mount();
     await flush(element);
-    const trigger = shadowQuery<HTMLButtonElement>(element, ".trigger");
-    expect(trigger.textContent?.trim()).toBe("?");
+    expect(element.shadowRoot?.querySelector(".trigger")).toBeNull();
+  });
+
+  it("renders nothing when the session cannot be read", async () => {
+    sessionStatus = 500;
+    const element = mount();
+    await flush(element);
+    expect(element.shadowRoot?.querySelector(".trigger")).toBeNull();
+  });
+
+  it("renders nothing until the session read answers", async () => {
+    const release = new AbortController();
+    server.use(
+      http.get(`${API_BASE}/api/v1/sessions/me`, async () => {
+        await new Promise((resolve) => release.signal.addEventListener("abort", resolve));
+        return HttpResponse.json(sessionBody("Alice Liddell", "", currentUserId));
+      }),
+    );
+    const element = mount();
+    await flush(element);
+    expect(element.shadowRoot?.querySelector(".trigger")).toBeNull();
+
+    release.abort();
+    await flush(element);
+    expect(shadowQuery<HTMLButtonElement>(element, ".trigger").textContent?.trim()).toBe("A");
+  });
+
+  it("renders nothing for a session of another project", async () => {
+    server.use(
+      http.get(`${API_BASE}/api/v1/sessions/me`, () =>
+        HttpResponse.json(
+          { code: "sess.project_mismatch", message: "The session belongs to a different project." },
+          { status: 403 },
+        ),
+      ),
+    );
+    const element = mount();
+    await flush(element);
+    expect(element.shadowRoot?.querySelector(".trigger")).toBeNull();
+  });
+
+  it("renders nothing once signed out without a post-sign-out-url", async () => {
+    currentName = "Alice Liddell";
+    const element = mount();
+    await flush(element);
+    shadowQuery<HTMLButtonElement>(element, ".trigger").click();
+    await element.updateComplete;
+
+    shadowQuery<HTMLButtonElement>(element, ".signout-btn").click();
+    await flush(element);
+    expect(element.shadowRoot?.querySelector(".trigger")).toBeNull();
+  });
+
+  it("removes the projected template once signed out without a post-sign-out-url", async () => {
+    currentName = "Bob Builder";
+    const element = mount(`
+      <zitadel-logout>
+        <template>
+          <button data-action="logout">Sign out {{display}}</button>
+        </template>
+      </zitadel-logout>
+    `);
+    await flush(element);
+    (element.querySelector("button[data-action='logout']") as HTMLButtonElement).click();
+    await flush(element);
+    expect(element.querySelector("button[data-action='logout']")).toBeNull();
+  });
+
+  it("removes the projected template when post-sign-out-url is refused", async () => {
+    currentName = "Bob Builder";
+    const element = mount(`
+      <zitadel-logout post-sign-out-url="javascript:alert(1)">
+        <template>
+          <button data-action="logout">Sign out {{display}}</button>
+        </template>
+      </zitadel-logout>
+    `);
+    await flush(element);
+    (element.querySelector("button[data-action='logout']") as HTMLButtonElement).click();
+    await flush(element);
+    expect(element.querySelector("button[data-action='logout']")).toBeNull();
+  });
+
+  it("projects no template when there is no active session", async () => {
+    sessionStatus = 401;
+    const element = mount(`
+      <zitadel-logout>
+        <template>
+          <button data-action="logout">Sign out {{display}}</button>
+        </template>
+      </zitadel-logout>
+    `);
+    await flush(element);
+    expect(element.querySelector("button[data-action='logout']")).toBeNull();
   });
 
   it("substitutes template tokens and wires data-action='logout' triggers", async () => {
@@ -213,9 +305,6 @@ describe("<zitadel-logout>", () => {
   });
 
   it("re-projects the template with identity when project is assigned after mount", async () => {
-    // No config resolvable at connect: the control still renders, but with a
-    // blank identity. When a framework assigns `project` post-mount and the
-    // fetch succeeds, the projected markup must update (not stay blank).
     _resetConfigForTesting();
     try {
       currentName = "Carol Danvers";
@@ -228,8 +317,7 @@ describe("<zitadel-logout>", () => {
         </zitadel-logout>
       `);
       await element.updateComplete;
-      const before = element.querySelector("button[data-action='logout']") as HTMLButtonElement;
-      expect(before.textContent).toBe("Bye  [?]");
+      expect(element.querySelector("button[data-action='logout']")).toBeNull();
 
       element.project = configureZitadel({ proxyPath: API_BASE, projectId: "test" });
       await flush(element);
@@ -289,6 +377,7 @@ describe("<zitadel-logout>", () => {
     expect(requestLog).toHaveLength(1);
     expect(requestLog[0]?.method).toBe("DELETE");
     expect(window.location.href).toBe("https://app.test/done");
+    expect(element.shadowRoot?.querySelector(".trigger")).not.toBeNull();
   });
 
   it.each([
