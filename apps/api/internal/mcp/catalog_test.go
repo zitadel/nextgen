@@ -16,7 +16,7 @@ import (
 // listBudget is the most the whole tool list may weigh, in bytes of JSON, as
 // a client whose credential carries every scope is shown it. Every session
 // carries the list in the agent's context, so growth is a cost someone has to
-// decide on (ADR 093 §3). Raised from 130,000 for the four webhook tools
+// decide on (ADR 092 §3). Raised from 130,000 for the four webhook tools
 // (list, get, update, delete), about 5,000 bytes together.
 const listBudget = 133_000
 
