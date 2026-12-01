@@ -736,7 +736,20 @@ sets for `auth` events. A mandatory write would protect nothing, since the
 operation is refused either way, and would answer a server error in place of
 the violations.
 
-An allowed decision rolls back with its mutation. For `user.create` that
+An allowed decision is written in the transaction of the mutation it admits,
+because an allowed event claims that the operation went through under that
+revision:
+
+- Written before the transaction, it would stand for an operation that can
+  still fail, on a hash, a missing user or a concurrent change.
+- Written after the commit, it could be lost, and `all` would no longer
+  record every admitted operation.
+- The transaction is already open and already carries the operation's own
+  event, so the write costs one more insert and meets ADR 048's bar for
+  `auth` events without an exception.
+
+So an allowed decision whose operation fails afterwards leaves no event: the
+stream records admitted operations, not evaluations. For `user.create` the
 mutation is the consumption of the solved challenge, not the creation of the
 user.
 
