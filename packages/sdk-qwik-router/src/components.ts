@@ -38,6 +38,8 @@ export {
   getSession,
   sessionStore,
   useSession,
+  useUser,
+  userStore,
   ZitadelLogin,
   ZitadelLogout,
   ZitadelSession,
@@ -63,4 +65,7 @@ export type {
   ZitadelSessionStatus,
   ZitadelSessionStore,
   ZitadelSessionStoreOptions,
+  ZitadelUserResult,
+  ZitadelUserSnapshot,
+  ZitadelUserStore,
 } from "@zitadel/sdk-qwik";
