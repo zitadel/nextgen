@@ -68,9 +68,6 @@ export type ZitadelSessionResult = {
  * state; read the session after the next page load instead. The zero-argument form reads the
  * project that configureZitadel() set up in this browser page.
  *
- * Call it in an injection context, such as a field initializer or the constructor of a component or
- * service. The subscription ends when the owner is destroyed, through `DestroyRef`.
- *
  * @example
  * ```ts
  * import { Component } from "@angular/core";
