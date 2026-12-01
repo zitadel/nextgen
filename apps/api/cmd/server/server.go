@@ -20,6 +20,7 @@ import (
 	"unicode"
 
 	"github.com/KimMachineGun/automemlimit/memlimit"
+	"github.com/go-jose/go-jose/v4"
 	"github.com/go-viper/mapstructure/v2"
 	lru "github.com/hashicorp/golang-lru/v2"
 	"github.com/ianlancetaylor/jsonschema"
@@ -44,7 +45,6 @@ import (
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/errorpage"
 	"github.com/zitadel/nextgen/internal/errreport"
-	"github.com/zitadel/nextgen/internal/flowengine"
 	"github.com/zitadel/nextgen/internal/httputil"
 	"github.com/zitadel/nextgen/internal/instrumentation"
 	"github.com/zitadel/nextgen/internal/instrumentation/metrics"
@@ -301,7 +301,15 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	if err != nil {
 		return fmt.Errorf("failed to build signing key cache: %w", err)
 	}
-	keyService := service.NewKeyService(serviceDBPool, *masterKey, crypterCache, signingKeyCache)
+	var publicSigningKeyCache cache.Cache[service.SigningKeyCacheKey, []jose.JSONWebKey] = cache.Disabled[service.SigningKeyCacheKey, []jose.JSONWebKey]{}
+	if cfg.OAuth.JWKSMaxAge > 0 {
+		publicSigningKeyCache, err = cache.NewMeteredExpirableLRU[service.SigningKeyCacheKey, []jose.JSONWebKey](
+			cache.NamePublicSigningKey, cfg.Keys.PublicSigningKeyLRUCacheSize, cfg.OAuth.JWKSMaxAge, cacheMeter)
+		if err != nil {
+			return fmt.Errorf("failed to build public signing key cache: %w", err)
+		}
+	}
+	keyService := service.NewKeyService(serviceDBPool, *masterKey, crypterCache, signingKeyCache, publicSigningKeyCache)
 
 	projectHashers := service.NewProjectHasherResolver(serviceDBPool, hasherFactory)
 	authAttemptSvc := service.NewAuthAttemptService(
@@ -347,7 +355,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	}
 	claimService := service.NewClaimService(serviceDBPool, consoleBase, cfg.Platform.ResolvedProjectID())
 	grantService := service.NewGrantService(serviceDBPool, userRefs, cfg.Platform.ResolvedProjectID())
-	invitationService := service.NewInvitationService(serviceDBPool, keyService, grantService, userRefs, api.InviterAdminCheck(cfg.Platform.ResolvedProjectID()), consoleBase, cfg.Platform.ResolvedProjectID())
+	invitationService := service.NewInvitationService(serviceDBPool, keyService, grantService, userRefs, api.ProjectRoleCheck(cfg.Platform.ResolvedProjectID()), consoleBase, cfg.Platform.ResolvedProjectID())
 	brandingService := service.NewBrandingService(serviceDBPool)
 	oauthSettingsService := service.NewOAuthSettingsService(serviceDBPool)
 	variableService := service.NewVariableService(serviceDBPool, keyService)
@@ -430,7 +438,6 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	)
 
 	// ── Flow engine ──────────────────
-	fields := domain.NewSchemaFieldResolver()
 	// The sign-up guard asks the project's user.create policy which challenge
 	// to issue; without one, it issues its built-in proof of work.
 	userCreatePolicy, err := service.NewUserCreatePolicy(policyEngine, policyService)
@@ -438,28 +445,19 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		return err
 	}
 	signupProtection := service.NewSignupProtection(serviceDBPool, keyService, userCreatePolicy)
-	flowAuth := service.NewFlowAuthAttemptAdapter(authAttemptSvc, schemaStore, signupProtection)
-	createUserHandler := service.NewFlowCreateUserHandler(
-		projectHashers,
-		passwordPolicy,
-		userService,
-		schemaStore,
-		serviceDBPool,
-		signupProtection)
-	stateMachine := flowengine.NewFlowStateMachine(flowengine.FlowStateMachineDeps{
-		Schemas: storageSchemaResolver,
-		// The raw statements: the state machine only hands this store to the
-		// resolver, which follows the namespace itself, so the aliasing wrapper
-		// would only double the reads of a miss.
-		SchemaStore:   serviceDBPool.Statements(),
-		Fields:        fields,
-		CreateUser:    createUserHandler,
-		AuthAttempts:  flowAuth,
-		SSOProviders:  service.NewFlowSSOProviderResolver(idpConnectionService),
-		SSOIdentities: service.NewFlowSSOIdentityResolver(serviceDBPool, idpConnectionService, userService, schemaStore, projectHashers, passwordPolicy),
-		SSORedirects:  service.NewFlowSSORedirectIssuer(idpConnectionService, authAttemptSvc, keyService, variableService, egressClient),
-		Passwords:     passwordPolicy,
-		Now:           time.Now,
+	stateMachine := service.NewFlowEngine(service.FlowEngineDeps{
+		DB:             serviceDBPool,
+		Schemas:        storageSchemaResolver,
+		SchemaStore:    schemaStore,
+		AuthAttempts:   authAttemptSvc,
+		Users:          userService,
+		IDPConnections: idpConnectionService,
+		Keys:           keyService,
+		Variables:      variableService,
+		Hashers:        projectHashers,
+		Passwords:      passwordPolicy,
+		Protection:     signupProtection,
+		HTTPClient:     egressClient,
 	})
 	ssoCallback := service.NewFlowSSOCallback(idpConnectionService, authAttemptSvc, keyService, variableService, egressClient)
 
@@ -519,7 +517,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 
 	// A webhook's URL is a customer's: deliveries go through the hardened
 	// egress client (ADR 061), built apart from the schema one because it
-	// follows no redirect and has the delivery's deadline (ADR 091 §4).
+	// follows no redirect and has the delivery's deadline (ADR 092 §4).
 	webhookClient, err := audit.WebhookClientConfig(cfg.HTTPClient).NewClient()
 	if err != nil {
 		return fmt.Errorf("failed to build webhook http client: %w", err)
@@ -610,6 +608,8 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			Settings:        oauth.NewReleaseSettings(runtimeResolver, oauthSettingsService),
 			Clients:         applicationService,
 			AuthRequests:    authRequestService,
+			SigningKeys:     keyService,
+			JWKSMaxAge:      cfg.OAuth.JWKSMaxAge,
 		})
 	}
 
@@ -890,6 +890,7 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	v.SetDefault("schema.lru_cache_size", 1000)                   // todo: temp, review
 	v.SetDefault("keys.crypter_lru_cache_size", 1000)
 	v.SetDefault("keys.signing_key_lru_cache_size", 1000)
+	v.SetDefault("keys.public_signing_key_lru_cache_size", 1000)
 	// An identifier namespace, not an address: it is stamped into documents
 	// and stored rows, so moving it means adding the new base to
 	// domain.KnownBuiltinSchemaBases, which keeps every earlier one resolving.
@@ -925,6 +926,8 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	v.SetDefault("events.request.flush_wait", time.Duration(0))
 	// Off: the OAuth authorization server is not mounted (ADR 081).
 	v.SetDefault("oauth.enabled", false)
+	// ADR 039's default propagation window.
+	v.SetDefault("oauth.jwks_max_age", 5*time.Minute)
 	v.SetDefault("events.retention.window", 30*24*time.Hour)
 	v.SetDefault("events.retention.interval", time.Hour)
 	v.SetDefault("events.retention.enabled", true)
@@ -1187,7 +1190,7 @@ func buildHTTPMux(
 	// The triggers by path, each present when a scheduler outside the process
 	// runs its job: the event retention purge
 	// (events.retention.trigger_secret, ADR 049) and delivery to the
-	// projects' webhooks (events.webhooks.trigger_secret, ADR 091). They are
+	// projects' webhooks (events.webhooks.trigger_secret, ADR 092). They are
 	// the operator's, not the API's, so they take the request ID and the
 	// request line but none of the middleware a client's request passes.
 	for path, trigger := range triggers {

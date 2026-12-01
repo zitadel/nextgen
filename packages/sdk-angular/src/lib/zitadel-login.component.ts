@@ -1,22 +1,9 @@
 import type { ElementRef } from "@angular/core";
 import type { ZitadelLogin as ZitadelLoginElement } from "@zitadel/components";
-import type {
-  ZitadelFlowPurpose,
-  ZitadelFlowCompleteDetail,
-  ZitadelFlowRedirectDetail,
-  ZitadelFlowErrorDetail,
-  ZitadelFlowInputDetail,
-  ZitadelFlowStepDetail,
-} from "@zitadel/sdk-core/types";
+import type { ZitadelFlowPurpose, ZitadelLoginHandlers } from "@zitadel/sdk-core/types";
+import { withDetail } from "@zitadel/sdk-core/types";
 
-import {
-  Component,
-  computed,
-  CUSTOM_ELEMENTS_SCHEMA,
-  input,
-  output,
-  viewChild,
-} from "@angular/core";
+import { Component, computed, CUSTOM_ELEMENTS_SCHEMA, input, viewChild } from "@angular/core";
 
 import type { ZitadelProject } from "@zitadel/sdk-core/config";
 
@@ -39,16 +26,17 @@ import "@zitadel/components";
  * `locales` are properties and are not part of server markup. The boolean options are boolean
  * attributes, present when `true` and absent otherwise, so server markup carries them. The
  * `variant`, `theme` and `lang` inputs and the publishable key of the handle are attributes too. The
- * widget
- * fires `zitadel-*` events, and the component re-emits each detail on the outputs {@link
- * ZitadelLogin.flowStep}, {@link ZitadelLogin.flowInput}, {@link
- * ZitadelLogin.flowComplete}, {@link ZitadelLogin.flowRedirect} and {@link
- * ZitadelLogin.flowError}.
+ * widget fires `zitadel-*` events, and the component hands each detail to the callback inputs
+ * {@link ZitadelLogin.onFlowStep}, {@link ZitadelLogin.onFlowInput}, {@link
+ * ZitadelLogin.onFlowComplete}, {@link ZitadelLogin.onFlowRedirect} and {@link
+ * ZitadelLogin.onFlowError}, so a template binds `[onFlowComplete]="onComplete"` and not an
+ * output.
  *
- * A handler may return a promise, but the component emits an output and cannot capture a return
- * value, so nothing waits for it. To delay the navigation, call `waitUntil(promise)` on the
- * event detail inside the handler: the widget then waits for it, for at most two seconds, before
- * it navigates. Only the `flowComplete` and `flowRedirect` details carry `waitUntil`.
+ * The callbacks are inputs, not outputs, because an output drops whatever its subscribers return.
+ * A callback's return value is registered on the event detail's `waitUntil` instead: an `async`
+ * handler finishes before the widget navigates, for at most two seconds, and no handler has to
+ * call `waitUntil` by hand. Only the `onFlowComplete` and `onFlowRedirect` details carry
+ * `waitUntil`, so a promise returned from the other three is ignored, as it is in every other SDK.
  *
  * The standard HTML attributes (`class`, `style`, `id`, `data-*` and `aria-*`) belong to the
  * `zitadel-auth-login` host element, not to the widget inside it, so a host `id` or `class` lands on the host and
@@ -58,9 +46,9 @@ import "@zitadel/components";
  * until the browser upgrades it, so mount the component on the client after hydration. A widget
  * that starts before its configuration arrives shows an error instead of the flow.
  *
- * Every input is a signal input declared with `input()`, and every event is an output declared with
- * `output()`, so the component needs Angular 19 or later. Templates bind them as they bind any
- * input and output. The inputs are exactly the keys of {@link ZitadelLoginProps}.
+ * Every input, the callbacks included, is a signal input declared with `input()`, so the component
+ * needs Angular 19 or later. Templates bind them as they bind any input. The inputs are exactly
+ * the keys of {@link ZitadelLoginProps}.
  *
  * The underlying custom element is reachable through {@link ZitadelLogin.element}, the
  * Angular counterpart of a React ref.
@@ -71,7 +59,7 @@ import "@zitadel/components";
  *   [project]="project"
  *   purpose="login"
  *   postSignInUrl="/"
- *   (flowComplete)="onComplete($event)"
+ *   [onFlowComplete]="onComplete"
  * />
  * ```
  *
@@ -101,11 +89,11 @@ import "@zitadel/components";
     [attr.theme]="theme() ?? null"
     [attr.suppress-header]="suppressHeader() ? '' : null"
     [attr.suppress-password-toggle]="suppressPasswordToggle() ? '' : null"
-    (zitadel-flow-step)="onFlowStep($event)"
-    (zitadel-flow-input)="onFlowInput($event)"
-    (zitadel-flow-complete)="onFlowComplete($event)"
-    (zitadel-flow-redirect)="onFlowRedirect($event)"
-    (zitadel-flow-error)="onFlowError($event)"
+    (zitadel-flow-step)="forwardFlowStep($event)"
+    (zitadel-flow-input)="forwardFlowInput($event)"
+    (zitadel-flow-complete)="forwardFlowComplete($event)"
+    (zitadel-flow-redirect)="forwardFlowRedirect($event)"
+    (zitadel-flow-error)="forwardFlowError($event)"
   ></zitadel-login>`,
 })
 export class ZitadelLogin {
@@ -192,7 +180,7 @@ export class ZitadelLogin {
    * `//host` value, or one with a backslash or control character is refused and the widget falls
    * back to this URL, so the parameter cannot turn the login page into an open redirect. A sign-in
    * through an identity provider keeps `next`. Unset leaves navigation to your {@link
-   * ZitadelLogin.flowComplete} handler. It is written as the `post-sign-in-url` attribute.
+   * ZitadelLogin.onFlowComplete} callback. It is written as the `post-sign-in-url` attribute.
    *
    * @example
    * ```html
@@ -319,68 +307,78 @@ export class ZitadelLogin {
    */
   readonly suppressPasswordToggle = input<boolean>();
   /**
-   * Emits the `zitadel-flow-step` detail each time the widget shows a step, the first one included.
+   * The callback the component runs with the `zitadel-flow-step` detail each time the widget shows
+   * a step, the first one included.
    *
-   * Use it to track progress through a flow, for analytics or a step indicator.
+   * Use it to track progress through a flow, for analytics or a step indicator. It is an input and
+   * not an output, so bind the function itself and not a call: `[onFlowStep]="onStep"`. The widget
+   * does not wait for what the callback returns, because the detail of this event carries no
+   * `waitUntil`.
    *
    * @example
    * ```html
-   * <zitadel-auth-login (flowStep)="onStep($event)" />
+   * <zitadel-auth-login [onFlowStep]="onStep" />
    * ```
    */
-  readonly flowStep = output<ZitadelFlowStepDetail>();
+  readonly onFlowStep = input<ZitadelLoginHandlers["onFlowStep"]>();
   /**
-   * Emits the `zitadel-flow-input` detail when the visitor edits a field.
+   * The callback the component runs with the `zitadel-flow-input` detail when the visitor edits a
+   * field.
    *
-   * The detail carries the field name and its new value exactly as typed. The event fires for every
-   * field of a step, including the password field, where the value is the plain-text password, so
-   * never log or store it. The widget still owns the form: the listener cannot change or cancel the
-   * edit.
+   * The detail carries the field name and its new value exactly as typed. It runs for every field
+   * of a step, including the password field, where the value is the plain-text password, so never
+   * log or store it. The widget still owns the form: the callback cannot change or cancel the edit,
+   * and the widget does not wait for what it returns.
    *
    * @example
    * ```html
-   * <zitadel-auth-login (flowInput)="onInput($event)" />
+   * <zitadel-auth-login [onFlowInput]="onInput" />
    * ```
    */
-  readonly flowInput = output<ZitadelFlowInputDetail>();
+  readonly onFlowInput = input<ZitadelLoginHandlers["onFlowInput"]>();
   /**
-   * Emits the `zitadel-flow-complete` detail when the flow reaches a terminal step.
+   * The callback the component runs with the `zitadel-flow-complete` detail when the flow reaches
+   * a terminal step.
    *
-   * Use it to start your own session or to navigate. The detail carries `waitUntil(promise)`: call
-   * it to make the widget wait for your asynchronous work before it navigates to {@link
-   * ZitadelLogin.postSignInUrl}.
+   * Use it to start your own session or to navigate. The component registers whatever the callback
+   * returns on the detail's `waitUntil`, so an `async` callback finishes, for at most two seconds,
+   * before the widget navigates to {@link ZitadelLogin.postSignInUrl}. Extra work that the
+   * callback starts later still needs `waitUntil` by hand.
    *
    * @example
    * ```html
-   * <zitadel-auth-login (flowComplete)="onComplete($event)" />
+   * <zitadel-auth-login [onFlowComplete]="onComplete" />
    * ```
    */
-  readonly flowComplete = output<ZitadelFlowCompleteDetail>();
+  readonly onFlowComplete = input<ZitadelLoginHandlers["onFlowComplete"]>();
 
   /**
-   * Emits the `zitadel-flow-redirect` detail when the widget hands the browser to an identity
-   * provider.
+   * The callback the component runs with the `zitadel-flow-redirect` detail when the widget hands
+   * the browser to an identity provider.
    *
-   * Nobody is signed in yet at this point. The detail carries `waitUntil(promise)`: call it to
-   * delay the navigation.
+   * Nobody is signed in yet at this point. The component registers whatever the callback returns on
+   * the detail's `waitUntil`, so an `async` callback delays the navigation, for at most two
+   * seconds.
    *
    * @example
    * ```html
-   * <zitadel-auth-login (flowRedirect)="onRedirect($event)" />
+   * <zitadel-auth-login [onFlowRedirect]="onRedirect" />
    * ```
    */
-  readonly flowRedirect = output<ZitadelFlowRedirectDetail>();
+  readonly onFlowRedirect = input<ZitadelLoginHandlers["onFlowRedirect"]>();
   /**
-   * Emits the `zitadel-flow-error` detail when the flow reports an error.
+   * The callback the component runs with the `zitadel-flow-error` detail when the flow reports an
+   * error.
    *
-   * Use it to log failures or to show your own message next to the widget.
+   * Use it to log failures or to show your own message next to the widget. The widget does not wait
+   * for what the callback returns, because the detail of this event carries no `waitUntil`.
    *
    * @example
    * ```html
-   * <zitadel-auth-login (flowError)="onError($event)" />
+   * <zitadel-auth-login [onFlowError]="onError" />
    * ```
    */
-  readonly flowError = output<ZitadelFlowErrorDetail>();
+  readonly onFlowError = input<ZitadelLoginHandlers["onFlowError"]>();
 
   /**
    * The value of the `proxy-path` attribute: the handle's path, else the discrete input.
@@ -407,69 +405,59 @@ export class ZitadelLogin {
   }
 
   /**
-   * Re-emits a `zitadel-flow-step` DOM event's detail on {@link ZitadelLogin.flowStep}.
+   * Hands a `zitadel-flow-step` DOM event's detail to {@link ZitadelLogin.onFlowStep}.
    *
    * The template calls it, so you do not. It is public only because Angular templates read it.
    *
    * @param event - The DOM event; anything that is not a `CustomEvent` is ignored.
    */
-  onFlowStep(event: Event): void {
-    if (event instanceof CustomEvent) {
-      this.flowStep.emit(event.detail);
-    }
+  forwardFlowStep(event: Event): void {
+    withDetail(event, this.onFlowStep());
   }
 
   /**
-   * Re-emits a `zitadel-flow-input` DOM event's detail on {@link ZitadelLogin.flowInput}.
+   * Hands a `zitadel-flow-input` DOM event's detail to {@link ZitadelLogin.onFlowInput}.
    *
    * The template calls it, so you do not. It is public only because Angular templates read it.
    *
    * @param event - The DOM event; anything that is not a `CustomEvent` is ignored.
    */
-  onFlowInput(event: Event): void {
-    if (event instanceof CustomEvent) {
-      this.flowInput.emit(event.detail);
-    }
+  forwardFlowInput(event: Event): void {
+    withDetail(event, this.onFlowInput());
   }
 
   /**
-   * Re-emits a `zitadel-flow-complete` DOM event's detail on {@link
-   * ZitadelLogin.flowComplete}.
+   * Hands a `zitadel-flow-complete` DOM event's detail to {@link ZitadelLogin.onFlowComplete},
+   * and registers what the callback returns on the detail's `waitUntil`.
    *
    * The template calls it, so you do not. It is public only because Angular templates read it.
    *
    * @param event - The DOM event; anything that is not a `CustomEvent` is ignored.
    */
-  onFlowComplete(event: Event): void {
-    if (event instanceof CustomEvent) {
-      this.flowComplete.emit(event.detail);
-    }
+  forwardFlowComplete(event: Event): void {
+    withDetail(event, this.onFlowComplete());
   }
 
   /**
-   * Re-emits a `zitadel-flow-redirect` DOM event's detail on {@link
-   * ZitadelLogin.flowRedirect}.
+   * Hands a `zitadel-flow-redirect` DOM event's detail to {@link ZitadelLogin.onFlowRedirect},
+   * and registers what the callback returns on the detail's `waitUntil`.
    *
    * The template calls it, so you do not. It is public only because Angular templates read it.
    *
    * @param event - The DOM event; anything that is not a `CustomEvent` is ignored.
    */
-  onFlowRedirect(event: Event): void {
-    if (event instanceof CustomEvent) {
-      this.flowRedirect.emit(event.detail);
-    }
+  forwardFlowRedirect(event: Event): void {
+    withDetail(event, this.onFlowRedirect());
   }
 
   /**
-   * Re-emits a `zitadel-flow-error` DOM event's detail on {@link ZitadelLogin.flowError}.
+   * Hands a `zitadel-flow-error` DOM event's detail to {@link ZitadelLogin.onFlowError}.
    *
    * The template calls it, so you do not. It is public only because Angular templates read it.
    *
    * @param event - The DOM event; anything that is not a `CustomEvent` is ignored.
    */
-  onFlowError(event: Event): void {
-    if (event instanceof CustomEvent) {
-      this.flowError.emit(event.detail);
-    }
+  forwardFlowError(event: Event): void {
+    withDetail(event, this.onFlowError());
   }
 }

@@ -104,7 +104,7 @@ Setup installs the SDK. To add it yourself, run:
 | `locales` | `Record<string, Partial<Record<string, string>>>` | unset | Login | Copy overrides, merged over the built-in dictionaries and keyed by primary language subtag. For example, `{ en: { "identifier.title": "Welcome back" } }`. |
 | `lang` | `string` | browser language | Login | A BCP-47 language override. |
 
-Each component event reaches the callback in the last column. The callback receives the event's `detail` payload.
+Each component event reaches the callback in the last column. The callback receives the event's `detail` payload. Vue hands a listener such as `@flowComplete="track"` to the component as the `onFlowComplete` prop, and the component registers whatever the callback returns on the detail's `waitUntil`, so an `async` callback finishes before the widget navigates.
 
 | Event | Fires when | Detail | Components | Callback |
 | --- | --- | --- | --- | --- |

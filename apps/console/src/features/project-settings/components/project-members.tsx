@@ -57,6 +57,8 @@ const STATIC_MENU_CELL = `${MENU_CELL} group-hover:bg-card`;
 const MEMBER_BLOCK = "flex min-w-0 items-center gap-2";
 const NAME = "text-foreground truncate text-sm font-medium";
 const SECONDARY = "text-muted-foreground block truncate text-xs";
+/** The design's outline badge is filled with the page colour, so it reads on the card. */
+const TEAM_BADGE = "bg-background";
 
 /**
  * A project's members (#2857, root ADR 086 §6): every person and team with a
@@ -148,6 +150,7 @@ export function ProjectMembers({
                       ) : (
                         <TeamBlock
                           name={row.name}
+                          owning={row.owning}
                           count={row.members.length}
                           expanded={expanded}
                           onToggle={() => toggle(row.key)}
@@ -202,11 +205,13 @@ export function ProjectMembers({
   );
 }
 
-/** Why a row has no menu, where the viewer could otherwise expect one. */
+/**
+ * Why the viewer's own row has no menu. The owning team's row needs no note:
+ * its Owner badge says why.
+ */
 function NoActionNote({ row }: { row: MemberRow }) {
-  const note = row.kind === "user" ? row.self && "You" : row.owning && "Owner";
-  if (!note) return null;
-  return <span className="text-muted-foreground block text-center text-xs">{note}</span>;
+  if (row.kind !== "user" || !row.self) return null;
+  return <span className="text-muted-foreground block text-center text-xs">You</span>;
 }
 
 /** `self` marks the viewer under a team, where no note says so. */
@@ -230,16 +235,18 @@ function PersonBlock({ person, self = false }: { person: Person; self?: boolean 
 }
 
 /**
- * A team's disclosure, avatar, name and badge. The whole row toggles it too;
+ * A team's disclosure, avatar, name and badges. The whole row toggles it too;
  * the chevron is the control a keyboard or screen reader reaches.
  */
 function TeamBlock({
   name,
+  owning,
   count,
   expanded,
   onToggle,
 }: {
   name: string;
+  owning: boolean;
   count: number;
   expanded: boolean;
   onToggle: () => void;
@@ -269,7 +276,10 @@ function TeamBlock({
       <span className="min-w-0">
         <span className="flex min-w-0 items-center gap-1.5">
           <span className={NAME}>{name}</span>
-          <Badge variant="secondary">Team</Badge>
+          {owning && <Badge variant="secondary">Owner</Badge>}
+          <Badge variant="outline" className={TEAM_BADGE}>
+            Team
+          </Badge>
         </span>
         <span className={SECONDARY}>
           {count === 0 ? "No members" : `${count} ${count === 1 ? "member" : "members"}`}
