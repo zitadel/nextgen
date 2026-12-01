@@ -91,3 +91,19 @@ describe("userStore()", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
+
+describe("userStore() snapshots", () => {
+  it("are frozen, and their user cannot be changed", async () => {
+    fetchMock.mockResolvedValue(signedIn());
+    const store = userStore({ projectId: "proj-1" });
+    store.subscribe(() => {});
+    await flush();
+    const snapshot = store.getSnapshot();
+
+    expect(Object.isFrozen(snapshot)).toBe(true);
+    expect(Object.isFrozen(snapshot.user)).toBe(true);
+    expect(() => {
+      (snapshot as { status: string }).status = "error";
+    }).toThrow(TypeError);
+  });
+});

@@ -19,19 +19,19 @@ export interface ZitadelUserSnapshot {
   /**
    * Where the read stands. It has the same meaning as {@link ZitadelSessionSnapshot.status}.
    */
-  status: ZitadelSessionStatus;
+  readonly status: ZitadelSessionStatus;
   /**
    * The client-safe identity of the signed-in user, or `null`.
    */
-  user: ZitadelClientSession | null;
+  readonly user: Readonly<ZitadelClientSession> | null;
   /**
    * Why the latest read failed, or `null`.
    */
-  error: ZitadelSessionError | null;
+  readonly error: ZitadelSessionError | null;
   /**
    * Whether a read is running while an earlier answer is shown.
    */
-  isRefreshing: boolean;
+  readonly isRefreshing: boolean;
 }
 
 /**
@@ -108,8 +108,9 @@ function createUserStore(session: ZitadelSessionStore): ZitadelUserStore {
       error: snapshot.error,
       isRefreshing: snapshot.isRefreshing,
     };
-    views.set(snapshot, next);
-    return next;
+    const frozen = Object.freeze(next);
+    views.set(snapshot, frozen);
+    return frozen;
   };
   return {
     getSnapshot: () => view(session.getSnapshot()),
