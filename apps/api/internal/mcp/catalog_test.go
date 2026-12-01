@@ -55,6 +55,7 @@ func TestCatalogOffersWhatAnOperatorCalls(t *testing.T) {
 		{name: "an operation that returns a client secret", id: "publishApplication"},
 		{name: "an operation that returns a session token", id: "createSession"},
 		{name: "an operation that returns a link anyone can redeem", id: "createInvitation"},
+		{name: "an operation that returns a link whoever opens claims the project with", id: "createProjectClaim"},
 		{name: "an operation only a session cookie authenticates", id: "getMySession", readOnly: true},
 		{name: "an operation that needs no credential", id: "getLive", readOnly: true},
 	} {
@@ -107,6 +108,7 @@ func TestCatalogMarksWhatDestroys(t *testing.T) {
 	assert.True(t, operationNamed(t, c, "revokeRelease").destructive, "a POST the spec marks")
 	assert.True(t, operationNamed(t, c, "rollbackDeployment").destructive, "a rollback replaces what is live")
 	assert.True(t, operationNamed(t, c, "createDeployment").destructive, "and so does a deployment")
+	assert.True(t, operationNamed(t, c, "setUserPassword").destructive, "a PUT that replaces a credential")
 	assert.False(t, operationNamed(t, c, "createUser").destructive)
 }
 
@@ -159,6 +161,12 @@ func TestInputSchemasStandAlone(t *testing.T) {
 			}
 			assert.Falsef(t, droppedKeyword(keyword), "%s carries %s", op.id, keyword)
 		})
+		// Nor does anything else in it name a component of the document, as
+		// the mapping of an OpenAPI discriminator does: a client that
+		// resolves what it reads would find nothing there.
+		encoded, err := json.Marshal(schema)
+		require.NoError(t, err, op.id)
+		assert.NotContainsf(t, string(encoded), "#/components/", "%s names a component of the document", op.id)
 	}
 }
 
