@@ -20,6 +20,7 @@ import (
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/instrumentation/zlog"
+	"github.com/zitadel/nextgen/internal/mcp"
 	"github.com/zitadel/nextgen/internal/oauth"
 	"github.com/zitadel/nextgen/internal/securityheaders"
 	"github.com/zitadel/nextgen/internal/service"
@@ -240,6 +241,32 @@ func TestBuildHTTPMuxMountsTheOAuthServer(t *testing.T) {
 	for _, path := range []string{"/oauth-not", "/users/me", "/nope"} {
 		assert.Equal(t, "root", get(t, mux, path).Header().Get("X-Test-Handler"), path)
 	}
+}
+
+// The MCP endpoint takes its path under the API's prefix, ahead of the API's
+// catch-all there and behind the request ID chain; with mcp.enabled off the
+// path is the API's, which knows no such operation. The root has no MCP path.
+// A request without a credential is challenged before anything is checked.
+func TestBuildHTTPMuxMountsTheMCPEndpoint(t *testing.T) {
+	resolver := staticResolver(consoleRuntime{Mode: ConsoleModeStandalone, ConsoleProjectID: "proj_first"}, nil)
+	mounted, err := buildHTTPMux(uiConfig(false), idgen.NewULID(), doubleServers(t, echo), idpCallbackEcho(),
+		resolver, nil, nil, nil, mountMCP(api.NewSecurityHandler(nil)))
+	require.NoError(t, err)
+	unmounted, err := buildHTTPMux(uiConfig(false), idgen.NewULID(), doubleServers(t, echo), idpCallbackEcho(),
+		resolver, nil, nil, nil)
+	require.NoError(t, err)
+
+	rec := serve(t, mounted, http.MethodPost, mcp.Path)
+	assert.Equal(t, http.StatusUnauthorized, rec.Code)
+	assert.Equal(t, "Bearer", rec.Header().Get("WWW-Authenticate"))
+	assert.Empty(t, rec.Header().Get("X-Test-Handler"), "the endpoint answers, not the API")
+	assert.NotEmpty(t, rec.Header().Get("X-Request-Id"), "the request ID chain")
+
+	assert.Equal(t, "/api/v1/mcp", mcp.Path, "the path clients store in their configuration")
+	assert.Equal(t, "api", serve(t, unmounted, http.MethodPost, mcp.Path).Header().Get("X-Test-Handler"))
+	assert.Equal(t, "api", get(t, mounted, mcp.Path+"-not").Header().Get("X-Test-Handler"))
+	assert.Equal(t, "api", get(t, mounted, mcp.Path+"/x").Header().Get("X-Test-Handler"))
+	assert.Equal(t, "root", serve(t, mounted, http.MethodPost, "/mcp").Header().Get("X-Test-Handler"))
 }
 
 // The IdP callback is mounted per connection ahead of the API catch-all: the

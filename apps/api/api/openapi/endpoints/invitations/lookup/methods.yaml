@@ -1,5 +1,6 @@
 post:
   operationId: lookupInvitation
+  x-zitadel-read-only: true
   summary: Look up an invitation by token
   description: |
     Returns a lean view of the invitation for the signed-in accept page:

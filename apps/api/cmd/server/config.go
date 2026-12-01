@@ -33,6 +33,8 @@ type Config struct {
 	Events          EventsConfig           `mapstructure:"events"`
 	// OAuth switches the OAuth 2.0 authorization server on (ADR 081).
 	OAuth OAuthConfig `mapstructure:"oauth"`
+	// MCP configures the MCP endpoint (ADR 092).
+	MCP MCPConfig `mapstructure:"mcp"`
 	// HTTPClient configures the hardened egress client used for every fetch
 	// of a URL a platform user can inject (see the egress-policy ADR).
 	HTTPClient httputil.ClientConfig `mapstructure:"httpclient"`
@@ -75,6 +77,17 @@ func (c OAuthConfig) Validate() error {
 		return fmt.Errorf("oauth.jwks_max_age %s must be 0 or at least 1s; a number needs a unit, such as 300s", c.JWKSMaxAge)
 	}
 	return nil
+}
+
+// MCPConfig configures the MCP endpoint, which serves the API's operations to
+// an AI agent as tools (ADR 092).
+type MCPConfig struct {
+	// Enabled mounts the endpoint at mcp.Path. On by default: a caller needs
+	// the credential the API takes, and gets no more than the API gives it.
+	//
+	// Which tools a caller is shown is not a setting of the server: it
+	// follows the scopes its credential carries.
+	Enabled bool `mapstructure:"enabled"`
 }
 
 // EventsConfig configures audit event retention and deployment export sinks.

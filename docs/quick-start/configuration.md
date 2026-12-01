@@ -66,6 +66,35 @@ with `=`: `--seed false` is refused.
 | `oauth.enabled`      | `NEXTGEN_OAUTH_ENABLED`      | `false` | Serves the OAuth 2.0 authorization server: a project's [RFC 8414](https://www.rfc-editor.org/rfc/rfc8414) metadata at `/.well-known/oauth-authorization-server/oauth/<project_id>` and its endpoints under `/oauth/<project_id>`. A project's issuer answers only once the release deployed to that origin carries `oauth: { "enabled": true }`, except the JWKS at `/oauth/<project_id>/jwks`, which every existing project serves so tokens stay verifiable after a release turns OAuth off; with the switch off, those paths answer like any other path nothing serves. |
 | `oauth.jwks_max_age` | `NEXTGEN_OAUTH_JWKS_MAX_AGE` | `5m`    | How long a verifier may cache a project's JWKS at `/oauth/<project_id>/jwks`, sent as its `Cache-Control` max-age in whole seconds. Must be `0` or at least `1s`; a number needs a unit, such as `300s`. |
 
+## MCP
+
+Experimental: its tools may change. The endpoint serves the API's operations
+to an AI agent as [Model Context Protocol](https://modelcontextprotocol.io)
+tools, one tool per operation ([ADR 092](../adrs/092-mcp-server.md)).
+
+| YAML key           | Environment                | Default | Description |
+| ------------------ | -------------------------- | ------- | ----------- |
+| `mcp.enabled`      | `NEXTGEN_MCP_ENABLED`      | `true`  | Serves the MCP endpoint at `/api/v1/mcp`, over streamable HTTP without sessions. A client sends a project secret as `Authorization: Bearer`, the credential the API takes, and each tool call is that operation's own request with it, so the endpoint gives a caller nothing the API does not. Set it to `false` to answer the path as any unknown path of the API. |
+
+- A client is shown the tools its credential's scopes cover: each operation
+  names the scopes it needs in the API's OpenAPI document. No setting of the
+  server adds or hides a tool. A project secret covers every scope, so a
+  client that holds one is shown the tools that create, change and delete as
+  well.
+- An operation an application's backend calls while a user signs in, and one
+  whose response carries a credential, is never a tool. Neither is one whose
+  input alone outweighs what a tool may cost every session: `buildRelease`,
+  which takes the files of `.zitadel/`. An agent publishes each kind of config
+  with its own tool and calls `createRelease`.
+- A tool that deletes, revokes, rolls back or deploys asks the person at the
+  client to confirm first. A client that speaks a protocol revision before
+  `2026-07-28` cannot be asked, and gets an error result that says nothing was
+  sent.
+- The tools are built on the first request that carries a credential the
+  server accepts, so a server no agent connects to pays nothing for them.
+- Connect a client that sends a header, for example
+  `claude mcp add --transport http zitadel http://localhost:8080/api/v1/mcp --header "Authorization: Bearer $ZITADEL_PROJECT_SECRET"`.
+
 ## Database
 
 Configure exactly one dialect under `database:`, or omit it for the local

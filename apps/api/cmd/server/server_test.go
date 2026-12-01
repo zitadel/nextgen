@@ -421,6 +421,41 @@ func TestLoadConfigOAuthEnabled(t *testing.T) {
 	})
 }
 
+// The MCP endpoint is on unless the environment or the file says otherwise
+// (ADR 092). What a caller is shown follows its credential, not a setting.
+func TestLoadConfigMCP(t *testing.T) {
+	emptyConfig := func(t *testing.T) string {
+		t.Helper()
+		configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
+		require.NoError(t, os.WriteFile(configPath, nil, 0o600))
+		return configPath
+	}
+
+	t.Run("defaults to on", func(t *testing.T) {
+		t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+		cfg, err := loadConfig(emptyConfig(t))
+		require.NoError(t, err)
+		assert.Equal(t, MCPConfig{Enabled: true}, cfg.MCP)
+	})
+
+	t.Run("is turned off from the environment", func(t *testing.T) {
+		t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+		t.Setenv("NEXTGEN_MCP_ENABLED", "false")
+		cfg, err := loadConfig(emptyConfig(t))
+		require.NoError(t, err)
+		assert.Equal(t, MCPConfig{}, cfg.MCP)
+	})
+
+	t.Run("is turned off from yaml", func(t *testing.T) {
+		t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+		configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
+		require.NoError(t, os.WriteFile(configPath, []byte("mcp:\n  enabled: false\n"), 0o600))
+		cfg, err := loadConfig(configPath)
+		require.NoError(t, err)
+		assert.Equal(t, MCPConfig{}, cfg.MCP)
+	})
+}
+
 // oauth.jwks_max_age is ADR 039's default propagation window unless the
 // environment or the file sets it, and a negative one fails the start.
 func TestLoadConfigOAuthJWKSMaxAge(t *testing.T) {

@@ -634,7 +634,13 @@ func hasOperatorProjectWrite(granted []string) bool {
 
 func hasGranularOrOperator(ctx context.Context, scope string) bool {
 	sc, ok := GetScopeContext(ctx)
-	return ok && (slices.Contains(sc.Scope, scope) || hasOperatorProjectWrite(sc.Scope))
+	return ok && scopeGranted(sc.Scope, scope)
+}
+
+// scopeGranted reports whether a credential's granted scopes carry scope:
+// it is among them, or the credential is the full project secret.
+func scopeGranted(granted []string, scope string) bool {
+	return slices.Contains(granted, scope) || hasOperatorProjectWrite(granted)
 }
 
 // requireExpandScope gates an ADR 059 expand that reads a related resource.

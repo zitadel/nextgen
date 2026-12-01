@@ -34,6 +34,8 @@ import (
 	"go.opentelemetry.io/otel/propagation"
 	"go.opentelemetry.io/otel/trace"
 
+	"github.com/zitadel/nextgen/api/client"
+	openapibundled "github.com/zitadel/nextgen/api/openapi/bundled"
 	"github.com/zitadel/nextgen/internal/api"
 	oasapi "github.com/zitadel/nextgen/internal/api/generated"
 	"github.com/zitadel/nextgen/internal/api/middleware"
@@ -50,6 +52,7 @@ import (
 	"github.com/zitadel/nextgen/internal/instrumentation/metrics"
 	"github.com/zitadel/nextgen/internal/instrumentation/zlog"
 	"github.com/zitadel/nextgen/internal/instrumentation/zotel"
+	"github.com/zitadel/nextgen/internal/mcp"
 	"github.com/zitadel/nextgen/internal/oauth"
 	"github.com/zitadel/nextgen/internal/policy"
 	"github.com/zitadel/nextgen/internal/secrets"
@@ -526,6 +529,9 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	defer pinger.Close()
 
 	runtimeResolver := service.NewRuntimeResolver(serviceDBPool, releaseService, consoleHosts...)
+	// The same platform project the handler resolves: sessions homed there
+	// can reach the platform operator path (ADR 075).
+	securityHandler := api.NewSecurityHandler(tokenService).WithPlatformProject(cfg.Platform.ResolvedProjectID())
 	apiServers, err := api.NewServers(
 		api.NewHandler(
 			flowService,
@@ -559,9 +565,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			WithOAuthSettingsService(oauthSettingsService).
 			WithInvitationService(invitationService).
 			WithReadinessCheck(pool),
-		// The same platform project the handler resolves: sessions homed there
-		// can reach the platform operator path (ADR 075).
-		api.NewSecurityHandler(tokenService).WithPlatformProject(cfg.Platform.ResolvedProjectID()),
+		securityHandler,
 		apiServerOptions(telemetry.TracerProvider(), telemetry.MeterProvider(), consoleLink(cfg.Server.ConsolePath),
 			// A refused hash waited max_wait for a slot; the next try waits as long.
 			cmp.Or(cfg.PasswordHasher.Concurrency.MaxWait, crypto.DefaultHashMaxWait))...)
@@ -597,12 +601,19 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		})
 	}
 
+	// The MCP endpoint (ADR 092), unless mcp.enabled turns it off.
+	var mounts []muxMount
+	if cfg.MCP.Enabled {
+		mounts = append(mounts, mountMCP(securityHandler))
+	}
+
 	mux, err := buildHTTPMux(cfg.Server, idgen.NewULID(), apiServers,
 		api.NewIDPCallbackHandler(ssoCallback),
 		standaloneRuntimeResolver(projectService, tokenService, keyService, cfg.Platform.ResolvedProjectID(), cfg.OAuth.Enabled),
 		requestEventBuf,
 		retentionJob.Trigger(),
-		oauthHandlers)
+		oauthHandlers,
+		mounts...)
 	if err != nil {
 		return fmt.Errorf("failed to build http mux: %w", err)
 	}
@@ -909,6 +920,10 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	v.SetDefault("oauth.enabled", false)
 	// ADR 039's default propagation window.
 	v.SetDefault("oauth.jwks_max_age", 5*time.Minute)
+	// On (ADR 092): the endpoint takes the credential the API takes and
+	// gives a caller what that credential's scopes give it on the API, so it
+	// opens nothing new.
+	v.SetDefault("mcp.enabled", true)
 	v.SetDefault("events.retention.window", 30*24*time.Hour)
 	v.SetDefault("events.retention.interval", time.Hour)
 	v.SetDefault("events.retention.enabled", true)
@@ -1098,6 +1113,7 @@ func buildHTTPMux(
 	requestEvents *audit.RequestBuffer,
 	retentionTrigger http.Handler,
 	oauthHandlers *oauth.Handlers,
+	mounts ...muxMount,
 ) (http.Handler, error) {
 	mux := http.NewServeMux()
 
@@ -1183,11 +1199,53 @@ func buildHTTPMux(
 	if oauthHandlers != nil {
 		oauthHandlers.Mount(mux, observe)
 	}
+	// What the configuration switched on beside the API, each at a path of
+	// its own, so the root catch-all does not swallow it.
+	for _, mount := range mounts {
+		if err := mount(mux, chain, observe, apiServers); err != nil {
+			return nil, err
+		}
+	}
 	// The API under /api/v1 (including the embedded OpenAPI document), the
 	// probes at the root, and the root alias for every other path until
 	// 1.0.0 (ADR 077).
 	api.MountAPI(mux, chain, observe, apiServers)
 	return securityheaders.Middleware(mux), nil
+}
+
+// muxMount puts one more handler on the server's mux. chain is the API's
+// whole middleware, for a handler that answers as the API does; observe is the
+// request ID, the access log and panic recovery, for one that does not.
+type muxMount func(mux *http.ServeMux, chain, observe func(http.Handler) http.Handler, servers api.Servers) error
+
+// mountMCP mounts the MCP endpoint at mcp.Path (ADR 092), under the API's
+// prefix and ahead of its catch-all there. The endpoint sits
+// outside the API's chain: an MCP client's request carries neither the CSRF
+// token nor a session cookie. Each tool call is the operation's own request
+// to the API behind the whole chain, with the caller's credential, so it is
+// authorized, limited and recorded as that request is over HTTP.
+func mountMCP(security *api.SecurityHandler) muxMount {
+	return func(mux *http.ServeMux, chain, observe func(http.Handler) http.Handler, servers api.Servers) error {
+		handler, err := mcp.New(mcp.Config{
+			Version:    build.Version(),
+			Document:   openapibundled.Reader(),
+			PathPrefix: client.PathPrefix,
+			API:        chain(servers.API),
+			// The API says what the bearer is and which scopes it carries,
+			// by the rule it checks a scope with, so the endpoint holds no
+			// rule of its own.
+			Authenticate: func(ctx context.Context, bearer string) (mcp.Credential, bool, error) {
+				credential, ok, err := security.CredentialOfBearer(ctx, bearer)
+				return mcp.Credential{ProjectID: credential.ProjectID, Allows: credential.Allows}, ok, err
+			},
+			Logger: slog.Default(),
+		})
+		if err != nil {
+			return fmt.Errorf("build the MCP endpoint: %w", err)
+		}
+		mux.Handle(mcp.Path, observe(handler))
+		return nil
+	}
 }
 
 // withTracing is the edge of the server's handler chain: what an incoming
