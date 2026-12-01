@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"fmt"
 	"log/slog"
 	"time"
 
@@ -13,32 +12,6 @@ import (
 
 // decisionWriteTimeout bounds what recording a decision can add to a request.
 const decisionWriteTimeout = 2 * time.Second
-
-// PolicyDecisions selects which policy decisions are recorded as events
-// (ADR 092).
-type PolicyDecisions string
-
-const (
-	PolicyDecisionsNone PolicyDecisions = "none"
-	PolicyDecisionsDeny PolicyDecisions = "deny"
-	PolicyDecisionsAll  PolicyDecisions = "all"
-)
-
-// PolicyEventsConfig configures the events a policy evaluation records.
-type PolicyEventsConfig struct {
-	Decisions PolicyDecisions `mapstructure:"decisions"`
-}
-
-// Validate refuses a value that names no selection, so a typo does not
-// silently record nothing.
-func (c PolicyEventsConfig) Validate() error {
-	switch c.Decisions {
-	case PolicyDecisionsNone, PolicyDecisionsDeny, PolicyDecisionsAll:
-		return nil
-	}
-	return fmt.Errorf("events.policy.decisions must be %q, %q or %q, got %q",
-		PolicyDecisionsNone, PolicyDecisionsDeny, PolicyDecisionsAll, c.Decisions)
-}
 
 // PolicyDecisionRecorder records the decisions of the policy gates as events.
 // A nil recorder records nothing, which is how a dry run evaluates.

@@ -201,12 +201,3 @@ func TestPolicyDecisions_UserCreate(t *testing.T) {
 	assert.JSONEq(t, `{"operation":"user.create","revision_id":"polrev_1","violations":{"challenge":"turnstile"}}`, string(f.events[1].Payload))
 	assert.Nil(t, f.events[0].UserID, "a sign-up names no user")
 }
-
-func TestPolicyEventsConfig_Validate(t *testing.T) {
-	for _, decisions := range []service.PolicyDecisions{service.PolicyDecisionsNone, service.PolicyDecisionsDeny, service.PolicyDecisionsAll} {
-		require.NoError(t, service.PolicyEventsConfig{Decisions: decisions}.Validate())
-	}
-	for _, decisions := range []service.PolicyDecisions{"", "denied", "ALL"} {
-		require.Error(t, service.PolicyEventsConfig{Decisions: decisions}.Validate())
-	}
-}
