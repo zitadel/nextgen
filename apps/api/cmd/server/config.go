@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"regexp"
@@ -14,6 +15,7 @@ import (
 	"github.com/zitadel/nextgen/internal/httputil"
 	"github.com/zitadel/nextgen/internal/instrumentation"
 	"github.com/zitadel/nextgen/internal/oauth"
+	"github.com/zitadel/nextgen/internal/policy"
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/serviceping"
 	"github.com/zitadel/nextgen/internal/storage/database"
@@ -87,6 +89,30 @@ func (c OAuthConfig) Validate() error {
 	// A unitless number in the YAML file loads as nanoseconds: 300 is 300ns.
 	if c.JWKSMaxAge > 0 && c.JWKSMaxAge < time.Second {
 		return fmt.Errorf("oauth.jwks_max_age %s must be 0 or at least 1s; a number needs a unit, such as 300s", c.JWKSMaxAge)
+	}
+	return c.validateClientDocumentHosts()
+}
+
+// validateClientDocumentHosts holds the hosts to what the auth.client.admit
+// policy takes, with the policy's own template, since the start makes that
+// policy of them. Checked here, a list the policy refuses stops the server
+// before it touches the database, and the error names the setting.
+func (c OAuthConfig) validateClientDocumentHosts() error {
+	if len(c.ClientDocumentHosts) == 0 {
+		return nil
+	}
+	engine, err := policy.New()
+	if err != nil {
+		return fmt.Errorf("oauth.client_document_hosts: %w", err)
+	}
+	if err := engine.ValidateInstance(context.Background(), &policy.Instance{
+		Kind:      policy.KindPolicy,
+		Operation: service.OperationClientAdmit,
+		Config:    service.ClientAdmissionConfig(c.ClientDocumentHosts),
+	}); err != nil {
+		return fmt.Errorf("oauth.client_document_hosts %q: each entry must be a host in lower case, such as claude.ai, "+
+			"with :port only when its client IDs name one; at most 64 hosts of at most 64 characters, none twice: %w",
+			c.ClientDocumentHosts, err)
 	}
 	return nil
 }
