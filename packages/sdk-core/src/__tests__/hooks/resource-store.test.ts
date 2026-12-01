@@ -296,6 +296,28 @@ describe("createResourceStore()", () => {
     expect(store.getSnapshot().value).toBe("b");
   });
 
+  it("starts one read for two subscribers that come to an answer it may not retain", async () => {
+    const slow = deferred();
+    const answers = readingFrom([item("a"), slow.promise]);
+    let reads = 0;
+    const store = createResourceStore<Item>({
+      initial,
+      hasAnswer: (snapshot) => snapshot.value !== null,
+      retains: (snapshot) => snapshot.value !== "a",
+      read: (previous) => {
+        reads++;
+        return answers(previous);
+      },
+    });
+    store.subscribe(() => {});
+    await vi.advanceTimersByTimeAsync(0);
+
+    store.subscribe(() => {});
+    store.subscribe(() => {});
+
+    expect(reads).toBe(2);
+  });
+
   it("publishes a refresh without listeners and keeps its answer for 999 ms", async () => {
     const store = makeStore(readingFrom([item("a")]));
 

@@ -112,8 +112,9 @@ export interface ResourceStoreOptions<S extends ResourceSnapshot> {
    * Tells whether the store may keep a snapshot for a later subscriber.
    *
    * A snapshot it may not keep, such as a read that found no project, is read again on the next
-   * subscribe, so a subscriber that comes after the cause was fixed gets a new answer. Holders that
-   * are current keep seeing the snapshot until that read answers.
+   * subscribe or wait, so a subscriber that comes after the cause was fixed gets a new answer. A
+   * subscriber that comes while a read runs waits for that read instead of starting another.
+   * Holders that are current keep seeing the snapshot until that read answers.
    *
    * @param snapshot - The snapshot to check.
    * @returns Whether a later subscriber may get the snapshot without a new read.
@@ -191,6 +192,10 @@ export function createResourceStore<S extends ResourceSnapshot>(
    */
   let generation = 0;
   /**
+   * Whether the newest read has not answered yet.
+   */
+  let reading = false;
+  /**
    * Resolves with the snapshot of the newest read.
    */
   let latest: Promise<S> = Promise.resolve(initial);
@@ -200,7 +205,7 @@ export function createResourceStore<S extends ResourceSnapshot>(
   }
 
   function read(cause: ResourceReadCause): Promise<S> {
-    const reading = ++generation;
+    const started = ++generation;
     let result: S | Promise<S>;
     try {
       result = readOnce($snapshot.value, cause);
@@ -208,21 +213,32 @@ export function createResourceStore<S extends ResourceSnapshot>(
       result = Promise.reject(error);
     }
     if (!(result instanceof Promise)) {
+      reading = false;
       publish(result);
       latest = Promise.resolve($snapshot.value);
       return latest;
     }
+    reading = true;
     const current = $snapshot.value;
     if (hasAnswer(current) && !current.isRefreshing) {
       publish({ ...current, isRefreshing: true });
     }
-    const answer: Promise<S> = result.then((snapshot) => {
-      if (reading === generation) {
-        publish(snapshot);
-        return snapshot;
-      }
-      return latest === answer ? $snapshot.value : latest;
-    });
+    const answer: Promise<S> = result.then(
+      (snapshot) => {
+        if (started === generation) {
+          reading = false;
+          publish(snapshot);
+          return snapshot;
+        }
+        return latest === answer ? $snapshot.value : latest;
+      },
+      (error: unknown) => {
+        if (started === generation) {
+          reading = false;
+        }
+        throw error;
+      },
+    );
     latest = answer;
     return answer;
   }
@@ -252,6 +268,7 @@ export function createResourceStore<S extends ResourceSnapshot>(
       timer = undefined;
     }
     active = false;
+    reading = false;
     generation++;
     unfollow?.();
     unfollow = undefined;
@@ -292,7 +309,7 @@ export function createResourceStore<S extends ResourceSnapshot>(
         }
       });
       hold();
-      if (active && retains && !retains($snapshot.value)) {
+      if (active && !reading && retains && !retains($snapshot.value)) {
         read("refresh").then(undefined, () => {});
       } else {
         start("first");
