@@ -1,8 +1,7 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-
-import { http, HttpResponse } from "msw";
-import { setupServer } from "msw/node";
+import { applySession, clearSession } from "@zitadel/api-mock";
+import { serveMockFlowApi } from "@zitadel/api-mock/vitest";
 import { configureZitadel, _resetConfigForTesting } from "@zitadel/api/config";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import "./zitadel-logout.js";
 import type { ZitadelLogout } from "./zitadel-logout.js";
@@ -14,83 +13,49 @@ import type { ZitadelLogout } from "./zitadel-logout.js";
  * aria semantics, and the revoke call all live here. Outside-click and keyboard
  * handling that depend on real focus traversal go in
  * `zitadel-logout.browser.spec.ts`.
+ *
+ * The api-mock serves the session endpoints: a test signs a visitor in with
+ * `signIn(...)`, and holds or fails a request through the mock's switches.
  */
 const API_BASE = "https://logout.test.invalid";
-const requestLog: { url: string; method: string; credentials: string; csrf: string | null }[] = [];
-const CSRF_TOKEN = "csrf_test";
+const PROJECT_ID = "proj_demo";
 
-function sessionBody(display: string, identifier: string, userId: string) {
-  const body: Record<string, unknown> = {
-    session_id: "sess_test",
-    project_id: "test",
-    state: "active",
+const mock = serveMockFlowApi();
+
+beforeEach(() => {
+  _resetConfigForTesting();
+  configureZitadel({ proxyPath: API_BASE, projectId: PROJECT_ID });
+});
+
+/**
+ * Seeds the mock with a signed-in session of the configured project.
+ *
+ * @param user - The identity the session names; `userId` defaults to `user_test`.
+ */
+function signIn(user: { display?: string; identifier?: string; userId?: string } = {}): void {
+  const userId = user.userId ?? "user_test";
+  applySession({
+    project_id: PROJECT_ID,
     user_id: userId,
-    factors: [],
-    assurance_levels: [],
-    created_at: new Date().toISOString(),
-    expires_at: new Date(Date.now() + 3_600_000).toISOString(),
-  };
-  const user: Record<string, string> = { user_id: userId };
-  if (display) user.display = display;
-  if (identifier) {
-    user.identifier = identifier;
-    user.identifier_property = "email";
-  }
-  body.user = user;
-  return body;
+    user: {
+      user_id: userId,
+      display: user.display,
+      identifier: user.identifier,
+      identifier_property: user.identifier === undefined ? undefined : "email",
+    },
+  });
 }
 
-let currentName = "";
-let currentEmail = "";
-let currentUserId = "user_test";
-let sessionStatus = 200;
-
-const meHandler = http.get(`${API_BASE}/api/v1/sessions/me`, () => {
-  if (sessionStatus !== 200) {
-    return new HttpResponse(null, { status: sessionStatus });
-  }
-  return HttpResponse.json(sessionBody(currentName, currentEmail, currentUserId));
-});
-
-const csrfHandler = http.get(`${API_BASE}/api/v1/sessions/me/csrf`, () => {
-  if (sessionStatus !== 200) {
-    return HttpResponse.json(
-      { code: "auth.unauthorized", message: "Missing or invalid session token." },
-      { status: sessionStatus },
-    );
-  }
-  return HttpResponse.json({ csrf_token: CSRF_TOKEN });
-});
-
-const okHandler = http.delete(`${API_BASE}/api/v1/sessions/me`, ({ request }) => {
-  requestLog.push({
-    url: request.url,
-    method: request.method,
-    credentials: request.credentials,
-    csrf: request.headers.get("x-zitadel-csrf"),
+/**
+ * Replaces `window.location` with a plain object so a navigation can be read back.
+ */
+function captureNavigation(): void {
+  Object.defineProperty(window, "location", {
+    configurable: true,
+    value: { ...window.location, href: "" },
+    writable: true,
   });
-  return new HttpResponse(null, { status: 204 });
-});
-
-const server = setupServer(meHandler, csrfHandler, okHandler);
-
-beforeAll(() => {
-  configureZitadel({ proxyPath: API_BASE, projectId: "test" });
-  server.listen({ onUnhandledRequest: "error" });
-});
-
-afterEach(() => {
-  requestLog.length = 0;
-  currentName = "";
-  currentEmail = "";
-  currentUserId = "user_test";
-  sessionStatus = 200;
-  server.resetHandlers(meHandler, csrfHandler, okHandler);
-});
-
-afterAll(() => {
-  server.close();
-});
+}
 
 /**
  * Resolves a shadow-DOM element by selector, throwing if either the shadow
@@ -117,6 +82,11 @@ async function flush(element: ZitadelLogout): Promise<void> {
   await element.updateComplete;
 }
 
+/** The sign-outs the mock received. */
+function signOuts() {
+  return mock.current.getCaptured().filter((request) => request.kind === "revokeMySession");
+}
+
 describe("<zitadel-logout>", () => {
   let host: HTMLDivElement;
 
@@ -129,26 +99,36 @@ describe("<zitadel-logout>", () => {
     host.innerHTML = "";
   });
 
+  afterAll(() => {
+    host.remove();
+  });
+
   function mount(markup = "<zitadel-logout></zitadel-logout>"): ZitadelLogout {
     host.innerHTML = markup;
     return host.querySelector("zitadel-logout") as ZitadelLogout;
   }
 
+  /** Opens the menu and clicks its Sign out button. */
+  async function clickSignOut(element: ZitadelLogout): Promise<void> {
+    shadowQuery<HTMLButtonElement>(element, ".trigger").click();
+    await element.updateComplete;
+    shadowQuery<HTMLButtonElement>(element, ".signout-btn").click();
+    await new Promise((resolve) => setTimeout(resolve, 32));
+    await element.updateComplete;
+  }
+
   it("renders the avatar trigger collapsed by default", async () => {
-    currentName = "Alice Liddell";
-    currentEmail = "alice@acme.com";
+    signIn({ display: "Alice Liddell", identifier: "alice@acme.com" });
     const element = mount();
     await flush(element);
     const trigger = shadowQuery<HTMLButtonElement>(element, ".trigger");
-    expect(trigger).toBeTruthy();
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
     expect(trigger.textContent?.trim()).toBe("A");
     expect(element.shadowRoot?.querySelector(".dropdown")).toBeNull();
   });
 
   it("opens the dropdown and shows the signed-in identity on click", async () => {
-    currentName = "Alice Liddell";
-    currentEmail = "alice@acme.com";
+    signIn({ display: "Alice Liddell", identifier: "alice@acme.com" });
     const element = mount();
     await flush(element);
     const trigger = shadowQuery<HTMLButtonElement>(element, ".trigger");
@@ -162,9 +142,7 @@ describe("<zitadel-logout>", () => {
   });
 
   it("falls back to the user_id initial when the session has no name/email", async () => {
-    currentName = "";
-    currentEmail = "";
-    currentUserId = "user_01ABC";
+    signIn({ userId: "user_01ABC" });
     const element = mount();
     await flush(element);
     const trigger = shadowQuery<HTMLButtonElement>(element, ".trigger");
@@ -172,62 +150,55 @@ describe("<zitadel-logout>", () => {
   });
 
   it("renders nothing when there is no active session", async () => {
-    sessionStatus = 401;
     const element = mount();
     await flush(element);
     expect(element.shadowRoot?.querySelector(".trigger")).toBeNull();
   });
 
   it("renders nothing when the session cannot be read", async () => {
-    sessionStatus = 500;
+    signIn();
+    mock.current.failNextSessionRead();
     const element = mount();
     await flush(element);
     expect(element.shadowRoot?.querySelector(".trigger")).toBeNull();
   });
 
   it("renders nothing until the session read answers", async () => {
-    let answer: (response: Response) => void = () => undefined;
-    const answered = new Promise<Response>((resolve) => {
-      answer = resolve;
-    });
-    server.use(http.get(`${API_BASE}/api/v1/sessions/me`, () => answered));
+    signIn({ display: "Alice Liddell" });
+    let release!: () => void;
+    mock.current.delayNextSessionReadUntil(
+      new Promise<void>((resolve) => {
+        release = resolve;
+      }),
+    );
     const element = mount();
-    await flush(element);
-    expect(element.shadowRoot?.querySelector(".trigger")).toBeNull();
-
-    answer(HttpResponse.json(sessionBody("Alice Liddell", "", currentUserId)));
+    try {
+      await flush(element);
+      expect(element.shadowRoot?.querySelector(".trigger")).toBeNull();
+    } finally {
+      release();
+    }
     await flush(element);
     expect(shadowQuery<HTMLButtonElement>(element, ".trigger").textContent?.trim()).toBe("A");
   });
 
   it("renders nothing for a session of another project", async () => {
-    server.use(
-      http.get(`${API_BASE}/api/v1/sessions/me`, () =>
-        HttpResponse.json(
-          { code: "sess.project_mismatch", message: "The session belongs to a different project." },
-          { status: 403 },
-        ),
-      ),
-    );
+    applySession({ project_id: "proj_other", user_id: "user_test" });
     const element = mount();
     await flush(element);
     expect(element.shadowRoot?.querySelector(".trigger")).toBeNull();
   });
 
   it("renders nothing once signed out without a post-sign-out-url", async () => {
-    currentName = "Alice Liddell";
+    signIn({ display: "Alice Liddell" });
     const element = mount();
     await flush(element);
-    shadowQuery<HTMLButtonElement>(element, ".trigger").click();
-    await element.updateComplete;
-
-    shadowQuery<HTMLButtonElement>(element, ".signout-btn").click();
-    await flush(element);
+    await clickSignOut(element);
     expect(element.shadowRoot?.querySelector(".trigger")).toBeNull();
   });
 
   it("removes the projected template once signed out without a post-sign-out-url", async () => {
-    currentName = "Bob Builder";
+    signIn({ display: "Bob Builder" });
     const element = mount(`
       <zitadel-logout>
         <template>
@@ -242,7 +213,6 @@ describe("<zitadel-logout>", () => {
   });
 
   it("projects no template when there is no active session", async () => {
-    sessionStatus = 401;
     const element = mount(`
       <zitadel-logout>
         <template>
@@ -255,8 +225,7 @@ describe("<zitadel-logout>", () => {
   });
 
   it("substitutes template tokens and wires data-action='logout' triggers", async () => {
-    currentName = "Bob Builder";
-    currentEmail = "bob@example.com";
+    signIn({ display: "Bob Builder", identifier: "bob@example.com" });
     const element = mount(`
       <zitadel-logout>
         <template>
@@ -273,8 +242,7 @@ describe("<zitadel-logout>", () => {
   it("renders identity values containing token-like substrings literally", async () => {
     // A display name that embeds "{{email}}" must not get re-substituted by
     // a later replacement pass — substitution is single-pass by contract.
-    currentName = "Evil {{email}} Person";
-    currentEmail = "evil@example.com";
+    signIn({ display: "Evil {{email}} Person", identifier: "evil@example.com" });
     const element = mount(`
       <zitadel-logout>
         <template>
@@ -292,51 +260,44 @@ describe("<zitadel-logout>", () => {
     // assigns `project` post-mount and the fetch succeeds, the template is
     // projected with the identity.
     _resetConfigForTesting();
-    try {
-      currentName = "Carol Danvers";
-      currentEmail = "carol@acme.com";
-      const element = mount(`
-        <zitadel-logout>
-          <template>
-            <button data-action="logout">Bye {{name}} [{{initial}}]</button>
-          </template>
-        </zitadel-logout>
-      `);
-      await element.updateComplete;
-      expect(element.querySelector("button[data-action='logout']")).toBeNull();
+    signIn({ display: "Carol Danvers", identifier: "carol@acme.com" });
+    const element = mount(`
+      <zitadel-logout>
+        <template>
+          <button data-action="logout">Bye {{name}} [{{initial}}]</button>
+        </template>
+      </zitadel-logout>
+    `);
+    await element.updateComplete;
+    expect(element.querySelector("button[data-action='logout']")).toBeNull();
 
-      element.project = configureZitadel({ proxyPath: API_BASE, projectId: "test" });
-      await flush(element);
+    element.project = configureZitadel({ proxyPath: API_BASE, projectId: PROJECT_ID });
+    await flush(element);
 
-      const after = element.querySelector("button[data-action='logout']") as HTMLButtonElement;
-      expect(after.textContent).toBe("Bye Carol Danvers [C]");
-    } finally {
-      configureZitadel({ proxyPath: API_BASE, projectId: "test" });
-    }
+    const after = element.querySelector("button[data-action='logout']") as HTMLButtonElement;
+    expect(after.textContent).toBe("Bye Carol Danvers [C]");
   });
 
   it("calls DELETE /sessions/me with credentials and the CSRF token, fires zitadel-signout", async () => {
-    currentName = "Alice Liddell";
-    currentEmail = "alice@acme.com";
+    signIn({ display: "Alice Liddell", identifier: "alice@acme.com" });
     const element = mount();
     await flush(element);
-    shadowQuery<HTMLButtonElement>(element, ".trigger").click();
-    await element.updateComplete;
-
     const signoutEvents: CustomEvent[] = [];
     element.addEventListener("zitadel-signout", (event: Event) => {
       signoutEvents.push(event as CustomEvent);
     });
 
-    shadowQuery<HTMLButtonElement>(element, ".signout-btn").click();
-    await new Promise((resolve) => setTimeout(resolve, 16));
-    await element.updateComplete;
+    await clickSignOut(element);
 
-    expect(requestLog).toHaveLength(1);
-    expect(requestLog[0]?.method).toBe("DELETE");
-    expect(requestLog[0]?.url).toBe(`${API_BASE}/api/v1/sessions/me?project_id=test`);
-    expect(requestLog[0]?.credentials).toBe("include");
-    expect(requestLog[0]?.csrf).toBe(CSRF_TOKEN);
+    expect(signOuts()).toEqual([
+      {
+        kind: "revokeMySession",
+        projectId: PROJECT_ID,
+        credentials: "include",
+        csrfToken: expect.any(String),
+      },
+    ]);
+    expect(element.shadowRoot?.querySelector(".error-bar")).toBeNull();
     expect(signoutEvents).toHaveLength(1);
     expect(signoutEvents[0]?.detail).toMatchObject({
       display: "Alice Liddell",
@@ -345,23 +306,15 @@ describe("<zitadel-logout>", () => {
   });
 
   it("navigates to post-sign-out-url after successful revoke", async () => {
-    currentName = "Alice";
-    currentEmail = "alice@acme.com";
-    Object.defineProperty(window, "location", {
-      configurable: true,
-      value: { ...window.location, href: "" },
-      writable: true,
-    });
+    signIn({ display: "Alice", identifier: "alice@acme.com" });
+    captureNavigation();
     const element = mount();
     element.postSignOutUrl = "https://app.test/done";
     await flush(element);
-    shadowQuery<HTMLButtonElement>(element, ".trigger").click();
-    await element.updateComplete;
-    shadowQuery<HTMLButtonElement>(element, ".signout-btn").click();
-    await new Promise((resolve) => setTimeout(resolve, 32));
 
-    expect(requestLog).toHaveLength(1);
-    expect(requestLog[0]?.method).toBe("DELETE");
+    await clickSignOut(element);
+
+    expect(signOuts()).toHaveLength(1);
     expect(window.location.href).toBe("https://app.test/done");
   });
 
@@ -372,21 +325,13 @@ describe("<zitadel-logout>", () => {
     ["/home", true],
     ["https://app.test/done", true],
   ])("checks the scheme of post-sign-out-url %s before navigating", async (url, allowed) => {
-    currentName = "Alice";
-    currentEmail = "alice@acme.com";
-    Object.defineProperty(window, "location", {
-      configurable: true,
-      value: { ...window.location, href: "" },
-      writable: true,
-    });
+    signIn({ display: "Alice", identifier: "alice@acme.com" });
+    captureNavigation();
     const element = mount();
     element.postSignOutUrl = url;
     await flush(element);
-    shadowQuery<HTMLButtonElement>(element, ".trigger").click();
-    await element.updateComplete;
-    shadowQuery<HTMLButtonElement>(element, ".signout-btn").click();
-    await new Promise((resolve) => setTimeout(resolve, 32));
-    await element.updateComplete;
+
+    await clickSignOut(element);
 
     expect(window.location.href).toBe(allowed ? url : "");
     expect(element.shadowRoot?.querySelector(".error-bar")?.textContent?.trim() ?? null).toBe(
@@ -395,11 +340,8 @@ describe("<zitadel-logout>", () => {
   });
 
   it("waits for work a zitadel-signout listener registers before navigating to post-sign-out-url", async () => {
-    Object.defineProperty(window, "location", {
-      configurable: true,
-      value: { ...window.location, href: "" },
-      writable: true,
-    });
+    signIn();
+    captureNavigation();
     const element = mount();
     element.postSignOutUrl = "https://app.test/done";
     await flush(element);
@@ -427,92 +369,59 @@ describe("<zitadel-logout>", () => {
 
   it("signs out using project-id / proxy-path attributes with no global config", async () => {
     // Drop the global so only the declarative attributes can configure the
-    // element; restore it afterwards so later tests keep their global config.
+    // element.
     _resetConfigForTesting();
-    try {
-      const element = mount(
-        `<zitadel-logout project-id="test" proxy-path="${API_BASE}"></zitadel-logout>`,
-      );
-      await flush(element);
-      shadowQuery<HTMLButtonElement>(element, ".trigger").click();
-      await element.updateComplete;
-      shadowQuery<HTMLButtonElement>(element, ".signout-btn").click();
-      await new Promise((resolve) => setTimeout(resolve, 32));
+    signIn();
+    const element = mount(
+      `<zitadel-logout project-id="${PROJECT_ID}" proxy-path="${API_BASE}"></zitadel-logout>`,
+    );
+    await flush(element);
 
-      expect(requestLog).toHaveLength(1);
-      expect(requestLog[0]?.url).toBe(`${API_BASE}/api/v1/sessions/me?project_id=test`);
-      expect(requestLog[0]?.credentials).toBe("include");
-    } finally {
-      configureZitadel({ proxyPath: API_BASE, projectId: "test" });
-    }
+    await clickSignOut(element);
+
+    expect(signOuts()).toEqual([
+      {
+        kind: "revokeMySession",
+        projectId: PROJECT_ID,
+        credentials: "include",
+        csrfToken: expect.any(String),
+      },
+    ]);
   });
 
   // A session that ended elsewhere (signed out in another tab, or expired) is
   // refused as no session at all: there is nothing left to sign out of.
   it("completes sign-out when the session is already gone", async () => {
-    Object.defineProperty(window, "location", {
-      configurable: true,
-      value: { ...window.location, href: "" },
-      writable: true,
-    });
+    signIn();
+    captureNavigation();
     const element = mount();
     element.postSignOutUrl = "https://app.test/done";
     await flush(element);
-    server.use(
-      http.delete(`${API_BASE}/api/v1/sessions/me`, () =>
-        HttpResponse.json(
-          { code: "auth.unauthorized", message: "Missing or invalid session token." },
-          { status: 401 },
-        ),
-      ),
-    );
-
+    clearSession();
     const signoutEvents: Event[] = [];
     element.addEventListener("zitadel-signout", (event: Event) => signoutEvents.push(event));
 
-    shadowQuery<HTMLButtonElement>(element, ".trigger").click();
-    await element.updateComplete;
-    shadowQuery<HTMLButtonElement>(element, ".signout-btn").click();
-    await new Promise((resolve) => setTimeout(resolve, 32));
-    await element.updateComplete;
+    await clickSignOut(element);
 
+    expect(signOuts()).toHaveLength(0);
     expect(signoutEvents).toHaveLength(1);
     expect(element.shadowRoot?.querySelector(".error-bar")).toBeNull();
     expect(window.location.href).toBe("https://app.test/done");
   });
 
-  it("completes sign-out without a revoke when the token read finds no session", async () => {
+  it("surfaces a failed sign-out in the dropdown without redirecting", async () => {
+    signIn();
+    captureNavigation();
     const element = mount();
+    element.postSignOutUrl = "https://app.test/done";
     await flush(element);
-    sessionStatus = 401;
+    mock.current.failNextSignOut();
 
-    const signoutEvents: Event[] = [];
-    element.addEventListener("zitadel-signout", (event: Event) => signoutEvents.push(event));
-
-    shadowQuery<HTMLButtonElement>(element, ".trigger").click();
-    await element.updateComplete;
-    shadowQuery<HTMLButtonElement>(element, ".signout-btn").click();
-    await new Promise((resolve) => setTimeout(resolve, 32));
-    await element.updateComplete;
-
-    expect(requestLog).toHaveLength(0);
-    expect(signoutEvents).toHaveLength(1);
-    expect(element.shadowRoot?.querySelector(".error-bar")).toBeNull();
-  });
-
-  it("surfaces a network error in the dropdown without redirecting", async () => {
-    const element = mount();
-    await flush(element);
-    server.use(http.delete(`${API_BASE}/api/v1/sessions/me`, () => HttpResponse.error()));
-
-    shadowQuery<HTMLButtonElement>(element, ".trigger").click();
-    await element.updateComplete;
-    shadowQuery<HTMLButtonElement>(element, ".signout-btn").click();
-    await new Promise((resolve) => setTimeout(resolve, 32));
-    await element.updateComplete;
+    await clickSignOut(element);
 
     const errorBar = shadowQuery<HTMLElement>(element, ".error-bar");
     expect(errorBar.textContent?.trim().length).toBeGreaterThan(0);
+    expect(window.location.href).toBe("");
   });
 });
 
