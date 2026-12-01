@@ -2,7 +2,7 @@ import { _resetConfigForTesting, configureZitadel } from "@zitadel/api/config";
 import { applySession } from "@zitadel/api-mock";
 import { serveMockFlowApi } from "@zitadel/api-mock/vitest-browser";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 
 import "./zitadel-logout.js";
 import type { ZitadelLogout } from "./zitadel-logout.js";
@@ -16,22 +16,37 @@ import type { ZitadelLogout } from "./zitadel-logout.js";
  * The api-mock answers `GET /sessions/me` through `msw/browser` with a seeded
  * signed-in session, since the element renders only for a signed-in visitor.
  */
+/**
+ * The project the element is configured with and the seeded session belongs to.
+ */
 const PROJECT_ID = "proj_demo";
 
 serveMockFlowApi();
-let logout: ZitadelLogout;
 
 beforeEach(() => {
   _resetConfigForTesting();
-  applySession({ project_id: PROJECT_ID, user_id: "user_test" });
-  logout = document.createElement("zitadel-logout");
-  logout.project = configureZitadel({ proxyPath: "/__nextgen", projectId: PROJECT_ID });
+  applySession({
+    project_id: PROJECT_ID,
+    user_id: "user_test",
+  });
+  const logout = document.createElement("zitadel-logout");
+  logout.project = configureZitadel({
+    proxyPath: "/__nextgen",
+    projectId: PROJECT_ID,
+  });
   document.body.appendChild(logout);
 });
 
 afterEach(() => {
-  logout.remove();
+  document.querySelector("zitadel-logout")?.remove();
 });
+
+/**
+ * The element under test.
+ *
+ * @returns The mounted `<zitadel-logout>`.
+ */
+const logout = (): ZitadelLogout => document.querySelector("zitadel-logout") as ZitadelLogout;
 
 /**
  * The avatar trigger, found by its accessible name, which reads "Open" or
@@ -48,6 +63,13 @@ const trigger = () => page.getByRole("button", { name: /user menu/i });
  */
 const menu = () => page.getByRole("dialog", { name: "User menu" });
 
+/**
+ * The menu's Sign out button, found by its accessible name.
+ *
+ * @returns A locator for the Sign out button.
+ */
+const signOut = () => page.getByRole("button", { name: "Sign out" });
+
 describe("<zitadel-logout> open/close (chromium)", () => {
   it("closes when a click lands outside the element", async () => {
     await expect.element(trigger()).toBeVisible();
@@ -61,10 +83,11 @@ describe("<zitadel-logout> open/close (chromium)", () => {
   it("closes on Escape and returns focus to the trigger", async () => {
     await expect.element(trigger()).toBeVisible();
     await trigger().click();
-    await expect.element(menu()).toBeVisible();
+    await userEvent.tab();
+    expect(logout().shadowRoot?.activeElement).toBe(signOut().element());
 
-    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    await userEvent.keyboard("{Escape}");
     await expect.element(menu()).not.toBeInTheDocument();
-    expect(logout.shadowRoot?.activeElement).toBe(trigger().element());
+    expect(logout().shadowRoot?.activeElement).toBe(trigger().element());
   });
 });

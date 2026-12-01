@@ -377,6 +377,7 @@ describe("<zitadel-logout>", () => {
     expect(requestLog).toHaveLength(1);
     expect(requestLog[0]?.method).toBe("DELETE");
     expect(window.location.href).toBe("https://app.test/done");
+    expect(element.shadowRoot?.querySelector(".trigger")).not.toBeNull();
   });
 
   it.each([

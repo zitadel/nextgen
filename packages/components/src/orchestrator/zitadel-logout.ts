@@ -314,6 +314,8 @@ export class ZitadelLogout extends ZitadelConfigured {
    * is set, or otherwise stops rendering, since nobody is signed in any more.
    * A refused `postSignOutUrl` keeps the avatar menu, which shows why; a
    * projected template has nowhere to show it, so it stops rendering too.
+   *
+   * @returns Once the sign-out has settled and any navigation has started.
    */
   private async doLogout(): Promise<void> {
     const closeMenu = () => {
