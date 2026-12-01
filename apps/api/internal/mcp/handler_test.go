@@ -233,6 +233,34 @@ func TestEndpointRefusesARequestWithoutACredential(t *testing.T) {
 	assert.True(t, strings.HasPrefix(res.Header.Get("WWW-Authenticate"), "Bearer"), "the challenge names the scheme")
 }
 
+// The challenge is there for every header the library's verifier would
+// refuse without one, a bearer with a second field among them.
+func TestEndpointChallengesAHeaderThatIsNoBearer(t *testing.T) {
+	t.Parallel()
+	e := newEndpoint(t, readScopes, &fakeAPI{status: http.StatusOK})
+
+	for name, header := range map[string]string{
+		"a bearer with two tokens": "Bearer " + testSecret + " and-more",
+		"a scheme alone":           "Bearer",
+		"another scheme":           "Basic " + testSecret,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, e.url, strings.NewReader(listTools))
+			require.NoError(t, err)
+			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set("Accept", "application/json, text/event-stream")
+			req.Header.Set("Authorization", header)
+			res, err := http.DefaultClient.Do(req)
+			require.NoError(t, err)
+			t.Cleanup(func() { _ = res.Body.Close() })
+
+			assert.Equal(t, http.StatusUnauthorized, res.StatusCode)
+			assert.True(t, strings.HasPrefix(res.Header.Get("WWW-Authenticate"), "Bearer"), "the challenge names the scheme")
+		})
+	}
+}
+
 func TestEndpointRefusesACredentialTheServerRefuses(t *testing.T) {
 	t.Parallel()
 	e := newEndpoint(t, readScopes, &fakeAPI{status: http.StatusOK})
@@ -369,7 +397,7 @@ func TestEndpointListsTheToolsTheCredentialsScopesCover(t *testing.T) {
 	t.Run("no scope makes a tool of an operation that cannot be one", func(t *testing.T) {
 		t.Parallel()
 		all := toolNames(t, e.connect(t, &person{}))
-		for _, name := range []string{"createAuthAttempt", "publishApplication", "createSession", "createInvitation", "getMySession", "buildRelease"} {
+		for _, name := range []string{"createAuthAttempt", "publishApplication", "createSession", "createInvitation", "createProjectClaim", "getMySession", "buildRelease"} {
 			assert.NotContains(t, all, name)
 		}
 	})
@@ -382,6 +410,20 @@ func TestEndpointListsTheToolsTheCredentialsScopesCover(t *testing.T) {
 		none := newEndpoint(t, func(string) bool { return false }, &fakeAPI{status: http.StatusOK})
 		assert.Empty(t, toolNames(t, none.connect(t, &person{})))
 	})
+}
+
+// The list is the caller's own, since its credential's scopes decide it: the
+// client that asked may keep it for a while, and nothing between it and the
+// server may hand it to another caller.
+func TestToolListIsTheCallersToKeep(t *testing.T) {
+	t.Parallel()
+	e := newEndpoint(t, everyScope, &fakeAPI{status: http.StatusOK})
+
+	listed, err := e.connect(t, &person{}).ListTools(t.Context(), nil)
+	require.NoError(t, err)
+
+	assert.Equal(t, "private", listed.CacheScope)
+	assert.Equal(t, int(toolListTTL/time.Millisecond), listed.TTLMs)
 }
 
 // The list is narrowed for the client's sake. Authorization stays the API's:
@@ -455,7 +497,7 @@ func TestToolHintsClaimOnlyWhatTheSpecSays(t *testing.T) {
 	})
 	t.Run("a write the spec marks destructive says so", func(t *testing.T) {
 		t.Parallel()
-		for _, name := range []string{"deleteUser", "rollbackDeployment"} {
+		for _, name := range []string{"deleteUser", "rollbackDeployment", "setUserPassword"} {
 			destroys := hints[name]
 			require.NotNil(t, destroys, name)
 			assert.False(t, destroys.ReadOnlyHint, name)
@@ -465,7 +507,7 @@ func TestToolHintsClaimOnlyWhatTheSpecSays(t *testing.T) {
 	})
 	t.Run("no other write claims that it only adds or stays inside", func(t *testing.T) {
 		t.Parallel()
-		for _, name := range []string{"updateUser", "setVariables", "setUserPassword", "createUser"} {
+		for _, name := range []string{"updateUser", "setVariables", "createUser"} {
 			write := hints[name]
 			require.NotNil(t, write, name)
 			assert.False(t, write.ReadOnlyHint, name)
@@ -680,6 +722,39 @@ func TestDestructiveCallAsksWithItsArguments(t *testing.T) {
 	assert.Empty(t, api.requests())
 }
 
+// A tool call's request is sent on the context of the request that carried
+// it, so what the server put there, its request ID among it, reaches the
+// API's own middleware, which then logs and records the call under that ID.
+func TestToolCallIsSentOnTheContextOfTheRequestThatCarriedIt(t *testing.T) {
+	t.Parallel()
+	type carried struct{}
+	var seen atomic.Value
+	handler, err := New(Config{
+		Version:    "0.0.0-test",
+		Document:   openapibundled.Reader(),
+		PathPrefix: apiPrefix,
+		API: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			value, _ := r.Context().Value(carried{}).(string)
+			seen.Store(value)
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = io.WriteString(w, `{}`)
+		}),
+		Authenticate: func(context.Context, string) (Credential, bool, error) {
+			return Credential{ProjectID: testProject, Covers: byScope(everyScope)}, true, nil
+		},
+	})
+	require.NoError(t, err)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		handler.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), carried{}, "req_of_the_mcp_request")))
+	}))
+	t.Cleanup(server.Close)
+
+	_, err = endpoint{url: server.URL}.connect(t, &person{}).CallTool(t.Context(), &sdk.CallToolParams{Name: "getUser", Arguments: map[string]any{"user_id": "user_1"}})
+	require.NoError(t, err)
+
+	assert.Equal(t, "req_of_the_mcp_request", seen.Load())
+}
+
 // The arguments are the client's text. They are shown in ASCII, so nothing
 // in them rearranges the question, and cut where they outgrow it.
 func TestQuestionShowsArgumentsSafely(t *testing.T) {
@@ -702,6 +777,24 @@ func TestQuestionShowsArgumentsSafely(t *testing.T) {
 
 	assert.NotContains(t, question(op, inner, nil), " with ")
 	assert.NotContains(t, question(op, inner, json.RawMessage(`{}`)), " with ")
+}
+
+// A number is shown, and bound to its question, as it was written: read as a
+// float, an integer past 2^53 would be another number than the API receives.
+func TestConfirmationKeepsNumbersAsWritten(t *testing.T) {
+	t.Parallel()
+	op := operation{id: "deleteUser", method: http.MethodDelete}
+	inner := httptest.NewRequest(http.MethodDelete, apiPrefix+"/users/user_1", nil)
+	asked := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	// Two integers that are one float64.
+	one, other := json.RawMessage(`{"limit":9007199254740993}`), json.RawMessage(`{"limit":9007199254740992}`)
+
+	assert.Contains(t, question(op, inner, one), `"limit":9007199254740993`)
+	assert.NotEqual(t,
+		confirmationState("Bearer one", inner, one, asked),
+		confirmationState("Bearer one", inner, other, asked),
+		"a yes to one is no yes to the other")
+	assert.True(t, confirmationStands(confirmationState("Bearer one", inner, one, asked), "Bearer one", inner, one, asked))
 }
 
 // A yes counts for the call it was given to, by the credential it was given
