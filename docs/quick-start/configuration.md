@@ -96,8 +96,10 @@ tools, one tool per operation ([ADR 091](../adrs/091-mcp-server.md)).
   also takes an access token that project's issuer signed for a person, held
   to the scopes it was issued with, and names its metadata
   (`/.well-known/oauth-protected-resource/api/v1/mcp`) in the challenge of a
-  `401`. No client can sign a person in for one yet
-  ([ADR 091 §8](../adrs/091-mcp-server.md#8-a-persons-token-on-the-same-endpoint)).
+  `401`. The issuer sends a person to the Console's sign-in page, which asks
+  for their consent when the client is not the platform project's own. What a
+  client still needs to get that far is in
+  [ADR 091 §8](../adrs/091-mcp-server.md#8-a-persons-token-on-the-same-endpoint).
 - Connect a client that sends a header, for example
   `claude mcp add --transport http zitadel http://localhost:8080/api/v1/mcp --header "Authorization: Bearer $ZITADEL_PROJECT_SECRET"`.
 

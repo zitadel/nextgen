@@ -299,18 +299,43 @@ takes an access token the platform project's issuer signed for a person
   (RFC 9728) at `/.well-known/oauth-protected-resource/api/v1/mcp` and names
   it in the challenge of a `401`. The metadata names the issuer and the
   scopes a person's token can be used for.
+- **The sign-in answers the request.** The platform project's issuer sends
+  the browser to the Console's sign-in page with the request's handle
+  ([ADR 081 §8](081-customer-hosted-login-and-oidc-provider.md#8-how-an-authorization-request-reaches-the-login-page)).
+  A flow opens for the handle only from the browser the issuer redirected,
+  which holds the request's binding cookie, on the issuer's origin, and only
+  while the request is open; anything else is `flow.auth_request_invalid`.
+  The flow ends in a redirect to the client with `code`, `state` and `iss`,
+  whatever its terminal step says. The code is issued after the handoff,
+  which is what proves the sign-in complete, and is bound to the flow's
+  session, so it buys a token only once the browser exchanged the handoff.
+- **Consent.** Before it answers a client that is not the project's own, the
+  engine shows a `consent` step that no flow definition holds: the client's
+  name, the host its answer goes to, the API it asks for and the scopes.
+  Accepting continues to the code. Denying returns `error=access_denied` to
+  the client, signs nobody in and ends the request. No definition may name a
+  step `consent` or `account_choice`.
+- **The login component and the Console's page.** `<zitadel-login>` reads
+  the handle from the page's `auth_request` parameter and sends it with the
+  flow it starts, renders the consent step with its built-in template
+  whatever the project's branding says, and exchanges the handoff before it
+  follows the redirect to the client. The Console's `/login` keeps the handle
+  and shows the sign-in to someone it already knows too.
 
 **Not built, and what keeps a client from signing a person in today:**
 
-- **The sign-in itself.** The login does not answer an authorization request
-  yet ([#2795](https://github.com/zitadel/nextgen/issues/2795)), and for the
-  platform project the login is the Console's.
-- **A client that may ask.** Until consent exists the server refuses every
-  third-party client (ADR 082, step 2), and the platform project declares no
-  application of its own. Public clients are in
+- **Remembered consent.** Nothing stores a consent, so a client that is not
+  the project's own is asked for on every request, and a person has no list
+  to end an agent's access from. A first-party client cannot ask for consent
+  with `prompt=consent`, because the request's prompt is not kept for the
+  flow. The screen lists the scopes by name: the platform's scopes have no
+  lines of their own yet.
+- **A live session.** Someone already signed in to the Console signs in
+  again for a client: no request is answered from a session.
+- **A client that may ask.** The platform project declares no application of
+  its own, so a client exists there only once someone registers one through
+  the API. Public clients are in
   [#3409](https://github.com/zitadel/nextgen/pull/3409).
-- **Consent**, whose lines are the scopes above, with its stored consents and
-  the list a person ends an agent's access from.
 - **Registration.** Client ID metadata documents first, with an allowlist of
   client hosts, and dynamic registration only when a client that matters
   cannot register otherwise: the protocol deprecated it in revision
@@ -372,10 +397,10 @@ talks to, without a separate install. It is wanted and not built.
 ## Sequence
 
 1. `/api/v1/mcp` on the server with a project secret, and the rules of §2 to §7.
-2. A person's token on the API and the endpoint, with its scopes checked (§8,
-   built).
-3. The rest of §8: sign-in through the Console's login, consent, client
-   documents and refresh tokens, then the cloud.
+2. A person's token on the API and the endpoint, with its scopes checked,
+   and a sign-in with consent that answers the request for one (§8, built).
+3. The rest of §8: a client that may ask, client documents, refresh tokens
+   and remembered consent, then the cloud.
 4. Customers' MCP servers.
 5. Skills on the endpoint (§10). It depends on none of 2 to 4, and can move
    ahead of them.
