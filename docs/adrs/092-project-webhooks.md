@@ -231,12 +231,14 @@ The server records these metrics:
 | `zitadel.webhook.deliveries` | counter, by outcome | how many are sent, and how they end |
 | `zitadel.webhook.delivery.duration` | histogram | how long an endpoint takes |
 | `zitadel.webhook.event.delay` | histogram | how old an event is when it arrives |
-| `zitadel.webhook.pending_events` | gauge | how large the backlog is |
-| `zitadel.webhook.oldest_pending.age` | gauge | the lag in time |
+| `zitadel.webhook.pending_events` | histogram | how large a webhook's backlog is after a run |
+| `zitadel.webhook.oldest_pending.age` | histogram | a webhook's lag in time after a run |
 
-- The gauges are recorded at the end of a delivery run, by the server that
-  holds the lease: the hosted cloud has no process that could sample them,
-  and replicas would count twice.
+- The last two are observed once per webhook at the end of its delivery
+  run, by the server that holds its lease. They are histograms of those
+  observations, not gauges: without the webhook's id a gauge is one series
+  that every webhook overwrites, and the hosted cloud has no process that
+  could sample one.
 - No metric is labelled with a webhook's id where the number of projects has
   no bound, as on the hosted cloud. One webhook's lag is read from the API.
 
@@ -245,8 +247,10 @@ The server records these metrics:
 `webhook.created`, `webhook.updated`, `webhook.deleted`,
 `webhook.secret_rotated` and `webhook.disabled` join the
 [catalog](../design/api/events-catalog.md), and a webhook can subscribe to
-them. Their payloads hold `url` without its query, `description`,
-`event_types` and `enabled`, and never the secret.
+them. Their payloads hold `url` as its scheme and host only, `description`,
+`event_types` and `enabled`, and never the secret. For many receivers the
+path is the credential, as the query can be, and an event is kept, read
+through `GET /events` and sent on to sinks and to other webhooks.
 
 ### 6. Versions
 
@@ -321,8 +325,12 @@ machine is neither.
   A name that only resolves to such an address is found at delivery.
 - **Why a delivery got no response.** `last_error_reason` is set with
   `last_error_at` when `last_error_status` is null, and null otherwise:
-  `blocked_address`, `dns`, `connect`, `tls`, `timeout` or `redirect`. It is
+  `blocked_address`, `dns`, `connect`, `tls`, `timeout` or `internal`. It is
   a closed list, never the client's error text, which holds the URL.
+  - `internal` is a fault of the server's own before anything was sent, such
+    as a secret it cannot decrypt (§3).
+  - A refused redirect is a response: it is recorded by its `3xx` status,
+    with no reason.
 - **Delivery switched off.** With `events.webhooks.enabled: false` create,
   update and `rotate_secret` answer `webhook.delivery_disabled`. Reads and
   delete keep working, and the console says that the server sends nothing.
