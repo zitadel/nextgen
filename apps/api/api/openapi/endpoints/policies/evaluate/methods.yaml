@@ -1,5 +1,6 @@
 post:
   operationId: evaluatePolicy
+  x-zitadel-read-only: true
   summary: Evaluate a policy
   description: |
     Evaluates a policy config against one request, without side effects, and

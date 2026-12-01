@@ -1,6 +1,6 @@
 post:
   operationId: createTeamMembership
-  summary: Add a user to a team
+  summary: Create a team membership
   description: |
     Adds an existing user of the team's project to the team as an active member.
 
