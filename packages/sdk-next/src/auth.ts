@@ -190,7 +190,6 @@ export async function getAuth(options: ZitadelAuthOptions = {}): Promise<Zitadel
     // same checks moments earlier). Reaching this branch means the header was
     // NOT vetted by the middleware — a route outside the `matcher` received a
     // client-forged header — or the JWKS endpoint is unreachable from this
-    // runtime, or getAuth() runs with verification options that diverge from the
     // middleware's.
     console.warn(
       "[zitadel] getAuth(): rejected an x-zitadel-auth-token header that failed JWT " +

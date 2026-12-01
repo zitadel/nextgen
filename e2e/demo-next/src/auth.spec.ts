@@ -54,7 +54,6 @@ test("signs in via the embedded component and lands on /admin", async ({ page })
   expect(sessionCookie?.httpOnly).toBe(true);
 
   // Layout-seeded auth state: the client UserBadge renders the user ref's
-  // identifier that getAuth()'s /sessions/me validation resolved server-side.
   // The identity line renders the same identifier, so match the badge as the
   // first occurrence rather than expecting a unique text node.
   await expect(page.getByText(email, { exact: true }).first()).toBeVisible();
