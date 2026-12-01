@@ -13,5 +13,6 @@ export * from "./hooks/user-store.js";
 export { requireHookContext } from "./hooks/guard.js";
 export {
   _resetSessionStoresForTesting,
+  type BindableStore,
   type ZitadelResourceOptions,
 } from "./hooks/resource-store.js";

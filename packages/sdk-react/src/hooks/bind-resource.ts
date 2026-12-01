@@ -1,32 +1,12 @@
-import * as React from "react";
-import { type ZitadelResourceOptions, requireHookContext } from "@zitadel/sdk-core/session";
+import { useMemo, useSyncExternalStore } from "react";
+import {
+  type BindableStore,
+  type ZitadelResourceOptions,
+  requireHookContext,
+} from "@zitadel/sdk-core/session";
 
 /**
- * The part of a resource store that a hook binds to.
- *
- * @typeParam S - The snapshot of the resource.
- */
-interface BindableStore<S> {
-  /**
-   * Returns the current snapshot.
-   */
-  getSnapshot: () => S;
-  /**
-   * Returns the snapshot to render on a server and to hydrate from.
-   */
-  getServerSnapshot: () => S;
-  /**
-   * Listens for snapshot changes and returns the function that stops listening.
-   */
-  subscribe: (listener: () => void) => () => void;
-  /**
-   * Reads the resource again and resolves with the snapshot of the newest read.
-   */
-  refresh: () => Promise<S>;
-}
-
-/**
- * What a bound resource returns: the snapshot's fields and `refresh`.
+ * What a bound resource returns: each snapshot field as a plain value, and `refresh`.
  *
  * @typeParam S - The snapshot of the resource.
  */
@@ -43,15 +23,17 @@ type BoundResource<S> = S & {
  * Each hook is one call of it, so the hooks cannot drift apart. In order it runs the guard
  * (`requireHookContext`), looks the store up for the options as passed, builds the framework's
  * state from the store's initial snapshot, subscribes, takes `refresh` from the store, registers
- * the cleanup and returns the result. It is named `useBindResource` and not `bindResource`, as in
- * the other SDKs, because React's rules of hooks allow hook calls only in functions named `use…`.
+ * the cleanup and returns the result. `useSyncExternalStore` subscribes after the commit, renders
+ * the initial snapshot on a server and during hydration, and removes the subscription on unmount.
+ * It is named `useBindResource` and not `bindResource`, as in the other SDKs, because React's
+ * rules of hooks allow hook calls only in functions named `use…`.
  *
  * @param hook - The hook's name, for the guard's message.
  * @param lookup - Returns the store for the options, such as `sessionStore`.
  * @param options - Which project and proxy path to read; they fall back to `configureZitadel`.
  * @returns The snapshot's fields and `refresh`, in the form the framework reads.
- * @throws Nothing from the guard, which does not apply in React; React's own rules of hooks reject
- *   a call outside a component.
+ * @throws Nothing from the guard, which does not apply in React; React's own check rejects a hook
+ *   call outside a component.
  */
 export function useBindResource<S extends object>(
   hook: string,
@@ -61,7 +43,7 @@ export function useBindResource<S extends object>(
   requireHookContext(hook);
   const store = lookup(options);
   const initial = store.getServerSnapshot();
-  const snapshot = React.useSyncExternalStore(store.subscribe, store.getSnapshot, () => initial);
+  const state = useSyncExternalStore(store.subscribe, store.getSnapshot, () => initial);
   const refresh = store.refresh;
-  return React.useMemo(() => ({ ...snapshot, refresh }), [snapshot, refresh]);
+  return useMemo(() => ({ ...state, refresh }), [state, refresh]);
 }

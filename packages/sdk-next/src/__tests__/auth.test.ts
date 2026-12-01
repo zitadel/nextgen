@@ -441,8 +441,6 @@ describe("getAuth()", () => {
     expect(console.warn).toHaveBeenCalledWith(expect.stringContaining("HTTP 403"));
   });
 
-  // A middleware built with createProxy(config) holds sessions to the handle's
-  // project; getAuth() reads it from the same handle when no variable names one.
   it("falls back to the project of configureZitadel()", async () => {
     vi.stubEnv("ZITADEL_PROJECT_ID", "");
     vi.stubEnv("NEXT_PUBLIC_ZITADEL_PROJECT_ID", "");

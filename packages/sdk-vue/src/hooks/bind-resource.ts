@@ -5,36 +5,17 @@ import {
   onScopeDispose,
   type Ref,
   shallowReactive,
+  shallowReadonly,
   toRefs,
 } from "vue";
-import { type ZitadelResourceOptions, requireHookContext } from "@zitadel/sdk-core/session";
+import {
+  type BindableStore,
+  type ZitadelResourceOptions,
+  requireHookContext,
+} from "@zitadel/sdk-core/session";
 
 /**
- * The part of a resource store that a hook binds to.
- *
- * @typeParam S - The snapshot of the resource.
- */
-interface BindableStore<S> {
-  /**
-   * Returns the current snapshot.
-   */
-  getSnapshot: () => S;
-  /**
-   * Returns the snapshot to render on a server and to hydrate from.
-   */
-  getServerSnapshot: () => S;
-  /**
-   * Listens for snapshot changes and returns the function that stops listening.
-   */
-  subscribe: (listener: () => void) => () => void;
-  /**
-   * Reads the resource again and resolves with the snapshot of the newest read.
-   */
-  refresh: () => Promise<S>;
-}
-
-/**
- * What a bound resource returns: a read-only ref per snapshot field, and `refresh`.
+ * What a bound resource returns: each snapshot field as a read-only ref, and `refresh`.
  *
  * @typeParam S - The snapshot of the resource.
  */
@@ -53,7 +34,9 @@ type BoundResource<S> = {
  * Each hook is one call of it, so the hooks cannot drift apart. In order it runs the guard
  * (`requireHookContext`), looks the store up for the options as passed, builds the framework's
  * state from the store's initial snapshot, subscribes, takes `refresh` from the store, registers
- * the cleanup and returns the result.
+ * the cleanup and returns the result. In a component it subscribes on mount, so the server render
+ * and hydration show the initial snapshot; in a bare effect scope it subscribes at once. The refs
+ * are read-only, so a component cannot change what the other components of the page see.
  *
  * @param hook - The hook's name, for the guard's message.
  * @param lookup - Returns the store for the options, such as `sessionStore`.
@@ -88,5 +71,5 @@ export function bindResource<S extends object>(
   onScopeDispose(() => {
     unsubscribe();
   });
-  return { ...toRefs(state), refresh } as BoundResource<S>;
+  return { ...toRefs(shallowReadonly(state)), refresh } as BoundResource<S>;
 }

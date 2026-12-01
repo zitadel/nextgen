@@ -1,5 +1,6 @@
 import { $, useStore, useVisibleTask$ } from "@qwik.dev/core";
 import {
+  type BindableStore,
   type ZitadelResourceOptions,
   requireHookContext,
   sessionStore,
@@ -17,10 +18,15 @@ import type { ZitadelSessionResult, ZitadelUserResult } from "./types.js";
 const RESOURCES = {
   session: sessionStore,
   user: userStore,
-} as const;
+} as const satisfies {
+  readonly [K in keyof BoundResources]: (
+    options: ZitadelResourceOptions,
+  ) => BindableStore<Omit<BoundResources[K], "refresh">>;
+};
 
 /**
- * What each kind of resource returns.
+ * What a bound resource returns, by kind: each snapshot field as a property of a Qwik store, and
+ * `refresh` as a QRL.
  */
 interface BoundResources {
   session: ZitadelSessionResult;
@@ -59,11 +65,11 @@ export function useBindResource<K extends keyof BoundResources>(
   // biome-ignore lint/correctness/noQwikUseVisibleTask: the subscription must start in the browser only, so the server render stays `loading` and reads nothing.
   useVisibleTask$(
     ({ cleanup }) => {
-      const resource = RESOURCES[kind](options);
+      const store = RESOURCES[kind](options);
       const update = (): void => {
-        Object.assign(state, resource.getSnapshot());
+        Object.assign(state, store.getSnapshot());
       };
-      const unsubscribe = resource.subscribe(update);
+      const unsubscribe = store.subscribe(update);
       update();
       cleanup(unsubscribe);
     },

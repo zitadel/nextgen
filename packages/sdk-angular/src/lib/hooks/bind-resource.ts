@@ -7,34 +7,14 @@ import {
   type Signal,
   signal,
 } from "@angular/core";
-import { type ZitadelResourceOptions, requireHookContext } from "@zitadel/sdk-core/session";
+import {
+  type BindableStore,
+  type ZitadelResourceOptions,
+  requireHookContext,
+} from "@zitadel/sdk-core/session";
 
 /**
- * The part of a resource store that a hook binds to.
- *
- * @typeParam S - The snapshot of the resource.
- */
-interface BindableStore<S> {
-  /**
-   * Returns the current snapshot.
-   */
-  getSnapshot: () => S;
-  /**
-   * Returns the snapshot to render on a server and to hydrate from.
-   */
-  getServerSnapshot: () => S;
-  /**
-   * Listens for snapshot changes and returns the function that stops listening.
-   */
-  subscribe: (listener: () => void) => () => void;
-  /**
-   * Reads the resource again and resolves with the snapshot of the newest read.
-   */
-  refresh: () => Promise<S>;
-}
-
-/**
- * What a bound resource returns: a read-only signal per snapshot field, and `refresh`.
+ * What a bound resource returns: each snapshot field as a read-only signal, and `refresh`.
  *
  * @typeParam S - The snapshot of the resource.
  */
@@ -71,7 +51,9 @@ function inInjectionContext(): boolean {
  * Each hook is one call of it, so the hooks cannot drift apart. In order it runs the guard
  * (`requireHookContext`), looks the store up for the options as passed, builds the framework's
  * state from the store's initial snapshot, subscribes, takes `refresh` from the store, registers
- * the cleanup and returns the result. It must run in an injection context.
+ * the cleanup and returns the result. It subscribes after the next render, so the server render
+ * and hydration show the initial snapshot, and not at all when the owner is destroyed before that
+ * render. It must run in an injection context.
  *
  * @param hook - The hook's name, for the guard's message.
  * @param lookup - Returns the store for the options, such as `sessionStore`.
@@ -88,21 +70,30 @@ export function bindResource<S extends object>(
   requireHookContext(hook, inInjectionContext());
   const store = lookup(options);
   const initial = store.getServerSnapshot();
-  const snapshot = signal(initial);
+  const state = signal<S>({ ...initial });
+  let destroyed = false;
   let unsubscribe = (): void => {};
   afterNextRender(() => {
+    if (destroyed) {
+      return;
+    }
     const update = (): void => {
-      snapshot.set(store.getSnapshot());
+      state.set(store.getSnapshot());
     };
     unsubscribe = store.subscribe(update);
     update();
   });
   const refresh = store.refresh;
   inject(DestroyRef).onDestroy(() => {
+    destroyed = true;
     unsubscribe();
   });
-  const fields = Object.fromEntries(
-    (Object.keys(initial) as (keyof S)[]).map((key) => [key, computed(() => snapshot()[key])]),
-  );
-  return { ...fields, refresh } as BoundResource<S>;
+  const result = { refresh } as BoundResource<S>;
+  for (const key of Object.keys(initial) as (keyof S)[]) {
+    Object.defineProperty(result, key, {
+      enumerable: true,
+      value: computed(() => state()[key]),
+    });
+  }
+  return result;
 }

@@ -1,33 +1,13 @@
 import { getOwner, onCleanup, onMount } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
-import { type ZitadelResourceOptions, requireHookContext } from "@zitadel/sdk-core/session";
+import {
+  type BindableStore,
+  type ZitadelResourceOptions,
+  requireHookContext,
+} from "@zitadel/sdk-core/session";
 
 /**
- * The part of a resource store that a hook binds to.
- *
- * @typeParam S - The snapshot of the resource.
- */
-interface BindableStore<S> {
-  /**
-   * Returns the current snapshot.
-   */
-  getSnapshot: () => S;
-  /**
-   * Returns the snapshot to render on a server and to hydrate from.
-   */
-  getServerSnapshot: () => S;
-  /**
-   * Listens for snapshot changes and returns the function that stops listening.
-   */
-  subscribe: (listener: () => void) => () => void;
-  /**
-   * Reads the resource again and resolves with the snapshot of the newest read.
-   */
-  refresh: () => Promise<S>;
-}
-
-/**
- * What a bound resource returns: a getter per snapshot field, and `refresh`.
+ * What a bound resource returns: each snapshot field as a getter, and `refresh`.
  *
  * @typeParam S - The snapshot of the resource.
  */
@@ -44,8 +24,9 @@ type BoundResource<S> = S & {
  * Each hook is one call of it, so the hooks cannot drift apart. In order it runs the guard
  * (`requireHookContext`), looks the store up for the options as passed, builds the framework's
  * state from the store's initial snapshot, subscribes, takes `refresh` from the store, registers
- * the cleanup and returns the result. Each snapshot field is a getter on the result, so a reader
- * tracks it by property access and must not destructure the result.
+ * the cleanup and returns the result. It subscribes on mount, so the server render and hydration
+ * show the initial snapshot. Each snapshot field is a getter on the result, so a reader tracks it
+ * by property access and must not destructure the result.
  *
  * @param hook - The hook's name, for the guard's message.
  * @param lookup - Returns the store for the options, such as `sessionStore`.
@@ -62,11 +43,11 @@ export function bindResource<S extends object>(
   requireHookContext(hook, getOwner() !== null);
   const store = lookup(options);
   const initial = store.getServerSnapshot();
-  const [snapshot, setSnapshot] = createStore<S>({ ...initial });
+  const [state, setState] = createStore<S>({ ...initial });
   let unsubscribe = (): void => {};
   onMount(() => {
     const update = (): void => {
-      setSnapshot(reconcile<S, S>({ ...store.getSnapshot() }));
+      setState(reconcile<S, S>({ ...store.getSnapshot() }));
     };
     unsubscribe = store.subscribe(update);
     update();
@@ -79,7 +60,7 @@ export function bindResource<S extends object>(
   for (const key of Object.keys(initial) as (keyof S)[]) {
     Object.defineProperty(result, key, {
       enumerable: true,
-      get: () => snapshot[key],
+      get: () => state[key],
     });
   }
   return result;

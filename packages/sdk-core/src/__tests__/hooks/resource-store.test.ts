@@ -4,6 +4,8 @@ import {
   _resetSessionStoresForTesting,
   createKeyedResource,
   createResourceStore,
+  holdersOf,
+  isBrowser,
   keepLastAnswer,
   type ResourceReadCause,
   type ResourceSnapshot,
@@ -35,6 +37,17 @@ function makeStore(read: (previous: Item, cause: ResourceReadCause) => Item | Pr
     initial,
     hasAnswer: (snapshot) => snapshot.value !== null,
     read,
+  });
+}
+
+function followingThatThrows() {
+  return createResourceStore<Item>({
+    initial,
+    hasAnswer: (snapshot) => snapshot.value !== null,
+    read: () => item("read"),
+    follow: () => {
+      throw new Error("follow failed");
+    },
   });
 }
 
@@ -93,6 +106,29 @@ describe("createResourceStore()", () => {
     store.subscribe(() => {});
 
     expect(store.getSnapshot()).toEqual(item("now"));
+  });
+
+  it("does not call a new listener before subscribe() returns", () => {
+    const store = makeStore(() => item("now"));
+    let calls = 0;
+
+    store.subscribe(() => {
+      calls++;
+    });
+
+    expect(calls).toBe(0);
+  });
+
+  it("calls a new listener once, a microtask after subscribe(), for a change it made", async () => {
+    const store = makeStore(() => item("now"));
+    let calls = 0;
+    store.subscribe(() => {
+      calls++;
+    });
+
+    await Promise.resolve();
+
+    expect(calls).toBe(1);
   });
 
   it("tells the read whether it starts the store or refreshes it", async () => {
@@ -295,6 +331,28 @@ describe("createResourceStore()", () => {
     expect(store.getSnapshot().value).toBe("b");
   });
 
+  it("starts one read for two subscribers that come to an answer it may not retain", async () => {
+    const slow = deferred();
+    const answers = readingFrom([item("a"), slow.promise]);
+    let reads = 0;
+    const store = createResourceStore<Item>({
+      initial,
+      hasAnswer: (snapshot) => snapshot.value !== null,
+      retains: (snapshot) => snapshot.value !== "a",
+      read: (previous) => {
+        reads++;
+        return answers(previous);
+      },
+    });
+    store.subscribe(() => {});
+    await vi.advanceTimersByTimeAsync(0);
+
+    store.subscribe(() => {});
+    store.subscribe(() => {});
+
+    expect(reads).toBe(2);
+  });
+
   it("publishes a refresh without listeners and keeps its answer for 999 ms", async () => {
     const store = makeStore(readingFrom([item("a")]));
 
@@ -432,6 +490,23 @@ describe("createResourceStore()", () => {
     expect(reasons).toEqual([]);
   });
 
+  it("resolves refresh() when a read throws before it returns a promise", async () => {
+    const store = makeStore(() => {
+      throw new Error("read threw");
+    });
+
+    await expect(store.refresh()).resolves.toEqual(initial);
+  });
+
+  it("keeps no rejected read as the latest when a read throws before it returns a promise", async () => {
+    const store = makeStore(() => {
+      throw new Error("read threw");
+    });
+    store.subscribe(() => {});
+
+    await expect(store.settled()).resolves.toEqual(initial);
+  });
+
   it("publishes what it follows while active", () => {
     let send: (snapshot: Item) => void = () => {};
     const store = createResourceStore<Item>({
@@ -450,6 +525,20 @@ describe("createResourceStore()", () => {
     send(item("followed"));
 
     expect(store.getSnapshot()).toEqual(item("followed"));
+  });
+
+  it("holds nothing after a subscribe whose follow throws", () => {
+    const store = followingThatThrows();
+
+    expect(() => store.subscribe(() => {})).toThrow("follow failed");
+    expect(holdersOf(store)).toBe(0);
+  });
+
+  it("holds nothing after a refresh whose follow throws", () => {
+    const store = followingThatThrows();
+
+    expect(() => store.refresh()).toThrow("follow failed");
+    expect(holdersOf(store)).toBe(0);
   });
 
   it("stops following when it forgets its answer", async () => {
@@ -498,6 +587,12 @@ describe("createKeyedResource()", () => {
     const keyed = createKeyedResource({ server, create: () => makeStore(() => item("browser")) });
 
     expect(keyed({ projectId: "proj-1" })).toBe(server);
+  });
+});
+
+describe("isBrowser()", () => {
+  it("is false where neither window nor document exists", () => {
+    expect(isBrowser()).toBe(false);
   });
 });
 
