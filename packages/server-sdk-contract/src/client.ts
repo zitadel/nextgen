@@ -7,8 +7,15 @@
 import * as core from "@zitadel/sdk-core/config";
 import { describe, expect, it } from "vitest";
 
-/** The configuration helpers every `./client` entry hands on from `@zitadel/sdk-core/config`. */
-const HELPERS = ["configureZitadel", "getApi", "getZitadelConfig"] as const;
+/**
+ * The configuration helpers every `./client` entry hands on from `@zitadel/sdk-core/config`.
+ *
+ * Read from the module rather than listed, so a helper added to it is required of every client
+ * entry without anyone remembering to add it here.
+ */
+const HELPERS = Object.entries(core)
+  .filter(([, value]) => typeof value === "function")
+  .map(([name]) => name);
 
 /**
  * Asserts that an SDK's `./client` entry exports the shared configuration helpers

@@ -1,5 +1,4 @@
 import { basename, join } from "node:path";
-import { ZitadelRuntime } from "@/lib/server";
 
 import semver from "semver";
 
@@ -278,7 +277,7 @@ export class ShowResult extends WizardStep<"result", Readonly<{ answer: CommandR
       !ownedByLocalAdmin &&
       (Claim.state({
         secret: {},
-        cloud: ZitadelRuntime.fromUrl(answers.server).isCloud(),
+        server: answers.server,
       }).kind === "detached" ||
         (isLocal && (this.deps.dryRun || hostsPlatform)))
         ? {
