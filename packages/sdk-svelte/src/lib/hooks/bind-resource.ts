@@ -1,32 +1,13 @@
 import { derived, type Readable, readable } from "svelte/store";
-import { type ZitadelResourceOptions, requireHookContext } from "@zitadel/sdk-core/session";
+import {
+  type BindableStore,
+  type ZitadelResourceOptions,
+  requireHookContext,
+} from "@zitadel/sdk-core/session";
 
 /**
- * The part of a resource store that a hook binds to.
- *
- * @typeParam S - The snapshot of the resource.
- */
-interface BindableStore<S> {
-  /**
-   * Returns the current snapshot.
-   */
-  getSnapshot: () => S;
-  /**
-   * Returns the snapshot to render on a server and to hydrate from.
-   */
-  getServerSnapshot: () => S;
-  /**
-   * Listens for snapshot changes and returns the function that stops listening.
-   */
-  subscribe: (listener: () => void) => () => void;
-  /**
-   * Reads the resource again and resolves with the snapshot of the newest read.
-   */
-  refresh: () => Promise<S>;
-}
-
-/**
- * What a bound resource holds: the snapshot's fields and `refresh`.
+ * What a bound resource returns: each snapshot field as a plain value of the store's value, and
+ * `refresh`.
  *
  * @typeParam S - The snapshot of the resource.
  */
@@ -43,8 +24,9 @@ type BoundResource<S> = S & {
  * Each hook is one call of it, so the hooks cannot drift apart. In order it runs the guard
  * (`requireHookContext`), looks the store up for the options as passed, builds the framework's
  * state from the store's initial snapshot, subscribes, takes `refresh` from the store, registers
- * the cleanup and returns the result. The readable holds the snapshot, and the returned store adds `refresh`
- * to each value and to itself.
+ * the cleanup and returns the result. The readable subscribes when its first subscriber comes and
+ * sets the current snapshot a microtask later, so the server render and hydration show the initial
+ * snapshot; the returned store adds `refresh` to each value and to itself.
  *
  * @param hook - The hook's name, for the guard's message.
  * @param lookup - Returns the store for the options, such as `sessionStore`.
