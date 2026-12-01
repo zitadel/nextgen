@@ -1,6 +1,6 @@
 import { TeamsPicture } from "../../feature-pictures";
 import { BandSection, FeatureSection, Points, SplitSection } from "../../feature-sections";
-import { ComingNext, FeatureFrame, featureMetadata } from "../../feature-story";
+import { FeatureFrame, featureMetadata } from "../../feature-story";
 import { HOODS } from "../../hoods";
 
 export const metadata = featureMetadata("teams");
@@ -13,9 +13,9 @@ export const metadata = featureMetadata("teams");
 // the users it owns and leaves it readable. A team has no admins, sign-in or
 // brand of its own (those belong to the project), and nobody can be invited
 // into one yet (apps/docs/content/docs/concepts/access-and-memberships.mdx),
-// so none of that is claimed. Coming next is the roadmap's
-// (choose-version/features.ts): delegated administration, and user groups
-// built on teams.
+// so none of that is claimed, and nothing planned is named
+// (choose-version/features.ts has delegated administration and user groups
+// on the roadmap).
 export default function TeamsPage() {
   return (
     <FeatureFrame
@@ -61,10 +61,6 @@ export default function TeamsPage() {
       >
         {HOODS.teams.artifact}
       </SplitSection>
-
-      <ComingNext
-        items={["Your customers administer their own people.", "Groups of users, built on teams."]}
-      />
     </FeatureFrame>
   );
 }

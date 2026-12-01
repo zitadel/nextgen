@@ -1,6 +1,6 @@
 import { OAuthSwitchPicture } from "../../feature-pictures";
 import { FeatureSection, Points, SplitSection } from "../../feature-sections";
-import { ComingNext, FeatureFrame, featureMetadata } from "../../feature-story";
+import { FeatureFrame, featureMetadata } from "../../feature-story";
 import { HOODS } from "../../hoods";
 
 export const metadata = featureMetadata("oauth-server");
@@ -15,9 +15,9 @@ export const metadata = featureMetadata("oauth-server");
 // here says another app signs people in today. No OpenID Connect, MCP or
 // partner APIs either. The first picture is the recorded run
 // (showcase/runs.ts), the second the metadata as the docs give it
-// (hoods.tsx); Coming next is the roadmap's (choose-version/features.ts):
-// the OpenID Connect and OAuth 2.0 provider for other apps, MCP
-// authorization and dynamic client registration.
+// (hoods.tsx). The last point says what is not there yet, since the page
+// would be false without it; the roadmap's MCP authorization and dynamic
+// client registration (choose-version/features.ts) are not on the page.
 export default function OAuthServerPage() {
   return (
     <FeatureFrame
@@ -48,27 +48,19 @@ export default function OAuthServerPage() {
           items={[
             {
               lead: "Each app is a client.",
-              line: "Give your dashboard its own client: a file in your repo, live with your next deploy.",
-            },
-            {
-              lead: "Secrets stay out of files.",
-              line: "A client's secret is a project variable, never a line in your repo.",
+              line: "Give your dashboard its own client: a file in your repo, its secret a project variable, live with your next deploy.",
             },
             {
               lead: "Off is one change too.",
               line: "Turn the switch off, and the issuer stops answering at your next deploy.",
             },
+            {
+              lead: "Not yet: signing people in.",
+              line: "Today it serves its metadata and holds your clients. Your other apps signing people in through it is planned.",
+            },
           ]}
         />
       </FeatureSection>
-
-      <ComingNext
-        items={[
-          "Your other apps sign people in through your login, with OAuth 2.0 and OpenID Connect.",
-          "Sign-in for agents calling MCP servers.",
-          "Agents and MCP clients register themselves.",
-        ]}
-      />
     </FeatureFrame>
   );
 }

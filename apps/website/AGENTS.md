@@ -96,6 +96,9 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
 - Vary the layout from page to page with `app/feature-sections.tsx`: a
   hairline grid of tiles with captions, a picture beside its statement, a
   band of the brand's light (one a page), points with no picture, a table.
+- A built feature's page names nothing planned and has no Coming next: the
+  founder removed it. A caveat the page would be false without is a point
+  in its text (OAuth server's "Not yet").
 - Agent identity, mostly unbuilt, keeps `FeatureStoryPage`: one story and
   its asks.
 - Every other part is optional and shows only where it passes its test:

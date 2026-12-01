@@ -342,7 +342,7 @@ function AlsoAsk({ asks }: { asks: NonNullable<FeatureStoryContent["asks"]> }) {
 }
 
 /** What comes next, a line each tagged Planned, under a quiet label. */
-export function ComingNext({ items }: { items: readonly string[] }) {
+function ComingNext({ items }: { items: readonly string[] }) {
   return (
     <Quiet id="coming-next" label="Coming next">
       <ul className="max-w-3xl border-border-primary border-b">

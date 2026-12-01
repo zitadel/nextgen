@@ -1,5 +1,5 @@
 import { FeatureSection, Points, SplitSection, Tile, Tiles } from "../../feature-sections";
-import { ComingNext, FeatureFrame, featureMetadata } from "../../feature-story";
+import { FeatureFrame, featureMetadata } from "../../feature-story";
 import { passkeyFirstRuns, switchboardRuns } from "../../showcase/runs";
 import { ENTRY_SCREENS } from "../../showcase/sessions";
 import { LoginStill, TerminalStill } from "../../stills";
@@ -13,8 +13,7 @@ export const metadata = featureMetadata("sign-in-methods");
 // passkey-first setup's run; the third the guard's own refusal
 // (showcase/runs.ts). The points are what the docs say works today
 // (apps/docs/content/docs/guides/password-policy.mdx) and what the recorded
-// sign-up's events show. Coming next is the roadmap's
-// (choose-version/features.ts).
+// sign-up's events show. It names nothing planned.
 export default function SignInMethodsPage() {
   return (
     <FeatureFrame
@@ -90,8 +89,6 @@ export default function SignInMethodsPage() {
           ]}
         />
       </FeatureSection>
-
-      <ComingNext items={["Requiring multi-factor authentication.", "Password recovery."]} />
     </FeatureFrame>
   );
 }

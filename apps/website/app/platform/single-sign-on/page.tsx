@@ -1,5 +1,5 @@
 import { FeatureSection, Points, SplitSection } from "../../feature-sections";
-import { ComingNext, FeatureFrame, featureMetadata } from "../../feature-story";
+import { FeatureFrame, featureMetadata } from "../../feature-story";
 import { acmeSsoRuns } from "../../showcase/runs";
 import { login, loginWithAcmeSso } from "../../showcase/sessions";
 import { LoginStill, TerminalStill } from "../../stills";
@@ -12,8 +12,9 @@ export const metadata = featureMetadata("single-sign-on");
 // writing (apps/docs/content/docs/guides/social-sign-in.mdx, What the
 // command writes), and turning it off, `auth-method sso disable`, which
 // keeps the connection's file and variables. Only OpenID Connect providers
-// connect today, so Coming next names the roadmap's SAML and plain OAuth 2.0
-// providers (choose-version/features.ts).
+// connect today, so the first statement's sentence names the protocol; SAML
+// and plain OAuth 2.0 providers are on the roadmap
+// (choose-version/features.ts) and not on the page.
 export default function SingleSignOnPage() {
   const [withAcme] = loginWithAcmeSso.screens;
   const [without] = login.screens;
@@ -29,7 +30,7 @@ export default function SingleSignOnPage() {
       <SplitSection
         id="connect"
         title="You connect a customer's own sign-in."
-        line="Acme sends the details of its identity provider. One command later, Acme's people sign in with their work accounts."
+        line="Acme sends the details of its OpenID Connect provider. One command later, Acme's people sign in with their work accounts."
         lead
       >
         <div className="flex flex-col gap-8">
@@ -76,8 +77,6 @@ export default function SingleSignOnPage() {
       >
         {without && <LoginStill screen={without} label="The login without the provider's button" />}
       </SplitSection>
-
-      <ComingNext items={["Customers' SAML identity providers.", "Plain OAuth 2.0 providers."]} />
     </FeatureFrame>
   );
 }

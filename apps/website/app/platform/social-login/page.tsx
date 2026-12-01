@@ -1,5 +1,5 @@
 import { FeatureSection, SplitSection, Tile, Tiles } from "../../feature-sections";
-import { ComingNext, FeatureFrame, featureMetadata } from "../../feature-story";
+import { FeatureFrame, featureMetadata } from "../../feature-story";
 import {
   claimMapping,
   firstSignIn,
@@ -19,8 +19,8 @@ export const metadata = featureMetadata("social-login");
 // (apps/docs/content/docs/guides/social-sign-in.mdx). The second is the
 // recorded first sign-in through the made-up Acme ID
 // (showcase/acme-mapping.ts): what it sent, the field each claim fills, and
-// the user that came of it. Coming next is the roadmap's
-// (choose-version/features.ts).
+// the user that came of it. It names nothing planned: the roadmap's other
+// providers (choose-version/features.ts) are not on the page.
 
 // The recorded mapping as rows: the claim, what Acme ID sent for it, and the field it fills.
 const MAPPED = Object.entries(claimMapping(RECORDED.mapping)).map(([property, claim]) => ({
@@ -118,14 +118,6 @@ export default function SocialLoginPage() {
           </Tile>
         </Tiles>
       </FeatureSection>
-
-      <ComingNext
-        items={[
-          "Ready-made GitHub, GitLab, Microsoft and Apple providers.",
-          "Plain OAuth 2.0 providers.",
-          "SAML identity providers.",
-        ]}
-      />
     </FeatureFrame>
   );
 }
