@@ -1,20 +1,27 @@
 import { configureZitadel, _resetConfigForTesting } from "@zitadel/api/config";
 import type { CreateFlow201, CreateFlowBodyPurpose } from "@zitadel/api/generated/model";
-import { PASSWORD_FIELD } from "@zitadel/api-mock";
-import { serveMockFlowApi } from "@zitadel/api-mock/vitest";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { clearBranding, PASSWORD_FIELD, setupMockHandlers } from "@zitadel/api-mock";
+import { setupServer } from "msw/node";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import "./zitadel-login.js";
 import type { ZlAlert } from "../atoms/zl-alert.js";
 import type { ZlField } from "../atoms/zl-field.js";
 import type { ZitadelLogin } from "./zitadel-login.js";
 
-const mock = serveMockFlowApi({ accounts: ["known@example.com"] });
+const server = setupServer();
+let mock = setupMockHandlers();
 let element: ZitadelLogin;
 let steps: CreateFlow201["step"][];
 
+beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+afterAll(() => server.close());
+
 beforeEach(() => {
   _resetConfigForTesting();
+  clearBranding();
+  mock = setupMockHandlers({ accounts: ["known@example.com"] });
+  server.resetHandlers(...mock.handlers);
   steps = [];
   element = document.createElement("zitadel-login");
   element.project = configureZitadel({
@@ -28,6 +35,8 @@ beforeEach(() => {
 
 afterEach(() => {
   element.remove();
+  vi.restoreAllMocks();
+  server.resetHandlers();
 });
 
 function root(): ShadowRoot {
@@ -129,11 +138,9 @@ describe("<zitadel-login> purpose navigation", () => {
         expect(root().querySelector("zl-field[invalid]")).toBeNull();
       }
 
+      expect(mock.getCaptured().filter((request) => request.kind === "createFlow")).toHaveLength(1);
       expect(
-        mock.current.getCaptured().filter((request) => request.kind === "createFlow"),
-      ).toHaveLength(1);
-      expect(
-        mock.current
+        mock
           .getCaptured()
           .flatMap((request) => (request.kind === "submitFlowStep" ? [request.body.action] : [])),
       ).toEqual(actions);
@@ -146,7 +153,11 @@ describe("<zitadel-login> purpose navigation", () => {
     const pending = new Promise<void>((resolve) => {
       release = resolve;
     });
-    mock.current.delayNextSubmitUntil(pending);
+    const fetch = globalThis.fetch;
+    vi.spyOn(globalThis, "fetch").mockImplementationOnce(async (...args) => {
+      await pending;
+      return fetch(...args);
+    });
 
     try {
       clickLink("register");
@@ -163,9 +174,9 @@ describe("<zitadel-login> purpose navigation", () => {
 
     expectEntry("register");
     expectNoBanner();
-    expect(
-      mock.current.getCaptured().filter((request) => request.kind === "submitFlowStep"),
-    ).toHaveLength(1);
+    expect(mock.getCaptured().filter((request) => request.kind === "submitFlowStep")).toHaveLength(
+      1,
+    );
   });
 
   it("clears validation errors when the visitor chooses another purpose", async () => {
@@ -185,7 +196,7 @@ describe("<zitadel-login> purpose navigation", () => {
   });
 
   it("does not carry a failed sign-in banner across explicit purpose switches", async () => {
-    element.resumeFlowId = mock.current.returnFromProvider({
+    element.resumeFlowId = mock.returnFromProvider({
       provider: "google",
       email: "known@example.com",
       error: "access_denied",

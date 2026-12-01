@@ -87,14 +87,8 @@ The widget never broadcasts a password or one-time-code value through its own ev
   form association and focus in `browser`, markup and ARIA in `unit`.
 - A new atom ships with a manifest entry, a unit spec, a browser spec if it
   takes input, and a spec that the sanitiser keeps it.
-- Every test that reaches the API goes through `@zitadel/api-mock`:
-  `serveMockFlowApi()` from `@zitadel/api-mock/vitest` in a unit spec and from
-  `@zitadel/api-mock/vitest-browser` in a browser spec.
-- Never write a handler (`server.use(http.…)`, `setupServer(http.…)`) or
-  assign `globalThis.fetch` in a spec. Arrange state through the mock's seams
-  (`applySession`, `applyBranding`, …) and its switches (`failNextSignOut`, …).
-- When the mock cannot produce a state a test needs, add a switch to the
-  api-mock with its own test in `src/index.spec.ts`; never fake it in the spec.
+- Mock the Flow API with `setupMockHandlers()` from `@zitadel/api-mock`, never
+  hand-rolled handlers.
 - The sign-in handover (exchange, `Set-Cookie`, navigation) is covered by the
   demo e2e lanes. After touching `maybeCompleteFlow` or `postSignInUrl`, run
   both: each exercises a different SDK middleware.

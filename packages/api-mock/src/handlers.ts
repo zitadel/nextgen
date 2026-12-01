@@ -18,17 +18,14 @@ import { signupGate, validSignupProof } from "./fixtures/signup-pow.js";
  * module-level and shared by every handle in the process, which is why the
  * vitest harness clears all five before each test.
  */
+import { getGetFlowStepMockHandler } from "@zitadel/api/generated/endpoints/zitadelNextGen.msw";
 import type {
   CreateFlow201,
   CreateFlow201StepPurpose,
-  CreateFlow400,
   CreateFlowBody,
   CreateFlowBodyPurpose,
   ExchangeHandoff200,
   ExchangeHandoffBody,
-  GetFlowStep409,
-  GetMySession200,
-  SubmitFlowStep409,
   SubmitFlowStepBody,
 } from "@zitadel/api/generated/model";
 import { http, HttpResponse, type RequestHandler } from "msw";
@@ -68,43 +65,10 @@ import { clearSession, currentSession } from "./session.js";
 import { clearTerminalResume, resumesTerminal } from "./resumed-flow.js";
 
 export type CapturedRequest =
-  | { kind: "createFlow"; body: CreateFlowBody; authorization?: string }
+  | { kind: "createFlow"; body: CreateFlowBody }
   | { kind: "submitFlowStep"; flowId: string; body: SubmitFlowStepBody }
   | { kind: "getFlowStep"; flowId: string }
-  | { kind: "exchangeHandoff"; body: ExchangeHandoffBody; projectId?: string }
-  | { kind: "getMySession"; projectId?: string; credentials: RequestCredentials }
-  | { kind: "getMySessionCsrfToken"; projectId?: string; credentials: RequestCredentials }
-  | {
-      kind: "revokeMySession";
-      projectId?: string;
-      credentials: RequestCredentials;
-      csrfToken?: string;
-    };
-
-/** The flow operations a test can answer with a step body of its own. */
-export type FlowOperation = "createFlow" | "submitFlowStep" | "getFlowStep";
-
-/** The operations a test can hold, fail or disconnect; each is the `kind` it is captured as. */
-export type MockOperation = FlowOperation | "exchangeHandoff" | "getMySession" | "revokeMySession";
-
-/**
- * The error payload the API answers a failed request with. Every error model the spec declares
- * (`CreateFlow400`, `SubmitFlowStep409`, `GetFlowStep409`, …) has this one shape.
- */
-export type ErrorEnvelope = CreateFlow400 | SubmitFlowStep409 | GetFlowStep409;
-
-/** An answer a test queued for one request, in place of the one the mock would give. */
-type QueuedAnswer =
-  | { kind: "body"; body: CreateFlow201; status: number }
-  | { kind: "error"; status: number; envelope: ErrorEnvelope }
-  | { kind: "network" };
-
-/** The status each flow operation answers a step body with on the server. */
-const SUCCESS_STATUS: Record<FlowOperation, number> = {
-  createFlow: 201,
-  submitFlowStep: 200,
-  getFlowStep: 200,
-};
+  | { kind: "exchangeHandoff"; body: ExchangeHandoffBody; projectId?: string };
 
 export type MockHandle = {
   handlers: RequestHandler[];
@@ -112,35 +76,12 @@ export type MockHandle = {
   reset: () => void;
   /** Return captured request bodies for test assertions. */
   getCaptured: () => readonly CapturedRequest[];
-  /**
-   * Answer the next request of `operation` with exactly `body`, untouched by branding or any other
-   * overlay, and without moving the flow; the request is still captured. Calls queue, so a test
-   * can line up a sequence. `status` defaults to the operation's success status.
-   */
-  serveNext: (operation: FlowOperation, body: CreateFlow201, status?: number) => void;
-  /** Answer the next request of `operation` with `status` and the error `envelope`; calls queue. */
-  failNext: (operation: MockOperation, status: number, envelope: ErrorEnvelope) => void;
-  /** Answer the next request of `operation` with a network error; calls queue. */
-  disconnectNext: (operation: MockOperation) => void;
-  /** Hold the next captured request of `operation` until `released` settles; calls queue. */
-  delayNext: (operation: MockOperation, released: Promise<void>) => void;
   /** Reject one submit with a step error, without advancing the flow. */
   rejectNextSubmit: (errorKey: string) => void;
-  /** Hold one captured submit until the test releases it; `delayNext("submitFlowStep", …)`. */
+  /** Hold one captured submit until the test releases it; callers must settle the promise. */
   delayNextSubmitUntil: (released: Promise<void>) => void;
-  /** Fail one exchange with a 503 error envelope; a `failNext("exchangeHandoff", …)`. */
+  /** Fail one exchange with a 503 error envelope. */
   failNextExchange: () => void;
-  /** Hold one `GET /sessions/me` until the test releases it; `delayNext("getMySession", …)`. */
-  delayNextSessionReadUntil: (released: Promise<void>) => void;
-  /** Fail one `GET /sessions/me` with a 503; a `failNext("getMySession", …)`. */
-  failNextSessionRead: () => void;
-  /** Fail one `DELETE /sessions/me` with a 503, leaving the session; a `failNext("revokeMySession", …)`. */
-  failNextSignOut: () => void;
-  /**
-   * Answer `GET /sessions/me` as a server that predates its `project_id` parameter: with the
-   * seeded session whatever project the read names, until `reset()`.
-   */
-  ignoreProjectOnSessionRead: () => void;
   /**
    * Pre-register a WebAuthn credential so that a subsequent passkey-login
    * submission succeeds without going through the full register flow.
@@ -318,21 +259,6 @@ function exchangedSession(projectId: string | undefined): ExchangeHandoff200 {
   };
 }
 
-/** How a mock set up by {@link setupMockHandlers} behaves. */
-export type MockHandlerOptions = {
-  /** Issuer URL embedded in the handoff token. */
-  iss?: string;
-  /**
-   * Emails that already have an account (case-insensitive). Passing a list,
-   * even an empty one, routes typed emails as the default flow does: an
-   * unknown one signing in moves to sign-up, a known one signing up moves to
-   * sign-in, and a sign-up the mock completes joins the list until `reset()`.
-   * The `exists@example.com` registration error gives way to that switch.
-   * Omit it to keep every typed email on the happy path.
-   */
-  accounts?: readonly string[];
-};
-
 /**
  * Build the MSW handlers. Each call creates an independent closure (actor,
  * captured log, iss) so parallel test suites never share state. Callers
@@ -343,16 +269,27 @@ export type MockHandlerOptions = {
  *   `"http://localhost:4000"`). Pass the server's own origin so that
  *   `verifyHandoffToken` can enforce issuer consistency.
  */
-export function setupMockHandlers(options: MockHandlerOptions = {}): MockHandle {
+export function setupMockHandlers(
+  options: {
+    iss?: string;
+    /**
+     * Emails that already have an account (case-insensitive). Passing a list,
+     * even an empty one, routes typed emails as the default flow does: an
+     * unknown one signing in moves to sign-up, a known one signing up moves to
+     * sign-in, and a sign-up the mock completes joins the list until `reset()`.
+     * The `exists@example.com` registration error gives way to that switch.
+     * Omit it to keep every typed email on the happy path.
+     */
+    accounts?: readonly string[];
+  } = {},
+): MockHandle {
   const iss = options.iss ?? "http://localhost:8080";
   const routesByAccount = options.accounts !== undefined;
   let actor: FlowActor = startFlowActor();
   let captured: CapturedRequest[] = [];
   let submitError: string | undefined;
-  let sessionReadIgnoresProject = false;
-  // What a test queued for the next requests of each operation, in the order it queued them.
-  let answers = new Map<MockOperation, QueuedAnswer[]>();
-  let holds = new Map<MockOperation, Promise<void>[]>();
+  let submitDelay: Promise<void> | undefined;
+  let exchangeFails = false;
   // Typed emails and the provider's return ask the same store, so an account
   // is one whichever way the visitor arrives.
   const authn = new AuthnStore(options.accounts);
@@ -410,9 +347,8 @@ export function setupMockHandlers(options: MockHandlerOptions = {}): MockHandle 
     pendingStepError = null;
     captured = [];
     submitError = undefined;
-    sessionReadIgnoresProject = false;
-    answers = new Map();
-    holds = new Map();
+    submitDelay = undefined;
+    exchangeFails = false;
     authn.clear();
     // Links too: a caller asking for a clean mock must not inherit an email
     // that a previous test signed up through a provider, which would turn the
@@ -512,68 +448,6 @@ export function setupMockHandlers(options: MockHandlerOptions = {}): MockHandle 
 
   function getCaptured(): readonly CapturedRequest[] {
     return captured;
-  }
-
-  /**
-   * Queues an answer or a hold for the next request of an operation.
-   *
-   * @param queues - The answers or the holds, keyed by operation.
-   * @param operation - The operation whose next request it applies to.
-   * @param entry - What to queue.
-   */
-  function enqueue<T>(queues: Map<MockOperation, T[]>, operation: MockOperation, entry: T): void {
-    const queue = queues.get(operation) ?? [];
-    queue.push(entry);
-    queues.set(operation, queue);
-  }
-
-  /**
-   * Takes what a test queued for this request of `operation`, synchronously, so a request that
-   * arrives while this one is held does not take it too.
-   *
-   * @param operation - The operation of the request being answered.
-   * @returns The hold to wait on and the answer to give, each when one was queued.
-   */
-  function takeQueued(operation: MockOperation): {
-    hold?: Promise<void>;
-    answer?: QueuedAnswer;
-  } {
-    return { hold: holds.get(operation)?.shift(), answer: answers.get(operation)?.shift() };
-  }
-
-  /**
-   * The response for an answer a test queued.
-   *
-   * @param answer - The queued answer.
-   * @param headers - Headers the operation always answers with.
-   * @returns The response to send.
-   */
-  function respond(answer: QueuedAnswer, headers?: Record<string, string>): Response {
-    if (answer.kind === "network") {
-      return HttpResponse.error();
-    }
-    if (answer.kind === "error") {
-      return HttpResponse.json(answer.envelope, { status: answer.status, headers });
-    }
-    return HttpResponse.json(answer.body, { status: answer.status, headers });
-  }
-
-  /**
-   * Waits out a hold and gives the queued answer of a request, when the test queued either.
-   *
-   * @param operation - The operation of the request being answered.
-   * @param headers - Headers the operation always answers with.
-   * @returns The queued answer, or `undefined` for the mock to answer as it would.
-   */
-  async function queuedResponse(
-    operation: MockOperation,
-    headers?: Record<string, string>,
-  ): Promise<Response | undefined> {
-    const { hold, answer } = takeQueued(operation);
-    if (hold) {
-      await hold;
-    }
-    return answer ? respond(answer, headers) : undefined;
   }
 
   /**
@@ -699,12 +573,7 @@ export function setupMockHandlers(options: MockHandlerOptions = {}): MockHandle 
     // with whatever it is given, and the refusal below is a 400.
     http.post("*/flows", async ({ request }) => {
       const body = (await request.clone().json()) as CreateFlowBody;
-      const authorization = request.headers.get("authorization") ?? undefined;
-      captured.push({ kind: "createFlow", body, ...(authorization ? { authorization } : {}) });
-      const queued = await queuedResponse("createFlow");
-      if (queued) {
-        return queued;
-      }
+      captured.push({ kind: "createFlow", body });
       const refusal = redirectUriRefusal(request, body);
       if (refusal !== null) {
         return HttpResponse.json({ code: "req.invalid", message: refusal }, { status: 400 });
@@ -719,18 +588,11 @@ export function setupMockHandlers(options: MockHandlerOptions = {}): MockHandle 
       const flowId = String(params.flow_id);
       const body = (await request.clone().json()) as SubmitFlowStepBody;
       captured.push({ kind: "submitFlowStep", flowId, body });
-      const { hold, answer } = takeQueued("submitFlowStep");
-      // A queued answer replaces the mock's, so it leaves a pending refusal for the next submit.
-      const rejected = answer ? undefined : submitError;
-      if (!answer) {
-        submitError = undefined;
-      }
-      if (hold) {
-        await hold;
-      }
-      if (answer) {
-        return respond(answer);
-      }
+      const delayed = submitDelay;
+      const rejected = submitError;
+      submitDelay = undefined;
+      submitError = undefined;
+      if (delayed) await delayed;
       if (rejected) {
         const response = await currentResponse();
         return HttpResponse.json(
@@ -904,14 +766,8 @@ export function setupMockHandlers(options: MockHandlerOptions = {}): MockHandle 
           : response,
       );
     }),
-    // Hand-written rather than the generated wrapper: that one answers 200 with whatever it is
-    // given, and a test can queue an error or a network failure in its place.
-    http.get("*/flows/:flow_id", async ({ params }) => {
-      captured.push({ kind: "getFlowStep", flowId: String(params.flow_id) });
-      const queued = await queuedResponse("getFlowStep");
-      if (queued) {
-        return queued;
-      }
+    getGetFlowStepMockHandler(async ({ params }) => {
+      captured.push({ kind: "getFlowStep", flowId: String(params.flowId) });
       const response = resumesTerminal() ? await terminalResponse() : await currentResponse();
       // As on the server, only GET prepares the announced signup challenge.
       if (response.step.gates.signup_pow) {
@@ -920,7 +776,7 @@ export function setupMockHandlers(options: MockHandlerOptions = {}): MockHandle 
           ...signupGate(actor.getSnapshot().context.sessionToken),
         };
       }
-      return HttpResponse.json(response, { status: 200 });
+      return response;
     }),
     // Both mounts the engine serves (`internal/api/flow_sso.go`): the
     // published path, and the one an SDK proxy forwards after stripping its
@@ -932,82 +788,59 @@ export function setupMockHandlers(options: MockHandlerOptions = {}): MockHandle 
       const url = new URL(request.url);
       const projectId = url.searchParams.get("project_id") ?? undefined;
       captured.push({ kind: "exchangeHandoff", body, projectId });
-      const queued = await queuedResponse("exchangeHandoff");
-      if (queued) {
-        return queued;
+      if (exchangeFails) {
+        exchangeFails = false;
+        return HttpResponse.json(
+          { code: "unavailable", message: "Session exchange is temporarily unavailable." },
+          { status: 503 },
+        );
       }
       return HttpResponse.json(exchangedSession(projectId));
     }),
-    // The session endpoints `<zitadel-session>` and `<zitadel-logout>` read on mount and on
-    // sign-out. In-process there is no session cookie to present, so they answer for the session
-    // `applySession` seeded, as the server answers for the cookie's: the read returns it, the CSRF
-    // read its token, and a sign-out carrying that token ends it. Without one, each is the
-    // contract's 401.
-    http.get("*/sessions/me", async ({ request }) => {
-      captured.push({
-        kind: "getMySession",
-        projectId: projectIdOf(request),
-        credentials: request.credentials,
-      });
-      const queued = await queuedResponse("getMySession", SESSION_HEADERS);
-      if (queued) {
-        return queued;
-      }
+    // The session endpoints `<zitadel-session>` and `<zitadel-logout>` read on
+    // mount and on sign-out. In-process there is no session cookie to present, so
+    // `GET /sessions/me` answers the session `applySession` seeded, or the contract's
+    // 401 without one; the CSRF read and the sign-out always answer 401.
+    http.get("*/sessions/me", ({ request }) => {
       const session = currentSession();
+      const headers = { "Cache-Control": "private, no-store" };
+      // A session the server would not hold a user to reads like no session at all: the contract
+      // answers both with the same 401.
       if (session?.state !== "active") {
-        return noSession();
-      }
-      const refused = sessionReadIgnoresProject ? undefined : refuseForProject(request, session);
-      return refused ?? HttpResponse.json(session, { headers: SESSION_HEADERS });
-    }),
-    http.get("*/sessions/me/csrf", ({ request }) => {
-      captured.push({
-        kind: "getMySessionCsrfToken",
-        projectId: projectIdOf(request),
-        credentials: request.credentials,
-      });
-      const session = currentSession();
-      if (session?.state !== "active") {
-        return noSession();
-      }
-      return (
-        refuseForProject(request, session) ??
-        HttpResponse.json({ csrf_token: csrfTokenOf(session) }, { headers: SESSION_HEADERS })
-      );
-    }),
-    http.delete("*/sessions/me", async ({ request }) => {
-      const csrfToken = request.headers.get("x-zitadel-csrf") ?? undefined;
-      captured.push({
-        kind: "revokeMySession",
-        projectId: projectIdOf(request),
-        credentials: request.credentials,
-        csrfToken,
-      });
-      const queued = await queuedResponse("revokeMySession", SESSION_HEADERS);
-      if (queued) {
-        return queued;
-      }
-      const session = currentSession();
-      if (session?.state !== "active") {
-        return noSession();
-      }
-      // As the server's security handler: the CSRF check comes before the project hold.
-      if (csrfToken !== csrfTokenOf(session)) {
         return HttpResponse.json(
-          {
-            code: "auth.csrf_invalid",
-            message: "The request failed cross-site request forgery validation.",
-          },
-          { status: 403 },
+          { code: "auth.unauthorized", message: "no session cookie" },
+          { status: 401, headers },
         );
       }
-      const refused = refuseForProject(request, session);
-      if (refused) {
-        return refused;
+      // As the server does (`refuseForProject` in server.ts): a malformed project id is a bad
+      // request, and a session of another project is refused rather than handed over.
+      const projectId = new URL(request.url).searchParams.get("project_id");
+      if (projectId !== null && !/^[a-zA-Z0-9_-]+$/.test(projectId)) {
+        return HttpResponse.json(
+          { code: "req.invalid", message: "project_id is not a valid project id." },
+          { status: 400, headers },
+        );
       }
-      clearSession();
-      return new HttpResponse(null, { status: 204 });
+      if (projectId !== null && projectId !== session.project_id) {
+        return HttpResponse.json(
+          { code: "sess.project_mismatch", message: "The session belongs to a different project." },
+          { status: 403, headers },
+        );
+      }
+      return HttpResponse.json(session, { headers });
     }),
+    http.get("*/sessions/me/csrf", () =>
+      HttpResponse.json(
+        { code: "auth.unauthorized", message: "no session cookie" },
+        { status: 401, headers: { "Cache-Control": "private, no-store" } },
+      ),
+    ),
+    http.delete("*/sessions/me", () =>
+      HttpResponse.json(
+        { code: "auth.unauthorized", message: "no session cookie" },
+        { status: 401 },
+      ),
+    ),
   ];
 
   return {
@@ -1016,114 +849,14 @@ export function setupMockHandlers(options: MockHandlerOptions = {}): MockHandle 
     getCaptured,
     registerCredential,
     returnFromProvider,
-    serveNext: (operation, body, status = SUCCESS_STATUS[operation]) => {
-      enqueue(answers, operation, { kind: "body", body, status });
-    },
-    failNext: (operation, status, envelope) => {
-      enqueue(answers, operation, { kind: "error", status, envelope });
-    },
-    disconnectNext: (operation) => {
-      enqueue(answers, operation, { kind: "network" });
-    },
-    delayNext: (operation, released) => {
-      enqueue(holds, operation, released);
-    },
     rejectNextSubmit: (errorKey) => {
       submitError = errorKey;
     },
     delayNextSubmitUntil: (released) => {
-      enqueue(holds, "submitFlowStep", released);
+      submitDelay = released;
     },
     failNextExchange: () => {
-      enqueue(answers, "exchangeHandoff", {
-        kind: "error",
-        status: 503,
-        envelope: { code: "unavailable", message: "Session exchange is temporarily unavailable." },
-      });
-    },
-    delayNextSessionReadUntil: (released) => {
-      enqueue(holds, "getMySession", released);
-    },
-    failNextSessionRead: () => {
-      enqueue(answers, "getMySession", { kind: "error", status: 503, envelope: STORE_UNAVAILABLE });
-    },
-    failNextSignOut: () => {
-      enqueue(answers, "revokeMySession", {
-        kind: "error",
-        status: 503,
-        envelope: STORE_UNAVAILABLE,
-      });
-    },
-    ignoreProjectOnSessionRead: () => {
-      sessionReadIgnoresProject = true;
+      exchangeFails = true;
     },
   };
-}
-
-/** The outage a session read or sign-out answers with when a test fails one. */
-const STORE_UNAVAILABLE: ErrorEnvelope = {
-  code: "unavailable",
-  message: "The session store is temporarily unavailable.",
-};
-
-/** Session answers are session state: none of them may be stored. */
-const SESSION_HEADERS = { "Cache-Control": "private, no-store" } as const;
-
-/**
- * The `project_id` a session request names.
- *
- * @param request - The intercepted request.
- * @returns The query parameter, or `undefined` when the request names no project.
- */
-function projectIdOf(request: Request): string | undefined {
-  return new URL(request.url).searchParams.get("project_id") ?? undefined;
-}
-
-/**
- * The CSRF token of the seeded session. The server derives it from the session cookie; in
- * process there is no cookie, so it derives from the session id, which is as stable.
- *
- * @param session - The seeded session.
- * @returns The token the CSRF read hands out and a sign-out must carry.
- */
-function csrfTokenOf(session: GetMySession200): string {
-  return `csrf_${session.session_id}`;
-}
-
-/**
- * The contract's answer to a session request without a live session. A session the server would
- * not hold a user to reads like no session at all, so both get the same 401.
- *
- * @returns The 401 error envelope.
- */
-function noSession(): Response {
-  return HttpResponse.json(
-    { code: "auth.unauthorized", message: "no session cookie" },
-    { status: 401, headers: SESSION_HEADERS },
-  );
-}
-
-/**
- * The refusal the server answers a request on a live session with, as `refuseForProject` in
- * `server.ts`: a malformed project id is a 400, a session of another project a 403.
- *
- * @param request - The intercepted request.
- * @param session - The live seeded session.
- * @returns The refusal, or `undefined` when the request may read or end the session.
- */
-function refuseForProject(request: Request, session: GetMySession200): Response | undefined {
-  const projectId = projectIdOf(request);
-  if (projectId !== undefined && !/^[a-zA-Z0-9_-]+$/.test(projectId)) {
-    return HttpResponse.json(
-      { code: "req.invalid", message: "project_id is not a valid project id." },
-      { status: 400, headers: SESSION_HEADERS },
-    );
-  }
-  if (projectId !== undefined && projectId !== session.project_id) {
-    return HttpResponse.json(
-      { code: "sess.project_mismatch", message: "The session belongs to a different project." },
-      { status: 403, headers: SESSION_HEADERS },
-    );
-  }
-  return undefined;
 }

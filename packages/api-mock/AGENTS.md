@@ -88,27 +88,9 @@ default flow's switch between sign-in and sign-up (its JSDoc has the rules).
   `clearSession()` and `reset()` put it back to signed out.
 - Seed the `project_id` of the project the test configured. A reader counts a session of another
   project as signed out, which is the case to seed deliberately rather than by accident.
-- A seeded session also signs out as on the server: `GET /sessions/me/csrf` hands out its token,
-  and `DELETE /sessions/me` with it answers 204 and clears the session; without it, 403.
-  `getCaptured()` records the read, the CSRF read and the sign-out, with credentials and token.
-- `delayNextSessionReadUntil(...)` holds one read, `failNextSessionRead()` fails one and
-  `failNextSignOut()` fails one sign-out with a 503, for the loading and outage states;
-  `reset()` drops all three.
-- `ignoreProjectOnSessionRead()` answers the read as a server that predates its `project_id`
-  parameter does, for the readers' guard against another project's session.
 - It is the one seam every framework's session read tests through, so a new SDK that gains
   `getSession` or a session hook (ADR 090 keeps them off the standard surface for now) needs no
   new mock support.
-
-## Answers a test queues
-
-- `serveNext(operation, body, status?)` answers the next `createFlow`, `submitFlowStep` or
-  `getFlowStep` with exactly that `CreateFlow201`, for a step the flow cannot reach; calls queue.
-- `failNext(operation, status, envelope)` answers one request with an error envelope,
-  `disconnectNext(operation)` with a network error, and `delayNext(operation, released)` holds one
-  until the promise settles; each takes the captured kinds of the flow and session operations.
-- A queued answer is still captured and never moves the flow; `reset()` drops every queued one.
-- `serveMockFlowApi(options)` hands its options (`accounts`) to every test's mock.
 
 ## Branding
 

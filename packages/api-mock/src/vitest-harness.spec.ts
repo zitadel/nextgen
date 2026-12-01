@@ -10,11 +10,7 @@
  * The two tests below are ordered: the first applies all five overlays and the second asserts the
  * slate is clean, which only holds if the harness cleared them in between.
  */
-import {
-  createFlow,
-  getFlowStep,
-  submitFlowStep,
-} from "@zitadel/api/generated/endpoints/zitadelNextGen";
+import { createFlow, getFlowStep } from "@zitadel/api/generated/endpoints/zitadelNextGen";
 import { ZitadelClient } from "@zitadel/api/runtime/client";
 import { describe, expect, it } from "vitest";
 
@@ -29,7 +25,7 @@ import { serveMockFlowApi } from "./vitest.js";
 
 const PROJECT_ID = "proj_mock";
 
-serveMockFlowApi({ accounts: ["known@example.com"] });
+serveMockFlowApi();
 
 const client = new ZitadelClient({ baseUrl: "http://localhost/api/v1" });
 
@@ -57,18 +53,5 @@ describe("the harness clears every overlay between tests", () => {
     await expect(fetch("http://localhost/api/v1/sessions/me")).resolves.toMatchObject({
       status: 401,
     });
-  });
-});
-
-describe("the harness passes its options to every test's mock", () => {
-  it.each([
-    ["moves an email without an account to sign-up", "new@example.com", "register"],
-    ["keeps an email with an account on sign-in", "known@example.com", "password"],
-  ])("%s", async (_name, email, next) => {
-    const start = await createFlow(client, { purpose: "login", project_id: PROJECT_ID });
-
-    const step = await submitFlowStep(client, start.id, { action: "submit", fields: { email } });
-
-    expect(step.step.name).toBe(next);
   });
 });

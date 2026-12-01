@@ -18,18 +18,11 @@
  */
 import { setupServer } from "msw/node";
 
-import type { MockHandlerOptions } from "./handlers.js";
 import { registerMockFlowApi, type MockFlowApi } from "./vitest-harness.js";
 
 export type { MockFlowApi };
 
-/**
- * Serves the mock to every test of the suite, with a fresh handle per test.
- *
- * @param options - How every test's mock behaves, such as the accounts that already exist.
- * @returns The mock serving the current test.
- */
-export function serveMockFlowApi(options: MockHandlerOptions = {}): MockFlowApi {
+export function serveMockFlowApi(): MockFlowApi {
   return registerMockFlowApi((handlers) => {
     const server = setupServer(...handlers);
     return {
@@ -37,5 +30,5 @@ export function serveMockFlowApi(options: MockHandlerOptions = {}): MockFlowApi 
       use: (next) => server.resetHandlers(...next),
       stop: () => server.close(),
     };
-  }, options);
+  });
 }
