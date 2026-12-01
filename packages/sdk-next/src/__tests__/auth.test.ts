@@ -1,7 +1,7 @@
 /**
- * Unit tests for auth().
+ * Unit tests for getAuth().
  *
- * auth() reads the `x-zitadel-auth-token` request header and must treat it as
+ * getAuth() reads the `x-zitadel-auth-token` request header and must treat it as
  * **untrusted input**: on routes outside the middleware `matcher` the header
  * arrives straight from the client, so every value is re-verified — JWTs
  * cryptographically (signature via a real RSA key pair and a mocked JWKS
@@ -442,7 +442,7 @@ describe("getAuth()", () => {
   });
 
   // A middleware built with createProxy(config) holds sessions to the handle's
-  // project; auth() reads it from the same handle when no variable names one.
+  // project; getAuth() reads it from the same handle when no variable names one.
   it("falls back to the project of configureZitadel()", async () => {
     vi.stubEnv("ZITADEL_PROJECT_ID", "");
     vi.stubEnv("NEXT_PUBLIC_ZITADEL_PROJECT_ID", "");
