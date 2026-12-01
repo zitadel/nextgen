@@ -308,6 +308,23 @@ func droppedKeyword(keyword string) bool {
 	return keyword == "example" || keyword == "examples" || strings.HasPrefix(keyword, "x-")
 }
 
+// namesSchemas reports a keyword whose value maps names to schemas. Its keys
+// are the document's own names (a property called `x-auth-methods`, or
+// `example`), not keywords, so none of them is dropped or read as one.
+func namesSchemas(keyword string) bool {
+	switch keyword {
+	case "properties", "patternProperties", "dependentSchemas", "$defs", "definitions":
+		return true
+	}
+	return false
+}
+
+// holdsData reports a keyword whose value is data and no schema: it is
+// copied as it stands, whatever its keys are called.
+func holdsData(keyword string) bool {
+	return keyword == "enum" || keyword == "const" || keyword == "default"
+}
+
 // rewrite copies a schema node: a reference to a component schema becomes a
 // reference into $defs, and the component is copied there the first time it is
 // met, which is what ends a schema that refers to itself.
@@ -327,6 +344,22 @@ func (c *catalog) rewrite(node any, defs map[string]any) (any, error) {
 		copied := make(map[string]any, len(value))
 		for keyword, item := range value {
 			if droppedKeyword(keyword) {
+				continue
+			}
+			if holdsData(keyword) {
+				copied[keyword] = item
+				continue
+			}
+			if named, ok := item.(map[string]any); ok && namesSchemas(keyword) {
+				schemas := make(map[string]any, len(named))
+				for name, schema := range named {
+					rewritten, err := c.rewrite(schema, defs)
+					if err != nil {
+						return nil, err
+					}
+					schemas[name] = rewritten
+				}
+				copied[keyword] = schemas
 				continue
 			}
 			if keyword == "description" {
