@@ -141,7 +141,7 @@ and the package version move independently.
 
 Exported surface (discover-first, confirm against the types above):
 `configureZitadel`, `getApi`, `getZitadelConfig`, the `ZitadelLogin` /
-`ZitadelLogout` / `ZitadelSession` components, `createSession`, `getSession`,
+`ZitadelLogout` / `ZitadelSession` components, `createSession`,
 `sessionStore`, `businessLocales`, and the `ZitadelConfig` / `ZitadelProject`
 and session types.
 
