@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { AgentStory, AgentStrip, ShownOnResult } from "./agent-story";
-import { AskOrCommand } from "./ask-or-command";
-import { Ask, Runs } from "./blocks";
+import { Ask, RunsFold } from "./blocks";
 import { CommandWords } from "./command-line";
 import { type FeatureSlug, featureOf, featurePath } from "./platform";
 import { Unbroken } from "./sections";
@@ -97,13 +96,14 @@ export function Deployments() {
 
 /**
  * A moment you reach for your agent, as How it works and a feature page's
- * lead tell it (feature-story.tsx): the moment as its heading, the ask as a
- * person types it or the command your agent ran for it (ask-or-command.tsx),
- * what came of it, what your agent ran (showcase/runs.ts) in a fold, a way on
- * (`link`), and the picture of what it changed or found beside it. The result says only what the run shows, and only where the
- * picture can't: the front page leaves it out where the picture says it. A
- * change your agent makes with no command, such as a stylesheet's, names its
- * `file` on the quiet line instead, with no runs and no fold.
+ * lead tell it (feature-story.tsx): the moment as its heading, a strip that
+ * types the ask and ticks in what your agent ran (agent-story.tsx,
+ * showcase/runs.ts), what came of it, a way on (`link`), and the picture of
+ * what it changed or found beside it. The result says only what the run
+ * shows, and only where the picture can't: the front page leaves it out
+ * where the picture says it. A change your agent makes with no command,
+ * such as a stylesheet's, shows its ask alone and names its `file` on a
+ * quiet line.
  */
 export type Story = {
   title: string;
@@ -113,8 +113,6 @@ export type Story = {
   file?: string;
   picture: ReactNode;
   link?: { href: string; label: string };
-  /** The words over a full-width picture, not beside it: a wide picture of several panes. */
-  stacked?: boolean;
   /**
    * On the front page, how long the result holds, in milliseconds, before
    * the story starts over (agent-story.tsx): long enough for the picture's
@@ -167,17 +165,16 @@ const STORIES: readonly Story[] = [
 ];
 
 /**
- * A story as a row: its words on the left, the picture beside them (or, when
- * `stacked`, the words over a full-width picture), or from
+ * A story as a row: its words on the left, the picture beside them, or from
  * a laptop up with `flip` the picture on the left, so the front page's rows
  * zig-zag; under the words on a phone either way. The words keep three
  * levels: the heading, an `h2` where the story leads its page (`lead`), else
- * an `h3`; the ask or its command, and the result; and a quiet footer of the fold,
- * closed and in the HTML without script, and the way on. `brief`, as the
- * front page tells them, plays the row (agent-story.tsx): under the heading a
- * strip types the ask and ticks in what your agent ran, then the picture
- * plays the result; the words keep the result where the picture needs one,
- * and the way on to the feature's page, where the whole run is.
+ * an `h3`; the strip and the result; and a quiet footer. The row plays
+ * (agent-story.tsx): under the heading the strip types the ask and ticks in
+ * what your agent ran, then the picture plays the result. `brief`, as the
+ * front page tells them, loops it and ends on the way on to the feature's
+ * page; a feature page plays it once and keeps what the run printed in a
+ * fold, closed and in the HTML without script.
  */
 export function StoryRow({
   story,
@@ -191,25 +188,19 @@ export function StoryRow({
   brief?: boolean;
 }) {
   const Heading = lead ? "h2" : "h3";
-  const played = brief && story.runs.length > 0 && !story.file;
+  const played = story.runs.length > 0 && !story.file;
   const row = (
     <div
       className={`grid items-center gap-10 lg:gap-16 ${
-        story.stacked
-          ? "lg:gap-12"
-          : flip
-            ? "lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]"
-            : "lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]"
+        flip
+          ? "lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]"
+          : "lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]"
       }`}
     >
-      <div className={`flex min-w-0 flex-col ${story.stacked ? "max-w-3xl" : ""}`}>
+      <div className="flex min-w-0 flex-col">
         <Heading
           id={lead ? "story-title" : undefined}
-          className={`text-balance font-heading text-text-primary tracking-[-0.01em] ${
-            lead
-              ? "text-2xl leading-8 md:text-3xl md:leading-10"
-              : "text-xl leading-8 md:text-2xl md:leading-9"
-          }`}
+          className="text-balance font-heading text-text-primary text-xl leading-8 tracking-[-0.01em] md:text-2xl md:leading-9"
         >
           <Unbroken text={story.title} />
         </Heading>
@@ -222,7 +213,7 @@ export function StoryRow({
               ))}
             />
           </div>
-        ) : story.file || !story.runs[0] ? (
+        ) : (
           <>
             <p className="mt-4">
               <Ask ask={story.ask} />
@@ -234,13 +225,6 @@ export function StoryRow({
               </p>
             )}
           </>
-        ) : (
-          // The ask, or the command your agent ran first, as the page's
-          // Prompt / CLI choice shows them.
-          <AskOrCommand
-            ask={<Ask ask={story.ask} />}
-            command={<CommandWords command={story.runs[0].command} slashes />}
-          />
         )}
         {story.result && (
           <p
@@ -252,29 +236,8 @@ export function StoryRow({
         <div
           className={`${brief ? "mt-6" : "mt-8"} flex flex-wrap items-center gap-x-6 gap-y-3 text-sm leading-6 empty:hidden`}
         >
-          {story.runs.length > 0 && !brief && (
-            <details className="group open:w-full">
-              <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 text-text-secondary transition-colors hover:text-text-primary [&::-webkit-details-marker]:hidden">
-                <svg
-                  aria-hidden="true"
-                  viewBox="0 0 16 16"
-                  fill="none"
-                  className="size-3.5 transition-transform group-open:rotate-90"
-                >
-                  <path
-                    d="M6 4l4 4-4 4"
-                    stroke="currentColor"
-                    strokeWidth="1.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-                What your agent ran
-              </summary>
-              <div className="mt-3">
-                <Runs runs={story.runs} />
-              </div>
-            </details>
+          {played && !brief && (
+            <RunsFold runs={story.runs} label="What it printed" className="open:w-full" />
           )}
           {story.link && (
             <a
@@ -304,7 +267,7 @@ export function StoryRow({
     </div>
   );
   return played ? (
-    <AgentStory ask={story.ask} count={story.runs.length} hold={story.hold ?? 5000}>
+    <AgentStory ask={story.ask} count={story.runs.length} hold={story.hold ?? 5000} once={!brief}>
       {row}
     </AgentStory>
   ) : (

@@ -19,8 +19,8 @@ export type StartTab = {
  * here. The tabs follow the tab pattern: the arrow keys, Home and End move
  * between them. Both panels are in the page; choosing one reports
  * `selected_tab` with `placement` (analytics.ts). The chosen tab is the
- * page's one choice of agent or terminal (start-mode.ts), so the stories'
- * Prompt / CLI switches follow it, and it follows them.
+ * page's one choice of agent or terminal (start-mode.ts), kept for the next
+ * visit.
  */
 export function StartTabs({
   title,

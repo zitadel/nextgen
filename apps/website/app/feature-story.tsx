@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { Ask } from "./blocks";
+import { Ask, RunsFold } from "./blocks";
 import { StartButtons } from "./cta";
 import { pageMetadata } from "./page-metadata";
 import { type FeatureSlug, featureOf, featurePath } from "./platform";
 import { type LinkRow, LinkRows, PlannedTag, TitleBlock, TopLight, Unbroken } from "./sections";
 import { SiteFooter } from "./site-footer";
+import type { Run } from "./showcase/runs";
 import { SiteHeader } from "./site-header";
 import { type Story, StoryRow } from "./stories";
 
@@ -47,8 +48,28 @@ export type FeatureStoryContent = {
   docs: { title: string; href: string };
 };
 
-/** An ask as a person types it, and what came of it in one line. */
-export type Exchange = { ask: string; outcome: string };
+/**
+ * An ask as a person types it, and what came of it in one line; with `runs`,
+ * what your agent ran for it in a fold.
+ */
+export type Exchange = { ask: string; outcome: string; runs?: readonly Run[] };
+
+/**
+ * What a feature page says where its picture is the thing to use, a
+ * switchboard or a mapping, and a story's heading over it would only say
+ * the title again:
+ * - `label`: what the picture is, for a reader who can't see it.
+ * - `picture`: straight under the title block, at the page's full width; it
+ *   keeps its own recorded run in a fold.
+ * The rest as FeatureStoryContent's.
+ */
+export type FeaturePictureContent = {
+  label: string;
+  picture: ReactNode;
+  asks?: FeatureStoryContent["asks"];
+  next?: FeatureStoryContent["next"];
+  docs: FeatureStoryContent["docs"];
+};
 
 /**
  * What the page of a feature that is not built says (platform.ts' `status`),
@@ -193,19 +214,16 @@ export function Closing({
 
 /**
  * What every feature page shares around its own parts: the light, the
- * header, its group, title and line (with the Planned tag where it is not
- * built), then its parts, the closing band, and the footer. `line` takes the
- * place of platform.ts' for a page that says it shorter.
+ * header, its name and title (with the Planned tag where it is not built),
+ * then its parts, the closing band, and the footer.
  */
 export function FeatureFrame({
   slug,
   docs,
-  line,
   children,
 }: {
   slug: FeatureSlug;
   docs?: FeatureStoryContent["docs"];
-  line?: string;
   children: ReactNode;
 }) {
   const feature = featureOf(slug);
@@ -215,9 +233,8 @@ export function FeatureFrame({
       <SiteHeader current={slug} />
       <main>
         <TitleBlock
-          name={feature.group}
+          name={feature.name}
           title={feature.title}
-          line={line ?? feature.line}
           planned={feature.status === "planned"}
         />
 
@@ -231,9 +248,9 @@ export function FeatureFrame({
 }
 
 /**
- * A built feature's page (AGENTS.md): the title block; the story with its
- * picture and up to two more asks; the optional parts it earns, Under the
- * hood and Coming next; and the closing band.
+ * A built feature's page (AGENTS.md): the title block; the story, played
+ * once, with its picture and up to two more asks; the optional parts it
+ * earns, Under the hood and Coming next; and the closing band.
  */
 export function FeatureStoryPage({
   slug,
@@ -248,28 +265,11 @@ export function FeatureStoryPage({
       <section
         id="story"
         aria-labelledby="story-title"
-        className="scroll-mt-20 overflow-x-clip px-6 py-12 md:py-16"
+        className="scroll-mt-20 overflow-x-clip px-6 pt-10 pb-12 md:pt-12 md:pb-16"
       >
         <div className="mx-auto max-w-6xl">
           <StoryRow story={content.story} lead />
-          {content.asks && (
-            <div className="mt-16 md:mt-20">
-              <h3 className="font-mono text-text-muted text-xs leading-4">Also ask</h3>
-              <ul className="mt-4 grid border-border-primary border-t md:grid-cols-2 md:border-b md:gap-x-14">
-                {content.asks.map(({ ask, outcome }) => (
-                  <li
-                    key={ask}
-                    className="flex flex-col gap-2 border-border-primary border-b py-5 md:border-b-0"
-                  >
-                    <Ask ask={ask} />
-                    <p className="text-pretty pl-[calc(1ch+0.75rem)] text-sm text-text-secondary leading-6">
-                      <Unbroken text={outcome} />
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
+          {content.asks && <AlsoAsk asks={content.asks} />}
         </div>
       </section>
 
@@ -278,6 +278,70 @@ export function FeatureStoryPage({
           {hood.artifact}
         </Quiet>
       )}
+
+      {content.next && <ComingNext items={content.next} />}
+    </FeatureFrame>
+  );
+}
+
+/**
+ * The asks beside the page's own, under a quiet label: each as a person
+ * types it over its one-line outcome, two side by side from a tablet up, one
+ * alone at a reading width.
+ */
+function AlsoAsk({ asks }: { asks: NonNullable<FeatureStoryContent["asks"]> }) {
+  const pair = asks.length > 1;
+  return (
+    <div className="mt-16 md:mt-20">
+      <h3 className="font-mono text-text-muted text-xs leading-4">Also ask</h3>
+      <ul
+        className={`mt-4 grid border-border-primary border-t ${
+          pair ? "md:grid-cols-2 md:gap-x-14 md:border-b" : "max-w-3xl"
+        }`}
+      >
+        {asks.map(({ ask, outcome, runs }) => (
+          <li
+            key={ask}
+            className={`flex flex-col gap-2 border-border-primary border-b py-5 ${pair ? "md:border-b-0" : ""}`}
+          >
+            <Ask ask={ask} />
+            <p className="text-pretty pl-[calc(1ch+0.75rem)] text-sm text-text-secondary leading-6">
+              <Unbroken text={outcome} />
+            </p>
+            {runs && runs.length > 0 && (
+              <RunsFold runs={runs} className="mt-1 pl-[calc(1ch+0.75rem)]" />
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/**
+ * A built feature's page that leads with a picture to use (AGENTS.md): the
+ * title block; the picture at full width; the asks; Coming next; and the
+ * closing band.
+ */
+export function FeaturePicturePage({
+  slug,
+  content,
+}: {
+  slug: FeatureSlug;
+  content: FeaturePictureContent;
+}) {
+  return (
+    <FeatureFrame slug={slug} docs={content.docs}>
+      <section
+        id="picture"
+        aria-label={content.label}
+        className="scroll-mt-20 overflow-x-clip px-6 pt-8 pb-12 md:pt-10 md:pb-16"
+      >
+        <div className="mx-auto max-w-6xl">
+          {content.picture}
+          {content.asks && <AlsoAsk asks={content.asks} />}
+        </div>
+      </section>
 
       {content.next && <ComingNext items={content.next} />}
     </FeatureFrame>

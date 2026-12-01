@@ -33,12 +33,11 @@ import { SEGMENTS, segment, WINDOW_INSET, Window } from "./window";
 
 type Level = "look" | "words" | "flow" | "eject";
 
-/** The four levels, each owning more of the login: what you change, where it lives, and whether it deploys. */
+/** The four levels, each owning more of the login: what you change and where it lives. */
 const LEVELS: readonly {
   level: Level;
   name: string;
   line: ReactNode;
-  deploys: boolean;
   file: string;
 }[] = [
   {
@@ -50,28 +49,24 @@ const LEVELS: readonly {
         <span className="whitespace-nowrap font-mono text-[0.8125rem]">--zl-*</span> tokens.
       </>
     ),
-    deploys: false,
     file: "app/globals.css",
   },
   {
     level: "words",
     name: "Words",
     line: "Any text, in English, German or Italian, through the login's locales in your page.",
-    deploys: false,
     file: "app/login/page.tsx",
   },
   {
     level: "flow",
     name: "Flow",
     line: "The steps and their order, in your repo's flow file.",
-    deploys: true,
     file: ".zitadel/flows/default-login.json",
   },
   {
     level: "eject",
     name: "Eject",
     line: "The whole template, copied into your repo for you to change.",
-    deploys: true,
     file: ".zitadel/branding/",
   },
 ];
@@ -211,21 +206,10 @@ function Choices<T extends string>({
   );
 }
 
-/** A section's header: its number in mono, its heading, one sentence. */
-function SectionHeader({
-  id,
-  number,
-  title,
-  line,
-}: {
-  id: string;
-  number: string;
-  title: string;
-  line: string;
-}) {
+/** A section's header: its heading and one sentence. */
+function SectionHeader({ id, title, line }: { id: string; title: string; line: string }) {
   return (
     <header className="flex max-w-2xl flex-col gap-3">
-      <p className="font-mono text-text-muted text-xs leading-4">{number}</p>
       <h2 id={id} className="text-balance font-heading text-2xl text-text-primary leading-8">
         {title}
       </h2>
@@ -316,14 +300,14 @@ function Timeline({ lit }: { lit: number }) {
 }
 
 /**
- * Embedded login's two sections, which share their state: 01, the login you
- * own, at four levels from the look to the whole template, one open at a
+ * Embedded login's two sections, which share their state: first the login
+ * you own, at four levels from the look to the whole template, one open at a
  * time with its controls, beside the login, live from the product's atoms,
- * and under it the lines of the file the level changes; 02, what Zitadel's
+ * and under it the lines of the file the level changes; then what Zitadel's
  * server did for a recorded sign-in through setup's flow, as a timeline.
  * Each level starts from setup's login. The timeline opens, server-rendered,
  * all lit; in view, with motion allowed, its steps tick in once, and as the
- * visitor walks setup's flow in 01 they follow the screen. With reduced
+ * visitor walks setup's flow above they follow the screen. With reduced
  * motion they stay lit. With `still`, for the front page, the login beside
  * the server's steps, as it opens.
  */
@@ -551,17 +535,16 @@ export function LoginOwnershipFrame({ still = false }: { still?: boolean }) {
     <>
       <section
         aria-labelledby={`${id}-own`}
-        className="scroll-mt-20 overflow-x-clip px-6 pt-4 pb-12 md:pb-16"
+        className="scroll-mt-20 overflow-x-clip px-6 pt-10 pb-12 md:pt-12 md:pb-16"
       >
         <div className="mx-auto max-w-6xl">
           <SectionHeader
             id={`${id}-own`}
-            number="01"
-            title="You own the experience."
-            line="Four levels, each owning more of the login. Stop at the one that gives you what you need."
+            title="Own as much of the login as you need."
+            line="Four levels, from its colours to the whole template. Stop at the one that gives you what you need."
           />
           <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-start lg:gap-10">
-            <ol className="flex flex-col gap-2" onKeyDown={onRowKey}>
+            <ol className="flex flex-col gap-2 lg:sticky lg:top-24" onKeyDown={onRowKey}>
               {LEVELS.map((each, index) => {
                 const isOpen = each.level === level;
                 return (
@@ -582,28 +565,20 @@ export function LoginOwnershipFrame({ still = false }: { still?: boolean }) {
                       aria-expanded={isOpen}
                       aria-controls={`${id}-panel-${each.level}`}
                       onClick={() => choose(each.level)}
-                      className="grid w-full cursor-pointer grid-cols-[2rem_minmax(0,1fr)_auto] items-baseline gap-x-3 rounded-2xl px-4 py-3.5 text-left focus-visible:outline-2 focus-visible:outline-text-primary"
+                      className="flex w-full cursor-pointer flex-col gap-0.5 rounded-2xl px-5 py-4 text-left focus-visible:outline-2 focus-visible:outline-text-primary"
                     >
-                      <span className="font-mono text-text-muted text-xs">
-                        {String(index + 1).padStart(2, "0")}
+                      <span className="font-heading text-lg text-text-primary leading-7">
+                        {each.name}
                       </span>
-                      <span className="flex min-w-0 flex-col gap-0.5">
-                        <span className="font-heading text-lg text-text-primary leading-7">
-                          {each.name}
-                        </span>
-                        <span className="text-pretty text-sm text-text-secondary leading-6">
-                          {each.line}
-                        </span>
-                      </span>
-                      <span className="whitespace-nowrap rounded-full border border-border-primary px-2 py-0.5 text-[0.6875rem] text-text-muted leading-4">
-                        {each.deploys ? "A deploy" : "No deploy"}
+                      <span className="text-pretty text-sm text-text-secondary leading-6">
+                        {each.line}
                       </span>
                     </button>
                     <section
                       id={`${id}-panel-${each.level}`}
                       aria-labelledby={`${id}-level-${each.level}`}
                       hidden={!isOpen}
-                      className="px-4 pb-4 max-lg:min-h-[12.5rem] sm:pl-[3.75rem]"
+                      className="px-5 pb-5 max-lg:min-h-[12.5rem]"
                     >
                       {isOpen && controls[each.level]}
                     </section>
@@ -611,7 +586,7 @@ export function LoginOwnershipFrame({ still = false }: { still?: boolean }) {
                 );
               })}
             </ol>
-            <div className="flex min-w-0 flex-col gap-3 lg:sticky lg:top-24">
+            <div className="flex min-w-0 flex-col gap-3">
               {preview}
               <div className="flex flex-col rounded-xl border border-window-border bg-window-sunken">
                 <p className="border-window-border border-b px-4 py-2 font-mono text-[0.6875rem] text-text-muted">
@@ -649,9 +624,8 @@ export function LoginOwnershipFrame({ still = false }: { still?: boolean }) {
         <div ref={timeline} className="mx-auto flex max-w-6xl flex-col gap-8">
           <SectionHeader
             id={`${id}-server`}
-            number="02"
-            title="Zitadel owns the security."
-            line="Whatever the login looks like, its checks run on Zitadel's server. This is a recorded sign-in through setup's flow, event by event."
+            title="The checks stay on Zitadel's server."
+            line="Whatever the login looks like. This is a recorded sign-in through setup's flow, event by event."
           />
           <Timeline lit={lit} />
           <div className="flex flex-col gap-2 border-border-primary border-t pt-5 sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-8">

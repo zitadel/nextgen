@@ -44,36 +44,47 @@ export function PlannedTag({ className = "" }: { className?: string }) {
 }
 
 /**
- * A page's title block, centered: its name in small type, with the Planned
- * tag for a feature not built yet, the title as the front page sets its own
- * (.hero-title), and the line under it.
+ * A page's title block: one heading on the page's own left edge, so the
+ * title and everything under it read down one line. Its first line is the
+ * page's name, as the menu has it, in a quiet ink; under it the claim in the
+ * display look. One face and one size: no label over it and no line under
+ * it, since what follows says the rest. A claim of several short sentences
+ * breaks between them, never inside one, from a tablet up. A feature not
+ * built yet gets the Planned tag after its name. `children` come under it:
+ * a solution page's ways to start.
  */
 export function TitleBlock({
   name,
   title,
-  line,
   planned = false,
+  children,
 }: {
   name: string;
   title: string;
-  line: string;
   planned?: boolean;
+  children?: ReactNode;
 }) {
+  const sentences = title.match(/[^.?!]+[.?!]+/g)?.map((each) => each.trim()) ?? [title];
   return (
-    <section aria-labelledby="page-title" className="px-6 pt-12 pb-8 md:pt-20 md:pb-12">
-      <div className="mx-auto flex max-w-4xl flex-col items-center text-center">
-        <p className="flex items-center gap-2 font-mono text-text-muted text-xs leading-4">
-          {name}
-          {planned && <PlannedTag />}
-        </p>
-        <h1 id="page-title" className="hero-title mt-8">
+    <section aria-labelledby="page-title" className="px-6 pt-10 pb-2 md:pt-16 md:pb-4">
+      <div className="mx-auto flex max-w-6xl flex-col items-start">
+        <h1 id="page-title" className="page-title">
+          <span className="flex items-center gap-3 text-text-muted">
+            {name}
+            {planned && <PlannedTag />}
+          </span>{" "}
           <span className="display-title">
-            <Unbroken text={title} />
+            {sentences.map((sentence, index) => (
+              <Fragment key={sentence}>
+                {index > 0 && " "}
+                <span className={sentences.length > 1 ? "sm:whitespace-nowrap" : undefined}>
+                  <Unbroken text={sentence} />
+                </span>
+              </Fragment>
+            ))}
           </span>
         </h1>
-        <p className="mt-5 max-w-2xl text-balance text-base text-text-secondary leading-7 md:text-lg md:leading-8">
-          {line}
-        </p>
+        {children && <div className="mt-8">{children}</div>}
       </div>
     </section>
   );

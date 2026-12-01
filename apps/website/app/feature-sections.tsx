@@ -1,17 +1,16 @@
 import type { ReactNode } from "react";
-import { Runs } from "./blocks";
+import { RunsFold } from "./blocks";
 import type { Run } from "./showcase/runs";
 
 /**
- * A numbered section of a feature page told in parts rather than one story
- * (user-management): its number in mono, a short heading, one sentence and
- * what your agent ran in a fold, beside its picture. From a laptop up the
+ * A section of a feature page told in parts rather than one story
+ * (user-management): a short heading, one sentence and what your agent ran
+ * in a fold, beside its picture. From a laptop up the
  * words take the narrow side, left or, with `flip`, right, so a page's
  * sections alternate; on a phone the words come first.
  */
 export function FeatureSection({
   id,
-  number,
   title,
   line,
   runs,
@@ -19,7 +18,6 @@ export function FeatureSection({
   children,
 }: {
   id: string;
-  number: string;
   title: string;
   line: string;
   runs?: readonly Run[];
@@ -42,7 +40,6 @@ export function FeatureSection({
         <header
           className={`flex max-w-md flex-col gap-3 lg:sticky lg:top-24 ${flip ? "lg:order-2" : ""}`}
         >
-          <p className="font-mono text-text-muted text-xs leading-4">{number}</p>
           <h2
             id={`${id}-title`}
             className="text-balance font-heading text-text-primary text-xl leading-7"
@@ -50,30 +47,7 @@ export function FeatureSection({
             {title}
           </h2>
           <p className="text-pretty text-text-secondary leading-7">{line}</p>
-          {runs && runs.length > 0 && (
-            <details className="group mt-1">
-              <summary className="flex w-fit cursor-pointer list-none items-center gap-1.5 text-sm text-text-secondary leading-6 transition-colors hover:text-text-primary [&::-webkit-details-marker]:hidden">
-                <svg
-                  aria-hidden="true"
-                  viewBox="0 0 16 16"
-                  fill="none"
-                  className="size-3.5 transition-transform group-open:rotate-90 motion-reduce:transition-none"
-                >
-                  <path
-                    d="M6 4l4 4-4 4"
-                    stroke="currentColor"
-                    strokeWidth="1.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-                What your agent ran
-              </summary>
-              <div className="mt-3">
-                <Runs runs={runs} />
-              </div>
-            </details>
-          )}
+          {runs && runs.length > 0 && <RunsFold runs={runs} className="mt-1" />}
         </header>
         <div className="min-w-0">{children}</div>
       </div>

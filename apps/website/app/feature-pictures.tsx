@@ -4,8 +4,8 @@ import { WINDOW_FOOTER, WINDOW_INSET, Window } from "./window";
 
 // The pictures beside the stories of Teams, Permissions, the OAuth server and
 // Agent identity (feature-story.tsx), each drawn from its recorded run
-// (showcase/runs.ts): lines are read from the run, never written here. Text
-// only, so each holds its height from the first paint. They live here, not
+// (showcase/runs.ts): what a run printed is read from it, never written
+// here. Text only, so each holds its height from the first paint. They live here, not
 // in the pages, since Next refuses extra exports from a page.tsx.
 
 /** A recorded table's rows, without its header and rule, each split into its columns. */
@@ -28,33 +28,45 @@ function Said({ command, line }: { command: string; line: string }) {
 const [, TEAM_DUPLICATE, TEAM_LIST] = teamsRuns;
 
 /**
- * The project's teams as the recorded list gave them, a row each: when it was
- * created, its name and its status; under them, the second team named like
- * Acme, refused.
+ * Your project as a box around its teams, a team per customer: each team the
+ * recorded list gave as a box of its own, with its status and when it was
+ * created, and beside it, dashed, the place of the next customer's. Under
+ * them, the second team named like Acme, refused.
  */
 export function TeamsPicture() {
   return (
-    <Window title="Teams">
-      <ol className="divide-y divide-window-border">
-        {tableRows(TEAM_LIST?.output ?? []).map(([id, name, status, created]) => (
-          <li
-            key={id}
-            className={`grid gap-x-4 gap-y-0.5 py-3.5 sm:grid-cols-[12.5rem_minmax(0,1fr)] ${WINDOW_INSET}`}
-          >
-            <span className="whitespace-nowrap font-mono text-text-muted text-xs leading-6">
-              {created}
-            </span>
-            <span className="flex flex-wrap items-baseline gap-x-3 leading-6">
-              <span className="text-sm text-text-primary">{name}</span>
-              <span className="font-mono text-text-secondary text-xs">{status}</span>
-            </span>
+    <div className="overflow-hidden rounded-xl border border-window-border bg-window shadow-(--window-shadow)">
+      <div className="flex flex-col gap-4 p-5 md:p-6">
+        <p className="font-heading text-lg text-text-primary leading-7 tracking-[-0.01em]">
+          Your project
+        </p>
+        <ol className="grid gap-3 sm:grid-cols-2">
+          {tableRows(TEAM_LIST?.output ?? []).map(([id, name, status, created]) => (
+            <li
+              key={id}
+              className="flex flex-col gap-1.5 rounded-lg border border-border-primary bg-background p-4"
+            >
+              <span className="font-mono text-[0.6875rem] text-text-muted leading-4">Team</span>
+              <span className="flex flex-wrap items-baseline gap-x-3 leading-6">
+                <span className="font-semibold text-base text-text-primary">{name}</span>
+                <span className="font-mono text-text-secondary text-xs">{status}</span>
+              </span>
+              <span className="flex flex-wrap gap-x-2 font-mono text-text-muted text-xs leading-5">
+                <span>created_at</span>
+                <span>{created}</span>
+              </span>
+            </li>
+          ))}
+          <li className="flex min-h-24 flex-col gap-1.5 rounded-lg border border-text-muted/40 border-dashed p-4">
+            <span className="font-mono text-[0.6875rem] text-text-muted leading-4">Team</span>
+            <span className="text-sm text-text-muted leading-6">Your next customer</span>
           </li>
-        ))}
-      </ol>
+        </ol>
+      </div>
       {TEAM_DUPLICATE && (
         <Said command={TEAM_DUPLICATE.command} line={TEAM_DUPLICATE.output[0] ?? ""} />
       )}
-    </Window>
+    </div>
   );
 }
 

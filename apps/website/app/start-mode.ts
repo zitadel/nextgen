@@ -3,10 +3,9 @@
 import { useEffect, useState } from "react";
 import type { Tab } from "./analytics";
 
-// How the visitor wants to see the work: as the ask to their agent, or as
-// the command it runs in their terminal. One choice for the page: the start
-// window's tabs (start-tabs.tsx) and every story's Prompt / CLI switch
-// (ask-or-command.tsx) follow it, and it is kept for the next visit.
+// How the visitor wants to start: with the ask to their agent, or with the
+// commands in their terminal. One choice for the page: every start window's
+// tabs (start-tabs.tsx) follow it, and it is kept for the next visit.
 const KEY = "start-mode";
 const EVENT = "zitadel-start-mode";
 
@@ -18,7 +17,7 @@ function stored(): Tab {
   }
 }
 
-/** Makes `mode` the page's choice, and tells every switch on it. */
+/** Makes `mode` the page's choice, and tells every start window on it. */
 export function setStartMode(mode: Tab) {
   try {
     localStorage.setItem(KEY, mode);

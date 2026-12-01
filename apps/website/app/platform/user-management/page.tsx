@@ -18,7 +18,6 @@ export default function UserManagementPage() {
   return (
     <FeatureFrame
       slug="user-management"
-      line="Your users' fields live in a JSON Schema in your repo."
       docs={{
         title: "Collect a new field at sign-up",
         href: "/docs/guides/edit-login-flow#collect-a-new-field-at-sign-up",
@@ -26,8 +25,7 @@ export default function UserManagementPage() {
     >
       <FeatureSection
         id="schema"
-        number="01"
-        title="Change the schema like code."
+        title="Your users' fields are a schema in your repo."
         line="Edit the fields, and the schema file, the sign-up and the dry run follow."
         runs={companyRuns}
       >
@@ -35,7 +33,6 @@ export default function UserManagementPage() {
       </FeatureSection>
       <FeatureSection
         id="user-types"
-        number="02"
         title="A user type for every audience."
         line="Each kind of user is a schema of its own, with its own fields, sign-in and sign-up."
         runs={partnerRuns}
@@ -45,7 +42,6 @@ export default function UserManagementPage() {
       </FeatureSection>
       <FeatureSection
         id="revisions"
-        number="03"
         title="Versions you move users through."
         line="Every change to a type is a new revision. People stay on theirs until you move them, after a dry run."
         runs={revisionRuns}

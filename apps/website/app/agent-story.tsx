@@ -43,24 +43,28 @@ const AFTER_WORK = 350;
  * (showcase/runs.ts) ticking in as it finishes, then the picture playing what
  * came of it (`useStoryPlay`); it holds for `hold` and starts over. It plays
  * only while well in view and holds while the pointer or focus is on the row;
- * the picture's own controls stop it on the result. The server renders it
- * whole, ask typed and every command done, for crawlers and without script;
- * with reduced motion it stays so. `ask` is the ask's text and `count` the
- * number of commands, as the strip shows them.
+ * the picture's own controls stop it on the result. With `once`, as a
+ * feature page leads with it, it plays through one time as soon as part of
+ * it is in view, whatever the pointer rests on, and stays on its result. The
+ * server renders it whole, ask typed and every command done, for crawlers
+ * and without script; with reduced motion it stays so. `ask` is the ask's
+ * text and `count` the number of commands, as the strip shows them.
  */
 export function AgentStory({
   ask,
   count,
   hold,
+  once = false,
   children,
 }: {
   ask: string;
   count: number;
   hold: number;
+  once?: boolean;
   children: ReactNode;
 }) {
   const root = useRef<HTMLDivElement>(null);
-  const inView = useInView(root, 0.5);
+  const inView = useInView(root, once ? 0.2 : 0.5);
   const [phase, setPhase] = useState<StoryPhase>("result");
   const [typed, setTyped] = useState(ask.length);
   const [shown, setShown] = useState(count);
@@ -121,11 +125,11 @@ export function AgentStory({
     };
   }, []);
 
-  const playing = inView && !held && !stopped;
+  const playing = inView && !stopped && (once || !held);
 
   // One step at a time, so a pause holds it where it is.
   useEffect(() => {
-    if (!playing) {
+    if (!playing || (once && phase === "result")) {
       return;
     }
     let next: [number, () => void];
@@ -148,7 +152,7 @@ export function AgentStory({
     const [wait, step] = next;
     const timer = setTimeout(step, wait);
     return () => clearTimeout(timer);
-  }, [playing, phase, typed, shown, done, ask.length, count, hold]);
+  }, [playing, once, phase, typed, shown, done, ask.length, count, hold]);
 
   return (
     <StoryPlayContext.Provider value={{ phase, typed, shown, done, stop }}>

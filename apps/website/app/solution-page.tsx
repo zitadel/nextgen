@@ -91,8 +91,8 @@ export function MapBox({
 }
 
 /**
- * A solution's page (AGENTS.md): a compact title block with the ways to
- * start; one diagram of how the pieces fit, its parts numbered; under it a
+ * A solution's page (AGENTS.md): its title block, its name over its claim,
+ * with the ways to start; one diagram of how the pieces fit, its parts numbered; under it a
  * sentence per number, linking the feature's page, the `quiet` parts apart
  * and smaller under one Planned label; and the closing band.
  * Pointing at a part or its line lights both (globals.css, .solution-map).
@@ -119,10 +119,10 @@ export function SolutionPage({
       <TopLight />
       <SiteHeader current={slug} />
       <main>
-        <TitleBlock name="Solutions" title={solution.title} line={solution.subtitle} />
-        <div className="-mt-2 px-6 pb-10 md:pb-14">
-          <StartButtons placement="feature" />
-        </div>
+        <TitleBlock name={solution.name} title={solution.title}>
+          <StartButtons placement="feature" start />
+        </TitleBlock>
+        <div className="h-10 md:h-14" />
         <section aria-label={label} className="overflow-x-clip px-6 pb-14 md:pb-20">
           <figure className="solution-map mx-auto flex max-w-6xl flex-col gap-10">
             <div role="img" aria-label={label} aria-describedby={list}>

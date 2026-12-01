@@ -1,4 +1,4 @@
-import { Fragment } from "react";
+import { Fragment, type ReactNode } from "react";
 import type { Placement } from "./analytics";
 import { Json } from "./code";
 import { CommandLine, CommandWords, OutputLine } from "./command-line";
@@ -52,6 +52,63 @@ export function Runs({ runs }: { runs: readonly Run[] }) {
         </div>
       ))}
     </div>
+  );
+}
+
+/**
+ * A fold under a quiet summary, closed and in the HTML without script: for
+ * what backs a picture and need not sit beside it.
+ */
+export function Fold({
+  label,
+  className = "",
+  children,
+}: {
+  label: ReactNode;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <details className={`group ${className}`}>
+      <summary className="flex w-fit cursor-pointer list-none items-center gap-1.5 text-sm text-text-secondary leading-6 transition-colors hover:text-text-primary [&::-webkit-details-marker]:hidden">
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 16 16"
+          fill="none"
+          className="size-3.5 transition-transform group-open:rotate-90 motion-reduce:transition-none"
+        >
+          <path
+            d="M6 4l4 4-4 4"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+        {label}
+      </summary>
+      <div className="mt-3">{children}</div>
+    </details>
+  );
+}
+
+/**
+ * The runs in a fold: for a page that shows what a run changed and keeps
+ * what it printed one click away.
+ */
+export function RunsFold({
+  runs,
+  label = "What your agent ran",
+  className = "",
+}: {
+  runs: readonly Run[];
+  label?: string;
+  className?: string;
+}) {
+  return (
+    <Fold label={label} className={className}>
+      <Runs runs={runs} />
+    </Fold>
   );
 }
 

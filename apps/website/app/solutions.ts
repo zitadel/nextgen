@@ -12,10 +12,8 @@ export type Solution = {
   name: string;
   /** The line under its name in the menu and /llms.txt. */
   line: string;
-  /** The page's H1. */
+  /** The page's claim, under its name in its H1. */
   title: string;
-  /** The line under it. */
-  subtitle: string;
   /** The page's title tag, worded as people search for it. */
   metaTitle: string;
   /** The page's description for search engines and shares. */
@@ -28,7 +26,6 @@ export const SOLUTIONS: readonly Solution[] = [
     name: "B2C",
     line: "Sign-up and sign-in for consumer apps, in your app.",
     title: "Every stage of your users' accounts.",
-    subtitle: "Sign-up and sign-in today, in your app. The rest of an account's life is next.",
     metaTitle: "Customer identity for consumer apps (B2C) — Zitadel",
     description:
       "Sign-up and sign-in inside your consumer app: passkeys first, Google or any OpenID Connect provider, and your own fields at sign-up, run by your agent.",
@@ -38,7 +35,6 @@ export const SOLUTIONS: readonly Solution[] = [
     name: "B2B",
     line: "A team for each business customer, in one project.",
     title: "One project. A team for every customer.",
-    subtitle: "Your customers side by side, each a team of its own, with everything on record.",
     metaTitle: "B2B authentication and multi-tenancy for SaaS — Zitadel",
     description:
       "Sell your software to companies: a team for each customer inside one project, OpenID Connect single sign-on, and every sign-in and change on record, run by your agent.",

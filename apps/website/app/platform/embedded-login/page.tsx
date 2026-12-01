@@ -16,7 +16,6 @@ export default function EmbeddedLoginPage() {
   return (
     <FeatureFrame
       slug="embedded-login"
-      line="Start with the login Zitadel maintains, and take over only as much as you need."
       docs={{ title: "Customize the login design", href: "/docs/guides/customize-design" }}
     >
       <LoginOwnershipFrame />

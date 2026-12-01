@@ -146,7 +146,7 @@ export const FEATURES: readonly Feature[] = [
     slug: "oauth-server",
     group: "Access",
     name: "OAuth server",
-    title: "An OAuth server at your app's own address.",
+    title: "An authorization server at your app's own address.",
     line: "Turn it on with one switch, and declare your other apps as its clients, each in a file in your repo.",
     metaTitle: "OAuth authorization server at your app's own domain — Zitadel",
     description:

@@ -1,33 +1,26 @@
-import { FeatureStoryPage, featureMetadata } from "../../feature-story";
+import { FeaturePicturePage, featureMetadata } from "../../feature-story";
 import { MappingFrame } from "../../mapping-frame";
 import { departmentRuns } from "../../showcase/runs";
 
 export const metadata = featureMetadata("social-login");
 
-// The page is about what a provider knows landing in your own fields. The
-// story is the recorded run (showcase/runs.ts): a department property added
-// and mapped from the made-up Acme ID, dry-run and deployed, then a first
-// sign-in through it that created the user with her department and no form.
-// The picture is that sign-in, editable (mapping-frame.tsx): every edit is
-// worked out by the docs' rules (showcase/acme-mapping.ts). The asks are
-// what the docs say works today (apps/docs/content/docs/guides/
-// social-sign-in.mdx): a custom OpenID Connect provider, its secret stored on
-// the project; Google by name. Coming next is the roadmap's
-// (choose-version/features.ts).
+// The page is about what a provider knows landing in your own fields. Its
+// picture, straight under the title, is a recorded first sign-in through the
+// made-up Acme ID, editable (mapping-frame.tsx): what the provider sends,
+// the field each claim fills, and the user that comes of it, every edit
+// worked out by the docs' rules (showcase/acme-mapping.ts). The run in the
+// fold is the recorded one (showcase/runs.ts): the department property added
+// and mapped, dry-run and deployed. The asks are what the docs say works
+// today (apps/docs/content/docs/guides/social-sign-in.mdx): a custom OpenID
+// Connect provider, its secret stored on the project; Google by name. Coming
+// next is the roadmap's (choose-version/features.ts).
 export default function SocialLoginPage() {
   return (
-    <FeatureStoryPage
+    <FeaturePicturePage
       slug="social-login"
       content={{
-        story: {
-          title: "Your customers' identity provider already knows each person's department.",
-          ask: "Fill the department from Acme ID.",
-          result:
-            "A first sign-in through Acme ID now creates the user with their department, and no form to fill. The field and its mapping are in your repo, live as a release.",
-          runs: departmentRuns,
-          picture: <MappingFrame />,
-          stacked: true,
-        },
+        label: "A first sign-in through a provider: what it sends, the fields it fills, the user",
+        picture: <MappingFrame runs={departmentRuns} />,
         asks: [
           {
             ask: "Add sign-in with our own OpenID Connect provider.",

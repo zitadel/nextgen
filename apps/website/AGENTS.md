@@ -9,7 +9,7 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
 
 - The website says what Zitadel is and why; the docs say how. Never list
   commands to follow: link the feature's docs guide.
-- The header is Platform ▾, Docs and Changelog (`app/nav.ts`). The Platform
+- The header is Platform ▾, Solutions ▾, Docs and Changelog (`app/nav.ts`). The Platform
   groups and their features, in order, are `app/platform.ts`; a feature's
   `name` is its one name in the menu, section 02, its page, the footer and
   `/llms.txt`. Search words go only in its `metaTitle` and `description`.
@@ -35,11 +35,12 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
 - Say a thing once on the front page: "the same commands you can run
   yourself" is the hero's line.
 - A story (`Story`, `app/stories.tsx`) is one row: the moment as its
-  heading, the ask as a person types it, its first command on one quiet
-  line, a result of one or two sentences, a picture of the result beside it
-  (the live login, before and after; recorded events as rows), what your
-  agent ran in a fold, and a figure only where it was measured. A change
-  with no command names its file on the quiet line and has no fold.
+  heading, a strip that types the ask and ticks in what your agent ran
+  (`app/agent-story.tsx`), a result of one or two sentences where the
+  picture needs one, and a picture of the result beside it (the live login,
+  before and after; recorded events as rows). The front page loops it; a
+  feature page plays it once and keeps what the run printed in a fold. A
+  change with no command shows its ask and names its file on a quiet line.
 - A story's picture is a live login (`app/sso-frame.tsx`,
   `app/brand-frame.tsx`) or rows read from its run (`app/stories.tsx`,
   `app/feature-pictures.tsx`), never lines typed in.
@@ -73,16 +74,25 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
   show in `hoods.tsx`, never in the page.
 - Keep logos, badges and star counts off the front page; roadmaps belong on
   the docs and zitadel.com.
-- A feature page uses one of two templates in `app/feature-story.tsx`, its
-  content in its own `page.tsx`. Every page has the same core: its group,
-  title and line, and at the end a closing band (the ways to start, its
-  docs guide, and the two related features on one quiet line).
+- A feature page uses a template in `app/feature-story.tsx`, its content in
+  its own `page.tsx`. Every page has the same core: its title block, and at
+  the end a closing band (the ways to start, its docs guide, and the two
+  related features on one quiet line).
+- A page's title block (`TitleBlock`, `app/sections.tsx`) is one heading on
+  the page's left edge: its name, as the menu has it, over its claim, in one
+  face. No label over it and no line under it; a claim never repeats the name.
+- Give a block two kinds of text at most, a heading and one sentence: no
+  mono label or number over a heading, and no tag that says what the block
+  already shows. The founder found three kinds in one block too many.
 - A built feature uses `FeatureStoryPage`. Its core adds one story with its
   picture, saying more than the front page's row, and at most two more
   asks, each one line with a one-line outcome, only what works now.
-- A feature with several parts to show (User management) uses `FeatureFrame`
-  with numbered `FeatureSection`s (`app/feature-sections.tsx`) instead: a
-  short heading and one sentence beside each picture, sides alternating.
+- A feature whose picture is the thing to use (Sign-in methods' switchboard,
+  Social login's mapping) uses `FeaturePicturePage`: the picture straight
+  under the title, with no story heading over it, then the asks.
+- A feature with several parts to show (User management, Embedded login)
+  uses `FeatureFrame` with sections: a short heading and one sentence beside
+  or over each picture (`app/feature-sections.tsx`), never the title again.
 - Every other part is optional and shows only where it passes its test:
   - Under the hood: one artifact that proves the story's claim, such as the
     files a command writes; never an API call or a schema's description.
@@ -99,9 +109,10 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
   the window at 1440px (`app/hoods.tsx` says how far).
 - "Solutions" is kept for use-case pages (`app/solutions.ts`,
   `app/solution-page.tsx`); a feature goes under Platform.
-- A solution page is one diagram of how the pieces fit, drawn for the page
-  in HTML, with no code, terminal output or login screens; its parts are
-  numbered, and under it each number gets one sentence and its feature's link.
+- A solution page is its title block with the ways to start, then one
+  diagram of how the pieces fit, drawn for the page in HTML, with no code,
+  terminal output or login screens; its parts are numbered, and under it
+  each number gets one sentence and its feature's link.
 - Draw a shipped part solid; draw an unbuilt one dashed with the Planned tag,
   only from the roadmap (`app/choose-version/features.ts`) or the founder's
   word, noted beside the data, its sentence saying what exists today.

@@ -217,6 +217,18 @@
     text-wrap: balance;
   }
 
+  /* A feature's or a solution's title (sections.tsx, TitleBlock): the hero's
+     face a step smaller and set left, the page's name over its claim. */
+  .page-title {
+    --title-from: var(--color-step-start);
+    --title-to: var(--color-step-end);
+    font-family: var(--font-heading);
+    font-size: clamp(2rem, 4.2vw, 3rem);
+    line-height: 1.12;
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+  }
+
   /* The line under the title: as wide as the title, never wider, so it adds
      nothing to the block's width and wraps inside it. */
   .hero-lede {
