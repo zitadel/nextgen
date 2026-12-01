@@ -756,6 +756,18 @@ describe("SDK public API ↔ the standard", () => {
    * The names every UI SDK and every widget entry exports for its hooks: each store and its types.
    */
   const HOOK_NAMES = HOOKS.flatMap((row) => [row.store, ...row.names]);
+  /**
+   * The names a changeset under `.changeset/` lists as no longer exported from a UI SDK. No test reads
+   * the changesets, so a name added to a changeset's removal list is added here in the same change, and
+   * a UI entry that still exports it fails below.
+   */
+  const REMOVED_FROM_UI = [
+    "ZitadelUseSessionResult",
+    "ZitadelClientAuthResult",
+    "ZitadelClientAuthState",
+    "ZitadelGetSessionOptions",
+    "getSession",
+  ];
   const SERVER_TYPES = [
     "ZitadelMiddlewareOptions",
     "ZitadelAuthSession",
@@ -856,6 +868,14 @@ describe("SDK public API ↔ the standard", () => {
       (_entry, declaration) => {
         const expected = [...required(declaration), ...(declaration.extras ?? [])].sort();
         expect(exportsOf(dir, declaration.source)).toEqual(expected);
+      },
+      120_000,
+    );
+    it.each(Object.entries(api.entries).filter(([, declaration]) => declaration.kind === "ui"))(
+      "entry %s exports none of the names a changeset removed",
+      (_entry, declaration) => {
+        const exported = exportsOf(dir, declaration.source);
+        expect(REMOVED_FROM_UI.filter((name) => exported.includes(name))).toEqual([]);
       },
       120_000,
     );

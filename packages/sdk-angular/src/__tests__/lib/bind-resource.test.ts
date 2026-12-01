@@ -33,4 +33,10 @@ describe("bindResource()", () => {
   it("returns the refresh of the store it looked up for the options", () => {
     expect(bound().refresh).toBe(sessionStore({ projectId: "proj-1" }).refresh);
   });
+
+  it("throws the SDK's error, not Angular's, when it runs outside an injection context", () => {
+    expect(() => bindResource("injectSession", sessionStore, { projectId: "proj-1" })).toThrow(
+      expect.objectContaining({ code: "E_ZITADEL_HOOK_OUTSIDE_COMPONENT" }),
+    );
+  });
 });

@@ -13,7 +13,7 @@ afterEach(() => {
   _resetSessionStoresForTesting();
 });
 
-describe("bindResource()", () => {
+describe("useBindResource()", () => {
   it("returns the fields of the snapshot of the resource it names and refresh, nothing else", async () => {
     const host = document.createElement("div");
     document.body.appendChild(host);

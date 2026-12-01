@@ -1,5 +1,5 @@
 import type { ZitadelResourceOptions } from "@zitadel/sdk-core/session";
-import { bindResource } from "./bind-resource.js";
+import { useBindResource } from "./bind-resource.js";
 import type { ZitadelSessionResult } from "./types.js";
 
 /**
@@ -70,5 +70,5 @@ import type { ZitadelSessionResult } from "./types.js";
  * @see {@link sessionStore}
  */
 export function useSession(options: ZitadelResourceOptions = {}): ZitadelSessionResult {
-  return bindResource("useSession", "session", options);
+  return useBindResource("useSession", "session", options);
 }

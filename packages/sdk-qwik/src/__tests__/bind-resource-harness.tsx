@@ -1,9 +1,9 @@
 import { component$ } from "@qwik.dev/core";
 
-import { bindResource } from "../hooks/bind-resource";
+import { useBindResource } from "../hooks/bind-resource";
 
 /**
- * Renders the status and the field names of the result that `bindResource` returns for the
+ * Renders the status and the field names of the result that `useBindResource` returns for the
  * session, so the component renders again when the answer arrives.
  *
  * It lives outside the spec because Qwik loads a component's QRL by importing its module, and
@@ -12,7 +12,7 @@ import { bindResource } from "../hooks/bind-resource";
  * @returns The status and the sorted field names.
  */
 export const BindResourceHarness = component$(() => {
-  const bound = bindResource("useThing", "session", { projectId: "proj-1" });
+  const bound = useBindResource("useThing", "session", { projectId: "proj-1" });
   return (
     <div>
       <span data-status>{bound.status}</span>
