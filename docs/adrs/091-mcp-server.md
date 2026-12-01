@@ -322,6 +322,24 @@ takes an access token the platform project's issuer signed for a person
   follows the redirect to the client. The Console's `/login` keeps the handle
   and shows the sign-in to someone it already knows too.
 
+- **Refresh tokens.** A request that is granted `offline_access` is answered
+  with a refresh token beside the access token, and the consent screen says
+  so. The scope is granted to a client whose `grant_types` list
+  `refresh_token`, and the issuer's metadata lists it, since clients ask for
+  it only then. Each use replaces the token
+  ([ADR 037](037-token-lifecycle.md#refresh-token-rotation--replay-detection)):
+  the one that was just replaced is answered once more for a minute, with
+  the token that replaced it, and any older one ends the grant. A grant
+  ends with the session it was given in, with its user, and when its
+  issuer's authorization server is turned off; whatever ended it, the client
+  reads `invalid_grant`. A refresh may name the grant's `resource` again and
+  no other, as may the exchange of a code (`invalid_target`).
+- **Clients without a secret at the endpoints.** A public client must send
+  a PKCE challenge, returns to a loopback address on any port, and
+  exchanges its code and refreshes with its client ID alone. The metadata
+  lists `none` among the authentication methods. Nothing can create such a
+  client yet: see below.
+
 **Not built, and what keeps a client from signing a person in today:**
 
 - **Remembered consent.** Nothing stores a consent, so a client that is not
@@ -344,12 +362,16 @@ takes an access token the platform project's issuer signed for a person
   document. Dynamic registration comes only when a client that matters
   cannot connect otherwise: the protocol deprecated it in revision
   `2026-07-28`, and it stays off by default.
-- **Clients without a secret.** Every client that runs the sign-in itself is
-  a public client, and Claude and Codex choose their document only when the
-  metadata lists both it and `none`. Public clients for applications are in
-  [#3409](https://github.com/zitadel/nextgen/pull/3409).
-- **Refresh tokens.** An access token lasts five minutes, and every client
-  depends on refreshing it to stay connected.
+- **A client without a secret to sign in with.** The endpoints serve one,
+  and no document can declare one: `application.json` knows only
+  `confidential`. Client documents bring the first, and public clients for
+  applications are in [#3409](https://github.com/zitadel/nextgen/pull/3409).
+- **A grant that outlives its session.** A session lasts a day by default
+  and using it does not extend it, so a connected agent asks the person to
+  sign in again every day. A client the project vouches for could keep its
+  grant longer; none can be named yet.
+- **Revoking a refresh token** (RFC 7009), and a list a person ends a
+  grant from.
 - **The cloud's routes** for `/oauth/` and `/.well-known/`, and a public
   address: Claude and ChatGPT call the token endpoint and the MCP endpoint
   from their own servers.
@@ -412,8 +434,9 @@ talks to, without a separate install. It is wanted and not built.
 1. `/api/v1/mcp` on the server with a project secret, and the rules of §2 to §7.
 2. A person's token on the API and the endpoint, with its scopes checked,
    and a sign-in with consent that answers the request for one (§8, built).
-3. The rest of §8: a client that may ask, client documents, refresh tokens
-   and remembered consent, then the cloud.
+3. The rest of §8: refresh tokens and clients without a secret (built),
+   client documents and the policy that narrows them, remembered consent,
+   then the cloud.
 4. Customers' MCP servers.
 5. Skills on the endpoint (§10). It depends on none of 2 to 4, and can move
    ahead of them.

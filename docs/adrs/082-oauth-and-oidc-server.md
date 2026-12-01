@@ -62,6 +62,13 @@
 > no policy switches off is listed in §9. A customer project keeps both
 > registration paths off until its OAuth settings turn them on, and dynamic
 > client registration still needs a login-only issuer everywhere.
+>
+> **Amended 2026-12-01** (§2, §7): refresh tokens are issued, to a request
+> that was granted `offline_access`, and rotate as
+> [ADR 037](037-token-lifecycle.md#refresh-token-rotation--replay-detection)
+> has it since the same day. The token response names `scope` whenever the
+> request was granted any. A token request may name the `resource` of its
+> grant again and no other. §7 says what a refresh checks.
 
 ## TL;DR
 
@@ -419,8 +426,36 @@ A refused redemption is recorded as `auth.request.exchange.failed` with the
 reason. A replayed code is refused and revokes nothing.
 [RFC 6749 §4.1.2](https://www.rfc-editor.org/rfc/rfc6749#section-4.1.2) asks
 to revoke the tokens issued for a code that is used twice, when possible.
-ADR 037 stores nothing for access tokens, so there is nothing to revoke until
-refresh tokens ship.
+ADR 037 stores nothing for access tokens, and a refresh grant does not
+record the code it came from, so a replayed code does not end it yet.
+
+**Amended 2026-12-01.** A token request that names a `resource` must name
+the one its authorization request named
+([RFC 8707 §2.2](https://www.rfc-editor.org/rfc/rfc8707#section-2.2)); any
+other is `invalid_target`, and on a code it is recorded with the reason
+`resource_mismatch`.
+
+A refresh (`grant_type=refresh_token`) is answered with an access token and
+the refresh token that replaces the one presented. Before that the endpoint:
+
+- reads the issuer from the refresh token and resolves the newest
+  deployment to it (§4), which is the deployment a declared client's secret
+  is checked in. An issuer whose authorization server is off by now, or
+  whose release was revoked, serves no grant: unlike a code, which lives a
+  minute, a grant would otherwise outlive the switch;
+- authenticates the client as for a code, and a public client by its client
+  ID alone, which is why its refresh tokens rotate;
+- checks that the token is the client's, that the session the grant was
+  given in is still active and its user's, and that the user is active;
+- drops from the grant every scope its API no longer defines (ADR 081 §10).
+  A `scope` parameter narrows that answer's access token to some of the
+  granted scopes and leaves the grant as it is; a scope the grant does not
+  hold is `invalid_scope`.
+
+Every refusal of the token is `invalid_grant` with one description. The
+refresh token is sealed with the project's token key (ADR 037) and read as
+one only when that key sealed it as one, so a session token, which the same
+key seals, is none, and a refresh token is no bearer for the API.
 
 #### A token issued for a user names who acts
 
