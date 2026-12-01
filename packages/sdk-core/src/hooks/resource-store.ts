@@ -4,7 +4,7 @@
  * `isRefreshing` is `true` while a read runs over an earlier answer, and `false` otherwise.
  */
 export interface ResourceSnapshot {
-  isRefreshing: boolean;
+  readonly isRefreshing: boolean;
 }
 
 /**
@@ -109,7 +109,7 @@ export function createResourceStore<S extends ResourceSnapshot>(
   let current: Entry<S> | undefined;
 
   function publish(entry: Entry<S>, snapshot: S): void {
-    entry.snapshot = snapshot;
+    entry.snapshot = Object.freeze(snapshot) as S;
     for (const listener of entry.listeners) {
       try {
         listener();

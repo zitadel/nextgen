@@ -38,13 +38,13 @@ export interface ZitadelSessionError {
   /**
    * A stable code to branch on.
    */
-  code: ZitadelSessionErrorCode;
+  readonly code: ZitadelSessionErrorCode;
   /**
    * A human-readable description of the failure.
    *
    * The text is meant for logs and can change between versions, so do not branch on it.
    */
-  message: string;
+  readonly message: string;
 }
 
 /**
@@ -63,28 +63,28 @@ export interface ZitadelSessionSnapshot {
    * and during hydration it is always `loading`, so the first client render matches the server
    * markup.
    */
-  status: ZitadelSessionStatus;
+  readonly status: ZitadelSessionStatus;
   /**
    * The client-safe identity of the signed-in user.
    *
    * It is `null` unless {@link ZitadelSessionSnapshot.status} is `authenticated`. It never carries the
    * session token.
    */
-  session: ZitadelClientSession | null;
+  readonly session: Readonly<ZitadelClientSession> | null;
   /**
    * Why the latest read failed.
    *
    * It is `null` when the latest read succeeded. A failed refresh sets it while the earlier answer
    * stays in {@link ZitadelSessionSnapshot.status} and {@link ZitadelSessionSnapshot.session}.
    */
-  error: ZitadelSessionError | null;
+  readonly error: ZitadelSessionError | null;
   /**
    * Whether a read is running while an earlier answer is shown.
    *
    * Use it to show a subtle busy state without hiding the signed-in chrome. It is `false` during
    * the first read, where the status is `loading`.
    */
-  isRefreshing: boolean;
+  readonly isRefreshing: boolean;
 }
 
 /**
@@ -182,12 +182,12 @@ const DEFAULT_PROXY_PATH = "/__nextgen";
 /**
  * The snapshot before any answer has arrived.
  */
-const loading: ZitadelSessionSnapshot = {
+const loading: ZitadelSessionSnapshot = Object.freeze({
   status: "loading",
   session: null,
   error: null,
   isRefreshing: false,
-};
+});
 
 /**
  * The store that a server gets: it reads nothing, keeps no state and renders `loading`.
@@ -275,7 +275,7 @@ function createStore(projectId: string, proxyPath: string): ZitadelSessionStore 
       try {
         const auth = await getSession({ projectId, proxyPath });
         return auth.isAuthenticated
-          ? { status: "authenticated", session: auth.session, error: null, isRefreshing: false }
+          ? { status: "authenticated", session: Object.freeze(auth.session), error: null, isRefreshing: false }
           : { status: "unauthenticated", session: null, error: null, isRefreshing: false };
       } catch (error) {
         return failed(previous, {
