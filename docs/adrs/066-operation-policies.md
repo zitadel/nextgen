@@ -713,3 +713,88 @@ password set through the API follows the release
 [ADR 085](085-which-release-serves-a-request.md#amendment-2026-11-05-setuserpassword-follows-its-callers-origin)
 picks for its caller. A release build still reuses only an operation's newest
 revision, so a policy reads back as the config the last build carried.
+
+## Amendment (2026-12-01): a decision is recorded as a wide event
+
+An evaluation by a live operation is recorded as a wide event
+([ADR 048](048-wide-events-internal-audit-primitive.md)), so the audit stream
+answers which policy revision refused or admitted an operation, and with which
+rules.
+
+### Events
+
+| Event | Recorded when | Durability |
+|---|---|---|
+| `policy.evaluate.denied` | at least one rule failed | best-effort |
+| `policy.evaluate.allowed` | every rule held | committed with the operation |
+
+Both follow the action-plus-outcome naming of `user.create.failed`. They are
+`auth` events whose entity is the policy: `entity_type` is `policy`,
+`entity_id` the policy id, and `user_id` is set when the operation has a user.
+
+```json
+// payload of policy.evaluate.denied
+{
+  "operation": "auth.factor.password.set",
+  "revision_id": "…",
+  "violations": { "min_length": 12, "history_depth": 4 }
+}
+```
+
+`violations` is the map the caller receives. An allowed decision carries
+`operation` and `revision_id` only. The context is never recorded: its values
+are derived from the secret, and `history_matches` says which kept password
+matched.
+
+Only the evaluation of an instance by its operation is recorded. No event is
+written when the project has no instance for the operation (the server's own
+`max_length` cap is a domain guard, not a decision), for the `constraints`
+projection, or for `POST /policies/evaluate`, which stores nothing.
+
+### Durability
+
+A denial is recorded best-effort. The operation performs no mutation, so
+there is no transaction for the event to commit with. The event is written on
+its own after the decision; if that write fails, the caller still receives the
+denial and the event is lost.
+
+- A missing `policy.evaluate.denied` event does not prove that no denial
+  happened. The stream can undercount denials and must not be read as a
+  complete record of them.
+- This is below the bar ADR 048 sets for the `auth` category, whose other
+  events commit with a mutation. `user.create.failed` is written the same way.
+- Making the write mandatory was rejected. The operation is refused either
+  way, so a mandatory write protects nothing; it would only turn an event
+  store failure into a server error in place of the violations the caller
+  needs to correct the input.
+
+An allowed decision is recorded in the transaction of the mutation it admits,
+and rolls back with it. A `policy.evaluate.allowed` event therefore means the
+operation committed under that revision. A decision whose operation fails
+afterwards leaves no event.
+
+### What is recorded
+
+The server setting `events.policy.decisions` selects the decisions that are
+recorded, for every operation:
+
+| Value | Recorded |
+|---|---|
+| `none` | nothing |
+| `deny` (default) | denials |
+| `all` | denials and allowed decisions |
+
+It is an operator's setting, since it trades audit detail for event volume,
+and is not part of a release. A denial at sign-up is reachable before
+authentication, so `deny` lets unauthenticated requests write events.
+
+A per-operation value on the template, overriding the server setting for that
+operation, is left until one operation needs to differ.
+
+### Audit mode
+
+These are the event types [Enforcement modes](#enforcement-modes) waits for.
+A decision in `audit` mode admits an operation that broke a rule; it is
+recorded whatever the server setting says, in the operation's transaction.
+How that record is told apart from a denial that blocked is decided with the
+mode.
