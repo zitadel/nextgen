@@ -1,4 +1,5 @@
 import { _resetConfigForTesting } from "@zitadel/api/config";
+import { getZitadelConfig } from "@zitadel/sdk-core/config";
 import { describeClientEntry } from "@zitadel/server-sdk-contract/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -38,6 +39,12 @@ describe("configureZitadel", () => {
     const project = entry.configureZitadel({ projectId: "proj_1" });
 
     expect(project.release).toBeUndefined();
+  });
+
+  it("registers the handle the shared getZitadelConfig returns", () => {
+    const project = entry.configureZitadel({ projectId: "proj_1" });
+
+    expect(getZitadelConfig()).toBe(project);
   });
 
   it("is the same function in the components entry", () => {

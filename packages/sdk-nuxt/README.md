@@ -50,12 +50,6 @@ environment has none:
 | `NUXT_PUBLIC_ZITADEL_PROJECT_ID` | `runtimeConfig.public.zitadelProjectId`, unless `nuxt.config.ts` sets it | the plugin skips `configureZitadel()`, `useZitadelProject()` returns `null`, and the login widget cannot initialize |
 | `ZITADEL_PROJECT_SECRET` | the server-only secret, unless `NUXT_ZITADEL_PROJECT_SECRET` sets it | sign-in cannot finish: the session exchange has no credential |
 
-A build pins the release it was built against with
-`NUXT_PUBLIC_ZITADEL_RELEASE`, the id `zitadel deploy` printed
-(`runtimeConfig.public.zitadelRelease`): the widget sends it as
-`X-Zitadel-Release` when a flow starts, and the proxy sends it for a flow start
-the browser left unpinned. Without it, the newest release serves every flow.
-
 The backend URL and the project secret default to `ZITADEL_URL` and
 `ZITADEL_PROJECT_SECRET` from the server environment; set `zitadel.url` or the
 `NUXT_ZITADEL_*` variables only to override. A built server reads `ZITADEL_URL`
@@ -222,9 +216,11 @@ client never sends it.
 
 ## Pinning a release
 
-Set `NUXT_PUBLIC_ZITADEL_RELEASE` (or `zitadel.release` in `nuxt.config.ts`) to the id `zitadel deploy` or `zitadel preview` printed for the build. The plugin passes it to `configureZitadel()`, and the login widget sends it as `X-Zitadel-Release` when a flow starts.
+Pin the build to the release id `zitadel deploy` or `zitadel preview` printed, which the login widget sends as `X-Zitadel-Release` when a flow starts; the browser pin keeps a stale tab on its release. Set `NUXT_PUBLIC_ZITADEL_RELEASE` or `zitadel.release` in `nuxt.config.ts`; the plugin passes it to `configureZitadel()`.
 
-The pin travels in the browser bundle, so a tab that still runs an older build keeps asking for the release it was built against after a newer one is deployed. The proxy pins a flow start the browser sent without a pin to `zitadel.release`, else `ZITADEL_RELEASE`, else the public release. The server serves the pinned release while the newest deployment on the page's origin lets a pin reach it (`zitadel settings pinning --keep N`), and its newest release otherwise, never an error. `onFlowStep` reports the release that served as `servedRelease`.
+The proxy pins a flow start the browser sent unpinned to `zitadel.release`, else `ZITADEL_RELEASE`, else the public release.
+
+`onFlowStep` reports the release that served as `servedRelease`. See [`createFlow`](https://preview.zitadel.com/docs/reference/api/flows/createFlow).
 
 ## Testing
 

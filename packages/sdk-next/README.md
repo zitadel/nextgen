@@ -338,13 +338,11 @@ On top of that pipeline, the Next.js middleware adds:
 
 ## Pinning a release
 
-Set `NEXT_PUBLIC_ZITADEL_RELEASE` to the id `zitadel deploy` or `zitadel preview` printed for the build. `configureZitadel()` from this package reads it when no `release` is given, and the login widget sends it as `X-Zitadel-Release` when a flow starts.
+Pin the build to the release id `zitadel deploy` or `zitadel preview` printed, which the login widget sends as `X-Zitadel-Release` when a flow starts; the browser pin keeps a stale tab on its release. Set `NEXT_PUBLIC_ZITADEL_RELEASE`; this package's `configureZitadel()` reads it when no `release` is given.
 
-```sh
-NEXT_PUBLIC_ZITADEL_RELEASE=rel_01KB3F7Y4Q2M8XVN next build
-```
+The proxy pins a flow start the browser sent unpinned to the `release` option, else `ZITADEL_RELEASE`, then the `createProxy` handle's `release`.
 
-The pin travels in the browser bundle, so a tab that still runs an older build keeps asking for the release it was built against after a newer one is deployed. The server-side proxy also pins a flow start the browser sent without a pin to the `release` option, else `ZITADEL_RELEASE`; that covers a bundle without a pin, not a stale tab. With `createProxy`, the handle's `release` is the last fallback. The server serves the pinned release while the newest deployment on the page's origin lets a pin reach it (`zitadel settings pinning --keep N`), and its newest release otherwise, never an error. `onFlowStep` reports the release that served as `servedRelease`.
+`onFlowStep` reports the release that served as `servedRelease`. See [`createFlow`](https://preview.zitadel.com/docs/reference/api/flows/createFlow).
 
 ## Testing
 

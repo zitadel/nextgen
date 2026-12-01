@@ -164,13 +164,11 @@ A signed-out request for a protected route is redirected with an absolute URL on
 
 ## Pinning a release
 
-Set the build's release to the id `zitadel deploy` or `zitadel preview` printed, and pass it to `configureZitadel()`; the login widget sends it as `X-Zitadel-Release` when a flow starts.
+Pin the build to the release id `zitadel deploy` or `zitadel preview` printed, which the login widget sends as `X-Zitadel-Release` when a flow starts; the browser pin keeps a stale tab on its release. Pass `release: import.meta.env.PUBLIC_ZITADEL_RELEASE` to `configureZitadel()`.
 
-```ts
-configureZitadel({ projectId, release: import.meta.env.PUBLIC_ZITADEL_RELEASE });
-```
+The proxy pins a flow start the browser sent unpinned to the `release` option, else `ZITADEL_RELEASE` (also read from `ev.env`).
 
-The pin travels in the browser bundle, so a tab that still runs an older build keeps asking for the release it was built against after a newer one is deployed. Qwik Router's `ev.env` is read for `ZITADEL_RELEASE` too. The server-side proxy also pins a flow start the browser sent without a pin to the `release` option, else `ZITADEL_RELEASE`; that covers a bundle without a pin, not a stale tab. The server serves the pinned release while the newest deployment on the page's origin lets a pin reach it (`zitadel settings pinning --keep N`), and its newest release otherwise, never an error. `onFlowStep` reports the release that served as `servedRelease`.
+`onFlowStep` reports the release that served as `servedRelease`. See [`createFlow`](https://preview.zitadel.com/docs/reference/api/flows/createFlow).
 
 ## Testing
 
