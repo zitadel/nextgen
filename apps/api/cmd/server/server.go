@@ -482,9 +482,18 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	}
 	// Without a public base no issuer answers, so no document is asked for.
 	ownOrigin, _ := publicOrigin(cfg.Server.PublicBase)
+	// Which of those clients a project admits is its auth.client.admit
+	// policy. The platform project's comes from oauth.client_document_hosts,
+	// which the configuration's own validation holds to the policy's
+	// template.
+	runtimeResolver := service.NewRuntimeResolver(serviceDBPool, releaseService, consoleHosts...)
+	clientAdmission, err := service.NewClientAdmissionPolicy(policyEngine, policyService, runtimeResolver)
+	if err != nil {
+		return fmt.Errorf("failed to build the client admission policy: %w", err)
+	}
 	clientDirectory := service.NewClientDirectory(applicationService,
 		service.NewClientDocuments(clientDocumentClient, clientDocumentCache),
-		service.PlatformClientDocuments{Admitted: cfg.OAuth.ClientDocuments}, ownOrigin)
+		service.PlatformClientDocuments{Admitted: cfg.OAuth.ClientDocuments}, clientAdmission, ownOrigin)
 	stateMachine := service.NewFlowEngine(service.FlowEngineDeps{
 		DB:             serviceDBPool,
 		Schemas:        storageSchemaResolver,
@@ -559,7 +568,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 
 	// A webhook's URL is a customer's: deliveries go through the hardened
 	// egress client (ADR 061), built apart from the schema one because it
-	// follows no redirect and has the delivery's deadline (ADR 093 §4).
+	// follows no redirect and has the delivery's deadline (ADR 094 §4).
 	webhookClient, err := audit.WebhookClientConfig(cfg.HTTPClient).NewClient()
 	if err != nil {
 		return fmt.Errorf("failed to build webhook http client: %w", err)
@@ -582,7 +591,6 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	pinger.Start()
 	defer pinger.Close()
 
-	runtimeResolver := service.NewRuntimeResolver(serviceDBPool, releaseService, consoleHosts...)
 	// The same platform project the handler resolves: sessions homed there
 	// can reach the platform operator path (ADR 075).
 	securityHandler := api.NewSecurityHandler(tokenService).WithPlatformProject(cfg.Platform.ResolvedProjectID())
@@ -1013,6 +1021,9 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	// On (ADR 082 §9): with oauth.enabled, the platform project's issuer
 	// admits any client that presents its metadata document.
 	v.SetDefault("oauth.client_documents", true)
+	// Empty: a document from any host is admitted. Naming hosts makes the
+	// platform project's client admission policy of them.
+	v.SetDefault("oauth.client_document_hosts", []string{})
 	// On (ADR 092): the endpoint takes the credential the API takes and
 	// gives a caller what that credential's scopes give it on the API, so it
 	// opens nothing new.
@@ -1281,7 +1292,7 @@ func buildHTTPMux(
 	// The triggers by path, each present when a scheduler outside the process
 	// runs its job: the event retention purge
 	// (events.retention.trigger_secret, ADR 049) and delivery to the
-	// projects' webhooks (events.webhooks.trigger_secret, ADR 093). They are
+	// projects' webhooks (events.webhooks.trigger_secret, ADR 094). They are
 	// the operator's, not the API's, so they take the request ID and the
 	// request line but none of the middleware a client's request passes.
 	for path, trigger := range triggers {

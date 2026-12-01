@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -448,6 +449,15 @@ func TestLoadConfigOAuthEnabled(t *testing.T) {
 // oauth.client_documents is on unless the environment or the file turns it
 // off: with the authorization server on, the platform project's issuer
 // admits a client that presents its metadata document (ADR 082 §9).
+// hostList is n distinct hosts, separated by commas.
+func hostList(n int) string {
+	hosts := make([]string, n)
+	for i := range hosts {
+		hosts[i] = "host-" + strconv.Itoa(i) + ".example"
+	}
+	return strings.Join(hosts, ",")
+}
+
 func TestLoadConfigOAuthClientDocuments(t *testing.T) {
 	emptyConfig := func(t *testing.T) string {
 		t.Helper()
@@ -480,6 +490,58 @@ func TestLoadConfigOAuthClientDocuments(t *testing.T) {
 		require.NoError(t, err)
 		assert.True(t, cfg.OAuth.Enabled)
 		assert.False(t, cfg.OAuth.ClientDocuments)
+	})
+
+	t.Run("names no host by default", func(t *testing.T) {
+		t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+		cfg, err := loadConfig(emptyConfig(t))
+		require.NoError(t, err)
+		assert.Empty(t, cfg.OAuth.ClientDocumentHosts)
+	})
+
+	t.Run("names the admitted hosts from the environment", func(t *testing.T) {
+		t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+		t.Setenv("NEXTGEN_OAUTH_CLIENT_DOCUMENT_HOSTS", "claude.ai,chatgpt.com")
+		cfg, err := loadConfig(emptyConfig(t))
+		require.NoError(t, err)
+		assert.Equal(t, []string{"claude.ai", "chatgpt.com"}, cfg.OAuth.ClientDocumentHosts)
+	})
+
+	// The start makes a policy of the hosts, so what the policy refuses is
+	// refused when the configuration loads, by the setting's name.
+	for name, hosts := range map[string]string{
+		"a URL":            "https://claude.ai",
+		"upper case":       "Claude.ai",
+		"a pattern":        "*.claude.ai",
+		"a host twice":     "claude.ai,claude.ai",
+		"a host too long":  strings.Repeat("a", 65),
+		"a path":           "claude.ai/oauth",
+		"a space":          "claude.ai chatgpt.com",
+		"sixty-five hosts": hostList(65),
+	} {
+		t.Run("refuses "+name, func(t *testing.T) {
+			t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+			t.Setenv("NEXTGEN_OAUTH_CLIENT_DOCUMENT_HOSTS", hosts)
+			_, err := loadConfig(emptyConfig(t))
+			require.ErrorContains(t, err, "oauth.client_document_hosts")
+		})
+	}
+
+	t.Run("takes as many hosts as the policy does", func(t *testing.T) {
+		t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+		t.Setenv("NEXTGEN_OAUTH_CLIENT_DOCUMENT_HOSTS", hostList(64))
+		cfg, err := loadConfig(emptyConfig(t))
+		require.NoError(t, err)
+		assert.Len(t, cfg.OAuth.ClientDocumentHosts, 64)
+	})
+
+	t.Run("names the admitted hosts from yaml", func(t *testing.T) {
+		t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+		configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
+		require.NoError(t, os.WriteFile(configPath, []byte("oauth:\n  enabled: true\n  client_document_hosts:\n    - claude.ai\n    - vscode.dev\n"), 0o600))
+		cfg, err := loadConfig(configPath)
+		require.NoError(t, err)
+		assert.Equal(t, []string{"claude.ai", "vscode.dev"}, cfg.OAuth.ClientDocumentHosts)
 	})
 }
 

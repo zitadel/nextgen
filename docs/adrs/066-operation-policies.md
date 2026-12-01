@@ -751,3 +751,11 @@ operations share, which
 [ADR 088 §4](088-abuse-protection-per-operation.md) sketches in
 `.zitadel/protection.json` and asks about in its second open question, are
 not decided here: a policy could name such a list where it holds one today.
+
+## Amendment (2026-12-01): a decision is recorded
+
+An evaluation by a live operation is recorded as a wide event,
+`policy.evaluate.denied` or `policy.evaluate.allowed`, written best-effort by
+the operation's gate. [ADR 093](093-policy-decision-events.md) decides the
+events, their category and the server setting that selects them; they are the
+event type [Enforcement modes](#enforcement-modes) waits for.
