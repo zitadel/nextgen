@@ -45,7 +45,7 @@ const glue: HookGlue = {
   },
   async mount(kind, options): Promise<HookView> {
     const project = options.withoutProject ? undefined : configureZitadel({ projectId: "proj-1" });
-    const { container } = render(() =>
+    const { container, unmount } = render(() =>
       kind === "session" ? <SessionProbe project={project} /> : <UserProbe project={project} />,
     );
     const text = (id: string): string | null => {
@@ -54,6 +54,7 @@ const glue: HookGlue = {
     return {
       status: () => text("status"),
       name: () => text("name"),
+      unmount,
     };
   },
 };

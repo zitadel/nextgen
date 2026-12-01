@@ -1,4 +1,5 @@
 import { Component } from "@angular/core";
+import { TestBed } from "@angular/core/testing";
 import { render } from "@testing-library/angular";
 import { applySession } from "@zitadel/api-mock";
 import { _resetConfigForTesting, configureZitadel, type ZitadelProject } from "@zitadel/api/config";
@@ -54,6 +55,11 @@ const glue: HookGlue = {
     return {
       status: () => text("status"),
       name: () => text("name"),
+      unmount: () => {
+        fixture.destroy();
+        // The test bed holds one module per test; resetting it lets a later copy render.
+        TestBed.resetTestingModule();
+      },
     };
   },
 };

@@ -29,6 +29,7 @@ const glue: HookGlue = {
   async mount(kind, options): Promise<HookView> {
     const project = options.withoutProject ? undefined : configureZitadel({ projectId: "proj-1" });
     const hookOptions = project ? { project } : {};
+    const index = unsubscribes.length;
     let status = "";
     let name = "";
     if (kind === "session") {
@@ -49,6 +50,7 @@ const glue: HookGlue = {
     return {
       status: () => status,
       name: () => name,
+      unmount: () => unsubscribes[index]?.(),
     };
   },
 };

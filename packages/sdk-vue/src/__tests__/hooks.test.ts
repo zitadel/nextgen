@@ -49,13 +49,14 @@ const glue: HookGlue = {
   async mount(kind, options): Promise<HookView> {
     const project = options.withoutProject ? undefined : configureZitadel({ projectId: "proj-1" });
     const Probe = kind === "session" ? SessionProbe : UserProbe;
-    const { container } = render(Probe, { props: { project } });
+    const { container, unmount } = render(Probe, { props: { project } });
     const text = (id: string): string | null => {
       return container.querySelector(`[data-testid="${id}"]`)?.textContent ?? null;
     };
     return {
       status: () => text("status"),
       name: () => text("name"),
+      unmount,
     };
   },
 };

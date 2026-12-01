@@ -5,6 +5,7 @@ export type HookKind = "session" | "user";
 export interface HookView {
   status(): string | null;
   name(): string | null;
+  unmount(): void;
 }
 
 export interface HookGlue {
@@ -46,6 +47,18 @@ export function describeHookCases(glue: HookGlue): void {
 
       await vi.waitFor(() => {
         expect(view.status()).toBe("error");
+      });
+    });
+
+    it("shows the current sign-in state to a copy mounted after an earlier copy unmounted", async () => {
+      const earlier = await glue.mount(kind, {});
+      earlier.unmount();
+      glue.signIn();
+      const later = await glue.mount(kind, {});
+
+      await vi.waitFor(() => {
+        expect(later.status()).toBe("authenticated");
+        expect(later.name()).toBe("Bob");
       });
     });
   });

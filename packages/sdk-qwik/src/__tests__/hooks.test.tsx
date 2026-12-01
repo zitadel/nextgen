@@ -28,13 +28,14 @@ const glue: HookGlue = {
     const Probe = kind === "session" ? SessionProbe : UserProbe;
     const host = document.createElement("div");
     document.body.appendChild(host);
-    await render(host, <Probe project={project} />);
+    const rendered = await render(host, <Probe project={project} />);
     const text = (id: string): string | null => {
       return host.querySelector(`[data-testid="${id}"]`)?.textContent ?? null;
     };
     return {
       status: () => text("status"),
       name: () => text("name"),
+      unmount: () => rendered.cleanup(),
     };
   },
 };
