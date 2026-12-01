@@ -231,12 +231,23 @@ serves as a rollback does.
   again with the answer (the protocol's multi round-trip requests, revision
   `2026-07-28`). On yes the request is sent. On no it answers with an error
   result that says nothing was sent.
+- The question names the operation, the request it sends and the arguments
+  as given, since the path alone does not say which project, release or
+  target a call names. The arguments are the client's text: they are shown
+  as JSON in ASCII, so no character in them rearranges the question, and cut
+  at 600 bytes.
 - The question travels with a state that only this call's request, arguments
   and credential produce, keyed by the credential as the CSRF token is keyed
   by the session cookie. A yes counts for the call that was asked about and
   no other: an answer a client sends unasked, or keeps from another call,
   confirms nothing. Nothing is stored, so any instance recognizes the state
   another one issued.
+- The state says when the question was asked, and a yes counts for five
+  minutes from then. The same call sent again later is asked about again,
+  since what it does may have changed: a rollback after another deployment
+  is another rollback. Within the five minutes the state confirms the same
+  call again; telling a second use from the first needs storage every
+  instance shares, which the endpoint does not have.
 - A client on an earlier revision takes a question as a request of the
   server's own, which an endpoint without sessions has no connection to send
   on. It gets an error result that says so, and nothing is sent.

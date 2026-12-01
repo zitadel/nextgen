@@ -25,9 +25,12 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
+	"time"
 	"unicode"
+	"unicode/utf16"
 
 	"github.com/modelcontextprotocol/go-sdk/auth"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -59,6 +62,8 @@ type Config struct {
 	// Logger takes what a client is not told: why a credential could not be
 	// checked. Nil discards it.
 	Logger *slog.Logger
+	// Now is the clock a confirmation's age is read from. Nil is time.Now.
+	Now func() time.Time
 }
 
 // Credential is an accepted bearer, as far as the endpoint needs to know it.
@@ -129,6 +134,9 @@ func New(cfg Config) (http.Handler, error) {
 	}
 	if cfg.Logger == nil {
 		cfg.Logger = slog.New(slog.DiscardHandler)
+	}
+	if cfg.Now == nil {
+		cfg.Now = time.Now
 	}
 	s := &server{cfg: cfg}
 	authenticated := auth.RequireBearerToken(s.verify, &auth.RequireBearerTokenOptions{
@@ -387,7 +395,7 @@ func (s *server) handler(op operation) sdk.ToolHandler {
 			return failure(map[string]any{"message": err.Error()}), nil
 		}
 		if op.destructive {
-			if asked := confirm(op, inner, from.request, req); asked != nil {
+			if asked := confirm(op, inner, from.request, req, s.cfg.Now()); asked != nil {
 				return asked, nil
 			}
 		}
@@ -534,12 +542,17 @@ func unsafePathValue(value string) bool {
 // The question travels with a state only this call's request and credential
 // produce, so a yes counts for the call that was asked about and no other:
 // an answer a client sends unasked, or keeps from another call, confirms
-// nothing. The client still speaks for its user; a client that answers yes
-// without asking is outside what a server can see.
-func confirm(op operation, inner *http.Request, outer *http.Request, req *sdk.CallToolRequest) *sdk.CallToolResult {
-	state := confirmationState(outer.Header.Get("Authorization"), inner, req.Params.Arguments)
+// nothing. The state also says when the question was asked, and a yes
+// counts for [confirmationValidity] from then: the same call sent again
+// later is asked about again, since what it does may have changed (a
+// rollback after another deployment). Within that time the state confirms
+// the same call again; the endpoint stores nothing that could tell a second
+// use from the first. The client still speaks for its user; a client that
+// answers yes without asking is outside what a server can see.
+func confirm(op operation, inner *http.Request, outer *http.Request, req *sdk.CallToolRequest, now time.Time) *sdk.CallToolResult {
+	credential := outer.Header.Get("Authorization")
 	answer, answered := req.Params.InputResponses[confirmation]
-	if answered && hmac.Equal([]byte(req.Params.RequestState), []byte(state)) {
+	if answered && confirmationStands(req.Params.RequestState, credential, inner, req.Params.Arguments, now) {
 		if result, ok := answer.(*sdk.ElicitResult); ok && result.Action == "accept" && result.Content[confirmation] == true {
 			return nil
 		}
@@ -555,7 +568,7 @@ func confirm(op operation, inner *http.Request, outer *http.Request, req *sdk.Ca
 		InputRequests: sdk.InputRequestMap{
 			confirmation: &sdk.ElicitParams{
 				Mode:    "form",
-				Message: fmt.Sprintf("Call %s (%s %s) on %s? %s", op.id, op.method, inner.URL.Path, inner.Host, op.does()),
+				Message: question(op, inner, req.Params.Arguments),
 				RequestedSchema: map[string]any{
 					"type": "object",
 					"properties": map[string]any{
@@ -565,17 +578,90 @@ func confirm(op operation, inner *http.Request, outer *http.Request, req *sdk.Ca
 				},
 			},
 		},
-		RequestState: state,
+		RequestState: confirmationState(credential, inner, req.Params.Arguments, now),
 	}
 }
 
-// confirmationState binds a question to one call: the request it would send
-// and the arguments as given, keyed by the caller's credential, as the CSRF
-// token is keyed by the session cookie. Nothing is stored, so any instance of
-// the server recognizes the state another one issued.
-func confirmationState(credential string, inner *http.Request, arguments json.RawMessage) string {
+// maxShownArguments bounds the arguments a question shows, in bytes.
+const maxShownArguments = 600
+
+// question is what the person is asked before a destructive call: the
+// operation, the request it sends, and the arguments as given, since the
+// path alone does not say which project, release or target a call names.
+// The arguments are the client's text, so they are shown as JSON in ASCII
+// (a control or bidirectional character cannot rearrange the question) and
+// cut at [maxShownArguments].
+func question(op operation, inner *http.Request, arguments json.RawMessage) string {
+	shown := shownArguments(arguments)
+	if shown == "" {
+		return fmt.Sprintf("Call %s (%s %s) on %s? %s", op.id, op.method, inner.URL.EscapedPath(), inner.Host, op.does())
+	}
+	return fmt.Sprintf("Call %s (%s %s) on %s with %s? %s", op.id, op.method, inner.URL.EscapedPath(), inner.Host, shown, op.does())
+}
+
+// shownArguments is arguments as a question shows them, empty when the call
+// has none.
+func shownArguments(arguments json.RawMessage) string {
+	var canonical map[string]any
+	if json.Unmarshal(arguments, &canonical) != nil || len(canonical) == 0 {
+		return ""
+	}
+	encoded, err := json.Marshal(canonical)
+	if err != nil {
+		return ""
+	}
+	var ascii strings.Builder
+	for _, r := range string(encoded) {
+		switch {
+		case r < 0x7f:
+			ascii.WriteRune(r)
+		case r > 0xffff:
+			high, low := utf16.EncodeRune(r)
+			fmt.Fprintf(&ascii, `\u%04x\u%04x`, high, low)
+		default:
+			fmt.Fprintf(&ascii, `\u%04x`, r)
+		}
+	}
+	shown := ascii.String()
+	if len(shown) > maxShownArguments {
+		return shown[:maxShownArguments] + "... (cut: the call has more arguments than fit here)"
+	}
+	return shown
+}
+
+// confirmationValidity is how long a yes counts after its question was
+// asked: long enough for a person to read and answer, short enough that the
+// call still does what the question said.
+const confirmationValidity = 5 * time.Minute
+
+// confirmationStands reports whether state is the one the server issued for
+// this call, no longer ago than [confirmationValidity].
+func confirmationStands(state, credential string, inner *http.Request, arguments json.RawMessage, now time.Time) bool {
+	stamp, _, ok := strings.Cut(state, ".")
+	if !ok {
+		return false
+	}
+	seconds, err := strconv.ParseInt(stamp, 10, 64)
+	if err != nil {
+		return false
+	}
+	asked := time.Unix(seconds, 0)
+	if !hmac.Equal([]byte(state), []byte(confirmationState(credential, inner, arguments, asked))) {
+		return false
+	}
+	// A second of slack for the whole seconds the state stores.
+	return !asked.After(now.Add(time.Second)) && now.Sub(asked) <= confirmationValidity
+}
+
+// confirmationState binds a question to one call and to when it was asked:
+// the request it would send and the arguments as given, keyed by the
+// caller's credential, as the CSRF token is keyed by the session cookie.
+// Nothing is stored, so any instance of the server recognizes the state
+// another one issued.
+func confirmationState(credential string, inner *http.Request, arguments json.RawMessage, asked time.Time) string {
+	stamp := strconv.FormatInt(asked.Unix(), 10)
 	mac := hmac.New(sha256.New, []byte(credential))
-	mac.Write([]byte("zitadel-mcp-confirm-v1\n"))
+	mac.Write([]byte("zitadel-mcp-confirm-v2\n" + stamp + "\n"))
 	mac.Write([]byte(inner.Method + " " + inner.URL.RequestURI() + "\n"))
 	// Re-encoded, so the same arguments in another order or spacing are the
 	// same call.
@@ -585,7 +671,7 @@ func confirmationState(credential string, inner *http.Request, arguments json.Ra
 			mac.Write(encoded)
 		}
 	}
-	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
+	return stamp + "." + base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
 }
 
 // recorder takes the API's answer to a tool call's request.

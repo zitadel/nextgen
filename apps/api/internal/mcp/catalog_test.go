@@ -2,6 +2,7 @@ package mcp
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 	"unicode"
@@ -161,6 +162,9 @@ func TestInputSchemasStandAlone(t *testing.T) {
 	}
 }
 
+// walk visits every keyword of a schema. The names in a map of named
+// schemas (`properties`) are the document's own, not keywords, and data
+// (`enum`, `default`) holds none.
 func walk(node any, visit func(keyword string, value any)) {
 	switch value := node.(type) {
 	case []any:
@@ -170,9 +174,95 @@ func walk(node any, visit func(keyword string, value any)) {
 	case map[string]any:
 		for keyword, item := range value {
 			visit(keyword, item)
-			walk(item, visit)
+			named, isMap := item.(map[string]any)
+			switch {
+			case holdsData(keyword):
+			case namesSchemas(keyword) && isMap:
+				for _, schema := range named {
+					walk(schema, visit)
+				}
+			default:
+				walk(item, visit)
+			}
 		}
 	}
+}
+
+// A property keeps its name whatever it is called: a user schema's
+// `x-auth-methods` is a property, not a vendor extension, and a schema that
+// requires it must still describe it.
+func TestInputSchemaKeepsPropertiesNamedLikeExtensions(t *testing.T) {
+	t.Parallel()
+	c := embeddedCatalog(t)
+	for _, op := range c.operations {
+		if !op.offered() {
+			continue
+		}
+		schema, err := c.inputSchema(op)
+		require.NoError(t, err, op.id)
+		var check func(node any)
+		check = func(node any) {
+			switch value := node.(type) {
+			case []any:
+				for _, item := range value {
+					check(item)
+				}
+			case map[string]any:
+				properties, _ := value["properties"].(map[string]any)
+				if required, ok := value["required"].([]any); ok && properties != nil {
+					for _, name := range required {
+						assert.Containsf(t, properties, name, "%s requires %v and does not describe it", op.id, name)
+					}
+				}
+				for keyword, item := range value {
+					if !holdsData(keyword) {
+						check(item)
+					}
+				}
+			}
+		}
+		check(schema)
+	}
+
+	at := slices.IndexFunc(c.operations, func(op operation) bool { return op.id == "publishSchema" })
+	require.GreaterOrEqual(t, at, 0)
+	schema, err := c.inputSchema(c.operations[at])
+	require.NoError(t, err)
+	encoded, err := json.Marshal(schema)
+	require.NoError(t, err)
+	for _, name := range []string{"x-auth-methods", "x-identifier", "x-display"} {
+		assert.Containsf(t, string(encoded), `"`+name+`":`, "publishSchema lost the property %s", name)
+	}
+}
+
+// What is data stays as it is, and a keyword is still dropped where it is
+// one.
+func TestRewriteTellsNamesAndDataFromKeywords(t *testing.T) {
+	t.Parallel()
+	c := embeddedCatalog(t)
+	rewritten, err := c.rewrite(map[string]any{
+		"type":     "object",
+		"x-vendor": true,
+		"example":  map[string]any{"a": 1},
+		"properties": map[string]any{
+			"x-auth-methods": map[string]any{"type": "object", "x-vendor": true, "description": "First. Second."},
+			"example":        map[string]any{"type": "string", "example": "e"},
+			"description":    map[string]any{"type": "string"},
+		},
+		"default": map[string]any{"x-auth-methods": map[string]any{"example": 1}, "description": "First. Second."},
+		"enum":    []any{map[string]any{"x-kept": true}},
+	}, map[string]any{})
+	require.NoError(t, err)
+	assert.Equal(t, map[string]any{
+		"type": "object",
+		"properties": map[string]any{
+			"x-auth-methods": map[string]any{"type": "object", "description": "First."},
+			"example":        map[string]any{"type": "string"},
+			"description":    map[string]any{"type": "string"},
+		},
+		"default": map[string]any{"x-auth-methods": map[string]any{"example": 1}, "description": "First. Second."},
+		"enum":    []any{map[string]any{"x-kept": true}},
+	}, rewritten)
 }
 
 func TestToolListStaysWithinItsBudget(t *testing.T) {

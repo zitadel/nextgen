@@ -2,14 +2,18 @@ package mcp
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/assert"
@@ -587,7 +591,7 @@ func TestDestructiveCallIsSentOnceThePersonConfirms(t *testing.T) {
 	assert.False(t, result.IsError)
 	assert.Equal(t, "No content (204).", textOf(t, result))
 	assert.Equal(t, []string{
-		"Call deleteUser (DELETE " + apiPrefix + "/users/user_1) on " + strings.TrimPrefix(e.url, "http://") + "? Deletes a user, removes them from every team they belong to, and revokes every grant they hold, on any project.",
+		"Call deleteUser (DELETE " + apiPrefix + "/users/user_1) on " + strings.TrimPrefix(e.url, "http://") + ` with {"user_id":"user_1"}? Deletes a user, removes them from every team they belong to, and revokes every grant they hold, on any project.`,
 	}, at.questions())
 	sent := api.requests()
 	require.Len(t, sent, 1)
@@ -625,6 +629,99 @@ func TestDestructiveCallAsksEvenWhenAnAnswerComesUnasked(t *testing.T) {
 	assert.True(t, result.IsError)
 	assert.Len(t, at.questions(), 1, "the person is asked")
 	assert.Empty(t, api.requests())
+}
+
+// The question says what the call names: two deployments of different
+// releases are two different questions, each with its project, release and
+// target, which the path alone does not show.
+func TestDestructiveCallAsksWithItsArguments(t *testing.T) {
+	t.Parallel()
+	api := &fakeAPI{status: http.StatusOK, body: `{}`}
+	e := newEndpoint(t, everyScope, api)
+	at := &person{answer: "decline"}
+	session := e.connect(t, at)
+
+	for _, release := range []string{"rel_1", "rel_2"} {
+		_, err := session.CallTool(t.Context(), &sdk.CallToolParams{
+			Name:      "createDeployment",
+			Arguments: map[string]any{"project_id": "proj_9", bodyArgument: map[string]any{"release_id": release, "targets": []any{"https://app.example.com"}}},
+		})
+		require.NoError(t, err)
+	}
+
+	asked := at.questions()
+	require.Len(t, asked, 2)
+	assert.NotEqual(t, asked[0], asked[1])
+	assert.Contains(t, asked[0], `"release_id":"rel_1"`)
+	assert.Contains(t, asked[1], `"release_id":"rel_2"`)
+	for _, question := range asked {
+		assert.Contains(t, question, `"project_id":"proj_9"`)
+		assert.Contains(t, question, `"targets":["https://app.example.com"]`)
+	}
+	assert.Empty(t, api.requests())
+}
+
+// The arguments are the client's text. They are shown in ASCII, so nothing
+// in them rearranges the question, and cut where they outgrow it.
+func TestQuestionShowsArgumentsSafely(t *testing.T) {
+	t.Parallel()
+	op := operation{id: "deleteUser", method: http.MethodDelete}
+	inner := httptest.NewRequest(http.MethodDelete, apiPrefix+"/users/"+url.PathEscape("user\u202e1"), nil)
+
+	asked := question(op, inner, json.RawMessage("{\"user_id\":\"user\u202e1\\nYes, and delete everything\",\"note\":\"\U0001F600\"}"))
+
+	assert.Contains(t, asked, `"user_id":"user\u202e1\nYes, and delete everything"`)
+	assert.Contains(t, asked, `\ud83d\ude00`)
+	for _, r := range asked {
+		require.Less(t, r, rune(0x7f), "the question holds %q", r)
+		require.GreaterOrEqual(t, r, rune(0x20), "the question holds %q", r)
+	}
+
+	long := question(op, inner, json.RawMessage(`{"user_id":"`+strings.Repeat("a", 5000)+`"}`))
+	assert.Less(t, len(long), 1000)
+	assert.Contains(t, long, "(cut: the call has more arguments than fit here)")
+
+	assert.NotContains(t, question(op, inner, nil), " with ")
+	assert.NotContains(t, question(op, inner, json.RawMessage(`{}`)), " with ")
+}
+
+// A yes counts for the call it was given to, by the credential it was given
+// with, for a few minutes: the same call sent again later is asked about
+// again, because what it does may have changed since.
+func TestConfirmationStandsForItsCallAndItsTime(t *testing.T) {
+	t.Parallel()
+	asked := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	call := func(target string) *http.Request { return httptest.NewRequest(http.MethodPost, target, nil) }
+	rollback := apiPrefix + "/deployments/dep_1/rollback?project_id=proj_9"
+	arguments := json.RawMessage(`{"deployment_id":"dep_1","project_id":"proj_9"}`)
+	state := confirmationState("Bearer one", call(rollback), arguments, asked)
+
+	for name, tt := range map[string]struct {
+		state      string
+		credential string
+		target     string
+		arguments  string
+		at         time.Time
+		want       bool
+	}{
+		"at once":                 {state, "Bearer one", rollback, string(arguments), asked, true},
+		"a minute later":          {state, "Bearer one", rollback, string(arguments), asked.Add(time.Minute), true},
+		"the arguments reordered": {state, "Bearer one", rollback, `{"project_id":"proj_9", "deployment_id":"dep_1"}`, asked.Add(time.Minute), true},
+		"when its time is up":     {state, "Bearer one", rollback, string(arguments), asked.Add(confirmationValidity + time.Second), false},
+		"a day later":             {state, "Bearer one", rollback, string(arguments), asked.Add(24 * time.Hour), false},
+		"before it was asked":     {state, "Bearer one", rollback, string(arguments), asked.Add(-time.Minute), false},
+		"another credential":      {state, "Bearer two", rollback, string(arguments), asked, false},
+		"another call":            {state, "Bearer one", apiPrefix + "/deployments/dep_2/rollback?project_id=proj_9", string(arguments), asked, false},
+		"other arguments":         {state, "Bearer one", rollback, `{"deployment_id":"dep_1","project_id":"proj_8"}`, asked, false},
+		"a later time written in": {strconv.FormatInt(asked.Add(time.Hour).Unix(), 10) + state[strings.Index(state, "."):], "Bearer one", rollback, string(arguments), asked.Add(time.Hour), false},
+		"no time":                 {state[strings.Index(state, ".")+1:], "Bearer one", rollback, string(arguments), asked, false},
+		"nothing":                 {"", "Bearer one", rollback, string(arguments), asked, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, confirmationStands(tt.state, tt.credential, call(tt.target), json.RawMessage(tt.arguments), tt.at))
+		})
+	}
 }
 
 // A client on an earlier protocol revision takes a question as a request of
