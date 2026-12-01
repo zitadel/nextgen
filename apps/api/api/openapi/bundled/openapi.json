@@ -5753,6 +5753,192 @@
         }
       }
     },
+    "/teams/{team_id}/memberships": {
+      "post": {
+        "operationId": "createTeamMembership",
+        "summary": "Create a team membership",
+        "description": "Adds an existing user of the team's project to the team as an active member.\n\nThe caller needs the `admin` role on the team's project: a member of a team\nthat owns a project, or that holds a grant, gets that team's role.\n\nThe request is idempotent. Adding a user who is already an active member\nanswers `201` with the membership and changes nothing. Adding a user who\nwas removed makes the membership active again and keeps its `created_at`.\nEach change sends a `team.membership.updated` event.\n\nThe team must be active: a deactivated team answers `404 team.team_not_found`.\nA user who is not active is refused with `409 team.user_not_active`:\nreactivate the user first.\n",
+        "tags": [
+          "Teams"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/team-id-path"
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "team_membership.create"
+            ]
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/create-team-membership-request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The user is an active member of the team.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/team-membership"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The provided input was not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The team is unknown or deactivated, or the user is unknown or belongs\nto another project.\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The user is not active.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/createTeamMembership-error-response"
+          }
+        }
+      }
+    },
+    "/teams/{team_id}/memberships/{user_id}": {
+      "delete": {
+        "operationId": "deleteTeamMembership",
+        "summary": "Delete a team membership",
+        "description": "Removes a user from a team, and revokes the user's grants that are limited to that team.\n\nThe caller needs the `admin` role on the team's project. The user keeps\ntheir sessions and tokens, but they no longer carry the team's roles.\n\nThe request is idempotent. Removing a user who is not a member, or who was\nalready removed, answers `204` and changes nothing. A change sends a\n`team.membership.updated` event, and an `authz.revoked` event for each\nrevoked grant.\n\nRemoving the last active member of a team that owns a project is refused\nwith `409 proj.last_owner`, which names those projects: add another member\nto the team with `createTeamMembership` (`POST /teams/{team_id}/memberships`),\nthen try again.\n",
+        "tags": [
+          "Teams"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/team-id-path"
+          },
+          {
+            "$ref": "#/components/parameters/user-id"
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "team_membership.delete"
+            ]
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The user is not a member of the team."
+          },
+          "400": {
+            "description": "The provided input was not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The team is unknown, or the user is unknown or belongs to another project.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The user is the last active member of a team that owns a project.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/deleteTeamMembership-error-response"
+          }
+        }
+      }
+    },
     "/search": {
       "post": {
         "operationId": "search",
@@ -12857,6 +13043,35 @@
         }
       }
     },
+    "team.membership.updated": {
+      "post": {
+        "operationId": "teamMembershipUpdated",
+        "summary": "team.membership.updated",
+        "description": "A user was added to a team, or removed from it. The payload's `status`\nis the membership's new state.\n\nThe body is the event as `GET /events` returns it.\n",
+        "tags": [
+          "Event Webhooks"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/team-membership-updated-event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/webhook-delivered"
+          },
+          "default": {
+            "$ref": "#/components/responses/webhook-not-delivered"
+          }
+        }
+      }
+    },
     "team.updated": {
       "post": {
         "operationId": "teamUpdated",
@@ -13082,6 +13297,8 @@
               "team.write": "Permission to create and manage teams",
               "team.delete": "Permission to delete teams",
               "team_membership.read": "Permission to read team memberships",
+              "team_membership.create": "Permission to add users to teams",
+              "team_membership.delete": "Permission to remove members from teams",
               "flow_definition.read": "Permission to read flow definitions",
               "flow_definition.write": "Permission to create and manage flow definitions",
               "flow_definition.delete": "Permission to delete flow definitions",
@@ -13141,6 +13358,8 @@
               "team.write": "Permission to create and manage teams",
               "team.delete": "Permission to delete teams",
               "team_membership.read": "Permission to read team memberships",
+              "team_membership.create": "Permission to add users to teams",
+              "team_membership.delete": "Permission to remove members from teams",
               "flow_definition.read": "Permission to read flow definitions",
               "flow_definition.write": "Permission to create and manage flow definitions",
               "flow_definition.delete": "Permission to delete flow definitions",
@@ -20043,6 +20262,79 @@
           }
         }
       },
+      "create-team-membership-request": {
+        "type": "object",
+        "required": [
+          "user_id"
+        ],
+        "properties": {
+          "user_id": {
+            "description": "The user to add: the `id` that `createUser` (`POST /users`) or\n`queryUsers` (`POST /users/query`) returns. The user must be active and\nbelong to the team's project.\n",
+            "$ref": "#/components/schemas/user-id"
+          }
+        }
+      },
+      "team-user_not_active": {
+        "description": "The user is not active, so they cannot be added to the team.\n\nError code: team.user_not_active\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "team.user_not_active"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "team-membership": {
+        "title": "TeamMembership",
+        "type": "object",
+        "description": "A user's membership of a team.",
+        "required": [
+          "team_id",
+          "user_id",
+          "status",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "team_id": {
+            "type": "string",
+            "description": "The team the user belongs to."
+          },
+          "user_id": {
+            "type": "string",
+            "description": "The user who belongs to the team."
+          },
+          "status": {
+            "type": "string",
+            "description": "The user's participation state on the team.",
+            "enum": [
+              "pending",
+              "active",
+              "inactive"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The time when the user was first added to the team. Adding a user again\nafter a removal keeps it.\n"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The time when the membership last changed."
+          }
+        }
+      },
       "search-result-type": {
         "type": "string",
         "description": "A type of result `search` (`POST /search`) finds:\n- `user`: a user, matched on the start of the value they carry as\n  `identifier` or of a part of their `display` name\n- `team`: a team, matched on its name\n- `schema`: a user schema at its newest revision, matched on its `title`\n  and its `objectType`\n- `flow_definition`: a flow definition at its newest revision, matched on\n  its name\n- `idp`: an identity provider connection, matched on its `slug` and its\n  `display_name`\n",
@@ -26158,6 +26450,58 @@
           }
         ]
       },
+      "team-membership-updated-payload": {
+        "title": "TeamMembershipUpdatedPayload",
+        "type": "object",
+        "description": "Payload for `team.membership.updated` events.",
+        "required": [
+          "user_id",
+          "team_id",
+          "status"
+        ],
+        "properties": {
+          "user_id": {
+            "type": "string"
+          },
+          "team_id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "active",
+              "inactive",
+              "removed"
+            ]
+          }
+        }
+      },
+      "team-membership-updated-event": {
+        "title": "TeamMembershipUpdatedEvent",
+        "description": "An event of type team.membership.updated, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "team.membership.updated"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/team-membership-updated-payload"
+              }
+            }
+          }
+        ]
+      },
       "team-updated-event": {
         "title": "TeamUpdatedEvent",
         "description": "An event of type team.updated, with the shared event fields and its own payload.\n",
@@ -26563,6 +26907,9 @@
             "$ref": "#/components/schemas/team-deactivated-event"
           },
           {
+            "$ref": "#/components/schemas/team-membership-updated-event"
+          },
+          {
             "$ref": "#/components/schemas/team-updated-event"
           },
           {
@@ -26636,6 +26983,7 @@
             "session.established": "#/components/schemas/session-established-event",
             "team.created": "#/components/schemas/team-created-event",
             "team.deactivated": "#/components/schemas/team-deactivated-event",
+            "team.membership.updated": "#/components/schemas/team-membership-updated-event",
             "team.updated": "#/components/schemas/team-updated-event",
             "user.create.failed": "#/components/schemas/user-create-failed-event",
             "user.created": "#/components/schemas/user-created-event",
@@ -28360,6 +28708,13 @@
         "value": {
           "code": "team.owns_project",
           "message": "the team still owns a project and cannot be deactivated while it does"
+        }
+      },
+      "team-user_not_active": {
+        "summary": "team.user_not_active",
+        "value": {
+          "code": "team.user_not_active",
+          "message": "The user is not active, so they cannot be added to the team."
         }
       },
       "sess-token_invalid": {
@@ -34928,6 +35283,210 @@
               },
               "unavailable": {
                 "$ref": "#/components/examples/unavailable"
+              }
+            }
+          }
+        }
+      },
+      "createTeamMembership-error-response": {
+        "description": "Error response",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-csrf_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/not_implemented"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/team-team_not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/team-permission_denied"
+                },
+                {
+                  "$ref": "#/components/schemas/team-user_not_active"
+                },
+                {
+                  "$ref": "#/components/schemas/unavailable"
+                },
+                {
+                  "$ref": "#/components/schemas/user-not_found"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "internal": "#/components/schemas/internal",
+                  "not_implemented": "#/components/schemas/not_implemented",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "team.team_not_found": "#/components/schemas/team-team_not_found",
+                  "team.permission_denied": "#/components/schemas/team-permission_denied",
+                  "team.user_not_active": "#/components/schemas/team-user_not_active",
+                  "unavailable": "#/components/schemas/unavailable",
+                  "user.not_found": "#/components/schemas/user-not_found"
+                }
+              }
+            },
+            "examples": {
+              "auth.csrf_invalid": {
+                "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "auth.unauthorized": {
+                "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "internal": {
+                "$ref": "#/components/examples/internal"
+              },
+              "not_implemented": {
+                "$ref": "#/components/examples/not_implemented"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              },
+              "team.team_not_found": {
+                "$ref": "#/components/examples/team-team_not_found"
+              },
+              "team.permission_denied": {
+                "$ref": "#/components/examples/team-permission_denied"
+              },
+              "team.user_not_active": {
+                "$ref": "#/components/examples/team-user_not_active"
+              },
+              "unavailable": {
+                "$ref": "#/components/examples/unavailable"
+              },
+              "user.not_found": {
+                "$ref": "#/components/examples/user-not_found"
+              }
+            }
+          }
+        }
+      },
+      "deleteTeamMembership-error-response": {
+        "description": "Error response",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-csrf_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/not_implemented"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-last_owner"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/team-team_not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/team-permission_denied"
+                },
+                {
+                  "$ref": "#/components/schemas/unavailable"
+                },
+                {
+                  "$ref": "#/components/schemas/user-not_found"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "internal": "#/components/schemas/internal",
+                  "not_implemented": "#/components/schemas/not_implemented",
+                  "proj.last_owner": "#/components/schemas/proj-last_owner",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "team.team_not_found": "#/components/schemas/team-team_not_found",
+                  "team.permission_denied": "#/components/schemas/team-permission_denied",
+                  "unavailable": "#/components/schemas/unavailable",
+                  "user.not_found": "#/components/schemas/user-not_found"
+                }
+              }
+            },
+            "examples": {
+              "auth.csrf_invalid": {
+                "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "auth.unauthorized": {
+                "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "internal": {
+                "$ref": "#/components/examples/internal"
+              },
+              "not_implemented": {
+                "$ref": "#/components/examples/not_implemented"
+              },
+              "proj.last_owner": {
+                "$ref": "#/components/examples/proj-last_owner"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              },
+              "team.team_not_found": {
+                "$ref": "#/components/examples/team-team_not_found"
+              },
+              "team.permission_denied": {
+                "$ref": "#/components/examples/team-permission_denied"
+              },
+              "unavailable": {
+                "$ref": "#/components/examples/unavailable"
+              },
+              "user.not_found": {
+                "$ref": "#/components/examples/user-not_found"
               }
             }
           }
