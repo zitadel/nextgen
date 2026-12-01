@@ -63,6 +63,8 @@ export function bindResource<K extends keyof BoundResources>(
     { strategy: "document-ready" },
   );
   const refresh = $(() => RESOURCES[kind](options).refresh());
-  state.refresh = refresh as BoundResources[K]["refresh"];
+  if (state.refresh === undefined) {
+    state.refresh = refresh as BoundResources[K]["refresh"];
+  }
   return state;
 }
