@@ -67,9 +67,9 @@ for each name sits in three places that must agree: the `why` in
 | `sdk-next` | `zitadelMiddleware` | Next.js runs the function that `middleware.ts` (`proxy.ts` from Next.js 16) exports, with each request. `zitadelMiddleware(request, options)` is that function and handles the request itself, so it is not a factory and has no `create`. `createProxy` is the factory. |
 
 The auth reader is `getAuth(event)` in every SDK that is handed the
-framework's event or context, which is synchronous. `sdk-next` is the
-exception: `auth()` reads the request from Next.js's async context, takes no
-request and is `async`, so it keeps the name it has always had.
+framework's event or context, which is synchronous. `sdk-next` differs in
+signature only: `getAuth()` reads the request from Next.js's async context,
+takes no request and is `async`.
 
 In five SDKs the handler is exported from `./server`. `sdk-next` exports
 `zitadelMiddleware` and `createProxy` from `./middleware`, as its

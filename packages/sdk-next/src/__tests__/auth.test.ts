@@ -107,8 +107,8 @@ function routeFetch(kid: string, sessionsMe: (url: string) => Response | Promise
 }
 
 async function importAuth() {
-  const { auth } = await import("../auth.js");
-  return auth;
+  const { getAuth } = await import("../auth.js");
+  return getAuth;
 }
 
 beforeEach(() => {
@@ -126,7 +126,7 @@ afterEach(() => {
   _resetConfigForTesting();
 });
 
-describe("auth()", () => {
+describe("getAuth()", () => {
   it("returns unauthenticated when the x-zitadel-auth-token header is absent", async () => {
     const auth = await importAuth();
     expect(await auth(OPTIONS)).toEqual({ isAuthenticated: false, session: null });

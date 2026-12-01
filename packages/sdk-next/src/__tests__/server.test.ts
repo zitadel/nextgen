@@ -9,13 +9,13 @@ import type {
   ZitadelUnauthState,
 } from "../server";
 
-import { auth, ZitadelProvider } from "../server";
+import { getAuth, ZitadelProvider } from "../server";
 
 describe("server entry", () => {
-  // A Server Component imports `auth` and the types it answers with from one
+  // A Server Component imports `getAuth` and the types it answers with from one
   // place, as it does with every other server SDK.
   it("exports the types its helpers answer with", () => {
-    expectTypeOf(auth).returns.resolves.toEqualTypeOf<ZitadelAuthResult>();
+    expectTypeOf(getAuth).returns.resolves.toEqualTypeOf<ZitadelAuthResult>();
     expectTypeOf<ZitadelAuthState["session"]>().toEqualTypeOf<ZitadelAuthSession>();
     expectTypeOf<ZitadelUnauthState["session"]>().toEqualTypeOf<null>();
     expectTypeOf<ZitadelAuthOptions["audience"]>().toEqualTypeOf<
@@ -24,7 +24,7 @@ describe("server entry", () => {
   });
 
   it("loads and exports the server helpers", () => {
-    expect(auth).toBeTypeOf("function");
+    expect(getAuth).toBeTypeOf("function");
     expect(ZitadelProvider).toBeTypeOf("function");
   });
 });

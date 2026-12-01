@@ -39,12 +39,12 @@ function toClientSession(session: ZitadelClientSession | ZitadelAuthSession): Zi
  * Seeds client components with the server-known auth state, without the session token.
  *
  * Render it in a Server Component, typically the root layout, and pass the result of
- * {@link auth} directly. The client components below it then read the state with
+ * {@link getAuth} directly. The client components below it then read the state with
  * {@link useAuth}, and the page needs no client-side fetch to know who is signed in on first paint.
  *
  * Run in a Server Component, it converts the input to the client-safe {@link ZitadelClientAuthResult},
  * which drops the raw session token, and only the stripped value is serialized across the
- * server-to-client boundary. Passing the full {@link auth} result straight into a
+ * server-to-client boundary. Passing the full {@link getAuth} result straight into a
  * `"use client"` component would embed the raw token in the React Server Components flight
  * payload, where any script on the page can read it. `@zitadel/sdk-nuxt` strips the token before
  * it seeds client state for the same reason.
@@ -54,14 +54,14 @@ function toClientSession(session: ZitadelClientSession | ZitadelAuthSession): Zi
  * `providers.tsx` file, the wrapper would become the boundary and its still-unstripped `session`
  * prop, token included, would serialize into the payload before this code ran. The `server-only`
  * import turns that wrapper into a build error instead of a silent leak. To seed a client-side
- * tree, for example from {@link session!getSession | getSession}, use {@link AuthContextProvider}
+ * tree, for example from `useSession`, use {@link AuthContextProvider}
  * from `@zitadel/sdk-next/react`, which is typed as the token-less {@link ZitadelClientAuthResult} and strips nothing.
  *
  * Client components therefore see only `userId`, `identifier`, `identifierProperty` and `display`.
  * The seeded state is the state at render time and does not update afterwards. On a route the
- * middleware `matcher` does not cover, {@link auth} reports signed out, so the seeded state is
+ * middleware `matcher` does not cover, {@link getAuth} reports signed out, so the seeded state is
  * signed out there too. When a server module needs the raw token, for example to call an upstream
- * API, read it from {@link auth} in a Server Component or Route Handler, never through this
+ * API, read it from {@link getAuth} in a Server Component or Route Handler, never through this
  * provider.
  *
  * @param props - The `session` to seed and the `children` to render below it.
@@ -70,10 +70,10 @@ function toClientSession(session: ZitadelClientSession | ZitadelAuthSession): Zi
  *
  * @example
  * ```tsx
- * import { auth, ZitadelProvider } from "@zitadel/sdk-next/server";
+ * import { getAuth, ZitadelProvider } from "@zitadel/sdk-next/server";
  *
  * export default async function RootLayout({ children }: { children: React.ReactNode }) {
- *   const session = await auth();
+ *   const session = await getAuth();
  *   return (
  *     <html>
  *       <body>
@@ -89,7 +89,7 @@ export function ZitadelProvider({
   children,
 }: {
   /**
-   * The auth state to seed, normally the result of {@link auth}.
+   * The auth state to seed, normally the result of {@link getAuth}.
    *
    * A bare session, a client-safe result and `null` are accepted too, and `null` reads as signed
    * out. Only the client-safe fields survive the conversion: the raw token is dropped whatever

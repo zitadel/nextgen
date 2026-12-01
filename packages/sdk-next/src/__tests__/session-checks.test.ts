@@ -2,7 +2,7 @@
  * Where the Next.js middleware asks the backend about a session, beyond the
  * contract every server SDK shares: only on a protected route, the one place it
  * decides anything by the session. Elsewhere it hands an opaque session token
- * on to auth(), so a page that never reads the session costs no call to the
+ * on to getAuth(), so a page that never reads the session costs no call to the
  * server (ADR 036).
  */
 
@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { clearSessionCheckCache } from "@zitadel/sdk-core/middleware";
 
-import { auth } from "../auth";
+import { getAuth } from "../auth";
 import { zitadelMiddleware } from "../middleware";
 
 const mockHeaders = vi.hoisted(() => new Map<string, string>());
@@ -46,7 +46,7 @@ describe("session checks in the Next.js middleware", () => {
     mockHeaders.clear();
   });
 
-  it("asks nothing about a session on a public page, and auth() signs its user in", async () => {
+  it("asks nothing about a session on a public page, and getAuth() signs its user in", async () => {
     const calls = sessionsMe();
     const request = new NextRequest("http://localhost:3000/cart", {
       headers: { cookie: `zitadel_session_${PROJECT}=opaque-session-token` },
@@ -59,7 +59,7 @@ describe("session checks in the Next.js middleware", () => {
     expect(token).toBe("opaque-session-token");
 
     mockHeaders.set("x-zitadel-auth-token", token ?? "");
-    expect(await auth(OPTIONS)).toMatchObject({
+    expect(await getAuth(OPTIONS)).toMatchObject({
       isAuthenticated: true,
       session: { userId: "u1" },
     });

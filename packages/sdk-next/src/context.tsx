@@ -17,14 +17,14 @@ const ZitadelAuthContext = createContext<ZitadelClientAuthResult>(defaultValue);
  *
  * In the standard server-seeded setup, render {@link server!ZitadelProvider | ZitadelProvider}
  * from `@zitadel/sdk-next/server` instead. It converts the result of
- * {@link server!auth | auth} to the client-safe shape and drops the raw session token before
+ * {@link server!getAuth | getAuth} to the client-safe shape and drops the raw session token before
  * the value crosses the server-to-client boundary, and its `server-only` guard keeps it out of
  * client wrappers where the strip would come too late.
  *
  * Render this component directly only from client code that already holds a client-safe value,
- * for example a state seeded from a {@link session!getSession | getSession} read in an effect.
+ * for example a state seeded from a `useSession` read in an effect.
  * The `value` prop is typed as {@link ZitadelClientAuthResult}, which has no `token` field. The type
- * does not stop the token: the token-bearing result of {@link server!auth | auth} still compiles,
+ * does not stop the token: the token-bearing result of {@link server!getAuth | getAuth} still compiles,
  * because TypeScript allows an extra property on a value that is not an object literal, and the
  * provider does not copy or strip the value. Strip it first with
  * {@link server!ZitadelProvider | ZitadelProvider}. Without any provider above,
@@ -54,7 +54,7 @@ export function AuthContextProvider({
    * The client-safe auth state that every {@link useAuth} call below this provider reads.
    *
    * It is typed as {@link ZitadelClientAuthResult}, which has no `token` field. A token-bearing result of
-   * {@link server!auth | auth} still compiles here, and the provider does not copy or validate
+   * {@link server!getAuth | getAuth} still compiles here, and the provider does not copy or validate
    * the value, so pass an object that is already token-less.
    */
   value: ZitadelClientAuthResult;

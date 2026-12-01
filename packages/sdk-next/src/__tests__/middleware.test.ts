@@ -72,8 +72,8 @@ async function readAuth(context: unknown, options: ServeOptions = {}): Promise<Z
   for (const [name, value] of Object.entries((context ?? {}) as Record<string, string>)) {
     mockHeaders.set(name, value);
   }
-  const { auth } = await import("../auth.js");
-  return auth(options);
+  const { getAuth } = await import("../auth.js");
+  return getAuth(options);
 }
 
 function expectHandlerType(): void {
