@@ -60,9 +60,10 @@ export function conformanceConfig(options: {
     globalTimeout: 600_000,
     fullyParallel: false,
     workers: 1,
-    // A fixture is served by a dev server, which pre-bundles the widget's dependencies on the
-    // first request and reloads the page once it has. That reload lands mid-test on a slow
-    // machine; by the retry the pre-bundling is done, so the reload cannot happen again.
+    // The dev server pre-bundles the widget's dependencies on the first browser visit and
+    // reloads the page once it has. The global setup makes those visits before any test runs,
+    // so no test meets that reload. The retry stays as a backstop for a reload that still lands.
+    globalSetup: join(import.meta.dirname, "warm-up.ts"),
     retries: 1,
     forbidOnly: true,
     outputDir: "test-results",
