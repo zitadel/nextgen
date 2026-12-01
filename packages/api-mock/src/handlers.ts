@@ -98,6 +98,11 @@ export type MockHandle = {
   /** Fail one `DELETE /sessions/me` with a 503 error envelope, leaving the session as it was. */
   failNextSignOut: () => void;
   /**
+   * Answer `GET /sessions/me` as a server that predates its `project_id` parameter: with the
+   * seeded session whatever project the read names, until `reset()`.
+   */
+  ignoreProjectOnSessionRead: () => void;
+  /**
    * Pre-register a WebAuthn credential so that a subsequent passkey-login
    * submission succeeds without going through the full register flow.
    * Useful in component tests that exercise the orchestrator's auto-submit
@@ -308,6 +313,7 @@ export function setupMockHandlers(
   let sessionReadDelay: Promise<void> | undefined;
   let sessionReadFails = false;
   let signOutFails = false;
+  let sessionReadIgnoresProject = false;
   // Typed emails and the provider's return ask the same store, so an account
   // is one whichever way the visitor arrives.
   const authn = new AuthnStore(options.accounts);
@@ -370,6 +376,7 @@ export function setupMockHandlers(
     sessionReadDelay = undefined;
     sessionReadFails = false;
     signOutFails = false;
+    sessionReadIgnoresProject = false;
     authn.clear();
     // Links too: a caller asking for a clean mock must not inherit an email
     // that a previous test signed up through a provider, which would turn the
@@ -844,10 +851,8 @@ export function setupMockHandlers(
       if (session?.state !== "active") {
         return noSession();
       }
-      return (
-        refuseForProject(request, session) ??
-        HttpResponse.json(session, { headers: SESSION_HEADERS })
-      );
+      const refused = sessionReadIgnoresProject ? undefined : refuseForProject(request, session);
+      return refused ?? HttpResponse.json(session, { headers: SESSION_HEADERS });
     }),
     http.get("*/sessions/me/csrf", ({ request }) => {
       captured.push({
@@ -926,6 +931,9 @@ export function setupMockHandlers(
     },
     failNextSignOut: () => {
       signOutFails = true;
+    },
+    ignoreProjectOnSessionRead: () => {
+      sessionReadIgnoresProject = true;
     },
   };
 }

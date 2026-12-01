@@ -94,6 +94,8 @@ default flow's switch between sign-in and sign-up (its JSDoc has the rules).
 - `delayNextSessionReadUntil(...)` holds one read, `failNextSessionRead()` fails one and
   `failNextSignOut()` fails one sign-out with a 503, for the loading and outage states;
   `reset()` drops all three.
+- `ignoreProjectOnSessionRead()` answers the read as a server that predates its `project_id`
+  parameter does, for the readers' guard against another project's session.
 - It is the one seam every framework's session read tests through, so a new SDK that gains
   `getSession` or a session hook (ADR 090 keeps them off the standard surface for now) needs no
   new mock support.

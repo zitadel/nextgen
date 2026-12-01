@@ -1475,15 +1475,29 @@ describe("a session read or sign-out held or failed by the test", () => {
     expect((await fetch("http://localhost/api/v1/sessions/me")).status).toBe(200);
   });
 
-  test("reset drops a pending failure", async () => {
+  test("answers a read for another project as a server that predates the parameter", async () => {
+    applySession({ project_id: PROJECT_ID, user_id: "user-1" });
+    mock.ignoreProjectOnSessionRead();
+
+    const response = await fetch("http://localhost/api/v1/sessions/me?project_id=proj_other");
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({ project_id: PROJECT_ID });
+  });
+
+  test("reset drops a pending failure and the older-server answers", async () => {
     applySession({ project_id: PROJECT_ID, user_id: "user-1" });
     mock.failNextSessionRead();
     mock.failNextSignOut();
+    mock.ignoreProjectOnSessionRead();
 
     mock.reset();
     applySession({ project_id: PROJECT_ID, user_id: "user-1" });
 
     expect((await fetch("http://localhost/api/v1/sessions/me")).status).toBe(200);
+    expect((await fetch("http://localhost/api/v1/sessions/me?project_id=proj_other")).status).toBe(
+      403,
+    );
   });
 });
 
