@@ -99,11 +99,13 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
   the window at 1440px (`app/hoods.tsx` says how far).
 - "Solutions" is kept for use-case pages (`app/solutions.ts`,
   `app/solution-page.tsx`); a feature goes under Platform.
-- A solution page is one kind of customer's journey in three or four steps,
-  each a heading, one sentence and a small picture from the feature page
-  that proves it with a recording, linking that page. No new claims, no
-  points or questions; Coming next only for what is planned on that journey.
-- List a solution only once most of its journey ships, never as Planned.
+- A solution page is one diagram of how the pieces fit, drawn for the page
+  in HTML, with no code, terminal output or login screens; its parts are
+  numbered, and under it each number gets one sentence and its feature's link.
+- Draw a shipped part solid; draw an unbuilt one dashed with the Planned tag,
+  only from the roadmap (`app/choose-version/features.ts`) or the founder's
+  word, noted beside the data, its sentence saying what exists today.
+- List a solution only once most of it ships, never as Planned.
 - Say "team", never "organization" ([glossary](../../docs/design/glossary.md)
   §9–10), except in the Teams page's title tag, where people search for it.
 - "Sign-in" is what a user does; "login" is the component (`<zitadel-login>`,

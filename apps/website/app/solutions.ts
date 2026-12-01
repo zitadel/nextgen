@@ -26,9 +26,9 @@ export const SOLUTIONS: readonly Solution[] = [
   {
     slug: "b2c",
     name: "B2C",
-    line: "Sign-up and sign-in for consumer apps.",
-    title: "Sign-up people finish.",
-    subtitle: "Passkeys first, the accounts people already have, and your own fields, in your app.",
+    line: "Sign-up and sign-in for consumer apps, in your app.",
+    title: "The account's life.",
+    subtitle: "From the first sign-up to everything after it, in your app.",
     metaTitle: "Customer identity for consumer apps (B2C) — Zitadel",
     description:
       "Sign-up and sign-in inside your consumer app: passkeys first, Google or any OpenID Connect provider, and your own fields at sign-up, run by your agent.",
@@ -36,13 +36,12 @@ export const SOLUTIONS: readonly Solution[] = [
   {
     slug: "b2b",
     name: "B2B",
-    line: "A team and single sign-on for each business customer.",
-    title: "Ready for your business customers.",
-    subtitle:
-      "A team for each customer, their own single sign-on, and answers when a sign-in fails.",
+    line: "A team for each business customer, in one project.",
+    title: "The tenancy map.",
+    subtitle: "Your project, a team per customer, and how people reach each.",
     metaTitle: "B2B authentication and multi-tenancy for SaaS — Zitadel",
     description:
-      "Sell your software to companies: a team for each customer, their own OpenID Connect single sign-on, and every sign-in and change on record, run by your agent.",
+      "Sell your software to companies: a team for each customer inside one project, OpenID Connect single sign-on, and every sign-in and change on record, run by your agent.",
   },
 ];
 

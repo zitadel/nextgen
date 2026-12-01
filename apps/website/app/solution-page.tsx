@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { StartButtons } from "./cta";
-import { FeatureSection } from "./feature-sections";
-import { Closing, ComingNext } from "./feature-story";
+import { Closing } from "./feature-story";
 import { links } from "./links";
 import { pageMetadata } from "./page-metadata";
 import { type FeatureSlug, featureOf, featurePath } from "./platform";
-import { TitleBlock, TopLight } from "./sections";
+import { PlannedTag, TitleBlock, TopLight } from "./sections";
 import { SiteFooter } from "./site-footer";
 import { SiteHeader } from "./site-header";
 import { type SolutionSlug, solutionOf } from "./solutions";
@@ -18,66 +17,127 @@ export function solutionMetadata(slug: SolutionSlug): Metadata {
 }
 
 /**
- * A step of a solution's journey: a short heading, one sentence, the feature
- * page that proves it with a recording, and a small picture from that page.
+ * A numbered part of a solution's diagram: its name, one sentence that says
+ * what it does, or for a planned part what exists today, and the feature
+ * page to read on. `planned` draws it dashed and tags it.
  */
-export type JourneyStep = {
-  title: string;
-  line: string;
+export type MapPart = {
+  n: number;
+  name: string;
+  sentence: string;
   feature: FeatureSlug;
-  picture: ReactNode;
+  planned?: boolean;
 };
+
+/** A part's number, as the diagram and the list under it both show it. */
+export function PartNumber({ n }: { n: number }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="flex size-5 shrink-0 items-center justify-center rounded-full border border-border-primary bg-background font-mono text-[0.625rem] text-text-secondary leading-none"
+    >
+      {n}
+    </span>
+  );
+}
+
+/**
+ * A part of a diagram as a box: its number and name over what it holds,
+ * solid where it ships, dashed and tagged Planned where it doesn't.
+ */
+export function MapBox({
+  n,
+  name,
+  planned = false,
+  className = "",
+  children,
+}: {
+  n: number;
+  name: string;
+  planned?: boolean;
+  className?: string;
+  children?: ReactNode;
+}) {
+  return (
+    <div
+      data-part={n}
+      className={`flex min-w-0 flex-col gap-3 rounded-xl border p-3.5 ${
+        planned ? "border-text-muted/40 border-dashed" : "border-border-primary bg-window"
+      } ${className}`}
+    >
+      <p className="flex flex-wrap items-center gap-2 text-sm text-text-primary leading-5">
+        <PartNumber n={n} />
+        <span className="font-semibold">{name}</span>
+        {planned && <PlannedTag />}
+      </p>
+      {children}
+    </div>
+  );
+}
 
 /**
  * A solution's page (AGENTS.md): a compact title block with the ways to
- * start; the journey, a numbered step each beside its picture, sides
- * alternating from a laptop up, each linking its feature's page; at most one
- * quiet line more; Coming next, only what is planned along the way; and the
- * closing band. No lists of points and no questions.
+ * start; one diagram of how the pieces fit, its parts numbered; under it a
+ * sentence per number, linking the feature's page; and the closing band.
+ * Pointing at a part or its line lights both (globals.css, .solution-map).
+ * The diagram is an image with a name of its own, described by the list.
  */
 export function SolutionPage({
   slug,
-  steps,
-  note,
-  next,
+  label,
+  parts,
+  children,
 }: {
   slug: SolutionSlug;
-  steps: readonly JourneyStep[];
-  note?: string;
-  next?: readonly string[];
+  /** The diagram's accessible name. */
+  label: string;
+  parts: readonly MapPart[];
+  children: ReactNode;
 }) {
   const solution = solutionOf(slug);
+  const list = `${slug}-parts`;
   return (
     <>
       <TopLight />
       <SiteHeader current={slug} />
       <main>
         <TitleBlock name="Solutions" title={solution.title} line={solution.subtitle} />
-        <div className="-mt-2 px-6 pb-8 md:pb-12">
+        <div className="-mt-2 px-6 pb-10 md:pb-14">
           <StartButtons placement="feature" />
         </div>
-        {steps.map((step, index) => (
-          <FeatureSection
-            key={step.feature}
-            id={step.feature}
-            number={String(index + 1).padStart(2, "0")}
-            title={step.title}
-            line={step.line}
-            link={{ href: featurePath(step.feature), label: `See ${featureOf(step.feature).name}` }}
-            flip={index % 2 === 1}
-            small
-          >
-            {step.picture}
-          </FeatureSection>
-        ))}
-        {note && (
-          <div className="px-6 pb-4">
-            <p className="mx-auto max-w-6xl text-pretty text-sm text-text-muted leading-6">
-              {note}
-            </p>
-          </div>
-        )}
-        {next && <ComingNext items={next} />}
+        <section aria-label={label} className="overflow-x-clip px-6 pb-14 md:pb-20">
+          <figure className="solution-map mx-auto flex max-w-6xl flex-col gap-10">
+            <div role="img" aria-label={label} aria-describedby={list}>
+              {children}
+            </div>
+            <ol id={list} className="grid gap-x-10 gap-y-1 md:grid-cols-2">
+              {parts.map((part) => (
+                <li
+                  key={part.n}
+                  data-item={part.n}
+                  className="flex gap-3 rounded-xl border border-transparent p-3.5"
+                >
+                  <PartNumber n={part.n} />
+                  <div className="flex min-w-0 flex-col gap-1">
+                    <p className="flex flex-wrap items-center gap-2 font-semibold text-sm text-text-primary leading-5">
+                      {part.name}
+                      {part.planned && <PlannedTag />}
+                    </p>
+                    <p className="text-pretty text-sm text-text-secondary leading-6">
+                      {part.sentence}
+                    </p>
+                    <a
+                      href={featurePath(part.feature)}
+                      className="w-fit text-sm text-text-secondary underline decoration-border-secondary underline-offset-4 transition-colors hover:text-text-primary"
+                    >
+                      See {featureOf(part.feature).name}
+                    </a>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </figure>
+        </section>
         <Closing docs={{ title: "Quickstart", href: links.quickstart }} />
       </main>
       <SiteFooter />
