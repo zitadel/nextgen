@@ -6898,7 +6898,7 @@ func (s DeploymentMetadataDeployedByType) Validate() error {
 func (s DeploymentPinList) Validate() error {
 	alias := ([]DeploymentPinListTarget)(s)
 	if alias == nil {
-		return nil // optional
+		return errors.New("nil is invalid value")
 	}
 	if err := (validate.Array{
 		MinLength:    0,
@@ -6986,8 +6986,8 @@ func (s *DeploymentPinListTarget) Validate() error {
 		if err := (validate.Array{
 			MinLength:    1,
 			MinLengthSet: true,
-			MaxLength:    0,
-			MaxLengthSet: false,
+			MaxLength:    10,
+			MaxLengthSet: true,
 		}).ValidateLength(len(s.Deployments)); err != nil {
 			return errors.Wrap(err, "array")
 		}
@@ -14908,8 +14908,8 @@ func (s *PinningSettings) Validate() error {
 				if err := (validate.Int{
 					MinSet:        true,
 					Min:           0,
-					MaxSet:        false,
-					Max:           0,
+					MaxSet:        true,
+					Max:           10,
 					MinExclusive:  false,
 					MaxExclusive:  false,
 					MultipleOfSet: false,

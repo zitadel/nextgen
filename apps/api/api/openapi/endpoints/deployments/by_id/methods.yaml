@@ -52,6 +52,14 @@ get:
                   rollback_to: null
                   deployed_by: user_01KWH3B72K7M7F0N9WD3P2E4YM
                   deployed_by_type: human
-                pin_list: []
+                pin_list:
+                  - origin: https://app.acme.com
+                    deployments:
+                      - deployment_id: dep_01KX4SB9C8E1F0N9WD3P2E4YM5
+                        release_id: rel_01KX2QF7Z6D0F0N9WD3P2E4YM40
+                  - origin: https://www.acme.com
+                    deployments:
+                      - deployment_id: dep_01KX4SB9C8E1F0N9WD3P2E4YM5
+                        release_id: rel_01KX2QF7Z6D0F0N9WD3P2E4YM40
     default:
       $ref: getDeployment-error-response.yaml

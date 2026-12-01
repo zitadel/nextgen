@@ -326,7 +326,7 @@ type DeploymentPayload struct {
 	Message    string   `json:"message,omitempty"`
 	RollbackTo string   `json:"rollback_to,omitempty"`
 	// PinList is, per target, the earlier deployments a pin may still reach.
-	PinList []DeploymentPinListTargetPayload `json:"pin_list,omitempty"`
+	PinList []DeploymentPinListTargetPayload `json:"pin_list"`
 }
 
 // DeploymentPinListTargetPayload is one target's entry of a pin list.
@@ -344,7 +344,7 @@ type DeploymentPinListEntryPayload struct {
 type DeploymentCreatedPayload = DeploymentPayload
 
 // FlowPinNotServedPayload records a release pin that its target did not
-// serve; the flow ID is the event's entity_id.
+// serve; the entity is the flow's auth attempt, the flow is the flow_id column.
 type FlowPinNotServedPayload struct {
 	RequestedRelease string `json:"requested_release"`
 	ServedReleaseID  string `json:"served_release_id"`
@@ -360,6 +360,8 @@ func DeploymentPayloadSnapshot(dep *Deployment) DeploymentPayload {
 		ReleaseID: dep.ReleaseID,
 		Targets:   dep.Origins(),
 		Reason:    dep.Metadata.Reason.String(),
+		// No deployment keeps earlier ones for pins yet.
+		PinList: []DeploymentPinListTargetPayload{},
 	}
 	if dep.Metadata.Message != nil {
 		payload.Message = *dep.Metadata.Message

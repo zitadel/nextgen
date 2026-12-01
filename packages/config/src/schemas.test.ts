@@ -406,6 +406,11 @@ describe("pinningConfigSchema", () => {
     expect(parses({})).toBe(true);
   });
 
+  it("takes keep up to 10", () => {
+    expect(parses({ keep: 10 })).toBe(true);
+    expect(parses({ keep: 11 })).toBe(false);
+  });
+
   it("refuses a negative or fractional keep and an unknown key", () => {
     expect(parses({ keep: -1 })).toBe(false);
     expect(parses({ keep: 1.5 })).toBe(false);

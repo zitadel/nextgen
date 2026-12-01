@@ -239,7 +239,7 @@ tracked below.
 | ApplicationService revise (existing slug; a release build for a declared one) | `application.updated` | `admin` | `application` | `revision_id`; delta: `name` (when changed), `client_ids[]` (the clients the revision added) |
 | ApplicationService retry of a keyed `POST /applications` (same `Idempotency-Key` and body; none when no client is rotated) | `application.client_secret.rotated` | `admin` | `application` | `client_ids[]` (the clients whose secrets were replaced), `revision_id` (the newest) |
 | `CreateIDPIdentityLink` (SSO sign-in creates the user and links the provider account, same TX) | `idp.identity_link.created` | `entity` | `idp_identity_link` | `connection_id`, `user_id` (secondary; never the provider subject or claims) |
-| DeploymentService create (deploy and rollback alike; one event per deployment, whatever the number of targets) | `deployment.created` | `admin` | `deployment` | `release_id`, `targets`, `reason`, `message`, `rollback_to` |
+| DeploymentService create (deploy and rollback alike; one event per deployment, whatever the number of targets) | `deployment.created` | `admin` | `deployment` | `release_id`, `targets`, `reason`, `message`, `rollback_to`, `pin_list` (per target, the earlier deployments a pin may still reach; `[]` until deployments keep them) |
 | VariableService set (one event per row written; entering and replacing are the same event, since the value is the only difference and it never appears; a value written for both kinds is two rows) | `variable.set` | `entity` | `variable` | `kind` (with `entity_id`, the row key), `secret` |
 | VariableService delete, a `null` in a patch, or a secret patched without a kind clearing its preview value (one event per row actually removed; a name the project did not hold emits nothing) | `variable.removed` | `entity` | `variable` | `kind` (no `secret`: a removal learns nothing about the row) |
 | Project create seed `CreateAuthzAssignment` (sk_proj) | `authz.granted` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `relation` |
@@ -285,10 +285,8 @@ producer.
 
 | `event_type` | `category` | `entity_type` | Payload properties | Producer |
 |--------------|------------|---------------|--------------------|----------|
-| `flow.pin_not_served` | `auth` | `flow` | `requested_release` (the `X-Zitadel-Release` value as sent), `served_release_id` | [#1310](https://github.com/zitadel/nextgen/issues/1310): flow start serving the newest deployment instead of the pin |
+| `flow.pin_not_served` | `auth` | `auth_attempt` (the attempt `createFlow` starts; `flow_id` column set) | `requested_release` (the `X-Zitadel-Release` value as sent), `served_release_id` | [#1310](https://github.com/zitadel/nextgen/issues/1310): flow start serving the newest deployment instead of the pin |
 
-The deploy event's `pin_list` payload property is contracted the same way:
-the deployment service fills it once deployments keep pin lists (#1310).
 
 ## Deferred
 

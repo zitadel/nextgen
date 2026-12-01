@@ -1,7 +1,8 @@
 title: FlowPinNotServedPayload
 type: object
 description: |
-  Payload for `flow.pin_not_served`. The flow ID is the event's `entity_id`.
+  Payload for `flow.pin_not_served`. The event's `entity_id` is the
+  authentication attempt the flow started, and its `flow_id` is the flow.
   The flow was served the newest deployment on its target instead of the
   release its `X-Zitadel-Release` header named.
 required:

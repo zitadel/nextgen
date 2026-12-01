@@ -3,7 +3,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "PinningSettings",
   "type": "object",
-  "description": "The pinning settings of a release: how many earlier deployments a pin may\nstill reach once the release is deployed. It is the `pinning` resource of\nthe bundle `buildRelease` (`POST /releases/build`) takes. Locally it is the\n`.zitadel/pinning/pinning.json` descriptor that `zitadel deploy` publishes\nwith the rest of the bundle.\n\nA release is the only writer: there is no operation that publishes pinning\nsettings on their own. A release without `pinning` keeps none, as `keep: 0`\ndoes.\n",
+  "description": "The pinning settings of a release: how many earlier deployments a pin may\nstill reach once the release is deployed. It is the `pinning` resource of\nthe bundle `buildRelease` (`POST /releases/build`) takes, and locally the\n`.zitadel/pinning/pinning.json` file. The server does not apply these\nsettings yet, and `zitadel deploy` does not publish the file yet: until\nthen every release keeps none.\n\nA release is the only writer: there is no operation that publishes pinning\nsettings on their own. A release without `pinning` keeps none, as `keep: 0`\ndoes.\n",
   "additionalProperties": false,
   "properties": {
     "$schema": {
@@ -13,6 +13,7 @@
     "keep": {
       "type": "integer",
       "minimum": 0,
+      "maximum": 10,
       "description": "How many earlier deployments on each target a pin may still reach after\nthis release is deployed there, the newest first. A deployment takes\nthem only from the deployment it replaces and that deployment's own pin\nlist, so `0` cuts every earlier deployment off for good: a later\nrelease with a higher `keep` does not bring them back. Absent means\n`0`.\n",
       "examples": [
         2

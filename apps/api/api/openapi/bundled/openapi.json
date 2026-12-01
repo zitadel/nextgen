@@ -1941,7 +1941,7 @@
       "post": {
         "operationId": "createFlow",
         "summary": "Start a flow",
-        "description": "Starts a flow: resolves a flow definition from the request's purpose and\naudience, and returns the first step.\n\nThe flow endpoints are the runtime calls the login component\n(`<zitadel-login>`) makes, step by step. It starts a flow here, renders the\nstep it gets back, and submits the user's input with `submitFlowStep` (`POST /flows/{flow_id}/submit`) to\nget the next step. This call creates a new session implicitly, unless\n`session_id` is provided together with that session's `session_token`\n(for step-up or reauthentication on an existing session).\n\nThe browser `Origin` header selects which deployment serves this attempt.\nThe server checks the origin against the project's origin patterns and live\npreviews, and the deployment that origin serves is the target: the\nproject's newest primary deployment when it names a primary origin, or the\nnewest live deployment to a preview URL. A\ndeployment is a release, the immutable bundle of the project's\nconfiguration, made live at an origin. The deployment's release supplies\nflow definitions, user schemas and branding. The resolved deployment is\nsealed into the `_zflow` cookie so later steps keep the same\nconfiguration.\n\n- An origin that matches no pattern answers `403` with\n  `proj.origin_not_allowed`, including when the project lists no origins.\n  Add the origin with `zitadel origin add`.\n- An origin that matches a preview pattern with no live preview answers\n  `403` with `proj.preview_not_live`. Run `zitadel preview` on the branch.\n- Nothing deployed to a listed origin or a live preview answers `409`\n  with `rel.not_deployed`. Run `zitadel deploy`: a primary origin added\n  since the last deploy serves nothing until the next one.\n- A loopback origin the project does not list answers `409` with\n  `rel.not_deployed` too, as no deployment can name it. Add it with\n  `zitadel origin add <origin> --kind primary`, then run `zitadel deploy`.\n- A revoked release answers `409` with `rel.revoked`.\n\nAn app may pin the release it was built against with the\n`X-Zitadel-Release` header. The pinned release serves only when the\nnewest deployment on the target allows it: that deployment's release, or\na release on its pin list, which the release it deploys sets with\n`.zitadel/pinning/pinning.json`. Any other pin is served the newest\ndeployment with the same `201`, and records a `flow.pin_not_served`\nevent. The `X-Zitadel-Release` response header always names the release\nthat serves the flow, so an app can compare it with its pin.\n\nA request with no `Origin` passes the check, and so does the server's own\norigin, from which its console previews a project's login. Both are served\nthe project's newest primary deployment unless the project lists that\norigin; with no primary deployment they answer `409` with\n`rel.no_default`. A loopback origin passes the check and is its own\ntarget. A step submitted from the server's own origin is still refused\nunless the project lists it.\n\nThe response contains an `id` field, the flow handle. Use it as the path\nparameter for all subsequent `/flows/{flow_id}/submit` calls.\n\nThe response also sets an encrypted `HttpOnly` cookie (`_zflow`) containing\nthe flow's orchestration state (current step, collected data, history).\nThe server is stateless between requests: all flow state lives in this\ncookie. The browser sends it automatically on subsequent requests.\n",
+        "description": "Starts a flow: resolves a flow definition from the request's purpose and\naudience, and returns the first step.\n\nThe flow endpoints are the runtime calls the login component\n(`<zitadel-login>`) makes, step by step. It starts a flow here, renders the\nstep it gets back, and submits the user's input with `submitFlowStep` (`POST /flows/{flow_id}/submit`) to\nget the next step. This call creates a new session implicitly, unless\n`session_id` is provided together with that session's `session_token`\n(for step-up or reauthentication on an existing session).\n\nThe browser `Origin` header selects which deployment serves this attempt.\nThe server checks the origin against the project's origin patterns and live\npreviews, and the deployment that origin serves is the target: the\nproject's newest primary deployment when it names a primary origin, or the\nnewest live deployment to a preview URL. A\ndeployment is a release, the immutable bundle of the project's\nconfiguration, made live at an origin. The deployment's release supplies\nflow definitions, user schemas and branding. The resolved deployment is\nsealed into the `_zflow` cookie so later steps keep the same\nconfiguration.\n\n- An origin that matches no pattern answers `403` with\n  `proj.origin_not_allowed`, including when the project lists no origins.\n  Add the origin with `zitadel origin add`.\n- An origin that matches a preview pattern with no live preview answers\n  `403` with `proj.preview_not_live`. Run `zitadel preview` on the branch.\n- Nothing deployed to a listed origin or a live preview answers `409`\n  with `rel.not_deployed`. Run `zitadel deploy`: a primary origin added\n  since the last deploy serves nothing until the next one.\n- A loopback origin the project does not list answers `409` with\n  `rel.not_deployed` too, as no deployment can name it. Add it with\n  `zitadel origin add <origin> --kind primary`, then run `zitadel deploy`.\n- When the newest deployment's release is revoked, the request answers\n  `409` with `rel.revoked`.\n\nEvery `409` comes from the target and its newest deployment, never from\na pin.\n\nAn app may pin the release it was built against with the\n`X-Zitadel-Release` header. The pinned release serves only when the\nnewest deployment on the target allows it: that deployment's release, or\na release on its pin list, which the release it deploys sets with\n`.zitadel/pinning/pinning.json`, and only while it is not revoked. Any\nother pin, a revoked release included, is served the newest deployment\nwith the same `201`, and records a `flow.pin_not_served` event. The\n`X-Zitadel-Release` response header always names the release that serves\nthe flow, so an app can compare it with its pin.\n\nA request with no `Origin` passes the check, and so does the server's own\norigin, from which its console previews a project's login. Both are served\nthe project's newest primary deployment unless the project lists that\norigin; with no primary deployment they answer `409` with\n`rel.no_default`. A loopback origin passes the check and is its own\ntarget. A step submitted from the server's own origin is still refused\nunless the project lists it.\n\nThe response contains an `id` field, the flow handle. Use it as the path\nparameter for all subsequent `/flows/{flow_id}/submit` calls.\n\nThe response also sets an encrypted `HttpOnly` cookie (`_zflow`) containing\nthe flow's orchestration state (current step, collected data, history).\nThe server is stateless between requests: all flow state lives in this\ncookie. The browser sends it automatically on subsequent requests.\n",
         "tags": [
           "Flows"
         ],
@@ -2031,7 +2031,7 @@
             }
           },
           "409": {
-            "description": "Nothing is deployed to the resolved target (`rel.not_deployed`), the\nrequest needs a primary deployment and the project has none\n(`rel.no_default`), or the release of that deployment is revoked\n(`rel.revoked`).\n",
+            "description": "Nothing is deployed to the resolved target (`rel.not_deployed`), the\nrequest needs a primary deployment and the project has none\n(`rel.no_default`), or the release of the newest deployment is revoked\n(`rel.revoked`). A pin never causes one.\n",
             "content": {
               "application/json": {
                 "schema": {
@@ -10795,7 +10795,7 @@
                     "value": {
                       "id": "dep_01KX4SB9C8E1F0N9WD3P2E4YM5",
                       "project_id": "proj_01KWH1P4MYS7F0N9WD3P2E4YM5",
-                      "release_id": "rel_01KX3RG8A7F0N9WD3P2E4YM5C1",
+                      "release_id": "rel_01KX2QF7Z6D0F0N9WD3P2E4YM40",
                       "kind": "primary",
                       "targets": [
                         {
@@ -10860,7 +10860,7 @@
                           "deployments": [
                             {
                               "deployment_id": "dep_01KX4SB9C8E1F0N9WD3P2E4YM5",
-                              "release_id": "rel_01KX2QF7Z6E0N9WD3P2E4YM5B0"
+                              "release_id": "rel_01KX2QF7Z6D0F0N9WD3P2E4YM40"
                             }
                           ]
                         },
@@ -10869,7 +10869,7 @@
                           "deployments": [
                             {
                               "deployment_id": "dep_01KX4SB9C8E1F0N9WD3P2E4YM5",
-                              "release_id": "rel_01KX2QF7Z6E0N9WD3P2E4YM5B0"
+                              "release_id": "rel_01KX2QF7Z6D0F0N9WD3P2E4YM40"
                             }
                           ]
                         }
@@ -11127,7 +11127,7 @@
                 "examples": {
                   "history": {
                     "summary": "The history, newest first",
-                    "description": "A later deployment to `primary` replaced the earlier one on\nevery primary origin, so the earlier one is inactive. The\npreview deployment still serves its URL.\n",
+                    "description": "A later deployment to `primary` replaced the earlier one on\nevery primary origin, so the earlier one is inactive. The\npreview deployment still serves its URL.\n\nThe release the rollback made live keeps no earlier\ndeployments for pins (`keep: 0`), so its `pin_list` is empty.\nThe release of `dep_01KX5N7C9D2E7F0N9WD3P2E4YM6` and of the\npreview keeps one.\n",
                     "value": {
                       "deployments": [
                         {
@@ -11173,7 +11173,17 @@
                             "deployed_by": null,
                             "deployed_by_type": null
                           },
-                          "pin_list": []
+                          "pin_list": [
+                            {
+                              "origin": "https://acme-git-sso-acmeinc.vercel.app",
+                              "deployments": [
+                                {
+                                  "deployment_id": "dep_01KX5M2A0C4D7F0N9WD3P2E4YM8",
+                                  "release_id": "rel_01KX3RG8A7F0N9WD3P2E4YM5C1"
+                                }
+                              ]
+                            }
+                          ]
                         },
                         {
                           "id": "dep_01KX5N7C9D2E7F0N9WD3P2E4YM6",
@@ -11197,7 +11207,26 @@
                             "deployed_by": null,
                             "deployed_by_type": null
                           },
-                          "pin_list": []
+                          "pin_list": [
+                            {
+                              "origin": "https://app.acme.com",
+                              "deployments": [
+                                {
+                                  "deployment_id": "dep_01KX4SB9C8E1F0N9WD3P2E4YM5",
+                                  "release_id": "rel_01KX2QF7Z6D0F0N9WD3P2E4YM40"
+                                }
+                              ]
+                            },
+                            {
+                              "origin": "https://www.acme.com",
+                              "deployments": [
+                                {
+                                  "deployment_id": "dep_01KX4SB9C8E1F0N9WD3P2E4YM5",
+                                  "release_id": "rel_01KX2QF7Z6D0F0N9WD3P2E4YM40"
+                                }
+                              ]
+                            }
+                          ]
                         },
                         {
                           "id": "dep_01KX4SB9C8E1F0N9WD3P2E4YM5",
@@ -11274,7 +11303,17 @@
                             "deployed_by": null,
                             "deployed_by_type": null
                           },
-                          "pin_list": []
+                          "pin_list": [
+                            {
+                              "origin": "https://acme-git-sso-acmeinc.vercel.app",
+                              "deployments": [
+                                {
+                                  "deployment_id": "dep_01KX5M2A0C4D7F0N9WD3P2E4YM8",
+                                  "release_id": "rel_01KX3RG8A7F0N9WD3P2E4YM5C1"
+                                }
+                              ]
+                            }
+                          ]
                         }
                       ],
                       "next_page_token": null
@@ -11306,7 +11345,26 @@
                             "deployed_by": null,
                             "deployed_by_type": null
                           },
-                          "pin_list": [],
+                          "pin_list": [
+                            {
+                              "origin": "https://app.acme.com",
+                              "deployments": [
+                                {
+                                  "deployment_id": "dep_01KX4SB9C8E1F0N9WD3P2E4YM5",
+                                  "release_id": "rel_01KX2QF7Z6D0F0N9WD3P2E4YM40"
+                                }
+                              ]
+                            },
+                            {
+                              "origin": "https://www.acme.com",
+                              "deployments": [
+                                {
+                                  "deployment_id": "dep_01KX4SB9C8E1F0N9WD3P2E4YM5",
+                                  "release_id": "rel_01KX2QF7Z6D0F0N9WD3P2E4YM40"
+                                }
+                              ]
+                            }
+                          ],
                           "release": {
                             "id": "rel_01KX3RG8A7F0N9WD3P2E4YM5C1",
                             "project_id": "proj_01KWH1P4MYS7F0N9WD3P2E4YM5",
@@ -11409,7 +11467,26 @@
                         "deployed_by": "user_01KWH3B72K7M7F0N9WD3P2E4YM",
                         "deployed_by_type": "human"
                       },
-                      "pin_list": []
+                      "pin_list": [
+                        {
+                          "origin": "https://app.acme.com",
+                          "deployments": [
+                            {
+                              "deployment_id": "dep_01KX4SB9C8E1F0N9WD3P2E4YM5",
+                              "release_id": "rel_01KX2QF7Z6D0F0N9WD3P2E4YM40"
+                            }
+                          ]
+                        },
+                        {
+                          "origin": "https://www.acme.com",
+                          "deployments": [
+                            {
+                              "deployment_id": "dep_01KX4SB9C8E1F0N9WD3P2E4YM5",
+                              "release_id": "rel_01KX2QF7Z6D0F0N9WD3P2E4YM40"
+                            }
+                          ]
+                        }
+                      ]
                     }
                   }
                 }
@@ -22530,7 +22607,7 @@
       "pinning-settings": {
         "x-meta-schema": true,
         "type": "object",
-        "description": "The pinning settings of a release: how many earlier deployments a pin may\nstill reach once the release is deployed. It is the `pinning` resource of\nthe bundle `buildRelease` (`POST /releases/build`) takes. Locally it is the\n`.zitadel/pinning/pinning.json` descriptor that `zitadel deploy` publishes\nwith the rest of the bundle.\n\nA release is the only writer: there is no operation that publishes pinning\nsettings on their own. A release without `pinning` keeps none, as `keep: 0`\ndoes.\n",
+        "description": "The pinning settings of a release: how many earlier deployments a pin may\nstill reach once the release is deployed. It is the `pinning` resource of\nthe bundle `buildRelease` (`POST /releases/build`) takes, and locally the\n`.zitadel/pinning/pinning.json` file. The server does not apply these\nsettings yet, and `zitadel deploy` does not publish the file yet: until\nthen every release keeps none.\n\nA release is the only writer: there is no operation that publishes pinning\nsettings on their own. A release without `pinning` keeps none, as `keep: 0`\ndoes.\n",
         "additionalProperties": false,
         "properties": {
           "$schema": {
@@ -22540,6 +22617,7 @@
           "keep": {
             "type": "integer",
             "minimum": 0,
+            "maximum": 10,
             "description": "How many earlier deployments on each target a pin may still reach after\nthis release is deployed there, the newest first. A deployment takes\nthem only from the deployment it replaces and that deployment's own pin\nlist, so `0` cuts every earlier deployment off for good: a later\nrelease with a higher `keep` does not bring them back. Absent means\n`0`.\n",
             "example": 2
           }
@@ -25008,6 +25086,7 @@
           "deployments": {
             "type": "array",
             "minItems": 1,
+            "maxItems": 10,
             "description": "The deployments a pin may reach on this target, newest first.",
             "items": {
               "$ref": "#/components/schemas/deployment-pin-list-entry"
@@ -25028,6 +25107,9 @@
         "title": "DeploymentCreatedPayload",
         "type": "object",
         "description": "Payload for `deployment.created`. The deployment ID is the event's\n`entity_id`; the fields here say which release went live on which origins.\n",
+        "required": [
+          "pin_list"
+        ],
         "properties": {
           "release_id": {
             "type": "string"
@@ -25081,7 +25163,7 @@
       "flow-pin-not-served-payload": {
         "title": "FlowPinNotServedPayload",
         "type": "object",
-        "description": "Payload for `flow.pin_not_served`. The flow ID is the event's `entity_id`.\nThe flow was served the newest deployment on its target instead of the\nrelease its `X-Zitadel-Release` header named.\n",
+        "description": "Payload for `flow.pin_not_served`. The event's `entity_id` is the\nauthentication attempt the flow started, and its `flow_id` is the flow.\nThe flow was served the newest deployment on its target instead of the\nrelease its `X-Zitadel-Release` header named.\n",
         "required": [
           "requested_release",
           "served_release_id"
@@ -27437,6 +27519,7 @@
           },
           "pin_list": {
             "readOnly": true,
+            "description": "Per target, the earlier deployments a pin may still reach through this\ndeployment, fixed at creation. The live view narrows it as it narrows\n`targets`: it keeps only the entries of the targets the deployment\nstill serves, so a target a later deployment took over shows no list.\n",
             "$ref": "#/components/schemas/deployment-pin-list"
           },
           "release": {
@@ -39327,7 +39410,7 @@
         "name": "X-Zitadel-Release",
         "in": "header",
         "required": false,
-        "description": "Pins the flow to the release the app was built against. Send the release\nid that `zitadel deploy` or `zitadel preview` printed, as it was printed,\nwithout reading it. The release id, `rel_` followed by letters, digits,\n`_` or `-`, is the one form a pin can be served by.\n\nThe `Origin` header picks the target and its newest deployment first, as\nit does without a pin. The pinned release serves when it is that\ndeployment's release, or the release of a deployment that deployment\nstill lets a pin reach. Any other pin is served the newest deployment,\nas if the request carried none, and never fails the request.\n",
+        "description": "Pins the flow to the release the app was built against. Send the release\nid that `zitadel deploy` or `zitadel preview` printed, unchanged, and\ntreat it as opaque. The release id, `rel_` followed by letters, digits,\n`_` or `-`, is the one form a pin can be served by.\n\nThe `Origin` header picks the target and its newest deployment first, as\nit does without a pin. The pinned release serves when it is that\ndeployment's release or the release of a deployment on that deployment's\npin list, and it is not revoked. Any other pin, a revoked release\nincluded, is served the newest deployment, as if the request carried\nnone, and never fails the request.\n",
         "schema": {
           "type": "string",
           "example": "rel_01KB3F7Y4Q2M8XVN"

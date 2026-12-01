@@ -42450,10 +42450,8 @@ func (s *Deployment) encodeFields(e *jx.Encoder) {
 		s.Metadata.Encode(e)
 	}
 	{
-		if s.PinList != nil {
-			e.FieldStart("pin_list")
-			s.PinList.Encode(e)
-		}
+		e.FieldStart("pin_list")
+		s.PinList.Encode(e)
 	}
 	{
 		if s.Release.Set {
@@ -43421,10 +43419,8 @@ func (s *DeploymentCreatedPayload) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
-		if s.PinList != nil {
-			e.FieldStart("pin_list")
-			s.PinList.Encode(e)
-		}
+		e.FieldStart("pin_list")
+		s.PinList.Encode(e)
 	}
 }
 
@@ -43442,6 +43438,7 @@ func (s *DeploymentCreatedPayload) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode DeploymentCreatedPayload to nil")
 	}
+	var requiredBitSet [1]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -43505,6 +43502,7 @@ func (s *DeploymentCreatedPayload) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"rollback_to\"")
 			}
 		case "pin_list":
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				if err := s.PinList.Decode(d); err != nil {
 					return err
@@ -43519,6 +43517,38 @@ func (s *DeploymentCreatedPayload) Decode(d *jx.Decoder) error {
 		return nil
 	}); err != nil {
 		return errors.Wrap(err, "decode DeploymentCreatedPayload")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00100000,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfDeploymentCreatedPayload) {
+					name = jsonFieldsNameOfDeploymentCreatedPayload[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
 	}
 
 	return nil
@@ -44048,17 +44078,12 @@ func (s *DeploymentMetadataDeployedByType) UnmarshalJSON(data []byte) error {
 // Encode encodes DeploymentPinList as json.
 func (s DeploymentPinList) Encode(e *jx.Encoder) {
 	unwrapped := []DeploymentPinListTarget(s)
-	if unwrapped == nil {
-		e.ArrEmpty()
-		return
+
+	e.ArrStart()
+	for _, elem := range unwrapped {
+		elem.Encode(e)
 	}
-	if unwrapped != nil {
-		e.ArrStart()
-		for _, elem := range unwrapped {
-			elem.Encode(e)
-		}
-		e.ArrEnd()
-	}
+	e.ArrEnd()
 }
 
 // Decode decodes DeploymentPinList from json.

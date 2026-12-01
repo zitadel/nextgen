@@ -27927,7 +27927,10 @@ type Deployment struct {
 	// When the deployment was created.
 	DeployedAt time.Time          `json:"deployed_at"`
 	Metadata   DeploymentMetadata `json:"metadata"`
-	PinList    DeploymentPinList  `json:"pin_list"`
+	// Per target, the earlier deployments a pin may still reach through this deployment, fixed at
+	// creation. The live view narrows it as it narrows `targets`: it keeps only the entries of the targets
+	// the deployment still serves, so a target a later deployment took over shows no list.
+	PinList DeploymentPinList `json:"pin_list"`
 	// The release named by `release_id`, present only when the request asked for it with
 	// `expand: ["release"]`, in the same representation `GET /releases/{release_id}` serves. Absent means
 	// it was not requested.
@@ -35050,8 +35053,9 @@ func (s *FlowPinNotServedEventDelegationType) UnmarshalText(data []byte) error {
 	}
 }
 
-// Payload for `flow.pin_not_served`. The flow ID is the event's `entity_id`. The flow was served the
-// newest deployment on its target instead of the release its `X-Zitadel-Release` header named.
+// Payload for `flow.pin_not_served`. The event's `entity_id` is the authentication attempt the flow
+// started, and its `flow_id` is the flow. The flow was served the newest deployment on its target
+// instead of the release its `X-Zitadel-Release` header named.
 // Ref: #
 type FlowPinNotServedPayload struct {
 	// The `X-Zitadel-Release` header as the request sent it. It need not be a release id, nor a release of
@@ -88023,8 +88027,9 @@ func (s *PatchUserRequestAttributes) init() PatchUserRequestAttributes {
 
 // The pinning settings of a release: how many earlier deployments a pin may still reach once the
 // release is deployed. It is the `pinning` resource of the bundle `buildRelease`
-// (`POST /releases/build`) takes. Locally it is the `.zitadel/pinning/pinning.json` descriptor that
-// `zitadel deploy` publishes with the rest of the bundle.
+// (`POST /releases/build`) takes, and locally the `.zitadel/pinning/pinning.json` file. The server
+// does not apply these settings yet, and `zitadel deploy` does not publish the file yet: until then
+// every release keeps none.
 //
 // A release is the only writer: there is no operation that publishes pinning settings on their own. A
 // release without `pinning` keeps none, as `keep: 0` does.

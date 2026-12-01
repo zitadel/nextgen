@@ -10,6 +10,7 @@ properties:
   deployments:
     type: array
     minItems: 1
+    maxItems: 10
     description: The deployments a pin may reach on this target, newest first.
     items:
       $ref: deployment-pin-list-entry.yaml
