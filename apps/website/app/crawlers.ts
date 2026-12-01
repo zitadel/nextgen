@@ -2,6 +2,7 @@ import { type Entry, entryPath } from "./changelog/entries";
 import { UPDATED } from "./choose-version/features";
 import { origin } from "./links";
 import { FEATURES, featurePath } from "./platform";
+import { SOLUTIONS, solutionPath } from "./solutions";
 
 // What search engines read on the cloud's host: /robots.txt and
 // /sitemap.xml, served by their routes from these. The robots file speaks
@@ -28,7 +29,7 @@ export function robotsTxt(production: boolean): string {
 
 /**
  * The website's pages, with absolute URLs on the production host: the front
- * page, the feature pages, the
+ * page, the feature pages, the solution pages, the
  * changelog and each entry's page, and the guide to choosing a version. An
  * entry's page last changed when it landed.
  */
@@ -37,6 +38,7 @@ export function sitemapXml(entries: Pick<Entry, "slug" | "date">[]): string {
   const pages: { path: string; lastmod?: string }[] = [
     { path: "/" },
     ...FEATURES.map(({ slug }) => ({ path: featurePath(slug) })),
+    ...SOLUTIONS.map(({ slug }) => ({ path: solutionPath(slug) })),
     { path: "/changelog", lastmod: entries[0] && day(entries[0].date) },
     { path: "/choose-version", lastmod: UPDATED },
     ...entries.map((entry) => ({ path: entryPath(entry.slug), lastmod: day(entry.date) })),

@@ -7,6 +7,7 @@ import { Logo } from "./logo";
 import { NAV, NAV_END, type NavGroup } from "./nav";
 import type { FeatureSlug } from "./platform";
 import { PlannedTag } from "./sections";
+import type { SolutionSlug } from "./solutions";
 import { ThemeSwitch } from "./theme-toggle";
 
 const NAV_LINK =
@@ -104,7 +105,7 @@ function MenuIcon() {
 // (from md up), nav.ts's links for the right (from a laptop up) and the one
 // primary button on the right. Below a laptop one menu holds the top level:
 // every menu's groups under their headings, then all the links. The header keeps its place (h-16).
-export function SiteHeader({ current }: { current?: "changelog" | FeatureSlug }) {
+export function SiteHeader({ current }: { current?: "changelog" | FeatureSlug | SolutionSlug }) {
   const menus = NAV.flatMap((item) => (item.kind === "menu" ? [item] : []));
   const navLinks = [...NAV.flatMap((item) => (item.kind === "link" ? [item] : [])), ...NAV_END];
   return (

@@ -1,13 +1,14 @@
 import { commands, deployCommand, dryRunCommand, folderCommand, skillsCommand } from "../commands";
 import { QUESTIONS, SENTENCE } from "../message";
 import { FEATURES, featurePath } from "../platform";
+import { SOLUTIONS, solutionPath } from "../solutions";
 import { sessions } from "../showcase/sessions";
 
 // The host's llms.txt (llmstxt.org): what the preview is, the commands, what
 // they leave behind and how to change it, the questions about it, the site's
-// feature pages, then where an agent reads on. The files come from the
-// recorded session (showcase/sessions.ts) and the pages from platform.ts, so
-// the pages and this file never disagree. The docs keep the index of their
+// feature pages and solutions, then where an agent reads on. The files come
+// from the recorded session (showcase/sessions.ts) and the pages from
+// platform.ts and solutions.ts, so the pages and this file never disagree. The docs keep the index of their
 // own pages at /docs/llms.txt. Served at /llms.txt through a rewrite of its
 // own in the repo-root vercel.json (AGENTS.md).
 const files = sessions
@@ -19,6 +20,11 @@ const files = sessions
 const featurePages = FEATURES.map(
   ({ slug, name, status, line }) =>
     `- [${name}](${featurePath(slug)})${status === "planned" ? " (planned)" : ""}: ${line}`,
+);
+
+// The use cases, each a journey through those features (solutions.ts).
+const solutionPages = SOLUTIONS.map(
+  ({ slug, name, line }) => `- [${name}](${solutionPath(slug)}): ${line}`,
 );
 
 // The questions about Zitadel Next as a whole, word for word (message.ts).
@@ -55,6 +61,10 @@ ${questions.join("\n")}
 ## Platform
 
 ${featurePages.join("\n")}
+
+## Solutions
+
+${solutionPages.join("\n")}
 
 ## Docs
 

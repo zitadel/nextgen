@@ -1,12 +1,13 @@
 import { links } from "./links";
 import { FEATURE_GROUPS, FEATURES, featurePath } from "./platform";
+import { SOLUTIONS, solutionPath } from "./solutions";
 
 // The header's top level after the logo, left to right (site-header.tsx):
 // each item a link, or a menu whose panel sets its groups side by side and
 // whose groups a phone's menu lists one under another, each under its
 // heading. The footer lists each menu as a column (site-footer.tsx). A
-// Solutions menu (use cases) or a Pricing link is one more item here, and
-// another group one more entry in a menu's groups: data, not layout.
+// Pricing link is one more item here, and another group one more entry in a
+// menu's groups: data, not layout.
 
 /**
  * A page in a menu's group; `id` is the page's, which marks it as the current
@@ -44,6 +45,21 @@ export const NAV: readonly NavItem[] = [
         }),
       ),
     })),
+  },
+  {
+    kind: "menu",
+    label: "Solutions",
+    groups: [
+      {
+        heading: "Use cases",
+        entries: SOLUTIONS.map(({ slug, name, line }) => ({
+          label: name,
+          href: solutionPath(slug),
+          line,
+          id: slug,
+        })),
+      },
+    ],
   },
   { kind: "link", label: "Docs", href: links.docs },
   { kind: "link", label: "Changelog", href: links.changelog, id: "changelog" },

@@ -37,6 +37,8 @@ describe("sitemapXml", () => {
       "https://preview.zitadel.com/platform/agent-identity",
       "https://preview.zitadel.com/platform/releases",
       "https://preview.zitadel.com/platform/events",
+      "https://preview.zitadel.com/solutions/b2c",
+      "https://preview.zitadel.com/solutions/b2b",
       "https://preview.zitadel.com/changelog",
       "https://preview.zitadel.com/choose-version",
       "https://preview.zitadel.com/changelog/newer",

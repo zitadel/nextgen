@@ -94,8 +94,13 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
 - Optional parts carry a small label, not a large heading.
 - Break a code window's objects and arrays, never a value, so its lines fit
   the window at 1440px (`app/hoods.tsx` says how far).
-- "Solutions" is kept for use-case pages (B2B SaaS, consumer apps, agents and
-  MCP); a feature goes under Platform.
+- "Solutions" is kept for use-case pages (`app/solutions.ts`,
+  `app/solution-page.tsx`); a feature goes under Platform.
+- A solution page is one kind of customer's journey in three or four steps,
+  each a heading, one sentence and a small picture from the feature page
+  that proves it with a recording, linking that page. No new claims, no
+  points or questions; Coming next only for what is planned on that journey.
+- List a solution only once most of its journey ships, never as Planned.
 - Say "team", never "organization" ([glossary](../../docs/design/glossary.md)
   §9–10), except in the Teams page's title tag, where people search for it.
 - "Sign-in" is what a user does; "login" is the component (`<zitadel-login>`,

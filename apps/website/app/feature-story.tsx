@@ -158,9 +158,16 @@ function Related({ slug }: { slug: FeatureSlug }) {
 /**
  * The page's end, over the footer: the ways to start, the feature's guide in
  * the docs, and the two related features on one quiet line. A planned
- * feature, which nothing can set up yet, ends on the related line alone.
+ * feature, which nothing can set up yet, ends on the related line alone; a
+ * page with no `slug` (a solution's) has none.
  */
-function Closing({ slug, docs }: { slug: FeatureSlug; docs?: FeatureStoryContent["docs"] }) {
+export function Closing({
+  slug,
+  docs,
+}: {
+  slug?: FeatureSlug;
+  docs?: FeatureStoryContent["docs"];
+}) {
   return (
     <section
       aria-labelledby="closing-label"
@@ -178,7 +185,7 @@ function Closing({ slug, docs }: { slug: FeatureSlug; docs?: FeatureStoryContent
             </p>
           </>
         )}
-        <Related slug={slug} />
+        {slug && <Related slug={slug} />}
       </div>
     </section>
   );
@@ -272,22 +279,27 @@ export function FeatureStoryPage({
         </Quiet>
       )}
 
-      {content.next && (
-        <Quiet id="coming-next" label="Coming next">
-          <ul className="max-w-3xl border-border-primary border-b">
-            {content.next.map((item) => (
-              <li
-                key={item}
-                className="flex items-start gap-3 border-border-primary border-t py-4 text-pretty text-text-secondary leading-7"
-              >
-                <PlannedTag className="mt-1.5" />
-                {item}
-              </li>
-            ))}
-          </ul>
-        </Quiet>
-      )}
+      {content.next && <ComingNext items={content.next} />}
     </FeatureFrame>
+  );
+}
+
+/** What comes next, a line each tagged Planned, under a quiet label. */
+export function ComingNext({ items }: { items: readonly string[] }) {
+  return (
+    <Quiet id="coming-next" label="Coming next">
+      <ul className="max-w-3xl border-border-primary border-b">
+        {items.map((item) => (
+          <li
+            key={item}
+            className="flex items-start gap-3 border-border-primary border-t py-4 text-pretty text-text-secondary leading-7"
+          >
+            <PlannedTag className="mt-1.5" />
+            {item}
+          </li>
+        ))}
+      </ul>
+    </Quiet>
   );
 }
 

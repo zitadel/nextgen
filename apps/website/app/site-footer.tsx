@@ -77,7 +77,7 @@ export function SiteFooter() {
         </div>
         <nav
           aria-label="Footer"
-          className="grid grid-cols-2 gap-x-12 gap-y-8 text-sm sm:grid-cols-4 sm:gap-x-10 lg:gap-x-12 xl:gap-x-10"
+          className="grid grid-cols-2 gap-x-12 gap-y-8 text-sm sm:grid-cols-3 sm:gap-x-10 lg:grid-cols-5 lg:gap-x-12 xl:gap-x-10"
         >
           {COLUMNS.map((column) => (
             <div key={column.title} className="flex flex-col gap-3">
