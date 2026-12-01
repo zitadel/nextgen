@@ -87370,8 +87370,8 @@ type PolicyDecisionPayload struct {
 	Operation string `json:"operation"`
 	// The policy revision that decided.
 	RevisionID string `json:"revision_id"`
-	// On a denial, every failed rule with the value of its setting, as the caller received it. Never a
-	// value taken from the request.
+	// On a denial, every failed rule of that revision with the value of its setting. Never a value taken
+	// from the request.
 	Violations OptPolicyDecisionPayloadViolations `json:"violations"`
 }
 
@@ -87405,8 +87405,8 @@ func (s *PolicyDecisionPayload) SetViolations(val OptPolicyDecisionPayloadViolat
 	s.Violations = val
 }
 
-// On a denial, every failed rule with the value of its setting, as the caller received it. Never a
-// value taken from the request.
+// On a denial, every failed rule of that revision with the value of its setting. Never a value taken
+// from the request.
 type PolicyDecisionPayloadViolations map[string]jx.Raw
 
 func (s *PolicyDecisionPayloadViolations) init() PolicyDecisionPayloadViolations {

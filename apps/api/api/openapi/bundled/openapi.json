@@ -25528,7 +25528,7 @@
           "violations": {
             "type": "object",
             "additionalProperties": true,
-            "description": "On a denial, every failed rule with the value of its setting, as the\ncaller received it. Never a value taken from the request.\n"
+            "description": "On a denial, every failed rule of that revision with the value of its\nsetting. Never a value taken from the request.\n"
           }
         }
       },

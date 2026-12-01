@@ -725,9 +725,25 @@ wide event ([ADR 048](048-wide-events-internal-audit-primitive.md)) of category
 | `policy.evaluate.denied` | a rule failed | on its own, best-effort |
 | `policy.evaluate.allowed` | every rule held | in the transaction of the mutation the decision admits |
 
-The payload is the `operation`, the `revision_id` and, on a denial, the
-`violations` the caller receives. The context is never recorded: its values
-are derived from the secret.
+```json
+// policy.evaluate.denied: a password of 9 characters under min_length 12
+{
+  "operation": "auth.factor.password.set",
+  "revision_id": "polrev_01KX…",
+  "violations": { "min_length": 12 }
+}
+```
+
+```json
+// policy.evaluate.allowed
+{
+  "operation": "auth.factor.password.set",
+  "revision_id": "polrev_01KX…"
+}
+```
+
+`violations` holds each failed rule of that revision with its setting. Nothing
+from the context is recorded.
 
 A denial is best-effort. It is written outside any transaction, and when that
 write fails the caller still receives the denial and the event is lost, so the
@@ -752,6 +768,10 @@ So an allowed decision whose operation fails afterwards leaves no event: the
 stream records admitted operations, not evaluations. For `user.create` the
 mutation is the consumption of the solved challenge, not the creation of the
 user.
+
+The engine is unchanged: it stays stateless and writes nothing. The gate
+writes a denial itself and hands an allowed decision to the operation that
+owns the transaction.
 
 Nothing is recorded without an instance, for the `constraints` projection, or
 for `POST /policies/evaluate`. A flow step refuses a password outside the
