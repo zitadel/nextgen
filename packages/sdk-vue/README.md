@@ -123,7 +123,7 @@ const { refresh } = useSession({ project });
 </script>
 
 <template>
-  <ZitadelLogin :project="project" @flowComplete="() => refresh()" />
+  <ZitadelLogin :project="project" />
 </template>
 ```
 

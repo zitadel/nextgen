@@ -264,7 +264,7 @@ import { ZitadelLogin, createSession } from '@zitadel/sdk-solid-start/components
 
 export function SignIn() {
   const session = createSession({ project });
-  return <ZitadelLogin project={project} onFlowComplete={() => session.refresh()} />;
+  return <ZitadelLogin project={project} />;
 }
 ```
 

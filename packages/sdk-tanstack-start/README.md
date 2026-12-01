@@ -210,7 +210,7 @@ import { ZitadelLogin, useSession } from '@zitadel/sdk-tanstack-start/components
 
 export function SignIn() {
   const { refresh } = useSession({ project });
-  return <ZitadelLogin project={project} onFlowComplete={() => refresh()} />;
+  return <ZitadelLogin project={project} />;
 }
 ```
 
