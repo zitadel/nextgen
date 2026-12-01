@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -150,9 +151,11 @@ type Release struct {
 	ID          string
 	ContentHash string
 	Pointers    []ReleasePointer
-	Metadata    ReleaseMetadata
-	CreatedAt   time.Time
-	RevokedAt   *time.Time
+	// Pinning is nil when the release carries no pinning settings.
+	Pinning   *ReleasePinning
+	Metadata  ReleaseMetadata
+	CreatedAt time.Time
+	RevokedAt *time.Time
 }
 
 // Revoked reports whether the release can no longer be served or deployed.
@@ -197,6 +200,7 @@ type ReleaseContent struct {
 	Policies        []*Policy
 	Branding        *Branding
 	OAuth           *OAuthSettings
+	Pinning         *ReleasePinning
 }
 
 // Pointers returns one pointer per revision, under the handle it declares,
@@ -268,8 +272,9 @@ func NewRelease(projectID string, content ReleaseContent, metadata ReleaseMetada
 	}
 	return &Release{
 		ProjectID:   projectID,
-		ContentHash: releaseContentHash(pointers),
+		ContentHash: releaseContentHash(pointers, content.Pinning),
 		Pointers:    pointers,
+		Pinning:     content.Pinning,
 		Metadata:    metadata,
 	}, nil
 }
@@ -281,8 +286,8 @@ func NewRelease(projectID string, content ReleaseContent, metadata ReleaseMetada
 // Exported so a caller holding a set of pointers can derive the key without a
 // Release: the storage round-trip tests check that what came back out of a
 // dialect still hashes to what went in.
-func ReleaseContentHash(pointers []ReleasePointer) string {
-	return releaseContentHash(slices.SortedFunc(slices.Values(pointers), compareReleasePointers))
+func ReleaseContentHash(pointers []ReleasePointer, pinning *ReleasePinning) string {
+	return releaseContentHash(slices.SortedFunc(slices.Values(pointers), compareReleasePointers), pinning)
 }
 
 // compareReleasePointers orders a set canonically. RevisionID is the last key
@@ -303,7 +308,11 @@ func compareReleasePointers(a, b ReleasePointer) int {
 // one.
 const releaseContentHashVersion = "rel-v1\x00"
 
-// releaseContentHash hashes an already-sorted set.
+// releasePinningKind is the kind the pinning settings hash under.
+const releasePinningKind = "pinning"
+
+// releaseContentHash hashes an already-sorted set and the pinning settings,
+// which hash in kind order as kind pinning with keep as the revision id.
 //
 // Each field is written as "<length>:<field>" rather than joined by a
 // separator, because there is no byte a separator could use: a schema's
@@ -311,16 +320,29 @@ const releaseContentHashVersion = "rel-v1\x00"
 // values. The length says how many bytes follow, which is unambiguous whatever
 // those bytes are. JSON would work too, but then the hash would depend on how
 // an encoder escapes, which no contract pins down.
-func releaseContentHash(sorted []ReleasePointer) string {
+func releaseContentHash(sorted []ReleasePointer, pinning *ReleasePinning) string {
 	digest := sha256.New()
 	// Writing to a hash never fails, so the errors are not worth threading.
 	field := func(value string) { fmt.Fprintf(digest, "%d:%s", len(value), value) }
 
 	fmt.Fprint(digest, releaseContentHashVersion)
+	pinningHashed := pinning == nil
+	hashPinning := func() {
+		field(releasePinningKind)
+		field(ReleasePinningHandle)
+		field(strconv.Itoa(pinning.Keep))
+		pinningHashed = true
+	}
 	for _, pointer := range sorted {
+		if !pinningHashed && pointer.Kind.String() > releasePinningKind {
+			hashPinning()
+		}
 		field(pointer.Kind.String())
 		field(pointer.Handle)
 		field(pointer.RevisionID)
+	}
+	if !pinningHashed {
+		hashPinning()
 	}
 	return hex.EncodeToString(digest.Sum(nil))
 }

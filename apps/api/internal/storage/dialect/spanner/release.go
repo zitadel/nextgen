@@ -15,16 +15,16 @@ import (
 
 const (
 	releaseTable      = "releases"
-	createReleaseStmt = `INSERT INTO releases (project_id, id, content_hash, pointers, metadata)` +
-		` VALUES (@p1, @p2, @p3, @p4, @p5) THEN RETURN created_at`
-	releaseQuery      = `SELECT project_id, id, content_hash, pointers, metadata, created_at, revoked_at FROM releases`
+	createReleaseStmt = `INSERT INTO releases (project_id, id, content_hash, pointers, metadata, pinning_keep)` +
+		` VALUES (@p1, @p2, @p3, @p4, @p5, @p6) THEN RETURN created_at`
+	releaseQuery      = `SELECT project_id, id, content_hash, pointers, metadata, pinning_keep, created_at, revoked_at FROM releases`
 	revokeReleaseStmt = `UPDATE releases SET revoked_at = COALESCE(revoked_at, CURRENT_TIMESTAMP())` +
 		` WHERE project_id = @p1 AND id = @p2` +
-		` THEN RETURN project_id, id, content_hash, pointers, metadata, created_at, revoked_at`
+		` THEN RETURN project_id, id, content_hash, pointers, metadata, pinning_keep, created_at, revoked_at`
 )
 
 var releaseColumns = []string{
-	"project_id", "id", "content_hash", "pointers", "metadata", "created_at", "revoked_at",
+	"project_id", "id", "content_hash", "pointers", "metadata", "pinning_keep", "created_at", "revoked_at",
 }
 
 type releaseStatements struct{ statement }
@@ -54,6 +54,10 @@ func (rs releaseStatements) CreateRelease(ctx context.Context, entity *domain.Re
 	if err != nil {
 		return err
 	}
+	var pinningKeep spanner.NullInt64
+	if keep := release.PinningKeep(entity.Pinning); keep != nil {
+		pinningKeep = spanner.NullInt64{Int64: *keep, Valid: true}
+	}
 
 	return withTransaction(ctx, rs.db, func(ctx context.Context, tx queryExecutor) error {
 		stmt := buildStatement(createReleaseStmt,
@@ -62,6 +66,7 @@ func (rs releaseStatements) CreateRelease(ctx context.Context, entity *domain.Re
 			entity.ContentHash,
 			pointers,
 			metadata,
+			pinningKeep,
 		).statement()
 		if err := tx.Write(ctx, stmt, func(iter *spanner.RowIterator) error {
 			_, err := collectOneRow(iter, func(row *spanner.Row) (struct{}, error) {
@@ -183,6 +188,7 @@ func (rs releaseStatements) scanRelease(row *spanner.Row) (*domain.Release, erro
 		scanned      release.Row
 		pointersJSON spanner.NullJSON
 		metadataJSON spanner.NullJSON
+		pinningKeep  spanner.NullInt64
 		createdAt    time.Time
 		revokedAt    spanner.NullTime
 	)
@@ -192,10 +198,14 @@ func (rs releaseStatements) scanRelease(row *spanner.Row) (*domain.Release, erro
 		&scanned.ContentHash,
 		&pointersJSON,
 		&metadataJSON,
+		&pinningKeep,
 		&createdAt,
 		&revokedAt,
 	); err != nil {
 		return nil, err
+	}
+	if pinningKeep.Valid {
+		scanned.PinningKeep = &pinningKeep.Int64
 	}
 
 	rawPointers, err := decodeNullJSON(pointersJSON)

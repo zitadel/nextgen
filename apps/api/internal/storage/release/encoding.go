@@ -42,8 +42,19 @@ type Row struct {
 	ContentHash string
 	Pointers    []byte
 	Metadata    []byte
+	// PinningKeep is NULL for a release without pinning settings.
+	PinningKeep *int64
 	CreatedAt   time.Time
 	RevokedAt   *time.Time
+}
+
+// PinningKeep is the pinning_keep column of a release: nil without pinning
+// settings.
+func PinningKeep(pinning *domain.ReleasePinning) *int64 {
+	if pinning == nil {
+		return nil
+	}
+	return new(int64(pinning.Keep))
 }
 
 // MarshalPointers converts the pinned set into JSON for the pointers column.
@@ -111,6 +122,11 @@ func ToDomain(row Row) (*domain.Release, error) {
 		actorType = new(domain.EventActorType(*encodedMetadata.CreatedByType))
 	}
 
+	var pinning *domain.ReleasePinning
+	if row.PinningKeep != nil {
+		pinning = &domain.ReleasePinning{Keep: int(*row.PinningKeep)}
+	}
+
 	return &domain.Release{
 		ProjectID:   row.ProjectID,
 		ID:          row.ID,
@@ -123,6 +139,7 @@ func ToDomain(row Row) (*domain.Release, error) {
 			CreatedBy:     encodedMetadata.CreatedBy,
 			CreatedByType: actorType,
 		},
+		Pinning:   pinning,
 		CreatedAt: row.CreatedAt,
 		RevokedAt: row.RevokedAt,
 	}, nil

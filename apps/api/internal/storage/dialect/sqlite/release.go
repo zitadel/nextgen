@@ -12,12 +12,12 @@ import (
 )
 
 const (
-	createReleaseStmt = `INSERT INTO releases (project_id, id, content_hash, pointers, metadata, created_at)` +
-		` VALUES (?, ?, ?, ?, ?, ?) RETURNING created_at`
-	releaseQuery      = `SELECT project_id, id, content_hash, pointers, metadata, created_at, revoked_at FROM releases`
+	createReleaseStmt = `INSERT INTO releases (project_id, id, content_hash, pointers, metadata, pinning_keep, created_at)` +
+		` VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING created_at`
+	releaseQuery      = `SELECT project_id, id, content_hash, pointers, metadata, pinning_keep, created_at, revoked_at FROM releases`
 	revokeReleaseStmt = `UPDATE releases SET revoked_at = COALESCE(revoked_at, ?)` +
 		` WHERE project_id = ? AND id = ?` +
-		` RETURNING project_id, id, content_hash, pointers, metadata, created_at, revoked_at`
+		` RETURNING project_id, id, content_hash, pointers, metadata, pinning_keep, created_at, revoked_at`
 )
 
 type releaseStatements struct{ statement }
@@ -48,6 +48,7 @@ func (rs releaseStatements) CreateRelease(ctx context.Context, entity *domain.Re
 			entity.ContentHash,
 			string(pointers),
 			string(metadata),
+			release.PinningKeep(entity.Pinning),
 			now,
 		).Scan(&createdNano); err != nil {
 			return wrapError(err)
@@ -169,6 +170,7 @@ func scanRelease(rows *sql.Rows) (*domain.Release, error) {
 		&scanned.ContentHash,
 		&pointers,
 		&metadata,
+		&scanned.PinningKeep,
 		&createdNano,
 		&revokedNano,
 	); err != nil {

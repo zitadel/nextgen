@@ -37,6 +37,7 @@ var livePathBProducers = map[domain.EventType]string{
 	domain.EventTypeSignupChallengeConsumed:        "internal/service",
 	domain.EventTypeAuthAttemptCreated:             "internal/service",
 	domain.EventTypeAuthAttemptHandedOff:           "internal/service",
+	domain.EventTypeFlowPinNotServed:               "internal/service",
 	domain.EventTypeAuthCheckFailed:                "internal/service",
 	domain.EventTypeAuthCheckSucceeded:             "internal/service",
 	domain.EventTypeAuthRequestCreated:             "internal/service",

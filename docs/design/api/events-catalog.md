@@ -216,6 +216,7 @@ tracked below.
 | Signup challenge issued | `flow.signup_challenge.issued` | `auth` | `challenge` | _(empty; challenge ID and flow ID on event columns)_ |
 | Signup proof consumed | `flow.signup_challenge.consumed` | `auth` | `challenge` | _(empty; challenge ID and flow ID on event columns)_ |
 | `CreateAuthAttempt` | `auth.attempt.created` | `auth` | `auth_attempt` | _(empty; `flow_id` / `session_id` columns)_ |
+| `CreateAuthAttempt` of a flow whose `createFlow` sent an `X-Zitadel-Release` pin that was served the newest deployment instead (same TX as `auth.attempt.created`) | `flow.pin_not_served` | `auth` | `auth_attempt` | `requested_release` (the header as sent, cut to 128 bytes of valid UTF-8), `served_release_id`; `flow_id` / `session_id` columns |
 | `CreateAuthRequest` (OAuth authorization endpoint) | `auth.request.created` | `auth` | `auth_request` | `client_id` |
 | `RedeemCode` refused a code it consumed (an unknown code consumes nothing and writes no event) | `auth.request.exchange.failed` | `auth` | `auth_request` | `client_id` (the client that presented the code), `reason` (`client_mismatch`, `code_expired`, `redirect_uri_mismatch`, `code_verifier_missing`, `code_verifier_invalid`, `code_verifier_unexpected`, `release_revoked`, `session_not_active`, `user_not_active`); `user_id` and `session_id` columns set |
 | `HandoffAuthAttempt` | `auth.attempt.handed_off` | `auth` | `auth_attempt` | _(empty; `session_id` column set)_ |
@@ -239,7 +240,7 @@ tracked below.
 | ApplicationService revise (existing slug; a release build for a declared one) | `application.updated` | `admin` | `application` | `revision_id`; delta: `name` (when changed), `client_ids[]` (the clients the revision added) |
 | ApplicationService retry of a keyed `POST /applications` (same `Idempotency-Key` and body; none when no client is rotated) | `application.client_secret.rotated` | `admin` | `application` | `client_ids[]` (the clients whose secrets were replaced), `revision_id` (the newest) |
 | `CreateIDPIdentityLink` (SSO sign-in creates the user and links the provider account, same TX) | `idp.identity_link.created` | `entity` | `idp_identity_link` | `connection_id`, `user_id` (secondary; never the provider subject or claims) |
-| DeploymentService create (deploy and rollback alike; one event per deployment, whatever the number of targets) | `deployment.created` | `admin` | `deployment` | `release_id`, `targets`, `reason`, `message`, `rollback_to`, `pin_list` (per target, the earlier deployments a pin may still reach; `[]` until deployments keep them) |
+| DeploymentService create (deploy and rollback alike; one event per deployment, whatever the number of targets) | `deployment.created` | `admin` | `deployment` | `release_id`, `targets`, `reason`, `message`, `rollback_to`, `pin_list` (per target, the earlier deployments a pin may still reach; `[]` when the release keeps none) |
 | VariableService set (one event per row written; entering and replacing are the same event, since the value is the only difference and it never appears; a value written for both kinds is two rows) | `variable.set` | `entity` | `variable` | `kind` (with `entity_id`, the row key), `secret` |
 | VariableService delete, a `null` in a patch, or a secret patched without a kind clearing its preview value (one event per row actually removed; a name the project did not hold emits nothing) | `variable.removed` | `entity` | `variable` | `kind` (no `secret`: a removal learns nothing about the row) |
 | Project create seed `CreateAuthzAssignment` (sk_proj) | `authz.granted` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `relation` |
@@ -283,10 +284,7 @@ a `domain.EventType` constant and an events API schema, so clients can be
 built against it, but nothing emits it yet. A type moves to Path B with its
 producer.
 
-| `event_type` | `category` | `entity_type` | Payload properties | Producer |
-|--------------|------------|---------------|--------------------|----------|
-| `flow.pin_not_served` | `auth` | `auth_attempt` (the attempt `createFlow` starts; `flow_id` column set) | `requested_release` (the `X-Zitadel-Release` value as sent), `served_release_id` | [#1310](https://github.com/zitadel/nextgen/issues/1310): flow start serving the newest deployment instead of the pin |
-
+None today.
 
 ## Deferred
 

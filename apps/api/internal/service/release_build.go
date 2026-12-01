@@ -56,9 +56,16 @@ type BuildReleaseInput struct {
 	Policies        []BuildPolicy
 	Branding        *CreateBrandingInput
 	OAuth           *CreateOAuthSettingsInput
-	Message         *string
-	GitSHA          *string
-	GitDirty        bool
+	// Pinning is nil when the bundle carries no pinning settings.
+	Pinning  *BuildPinning
+	Message  *string
+	GitSHA   *string
+	GitDirty bool
+}
+
+// BuildPinning is the bundle's pinning settings; a nil Keep is 0.
+type BuildPinning struct {
+	Keep *int
 }
 
 type preparedIDP struct {
@@ -95,6 +102,15 @@ func (s *releaseService) Build(ctx context.Context, input BuildReleaseInput) (_ 
 	shapeInput := bundleShapeInput(input)
 	if domain.BundleEmpty(shapeInput) {
 		return nil, domain.ErrReleaseInvalid("the bundle is empty", nil)
+	}
+
+	// Pinning settings are no revision: they are stored on the release, and
+	// ogen already holds keep to its range.
+	var pinning *domain.ReleasePinning
+	if input.Pinning != nil {
+		if pinning, err = domain.NewReleasePinning(input.Pinning.Keep); err != nil {
+			return nil, err
+		}
 	}
 
 	failures := &BundleValidationError{}
@@ -168,7 +184,7 @@ func (s *releaseService) Build(ctx context.Context, input BuildReleaseInput) (_ 
 			return failures
 		}
 
-		content := domain.ReleaseContent{}
+		content := domain.ReleaseContent{Pinning: pinning}
 		for i, prepared := range preparedSchemas {
 			var schema *domain.JSONSchema
 			var err error

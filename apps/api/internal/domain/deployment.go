@@ -126,9 +126,11 @@ type DeploymentMetadata struct {
 	DeployedByType *EventActorType `json:"deployed_by_type"`
 }
 
-// DeploymentTarget is one origin a deployment covered.
+// DeploymentTarget is one origin a deployment covered, with the earlier
+// deployments there a pin may still reach, newest first.
 type DeploymentTarget struct {
-	Origin string `json:"origin"`
+	Origin  string          `json:"origin"`
+	PinList []DeploymentPin `json:"-"`
 }
 
 // Deployment is an append-only record of a release going live on a set of
@@ -163,6 +165,7 @@ type OriginDeployment struct {
 	Kind         DeploymentOriginKind
 	DeployedAt   time.Time
 	Seq          int64
+	PinList      []DeploymentPin
 }
 
 // NewestOriginDeployment returns the newest of deployments, ordered by

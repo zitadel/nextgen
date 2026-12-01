@@ -32,7 +32,7 @@ var (
 	deploymentSchema = deployment.NewSchema(deploymentTables)
 
 	deploymentColumns = []string{"project_id", "id", "release_id", "origin_kind", "metadata", "deployed_at"}
-	originColumns     = []string{"project_id", "deployment_id", "origin", "release_id", "origin_kind", "deployed_at", "seq"}
+	originColumns     = []string{"project_id", "deployment_id", "origin", "release_id", "origin_kind", "deployed_at", "seq", "pin_list"}
 
 	originsQuery        = deployment.OriginsSelect(originsTable) + ` WHERE t.project_id = @p1 AND t.deployment_id IN UNNEST(@p2)`
 	newestPerOriginStmt = deployment.OriginsSelect(originsTable) +
@@ -66,6 +66,16 @@ func (ds deploymentStatements) CreateDeployment(ctx context.Context, entity *dom
 	if err != nil {
 		return err
 	}
+	pinLists := make([]spanner.NullJSON, len(entity.Targets))
+	for i, target := range entity.Targets {
+		raw, err := deployment.MarshalPinList(target.PinList)
+		if err != nil {
+			return err
+		}
+		if pinLists[i], err = encodeNullJSON(raw); err != nil {
+			return err
+		}
+	}
 	var deployedAt time.Time
 	err = withTransaction(ctx, ds.db, func(ctx context.Context, tx queryExecutor) error {
 		// A retry replays this callback, so the stamp stays local until the
@@ -86,7 +96,7 @@ func (ds deploymentStatements) CreateDeployment(ctx context.Context, entity *dom
 		mutations := make([]*spanner.Mutation, 0, len(origins))
 		for i, origin := range origins {
 			mutations = append(mutations, spanner.Insert(originsTable, originColumns, []any{
-				entity.ProjectID, entity.ID, origin, entity.ReleaseID, entity.OriginKind.String(), stamped, seqs[i],
+				entity.ProjectID, entity.ID, origin, entity.ReleaseID, entity.OriginKind.String(), stamped, seqs[i], pinLists[i],
 			}))
 		}
 		if _, err := tx.BufferWrite(ctx, mutations); err != nil {
@@ -219,11 +229,19 @@ func (ds deploymentStatements) collectOrigins(ctx context.Context, query string,
 			var (
 				scanned domain.OriginDeployment
 				kind    string
+				pinList spanner.NullJSON
 			)
-			if err := row.Columns(&scanned.Origin, &scanned.DeploymentID, &scanned.ReleaseID, &kind, &scanned.DeployedAt, &scanned.Seq); err != nil {
+			if err := row.Columns(&scanned.Origin, &scanned.DeploymentID, &scanned.ReleaseID, &kind, &scanned.DeployedAt, &scanned.Seq, &pinList); err != nil {
 				return scanned, err
 			}
 			scanned.DeployedAt = scanned.DeployedAt.UTC()
+			raw, err := decodeNullJSON(pinList)
+			if err != nil {
+				return scanned, err
+			}
+			if scanned, err = deployment.WithPinList(scanned, raw); err != nil {
+				return scanned, err
+			}
 			return deployment.WithKind(scanned, kind)
 		})
 		return err

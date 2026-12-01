@@ -39,7 +39,7 @@ func (h *Handler) CreateFlow(ctx context.Context, req *api.CreateFlowRequest, pa
 	if o, ok := params.Origin.Get(); ok {
 		origin = o.String()
 	}
-	ctx, err = h.resolveRuntime(ctx, string(req.ProjectID), origin)
+	ctx, err = h.resolveRuntime(ctx, string(req.ProjectID), origin, params.XZitadelRelease.Or(""))
 	if err != nil {
 		return nil, err
 	}

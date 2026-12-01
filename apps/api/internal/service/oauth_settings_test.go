@@ -80,7 +80,7 @@ func TestBuildRelease_ReusesMatchingOAuthSettings(t *testing.T) {
 		}},
 	}
 	statements.EXPECT().
-		GetReleaseByContentHash(gomock.Any(), "proj_1", domain.ReleaseContentHash(existingRelease.Pointers)).
+		GetReleaseByContentHash(gomock.Any(), "proj_1", domain.ReleaseContentHash(existingRelease.Pointers, existingRelease.Pinning)).
 		Return(existingRelease, nil)
 
 	result, err := svc.Build(t.Context(), service.BuildReleaseInput{

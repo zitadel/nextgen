@@ -48,7 +48,7 @@ func TestNewRelease(t *testing.T) {
 
 	assert.Equal(t, "proj_1", release.ProjectID)
 	assert.Empty(t, release.ID, "the dialect mints the id on insert")
-	assert.Equal(t, domain.ReleaseContentHash(pointers()), release.ContentHash)
+	assert.Equal(t, domain.ReleaseContentHash(pointers(), nil), release.ContentHash)
 
 	// Sorted by (kind, handle), so the stored order is the hashed order and a
 	// release read back compares equal to one built from the same set.
@@ -121,7 +121,7 @@ func TestReleaseContentHashIsGolden(t *testing.T) {
 
 	assert.Equal(t,
 		"ce1a80ee4eb86957a077b39cf79658ffe433fda522b1b6df7df8453c57522caa",
-		domain.ReleaseContentHash(pointers()))
+		domain.ReleaseContentHash(pointers(), nil))
 }
 
 func TestReleaseContentHashIgnoresMetadata(t *testing.T) {
@@ -147,7 +147,7 @@ func TestReleaseContentHashIgnoresInputOrder(t *testing.T) {
 	shuffled := pointers()
 	shuffled[0], shuffled[2] = shuffled[2], shuffled[0]
 
-	assert.Equal(t, domain.ReleaseContentHash(pointers()), domain.ReleaseContentHash(shuffled))
+	assert.Equal(t, domain.ReleaseContentHash(pointers(), nil), domain.ReleaseContentHash(shuffled, nil))
 }
 
 // TestReleaseContentHashSeparatesFields guards the length-prefixed preimage. A
@@ -163,7 +163,7 @@ func TestReleaseContentHashSeparatesFields(t *testing.T) {
 		{Kind: domain.ReleasePointerKindSchema, Handle: "a", RevisionID: "bcd"},
 	}
 
-	assert.NotEqual(t, domain.ReleaseContentHash(left), domain.ReleaseContentHash(right))
+	assert.NotEqual(t, domain.ReleaseContentHash(left, nil), domain.ReleaseContentHash(right, nil))
 }
 
 func TestReleasePins(t *testing.T) {

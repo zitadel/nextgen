@@ -407,7 +407,8 @@ func (s *authAttemptService) Create(ctx context.Context, input CreateAuthAttempt
 	if attempt.CorrelationID, err = audit.EnsureCorrelation(ctx); err != nil {
 		return nil, err
 	}
-	if resolution := RuntimeResolutionFromContext(ctx); resolution != nil {
+	resolution := RuntimeResolutionFromContext(ctx)
+	if resolution != nil {
 		if attempt.DeploymentID == "" && resolution.Deployment != nil {
 			attempt.DeploymentID = resolution.Deployment.ID
 		}
@@ -420,7 +421,7 @@ func (s *authAttemptService) Create(ctx context.Context, input CreateAuthAttempt
 		if err := tx.Statements().CreateAuthAttempt(ctx, attempt); err != nil {
 			return err
 		}
-		return audit.Emit(ctx, tx.Statements(), audit.EmitSpec{
+		if err := audit.Emit(ctx, tx.Statements(), audit.EmitSpec{
 			Type:       domain.EventTypeAuthAttemptCreated,
 			Category:   domain.EventCategoryAuth,
 			ProjectID:  attempt.ProjectID,
@@ -429,6 +430,24 @@ func (s *authAttemptService) Create(ctx context.Context, input CreateAuthAttempt
 			UserID:     attempt.ResolvedUserID(),
 			SessionID:  attempt.SessionID,
 			Payload:    domain.AuthAttemptCreatedPayload{},
+		}); err != nil {
+			return err
+		}
+		// Only the opening of a flow reads a pin, and it starts one attempt.
+		if attempt.FlowID == "" || !resolution.PinNotServed() {
+			return nil
+		}
+		return audit.Emit(ctx, tx.Statements(), audit.EmitSpec{
+			Type:       domain.EventTypeFlowPinNotServed,
+			Category:   domain.EventCategoryAuth,
+			ProjectID:  attempt.ProjectID,
+			EntityType: "auth_attempt",
+			EntityID:   attempt.ID,
+			SessionID:  attempt.SessionID,
+			Payload: domain.FlowPinNotServedPayload{
+				RequestedRelease: domain.BoundRequestedRelease(resolution.Pin),
+				ServedReleaseID:  attempt.ReleaseID,
+			},
 		})
 	}); err != nil {
 		if de, ok := errors.AsType[domain.Error](err); ok {

@@ -240,7 +240,7 @@ var webhookByEventType = map[string]webhookDoc{
 
 	"flow.pin_not_served": {description: "A flow started with an `X-Zitadel-Release` pin that its target does " +
 		"not serve, and was served the newest deployment instead. The payload names the release the pin asked for " +
-		"and the one that served.", status: statusContracted},
+		"and the one that served."},
 
 	"origin.added": {description: "An origin was added to a project. The payload holds its `pattern` " +
 		"and its `kind`, `primary` or `preview`."},

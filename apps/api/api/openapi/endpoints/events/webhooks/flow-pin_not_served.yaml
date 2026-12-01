@@ -7,8 +7,6 @@ post:
     serve, and was served the newest deployment instead. The payload names
     the release the pin asked for and the one that served.
 
-    Not sent yet: the contract is published ahead of the code that sends it.
-
     The body is the event as `GET /events` returns it.
   tags:
     - Event Webhooks

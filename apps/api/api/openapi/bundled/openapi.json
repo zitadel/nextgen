@@ -11720,7 +11720,7 @@
       "post": {
         "operationId": "flowPinNotServed",
         "summary": "flow.pin_not_served",
-        "description": "A flow started with an `X-Zitadel-Release` pin that its target does not\nserve, and was served the newest deployment instead. The payload names\nthe release the pin asked for and the one that served.\n\nNot sent yet: the contract is published ahead of the code that sends it.\n\nThe body is the event as `GET /events` returns it.\n",
+        "description": "A flow started with an `X-Zitadel-Release` pin that its target does not\nserve, and was served the newest deployment instead. The payload names\nthe release the pin asked for and the one that served.\n\nThe body is the event as `GET /events` returns it.\n",
         "tags": [
           "Event Webhooks"
         ],
@@ -22607,7 +22607,7 @@
       "pinning-settings": {
         "x-meta-schema": true,
         "type": "object",
-        "description": "The pinning settings of a release: how many earlier deployments a pin may\nstill reach once the release is deployed. It is the `pinning` resource of\nthe bundle `buildRelease` (`POST /releases/build`) takes, and locally the\n`.zitadel/pinning/pinning.json` file. The server does not apply these\nsettings yet, and `zitadel deploy` does not publish the file yet: until\nthen every release keeps none.\n\nA release is the only writer: there is no operation that publishes pinning\nsettings on their own. A release without `pinning` keeps none, as `keep: 0`\ndoes.\n",
+        "description": "The pinning settings of a release: how many earlier deployments a pin may\nstill reach once the release is deployed. It is the `pinning` resource of\nthe bundle `buildRelease` (`POST /releases/build`) takes, and locally the\n`.zitadel/pinning/pinning.json` file, which `zitadel deploy` does not\npublish yet.\n\nA release is the only writer: there is no operation that publishes pinning\nsettings on their own. A release without `pinning` keeps none, as `keep: 0`\ndoes.\n",
         "additionalProperties": false,
         "properties": {
           "$schema": {

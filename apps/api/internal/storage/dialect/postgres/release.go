@@ -13,13 +13,13 @@ import (
 )
 
 const (
-	createReleaseStmt = `INSERT INTO zitadel_nextgen.releases (project_id, id, content_hash, pointers, metadata)` +
-		` VALUES ($1, $2, $3, $4, $5) RETURNING created_at`
-	releaseQuery = `SELECT project_id, id, content_hash, pointers, metadata, created_at, revoked_at FROM zitadel_nextgen.releases`
+	createReleaseStmt = `INSERT INTO zitadel_nextgen.releases (project_id, id, content_hash, pointers, metadata, pinning_keep)` +
+		` VALUES ($1, $2, $3, $4, $5, $6) RETURNING created_at`
+	releaseQuery = `SELECT project_id, id, content_hash, pointers, metadata, pinning_keep, created_at, revoked_at FROM zitadel_nextgen.releases`
 	// COALESCE keeps the first stamp.
 	revokeReleaseStmt = `UPDATE zitadel_nextgen.releases SET revoked_at = COALESCE(revoked_at, now())` +
 		` WHERE project_id = $1 AND id = $2` +
-		` RETURNING project_id, id, content_hash, pointers, metadata, created_at, revoked_at`
+		` RETURNING project_id, id, content_hash, pointers, metadata, pinning_keep, created_at, revoked_at`
 )
 
 type releaseStatements struct{ statement }
@@ -48,6 +48,7 @@ func (rs releaseStatements) CreateRelease(ctx context.Context, entity *domain.Re
 			entity.ContentHash,
 			pointers,
 			metadata,
+			release.PinningKeep(entity.Pinning),
 		).Scan(&entity.CreatedAt); err != nil {
 			return wrapError(err)
 		}
@@ -162,6 +163,7 @@ func scanRelease(row pgx.CollectableRow) (*domain.Release, error) {
 		&scanned.ContentHash,
 		&scanned.Pointers,
 		&scanned.Metadata,
+		&scanned.PinningKeep,
 		&scanned.CreatedAt,
 		&scanned.RevokedAt,
 	); err != nil {

@@ -3,9 +3,11 @@ package service_test
 import (
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -320,6 +322,76 @@ func TestAuthAttemptService_Create(t *testing.T) {
 		assert.Nil(t, got)
 		assert.ErrorIs(t, err, domain.ErrInternal(nil))
 	})
+}
+
+// A flow's attempt records flow.pin_not_served, in its own transaction, when
+// the flow's pin was served another release; nothing when there was no pin,
+// the pin was served, or no flow started the attempt.
+func TestAuthAttemptService_CreateRecordsAnUnservedPin(t *testing.T) {
+	served := &domain.Release{ID: "rel_4"}
+	for name, tc := range map[string]struct {
+		pin    string
+		flowID string
+		want   *domain.FlowPinNotServedPayload
+	}{
+		"an unserved pin": {"rel_1", "flow_1", &domain.FlowPinNotServedPayload{RequestedRelease: "rel_1", ServedReleaseID: "rel_4"}},
+		"an over-long pin is cut": {strings.Repeat("x", 4096), "flow_1", &domain.FlowPinNotServedPayload{
+			RequestedRelease: strings.Repeat("x", domain.MaxRequestedReleaseLength), ServedReleaseID: "rel_4",
+		}},
+		"no pin":                {"", "flow_1", nil},
+		"a served pin":          {"rel_4", "flow_1", nil},
+		"an attempt of no flow": {"rel_1", "", nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ctrl := gomock.NewController(t)
+			stmts := mocks.NewMockAllStatements(ctrl)
+			stmts.EXPECT().CreateAuthAttempt(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, attempt *domain.AuthAttempt) error {
+				attempt.ID = "att_1"
+				return nil
+			})
+			var events []*domain.Event
+			stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, ev *domain.Event) error {
+				events = append(events, ev)
+				return nil
+			}).AnyTimes()
+			pool := mocks.NewMockPool(ctrl)
+			statementer := mocks.NewMockStatementer[service.AllStatements](ctrl)
+			pool.EXPECT().Statements().Return(stmts).AnyTimes()
+			pool.EXPECT().Transaction(gomock.Any(), gomock.Any()).DoAndReturn(
+				func(ctx context.Context, fn func(context.Context, service.Statementer[service.AllStatements]) error) error {
+					return fn(ctx, statementer)
+				},
+			)
+			statementer.EXPECT().Statements().Return(stmts).AnyTimes()
+			svc := service.NewAuthAttemptService(service.NewPool(pool), nil, nil, nil, nil)
+
+			ctx := audit.WithActorSlot(t.Context())
+			audit.BindPublicRequest(ctx, "proj", tc.flowID, "sess_1")
+			ctx = service.WithRuntimeResolution(ctx, &service.RuntimeResolution{
+				Deployment: &domain.Deployment{ID: "dep_4"}, Release: served, Pin: tc.pin,
+			})
+			attempt, err := svc.Create(ctx, service.CreateAuthAttemptInput{ProjectID: "proj", FlowID: tc.flowID})
+			require.NoError(t, err)
+
+			require.NotEmpty(t, events)
+			assert.Equal(t, domain.EventTypeAuthAttemptCreated, events[0].EventType)
+			if tc.want == nil {
+				assert.Len(t, events, 1)
+				return
+			}
+			require.Len(t, events, 2)
+			ev := events[1]
+			assert.Equal(t, domain.EventTypeFlowPinNotServed, ev.EventType)
+			assert.Equal(t, domain.EventCategoryAuth, ev.Category)
+			assert.Equal(t, new("auth_attempt"), ev.EntityType)
+			assert.Equal(t, new(attempt.ID), ev.EntityID)
+			require.NotNil(t, ev.FlowID)
+			assert.Equal(t, "flow_1", *ev.FlowID)
+			var payload domain.FlowPinNotServedPayload
+			require.NoError(t, json.Unmarshal(ev.Payload, &payload))
+			assert.Equal(t, *tc.want, payload)
+		})
+	}
 }
 
 func TestAuthAttemptService_GetByID(t *testing.T) {

@@ -243,6 +243,17 @@ func TestRequireBuildKindScopes(t *testing.T) {
 		assert.Contains(t, err.Error(), "pinning_settings.write")
 	})
 
+	t.Run("the project secret builds with pinning", func(t *testing.T) {
+		project := &domain.Project{ID: "proj_a"}
+		ctx := WithScopeContext(context.Background(), ScopeContext{
+			ProjectID: project.ID,
+			Scope:     project.Token().Scope,
+		})
+		require.NoError(t, requireBuildKindScopes(ctx, api.ConfigurationBundle{
+			Pinning: api.NewOptPinningSettings(api.PinningSettings{Keep: api.NewOptInt(2)}),
+		}))
+	})
+
 	t.Run("empty kinds need no extra scope", func(t *testing.T) {
 		ctx := WithScopeContext(context.Background(), ScopeContext{
 			ProjectID: "proj_a",

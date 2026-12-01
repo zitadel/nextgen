@@ -331,11 +331,21 @@ func toAPIDeployment(entity *domain.Deployment, status api.DeploymentStatus) api
 		Metadata: api.DeploymentMetadata{
 			Reason: api.DeploymentReason(entity.Metadata.Reason.String()),
 		},
-		// No deployment keeps earlier ones for pins yet.
 		PinList: api.DeploymentPinList{},
 	}
 	for i, target := range entity.Targets {
 		resp.Targets[i] = api.DeploymentTarget{Origin: api.Origin(target.Origin)}
+		if len(target.PinList) == 0 {
+			continue
+		}
+		entry := api.DeploymentPinListTarget{Origin: api.Origin(target.Origin)}
+		for _, pin := range target.PinList {
+			entry.Deployments = append(entry.Deployments, api.DeploymentPinListEntry{
+				DeploymentID: api.DeploymentID(pin.DeploymentID),
+				ReleaseID:    api.ReleaseID(pin.ReleaseID),
+			})
+		}
+		resp.PinList = append(resp.PinList, entry)
 	}
 	m := entity.Metadata
 	if m.Message != nil {

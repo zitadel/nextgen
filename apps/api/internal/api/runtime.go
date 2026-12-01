@@ -7,13 +7,14 @@ import (
 	"github.com/zitadel/nextgen/internal/service"
 )
 
-// resolveRuntime decides which release serves a request from Origin and puts
-// the answer on the context.
-func (h *Handler) resolveRuntime(ctx context.Context, projectID, origin string) (context.Context, error) {
+// resolveRuntime decides which release serves a request from Origin and, for
+// the opening of a flow, the release it pins ("" for none), and puts the
+// answer on the context.
+func (h *Handler) resolveRuntime(ctx context.Context, projectID, origin, pin string) (context.Context, error) {
 	if h.runtime == nil {
 		return ctx, nil
 	}
-	resolution, err := h.runtime.Resolve(ctx, projectID, origin)
+	resolution, err := h.runtime.ResolvePinned(ctx, projectID, origin, pin)
 	if err != nil {
 		return ctx, err
 	}

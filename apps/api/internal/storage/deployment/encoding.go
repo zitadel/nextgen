@@ -92,11 +92,47 @@ func ToDomain(row Row) (*domain.Deployment, error) {
 	}, nil
 }
 
-// AttachTargets sets each deployment's targets from rows, sorted by origin.
+// pin is one entry of the structure stored inside the pin_list column.
+type pin struct {
+	DeploymentID string `json:"deployment_id"`
+	ReleaseID    string `json:"release_id"`
+}
+
+// MarshalPinList converts a target's pin list into JSON for the pin_list
+// column, nil for an empty one, which the column stores as NULL.
+func MarshalPinList(pins []domain.DeploymentPin) ([]byte, error) {
+	if len(pins) == 0 {
+		return nil, nil
+	}
+	encoded := make([]pin, len(pins))
+	for i, p := range pins {
+		encoded[i] = pin{DeploymentID: p.DeploymentID, ReleaseID: p.ReleaseID}
+	}
+	return json.Marshal(encoded)
+}
+
+// WithPinList sets the pin list of a scanned origin row from its pin_list
+// column, empty for NULL.
+func WithPinList(target domain.OriginDeployment, raw []byte) (domain.OriginDeployment, error) {
+	if len(raw) == 0 {
+		return target, nil
+	}
+	var encoded []pin
+	if err := json.Unmarshal(raw, &encoded); err != nil {
+		return target, fmt.Errorf("deployment %q carries an unreadable pin list for %q: %w", target.DeploymentID, target.Origin, err)
+	}
+	for _, p := range encoded {
+		target.PinList = append(target.PinList, domain.DeploymentPin{DeploymentID: p.DeploymentID, ReleaseID: p.ReleaseID})
+	}
+	return target, nil
+}
+
+// AttachTargets sets each deployment's targets, with their pin lists, from
+// rows, sorted by origin.
 func AttachTargets(items []*domain.Deployment, rows []domain.OriginDeployment) {
 	byID := make(map[string][]domain.DeploymentTarget, len(items))
 	for _, row := range rows {
-		byID[row.DeploymentID] = append(byID[row.DeploymentID], domain.DeploymentTarget{Origin: row.Origin})
+		byID[row.DeploymentID] = append(byID[row.DeploymentID], domain.DeploymentTarget{Origin: row.Origin, PinList: row.PinList})
 	}
 	for _, item := range items {
 		targets := byID[item.ID]

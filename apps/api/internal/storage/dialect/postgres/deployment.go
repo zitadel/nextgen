@@ -23,8 +23,9 @@ const (
 		` (project_id, id, release_id, origin_kind, metadata, deployed_at)` +
 		` VALUES ($1, $2, $3, $4, $5, clock_timestamp()) RETURNING deployed_at`
 	createDeploymentOriginsStmt = `INSERT INTO zitadel_nextgen.deployment_origins` +
-		` (project_id, deployment_id, origin, release_id, origin_kind, deployed_at, seq)` +
-		` SELECT $1, $2, o.origin, $3, $4, $5, o.seq FROM unnest($6::text[], $7::bigint[]) AS o(origin, seq)`
+		` (project_id, deployment_id, origin, release_id, origin_kind, deployed_at, seq, pin_list)` +
+		` SELECT $1, $2, o.origin, $3, $4, $5, o.seq, o.pin_list::jsonb` +
+		` FROM unnest($6::text[], $7::bigint[], $8::text[]) AS o(origin, seq, pin_list)`
 	deploymentQuery = `SELECT project_id, id, release_id, origin_kind, metadata, deployed_at FROM zitadel_nextgen.deployments`
 )
 
@@ -60,6 +61,16 @@ func (ds deploymentStatements) CreateDeployment(ctx context.Context, entity *dom
 	if err != nil {
 		return err
 	}
+	pinLists := make([]*string, len(entity.Targets))
+	for i, target := range entity.Targets {
+		encoded, err := deployment.MarshalPinList(target.PinList)
+		if err != nil {
+			return err
+		}
+		if encoded != nil {
+			pinLists[i] = new(string(encoded))
+		}
+	}
 	var deployedAt time.Time
 	err = withTransaction(ctx, ds.client, func(ctx context.Context, tx queryExecutor) error {
 		if err := tx.QueryRow(ctx, createDeploymentStmt,
@@ -69,7 +80,7 @@ func (ds deploymentStatements) CreateDeployment(ctx context.Context, entity *dom
 		}
 		if _, err := tx.Exec(ctx, createDeploymentOriginsStmt,
 			entity.ProjectID, entity.ID, entity.ReleaseID, entity.OriginKind.String(), deployedAt,
-			entity.Origins(), deployment.NextSeqs(entity.Origins(), read),
+			entity.Origins(), deployment.NextSeqs(entity.Origins(), read), pinLists,
 		); err != nil {
 			return wrapError(err)
 		}
@@ -204,8 +215,13 @@ func (ds deploymentStatements) collectOrigins(ctx context.Context, query string,
 		var (
 			scanned domain.OriginDeployment
 			kind    string
+			pinList []byte
 		)
-		if err := row.Scan(&scanned.Origin, &scanned.DeploymentID, &scanned.ReleaseID, &kind, &scanned.DeployedAt, &scanned.Seq); err != nil {
+		if err := row.Scan(&scanned.Origin, &scanned.DeploymentID, &scanned.ReleaseID, &kind, &scanned.DeployedAt, &scanned.Seq, &pinList); err != nil {
+			return scanned, err
+		}
+		scanned, err := deployment.WithPinList(scanned, pinList)
+		if err != nil {
 			return scanned, err
 		}
 		return deployment.WithKind(scanned, kind)

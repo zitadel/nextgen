@@ -360,8 +360,17 @@ func DeploymentPayloadSnapshot(dep *Deployment) DeploymentPayload {
 		ReleaseID: dep.ReleaseID,
 		Targets:   dep.Origins(),
 		Reason:    dep.Metadata.Reason.String(),
-		// No deployment keeps earlier ones for pins yet.
-		PinList: []DeploymentPinListTargetPayload{},
+		PinList:   []DeploymentPinListTargetPayload{},
+	}
+	for _, target := range dep.Targets {
+		if len(target.PinList) == 0 {
+			continue
+		}
+		entry := DeploymentPinListTargetPayload{Origin: target.Origin}
+		for _, pin := range target.PinList {
+			entry.Deployments = append(entry.Deployments, DeploymentPinListEntryPayload(pin))
+		}
+		payload.PinList = append(payload.PinList, entry)
 	}
 	if dep.Metadata.Message != nil {
 		payload.Message = *dep.Metadata.Message
