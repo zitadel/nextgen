@@ -40,8 +40,8 @@ interface BoundResources {
  * @param kind - Which resource to bind, such as `session`.
  * @param options - Which project and proxy path to read; they fall back to `configureZitadel`.
  * @returns The snapshot's fields and `refresh`, in the form the framework reads.
- * @throws {ZitadelRuntimeError} With the code `E_ZITADEL_HOOK_OUTSIDE_COMPONENT` when the hook
- *   runs where the framework cannot clean up after it.
+ * @throws Nothing from the guard, which does not apply in Qwik; Qwik's own check rejects
+ *   `useStore` and `useVisibleTask$` outside a component.
  */
 export function useBindResource<K extends keyof BoundResources>(
   hook: string,

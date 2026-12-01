@@ -310,11 +310,13 @@ To test an app that uses this SDK end to end, against a real local Zitadel serve
 
 `useSession` from `@zitadel/sdk-next/components` is the hook that `sdk-react` exports, re-exported here by name together with `sessionStore` and the `ZitadelSession*` types. It reads the session in the browser only.
 
-`useSession()` reads whether a user is signed in, and who, for an app's own UI. Use it for header navigation, account menus and route guards, where the stock `ZitadelSession` card is not enough. It binds the framework's reactivity to `sessionStore`. The first component that uses it asks the server, with the same `GET /sessions/me` read that the `ZitadelSession` card performs, and every component that passes the same options shares that one read, so a header, a menu and a guard cause one request. Handles are keyed on the options as passed, and the project is read per request, so `useSession()` and `useSession({ projectId })` are two reads. When the last component leaves, the answer is kept for one second after that final leave and then dropped, so a mount after that reads again, while a mount within that second keeps the answer. A mounted hook reads again only on `refresh`: a change of the configuration does not restart it, and the next `refresh` reads the newly configured project.
+`useSession()` reads whether a user is signed in, and who, for an app's own UI. Use it for header navigation, account menus and route guards, where the stock `ZitadelSession` card is not enough. It binds the framework's reactivity to `sessionStore`. The first component that uses it asks the server, with the same `GET /sessions/me` read that the `ZitadelSession` card performs, and every component that passes the same options shares that one read, so a header, a menu and a guard cause one request. Handles are keyed on the resolved project, and the project is read per request, so `useSession()` and `useSession({ projectId })` share one read once `configureZitadel()` has configured that project. When the last component leaves, the answer is kept for one second after that final leave and then dropped, so a mount after that reads again, while a mount within that second keeps the answer. A mounted hook reads again only on `refresh`: a change of the configuration does not restart it, and the next `refresh` reads the newly configured project.
 
 ```tsx
 'use client';
-import { useSession } from '@zitadel/sdk-next/components';
+import { configureZitadel, useSession } from '@zitadel/sdk-next/components';
+
+const project = configureZitadel({ projectId: process.env.NEXT_PUBLIC_ZITADEL_PROJECT_ID ?? '' });
 
 export function AccountMenu() {
   const { status, session } = useSession({ project });
@@ -342,11 +344,13 @@ Sign-in and sign-out navigate (`postSignInUrl`, `postSignOutUrl`), and the next 
 
 ```tsx
 'use client';
-import { ZitadelLogin, useSession } from '@zitadel/sdk-next/components';
+import { ZitadelSession, configureZitadel, useSession } from '@zitadel/sdk-next/components';
 
-export function SignIn() {
+const project = configureZitadel({ projectId: process.env.NEXT_PUBLIC_ZITADEL_PROJECT_ID ?? '' });
+
+export function Account() {
   const { refresh } = useSession({ project });
-  return <ZitadelLogin project={project} />;
+  return <ZitadelSession project={project} postSignOutUrl="/login" onSignout={() => refresh()} />;
 }
 ```
 

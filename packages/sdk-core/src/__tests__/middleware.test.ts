@@ -2024,8 +2024,6 @@ describe("resolveSession", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  // handed the token instead: nothing is asked, so nothing is known to clear or
-  // copy.
   it.each([
     ["the project's own cookie", { [OWN]: "opaque-token" }],
     ["the server's cookie", { [SHARED]: "opaque-token" }],

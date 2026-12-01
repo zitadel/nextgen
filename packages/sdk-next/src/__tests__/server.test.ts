@@ -12,7 +12,6 @@ import type {
 import { getAuth, ZitadelProvider } from "../server";
 
 describe("server entry", () => {
-  // place, as it does with every other server SDK.
   it("exports the types its helpers answer with", () => {
     expectTypeOf(getAuth).returns.resolves.toEqualTypeOf<ZitadelAuthResult>();
     expectTypeOf<ZitadelAuthState["session"]>().toEqualTypeOf<ZitadelAuthSession>();

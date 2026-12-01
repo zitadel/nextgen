@@ -24,7 +24,7 @@ afterEach(() => {
 });
 
 describe("createKeyedResource()", () => {
-  it("shares a handle across what keyOf ignores, and keys on every option by default", () => {
+  it("shares a handle across what keyOf ignores, and keys on the resolved project by default", () => {
     const ignoringProxyPath = createKeyedResource({
       server: makeStore(),
       create: () => makeStore(),
