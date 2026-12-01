@@ -14,4 +14,4 @@
 "@zitadel/sdk-tanstack-start": minor
 ---
 
-Every UI SDK adds a user hook for code that only needs who is signed in: `useUser()` in `sdk-react`, `sdk-vue`, `sdk-qwik`, `zitadelUser()` in `sdk-svelte`, `createUser()` in `sdk-solid` and `injectUser()` in `sdk-angular`. It shares the session read, so a page that uses both causes one request, and it returns the signed-in user with the same status rules as the session hook. The meta-framework SDKs re-export it, and `sdk-core` exports `userStore()` for the same read.
+Every UI SDK adds a user hook for code that only needs who is signed in: `useUser()` in `sdk-react`, `sdk-vue`, `sdk-qwik`, `zitadelUser()` in `sdk-svelte`, `createUser()` in `sdk-solid` and `injectUser()` in `sdk-angular`. It shares the session read of the same options, so a page that uses both with the same options causes one request, and it returns the signed-in user with the same status rules as the session hook. The meta-framework SDKs re-export it, and `sdk-core` exports `userStore()` for the same read.
