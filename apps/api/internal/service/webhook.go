@@ -10,6 +10,7 @@ import (
 
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/httputil"
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
@@ -40,10 +41,16 @@ type ListWebhooksOutput struct {
 type WebhookService struct {
 	v2Pool *DB
 	keys   KeyService
+	egress *httputil.Policy
 }
 
-func NewWebhookService(v2Pool *DB, keys KeyService) *WebhookService {
-	return &WebhookService{v2Pool: v2Pool, keys: keys}
+// NewWebhookService takes the egress policy deliveries go through, so create
+// and update refuse a url whose host the server would not deliver to
+// (ADR 092 §10). With nil only the url's shape is checked. A name that
+// merely resolves to a refused address passes here and is refused when the
+// delivery dials.
+func NewWebhookService(v2Pool *DB, keys KeyService, egress *httputil.Policy) *WebhookService {
+	return &WebhookService{v2Pool: v2Pool, keys: keys, egress: egress}
 }
 
 // Create stores an enabled webhook and returns it with its secret in clear.
@@ -51,7 +58,7 @@ func (s *WebhookService) Create(ctx context.Context, in CreateWebhookInput) (_ *
 	ctx, end := startSpan(ctx, "WebhookService.Create")
 	defer end(&err)
 
-	if err := validateWebhookURL(in.URL); err != nil {
+	if err := s.validateURL(in.URL); err != nil {
 		return nil, "", err
 	}
 	if err := validateWebhookEventTypes(in.EventTypes); err != nil {
@@ -123,7 +130,7 @@ func (s *WebhookService) Update(ctx context.Context, projectID, id string, updat
 		return nil, domain.ErrWebhookInvalid().WithMessage("webhook: invalid: the update names no field")
 	}
 	if update.URL != nil {
-		if err := validateWebhookURL(*update.URL); err != nil {
+		if err := s.validateURL(*update.URL); err != nil {
 			return nil, err
 		}
 	}
@@ -246,12 +253,17 @@ func mapWebhookWriteError(err error, internalMsg string) error {
 	return domain.ErrInternal(err).WithMessage(internalMsg)
 }
 
-// validateWebhookURL refuses what the contract's pattern lets through: a URL
-// Go cannot parse, or one it reads no host from. The pattern and length of
+// validateURL refuses what the contract's pattern lets through: a URL Go
+// cannot parse, one it reads no host from, and a host the egress policy
+// denies, which no delivery would ever reach. The pattern and length of
 // WebhookUrl are the generated validator's.
-func validateWebhookURL(raw string) error {
-	if u, err := url.Parse(raw); err != nil || u.Hostname() == "" {
+func (s *WebhookService) validateURL(raw string) error {
+	u, err := url.Parse(raw)
+	if err != nil || u.Hostname() == "" {
 		return webhookInvalid("url", "is not a URL with a host")
+	}
+	if s.egress != nil && s.egress.CheckAddress(u.Hostname()) != nil {
+		return webhookInvalid("url", "names a host the server does not deliver to")
 	}
 	return nil
 }

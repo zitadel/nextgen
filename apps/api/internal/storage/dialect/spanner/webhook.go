@@ -38,12 +38,15 @@ THEN RETURN created_at`
 	// disabled; see LockIDPConnection.
 	webhookEnabledStmt = `SELECT enabled FROM webhooks WHERE project_id = @p1 AND id = @p2 FOR UPDATE`
 
+	// A url the update names is tried at once: whoever fixed it should not
+	// wait out a backoff the old one earned. failing_since stays.
 	updateWebhookStmt = `
 UPDATE webhooks SET
     url = COALESCE(@p3, url),
     description = COALESCE(@p4, description),
     event_types = COALESCE(@p5, event_types),
-    enabled = COALESCE(@p6, enabled)
+    enabled = COALESCE(@p6, enabled),
+    next_attempt_at = IF(@p3 IS NULL, next_attempt_at, NULL)
 WHERE project_id = @p1 AND id = @p2
 THEN RETURN ` + webhook.Columns
 
