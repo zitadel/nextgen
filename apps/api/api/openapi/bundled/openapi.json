@@ -8003,6 +8003,18 @@
                       "challenge": "zitadel_pow"
                     }
                   }
+                },
+                "clientAdmissionPolicy": {
+                  "summary": "A policy that admits client documents from two hosts",
+                  "value": {
+                    "operation": "auth.client.admit",
+                    "config": {
+                      "document_hosts": [
+                        "client.example.com",
+                        "agent.example.org"
+                      ]
+                    }
+                  }
                 }
               }
             }
@@ -8115,6 +8127,20 @@
                     },
                     "input": {
                       "solved_challenge": "zitadel_pow"
+                    }
+                  }
+                },
+                "clientAdmission": {
+                  "summary": "A client whose document a host the policy names serves",
+                  "value": {
+                    "operation": "auth.client.admit",
+                    "config": {
+                      "document_hosts": [
+                        "client.example.com"
+                      ]
+                    },
+                    "input": {
+                      "client_id": "https://client.example.com/oauth/client-metadata.json"
                     }
                   }
                 }
@@ -15568,6 +15594,26 @@
           }
         ]
       },
+      "clientdoc-not_admitted": {
+        "description": "Client document: this server does not admit clients whose document that host serves\n\nError code: clientdoc.not_admitted\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "clientdoc.not_admitted"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "clientdoc-unavailable": {
         "description": "Client document: the client metadata document could not be fetched\n\nError code: clientdoc.unavailable\n",
         "allOf": [
@@ -20743,6 +20789,7 @@
         "type": "string",
         "description": "An operation a policy can guard; the policy catalog lists them.",
         "enum": [
+          "auth.client.admit",
           "auth.factor.password.set",
           "user.create"
         ]
@@ -20800,6 +20847,80 @@
         "pattern": "^polrev_[a-zA-Z0-9_-]+$",
         "x-zitadel-pattern-message": "must be a policy revision ID: polrev_ followed by letters, digits, _ or -",
         "example": "polrev_01KXA4F3Q8R7F0N9WD3P2E4YM6"
+      },
+      "client-admit-config": {
+        "title": "ClientAdmitPolicyConfig",
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The settings of an `auth.client.admit` policy, checked before the OAuth\nserver serves a client nobody registered: one that presents the URL of its\nclient ID metadata document as its client ID. Every setting is optional; a\nsetting left out switches its rule off, and `{}` switches every rule off,\nwhich admits every such client. The policy narrows admission where an\nissuer admits such clients at all, which today is the platform project's\nissuer only. It never switches off what holds for every such client:\nconsent on each request, public addresses only for the fetch, and tokens\nthat end with the session.\n",
+        "properties": {
+          "document_hosts": {
+            "type": "array",
+            "maxItems": 64,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]{1,5})?$",
+              "x-zitadel-pattern-message": "must be a host in lower case, such as client.example.com, with :port only when its client IDs name one"
+            },
+            "description": "The hosts whose client documents are admitted. A client is admitted\nwhen the host of its client ID is one of them, spelled as the client\nID spells it: lower case, with `:port` when the URL names one, for\nexample `claude.ai`. A host is matched whole: `claude.ai` does not\nadmit `sub.claude.ai`. An empty list admits no such client. A document\non a host not listed is never fetched.\n"
+          }
+        }
+      },
+      "client-admit-policy": {
+        "title": "ClientAdmitPolicy",
+        "type": "object",
+        "description": "One revision of a project's `auth.client.admit` policy. `id` is shared by\nevery revision of the operation's policy; `revision_id` names this\nrevision.\n",
+        "required": [
+          "id",
+          "revision_id",
+          "project_id",
+          "operation",
+          "config",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "id": {
+            "readOnly": true,
+            "$ref": "#/components/schemas/policy-id"
+          },
+          "revision_id": {
+            "readOnly": true,
+            "$ref": "#/components/schemas/policy-revision-id"
+          },
+          "project_id": {
+            "readOnly": true,
+            "description": "The project the policy belongs to.",
+            "$ref": "#/components/schemas/project-id"
+          },
+          "operation": {
+            "type": "string",
+            "enum": [
+              "auth.client.admit"
+            ],
+            "readOnly": true,
+            "description": "The operation the policy guards."
+          },
+          "config": {
+            "readOnly": true,
+            "$ref": "#/components/schemas/client-admit-config"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "readOnly": true,
+            "description": "When the operation's policy was first published."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "readOnly": true,
+            "description": "When this revision was published."
+          }
+        }
       },
       "password-set-config": {
         "title": "PasswordSetPolicyConfig",
@@ -20953,6 +21074,9 @@
         "description": "One revision of a project's policy for an operation, typed by `operation`.\n`id` is shared by every revision of the operation's policy; `revision_id`\nnames this revision.\n",
         "oneOf": [
           {
+            "$ref": "#/components/schemas/client-admit-policy"
+          },
+          {
             "$ref": "#/components/schemas/password-set-policy"
           },
           {
@@ -20962,6 +21086,7 @@
         "discriminator": {
           "propertyName": "operation",
           "mapping": {
+            "auth.client.admit": "#/components/schemas/client-admit-policy",
             "auth.factor.password.set": "#/components/schemas/password-set-policy",
             "user.create": "#/components/schemas/user-create-policy"
           }
@@ -20990,6 +21115,27 @@
                 "type": "null"
               }
             ]
+          }
+        }
+      },
+      "client-admit-policy-input": {
+        "title": "ClientAdmitPolicyInput",
+        "type": "object",
+        "description": "A publish of the client admission policy, checked before a client that\npresents a client ID metadata document is served.\n",
+        "required": [
+          "operation",
+          "config"
+        ],
+        "properties": {
+          "operation": {
+            "type": "string",
+            "enum": [
+              "auth.client.admit"
+            ],
+            "description": "The operation the policy guards."
+          },
+          "config": {
+            "$ref": "#/components/schemas/client-admit-config"
           }
         }
       },
@@ -21040,6 +21186,9 @@
         "description": "One publish of the project's policy for an operation. `operation` selects\nthe operation's template, and `config` sets that template's settings. A\nsetting left out is off, and `{}` switches every rule off. The policy catalog\nlists the settings each operation accepts.\n",
         "oneOf": [
           {
+            "$ref": "#/components/schemas/client-admit-policy-input"
+          },
+          {
             "$ref": "#/components/schemas/password-set-policy-input"
           },
           {
@@ -21049,6 +21198,7 @@
         "discriminator": {
           "propertyName": "operation",
           "mapping": {
+            "auth.client.admit": "#/components/schemas/client-admit-policy-input",
             "auth.factor.password.set": "#/components/schemas/password-set-policy-input",
             "user.create": "#/components/schemas/user-create-policy-input"
           }
@@ -21093,6 +21243,48 @@
             ]
           }
         ]
+      },
+      "client-admit-evaluate-input": {
+        "title": "ClientAdmitEvaluateInput",
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The client as it reaches the OAuth server: the client ID it presents. A\ndry run fetches nothing: it answers what the policy says of the client ID.\n",
+        "required": [
+          "client_id"
+        ],
+        "properties": {
+          "client_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "description": "The client ID the client presents: the `https` URL of its client ID\nmetadata document, for example\n`https://client.example.com/oauth/client-metadata.json`.\n"
+          }
+        }
+      },
+      "client-admit-evaluate-request": {
+        "title": "ClientAdmitEvaluateRequest",
+        "type": "object",
+        "description": "A dry run of the client admission policy for one client.",
+        "required": [
+          "operation",
+          "config",
+          "input"
+        ],
+        "properties": {
+          "operation": {
+            "type": "string",
+            "enum": [
+              "auth.client.admit"
+            ],
+            "description": "The operation the policy guards."
+          },
+          "config": {
+            "$ref": "#/components/schemas/client-admit-config"
+          },
+          "input": {
+            "$ref": "#/components/schemas/client-admit-evaluate-input"
+          }
+        }
       },
       "password-set-evaluate-input": {
         "title": "PasswordSetEvaluateInput",
@@ -21210,6 +21402,9 @@
         "description": "One dry run of an operation's policy. `operation` selects the operation's\ntemplate. `config` is the policy to evaluate, checked exactly as a publish\nchecks it. `input` is what the operation's request carries, in the\noperation's own terms. `facts` states what the operation would look up at\nruntime. The policy catalog lists the fields each operation accepts.\n",
         "oneOf": [
           {
+            "$ref": "#/components/schemas/client-admit-evaluate-request"
+          },
+          {
             "$ref": "#/components/schemas/password-set-evaluate-request"
           },
           {
@@ -21219,6 +21414,7 @@
         "discriminator": {
           "propertyName": "operation",
           "mapping": {
+            "auth.client.admit": "#/components/schemas/client-admit-evaluate-request",
             "auth.factor.password.set": "#/components/schemas/password-set-evaluate-request",
             "user.create": "#/components/schemas/user-create-evaluate-request"
           }
@@ -21238,7 +21434,7 @@
           },
           "code": {
             "type": "string",
-            "description": "The error code an API call of the operation would answer with, set\nonly when it would refuse, for example `user.password_empty`,\n`user.password_policy_violation` or, for a sign-up, `flow.proof_invalid`.\n"
+            "description": "The error code an API call of the operation would answer with, set\nonly when it would refuse, for example `user.password_empty`,\n`user.password_policy_violation`, for a sign-up `flow.proof_invalid`,\nor for a client `clientdoc.not_admitted`.\n"
           },
           "violations": {
             "type": "object",
@@ -29444,6 +29640,13 @@
           "message": "client document: the client metadata document cannot be used"
         }
       },
+      "clientdoc-not_admitted": {
+        "summary": "clientdoc.not_admitted",
+        "value": {
+          "code": "clientdoc.not_admitted",
+          "message": "client document: this server does not admit clients whose document that host serves"
+        }
+      },
       "clientdoc-unavailable": {
         "summary": "clientdoc.unavailable",
         "value": {
@@ -32383,6 +32586,9 @@
                   "$ref": "#/components/schemas/clientdoc-invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/clientdoc-not_admitted"
+                },
+                {
                   "$ref": "#/components/schemas/clientdoc-unavailable"
                 },
                 {
@@ -32514,6 +32720,7 @@
                   "att.not_found": "#/components/schemas/att-not_found",
                   "authreq.code_not_issued": "#/components/schemas/authreq-code_not_issued",
                   "clientdoc.invalid": "#/components/schemas/clientdoc-invalid",
+                  "clientdoc.not_admitted": "#/components/schemas/clientdoc-not_admitted",
                   "clientdoc.unavailable": "#/components/schemas/clientdoc-unavailable",
                   "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
                   "dep.not_found": "#/components/schemas/dep-not_found",
@@ -32581,6 +32788,9 @@
               },
               "clientdoc.invalid": {
                 "$ref": "#/components/examples/clientdoc-invalid"
+              },
+              "clientdoc.not_admitted": {
+                "$ref": "#/components/examples/clientdoc-not_admitted"
               },
               "clientdoc.unavailable": {
                 "$ref": "#/components/examples/clientdoc-unavailable"
@@ -32743,6 +32953,9 @@
                   "$ref": "#/components/schemas/clientdoc-invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/clientdoc-not_admitted"
+                },
+                {
                   "$ref": "#/components/schemas/clientdoc-unavailable"
                 },
                 {
@@ -32879,6 +33092,7 @@
                   "att.stale_challenge": "#/components/schemas/att-stale_challenge",
                   "authreq.code_not_issued": "#/components/schemas/authreq-code_not_issued",
                   "clientdoc.invalid": "#/components/schemas/clientdoc-invalid",
+                  "clientdoc.not_admitted": "#/components/schemas/clientdoc-not_admitted",
                   "clientdoc.unavailable": "#/components/schemas/clientdoc-unavailable",
                   "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
                   "dep.not_found": "#/components/schemas/dep-not_found",
@@ -32953,6 +33167,9 @@
               },
               "clientdoc.invalid": {
                 "$ref": "#/components/examples/clientdoc-invalid"
+              },
+              "clientdoc.not_admitted": {
+                "$ref": "#/components/examples/clientdoc-not_admitted"
               },
               "clientdoc.unavailable": {
                 "$ref": "#/components/examples/clientdoc-unavailable"

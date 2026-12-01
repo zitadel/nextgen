@@ -5,10 +5,12 @@ description: |
   setting left out is off, and `{}` switches every rule off. The policy catalog
   lists the settings each operation accepts.
 oneOf:
+  - $ref: client-admit-policy-input.yaml
   - $ref: password-set-policy-input.yaml
   - $ref: user-create-policy-input.yaml
 discriminator:
   propertyName: operation
   mapping:
+    auth.client.admit: client-admit-policy-input.yaml
     auth.factor.password.set: password-set-policy-input.yaml
     user.create: user-create-policy-input.yaml
