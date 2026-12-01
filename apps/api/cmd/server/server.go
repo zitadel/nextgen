@@ -412,7 +412,8 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			slog.Info("console origin can preview a project's login but not sign in to the platform project", slog.String("origin", origin))
 		}
 	}
-	passwordPolicy, err := service.NewPasswordPolicy(policyEngine, policyService, passwordHasher, serviceDBPool)
+	policyDecisions := service.NewPolicyDecisionRecorder(cfg.Events.Policy, serviceDBPool)
+	passwordPolicy, err := service.NewPasswordPolicy(policyEngine, policyService, passwordHasher, serviceDBPool, policyDecisions)
 	if err != nil {
 		return err
 	}
@@ -440,7 +441,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	// ── Flow engine ──────────────────
 	// The sign-up guard asks the project's user.create policy which challenge
 	// to issue; without one, it issues its built-in proof of work.
-	userCreatePolicy, err := service.NewUserCreatePolicy(policyEngine, policyService)
+	userCreatePolicy, err := service.NewUserCreatePolicy(policyEngine, policyService, policyDecisions)
 	if err != nil {
 		return err
 	}
@@ -916,6 +917,7 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	v.SetDefault("events.retention.trigger_secret", "")
 	v.SetDefault("events.export.enabled", false)
 	v.SetDefault("events.export.interval", 5*time.Second)
+	v.SetDefault("events.policy.decisions", service.PolicyDecisionsDeny)
 	v.SetDefault("service_ping.enabled", false)
 	v.SetDefault("service_ping.vercel_endpoint", serviceping.DefaultVercelEndpoint)
 	v.SetDefault("service_ping.mixpanel_endpoint", serviceping.DefaultMixpanelEndpoint)

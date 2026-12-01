@@ -80,7 +80,8 @@ func (s *PolicyService) Evaluate(ctx context.Context, in EvaluatePolicyInput) (_
 			return nil, domain.ErrInternal(errors.New("no sign-up to evaluate"))
 		}
 		gate := &UserCreatePolicy{engine: s.engine, resolver: instanceResolver{inst}}
-		return userCreateDecision(gate.CheckSolved(ctx, "", in.UserCreate.SolvedChallenge))
+		_, err := gate.CheckSolved(ctx, "", in.UserCreate.SolvedChallenge)
+		return userCreateDecision(err)
 	default:
 		// The config passed its template, so the operation exists; it only has
 		// no dry run yet. TestPolicyService_EvaluateCoversEveryTemplate fails
@@ -131,8 +132,8 @@ func userCreateDecision(err error) (*PolicyDecision, error) {
 // the project.
 type instanceResolver struct{ inst *policy.Instance }
 
-func (r instanceResolver) ResolvePolicy(context.Context, string, string) (*policy.Instance, error) {
-	return r.inst, nil
+func (r instanceResolver) ResolvePolicy(context.Context, string, string) (*ResolvedPolicy, error) {
+	return &ResolvedPolicy{Instance: r.inst}, nil
 }
 
 // statedPasswordHistory is the history a dry run states instead of reading

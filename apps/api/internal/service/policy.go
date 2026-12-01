@@ -367,7 +367,7 @@ func (s *PolicyService) GetRevision(ctx context.Context, projectID, revisionID s
 //
 // It reads through the pool, outside any transaction: the password gate runs
 // in Prepare, before the write transaction begins.
-func (s *PolicyService) ResolvePolicy(ctx context.Context, projectID, operation string) (_ *policy.Instance, err error) {
+func (s *PolicyService) ResolvePolicy(ctx context.Context, projectID, operation string) (_ *ResolvedPolicy, err error) {
 	ctx, end := startSpan(ctx, "PolicyService.ResolvePolicy")
 	defer end(&err)
 
@@ -386,7 +386,11 @@ func (s *PolicyService) ResolvePolicy(ctx context.Context, projectID, operation 
 	if err != nil {
 		return nil, err
 	}
-	return policyInstance(entity.Operation, entity.Config)
+	inst, err := policyInstance(entity.Operation, entity.Config)
+	if err != nil {
+		return nil, err
+	}
+	return &ResolvedPolicy{Instance: inst, PolicyID: entity.ID, RevisionID: entity.RevisionID}, nil
 }
 
 // policyInstance decodes a stored or canonical config into the instance the

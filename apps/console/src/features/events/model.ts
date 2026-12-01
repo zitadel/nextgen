@@ -216,6 +216,8 @@ export const EVENT_TYPES = [
   "origin.added",
   "origin.removed",
   "policy.created",
+  "policy.evaluate.allowed",
+  "policy.evaluate.denied",
   "policy.updated",
   "preview.removed",
   "project.created",

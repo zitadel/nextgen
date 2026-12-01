@@ -29325,6 +29325,8 @@ type Event struct {
 	OriginAddedEvent                    OriginAddedEvent
 	OriginRemovedEvent                  OriginRemovedEvent
 	PolicyCreatedEvent                  PolicyCreatedEvent
+	PolicyEvaluateAllowedEvent          PolicyEvaluateAllowedEvent
+	PolicyEvaluateDeniedEvent           PolicyEvaluateDeniedEvent
 	PolicyUpdatedEvent                  PolicyUpdatedEvent
 	PreviewRemovedEvent                 PreviewRemovedEvent
 	ProjectCreatedEvent                 ProjectCreatedEvent
@@ -29388,6 +29390,8 @@ const (
 	OriginAddedEventEvent                    EventType = "origin.added"
 	OriginRemovedEventEvent                  EventType = "origin.removed"
 	PolicyCreatedEventEvent                  EventType = "policy.created"
+	PolicyEvaluateAllowedEventEvent          EventType = "policy.evaluate.allowed"
+	PolicyEvaluateDeniedEventEvent           EventType = "policy.evaluate.denied"
 	PolicyUpdatedEventEvent                  EventType = "policy.updated"
 	PreviewRemovedEventEvent                 EventType = "preview.removed"
 	ProjectCreatedEventEvent                 EventType = "project.created"
@@ -29533,6 +29537,12 @@ func (s Event) IsOriginRemovedEvent() bool { return s.Type == OriginRemovedEvent
 
 // IsPolicyCreatedEvent reports whether Event is PolicyCreatedEvent.
 func (s Event) IsPolicyCreatedEvent() bool { return s.Type == PolicyCreatedEventEvent }
+
+// IsPolicyEvaluateAllowedEvent reports whether Event is PolicyEvaluateAllowedEvent.
+func (s Event) IsPolicyEvaluateAllowedEvent() bool { return s.Type == PolicyEvaluateAllowedEventEvent }
+
+// IsPolicyEvaluateDeniedEvent reports whether Event is PolicyEvaluateDeniedEvent.
+func (s Event) IsPolicyEvaluateDeniedEvent() bool { return s.Type == PolicyEvaluateDeniedEventEvent }
 
 // IsPolicyUpdatedEvent reports whether Event is PolicyUpdatedEvent.
 func (s Event) IsPolicyUpdatedEvent() bool { return s.Type == PolicyUpdatedEventEvent }
@@ -30347,6 +30357,48 @@ func (s Event) GetPolicyCreatedEvent() (v PolicyCreatedEvent, ok bool) {
 func NewPolicyCreatedEventEvent(v PolicyCreatedEvent) Event {
 	var s Event
 	s.SetPolicyCreatedEvent(v)
+	return s
+}
+
+// SetPolicyEvaluateAllowedEvent sets Event to PolicyEvaluateAllowedEvent.
+func (s *Event) SetPolicyEvaluateAllowedEvent(v PolicyEvaluateAllowedEvent) {
+	s.Type = PolicyEvaluateAllowedEventEvent
+	s.PolicyEvaluateAllowedEvent = v
+}
+
+// GetPolicyEvaluateAllowedEvent returns PolicyEvaluateAllowedEvent and true boolean if Event is PolicyEvaluateAllowedEvent.
+func (s Event) GetPolicyEvaluateAllowedEvent() (v PolicyEvaluateAllowedEvent, ok bool) {
+	if !s.IsPolicyEvaluateAllowedEvent() {
+		return v, false
+	}
+	return s.PolicyEvaluateAllowedEvent, true
+}
+
+// NewPolicyEvaluateAllowedEventEvent returns new Event from PolicyEvaluateAllowedEvent.
+func NewPolicyEvaluateAllowedEventEvent(v PolicyEvaluateAllowedEvent) Event {
+	var s Event
+	s.SetPolicyEvaluateAllowedEvent(v)
+	return s
+}
+
+// SetPolicyEvaluateDeniedEvent sets Event to PolicyEvaluateDeniedEvent.
+func (s *Event) SetPolicyEvaluateDeniedEvent(v PolicyEvaluateDeniedEvent) {
+	s.Type = PolicyEvaluateDeniedEventEvent
+	s.PolicyEvaluateDeniedEvent = v
+}
+
+// GetPolicyEvaluateDeniedEvent returns PolicyEvaluateDeniedEvent and true boolean if Event is PolicyEvaluateDeniedEvent.
+func (s Event) GetPolicyEvaluateDeniedEvent() (v PolicyEvaluateDeniedEvent, ok bool) {
+	if !s.IsPolicyEvaluateDeniedEvent() {
+		return v, false
+	}
+	return s.PolicyEvaluateDeniedEvent, true
+}
+
+// NewPolicyEvaluateDeniedEventEvent returns new Event from PolicyEvaluateDeniedEvent.
+func NewPolicyEvaluateDeniedEventEvent(v PolicyEvaluateDeniedEvent) Event {
+	var s Event
+	s.SetPolicyEvaluateDeniedEvent(v)
 	return s
 }
 
@@ -74681,6 +74733,142 @@ func (o OptNilPolicyCreatedEventActorType) Or(d PolicyCreatedEventActorType) Pol
 	return d
 }
 
+// NewOptNilPolicyEvaluateAllowedEventActorType returns new OptNilPolicyEvaluateAllowedEventActorType with value set to v.
+func NewOptNilPolicyEvaluateAllowedEventActorType(v PolicyEvaluateAllowedEventActorType) OptNilPolicyEvaluateAllowedEventActorType {
+	return OptNilPolicyEvaluateAllowedEventActorType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilPolicyEvaluateAllowedEventActorType is optional nullable PolicyEvaluateAllowedEventActorType.
+type OptNilPolicyEvaluateAllowedEventActorType struct {
+	Value PolicyEvaluateAllowedEventActorType
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilPolicyEvaluateAllowedEventActorType was set.
+func (o OptNilPolicyEvaluateAllowedEventActorType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilPolicyEvaluateAllowedEventActorType) Reset() {
+	var v PolicyEvaluateAllowedEventActorType
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilPolicyEvaluateAllowedEventActorType) SetTo(v PolicyEvaluateAllowedEventActorType) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilPolicyEvaluateAllowedEventActorType) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilPolicyEvaluateAllowedEventActorType) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v PolicyEvaluateAllowedEventActorType
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilPolicyEvaluateAllowedEventActorType) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilPolicyEvaluateAllowedEventActorType) Get() (v PolicyEvaluateAllowedEventActorType, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilPolicyEvaluateAllowedEventActorType) Or(d PolicyEvaluateAllowedEventActorType) PolicyEvaluateAllowedEventActorType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNilPolicyEvaluateDeniedEventActorType returns new OptNilPolicyEvaluateDeniedEventActorType with value set to v.
+func NewOptNilPolicyEvaluateDeniedEventActorType(v PolicyEvaluateDeniedEventActorType) OptNilPolicyEvaluateDeniedEventActorType {
+	return OptNilPolicyEvaluateDeniedEventActorType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilPolicyEvaluateDeniedEventActorType is optional nullable PolicyEvaluateDeniedEventActorType.
+type OptNilPolicyEvaluateDeniedEventActorType struct {
+	Value PolicyEvaluateDeniedEventActorType
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilPolicyEvaluateDeniedEventActorType was set.
+func (o OptNilPolicyEvaluateDeniedEventActorType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilPolicyEvaluateDeniedEventActorType) Reset() {
+	var v PolicyEvaluateDeniedEventActorType
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilPolicyEvaluateDeniedEventActorType) SetTo(v PolicyEvaluateDeniedEventActorType) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilPolicyEvaluateDeniedEventActorType) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilPolicyEvaluateDeniedEventActorType) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v PolicyEvaluateDeniedEventActorType
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilPolicyEvaluateDeniedEventActorType) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilPolicyEvaluateDeniedEventActorType) Get() (v PolicyEvaluateDeniedEventActorType, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilPolicyEvaluateDeniedEventActorType) Or(d PolicyEvaluateDeniedEventActorType) PolicyEvaluateDeniedEventActorType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptNilPolicyUpdatedEventActorType returns new OptNilPolicyUpdatedEventActorType with value set to v.
 func NewOptNilPolicyUpdatedEventActorType(v PolicyUpdatedEventActorType) OptNilPolicyUpdatedEventActorType {
 	return OptNilPolicyUpdatedEventActorType{
@@ -77819,6 +78007,144 @@ func (o OptPolicyCreatedEventDelegationType) Get() (v PolicyCreatedEventDelegati
 
 // Or returns value if set, or given parameter if does not.
 func (o OptPolicyCreatedEventDelegationType) Or(d PolicyCreatedEventDelegationType) PolicyCreatedEventDelegationType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptPolicyDecisionPayloadViolations returns new OptPolicyDecisionPayloadViolations with value set to v.
+func NewOptPolicyDecisionPayloadViolations(v PolicyDecisionPayloadViolations) OptPolicyDecisionPayloadViolations {
+	return OptPolicyDecisionPayloadViolations{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPolicyDecisionPayloadViolations is optional PolicyDecisionPayloadViolations.
+type OptPolicyDecisionPayloadViolations struct {
+	Value PolicyDecisionPayloadViolations
+	Set   bool
+}
+
+// IsSet returns true if OptPolicyDecisionPayloadViolations was set.
+func (o OptPolicyDecisionPayloadViolations) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPolicyDecisionPayloadViolations) Reset() {
+	var v PolicyDecisionPayloadViolations
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPolicyDecisionPayloadViolations) SetTo(v PolicyDecisionPayloadViolations) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPolicyDecisionPayloadViolations) Get() (v PolicyDecisionPayloadViolations, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPolicyDecisionPayloadViolations) Or(d PolicyDecisionPayloadViolations) PolicyDecisionPayloadViolations {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptPolicyEvaluateAllowedEventDelegationType returns new OptPolicyEvaluateAllowedEventDelegationType with value set to v.
+func NewOptPolicyEvaluateAllowedEventDelegationType(v PolicyEvaluateAllowedEventDelegationType) OptPolicyEvaluateAllowedEventDelegationType {
+	return OptPolicyEvaluateAllowedEventDelegationType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPolicyEvaluateAllowedEventDelegationType is optional PolicyEvaluateAllowedEventDelegationType.
+type OptPolicyEvaluateAllowedEventDelegationType struct {
+	Value PolicyEvaluateAllowedEventDelegationType
+	Set   bool
+}
+
+// IsSet returns true if OptPolicyEvaluateAllowedEventDelegationType was set.
+func (o OptPolicyEvaluateAllowedEventDelegationType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPolicyEvaluateAllowedEventDelegationType) Reset() {
+	var v PolicyEvaluateAllowedEventDelegationType
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPolicyEvaluateAllowedEventDelegationType) SetTo(v PolicyEvaluateAllowedEventDelegationType) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPolicyEvaluateAllowedEventDelegationType) Get() (v PolicyEvaluateAllowedEventDelegationType, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPolicyEvaluateAllowedEventDelegationType) Or(d PolicyEvaluateAllowedEventDelegationType) PolicyEvaluateAllowedEventDelegationType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptPolicyEvaluateDeniedEventDelegationType returns new OptPolicyEvaluateDeniedEventDelegationType with value set to v.
+func NewOptPolicyEvaluateDeniedEventDelegationType(v PolicyEvaluateDeniedEventDelegationType) OptPolicyEvaluateDeniedEventDelegationType {
+	return OptPolicyEvaluateDeniedEventDelegationType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPolicyEvaluateDeniedEventDelegationType is optional PolicyEvaluateDeniedEventDelegationType.
+type OptPolicyEvaluateDeniedEventDelegationType struct {
+	Value PolicyEvaluateDeniedEventDelegationType
+	Set   bool
+}
+
+// IsSet returns true if OptPolicyEvaluateDeniedEventDelegationType was set.
+func (o OptPolicyEvaluateDeniedEventDelegationType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPolicyEvaluateDeniedEventDelegationType) Reset() {
+	var v PolicyEvaluateDeniedEventDelegationType
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPolicyEvaluateDeniedEventDelegationType) SetTo(v PolicyEvaluateDeniedEventDelegationType) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPolicyEvaluateDeniedEventDelegationType) Get() (v PolicyEvaluateDeniedEventDelegationType, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPolicyEvaluateDeniedEventDelegationType) Or(d PolicyEvaluateDeniedEventDelegationType) PolicyEvaluateDeniedEventDelegationType {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -87030,6 +87356,1016 @@ func (s *PolicyCreatedEventDelegationType) UnmarshalText(data []byte) error {
 		return nil
 	case PolicyCreatedEventDelegationTypeExchanged:
 		*s = PolicyCreatedEventDelegationTypeExchanged
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Payload for `policy.evaluate.denied` and `policy.evaluate.allowed`, the decision of a project's
+// policy on an operation. The policy ID is the event's `entity_id`.
+// Ref: #
+type PolicyDecisionPayload struct {
+	// The operation the policy guards, for example `auth.factor.password.set`.
+	Operation string `json:"operation"`
+	// The policy revision that decided.
+	RevisionID string `json:"revision_id"`
+	// On a denial, every failed rule with the value of its setting, as the caller received it. Never a
+	// value taken from the request.
+	Violations OptPolicyDecisionPayloadViolations `json:"violations"`
+}
+
+// GetOperation returns the value of Operation.
+func (s *PolicyDecisionPayload) GetOperation() string {
+	return s.Operation
+}
+
+// GetRevisionID returns the value of RevisionID.
+func (s *PolicyDecisionPayload) GetRevisionID() string {
+	return s.RevisionID
+}
+
+// GetViolations returns the value of Violations.
+func (s *PolicyDecisionPayload) GetViolations() OptPolicyDecisionPayloadViolations {
+	return s.Violations
+}
+
+// SetOperation sets the value of Operation.
+func (s *PolicyDecisionPayload) SetOperation(val string) {
+	s.Operation = val
+}
+
+// SetRevisionID sets the value of RevisionID.
+func (s *PolicyDecisionPayload) SetRevisionID(val string) {
+	s.RevisionID = val
+}
+
+// SetViolations sets the value of Violations.
+func (s *PolicyDecisionPayload) SetViolations(val OptPolicyDecisionPayloadViolations) {
+	s.Violations = val
+}
+
+// On a denial, every failed rule with the value of its setting, as the caller received it. Never a
+// value taken from the request.
+type PolicyDecisionPayloadViolations map[string]jx.Raw
+
+func (s *PolicyDecisionPayloadViolations) init() PolicyDecisionPayloadViolations {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type PolicyEvaluateAllowedEvent struct {
+	// The event ID, in the form `evt_<opaque>`.
+	ID        string    `json:"id"`
+	ProjectID ProjectID `json:"project_id"`
+	// The team the actor operated under when the event was emitted, if any.
+	TeamID OptNilString `json:"team_id"`
+	// Merged property.
+	EventType string `json:"event_type"`
+	// The category of the event.
+	Category PolicyEvaluateAllowedEventCategory `json:"category"`
+	// When the action happened, on the server's clock, to the millisecond.
+	OccurredAt time.Time `json:"occurred_at"`
+	// When the event was stored, on the server's clock, to the millisecond.
+	CreatedAt time.Time `json:"created_at"`
+	// The ID of the actor that triggered the event.
+	ActorID OptNilString `json:"actor_id"`
+	// The kind of actor that triggered the event.
+	ActorType OptNilPolicyEvaluateAllowedEventActorType `json:"actor_type"`
+	// The type of resource the event affected.
+	EntityType OptNilString `json:"entity_type"`
+	// The ID of the resource the event affected.
+	EntityID OptNilString `json:"entity_id"`
+	// The ID of the user the event concerns, whoever triggered it: the user a session, a token, a sign-in
+	// check or a credential belongs to, or the user a change was made to. Absent on an event that concerns
+	// no user.
+	UserID OptNilString `json:"user_id"`
+	// The application or agent that produced the event.
+	ClientID string `json:"client_id"`
+	// The ID of the token in use when the event was emitted, when there was one.
+	TokenID OptString `json:"token_id"`
+	// The kind of delegation. Absent when unset.
+	DelegationType OptPolicyEvaluateAllowedEventDelegationType `json:"delegation_type"`
+	DelegationID   OptString                                   `json:"delegation_id"`
+	Grantor        OptString                                   `json:"grantor"`
+	// A device fingerprint ID that correlates events from the same device.
+	Fingerprint OptString `json:"fingerprint"`
+	// The ID of the HTTP request that caused the event. Events of one request share it. Only the
+	// `request.api` event of a request carries `metadata.client`.
+	RequestID OptNilString `json:"request_id"`
+	// The ID of the session the event belongs to.
+	SessionID OptNilString `json:"session_id"`
+	// An ID that correlates the events of one login flow.
+	FlowID OptNilString `json:"flow_id"`
+	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
+	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
+	// flow to the session and the token it ends with. An invitation shares it with its replacements and
+	// its answer, and a project claim from its start to its completion. The server assigns it and never
+	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// correlates those.
+	CorrelationID OptNilString          `json:"correlation_id"`
+	Metadata      OptEventMetadata      `json:"metadata"`
+	Payload       PolicyDecisionPayload `json:"payload"`
+}
+
+// GetID returns the value of ID.
+func (s *PolicyEvaluateAllowedEvent) GetID() string {
+	return s.ID
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *PolicyEvaluateAllowedEvent) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *PolicyEvaluateAllowedEvent) GetTeamID() OptNilString {
+	return s.TeamID
+}
+
+// GetEventType returns the value of EventType.
+func (s *PolicyEvaluateAllowedEvent) GetEventType() string {
+	return s.EventType
+}
+
+// GetCategory returns the value of Category.
+func (s *PolicyEvaluateAllowedEvent) GetCategory() PolicyEvaluateAllowedEventCategory {
+	return s.Category
+}
+
+// GetOccurredAt returns the value of OccurredAt.
+func (s *PolicyEvaluateAllowedEvent) GetOccurredAt() time.Time {
+	return s.OccurredAt
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *PolicyEvaluateAllowedEvent) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetActorID returns the value of ActorID.
+func (s *PolicyEvaluateAllowedEvent) GetActorID() OptNilString {
+	return s.ActorID
+}
+
+// GetActorType returns the value of ActorType.
+func (s *PolicyEvaluateAllowedEvent) GetActorType() OptNilPolicyEvaluateAllowedEventActorType {
+	return s.ActorType
+}
+
+// GetEntityType returns the value of EntityType.
+func (s *PolicyEvaluateAllowedEvent) GetEntityType() OptNilString {
+	return s.EntityType
+}
+
+// GetEntityID returns the value of EntityID.
+func (s *PolicyEvaluateAllowedEvent) GetEntityID() OptNilString {
+	return s.EntityID
+}
+
+// GetUserID returns the value of UserID.
+func (s *PolicyEvaluateAllowedEvent) GetUserID() OptNilString {
+	return s.UserID
+}
+
+// GetClientID returns the value of ClientID.
+func (s *PolicyEvaluateAllowedEvent) GetClientID() string {
+	return s.ClientID
+}
+
+// GetTokenID returns the value of TokenID.
+func (s *PolicyEvaluateAllowedEvent) GetTokenID() OptString {
+	return s.TokenID
+}
+
+// GetDelegationType returns the value of DelegationType.
+func (s *PolicyEvaluateAllowedEvent) GetDelegationType() OptPolicyEvaluateAllowedEventDelegationType {
+	return s.DelegationType
+}
+
+// GetDelegationID returns the value of DelegationID.
+func (s *PolicyEvaluateAllowedEvent) GetDelegationID() OptString {
+	return s.DelegationID
+}
+
+// GetGrantor returns the value of Grantor.
+func (s *PolicyEvaluateAllowedEvent) GetGrantor() OptString {
+	return s.Grantor
+}
+
+// GetFingerprint returns the value of Fingerprint.
+func (s *PolicyEvaluateAllowedEvent) GetFingerprint() OptString {
+	return s.Fingerprint
+}
+
+// GetRequestID returns the value of RequestID.
+func (s *PolicyEvaluateAllowedEvent) GetRequestID() OptNilString {
+	return s.RequestID
+}
+
+// GetSessionID returns the value of SessionID.
+func (s *PolicyEvaluateAllowedEvent) GetSessionID() OptNilString {
+	return s.SessionID
+}
+
+// GetFlowID returns the value of FlowID.
+func (s *PolicyEvaluateAllowedEvent) GetFlowID() OptNilString {
+	return s.FlowID
+}
+
+// GetCorrelationID returns the value of CorrelationID.
+func (s *PolicyEvaluateAllowedEvent) GetCorrelationID() OptNilString {
+	return s.CorrelationID
+}
+
+// GetMetadata returns the value of Metadata.
+func (s *PolicyEvaluateAllowedEvent) GetMetadata() OptEventMetadata {
+	return s.Metadata
+}
+
+// GetPayload returns the value of Payload.
+func (s *PolicyEvaluateAllowedEvent) GetPayload() PolicyDecisionPayload {
+	return s.Payload
+}
+
+// SetID sets the value of ID.
+func (s *PolicyEvaluateAllowedEvent) SetID(val string) {
+	s.ID = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *PolicyEvaluateAllowedEvent) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *PolicyEvaluateAllowedEvent) SetTeamID(val OptNilString) {
+	s.TeamID = val
+}
+
+// SetEventType sets the value of EventType.
+func (s *PolicyEvaluateAllowedEvent) SetEventType(val string) {
+	s.EventType = val
+}
+
+// SetCategory sets the value of Category.
+func (s *PolicyEvaluateAllowedEvent) SetCategory(val PolicyEvaluateAllowedEventCategory) {
+	s.Category = val
+}
+
+// SetOccurredAt sets the value of OccurredAt.
+func (s *PolicyEvaluateAllowedEvent) SetOccurredAt(val time.Time) {
+	s.OccurredAt = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *PolicyEvaluateAllowedEvent) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetActorID sets the value of ActorID.
+func (s *PolicyEvaluateAllowedEvent) SetActorID(val OptNilString) {
+	s.ActorID = val
+}
+
+// SetActorType sets the value of ActorType.
+func (s *PolicyEvaluateAllowedEvent) SetActorType(val OptNilPolicyEvaluateAllowedEventActorType) {
+	s.ActorType = val
+}
+
+// SetEntityType sets the value of EntityType.
+func (s *PolicyEvaluateAllowedEvent) SetEntityType(val OptNilString) {
+	s.EntityType = val
+}
+
+// SetEntityID sets the value of EntityID.
+func (s *PolicyEvaluateAllowedEvent) SetEntityID(val OptNilString) {
+	s.EntityID = val
+}
+
+// SetUserID sets the value of UserID.
+func (s *PolicyEvaluateAllowedEvent) SetUserID(val OptNilString) {
+	s.UserID = val
+}
+
+// SetClientID sets the value of ClientID.
+func (s *PolicyEvaluateAllowedEvent) SetClientID(val string) {
+	s.ClientID = val
+}
+
+// SetTokenID sets the value of TokenID.
+func (s *PolicyEvaluateAllowedEvent) SetTokenID(val OptString) {
+	s.TokenID = val
+}
+
+// SetDelegationType sets the value of DelegationType.
+func (s *PolicyEvaluateAllowedEvent) SetDelegationType(val OptPolicyEvaluateAllowedEventDelegationType) {
+	s.DelegationType = val
+}
+
+// SetDelegationID sets the value of DelegationID.
+func (s *PolicyEvaluateAllowedEvent) SetDelegationID(val OptString) {
+	s.DelegationID = val
+}
+
+// SetGrantor sets the value of Grantor.
+func (s *PolicyEvaluateAllowedEvent) SetGrantor(val OptString) {
+	s.Grantor = val
+}
+
+// SetFingerprint sets the value of Fingerprint.
+func (s *PolicyEvaluateAllowedEvent) SetFingerprint(val OptString) {
+	s.Fingerprint = val
+}
+
+// SetRequestID sets the value of RequestID.
+func (s *PolicyEvaluateAllowedEvent) SetRequestID(val OptNilString) {
+	s.RequestID = val
+}
+
+// SetSessionID sets the value of SessionID.
+func (s *PolicyEvaluateAllowedEvent) SetSessionID(val OptNilString) {
+	s.SessionID = val
+}
+
+// SetFlowID sets the value of FlowID.
+func (s *PolicyEvaluateAllowedEvent) SetFlowID(val OptNilString) {
+	s.FlowID = val
+}
+
+// SetCorrelationID sets the value of CorrelationID.
+func (s *PolicyEvaluateAllowedEvent) SetCorrelationID(val OptNilString) {
+	s.CorrelationID = val
+}
+
+// SetMetadata sets the value of Metadata.
+func (s *PolicyEvaluateAllowedEvent) SetMetadata(val OptEventMetadata) {
+	s.Metadata = val
+}
+
+// SetPayload sets the value of Payload.
+func (s *PolicyEvaluateAllowedEvent) SetPayload(val PolicyDecisionPayload) {
+	s.Payload = val
+}
+
+type PolicyEvaluateAllowedEventActorType string
+
+const (
+	PolicyEvaluateAllowedEventActorTypeHuman   PolicyEvaluateAllowedEventActorType = "human"
+	PolicyEvaluateAllowedEventActorTypeService PolicyEvaluateAllowedEventActorType = "service"
+	PolicyEvaluateAllowedEventActorTypeSystem  PolicyEvaluateAllowedEventActorType = "system"
+	PolicyEvaluateAllowedEventActorTypeAgent   PolicyEvaluateAllowedEventActorType = "agent"
+)
+
+// AllValues returns all PolicyEvaluateAllowedEventActorType values.
+func (PolicyEvaluateAllowedEventActorType) AllValues() []PolicyEvaluateAllowedEventActorType {
+	return []PolicyEvaluateAllowedEventActorType{
+		PolicyEvaluateAllowedEventActorTypeHuman,
+		PolicyEvaluateAllowedEventActorTypeService,
+		PolicyEvaluateAllowedEventActorTypeSystem,
+		PolicyEvaluateAllowedEventActorTypeAgent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PolicyEvaluateAllowedEventActorType) MarshalText() ([]byte, error) {
+	switch s {
+	case PolicyEvaluateAllowedEventActorTypeHuman:
+		return []byte(s), nil
+	case PolicyEvaluateAllowedEventActorTypeService:
+		return []byte(s), nil
+	case PolicyEvaluateAllowedEventActorTypeSystem:
+		return []byte(s), nil
+	case PolicyEvaluateAllowedEventActorTypeAgent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PolicyEvaluateAllowedEventActorType) UnmarshalText(data []byte) error {
+	switch PolicyEvaluateAllowedEventActorType(data) {
+	case PolicyEvaluateAllowedEventActorTypeHuman:
+		*s = PolicyEvaluateAllowedEventActorTypeHuman
+		return nil
+	case PolicyEvaluateAllowedEventActorTypeService:
+		*s = PolicyEvaluateAllowedEventActorTypeService
+		return nil
+	case PolicyEvaluateAllowedEventActorTypeSystem:
+		*s = PolicyEvaluateAllowedEventActorTypeSystem
+		return nil
+	case PolicyEvaluateAllowedEventActorTypeAgent:
+		*s = PolicyEvaluateAllowedEventActorTypeAgent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The category of the event.
+type PolicyEvaluateAllowedEventCategory string
+
+const (
+	PolicyEvaluateAllowedEventCategoryRequest PolicyEvaluateAllowedEventCategory = "request"
+	PolicyEvaluateAllowedEventCategoryAuth    PolicyEvaluateAllowedEventCategory = "auth"
+	PolicyEvaluateAllowedEventCategorySession PolicyEvaluateAllowedEventCategory = "session"
+	PolicyEvaluateAllowedEventCategoryAdmin   PolicyEvaluateAllowedEventCategory = "admin"
+	PolicyEvaluateAllowedEventCategoryEntity  PolicyEvaluateAllowedEventCategory = "entity"
+	PolicyEvaluateAllowedEventCategorySignal  PolicyEvaluateAllowedEventCategory = "signal"
+)
+
+// AllValues returns all PolicyEvaluateAllowedEventCategory values.
+func (PolicyEvaluateAllowedEventCategory) AllValues() []PolicyEvaluateAllowedEventCategory {
+	return []PolicyEvaluateAllowedEventCategory{
+		PolicyEvaluateAllowedEventCategoryRequest,
+		PolicyEvaluateAllowedEventCategoryAuth,
+		PolicyEvaluateAllowedEventCategorySession,
+		PolicyEvaluateAllowedEventCategoryAdmin,
+		PolicyEvaluateAllowedEventCategoryEntity,
+		PolicyEvaluateAllowedEventCategorySignal,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PolicyEvaluateAllowedEventCategory) MarshalText() ([]byte, error) {
+	switch s {
+	case PolicyEvaluateAllowedEventCategoryRequest:
+		return []byte(s), nil
+	case PolicyEvaluateAllowedEventCategoryAuth:
+		return []byte(s), nil
+	case PolicyEvaluateAllowedEventCategorySession:
+		return []byte(s), nil
+	case PolicyEvaluateAllowedEventCategoryAdmin:
+		return []byte(s), nil
+	case PolicyEvaluateAllowedEventCategoryEntity:
+		return []byte(s), nil
+	case PolicyEvaluateAllowedEventCategorySignal:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PolicyEvaluateAllowedEventCategory) UnmarshalText(data []byte) error {
+	switch PolicyEvaluateAllowedEventCategory(data) {
+	case PolicyEvaluateAllowedEventCategoryRequest:
+		*s = PolicyEvaluateAllowedEventCategoryRequest
+		return nil
+	case PolicyEvaluateAllowedEventCategoryAuth:
+		*s = PolicyEvaluateAllowedEventCategoryAuth
+		return nil
+	case PolicyEvaluateAllowedEventCategorySession:
+		*s = PolicyEvaluateAllowedEventCategorySession
+		return nil
+	case PolicyEvaluateAllowedEventCategoryAdmin:
+		*s = PolicyEvaluateAllowedEventCategoryAdmin
+		return nil
+	case PolicyEvaluateAllowedEventCategoryEntity:
+		*s = PolicyEvaluateAllowedEventCategoryEntity
+		return nil
+	case PolicyEvaluateAllowedEventCategorySignal:
+		*s = PolicyEvaluateAllowedEventCategorySignal
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The kind of delegation. Absent when unset.
+type PolicyEvaluateAllowedEventDelegationType string
+
+const (
+	PolicyEvaluateAllowedEventDelegationTypeDirect    PolicyEvaluateAllowedEventDelegationType = "direct"
+	PolicyEvaluateAllowedEventDelegationTypeDelegated PolicyEvaluateAllowedEventDelegationType = "delegated"
+	PolicyEvaluateAllowedEventDelegationTypePatShared PolicyEvaluateAllowedEventDelegationType = "pat_shared"
+	PolicyEvaluateAllowedEventDelegationTypeExchanged PolicyEvaluateAllowedEventDelegationType = "exchanged"
+)
+
+// AllValues returns all PolicyEvaluateAllowedEventDelegationType values.
+func (PolicyEvaluateAllowedEventDelegationType) AllValues() []PolicyEvaluateAllowedEventDelegationType {
+	return []PolicyEvaluateAllowedEventDelegationType{
+		PolicyEvaluateAllowedEventDelegationTypeDirect,
+		PolicyEvaluateAllowedEventDelegationTypeDelegated,
+		PolicyEvaluateAllowedEventDelegationTypePatShared,
+		PolicyEvaluateAllowedEventDelegationTypeExchanged,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PolicyEvaluateAllowedEventDelegationType) MarshalText() ([]byte, error) {
+	switch s {
+	case PolicyEvaluateAllowedEventDelegationTypeDirect:
+		return []byte(s), nil
+	case PolicyEvaluateAllowedEventDelegationTypeDelegated:
+		return []byte(s), nil
+	case PolicyEvaluateAllowedEventDelegationTypePatShared:
+		return []byte(s), nil
+	case PolicyEvaluateAllowedEventDelegationTypeExchanged:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PolicyEvaluateAllowedEventDelegationType) UnmarshalText(data []byte) error {
+	switch PolicyEvaluateAllowedEventDelegationType(data) {
+	case PolicyEvaluateAllowedEventDelegationTypeDirect:
+		*s = PolicyEvaluateAllowedEventDelegationTypeDirect
+		return nil
+	case PolicyEvaluateAllowedEventDelegationTypeDelegated:
+		*s = PolicyEvaluateAllowedEventDelegationTypeDelegated
+		return nil
+	case PolicyEvaluateAllowedEventDelegationTypePatShared:
+		*s = PolicyEvaluateAllowedEventDelegationTypePatShared
+		return nil
+	case PolicyEvaluateAllowedEventDelegationTypeExchanged:
+		*s = PolicyEvaluateAllowedEventDelegationTypeExchanged
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Merged schema.
+// Ref: #
+type PolicyEvaluateDeniedEvent struct {
+	// The event ID, in the form `evt_<opaque>`.
+	ID        string    `json:"id"`
+	ProjectID ProjectID `json:"project_id"`
+	// The team the actor operated under when the event was emitted, if any.
+	TeamID OptNilString `json:"team_id"`
+	// Merged property.
+	EventType string `json:"event_type"`
+	// The category of the event.
+	Category PolicyEvaluateDeniedEventCategory `json:"category"`
+	// When the action happened, on the server's clock, to the millisecond.
+	OccurredAt time.Time `json:"occurred_at"`
+	// When the event was stored, on the server's clock, to the millisecond.
+	CreatedAt time.Time `json:"created_at"`
+	// The ID of the actor that triggered the event.
+	ActorID OptNilString `json:"actor_id"`
+	// The kind of actor that triggered the event.
+	ActorType OptNilPolicyEvaluateDeniedEventActorType `json:"actor_type"`
+	// The type of resource the event affected.
+	EntityType OptNilString `json:"entity_type"`
+	// The ID of the resource the event affected.
+	EntityID OptNilString `json:"entity_id"`
+	// The ID of the user the event concerns, whoever triggered it: the user a session, a token, a sign-in
+	// check or a credential belongs to, or the user a change was made to. Absent on an event that concerns
+	// no user.
+	UserID OptNilString `json:"user_id"`
+	// The application or agent that produced the event.
+	ClientID string `json:"client_id"`
+	// The ID of the token in use when the event was emitted, when there was one.
+	TokenID OptString `json:"token_id"`
+	// The kind of delegation. Absent when unset.
+	DelegationType OptPolicyEvaluateDeniedEventDelegationType `json:"delegation_type"`
+	DelegationID   OptString                                  `json:"delegation_id"`
+	Grantor        OptString                                  `json:"grantor"`
+	// A device fingerprint ID that correlates events from the same device.
+	Fingerprint OptString `json:"fingerprint"`
+	// The ID of the HTTP request that caused the event. Events of one request share it. Only the
+	// `request.api` event of a request carries `metadata.client`.
+	RequestID OptNilString `json:"request_id"`
+	// The ID of the session the event belongs to.
+	SessionID OptNilString `json:"session_id"`
+	// An ID that correlates the events of one login flow.
+	FlowID OptNilString `json:"flow_id"`
+	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
+	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
+	// flow to the session and the token it ends with. An invitation shares it with its replacements and
+	// its answer, and a project claim from its start to its completion. The server assigns it and never
+	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// correlates those.
+	CorrelationID OptNilString          `json:"correlation_id"`
+	Metadata      OptEventMetadata      `json:"metadata"`
+	Payload       PolicyDecisionPayload `json:"payload"`
+}
+
+// GetID returns the value of ID.
+func (s *PolicyEvaluateDeniedEvent) GetID() string {
+	return s.ID
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *PolicyEvaluateDeniedEvent) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *PolicyEvaluateDeniedEvent) GetTeamID() OptNilString {
+	return s.TeamID
+}
+
+// GetEventType returns the value of EventType.
+func (s *PolicyEvaluateDeniedEvent) GetEventType() string {
+	return s.EventType
+}
+
+// GetCategory returns the value of Category.
+func (s *PolicyEvaluateDeniedEvent) GetCategory() PolicyEvaluateDeniedEventCategory {
+	return s.Category
+}
+
+// GetOccurredAt returns the value of OccurredAt.
+func (s *PolicyEvaluateDeniedEvent) GetOccurredAt() time.Time {
+	return s.OccurredAt
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *PolicyEvaluateDeniedEvent) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetActorID returns the value of ActorID.
+func (s *PolicyEvaluateDeniedEvent) GetActorID() OptNilString {
+	return s.ActorID
+}
+
+// GetActorType returns the value of ActorType.
+func (s *PolicyEvaluateDeniedEvent) GetActorType() OptNilPolicyEvaluateDeniedEventActorType {
+	return s.ActorType
+}
+
+// GetEntityType returns the value of EntityType.
+func (s *PolicyEvaluateDeniedEvent) GetEntityType() OptNilString {
+	return s.EntityType
+}
+
+// GetEntityID returns the value of EntityID.
+func (s *PolicyEvaluateDeniedEvent) GetEntityID() OptNilString {
+	return s.EntityID
+}
+
+// GetUserID returns the value of UserID.
+func (s *PolicyEvaluateDeniedEvent) GetUserID() OptNilString {
+	return s.UserID
+}
+
+// GetClientID returns the value of ClientID.
+func (s *PolicyEvaluateDeniedEvent) GetClientID() string {
+	return s.ClientID
+}
+
+// GetTokenID returns the value of TokenID.
+func (s *PolicyEvaluateDeniedEvent) GetTokenID() OptString {
+	return s.TokenID
+}
+
+// GetDelegationType returns the value of DelegationType.
+func (s *PolicyEvaluateDeniedEvent) GetDelegationType() OptPolicyEvaluateDeniedEventDelegationType {
+	return s.DelegationType
+}
+
+// GetDelegationID returns the value of DelegationID.
+func (s *PolicyEvaluateDeniedEvent) GetDelegationID() OptString {
+	return s.DelegationID
+}
+
+// GetGrantor returns the value of Grantor.
+func (s *PolicyEvaluateDeniedEvent) GetGrantor() OptString {
+	return s.Grantor
+}
+
+// GetFingerprint returns the value of Fingerprint.
+func (s *PolicyEvaluateDeniedEvent) GetFingerprint() OptString {
+	return s.Fingerprint
+}
+
+// GetRequestID returns the value of RequestID.
+func (s *PolicyEvaluateDeniedEvent) GetRequestID() OptNilString {
+	return s.RequestID
+}
+
+// GetSessionID returns the value of SessionID.
+func (s *PolicyEvaluateDeniedEvent) GetSessionID() OptNilString {
+	return s.SessionID
+}
+
+// GetFlowID returns the value of FlowID.
+func (s *PolicyEvaluateDeniedEvent) GetFlowID() OptNilString {
+	return s.FlowID
+}
+
+// GetCorrelationID returns the value of CorrelationID.
+func (s *PolicyEvaluateDeniedEvent) GetCorrelationID() OptNilString {
+	return s.CorrelationID
+}
+
+// GetMetadata returns the value of Metadata.
+func (s *PolicyEvaluateDeniedEvent) GetMetadata() OptEventMetadata {
+	return s.Metadata
+}
+
+// GetPayload returns the value of Payload.
+func (s *PolicyEvaluateDeniedEvent) GetPayload() PolicyDecisionPayload {
+	return s.Payload
+}
+
+// SetID sets the value of ID.
+func (s *PolicyEvaluateDeniedEvent) SetID(val string) {
+	s.ID = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *PolicyEvaluateDeniedEvent) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *PolicyEvaluateDeniedEvent) SetTeamID(val OptNilString) {
+	s.TeamID = val
+}
+
+// SetEventType sets the value of EventType.
+func (s *PolicyEvaluateDeniedEvent) SetEventType(val string) {
+	s.EventType = val
+}
+
+// SetCategory sets the value of Category.
+func (s *PolicyEvaluateDeniedEvent) SetCategory(val PolicyEvaluateDeniedEventCategory) {
+	s.Category = val
+}
+
+// SetOccurredAt sets the value of OccurredAt.
+func (s *PolicyEvaluateDeniedEvent) SetOccurredAt(val time.Time) {
+	s.OccurredAt = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *PolicyEvaluateDeniedEvent) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetActorID sets the value of ActorID.
+func (s *PolicyEvaluateDeniedEvent) SetActorID(val OptNilString) {
+	s.ActorID = val
+}
+
+// SetActorType sets the value of ActorType.
+func (s *PolicyEvaluateDeniedEvent) SetActorType(val OptNilPolicyEvaluateDeniedEventActorType) {
+	s.ActorType = val
+}
+
+// SetEntityType sets the value of EntityType.
+func (s *PolicyEvaluateDeniedEvent) SetEntityType(val OptNilString) {
+	s.EntityType = val
+}
+
+// SetEntityID sets the value of EntityID.
+func (s *PolicyEvaluateDeniedEvent) SetEntityID(val OptNilString) {
+	s.EntityID = val
+}
+
+// SetUserID sets the value of UserID.
+func (s *PolicyEvaluateDeniedEvent) SetUserID(val OptNilString) {
+	s.UserID = val
+}
+
+// SetClientID sets the value of ClientID.
+func (s *PolicyEvaluateDeniedEvent) SetClientID(val string) {
+	s.ClientID = val
+}
+
+// SetTokenID sets the value of TokenID.
+func (s *PolicyEvaluateDeniedEvent) SetTokenID(val OptString) {
+	s.TokenID = val
+}
+
+// SetDelegationType sets the value of DelegationType.
+func (s *PolicyEvaluateDeniedEvent) SetDelegationType(val OptPolicyEvaluateDeniedEventDelegationType) {
+	s.DelegationType = val
+}
+
+// SetDelegationID sets the value of DelegationID.
+func (s *PolicyEvaluateDeniedEvent) SetDelegationID(val OptString) {
+	s.DelegationID = val
+}
+
+// SetGrantor sets the value of Grantor.
+func (s *PolicyEvaluateDeniedEvent) SetGrantor(val OptString) {
+	s.Grantor = val
+}
+
+// SetFingerprint sets the value of Fingerprint.
+func (s *PolicyEvaluateDeniedEvent) SetFingerprint(val OptString) {
+	s.Fingerprint = val
+}
+
+// SetRequestID sets the value of RequestID.
+func (s *PolicyEvaluateDeniedEvent) SetRequestID(val OptNilString) {
+	s.RequestID = val
+}
+
+// SetSessionID sets the value of SessionID.
+func (s *PolicyEvaluateDeniedEvent) SetSessionID(val OptNilString) {
+	s.SessionID = val
+}
+
+// SetFlowID sets the value of FlowID.
+func (s *PolicyEvaluateDeniedEvent) SetFlowID(val OptNilString) {
+	s.FlowID = val
+}
+
+// SetCorrelationID sets the value of CorrelationID.
+func (s *PolicyEvaluateDeniedEvent) SetCorrelationID(val OptNilString) {
+	s.CorrelationID = val
+}
+
+// SetMetadata sets the value of Metadata.
+func (s *PolicyEvaluateDeniedEvent) SetMetadata(val OptEventMetadata) {
+	s.Metadata = val
+}
+
+// SetPayload sets the value of Payload.
+func (s *PolicyEvaluateDeniedEvent) SetPayload(val PolicyDecisionPayload) {
+	s.Payload = val
+}
+
+type PolicyEvaluateDeniedEventActorType string
+
+const (
+	PolicyEvaluateDeniedEventActorTypeHuman   PolicyEvaluateDeniedEventActorType = "human"
+	PolicyEvaluateDeniedEventActorTypeService PolicyEvaluateDeniedEventActorType = "service"
+	PolicyEvaluateDeniedEventActorTypeSystem  PolicyEvaluateDeniedEventActorType = "system"
+	PolicyEvaluateDeniedEventActorTypeAgent   PolicyEvaluateDeniedEventActorType = "agent"
+)
+
+// AllValues returns all PolicyEvaluateDeniedEventActorType values.
+func (PolicyEvaluateDeniedEventActorType) AllValues() []PolicyEvaluateDeniedEventActorType {
+	return []PolicyEvaluateDeniedEventActorType{
+		PolicyEvaluateDeniedEventActorTypeHuman,
+		PolicyEvaluateDeniedEventActorTypeService,
+		PolicyEvaluateDeniedEventActorTypeSystem,
+		PolicyEvaluateDeniedEventActorTypeAgent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PolicyEvaluateDeniedEventActorType) MarshalText() ([]byte, error) {
+	switch s {
+	case PolicyEvaluateDeniedEventActorTypeHuman:
+		return []byte(s), nil
+	case PolicyEvaluateDeniedEventActorTypeService:
+		return []byte(s), nil
+	case PolicyEvaluateDeniedEventActorTypeSystem:
+		return []byte(s), nil
+	case PolicyEvaluateDeniedEventActorTypeAgent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PolicyEvaluateDeniedEventActorType) UnmarshalText(data []byte) error {
+	switch PolicyEvaluateDeniedEventActorType(data) {
+	case PolicyEvaluateDeniedEventActorTypeHuman:
+		*s = PolicyEvaluateDeniedEventActorTypeHuman
+		return nil
+	case PolicyEvaluateDeniedEventActorTypeService:
+		*s = PolicyEvaluateDeniedEventActorTypeService
+		return nil
+	case PolicyEvaluateDeniedEventActorTypeSystem:
+		*s = PolicyEvaluateDeniedEventActorTypeSystem
+		return nil
+	case PolicyEvaluateDeniedEventActorTypeAgent:
+		*s = PolicyEvaluateDeniedEventActorTypeAgent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The category of the event.
+type PolicyEvaluateDeniedEventCategory string
+
+const (
+	PolicyEvaluateDeniedEventCategoryRequest PolicyEvaluateDeniedEventCategory = "request"
+	PolicyEvaluateDeniedEventCategoryAuth    PolicyEvaluateDeniedEventCategory = "auth"
+	PolicyEvaluateDeniedEventCategorySession PolicyEvaluateDeniedEventCategory = "session"
+	PolicyEvaluateDeniedEventCategoryAdmin   PolicyEvaluateDeniedEventCategory = "admin"
+	PolicyEvaluateDeniedEventCategoryEntity  PolicyEvaluateDeniedEventCategory = "entity"
+	PolicyEvaluateDeniedEventCategorySignal  PolicyEvaluateDeniedEventCategory = "signal"
+)
+
+// AllValues returns all PolicyEvaluateDeniedEventCategory values.
+func (PolicyEvaluateDeniedEventCategory) AllValues() []PolicyEvaluateDeniedEventCategory {
+	return []PolicyEvaluateDeniedEventCategory{
+		PolicyEvaluateDeniedEventCategoryRequest,
+		PolicyEvaluateDeniedEventCategoryAuth,
+		PolicyEvaluateDeniedEventCategorySession,
+		PolicyEvaluateDeniedEventCategoryAdmin,
+		PolicyEvaluateDeniedEventCategoryEntity,
+		PolicyEvaluateDeniedEventCategorySignal,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PolicyEvaluateDeniedEventCategory) MarshalText() ([]byte, error) {
+	switch s {
+	case PolicyEvaluateDeniedEventCategoryRequest:
+		return []byte(s), nil
+	case PolicyEvaluateDeniedEventCategoryAuth:
+		return []byte(s), nil
+	case PolicyEvaluateDeniedEventCategorySession:
+		return []byte(s), nil
+	case PolicyEvaluateDeniedEventCategoryAdmin:
+		return []byte(s), nil
+	case PolicyEvaluateDeniedEventCategoryEntity:
+		return []byte(s), nil
+	case PolicyEvaluateDeniedEventCategorySignal:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PolicyEvaluateDeniedEventCategory) UnmarshalText(data []byte) error {
+	switch PolicyEvaluateDeniedEventCategory(data) {
+	case PolicyEvaluateDeniedEventCategoryRequest:
+		*s = PolicyEvaluateDeniedEventCategoryRequest
+		return nil
+	case PolicyEvaluateDeniedEventCategoryAuth:
+		*s = PolicyEvaluateDeniedEventCategoryAuth
+		return nil
+	case PolicyEvaluateDeniedEventCategorySession:
+		*s = PolicyEvaluateDeniedEventCategorySession
+		return nil
+	case PolicyEvaluateDeniedEventCategoryAdmin:
+		*s = PolicyEvaluateDeniedEventCategoryAdmin
+		return nil
+	case PolicyEvaluateDeniedEventCategoryEntity:
+		*s = PolicyEvaluateDeniedEventCategoryEntity
+		return nil
+	case PolicyEvaluateDeniedEventCategorySignal:
+		*s = PolicyEvaluateDeniedEventCategorySignal
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The kind of delegation. Absent when unset.
+type PolicyEvaluateDeniedEventDelegationType string
+
+const (
+	PolicyEvaluateDeniedEventDelegationTypeDirect    PolicyEvaluateDeniedEventDelegationType = "direct"
+	PolicyEvaluateDeniedEventDelegationTypeDelegated PolicyEvaluateDeniedEventDelegationType = "delegated"
+	PolicyEvaluateDeniedEventDelegationTypePatShared PolicyEvaluateDeniedEventDelegationType = "pat_shared"
+	PolicyEvaluateDeniedEventDelegationTypeExchanged PolicyEvaluateDeniedEventDelegationType = "exchanged"
+)
+
+// AllValues returns all PolicyEvaluateDeniedEventDelegationType values.
+func (PolicyEvaluateDeniedEventDelegationType) AllValues() []PolicyEvaluateDeniedEventDelegationType {
+	return []PolicyEvaluateDeniedEventDelegationType{
+		PolicyEvaluateDeniedEventDelegationTypeDirect,
+		PolicyEvaluateDeniedEventDelegationTypeDelegated,
+		PolicyEvaluateDeniedEventDelegationTypePatShared,
+		PolicyEvaluateDeniedEventDelegationTypeExchanged,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PolicyEvaluateDeniedEventDelegationType) MarshalText() ([]byte, error) {
+	switch s {
+	case PolicyEvaluateDeniedEventDelegationTypeDirect:
+		return []byte(s), nil
+	case PolicyEvaluateDeniedEventDelegationTypeDelegated:
+		return []byte(s), nil
+	case PolicyEvaluateDeniedEventDelegationTypePatShared:
+		return []byte(s), nil
+	case PolicyEvaluateDeniedEventDelegationTypeExchanged:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PolicyEvaluateDeniedEventDelegationType) UnmarshalText(data []byte) error {
+	switch PolicyEvaluateDeniedEventDelegationType(data) {
+	case PolicyEvaluateDeniedEventDelegationTypeDirect:
+		*s = PolicyEvaluateDeniedEventDelegationTypeDirect
+		return nil
+	case PolicyEvaluateDeniedEventDelegationTypeDelegated:
+		*s = PolicyEvaluateDeniedEventDelegationTypeDelegated
+		return nil
+	case PolicyEvaluateDeniedEventDelegationTypePatShared:
+		*s = PolicyEvaluateDeniedEventDelegationTypePatShared
+		return nil
+	case PolicyEvaluateDeniedEventDelegationTypeExchanged:
+		*s = PolicyEvaluateDeniedEventDelegationTypeExchanged
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -119400,6 +120736,8 @@ func (*WebhookDelivered) oauthSettingsCreatedRes()           {}
 func (*WebhookDelivered) originAddedRes()                    {}
 func (*WebhookDelivered) originRemovedRes()                  {}
 func (*WebhookDelivered) policyCreatedRes()                  {}
+func (*WebhookDelivered) policyEvaluateAllowedRes()          {}
+func (*WebhookDelivered) policyEvaluateDeniedRes()           {}
 func (*WebhookDelivered) policyUpdatedRes()                  {}
 func (*WebhookDelivered) previewRemovedRes()                 {}
 func (*WebhookDelivered) projectCreatedRes()                 {}
@@ -119472,6 +120810,8 @@ func (*WebhookNotDelivered) oauthSettingsCreatedRes()           {}
 func (*WebhookNotDelivered) originAddedRes()                    {}
 func (*WebhookNotDelivered) originRemovedRes()                  {}
 func (*WebhookNotDelivered) policyCreatedRes()                  {}
+func (*WebhookNotDelivered) policyEvaluateAllowedRes()          {}
+func (*WebhookNotDelivered) policyEvaluateDeniedRes()           {}
 func (*WebhookNotDelivered) policyUpdatedRes()                  {}
 func (*WebhookNotDelivered) previewRemovedRes()                 {}
 func (*WebhookNotDelivered) projectCreatedRes()                 {}
