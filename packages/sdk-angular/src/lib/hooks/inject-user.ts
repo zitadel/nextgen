@@ -13,22 +13,8 @@ import {
  * documented on {@link ZitadelUserSnapshot}. The user never carries a token.
  */
 export type ZitadelUserResult = {
-  /**
-   * Where the read stands: `loading`, `authenticated`, `unauthenticated` or `error`.
-   */
-  status: Signal<ZitadelUserSnapshot["status"]>;
-  /**
-   * The signed-in user, or `null`. It holds no token.
-   */
-  user: Signal<ZitadelUserSnapshot["user"]>;
-  /**
-   * Why the latest read failed, or `null`.
-   */
-  error: Signal<ZitadelUserSnapshot["error"]>;
-  /**
-   * Whether a read is running while the last answer stays visible.
-   */
-  isRefreshing: Signal<ZitadelUserSnapshot["isRefreshing"]>;
+  readonly [K in keyof ZitadelUserSnapshot]: Signal<ZitadelUserSnapshot[K]>;
+} & {
   /**
    * Reads the session again and updates every component that uses the same project.
    *
