@@ -556,15 +556,70 @@ function keyOfOptions(options: ZitadelResourceOptions): string {
  */
 const handleMaps = new Set<Map<string, unknown>>();
 
-const signoutHandlers = new Set<() => void>();
+/**
+ * The sign-out handlers of a page, and whether the page listens for the sign-out event.
+ */
+interface SignoutRegistry {
+  /**
+   * Whether the page's `zitadel-signout` listener is added.
+   */
+  listening: boolean;
+  /**
+   * The handlers that the listener runs, one per keyed resource with an `onSignout`.
+   */
+  readonly handlers: Set<() => void>;
+}
 
-if (typeof document !== "undefined") {
+/**
+ * The key of the page's sign-out registry on `globalThis`.
+ */
+const SIGNOUT_REGISTRY = Symbol.for("@zitadel/sdk-core/signout");
+
+/**
+ * The page's sign-out registry.
+ *
+ * It lives on `globalThis` under a registered symbol, so that two loads of this module on one page,
+ * such as two bundled copies, share one listener and one set of handlers.
+ */
+const signout: SignoutRegistry = pageSignoutRegistry();
+
+/**
+ * Returns the page's sign-out registry, and creates it on the first call on a page.
+ *
+ * @returns The registry that every load of this module on the page shares.
+ */
+function pageSignoutRegistry(): SignoutRegistry {
+  const page = globalThis as Record<symbol, SignoutRegistry | undefined>;
+  const existing = page[SIGNOUT_REGISTRY];
+  if (existing) {
+    return existing;
+  }
+  const created: SignoutRegistry = { listening: false, handlers: new Set() };
+  page[SIGNOUT_REGISTRY] = created;
+  return created;
+}
+
+/**
+ * Adds the page's `zitadel-signout` listener, once per page.
+ *
+ * The flag is set when the listener is added, so a second call, or a second load of this module,
+ * adds none. Where no `document` exists it adds nothing.
+ *
+ * @internal
+ */
+export function listenForSignout(): void {
+  if (signout.listening || typeof document === "undefined") {
+    return;
+  }
   document.addEventListener("zitadel-signout", () => {
-    for (const handler of signoutHandlers) {
+    for (const handler of signout.handlers) {
       handler();
     }
   });
+  signout.listening = true;
 }
+
+listenForSignout();
 
 /**
  * Tells whether the code runs in a browser page.
@@ -599,7 +654,7 @@ export function createKeyedResource<H extends object>(
   handleMaps.add(handles);
   if (options.onSignout) {
     const onSignout = options.onSignout;
-    signoutHandlers.add(() => {
+    signout.handlers.add(() => {
       for (const handle of handles.values()) {
         if (holdersOf(handle) > 0) {
           onSignout(handle);

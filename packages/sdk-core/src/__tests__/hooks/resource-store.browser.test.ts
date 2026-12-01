@@ -5,6 +5,7 @@ import {
   createKeyedResource,
   createResourceStore,
   isBrowser,
+  listenForSignout,
   type ResourceSnapshot,
 } from "../../hooks/resource-store.js";
 
@@ -84,6 +85,26 @@ describe("createKeyedResource() on a sign-out", () => {
     document.dispatchEvent(new CustomEvent("zitadel-signout"));
 
     expect(reads).toEqual([]);
+  });
+});
+
+describe("listenForSignout()", () => {
+  it("listens once per page however often it runs", () => {
+    let signouts = 0;
+    const keyed = createKeyedResource({
+      server: makeStore(),
+      create: () => makeStore(),
+      onSignout: () => {
+        signouts++;
+      },
+    });
+    keyed({ projectId: "held" }).subscribe(() => {});
+    listenForSignout();
+    listenForSignout();
+
+    document.dispatchEvent(new CustomEvent("zitadel-signout"));
+
+    expect(signouts).toBe(1);
   });
 });
 
