@@ -50,7 +50,7 @@ type Mutable<T> = { -readonly [K in keyof T]: T[K] };
  * @see {@link useSession}
  */
 export function useUser(options: ZitadelSessionStoreOptions = {}): ZitadelUserResult {
-  requireHookContext("useUser", true);
+  requireHookContext("useUser");
   const state = useStore<Mutable<ZitadelUserResult>>(
     {
       ...userStore(options).getServerSnapshot(),

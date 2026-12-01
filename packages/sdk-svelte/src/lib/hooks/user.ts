@@ -48,7 +48,7 @@ export type ZitadelUserResult = ZitadelUserSnapshot & {
 export function zitadelUser(
   options: ZitadelSessionStoreOptions = {},
 ): Readable<ZitadelUserResult> & Pick<ZitadelUserResult, "refresh"> {
-  requireHookContext("zitadelUser", true);
+  requireHookContext("zitadelUser");
   const store = userStore(options);
   const result = (): ZitadelUserResult => ({ ...store.getSnapshot(), refresh: store.refresh });
   const { subscribe } = readable<ZitadelUserResult>(
