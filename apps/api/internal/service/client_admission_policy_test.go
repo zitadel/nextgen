@@ -176,16 +176,16 @@ func TestClientAdmissionPolicy_NoDeploymentNamedMeansTheCurrentPolicy(t *testing
 		return gate
 	}
 
-	err := gate(currentDeployment{deploymentID: "dep_now"}).Check(t.Context(), "proj_1", "", clientID)
+	err := gate(currentDeployment{deploymentID: "dep_now"}).CheckCurrent(t.Context(), "proj_1", clientID)
 	require.ErrorIs(t, err, domain.ErrClientDocumentNotAdmitted())
-	require.NoError(t, gate(currentDeployment{deploymentID: "dep_now"}).Check(t.Context(), "proj_1", "", "https://claude.ai/client.json"))
-	require.NoError(t, gate(currentDeployment{deploymentID: "dep_before"}).Check(t.Context(), "proj_1", "", clientID))
+	require.NoError(t, gate(currentDeployment{deploymentID: "dep_now"}).CheckCurrent(t.Context(), "proj_1", "https://claude.ai/client.json"))
+	require.NoError(t, gate(currentDeployment{deploymentID: "dep_before"}).CheckCurrent(t.Context(), "proj_1", clientID))
 
 	// Nothing deployed, or no current deployment to be found: nobody is
 	// admitted.
-	err = gate(currentDeployment{err: domain.ErrReleaseNotDeployed(nil)}).Check(t.Context(), "proj_1", "", clientID)
+	err = gate(currentDeployment{err: domain.ErrReleaseNotDeployed(nil)}).CheckCurrent(t.Context(), "proj_1", clientID)
 	require.ErrorIs(t, err, domain.ErrReleaseNotDeployed(nil))
-	err = gate(currentDeployment{err: errors.New("boom")}).Check(t.Context(), "proj_1", "", clientID)
+	err = gate(currentDeployment{err: errors.New("boom")}).CheckCurrent(t.Context(), "proj_1", clientID)
 	require.ErrorIs(t, err, domain.ErrInternal(nil))
 }
 

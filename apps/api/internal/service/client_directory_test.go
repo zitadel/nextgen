@@ -31,6 +31,14 @@ func (p clientPolicy) Check(_ context.Context, projectID, deploymentID, clientID
 	return p(projectID, deploymentID, clientID)
 }
 
+// currentDeploymentPolicy is the deployment a clientPolicy is asked with
+// when its caller named none: the one the project serves now.
+const currentDeploymentPolicy = "(the current deployment)"
+
+func (p clientPolicy) CheckCurrent(_ context.Context, projectID, clientID string) error {
+	return p(projectID, currentDeploymentPolicy, clientID)
+}
+
 // admitsEveryClient is the policy of a project that published none.
 func admitsEveryClient(string, string, string) error { return nil }
 
@@ -126,6 +134,45 @@ func TestClientDirectory_ClientWithADocument(t *testing.T) {
 			assert.ErrorIs(t, err, domain.ErrApplicationClientSecretInvalid())
 		})
 	}
+}
+
+// A caller that names no deployment does not choose the policy: the client
+// is held to the one the project serves now, which the sign-in never asks
+// for, because an authorization request names its deployment.
+func TestClientDirectory_NoDeploymentNamedAsksTheCurrentPolicy(t *testing.T) {
+	t.Parallel()
+	document := domain.ApplicationClientDocument{Name: "Example Code", Type: "public", GrantTypes: []string{"authorization_code"}}
+	var asked []string
+	policy := clientPolicy(func(_, deploymentID, _ string) error {
+		asked = append(asked, deploymentID)
+		if deploymentID == currentDeploymentPolicy {
+			return domain.ErrClientDocumentNotAdmitted()
+		}
+		return nil
+	})
+	applications := servicemocks.NewMockApplicationService(gomock.NewController(t))
+	// The document is there to be read, and nobody reads it for a client the
+	// current policy refuses.
+	documents := clientDocuments{directoryDocumentID: domain.ErrInternal(errors.New("boom"))}
+	directory := service.NewClientDirectory(applications, documents, admitsClientDocuments(true), policy, "https://zitadel.example.test")
+
+	_, err := directory.Client(t.Context(), "proj_1", "", directoryDocumentID)
+	require.ErrorIs(t, err, domain.ErrClientDocumentNotAdmitted())
+	assert.Equal(t, []string{currentDeploymentPolicy}, asked)
+
+	// A project whose issuer admits no document has no such client, and its
+	// policy is not asked at all.
+	asked = nil
+	closed := service.NewClientDirectory(applications, documents, admitsClientDocuments(false), policy, "https://zitadel.example.test")
+	_, err = closed.Client(t.Context(), "proj_1", "", directoryDocumentID)
+	require.ErrorIs(t, err, domain.ErrApplicationClientNotFound())
+	assert.Empty(t, asked)
+
+	// The current policy admits it: the document is read.
+	admitted := service.NewClientDirectory(applications, clientDocuments{directoryDocumentID: document}, admitsClientDocuments(true), clientPolicy(admitsEveryClient), "https://zitadel.example.test")
+	got, err := admitted.Client(t.Context(), "proj_1", "", directoryDocumentID)
+	require.NoError(t, err)
+	assert.Equal(t, document, got)
 }
 
 // Every other client is an application's, and the directory adds nothing to

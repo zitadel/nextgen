@@ -44,9 +44,8 @@ type DeploymentPolicyResolver interface {
 type ClientAdmissionPolicy struct {
 	engine   *policy.Engine
 	resolver DeploymentPolicyResolver
-	// current finds the project's newest primary deployment, for a caller
-	// that names none. Nil, such a caller is held to what its request
-	// resolved.
+	// current finds the project's newest primary deployment, for
+	// CheckCurrent. Nil, such a caller is held to what its request resolved.
 	current CurrentDeployment
 }
 
@@ -71,16 +70,24 @@ func NewClientAdmissionPolicy(engine *policy.Engine, resolver DeploymentPolicyRe
 // URL is [domain.ErrClientDocumentInvalid], and a client the policy does
 // not admit [domain.ErrClientDocumentNotAdmitted]. Like the other gates, it
 // fails closed when the policy cannot be read.
-//
-// A caller that cannot vouch for a deployment names none, and the client is
-// held to the policy the project serves now: the token endpoint does so for
-// a code, whose deployment is the caller's word until the code is redeemed.
 func (p *ClientAdmissionPolicy) Check(ctx context.Context, projectID, deploymentID, clientID string) error {
 	target, err := domain.ParseClientDocumentID(clientID)
 	if err != nil {
 		return domain.ErrClientDocumentInvalid(err.Error())
 	}
-	if deploymentID == "" && p.current != nil {
+	return p.check(ctx, projectID, deploymentID, target.Host)
+}
+
+// CheckCurrent is [ClientAdmissionPolicy.Check] for a caller that cannot
+// vouch for a deployment: the client is held to the policy the project
+// serves now. The token endpoint asks so for a code, whose deployment is
+// the caller's word until the code is redeemed.
+func (p *ClientAdmissionPolicy) CheckCurrent(ctx context.Context, projectID, clientID string) error {
+	target, err := domain.ParseClientDocumentID(clientID)
+	if err != nil {
+		return domain.ErrClientDocumentInvalid(err.Error())
+	}
+	if p.current != nil {
 		resolution, err := p.current.ResolvePrimary(ctx, projectID)
 		if err != nil {
 			if de, ok := errors.AsType[domain.Error](err); ok {
@@ -90,6 +97,13 @@ func (p *ClientAdmissionPolicy) Check(ctx context.Context, projectID, deployment
 		}
 		ctx = WithRuntimeResolution(ctx, resolution)
 	}
+	return p.check(ctx, projectID, "", target.Host)
+}
+
+// check evaluates the policy for a document host, spelled as the client ID
+// spells it. With no deployment named, the policy is the one of the release
+// the context resolved.
+func (p *ClientAdmissionPolicy) check(ctx context.Context, projectID, deploymentID, host string) error {
 	inst, err := p.resolver.ResolveDeploymentPolicy(ctx, projectID, deploymentID, OperationClientAdmit)
 	if err != nil {
 		// A deployment the project does not have, or a revoked release, is
@@ -109,7 +123,6 @@ func (p *ClientAdmissionPolicy) Check(ctx context.Context, projectID, deployment
 	// The context is the host as the client ID spells it, which
 	// ParseClientDocumentID admits only in lower case: the host, and its
 	// port when the URL names one.
-	host := target.Host
 	listed, err := bound.Active(clientAdmitDocumentHosts)
 	if err != nil {
 		return domain.ErrInternal(err).WithMessage("failed to read the client admission policy")

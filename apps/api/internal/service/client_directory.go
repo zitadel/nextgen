@@ -31,6 +31,7 @@ type ClientDocumentAdmission interface {
 // its document is fetched: [ClientAdmissionPolicy].
 type clientAdmission interface {
 	Check(ctx context.Context, projectID, deploymentID, clientID string) error
+	CheckCurrent(ctx context.Context, projectID, clientID string) error
 }
 
 // PlatformClientDocuments admits client documents on the platform project's
@@ -94,6 +95,9 @@ func (d *ClientDirectory) AdmitsClientDocuments(ctx context.Context, projectID s
 // Client finds the client for the release of deploymentID: the client that
 // release serves, or for a client with a document, the one its policy
 // admits.
+//
+// A caller that cannot vouch for a deployment names none, and a client with
+// a document is then held to the policy the project serves now.
 func (d *ClientDirectory) Client(ctx context.Context, projectID, deploymentID, clientID string) (_ domain.ApplicationClientDocument, err error) {
 	if !domain.IsClientDocumentID(clientID) {
 		return d.applications.Client(ctx, projectID, deploymentID, clientID)
@@ -101,7 +105,16 @@ func (d *ClientDirectory) Client(ctx context.Context, projectID, deploymentID, c
 	ctx, end := startSpan(ctx, "ClientDirectory.Client")
 	defer end(&err)
 
-	return d.document(ctx, projectID, deploymentID, clientID)
+	if deploymentID != "" {
+		return d.document(ctx, projectID, deploymentID, clientID)
+	}
+	if err := d.servesDocument(ctx, projectID, clientID); err != nil {
+		return domain.ApplicationClientDocument{}, err
+	}
+	if err := d.policy.CheckCurrent(ctx, projectID, clientID); err != nil {
+		return domain.ApplicationClientDocument{}, err
+	}
+	return d.documents.Get(ctx, clientID)
 }
 
 // AuthenticateClient finds the client when secret is its secret. A client
@@ -141,26 +154,35 @@ func (d *ClientDirectory) RequestClient(ctx context.Context, projectID, deployme
 	}, nil
 }
 
-// document reads the client's document, where the project admits one. A
-// project that admits none has no such client. The policy of deploymentID's
-// release is asked before the document is fetched, so a host it does not
-// name is never contacted, and a client it stops naming is refused the next
-// time it asks, at either endpoint.
+// document reads the client's document, where the project admits one. The
+// policy of deploymentID's release is asked before the document is fetched,
+// so a host it does not name is never contacted, and a client it stops
+// naming is refused the next time it asks, at either endpoint.
 func (d *ClientDirectory) document(ctx context.Context, projectID, deploymentID, clientID string) (domain.ApplicationClientDocument, error) {
-	admitted, err := d.admission.AdmitsClientDocuments(ctx, projectID)
-	if err != nil {
+	if err := d.servesDocument(ctx, projectID, clientID); err != nil {
 		return domain.ApplicationClientDocument{}, err
-	}
-	if !admitted {
-		return domain.ApplicationClientDocument{}, domain.ErrApplicationClientNotFound()
-	}
-	if d.servedHere(clientID) {
-		return domain.ApplicationClientDocument{}, domain.ErrClientDocumentInvalid("a client's document is not served by this server")
 	}
 	if err := d.policy.Check(ctx, projectID, deploymentID, clientID); err != nil {
 		return domain.ApplicationClientDocument{}, err
 	}
 	return d.documents.Get(ctx, clientID)
+}
+
+// servesDocument is what the server asks of a client's document before any
+// policy: a project that admits none has no such client, and no client's
+// document is one the server itself serves.
+func (d *ClientDirectory) servesDocument(ctx context.Context, projectID, clientID string) error {
+	admitted, err := d.admission.AdmitsClientDocuments(ctx, projectID)
+	if err != nil {
+		return err
+	}
+	if !admitted {
+		return domain.ErrApplicationClientNotFound()
+	}
+	if d.servedHere(clientID) {
+		return domain.ErrClientDocumentInvalid("a client's document is not served by this server")
+	}
+	return nil
 }
 
 // servedHere reports whether clientID is a URL on the server's own origin,
