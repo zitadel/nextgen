@@ -1143,13 +1143,11 @@ event, as each index of the first amendment does.
 ## Amendment (2026-12-01): a category for policy decisions
 
 `category` gains a seventh value, `policy`, for the decision a policy gate
-makes on an operation ([ADR 066](066-operation-policies.md#amendment-2026-12-01-a-decision-is-recorded-as-a-wide-event)).
+makes on an operation ([ADR 092](092-policy-decision-events.md)).
 
 | `category` | When emitted | Emission path → durability | Sampling |
 |------------|--------------|----------------------------|----------|
 | `policy` | A policy gate allowed or denied an operation | Path B, on its own, outside any transaction → best-effort; a failed write loses the event | None |
 
-It is the one Path B category that is not transactional audit: its events
-record a decision that mutates nothing, so there is no statement to commit
-with. Compliance readers hold it to Path A's bar, not to the other Path B
-categories'.
+It is the one Path B category that is not transactional audit. Compliance
+readers hold it to Path A's bar, not to the other Path B categories'.
