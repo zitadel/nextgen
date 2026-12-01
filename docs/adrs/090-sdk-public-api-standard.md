@@ -253,6 +253,10 @@ The options are read when the hook runs. React runs its function on every render
 again. The other frameworks run their hook once, when it is created, because their reactive primitives do not
 rerun it; the project handle passed in is therefore the one the hook reads for its whole life.
 
+## Reading the signed-in user
+
+Every UI SDK exports a user hook beside its session hook, for code that needs only the signed-in identity: `useUser` in React, Vue and Qwik, `zitadelUser` in Svelte, `createUser` in Solid and `injectUser` in Angular. Each is a view of the same shared read as the session hook, so a page that uses both makes one request. Its status rules are those of the session hook, and its snapshot is frozen and read-only, so one component cannot change what another sees. `sdk-core` exports `userStore` for the same view outside components. The meta-framework SDKs re-export the hook and the store from their `components` entry, and the shared cases in `/client-sdk-contract` run the same behaviour in every UI SDK.
+
 ## Naming of types
 
 These rules apply to every exported type, interface and class of every SDK,
