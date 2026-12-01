@@ -76,7 +76,7 @@ Each widget event reaches the callback in the last column, which receives the ev
 <ZitadelLogin :project="project" theme="light" @flowComplete="track" />
 ```
 
-The `zitadel-flow-complete`, `zitadel-flow-redirect` and `zitadel-signout` details carry a `waitUntil(promise)`; call it from your handler to make the widget wait for your async work before it navigates, for at most two seconds. A Vue event cannot capture a handler's return value, so unlike the React, Solid, Svelte and Qwik SDKs a promise your handler returns is not awaited; `waitUntil` is the supported way.
+A template listener such as `@flowComplete="track"` reaches the component as the `onFlowComplete` prop, and a render function can pass that prop itself. The `zitadel-flow-complete`, `zitadel-flow-redirect` and `zitadel-signout` details carry a `waitUntil(promise)`, and the component already registers whatever your handler returns on it: an `async` handler finishes before the widget navigates, for at most two seconds, exactly as in the React, Solid, Svelte, Angular and Qwik SDKs. Call `waitUntil` by hand only for work your handler starts after it returns.
 
 ## Reading the session in your own UI
 

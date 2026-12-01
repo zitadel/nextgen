@@ -1,4 +1,4 @@
-import { describe, expect, expectTypeOf, it } from "vitest";
+import { describe, expectTypeOf, it } from "vitest";
 
 import type { getAuth } from "../middleware";
 import type { ZitadelClientAuthResult, ZitadelClientSession, ZitadelAuthSession } from "../types";
@@ -21,22 +21,8 @@ describe("ZitadelClientAuthResult", () => {
   });
 
   it("carries identifier, identifierProperty and display, not email and name", () => {
-    const session: ZitadelAuthSession = {
-      userId: "u1",
-      identifier: "a@example.com",
-      identifierProperty: "email",
-      display: "A",
-      token: "t",
-    };
-    const stripped = stripToken({ isAuthenticated: true, session });
-    expect(stripped).toEqual({
-      isAuthenticated: true,
-      session: {
-        userId: "u1",
-        identifier: "a@example.com",
-        identifierProperty: "email",
-        display: "A",
-      },
-    });
+    expectTypeOf<keyof ZitadelClientSession>().toEqualTypeOf<
+      "userId" | "identifier" | "identifierProperty" | "display"
+    >();
   });
 });

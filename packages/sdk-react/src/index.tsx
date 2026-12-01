@@ -15,6 +15,7 @@ import {
   isStandardAttributeName,
   standardAttributes,
   widgetTags,
+  withDetail,
   ZITADEL_LOGIN_EVENTS,
   ZITADEL_LOGOUT_EVENTS,
   ZITADEL_SESSION_EVENTS,
@@ -281,30 +282,6 @@ const ZitadelSessionElementReact = createComponent({
     onZitadelSignout: eventName("zitadel-signout"),
   },
 });
-
-/**
- * Forwards a widget event's detail to an app callback.
- *
- * The callback's return value, from an async handler, is registered on the detail's
- * `waitUntil`. The three navigating events (flow-complete, flow-redirect and signout) then wait
- * for it before the widget navigates, up to two seconds. Other events carry no `waitUntil`, so the
- * registration is a no-op for them. Nothing happens when the event is not a custom event or the
- * callback is unset.
- *
- * @typeParam Detail - The detail type of the event.
- * @param event - The DOM event the widget dispatched.
- * @param handler - The app callback, if one was passed.
- */
-function withDetail<Detail>(
-  event: Event,
-  handler: ((detail: Detail) => unknown) | undefined,
-): void {
-  if (!(event instanceof CustomEvent) || !handler) {
-    return;
-  }
-  const result = handler(event.detail);
-  event.detail.waitUntil?.(result);
-}
 
 /**
  * The props of {@link ZitadelLogin}.

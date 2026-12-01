@@ -15,7 +15,7 @@
       "dependsOn": ["@zitadel/components#build", "@zitadel/sdk-core#build", "@zitadel/sdk-vue#build"]
     },
     "test": {
-      "dependsOn": ["build", "@zitadel/server-sdk-contract#typecheck"]
+      "dependsOn": ["install-browsers", "@zitadel/api-mock#build", "build", "@zitadel/server-sdk-contract#typecheck"]
     },
     // tsup's declaration pass resolves the workspace packages, which need
     // api's generated client and the built dependencies.
