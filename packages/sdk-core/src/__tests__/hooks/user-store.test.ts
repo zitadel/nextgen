@@ -43,10 +43,43 @@ describe("userStore()", () => {
     expect(userStore({ projectId: "proj-1" })).toBe(userStore({ projectId: "proj-1" }));
   });
 
-  it("returns another store for options that differ as passed", () => {
+  it("returns one store for options that resolve to the same project", () => {
     configureZitadel({ projectId: "proj-1" });
 
-    expect(userStore()).not.toBe(userStore({ projectId: "proj-1" }));
+    expect(userStore()).toBe(userStore({ projectId: "proj-1" }));
+  });
+
+  it("shares one store between {} and { projectId } once configureZitadel has run", () => {
+    userStore({});
+    configureZitadel({ projectId: "proj-1" });
+
+    expect(userStore({})).toBe(userStore({ projectId: "proj-1" }));
+  });
+
+  it("returns the authenticated view of an answered session store before any subscribe", async () => {
+    applySession(BOB);
+    const session = sessionStore({ projectId: "proj-1" });
+    session.subscribe(() => {});
+    await session.settled();
+
+    expect(userStore({ projectId: "proj-1" }).getSnapshot()).toMatchObject({
+      status: "authenticated",
+      user: { userId: "user-1" },
+    });
+  });
+
+  it("reads again for a subscriber that comes after a no_project answer", async () => {
+    applySession(BOB);
+    const store = userStore();
+    store.subscribe(() => {});
+    await store.settled();
+    configureZitadel({ projectId: "proj-1" });
+
+    store.subscribe(() => {});
+
+    await vi.waitFor(() => {
+      expect(store.getSnapshot()).toMatchObject({ status: "authenticated", error: null });
+    });
   });
 
   it("reads the project configured after the store was created on refresh", async () => {
@@ -103,7 +136,7 @@ describe("userStore()", () => {
     expect(user.getSnapshot()).toMatchObject({ status: "unauthenticated", user: null });
   });
 
-  it("forgets its answer 1000 ms after the last subscriber leaves", async () => {
+  it("forgets its answer once the session store it follows forgets it too", async () => {
     applySession(BOB);
     const user = userStore({ projectId: "proj-1" });
     const unsubscribe = user.subscribe(() => {});
@@ -111,7 +144,7 @@ describe("userStore()", () => {
     vi.useFakeTimers();
 
     unsubscribe();
-    await vi.advanceTimersByTimeAsync(1000);
+    await vi.advanceTimersByTimeAsync(2000);
 
     expect(user.getSnapshot().status).toBe("loading");
   });

@@ -102,10 +102,15 @@ const serverStore: ZitadelUserStore = {
  * session's read otherwise, and its refresh refreshes the session. While it is in use it follows
  * the session store, so a refresh of the session updates the user too.
  *
- * Handles are keyed on the options as passed, and the project is read per request, so a store
- * created before `configureZitadel` runs reads the configured project once it has run. A store
- * reads again only on `refresh`: a change of the configuration does not restart a store that holds
- * an answer. The options, the fallbacks and the lifetime are the session store's. On a server it
+ * Each call resolves the project id and the proxy path from the options and `configureZitadel` at
+ * that moment and keys the store on them, so `userStore()` and `userStore({ projectId })` share one
+ * store when `projectId` is the configured one. A store created under an earlier key keeps working,
+ * but is no longer returned for options that now resolve to another project. The project is read
+ * per request, so a store created before `configureZitadel` runs reads the configured project once
+ * it has run. A store reads again only on `refresh`: a change of the configuration does not restart
+ * a store that holds an answer, and an answer with the code `session.no_project` is read again by
+ * the next subscriber. Before it reads, the store shows the session store's answer when that store
+ * already has one, so it shows no `loading` phase for an answer the page already holds. The options, the fallbacks and the lifetime are the session store's. On a server it
  * returns a store that stays `loading` and reads nothing.
  *
  * @param options - Which project and proxy path to read.
@@ -148,9 +153,10 @@ function createUserStore(session: ZitadelSessionStore): ZitadelUserStore {
     views.set(snapshot, next);
     return next;
   };
-  return createResourceStore<ZitadelUserSnapshot>({
+  const store = createResourceStore<ZitadelUserSnapshot>({
     initial: loading,
     hasAnswer: (snapshot) => snapshot.status !== "loading",
+    retains: (snapshot) => snapshot.error?.code !== "session.no_project",
     read: (_previous, cause) => {
       if (cause === "refresh") {
         return session.refresh().then(view);
@@ -167,4 +173,15 @@ function createUserStore(session: ZitadelSessionStore): ZitadelUserStore {
       });
     },
   });
+  return {
+    ...store,
+    getSnapshot: () => {
+      const own = store.getSnapshot();
+      if (own.status !== "loading") {
+        return own;
+      }
+      const current = session.getSnapshot();
+      return current.status === "loading" ? own : view(current);
+    },
+  };
 }
