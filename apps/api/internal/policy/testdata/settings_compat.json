@@ -1,4 +1,12 @@
 {
+  "auth.client.admit": {
+    "settings": {
+      "document_hosts": { "type": "array", "max_items": 64, "max_length": 64 }
+    },
+    "config_rules": {
+      "document_hosts_are_hosts": "config.document_hosts.all(h, h.matches('^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]{1,5})?$'))"
+    }
+  },
   "auth.factor.password.set": {
     "settings": {
       "min_length": { "type": "integer", "minimum": 1, "maximum": 64 },

@@ -801,26 +801,14 @@ func (s *applicationService) servedClient(ctx context.Context, projectID, deploy
 	}
 	declared := entity.IsDeclared
 	if entity.IsDeclared {
-		resolution := RuntimeResolutionFromContext(ctx)
 		if deploymentID != "" {
-			if resolution != nil && resolution.Deployment != nil && resolution.Deployment.ID != deploymentID {
+			if resolution := RuntimeResolutionFromContext(ctx); resolution != nil && resolution.Deployment != nil && resolution.Deployment.ID != deploymentID {
 				return nil, domain.ErrInternal(nil).WithMessage("OAuth client lookup resolved a different deployment")
 			}
-			if resolution == nil || resolution.Deployment == nil || resolution.Release == nil {
-				deployment, err := stmts.GetDeploymentByID(ctx, projectID, deploymentID)
-				// The token endpoint takes deploymentID from the caller's code, so a
-				// deployment the project does not have is an answer, not a fault.
-				if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-					return nil, domain.ErrDeploymentNotFound()
-				}
-				if err != nil {
-					return nil, applicationReadError(err)
-				}
-				release, err := stmts.GetReleaseByID(ctx, projectID, deployment.ReleaseID)
-				if err != nil {
-					return nil, applicationReadError(err)
-				}
-				ctx = WithRuntimeResolution(ctx, &RuntimeResolution{Deployment: deployment, Release: release})
+			// The token endpoint takes deploymentID from the caller's code, so a
+			// deployment the project does not have is an answer, not a fault.
+			if ctx, err = withDeploymentRelease(ctx, stmts, projectID, deploymentID); err != nil {
+				return nil, applicationReadError(err)
 			}
 		}
 		// Whether the request resolved the release or it was loaded above, a

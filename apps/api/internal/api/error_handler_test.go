@@ -480,6 +480,7 @@ var unmappedClientCodes = map[string]bool{
 	"claim.session_not_active":         true,
 	"claim.session_wrong_project":      true,
 	"clientdoc.invalid":                true,
+	"clientdoc.not_admitted":           true,
 	"clientdoc.unavailable":            true,
 	"enc_key.no_replacement_key":       true,
 	"enc_key.not_found":                true,
