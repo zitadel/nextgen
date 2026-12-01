@@ -4,6 +4,8 @@ import {
   _resetSessionStoresForTesting,
   createKeyedResource,
   createResourceStore,
+  isBrowser,
+  listenForSignout,
   type ResourceSnapshot,
 } from "../../hooks/resource-store.js";
 
@@ -15,6 +17,27 @@ function makeStore() {
     hasAnswer: (snapshot) => snapshot.value !== null,
     read: () => {
       return { value: "answer", isRefreshing: false };
+    },
+  });
+}
+
+function countingStore(name: string, reads: string[]) {
+  return createResourceStore<Item>({
+    initial: { value: null, isRefreshing: false },
+    hasAnswer: (snapshot) => snapshot.value !== null,
+    read: () => {
+      reads.push(name);
+      return { value: name, isRefreshing: false };
+    },
+  });
+}
+
+function refreshingOnSignout(reads: string[]) {
+  return createKeyedResource({
+    server: makeStore(),
+    create: (options) => countingStore(options.projectId ?? "", reads),
+    onSignout: (handle) => {
+      void handle.refresh();
     },
   });
 }
@@ -40,5 +63,53 @@ describe("createKeyedResource()", () => {
     expect(byDefault({ projectId: "proj-1", proxyPath: "/a" })).not.toBe(
       byDefault({ projectId: "proj-1", proxyPath: "/b" }),
     );
+  });
+});
+
+describe("createKeyedResource() on a sign-out", () => {
+  it("reads a handle that a subscriber holds again", () => {
+    const reads: string[] = [];
+    const keyed = refreshingOnSignout(reads);
+    keyed({ projectId: "held" }).subscribe(() => {});
+
+    document.dispatchEvent(new CustomEvent("zitadel-signout"));
+
+    expect(reads).toEqual(["held", "held"]);
+  });
+
+  it("does not read a handle that nothing holds", () => {
+    const reads: string[] = [];
+    const keyed = refreshingOnSignout(reads);
+    keyed({ projectId: "idle" });
+
+    document.dispatchEvent(new CustomEvent("zitadel-signout"));
+
+    expect(reads).toEqual([]);
+  });
+});
+
+describe("listenForSignout()", () => {
+  it("listens once per page however often it runs", () => {
+    let signouts = 0;
+    const keyed = createKeyedResource({
+      server: makeStore(),
+      create: () => makeStore(),
+      onSignout: () => {
+        signouts++;
+      },
+    });
+    keyed({ projectId: "held" }).subscribe(() => {});
+    listenForSignout();
+    listenForSignout();
+
+    document.dispatchEvent(new CustomEvent("zitadel-signout"));
+
+    expect(signouts).toBe(1);
+  });
+});
+
+describe("isBrowser()", () => {
+  it("is true in a browser page, which defines both window and document", () => {
+    expect(isBrowser()).toBe(true);
   });
 });

@@ -56,7 +56,9 @@ export interface ResourceStore<S extends ResourceSnapshot> {
   /**
    * Listens for snapshot changes and returns the function that stops listening.
    *
-   * The first subscriber starts the read. Each call adds one subscription, even for a function
+   * It never calls the listener before it returns: a change that the subscription itself makes,
+   * such as a read that answers at once, reaches the new listener in a microtask. The first
+   * subscriber starts the read. Each call adds one subscription, even for a function
    * that already listens, and its returned function removes only that one. The answer stays for
    * 1000 ms after the last subscription ends and is then forgotten, so a later subscriber reads
    * again. A subscriber that comes within that time keeps the answer, and the 1000 ms start again
@@ -76,7 +78,8 @@ export interface ResourceStore<S extends ResourceSnapshot> {
   /**
    * Resolves with the first snapshot that has an answer.
    *
-   * It never rejects. It holds the store while it waits, like `refresh`. On a server it resolves
+   * It never rejects. It holds the store while it waits, like `refresh`. A snapshot that the store
+   * may not keep is no answer for it: it reads again, as a subscriber would. On a server it resolves
    * at once with the initial snapshot.
    */
   settled: () => Promise<S>;
@@ -102,6 +105,8 @@ export interface ResourceStoreOptions<S extends ResourceSnapshot> {
    *
    * It must never reject: a failed read returns a snapshot that reports the failure. A read that
    * can answer at once returns the snapshot itself, which the store publishes before it returns.
+   * A read that throws before it returns is reported to the console and leaves the snapshot as it
+   * was, with `isRefreshing` cleared, so the store's promises still resolve.
    *
    * @param previous - The snapshot before the read, so a failed read can keep the last answer.
    * @param cause - Whether the read starts the store or refreshes it.
@@ -112,8 +117,9 @@ export interface ResourceStoreOptions<S extends ResourceSnapshot> {
    * Tells whether the store may keep a snapshot for a later subscriber.
    *
    * A snapshot it may not keep, such as a read that found no project, is read again on the next
-   * subscribe, so a subscriber that comes after the cause was fixed gets a new answer. Holders that
-   * are current keep seeing the snapshot until that read answers.
+   * subscribe or wait, so a subscriber that comes after the cause was fixed gets a new answer. A
+   * subscriber that comes while a read runs waits for that read instead of starting another.
+   * Holders that are current keep seeing the snapshot until that read answers.
    *
    * @param snapshot - The snapshot to check.
    * @returns Whether a later subscriber may get the snapshot without a new read.
@@ -124,7 +130,8 @@ export interface ResourceStoreOptions<S extends ResourceSnapshot> {
    * Follows another source while the store is active.
    *
    * The store calls it right after it starts its first read, and calls the function it returns
-   * when it forgets its answer. Each snapshot passed to `publish` becomes the store's snapshot at once.
+   * when it forgets its answer. When it throws, the store forgets the read it started, lets go of
+   * the caller's hold and listener, and rethrows. Each snapshot passed to `publish` becomes the store's snapshot at once.
    *
    * @param publish - Publishes a snapshot of the source.
    * @returns The function that stops following.
@@ -136,6 +143,22 @@ export interface ResourceStoreOptions<S extends ResourceSnapshot> {
  * The clear timers that are pending on this page, so that a test can cancel them.
  */
 const pendingClears = new Set<ReturnType<typeof setTimeout>>();
+
+/**
+ * The holder count of every store that {@link createResourceStore} created, by store.
+ */
+const holderCounts = new WeakMap<object, () => number>();
+
+/**
+ * Returns how many subscriptions, refreshes and waits hold a store at this moment.
+ *
+ * @param store - A store that {@link createResourceStore} created.
+ * @returns The number of holders, or `0` for an object that no resource store created.
+ * @internal
+ */
+export function holdersOf(store: object): number {
+  return holderCounts.get(store)?.() ?? 0;
+}
 
 /**
  * Creates a store for one resource.
@@ -175,6 +198,10 @@ export function createResourceStore<S extends ResourceSnapshot>(
    */
   let generation = 0;
   /**
+   * Whether the newest read has not answered yet.
+   */
+  let reading = false;
+  /**
    * Resolves with the snapshot of the newest read.
    */
   let latest: Promise<S> = Promise.resolve(initial);
@@ -184,29 +211,42 @@ export function createResourceStore<S extends ResourceSnapshot>(
   }
 
   function read(cause: ResourceReadCause): Promise<S> {
-    const reading = ++generation;
+    const started = ++generation;
     let result: S | Promise<S>;
     try {
       result = readOnce($snapshot.value, cause);
     } catch (error) {
-      result = Promise.reject(error);
+      console.error(error);
+      const current = $snapshot.value;
+      result = current.isRefreshing ? { ...current, isRefreshing: false } : current;
     }
     if (!(result instanceof Promise)) {
+      reading = false;
       publish(result);
       latest = Promise.resolve($snapshot.value);
       return latest;
     }
+    reading = true;
     const current = $snapshot.value;
     if (hasAnswer(current) && !current.isRefreshing) {
       publish({ ...current, isRefreshing: true });
     }
-    const answer: Promise<S> = result.then((snapshot) => {
-      if (reading === generation) {
-        publish(snapshot);
-        return snapshot;
-      }
-      return latest === answer ? $snapshot.value : latest;
-    });
+    const answer: Promise<S> = result.then(
+      (snapshot) => {
+        if (started === generation) {
+          reading = false;
+          publish(snapshot);
+          return snapshot;
+        }
+        return latest === answer ? $snapshot.value : latest;
+      },
+      (error: unknown) => {
+        if (started === generation) {
+          reading = false;
+        }
+        throw error;
+      },
+    );
     latest = answer;
     return answer;
   }
@@ -218,8 +258,41 @@ export function createResourceStore<S extends ResourceSnapshot>(
     active = true;
     const first = read(cause);
     first.then(undefined, () => {});
-    unfollow = follow?.(publish);
+    try {
+      unfollow = follow?.(publish);
+    } catch (error) {
+      clear();
+      throw error;
+    }
     return first;
+  }
+
+  /**
+   * Tells whether a later subscriber or wait may get a snapshot without a new read.
+   *
+   * @param snapshot - The snapshot to check.
+   * @returns Whether the store keeps the snapshot.
+   */
+  function kept(snapshot: S): boolean {
+    return retains ? retains(snapshot) : true;
+  }
+
+  /**
+   * Starts the read that a subscriber or a wait needs, or returns the one that runs.
+   *
+   * It starts the store when it is not active, and reads again when the snapshot is one the store
+   * may not keep and no read runs.
+   *
+   * @returns The read the caller waits for.
+   */
+  function ensureRead(): Promise<S> {
+    if (!active) {
+      return start("first");
+    }
+    if (!reading && !kept($snapshot.value)) {
+      return read("refresh");
+    }
+    return latest;
   }
 
   function cancelClear(): void {
@@ -236,6 +309,7 @@ export function createResourceStore<S extends ResourceSnapshot>(
       timer = undefined;
     }
     active = false;
+    reading = false;
     generation++;
     unfollow?.();
     unfollow = undefined;
@@ -259,29 +333,50 @@ export function createResourceStore<S extends ResourceSnapshot>(
 
   function holdWhile(run: () => Promise<S>): Promise<S> {
     hold();
-    const running = run();
+    let running: Promise<S>;
+    try {
+      running = run();
+    } catch (error) {
+      release();
+      throw error;
+    }
     running.then(release, release);
     return running;
   }
 
-  return {
+  const store: ResourceStore<S> = {
     getSnapshot: () => $snapshot.value,
     getServerSnapshot: () => initial,
     subscribe(listener) {
-      const unlisten = $snapshot.listen(() => {
+      const notify = (): void => {
         try {
           listener();
         } catch (error) {
           console.error(error);
         }
-      });
+      };
+      const before = $snapshot.value;
       hold();
-      if (active && retains && !retains($snapshot.value)) {
-        read("refresh").then(undefined, () => {});
-      } else {
-        start("first");
+      try {
+        ensureRead().then(undefined, () => {});
+      } catch (error) {
+        release();
+        throw error;
       }
       let listening = true;
+      let missed = $snapshot.value !== before;
+      const unlisten = $snapshot.listen(() => {
+        missed = false;
+        notify();
+      });
+      if (missed) {
+        queueMicrotask(() => {
+          if (listening && missed) {
+            missed = false;
+            notify();
+          }
+        });
+      }
       return () => {
         if (!listening) {
           return;
@@ -298,14 +393,14 @@ export function createResourceStore<S extends ResourceSnapshot>(
     },
     settled() {
       const snapshot = $snapshot.value;
-      if (hasAnswer(snapshot)) {
+      if (hasAnswer(snapshot) && kept(snapshot)) {
         return Promise.resolve(snapshot);
       }
-      return holdWhile(() => {
-        return active ? latest : start("first");
-      });
+      return holdWhile(ensureRead);
     },
   };
+  holderCounts.set(store, () => holders);
+  return store;
 }
 
 /**
@@ -408,7 +503,7 @@ export function resolveResourceProject(options: ZitadelResourceOptions): Resolve
 /**
  * What a keyed resource needs: the store a server gets, and how to create a browser store.
  */
-export interface KeyedResourceOptions<H> {
+export interface KeyedResourceOptions<H extends object> {
   /**
    * The store a server gets: it reads nothing, keeps no state and renders the initial snapshot.
    */
@@ -434,9 +529,13 @@ export interface KeyedResourceOptions<H> {
    */
   keyOf?: (options: ZitadelResourceOptions) => string;
   /**
-   * Runs for every handle when the page announces a sign-out with the `zitadel-signout` event.
+   * Runs for every handle that something holds when the page announces a sign-out with the
+   * `zitadel-signout` event.
    *
-   * @param handle - A handle that the keyed resource created.
+   * A handle that nothing subscribes to, refreshes or waits on is skipped, so a sign-out reads only
+   * what the page shows. A handle counts as held only when {@link createResourceStore} created it.
+   *
+   * @param handle - A handle that the keyed resource created and that something holds.
    */
   onSignout?: (handle: H) => void;
 }
@@ -457,14 +556,82 @@ function keyOfOptions(options: ZitadelResourceOptions): string {
  */
 const handleMaps = new Set<Map<string, unknown>>();
 
-const signoutHandlers = new Set<() => void>();
+/**
+ * The sign-out handlers of a page, and whether the page listens for the sign-out event.
+ */
+interface SignoutRegistry {
+  /**
+   * Whether the page's `zitadel-signout` listener is added.
+   */
+  listening: boolean;
+  /**
+   * The handlers that the listener runs, one per keyed resource with an `onSignout`.
+   */
+  readonly handlers: Set<() => void>;
+}
 
-if (typeof document !== "undefined") {
+/**
+ * The key of the page's sign-out registry on `globalThis`.
+ */
+const SIGNOUT_REGISTRY = Symbol.for("@zitadel/sdk-core/signout");
+
+/**
+ * The page's sign-out registry.
+ *
+ * It lives on `globalThis` under a registered symbol, so that two loads of this module on one page,
+ * such as two bundled copies, share one listener and one set of handlers.
+ */
+const signout: SignoutRegistry = pageSignoutRegistry();
+
+/**
+ * Returns the page's sign-out registry, and creates it on the first call on a page.
+ *
+ * @returns The registry that every load of this module on the page shares.
+ */
+function pageSignoutRegistry(): SignoutRegistry {
+  const page = globalThis as Record<symbol, SignoutRegistry | undefined>;
+  const existing = page[SIGNOUT_REGISTRY];
+  if (existing) {
+    return existing;
+  }
+  const created: SignoutRegistry = { listening: false, handlers: new Set() };
+  page[SIGNOUT_REGISTRY] = created;
+  return created;
+}
+
+/**
+ * Adds the page's `zitadel-signout` listener, once per page.
+ *
+ * The flag is set when the listener is added, so a second call, or a second load of this module,
+ * adds none. Where no `document` exists it adds nothing.
+ *
+ * @internal
+ */
+export function listenForSignout(): void {
+  if (signout.listening || typeof document === "undefined") {
+    return;
+  }
   document.addEventListener("zitadel-signout", () => {
-    for (const handler of signoutHandlers) {
+    for (const handler of signout.handlers) {
       handler();
     }
   });
+  signout.listening = true;
+}
+
+listenForSignout();
+
+/**
+ * Tells whether the code runs in a browser page.
+ *
+ * A browser page defines both `window` and `document`. A server runtime may define one of them,
+ * such as a `window` shim, so it takes the server path unless it defines both.
+ *
+ * @returns `true` when both `window` and `document` exist, `false` otherwise.
+ * @internal
+ */
+export function isBrowser(): boolean {
+  return typeof window !== "undefined" && typeof document !== "undefined";
 }
 
 /**
@@ -480,21 +647,23 @@ if (typeof document !== "undefined") {
  * @param options - The server store, how to create a browser store, and optionally how to key it.
  * @returns The function that returns the store for the options as passed.
  */
-export function createKeyedResource<H>(
+export function createKeyedResource<H extends object>(
   options: KeyedResourceOptions<H>,
 ): (resourceOptions?: ZitadelResourceOptions) => H {
   const handles = new Map<string, H>();
   handleMaps.add(handles);
   if (options.onSignout) {
     const onSignout = options.onSignout;
-    signoutHandlers.add(() => {
+    signout.handlers.add(() => {
       for (const handle of handles.values()) {
-        onSignout(handle);
+        if (holdersOf(handle) > 0) {
+          onSignout(handle);
+        }
       }
     });
   }
   return (resourceOptions = {}) => {
-    if (typeof window === "undefined") {
+    if (!isBrowser()) {
       return options.server;
     }
     const key = (options.keyOf ?? keyOfOptions)(resourceOptions);

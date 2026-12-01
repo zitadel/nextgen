@@ -137,7 +137,7 @@ export interface ZitadelSessionStore {
   /**
    * Listens for snapshot changes and returns the function that stops listening.
    *
-   * The first subscriber starts the read. Each call adds one subscription, even for a function
+   * It never calls the listener before it returns. The first subscriber starts the read. Each call adds one subscription, even for a function
    * that already listens, and its returned function removes only that one. The answer stays for
    * 1000 ms after the last subscription ends and is then forgotten, so a later subscriber reads
    * again. A subscriber that comes back within that time, as in the simulated remount of React
@@ -165,8 +165,10 @@ export interface ZitadelSessionStore {
    * Resolves with the first snapshot that is not `loading`.
    *
    * Use it in a route guard or a loader that waits for an answer without subscribing. It never
-   * rejects. On a server it resolves at once with the `loading` snapshot, so do not guard routes
-   * with it during server rendering.
+   * rejects. An answer with the code `session.no_project` is read again, as for a subscriber, so a
+   * wait after `configureZitadel` runs gets the configured project's answer. On a server it
+   * resolves at once with the `loading` snapshot, so do not guard routes with it during server
+   * rendering.
    */
   settled: () => Promise<ZitadelSessionSnapshot>;
 }
