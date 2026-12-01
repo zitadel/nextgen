@@ -599,6 +599,16 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			SigningKeys:     keyService,
 			JWKSMaxAge:      cfg.OAuth.JWKSMaxAge,
 		})
+		// The API takes the access tokens the platform project's issuer
+		// signs for a person (ADR 036, amendment of 2026-11-25): one issued
+		// for the API, or for the MCP endpoint on the calls it makes. Without
+		// that issuer nothing signs such a token, and the API takes none.
+		if cfg.Platform.ResolvedProjectID() == domain.PlatformProjectID {
+			base := strings.TrimRight(publicBase.String(), "/")
+			securityHandler.WithAccessTokens(
+				service.NewAccessTokenVerifier(keyService, serviceDBPool, domain.PlatformProjectID, oauth.PlatformIssuer(publicBase)),
+				base+client.PathPrefix, base+mcp.Path)
+		}
 	}
 
 	// The MCP endpoint (ADR 091), unless mcp.enabled turns it off.
@@ -1230,13 +1240,15 @@ func mountMCP(security *api.SecurityHandler) muxMount {
 			Version:    build.Version(),
 			Document:   openapibundled.Reader(),
 			PathPrefix: client.PathPrefix,
-			API:        chain(servers.API),
+			// Marked as the endpoint's own, so a token issued for the
+			// endpoint is taken on these calls and on no other.
+			API: api.ThroughEndpoint(chain(servers.API)),
 			// The API says what the bearer is and which scopes it carries,
 			// by the rule it checks a scope with, so the endpoint holds no
 			// rule of its own.
 			Authenticate: func(ctx context.Context, bearer string) (mcp.Credential, bool, error) {
-				credential, ok, err := security.CredentialOfBearer(ctx, bearer)
-				return mcp.Credential{ProjectID: credential.ProjectID, Allows: credential.Allows}, ok, err
+				credential, ok, err := security.CredentialOfBearer(api.ThroughEndpointContext(ctx), bearer)
+				return mcp.Credential{ProjectID: credential.ProjectID, Allows: credential.Allows, Admits: credential.Admits}, ok, err
 			},
 			Logger: slog.Default(),
 		})

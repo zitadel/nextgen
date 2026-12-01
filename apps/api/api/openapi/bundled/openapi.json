@@ -13315,6 +13315,26 @@
           }
         ]
       },
+      "auth-scope_insufficient": {
+        "description": "The token was not issued with a scope this operation needs.\n\nError code: auth.scope_insufficient\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "auth.scope_insufficient"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "auth-unauthorized": {
         "description": "The request lacks valid authentication credentials.\n\nError code: auth.unauthorized\n",
         "allOf": [
@@ -27397,6 +27417,13 @@
           "message": "The request failed cross-site request forgery validation."
         }
       },
+      "auth-scope_insufficient": {
+        "summary": "auth.scope_insufficient",
+        "value": {
+          "code": "auth.scope_insufficient",
+          "message": "The token was not issued with a scope this operation needs."
+        }
+      },
       "auth-unauthorized": {
         "summary": "auth.unauthorized",
         "value": {
@@ -28614,6 +28641,9 @@
                   "$ref": "#/components/schemas/auth-csrf_invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -28648,6 +28678,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
@@ -28664,6 +28695,9 @@
             "examples": {
               "auth.csrf_invalid": {
                 "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
@@ -28709,6 +28743,9 @@
                   "$ref": "#/components/schemas/auth-csrf_invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -28734,6 +28771,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
@@ -28747,6 +28785,9 @@
             "examples": {
               "auth.csrf_invalid": {
                 "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
@@ -28780,6 +28821,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -28804,6 +28848,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
@@ -28815,6 +28860,9 @@
               }
             },
             "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
@@ -28850,6 +28898,9 @@
                   "$ref": "#/components/schemas/auth-csrf_invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -28881,6 +28932,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
@@ -28896,6 +28948,9 @@
             "examples": {
               "auth.csrf_invalid": {
                 "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
@@ -28938,6 +28993,9 @@
                   "$ref": "#/components/schemas/auth-csrf_invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -28975,6 +29033,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
@@ -28992,6 +29051,9 @@
             "examples": {
               "auth.csrf_invalid": {
                 "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
@@ -29037,6 +29099,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -29061,6 +29126,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
@@ -29072,6 +29138,9 @@
               }
             },
             "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
@@ -29104,6 +29173,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -29128,6 +29200,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
@@ -29139,6 +29212,9 @@
               }
             },
             "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
@@ -29438,6 +29514,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -29462,6 +29541,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
@@ -29473,6 +29553,9 @@
               }
             },
             "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
@@ -29670,6 +29753,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -29694,6 +29780,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
@@ -29705,6 +29792,9 @@
               }
             },
             "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
@@ -31846,6 +31936,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -31870,6 +31963,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
@@ -31881,6 +31975,9 @@
               }
             },
             "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
@@ -31914,6 +32011,9 @@
               "oneOf": [
                 {
                   "$ref": "#/components/schemas/auth-csrf_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
                 },
                 {
                   "$ref": "#/components/schemas/auth-unauthorized"
@@ -31953,6 +32053,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
@@ -31970,6 +32071,9 @@
             "examples": {
               "auth.csrf_invalid": {
                 "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
@@ -32015,6 +32119,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -32042,6 +32149,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
@@ -32054,6 +32162,9 @@
               }
             },
             "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
@@ -32430,6 +32541,9 @@
                   "$ref": "#/components/schemas/auth-csrf_invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -32473,6 +32587,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
@@ -32492,6 +32607,9 @@
             "examples": {
               "auth.csrf_invalid": {
                 "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
@@ -32546,6 +32664,9 @@
                   "$ref": "#/components/schemas/auth-csrf_invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -32580,6 +32701,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
@@ -32596,6 +32718,9 @@
             "examples": {
               "auth.csrf_invalid": {
                 "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
@@ -33476,6 +33601,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -33500,6 +33628,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "internal": "#/components/schemas/internal",
                   "sch.not_found": "#/components/schemas/sch-not_found",
@@ -33511,6 +33640,9 @@
               }
             },
             "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
@@ -33673,6 +33805,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -33697,6 +33832,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "internal": "#/components/schemas/internal",
                   "sch.not_found": "#/components/schemas/sch-not_found",
@@ -33708,6 +33844,9 @@
               }
             },
             "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
@@ -33739,6 +33878,9 @@
           "application/json": {
             "schema": {
               "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
                 {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
@@ -33776,6 +33918,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "flowdef.invalid": "#/components/schemas/flowdef-invalid",
                   "flowdef.not_found": "#/components/schemas/flowdef-not_found",
@@ -33791,6 +33934,9 @@
               }
             },
             "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
@@ -33937,6 +34083,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -33967,6 +34116,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "flowdef.not_found": "#/components/schemas/flowdef-not_found",
                   "flowdef.permission_denied": "#/components/schemas/flowdef-permission_denied",
@@ -33980,6 +34130,9 @@
               }
             },
             "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
@@ -34021,6 +34174,9 @@
                   "$ref": "#/components/schemas/auth-csrf_invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -34058,6 +34214,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
@@ -34075,6 +34232,9 @@
             "examples": {
               "auth.csrf_invalid": {
                 "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
@@ -34123,6 +34283,9 @@
                   "$ref": "#/components/schemas/auth-csrf_invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -34151,6 +34314,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
@@ -34165,6 +34329,9 @@
             "examples": {
               "auth.csrf_invalid": {
                 "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
@@ -34201,6 +34368,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -34225,6 +34395,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
@@ -34236,6 +34407,9 @@
               }
             },
             "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
@@ -34352,6 +34526,9 @@
                   "$ref": "#/components/schemas/auth-csrf_invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -34389,6 +34566,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
@@ -34406,6 +34584,9 @@
             "examples": {
               "auth.csrf_invalid": {
                 "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
@@ -34454,6 +34635,9 @@
                   "$ref": "#/components/schemas/auth-csrf_invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -34494,6 +34678,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "flowdef.invalid": "#/components/schemas/flowdef-invalid",
                   "internal": "#/components/schemas/internal",
@@ -34512,6 +34697,9 @@
             "examples": {
               "auth.csrf_invalid": {
                 "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
@@ -34560,6 +34748,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -34584,6 +34775,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "brnd.not_found": "#/components/schemas/brnd-not_found",
                   "brnd.permission_denied": "#/components/schemas/brnd-permission_denied",
@@ -34595,6 +34787,9 @@
               }
             },
             "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
@@ -34715,6 +34910,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -34739,6 +34937,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "brnd.not_found": "#/components/schemas/brnd-not_found",
                   "brnd.permission_denied": "#/components/schemas/brnd-permission_denied",
@@ -34750,6 +34949,9 @@
               }
             },
             "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
@@ -34782,6 +34984,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -34806,6 +35011,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
@@ -34817,6 +35023,9 @@
               }
             },
             "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
@@ -34947,6 +35156,9 @@
                   "$ref": "#/components/schemas/auth-csrf_invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -34972,6 +35184,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "idp.not_found": "#/components/schemas/idp-not_found",
                   "idp.permission_denied": "#/components/schemas/idp-permission_denied",
@@ -34985,6 +35198,9 @@
             "examples": {
               "auth.csrf_invalid": {
                 "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
@@ -35018,6 +35234,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -35042,6 +35261,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "idp.not_found": "#/components/schemas/idp-not_found",
                   "idp.permission_denied": "#/components/schemas/idp-permission_denied",
@@ -35053,6 +35273,9 @@
               }
             },
             "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
@@ -35152,6 +35375,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -35176,6 +35402,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "idp.not_found": "#/components/schemas/idp-not_found",
                   "idp.permission_denied": "#/components/schemas/idp-permission_denied",
@@ -35187,6 +35414,9 @@
               }
             },
             "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
@@ -35344,6 +35574,9 @@
                   "$ref": "#/components/schemas/auth-csrf_invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -35365,6 +35598,7 @@
                   "app.not_found": "#/components/schemas/app-not_found",
                   "app.permission_denied": "#/components/schemas/app-permission_denied",
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
@@ -35382,6 +35616,9 @@
               },
               "auth.csrf_invalid": {
                 "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
@@ -35415,6 +35652,9 @@
                   "$ref": "#/components/schemas/app-permission_denied"
                 },
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -35435,6 +35675,7 @@
                 "mapping": {
                   "app.not_found": "#/components/schemas/app-not_found",
                   "app.permission_denied": "#/components/schemas/app-permission_denied",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
@@ -35449,6 +35690,9 @@
               },
               "app.permission_denied": {
                 "$ref": "#/components/examples/app-permission_denied"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
@@ -35482,6 +35726,9 @@
                   "$ref": "#/components/schemas/app-permission_denied"
                 },
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -35502,6 +35749,7 @@
                 "mapping": {
                   "app.not_found": "#/components/schemas/app-not_found",
                   "app.permission_denied": "#/components/schemas/app-permission_denied",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
@@ -35516,6 +35764,9 @@
               },
               "app.permission_denied": {
                 "$ref": "#/components/examples/app-permission_denied"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
@@ -35543,6 +35794,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -35567,6 +35821,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
@@ -35578,6 +35833,9 @@
               }
             },
             "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
@@ -35701,6 +35959,9 @@
                   "$ref": "#/components/schemas/auth-csrf_invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -35729,6 +35990,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
@@ -35743,6 +36005,9 @@
             "examples": {
               "auth.csrf_invalid": {
                 "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
@@ -35779,6 +36044,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -35803,6 +36071,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
@@ -35814,6 +36083,9 @@
               }
             },
             "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
@@ -35846,6 +36118,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -35870,6 +36145,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
@@ -35881,6 +36157,9 @@
               }
             },
             "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
@@ -35913,6 +36192,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -35937,6 +36219,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
@@ -35948,6 +36231,9 @@
               }
             },
             "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
@@ -35980,6 +36266,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -36004,6 +36293,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
@@ -36015,6 +36305,9 @@
               }
             },
             "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
@@ -36377,6 +36670,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -36401,6 +36697,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
@@ -36412,6 +36709,9 @@
               }
             },
             "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
@@ -36445,6 +36745,9 @@
               "oneOf": [
                 {
                   "$ref": "#/components/schemas/auth-csrf_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
                 },
                 {
                   "$ref": "#/components/schemas/auth-unauthorized"
@@ -36481,6 +36784,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
@@ -36497,6 +36801,9 @@
             "examples": {
               "auth.csrf_invalid": {
                 "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
@@ -36542,6 +36849,9 @@
                   "$ref": "#/components/schemas/auth-csrf_invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -36582,6 +36892,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "grant.already_exists": "#/components/schemas/grant-already_exists",
@@ -36600,6 +36911,9 @@
             "examples": {
               "auth.csrf_invalid": {
                 "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
@@ -36651,6 +36965,9 @@
                   "$ref": "#/components/schemas/auth-csrf_invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -36682,6 +36999,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "grant.invalid": "#/components/schemas/grant-invalid",
                   "grant.not_found": "#/components/schemas/grant-not_found",
@@ -36697,6 +37015,9 @@
             "examples": {
               "auth.csrf_invalid": {
                 "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
@@ -36736,6 +37057,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -36763,6 +37087,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "grant.not_found": "#/components/schemas/grant-not_found",
                   "grant.permission_denied": "#/components/schemas/grant-permission_denied",
@@ -36775,6 +37100,9 @@
               }
             },
             "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
@@ -36813,6 +37141,9 @@
                   "$ref": "#/components/schemas/auth-csrf_invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -36841,6 +37172,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "grant.not_found": "#/components/schemas/grant-not_found",
@@ -36855,6 +37187,9 @@
             "examples": {
               "auth.csrf_invalid": {
                 "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
@@ -36891,6 +37226,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -36915,6 +37253,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "internal": "#/components/schemas/internal",
                   "inv.not_found": "#/components/schemas/inv-not_found",
@@ -36926,6 +37265,9 @@
               }
             },
             "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
@@ -36959,6 +37301,9 @@
               "oneOf": [
                 {
                   "$ref": "#/components/schemas/auth-csrf_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
                 },
                 {
                   "$ref": "#/components/schemas/auth-unauthorized"
@@ -37016,6 +37361,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
                   "enc_key.encrypt_failed": "#/components/schemas/enc_key-encrypt_failed",
@@ -37039,6 +37385,9 @@
             "examples": {
               "auth.csrf_invalid": {
                 "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
@@ -37366,6 +37715,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -37390,6 +37742,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "internal": "#/components/schemas/internal",
                   "inv.not_found": "#/components/schemas/inv-not_found",
@@ -37401,6 +37754,9 @@
               }
             },
             "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
@@ -37436,6 +37792,9 @@
                   "$ref": "#/components/schemas/auth-csrf_invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -37464,6 +37823,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
@@ -37478,6 +37838,9 @@
             "examples": {
               "auth.csrf_invalid": {
                 "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
@@ -37514,6 +37877,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -37541,6 +37907,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "evt.not_found": "#/components/schemas/evt-not_found",
@@ -37553,6 +37920,9 @@
               }
             },
             "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
@@ -37588,6 +37958,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -37615,6 +37988,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "evt.not_found": "#/components/schemas/evt-not_found",
@@ -37627,6 +38001,9 @@
               }
             },
             "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
@@ -37662,6 +38039,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -37686,6 +38066,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
@@ -37697,6 +38078,9 @@
               }
             },
             "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
@@ -37866,6 +38250,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -37890,6 +38277,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
@@ -37901,6 +38289,9 @@
               }
             },
             "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
@@ -38007,6 +38398,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -38031,6 +38425,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "dep.not_found": "#/components/schemas/dep-not_found",
                   "dep.permission_denied": "#/components/schemas/dep-permission_denied",
@@ -38042,6 +38437,9 @@
               }
             },
             "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
@@ -38075,6 +38473,9 @@
               "oneOf": [
                 {
                   "$ref": "#/components/schemas/auth-csrf_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
                 },
                 {
                   "$ref": "#/components/schemas/auth-unauthorized"
@@ -38138,6 +38539,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "dep.conflict": "#/components/schemas/dep-conflict",
                   "dep.invalid": "#/components/schemas/dep-invalid",
@@ -38163,6 +38565,9 @@
             "examples": {
               "auth.csrf_invalid": {
                 "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
@@ -38232,6 +38637,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -38256,6 +38664,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "dep.not_found": "#/components/schemas/dep-not_found",
                   "dep.permission_denied": "#/components/schemas/dep-permission_denied",
@@ -38267,6 +38676,9 @@
               }
             },
             "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
@@ -38300,6 +38712,9 @@
               "oneOf": [
                 {
                   "$ref": "#/components/schemas/auth-csrf_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
                 },
                 {
                   "$ref": "#/components/schemas/auth-unauthorized"
@@ -38360,6 +38775,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "dep.conflict": "#/components/schemas/dep-conflict",
                   "dep.invalid": "#/components/schemas/dep-invalid",
@@ -38384,6 +38800,9 @@
             "examples": {
               "auth.csrf_invalid": {
                 "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"

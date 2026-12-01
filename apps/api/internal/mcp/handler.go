@@ -71,12 +71,19 @@ type Credential struct {
 	// tool only to a credential that carries every scope of its operation.
 	// Nil allows nothing.
 	Allows func(scope string) bool
+	// Admits reports whether the API takes the credential on an operation at
+	// all, whatever its scopes: a token issued for a person is taken only
+	// where a Console session is. Nil admits every operation.
+	Admits func(operationID string) bool
 }
 
-// covers reports whether the credential carries every scope an operation
-// names.
+// covers reports whether the API takes the credential on an operation and
+// the credential carries every scope the operation names.
 func (c Credential) covers(op operation) bool {
 	if c.Allows == nil {
+		return false
+	}
+	if c.Admits != nil && !c.Admits(op.id) {
 		return false
 	}
 	return !slices.ContainsFunc(op.scopes, func(scope string) bool { return !c.Allows(scope) })

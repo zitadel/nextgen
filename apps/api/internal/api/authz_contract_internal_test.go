@@ -893,6 +893,8 @@ type specOperation struct {
 	// schemes are the security schemes any of its requirements names; none
 	// for a public operation.
 	schemes map[string]bool
+	// scopes are the scopes its oauth2 requirement names.
+	scopes []string
 }
 
 var bundledOperationsOnce = sync.OnceValues(func() (map[string]specOperation, error) {
@@ -926,12 +928,16 @@ var bundledOperationsOnce = sync.OnceValues(func() (map[string]specOperation, er
 				return nil, fmt.Errorf("operation %s appears twice", name)
 			}
 			schemes := map[string]bool{}
+			var scopes []string
 			for _, requirement := range op.Security {
-				for scheme := range requirement {
+				for scheme, named := range requirement {
 					schemes[scheme] = true
+					if scheme == "oauth2" {
+						scopes = named
+					}
 				}
 			}
-			ops[name] = specOperation{method: strings.ToUpper(method), path: path, schemes: schemes}
+			ops[name] = specOperation{method: strings.ToUpper(method), path: path, schemes: schemes, scopes: scopes}
 		}
 	}
 	return ops, nil

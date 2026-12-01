@@ -236,9 +236,12 @@ func (h *Harness) EnsureSecurityHandler(t testing.TB) *api.SecurityHandler {
 	defer h.securityHandler.mutex.Unlock()
 
 	if h.securityHandler.value == nil {
+		platform := h.EnsurePlatformProject(t)
 		h.securityHandler.value = api.NewSecurityHandler(
 			h.EnsureTokenService(t),
-		).WithPlatformProject(h.EnsurePlatformProject(t).ID)
+		).WithPlatformProject(platform.ID).WithAccessTokens(
+			service.NewAccessTokenVerifier(h.EnsureKeyService(t), h.EnsureServiceDB(t), platform.ID, AccessTokenIssuer),
+			APIAudience, EndpointAudience)
 	}
 	return h.securityHandler.value
 }

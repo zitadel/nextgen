@@ -19,8 +19,10 @@ import (
 )
 
 const (
-	testSecret  = "secret_1"
-	userReader  = "secret_user_reader"
+	testSecret = "secret_1"
+	userReader = "secret_user_reader"
+	// personToken carries every scope, and the API takes it on two operations.
+	personToken = "token_person"
 	testProject = "proj_1"
 	// brokenSecret is a credential the server cannot check: the store is down.
 	brokenSecret = "secret_unreadable"
@@ -95,6 +97,10 @@ func newEndpoint(t *testing.T, allows func(scope string) bool, api *fakeAPI) end
 				return Credential{ProjectID: testProject, Allows: allows}, true, nil
 			case userReader:
 				return Credential{ProjectID: testProject, Allows: userReadOnly}, true, nil
+			case personToken:
+				return Credential{ProjectID: testProject, Allows: everyScope, Admits: func(operationID string) bool {
+					return operationID == "getUser" || operationID == "createTeam"
+				}}, true, nil
 			case brokenSecret:
 				return Credential{}, false, errors.New("dial tcp 10.0.0.7:5432: connection refused")
 			default:
@@ -353,6 +359,10 @@ func TestEndpointListsTheToolsTheCredentialsScopesCover(t *testing.T) {
 		for _, name := range []string{"createAuthAttempt", "publishApplication", "createSession", "createInvitation", "getMySession", "buildRelease"} {
 			assert.NotContains(t, all, name)
 		}
+	})
+	t.Run("a credential the API takes on some operations is shown no other, whatever its scopes", func(t *testing.T) {
+		t.Parallel()
+		assert.ElementsMatch(t, []string{"getUser", "createTeam"}, toolNames(t, e.connectWith(t, &person{}, personToken)))
 	})
 	t.Run("a credential that carries no scope is shown no tool", func(t *testing.T) {
 		t.Parallel()
