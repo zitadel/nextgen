@@ -8,6 +8,10 @@ describe("requireHookContext()", () => {
     expect(() => requireHookContext("useSession", true)).not.toThrow();
   });
 
+  it("passes when the second argument is omitted", () => {
+    expect(() => requireHookContext("useSession")).not.toThrow();
+  });
+
   it("throws the stable code outside it, and names the hook", () => {
     let thrown: unknown;
     try {
