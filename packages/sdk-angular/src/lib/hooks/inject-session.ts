@@ -10,7 +10,7 @@ import type { ZitadelSessionResult } from "./types.js";
  * {@link sessionStore}. The first component that uses it asks the server, with the same
  * `GET /sessions/me` read that the {@link ZitadelSession} card performs, and every component that
  * passes the same options shares that one read, so a header, a menu and a guard cause one request.
- * Handles are keyed on the options as passed, and the project is read per request. When the last
+ * Handles are keyed on the resolved project, and the project is read per request. When the last
  * component leaves, the answer is kept for one second after that final leave and then dropped, so a
  * mount after that reads again, while a mount within that second keeps the answer. A mounted hook
  * reads again only on refresh: a change of the configuration does not restart it, and the next
