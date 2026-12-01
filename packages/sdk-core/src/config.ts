@@ -36,6 +36,9 @@ export interface ZitadelConfig {
    * project secret never reaches the page. In local development the value may also be the origin
    * of a backend, which makes the calls cross-origin.
    *
+   * An empty string means the page's own origin with no prefix, which is how the console calls its
+   * own server. Leave the value out to use the default.
+   *
    * @defaultValue "/__nextgen"
    */
   readonly proxyPath?: string;

@@ -10,6 +10,7 @@
  */
 
 import type { ZitadelJwtPayload } from "./jwt.js";
+import { DEFAULT_PROXY_PATH } from "@zitadel/api/config";
 
 import { API_PREFIX, apiBaseUrl } from "@zitadel/api/runtime/base-url";
 import { joinURL } from "ufo";
@@ -268,11 +269,6 @@ const AUTHORIZATION_SERVER_METADATA = "/.well-known/oauth-authorization-server";
  * The path that every OAuth issuer of the server lives under, before its project id.
  */
 const OAUTH_PREFIX = "/oauth";
-
-/**
- * The only proxy path that the server builds an issuer from.
- */
-const DEFAULT_PROXY_PATH = "/__nextgen";
 
 /**
  * The messages that have been logged in this process.
