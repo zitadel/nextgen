@@ -70,7 +70,7 @@ with `=`: `--seed false` is refused.
 
 Experimental: its tools may change. The endpoint serves the API's operations
 to an AI agent as [Model Context Protocol](https://modelcontextprotocol.io)
-tools, one tool per operation ([ADR 091](../adrs/091-mcp-server.md)).
+tools, one tool per operation ([ADR 092](../adrs/092-mcp-server.md)).
 
 | YAML key           | Environment                | Default | Description |
 | ------------------ | -------------------------- | ------- | ----------- |

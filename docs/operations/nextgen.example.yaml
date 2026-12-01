@@ -145,7 +145,7 @@ oauth:
   # Env: NEXTGEN_OAUTH_JWKS_MAX_AGE.
   jwks_max_age: 5m
 
-# The MCP endpoint at /api/v1/mcp (experimental, ADR 091): the API's operations as
+# The MCP endpoint at /api/v1/mcp (experimental, ADR 092): the API's operations as
 # tools for an AI agent, called with a project secret as the bearer. On by
 # default: it gives a caller what its credential's scopes give it on the API,
 # and nothing more. Env: NEXTGEN_MCP_ENABLED.
