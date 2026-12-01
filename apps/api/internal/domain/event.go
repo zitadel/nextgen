@@ -20,7 +20,7 @@ const (
 	EventCategoryEntity  EventCategory = "entity"
 	EventCategorySignal  EventCategory = "signal"
 	// EventCategoryPolicy holds policy decisions, which are written
-	// best-effort, outside any transaction (ADR 066).
+	// best-effort, outside any transaction (ADR 092).
 	EventCategoryPolicy EventCategory = "policy"
 )
 
