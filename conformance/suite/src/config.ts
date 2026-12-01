@@ -61,6 +61,9 @@ export function conformanceConfig(options: {
     fullyParallel: false,
     workers: 1,
     globalSetup: join(import.meta.dirname, "warm-up.ts"),
+    /**
+     * One retry covers a dev-server reload that lands mid-test.
+     */
     retries: 1,
     forbidOnly: true,
     outputDir: "test-results",
