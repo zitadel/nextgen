@@ -31,6 +31,22 @@ func (r *Runtime) render(ctx context.Context, def *domain.FlowDefinition, state 
 		result.Reseal = reseal
 		return result, err
 	}
+	// A reload while the consent step shows renders it again, not the
+	// terminal step the flow stands on.
+	if state.Consent == ConsentShown {
+		consent, err := r.askConsent(ctx, state)
+		if err != nil {
+			return StepResult{}, err
+		}
+		// Nothing asks any more: the attempt that was signed in has expired
+		// or was handed off since the step was shown. That is the sign-in
+		// running out, not a fault, so the browser starts again, as a submit
+		// of the step would be told.
+		if consent == nil {
+			return StepResult{}, domain.ErrFlowRestartRequired()
+		}
+		return StepResult{State: state, Step: consent}, nil
+	}
 	step, err := r.renderStep(ctx, def, state)
 	if err != nil {
 		return StepResult{}, err

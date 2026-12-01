@@ -32,7 +32,7 @@ type ListWebhooksOutput struct {
 	NextPageToken string
 }
 
-// WebhookService manages a project's webhooks (ADR 092). It does not deliver:
+// WebhookService manages a project's webhooks (ADR 093). It does not deliver:
 // the shipper does.
 //
 // A webhook it returns holds its signing secrets as stored, encrypted. Create
@@ -46,7 +46,7 @@ type WebhookService struct {
 
 // NewWebhookService takes the egress policy deliveries go through, so create
 // and update refuse a url whose host the server would not deliver to
-// (ADR 092 §10). With nil only the url's shape is checked. A name that
+// (ADR 093 §10). With nil only the url's shape is checked. A name that
 // merely resolves to a refused address passes here and is refused when the
 // delivery dials.
 func NewWebhookService(v2Pool *DB, keys KeyService, egress *httputil.Policy) *WebhookService {

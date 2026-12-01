@@ -27,6 +27,7 @@ import (
 	"github.com/zitadel/nextgen/internal/api"
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/instrumentation/zotel"
+	"github.com/zitadel/nextgen/internal/mcp"
 	"github.com/zitadel/nextgen/internal/securityheaders"
 )
 
@@ -749,6 +750,7 @@ func TestVercelJSONSendsTheServerOnlyItsOwnPaths(t *testing.T) {
 		"/readyz",
 		securityheaders.ReportPath,
 		audit.RetentionTriggerPath,
+		mcp.Path,
 		api.IDPCallbackUpstreamPath("github"),
 		api.IDPCallbackPath("github"),
 	}
@@ -773,6 +775,7 @@ func TestVercelJSONSendsTheServerOnlyItsOwnPaths(t *testing.T) {
 		"/userss/x":                    "website",
 		"/idp/github":                  "website",
 		"/oauth/proj_1/token":          "website",
+		"/mcp":                         "website",
 		"/schemas/v1/user-schema.json": "schemas",
 		"/console/users":               "console",
 		"/docs/reference/api":          "docs",

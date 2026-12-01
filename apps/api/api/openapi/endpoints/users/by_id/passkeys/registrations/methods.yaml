@@ -1,5 +1,6 @@
 post:
   operationId: createUserPasskeyRegistration
+  x-zitadel-plane: app
   summary: Begin a passkey registration
   description: |
     Starts a WebAuthn registration ceremony for the user and returns the

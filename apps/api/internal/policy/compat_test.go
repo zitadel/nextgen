@@ -45,9 +45,9 @@ type compatRecord struct {
 // TestTemplates_StayCompatible guards stored instances across server
 // upgrades. An instance is validated when it is published and bound again
 // whenever it is resolved, so a template that removes a setting, changes its
-// type, narrows its bounds, drops a value from its enum, or adds or changes a
-// config rule would turn an instance that was valid into one that fails every
-// evaluation of its operation.
+// type, narrows its bounds, drops a value from its enum, lets an array hold
+// less, or adds or changes a config rule would turn an instance that was
+// valid into one that fails every evaluation of its operation.
 //
 // testdata/settings_compat.json records the settings an instance may hold and
 // the config rules it was checked against, and must equal the templates, so
@@ -87,6 +87,14 @@ func TestTemplates_StayCompatible(t *testing.T) {
 			}
 			for _, value := range was.Enum {
 				assert.Contains(t, now.Enum, value, "%s: value %q of %q was removed", operation, value, name)
+			}
+			// An array that held more entries, or longer ones, than the
+			// template now takes no longer binds.
+			if was.MaxItems != nil && assert.NotNil(t, now.MaxItems, "%s: setting %q lost max_items", operation, name) {
+				assert.GreaterOrEqual(t, *now.MaxItems, *was.MaxItems, "%s: max_items of %q was lowered", operation, name)
+			}
+			if was.MaxLength != nil && assert.NotNil(t, now.MaxLength, "%s: setting %q lost max_length", operation, name) {
+				assert.GreaterOrEqual(t, *now.MaxLength, *was.MaxLength, "%s: max_length of %q was lowered", operation, name)
 			}
 		}
 		for _, rule := range tpl.ConfigRules {

@@ -445,6 +445,79 @@ func TestLoadConfigOAuthEnabled(t *testing.T) {
 	})
 }
 
+// oauth.client_documents is on unless the environment or the file turns it
+// off: with the authorization server on, the platform project's issuer
+// admits a client that presents its metadata document (ADR 082 §9).
+func TestLoadConfigOAuthClientDocuments(t *testing.T) {
+	emptyConfig := func(t *testing.T) string {
+		t.Helper()
+		configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
+		require.NoError(t, os.WriteFile(configPath, nil, 0o600))
+		return configPath
+	}
+
+	t.Run("defaults to on", func(t *testing.T) {
+		t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+		cfg, err := loadConfig(emptyConfig(t))
+		require.NoError(t, err)
+		assert.True(t, cfg.OAuth.ClientDocuments)
+		assert.False(t, cfg.OAuth.Enabled, "which admits nobody while the authorization server is off")
+	})
+
+	t.Run("is turned off from the environment", func(t *testing.T) {
+		t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+		t.Setenv("NEXTGEN_OAUTH_CLIENT_DOCUMENTS", "false")
+		cfg, err := loadConfig(emptyConfig(t))
+		require.NoError(t, err)
+		assert.False(t, cfg.OAuth.ClientDocuments)
+	})
+
+	t.Run("is turned off from yaml", func(t *testing.T) {
+		t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+		configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
+		require.NoError(t, os.WriteFile(configPath, []byte("oauth:\n  enabled: true\n  client_documents: false\n"), 0o600))
+		cfg, err := loadConfig(configPath)
+		require.NoError(t, err)
+		assert.True(t, cfg.OAuth.Enabled)
+		assert.False(t, cfg.OAuth.ClientDocuments)
+	})
+}
+
+// The MCP endpoint is on unless the environment or the file says otherwise
+// (ADR 092). What a caller is shown follows its credential, not a setting.
+func TestLoadConfigMCP(t *testing.T) {
+	emptyConfig := func(t *testing.T) string {
+		t.Helper()
+		configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
+		require.NoError(t, os.WriteFile(configPath, nil, 0o600))
+		return configPath
+	}
+
+	t.Run("defaults to on", func(t *testing.T) {
+		t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+		cfg, err := loadConfig(emptyConfig(t))
+		require.NoError(t, err)
+		assert.Equal(t, MCPConfig{Enabled: true}, cfg.MCP)
+	})
+
+	t.Run("is turned off from the environment", func(t *testing.T) {
+		t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+		t.Setenv("NEXTGEN_MCP_ENABLED", "false")
+		cfg, err := loadConfig(emptyConfig(t))
+		require.NoError(t, err)
+		assert.Equal(t, MCPConfig{}, cfg.MCP)
+	})
+
+	t.Run("is turned off from yaml", func(t *testing.T) {
+		t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+		configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
+		require.NoError(t, os.WriteFile(configPath, []byte("mcp:\n  enabled: false\n"), 0o600))
+		cfg, err := loadConfig(configPath)
+		require.NoError(t, err)
+		assert.Equal(t, MCPConfig{}, cfg.MCP)
+	})
+}
+
 // oauth.jwks_max_age is ADR 039's default propagation window unless the
 // environment or the file sets it, and a negative one fails the start.
 func TestLoadConfigOAuthJWKSMaxAge(t *testing.T) {
