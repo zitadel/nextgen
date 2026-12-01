@@ -46,6 +46,7 @@ type AllStatements interface {
 	SessionStatements
 	AuthAttemptStatements
 	AuthRequestStatements
+	RefreshGrantStatements
 	UserStatements
 	UserPasswordStatements
 	UserTOTPStatements
@@ -864,6 +865,28 @@ type AuthRequestStatements interface {
 	// RedeemAuthRequestCode deletes the request whose code has codeHash and
 	// returns it, expired or not, or a [database.NoRowFoundError].
 	RedeemAuthRequestCode(ctx context.Context, projectID, codeHash string) (*domain.AuthRequest, error)
+}
+
+// RefreshGrantStatements persists the grants clients renew with refresh tokens
+// (ADR 037). A row is written when a code is redeemed for a refresh token,
+// updated on every rotation and deleted when the grant ends.
+type RefreshGrantStatements interface {
+	Statements
+	// CreateRefreshGrant inserts grant, generates its id when empty, and sets
+	// created_at.
+	CreateRefreshGrant(ctx context.Context, grant *domain.RefreshGrant) error
+	// GetRefreshGrant returns the grant, expired or not, or a
+	// [database.NoRowFoundError].
+	GetRefreshGrant(ctx context.Context, projectID, id string) (*domain.RefreshGrant, error)
+	// RotateRefreshGrant makes nextTokenID the grant's current token and
+	// tokenID the one it replaced at now, and moves the expiry to expiresAt.
+	// A grant whose current token is no longer tokenID, or an unknown one, is
+	// left as it is and returns a [database.NoRowFoundError].
+	RotateRefreshGrant(ctx context.Context, projectID, id, tokenID, nextTokenID string, now, expiresAt time.Time) error
+	// DeleteRefreshGrant deletes the grant. An unknown one is no error.
+	DeleteRefreshGrant(ctx context.Context, projectID, id string) error
+	// DeleteRefreshGrantsBySessionID deletes the grants given in the session.
+	DeleteRefreshGrantsBySessionID(ctx context.Context, projectID, sessionID string) error
 }
 
 // InvitationStatements persists invitations (ADR 086). A pending invitation

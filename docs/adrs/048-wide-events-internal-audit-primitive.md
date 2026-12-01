@@ -1143,7 +1143,7 @@ event, as each index of the first amendment does.
 ## Amendment (2026-12-01): a category for policy decisions
 
 `category` gains a seventh value, `policy`, for the decision a policy gate
-makes on an operation ([ADR 092](092-policy-decision-events.md)).
+makes on an operation ([ADR 093](093-policy-decision-events.md)).
 
 | `category` | When emitted | Emission path → durability | Sampling |
 |------------|--------------|----------------------------|----------|
