@@ -147,10 +147,11 @@ export interface ZitadelSessionStore {
   /**
    * Listens for snapshot changes and returns the function that stops listening.
    *
-   * The first subscriber starts the read. When the last one leaves, the read is forgotten one
-   * microtask later, so a later subscriber reads again, while a subscriber that leaves and comes
-   * straight back, as in the simulated remount of React StrictMode, keeps the read instead of
-   * starting another.
+   * The first subscriber starts the read. Each call adds one subscription, even for a function
+   * that already listens, and its returned function removes only that one. When the last one
+   * leaves, the answer stays for 1000 ms and is then forgotten, so a later subscriber reads again,
+   * while a subscriber that comes back within that time, as in the simulated remount of React
+   * StrictMode or a route change, keeps the read instead of starting another.
    *
    * @param listener - The function to call after each change.
    */
@@ -161,7 +162,8 @@ export interface ZitadelSessionStore {
    * It resolves with the snapshot of the newest read, including one that started after this call,
    * and never rejects: a failed read resolves with a snapshot whose error is set. Call it after
    * your code changes the session, for example from a sign-out handler, to update every component
-   * that uses the same project without a page load.
+   * that uses the same project without a page load. Without subscribers, the answer stays for
+   * 1000 ms after it arrives and is then forgotten.
    */
   refresh: () => Promise<ZitadelSessionSnapshot>;
   /**

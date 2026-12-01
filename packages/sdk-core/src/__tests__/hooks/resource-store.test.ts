@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createResourceStore, type ResourceSnapshot } from "../../hooks/resource-store.js";
 
@@ -30,6 +30,10 @@ function makeStore(read: (previous: Item) => Promise<Item>) {
 }
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe("createResourceStore()", () => {
   it("reads only once a listener subscribes, and publishes the answer", async () => {
@@ -80,29 +84,128 @@ describe("createResourceStore()", () => {
     expect(store.getSnapshot().isRefreshing).toBe(false);
   });
 
-  it("forgets the read once the last listener leaves, so a later one reads again", async () => {
+  it("stops calling a listener once it unsubscribes, and keeps calling the others", async () => {
     const store = makeStore(readingFrom([item("a"), item("b")]));
+    const left: (string | null)[] = [];
+    const stayed: (string | null)[] = [];
+    const unsubscribe = store.subscribe(() => left.push(store.getSnapshot().value));
+    store.subscribe(() => stayed.push(store.getSnapshot().value));
+    await store.settled();
+
+    unsubscribe();
+    await store.refresh();
+
+    expect(left).toEqual(["a"]);
+    expect(stayed).toEqual(["a", "a", "b"]);
+  });
+
+  it("calls a function subscribed twice once per subscription", async () => {
+    const store = makeStore(readingFrom([item("a")]));
+    const heard: (string | null)[] = [];
+    const listener = () => heard.push(store.getSnapshot().value);
+    store.subscribe(listener);
+    store.subscribe(listener);
+    await store.settled();
+
+    expect(heard).toEqual(["a", "a"]);
+  });
+
+  it("keeps calling a function subscribed twice after one of its subscriptions ends", async () => {
+    const store = makeStore(readingFrom([item("a"), item("b")]));
+    const heard: (string | null)[] = [];
+    const listener = () => heard.push(store.getSnapshot().value);
+    const unsubscribe = store.subscribe(listener);
+    store.subscribe(listener);
+    await store.settled();
+
+    unsubscribe();
+    unsubscribe();
+    await store.refresh();
+
+    expect(heard).toEqual(["a", "a", "a", "b"]);
+  });
+
+  it("keeps the answer for 999 ms after the last listener leaves", async () => {
+    vi.useFakeTimers();
+    const store = makeStore(readingFrom([item("a")]));
     const unsubscribe = store.subscribe(() => {});
     await store.settled();
+
     unsubscribe();
-    await flush();
+    await vi.advanceTimersByTimeAsync(999);
+
+    expect(store.getSnapshot().value).toBe("a");
+  });
+
+  it("forgets the answer 1000 ms after the last listener leaves", async () => {
+    vi.useFakeTimers();
+    const store = makeStore(readingFrom([item("a")]));
+    const unsubscribe = store.subscribe(() => {});
+    await store.settled();
+
+    unsubscribe();
+    await vi.advanceTimersByTimeAsync(1000);
 
     expect(store.getSnapshot()).toBe(initial);
+  });
+
+  it("reads again for a listener that comes after the answer was forgotten", async () => {
+    vi.useFakeTimers();
+    const store = makeStore(readingFrom([item("a"), item("b")]));
+    store.subscribe(() => {})();
+    await vi.advanceTimersByTimeAsync(1000);
+
     store.subscribe(() => {});
     await store.settled();
 
     expect(store.getSnapshot().value).toBe("b");
   });
 
-  it("keeps the read when a listener leaves and comes straight back", async () => {
+  it("keeps the answer without reading again for a listener that comes back within 1000 ms", async () => {
+    vi.useFakeTimers();
     const store = makeStore(readingFrom([item("a"), item("b")]));
-
-    store.subscribe(() => {})();
-    store.subscribe(() => {});
+    const unsubscribe = store.subscribe(() => {});
     await store.settled();
-    await flush();
+
+    unsubscribe();
+    await vi.advanceTimersByTimeAsync(500);
+    store.subscribe(() => {});
+    await vi.advanceTimersByTimeAsync(5000);
 
     expect(store.getSnapshot().value).toBe("a");
+  });
+
+  it("publishes a refresh without listeners and keeps its answer for 999 ms", async () => {
+    vi.useFakeTimers();
+    const store = makeStore(readingFrom([item("a")]));
+
+    await store.refresh();
+    await vi.advanceTimersByTimeAsync(999);
+
+    expect(store.getSnapshot().value).toBe("a");
+  });
+
+  it("forgets the answer of a refresh without listeners after 1000 ms", async () => {
+    vi.useFakeTimers();
+    const store = makeStore(readingFrom([item("a")]));
+
+    await store.refresh();
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(store.getSnapshot()).toBe(initial);
+  });
+
+  it("drops an answer that arrives after the store forgot its read", async () => {
+    vi.useFakeTimers();
+    let answerLate: (value: Item) => void = () => {};
+    const store = makeStore(readingFrom([new Promise((resolve) => (answerLate = resolve))]));
+    store.subscribe(() => {})();
+    await vi.advanceTimersByTimeAsync(1000);
+
+    answerLate(item("late"));
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(store.getSnapshot()).toBe(initial);
   });
 
   it("settled() resolves with the first snapshot that has an answer", async () => {

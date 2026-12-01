@@ -129,6 +129,7 @@ catalog:
   memfs: ^4.80.0
   msw: ^2.15.0
   msw-storybook-addon: ^3.0.3
+  nanostores: ^1.5.5
   next: ^16.4.2
   nuxt: ^4.6.4
   oclif: ^4.24.0
