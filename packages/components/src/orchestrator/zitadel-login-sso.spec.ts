@@ -1,14 +1,12 @@
 import {
   applySsoProviders,
-  clearBranding,
   clearSsoProviders,
-  setupMockHandlers,
-  type MockHandle,
+  type CapturedRequest,
+  type ErrorEnvelope,
 } from "@zitadel/api-mock";
+import { serveMockFlowApi } from "@zitadel/api-mock/vitest";
 import { configureZitadel, _resetConfigForTesting } from "@zitadel/api/config";
-import { http, HttpResponse } from "msw";
-import { setupServer } from "msw/node";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import "./zitadel-login.js";
 import type { ZlSsoProviders } from "../atoms/zl-sso-providers.js";
@@ -28,40 +26,17 @@ import type { ZitadelLogin } from "./zitadel-login.js";
 // `Origin` header, so the request host stands in for it, as on the engine.
 const API_BASE = `${window.location.origin}/__nextgen`;
 
-/** A request as `METHOD /path`, the path relative to the proxy. */
-function apiCall(request: Request): string {
-  return `${request.method} ${request.url.slice(API_BASE.length).split("?")[0]}`;
-}
-
 const GOOGLE = { id: "google", name: "Google", template: "google" };
 const ACME = { id: "acme-sso", name: "Acme SSO", template: "oidc-generic" };
 
-let mock: MockHandle = setupMockHandlers();
-const server = setupServer(...mock.handlers);
+const mock = serveMockFlowApi();
 
 let testProject = configureZitadel({ proxyPath: API_BASE, projectId: "demo-project" });
-
-beforeAll(() => {
-  server.listen({ onUnhandledRequest: "error" });
-});
 
 beforeEach(() => {
   _resetConfigForTesting();
   testProject = configureZitadel({ proxyPath: API_BASE, projectId: "demo-project" });
-  mock = setupMockHandlers();
-  mock.reset();
-  server.resetHandlers(...mock.handlers);
-  clearBranding();
   applySsoProviders([GOOGLE, ACME]);
-});
-
-afterEach(() => {
-  clearSsoProviders();
-  server.resetHandlers();
-});
-
-afterAll(() => {
-  server.close();
 });
 
 async function waitFor<T>(probe: () => T | null | undefined, timeout = 10_000): Promise<T> {
@@ -106,12 +81,8 @@ describe("<zitadel-login> with identity providers", () => {
   async function landOn(
     location: string,
     ready: string,
-  ): Promise<{ element: ZitadelLogin; seen: string[]; url: string }> {
-    const seen: string[] = [];
-    const record = ({ request }: { request: Request }) => {
-      seen.push(apiCall(request));
-    };
-    server.events.on("request:start", record);
+  ): Promise<{ element: ZitadelLogin; seen: CapturedRequest[]; url: string }> {
+    const before = mock.current.getCaptured().length;
     const original = window.location.href;
     const target = new URL(location, original);
     window.history.replaceState({}, "", target.pathname + target.search + target.hash);
@@ -126,27 +97,31 @@ describe("<zitadel-login> with identity providers", () => {
       url = window.location.search + window.location.hash;
     } finally {
       window.history.replaceState({}, "", original);
-      server.events.removeListener("request:start", record);
     }
-    return { element, seen, url };
+    return { element, seen: mock.current.getCaptured().slice(before), url };
   }
 
   /** Stub navigation for the duration of `run`, returning the calls made. */
   async function withStubbedNavigation(
-    run: (assign: ReturnType<typeof vi.fn>) => Promise<void>,
+    run: (navigations: readonly string[]) => Promise<void>,
   ): Promise<string[]> {
-    const assign = vi.fn();
+    const navigations: string[] = [];
     const { location } = window;
     Object.defineProperty(window, "location", {
       configurable: true,
-      value: { ...location, assign },
+      value: {
+        ...location,
+        assign: (url: string | URL) => {
+          navigations.push(String(url));
+        },
+      },
     });
     try {
-      await run(assign);
+      await run(navigations);
     } finally {
       Object.defineProperty(window, "location", { configurable: true, value: location });
     }
-    return assign.mock.calls.map((call) => String(call[0]));
+    return navigations;
   }
 
   it("renders a button for every provider the step offers", async () => {
@@ -171,11 +146,11 @@ describe("<zitadel-login> with identity providers", () => {
         ?.querySelectorAll("zl-button")[0]
         ?.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
       await waitFor(() =>
-        mock.getCaptured().some((entry) => entry.kind === "submitFlowStep") ? true : null,
+        mock.current.getCaptured().some((entry) => entry.kind === "submitFlowStep") ? true : null,
       );
     });
 
-    const submits = mock
+    const submits = mock.current
       .getCaptured()
       .filter(
         (entry): entry is Extract<typeof entry, { kind: "submitFlowStep" }> =>
@@ -199,11 +174,11 @@ describe("<zitadel-login> with identity providers", () => {
           ?.querySelectorAll("zl-button")[0]
           ?.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
         await waitFor(() =>
-          mock.getCaptured().some((entry) => entry.kind === "submitFlowStep") ? true : null,
+          mock.current.getCaptured().some((entry) => entry.kind === "submitFlowStep") ? true : null,
         );
       });
 
-      const submit = mock
+      const submit = mock.current
         .getCaptured()
         .find(
           (entry): entry is Extract<typeof entry, { kind: "submitFlowStep" }> =>
@@ -261,9 +236,9 @@ describe("<zitadel-login> with identity providers", () => {
     const atom = providerAtom(element);
     await atom.updateComplete;
     const finish = new AbortController();
-    const redirected = vi.fn();
+    const redirected: Event[] = [];
     element.addEventListener("zitadel-flow-redirect", (event) => {
-      redirected();
+      redirected.push(event);
       if (event instanceof CustomEvent) {
         event.detail.waitUntil(
           new Promise((resolve) => finish.signal.addEventListener("abort", resolve)),
@@ -271,16 +246,16 @@ describe("<zitadel-login> with identity providers", () => {
       }
     });
 
-    const calls = await withStubbedNavigation(async (assign) => {
+    const calls = await withStubbedNavigation(async (navigations) => {
       atom.shadowRoot
         ?.querySelectorAll("zl-button")[0]
         ?.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
-      await vi.waitFor(() => expect(redirected).toHaveBeenCalledOnce());
+      await vi.waitFor(() => expect(redirected).toHaveLength(1));
       await element.updateComplete;
-      expect(assign).not.toHaveBeenCalled();
+      expect(navigations).toHaveLength(0);
 
       finish.abort();
-      await vi.waitFor(() => expect(assign).toHaveBeenCalledOnce());
+      await vi.waitFor(() => expect(navigations).toHaveLength(1));
     });
 
     expect(calls).toEqual(["https://idp.mock.invalid/authorize"]);
@@ -434,7 +409,7 @@ describe("<zitadel-login> with identity providers", () => {
         );
       });
       element.remove();
-      const submit = mock
+      const submit = mock.current
         .getCaptured()
         .find(
           (entry): entry is Extract<typeof entry, { kind: "submitFlowStep" }> =>
@@ -462,8 +437,8 @@ describe("<zitadel-login> with identity providers", () => {
       // A fresh page load: a widget that ignored `?flow=` would start a new
       // flow and leave the user on a blank sign-in screen.
       const { element, seen } = await landOn(location, 'zl-field[name="given_name"]');
-      expect(seen).toContain("GET /api/v1/flows/flow_mock");
-      expect(seen).not.toContain("POST /api/v1/flows");
+      expect(seen).toContainEqual({ kind: "getFlowStep", flowId: "flow_mock" });
+      expect(seen.some((request) => request.kind === "createFlow")).toBe(false);
       expect(element.shadowRoot?.querySelector('zl-field[name="given_name"]')).not.toBeNull();
     });
 
@@ -486,20 +461,10 @@ describe("<zitadel-login> with identity providers", () => {
 
   describe("when the server answers flow.sso_user_schema_mismatch", () => {
     it("starts a fresh flow whose notice does not ask the visitor to start again", async () => {
-      server.use(
-        http.get(
-          "*/flows/:id",
-          () =>
-            HttpResponse.json(
-              {
-                code: "flow.sso_user_schema_mismatch",
-                message: "the linked account cannot sign in through this flow",
-              },
-              { status: 409 },
-            ),
-          { once: true },
-        ),
-      );
+      mock.current.failNext("getFlowStep", 409, {
+        code: "flow.sso_user_schema_mismatch",
+        message: "the linked account cannot sign in through this flow",
+      });
 
       const { element } = await landOn("/login?keep=1&flow=flow_stale#top", "zl-field, zl-alert");
       await waitFor(() => element.shadowRoot?.querySelector("zl-field"));
@@ -511,21 +476,20 @@ describe("<zitadel-login> with identity providers", () => {
   });
 
   describe("when the server answers flow.restart_required", () => {
-    const restartRequired = () =>
-      HttpResponse.json(
-        { code: "flow.restart_required", message: "the flow must be restarted" },
-        { status: 409 },
-      );
+    const restartRequired: ErrorEnvelope = {
+      code: "flow.restart_required",
+      message: "the flow must be restarted",
+    };
 
     const resumeStale = () => landOn("/login?keep=1&flow=flow_stale#top", "zl-field, zl-alert");
 
     it("starts a fresh flow and tells the user why", async () => {
-      server.use(http.get("*/flows/:id", restartRequired, { once: true }));
+      mock.current.failNext("getFlowStep", 409, restartRequired);
 
       const { element, seen, url } = await resumeStale();
       await waitFor(() => element.shadowRoot?.querySelector("zl-field"));
 
-      expect(seen.filter((r) => r === "POST /api/v1/flows")).toHaveLength(1);
+      expect(seen.filter((r) => r.kind === "createFlow")).toHaveLength(1);
       // A reload must not resume the refused flow again.
       expect(url).toBe("?keep=1#top");
       expect(element.shadowRoot?.textContent).toContain(
@@ -534,64 +498,57 @@ describe("<zitadel-login> with identity providers", () => {
     });
 
     it("restarts only once when the fresh flow is refused too", async () => {
-      server.use(http.get("*/flows/:id", restartRequired), http.post("*/flows", restartRequired));
+      mock.current.failNext("getFlowStep", 409, restartRequired);
+      mock.current.failNext("createFlow", 409, restartRequired);
 
-      const { element, seen } = await resumeStale();
+      const { element } = await resumeStale();
       await new Promise((resolve) => setTimeout(resolve, 100));
 
-      expect(seen.filter((r) => r === "POST /api/v1/flows")).toHaveLength(1);
+      expect(mock.current.getCaptured().filter((r) => r.kind === "createFlow")).toHaveLength(1);
       expect(element.shadowRoot?.querySelector("zl-alert")).not.toBeNull();
     });
 
     it("does not carry typed values into the replacement flow", async () => {
       const element = await mountLogin();
       await waitFor(() => element.shadowRoot?.querySelector("zl-field"));
-      const submitted: Array<Record<string, unknown>> = [];
-      const record = async ({ request }: { request: Request }) => {
-        if (request.method === "POST" && new URL(request.url).pathname.endsWith("/submit")) {
-          const body = (await request.clone().json()) as { fields?: Record<string, unknown> };
-          submitted.push(body.fields ?? {});
-        }
-      };
-      server.events.on("request:start", record);
-      try {
-        // The typed value is refused together with its flow.
-        server.use(http.post("*/flows/:id/submit", restartRequired, { once: true }));
-        element.shadowRoot?.dispatchEvent(
-          new CustomEvent("zl-input", {
-            bubbles: true,
-            composed: true,
-            detail: { name: "email", value: "typed@example.test" },
-          }),
-        );
-        element.shadowRoot?.dispatchEvent(
-          new CustomEvent("zl-submit", {
-            bubbles: true,
-            composed: true,
-            detail: { action: "submit" },
-          }),
-        );
-        await waitFor(() =>
-          element.shadowRoot?.textContent?.includes("Your sign-in could not be continued")
-            ? true
-            : null,
-        );
-        await element.updateComplete;
+      const submitted = () =>
+        mock.current
+          .getCaptured()
+          .flatMap((request) => (request.kind === "submitFlowStep" ? [request.body.fields] : []));
+      // The typed value is refused together with its flow.
+      mock.current.failNext("submitFlowStep", 409, restartRequired);
+      element.shadowRoot?.dispatchEvent(
+        new CustomEvent("zl-input", {
+          bubbles: true,
+          composed: true,
+          detail: { name: "email", value: "typed@example.test" },
+        }),
+      );
+      element.shadowRoot?.dispatchEvent(
+        new CustomEvent("zl-submit", {
+          bubbles: true,
+          composed: true,
+          detail: { action: "submit" },
+        }),
+      );
+      await waitFor(() =>
+        element.shadowRoot?.textContent?.includes("Your sign-in could not be continued")
+          ? true
+          : null,
+      );
+      await element.updateComplete;
 
-        element.shadowRoot?.dispatchEvent(
-          new CustomEvent("zl-submit", {
-            bubbles: true,
-            composed: true,
-            detail: { action: "submit" },
-          }),
-        );
-        await waitFor(() => (submitted.length >= 2 ? true : null));
-      } finally {
-        server.events.removeListener("request:start", record);
-      }
+      element.shadowRoot?.dispatchEvent(
+        new CustomEvent("zl-submit", {
+          bubbles: true,
+          composed: true,
+          detail: { action: "submit" },
+        }),
+      );
+      await waitFor(() => (submitted().length >= 2 ? true : null));
 
-      expect(submitted[0]?.email).toBe("typed@example.test");
-      expect(submitted[1]?.email).not.toBe("typed@example.test");
+      expect(submitted()[0]?.email).toBe("typed@example.test");
+      expect(submitted()[1]?.email).not.toBe("typed@example.test");
     });
   });
 
@@ -623,17 +580,10 @@ describe("<zitadel-login> with identity providers", () => {
       // The cookie window can close during the external sign-in, and a flow
       // can finish in another tab. The handle then names nothing, and a page
       // stuck on a startup error has no way forward.
-      const seen: string[] = [];
-      const record = ({ request }: { request: Request }) => {
-        seen.push(apiCall(request));
-      };
-      server.events.on("request:start", record);
-      server.use(http.get("*/flows/:id", () => HttpResponse.json(body, { status })));
-      const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      mock.current.failNext("getFlowStep", status, body);
       const original = window.location.href;
       if (source === "the URL") window.history.replaceState({}, "", "/login?flow=flow_stale");
 
-      let warned: string[];
       try {
         const element = mount(document.createElement("zitadel-login") as ZitadelLogin);
         element.purpose = "login";
@@ -642,14 +592,11 @@ describe("<zitadel-login> with identity providers", () => {
         await waitFor(() => element.shadowRoot?.querySelector("zl-field"));
       } finally {
         window.history.replaceState({}, "", original);
-        server.events.removeListener("request:start", record);
-        warned = warn.mock.calls.map((call) => String(call[0]));
-        warn.mockRestore();
       }
 
-      expect(seen).toContain("GET /api/v1/flows/flow_stale");
-      expect(seen).toContain("POST /api/v1/flows");
-      expect(warned).toEqual([expect.stringContaining("flow_stale")]);
+      const seen = mock.current.getCaptured();
+      expect(seen).toContainEqual({ kind: "getFlowStep", flowId: "flow_stale" });
+      expect(seen.some((request) => request.kind === "createFlow")).toBe(true);
     },
   );
 

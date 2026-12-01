@@ -1,12 +1,7 @@
-import {
-  clearBranding,
-  PASSWORD_FIELD,
-  setupMockHandlers,
-  type MockHandle,
-} from "@zitadel/api-mock";
+import { PASSWORD_FIELD } from "@zitadel/api-mock";
+import { serveMockFlowApi } from "@zitadel/api-mock/vitest";
 import { configureZitadel, _resetConfigForTesting } from "@zitadel/api/config";
-import { setupServer } from "msw/node";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import "./zitadel-login.js";
 import type { ZitadelLogin } from "./zitadel-login.js";
@@ -18,30 +13,13 @@ import type { ZitadelLogin } from "./zitadel-login.js";
  */
 const API_BASE = "https://account.test.invalid";
 
-let mock: MockHandle = setupMockHandlers();
-const server = setupServer(...mock.handlers);
+const mock = serveMockFlowApi();
 
 let testProject = configureZitadel({ proxyPath: API_BASE, projectId: "demo-project" });
-
-beforeAll(() => {
-  server.listen({ onUnhandledRequest: "error" });
-});
 
 beforeEach(() => {
   _resetConfigForTesting();
   testProject = configureZitadel({ proxyPath: API_BASE, projectId: "demo-project" });
-  mock = setupMockHandlers();
-  mock.reset();
-  server.resetHandlers(...mock.handlers);
-  clearBranding();
-});
-
-afterEach(() => {
-  server.resetHandlers();
-});
-
-afterAll(() => {
-  server.close();
 });
 
 async function waitFor<T>(probe: () => T | null | undefined, timeout = 10_000): Promise<T> {
@@ -87,7 +65,7 @@ async function mount(host: HTMLElement): Promise<ZitadelLogin> {
 
 /** The submit actions the element sent, in order. */
 function submittedActions(): string[] {
-  return mock
+  return mock.current
     .getCaptured()
     .flatMap((request) => (request.kind === "submitFlowStep" ? [request.body.action] : []));
 }

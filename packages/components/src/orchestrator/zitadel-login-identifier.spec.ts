@@ -1,9 +1,7 @@
-import { clearBranding, setupMockHandlers, type MockHandle } from "@zitadel/api-mock";
+import { serveMockFlowApi } from "@zitadel/api-mock/vitest";
 import { configureZitadel, _resetConfigForTesting } from "@zitadel/api/config";
 import type { CreateFlow201, CreateFlow201StepFieldsItem } from "@zitadel/api/generated/model";
-import { http, HttpResponse } from "msw";
-import { setupServer } from "msw/node";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import "./zitadel-login.js";
 import type { ZitadelLogin } from "./zitadel-login.js";
@@ -15,29 +13,13 @@ import type { ZitadelLogin } from "./zitadel-login.js";
  */
 const API_BASE = "https://identifier.test.invalid";
 
-let mock: MockHandle = setupMockHandlers();
-const server = setupServer(...mock.handlers);
+const mock = serveMockFlowApi();
 
 let testProject = configureZitadel({ proxyPath: API_BASE, projectId: "demo-project" });
-
-beforeAll(() => {
-  server.listen({ onUnhandledRequest: "error" });
-});
 
 beforeEach(() => {
   _resetConfigForTesting();
   testProject = configureZitadel({ proxyPath: API_BASE, projectId: "demo-project" });
-  mock = setupMockHandlers();
-  server.resetHandlers(...mock.handlers);
-  clearBranding();
-});
-
-afterEach(() => {
-  server.resetHandlers();
-});
-
-afterAll(() => {
-  server.close();
 });
 
 type Step = CreateFlow201["step"];
@@ -67,7 +49,7 @@ function identifierStep(step: Partial<Step> = {}): Step {
 /** Answers the next flow start with `step`. */
 function serve(step: Step): void {
   const body: CreateFlow201 = { id: "flow_test", session_id: "sess_test", step, branding: {} };
-  server.use(http.post("*/flows", () => HttpResponse.json(body, { status: 201 }), { once: true }));
+  mock.current.serveNext("createFlow", body);
 }
 
 async function waitFor<T>(probe: () => T | null | undefined, timeout = 10_000): Promise<T> {
