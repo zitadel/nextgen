@@ -74,14 +74,15 @@ describe("useSession()", () => {
     const second = renderHook(() => useSession({ project }));
     await waitFor(() => expect(second.result.current.status).toBe("unauthenticated"));
 
+    applySession(BOB);
     let snapshot: unknown;
     await act(async () => {
       snapshot = await first.result.current.refresh();
     });
 
-    expect(snapshot).toMatchObject({ status: "unauthenticated" });
-    expect(first.result.current.status).toBe("unauthenticated");
-    expect(second.result.current.status).toBe("unauthenticated");
+    expect(snapshot).toMatchObject({ status: "authenticated" });
+    expect(first.result.current.status).toBe("authenticated");
+    expect(second.result.current.status).toBe("authenticated");
   });
 
   it("renders loading, then the signed-in user the mock answers", async () => {
