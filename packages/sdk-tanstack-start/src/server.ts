@@ -8,12 +8,12 @@
  *
  * @module
  */
-export { handleZitadelRequest, createZitadelRequestMiddleware, getAuth } from "./middleware";
+export { handleZitadelRequest, createZitadelRequestMiddleware, getAuth } from "./middleware.js";
 export type {
   ZitadelRequestResult,
   ZitadelRequestOptions,
   ZitadelRequestMiddlewareContext,
-} from "./middleware";
+} from "./middleware.js";
 export type {
   ZitadelMiddlewareOptions,
   ZitadelAuthResult,

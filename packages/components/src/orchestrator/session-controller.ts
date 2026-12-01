@@ -67,6 +67,17 @@ export class SessionController implements ReactiveController {
   }
 
   /**
+   * Forgets the identity the last read named, so a host that renders only for
+   * a signed-in visitor stops rendering once the session is revoked.
+   */
+  clearIdentity(): void {
+    this.display = "";
+    this.identifier = "";
+    this.userId = "";
+    this.host.requestUpdate();
+  }
+
+  /**
    * Revokes the session in the host's project with credentials; the server
    * clears the cookie. Fires `zitadel-signout` (after `onRevoked`) and resolves
    * `true` on success; on failure sets `errorMessage` and resolves `false`.

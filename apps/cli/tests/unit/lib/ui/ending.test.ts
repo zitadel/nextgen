@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { style } from "@/lib/ui";
 import { Ending } from "@/lib/ui/ending";
-import { section, type Summary } from "@/lib/ui/summary";
+import { section, type Summary } from "@/lib/ui";
 import { Where } from "@/lib/ui/where";
 
 const plain = (text: string | undefined): string => stripAnsi(text ?? "");
@@ -186,6 +186,28 @@ describe("the next steps of a normal command", () => {
 
     expect(shown).not.toContain(START);
   });
+});
+
+describe("where a normal command's ending opens", () => {
+  const RELEASED = "Release r1 is now live.";
+  const opening = (summary: Partial<Summary>): string =>
+    plain(
+      new Ending({ title: "Done", sections: [], ...summary }, nowhere, "plain").renderStandalone(),
+    );
+
+  it("is right under what the command wrote when its answer comes first", () => {
+    expect(opening({ lines: [RELEASED] }).startsWith(RELEASED)).toBe(true);
+  });
+
+  it.each([
+    ["an answer", { lines: [RELEASED] }, RELEASED],
+    ["a failure", { title: "Deploy failed", failed: true }, "Deploy failed"],
+  ] as const)(
+    "is a blank line above %s set apart from a block of text",
+    (_what, summary, first) => {
+      expect(opening({ ...summary, apart: true }).startsWith(`\n${first}`)).toBe(true);
+    },
+  );
 });
 
 describe("what a long failure looks like under its closing line", () => {
