@@ -1,6 +1,6 @@
 ---
 title: Releases and deployments
-description: How a release snapshots your project's configuration, how a deployment makes it live, and how to roll back or revoke one.
+description: How a release snapshots your project's configuration, how a deployment makes it live, how a build pins one, and how to roll back or revoke one.
 ---
 
 A release is a snapshot of your project's configuration. A deployment makes it live on the project's [origins](/docs/concepts/origins-and-previews). Deploying is how an edit to `.zitadel/` reaches users. The [deploy guide](/docs/guides/deploy) has the commands.
@@ -21,6 +21,70 @@ A deployment freezes the project's [variables](/docs/concepts/repo-config#variab
 
 Each origin is served the release of the newest deployment to it. A request with no origin, such as the CLI's or your backend's, and the console get the newest primary deployment's release; with no primary deployment yet, they are refused (`rel.no_default`). A sign-in stays on the release it started with, even if a newer deployment lands meanwhile.
 
+## Pinning a release
+
+Your app's code and its sign-in setup ship separately. Your host deploys the app, and `zitadel deploy` deploys the release. The two can fall out of step:
+
+- **You roll the app back on its host.** The older code comes back, but Zitadel keeps serving the newer release. The older code now meets steps, providers or policies it was not built for.
+- **A browser tab still runs the previous build.** Its next sign-in gets the newest release.
+- **A preview branch is pushed twice.** A tab still open on the first push's build gets the second push's release.
+
+A flow that has already started is not affected: every step stays on the release that started it. Only the start of a new flow is.
+
+A build can pin the release it was built against. The pin is the release ID, such as `rel_01KB3F7Y4Q2M8XVN`, which `zitadel deploy` and `zitadel preview` print. The login component sends it in the `X-Zitadel-Release` header when it starts a flow (`POST /flows`), and on no other call. [Pin your app to a release](/docs/guides/pin-a-release) has the steps.
+
+### What a pin can reach
+
+The release decides how far back a pin can reach, never the request. Its `.zitadel/pinning/pinning.json` sets `keep`, a whole number from 0 to 10, and `zitadel settings pinning --keep <n>` writes it:
+
+```json
+{
+  "$schema": "../meta/pinning-settings.json",
+  "keep": 2
+}
+```
+
+Each deployment holds a pin list for each of its targets: the earlier deployments a pin may still reach there. A deploy builds the list from the deployment it replaces on that target and that deployment's own list, newest first, up to the new release's `keep`. It never reaches further back.
+
+- Without the file, `keep` is 0 and the list is empty.
+- `keep: 0` is a permanent cut. No deployment before it can be pinned again, even after a later release raises `keep`.
+- An older release comes back only through a new deploy of it, which serves it to everyone. A [rollback](#rollback) is such a deploy, and the rolled-back release's `keep` sets its list.
+- Changing `keep` changes the release's content, so the next deploy builds a new release.
+
+Four deploys to one target:
+
+| Deploy | Release | `keep` | Pin list |
+| --- | --- | --- | --- |
+| `dep_1` | `rel_1` | 0 | empty |
+| `dep_2` | `rel_2` | 2 | `dep_1`, the only earlier one |
+| `dep_3` | `rel_3`, adds MFA | 0 | empty |
+| `dep_4` | `rel_4` | 2 | `dep_3` |
+
+While `dep_4` is the newest deployment, a pin to `rel_4` or `rel_3` is served. `dep_1` and `dep_2` can never be pinned again: `rel_3` cut them. To use `rel_1` again, deploy it.
+
+### Which release serves a pinned flow
+
+Zitadel finds the target and its newest deployment from the request's `Origin`, as without a pin. It then serves the pinned release if it is the newest deployment's release, or the release of a deployment on its pin list for that target, and is not revoked.
+
+Any other pin gets the newest deployment, as if the request had none. The flow starts with the same `201`, never an error. That includes a pin to a revoked release, to a release the list does not hold, and a value that is not a release ID. A request without an `Origin` gets the newest primary deployment, whatever it pins.
+
+To see which release served:
+
+- The `X-Zitadel-Release` response header of the flow's calls names the release that serves the flow ([Flows](/docs/reference/api/flows)).
+- The login component reports it as `servedRelease` in the detail of each `zitadel-flow-step` event. When it differs from the pin, the pin was not served.
+- A pin that was not served records a `flow.pin_not_served` event. Its payload holds `requested_release`, the header as sent, and `served_release_id`. Read it with `zitadel event list --filter event_type=flow.pin_not_served`, or receive it as a webhook ([Event webhooks](/docs/reference/api/event-webhooks)).
+- A deployment's `pin_list` names, per origin, the deployments and releases a pin can reach through it. `zitadel deployment get <id> --json` shows it, and the `deployment.created` event records it.
+
+### Security
+
+A release is security configuration. An older one may have no MFA step, open sign-up or looser rate limits.
+
+- The pin is not a credential. Anyone can send any value in `X-Zitadel-Release`, and set `Origin` too, from `curl` or the browser's developer tools. At most, they reach the pin list of the newest deployment on an origin the project lists.
+- A project that never sets `keep` is not exposed. Every pin list stays empty, so every flow gets the newest release.
+- Ship a release that tightens security with `keep: 0`, such as one that adds MFA, closes sign-up or tightens rate limits. Once it is deployed, no earlier release can be pinned.
+- A pin outside the list gets the newest release, so it cannot weaken a sign-in.
+- Native and mobile apps should not pin. A release ID in a store binary stays there for months.
+
 ## Rollback
 
 `zitadel deployment rollback` deploys an earlier primary deployment's release again, with the variable values it froze. Without an ID it undoes the last deploy. Users keep their data and schema revision; a rollback only changes configuration.
@@ -31,5 +95,6 @@ Each origin is served the release of the newest deployment to it. A request with
 
 - A release an origin still serves cannot be revoked (`409 rel.in_use`). The command names the first three origins that serve it and counts the rest; `--json` lists them all. Deploying another release frees a primary origin; `zitadel preview rm` frees a preview, which also frees itself when it expires.
 - Revoking rarely affects users, because a sign-in keeps the release it started on. It fails at its next step only if it started before the newer deployment and is still running when you revoke.
+- A pin to a revoked release gets the newest release. Revoking is still not how you limit pins: deploy a release with `keep: 0` instead. Revoke a release only when it must never be served or deployed again.
 
 Every origin of a project shares the same users and sessions; only configuration differs. Users that must stay apart, such as staging's, belong in a second project: a separate [environment](/docs/concepts/repo-config#environments).

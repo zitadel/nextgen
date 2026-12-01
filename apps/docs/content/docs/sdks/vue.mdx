@@ -151,6 +151,20 @@ If your app renders on the server, mount the component on the client only, after
 
 If sign-in fails in development, run `npx @zitadel/cli@latest doctor`. `doctor --fix` repairs a dev proxy that an earlier setup wrote ([SDK proxy](/docs/sdks/proxy#spas-in-production)).
 
+## Pin a release
+
+Pass the release ID that `zitadel deploy` or `zitadel preview` printed to `configureZitadel()`, from a public build variable. The login component sends it as `X-Zitadel-Release` when a flow starts:
+
+```ts
+const project = configureZitadel({
+  projectId: import.meta.env.VITE_ZITADEL_PROJECT_ID,
+  proxyPath: "/__nextgen",
+  release: import.meta.env.VITE_ZITADEL_RELEASE,
+});
+```
+
+Zitadel serves the pinned release while the newest deployment lets a pin reach it, and the newest release otherwise. `@flowStep` receives the release that served as `servedRelease`. [Pin your app to a release](/docs/guides/pin-a-release) has the steps.
+
 ## See also
 
 - [SDK proxy](/docs/sdks/proxy): why SPAs need a same-origin `/__nextgen/*` proxy and what it must do in production.

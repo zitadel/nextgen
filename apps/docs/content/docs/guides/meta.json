@@ -4,6 +4,7 @@
     "---Develop and ship---",
     "local-runtime",
     "deploy",
+    "pin-a-release",
     "investigate-with-events",
     "troubleshooting",
     "---Sign-in---",

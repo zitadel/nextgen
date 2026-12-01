@@ -111,6 +111,16 @@ If your app renders on the server, mount the component on the client only, after
 
 Open the page. The login component renders the first step of the flow. If the error says `<zitadel-login> requires a configured project`, the component started before its configuration arrived: run `configureZitadel` first. Any other error comes from the flow API: check that the local runtime is running and that the proxy at `/__nextgen` forwards to it ([SDK proxy](/docs/sdks/proxy)).
 
+## Pin a release
+
+Set the `release` attribute to the release ID that `zitadel deploy` or `zitadel preview` printed. The element sends it as `X-Zitadel-Release` when the flow starts, and on no other call. A project handle that carries a `release` (`configureZitadel({ release })`) wins:
+
+```html
+<zitadel-login variant="page" purpose="login" release="rel_01KB3F7Y4Q2M8XVN"></zitadel-login>
+```
+
+Zitadel serves the pinned release while the newest deployment lets a pin reach it, and the newest release otherwise. The `zitadel-flow-step` event's detail carries the release that served as `servedRelease`. [Pin your app to a release](/docs/guides/pin-a-release) has the steps.
+
 ## See also
 
 - [SDKs](/docs/sdks): framework wrappers that bundle these components for you.
