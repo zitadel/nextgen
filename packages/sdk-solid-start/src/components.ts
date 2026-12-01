@@ -63,7 +63,7 @@ export type {
  * import { createSession } from "@zitadel/sdk-solid-start/components";
  * ```
  */
-export { getSession, sessionStore, createSession } from "@zitadel/sdk-solid";
+export { getSession, sessionStore, createSession, createUser, userStore } from "@zitadel/sdk-solid";
 export type {
   ZitadelClientSession,
   ZitadelSessionError,
@@ -73,4 +73,7 @@ export type {
   ZitadelSessionStatus,
   ZitadelSessionStore,
   ZitadelSessionStoreOptions,
+  ZitadelUserResult,
+  ZitadelUserSnapshot,
+  ZitadelUserStore,
 } from "@zitadel/sdk-solid";

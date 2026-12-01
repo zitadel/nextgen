@@ -24,6 +24,8 @@ describe("@zitadel/sdk-solid-start/components", () => {
     expect(entry.createSession).toBe(ui.createSession);
     expect(entry.getSession).toBe(ui.getSession);
     expect(entry.sessionStore).toBe(ui.sessionStore);
+    expect(entry.createUser).toBe(ui.createUser);
+    expect(entry.userStore).toBe(ui.userStore);
   });
 
   it("exports nothing besides the widgets and the helpers", () => {
@@ -34,8 +36,10 @@ describe("@zitadel/sdk-solid-start/components", () => {
       "businessLocales",
       "configureZitadel",
       "createSession",
+      "createUser",
       "getSession",
       "sessionStore",
+      "userStore",
     ]);
   });
 
