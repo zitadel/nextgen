@@ -26,6 +26,7 @@ import type {
   CreateFlowBodyPurpose,
   ExchangeHandoff200,
   ExchangeHandoffBody,
+  GetMySession200,
   SubmitFlowStepBody,
 } from "@zitadel/api/generated/model";
 import { http, HttpResponse, type RequestHandler } from "msw";
@@ -68,7 +69,15 @@ export type CapturedRequest =
   | { kind: "createFlow"; body: CreateFlowBody }
   | { kind: "submitFlowStep"; flowId: string; body: SubmitFlowStepBody }
   | { kind: "getFlowStep"; flowId: string }
-  | { kind: "exchangeHandoff"; body: ExchangeHandoffBody; projectId?: string };
+  | { kind: "exchangeHandoff"; body: ExchangeHandoffBody; projectId?: string }
+  | { kind: "getMySession"; projectId?: string; credentials: RequestCredentials }
+  | { kind: "getMySessionCsrfToken"; projectId?: string; credentials: RequestCredentials }
+  | {
+      kind: "revokeMySession";
+      projectId?: string;
+      credentials: RequestCredentials;
+      csrfToken?: string;
+    };
 
 export type MockHandle = {
   handlers: RequestHandler[];
@@ -82,6 +91,10 @@ export type MockHandle = {
   delayNextSubmitUntil: (released: Promise<void>) => void;
   /** Fail one exchange with a 503 error envelope. */
   failNextExchange: () => void;
+  /** Hold one `GET /sessions/me` until the test releases it; callers must settle the promise. */
+  delayNextSessionReadUntil: (released: Promise<void>) => void;
+  /** Fail one `GET /sessions/me` with a 503 error envelope. */
+  failNextSessionRead: () => void;
   /**
    * Pre-register a WebAuthn credential so that a subsequent passkey-login
    * submission succeeds without going through the full register flow.
@@ -290,6 +303,8 @@ export function setupMockHandlers(
   let submitError: string | undefined;
   let submitDelay: Promise<void> | undefined;
   let exchangeFails = false;
+  let sessionReadDelay: Promise<void> | undefined;
+  let sessionReadFails = false;
   // Typed emails and the provider's return ask the same store, so an account
   // is one whichever way the visitor arrives.
   const authn = new AuthnStore(options.accounts);
@@ -349,6 +364,8 @@ export function setupMockHandlers(
     submitError = undefined;
     submitDelay = undefined;
     exchangeFails = false;
+    sessionReadDelay = undefined;
+    sessionReadFails = false;
     authn.clear();
     // Links too: a caller asking for a clean mock must not inherit an email
     // that a previous test signed up through a provider, which would turn the
@@ -797,50 +814,81 @@ export function setupMockHandlers(
       }
       return HttpResponse.json(exchangedSession(projectId));
     }),
-    // The session endpoints `<zitadel-session>` and `<zitadel-logout>` read on
-    // mount and on sign-out. In-process there is no session cookie to present, so
-    // `GET /sessions/me` answers the session `applySession` seeded, or the contract's
-    // 401 without one; the CSRF read and the sign-out always answer 401.
-    http.get("*/sessions/me", ({ request }) => {
+    // The session endpoints `<zitadel-session>` and `<zitadel-logout>` read on mount and on
+    // sign-out. In-process there is no session cookie to present, so they answer for the session
+    // `applySession` seeded, as the server answers for the cookie's: the read returns it, the CSRF
+    // read its token, and a sign-out carrying that token ends it. Without one, each is the
+    // contract's 401.
+    http.get("*/sessions/me", async ({ request }) => {
+      captured.push({
+        kind: "getMySession",
+        projectId: projectIdOf(request),
+        credentials: request.credentials,
+      });
+      const delayed = sessionReadDelay;
+      const fails = sessionReadFails;
+      sessionReadDelay = undefined;
+      sessionReadFails = false;
+      if (delayed) await delayed;
+      if (fails) {
+        return HttpResponse.json(
+          { code: "unavailable", message: "The session store is temporarily unavailable." },
+          { status: 503, headers: SESSION_HEADERS },
+        );
+      }
       const session = currentSession();
-      const headers = { "Cache-Control": "private, no-store" };
-      // A session the server would not hold a user to reads like no session at all: the contract
-      // answers both with the same 401.
       if (session?.state !== "active") {
-        return HttpResponse.json(
-          { code: "auth.unauthorized", message: "no session cookie" },
-          { status: 401, headers },
-        );
+        return noSession();
       }
-      // As the server does (`refuseForProject` in server.ts): a malformed project id is a bad
-      // request, and a session of another project is refused rather than handed over.
-      const projectId = new URL(request.url).searchParams.get("project_id");
-      if (projectId !== null && !/^[a-zA-Z0-9_-]+$/.test(projectId)) {
-        return HttpResponse.json(
-          { code: "req.invalid", message: "project_id is not a valid project id." },
-          { status: 400, headers },
-        );
-      }
-      if (projectId !== null && projectId !== session.project_id) {
-        return HttpResponse.json(
-          { code: "sess.project_mismatch", message: "The session belongs to a different project." },
-          { status: 403, headers },
-        );
-      }
-      return HttpResponse.json(session, { headers });
+      return (
+        refuseForProject(request, session) ??
+        HttpResponse.json(session, { headers: SESSION_HEADERS })
+      );
     }),
-    http.get("*/sessions/me/csrf", () =>
-      HttpResponse.json(
-        { code: "auth.unauthorized", message: "no session cookie" },
-        { status: 401, headers: { "Cache-Control": "private, no-store" } },
-      ),
-    ),
-    http.delete("*/sessions/me", () =>
-      HttpResponse.json(
-        { code: "auth.unauthorized", message: "no session cookie" },
-        { status: 401 },
-      ),
-    ),
+    http.get("*/sessions/me/csrf", ({ request }) => {
+      captured.push({
+        kind: "getMySessionCsrfToken",
+        projectId: projectIdOf(request),
+        credentials: request.credentials,
+      });
+      const session = currentSession();
+      if (session?.state !== "active") {
+        return noSession();
+      }
+      return (
+        refuseForProject(request, session) ??
+        HttpResponse.json({ csrf_token: csrfTokenOf(session) }, { headers: SESSION_HEADERS })
+      );
+    }),
+    http.delete("*/sessions/me", ({ request }) => {
+      const csrfToken = request.headers.get("x-zitadel-csrf") ?? undefined;
+      captured.push({
+        kind: "revokeMySession",
+        projectId: projectIdOf(request),
+        credentials: request.credentials,
+        csrfToken,
+      });
+      const session = currentSession();
+      if (session?.state !== "active") {
+        return noSession();
+      }
+      // As the server's security handler: the CSRF check comes before the project hold.
+      if (csrfToken !== csrfTokenOf(session)) {
+        return HttpResponse.json(
+          {
+            code: "auth.csrf_invalid",
+            message: "The request failed cross-site request forgery validation.",
+          },
+          { status: 403 },
+        );
+      }
+      const refused = refuseForProject(request, session);
+      if (refused) {
+        return refused;
+      }
+      clearSession();
+      return new HttpResponse(null, { status: 204 });
+    }),
   ];
 
   return {
@@ -858,5 +906,73 @@ export function setupMockHandlers(
     failNextExchange: () => {
       exchangeFails = true;
     },
+    delayNextSessionReadUntil: (released) => {
+      sessionReadDelay = released;
+    },
+    failNextSessionRead: () => {
+      sessionReadFails = true;
+    },
   };
+}
+
+/** Session answers are session state: none of them may be stored. */
+const SESSION_HEADERS = { "Cache-Control": "private, no-store" } as const;
+
+/**
+ * The `project_id` a session request names.
+ *
+ * @param request - The intercepted request.
+ * @returns The query parameter, or `undefined` when the request names no project.
+ */
+function projectIdOf(request: Request): string | undefined {
+  return new URL(request.url).searchParams.get("project_id") ?? undefined;
+}
+
+/**
+ * The CSRF token of the seeded session. The server derives it from the session cookie; in
+ * process there is no cookie, so it derives from the session id, which is as stable.
+ *
+ * @param session - The seeded session.
+ * @returns The token the CSRF read hands out and a sign-out must carry.
+ */
+function csrfTokenOf(session: GetMySession200): string {
+  return `csrf_${session.session_id}`;
+}
+
+/**
+ * The contract's answer to a session request without a live session. A session the server would
+ * not hold a user to reads like no session at all, so both get the same 401.
+ *
+ * @returns The 401 error envelope.
+ */
+function noSession(): Response {
+  return HttpResponse.json(
+    { code: "auth.unauthorized", message: "no session cookie" },
+    { status: 401, headers: SESSION_HEADERS },
+  );
+}
+
+/**
+ * The refusal the server answers a request on a live session with, as `refuseForProject` in
+ * `server.ts`: a malformed project id is a 400, a session of another project a 403.
+ *
+ * @param request - The intercepted request.
+ * @param session - The live seeded session.
+ * @returns The refusal, or `undefined` when the request may read or end the session.
+ */
+function refuseForProject(request: Request, session: GetMySession200): Response | undefined {
+  const projectId = projectIdOf(request);
+  if (projectId !== undefined && !/^[a-zA-Z0-9_-]+$/.test(projectId)) {
+    return HttpResponse.json(
+      { code: "req.invalid", message: "project_id is not a valid project id." },
+      { status: 400, headers: SESSION_HEADERS },
+    );
+  }
+  if (projectId !== undefined && projectId !== session.project_id) {
+    return HttpResponse.json(
+      { code: "sess.project_mismatch", message: "The session belongs to a different project." },
+      { status: 403, headers: SESSION_HEADERS },
+    );
+  }
+  return undefined;
 }

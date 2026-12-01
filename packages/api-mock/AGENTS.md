@@ -88,6 +88,11 @@ default flow's switch between sign-in and sign-up (its JSDoc has the rules).
   `clearSession()` and `reset()` put it back to signed out.
 - Seed the `project_id` of the project the test configured. A reader counts a session of another
   project as signed out, which is the case to seed deliberately rather than by accident.
+- A seeded session also signs out as on the server: `GET /sessions/me/csrf` hands out its token,
+  and `DELETE /sessions/me` with it answers 204 and clears the session; without it, 403.
+  `getCaptured()` records the read, the CSRF read and the sign-out, with credentials and token.
+- `delayNextSessionReadUntil(...)` holds one read and `failNextSessionRead()` fails one with a
+  503, for the loading and outage states; `reset()` drops both.
 - It is the one seam every framework's session read tests through, so a new SDK that gains
   `getSession` or a session hook (ADR 090 keeps them off the standard surface for now) needs no
   new mock support.

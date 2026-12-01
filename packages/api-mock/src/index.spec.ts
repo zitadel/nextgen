@@ -1337,6 +1337,144 @@ describe("a seeded session", () => {
   });
 });
 
+describe("signing a seeded session out", () => {
+  const SESSION_ME = `http://localhost/api/v1/sessions/me?project_id=${PROJECT_ID}`;
+  const CSRF = `http://localhost/api/v1/sessions/me/csrf?project_id=${PROJECT_ID}`;
+
+  /**
+   * Reads the seeded session's CSRF token the way a widget does before it signs out.
+   *
+   * @returns The token the CSRF read hands out.
+   */
+  async function csrfToken(): Promise<string> {
+    const response = await fetch(CSRF);
+    const { csrf_token } = (await response.json()) as { csrf_token: string };
+    return csrf_token;
+  }
+
+  test("ends the session when the sign-out carries its CSRF token", async () => {
+    applySession({ project_id: PROJECT_ID, user_id: "user-1" });
+
+    const signedOut = await fetch(SESSION_ME, {
+      method: "DELETE",
+      headers: { "X-Zitadel-CSRF": await csrfToken() },
+    });
+
+    expect(signedOut.status).toBe(204);
+    expect((await fetch(SESSION_ME)).status).toBe(401);
+  });
+
+  test.each([
+    ["without a CSRF token", undefined],
+    ["with another CSRF token", "csrf_forged"],
+  ])("refuses a sign-out %s and keeps the session", async (_title, token) => {
+    applySession({ project_id: PROJECT_ID, user_id: "user-1" });
+
+    const refused = await fetch(SESSION_ME, {
+      method: "DELETE",
+      headers: token === undefined ? {} : { "X-Zitadel-CSRF": token },
+    });
+
+    expect(refused.status).toBe(403);
+    await expect(refused.json()).resolves.toMatchObject({ code: "auth.csrf_invalid" });
+    expect((await fetch(SESSION_ME)).status).toBe(200);
+  });
+
+  test("refuses to sign out a session of another project and keeps it", async () => {
+    applySession({ project_id: PROJECT_ID, user_id: "user-1" });
+    const token = await csrfToken();
+
+    const refused = await fetch("http://localhost/api/v1/sessions/me?project_id=proj_other", {
+      method: "DELETE",
+      headers: { "X-Zitadel-CSRF": token },
+    });
+
+    expect(refused.status).toBe(403);
+    await expect(refused.json()).resolves.toMatchObject({ code: "sess.project_mismatch" });
+    expect((await fetch(SESSION_ME)).status).toBe(200);
+  });
+
+  test.each([
+    ["the CSRF read", CSRF, "GET"],
+    ["the sign-out", SESSION_ME, "DELETE"],
+  ])("answers %s without a session with the contract's 401", async (_title, url, method) => {
+    const response = await fetch(url, { method });
+
+    expect(response.status).toBe(401);
+    await expect(response.json()).resolves.toMatchObject({ code: "auth.unauthorized" });
+  });
+
+  test("captures the read, the CSRF read and the sign-out", async () => {
+    applySession({ project_id: PROJECT_ID, user_id: "user-1" });
+    await fetch(SESSION_ME, { credentials: "include" });
+    const token = await csrfToken();
+    await fetch(SESSION_ME, {
+      method: "DELETE",
+      credentials: "include",
+      headers: { "X-Zitadel-CSRF": token },
+    });
+
+    expect(mock.getCaptured()).toEqual([
+      { kind: "getMySession", projectId: PROJECT_ID, credentials: "include" },
+      { kind: "getMySessionCsrfToken", projectId: PROJECT_ID, credentials: "same-origin" },
+      {
+        kind: "revokeMySession",
+        projectId: PROJECT_ID,
+        credentials: "include",
+        csrfToken: token,
+      },
+    ]);
+  });
+});
+
+describe("a session read held or failed by the test", () => {
+  test("answers a held read only once the test releases it", async () => {
+    applySession({ project_id: PROJECT_ID, user_id: "user-1" });
+    let release!: () => void;
+    mock.delayNextSessionReadUntil(
+      new Promise<void>((resolve) => {
+        release = resolve;
+      }),
+    );
+    let answered = false;
+    const read = fetch("http://localhost/api/v1/sessions/me").then((response) => {
+      answered = true;
+      return response;
+    });
+    try {
+      await vi.waitFor(() =>
+        expect(mock.getCaptured().some((r) => r.kind === "getMySession")).toBe(true),
+      );
+      expect(answered).toBe(false);
+    } finally {
+      release();
+    }
+    expect((await read).status).toBe(200);
+  });
+
+  test("fails the next read with a 503 and answers the one after it", async () => {
+    applySession({ project_id: PROJECT_ID, user_id: "user-1" });
+    mock.failNextSessionRead();
+
+    const failed = await fetch("http://localhost/api/v1/sessions/me");
+    const next = await fetch("http://localhost/api/v1/sessions/me");
+
+    expect(failed.status).toBe(503);
+    await expect(failed.json()).resolves.toMatchObject({ code: "unavailable" });
+    expect(next.status).toBe(200);
+  });
+
+  test("reset drops a pending failure", async () => {
+    applySession({ project_id: PROJECT_ID, user_id: "user-1" });
+    mock.failNextSessionRead();
+
+    mock.reset();
+    applySession({ project_id: PROJECT_ID, user_id: "user-1" });
+
+    expect((await fetch("http://localhost/api/v1/sessions/me")).status).toBe(200);
+  });
+});
+
 describe("an overlay applied through the handlers", () => {
   const google = { id: "google", name: "Google", template: "google" };
 
