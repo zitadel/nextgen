@@ -42,7 +42,7 @@ Release sha256:<first 12 digits> is now live on <origin>.
 To pin a build to this release, set its release variable to rel_<id>
 ```
 
-The full digest is `content_hash` in the `--json` envelope. The last line names the release ID, `release_id` in the envelope. A build that sets it as its release variable (`NEXT_PUBLIC_ZITADEL_RELEASE` in Next.js, or the `release` option of `configureZitadel()`) pins that release. [Pin your app to a release](/docs/guides/pin-a-release) has the steps.
+The full digest is `content_hash` in the `--json` envelope. The last line names the release ID, `release_id` in the envelope, which a build can pin ([Pin your app to a release](/docs/guides/pin-a-release)).
 
 Under `--json` the result is one envelope on stdout. `data` carries `release_id`, `content_hash`, `deployment_id`, `resources`, `origins` and `diff`, and `data.next_commands` suggests `deployment list`. `diff.files` lists each changed file with its `status` and its `patch`, the file's part of the diff. It is `null` when there is nothing to diff against yet, such as before the first deploy, and `diff.note` says why.
 
@@ -120,7 +120,6 @@ Take the release ID from `release_id` in `deployment list --json`. It prints the
 ## Releases, deployments and rollback
 
 - A **release** is an immutable snapshot of `.zitadel/`, identified by a `rel_` ID and a content digest. `release create` builds one without deploying it. `release revoke` stops it from ever being served again.
-- A **pin** keeps a build of your app on the release it was built against. `.zitadel/pinning/pinning.json` sets how many earlier deployments a pin may still reach, and `settings pinning --keep <n>` writes it ([Pinning a release](/docs/concepts/releases-and-deployments#pinning-a-release)).
 - A **deployment** makes a release live on a set of origins. `deploy` creates one to every primary origin, so you never name primary origins one by one. `deployment create --release <id>` deploys an existing release.
 - `deployment list` shows the history, newest first, and `deployment get <id>` reads one. For `deployment rollback`, see [Roll back a deploy](#roll-back-a-deploy).
 
@@ -184,7 +183,6 @@ The workflows:
 
 - GitHub Actions sets no environment name, so `preview` needs `ZITADEL_ENV=preview`. Without it, the preview is skipped.
 - `preview` detects preview URLs only on Vercel and Netlify. Pass `--origin` with the URL your hosting step reports.
-- Both commands put the release ID in `data.release_id`. To pin the app build to it, pass it to the build ([Pin your app to a release](/docs/guides/pin-a-release)).
 - `fetch-depth: 0` keeps the history `deploy` diffs against. With the default shallow checkout, the diff is not shown.
 - When a pull request's `preview` built the release, it records GitHub's merge commit, which is not in the main branch's history. The `deploy` after merge shows no diff either.
 - To pass your own message, put it in `env:` and use `-m "$MESSAGE"`. Never write `${{ github.event.head_commit.message }}` into `run:`: the shell would run whatever the commit message contains.

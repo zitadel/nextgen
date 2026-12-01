@@ -113,13 +113,7 @@ Open the page. The login component renders the first step of the flow. If the er
 
 ## Pin a release
 
-Set the `release` attribute to the release ID that `zitadel deploy` or `zitadel preview` printed. The element sends it as `X-Zitadel-Release` when the flow starts, and on no other call. A project handle that carries a `release` (`configureZitadel({ release })`) wins:
-
-```html
-<zitadel-login variant="page" purpose="login" release="rel_01KB3F7Y4Q2M8XVN"></zitadel-login>
-```
-
-Zitadel serves the pinned release while the newest deployment lets a pin reach it, and the newest release otherwise. The `zitadel-flow-step` event's detail carries the release that served as `servedRelease`. [Pin your app to a release](/docs/guides/pin-a-release) has the steps.
+Set the `release` attribute on `<zitadel-login>` to the release ID that `zitadel deploy` printed; a project handle's `release` wins. [Pin your app to a release](/docs/guides/pin-a-release) has the steps.
 
 ## See also
 

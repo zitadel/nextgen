@@ -123,13 +123,7 @@ The components are plain custom elements, so each event is a DOM `CustomEvent` t
 
 ## Pin a release
 
-Set `NUXT_PUBLIC_ZITADEL_RELEASE`, or `zitadel.release` in `nuxt.config.ts`, to the release ID that `zitadel deploy` or `zitadel preview` printed. The plugin passes it to `configureZitadel()`, and the login component sends it as `X-Zitadel-Release` when a flow starts:
-
-```sh
-NUXT_PUBLIC_ZITADEL_RELEASE=rel_01KB3F7Y4Q2M8XVN nuxt build
-```
-
-The proxy also pins a flow start that the browser sent without a pin, to `zitadel.release`, else `ZITADEL_RELEASE`, else the public release. A pin the browser sent wins. Zitadel serves the pinned release while the newest deployment lets a pin reach it, and the newest release otherwise. The `zitadel-flow-step` event's detail carries the release that served as `servedRelease`. [Pin your app to a release](/docs/guides/pin-a-release) has the steps.
+Set `NUXT_PUBLIC_ZITADEL_RELEASE`, or `zitadel.release` in `nuxt.config.ts`, to the release ID that `zitadel deploy` printed. The proxy also pins a flow start that the browser sent without a pin, to `ZITADEL_RELEASE`. [Pin your app to a release](/docs/guides/pin-a-release) has the steps.
 
 ## See also
 

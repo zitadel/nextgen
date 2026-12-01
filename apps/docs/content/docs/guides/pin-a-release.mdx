@@ -3,9 +3,7 @@ title: Pin your app to a release
 description: Make each build of your app keep the sign-in setup it was built against, so a host rollback or a stale tab does not meet a newer release.
 ---
 
-A release pin keeps a build of your app on the [release](/docs/concepts/releases-and-deployments#release) it was built against. The build sends the release ID when it starts a flow, and Zitadel serves that release while the newest deployment lets a pin reach it. Otherwise it serves the newest release, and the app can tell.
-
-Pinning covers the cases where your app and its sign-in setup fall out of step: a rollback on your host, a tab still running the previous build, or an older preview build of a branch. [Pinning a release](/docs/concepts/releases-and-deployments#pinning-a-release) explains how Zitadel decides which release serves a pin.
+A release pin keeps a build of your app on the [release](/docs/concepts/releases-and-deployments#pinning-a-release) it was built against. The login component sends the release ID in the `X-Zitadel-Release` header when it starts a flow. Zitadel serves that release while the newest deployment lets a pin reach it, and the newest release otherwise, never an error.
 
 ## Before you start
 
@@ -15,7 +13,7 @@ Pinning covers the cases where your app and its sign-in setup fall out of step: 
 
 ## Choose how far back a pin can reach
 
-A pin reaches only as far back as the newest release allows. Set how many earlier deployments stay reachable after the next deploy, from 0 to 10:
+Set how many earlier deployments a pin may still reach after the next deploy, from 0 to 10:
 
 ```sh
 npx @zitadel/cli@latest settings pinning --keep 2
@@ -28,71 +26,47 @@ Wrote .zitadel/pinning/pinning.json
 Wrote .zitadel/meta/pinning-settings.json
 ```
 
-It writes `.zitadel/pinning/pinning.json`, and the JSON Schema your editor checks it against. Commit both:
+Commit both files. The next deploy ships the setting with the release. `zitadel pull` leaves the file as it is, because no command reads pinning settings back from a release.
 
-```json
-{
-  "$schema": "../meta/pinning-settings.json",
-  "keep": 2
-}
-```
+Each deploy gives the new deployment a pin list per target. It takes the deployment it replaces, then that deployment's own list, newest first, up to the new release's `keep`. It never reaches further back, so `keep: 0` is a permanent cut. Four deploys to one target:
 
-The command changes nothing on the server: the next deploy ships the setting with the release. A value outside 0 to 10 fails with `E_VALIDATION` and writes nothing. `zitadel pull` leaves the file as it is, because no command reads pinning settings back from a release.
+| Deploy | Release | `keep` | Pin list |
+| --- | --- | --- | --- |
+| `dep_1` | `rel_1` | 0 | empty |
+| `dep_2` | `rel_2` | 2 | `dep_1` |
+| `dep_3` | `rel_3`, adds MFA | 0 | empty |
+| `dep_4` | `rel_4` | 2 | `dep_3` |
 
-Keep `keep` small. Every deployment it keeps is a release anyone can pin, not only your app ([Security](/docs/concepts/releases-and-deployments#security)).
+While `dep_4` is the newest, a pin to `rel_4` or `rel_3` is served. `rel_3` cut `dep_1` and `dep_2` for good: to use `rel_1` again, deploy it, which serves it to everyone. A rollback is such a deploy, and the rolled-back release's `keep` sets its list.
 
 ## Deploy and take the release ID
-
-Deploy as usual ([Deploy](/docs/guides/deploy)):
 
 ```sh
 npx @zitadel/cli@latest deploy -m "<why this release changes>"
 ```
 
-The last line names the release ID to pin:
+Its last line names the release ID to pin:
 
 ```text
-Deployed <n> resources
-Release sha256:<first 12 digits> is now live on <origin>.
 To pin a build to this release, set its release variable to rel_<id>
 ```
 
-In a script, read it from `data.release_id` of the `--json` envelope:
-
-```sh
-npx @zitadel/cli@latest deploy --non-interactive --json -m "<why this release changes>" | jq -r '.data.release_id'
-```
-
-For a pull-request build, run `zitadel preview` instead. It prints the same line, and its `--json` envelope carries the same `data.release_id`.
-
-The first deploy with `keep` set already keeps one: its pin list holds the deployment it replaced. Nothing older is reachable, because that deployment's release kept none.
+A script reads it from the `--json` envelope, `data.release_id`. For a pull-request build, `zitadel preview` prints the same line and field.
 
 ## Build the release ID into your app
 
-Set the release ID as the build's release variable. The login component sends it, unchanged, as `X-Zitadel-Release` when a flow starts. An empty value pins nothing, so a local build without the variable runs on the newest release.
+Set the release ID as the build's release variable. An empty value pins nothing, so a local build without it runs on the newest release.
 
-### Next.js
-
-The Next.js SDK's `configureZitadel()` reads `NEXT_PUBLIC_ZITADEL_RELEASE` when you pass no `release`, so the page that `zitadel setup` writes needs no change. Set the variable when you build:
-
-```sh
-NEXT_PUBLIC_ZITADEL_RELEASE=rel_01KB3F7Y4Q2M8XVN next build
-```
-
-To deploy and build in one step, such as a CI build command:
+With Next.js, `configureZitadel()` reads `NEXT_PUBLIC_ZITADEL_RELEASE`, so the page that `zitadel setup` writes needs no change. To deploy and build in one CI step:
 
 ```sh
 export NEXT_PUBLIC_ZITADEL_RELEASE="$(npx @zitadel/cli@latest deploy --non-interactive --json -m "<why this release changes>" | jq -r '.data.release_id')"
 next build
 ```
 
-### Vite apps
-
-A single-page app passes the release to `configureZitadel()` from the framework's public build variable. With React on Vite:
+A Vite app passes its public build variable to `configureZitadel()`. With React:
 
 ```tsx
-import { configureZitadel } from "@zitadel/sdk-react";
-
 const project = configureZitadel({
   projectId: import.meta.env.VITE_ZITADEL_PROJECT_ID,
   proxyPath: "/__nextgen",
@@ -100,76 +74,47 @@ const project = configureZitadel({
 });
 ```
 
-```sh
-VITE_ZITADEL_RELEASE=rel_01KB3F7Y4Q2M8XVN vite build
-```
+The server SDKs' proxies also pin a flow start that the browser sent without a pin, to `ZITADEL_RELEASE` from the server's environment. That covers a bundle without a pin, not a stale tab: only a pin in the browser bundle does that.
 
-Vue, Solid, Svelte, Qwik, SolidStart and TanStack Start read the same variable the same way.
+Each [SDK page](/docs/sdks) names its variable under "Pin a release". Without an SDK, set the `release` attribute on `<zitadel-login>` ([Components](/docs/sdks/components#pin-a-release)).
 
-### Server-side fallback
+## See which release served
 
-The proxies of the server SDKs (Next.js, Nuxt, SvelteKit, SolidStart, TanStack Start and Qwik Router) also pin a flow start that the browser sent without a pin. They read their `release` option, else `ZITADEL_RELEASE` from the server's environment. A pin the browser sent wins.
+- The `X-Zitadel-Release` response header of the flow's calls names the release that serves the flow ([Flows](/docs/reference/api/flows)).
+- The login component reports it as `servedRelease` on every `zitadel-flow-step` event. When it differs from your pin, the pin was not served:
 
-```sh
-ZITADEL_RELEASE=rel_01KB3F7Y4Q2M8XVN
-```
+  ```tsx
+  <ZitadelLogin
+    project={project}
+    purpose="login"
+    onFlowStep={(detail) => {
+      if (project.release && detail.servedRelease && detail.servedRelease !== project.release) {
+        console.warn(`Pinned ${project.release}, served ${detail.servedRelease}`);
+      }
+    }}
+  />
+  ```
 
-This covers a bundle that carries no pin. It does not keep a stale tab on its release: only a pin built into the browser bundle does that.
+  Reload the page to get a newer build, or rebuild the app against the newest release.
+- Each pin that was not served records a `flow.pin_not_served` event, also sent as a webhook ([Event webhooks](/docs/reference/api/event-webhooks)):
 
-### Other frameworks
-
-Each SDK page names its variable: [Nuxt](/docs/sdks/nuxt#pin-a-release) reads `NUXT_PUBLIC_ZITADEL_RELEASE`, [SvelteKit](/docs/sdks/sveltekit#pin-a-release) `PUBLIC_ZITADEL_RELEASE`, [Qwik Router](/docs/sdks/qwik-router#pin-a-release) `PUBLIC_ZITADEL_RELEASE`, and [Angular](/docs/sdks/angular#pin-a-release) takes it from your environment file. Without an SDK, set the `release` attribute on `<zitadel-login>` ([Components](/docs/sdks/components#pin-a-release)).
-
-## Detect a pin that was not served
-
-A pin is never refused. When the newest deployment does not let it reach its release, the flow runs on the newest release instead. The login component reports the release that served as `servedRelease` on every `zitadel-flow-step` event. Compare it with the release you pinned:
-
-```tsx
-<ZitadelLogin
-  project={project}
-  purpose="login"
-  onFlowStep={(detail) => {
-    if (project.release && detail.servedRelease && detail.servedRelease !== project.release) {
-      console.warn(`Pinned ${project.release}, served ${detail.servedRelease}`);
-    }
-  }}
-/>
-```
-
-When they differ, the newest deployment no longer lets a pin reach the build's release. Reload the page to get a newer build, or rebuild the app against the newest release.
-
-The project sees each miss as a `flow.pin_not_served` event, with the release asked for and the one that served:
-
-```sh
-npx @zitadel/cli@latest event list --filter event_type=flow.pin_not_served --fields occurred_at,payload.requested_release,payload.served_release_id
-```
+  ```sh
+  npx @zitadel/cli@latest event list --filter event_type=flow.pin_not_served --fields occurred_at,payload.requested_release,payload.served_release_id
+  ```
+- A deployment's `pin_list` names the releases a pin can reach through it: `npx @zitadel/cli@latest deployment get <deployment-id> --json`.
 
 ## Check that the pin holds
 
-1. Open your app's sign-in page in a browser. In the developer tools, the `POST` request whose path ends in `/flows` carries `X-Zitadel-Release` with your release ID. Its response's `X-Zitadel-Release` names the same release.
-2. Change the login flow in `.zitadel/`, such as [the order of its fields](/docs/guides/edit-login-flow#change-the-order-of-fields). Run `zitadel deploy` without rebuilding the app. It prints a new release ID.
-3. Reload the sign-in page. The fields keep their old order, and the response's `X-Zitadel-Release` still names your build's release. A build without a pin gets the new order.
-4. Read the new deployment's pin list. It names the deployment your build pins:
+1. Open your app's sign-in page. In the browser's developer tools, the `POST` request whose path ends in `/flows` sends `X-Zitadel-Release` with your release ID.
+2. Change the login flow in `.zitadel/`, such as [the order of its fields](/docs/guides/edit-login-flow#change-the-order-of-fields), and run `zitadel deploy` without rebuilding the app.
+3. Reload the sign-in page. The fields keep their old order, and the response's `X-Zitadel-Release` still names your build's release.
 
-   ```sh
-   npx @zitadel/cli@latest deployment get <deployment-id> --json
-   ```
+## Security
 
-   Take `<deployment-id>` from `data.deployment_id` of the `deploy --json` envelope; the list is in `data.pin_list`.
+A release is security configuration: an older one may have no MFA step, open sign-up or looser rate limits.
 
-## Tighten security without leaving old releases reachable
-
-A release that adds MFA, closes sign-up or tightens limits should leave no older release pinnable. Ship it with `keep: 0`:
-
-```sh
-npx @zitadel/cli@latest settings pinning --keep 0
-npx @zitadel/cli@latest deploy -m "<why this release changes>"
-```
-
-Once it is deployed, every pin to an earlier release gets this one. The cut is permanent: a later release with a higher `keep` reaches back only to this deployment. Raise `keep` again in the next release if you want pinning back. Revoking the older releases is not needed for this ([Revoked releases](/docs/concepts/releases-and-deployments#revoked-releases)).
-
-## Limits
-
-- Only the start of a flow takes a pin. Later steps stay on the release that started the flow.
+- The pin is not a credential. Anyone can send any value in `X-Zitadel-Release` and `Origin`. At most, they reach the pin list of the newest deployment on an origin the project lists.
+- A project that never sets `keep` is not exposed: every pin list stays empty.
+- Ship a release that adds MFA, closes sign-up or tightens limits with `keep: 0` (`settings pinning --keep 0`). Once it is deployed, no earlier release can be pinned. Revoking the older releases is not needed.
+- Only the start of a flow takes a pin, and a request without an `Origin` gets the newest primary deployment whatever it pins.
 - Native and mobile apps should not pin: a release ID in a store binary stays there for months.
-- A request without an `Origin` header gets the newest primary deployment, whatever it pins.

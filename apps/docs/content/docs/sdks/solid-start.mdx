@@ -133,17 +133,7 @@ Nitro loads `.env` and `.env.local` into `process.env` in development, so the mi
 
 ## Pin a release
 
-Pass the release ID that `zitadel deploy` or `zitadel preview` printed to `configureZitadel()`, from a public build variable. The login component sends it as `X-Zitadel-Release` when a flow starts:
-
-```tsx
-const project = configureZitadel({
-  projectId: import.meta.env.VITE_ZITADEL_PROJECT_ID,
-  proxyPath: "/__nextgen",
-  release: import.meta.env.VITE_ZITADEL_RELEASE,
-});
-```
-
-The middleware also pins a flow start that the browser sent without a pin, to its `release` option, else `ZITADEL_RELEASE`. A pin the browser sent wins. Zitadel serves the pinned release while the newest deployment lets a pin reach it, and the newest release otherwise. The `zitadel-flow-step` event's detail carries the release that served as `servedRelease`. [Pin your app to a release](/docs/guides/pin-a-release) has the steps.
+Pass `release: import.meta.env.VITE_ZITADEL_RELEASE` to `configureZitadel()`, set to the release ID that `zitadel deploy` printed. The middleware also pins a flow start that the browser sent without a pin, to `ZITADEL_RELEASE`. [Pin your app to a release](/docs/guides/pin-a-release) has the steps.
 
 ## See also
 

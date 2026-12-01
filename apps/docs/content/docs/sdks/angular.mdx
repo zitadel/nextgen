@@ -167,17 +167,7 @@ If sign-in fails in development, run `npx @zitadel/cli@latest doctor`. `doctor -
 
 ## Pin a release
 
-Pass the release ID that `zitadel deploy` or `zitadel preview` printed to `configureZitadel()`, from your build's environment file. The login component sends it as `X-Zitadel-Release` when a flow starts:
-
-```ts
-const project = configureZitadel({
-  projectId: "proj_123",
-  proxyPath: "/__nextgen",
-  release: environment.zitadelRelease,
-});
-```
-
-Zitadel serves the pinned release while the newest deployment lets a pin reach it, and the newest release otherwise. `onFlowStep` receives the release that served as `servedRelease`. [Pin your app to a release](/docs/guides/pin-a-release) has the steps.
+Pass `release: environment.zitadelRelease` to `configureZitadel()` from your build's environment file, set to the release ID that `zitadel deploy` printed. [Pin your app to a release](/docs/guides/pin-a-release) has the steps.
 
 ## See also
 
