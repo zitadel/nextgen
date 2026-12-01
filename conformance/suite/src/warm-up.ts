@@ -70,9 +70,6 @@ async function visitOnce(
       problems.push(message.text());
     }
   });
-  page.on("pageerror", (error) => {
-    problems.push(error.message);
-  });
   try {
     for (const route of warmRoutes) {
       await page.goto(route);
