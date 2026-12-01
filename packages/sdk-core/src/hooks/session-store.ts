@@ -306,10 +306,11 @@ function failed(
   previous: ZitadelSessionSnapshot,
   error: ZitadelSessionError,
 ): ZitadelSessionSnapshot {
+  const frozen = Object.freeze(error);
   if (previous.status === "authenticated" || previous.status === "unauthenticated") {
-    return { ...previous, error, isRefreshing: false };
+    return { ...previous, error: frozen, isRefreshing: false };
   }
-  return { status: "error", session: null, error, isRefreshing: false };
+  return { status: "error", session: null, error: frozen, isRefreshing: false };
 }
 
 /**
