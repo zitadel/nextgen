@@ -5,6 +5,7 @@ import {
 } from "@zitadel/sdk-core/session";
 import {
   getCurrentInstance,
+  getCurrentScope,
   onMounted,
   onScopeDispose,
   type Ref,
@@ -104,6 +105,11 @@ export type ZitadelSessionResult = {
  * @see {@link getSession}
  */
 export function useSession(options: ZitadelSessionStoreOptions = {}): ZitadelSessionResult {
+  if (getCurrentScope() === undefined) {
+    throw new Error(
+      "useSession() must be called in a component's setup, or in an effect scope, so that its subscription can be removed.",
+    );
+  }
   const store = sessionStore(options);
   const state = shallowReactive<ZitadelSessionSnapshot>({ ...store.getServerSnapshot() });
   const bind = (): void => {

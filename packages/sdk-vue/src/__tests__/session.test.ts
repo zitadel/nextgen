@@ -149,3 +149,19 @@ describe("useSession()", () => {
     expect(html).toContain("loading");
   });
 });
+
+describe("useSession() outside a component", () => {
+  it("throws, because its subscription could never be removed", () => {
+    const project = configureZitadel({ projectId: "proj-1" });
+
+    expect(() => useSession({ project })).toThrow(/in an effect scope/);
+  });
+
+  it("works inside an effect scope", () => {
+    const project = configureZitadel({ projectId: "proj-1" });
+    const scope = effectScope();
+
+    expect(() => scope.run(() => useSession({ project }))).not.toThrow();
+    scope.stop();
+  });
+});

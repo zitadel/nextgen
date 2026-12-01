@@ -18,8 +18,8 @@ export type {
   ZitadelSessionStore,
   ZitadelSessionStoreOptions,
 } from "@zitadel/sdk-core/session";
-export { useSession } from "./session.js";
-export type { ZitadelSessionResult } from "./session.js";
+export { useSession } from "./hooks/session.js";
+export type { ZitadelSessionResult } from "./hooks/session.js";
 export type { ZitadelConfig, ZitadelProject } from "@zitadel/sdk-core/config";
 export type {
   ZitadelFlowPurpose,
