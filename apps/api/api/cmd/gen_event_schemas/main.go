@@ -235,8 +235,7 @@ var webhookByEventType = map[string]webhookDoc{
 		"and linked to the provider account."},
 
 	"deployment.created": {description: "A release was deployed, or a deployment rolled back. One event " +
-		"per deployment, however many targets it has. A deployment makes a release live on a set of origins. " +
-		"The payload's `pin_list` names, per target, the earlier deployments a pin may still reach."},
+		"per deployment, however many targets it has. A deployment makes a release live on a set of origins."},
 
 	"flow.pin_not_served": {description: "A flow started with an `X-Zitadel-Release` pin that its target does " +
 		"not serve, and was served the newest deployment instead. The payload names the release the pin asked for " +

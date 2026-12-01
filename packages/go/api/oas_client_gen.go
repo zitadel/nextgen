@@ -289,13 +289,10 @@ type Invoker interface {
 	//
 	// Every `409` comes from the target and its newest deployment, never from a pin.
 	//
-	// An app may pin the release it was built against with the `X-Zitadel-Release` header. The pinned
-	// release serves only when the newest deployment on the target allows it: that deployment's release,
-	// or a release on its pin list, which the release it deploys sets with
-	// `.zitadel/pinning/pinning.json`, and only while it is not revoked. Any other pin, a revoked release
-	// included, is served the newest deployment with the same `201`, and records a `flow.pin_not_served`
-	// event. The `X-Zitadel-Release` response header always names the release that serves the flow, so an
-	// app can compare it with its pin.
+	// An app may pin the release it was built against with the `X-Zitadel-Release` header. A pin the
+	// target does not serve gets the newest deployment with the same `201`, and records a
+	// `flow.pin_not_served` event. The `X-Zitadel-Release` response header names the release that serves
+	// the flow.
 	//
 	// A request with no `Origin` passes the check, and so does the server's own origin, from which its
 	// console previews a project's login. Both are served the project's newest primary deployment unless
@@ -3623,13 +3620,10 @@ func (c *Client) sendCreateDeployment(ctx context.Context, request *CreateDeploy
 //
 // Every `409` comes from the target and its newest deployment, never from a pin.
 //
-// An app may pin the release it was built against with the `X-Zitadel-Release` header. The pinned
-// release serves only when the newest deployment on the target allows it: that deployment's release,
-// or a release on its pin list, which the release it deploys sets with
-// `.zitadel/pinning/pinning.json`, and only while it is not revoked. Any other pin, a revoked release
-// included, is served the newest deployment with the same `201`, and records a `flow.pin_not_served`
-// event. The `X-Zitadel-Release` response header always names the release that serves the flow, so an
-// app can compare it with its pin.
+// An app may pin the release it was built against with the `X-Zitadel-Release` header. A pin the
+// target does not serve gets the newest deployment with the same `201`, and records a
+// `flow.pin_not_served` event. The `X-Zitadel-Release` response header names the release that serves
+// the flow.
 //
 // A request with no `Origin` passes the check, and so does the server's own origin, from which its
 // console previews a project's login. Both are served the project's newest primary deployment unless
