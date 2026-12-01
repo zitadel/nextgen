@@ -58,6 +58,13 @@ export interface ConsoleRuntime {
    * first-created fallback, whose project is an ordinary one.
    */
   platform_project_id?: string;
+  /**
+   * Whether the server runs its OAuth authorization server (`oauth.enabled`,
+   * root ADR 081; ADR 0004 §3, amendment 2026-11-30). While it is off no
+   * issuer answers, whatever a release's OAuth settings say. Absent from a
+   * server that predates the field, which reads as off.
+   */
+  oauth_enabled?: boolean;
 }
 
 /** Why discovery produced no document — ADR 0004 §3's third state. */
@@ -152,6 +159,15 @@ export function getPlatformProjectId(): string | undefined {
 }
 
 /**
+ * Whether the server runs its OAuth authorization server. When it does not,
+ * no origin answers as an issuer, so the console shows no issuer URL and warns
+ * about none stopping.
+ */
+export function isOAuthServerEnabled(): boolean {
+  return getRuntime().oauth_enabled === true;
+}
+
+/**
  * The discovered publishable key, or `undefined` when the server does not
  * serve one (older servers, no project yet). The login widget's handoff
  * exchange requires it: without it every sign-in answers 401.
@@ -225,6 +241,7 @@ function parseRuntime(doc: unknown): ConsoleRuntime | undefined {
     console_project_id: projectId,
     publishable_key: publishableKey,
     platform_project_id: platformProjectId,
+    oauth_enabled: oauthEnabled,
   } = record;
 
   if (mode !== "standalone" && mode !== "platform") return undefined;
@@ -233,12 +250,15 @@ function parseRuntime(doc: unknown): ConsoleRuntime | undefined {
   // The server marks only the project it signs the console in to; anything
   // else came from something that is not our server.
   if (platformProjectId !== undefined && platformProjectId !== projectId) return undefined;
+  // Our server always sends a boolean; absent is an older server, read as off.
+  if (oauthEnabled !== undefined && typeof oauthEnabled !== "boolean") return undefined;
 
   return {
     mode,
     console_project_id: projectId,
     publishable_key: publishableKey,
     ...(platformProjectId === undefined ? {} : { platform_project_id: platformProjectId }),
+    ...(oauthEnabled === undefined ? {} : { oauth_enabled: oauthEnabled }),
   };
 }
 
