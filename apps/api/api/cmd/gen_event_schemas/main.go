@@ -214,11 +214,11 @@ var webhookByEventType = map[string]webhookDoc{
 
 	"policy.evaluate.denied": {description: "A project's policy refused an operation, such as setting a password " +
 		"that is too short. The payload names the policy revision and the rules that failed. The event is written " +
-		"separately from the refusal and can be missing for one.", status: statusContracted},
+		"separately from the refusal and can be missing for one."},
 	"policy.evaluate.allowed": {description: "A project's policy admitted an operation. The event is written when " +
 		"the policy decides: the operation can still fail afterwards, and its own event, joined by `request_id`, " +
 		"says that it happened. Sent only by a server that records every policy decision; by default only refusals " +
-		"are recorded.", status: statusContracted},
+		"are recorded."},
 
 	"release.created": {description: "A release was created. A [release](/docs/concepts/repo-config) is an immutable " +
 		"build of the project's configuration, which a deployment makes live."},

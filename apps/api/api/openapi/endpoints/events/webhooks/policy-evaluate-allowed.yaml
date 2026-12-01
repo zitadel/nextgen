@@ -9,8 +9,6 @@ post:
     server that records every policy decision; by default only refusals are
     recorded.
 
-    Not sent yet: the contract is published ahead of the code that sends it.
-
     The body is the event as `GET /events` returns it.
   tags:
     - Event Webhooks

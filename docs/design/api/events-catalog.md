@@ -229,6 +229,8 @@ tracked below.
 | ReleaseService build (new OAuth settings revision) | `oauth_settings.created` | `admin` | `oauth_settings` | `enabled` |
 | PolicyService publish (first revision of an operation's policy) | `policy.created` | `admin` | `policy` | `operation`, `revision_id`, `config` |
 | PolicyService publish (later revision) | `policy.updated` | `admin` | `policy` | `operation`, `revision_id`, `config` |
+| A policy gate refuses its operation (best-effort, outside any transaction, so a decision can leave no event; ADR 092) | `policy.evaluate.denied` | `policy` | `policy` | `operation`, `revision_id`, `violations` |
+| A policy gate admits its operation, written the same way when it decides, when the server records every decision | `policy.evaluate.allowed` | `policy` | `policy` | `operation`, `revision_id` |
 | ReleaseService create | `release.created` | `admin` | `release` | `content_hash`, `message`, `git_sha`, `git_dirty`, `pointers` |
 | ReleaseService revoke | `release.revoked` | `admin` | `release` | `content_hash` |
 | IDPConnectionService create (new slug) | `idp.created` | `admin` | `idp_connection` | `slug`, `protocol`, `template`, `display_name`, `revision_id` |
@@ -280,10 +282,7 @@ a `domain.EventType` constant and an events API schema, so clients can be
 built against it, but nothing emits it yet. A type moves to Path B with its
 producer.
 
-| `event_type` | `category` | `entity_type` | Payload |
-|--------------|------------|---------------|---------|
-| `policy.evaluate.denied` | `policy` | `policy` | `operation`, `revision_id`, `violations` |
-| `policy.evaluate.allowed` | `policy` | `policy` | `operation`, `revision_id` |
+None today.
 
 ## Deferred
 
