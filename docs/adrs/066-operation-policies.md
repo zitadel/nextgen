@@ -794,11 +794,13 @@ that resolves the instance, evaluates, and writes the event, so a new
 operation adds no event type and no recording code. It only has to:
 
 - evaluate through that gate, before its transaction opens;
-- mark an evaluation whose allowed decision is not the operation's (a check
-  ahead of the operation's own, or one a domain guard refuses anyway), so
-  that an admitted operation leaves one allowed event;
-- say whether the user id comes from the caller's session or from the
-  request.
+- mark a check ahead of the operation's own, which records nothing: the
+  operation evaluates again, and the check runs before the request has paid
+  what the operation costs, such as a sign-up's proof of work;
+- mark an evaluation a domain guard refuses anyway, which records a denial
+  and no allowed decision;
+- say whether the user id comes from the caller's session, from the request,
+  or names a user the operation is about to create.
 
 Nothing is recorded without an instance, for a refusal by a domain guard (an
 empty password, the server's length cap), for the `constraints` projection,
