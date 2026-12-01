@@ -4,6 +4,7 @@ import {
   _resetSessionStoresForTesting,
   createKeyedResource,
   createResourceStore,
+  holdersOf,
   isBrowser,
   keepLastAnswer,
   type ResourceReadCause,
@@ -36,6 +37,17 @@ function makeStore(read: (previous: Item, cause: ResourceReadCause) => Item | Pr
     initial,
     hasAnswer: (snapshot) => snapshot.value !== null,
     read,
+  });
+}
+
+function followingThatThrows() {
+  return createResourceStore<Item>({
+    initial,
+    hasAnswer: (snapshot) => snapshot.value !== null,
+    read: () => item("read"),
+    follow: () => {
+      throw new Error("follow failed");
+    },
   });
 }
 
@@ -473,6 +485,20 @@ describe("createResourceStore()", () => {
     send(item("followed"));
 
     expect(store.getSnapshot()).toEqual(item("followed"));
+  });
+
+  it("holds nothing after a subscribe whose follow throws", () => {
+    const store = followingThatThrows();
+
+    expect(() => store.subscribe(() => {})).toThrow("follow failed");
+    expect(holdersOf(store)).toBe(0);
+  });
+
+  it("holds nothing after a refresh whose follow throws", () => {
+    const store = followingThatThrows();
+
+    expect(() => store.refresh()).toThrow("follow failed");
+    expect(holdersOf(store)).toBe(0);
   });
 
   it("stops following when it forgets its answer", async () => {

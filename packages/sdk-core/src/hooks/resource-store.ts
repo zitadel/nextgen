@@ -126,7 +126,8 @@ export interface ResourceStoreOptions<S extends ResourceSnapshot> {
    * Follows another source while the store is active.
    *
    * The store calls it right after it starts its first read, and calls the function it returns
-   * when it forgets its answer. Each snapshot passed to `publish` becomes the store's snapshot at once.
+   * when it forgets its answer. When it throws, the store forgets the read it started, lets go of
+   * the caller's hold and listener, and rethrows. Each snapshot passed to `publish` becomes the store's snapshot at once.
    *
    * @param publish - Publishes a snapshot of the source.
    * @returns The function that stops following.
@@ -251,7 +252,12 @@ export function createResourceStore<S extends ResourceSnapshot>(
     active = true;
     const first = read(cause);
     first.then(undefined, () => {});
-    unfollow = follow?.(publish);
+    try {
+      unfollow = follow?.(publish);
+    } catch (error) {
+      clear();
+      throw error;
+    }
     return first;
   }
 
@@ -321,7 +327,13 @@ export function createResourceStore<S extends ResourceSnapshot>(
 
   function holdWhile(run: () => Promise<S>): Promise<S> {
     hold();
-    const running = run();
+    let running: Promise<S>;
+    try {
+      running = run();
+    } catch (error) {
+      release();
+      throw error;
+    }
     running.then(release, release);
     return running;
   }
@@ -338,7 +350,13 @@ export function createResourceStore<S extends ResourceSnapshot>(
         }
       });
       hold();
-      ensureRead().then(undefined, () => {});
+      try {
+        ensureRead().then(undefined, () => {});
+      } catch (error) {
+        unlisten();
+        release();
+        throw error;
+      }
       let listening = true;
       return () => {
         if (!listening) {
