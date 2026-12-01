@@ -94,6 +94,7 @@ get:
 
 post:
   operationId: createWebhook
+  x-zitadel-returns-secret: true
   summary: Create a webhook
   description: |
     Creates a webhook for the project in `project_id` and returns it with its

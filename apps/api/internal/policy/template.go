@@ -49,8 +49,9 @@ type Template struct {
 }
 
 // Setting describes one value an instance may set: its type and, for an
-// integer, the bounds the server can technically support, or for a string,
-// the values it may take. There is no default: an omitted setting is off.
+// integer, the bounds the server can technically support, for a string, the
+// values it may take, or for an array, how much it may hold. There is no
+// default: an omitted setting is off.
 type Setting struct {
 	Type    SettingType `json:"type"`
 	Minimum *int64      `json:"minimum,omitempty"`
@@ -59,6 +60,13 @@ type Setting struct {
 	// must have one: the longest value bounds what the cost estimator assumes
 	// a string costs, which a free-form string could exceed.
 	Enum []string `json:"enum,omitempty"`
+	// MaxItems and MaxLength bound an array setting, which must have both:
+	// how many strings it may hold, and how many bytes each may have. An
+	// array is where an instance names things the server cannot list in
+	// advance, such as hosts, so its strings are free-form and these bounds
+	// are what keeps a rule over them within its cost estimate.
+	MaxItems  *int64 `json:"max_items,omitempty"`
+	MaxLength *int64 `json:"max_length,omitempty"`
 }
 
 // SettingType is the JSON type of a setting.
@@ -68,6 +76,10 @@ const (
 	SettingTypeInteger SettingType = "integer"
 	SettingTypeBoolean SettingType = "boolean"
 	SettingTypeString  SettingType = "string"
+	// SettingTypeArray is a list of distinct strings, bounded by the
+	// setting's MaxItems and MaxLength. An empty list is a value: a rule
+	// that asks whether something is in it then holds for nothing.
+	SettingTypeArray SettingType = "array"
 )
 
 // Rule is one named boolean CEL expression.
@@ -188,6 +200,18 @@ func (t *Template) validate() error {
 			if len(setting.Enum) > 0 {
 				return fmt.Errorf("setting %q: enum only applies to strings", name)
 			}
+		case SettingTypeArray:
+			if len(setting.Enum) > 0 {
+				return fmt.Errorf("setting %q: enum only applies to strings", name)
+			}
+			// Without both bounds the list, or a string in it, could be
+			// larger than the cost estimate of the rule that reads it.
+			if setting.MaxItems == nil || setting.MaxLength == nil {
+				return fmt.Errorf("setting %q: an array setting needs max_items and max_length", name)
+			}
+			if *setting.MaxItems < 1 || *setting.MaxLength < 1 {
+				return fmt.Errorf("setting %q: max_items and max_length must be at least 1", name)
+			}
 		case SettingTypeString:
 			// A free-form string has no size the cost estimator could bound a
 			// rule by, so a string setting lists its values.
@@ -209,6 +233,9 @@ func (t *Template) validate() error {
 		}
 		if setting.Type != SettingTypeInteger && (setting.Minimum != nil || setting.Maximum != nil) {
 			return fmt.Errorf("setting %q: bounds only apply to integers", name)
+		}
+		if setting.Type != SettingTypeArray && (setting.MaxItems != nil || setting.MaxLength != nil) {
+			return fmt.Errorf("setting %q: max_items and max_length only apply to arrays", name)
 		}
 		if setting.Minimum != nil && setting.Maximum != nil && *setting.Minimum > *setting.Maximum {
 			return fmt.Errorf("setting %q: minimum %d is above maximum %d", name, *setting.Minimum, *setting.Maximum)
@@ -302,6 +329,12 @@ func (t *Template) clone() *Template {
 			setting.Maximum = new(*setting.Maximum)
 		}
 		setting.Enum = slices.Clone(setting.Enum)
+		if setting.MaxItems != nil {
+			setting.MaxItems = new(*setting.MaxItems)
+		}
+		if setting.MaxLength != nil {
+			setting.MaxLength = new(*setting.MaxLength)
+		}
 		out.Config[name] = setting
 	}
 	out.ConfigRules = slices.Clone(t.ConfigRules)
@@ -338,7 +371,7 @@ func checkTemplateKeys(data []byte) error {
 			return fmt.Errorf("config: %w", err)
 		}
 		for name, setting := range settings {
-			if err := exactKeys(fmt.Sprintf("setting %q", name), setting, "type", "minimum", "maximum", "enum"); err != nil {
+			if err := exactKeys(fmt.Sprintf("setting %q", name), setting, "type", "minimum", "maximum", "enum", "max_items", "max_length"); err != nil {
 				return err
 			}
 		}

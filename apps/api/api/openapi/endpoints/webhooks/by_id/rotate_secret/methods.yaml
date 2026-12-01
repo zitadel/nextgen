@@ -1,5 +1,6 @@
 post:
   operationId: rotateWebhookSecret
+  x-zitadel-returns-secret: true
   summary: Rotate a webhook's secret
   description: |
     Issues a new signing secret for a webhook and returns the webhook with

@@ -32,32 +32,59 @@ type ClientResolver interface {
 }
 
 // client is a client as the library reads it, for one request.
-// Phase 1 has only confidential web clients on the authorization code grant.
 type client struct {
 	id string
 	// projectID is the project a token request authenticated the client in.
 	projectID    string
 	redirectURIs []string
 	grantTypes   []oidc.GrantType
+	// public is whether the client holds no secret (ADR 082 §3): it proves
+	// itself with PKCE and authenticates with nothing.
+	public bool
+	// refreshing is the refresh token a refresh request presented, as
+	// VerifyClient opened it to find the deployment that serves the client.
+	refreshing *domain.RefreshToken
+	// firstParty is whether the client is the project's own, which is asked
+	// no consent (ADR 082 §3).
+	firstParty bool
 	// settings are the issuer's, read when the client was resolved, so
 	// Authorize stores the deployment the client came from.
 	settings Settings
+	// requested are the scopes an authorization request asked for, as it
+	// sent them: the library drops those it does not know before Authorize.
+	requested []string
 }
 
 // newClient wraps doc, the client holding clientID.
 func newClient(clientID string, doc domain.ApplicationClientDocument) *client {
-	c := &client{id: clientID, redirectURIs: doc.RedirectURIs}
+	c := &client{id: clientID, redirectURIs: doc.RedirectURIs, firstParty: doc.IsFirstParty, public: doc.IsPublic()}
 	for _, grant := range doc.GrantTypes {
 		c.grantTypes = append(c.grantTypes, oidc.GrantType(grant))
 	}
 	return c
 }
 
-func (c *client) GetID() string                       { return c.id }
-func (c *client) RedirectURIs() []string              { return c.redirectURIs }
-func (c *client) PostLogoutRedirectURIs() []string    { return nil }
-func (c *client) ApplicationType() op.ApplicationType { return op.ApplicationTypeWeb }
-func (c *client) AuthMethod() oidc.AuthMethod         { return oidc.AuthMethodBasic }
+func (c *client) GetID() string                    { return c.id }
+func (c *client) RedirectURIs() []string           { return c.redirectURIs }
+func (c *client) PostLogoutRedirectURIs() []string { return nil }
+
+// ApplicationType picks the library's redirect policy. A confidential client
+// is a web one. A public client is a native one, so that a custom scheme and
+// plain http on loopback are accepted, on any port (RFC 8252 §7.3).
+func (c *client) ApplicationType() op.ApplicationType {
+	if c.public {
+		return op.ApplicationTypeNative
+	}
+	return op.ApplicationTypeWeb
+}
+
+func (c *client) AuthMethod() oidc.AuthMethod {
+	if c.public {
+		return oidc.AuthMethodNone
+	}
+	return oidc.AuthMethodBasic
+}
+
 func (c *client) ResponseTypes() []oidc.ResponseType {
 	return []oidc.ResponseType{oidc.ResponseTypeCode}
 }
