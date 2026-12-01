@@ -14,6 +14,7 @@ import (
 
 	cryptomock "github.com/zitadel/nextgen/internal/crypto/mock"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/httputil"
 	"github.com/zitadel/nextgen/internal/service"
 	servicemocks "github.com/zitadel/nextgen/internal/service/mocks"
 	"github.com/zitadel/nextgen/internal/storage/database"
@@ -31,6 +32,11 @@ type webhookFixture struct {
 
 func newWebhookFixture(t *testing.T) *webhookFixture {
 	t.Helper()
+	return newWebhookFixtureWithEgress(t, nil)
+}
+
+func newWebhookFixtureWithEgress(t *testing.T, egress *httputil.Policy) *webhookFixture {
+	t.Helper()
 	ctrl := gomock.NewController(t)
 	pool := servicemocks.NewMockPool(ctrl)
 	statements := servicemocks.NewMockAllStatements(ctrl)
@@ -44,7 +50,7 @@ func newWebhookFixture(t *testing.T) *webhookFixture {
 	statementer.EXPECT().Statements().Return(statements).AnyTimes()
 
 	keys := servicemocks.NewMockKeyService(ctrl)
-	f := &webhookFixture{svc: service.NewWebhookService(service.NewPool(pool), keys), statements: statements, keys: keys, ctrl: ctrl}
+	f := &webhookFixture{svc: service.NewWebhookService(service.NewPool(pool), keys, egress), statements: statements, keys: keys, ctrl: ctrl}
 	statements.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, ev *domain.Event) error {
 		f.events = append(f.events, ev)
 		return nil
@@ -117,7 +123,7 @@ func TestWebhookService_Create(t *testing.T) {
 	assert.Equal(t, "webhook", *ev.EntityType)
 	assert.Equal(t, "hook_1", *ev.EntityID)
 	assert.JSONEq(t, `{
-		"url": "https://api.acme.com/hooks/zitadel",
+		"url": "https://api.acme.com",
 		"description": "User sync",
 		"event_types": ["user.created", "request.api"],
 		"enabled": true
@@ -132,6 +138,43 @@ func TestWebhookService_CreateAcceptsEveryType(t *testing.T) {
 
 	_, _, err := f.create("https://api.acme.com/hooks", "*")
 	require.NoError(t, err)
+}
+
+// A host the egress policy denies is refused when the webhook is written, so
+// the caller learns it then and not from a delivery that never arrives. A
+// name is not resolved here: that stays with the dial.
+func TestWebhookService_UndeliverableHostIsRefusedWhenWritten(t *testing.T) {
+	policy, err := httputil.NewPolicy(httputil.DefaultDenyList, []string{"10.1.2.3"})
+	require.NoError(t, err)
+
+	for _, raw := range []string{
+		"https://127.0.0.1/hook",
+		"https://169.254.169.254/latest",
+		"https://localhost/hook",
+		"https://LOCALHOST.:8443/hook",
+		"https://[::1]/hook",
+		"https://10.0.0.8/hook",
+	} {
+		t.Run(raw, func(t *testing.T) {
+			f := newWebhookFixtureWithEgress(t, policy) // no expectations: nothing may be read, encrypted or written
+
+			_, _, err := f.create(raw, "*")
+			requireWebhookInvalid(t, err, "url")
+			_, err = f.svc.Update(context.Background(), "proj_1", "hook_1", domain.WebhookUpdate{URL: &raw})
+			requireWebhookInvalid(t, err, "url")
+		})
+	}
+
+	for _, raw := range []string{"https://api.acme.com/hook", "https://10.1.2.3/hook"} {
+		t.Run(raw, func(t *testing.T) {
+			f := newWebhookFixtureWithEgress(t, policy)
+			f.expectEncryption()
+			f.statements.EXPECT().CreateWebhook(gomock.Any(), gomock.Any()).Return(nil)
+
+			_, _, err := f.create(raw, "*")
+			require.NoError(t, err)
+		})
+	}
 }
 
 func TestWebhookService_InvalidIsRefusedBeforeKeysAndStorage(t *testing.T) {
@@ -235,7 +278,7 @@ func TestWebhookService_UpdateRecordsTheNamedFields(t *testing.T) {
 	assert.Equal(t, "hook_1", *f.events[0].EntityID)
 	// event_types was not named, so it is absent; the emptied description
 	// and the false are new values, so they are present.
-	assert.JSONEq(t, `{"url": "https://b.example/hook", "description": "", "enabled": false}`, string(f.events[0].Payload))
+	assert.JSONEq(t, `{"url": "https://b.example", "description": "", "enabled": false}`, string(f.events[0].Payload))
 	f.requireNoSecret(t)
 }
 

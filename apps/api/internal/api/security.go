@@ -256,6 +256,13 @@ var userBoundSessionOperations = map[api.OperationName]bool{
 	// The Logs screen lists a project's events and opens one.
 	api.ListEventsOperation: true,
 	api.GetEventOperation:   true,
+	// The Webhooks page lists a project's webhooks and manages them.
+	api.ListWebhooksOperation:        true,
+	api.GetWebhookOperation:          true,
+	api.CreateWebhookOperation:       true,
+	api.UpdateWebhookOperation:       true,
+	api.DeleteWebhookOperation:       true,
+	api.RotateWebhookSecretOperation: true,
 }
 
 // sessionUnauthorizedMessage mirrors the 401 descriptions of the
