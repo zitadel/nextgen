@@ -113,6 +113,7 @@ export const it: Locale = {
   "consent.resource": "Chiede l'accesso a",
   "consent.scopes": "Autorizzazioni",
   "consent.no_scopes": "Nient'altro che farti accedere.",
+  "consent.scope.offline_access": "Mantenere l'accesso fino al termine della sessione",
   "consent.action.accept": "Consenti",
   "consent.action.deny": "Nega",
   // Shown when the sign-in page was opened for an OAuth request that has

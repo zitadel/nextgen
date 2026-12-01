@@ -114,6 +114,7 @@ export const de: Locale = {
   "consent.resource": "Fragt Zugriff an auf",
   "consent.scopes": "Berechtigungen",
   "consent.no_scopes": "Nichts außer dich anzumelden.",
+  "consent.scope.offline_access": "Zugriff behalten, bis deine Sitzung endet",
   "consent.action.accept": "Zulassen",
   "consent.action.deny": "Ablehnen",
   // Shown when the sign-in page was opened for an OAuth request that has
