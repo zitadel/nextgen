@@ -710,6 +710,7 @@ describe("SDK public API ↔ the standard", () => {
     readonly handler?: ReasonedName;
     readonly authReader?: ReasonedName;
     readonly session?: ReasonedName;
+    readonly user?: ReasonedName;
     readonly extras?: ReadonlyArray<string>;
   }
   interface PublicApi {
@@ -741,6 +742,7 @@ describe("SDK public API ↔ the standard", () => {
   /**
    * The session names every UI SDK and every widget entry exports (ADR 090, "Reading the session").
    */
+  const USER_NAMES = ["userStore", "ZitadelUserResult", "ZitadelUserSnapshot", "ZitadelUserStore"];
   const SESSION_NAMES = [
     "getSession",
     "sessionStore",
@@ -768,6 +770,7 @@ describe("SDK public API ↔ the standard", () => {
       ...requiredByKind(entry),
       ...(entry.handler ? [entry.handler.name] : []),
       ...(entry.session ? [entry.session.name] : []),
+      ...(entry.user ? [entry.user.name] : []),
     ];
   }
 
@@ -776,9 +779,16 @@ describe("SDK public API ↔ the standard", () => {
     const components = COMPONENTS;
     switch (entry.kind) {
       case "ui":
-        return [...components, ...WIDGET_TYPES, ...SETUP, "businessLocales", ...SESSION_NAMES];
+        return [
+          ...components,
+          ...WIDGET_TYPES,
+          ...SETUP,
+          "businessLocales",
+          ...SESSION_NAMES,
+          ...USER_NAMES,
+        ];
       case "widgets":
-        return [...components, ...WIDGET_TYPES, ...SESSION_NAMES];
+        return [...components, ...WIDGET_TYPES, ...SESSION_NAMES, ...USER_NAMES];
       case "client":
         return [...SETUP, ...(entry.widgets ? ["businessLocales"] : [])];
       case "server":
