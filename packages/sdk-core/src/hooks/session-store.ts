@@ -1,4 +1,3 @@
-import { getZitadelConfig } from "../config.js";
 import { apiBaseUrl } from "@zitadel/api/runtime/base-url";
 
 import type { ZitadelClientSession } from "../middleware.js";
@@ -7,6 +6,7 @@ import {
   createKeyedResource,
   createResourceStore,
   keepLastAnswer,
+  resolveResourceProject,
   type ZitadelResourceOptions,
 } from "./resource-store.js";
 
@@ -112,9 +112,9 @@ export type ZitadelSessionStoreOptions = ZitadelResourceOptions;
  * It follows the contract of an external store, so a framework SDK binds its reactivity to
  * {@link ZitadelSessionStore.subscribe} and {@link ZitadelSessionStore.getSnapshot}, and uses
  * {@link ZitadelSessionStore.getServerSnapshot} for what a server renders and what hydration starts from.
- * Handles are keyed on the options as passed, and the project is read per request. Sharing the
- * handle means that a header, a menu and a guard that pass the same options cause one request and
- * not three.
+ * Handles are keyed on the project that the options resolve to when the handle is looked up, and
+ * the project is read again per request. Sharing the handle means that a header, a menu and a
+ * guard that resolve to the same project cause one request and not three.
  *
  * A handle reads again only on {@link ZitadelSessionStore.refresh}. A change of the configuration
  * that `configureZitadel` set up does not restart a mounted handle: it keeps its answer until the
@@ -142,7 +142,9 @@ export interface ZitadelSessionStore {
    * 1000 ms after the last subscription ends and is then forgotten, so a later subscriber reads
    * again. A subscriber that comes back within that time, as in the simulated remount of React
    * StrictMode or a route change, keeps the read instead of starting another, and the 1000 ms
-   * start again when it leaves.
+   * start again when it leaves. An answer with the code `session.no_project` is the exception: the
+   * next subscriber reads again, so a component mounted after `configureZitadel` runs gets the
+   * configured project's answer.
    *
    * @param listener - The function to call after each change.
    */
@@ -155,7 +157,8 @@ export interface ZitadelSessionStore {
    * your code changes the session, for example from a sign-out handler, to update every component
    * that uses the same handle without a page load. It is also the only way a handle that holds an
    * answer reads a project configured after that answer arrived. Without subscribers, the
-   * answer stays for 1000 ms after the read finishes and is then forgotten.
+   * answer stays for 1000 ms after the read finishes and is then forgotten. A sign-out in the same
+   * page does not clear the cached answer, so call it after signing out.
    */
   refresh: () => Promise<ZitadelSessionSnapshot>;
   /**
@@ -167,11 +170,6 @@ export interface ZitadelSessionStore {
    */
   settled: () => Promise<ZitadelSessionSnapshot>;
 }
-
-/**
- * The proxy path used when neither the options nor `configureZitadel` name one.
- */
-const DEFAULT_PROXY_PATH = "/__nextgen";
 
 /**
  * The snapshot before any answer has arrived.
@@ -198,9 +196,12 @@ const serverStore: ZitadelSessionStore = {
  * Returns the session store for the options as passed.
  *
  * The function is pure: it reads nothing and creates no shared state until something subscribes,
- * refreshes or waits. Handles are keyed on the options as passed, so a framework that runs it
- * again on every render with the same options gets a stable object, while `sessionStore()` and
- * `sessionStore({ projectId })` are two handles.
+ * refreshes or waits. Each call resolves the project id and the proxy path from the options and
+ * `configureZitadel` at that moment and keys the handle on them, so a framework that runs it again
+ * on every render gets a stable object, and `sessionStore()` and `sessionStore({ projectId })`
+ * share one handle when `projectId` is the configured one. A handle created under an earlier key,
+ * for example before `configureZitadel` ran, keeps working, but is no longer returned for options
+ * that now resolve to another project.
  *
  * Each read resolves the project id and the proxy path from the options and `configureZitadel` at
  * that moment, falling back to `"/__nextgen"`. A handle created before `configureZitadel` runs
@@ -209,7 +210,10 @@ const serverStore: ZitadelSessionStore = {
  * `refresh` reads the newly configured project. With no project known, the read reports `error`
  * with the code `session.no_project` instead of reading as signed out, and options that cannot be
  * read, such as a `proxyPath` that is not a string, report `error` with the code
- * `session.read_failed`. A read never rejects.
+ * `session.read_failed`. A read never rejects. An answer with the code `session.no_project` is
+ * read again by the next subscriber instead of being kept for it.
+ *
+ * A sign-out in the same page does not clear the cached answers, so call `refresh` after it.
  *
  * On a server it returns a store that stays `loading` and reads nothing. The real read starts in
  * the browser after hydration.
@@ -248,17 +252,12 @@ function createStore(options: ZitadelSessionStoreOptions): ZitadelSessionStore {
   return createResourceStore<ZitadelSessionSnapshot>({
     initial: loading,
     hasAnswer: (snapshot) => snapshot.status !== "loading",
+    retains: (snapshot) => snapshot.error?.code !== "session.no_project",
     read: async (previous) => {
       try {
-        const configured = getZitadelConfig();
-        const projectId =
-          options.project?.projectId || options.projectId || configured?.projectId || "";
-        const proxyPath = apiBaseUrl(
-          options.project?.proxyPath ??
-            options.proxyPath ??
-            configured?.proxyPath ??
-            DEFAULT_PROXY_PATH,
-        );
+        const resolved = resolveResourceProject(options);
+        const projectId = resolved.projectId;
+        const proxyPath = apiBaseUrl(resolved.proxyPath);
         if (!projectId) {
           return failed(previous, {
             code: "session.no_project",

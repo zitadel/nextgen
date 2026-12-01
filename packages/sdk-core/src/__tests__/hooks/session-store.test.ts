@@ -48,15 +48,41 @@ describe("sessionStore()", () => {
     });
   });
 
-  it("returns one handle for the same options and another for different options", () => {
+  it("returns one handle for options that resolve to the same project", () => {
     configureZitadel({ projectId: "proj-1" });
 
-    const bare = sessionStore();
-    const explicit = sessionStore({ projectId: "proj-1" });
+    expect(sessionStore()).toBe(sessionStore({ projectId: "proj-1" }));
+  });
 
-    expect(sessionStore()).toBe(bare);
-    expect(sessionStore({ projectId: "proj-1" })).toBe(explicit);
-    expect(bare).not.toBe(explicit);
+  it("shares one handle between {} and { projectId } once configureZitadel has run", () => {
+    sessionStore({});
+    configureZitadel({ projectId: "proj-1" });
+
+    expect(sessionStore({})).toBe(sessionStore({ projectId: "proj-1" }));
+  });
+
+  it("returns another handle for options that resolve to another project", () => {
+    configureZitadel({ projectId: "proj-1" });
+
+    expect(sessionStore({ projectId: "proj-2" })).not.toBe(sessionStore());
+  });
+
+  it("reads again for a subscriber that comes after a no_project answer", async () => {
+    applySession(BOB);
+    const store = sessionStore();
+    store.subscribe(() => {});
+    await store.settled();
+    configureZitadel({ projectId: "proj-1" });
+
+    store.subscribe(() => {});
+
+    await vi.waitFor(() => {
+      expect(store.getSnapshot()).toMatchObject({
+        status: "authenticated",
+        session: { userId: "user-1" },
+        error: null,
+      });
+    });
   });
 
   it("reads the project configured after the handle was created on refresh", async () => {

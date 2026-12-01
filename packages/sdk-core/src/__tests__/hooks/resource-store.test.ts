@@ -279,6 +279,22 @@ describe("createResourceStore()", () => {
     expect(store.getSnapshot().value).toBe("a");
   });
 
+  it("reads again for the next listener when it may not retain the answer", async () => {
+    const store = createResourceStore<Item>({
+      initial,
+      hasAnswer: (snapshot) => snapshot.value !== null,
+      retains: (snapshot) => snapshot.value !== "a",
+      read: readingFrom([item("a"), item("b")]),
+    });
+    store.subscribe(() => {});
+    await store.settled();
+
+    store.subscribe(() => {});
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(store.getSnapshot().value).toBe("b");
+  });
+
   it("publishes a refresh without listeners and keeps its answer for 999 ms", async () => {
     const store = makeStore(readingFrom([item("a")]));
 
