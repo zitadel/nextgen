@@ -66,6 +66,8 @@ export const agentQuickstart = [
 // What the front page's You stay in charge offers, as the docs and the CLI
 // skill (apps/cli/skills/zitadel-cli/SKILL.md) spell it.
 export const rollbackCommand = "npx @zitadel/cli@latest deployment rollback";
+// The newest events of the project, as the front page's Audit card shows it.
+export const eventListCommand = "npx @zitadel/cli@latest event list";
 // What the Teams and Agent identity pages' recorded runs ran
 // (showcase/runs.ts): a customer is a team in the project (`team --help`);
 // applications go through the API, which `api` calls by operation

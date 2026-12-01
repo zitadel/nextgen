@@ -8,7 +8,7 @@ import { Capabilities } from "./capabilities";
 import { type Entry, entryPath, readChangelog } from "./changelog/entries";
 import { DATE } from "./changelog/entry";
 import { CommandWords } from "./command-line";
-import { dryRunCommand, rollbackCommand } from "./commands";
+import { dryRunCommand, eventListCommand, rollbackCommand } from "./commands";
 import { StartButtons } from "./cta";
 import { worksWith } from "./frameworks";
 import { links } from "./links";
@@ -27,10 +27,10 @@ import { StructuredData } from "./structured-data";
 const LINE =
   "Claude Code, Cursor or Codex set it up with the same commands you can run yourself, and every change is a release you review and can roll back.";
 
-// What stays yours, whatever your agent runs (LICENSING.md for the licenses),
-// each with its notched card's label, a word the point already says, and
-// what is behind it: the command that does it. Open source has no command to
-// show. Asking what happened is How it works' third story (stories.tsx).
+// What stays yours, whatever your agent runs, in the order the section's
+// heading names them: each with its notched card's label and what is behind
+// it, the command that does it. That it is open source is the hero's to say,
+// and the closing band's.
 const DECIDE: readonly {
   label: string;
   point: string;
@@ -42,19 +42,16 @@ const DECIDE: readonly {
     command: dryRunCommand,
   },
   {
+    label: "Audit",
+    point: "Every sign-in, change and API request is an event you can ask about.",
+    command: eventListCommand,
+  },
+  {
     label: "Roll back",
     point: "You can roll back to the release before.",
     command: rollbackCommand,
   },
-  {
-    label: "Open source",
-    point:
-      "It's open source: the server under AGPL-3.0, the SDKs under MIT. Run it in our cloud or on your servers.",
-  },
 ];
-
-// The newest entries the changelog shows on the front page.
-const SHIPPED = 3;
 
 // The front page's display titles in the brand's one highlight: white at
 // the top, orange at the foot, end to end.
@@ -90,57 +87,46 @@ function MoreLink({ href, children }: { href: string; children: ReactNode }) {
 }
 
 /**
- * The changelog's newest entries as rows between hairlines, the site's row
- * style (sections.tsx): the day each landed and its title, linking the
- * entry's page. Read when the site builds (changelog/entries.ts), so a new
- * entry reaches the front page with the deploy that brings it.
+ * The changelog's newest entry on one quiet line between hairlines: its
+ * title, linking its page, the day it landed, and the way on to the rest.
+ * Read when the site builds (changelog/entries.ts), so a new entry reaches
+ * the front page with the deploy that brings it.
  */
-function Shipped({ entries }: { entries: readonly Entry[] }) {
+function Shipped({ entry }: { entry: Entry }) {
   return (
-    <ul className="w-full border-border-primary border-b">
-      {entries.map((entry) => (
-        <li key={entry.slug} className="border-border-primary border-t">
-          <a
-            href={entryPath(entry.slug)}
-            className="group grid gap-x-10 gap-y-1 py-5 md:grid-cols-[10rem_minmax(0,1fr)_auto] md:items-center"
-          >
-            <time dateTime={entry.date} className="font-mono text-text-muted text-xs leading-7">
-              {DATE.format(new Date(entry.date))}
-            </time>
-            <span className="text-balance font-heading text-lg text-text-primary leading-7 tracking-[-0.01em]">
-              {entry.title}
-            </span>
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 16 16"
-              fill="none"
-              className="hidden size-4 text-text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-text-primary md:block"
-            >
-              <path
-                d="M3 8h10M9 4l4 4-4 4"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </a>
-        </li>
-      ))}
-    </ul>
+    <section aria-label="Recently shipped" className="px-6 py-4 md:py-6">
+      <div className="mx-auto flex max-w-5xl flex-wrap items-baseline gap-x-5 gap-y-1 border-border-primary border-y py-5 text-sm leading-6">
+        <span className="font-mono text-text-muted text-xs">Recently shipped</span>
+        <a
+          href={entryPath(entry.slug)}
+          className="min-w-0 text-text-primary underline decoration-transparent underline-offset-4 transition-colors hover:decoration-border-secondary"
+        >
+          {entry.title}
+        </a>
+        <time dateTime={entry.date} className="font-mono text-text-muted text-xs">
+          {DATE.format(new Date(entry.date))}
+        </time>
+        <span className="sm:ml-auto">
+          <MoreLink href={links.changelog}>See the changelog</MoreLink>
+        </span>
+      </div>
+    </section>
   );
 }
 
 // The front page says your agent can do the auth work and shows how
-// (AGENTS.md), in the brand's look (app/brand/), one light a screen: the asks
-// it takes and how to start, agent first, over the blade fan; how it works,
-// three stories of an ask and what came of it beside what it changed or
-// found, each leading to its feature's page (stories.tsx); the features, a
-// tab per Platform group, each with a window and its page; what stays yours
-// as a bento of notched cards, with the way on to Releases; what shipped
-// last; and the ways to start again over the footer's light.
-// The questions about Zitadel Next as a whole are /llms.txt's (message.ts).
+// (AGENTS.md), in the brand's look (app/brand/), one light a screen: that it
+// is open source, the asks it takes and how to start, agent first, over the
+// blade fan; how it works, three stories of an ask and what came of it beside
+// what it changed or found, each leading to its feature's page (stories.tsx);
+// the features, a tab per Platform group, each with a window and its page;
+// what stays yours as a bento of notched cards, with the ways on to Releases
+// and Events; what shipped last, on one line; and the ways to start again
+// over the footer's light, with who it fits today and the way to choosing a
+// version. The questions about Zitadel Next as a whole are /llms.txt's
+// (message.ts).
 export default function Home() {
+  const newest = readChangelog().entries[0];
   return (
     <>
       <StructuredData />
@@ -158,6 +144,7 @@ export default function Home() {
               one row beside the start window at 1440px. */}
           <div className="mx-auto grid max-w-6xl items-center gap-14 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-12">
             <div className="flex min-w-0 flex-col items-center lg:items-start">
+              <p className="mb-5 font-mono text-text-muted text-xs leading-4">Open source</p>
               <h1
                 id="hero-title"
                 style={TITLE_COLORS}
@@ -194,7 +181,7 @@ export default function Home() {
         <Part
           id="how-it-works"
           title="You ask. Your agent does the work."
-          line="Zitadel is agent-native: every part is something your agent can set up and change, with the same commands you can run yourself."
+          line="Zitadel is agent-native: every part is something your agent can set up and change."
           centered
           wide
           divider={<Divider number="01" tag="How it works" shape="slats" />}
@@ -205,7 +192,6 @@ export default function Home() {
         <Part
           id="what-you-get"
           title="Passkeys, SSO, teams, OAuth: what your agent can turn on."
-          line="Each piece has its own page with the details."
           divider={<Divider number="02" tag="What you get" shape="sphere" />}
         >
           <Capabilities />
@@ -213,7 +199,7 @@ export default function Home() {
 
         <Part
           id="in-charge"
-          title="You stay in charge: review, audit and roll back every change."
+          title="Review, audit and roll back every change."
           divider={<Divider number="03" tag="You stay in charge" shape="rosette" />}
         >
           {/* A bento: the recorded deployment history across the top on the
@@ -247,21 +233,13 @@ export default function Home() {
               </NotchedCard>
             ))}
           </div>
-          <div className="mt-8">
+          <div className="mt-8 flex flex-wrap gap-x-8 gap-y-2">
             <MoreLink href={featurePath("releases")}>See {featureOf("releases").name}</MoreLink>
+            <MoreLink href={featurePath("events")}>See {featureOf("events").name}</MoreLink>
           </div>
         </Part>
 
-        <Part
-          id="recently-shipped"
-          title="Recently shipped"
-          divider={<Divider number="04" tag="Recently shipped" shape="blade" />}
-        >
-          <div className="flex flex-col items-start gap-8">
-            <Shipped entries={readChangelog().entries.slice(0, SHIPPED)} />
-            <MoreLink href={links.changelog}>See the changelog</MoreLink>
-          </div>
-        </Part>
+        {newest && <Shipped entry={newest} />}
 
         <section
           aria-labelledby="closing-title"
@@ -297,6 +275,18 @@ export default function Home() {
               {SENTENCE}
             </p>
             <StartButtons placement="closing" talk className="mt-9" />
+            {/* Who it fits today, as the page on choosing a version says it
+                (choose-version/page.tsx), and the way there. */}
+            <p className="mt-8 max-w-xl text-balance text-center text-sm text-text-muted leading-6">
+              A fit for an app you build now and launch in a few months. Going live now with an SLA?{" "}
+              <a
+                href={links.chooseVersion}
+                className="text-text-secondary underline decoration-border-secondary underline-offset-4 transition-colors hover:text-text-primary"
+              >
+                Choose a version
+              </a>
+              .
+            </p>
           </div>
         </section>
       </main>

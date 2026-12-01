@@ -4,7 +4,7 @@
 // (`ANSWER`). Say "your agent" or "the agent you already use", never
 // "agents" alone: Zitadel ships no agent of its own.
 const WHAT =
-  "open-source auth platform you and your agent run: the agent you already use sets up and changes every part, from the login screens to every policy, with the same commands you can run yourself.";
+  "open-source auth platform you and your agent run: the agent you already use sets up and changes every part, from the login screens to every policy.";
 
 // The product's name and its maker's, as the sentence and the front page's
 // structured data name them (structured-data.tsx).

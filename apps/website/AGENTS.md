@@ -20,17 +20,20 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
   `apps/docs`. Shared copy (`app/message.ts`, `commands.ts`' `agentAsks`,
   section 02's heading) names no planned feature.
 - The front page says your agent can do the auth work and shows how, in
-  this order and nothing else: the hero (on the left only the title, one
-  line and the ways to start; on the right the start window, your agent's
-  tab first with its ask typing through the asks, and the frameworks setup
-  scaffolds under it, from `app/frameworks.ts`), How it works (three stories
-  with their result, `app/stories.tsx`, each linking its feature's page),
-  What your agent can turn on (a tab per Platform group, each feature its
-  name, a window and its page), You stay in charge (three points under the
-  deployment history, each over its command, and a quiet link to Releases),
-  Recently shipped (the changelog's three newest entries, each its date and
-  title), and a closing band with the ways to start and Talk to us. No
-  questions: `/llms.txt` answers those.
+  this order and nothing else: the hero (on the left only "Open source", the
+  title, one line and the ways to start; on the right the start window, your
+  agent's tab first with its ask typing through the asks, and the frameworks
+  setup scaffolds under it, from `app/frameworks.ts`), How it works (three
+  stories with their result, `app/stories.tsx`, each linking its feature's
+  page), What your agent can turn on (a tab per Platform group, each feature
+  its name, a window and its page), You stay in charge (Review, Audit and
+  Roll back under the deployment history, each over its command, and quiet
+  links to Releases and Events), one line with the changelog's newest entry,
+  and a closing band with the ways to start, Talk to us, and one line on who
+  it fits today that links Choose a version. No questions: `/llms.txt`
+  answers those. No licence names: the footer's Licensing link has them.
+- Say a thing once on the front page: "the same commands you can run
+  yourself" is the hero's line.
 - A story (`Story`, `app/stories.tsx`) is one row: the moment as its
   heading, the ask as a person types it, its first command on one quiet
   line, a result of one or two sentences, a picture of the result beside it
