@@ -63,6 +63,7 @@
   },
   "dependencies": {
     "@zitadel/api": "workspace:*",
+    "nanostores": "catalog:",
     "ufo": "catalog:"
   },
   "devDependencies": {
