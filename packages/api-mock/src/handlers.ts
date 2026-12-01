@@ -95,6 +95,8 @@ export type MockHandle = {
   delayNextSessionReadUntil: (released: Promise<void>) => void;
   /** Fail one `GET /sessions/me` with a 503 error envelope. */
   failNextSessionRead: () => void;
+  /** Fail one `DELETE /sessions/me` with a 503 error envelope, leaving the session as it was. */
+  failNextSignOut: () => void;
   /**
    * Pre-register a WebAuthn credential so that a subsequent passkey-login
    * submission succeeds without going through the full register flow.
@@ -305,6 +307,7 @@ export function setupMockHandlers(
   let exchangeFails = false;
   let sessionReadDelay: Promise<void> | undefined;
   let sessionReadFails = false;
+  let signOutFails = false;
   // Typed emails and the provider's return ask the same store, so an account
   // is one whichever way the visitor arrives.
   const authn = new AuthnStore(options.accounts);
@@ -366,6 +369,7 @@ export function setupMockHandlers(
     exchangeFails = false;
     sessionReadDelay = undefined;
     sessionReadFails = false;
+    signOutFails = false;
     authn.clear();
     // Links too: a caller asking for a clean mock must not inherit an email
     // that a previous test signed up through a provider, which would turn the
@@ -868,6 +872,14 @@ export function setupMockHandlers(
         credentials: request.credentials,
         csrfToken,
       });
+      const fails = signOutFails;
+      signOutFails = false;
+      if (fails) {
+        return HttpResponse.json(
+          { code: "unavailable", message: "The session store is temporarily unavailable." },
+          { status: 503 },
+        );
+      }
       const session = currentSession();
       if (session?.state !== "active") {
         return noSession();
@@ -911,6 +923,9 @@ export function setupMockHandlers(
     },
     failNextSessionRead: () => {
       sessionReadFails = true;
+    },
+    failNextSignOut: () => {
+      signOutFails = true;
     },
   };
 }

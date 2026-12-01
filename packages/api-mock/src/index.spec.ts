@@ -1427,7 +1427,7 @@ describe("signing a seeded session out", () => {
   });
 });
 
-describe("a session read held or failed by the test", () => {
+describe("a session read or sign-out held or failed by the test", () => {
   test("answers a held read only once the test releases it", async () => {
     applySession({ project_id: PROJECT_ID, user_id: "user-1" });
     let release!: () => void;
@@ -1464,9 +1464,21 @@ describe("a session read held or failed by the test", () => {
     expect(next.status).toBe(200);
   });
 
+  test("fails the next sign-out with a 503 and keeps the session", async () => {
+    applySession({ project_id: PROJECT_ID, user_id: "user-1" });
+    mock.failNextSignOut();
+
+    const failed = await fetch("http://localhost/api/v1/sessions/me", { method: "DELETE" });
+
+    expect(failed.status).toBe(503);
+    await expect(failed.json()).resolves.toMatchObject({ code: "unavailable" });
+    expect((await fetch("http://localhost/api/v1/sessions/me")).status).toBe(200);
+  });
+
   test("reset drops a pending failure", async () => {
     applySession({ project_id: PROJECT_ID, user_id: "user-1" });
     mock.failNextSessionRead();
+    mock.failNextSignOut();
 
     mock.reset();
     applySession({ project_id: PROJECT_ID, user_id: "user-1" });
