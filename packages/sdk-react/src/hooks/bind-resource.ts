@@ -50,8 +50,8 @@ type BoundResource<S> = S & {
  * @param lookup - Returns the store for the options, such as `sessionStore`.
  * @param options - Which project and proxy path to read; they fall back to `configureZitadel`.
  * @returns The snapshot's fields and `refresh`, in the form the framework reads.
- * @throws {ZitadelRuntimeError} With the code `E_ZITADEL_HOOK_OUTSIDE_COMPONENT` when the hook
- *   runs where the framework cannot clean up after it.
+ * @throws Nothing from the guard, which does not apply in React; React's own rules of hooks reject
+ *   a call outside a component.
  */
 export function useBindResource<S extends object>(
   hook: string,
