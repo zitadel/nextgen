@@ -156,6 +156,20 @@ export function createResourceStore<S extends ResourceSnapshot>(
     });
   }
 
+  /**
+   * Releases the entry once its answer settles, if nobody listens by then. A failed answer is
+   * handled here too, so the background chain never leaves a rejection unhandled; the caller that
+   * awaits the answer still receives the rejection.
+   */
+  function releaseWhenSettled(entry: Entry<S>, answer: Promise<S>): void {
+    const release = (): void => {
+      if (entry.listeners.size === 0) {
+        dropWhenUnused(entry);
+      }
+    };
+    void answer.then(release, release);
+  }
+
   return {
     getSnapshot: () => current?.snapshot ?? initial,
     getServerSnapshot: () => initial,
@@ -173,13 +187,13 @@ export function createResourceStore<S extends ResourceSnapshot>(
       const existing = current;
       const entry = existing ?? ensureEntry();
       const answer = existing ? read(entry) : entry.latest;
-      void answer.then(() => entry.listeners.size === 0 && dropWhenUnused(entry));
+      releaseWhenSettled(entry, answer);
       return answer;
     },
     settled() {
       const entry = ensureEntry();
       const answer = hasAnswer(entry.snapshot) ? Promise.resolve(entry.snapshot) : entry.latest;
-      void answer.then(() => entry.listeners.size === 0 && dropWhenUnused(entry));
+      releaseWhenSettled(entry, answer);
       return answer;
     },
   };

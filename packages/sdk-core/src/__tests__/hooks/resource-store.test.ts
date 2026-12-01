@@ -116,4 +116,13 @@ describe("createResourceStore()", () => {
 
     expect(reached).toHaveBeenCalled();
   });
+
+  it("does not leave a rejected read unhandled, and still rejects for the caller", async () => {
+    const store = makeStore(async () => {
+      throw new Error("read failed");
+    });
+
+    await expect(store.settled()).rejects.toThrow("read failed");
+    await flush();
+  });
 });
