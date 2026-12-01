@@ -36,9 +36,10 @@ var payloadByEventType = map[string]string{
 	"user.updated":       "user-updated-payload.yaml",
 	"user.deleted":       "empty-event-payload.yaml",
 
-	"team.created":     "team-payload.yaml",
-	"team.updated":     "team-payload.yaml",
-	"team.deactivated": "empty-event-payload.yaml",
+	"team.created":            "team-payload.yaml",
+	"team.updated":            "team-payload.yaml",
+	"team.deactivated":        "empty-event-payload.yaml",
+	"team.membership.updated": "team-membership-updated-payload.yaml",
 
 	"auth.token.issued":  "auth-token-issued-payload.yaml",
 	"auth.token.revoked": "empty-event-payload.yaml",
@@ -157,6 +158,8 @@ var webhookByEventType = map[string]webhookDoc{
 	"team.updated": {description: "A team was updated. `data` holds the fields that changed, " +
 		"with their new values."},
 	"team.deactivated": {description: "A team was deactivated."},
+	"team.membership.updated": {description: "A user was added to a team, or removed from it. " +
+		"The payload's `status` is the membership's new state."},
 
 	"auth.token.issued": {description: "A token was issued."},
 	"auth.token.revoked": {description: "A token was revoked. Deleting a session revokes its tokens too. " +
