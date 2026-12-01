@@ -1,4 +1,4 @@
-# ADR 092: Policy Decision Events
+# ADR 093: Policy Decision Events
 
 > **Status:** Proposed
 > **Date:** 2026-12-01
@@ -67,8 +67,9 @@ derived from the secret.
 
 An event records an evaluation, not an operation. The gate writes it on its
 own and best-effort: a failed write loses the event and never changes the
-caller's answer. Other wide events commit with the mutation they describe;
-this one does not, because:
+caller's answer. The write is synchronous: the request waits for it, up to a
+short timeout, after which the event is given up. Other wide events commit
+with the mutation they describe; this one does not, because:
 
 - A denial has no transaction: the refused operation mutates nothing.
 - An allowed decision is written the same way, so that one place writes both
@@ -84,10 +85,13 @@ either event can be missing.
 ### 3. A category of its own
 
 The events are of category `policy`, a seventh value next to the six of
-ADR 048. `auth`, `session`, `admin` and `entity` events commit with a
-mutation and are never lost; a `policy` event is not, and a reader of the
-stream can tell by the category. `policy.created` and `policy.updated`
-commit with a publish and stay `admin`.
+ADR 048. `auth`, `session`, `admin` and `entity` events commit with the
+mutation they describe and are not lost, apart from a failure event written
+after its transaction was rolled back
+([ADR 048 §7](048-wide-events-internal-audit-primitive.md#failure-events-and-aborted-transactions)).
+A `policy` event never commits with a mutation, and a reader of the stream
+can tell by the category. `policy.created` and `policy.updated` commit with a
+publish and stay `admin`.
 
 ### 4. The platform chooses which decisions are recorded
 
@@ -134,12 +138,15 @@ own:
 ## Consequences
 
 - A refusal by a policy can be found, with the revision and the rules, and
-  joined to its request. Audit mode has the event it waited for.
+  joined to its request. Audit mode has the event it waited for; it also
+  needs the flow step's length check, which refuses before the gate, to
+  follow the mode.
 - The stream of `policy` events can undercount, and under `all` it holds
   allowed decisions whose operation then failed. It is a decision log, not
   proof of what happened; the operation's own events are that.
-- Under `all`, each admitted operation costs one more write before its
-  transaction, and one more event to store and export.
+- A recorded decision costs one more write, which its request waits for,
+  and one more event to store and export: a refusal under `deny`, and under
+  `all` every admitted operation too, before its transaction.
 - In a flow, the step refuses a password outside the length bounds before
   the gate runs, so that refusal leaves no event.
 
@@ -158,8 +165,9 @@ own:
   matches `user.create.failed` and would cover domain guards, but adds an
   event type and a contract with every operation, and "every policy denial"
   becomes a filter over a growing list of types.
-- Category `auth`. Its events are never lost; these can be. Keeping them
-  there would make the category's guarantee depend on the event type.
+- Category `auth`. Its events commit with a mutation, all but the failure
+  events of ADR 048 §7; these never do. Keeping them there would make every
+  reader of `auth` check the event type to know which bar an event meets.
 - A selection per operation on the template, or per project on the instance.
   The first has no operation that needs it yet. The second lets a project
   switch off the record of its own refusals.

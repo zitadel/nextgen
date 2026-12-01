@@ -1,5 +1,6 @@
 post:
   operationId: submitFlowStep
+  x-zitadel-returns-secret: true
   summary: Submit a flow step
   description: |
     Submits the user's input for the current step of a flow. The server
