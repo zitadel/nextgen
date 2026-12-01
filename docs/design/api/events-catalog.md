@@ -282,8 +282,8 @@ producer.
 
 | `event_type` | `category` | `entity_type` | Payload |
 |--------------|------------|---------------|---------|
-| `policy.evaluate.denied` | `auth` | `policy` | `operation`, `revision_id`, `violations` |
-| `policy.evaluate.allowed` | `auth` | `policy` | `operation`, `revision_id` |
+| `policy.evaluate.denied` | `policy` | `policy` | `operation`, `revision_id`, `violations` |
+| `policy.evaluate.allowed` | `policy` | `policy` | `operation`, `revision_id` |
 
 ## Deferred
 

@@ -19,6 +19,9 @@ const (
 	EventCategoryAdmin   EventCategory = "admin"
 	EventCategoryEntity  EventCategory = "entity"
 	EventCategorySignal  EventCategory = "signal"
+	// EventCategoryPolicy holds policy decisions, which are written
+	// best-effort, outside any transaction (ADR 066).
+	EventCategoryPolicy EventCategory = "policy"
 )
 
 // EventCategories lists every category an event is stored under. A read that
@@ -32,6 +35,7 @@ func EventCategories() []EventCategory {
 		EventCategoryAdmin,
 		EventCategoryEntity,
 		EventCategorySignal,
+		EventCategoryPolicy,
 	}
 }
 

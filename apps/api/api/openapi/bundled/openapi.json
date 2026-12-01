@@ -10038,7 +10038,8 @@
                   "session",
                   "admin",
                   "entity",
-                  "signal"
+                  "signal",
+                  "policy"
                 ]
               }
             }
@@ -23852,7 +23853,8 @@
               "session",
               "admin",
               "entity",
-              "signal"
+              "signal",
+              "policy"
             ],
             "example": "entity"
           },

@@ -567,6 +567,8 @@ func (s ApplicationClientSecretRotatedEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -712,6 +714,8 @@ func (s ApplicationCreatedEventCategory) Validate() error {
 	case "entity":
 		return nil
 	case "signal":
+		return nil
+	case "policy":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -915,6 +919,8 @@ func (s ApplicationUpdatedEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -1072,6 +1078,8 @@ func (s AuthAttemptCreatedEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -1208,6 +1216,8 @@ func (s AuthAttemptHandedOffEventCategory) Validate() error {
 	case "entity":
 		return nil
 	case "signal":
+		return nil
+	case "policy":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -1517,6 +1527,8 @@ func (s AuthCheckFailedEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -1653,6 +1665,8 @@ func (s AuthCheckSucceededEventCategory) Validate() error {
 	case "entity":
 		return nil
 	case "signal":
+		return nil
+	case "policy":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -1791,6 +1805,8 @@ func (s AuthFactorPasskeyEnrolledEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -1927,6 +1943,8 @@ func (s AuthFactorPasswordSetEventCategory) Validate() error {
 	case "entity":
 		return nil
 	case "signal":
+		return nil
+	case "policy":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -2095,6 +2113,8 @@ func (s AuthRequestCreatedEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -2242,6 +2262,8 @@ func (s AuthRequestExchangeFailedEventCategory) Validate() error {
 	case "entity":
 		return nil
 	case "signal":
+		return nil
+	case "policy":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -2428,6 +2450,8 @@ func (s AuthSSOAuthorizationFailedEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -2564,6 +2588,8 @@ func (s AuthSSOExchangeFailedEventCategory) Validate() error {
 	case "entity":
 		return nil
 	case "signal":
+		return nil
+	case "policy":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -2702,6 +2728,8 @@ func (s AuthSSOExchangeSucceededEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -2838,6 +2866,8 @@ func (s AuthTokenIssuedEventCategory) Validate() error {
 	case "entity":
 		return nil
 	case "signal":
+		return nil
+	case "policy":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -2976,6 +3006,8 @@ func (s AuthTokenRevokedEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -3113,6 +3145,8 @@ func (s AuthzGrantedEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -3249,6 +3283,8 @@ func (s AuthzRevokedEventCategory) Validate() error {
 	case "entity":
 		return nil
 	case "signal":
+		return nil
+	case "policy":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -3574,6 +3610,8 @@ func (s BrandingCreatedEventCategory) Validate() error {
 	case "entity":
 		return nil
 	case "signal":
+		return nil
+	case "policy":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -6592,6 +6630,8 @@ func (s DeploymentCreatedEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -8487,6 +8527,8 @@ func (s FlowSignupChallengeConsumedEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -8623,6 +8665,8 @@ func (s FlowSignupChallengeIssuedEventCategory) Validate() error {
 	case "entity":
 		return nil
 	case "signal":
+		return nil
+	case "policy":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -9092,6 +9136,8 @@ func (s FlowdefCreatedEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -9229,6 +9275,8 @@ func (s FlowdefDeletedEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -9365,6 +9413,8 @@ func (s FlowdefUpdatedEventCategory) Validate() error {
 	case "entity":
 		return nil
 	case "signal":
+		return nil
+	case "policy":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -10319,6 +10369,8 @@ func (s IdpCreatedEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -10466,6 +10518,8 @@ func (s IdpIdentityLinkCreatedEventCategory) Validate() error {
 	case "entity":
 		return nil
 	case "signal":
+		return nil
+	case "policy":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -10635,6 +10689,8 @@ func (s IdpUpdatedEventCategory) Validate() error {
 	case "entity":
 		return nil
 	case "signal":
+		return nil
+	case "policy":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -10823,6 +10879,8 @@ func (s InvitationAcceptedEventCategory) Validate() error {
 	case "entity":
 		return nil
 	case "signal":
+		return nil
+	case "policy":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -11139,6 +11197,8 @@ func (s InvitationCancelledEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -11303,6 +11363,8 @@ func (s InvitationCreatedEventCategory) Validate() error {
 	case "entity":
 		return nil
 	case "signal":
+		return nil
+	case "policy":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -12115,6 +12177,8 @@ func (s InvitationRejectedEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -12574,6 +12638,8 @@ func (s ListEventsCategoryItem) Validate() error {
 	case "entity":
 		return nil
 	case "signal":
+		return nil
+	case "policy":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -13377,6 +13443,8 @@ func (s OAuthSettingsCreatedEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -13544,6 +13612,8 @@ func (s OriginAddedEventCategory) Validate() error {
 	case "entity":
 		return nil
 	case "signal":
+		return nil
+	case "policy":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -13726,6 +13796,8 @@ func (s OriginRemovedEventCategory) Validate() error {
 	case "entity":
 		return nil
 	case "signal":
+		return nil
+	case "policy":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -14681,6 +14753,8 @@ func (s PolicyCreatedEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -14818,6 +14892,8 @@ func (s PolicyEvaluateAllowedEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -14954,6 +15030,8 @@ func (s PolicyEvaluateDeniedEventCategory) Validate() error {
 	case "entity":
 		return nil
 	case "signal":
+		return nil
+	case "policy":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -15142,6 +15220,8 @@ func (s PolicyUpdatedEventCategory) Validate() error {
 	case "entity":
 		return nil
 	case "signal":
+		return nil
+	case "policy":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -15384,6 +15464,8 @@ func (s PreviewRemovedEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -15532,6 +15614,8 @@ func (s ProjectCreatedEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -15668,6 +15752,8 @@ func (s ProjectDeletedEventCategory) Validate() error {
 	case "entity":
 		return nil
 	case "signal":
+		return nil
+	case "policy":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -16205,6 +16291,8 @@ func (s ProjectUpdatedEventCategory) Validate() error {
 	case "entity":
 		return nil
 	case "signal":
+		return nil
+	case "policy":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -17989,6 +18077,8 @@ func (s ReleaseCreatedEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -18352,6 +18442,8 @@ func (s ReleaseRevokedEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -18601,6 +18693,8 @@ func (s RequestAPIEventCategory) Validate() error {
 	case "entity":
 		return nil
 	case "signal":
+		return nil
+	case "policy":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -19153,6 +19247,8 @@ func (s SchemaCreatedEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -19589,6 +19685,8 @@ func (s SessionDeletedEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -19725,6 +19823,8 @@ func (s SessionEstablishedEventCategory) Validate() error {
 	case "entity":
 		return nil
 	case "signal":
+		return nil
+	case "policy":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -20209,6 +20309,8 @@ func (s TeamCreatedEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -20345,6 +20447,8 @@ func (s TeamDeactivatedEventCategory) Validate() error {
 	case "entity":
 		return nil
 	case "signal":
+		return nil
+	case "policy":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -20609,6 +20713,8 @@ func (s TeamUpdatedEventCategory) Validate() error {
 	case "entity":
 		return nil
 	case "signal":
+		return nil
+	case "policy":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -21035,6 +21141,8 @@ func (s UserCreateFailedEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -21291,6 +21399,8 @@ func (s UserCreatedEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -21427,6 +21537,8 @@ func (s UserDeletedEventCategory) Validate() error {
 	case "entity":
 		return nil
 	case "signal":
+		return nil
+	case "policy":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -22058,6 +22170,8 @@ func (s UserUpdatedEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -22318,6 +22432,8 @@ func (s VariableRemovedEventCategory) Validate() error {
 		return nil
 	case "signal":
 		return nil
+	case "policy":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -22537,6 +22653,8 @@ func (s VariableSetEventCategory) Validate() error {
 	case "entity":
 		return nil
 	case "signal":
+		return nil
+	case "policy":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
