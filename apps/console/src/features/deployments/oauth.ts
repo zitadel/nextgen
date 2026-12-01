@@ -1,7 +1,7 @@
 import { api } from "@/api/zitadel";
 import type { Deployment } from "@/features/deployments/deployment";
 import type { ReleasePointer, ResolvedPointer } from "@/features/deployments/release";
-import { getPlatformProjectId } from "@/runtime/runtime";
+import { getPlatformProjectId, isOAuthServerEnabled } from "@/runtime/runtime";
 
 /**
  * Whether a release turns the project's OAuth authorization server on, and
@@ -12,9 +12,10 @@ import { getPlatformProjectId } from "@/runtime/runtime";
  * the server off. Deploying or rolling back applies the release's setting, so
  * the console only reads it.
  *
- * The server answers as an issuer on a primary origin only while the live
- * primary deployment serves that origin and its release has OAuth on
- * (`internal/oauth/settings.go`).
+ * The server answers as an issuer on a primary origin only while it runs the
+ * OAuth authorization server at all (`oauth.enabled`, which the runtime
+ * document carries), the live primary deployment serves that origin, and its
+ * release has OAuth on (`internal/oauth/settings.go`).
  */
 
 /** `unknown` when the settings revision could not be read. */
@@ -120,10 +121,12 @@ export interface LostIssuer {
 
 /**
  * The origins that are issuers now and will not be after the next
- * deployment. Nothing is lost while OAuth is not known to be on now; when the
- * next state is unknown, nothing is claimed either.
+ * deployment. Nothing is lost while OAuth is not known to be on now, or while
+ * the server runs without it; when the next state is unknown, nothing is
+ * claimed either.
  */
 export function lostIssuers(current: ServedIssuers | undefined, next: ServedIssuers): LostIssuer[] {
+  if (!isOAuthServerEnabled()) return [];
   if (current === undefined || current.oauth !== "on" || next.oauth === "unknown") return [];
   return current.origins.flatMap((origin): LostIssuer[] => {
     if (next.oauth === "off") return [{ origin, reason: "off" }];
@@ -131,10 +134,14 @@ export function lostIssuers(current: ServedIssuers | undefined, next: ServedIssu
   });
 }
 
-/** A primary origin's issuer, as Project Settings shows it. */
+/**
+ * A primary origin's issuer, as Project Settings shows it. `server_off` while
+ * the server runs without its OAuth authorization server, whatever the
+ * release says.
+ */
 export type OriginIssuer =
   | { state: "on"; issuer: string; metadata: string }
-  | { state: "off" | "unknown" | "not_deployed" };
+  | { state: "off" | "unknown" | "not_deployed" | "server_off" };
 
 /**
  * What the project's primary origins answer as issuers: the live primary
@@ -156,6 +163,7 @@ export async function readProjectIssuers(
 /** The issuer a primary origin answers as now. */
 export function originIssuer(issuers: ProjectIssuers, origin: string): OriginIssuer {
   const { live, projectId } = issuers;
+  if (!isOAuthServerEnabled()) return { state: "server_off" };
   if (live === undefined || !live.origins.includes(origin)) return { state: "not_deployed" };
   if (live.oauth !== "on") return { state: live.oauth };
   return {

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import {
   issuerUrl,
@@ -8,6 +8,7 @@ import {
   pointersOAuthState,
 } from "@/features/deployments/oauth";
 import type { ResolvedPointer } from "@/features/deployments/release";
+import { _setRuntimeForTesting } from "@/runtime/runtime";
 
 const APP = "https://app.acme.com";
 const STAGING = "https://staging.acme.com";
@@ -37,8 +38,14 @@ describe("pointersOAuthState", () => {
   });
 });
 
+/** The server runs its OAuth authorization server unless a test says otherwise. */
+function serverOAuth(enabled: boolean) {
+  _setRuntimeForTesting({ mode: "standalone", oauth_enabled: enabled });
+}
+
 describe("lostIssuers", () => {
   const live = { oauth: "on" as const, origins: [APP, STAGING] };
+  beforeEach(() => serverOAuth(true));
 
   it("names every served origin when the next release has OAuth off", () => {
     expect(lostIssuers(live, { oauth: "off", origins: [APP, STAGING] })).toEqual([
@@ -59,9 +66,16 @@ describe("lostIssuers", () => {
     expect(lostIssuers({ ...live, oauth: "unknown" }, { oauth: "off", origins: [] })).toEqual([]);
     expect(lostIssuers(live, { oauth: "unknown", origins: [] })).toEqual([]);
   });
+
+  it("loses nothing while the server runs without OAuth, since no issuer answers now", () => {
+    serverOAuth(false);
+    expect(lostIssuers(live, { oauth: "off", origins: [] })).toEqual([]);
+  });
 });
 
 describe("originIssuer", () => {
+  beforeEach(() => serverOAuth(true));
+
   it("gives each origin the live deployment serves with OAuth on its own issuer", () => {
     const issuers = {
       projectId: "proj_1",
@@ -85,5 +99,20 @@ describe("originIssuer", () => {
       originIssuer({ projectId: "proj_1", live: { oauth: "on", origins: [APP] } }, STAGING),
     ).toEqual({ state: "not_deployed" });
     expect(originIssuer({ projectId: "proj_1" }, APP)).toEqual({ state: "not_deployed" });
+  });
+
+  it("says the server is off, whatever the release says, while it runs without OAuth", () => {
+    serverOAuth(false);
+    expect(
+      originIssuer({ projectId: "proj_1", live: { oauth: "on", origins: [APP] } }, APP),
+    ).toEqual({ state: "server_off" });
+    expect(originIssuer({ projectId: "proj_1" }, APP)).toEqual({ state: "server_off" });
+  });
+
+  it("reads a runtime document without the field as the server off", () => {
+    _setRuntimeForTesting({ mode: "standalone" });
+    expect(
+      originIssuer({ projectId: "proj_1", live: { oauth: "on", origins: [APP] } }, APP),
+    ).toEqual({ state: "server_off" });
   });
 });

@@ -329,6 +329,26 @@ it does not choose a different Console login project and does not grant access.
 > dropped. Without the parameter, `listMyProjects` is unchanged (root ADR 075
 > §6).
 
+> **Amendment (2026-11-30, [#3395](https://github.com/zitadel/nextgen/issues/3395)):**
+> the document carries one server fact besides the sign-in target, whether
+> the server runs its OAuth authorization server (`oauth.enabled`, root
+> [ADR 081](../../../../docs/adrs/081-customer-hosted-login-and-oidc-provider.md)):
+>
+> ```json
+> { "mode": "standalone", "console_project_id": "proj_platform",
+>   "publishable_key": "pk_proj_...", "oauth_enabled": false }
+> ```
+>
+> With it off the server mounts no OAuth route, so no issuer answers whatever
+> a release's OAuth settings say, and the Console shows the server as off
+> instead of issuer URLs that answer 404. No authorized API reports it, and the
+> fact is public anyway: anyone can probe an issuer's metadata. The field is
+> always sent; a Console reads a document without it as off. It is an interim
+> carrier like the rest of this document: the planned `/capabilities`
+> endpoint, once it exists, is its public home, and the one the CLI can read
+> too. This is not a precedent for a feature inventory: a server switch
+> belongs here only when the Console would otherwise show something false.
+
 ### 4. The embedded Console uses a first-party session credential
 
 The Console performs same-origin API calls with its HttpOnly
