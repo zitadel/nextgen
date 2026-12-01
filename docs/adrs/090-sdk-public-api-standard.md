@@ -204,9 +204,9 @@ Rules that follow:
   packages hold the case (`describeSharedConfigHelpers`, `describeClientEntry`),
   and each SDK calls it with the same lines, so a forked function with the shared
   name and types cannot pass.
-- **Session reading is not standard.** `useSession`, `getSession`,
-  `sessionStore` and their types are extras of `sdk-react` and `sdk-next` until
-  a second framework needs them.
+- **Session reading is standard.** Every UI SDK exports the same session names
+  (`sessionStore` and the `ZitadelSession*` types) and a hook named for its
+  framework, with no extras left to one SDK.
 
 ## Naming of types
 
@@ -268,7 +268,7 @@ These rules apply to every exported type, interface and class of every SDK,
 | `ZitadelRuntimeInput` | `ZitadelRuntimeOptions` (rule 4) |
 | `QwikRequestEvent`, `QwikCookieValue`, `QwikCookieOptions`, `SolidFetchEvent`, `SolidMiddlewareConfig` | `ZitadelQwikRequestEvent`, `ZitadelQwikCookieValue`, `ZitadelQwikCookieOptions`, `ZitadelSolidFetchEvent`, `ZitadelSolidMiddlewareConfig` (rule 10) |
 | `RequestMiddlewareContext` (`sdk-tanstack-start`) | `ZitadelRequestMiddlewareContext` |
-| `UseSessionResult`, `GetSessionOptions` | `ZitadelUseSessionResult`, `ZitadelGetSessionOptions` (rule 4) |
+| `UseSessionResult`, `GetSessionOptions` | `ZitadelSessionResult`, `ZitadelGetSessionOptions` (rule 4) |
 | `SessionError`, `SessionErrorCode`, `SessionStatus`, `SessionSnapshot`, `SessionStore`, `SessionStoreOptions` | the same names with the `Zitadel` prefix; they name the browser store (rule 11) |
 | `ZitadelLoginProps`, `ZitadelLogoutProps`, `ZitadelSessionProps` of `sdk-angular`, which were the callback props of `sdk-core` | the inputs of each component only |
 | `@Input()` and `@Output()` in `sdk-angular`, peers `@angular/core` and `@angular/common` `>=17` | `input()` and `output()`, peers `>=19` |
