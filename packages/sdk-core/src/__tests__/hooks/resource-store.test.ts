@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { createResourceStore, type ResourceSnapshot } from "../resource-store.js";
+import { createResourceStore, type ResourceSnapshot } from "../../hooks/resource-store.js";
 
 type Item = ResourceSnapshot & { value: string | null };
 

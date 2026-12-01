@@ -8,4 +8,4 @@
  * @packageDocumentation
  */
 export * from "./session-read.js";
-export * from "./session-store.js";
+export * from "./hooks/session-store.js";

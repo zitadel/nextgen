@@ -1,8 +1,8 @@
-import { getZitadelConfig, type ZitadelProject } from "./config.js";
+import { getZitadelConfig, type ZitadelProject } from "../config.js";
 import { apiBaseUrl } from "@zitadel/api/runtime/base-url";
 
-import type { ZitadelClientSession } from "./middleware.js";
-import { getSession } from "./session-read.js";
+import type { ZitadelClientSession } from "../middleware.js";
+import { getSession } from "../session-read.js";
 import { createResourceStore } from "./resource-store.js";
 
 /**

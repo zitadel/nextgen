@@ -1,7 +1,7 @@
 import { _resetConfigForTesting, configureZitadel } from "@zitadel/api/config";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { _resetSessionStoresForTesting, sessionStore } from "../session.js";
+import { _resetSessionStoresForTesting, sessionStore } from "../../session.js";
 
 // What a single read maps a response to is tested in session.spec.ts; these
 // cases cover sharing, ordering, lifetime and the snapshot contract.
