@@ -149,6 +149,44 @@ describe("userStore()", () => {
     expect(user.getSnapshot().status).toBe("loading");
   });
 
+  it("returns a new store once its answer and its session store's are forgotten", async () => {
+    applySession(BOB);
+    const user = userStore({ projectId: "proj-1" });
+    const unsubscribe = user.subscribe(() => {});
+    await user.settled();
+    vi.useFakeTimers();
+
+    unsubscribe();
+    await vi.advanceTimersByTimeAsync(2000);
+
+    expect(userStore({ projectId: "proj-1" })).not.toBe(user);
+  });
+
+  it("follows the session store that a sign-out reads after the earlier one was forgotten", async () => {
+    applySession(BOB);
+    const session = sessionStore({ projectId: "proj-1" });
+    const unsubscribe = session.subscribe(() => {});
+    await session.settled();
+    const user = userStore({ projectId: "proj-1" });
+    const rendered = user.getSnapshot().status;
+    vi.useFakeTimers();
+    unsubscribe();
+    await vi.advanceTimersByTimeAsync(1000);
+    vi.useRealTimers();
+    user.subscribe(() => {});
+    await user.settled();
+    applySession(null);
+
+    document.dispatchEvent(new CustomEvent("zitadel-signout"));
+
+    await vi.waitFor(() => {
+      expect({ rendered, now: user.getSnapshot().status }).toEqual({
+        rendered: "authenticated",
+        now: "unauthenticated",
+      });
+    });
+  });
+
   it("resolves refresh() with the user view of the newest read", async () => {
     applySession(BOB);
     const store = userStore({ projectId: "proj-1" });

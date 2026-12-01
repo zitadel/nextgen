@@ -2,6 +2,7 @@ import type { ZitadelClientSession } from "../middleware.js";
 import {
   createKeyedResource,
   createResourceStore,
+  whenForgotten,
   type ZitadelResourceOptions,
 } from "./resource-store.js";
 import type {
@@ -132,16 +133,38 @@ const serverStore: ZitadelUserStore = {
 export const userStore: (options?: ZitadelResourceOptions) => ZitadelUserStore =
   createKeyedResource<ZitadelUserStore>({
     server: serverStore,
-    create: (options) => createUserStore(sessionStore(options)),
+    create: (options) => createUserStore(options),
   });
 
 /**
- * Creates the user store over one session store.
+ * Creates the user store over the session store of a set of options.
  *
- * @param session - The session store whose snapshot the user store reads.
+ * The user store looks up its session store on first use and keeps it until that session store
+ * forgets its answer with nothing holding it. The keyed resource then drops that session store, so
+ * the next use looks up the one that {@link sessionStore} returns, which is the one a sign-out
+ * reads.
+ *
+ * The user store is the resource store itself, with its `getSnapshot` replaced, so the keyed
+ * resource can tell when it is held and drop it once it forgets its answer.
+ *
+ * @param options - The options whose session store the user store reads.
  * @returns The user store.
  */
-function createUserStore(session: ZitadelSessionStore): ZitadelUserStore {
+function createUserStore(options: ZitadelResourceOptions): ZitadelUserStore {
+  let bound: ZitadelSessionStore | undefined;
+  const session = (): ZitadelSessionStore => {
+    if (bound) {
+      return bound;
+    }
+    const looked = sessionStore(options);
+    bound = looked;
+    whenForgotten(looked, () => {
+      if (bound === looked) {
+        bound = undefined;
+      }
+    });
+    return looked;
+  };
   const views = new WeakMap<ZitadelSessionSnapshot, ZitadelUserSnapshot>();
   const view = (snapshot: ZitadelSessionSnapshot): ZitadelUserSnapshot => {
     const cached = views.get(snapshot);
@@ -163,29 +186,30 @@ function createUserStore(session: ZitadelSessionStore): ZitadelUserStore {
     retains: (snapshot) => snapshot.error?.code !== "session.no_project",
     read: (_previous, cause) => {
       if (cause === "refresh") {
-        return session.refresh().then(view);
+        return session().refresh().then(view);
       }
-      const current = session.getSnapshot();
+      const current = session().getSnapshot();
       if (current.status !== "loading") {
         return view(current);
       }
-      return session.settled().then(view);
+      return session().settled().then(view);
     },
     follow: (publish) => {
-      return session.subscribe(() => {
-        publish(view(session.getSnapshot()));
+      const followed = session();
+      return followed.subscribe(() => {
+        publish(view(followed.getSnapshot()));
       });
     },
   });
-  return {
-    ...store,
-    getSnapshot: () => {
-      const own = store.getSnapshot();
+  const ownSnapshot = store.getSnapshot;
+  return Object.assign(store, {
+    getSnapshot: (): ZitadelUserSnapshot => {
+      const own = ownSnapshot();
       if (own.status !== "loading") {
         return own;
       }
-      const current = session.getSnapshot();
+      const current = session().getSnapshot();
       return current.status === "loading" ? own : view(current);
     },
-  };
+  });
 }
