@@ -717,26 +717,20 @@ revision, so a policy reads back as the config the last build carried.
 ## Amendment (2026-12-01): a decision is recorded as a wide event
 
 When an operation evaluates its policy instance, the decision is recorded as a
-wide event ([ADR 048](048-wide-events-internal-audit-primitive.md)) of category
-`policy` whose entity is the policy.
-
-| Event | Recorded when |
-|---|---|
-| `policy.evaluate.denied` | a rule failed |
-| `policy.evaluate.allowed` | every rule held |
+wide event ([ADR 048](048-wide-events-internal-audit-primitive.md)):
+`policy.evaluate.denied` when a rule failed, `policy.evaluate.allowed` when
+every rule held. A user changes their password to one of 9 characters under
+`min_length: 12`:
 
 ```json
-// policy.evaluate.denied: a user changes their password to one of 9
-// characters under min_length 12 (envelope shortened)
 {
+  "id": "evt_01KX…",
   "event_type": "policy.evaluate.denied",
   "category": "policy",
   "entity_type": "policy",
   "entity_id": "pol_01KX…",
-  "user_id": "user_01KX…",
-  "actor_id": "user_01KX…",
-  "session_id": "sess_01KX…",
   "request_id": "req_01KX…",
+  "user_id": "user_01KX…",
   "payload": {
     "operation": "auth.factor.password.set",
     "revision_id": "polrev_01KX…",
@@ -745,104 +739,64 @@ wide event ([ADR 048](048-wide-events-internal-audit-primitive.md)) of category
 }
 ```
 
-```json
-// payload of policy.evaluate.allowed
-{
-  "operation": "auth.factor.password.set",
-  "revision_id": "polrev_01KX…"
-}
-```
+| Field | What it holds |
+|---|---|
+| `id` | The event's own key, minted per event. Two evaluations are two events; nothing deduplicates them. |
+| `entity_id` | The policy that decided. |
+| `payload.revision_id` | The revision of it that decided. |
+| `payload.violations` | Each failed rule with its setting. Absent on `policy.evaluate.allowed`, which is otherwise the same. |
+| `request_id` | Joins the decision to the operation's own event and to the request. The other envelope fields (`actor_id`, `session_id`, `flow_id`, `correlation_id`) are filled as on any wide event. |
+| `user_id` | The user concerned, only when that user is known to exist. Never an id the request supplied or minted, so a sign-up names none. |
 
-`violations` holds each failed rule of that revision with its setting. Nothing
-from the context is recorded.
+Nothing from the context is recorded.
 
-### What an event means
+### An event records an evaluation, written outside the transaction
 
-An event records an evaluation, not an operation. The gate writes it when it
-decides, before the operation's transaction opens, and an allowed operation
-can still fail afterwards. The operation's own event (`auth.factor.password.set`,
-`user.created`) is the record that it happened; `request_id` joins the two,
-and `flow_id` and `correlation_id` join the requests of one sign-up. An
-anonymous sign-up has no actor, so its decision is found through the flow.
+The gate writes the event when it decides, on its own and best-effort: a
+failed write loses the event and never changes the caller's answer. Other
+wide events commit with the mutation they describe; this one does not,
+because:
 
-Both events are best-effort. Each is written on its own, outside any
-transaction, and when that write fails the caller still receives the decision
-and the event is lost, so the stream can undercount.
+- A denial has no transaction: the refused operation mutates nothing.
+- An allowed decision is written the same way, so that one place writes both
+  outcomes and no operation has to write the decision handed to it.
+- The operation's own event (`auth.factor.password.set`, `user.created`)
+  already commits with the mutation and proves it happened. The policy event
+  only says what the policy decided.
+- The decision is made before the transaction opens, and a failed event write
+  must not fail an operation the policy admitted.
 
-### Why the event is not written in the operation's transaction
-
-Other wide events commit with the mutation they describe. A policy decision
-does not, for these reasons:
-
-- A denial has no transaction. The refused operation mutates nothing, so there
-  is nothing for the event to commit with.
-- An allowed decision could join the operation's transaction, and does not,
-  so that both outcomes are written the same way, by the gate. Otherwise the
-  gate would hand each allowed decision to the operation that owns the
-  transaction, and every new operation would have to remember to write it.
-- The transaction would add nothing. The operation's own event already
-  commits with the mutation and proves it happened; the policy event only has
-  to say what the policy decided.
-- The decision is made before the transaction opens, and an operation that
-  only reads has none. Writing at the decision works for every operation.
-- A failed event write must not fail an operation the policy admitted, and
-  the operation's transaction holds its locks no longer for it.
-
-The cost is accepted: an allowed event can exist for an operation that failed
-afterwards, and either event can be missing. A mandatory write would protect
-nothing, since a refused operation stays refused and an admitted one is
-recorded by its own event.
-
-That is why the events have a category of their own. `auth`, `session`,
-`admin` and `entity` events commit with a mutation and are never lost; a
-`policy` event is not, and a reader of the stream can tell by the category.
-`policy.created` and `policy.updated` record a publish, commit with it, and
-stay `admin`.
+So an allowed event can exist for an operation that failed afterwards, and
+either event can be missing. The events have a category of their own,
+`policy`, so a reader can tell them from `auth`, `session`, `admin` and
+`entity` events, which are never lost. `policy.created` and `policy.updated`
+commit with a publish and stay `admin`.
 
 ### Which decisions are recorded
 
-Whoever runs the server chooses, with the server setting
-`events.policy.decisions` (environment `NEXTGEN_EVENTS_POLICY_DECISIONS`):
+The platform chooses, not a project: the server setting
+`events.policy.decisions` (`NEXTGEN_EVENTS_POLICY_DECISIONS`), set by a
+self-hosting operator for their deployment and by Zitadel for the hosted
+cloud. It is not part of a release, applies to every project and operation on
+the server, and is read at startup.
 
-| Value | Recorded | Events written |
-|---|---|---|
-| `none` | nothing | none |
-| `deny` (default) | refusals | `policy.evaluate.denied` |
-| `all` | every decision | `policy.evaluate.denied` and `policy.evaluate.allowed` |
+| Value | Events written |
+|---|---|
+| `none` | none |
+| `deny` (default) | `policy.evaluate.denied` |
+| `all` | `policy.evaluate.denied` and `policy.evaluate.allowed` |
 
-- It is the platform's setting, not a project's. A self-hosting operator sets
-  it for their deployment and Zitadel sets it for the hosted cloud. It is not
-  part of a release, and a developer cannot change it from `.zitadel/`.
-- It applies to every project and every operation on that server, and trades
-  audit detail for event volume: `all` writes one more event for each
-  operation a policy admits.
-- The server reads it at startup and refuses to start on any other value, so
-  a change takes a restart.
+### What an operation does
 
-### How an operation records its decision
+The engine stays stateless and writes nothing. The service layer has one gate
+that resolves the instance, evaluates, and writes the event, so a new
+operation adds no event type and no recording code. It only has to:
 
-The engine is unchanged: it stays stateless and writes nothing. Recording
-belongs to the operation's gate, the service code that builds the context and
-evaluates. Every gate, today's and each one added with a new operation,
-follows the same rules:
+- evaluate through that gate, before its transaction opens;
+- mark an evaluation that fails early, ahead of the operation's own, so that
+  an admitted operation leaves one allowed event;
+- name the user only when the user is known to exist.
 
-1. Evaluate through the gate the service layer shares, never through the
-   engine directly. It resolves the instance, evaluates, writes the event and
-   reads the server setting; no operation does any of these itself.
-2. Evaluate before the operation's transaction opens. Nothing about the
-   decision is written inside it.
-3. A new operation adds no event type. Both events serve every operation, and
-   the payload's `operation` tells them apart.
-4. `violations` are the failed rules of the instance. A refusal by a domain
-   guard (an empty password, the server's length cap) is not a decision and
-   writes no event.
-5. An evaluation that only fails early, ahead of the operation's own, records
-   a denial and not an allowed decision, so an admitted operation leaves one
-   event however often it was evaluated.
-6. `user_id` names a user only when that user is known to exist, never an id
-   the request supplied or minted. A sign-up names none.
-7. Nothing is recorded without an instance, for the `constraints` projection,
-   or for `POST /policies/evaluate`, which evaluates without a recorder.
-
-A flow step refuses a password outside the length bounds before the gate
-runs, so that refusal leaves no event.
+Nothing is recorded without an instance, for a refusal by a domain guard (an
+empty password, the server's length cap), for the `constraints` projection,
+or for `POST /policies/evaluate`.
