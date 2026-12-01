@@ -2,6 +2,7 @@ import {
   type ZitadelSessionStoreOptions,
   type ZitadelUserSnapshot,
   userStore,
+  requireHookContext,
 } from "@zitadel/sdk-core/session";
 import {
   getCurrentInstance,
@@ -56,11 +57,7 @@ export type ZitadelUserResult = {
  * @see {@link useSession}
  */
 export function useUser(options: ZitadelSessionStoreOptions = {}): ZitadelUserResult {
-  if (getCurrentScope() === undefined) {
-    throw new Error(
-      "useUser() must be called in a component's setup, or in an effect scope, so that its subscription can be removed.",
-    );
-  }
+  requireHookContext("useUser", getCurrentScope() !== undefined);
   const store = userStore(options);
   const state = shallowReactive<ZitadelUserSnapshot>({ ...store.getServerSnapshot() });
   const bind = (): void => {

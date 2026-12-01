@@ -2,6 +2,7 @@ import {
   type ZitadelSessionStoreOptions,
   type ZitadelUserSnapshot,
   userStore,
+  requireHookContext,
 } from "@zitadel/sdk-core/session";
 import { type Readable, readable } from "svelte/store";
 
@@ -47,6 +48,7 @@ export type ZitadelUserResult = ZitadelUserSnapshot & {
 export function zitadelUser(
   options: ZitadelSessionStoreOptions = {},
 ): Readable<ZitadelUserResult> & Pick<ZitadelUserResult, "refresh"> {
+  requireHookContext("zitadelUser", true);
   const store = userStore(options);
   const result = (): ZitadelUserResult => ({ ...store.getSnapshot(), refresh: store.refresh });
   const { subscribe } = readable<ZitadelUserResult>(
