@@ -1070,6 +1070,11 @@ type Invoker interface {
 	// Each item carries an `event_type` that says which type of event it is, and the matching `payload`.
 	// To read one event, pass its `id` to `getEvent` (`GET /events/{event_id}`).
 	//
+	// One sign-in writes several events, which share a `correlation_id`: filter by it to read that
+	// sign-in. It starts with `auth.request.created` or `auth.attempt.created`, a failed check is
+	// `auth.check.failed`, and it ends with `session.established` or `auth.token.issued`. Only
+	// `request.api` events carry the caller's IP address and user agent, in `metadata.client`.
+	//
 	// Filters combine. These are answered from an index and fill their pages: no filter, `category`,
 	// `event_type`, `status_class`, `operation_id` with or without `status_class`, `request_id`,
 	// `flow_id`, `correlation_id`, and `session_id`, `entity_id`, `user_id`, `actor_id` or `entity_type`
@@ -1212,9 +1217,12 @@ type Invoker interface {
 	// Pass `relation` to list only the people whose strongest role is at least that strong:
 	// `relation=admin` lists the people who can administer the project.
 	//
-	// The list follows the authorization check. A person who left a team, or whose team or user was
-	// deactivated, is not listed through it. Expired grants are left out. Like the check, a direct user
-	// grant requires an active user, so a suspended person's direct grant is not listed.
+	// For those two sources the list follows the authorization check. A person who left a team, or whose
+	// team or user was deactivated, is not listed through it. Expired grants are left out. Like the check,
+	// a direct user grant requires an active user, so a suspended person's direct grant is not listed.
+	//
+	// The people who run the deployment, its platform operators, can act on every project and are not
+	// listed: they hold no role on the project itself.
 	//
 	// Every caller who passes the project read check sees every listed person and every team name on
 	// `sources`. Co-membership no longer filters the roster.
@@ -12117,6 +12125,11 @@ func (c *Client) sendListDeployments(ctx context.Context, params ListDeployments
 // Each item carries an `event_type` that says which type of event it is, and the matching `payload`.
 // To read one event, pass its `id` to `getEvent` (`GET /events/{event_id}`).
 //
+// One sign-in writes several events, which share a `correlation_id`: filter by it to read that
+// sign-in. It starts with `auth.request.created` or `auth.attempt.created`, a failed check is
+// `auth.check.failed`, and it ends with `session.established` or `auth.token.issued`. Only
+// `request.api` events carry the caller's IP address and user agent, in `metadata.client`.
+//
 // Filters combine. These are answered from an index and fill their pages: no filter, `category`,
 // `event_type`, `status_class`, `operation_id` with or without `status_class`, `request_id`,
 // `flow_id`, `correlation_id`, and `session_id`, `entity_id`, `user_id`, `actor_id` or `entity_type`
@@ -14608,9 +14621,12 @@ func (c *Client) sendListPolicyRevisions(ctx context.Context, params ListPolicyR
 // Pass `relation` to list only the people whose strongest role is at least that strong:
 // `relation=admin` lists the people who can administer the project.
 //
-// The list follows the authorization check. A person who left a team, or whose team or user was
-// deactivated, is not listed through it. Expired grants are left out. Like the check, a direct user
-// grant requires an active user, so a suspended person's direct grant is not listed.
+// For those two sources the list follows the authorization check. A person who left a team, or whose
+// team or user was deactivated, is not listed through it. Expired grants are left out. Like the check,
+// a direct user grant requires an active user, so a suspended person's direct grant is not listed.
+//
+// The people who run the deployment, its platform operators, can act on every project and are not
+// listed: they hold no role on the project itself.
 //
 // Every caller who passes the project read check sees every listed person and every team name on
 // `sources`. Co-membership no longer filters the roster.

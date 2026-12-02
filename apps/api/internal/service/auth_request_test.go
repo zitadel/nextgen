@@ -75,6 +75,7 @@ func TestAuthRequestService_Create(t *testing.T) {
 			assert.Equal(t, new("auth_request"), event.EntityType)
 			assert.Equal(t, new("authreq_1"), event.EntityID)
 			assert.JSONEq(t, `{"client_id":"shop"}`, string(event.Payload))
+			assert.Equal(t, "shop", event.ClientID, "the endpoint authenticates no bearer, so the event names the client itself")
 		})
 	}
 }
@@ -544,6 +545,7 @@ func TestAuthRequestService_RedeemCode(t *testing.T) {
 				assert.Equal(t, new("sess_1"), event.SessionID)
 				assert.Nil(t, event.ActorID, "the user did not act")
 				assert.JSONEq(t, `{"client_id":"`+input.ClientID+`","reason":"`+tt.wantReason+`"}`, string(event.Payload))
+				assert.Equal(t, input.ClientID, event.ClientID, "the client that presented the code")
 				return
 			}
 			require.NoError(t, err)
@@ -599,6 +601,7 @@ func TestAuthRequestService_RedeemCode(t *testing.T) {
 			assert.Equal(t, new("sess_1"), event.SessionID)
 			assert.Equal(t, new("user_1"), event.UserID)
 			assert.JSONEq(t, wantPayload, string(event.Payload))
+			assert.Equal(t, "shop", event.ClientID)
 		})
 	}
 }

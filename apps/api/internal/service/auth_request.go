@@ -85,6 +85,7 @@ func (s *authRequestService) Create(ctx context.Context, request *domain.AuthReq
 			ProjectID:  request.ProjectID,
 			EntityType: "auth_request",
 			EntityID:   request.ID,
+			ClientID:   request.ClientID,
 			Payload:    domain.AuthRequestCreatedPayload{ClientID: request.ClientID},
 		})
 	}); err != nil {
@@ -193,6 +194,7 @@ func (s *authRequestService) RedeemCode(ctx context.Context, input RedeemCodeInp
 				EntityID:   request.ID,
 				UserID:     request.UserID,
 				SessionID:  &request.SessionID,
+				ClientID:   input.ClientID,
 				Payload:    domain.AuthRequestExchangeFailedPayload{ClientID: input.ClientID, Reason: reason},
 			})
 		}
