@@ -117,7 +117,7 @@ async function waitForPublished(name, version, cwd, timeoutMs = 15 * 60_000) {
     try {
       const { stdout } = await npmWithDeadline(["view", `${name}@${version}`, "version"], {
         cwd,
-        timeoutMs: 60_000,
+        timeoutMs: 30_000,
       });
       published = stdout.trim() === version;
     } catch (error) {
@@ -143,10 +143,12 @@ async function waitForPublished(name, version, cwd, timeoutMs = 15 * 60_000) {
 export async function installPublishedServer(version, dir) {
   await waitForPublished("@zitadel/server", version, dir);
   await waitForPublished(`@zitadel/server-${process.platform}-${process.arch}`, version, dir);
-  // A few seconds normally; a tarball that stalls holds npm far longer.
+  // A few seconds normally; a tarball that stalls holds npm far longer. The
+  // limits here and on the lookups add up to under ten minutes at worst, so
+  // the smoke fails with its output before a 15-minute CI job is cancelled.
   const installed = await npmWithDeadline(
     ["install", "--prefix", dir, "--no-audit", "--no-fund", `@zitadel/server@${version}`],
-    { cwd: dir, timeoutMs: 180_000, attempts: 2 },
+    { cwd: dir, timeoutMs: 120_000, attempts: 2 },
   );
   process.stderr.write(installed.stdout + installed.stderr);
   // runCapture throws with the output when the resolution fails.

@@ -59,7 +59,7 @@ export function previousRelease(version, times) {
 async function npmView(field, cwd) {
   const { stdout } = await npmWithDeadline(["view", "@zitadel/server", field, "--json"], {
     cwd,
-    timeoutMs: 60_000,
+    timeoutMs: 30_000,
   });
   return JSON.parse(stdout);
 }
