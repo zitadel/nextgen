@@ -19,7 +19,8 @@ func (h *Handler) WithPersonalAccessTokenService(s service.PersonalAccessTokenSe
 // CreateMyPersonalAccessToken creates a PAT for the person of the request's
 // credential: their Console session, or an access token issued for them with
 // personal_access_token.create (ADR 095 §5). Made with a token, the PAT holds
-// no scope the token lacks and names the token's client. A PAT never creates
+// no scope the token lacks and names the token's client. Made with a session,
+// the person must have signed in within the last 15 minutes. A PAT never creates
 // one: the security handler refuses it, and so does this.
 func (h *Handler) CreateMyPersonalAccessToken(ctx context.Context, req *api.CreatePersonalAccessTokenRequest) (api.CreateMyPersonalAccessTokenRes, error) {
 	if presented, ok := sessionTokenFromContext(ctx); ok && presented.Type == domain.TokenTypePersonalAccessToken {
@@ -39,8 +40,12 @@ func (h *Handler) CreateMyPersonalAccessToken(ctx context.Context, req *api.Crea
 		Scopes:    req.Scopes,
 		ExpiresAt: req.ExpiresAt,
 	}
+	// A token issued for the person is held to its scopes; a Console session
+	// has none, and is held to a recent sign-in instead (ADR 095 §5).
 	if scope, ok := GetScopeContext(ctx); ok && scope.Limited {
 		input.Ceiling, input.Limited = scope.Ceiling, true
+	} else if presented, ok := sessionTokenFromContext(ctx); ok && presented.Type == domain.TokenTypeSessionToken && presented.SessionID != nil {
+		input.SessionID = *presented.SessionID
 	}
 	if actor, ok := audit.ActorFromContext(ctx); ok {
 		input.ClientID = actor.ClientID

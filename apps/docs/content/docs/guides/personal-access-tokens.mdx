@@ -12,6 +12,7 @@ A PAT belongs to you, not to a project: it reaches every project your account ca
 - **A server with personal access tokens on.** `personal_access_tokens.enabled` (`NEXTGEN_PERSONAL_ACCESS_TOKENS_ENABLED`) is off by default; off, the operations below answer `501`.
 - **An account on the platform project:** the account you sign in to the console with. A project's own users hold no PATs.
 - **Either a console session, or an access token with `personal_access_token.create`.** An agent you sign in through OAuth asks for this scope; the consent step leaves it unticked, so tick it only for a client you trust to create credentials in your name.
+- **With a console session, a sign-in in the last 15 minutes.** A session that signed in longer ago answers `403` with `tkn.pat_sign_in_required`: sign in again, then create the PAT. An access token with the create scope is not held to this.
 
 ## Create a PAT
 
@@ -49,4 +50,14 @@ Every event of a call made with a PAT names you as the actor, the PAT's ID as `t
 
 `revokeMyPersonalAccessToken` (`DELETE /users/me/personal_access_tokens/{personal_access_token_id}`) revokes one; the next call with it answers `401`. A PAT may revoke itself, if it holds `personal_access_token.delete`.
 
-If a PAT leaks, revoke it at once. Changing your password or signing out does not end your PATs: after you recover your account, list them and revoke any you did not create. Deactivating your account ends all of them.
+If a PAT leaks, revoke it at once. Deactivating your account ends all of them.
+
+## A new password ends your PATs
+
+When your password is set, every PAT of yours that has not expired stops working at once. Someone who got into your account and created a PAT loses it when you get a new password.
+
+**This also stops every CI job and agent that uses one of your PATs.** Their next call answers `401`. After a password change, create a new PAT for each job and store it in the job's secret store. An `auth.token.revoked` event with `reason` `password_set` and a `count` records how many ended.
+
+- Today an administrator sets a password with `setUserPassword`; the server has no page yet where you change or reset your own. Those will end your PATs the same way.
+- Signing out does not end your PATs: a PAT is meant to outlive the session that created it.
+- If you sign in with a passkey or an identity provider and have no password, nothing ends your PATs for you. After a lost device or a taken-over provider account, list your PATs and revoke any you did not create.

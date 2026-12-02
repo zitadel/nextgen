@@ -3,6 +3,7 @@ package service_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -450,6 +451,7 @@ func TestSetPasswordAction_UsesPasswordRowID(t *testing.T) {
 			return nil
 		},
 	)
+	stmts.EXPECT().DeletePersonalAccessTokensByUserID(gomock.Any(), "proj_1", "user_1", gomock.Any()).Return(int64(0), nil)
 	var gotEvent *domain.Event
 	stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(
 		func(_ context.Context, ev *domain.Event) error {
@@ -467,6 +469,74 @@ func TestSetPasswordAction_UsesPasswordRowID(t *testing.T) {
 	require.NoError(t, json.Unmarshal(gotEvent.Payload, &payload))
 	assert.Equal(t, "user_1", payload.UserID)
 	assert.Equal(t, "upw_minted01", payload.FactorID)
+}
+
+// A password set ends the person's personal access tokens in its own
+// transaction and says how many in one auth.token.revoked (ADR 095 §3). A
+// user being created holds none, so their first password asks nothing.
+func TestSetPasswordAction_EndsPersonalAccessTokens(t *testing.T) {
+	t.Parallel()
+	prepared := func(t *testing.T, ctrl *gomock.Controller, input service.SetPasswordInput) *service.SetPasswordUserAction {
+		t.Helper()
+		hasher := cryptomock.NewMockPasswordHasher(ctrl)
+		hasher.EXPECT().Hash(gomock.Any(), input.Password).Return("hash", nil)
+		action := service.NewSetUserPasswordAction(input, service.FixedProjectHasherResolver{Hasher: hasher}, noPolicyGate(t))
+		require.NoError(t, action.Prepare(t.Context()))
+		return action
+	}
+	recorded := func(stmts *servicemocks.MockAllStatements, times int) *[]*domain.Event {
+		events := &[]*domain.Event{}
+		stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, ev *domain.Event) error {
+			*events = append(*events, ev)
+			return nil
+		}).Times(times)
+		return events
+	}
+
+	t.Run("it records how many ended, before the password set", func(t *testing.T) {
+		t.Parallel()
+		ctrl := gomock.NewController(t)
+		action := prepared(t, ctrl, service.SetPasswordInput{ProjectID: "proj_1", UserID: "user_1", Password: "s3cret"})
+		stmts := servicemocks.NewMockAllStatements(ctrl)
+		stmts.EXPECT().SetUserPassword(gomock.Any(), gomock.Any()).Return(nil)
+		stmts.EXPECT().DeletePersonalAccessTokensByUserID(gomock.Any(), "proj_1", "user_1", gomock.Any()).Return(int64(3), nil)
+		events := recorded(stmts, 2)
+
+		require.NoError(t, action.Apply(t.Context(), stmts))
+		require.Len(t, *events, 2)
+		revoked := (*events)[0]
+		assert.Equal(t, domain.EventTypeAuthTokenRevoked, revoked.EventType)
+		require.NotNil(t, revoked.UserID)
+		assert.Equal(t, "user_1", *revoked.UserID)
+		assert.Nil(t, revoked.EntityID, "one event stands for all of them")
+		assert.JSONEq(t, `{"reason":"password_set","type":"personal_access_token","count":3}`, string(revoked.Payload))
+		assert.Equal(t, domain.EventTypeAuthFactorPasswordSet, (*events)[1].EventType)
+	})
+
+	t.Run("a failure to end them fails the password set", func(t *testing.T) {
+		t.Parallel()
+		ctrl := gomock.NewController(t)
+		action := prepared(t, ctrl, service.SetPasswordInput{ProjectID: "proj_1", UserID: "user_1", Password: "s3cret"})
+		stmts := servicemocks.NewMockAllStatements(ctrl)
+		stmts.EXPECT().SetUserPassword(gomock.Any(), gomock.Any()).Return(nil)
+		stmts.EXPECT().DeletePersonalAccessTokensByUserID(gomock.Any(), "proj_1", "user_1", gomock.Any()).Return(int64(0), errors.New("database is gone"))
+
+		err := action.Apply(t.Context(), stmts)
+		require.Error(t, err)
+		assert.True(t, domain.IsServerFault(err), "the transaction rolls back: no new password with the old tokens")
+	})
+
+	t.Run("a new user's first password ends nothing", func(t *testing.T) {
+		t.Parallel()
+		ctrl := gomock.NewController(t)
+		action := prepared(t, ctrl, service.SetPasswordInput{ProjectID: "proj_1", UserID: "user_1", Password: "s3cret", NewUser: true})
+		stmts := servicemocks.NewMockAllStatements(ctrl) // no EXPECT for the delete: it must not run
+		stmts.EXPECT().SetUserPassword(gomock.Any(), gomock.Any()).Return(nil)
+		events := recorded(stmts, 1)
+
+		require.NoError(t, action.Apply(t.Context(), stmts))
+		assert.Equal(t, domain.EventTypeAuthFactorPasswordSet, (*events)[0].EventType)
+	})
 }
 
 func TestBrandingCreate_EventPayloadURLs(t *testing.T) {

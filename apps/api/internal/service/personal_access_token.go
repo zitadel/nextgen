@@ -48,6 +48,11 @@ type CreatePersonalAccessTokenInput struct {
 	Limited bool
 	// ClientID is the client of that token; empty for a Console session.
 	ClientID string
+	// SessionID is the Console session the request came with. A request that
+	// is not Limited must name one, and the session must have a recent
+	// sign-in ([domain.SignedInRecently]). A token issued for the person is
+	// held to its create scope instead, which the person ticked at consent.
+	SessionID string
 }
 
 // ListPersonalAccessTokensInput pages through one person's PATs.
@@ -87,6 +92,11 @@ func (s *personalAccessTokenService) Create(ctx context.Context, input CreatePer
 
 	if s.platformProjectID == "" || input.ProjectID != s.platformProjectID {
 		return nil, "", domain.ErrPersonalAccessTokenOwnerNotPlatform()
+	}
+	if !input.Limited {
+		if err := s.signedInRecently(ctx, input); err != nil {
+			return nil, "", err
+		}
 	}
 	allowed, err := s.allowed()
 	if err != nil {
@@ -138,6 +148,61 @@ func (s *personalAccessTokenService) Create(ctx context.Context, input CreatePer
 		return nil, "", personalAccessTokenStorageError(err, "failed to store the personal access token")
 	}
 	return record, domain.PersonalAccessTokenString(record.TokenID, secret), nil
+}
+
+// signedInRecently refuses a PAT to a Console session whose person last
+// proved a credential in it longer ago than
+// [domain.PersonalAccessTokenSignInWindow] (ADR 095 §5). A credential with no
+// scopes to hold it to and no session is refused the same way, so nothing
+// creates a PAT unheld. The session is read where it is stored: the token a
+// request presents says when the session began, not when its person last
+// signed in.
+func (s *personalAccessTokenService) signedInRecently(ctx context.Context, input CreatePersonalAccessTokenInput) error {
+	if input.SessionID == "" {
+		return domain.PersonalAccessTokenSignInRequired()
+	}
+	session, err := s.pool.Statements().GetSessionByID(ctx, input.ProjectID, input.SessionID)
+	if errors.Is(err, domain.ErrSessionNotFound()) {
+		return domain.PersonalAccessTokenSignInRequired()
+	}
+	if err != nil {
+		// Whatever else failed, the server could not decide: never a refusal.
+		if _, unavailable := errors.AsType[*database.UnavailableError](err); unavailable {
+			return domain.ErrUnavailable().WithParent(err)
+		}
+		return domain.ErrInternal(err).WithMessage("failed to read the session that creates the personal access token")
+	}
+	if session.UserID == nil || *session.UserID != input.UserID || !domain.SignedInRecently(session, s.now()) {
+		return domain.PersonalAccessTokenSignInRequired()
+	}
+	return nil
+}
+
+// endPersonalAccessTokens ends the personal access tokens of userID that
+// have not expired, in the transaction of the change that calls for it, and
+// records one auth.token.revoked that names why and how many (ADR 095 §3).
+// Only the platform project's people hold any; for everyone else it is one
+// delete by the user's index that finds nothing. Ending none records nothing.
+func endPersonalAccessTokens(ctx context.Context, stmts AllStatements, projectID, userID, reason string, now time.Time) error {
+	ended, err := stmts.DeletePersonalAccessTokensByUserID(ctx, projectID, userID, now)
+	if err != nil {
+		return domain.ErrInternal(err).WithMessage("failed to end the user's personal access tokens")
+	}
+	if ended == 0 {
+		return nil
+	}
+	return audit.Emit(ctx, stmts, audit.EmitSpec{
+		Type:       domain.EventTypeAuthTokenRevoked,
+		Category:   domain.EventCategoryAuth,
+		ProjectID:  projectID,
+		EntityType: "token",
+		UserID:     userID,
+		Payload: domain.AuthTokenRevokedPayload{
+			Reason: reason,
+			Type:   domain.TokenTypePersonalAccessToken.String(),
+			Count:  ended,
+		},
+	})
 }
 
 // capWindow is how many of a person's newest PATs underTheCap reads. Every

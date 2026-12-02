@@ -24,6 +24,12 @@ const PersonalAccessTokenMaxLifetime = 90 * 24 * time.Hour
 // expired: a credential that is only ever added to is one nobody reviews.
 const PersonalAccessTokenMaxLive = 50
 
+// PersonalAccessTokenSignInWindow is how long after a sign-in a Console
+// session may create a PAT (ADR 095 §5): the person proved a credential in
+// that session no longer ago than this. Like the lifetime, it is one constant
+// until it becomes a policy setting.
+const PersonalAccessTokenSignInWindow = 15 * time.Minute
+
 // ScopePersonalAccessTokenCreate is the scope a person's token needs to
 // create a PAT. A PAT never holds it, so no PAT creates another (ADR 095 §5).
 const ScopePersonalAccessTokenCreate = "personal_access_token.create"
@@ -56,6 +62,35 @@ func ErrPersonalAccessTokenOwnerNotPlatform() Error {
 // whether it does not exist or is someone else's.
 func ErrPersonalAccessTokenNotFound() Error {
 	return newError(TokenPrefix.ErrorCodePrefix("pat_not_found"), "personal access token not found", nil, nil)
+}
+
+// ErrPersonalAccessTokenSignInRequired refuses a PAT to a Console session
+// whose person last proved a credential longer ago than
+// [PersonalAccessTokenSignInWindow]: a session someone else got hold of has
+// no recent sign-in. The session itself stays valid, so this is no 401.
+func ErrPersonalAccessTokenSignInRequired() Error {
+	return newError(TokenPrefix.ErrorCodePrefix("pat_sign_in_required"), "Sign in again, then create the personal access token: a session creates one only within 15 minutes of a sign-in.", nil, nil)
+}
+
+// PersonalAccessTokenSignInRequiredDetails tells a client how recent the
+// sign-in must be.
+type PersonalAccessTokenSignInRequiredDetails struct {
+	MaxAgeSeconds int `json:"max_age_seconds"`
+}
+
+// PersonalAccessTokenSignInRequired is [ErrPersonalAccessTokenSignInRequired]
+// with the window in its details, as a refused request answers it.
+func PersonalAccessTokenSignInRequired() Error {
+	return ErrPersonalAccessTokenSignInRequired().WithDetails(PersonalAccessTokenSignInRequiredDetails{
+		MaxAgeSeconds: int(PersonalAccessTokenSignInWindow / time.Second),
+	})
+}
+
+// SignedInRecently reports whether the person of session proved a credential
+// in it within [PersonalAccessTokenSignInWindow] before now.
+func SignedInRecently(session *Session, now time.Time) bool {
+	at := session.AuthenticatedAt()
+	return !at.IsZero() && now.Sub(at) <= PersonalAccessTokenSignInWindow
 }
 
 // NewPersonalAccessTokenInput is what a person asks a PAT for, and what the

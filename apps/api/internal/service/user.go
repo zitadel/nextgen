@@ -1493,6 +1493,15 @@ func (o *SetPasswordUserAction) Apply(ctx context.Context, stmts AllStatements) 
 	if err := o.checkReplacedPassword(ctx, stmts); err != nil {
 		return err
 	}
+	// A new password is what a person, or an administrator for them, sets
+	// when they fear someone else got in. A personal access token created in
+	// the meantime must not outlive that (ADR 095 §3). A user being created
+	// holds none.
+	if !o.NewUser {
+		if err := endPersonalAccessTokens(ctx, stmts, o.ProjectID, o.UserID, domain.AuthTokenRevokedReasonPasswordSet, time.Now().UTC()); err != nil {
+			return err
+		}
+	}
 	return audit.Emit(ctx, stmts, audit.EmitSpec{
 		Type:       domain.EventTypeAuthFactorPasswordSet,
 		Category:   domain.EventCategoryAuth,

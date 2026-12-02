@@ -1114,7 +1114,7 @@
         "operationId": "setUserPassword",
         "x-zitadel-destructive": true,
         "summary": "Set a user's password",
-        "description": "Sets a user's password, hashed with the project's current password hashing\npolicy.\n\nThe new password replaces the current one, and setting it emits\n`auth.factor.password.set`. A password the project's password policy\nrefuses answers `user.password_policy_violation`; send one that meets the\npolicy.\n\nThe password policy is the one in the release that serves the caller's\n`Origin`, chosen as `createFlow` (`POST /flows`) chooses it. A frontend on a\npreview URL gets that preview's policy, and one on a primary origin the\nnewest primary deployment's. A request with no `Origin`, or from the\nconsole when the project does not list the console's origin, gets the\nproject's newest primary deployment.\n\nIf the request is refused:\n- `403 proj.origin_not_allowed`: the project admits no such origin. Add it\n  with `zitadel origin add`.\n- `403 proj.preview_not_live`: the origin matches a preview pattern but has\n  no live preview. Run `zitadel preview` on the branch.\n- `409 rel.not_deployed`: nothing is deployed to the origin. Run\n  `zitadel deploy`.\n- `409 rel.no_default`: the request names no origin and the project has no\n  primary deployment. Run `zitadel deploy`.\n- `409 rel.revoked`: the release that serves the origin is revoked.\n",
+        "description": "Sets a user's password, hashed with the project's current password hashing\npolicy.\n\nThe new password replaces the current one, and setting it emits\n`auth.factor.password.set`. A password the project's password policy\nrefuses answers `user.password_policy_violation`; send one that meets the\npolicy.\n\nSetting the password of a person in the platform project also ends every\npersonal access token of theirs that has not expired, in the same\ntransaction: a CI job or an agent that uses one is refused from its next\ncall, and the person creates a new token for it. One `auth.token.revoked`\nevent records it, with `reason` `password_set` and the `count` of tokens\nthat ended.\n\nThe password policy is the one in the release that serves the caller's\n`Origin`, chosen as `createFlow` (`POST /flows`) chooses it. A frontend on a\npreview URL gets that preview's policy, and one on a primary origin the\nnewest primary deployment's. A request with no `Origin`, or from the\nconsole when the project does not list the console's origin, gets the\nproject's newest primary deployment.\n\nIf the request is refused:\n- `403 proj.origin_not_allowed`: the project admits no such origin. Add it\n  with `zitadel origin add`.\n- `403 proj.preview_not_live`: the origin matches a preview pattern but has\n  no live preview. Run `zitadel preview` on the branch.\n- `409 rel.not_deployed`: nothing is deployed to the origin. Run\n  `zitadel deploy`.\n- `409 rel.no_default`: the request names no origin and the project has no\n  primary deployment. Run `zitadel deploy`.\n- `409 rel.revoked`: the release that serves the origin is revoked.\n",
         "tags": [
           "Users"
         ],
@@ -1681,7 +1681,7 @@
         "x-zitadel-returns-secret": true,
         "x-zitadel-agent-note": "Creates a credential in the person's name that outlives this session, for an unattended job; the token is in this answer only.",
         "summary": "Create a personal access token",
-        "description": "Creates a personal access token for the signed-in person and returns it\nonce, with its record.\n\nA personal access token (PAT) acts as the person who created it, capped by\nits `scopes`: send it as `Authorization: Bearer <token>` to the API or the\nMCP endpoint, from a CI job or an agent with no person at the keyboard. It\nreaches the operations an access token issued for a person reaches. On\neach call the person's grants at that moment decide, and an operation that\nnames a scope the token was not created with is refused with\n`auth.scope_insufficient`, naming the scope.\n\n`expires_at` is required and at most 90 days away; a token cannot be\nextended. It also stops working when it is revoked with\n`revokeMyPersonalAccessToken`, while its owner is not active, and when its\nowner is deleted.\n\nAuthenticate with a console session cookie, or an access token issued for\nthe person with the scope `personal_access_token.create`, which consent\nnever preselects. Created with an access token, the PAT holds no scope\nthat token lacks, and its record names the token's client. A personal\naccess token never creates another. The person must be homed in the\nplatform project. Cookie requests follow that scheme's CSRF rules. The\n`token` is in this response only; the server keeps a hash of its secret.\nRecords an `auth.token.issued` event.\n",
+        "description": "Creates a personal access token for the signed-in person and returns it\nonce, with its record.\n\nA personal access token (PAT) acts as the person who created it, capped by\nits `scopes`: send it as `Authorization: Bearer <token>` to the API or the\nMCP endpoint, from a CI job or an agent with no person at the keyboard. It\nreaches the operations an access token issued for a person reaches. On\neach call the person's grants at that moment decide, and an operation that\nnames a scope the token was not created with is refused with\n`auth.scope_insufficient`, naming the scope.\n\n`expires_at` is required and at most 90 days away; a token cannot be\nextended. It also stops working when it is revoked with\n`revokeMyPersonalAccessToken`, when its owner's password is set\n(`setUserPassword`), while its owner is not active, and when its owner is\ndeleted.\n\nAuthenticate with a console session cookie, or an access token issued for\nthe person with the scope `personal_access_token.create`, which consent\nnever preselects. A session creates one only within 15 minutes of a\nsign-in in that session; later it answers `403 tkn.pat_sign_in_required`,\nand the person signs in again. Created with an access token, the PAT holds\nno scope that token lacks, and its record names the token's client. A\npersonal access token never creates another. The person must be homed in the\nplatform project. Cookie requests follow that scheme's CSRF rules. The\n`token` is in this response only; the server keeps a hash of its secret.\nRecords an `auth.token.issued` event.\n",
         "tags": [
           "Users"
         ],
@@ -1755,7 +1755,7 @@
             }
           },
           "403": {
-            "description": "`auth.scope_insufficient`: the token was not issued with\n`personal_access_token.create`. `auth.csrf_invalid`: the request did\nnot carry the session's CSRF token. `tkn.pat_owner_not_platform`: the\nperson is not homed in the platform project, so cannot hold a\npersonal access token.\n",
+            "description": "`auth.scope_insufficient`: the token was not issued with\n`personal_access_token.create`. `auth.csrf_invalid`: the request did\nnot carry the session's CSRF token. `tkn.pat_owner_not_platform`: the\nperson is not homed in the platform project, so cannot hold a\npersonal access token. `tkn.pat_sign_in_required`: the session's last\nsign-in is longer ago than the `max_age_seconds` in the error's\ndetails; sign in again, then repeat the request.\n",
             "content": {
               "application/json": {
                 "schema": {
@@ -12386,7 +12386,7 @@
       "post": {
         "operationId": "authTokenRevoked",
         "summary": "auth.token.revoked",
-        "description": "A token was revoked. Deleting a session revokes its tokens too. Those\nevents carry the session's `session_id` and no `entity_id`.\n\nThe body is the event as `GET /events` returns it.\n",
+        "description": "A token was revoked. Deleting a session revokes its tokens too. Those\nevents carry the session's `session_id` and no `entity_id`. Setting a\nperson's password ends their personal access tokens: that event carries\nthe person's `user_id`, no `entity_id`, and a payload with the `reason`,\nthe `type` and the `count` of tokens that ended.\n\nThe body is the event as `GET /events` returns it.\n",
         "tags": [
           "Event Webhooks"
         ],
@@ -15343,6 +15343,26 @@
               "code": {
                 "type": "string",
                 "const": "tkn.pat_invalid"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "tkn-pat_sign_in_required": {
+        "description": "Sign in again, then create the personal access token: a session creates one only within 15 minutes of a sign-in.\n\nError code: tkn.pat_sign_in_required\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "tkn.pat_sign_in_required"
               }
             },
             "required": [
@@ -25745,6 +25765,33 @@
           }
         ]
       },
+      "auth-token-revoked-payload": {
+        "title": "AuthTokenRevokedPayload",
+        "type": "object",
+        "description": "Payload for `auth.token.revoked` events. Empty for one revoked token and for\na session's tokens. When setting a person's password ended their personal\naccess tokens, one event stands for all of them and says so.\n",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": [
+              "password_set"
+            ],
+            "description": "Why the tokens ended, for personal access tokens a password set ended. No other event has it."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "personal_access_token"
+            ],
+            "description": "The kind of token that ended, with `reason`."
+          },
+          "count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "description": "How many tokens that had not expired ended, with `reason`."
+          }
+        }
+      },
       "auth-token-revoked-event": {
         "title": "AuthTokenRevokedEvent",
         "description": "An event of type auth.token.revoked, with the shared event fields and its own payload.\n",
@@ -25764,7 +25811,7 @@
                 "const": "auth.token.revoked"
               },
               "payload": {
-                "$ref": "#/components/schemas/empty-event-payload"
+                "$ref": "#/components/schemas/auth-token-revoked-payload"
               }
             }
           }
@@ -29036,6 +29083,13 @@
           "message": "the personal access token request is invalid"
         }
       },
+      "tkn-pat_sign_in_required": {
+        "summary": "tkn.pat_sign_in_required",
+        "value": {
+          "code": "tkn.pat_sign_in_required",
+          "message": "Sign in again, then create the personal access token: a session creates one only within 15 minutes of a sign-in."
+        }
+      },
       "tkn-pat_not_found": {
         "summary": "tkn.pat_not_found",
         "value": {
@@ -31763,6 +31817,9 @@
                   "$ref": "#/components/schemas/tkn-pat_owner_not_platform"
                 },
                 {
+                  "$ref": "#/components/schemas/tkn-pat_sign_in_required"
+                },
+                {
                   "$ref": "#/components/schemas/req-invalid"
                 },
                 {
@@ -31784,6 +31841,7 @@
                   "not_implemented": "#/components/schemas/not_implemented",
                   "tkn.pat_invalid": "#/components/schemas/tkn-pat_invalid",
                   "tkn.pat_owner_not_platform": "#/components/schemas/tkn-pat_owner_not_platform",
+                  "tkn.pat_sign_in_required": "#/components/schemas/tkn-pat_sign_in_required",
                   "req.invalid": "#/components/schemas/req-invalid",
                   "sess.project_mismatch": "#/components/schemas/sess-project_mismatch",
                   "unavailable": "#/components/schemas/unavailable"
@@ -31817,6 +31875,9 @@
               },
               "tkn.pat_owner_not_platform": {
                 "$ref": "#/components/examples/tkn-pat_owner_not_platform"
+              },
+              "tkn.pat_sign_in_required": {
+                "$ref": "#/components/examples/tkn-pat_sign_in_required"
               },
               "req.invalid": {
                 "$ref": "#/components/examples/req-invalid"

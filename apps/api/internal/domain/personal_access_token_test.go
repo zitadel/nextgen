@@ -186,3 +186,51 @@ func TestTheDocumentedPersonalAccessTokenParses(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "tkn_01JD3B7K2M9P4R6T8V0X2Z4C6E", id)
 }
+
+// A session's sign-in time is the newest verification of a credential, and a
+// Console session creates a PAT only within the window after it
+// (ADR 095 §5).
+func TestSignedInRecently(t *testing.T) {
+	t.Parallel()
+	now := time.Now()
+	ago := func(d time.Duration) time.Time { return now.Add(-d) }
+	user := func(at time.Time) AuthFactor {
+		factor := &AuthFactorUser{UserID: "usr_1"}
+		factor.SetLastVerifiedAt(at)
+		return factor
+	}
+
+	tests := []struct {
+		name       string
+		factors    []AuthFactor
+		signedInAt time.Time
+		recent     bool
+	}{
+		{name: "no factor", factors: nil},
+		{name: "the identifier alone is no sign-in, however fresh", factors: []AuthFactor{user(now)}},
+		{name: "a password just verified", factors: []AuthFactor{user(now), SetAuthFactorPassword(now)}, signedInAt: now, recent: true},
+		{name: "at the edge of the window", factors: []AuthFactor{SetAuthFactorPassword(ago(PersonalAccessTokenSignInWindow))}, signedInAt: ago(PersonalAccessTokenSignInWindow), recent: true},
+		{name: "a second past it", factors: []AuthFactor{SetAuthFactorPassword(ago(PersonalAccessTokenSignInWindow + time.Second))}, signedInAt: ago(PersonalAccessTokenSignInWindow + time.Second)},
+		{name: "a fresh identifier does not renew an old password", factors: []AuthFactor{user(now), SetAuthFactorPassword(ago(time.Hour))}, signedInAt: ago(time.Hour)},
+		{name: "the newest credential counts", factors: []AuthFactor{SetAuthFactorPassword(ago(time.Hour)), SetAuthFactorPasskey(ago(time.Minute))}, signedInAt: ago(time.Minute), recent: true},
+		{name: "an identity provider sign-in is a credential", factors: []AuthFactor{&AuthFactorSSO{authFactor: authFactor{LastVerifiedAt: ago(time.Minute)}}}, signedInAt: ago(time.Minute), recent: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			session := &Session{Factors: tt.factors}
+			assert.True(t, session.AuthenticatedAt().Equal(tt.signedInAt), "signed in at %s, want %s", session.AuthenticatedAt(), tt.signedInAt)
+			assert.Equal(t, tt.recent, SignedInRecently(session, now))
+		})
+	}
+}
+
+// The refusal tells a client how recent the sign-in must be, and is the
+// error a caller matches on.
+func TestPersonalAccessTokenSignInRequiredNamesTheWindow(t *testing.T) {
+	t.Parallel()
+	err := PersonalAccessTokenSignInRequired()
+	require.ErrorIs(t, err, ErrPersonalAccessTokenSignInRequired())
+	assert.Equal(t, PersonalAccessTokenSignInRequiredDetails{MaxAgeSeconds: 900}, err.Details)
+	assert.False(t, IsServerFault(err))
+}

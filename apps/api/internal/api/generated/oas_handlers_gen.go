@@ -2915,15 +2915,16 @@ func (s *Server) handleCreateInvitationRequest(args [0]string, argsEscaped bool,
 // was not created with is refused with `auth.scope_insufficient`, naming the scope.
 //
 // `expires_at` is required and at most 90 days away; a token cannot be extended. It also stops working
-// when it is revoked with `revokeMyPersonalAccessToken`, while its owner is not active, and when its
-// owner is deleted.
+// when it is revoked with `revokeMyPersonalAccessToken`, when its owner's password is set
+// (`setUserPassword`), while its owner is not active, and when its owner is deleted.
 //
 // Authenticate with a console session cookie, or an access token issued for the person with the scope
-// `personal_access_token.create`, which consent never preselects. Created with an access token, the
-// PAT holds no scope that token lacks, and its record names the token's client. A personal access
-// token never creates another. The person must be homed in the platform project. Cookie requests
-// follow that scheme's CSRF rules. The `token` is in this response only; the server keeps a hash of
-// its secret. Records an `auth.token.issued` event.
+// `personal_access_token.create`, which consent never preselects. A session creates one only within 15
+// minutes of a sign-in in that session; later it answers `403 tkn.pat_sign_in_required`, and the
+// person signs in again. Created with an access token, the PAT holds no scope that token lacks, and
+// its record names the token's client. A personal access token never creates another. The person must
+// be homed in the platform project. Cookie requests follow that scheme's CSRF rules. The `token` is in
+// this response only; the server keeps a hash of its secret. Records an `auth.token.issued` event.
 //
 // POST /users/me/personal_access_tokens
 func (s *Server) handleCreateMyPersonalAccessTokenRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -22630,6 +22631,11 @@ func (s *Server) handleSearchRequest(args [0]string, argsEscaped bool, w http.Re
 // The new password replaces the current one, and setting it emits `auth.factor.password.set`. A
 // password the project's password policy refuses answers `user.password_policy_violation`; send one
 // that meets the policy.
+//
+// Setting the password of a person in the platform project also ends every personal access token of
+// theirs that has not expired, in the same transaction: a CI job or an agent that uses one is refused
+// from its next call, and the person creates a new token for it. One `auth.token.revoked` event
+// records it, with `reason` `password_set` and the `count` of tokens that ended.
 //
 // The password policy is the one in the release that serves the caller's `Origin`, chosen as
 // `createFlow` (`POST /flows`) chooses it. A frontend on a preview URL gets that preview's policy, and
