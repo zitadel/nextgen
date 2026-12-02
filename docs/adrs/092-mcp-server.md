@@ -309,12 +309,17 @@ takes an access token the platform project's issuer signed for a person
   the credential planes split. For a person's token `project.read` covers
   them, as the catalog has it for an operator, and writes nothing. `search`
   also asks the read scope of each type it is to find, the one that type's
-  own list names: `project.read` alone finds no user.
+  own list names: `project.read` alone finds no user. The tool list follows
+  an operation's own scope, so it shows `search` to such a token all the
+  same; a call for a type the token does not cover is refused with the scope
+  it lacks, which is what an agent needs to ask the person for it.
 - **Invitations take the grant scopes.** An invitation ends in a grant, so
   creating one takes `grant.create`, reading `grant.read` and cancelling
   `grant.delete`. `project.write`, which renames a project, creates none. An
   invitation's inviter is a user, so `expand=inviter` takes `user.read` as
-  well.
+  well. A replace deletes the original, so it takes `grant.delete` beside
+  `grant.create`, and `grant.read` when it carries the original's metadata
+  over.
 - **The token ends with its session.** It names the session it was issued in,
   and the API checks that session on every call. Signing out ends what an
   agent may do.

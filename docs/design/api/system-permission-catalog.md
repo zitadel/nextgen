@@ -613,8 +613,11 @@ what creating a grant asks. So `createInvitation` names `grant.create`,
 `listInvitations` and `getInvitation` name `grant.read`, and
 `cancelInvitation` names `grant.delete`. They named `project.write` until a
 person's token reached them: a client allowed to change a project could
-then have created an `admin` invitation. Team invitations stay open
-question 8.
+then have created an `admin` invitation. Unlike `deleteVariable` above, the
+write does not stand in for the removal: `createInvitation` with
+`replaces_invitation_id` deletes the original, so of a person's token it
+asks `grant.delete` too, and `grant.read` when it sends no `metadata` and so
+answers with the original's. Team invitations stay open question 8.
 
 `variable`, `deployment` and `release` have no rows in this catalog yet.
 
