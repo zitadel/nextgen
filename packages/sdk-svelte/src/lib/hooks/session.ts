@@ -17,6 +17,8 @@ import type { ZitadelSessionResult } from "./types.js";
  * reads again only on refresh: a change of the configuration does not restart it, and the next
  * refresh reads the newly configured project.
  *
+ * A second lookup for the same project through a different proxy path throws, so use one proxy path per project.
+ *
  * On a server, and during hydration, the hook reports the `loading` status and reads nothing, so
  * the first client render matches the server markup. Treat `loading` as unknown, not as signed out.
  * A failed read does not mean signed out either: the `error` status means no answer exists yet, and
