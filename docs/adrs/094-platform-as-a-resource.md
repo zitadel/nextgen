@@ -135,10 +135,11 @@ type session
   rows: the resolver reads them from the session itself, as it reads
   `project.platform` (ADR 075 §1). Nothing is written when a session is made,
   and nothing can disagree with the session (ADR 033 §2).
-- **`admin from project` covers both kinds of owner.** It includes the owners
-  of the team that owns the project (ADR 054 §3) and the deployment's
-  operators (`operator from platform`, ADR 075 §1). A project secret holds
-  `project.admin`, so nothing changes for it.
+- **`admin from project` covers both kinds of owner.** "A project owner" is
+  `admin` on the project, as decided on 2026-12-02. It includes the owners
+  of the team that owns the project (ADR 054 §3), everyone granted `admin`,
+  and the deployment's operators (`operator from platform`, ADR 075 §1). A
+  project secret holds `project.admin`, so nothing changes for it.
 - **The gates move:**
   - `getSession` asks `reader`;
   - `revokeSession` asks `revoker`;
@@ -212,6 +213,7 @@ these move. Each write keeps its gate.
 | `publishBranding`, `publishFlowDefinition`, `publishIdp`, `publishPolicy`, `publishSchema`, `createRelease`, `buildRelease` | `editor` | What the CLI does with a project's `.zitadel/` files. A person publishing under their own name records who changed the configuration, where a project secret records the project. `createDeployment` and `rollbackDeployment` already take a person. |
 | `removeProjectPreview` | `editor` | Ends what `zitadel preview` started (`zitadel preview rm`). It is marked destructive, so the MCP endpoint asks first. |
 | `revokeSession` | §3's `revoker` | A person ends their own sessions; administrators and operators end anyone's. |
+| `setUserPassword` | `admin`, raised from `editor` | An administrator of the user's project or an operator sets another person's password, as decided on 2026-12-02; the catalog already keeps `user.set_password` to the admin bundle. Nobody but an operator sets an operator's password: an administrator of the platform project is not deployment-wide (ADR 053 §9), and the project-secret-only plane was what kept them off it. |
 
 **Taken from a person, kept out of an agent's context:**
 
@@ -223,7 +225,6 @@ these move. Each write keeps its gate.
 
 | Operations | Why |
 |---|---|
-| `setUserPassword` | Its gate asks `editor`; the catalog keeps `user.set_password` to the admin bundle. The gate contract's open note says the project-secret-only plane is what keeps an editor of the platform project from setting an operator's password. It opens to a person once the gate asks `admin` and refuses a user who holds more than the caller. |
 | `deactivateTeam` | On the platform project a team is a customer account, and an administrator of the platform project is not deployment-wide (ADR 053 §9). It waits for zitadel/nextgen#3470, which decides who manages an owning team. |
 | `publishApplication`, `createProjectClaim`, `createInvitation` | Each answers with a credential: a client secret, a link that gives the project, a link that gives a role. No person's token reaches one (zitadel/nextgen#3538); a Console session keeps `createInvitation`. The CLI needs the first two under `zitadel login`; see the open questions. |
 
@@ -265,19 +266,13 @@ these move. Each write keeps its gate.
 
 ## Open questions
 
-1. **Owners or administrators?** §3 reads "a project owner" as `admin` on
-   the project, which includes the owning team's owners and everyone granted
-   `admin`. Only the owning team's owners would need a project relation of
-   their own (`define owner: owner from owning_team`) and `owner from
-   project` on the session, which leaves out operators unless it names them
-   too.
-2. **Credentials for the CLI.** May a first-party client's token, the CLI's,
+1. **Credentials for the CLI.** May a first-party client's token, the CLI's,
    take `publishApplication` and `createProjectClaim`, whose answers go to
    the person at the terminal, while a third-party client's never does? Or
    do those stay with a project secret?
-3. **The password write.** Is §6's condition for `setUserPassword` the right
-   one, or does a person never set another person's password and send a
-   reset instead?
+2. **The operator guard on `setUserPassword`.** How is "the user holds
+   `operator`" checked when the write is decided, and does the same guard
+   belong on the other writes to a platform-project user?
 
 ## Rejected alternatives
 
