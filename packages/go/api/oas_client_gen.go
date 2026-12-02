@@ -302,6 +302,10 @@ type Invoker interface {
 	// browser keeps at most three: starting a flow deletes the oldest flow cookies the request carried
 	// beyond that, and ends their flows.
 	//
+	// A flow for an authorization request can end as it starts: the step is terminal, with
+	// `complete: redirect`, and no cookie is set, since nothing is left to continue. See
+	// `auth_request_id`.
+	//
 	// POST /flows
 	CreateFlow(ctx context.Context, request *CreateFlowRequest, params CreateFlowParams) (CreateFlowRes, error)
 	// CreateGrant invokes createGrant operation.
@@ -3649,6 +3653,10 @@ func (c *Client) sendCreateDeployment(ctx context.Context, request *CreateDeploy
 // requests. Each flow has a cookie of its own, so two sign-ins in one browser do not end each other. A
 // browser keeps at most three: starting a flow deletes the oldest flow cookies the request carried
 // beyond that, and ends their flows.
+//
+// A flow for an authorization request can end as it starts: the step is terminal, with
+// `complete: redirect`, and no cookie is set, since nothing is left to continue. See
+// `auth_request_id`.
 //
 // POST /flows
 func (c *Client) CreateFlow(ctx context.Context, request *CreateFlowRequest, params CreateFlowParams) (CreateFlowRes, error) {

@@ -761,3 +761,122 @@ func TestOAuthSignInAsTheRequestAsks(t *testing.T) {
 		assert.Equal(t, "register", flow.Step.Purpose)
 	})
 }
+
+// TestOAuthSignInFromALiveSession answers a request from the session the
+// browser already holds (ADR 081 §8): someone signed in on the issuer's
+// origin gets the client's code at once, without a page, and the code buys a
+// token. A request that asks for a new sign-in, or that forbids a page the
+// session cannot spare it, is answered as it asks.
+func TestOAuthSignInFromALiveSession(t *testing.T) {
+	t.Parallel()
+	f := newSignInFixture(t)
+
+	// The person signs in once, for the project's own client, and the
+	// browser keeps the session the handoff's exchange sets.
+	request, binding := authRequestFor(t, f, signInOwnClient)
+	done := signIn(t, f, request, binding)
+	require.NotEmpty(t, redirected(t, done, request).Get("code"))
+	exchanged, err := f.client.ExchangeHandoff(t.Context(), &api.ExchangeRequest{HandoffToken: done.HandoffToken},
+		api.ExchangeHandoffParams{ProjectID: api.ProjectID(f.project.ID)})
+	require.NoError(t, err)
+	require.IsType(t, &api.SessionWithTokenResponseHeaders{}, exchanged, "the exchange was refused")
+	set, err := http.ParseSetCookie(exchanged.(*api.SessionWithTokenResponseHeaders).SetCookie)
+	require.NoError(t, err)
+	// The name the SDK proxy forwards upstream (ADR 073).
+	session := &http.Cookie{Name: "__Host-zitadel_session", Value: set.Value}
+
+	// start sends the browser through the authorization endpoint for
+	// clientID with set added to the request, and opens the login page's
+	// flow with cookies beside the request's binding.
+	start := func(t *testing.T, clientID string, set url.Values, cookies ...*http.Cookie) (*http.Response, flowAnswer) {
+		t.Helper()
+		query := url.Values{
+			"client_id":     {clientID},
+			"redirect_uri":  {redirectOf(clientID)},
+			"response_type": {"code"},
+			"state":         {"state-of-the-client"},
+		}
+		for k, v := range set {
+			query[k] = v
+		}
+		resp, raw := browser(t, http.MethodGet, "/oauth/"+f.project.ID+"/authorize?"+query.Encode(), nil)
+		require.Equal(t, http.StatusFound, resp.StatusCode, string(raw))
+		location, err := resp.Location()
+		require.NoError(t, err)
+		body, err := json.Marshal(map[string]any{"project_id": f.project.ID, "purpose": "login", "auth_request_id": location.Query().Get("auth_request")})
+		require.NoError(t, err)
+		resp, raw = browser(t, http.MethodPost, "/api/v1/flows", body, append(resp.Cookies(), cookies...)...)
+		require.Equal(t, http.StatusCreated, resp.StatusCode, string(raw))
+		var flow flowAnswer
+		require.NoError(t, json.Unmarshal(raw, &flow))
+		return resp, flow
+	}
+	// answered checks the flow ended at once in a redirect to clientID, with
+	// no handoff and no flow left to continue, and returns what it carries.
+	answered := func(t *testing.T, resp *http.Response, flow flowAnswer, clientID string) url.Values {
+		t.Helper()
+		assert.Equal(t, "redirect", flow.Step.Complete)
+		assert.Empty(t, flow.HandoffToken, "the browser already holds the session")
+		assert.Empty(t, resp.Cookies(), "no flow is left to continue")
+		target, err := url.Parse(flow.RedirectURI)
+		require.NoError(t, err)
+		assert.Equal(t, redirectOf(clientID), target.Scheme+"://"+target.Host+target.Path)
+		assert.Equal(t, "state-of-the-client", target.Query().Get("state"))
+		return target.Query()
+	}
+	token := func(t *testing.T, clientID, code string) *http.Response {
+		t.Helper()
+		form := url.Values{"grant_type": {"authorization_code"}, "code": {code}, "redirect_uri": {redirectOf(clientID)}}
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, harness.EnsureTestServer(t).URL+"/oauth/"+f.project.ID+"/token", strings.NewReader(form.Encode()))
+		require.NoError(t, err)
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.SetBasicAuth(url.QueryEscape(clientID), url.QueryEscape(f.secrets[clientID]))
+		//egress:allow integration-test harness talking to the server under test
+		resp, err := http.DefaultClient.Do(req)
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = resp.Body.Close() })
+		return resp
+	}
+
+	t.Run("a live session answers at once", func(t *testing.T) {
+		t.Parallel()
+		resp, flow := start(t, signInOwnClient, nil, session)
+		code := answered(t, resp, flow, signInOwnClient).Get("code")
+		require.NotEmpty(t, code)
+		assert.Equal(t, http.StatusOK, token(t, signInOwnClient, code).StatusCode, "the code is bound to the live session")
+	})
+	t.Run("within max_age", func(t *testing.T) {
+		t.Parallel()
+		resp, flow := start(t, signInOwnClient, url.Values{"max_age": {"3600"}}, session)
+		assert.NotEmpty(t, answered(t, resp, flow, signInOwnClient).Get("code"))
+	})
+	t.Run("prompt=none with a live session answers", func(t *testing.T) {
+		t.Parallel()
+		resp, flow := start(t, signInOwnClient, url.Values{"prompt": {"none"}}, session)
+		assert.NotEmpty(t, answered(t, resp, flow, signInOwnClient).Get("code"))
+	})
+	t.Run("prompt=login signs in again", func(t *testing.T) {
+		t.Parallel()
+		_, flow := start(t, signInOwnClient, url.Values{"prompt": {"login"}}, session)
+		assert.Equal(t, "identifier", flow.Step.Name)
+	})
+	t.Run("a client that needs consent signs in again", func(t *testing.T) {
+		t.Parallel()
+		_, flow := start(t, signInPartnerClient, nil, session)
+		assert.Equal(t, "identifier", flow.Step.Name)
+	})
+	t.Run("prompt=none without a session is login_required", func(t *testing.T) {
+		t.Parallel()
+		resp, flow := start(t, signInOwnClient, url.Values{"prompt": {"none"}})
+		query := answered(t, resp, flow, signInOwnClient)
+		assert.Equal(t, "login_required", query.Get("error"))
+		assert.False(t, query.Has("code"))
+	})
+	t.Run("prompt=none for a client that needs consent is consent_required", func(t *testing.T) {
+		t.Parallel()
+		resp, flow := start(t, signInPartnerClient, url.Values{"prompt": {"none"}}, session)
+		query := answered(t, resp, flow, signInPartnerClient)
+		assert.Equal(t, "consent_required", query.Get("error"))
+		assert.False(t, query.Has("code"))
+	})
+}

@@ -581,6 +581,84 @@ func TestFlowService_Start_StoresTheChainInTheState(t *testing.T) {
 	}
 }
 
+// A flow for an authorization request is answered by the browser's session
+// when that session may: it is active, signed in to an active user, who
+// proved a credential within the request's max_age (ADR 081 §8). Anything
+// else leaves the person to sign in. prompt=select_account asks for a page,
+// so the session is not read.
+func TestFlowService_Start_TheBrowsersSessionAnswers(t *testing.T) {
+	const userID = "user_alice"
+	browser := &service.BrowserSession{ID: "sess_live", UserID: userID}
+	signedInAgo := func(ago time.Duration) *domain.Session {
+		password := &domain.AuthFactorPassword{}
+		password.SetLastVerifiedAt(time.Now().Add(-ago))
+		return &domain.Session{ID: "sess_live", UserID: new(userID), Factors: []domain.AuthFactor{password}}
+	}
+	tests := []struct {
+		name       string
+		prompt     []string
+		maxAge     *time.Duration
+		session    *domain.Session
+		sessionErr error
+		// userActive is nil when the user is not read.
+		userActive *bool
+		wantLive   bool
+		wantNone   bool
+	}{
+		{name: "a live session", session: signedInAgo(time.Hour), userActive: new(true), wantLive: true},
+		{name: "within max_age", maxAge: new(time.Hour), session: signedInAgo(time.Minute), userActive: new(true), wantLive: true},
+		{name: "past max_age", maxAge: new(time.Minute), session: signedInAgo(time.Hour)},
+		{name: "prompt=login", prompt: []string{domain.AuthRequestPromptLogin}, maxAge: new(time.Duration(0)), session: signedInAgo(time.Second)},
+		{name: "prompt=none", prompt: []string{domain.AuthRequestPromptNone}, session: signedInAgo(time.Hour), userActive: new(true), wantLive: true, wantNone: true},
+		{name: "a session gone", sessionErr: domain.ErrSessionNotFound()},
+		{name: "a session of another user", session: &domain.Session{ID: "sess_live", UserID: new("user_bob"), Factors: signedInAgo(time.Hour).Factors}},
+		{name: "a user no longer active", session: signedInAgo(time.Hour), userActive: new(false)},
+		{name: "prompt=select_account", prompt: []string{domain.AuthRequestPromptSelectAccount}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			def := newDef("login", "1.0.0", domain.FlowDefinitionAudience{}, domain.FlowDefinitionPurposeLogin)
+			sm := &fakeStateMachine{startResult: flowengine.StepResult{State: &flowengine.State{ProjectID: def.ProjectID}, Step: &flowengine.Step{}}}
+			ctrl := gomock.NewController(t)
+			pool := servicemocks.NewMockPool(ctrl)
+			stmts := servicemocks.NewMockAllStatements(ctrl)
+			stmts.EXPECT().NewManagedID(gomock.Any()).Return("flow_1", nil).AnyTimes()
+			stmts.EXPECT().CreateSession(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
+			stubUserSchemas(stmts, testUserSchema)
+			if tt.session != nil || tt.sessionErr != nil {
+				stmts.EXPECT().GetSessionByID(gomock.Any(), def.ProjectID, "sess_live").Return(tt.session, tt.sessionErr)
+			}
+			if tt.userActive != nil {
+				read := stmts.EXPECT().GetUser(gomock.Any(), gomock.Any(), gomock.Any())
+				if *tt.userActive {
+					read.Return(&domain.User{ID: userID}, nil)
+				} else {
+					read.Return(nil, database.NewNoRowFoundError(nil))
+				}
+			}
+			pool.EXPECT().Statements().Return(stmts).AnyTimes()
+
+			_, err := service.NewFlowService(service.NewPool(pool), sm, domain.BuiltinSchemaBases{}, nil).Start(
+				withPinnedSchema(t, t.Context(), "human-user", testUserSchema.URL), service.StartFlowRequest{
+					Definition:     def,
+					Purpose:        domain.FlowDefinitionPurposeLogin,
+					AuthRequest:    &domain.AuthRequest{ID: "authreq_1", ProjectID: def.ProjectID, Prompt: tt.prompt, MaxAge: tt.maxAge},
+					BrowserSession: browser,
+				})
+
+			require.NoError(t, err)
+			ref := sm.gotStartInput.AuthRequest
+			require.NotNil(t, ref)
+			assert.Equal(t, tt.wantNone, ref.None)
+			if tt.wantLive {
+				assert.Equal(t, &flowengine.LiveSession{ID: "sess_live", UserID: userID}, ref.LiveSession)
+			} else {
+				assert.Nil(t, ref.LiveSession)
+			}
+		})
+	}
+}
+
 // Path B auth.attempt.created runs inside stateMachine.Start. The flow id
 // must already be on the actor slot so FromContext can copy flow_id.
 func TestFlowService_Start_StampsFlowIDBeforeStateMachine(t *testing.T) {

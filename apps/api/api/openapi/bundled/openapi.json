@@ -1941,7 +1941,7 @@
         "operationId": "createFlow",
         "x-zitadel-returns-secret": true,
         "summary": "Start a flow",
-        "description": "Starts a flow: resolves a flow definition from the request's purpose and\naudience, and returns the first step.\n\nThe flow endpoints are the runtime calls the login component\n(`<zitadel-login>`) makes, step by step. It starts a flow here, renders the\nstep it gets back, and submits the user's input with `submitFlowStep` (`POST /flows/{flow_id}/submit`) to\nget the next step. This call creates a new session implicitly, unless\n`session_id` is provided together with that session's `session_token`\n(for step-up or reauthentication on an existing session).\n\nThe browser `Origin` header selects which deployment serves this attempt.\nThe server checks the origin against the project's origin patterns and live\npreviews, and the deployment that origin serves is the target: the\nproject's newest primary deployment when it names a primary origin, or the\nnewest live deployment to a preview URL. A\ndeployment is a release, the immutable bundle of the project's\nconfiguration, made live at an origin. The deployment's release supplies\nflow definitions, user schemas and branding. The resolved deployment is\nsealed into the flow's cookie so later steps keep the same\nconfiguration.\n\n- An origin that matches no pattern answers `403` with\n  `proj.origin_not_allowed`, including when the project lists no origins.\n  Add the origin with `zitadel origin add`.\n- An origin that matches a preview pattern with no live preview answers\n  `403` with `proj.preview_not_live`. Run `zitadel preview` on the branch.\n- Nothing deployed to a listed origin or a live preview answers `409`\n  with `rel.not_deployed`. Run `zitadel deploy`: a primary origin added\n  since the last deploy serves nothing until the next one.\n- A loopback origin the project does not list answers `409` with\n  `rel.not_deployed` too, as no deployment can name it. Add it with\n  `zitadel origin add <origin> --kind primary`, then run `zitadel deploy`.\n- A revoked release answers `409` with `rel.revoked`.\n\nA request with no `Origin` passes the check, and so does the server's own\norigin, from which its console previews a project's login. Both are served\nthe project's newest primary deployment unless the project lists that\norigin; with no primary deployment they answer `409` with\n`rel.no_default`. A loopback origin passes the check and is its own\ntarget. A step submitted from the server's own origin is still refused\nunless the project lists it.\n\nThe response contains an `id` field, the flow handle. Use it as the path\nparameter for all subsequent `/flows/{flow_id}/submit` calls.\n\nThe response also sets an encrypted `HttpOnly` cookie, `_zflow_{id}`,\ncontaining the flow's orchestration state (current step, collected\ndata, history). The server is stateless between requests: all flow state\nlives in this cookie. The browser sends it automatically on subsequent\nrequests. Each flow has a cookie of its own, so two sign-ins in one\nbrowser do not end each other. A browser keeps at most three: starting\na flow deletes the oldest flow cookies the request carried beyond that,\nand ends their flows.\n",
+        "description": "Starts a flow: resolves a flow definition from the request's purpose and\naudience, and returns the first step.\n\nThe flow endpoints are the runtime calls the login component\n(`<zitadel-login>`) makes, step by step. It starts a flow here, renders the\nstep it gets back, and submits the user's input with `submitFlowStep` (`POST /flows/{flow_id}/submit`) to\nget the next step. This call creates a new session implicitly, unless\n`session_id` is provided together with that session's `session_token`\n(for step-up or reauthentication on an existing session).\n\nThe browser `Origin` header selects which deployment serves this attempt.\nThe server checks the origin against the project's origin patterns and live\npreviews, and the deployment that origin serves is the target: the\nproject's newest primary deployment when it names a primary origin, or the\nnewest live deployment to a preview URL. A\ndeployment is a release, the immutable bundle of the project's\nconfiguration, made live at an origin. The deployment's release supplies\nflow definitions, user schemas and branding. The resolved deployment is\nsealed into the flow's cookie so later steps keep the same\nconfiguration.\n\n- An origin that matches no pattern answers `403` with\n  `proj.origin_not_allowed`, including when the project lists no origins.\n  Add the origin with `zitadel origin add`.\n- An origin that matches a preview pattern with no live preview answers\n  `403` with `proj.preview_not_live`. Run `zitadel preview` on the branch.\n- Nothing deployed to a listed origin or a live preview answers `409`\n  with `rel.not_deployed`. Run `zitadel deploy`: a primary origin added\n  since the last deploy serves nothing until the next one.\n- A loopback origin the project does not list answers `409` with\n  `rel.not_deployed` too, as no deployment can name it. Add it with\n  `zitadel origin add <origin> --kind primary`, then run `zitadel deploy`.\n- A revoked release answers `409` with `rel.revoked`.\n\nA request with no `Origin` passes the check, and so does the server's own\norigin, from which its console previews a project's login. Both are served\nthe project's newest primary deployment unless the project lists that\norigin; with no primary deployment they answer `409` with\n`rel.no_default`. A loopback origin passes the check and is its own\ntarget. A step submitted from the server's own origin is still refused\nunless the project lists it.\n\nThe response contains an `id` field, the flow handle. Use it as the path\nparameter for all subsequent `/flows/{flow_id}/submit` calls.\n\nThe response also sets an encrypted `HttpOnly` cookie, `_zflow_{id}`,\ncontaining the flow's orchestration state (current step, collected\ndata, history). The server is stateless between requests: all flow state\nlives in this cookie. The browser sends it automatically on subsequent\nrequests. Each flow has a cookie of its own, so two sign-ins in one\nbrowser do not end each other. A browser keeps at most three: starting\na flow deletes the oldest flow cookies the request carried beyond that,\nand ends their flows.\n\nA flow for an authorization request can end as it starts: the step is\nterminal, with `complete: redirect`, and no cookie is set, since nothing\nis left to continue. See `auth_request_id`.\n",
         "tags": [
           "Flows"
         ],
@@ -15442,7 +15442,7 @@
           },
           "auth_request_id": {
             "type": "string",
-            "description": "The handle of the OAuth authorization request this flow answers: the\n`auth_request` query parameter the authorization endpoint sent the\nbrowser to the login page with. The login component sends it; page\ncode never needs to.\n\nThe handle alone opens nothing. The flow starts only from the browser\nthe authorization endpoint redirected, which holds the cookie that\nendpoint set for the request, on the issuer's origin, and only while\nthe request is open: not expired, and not answered. Anything else\nanswers `400` with `flow.auth_request_invalid`, and the client starts\nits sign-in again.\n\nA request expires 15 minutes after the authorization endpoint\nredirected the browser, however long its flow takes. The flow's own\ncookie is renewed on every step, the request is not: a sign-in that\nis still going at minute 15 fails on the step that would answer the\nrequest, with the same `400`.\n\nThe request shapes the flow. One that says `prompt=create` starts the\nproject's registration in place of `purpose`, and signs the user in\nas `purpose` says when the project has no registration. Its\n`login_hint` takes the place of `hint.login_name`.\n\nSuch a flow ends in a `redirect` to the client, whatever its terminal\nstep says: `redirect_uri` is the client's registered redirect URI with\n`code`, `state` and `iss`. Exchange the `handoff_token` before\nnavigating there, because the code buys a token only once the session\nit is bound to holds the sign-in. For a client that is not the\nproject's own, and for the project's own when the request says\n`prompt=consent`, the server inserts a `consent` step before that\n(`step.consent`).\n"
+            "description": "The handle of the OAuth authorization request this flow answers: the\n`auth_request` query parameter the authorization endpoint sent the\nbrowser to the login page with. The login component sends it; page\ncode never needs to.\n\nThe handle alone opens nothing. The flow starts only from the browser\nthe authorization endpoint redirected, which holds the cookie that\nendpoint set for the request, on the issuer's origin, and only while\nthe request is open: not expired, and not answered. Anything else\nanswers `400` with `flow.auth_request_invalid`, and the client starts\nits sign-in again.\n\nA request expires 15 minutes after the authorization endpoint\nredirected the browser, however long its flow takes. The flow's own\ncookie is renewed on every step, the request is not: a sign-in that\nis still going at minute 15 fails on the step that would answer the\nrequest, with the same `400`.\n\nThe request shapes the flow. One that says `prompt=create` starts the\nproject's registration in place of `purpose`, and signs the user in\nas `purpose` says when the project has no registration. Its\n`login_hint` takes the place of `hint.login_name`.\n\nA user already signed in needs no page. When the browser's session\ncookie holds an active session of the project, signed in to an active\nuser within the request's `max_age`, and the client needs no consent,\nthe flow ends at once in a `redirect` that carries the code, with no\n`handoff_token`: the browser already holds the session. `prompt=login`\nand `prompt=select_account` ask for a sign-in all the same. A request\nthat says `prompt=none` and cannot be answered so ends at once too,\nwith `error=login_required`, or `error=consent_required` when the\nclient needs consent.\n\nSuch a flow ends in a `redirect` to the client, whatever its terminal\nstep says: `redirect_uri` is the client's registered redirect URI with\n`code`, `state` and `iss`. Exchange the `handoff_token` before\nnavigating there, because the code buys a token only once the session\nit is bound to holds the sign-in. For a client that is not the\nproject's own, and for the project's own when the request says\n`prompt=consent`, the server inserts a `consent` step before that\n(`step.consent`).\n"
           },
           "redirect_uri": {
             "type": "string",
@@ -15453,6 +15453,106 @@
             "$ref": "#/components/schemas/flow-hint"
           }
         }
+      },
+      "app-client_not_found": {
+        "description": "Application: no client serving the request holds this client_id\n\nError code: app.client_not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "app.client_not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "authreq-code_not_issued": {
+        "description": "Auth request: the request is unknown or already has a code\n\nError code: authreq.code_not_issued\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "authreq.code_not_issued"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "clientdoc-invalid": {
+        "description": "Client document: the client metadata document cannot be used\n\nError code: clientdoc.invalid\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "clientdoc.invalid"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "clientdoc-not_admitted": {
+        "description": "Client document: this server does not admit clients whose document that host serves\n\nError code: clientdoc.not_admitted\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "clientdoc.not_admitted"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "clientdoc-unavailable": {
+        "description": "Client document: the client metadata document could not be fetched\n\nError code: clientdoc.unavailable\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "clientdoc.unavailable"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
       },
       "enc_key-decrypt_failed": {
         "description": "Failed to decrypt data\n\nError code: enc_key.decrypt_failed\n",
@@ -15466,6 +15566,26 @@
               "code": {
                 "type": "string",
                 "const": "enc_key.decrypt_failed"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "dep-not_found": {
+        "description": "Deployment: not found\n\nError code: dep.not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "dep.not_found"
               }
             },
             "required": [
@@ -15526,6 +15646,26 @@
               "code": {
                 "type": "string",
                 "const": "flow.auth_request_invalid"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "flow-consent_scopes_invalid": {
+        "description": "The granted scopes must be some of the requested ones, with at least one API scope\n\nError code: flow.consent_scopes_invalid\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "flow.consent_scopes_invalid"
               }
             },
             "required": [
@@ -15646,6 +15786,26 @@
               "code": {
                 "type": "string",
                 "const": "tkn.invalid_tknid"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "sess-not_found": {
+        "description": "The session was not found\n\nError code: sess.not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "sess.not_found"
               }
             },
             "required": [
@@ -16539,26 +16699,6 @@
           }
         }
       },
-      "app-client_not_found": {
-        "description": "Application: no client serving the request holds this client_id\n\nError code: app.client_not_found\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "app.client_not_found"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
       "att-not_completed": {
         "description": "The auth attempt must be completed for any further action.\n\nError code: att.not_completed\n",
         "allOf": [
@@ -16579,106 +16719,6 @@
           }
         ]
       },
-      "authreq-code_not_issued": {
-        "description": "Auth request: the request is unknown or already has a code\n\nError code: authreq.code_not_issued\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "authreq.code_not_issued"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "clientdoc-invalid": {
-        "description": "Client document: the client metadata document cannot be used\n\nError code: clientdoc.invalid\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "clientdoc.invalid"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "clientdoc-not_admitted": {
-        "description": "Client document: this server does not admit clients whose document that host serves\n\nError code: clientdoc.not_admitted\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "clientdoc.not_admitted"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "clientdoc-unavailable": {
-        "description": "Client document: the client metadata document could not be fetched\n\nError code: clientdoc.unavailable\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "clientdoc.unavailable"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "dep-not_found": {
-        "description": "Deployment: not found\n\nError code: dep.not_found\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "dep.not_found"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
       "flow-completed": {
         "description": "Flow has already completed\n\nError code: flow.completed\n",
         "allOf": [
@@ -16691,26 +16731,6 @@
               "code": {
                 "type": "string",
                 "const": "flow.completed"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "flow-consent_scopes_invalid": {
-        "description": "The granted scopes must be some of the requested ones, with at least one API scope\n\nError code: flow.consent_scopes_invalid\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "flow.consent_scopes_invalid"
               }
             },
             "required": [
@@ -18466,26 +18486,6 @@
               "code": {
                 "type": "string",
                 "const": "claim.personal_team_not_active"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "sess-not_found": {
-        "description": "The session was not found\n\nError code: sess.not_found\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "sess.not_found"
               }
             },
             "required": [
@@ -28546,11 +28546,53 @@
           "message": "The session belongs to a different project."
         }
       },
+      "app-client_not_found": {
+        "summary": "app.client_not_found",
+        "value": {
+          "code": "app.client_not_found",
+          "message": "application: no client serving the request holds this client_id"
+        }
+      },
+      "authreq-code_not_issued": {
+        "summary": "authreq.code_not_issued",
+        "value": {
+          "code": "authreq.code_not_issued",
+          "message": "auth request: the request is unknown or already has a code"
+        }
+      },
+      "clientdoc-invalid": {
+        "summary": "clientdoc.invalid",
+        "value": {
+          "code": "clientdoc.invalid",
+          "message": "client document: the client metadata document cannot be used"
+        }
+      },
+      "clientdoc-not_admitted": {
+        "summary": "clientdoc.not_admitted",
+        "value": {
+          "code": "clientdoc.not_admitted",
+          "message": "client document: this server does not admit clients whose document that host serves"
+        }
+      },
+      "clientdoc-unavailable": {
+        "summary": "clientdoc.unavailable",
+        "value": {
+          "code": "clientdoc.unavailable",
+          "message": "client document: the client metadata document could not be fetched"
+        }
+      },
       "enc_key-decrypt_failed": {
         "summary": "enc_key.decrypt_failed",
         "value": {
           "code": "enc_key.decrypt_failed",
           "message": "failed to decrypt data"
+        }
+      },
+      "dep-not_found": {
+        "summary": "dep.not_found",
+        "value": {
+          "code": "dep.not_found",
+          "message": "deployment: not found"
         }
       },
       "enc_key-encrypt_failed": {
@@ -28572,6 +28614,13 @@
         "value": {
           "code": "flow.auth_request_invalid",
           "message": "this sign-in request expired or was opened in another browser"
+        }
+      },
+      "flow-consent_scopes_invalid": {
+        "summary": "flow.consent_scopes_invalid",
+        "value": {
+          "code": "flow.consent_scopes_invalid",
+          "message": "the granted scopes must be some of the requested ones, with at least one API scope"
         }
       },
       "flowdef-not_found": {
@@ -28616,18 +28665,18 @@
           "message": "token identifiers do not match token type"
         }
       },
+      "sess-not_found": {
+        "summary": "sess.not_found",
+        "value": {
+          "code": "sess.not_found",
+          "message": "The session was not found"
+        }
+      },
       "enc_key-unknown_alg": {
         "summary": "enc_key.unknown_alg",
         "value": {
           "code": "enc_key.unknown_alg",
           "message": "unsupported encryption algorithm"
-        }
-      },
-      "app-client_not_found": {
-        "summary": "app.client_not_found",
-        "value": {
-          "code": "app.client_not_found",
-          "message": "application: no client serving the request holds this client_id"
         }
       },
       "att-not_completed": {
@@ -28637,53 +28686,11 @@
           "message": "The auth attempt must be completed for any further action."
         }
       },
-      "authreq-code_not_issued": {
-        "summary": "authreq.code_not_issued",
-        "value": {
-          "code": "authreq.code_not_issued",
-          "message": "auth request: the request is unknown or already has a code"
-        }
-      },
-      "clientdoc-invalid": {
-        "summary": "clientdoc.invalid",
-        "value": {
-          "code": "clientdoc.invalid",
-          "message": "client document: the client metadata document cannot be used"
-        }
-      },
-      "clientdoc-not_admitted": {
-        "summary": "clientdoc.not_admitted",
-        "value": {
-          "code": "clientdoc.not_admitted",
-          "message": "client document: this server does not admit clients whose document that host serves"
-        }
-      },
-      "clientdoc-unavailable": {
-        "summary": "clientdoc.unavailable",
-        "value": {
-          "code": "clientdoc.unavailable",
-          "message": "client document: the client metadata document could not be fetched"
-        }
-      },
-      "dep-not_found": {
-        "summary": "dep.not_found",
-        "value": {
-          "code": "dep.not_found",
-          "message": "deployment: not found"
-        }
-      },
       "flow-completed": {
         "summary": "flow.completed",
         "value": {
           "code": "flow.completed",
           "message": "flow has already completed"
-        }
-      },
-      "flow-consent_scopes_invalid": {
-        "summary": "flow.consent_scopes_invalid",
-        "value": {
-          "code": "flow.consent_scopes_invalid",
-          "message": "the granted scopes must be some of the requested ones, with at least one API scope"
         }
       },
       "flow-cookie_expired": {
@@ -28894,13 +28901,6 @@
         "value": {
           "code": "claim.personal_team_not_active",
           "message": "The user's personal team in the platform project is not active."
-        }
-      },
-      "sess-not_found": {
-        "summary": "sess.not_found",
-        "value": {
-          "code": "sess.not_found",
-          "message": "The session was not found"
         }
       },
       "origin-not_found": {
@@ -31366,10 +31366,28 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/app-client_not_found"
+                },
+                {
                   "$ref": "#/components/schemas/att-invalid_request"
                 },
                 {
+                  "$ref": "#/components/schemas/authreq-code_not_issued"
+                },
+                {
+                  "$ref": "#/components/schemas/clientdoc-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/clientdoc-not_admitted"
+                },
+                {
+                  "$ref": "#/components/schemas/clientdoc-unavailable"
+                },
+                {
                   "$ref": "#/components/schemas/enc_key-decrypt_failed"
+                },
+                {
+                  "$ref": "#/components/schemas/dep-not_found"
                 },
                 {
                   "$ref": "#/components/schemas/enc_key-encrypt_failed"
@@ -31382,6 +31400,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/flow-auth_request_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/flow-consent_scopes_invalid"
                 },
                 {
                   "$ref": "#/components/schemas/flowdef-not_found"
@@ -31432,6 +31453,9 @@
                   "$ref": "#/components/schemas/req-invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/sess-not_found"
+                },
+                {
                   "$ref": "#/components/schemas/enc_key-unknown_alg"
                 },
                 {
@@ -31441,12 +31465,19 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "app.client_not_found": "#/components/schemas/app-client_not_found",
                   "att.invalid_request": "#/components/schemas/att-invalid_request",
+                  "authreq.code_not_issued": "#/components/schemas/authreq-code_not_issued",
+                  "clientdoc.invalid": "#/components/schemas/clientdoc-invalid",
+                  "clientdoc.not_admitted": "#/components/schemas/clientdoc-not_admitted",
+                  "clientdoc.unavailable": "#/components/schemas/clientdoc-unavailable",
                   "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
+                  "dep.not_found": "#/components/schemas/dep-not_found",
                   "enc_key.encrypt_failed": "#/components/schemas/enc_key-encrypt_failed",
                   "enc_key.not_found": "#/components/schemas/enc_key-not_found",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "flow.auth_request_invalid": "#/components/schemas/flow-auth_request_invalid",
+                  "flow.consent_scopes_invalid": "#/components/schemas/flow-consent_scopes_invalid",
                   "flowdef.not_found": "#/components/schemas/flowdef-not_found",
                   "flowdef.purpose_mismatch": "#/components/schemas/flowdef-purpose_mismatch",
                   "flow.integrity": "#/components/schemas/flow-integrity",
@@ -31463,17 +31494,36 @@
                   "rel.not_found": "#/components/schemas/rel-not_found",
                   "rel.revoked": "#/components/schemas/rel-revoked",
                   "req.invalid": "#/components/schemas/req-invalid",
+                  "sess.not_found": "#/components/schemas/sess-not_found",
                   "enc_key.unknown_alg": "#/components/schemas/enc_key-unknown_alg",
                   "unavailable": "#/components/schemas/unavailable"
                 }
               }
             },
             "examples": {
+              "app.client_not_found": {
+                "$ref": "#/components/examples/app-client_not_found"
+              },
               "att.invalid_request": {
                 "$ref": "#/components/examples/att-invalid_request"
               },
+              "authreq.code_not_issued": {
+                "$ref": "#/components/examples/authreq-code_not_issued"
+              },
+              "clientdoc.invalid": {
+                "$ref": "#/components/examples/clientdoc-invalid"
+              },
+              "clientdoc.not_admitted": {
+                "$ref": "#/components/examples/clientdoc-not_admitted"
+              },
+              "clientdoc.unavailable": {
+                "$ref": "#/components/examples/clientdoc-unavailable"
+              },
               "enc_key.decrypt_failed": {
                 "$ref": "#/components/examples/enc_key-decrypt_failed"
+              },
+              "dep.not_found": {
+                "$ref": "#/components/examples/dep-not_found"
               },
               "enc_key.encrypt_failed": {
                 "$ref": "#/components/examples/enc_key-encrypt_failed"
@@ -31486,6 +31536,9 @@
               },
               "flow.auth_request_invalid": {
                 "$ref": "#/components/examples/flow-auth_request_invalid"
+              },
+              "flow.consent_scopes_invalid": {
+                "$ref": "#/components/examples/flow-consent_scopes_invalid"
               },
               "flowdef.not_found": {
                 "$ref": "#/components/examples/flowdef-not_found"
@@ -31534,6 +31587,9 @@
               },
               "req.invalid": {
                 "$ref": "#/components/examples/req-invalid"
+              },
+              "sess.not_found": {
+                "$ref": "#/components/examples/sess-not_found"
               },
               "enc_key.unknown_alg": {
                 "$ref": "#/components/examples/enc_key-unknown_alg"

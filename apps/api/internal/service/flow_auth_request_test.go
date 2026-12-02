@@ -343,6 +343,22 @@ func TestFlowAuthRequests_Deny(t *testing.T) {
 	assert.NotContains(t, redirect, "the-code")
 }
 
+// A request that says prompt=none and cannot be answered without a page gets
+// the refusal at its redirect URI, with its state and the issuer, and no code
+// is issued: the request stays open.
+func TestFlowAuthRequests_Refuse(t *testing.T) {
+	t.Parallel()
+	w := newFlowAuthRequestWorld(t)
+	w.stored()
+
+	redirect, err := w.sut.Refuse(t.Context(), flowengine.AuthRequestInput{ProjectID: "proj_1", RequestID: "authreq_1"}, flowengine.RefusalLoginRequired)
+	require.NoError(t, err)
+	query := answered(t, redirect)
+	assert.Equal(t, "login_required", query.Get("error"))
+	assert.False(t, query.Has("code"))
+	assert.Zero(t, w.requests.calls, "no code is issued")
+}
+
 // A request that expired, was answered by another flow, or never existed
 // ends the flow the same way, whichever call finds out.
 func TestFlowAuthRequests_RequestThatCannotBeAnswered(t *testing.T) {

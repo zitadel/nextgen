@@ -20302,31 +20302,39 @@ func (s *CreateFlowDefinitionRequest) SetFlowDefinition(val FlowDefinition) {
 // CreateFlowErrorResponse represents sum type.
 type CreateFlowErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                   CreateFlowErrorResponseType
-	AttInvalidRequest      AttInvalidRequest
-	EncKeyDecryptFailed    EncKeyDecryptFailed
-	EncKeyEncryptFailed    EncKeyEncryptFailed
-	EncKeyNotFound         EncKeyNotFound
-	EvtInvalid             EvtInvalid
-	FlowAuthRequestInvalid FlowAuthRequestInvalid
-	FlowdefNotFound        FlowdefNotFound
-	FlowdefPurposeMismatch FlowdefPurposeMismatch
-	FlowIntegrity          FlowIntegrity
-	FlowInvalidPurpose     FlowInvalidPurpose
-	Internal               Internal
-	TknInvalid             TknInvalid
-	TknInvalidTknid        TknInvalidTknid
-	NotImplemented         NotImplemented
-	ProjNotFound           ProjNotFound
-	ProjOriginNotAllowed   ProjOriginNotAllowed
-	ProjPreviewNotLive     ProjPreviewNotLive
-	RelNoDefault           RelNoDefault
-	RelNotDeployed         RelNotDeployed
-	RelNotFound            RelNotFound
-	RelRevoked             RelRevoked
-	ReqInvalid             ReqInvalid
-	EncKeyUnknownAlg       EncKeyUnknownAlg
-	Unavailable            Unavailable
+	Type                     CreateFlowErrorResponseType
+	AppClientNotFound        AppClientNotFound
+	AttInvalidRequest        AttInvalidRequest
+	AuthreqCodeNotIssued     AuthreqCodeNotIssued
+	ClientdocInvalid         ClientdocInvalid
+	ClientdocNotAdmitted     ClientdocNotAdmitted
+	ClientdocUnavailable     ClientdocUnavailable
+	EncKeyDecryptFailed      EncKeyDecryptFailed
+	DepNotFound              DepNotFound
+	EncKeyEncryptFailed      EncKeyEncryptFailed
+	EncKeyNotFound           EncKeyNotFound
+	EvtInvalid               EvtInvalid
+	FlowAuthRequestInvalid   FlowAuthRequestInvalid
+	FlowConsentScopesInvalid FlowConsentScopesInvalid
+	FlowdefNotFound          FlowdefNotFound
+	FlowdefPurposeMismatch   FlowdefPurposeMismatch
+	FlowIntegrity            FlowIntegrity
+	FlowInvalidPurpose       FlowInvalidPurpose
+	Internal                 Internal
+	TknInvalid               TknInvalid
+	TknInvalidTknid          TknInvalidTknid
+	NotImplemented           NotImplemented
+	ProjNotFound             ProjNotFound
+	ProjOriginNotAllowed     ProjOriginNotAllowed
+	ProjPreviewNotLive       ProjPreviewNotLive
+	RelNoDefault             RelNoDefault
+	RelNotDeployed           RelNotDeployed
+	RelNotFound              RelNotFound
+	RelRevoked               RelRevoked
+	ReqInvalid               ReqInvalid
+	SessNotFound             SessNotFound
+	EncKeyUnknownAlg         EncKeyUnknownAlg
+	Unavailable              Unavailable
 }
 
 // CreateFlowErrorResponseType is oneOf type of CreateFlowErrorResponse.
@@ -20334,40 +20342,78 @@ type CreateFlowErrorResponseType string
 
 // Possible values for CreateFlowErrorResponseType.
 const (
-	AttInvalidRequestCreateFlowErrorResponse      CreateFlowErrorResponseType = "att.invalid_request"
-	EncKeyDecryptFailedCreateFlowErrorResponse    CreateFlowErrorResponseType = "enc_key.decrypt_failed"
-	EncKeyEncryptFailedCreateFlowErrorResponse    CreateFlowErrorResponseType = "enc_key.encrypt_failed"
-	EncKeyNotFoundCreateFlowErrorResponse         CreateFlowErrorResponseType = "enc_key.not_found"
-	EvtInvalidCreateFlowErrorResponse             CreateFlowErrorResponseType = "evt.invalid"
-	FlowAuthRequestInvalidCreateFlowErrorResponse CreateFlowErrorResponseType = "flow.auth_request_invalid"
-	FlowdefNotFoundCreateFlowErrorResponse        CreateFlowErrorResponseType = "flowdef.not_found"
-	FlowdefPurposeMismatchCreateFlowErrorResponse CreateFlowErrorResponseType = "flowdef.purpose_mismatch"
-	FlowIntegrityCreateFlowErrorResponse          CreateFlowErrorResponseType = "flow.integrity"
-	FlowInvalidPurposeCreateFlowErrorResponse     CreateFlowErrorResponseType = "flow.invalid_purpose"
-	InternalCreateFlowErrorResponse               CreateFlowErrorResponseType = "internal"
-	TknInvalidCreateFlowErrorResponse             CreateFlowErrorResponseType = "tkn.invalid"
-	TknInvalidTknidCreateFlowErrorResponse        CreateFlowErrorResponseType = "tkn.invalid_tknid"
-	NotImplementedCreateFlowErrorResponse         CreateFlowErrorResponseType = "not_implemented"
-	ProjNotFoundCreateFlowErrorResponse           CreateFlowErrorResponseType = "proj.not_found"
-	ProjOriginNotAllowedCreateFlowErrorResponse   CreateFlowErrorResponseType = "proj.origin_not_allowed"
-	ProjPreviewNotLiveCreateFlowErrorResponse     CreateFlowErrorResponseType = "proj.preview_not_live"
-	RelNoDefaultCreateFlowErrorResponse           CreateFlowErrorResponseType = "rel.no_default"
-	RelNotDeployedCreateFlowErrorResponse         CreateFlowErrorResponseType = "rel.not_deployed"
-	RelNotFoundCreateFlowErrorResponse            CreateFlowErrorResponseType = "rel.not_found"
-	RelRevokedCreateFlowErrorResponse             CreateFlowErrorResponseType = "rel.revoked"
-	ReqInvalidCreateFlowErrorResponse             CreateFlowErrorResponseType = "req.invalid"
-	EncKeyUnknownAlgCreateFlowErrorResponse       CreateFlowErrorResponseType = "enc_key.unknown_alg"
-	UnavailableCreateFlowErrorResponse            CreateFlowErrorResponseType = "unavailable"
+	AppClientNotFoundCreateFlowErrorResponse        CreateFlowErrorResponseType = "app.client_not_found"
+	AttInvalidRequestCreateFlowErrorResponse        CreateFlowErrorResponseType = "att.invalid_request"
+	AuthreqCodeNotIssuedCreateFlowErrorResponse     CreateFlowErrorResponseType = "authreq.code_not_issued"
+	ClientdocInvalidCreateFlowErrorResponse         CreateFlowErrorResponseType = "clientdoc.invalid"
+	ClientdocNotAdmittedCreateFlowErrorResponse     CreateFlowErrorResponseType = "clientdoc.not_admitted"
+	ClientdocUnavailableCreateFlowErrorResponse     CreateFlowErrorResponseType = "clientdoc.unavailable"
+	EncKeyDecryptFailedCreateFlowErrorResponse      CreateFlowErrorResponseType = "enc_key.decrypt_failed"
+	DepNotFoundCreateFlowErrorResponse              CreateFlowErrorResponseType = "dep.not_found"
+	EncKeyEncryptFailedCreateFlowErrorResponse      CreateFlowErrorResponseType = "enc_key.encrypt_failed"
+	EncKeyNotFoundCreateFlowErrorResponse           CreateFlowErrorResponseType = "enc_key.not_found"
+	EvtInvalidCreateFlowErrorResponse               CreateFlowErrorResponseType = "evt.invalid"
+	FlowAuthRequestInvalidCreateFlowErrorResponse   CreateFlowErrorResponseType = "flow.auth_request_invalid"
+	FlowConsentScopesInvalidCreateFlowErrorResponse CreateFlowErrorResponseType = "flow.consent_scopes_invalid"
+	FlowdefNotFoundCreateFlowErrorResponse          CreateFlowErrorResponseType = "flowdef.not_found"
+	FlowdefPurposeMismatchCreateFlowErrorResponse   CreateFlowErrorResponseType = "flowdef.purpose_mismatch"
+	FlowIntegrityCreateFlowErrorResponse            CreateFlowErrorResponseType = "flow.integrity"
+	FlowInvalidPurposeCreateFlowErrorResponse       CreateFlowErrorResponseType = "flow.invalid_purpose"
+	InternalCreateFlowErrorResponse                 CreateFlowErrorResponseType = "internal"
+	TknInvalidCreateFlowErrorResponse               CreateFlowErrorResponseType = "tkn.invalid"
+	TknInvalidTknidCreateFlowErrorResponse          CreateFlowErrorResponseType = "tkn.invalid_tknid"
+	NotImplementedCreateFlowErrorResponse           CreateFlowErrorResponseType = "not_implemented"
+	ProjNotFoundCreateFlowErrorResponse             CreateFlowErrorResponseType = "proj.not_found"
+	ProjOriginNotAllowedCreateFlowErrorResponse     CreateFlowErrorResponseType = "proj.origin_not_allowed"
+	ProjPreviewNotLiveCreateFlowErrorResponse       CreateFlowErrorResponseType = "proj.preview_not_live"
+	RelNoDefaultCreateFlowErrorResponse             CreateFlowErrorResponseType = "rel.no_default"
+	RelNotDeployedCreateFlowErrorResponse           CreateFlowErrorResponseType = "rel.not_deployed"
+	RelNotFoundCreateFlowErrorResponse              CreateFlowErrorResponseType = "rel.not_found"
+	RelRevokedCreateFlowErrorResponse               CreateFlowErrorResponseType = "rel.revoked"
+	ReqInvalidCreateFlowErrorResponse               CreateFlowErrorResponseType = "req.invalid"
+	SessNotFoundCreateFlowErrorResponse             CreateFlowErrorResponseType = "sess.not_found"
+	EncKeyUnknownAlgCreateFlowErrorResponse         CreateFlowErrorResponseType = "enc_key.unknown_alg"
+	UnavailableCreateFlowErrorResponse              CreateFlowErrorResponseType = "unavailable"
 )
+
+// IsAppClientNotFound reports whether CreateFlowErrorResponse is AppClientNotFound.
+func (s CreateFlowErrorResponse) IsAppClientNotFound() bool {
+	return s.Type == AppClientNotFoundCreateFlowErrorResponse
+}
 
 // IsAttInvalidRequest reports whether CreateFlowErrorResponse is AttInvalidRequest.
 func (s CreateFlowErrorResponse) IsAttInvalidRequest() bool {
 	return s.Type == AttInvalidRequestCreateFlowErrorResponse
 }
 
+// IsAuthreqCodeNotIssued reports whether CreateFlowErrorResponse is AuthreqCodeNotIssued.
+func (s CreateFlowErrorResponse) IsAuthreqCodeNotIssued() bool {
+	return s.Type == AuthreqCodeNotIssuedCreateFlowErrorResponse
+}
+
+// IsClientdocInvalid reports whether CreateFlowErrorResponse is ClientdocInvalid.
+func (s CreateFlowErrorResponse) IsClientdocInvalid() bool {
+	return s.Type == ClientdocInvalidCreateFlowErrorResponse
+}
+
+// IsClientdocNotAdmitted reports whether CreateFlowErrorResponse is ClientdocNotAdmitted.
+func (s CreateFlowErrorResponse) IsClientdocNotAdmitted() bool {
+	return s.Type == ClientdocNotAdmittedCreateFlowErrorResponse
+}
+
+// IsClientdocUnavailable reports whether CreateFlowErrorResponse is ClientdocUnavailable.
+func (s CreateFlowErrorResponse) IsClientdocUnavailable() bool {
+	return s.Type == ClientdocUnavailableCreateFlowErrorResponse
+}
+
 // IsEncKeyDecryptFailed reports whether CreateFlowErrorResponse is EncKeyDecryptFailed.
 func (s CreateFlowErrorResponse) IsEncKeyDecryptFailed() bool {
 	return s.Type == EncKeyDecryptFailedCreateFlowErrorResponse
+}
+
+// IsDepNotFound reports whether CreateFlowErrorResponse is DepNotFound.
+func (s CreateFlowErrorResponse) IsDepNotFound() bool {
+	return s.Type == DepNotFoundCreateFlowErrorResponse
 }
 
 // IsEncKeyEncryptFailed reports whether CreateFlowErrorResponse is EncKeyEncryptFailed.
@@ -20388,6 +20434,11 @@ func (s CreateFlowErrorResponse) IsEvtInvalid() bool {
 // IsFlowAuthRequestInvalid reports whether CreateFlowErrorResponse is FlowAuthRequestInvalid.
 func (s CreateFlowErrorResponse) IsFlowAuthRequestInvalid() bool {
 	return s.Type == FlowAuthRequestInvalidCreateFlowErrorResponse
+}
+
+// IsFlowConsentScopesInvalid reports whether CreateFlowErrorResponse is FlowConsentScopesInvalid.
+func (s CreateFlowErrorResponse) IsFlowConsentScopesInvalid() bool {
+	return s.Type == FlowConsentScopesInvalidCreateFlowErrorResponse
 }
 
 // IsFlowdefNotFound reports whether CreateFlowErrorResponse is FlowdefNotFound.
@@ -20468,6 +20519,11 @@ func (s CreateFlowErrorResponse) IsReqInvalid() bool {
 	return s.Type == ReqInvalidCreateFlowErrorResponse
 }
 
+// IsSessNotFound reports whether CreateFlowErrorResponse is SessNotFound.
+func (s CreateFlowErrorResponse) IsSessNotFound() bool {
+	return s.Type == SessNotFoundCreateFlowErrorResponse
+}
+
 // IsEncKeyUnknownAlg reports whether CreateFlowErrorResponse is EncKeyUnknownAlg.
 func (s CreateFlowErrorResponse) IsEncKeyUnknownAlg() bool {
 	return s.Type == EncKeyUnknownAlgCreateFlowErrorResponse
@@ -20476,6 +20532,27 @@ func (s CreateFlowErrorResponse) IsEncKeyUnknownAlg() bool {
 // IsUnavailable reports whether CreateFlowErrorResponse is Unavailable.
 func (s CreateFlowErrorResponse) IsUnavailable() bool {
 	return s.Type == UnavailableCreateFlowErrorResponse
+}
+
+// SetAppClientNotFound sets CreateFlowErrorResponse to AppClientNotFound.
+func (s *CreateFlowErrorResponse) SetAppClientNotFound(v AppClientNotFound) {
+	s.Type = AppClientNotFoundCreateFlowErrorResponse
+	s.AppClientNotFound = v
+}
+
+// GetAppClientNotFound returns AppClientNotFound and true boolean if CreateFlowErrorResponse is AppClientNotFound.
+func (s CreateFlowErrorResponse) GetAppClientNotFound() (v AppClientNotFound, ok bool) {
+	if !s.IsAppClientNotFound() {
+		return v, false
+	}
+	return s.AppClientNotFound, true
+}
+
+// NewAppClientNotFoundCreateFlowErrorResponse returns new CreateFlowErrorResponse from AppClientNotFound.
+func NewAppClientNotFoundCreateFlowErrorResponse(v AppClientNotFound) CreateFlowErrorResponse {
+	var s CreateFlowErrorResponse
+	s.SetAppClientNotFound(v)
+	return s
 }
 
 // SetAttInvalidRequest sets CreateFlowErrorResponse to AttInvalidRequest.
@@ -20499,6 +20576,90 @@ func NewAttInvalidRequestCreateFlowErrorResponse(v AttInvalidRequest) CreateFlow
 	return s
 }
 
+// SetAuthreqCodeNotIssued sets CreateFlowErrorResponse to AuthreqCodeNotIssued.
+func (s *CreateFlowErrorResponse) SetAuthreqCodeNotIssued(v AuthreqCodeNotIssued) {
+	s.Type = AuthreqCodeNotIssuedCreateFlowErrorResponse
+	s.AuthreqCodeNotIssued = v
+}
+
+// GetAuthreqCodeNotIssued returns AuthreqCodeNotIssued and true boolean if CreateFlowErrorResponse is AuthreqCodeNotIssued.
+func (s CreateFlowErrorResponse) GetAuthreqCodeNotIssued() (v AuthreqCodeNotIssued, ok bool) {
+	if !s.IsAuthreqCodeNotIssued() {
+		return v, false
+	}
+	return s.AuthreqCodeNotIssued, true
+}
+
+// NewAuthreqCodeNotIssuedCreateFlowErrorResponse returns new CreateFlowErrorResponse from AuthreqCodeNotIssued.
+func NewAuthreqCodeNotIssuedCreateFlowErrorResponse(v AuthreqCodeNotIssued) CreateFlowErrorResponse {
+	var s CreateFlowErrorResponse
+	s.SetAuthreqCodeNotIssued(v)
+	return s
+}
+
+// SetClientdocInvalid sets CreateFlowErrorResponse to ClientdocInvalid.
+func (s *CreateFlowErrorResponse) SetClientdocInvalid(v ClientdocInvalid) {
+	s.Type = ClientdocInvalidCreateFlowErrorResponse
+	s.ClientdocInvalid = v
+}
+
+// GetClientdocInvalid returns ClientdocInvalid and true boolean if CreateFlowErrorResponse is ClientdocInvalid.
+func (s CreateFlowErrorResponse) GetClientdocInvalid() (v ClientdocInvalid, ok bool) {
+	if !s.IsClientdocInvalid() {
+		return v, false
+	}
+	return s.ClientdocInvalid, true
+}
+
+// NewClientdocInvalidCreateFlowErrorResponse returns new CreateFlowErrorResponse from ClientdocInvalid.
+func NewClientdocInvalidCreateFlowErrorResponse(v ClientdocInvalid) CreateFlowErrorResponse {
+	var s CreateFlowErrorResponse
+	s.SetClientdocInvalid(v)
+	return s
+}
+
+// SetClientdocNotAdmitted sets CreateFlowErrorResponse to ClientdocNotAdmitted.
+func (s *CreateFlowErrorResponse) SetClientdocNotAdmitted(v ClientdocNotAdmitted) {
+	s.Type = ClientdocNotAdmittedCreateFlowErrorResponse
+	s.ClientdocNotAdmitted = v
+}
+
+// GetClientdocNotAdmitted returns ClientdocNotAdmitted and true boolean if CreateFlowErrorResponse is ClientdocNotAdmitted.
+func (s CreateFlowErrorResponse) GetClientdocNotAdmitted() (v ClientdocNotAdmitted, ok bool) {
+	if !s.IsClientdocNotAdmitted() {
+		return v, false
+	}
+	return s.ClientdocNotAdmitted, true
+}
+
+// NewClientdocNotAdmittedCreateFlowErrorResponse returns new CreateFlowErrorResponse from ClientdocNotAdmitted.
+func NewClientdocNotAdmittedCreateFlowErrorResponse(v ClientdocNotAdmitted) CreateFlowErrorResponse {
+	var s CreateFlowErrorResponse
+	s.SetClientdocNotAdmitted(v)
+	return s
+}
+
+// SetClientdocUnavailable sets CreateFlowErrorResponse to ClientdocUnavailable.
+func (s *CreateFlowErrorResponse) SetClientdocUnavailable(v ClientdocUnavailable) {
+	s.Type = ClientdocUnavailableCreateFlowErrorResponse
+	s.ClientdocUnavailable = v
+}
+
+// GetClientdocUnavailable returns ClientdocUnavailable and true boolean if CreateFlowErrorResponse is ClientdocUnavailable.
+func (s CreateFlowErrorResponse) GetClientdocUnavailable() (v ClientdocUnavailable, ok bool) {
+	if !s.IsClientdocUnavailable() {
+		return v, false
+	}
+	return s.ClientdocUnavailable, true
+}
+
+// NewClientdocUnavailableCreateFlowErrorResponse returns new CreateFlowErrorResponse from ClientdocUnavailable.
+func NewClientdocUnavailableCreateFlowErrorResponse(v ClientdocUnavailable) CreateFlowErrorResponse {
+	var s CreateFlowErrorResponse
+	s.SetClientdocUnavailable(v)
+	return s
+}
+
 // SetEncKeyDecryptFailed sets CreateFlowErrorResponse to EncKeyDecryptFailed.
 func (s *CreateFlowErrorResponse) SetEncKeyDecryptFailed(v EncKeyDecryptFailed) {
 	s.Type = EncKeyDecryptFailedCreateFlowErrorResponse
@@ -20517,6 +20678,27 @@ func (s CreateFlowErrorResponse) GetEncKeyDecryptFailed() (v EncKeyDecryptFailed
 func NewEncKeyDecryptFailedCreateFlowErrorResponse(v EncKeyDecryptFailed) CreateFlowErrorResponse {
 	var s CreateFlowErrorResponse
 	s.SetEncKeyDecryptFailed(v)
+	return s
+}
+
+// SetDepNotFound sets CreateFlowErrorResponse to DepNotFound.
+func (s *CreateFlowErrorResponse) SetDepNotFound(v DepNotFound) {
+	s.Type = DepNotFoundCreateFlowErrorResponse
+	s.DepNotFound = v
+}
+
+// GetDepNotFound returns DepNotFound and true boolean if CreateFlowErrorResponse is DepNotFound.
+func (s CreateFlowErrorResponse) GetDepNotFound() (v DepNotFound, ok bool) {
+	if !s.IsDepNotFound() {
+		return v, false
+	}
+	return s.DepNotFound, true
+}
+
+// NewDepNotFoundCreateFlowErrorResponse returns new CreateFlowErrorResponse from DepNotFound.
+func NewDepNotFoundCreateFlowErrorResponse(v DepNotFound) CreateFlowErrorResponse {
+	var s CreateFlowErrorResponse
+	s.SetDepNotFound(v)
 	return s
 }
 
@@ -20601,6 +20783,27 @@ func (s CreateFlowErrorResponse) GetFlowAuthRequestInvalid() (v FlowAuthRequestI
 func NewFlowAuthRequestInvalidCreateFlowErrorResponse(v FlowAuthRequestInvalid) CreateFlowErrorResponse {
 	var s CreateFlowErrorResponse
 	s.SetFlowAuthRequestInvalid(v)
+	return s
+}
+
+// SetFlowConsentScopesInvalid sets CreateFlowErrorResponse to FlowConsentScopesInvalid.
+func (s *CreateFlowErrorResponse) SetFlowConsentScopesInvalid(v FlowConsentScopesInvalid) {
+	s.Type = FlowConsentScopesInvalidCreateFlowErrorResponse
+	s.FlowConsentScopesInvalid = v
+}
+
+// GetFlowConsentScopesInvalid returns FlowConsentScopesInvalid and true boolean if CreateFlowErrorResponse is FlowConsentScopesInvalid.
+func (s CreateFlowErrorResponse) GetFlowConsentScopesInvalid() (v FlowConsentScopesInvalid, ok bool) {
+	if !s.IsFlowConsentScopesInvalid() {
+		return v, false
+	}
+	return s.FlowConsentScopesInvalid, true
+}
+
+// NewFlowConsentScopesInvalidCreateFlowErrorResponse returns new CreateFlowErrorResponse from FlowConsentScopesInvalid.
+func NewFlowConsentScopesInvalidCreateFlowErrorResponse(v FlowConsentScopesInvalid) CreateFlowErrorResponse {
+	var s CreateFlowErrorResponse
+	s.SetFlowConsentScopesInvalid(v)
 	return s
 }
 
@@ -20940,6 +21143,27 @@ func NewReqInvalidCreateFlowErrorResponse(v ReqInvalid) CreateFlowErrorResponse 
 	return s
 }
 
+// SetSessNotFound sets CreateFlowErrorResponse to SessNotFound.
+func (s *CreateFlowErrorResponse) SetSessNotFound(v SessNotFound) {
+	s.Type = SessNotFoundCreateFlowErrorResponse
+	s.SessNotFound = v
+}
+
+// GetSessNotFound returns SessNotFound and true boolean if CreateFlowErrorResponse is SessNotFound.
+func (s CreateFlowErrorResponse) GetSessNotFound() (v SessNotFound, ok bool) {
+	if !s.IsSessNotFound() {
+		return v, false
+	}
+	return s.SessNotFound, true
+}
+
+// NewSessNotFoundCreateFlowErrorResponse returns new CreateFlowErrorResponse from SessNotFound.
+func NewSessNotFoundCreateFlowErrorResponse(v SessNotFound) CreateFlowErrorResponse {
+	var s CreateFlowErrorResponse
+	s.SetSessNotFound(v)
+	return s
+}
+
 // SetEncKeyUnknownAlg sets CreateFlowErrorResponse to EncKeyUnknownAlg.
 func (s *CreateFlowErrorResponse) SetEncKeyUnknownAlg(v EncKeyUnknownAlg) {
 	s.Type = EncKeyUnknownAlgCreateFlowErrorResponse
@@ -21050,6 +21274,13 @@ type CreateFlowRequest struct {
 	// The request shapes the flow. One that says `prompt=create` starts the project's registration in
 	// place of `purpose`, and signs the user in as `purpose` says when the project has no registration.
 	// Its `login_hint` takes the place of `hint.login_name`.
+	//
+	// A user already signed in needs no page. When the browser's session cookie holds an active session of
+	// the project, signed in to an active user within the request's `max_age`, and the client needs no
+	// consent, the flow ends at once in a `redirect` that carries the code, with no `handoff_token`: the
+	// browser already holds the session. `prompt=login` and `prompt=select_account` ask for a sign-in all
+	// the same. A request that says `prompt=none` and cannot be answered so ends at once too, with
+	// `error=login_required`, or `error=consent_required` when the client needs consent.
 	//
 	// Such a flow ends in a `redirect` to the client, whatever its terminal step says: `redirect_uri` is
 	// the client's registered redirect URI with `code`, `state` and `iss`. Exchange the `handoff_token`

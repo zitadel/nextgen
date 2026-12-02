@@ -32174,6 +32174,22 @@ func (s CreateFlowErrorResponse) Encode(e *jx.Encoder) {
 
 func (s CreateFlowErrorResponse) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AppClientNotFoundCreateFlowErrorResponse:
+		e.FieldStart("code")
+		e.Str("app.client_not_found")
+		{
+			s := s.AppClientNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AttInvalidRequestCreateFlowErrorResponse:
 		e.FieldStart("code")
 		e.Str("att.invalid_request")
@@ -32190,11 +32206,91 @@ func (s CreateFlowErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case AuthreqCodeNotIssuedCreateFlowErrorResponse:
+		e.FieldStart("code")
+		e.Str("authreq.code_not_issued")
+		{
+			s := s.AuthreqCodeNotIssued
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case ClientdocInvalidCreateFlowErrorResponse:
+		e.FieldStart("code")
+		e.Str("clientdoc.invalid")
+		{
+			s := s.ClientdocInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case ClientdocNotAdmittedCreateFlowErrorResponse:
+		e.FieldStart("code")
+		e.Str("clientdoc.not_admitted")
+		{
+			s := s.ClientdocNotAdmitted
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case ClientdocUnavailableCreateFlowErrorResponse:
+		e.FieldStart("code")
+		e.Str("clientdoc.unavailable")
+		{
+			s := s.ClientdocUnavailable
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case EncKeyDecryptFailedCreateFlowErrorResponse:
 		e.FieldStart("code")
 		e.Str("enc_key.decrypt_failed")
 		{
 			s := s.EncKeyDecryptFailed
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case DepNotFoundCreateFlowErrorResponse:
+		e.FieldStart("code")
+		e.Str("dep.not_found")
+		{
+			s := s.DepNotFound
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -32259,6 +32355,22 @@ func (s CreateFlowErrorResponse) encodeFields(e *jx.Encoder) {
 		e.Str("flow.auth_request_invalid")
 		{
 			s := s.FlowAuthRequestInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case FlowConsentScopesInvalidCreateFlowErrorResponse:
+		e.FieldStart("code")
+		e.Str("flow.consent_scopes_invalid")
+		{
+			s := s.FlowConsentScopesInvalid
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -32526,6 +32638,22 @@ func (s CreateFlowErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case SessNotFoundCreateFlowErrorResponse:
+		e.FieldStart("code")
+		e.Str("sess.not_found")
+		{
+			s := s.SessNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case EncKeyUnknownAlgCreateFlowErrorResponse:
 		e.FieldStart("code")
 		e.Str("enc_key.unknown_alg")
@@ -32584,11 +32712,29 @@ func (s *CreateFlowErrorResponse) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "app.client_not_found":
+					s.Type = AppClientNotFoundCreateFlowErrorResponse
+					found = true
 				case "att.invalid_request":
 					s.Type = AttInvalidRequestCreateFlowErrorResponse
 					found = true
+				case "authreq.code_not_issued":
+					s.Type = AuthreqCodeNotIssuedCreateFlowErrorResponse
+					found = true
+				case "clientdoc.invalid":
+					s.Type = ClientdocInvalidCreateFlowErrorResponse
+					found = true
+				case "clientdoc.not_admitted":
+					s.Type = ClientdocNotAdmittedCreateFlowErrorResponse
+					found = true
+				case "clientdoc.unavailable":
+					s.Type = ClientdocUnavailableCreateFlowErrorResponse
+					found = true
 				case "enc_key.decrypt_failed":
 					s.Type = EncKeyDecryptFailedCreateFlowErrorResponse
+					found = true
+				case "dep.not_found":
+					s.Type = DepNotFoundCreateFlowErrorResponse
 					found = true
 				case "enc_key.encrypt_failed":
 					s.Type = EncKeyEncryptFailedCreateFlowErrorResponse
@@ -32601,6 +32747,9 @@ func (s *CreateFlowErrorResponse) Decode(d *jx.Decoder) error {
 					found = true
 				case "flow.auth_request_invalid":
 					s.Type = FlowAuthRequestInvalidCreateFlowErrorResponse
+					found = true
+				case "flow.consent_scopes_invalid":
+					s.Type = FlowConsentScopesInvalidCreateFlowErrorResponse
 					found = true
 				case "flowdef.not_found":
 					s.Type = FlowdefNotFoundCreateFlowErrorResponse
@@ -32650,6 +32799,9 @@ func (s *CreateFlowErrorResponse) Decode(d *jx.Decoder) error {
 				case "req.invalid":
 					s.Type = ReqInvalidCreateFlowErrorResponse
 					found = true
+				case "sess.not_found":
+					s.Type = SessNotFoundCreateFlowErrorResponse
+					found = true
 				case "enc_key.unknown_alg":
 					s.Type = EncKeyUnknownAlgCreateFlowErrorResponse
 					found = true
@@ -32670,12 +32822,36 @@ func (s *CreateFlowErrorResponse) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AppClientNotFoundCreateFlowErrorResponse:
+		if err := s.AppClientNotFound.Decode(d); err != nil {
+			return err
+		}
 	case AttInvalidRequestCreateFlowErrorResponse:
 		if err := s.AttInvalidRequest.Decode(d); err != nil {
 			return err
 		}
+	case AuthreqCodeNotIssuedCreateFlowErrorResponse:
+		if err := s.AuthreqCodeNotIssued.Decode(d); err != nil {
+			return err
+		}
+	case ClientdocInvalidCreateFlowErrorResponse:
+		if err := s.ClientdocInvalid.Decode(d); err != nil {
+			return err
+		}
+	case ClientdocNotAdmittedCreateFlowErrorResponse:
+		if err := s.ClientdocNotAdmitted.Decode(d); err != nil {
+			return err
+		}
+	case ClientdocUnavailableCreateFlowErrorResponse:
+		if err := s.ClientdocUnavailable.Decode(d); err != nil {
+			return err
+		}
 	case EncKeyDecryptFailedCreateFlowErrorResponse:
 		if err := s.EncKeyDecryptFailed.Decode(d); err != nil {
+			return err
+		}
+	case DepNotFoundCreateFlowErrorResponse:
+		if err := s.DepNotFound.Decode(d); err != nil {
 			return err
 		}
 	case EncKeyEncryptFailedCreateFlowErrorResponse:
@@ -32692,6 +32868,10 @@ func (s *CreateFlowErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case FlowAuthRequestInvalidCreateFlowErrorResponse:
 		if err := s.FlowAuthRequestInvalid.Decode(d); err != nil {
+			return err
+		}
+	case FlowConsentScopesInvalidCreateFlowErrorResponse:
+		if err := s.FlowConsentScopesInvalid.Decode(d); err != nil {
 			return err
 		}
 	case FlowdefNotFoundCreateFlowErrorResponse:
@@ -32756,6 +32936,10 @@ func (s *CreateFlowErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case ReqInvalidCreateFlowErrorResponse:
 		if err := s.ReqInvalid.Decode(d); err != nil {
+			return err
+		}
+	case SessNotFoundCreateFlowErrorResponse:
+		if err := s.SessNotFound.Decode(d); err != nil {
 			return err
 		}
 	case EncKeyUnknownAlgCreateFlowErrorResponse:

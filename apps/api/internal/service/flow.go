@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -61,8 +62,19 @@ type StartFlowRequest struct {
 	AuthRequest *domain.AuthRequest
 	// LoginHint is the identifier the flow pre-fills, empty for none.
 	LoginHint string
-	SessionID *string
-	UserAgent *domain.UserAgent
+	// BrowserSession is the session the browser's session cookie holds, nil
+	// for none. Read only with AuthRequest: when it may answer the request,
+	// the flow ends at once.
+	BrowserSession *BrowserSession
+	SessionID      *string
+	UserAgent      *domain.UserAgent
+}
+
+// BrowserSession is the session a browser's session cookie proves, and the
+// user it is signed in to.
+type BrowserSession struct {
+	ID     string
+	UserID string
 }
 
 type SubmitFlowRequest struct {
@@ -245,7 +257,21 @@ func (s *flowService) Start(ctx context.Context, req StartFlowRequest) (res flow
 		LoginHint:     req.LoginHint,
 	}
 	if req.AuthRequest != nil {
-		in.AuthRequest = &flowengine.AuthRequestRef{ID: req.AuthRequest.ID}
+		in.AuthRequest = &flowengine.AuthRequestRef{
+			ID:   req.AuthRequest.ID,
+			None: slices.Contains(req.AuthRequest.Prompt, domain.AuthRequestPromptNone),
+		}
+		// prompt=select_account asks for a page: the person picks the account
+		// by signing in, until account choice is a step (ADR 081 §11).
+		if req.BrowserSession != nil && !slices.Contains(req.AuthRequest.Prompt, domain.AuthRequestPromptSelectAccount) {
+			answers, err := sessionMayAnswer(ctx, s.v2Pool.Statements(), req.AuthRequest, *req.BrowserSession, time.Now())
+			if err != nil {
+				return flowengine.StepResult{}, fmt.Errorf("flow service: read the browser's session: %w", err)
+			}
+			if answers {
+				in.AuthRequest.LiveSession = &flowengine.LiveSession{ID: req.BrowserSession.ID, UserID: req.BrowserSession.UserID}
+			}
+		}
 	}
 	if resolution := RuntimeResolutionFromContext(ctx); resolution != nil {
 		if resolution.Deployment != nil {
@@ -257,6 +283,35 @@ func (s *flowService) Start(ctx context.Context, req StartFlowRequest) (res flow
 	}
 
 	return s.stateMachine.Start(ctx, in)
+}
+
+// sessionMayAnswer reports whether the browser's session may answer request
+// without a sign-in: it is active and signed in to an active user, who last
+// proved a credential within the request's max_age. `prompt=login` is a
+// max_age of 0, which no session meets.
+func sessionMayAnswer(ctx context.Context, stmts AllStatements, request *domain.AuthRequest, browser BrowserSession, now time.Time) (bool, error) {
+	session, err := stmts.GetSessionByID(ctx, request.ProjectID, browser.ID)
+	if errors.Is(err, domain.ErrSessionNotFound()) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if !sessionCarries(session, browser.UserID, now) {
+		return false, nil
+	}
+	if request.MaxAge != nil {
+		var signedInAt time.Time
+		for _, factor := range session.Factors {
+			if factor.Type().IsCredential() && factor.GetLastVerifiedAt().After(signedInAt) {
+				signedInAt = factor.GetLastVerifiedAt()
+			}
+		}
+		if now.Sub(signedInAt) > *request.MaxAge {
+			return false, nil
+		}
+	}
+	return userIsActive(ctx, stmts, request.ProjectID, browser.UserID)
 }
 
 func (s *flowService) AdmitAuthRequest(ctx context.Context, in AdmitAuthRequestInput) (_ *domain.AuthRequest, err error) {

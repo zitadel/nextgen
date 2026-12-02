@@ -316,6 +316,10 @@ func (UnimplementedHandler) CreateDeployment(ctx context.Context, req *CreateDep
 // browser keeps at most three: starting a flow deletes the oldest flow cookies the request carried
 // beyond that, and ends their flows.
 //
+// A flow for an authorization request can end as it starts: the step is terminal, with
+// `complete: redirect`, and no cookie is set, since nothing is left to continue. See
+// `auth_request_id`.
+//
 // POST /flows
 func (UnimplementedHandler) CreateFlow(ctx context.Context, req *CreateFlowRequest, params CreateFlowParams) (r CreateFlowRes, _ error) {
 	return r, ht.ErrNotImplemented

@@ -24,7 +24,22 @@ type AuthRequestService interface {
 	// registered redirect URI with the refusal (`error=access_denied`), the
 	// request's state and the issuer.
 	Deny(ctx context.Context, in AuthRequestInput) (redirectURI string, err error)
+	// Refuse returns the client's registered redirect URI with the refusal, the
+	// request's state and the issuer, for a request that cannot be answered
+	// without a page. The request stays open.
+	Refuse(ctx context.Context, in AuthRequestInput, refusal string) (redirectURI string, err error)
 }
+
+// The errors a request that says `prompt=none` is refused with (OpenID
+// Connect Core §3.1.2.6).
+const (
+	// RefusalLoginRequired: the browser holds no session that may answer the
+	// request.
+	RefusalLoginRequired = "login_required"
+	// RefusalConsentRequired: the session may answer it, but the client needs
+	// the person's consent first.
+	RefusalConsentRequired = "consent_required"
+)
 
 // AuthRequestInput names the request, the person the flow signed in and the
 // session the flow runs in.
@@ -111,6 +126,47 @@ type ConsentScope struct {
 // ConsentFieldScopes is the field of an accept that names the scopes the
 // person grants, as a list of scope names.
 const ConsentFieldScopes = "scopes"
+
+// answerWithoutSignIn answers the flow's request from the browser's live
+// session, or refuses a request that says `prompt=none` and cannot be
+// answered without a page (ADR 081 §8). The flow ends there: its step is the
+// entry step turned into the redirect to the client, with no handoff, since
+// the session is already the browser's. answered is false when the person
+// must sign in: a live session for a client that needs their consent, and
+// the request allows a page.
+func (r *Runtime) answerWithoutSignIn(ctx context.Context, ref *AuthRequestRef, state *State, entryStep string) (_ StepResult, answered bool, err error) {
+	if r.authRequests == nil {
+		return StepResult{}, false, fmt.Errorf("%w: an authorization request cannot be answered here", domain.ErrFlowIntegrity())
+	}
+	in := AuthRequestInput{ProjectID: state.ProjectID, RequestID: ref.ID}
+	var uri string
+	if ref.LiveSession != nil {
+		in.UserID, in.SessionID = ref.LiveSession.UserID, ref.LiveSession.ID
+		consent, err := r.authRequests.Consent(ctx, in)
+		if err != nil {
+			return StepResult{}, false, fmt.Errorf("flow state machine: consent: %w", err)
+		}
+		switch {
+		case consent == nil:
+			if uri, err = r.authRequests.Answer(ctx, in); err != nil {
+				return StepResult{}, false, fmt.Errorf("flow state machine: answer authorization request: %w", err)
+			}
+			state.SessionID = in.SessionID
+			state.CollectedData.UserID = in.UserID
+		case !ref.None:
+			return StepResult{}, false, nil
+		default:
+			if uri, err = r.authRequests.Refuse(ctx, in, RefusalConsentRequired); err != nil {
+				return StepResult{}, false, fmt.Errorf("flow state machine: refuse authorization request: %w", err)
+			}
+		}
+	} else if uri, err = r.authRequests.Refuse(ctx, in, RefusalLoginRequired); err != nil {
+		return StepResult{}, false, fmt.Errorf("flow state machine: refuse authorization request: %w", err)
+	}
+	step := &Step{Name: entryStep, Purpose: state.CurrentPurpose}
+	redirectTo(state, step, uri)
+	return StepResult{State: state, Step: step}, true, nil
+}
 
 func (r *Runtime) authRequestInput(state *State) AuthRequestInput {
 	return AuthRequestInput{

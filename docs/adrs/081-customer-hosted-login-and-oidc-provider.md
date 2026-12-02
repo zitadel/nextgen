@@ -645,5 +645,18 @@ admits the request before it resolves a definition, so:
 - A first-party client whose request says `prompt=consent` gets the consent
   step (§11) in place of a refusal.
 
-`prompt=none`, `max_age` and a live session are decided together, with the
-session `POST /flows` reads.
+`POST /flows` reads the session cookie the proxy forwards (ADR 073). A
+session of the project, active, signed in to an active user who last proved
+a credential within `max_age`, answers a request whose client needs no
+consent at once: the flow's first step is the terminal `redirect` with the
+code, bound to that session, and no handoff. Otherwise:
+
+- `prompt=login` (a `max_age` of 0) and `prompt=select_account` sign the
+  person in, until account choice is a step (§11).
+- A client that needs consent signs the person in again before the consent
+  step: showing consent alone on a live session waits for the step to
+  stand without a sign-in in front of it.
+- `prompt=none` is refused at the client's redirect URI with
+  `login_required`, or `consent_required` when the client needs consent
+  (OpenID Connect Core §3.1.2.6). The request stays open: the client has
+  its answer, and a later flow for it asks the same question again.

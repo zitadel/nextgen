@@ -27,6 +27,29 @@ func FlowCookieName(flowID string) string {
 
 type flowCookiesKey struct{}
 
+type browserSessionCookieKey struct{}
+
+// WithBrowserSessionCookie lets POST /flows read the session cookie the
+// browser holds, which no security scheme of that public operation reads: a
+// live session answers an authorization request without a sign-in
+// (ADR 081 §8). It runs after WithLoopbackSessionCookie, which gives a
+// loopback cookie the canonical name. A chain without it answers every
+// request with a sign-in.
+func WithBrowserSessionCookie(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if c, err := r.Cookie(sessionCookieName); err == nil && c.Value != "" {
+			r = r.WithContext(context.WithValue(r.Context(), browserSessionCookieKey{}, c.Value))
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// browserSessionCookie is the session cookie the browser sent, or "".
+func browserSessionCookie(ctx context.Context) string {
+	value, _ := ctx.Value(browserSessionCookieKey{}).(string)
+	return value
+}
+
 // WithFlowCookies lets the flow handlers read the flow cookies the browser
 // sent. A cookie is named after its flow, so no parameter of the spec can
 // carry it. A chain without this middleware reads none: every flow but a new

@@ -354,13 +354,6 @@ func checkAuthRequest(req *oidc.AuthRequest, requestURI string, c *client) error
 	if !slices.Contains(c.grantTypes, oidc.GrantTypeCode) {
 		return oidc.ErrUnauthorizedClient().WithDescription("the client's grant_types do not include authorization_code")
 	}
-	// Silent sign-in does not exist yet, so a request that forbids a page
-	// cannot be answered without one.
-	// TODO(#2795): answer it on POST /flows from the session the browser
-	// holds, or with login_required (ADR 081 §8).
-	if slices.Contains(req.Prompt, oidc.PromptNone) {
-		return oidc.ErrInteractionRequired().WithDescription("silent sign-in is not supported yet")
-	}
 	// PKCE is required of a public client, which has no secret to prove
 	// itself with, and optional for a confidential one (ADR 082 §2).
 	if c.public && req.CodeChallenge == "" {

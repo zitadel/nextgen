@@ -141,6 +141,7 @@ type testServer struct {
 	crypter  crypto.Crypter
 	fake     *fakeFlowSvc
 	projects *mocks.MockProjectService
+	tokens   *mocks.MockTokenService
 }
 
 // newTestServer serves the handler bare. Secure on a cookie follows the
@@ -194,13 +195,13 @@ func newTestServerKeys(t *testing.T, openErr, sealErr error, middleware ...func(
 		gen.WithErrorHandler(api.OgenErrorHandler(0)),
 	)
 	require.NoError(t, err)
-	h := api.WithFlowCookies(oas)
+	h := api.WithFlowCookies(api.WithBrowserSessionCookie(oas))
 	for _, mw := range middleware {
 		h = mw(h)
 	}
 	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)
-	return &testServer{srv: srv, crypter: crypter, fake: fake, projects: projects}
+	return &testServer{srv: srv, crypter: crypter, fake: fake, projects: projects, tokens: tokenService}
 }
 
 // sealCookie matches what the handler emits, so tests can skip CreateFlow.
@@ -460,6 +461,67 @@ func TestCreateFlow_RejectsARedirectURIOffTheRequestOrigin(t *testing.T) {
 			require.Contains(t, string(respBody), "redirect_uri")
 			require.Nil(t, ts.fake.gotStartReq.RedirectURI, "no flow is started")
 			require.Empty(t, ts.fake.gotAdmit.ID, "no authorization request is read")
+		})
+	}
+}
+
+// The session cookie the browser holds is the session that may answer an
+// authorization request (ADR 081 §8): one that proves a signed-in session of
+// the project is handed to the flow, any other is no session. A flow that
+// ends as it starts answers with the redirect and sets no flow cookie.
+func TestCreateFlow_HandsTheBrowsersSessionToTheRequest(t *testing.T) {
+	login := &domain.FlowDefinition{ProjectID: "proj_1", ID: "def_login", Purposes: map[domain.FlowDefinitionPurpose]string{domain.FlowDefinitionPurposeLogin: "identify"}}
+	sessionToken := func(projectID, userID string) *domain.Token {
+		return &domain.Token{ProjectID: projectID, UserID: userID, Type: domain.TokenTypeSessionToken, SessionID: new("sess_live")}
+	}
+	tests := []struct {
+		name        string
+		cookie      string
+		token       *domain.Token
+		tokenErr    error
+		wantSession *service.BrowserSession
+	}{
+		{name: "no cookie"},
+		{name: "a signed-in session", cookie: "sealed", token: sessionToken("proj_1", "user_alice"), wantSession: &service.BrowserSession{ID: "sess_live", UserID: "user_alice"}},
+		{name: "a session nobody signed in to", cookie: "sealed", token: sessionToken("proj_1", "")},
+		{name: "another project's session", cookie: "sealed", token: sessionToken("proj_2", "user_alice")},
+		{name: "a token that is no session's", cookie: "sealed", token: &domain.Token{ProjectID: "proj_1", UserID: "user_alice", Type: domain.TokenTypeOIDCAccessToken}},
+		{name: "a cookie that is no token", cookie: "garbage", tokenErr: domain.ErrInvalidToken()},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			withCookie := func(next http.Handler) http.Handler {
+				return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					if tt.cookie != "" {
+						r.AddCookie(&http.Cookie{Name: "__Host-zitadel_session", Value: tt.cookie})
+					}
+					next.ServeHTTP(w, r)
+				})
+			}
+			ts := newTestServer(t, withCookie)
+			if tt.cookie != "" {
+				ts.tokens.EXPECT().IntrospectToken(gomock.Any(), tt.cookie).Return(tt.token, tt.tokenErr)
+			}
+			ts.fake.def = login
+			ts.fake.admitResult = &domain.AuthRequest{ID: "authreq_1"}
+			answer := "https://client.example.test/callback?code=c&state=s&iss=i"
+			redirect := domain.FlowStepCompleteRedirect
+			ts.fake.startResult = flowengine.StepResult{
+				State: &flowengine.State{ID: "flow_1", ProjectID: "proj_1", SessionID: "sess_live", IssuedAt: time.Now(), RedirectURI: &answer},
+				Step:  &flowengine.Step{Name: "identify", Complete: &redirect, RedirectURL: &answer},
+			}
+
+			resp, respBody := doRequestWithOrigin(t, http.MethodPost, ts.srv.URL+"/flows", map[string]any{
+				"project_id": "proj_1", "purpose": "login", "auth_request_id": "authreq_1",
+			}, "", "https://app.test")
+
+			require.Equal(t, http.StatusCreated, resp.StatusCode, string(respBody))
+			assert.Equal(t, tt.wantSession, ts.fake.gotStartReq.BrowserSession)
+			assert.Empty(t, resp.Header.Values("Set-Cookie"), "nothing is left to continue")
+			var fr gen.FlowResponse
+			require.NoError(t, json.Unmarshal(respBody, &fr))
+			assert.Equal(t, answer, fr.RedirectURI.Value.String())
+			assert.False(t, fr.HandoffToken.IsSet())
 		})
 	}
 }

@@ -333,6 +333,19 @@ type SessionRef struct {
 type AuthRequestRef struct {
 	ID           string
 	RequestedACR *string
+	// None is whether the request says `prompt=none`: it is answered without
+	// a page or refused.
+	None bool
+	// LiveSession is the browser's session that may answer the request
+	// without a sign-in (ADR 081 §8). Nil when the browser holds none, or
+	// when the request asks for a new sign-in.
+	LiveSession *LiveSession
+}
+
+// LiveSession is a session a person is signed in to.
+type LiveSession struct {
+	ID     string
+	UserID string
 }
 
 // Runtime is the production [StateMachine].
@@ -427,6 +440,12 @@ func (r *Runtime) Start(ctx context.Context, in StartInput) (StepResult, error) 
 	if in.RedirectURI != nil {
 		uri := *in.RedirectURI
 		state.RedirectURI = &uri
+	}
+	if ref := in.AuthRequest; ref != nil && (ref.LiveSession != nil || ref.None) {
+		result, answered, err := r.answerWithoutSignIn(ctx, ref, state, initialStepName)
+		if err != nil || answered {
+			return result, err
+		}
 	}
 
 	if r.authAttempts == nil {

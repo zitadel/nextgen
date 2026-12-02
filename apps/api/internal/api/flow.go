@@ -67,6 +67,23 @@ func (h *Handler) CreateFlow(ctx context.Context, req *api.CreateFlowRequest, pa
 		if startReq.AuthRequest.LoginHint != "" {
 			startReq.LoginHint = startReq.AuthRequest.LoginHint
 		}
+		// The session the browser is signed in to may answer the request
+		// without a sign-in. A cookie that proves no session of this project
+		// is no session: the person signs in.
+		if raw := browserSessionCookie(ctx); raw != "" {
+			token, err := h.tokenService.IntrospectToken(ctx, raw)
+			switch {
+			case err == nil:
+				if domain.ValidateSessionToken(token) == nil && token.ProjectID == string(req.ProjectID) && token.UserID != "" {
+					startReq.BrowserSession = &service.BrowserSession{ID: *token.SessionID, UserID: token.UserID}
+				}
+			case isRejectedToken(err):
+			case domain.IsServerFault(err):
+				return nil, err
+			default:
+				return nil, domain.ErrInternal(err)
+			}
+		}
 	}
 
 	resolveReq := service.ResolveFlowRequest{
@@ -152,6 +169,14 @@ func (h *Handler) CreateFlow(ctx context.Context, req *api.CreateFlowRequest, pa
 		bindFlowRequest(ctx, result.State)
 	}
 
+	// A flow that ends as it starts, an authorization request answered
+	// without a sign-in, leaves no state behind to continue.
+	if result.Step != nil && result.Step.Complete != nil {
+		return &api.FlowResponseHeaders{
+			CacheControl: api.NewOptString(sessionStateCacheControl),
+			Response:     h.buildFlowResponse(ctx, result, true),
+		}, nil
+	}
 	cookieValue, err := h.sealState(ctx, result.State)
 	if err != nil {
 		return nil, err

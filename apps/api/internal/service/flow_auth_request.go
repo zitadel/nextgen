@@ -124,6 +124,22 @@ func (a *FlowAuthRequests) Deny(ctx context.Context, in flowengine.AuthRequestIn
 	return answerTo(target, query, request), nil
 }
 
+// Refuse implements [flowengine.AuthRequestService]. The request keeps no
+// mark of it: the client has its answer, and a later flow for the same
+// request asks the same question again.
+func (a *FlowAuthRequests) Refuse(ctx context.Context, in flowengine.AuthRequestInput, refusal string) (_ string, err error) {
+	ctx, end := startSpan(ctx, "FlowAuthRequests.Refuse")
+	defer end(&err)
+
+	request, target, err := a.request(ctx, in)
+	if err != nil {
+		return "", err
+	}
+	query := target.Query()
+	query.Set("error", refusal)
+	return answerTo(target, query, request), nil
+}
+
 // request reads the request and the redirect URI its answer goes to: the one
 // the authorization endpoint matched against the client's registered ones.
 func (a *FlowAuthRequests) request(ctx context.Context, in flowengine.AuthRequestInput) (*domain.AuthRequest, *url.URL, error) {

@@ -458,7 +458,7 @@ func TestAuthorizeLogs(t *testing.T) {
 		wantCause string
 		wantLine  string
 	}{
-		{name: "refusal", set: map[string]string{"prompt": "none", "state": "secret-state"}, wantLevel: "INFO", wantLine: "auth request redirect"},
+		{name: "refusal", set: map[string]string{"response_mode": "fragment", "state": "secret-state"}, wantLevel: "INFO", wantLine: "auth request redirect"},
 		{name: "unknown_client", set: map[string]string{"client_id": "nobody"}, wantLevel: "INFO", wantCause: "unknown client"},
 		// The library refuses these itself, between the server's two checks.
 		{name: "unregistered_redirect_uri", set: map[string]string{"redirect_uri": "https://evil.example/callback"}, wantLevel: "INFO", wantCause: "redirect_uri is missing in the client configuration"},
@@ -541,7 +541,8 @@ func TestAuthorizeRedirectsRefusalsToTheClient(t *testing.T) {
 		{name: "state_not_utf8", set: map[string]string{"state": "xyz\xff"}, wantError: "invalid_request"},
 		{name: "state_too_long", set: map[string]string{"state": strings.Repeat("s", 2049)}, wantError: "invalid_request"},
 		{name: "no_authorization_code_grant", set: map[string]string{"client_id": "no-codes"}, wantError: "unauthorized_client"},
-		{name: "prompt_none", set: map[string]string{"prompt": "none"}, wantError: "interaction_required"},
+		// The library refuses it; alone, prompt=none reaches the login.
+		{name: "prompt_none_with_another", set: map[string]string{"prompt": "none login"}, wantError: "invalid_request"},
 		{name: "fragment_mode", set: map[string]string{"response_mode": "fragment"}, wantError: "invalid_request"},
 		{name: "request_object", set: map[string]string{"request": "eyJhbGciOiJub25lIn0.e30."}, wantError: "request_not_supported"},
 		{name: "request_uri", set: map[string]string{"request_uri": "https://app.example.com/request.jwt"}, wantError: "request_uri_not_supported"},
@@ -598,6 +599,8 @@ func TestAuthorizeStoresWhatTheRequestAsksOfTheSignIn(t *testing.T) {
 			wantPrompt: []string{"login"},
 			wantMaxAge: new(time.Duration(0)),
 		},
+		// The login page answers it without a page, or refuses it.
+		{name: "prompt_none", set: map[string]string{"prompt": "none"}, wantPrompt: []string{"none"}},
 		{
 			name:       "an_unknown_prompt_is_dropped",
 			set:        map[string]string{"prompt": "create unheard_of select_account"},
