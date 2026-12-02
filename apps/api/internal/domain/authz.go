@@ -64,6 +64,28 @@ func AuthzImpliedTupleset(objectType, relation string) bool {
 	return slices.Contains(AuthzImpliedTuplesets, AuthzTypedRelation{ObjectType: objectType, Relation: relation})
 }
 
+// AuthzRefusalDetails says why a write to a user or a team was refused after
+// its gate allowed (ADR 094 §4, §7), so an agent can say why. It never names
+// the project or the role the caller lacks. The wire nests it under
+// details.details.
+type AuthzRefusalDetails struct {
+	Reason string `json:"reason"`
+}
+
+// The reasons of [AuthzRefusalDetails].
+const (
+	// AuthzRefusalTargetHoldsMore: the target holds a role, or
+	// platform#operator, the caller does not.
+	AuthzRefusalTargetHoldsMore = "target_holds_more"
+	// AuthzRefusalOperatorsOnly: another user of the platform project is a
+	// customer account, whose credentials, identifiers and deletion are
+	// operators' only.
+	AuthzRefusalOperatorsOnly = "operators_only"
+	// AuthzRefusalOwningTeamMembersOnly: the team owns a project, so only its
+	// active members and operators add a member to it or deactivate it.
+	AuthzRefusalOwningTeamMembersOnly = "owning_team_members_only"
+)
+
 // AuthzGrantorTypeConfig marks an assignment the server's configuration
 // grants and revokes (platform.operators, ADR 075 §4).
 const AuthzGrantorTypeConfig = "config"

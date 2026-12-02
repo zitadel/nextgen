@@ -1006,6 +1006,12 @@ type AuthzAssignmentStatements interface {
 	// creation. Expiry is not consulted. The platform.operators reconcile
 	// reads the operators it granted with it (ADR 075 §4).
 	ListActiveAuthzAssignmentsByRelation(ctx context.Context, projectID, objectType, relation string) ([]*domain.AuthzAssignment, error)
+	// ListActiveAuthzAssignmentsByPrincipal lists the unrevoked assignments
+	// the principal holds on every project, ordered by project and creation.
+	// Expiry is not consulted. Keyed on the principal alone, as a team's
+	// grants sit on the projects it was granted on: it answers what adding a
+	// member to a team would confer (ADR 094 §7).
+	ListActiveAuthzAssignmentsByPrincipal(ctx context.Context, principalType domain.AuthzPrincipalType, principalID string) ([]*domain.AuthzAssignment, error)
 	// ListManagedGrants lists unrevoked collaboration grants (user/team
 	// viewer|editor|admin) with cursor pagination. Setup and owning-team
 	// rows are excluded in SQL. projectID is required and always ANDed
@@ -1077,6 +1083,10 @@ type AuthzMembershipEdgeStatements interface {
 	UpsertAuthzMembershipEdge(ctx context.Context, edge *domain.AuthzMembershipEdge) error
 	GetAuthzMembershipEdge(ctx context.Context, key domain.AuthzMembershipEdgeKey) (*domain.AuthzMembershipEdge, error)
 	ListAuthzMembershipEdgesByMember(ctx context.Context, projectID string, memberType domain.AuthzMemberType, memberID string) ([]*domain.AuthzMembershipEdge, error)
+	// HasActiveTeamMember reports whether the team of projectID has a
+	// membership edge whose user is active in projectID: an owning team
+	// without one is ownerless (ADR 054 §8).
+	HasActiveTeamMember(ctx context.Context, projectID, teamID string) (bool, error)
 	DeleteAuthzMembershipEdges(ctx context.Context, filter database.Filter[domain.AuthzMembershipEdgeField]) error
 	DeleteAuthzMembershipEdgesForTeamDeactivate(ctx context.Context, projectID, teamID string) error
 }

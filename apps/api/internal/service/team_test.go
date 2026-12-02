@@ -311,13 +311,46 @@ func TestTeamService_Delete(t *testing.T) {
 			},
 			wantErr: domain.ErrInternal(assert.AnError),
 		},
+		{
+			// The cascade deactivates the users whose lifecycle the team owns
+			// (ADR 024); one of them is the only active member of a team that
+			// owns a project, which would be left without one.
+			name:   "a cascade that leaves an owning team without an active member is refused",
+			teamID: "team_1",
+			setupStmt: func(s *servicemocks.MockAllStatements) {
+				lifecycleUser(s, "user_owner")
+				s.EXPECT().HasActiveOwningTeamGrant(gomock.Any(), "team_owner").Return(true, nil)
+				s.EXPECT().DeactivateTeam(gomock.Any(), "proj_1", "team_1").Return(true, nil)
+				s.EXPECT().HasActiveOwningTeamGrant(gomock.Any(), "team_1").Return(false, nil)
+				s.EXPECT().HasActiveTeamMember(gomock.Any(), "proj_1", "team_owner").Return(false, nil)
+				s.EXPECT().ListActiveAuthzAssignmentsByPrincipal(gomock.Any(), domain.AuthzPrincipalTypeTeam, "team_owner").
+					Return([]*domain.AuthzAssignment{{ProjectID: "proj_owned", ObjectType: "project", Relation: "team"}}, nil)
+			},
+			wantErr: domain.ErrProjectLastOwner([]string{"proj_owned"}),
+		},
+		{
+			name:   "a cascade that leaves an owning team another member goes through",
+			teamID: "team_1",
+			setupStmt: func(s *servicemocks.MockAllStatements) {
+				lifecycleUser(s, "user_owner")
+				s.EXPECT().HasActiveOwningTeamGrant(gomock.Any(), "team_owner").Return(true, nil)
+				s.EXPECT().DeactivateTeam(gomock.Any(), "proj_1", "team_1").Return(true, nil)
+				s.EXPECT().HasActiveOwningTeamGrant(gomock.Any(), "team_1").Return(false, nil)
+				s.EXPECT().HasActiveTeamMember(gomock.Any(), "proj_1", "team_owner").Return(true, nil)
+			},
+		},
 	}
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			svc := newMockedTeamService(t, tc.setupStmt)
+			svc := newMockedTeamService(t, func(s *servicemocks.MockAllStatements) {
+				tc.setupStmt(s)
+				// No user's lifecycle is the team's unless the case says so.
+				s.EXPECT().ListUsers(gomock.Any(), gomock.Any(), gomock.Any()).
+					Return(&database.ListResult[*domain.User]{}, nil).AnyTimes()
+			})
 
 			err := svc.Delete(t.Context(), "proj_1", tc.teamID)
 			if tc.wantErr != nil {
@@ -1096,4 +1129,16 @@ func TestTeamService_RemoveMember(t *testing.T) {
 			require.NoError(t, err)
 		})
 	}
+}
+
+// lifecycleUser makes userID the one active user whose lifecycle the
+// deactivated team owns, an active member of team_owner.
+func lifecycleUser(s *servicemocks.MockAllStatements, userID string) {
+	s.EXPECT().ListUsers(gomock.Any(), gomock.Any(), gomock.Any()).
+		Return(&database.ListResult[*domain.User]{Items: []*domain.User{{ID: userID}}}, nil)
+	s.EXPECT().ListAuthzMembershipEdgesByMember(gomock.Any(), "proj_1", domain.AuthzMemberTypeUser, userID).
+		Return([]*domain.AuthzMembershipEdge{
+			domain.NewUserTeamMembershipEdge("proj_1", "team_1", userID),
+			domain.NewUserTeamMembershipEdge("proj_1", "team_owner", userID),
+		}, nil)
 }

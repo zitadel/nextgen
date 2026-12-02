@@ -22,8 +22,14 @@ properties:
         description: |
           `platform_operator`: the deployment's platform operator relation,
           which administers every project.
+
+          `owning_team_recovery`: an admin of the platform project added a
+          member to a team that owns a project and had no active member, on
+          a deployment that names no platform operator
+          ([ADR 054](https://github.com/zitadel/nextgen/blob/main/docs/adrs/054-customer-collaboration-grants.md) §8).
         enum:
           - platform_operator
+          - owning_team_recovery
       actor_home_project_id:
         type: string
         description: The project the actor's user belongs to.

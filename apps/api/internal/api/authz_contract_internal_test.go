@@ -92,6 +92,23 @@ type gateRow struct {
 	open string
 }
 
+// teamConfers makes the team one of the platform project, the only teams
+// whose grants the rule reads (cover.go), and serves its grants, read when
+// the admin Check refused with a foothold: an owning-team grant when owning
+// is set.
+func teamConfers(owning *domain.AuthzAssignment) func(*testing.T, *gateFixture, gateCall) {
+	return func(_ *testing.T, f *gateFixture, c gateCall) {
+		f.handler.platformProjectID = contractTarget
+		var grants []*domain.AuthzAssignment
+		if owning != nil {
+			grant := *owning
+			grant.PrincipalType, grant.PrincipalID = domain.AuthzPrincipalTypeTeam, c.id
+			grants = append(grants, &grant)
+		}
+		f.stmts.MockAllStatements.EXPECT().ListActiveAuthzAssignmentsByPrincipal(gomock.Any(), domain.AuthzPrincipalTypeTeam, c.id).Return(grants, nil).AnyTimes()
+	}
+}
+
 // gateCodes are one resource's answers.
 type gateCodes struct{ denied, readMiss, writeMiss string }
 
@@ -121,7 +138,6 @@ var (
 const (
 	openWriteIsNotDelete = "the catalog says write never implies delete (system-permission-catalog.md:53), but this removal asks editor"
 	openInvitationRead   = "ADR 086 asks admin for every invitation operation, reads included; the catalog gives project invitations the grant scopes, and grant.read is in the viewer bundle: reading grants asks only viewer"
-	openCredentialTier   = "credential-tier: the catalog keeps user.set_password to admin bundles (system-permission-catalog.md:175), but this asks editor; only the bearer-only plane keeps a platform-project editor off an operator's credential"
 )
 
 // Why a relation is not the one its operation implies.
@@ -136,6 +152,7 @@ const (
 	whyReleaseRevoke        = "marks the release revoked and keeps it; the spec scopes it to release.write"
 	whyVariableDelete       = "a variable is configuration: whoever may overwrite one can already destroy it (variable.go)"
 	whySessionList          = "each session records the IP and user agent its user signed in from, so only the project's admins list them; a person lists their own with listMySessions (ADR 094 §3)"
+	whyCredentialTier       = "sets or adds another user's sign-in factor, which is account takeover by another name: admin, then the cover check (ADR 094 §4)"
 )
 
 // gateRows is the contract table, one row per gated operation (two for an
@@ -266,8 +283,31 @@ var gateRows = []gateRow{
 	{op: "GetTeam", cookie: true, relation: viewer, target: onResource, idField: "TeamID", kind: domain.ResourceKindTeam, denied: teamCodes.denied, miss: teamCodes.readMiss},
 	{op: "UpdateTeam", cookie: true, relation: editor, target: onResource, idField: "TeamID", kind: domain.ResourceKindTeam, denied: teamCodes.denied, miss: teamCodes.readMiss},
 	{op: "DeactivateTeam", relation: admin, target: onResource, idField: "TeamID", kind: domain.ResourceKindTeam, denied: teamCodes.denied, miss: teamCodes.denied},
-	{op: "CreateTeamMembership", cookie: true, relation: admin, why: whyMembershipEscalation, target: onResource, idField: "TeamID", kind: domain.ResourceKindTeam, denied: teamCodes.denied, miss: teamCodes.readMiss},
-	{op: "DeleteTeamMembership", cookie: true, relation: admin, target: onResource, idField: "TeamID", kind: domain.ResourceKindTeam, denied: teamCodes.denied, miss: teamCodes.readMiss},
+	// Adding or removing a member reads what the team confers once the admin
+	// Check found a foothold: a team that owns a project lets its own active
+	// members act instead (ADR 094 §7), which no principal here is, so both
+	// answer alike. The rule itself is TestCoverCheck's, end to end, and
+	// TestTeamRuleHoldsWhatTheTeamConfers's.
+	{
+		op: "CreateTeamMembership", variant: "a team that owns no project", cookie: true, relation: admin, why: whyMembershipEscalation,
+		target: onResource, idField: "TeamID", kind: domain.ResourceKindTeam, denied: teamCodes.denied, miss: teamCodes.readMiss,
+		setup: teamConfers(nil),
+	},
+	{
+		op: "CreateTeamMembership", variant: "a team that owns a project", cookie: true, relation: admin, why: whyMembershipEscalation,
+		target: onResource, idField: "TeamID", kind: domain.ResourceKindTeam, denied: teamCodes.denied, miss: teamCodes.readMiss,
+		setup: teamConfers(&domain.AuthzAssignment{ProjectID: "proj_owned", ObjectType: "project", Relation: "team"}),
+	},
+	{
+		op: "DeleteTeamMembership", variant: "a team that owns no project", cookie: true, relation: admin,
+		target: onResource, idField: "TeamID", kind: domain.ResourceKindTeam, denied: teamCodes.denied, miss: teamCodes.readMiss,
+		setup: teamConfers(nil),
+	},
+	{
+		op: "DeleteTeamMembership", variant: "a team that owns a project", cookie: true, relation: admin,
+		target: onResource, idField: "TeamID", kind: domain.ResourceKindTeam, denied: teamCodes.denied, miss: teamCodes.readMiss,
+		setup: teamConfers(&domain.AuthzAssignment{ProjectID: "proj_owned", ObjectType: "project", Relation: "team"}),
+	},
 
 	// Users.
 	{op: "CreateUser", cookie: true, relation: editor, target: onProject, denied: userCodes.denied, miss: userCodes.writeMiss},
@@ -279,9 +319,9 @@ var gateRows = []gateRow{
 	{op: "ListUserPasskeys", cookie: true, relation: viewer, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss},
 	{op: "ListUserTeams", cookie: true, relation: viewer, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss},
 	{op: "GetUserPasswordState", cookie: true, relation: viewer, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss},
-	{op: "SetUserPassword", relation: editor, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss, open: openCredentialTier},
-	{op: "CreateUserPasskeyRegistration", relation: editor, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss, open: openCredentialTier},
-	{op: "CompleteUserPasskeyRegistration", relation: editor, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss, open: openCredentialTier},
+	{op: "SetUserPassword", relation: admin, why: whyCredentialTier, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss},
+	{op: "CreateUserPasskeyRegistration", relation: admin, why: whyCredentialTier, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss},
+	{op: "CompleteUserPasskeyRegistration", relation: admin, why: whyCredentialTier, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss},
 
 	// Variables and secrets.
 	{op: "ListVariables", cookie: true, relation: viewer, target: onProject, denied: variableCodes.denied, miss: variableCodes.readMiss},
@@ -890,11 +930,10 @@ func TestGateRelationsFollowTheOperation(t *testing.T) {
 	}
 }
 
-// credentialTierOperations set or add a credential of another user.
-// A platform-project editor who could call one with the Console cookie could
-// replace a platform operator's credential and sign in as the operator,
-// the escalation ADR 053 §9 forbids. They ask editor today (openCredentialTier),
-// so only the bearer-only plane stops that.
+// credentialTierOperations set or add a credential of another user. Each asks
+// admin on the user's project and runs the cover check (ADR 094 §4,
+// TestCredentialTierOperationsRunTheCoverCheck), so the credential plane is no
+// longer what keeps a platform-project editor off an operator's credential.
 var credentialTierOperations = []string{
 	"SetUserPassword",
 	"CreateUserPasskeyRegistration",
@@ -905,11 +944,11 @@ var credentialTierOperations = []string{
 // sign-in factor, the shape a future factor reset would take.
 var credentialTierPath = regexp.MustCompile(`^/users/\{user_id\}/(password|passkeys|totp|otp|recovery_codes|factors|mfa)(/|$)`)
 
-// TestCredentialTierOperationsRefuseTheSessionCookie keeps the Console cookie
-// off every credential-tier operation. Before one accepts it, it must ask
-// admin and refuse a platform operator as its target; change this test with
-// that decision, not before.
-func TestCredentialTierOperationsRefuseTheSessionCookie(t *testing.T) {
+// TestCredentialTierOperationsAskAdmin pins that every credential-tier
+// operation asks admin, and keeps the Console cookie off them until ADR 094
+// §5 opens the plane by class: the passkey registrations stay on the
+// application plane for good, setUserPassword opens with the class rule.
+func TestCredentialTierOperationsAskAdmin(t *testing.T) {
 	t.Parallel()
 	ops := bundledOperations(t)
 
@@ -918,8 +957,9 @@ func TestCredentialTierOperationsRefuseTheSessionCookie(t *testing.T) {
 		if !assert.True(t, ok, "credential-tier operation %s is not in the spec", op) {
 			continue
 		}
+		assert.Equal(t, admin, soleGateRow(t, op).relation, "%s %s: the credential tier asks admin", spec.method, spec.path)
 		assert.False(t, spec.schemes["sessionCookie"],
-			"%s %s accepts the Console session cookie: a platform-project editor could take over an operator account", spec.method, spec.path)
+			"%s %s accepts the Console session cookie before ADR 094 §5 opens it", spec.method, spec.path)
 	}
 	for op, spec := range ops {
 		if spec.method == "GET" || !credentialTierPath.MatchString(spec.path) {
