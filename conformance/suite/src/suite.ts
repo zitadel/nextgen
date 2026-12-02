@@ -1,9 +1,9 @@
 import type { Page } from "@playwright/test";
 import {
+  browserSessionCookieName,
   expect,
   loginWithPassword,
   type SeededUser,
-  sessionCookieName,
   test,
 } from "@zitadel/testing/playwright";
 
@@ -44,7 +44,7 @@ export function conformanceSuite(options: ConformanceOptions = {}): void {
     const user = await seed.user();
     // The SDK keeps the session under the project's name for the app's URL
     // (ADR 073), without the __Host- prefix on loopback http (ADR 083).
-    const cookieName = (): string => sessionCookieName(zitadel.handle.projectId, page.url());
+    const cookieName = (): string => browserSessionCookieName(page.url());
 
     await test.step("sign in", async () => {
       await signIn(page, user);

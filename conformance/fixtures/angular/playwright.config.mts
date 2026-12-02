@@ -14,6 +14,7 @@ import type { AppEnvTemplate } from "@zitadel/testing/playwright";
 const angularAppEnv: AppEnvTemplate = {
   ZITADEL_URL: "baseUrl",
   ZITADEL_PROJECT_ID: "projectId",
+  ZITADEL_PREVIEW_TOKEN: "previewSecret",
   ZITADEL_PROJECT_SECRET: "projectSecret",
 };
 

@@ -37,7 +37,7 @@ export type InterruptedRun = Readonly<{
 import { aBinaryRecord } from "./runtime-record";
 import { parseJson, pressCtrlC, runCliForTest, stripAnsi } from "./run-cli";
 import { asTerminal, offTerminal, onTerminalReadingAFile } from "@tests/fixtures/terminal";
-import { BARE_VITE_CONFIG, withFixedAddress } from "./vite-config";
+import { BARE_VITE_CONFIG } from "./vite-config";
 import { assertRunnableSuggestions, assertSuggestionsCarryTheRun } from "./suggestions";
 import { holdingADryRunToNothing } from "@tests/helpers/dry-run";
 
@@ -2057,15 +2057,6 @@ export class ScaffoldedApp {
   /** Gives the app `contents` as its `.gitignore`, as its framework's generator or the developer left it. */
   replaceGitignore(contents: string): Promise<void> {
     return this.writeProjectFile(".gitignore", contents);
-  }
-
-  /**
-   * Gives the Vite app's dev proxy the target setup fixed in it, the server it
-   * ran against, before the proxy read `ZITADEL_URL`.
-   */
-  async fixesItsServerAddress(): Promise<void> {
-    const config = await this.readProjectFile(VITE_CONFIG);
-    await this.writeProjectFile(VITE_CONFIG, withFixedAddress(config, MOCK_SERVER_URL));
   }
 
   /** Leaves `version` of `name` in the app's `node_modules`, as its lockfile installed it. */
