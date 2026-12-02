@@ -211,12 +211,12 @@ describe("createKeyedResource() with options the caller changes later", () => {
 });
 
 describe("createKeyedResource() after configureZitadel()", () => {
-  it("compares a handle's path as configured now, so a lookup after configuration shares it", () => {
+  it("shares a handle made before configuration with a lookup for the project it resolves to", () => {
     const keyed = createKeyedResource({ server: makeStore(), create: () => makeStore() });
-    const before = keyed({ projectId: "proj-late" });
+    const unconfigured = keyed({});
 
     configureZitadel({ proxyPath: "/proxy", projectId: "proj-late" });
 
-    expect(keyed({ projectId: "proj-late" })).toBe(before);
+    expect(keyed({ projectId: "proj-late" })).toBe(unconfigured);
   });
 });

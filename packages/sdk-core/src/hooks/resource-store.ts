@@ -780,13 +780,36 @@ export function createKeyedResource<H extends object>(
       }
     });
   }
+  /**
+   * Hands a handle that was made before configuration to the key its project resolves to now, so a
+   * lookup after configureZitadel() shares it instead of creating a second store for the same project.
+   *
+   * @param key - The key that the lookup resolved to.
+   * @returns The adopted handle, or `undefined` when no unresolved handle belongs to the key.
+   */
+  function adoptUnresolved(
+    key: string,
+  ): { readonly handle: H; readonly options: ZitadelResourceOptions } | undefined {
+    const pending = handles.get("");
+    if (
+      pending === undefined ||
+      key === "" ||
+      resolveResourceProject(pending.options).projectId !== key
+    ) {
+      return undefined;
+    }
+    handles.delete("");
+    handles.set(key, pending);
+    return pending;
+  }
+
   return (resourceOptions = {}) => {
     if (!isBrowser()) {
       return options.server;
     }
     const key = (options.keyOf ?? keyOfOptions)(resourceOptions);
     const { proxyPath } = resolveResourceProject(resourceOptions);
-    const shared = handles.get(key);
+    const shared = handles.get(key) ?? adoptUnresolved(key);
     if (shared) {
       // Compare the paths that each options resolve to under the current configuration, not the
       // path the handle was created with, so a handle made before configureZitadel() still matches.
