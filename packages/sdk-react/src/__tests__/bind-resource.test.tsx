@@ -157,6 +157,7 @@ describe("useBindResource()", () => {
     applySession(SIGNED_IN);
     const bounds: { refresh: () => Promise<unknown> }[] = [];
     const root = hydrateRoot(host, <Probe onRender={(bound) => bounds.push(bound)} />);
+    await sessionStore().refresh();
 
     await vi.waitFor(() => {
       expect(host.textContent).toBe("authenticated");
