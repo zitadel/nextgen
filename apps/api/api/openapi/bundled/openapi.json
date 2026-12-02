@@ -1702,6 +1702,7 @@
     "/users/me/personal_access_tokens": {
       "post": {
         "operationId": "createMyPersonalAccessToken",
+        "x-zitadel-self": true,
         "x-zitadel-asks": true,
         "x-zitadel-returns-secret": true,
         "x-zitadel-agent-note": "Creates a credential in the person's name that outlives this session, for an unattended job; the token is in this answer only.",
@@ -1796,6 +1797,7 @@
       },
       "get": {
         "operationId": "listMyPersonalAccessTokens",
+        "x-zitadel-self": true,
         "x-zitadel-agent-note": "Lists the records of the caller's own personal access tokens; it never returns a token.",
         "summary": "List my personal access tokens",
         "description": "Lists the personal access tokens of the person the credential belongs\nto, newest first, expired ones included, paginated with `limit` and\n`page_token`. A record never holds the token.\n\nAuthenticate with a console session cookie, an access token issued for\nthe person, or one of their personal access tokens; a token needs the\nscope `personal_access_token.read`.\n",
@@ -1875,6 +1877,7 @@
     "/users/me/personal_access_tokens/{personal_access_token_id}": {
       "delete": {
         "operationId": "revokeMyPersonalAccessToken",
+        "x-zitadel-self": true,
         "x-zitadel-destructive": true,
         "x-zitadel-agent-note": "Revokes one of the caller's own personal access tokens; a token may revoke itself, after which it is refused.",
         "summary": "Revoke my personal access token",

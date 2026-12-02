@@ -91,10 +91,10 @@ func (s SecurityHandler) HandleOAuth2(ctx context.Context, operationName api.Ope
 		return s.handleAccessToken(ctx, operationName, t)
 	}
 	// A secret is no person, so it is not the credential of a person's own
-	// read: the request is answered as one that sent no bearer, which is how
-	// it was answered before such a read took one. A session cookie beside it
-	// may still be.
-	if personOwnOperations[operationName] {
+	// read or of their personal access tokens: the request is answered as
+	// one that sent no bearer, which is how it was answered before such a
+	// read took one. A session cookie beside it may still be.
+	if takesNoSecret(operationName) {
 		return nil, ogenerrors.ErrSkipServerSecurity
 	}
 
@@ -366,10 +366,9 @@ type BearerCredential struct {
 // operationID is the operation's ID as the spec spells it.
 func (c BearerCredential) Covers(operationID string, scopes []string) bool {
 	if !c.person {
-		// A secret is no person: it is never the credential of a person's own
-		// read (HandleOAuth2) or of their personal access tokens, so it would
-		// be shown a tool that only refuses.
-		if personOwnOperations[operationName(operationID)] || personalAccessTokenOperations[operationName(operationID)] {
+		// A secret is never the credential of a person's own operation
+		// (HandleOAuth2), so it would be shown a tool that only refuses.
+		if takesNoSecret(operationName(operationID)) {
 			return false
 		}
 		return !slices.ContainsFunc(scopes, func(scope string) bool { return !scopeGranted(c.granted, scope) })
@@ -388,6 +387,13 @@ var personalAccessTokenOperations = map[api.OperationName]bool{
 	api.CreateMyPersonalAccessTokenOperation: true,
 	api.ListMyPersonalAccessTokensOperation:  true,
 	api.RevokeMyPersonalAccessTokenOperation: true,
+}
+
+// takesNoSecret reports whether operation is a person's own, which the spec
+// marks x-zitadel-self where a bearer may call it: a person's own reads and
+// their personal access tokens. No project secret is anyone's person.
+func takesNoSecret(operation api.OperationName) bool {
+	return personOwnOperations[operation] || personalAccessTokenOperations[operation]
 }
 
 // operationName is the generated server's name of the operation with

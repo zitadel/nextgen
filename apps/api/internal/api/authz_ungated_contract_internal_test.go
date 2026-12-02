@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"testing"
 
@@ -291,8 +292,16 @@ func TestPersonOwnOperationsAreSelfService(t *testing.T) {
 			bearer[api.OperationName(name)] = true
 		}
 	}
-	assert.ElementsMatch(t, selfServiceOperations, marked, "the self-service class is the operations the spec marks x-zitadel-self")
-	assert.Equal(t, bearer, personOwnOperations, "a bearer reaches a marked operation only as a person's token")
+	// A person's own personal access tokens are marked too. They are a class
+	// of their own (classOwnCredentials): they name no project, since only the
+	// platform project's people hold one (ADR 095 §5).
+	own, takeABearer := slices.Clone(selfServiceOperations), maps.Clone(personOwnOperations)
+	for operation := range personalAccessTokenOperations {
+		own = append(own, string(operation))
+		takeABearer[operation] = true
+	}
+	assert.ElementsMatch(t, own, marked, "the spec marks x-zitadel-self the self-service class and a person's own personal access tokens")
+	assert.Equal(t, bearer, takeABearer, "a bearer reaches a marked operation only as a person's token")
 }
 
 // TestPublicOperationsAskForNoCredential: an operation classed public has no
