@@ -2101,7 +2101,10 @@ func (UnimplementedHandler) RotateWebhookSecret(ctx context.Context, params Rota
 // caller with access to part of a project finds only what that access covers.
 //
 // Authenticate with the project secret (`oauth2`) or a console session cookie (`sessionCookie`). A
-// preview secret is refused, as on every management operation.
+// preview secret is refused, as on every management operation. An access token issued for a person
+// also needs the read scope of each type it names in `types`, the one that type's own list names:
+// `user.read`, `team.read`, `schema.read`, `flow_definition.read` or `idp.read`. Without one the
+// request answers `403` `auth.scope_insufficient` and names the scope.
 //
 // Results come best match first, at most `limit_per_type` of each type across every searched project,
 // and types can be mixed in the order. `incomplete_types` lists the types that have more to show: page

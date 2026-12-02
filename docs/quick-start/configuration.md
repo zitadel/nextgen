@@ -83,15 +83,17 @@ tools, one tool per operation ([ADR 092](../adrs/092-mcp-server.md)).
   server adds or hides a tool. A project secret covers every scope, so a
   client that holds one is shown the tools that create, change and delete as
   well.
-- An operation an application's backend calls while a user signs in, and one
-  whose response carries a credential, is never a tool. Neither is one whose
-  input alone outweighs what a tool may cost every session: `buildRelease`,
-  which takes the files of `.zitadel/`. An agent publishes each kind of config
-  with its own tool and calls `createRelease`.
+- An operation an application's backend calls while a user signs in is never
+  a tool. One whose response carries a credential is a tool whose description
+  says so: `publishApplication`, `createInvitation` and `createProjectClaim`.
+  `buildRelease` is no tool either: its input alone, the files of
+  `.zitadel/`, outweighs what a tool may cost every session. An agent
+  publishes each kind of config with its own tool and calls `createRelease`.
 - A tool that deletes, revokes, rolls back or deploys asks the person at the
   client to confirm first. A client that speaks a protocol revision before
   `2026-07-28` cannot be asked, and gets an error result that says nothing was
-  sent.
+  sent. `cancelInvitation` is the exception: it is sent without the question,
+  so that any client can end an invitation's link.
 - The tools are built on the first request that carries a credential the
   server accepts, so a server no agent connects to pays nothing for them.
 - With `oauth.enabled` on a server with a platform project, the endpoint
