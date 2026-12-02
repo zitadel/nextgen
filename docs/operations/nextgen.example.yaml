@@ -169,8 +169,9 @@ oauth:
 mcp:
   enabled: true
 
-# Which decisions of the projects' policies are written as events (ADR 093).
-# A policy decides on an operation such as setting a password:
+# Which decisions of the projects' password and sign-up policies are written
+# as events (ADR 093); the client admission policy records none. A policy
+# decides on an operation such as setting a password:
 #   deny  writes policy.evaluate.denied for each operation a policy refuses
 #   all   also writes policy.evaluate.allowed for each one a policy admits
 #   none  writes neither
