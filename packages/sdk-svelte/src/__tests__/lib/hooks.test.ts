@@ -1,28 +1,28 @@
 import { applySession } from "@zitadel/api-mock";
-import { _resetConfigForTesting, configureZitadel, type ZitadelProject } from "@zitadel/api/config";
+import type { ZitadelProject } from "@zitadel/api/config";
 import {
   describeHookCases,
   type HookGlue,
   type HookView,
 } from "@zitadel/client-sdk-contract/hooks";
-import { _resetSessionStoresForTesting } from "@zitadel/sdk-core/session";
 
 import { zitadelSession, zitadelUser } from "../../lib/index";
 
 const unsubscribes: Array<() => void> = [];
 
+let projectId = "proj-1";
+
 const glue: HookGlue = {
   kinds: ["session", "user"],
   reset() {
+    projectId = `proj-${crypto.randomUUID()}`;
     for (const unsubscribe of unsubscribes.splice(0)) {
       unsubscribe();
     }
-    _resetConfigForTesting();
-    _resetSessionStoresForTesting();
   },
   signIn() {
     applySession({
-      project_id: "proj-1",
+      project_id: projectId,
       user_id: "user-1",
       user: { user_id: "user-1", identifier: "bob@example.com", display: "Bob" },
     });
@@ -54,7 +54,9 @@ const glue: HookGlue = {
         throw new Error(`No glue mounts the hook of the "${kind}" kind.`);
       }
     }
-    const project = options.withoutProject ? undefined : configureZitadel({ projectId: "proj-1" });
+    const project = options.withoutProject
+      ? undefined
+      : { proxyPath: "/__nextgen", projectId: projectId };
     const index = unsubscribes.length;
     unsubscribes.push(bind(project ? { project } : {}));
     return {

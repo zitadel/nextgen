@@ -1,25 +1,24 @@
 import { render } from "@qwik.dev/core";
-import { _resetConfigForTesting, configureZitadel } from "@zitadel/api/config";
 import { applySession } from "@zitadel/api-mock";
 import {
   describeHookCases,
   type HookGlue,
   type HookView,
 } from "@zitadel/client-sdk-contract/hooks";
-import { _resetSessionStoresForTesting } from "@zitadel/sdk-core/session";
 
 import { SessionProbe, UserProbe } from "./hooks-harness";
+
+let projectId = "proj-1";
 
 const glue: HookGlue = {
   kinds: ["session", "user"],
   reset() {
+    projectId = `proj-${crypto.randomUUID()}`;
     document.body.replaceChildren();
-    _resetConfigForTesting();
-    _resetSessionStoresForTesting();
   },
   signIn() {
     applySession({
-      project_id: "proj-1",
+      project_id: projectId,
       user_id: "user-1",
       user: { user_id: "user-1", identifier: "bob@example.com", display: "Bob" },
     });
@@ -39,7 +38,9 @@ const glue: HookGlue = {
         throw new Error(`No glue mounts the hook of the "${kind}" kind.`);
       }
     }
-    const project = options.withoutProject ? undefined : configureZitadel({ projectId: "proj-1" });
+    const project = options.withoutProject
+      ? undefined
+      : { proxyPath: "/__nextgen", projectId: projectId };
     const host = document.createElement("div");
     document.body.appendChild(host);
     const rendered = await render(host, <Probe project={project} />);

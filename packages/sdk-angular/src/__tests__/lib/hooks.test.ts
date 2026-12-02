@@ -2,13 +2,12 @@ import { Component, type Type } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { render } from "@testing-library/angular";
 import { applySession } from "@zitadel/api-mock";
-import { _resetConfigForTesting, configureZitadel, type ZitadelProject } from "@zitadel/api/config";
+import type { ZitadelProject } from "@zitadel/api/config";
 import {
   describeHookCases,
   type HookGlue,
   type HookView,
 } from "@zitadel/client-sdk-contract/hooks";
-import { _resetSessionStoresForTesting } from "@zitadel/sdk-core/session";
 
 import { injectSession, injectUser } from "../../public-api";
 
@@ -32,16 +31,17 @@ class UserProbe {
   protected readonly result = injectUser(configured ? { project: configured } : {});
 }
 
+let projectId = "proj-1";
+
 const glue: HookGlue = {
   kinds: ["session", "user"],
   reset() {
+    projectId = `proj-${crypto.randomUUID()}`;
     configured = undefined;
-    _resetConfigForTesting();
-    _resetSessionStoresForTesting();
   },
   signIn() {
     applySession({
-      project_id: "proj-1",
+      project_id: projectId,
       user_id: "user-1",
       user: { user_id: "user-1", identifier: "bob@example.com", display: "Bob" },
     });
@@ -61,7 +61,9 @@ const glue: HookGlue = {
         throw new Error(`No glue mounts the hook of the "${kind}" kind.`);
       }
     }
-    configured = options.withoutProject ? undefined : configureZitadel({ projectId: "proj-1" });
+    configured = options.withoutProject
+      ? undefined
+      : { proxyPath: "/__nextgen", projectId: projectId };
     const { fixture } = await render(Probe);
     const text = (id: string): string | null => {
       fixture.detectChanges();

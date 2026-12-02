@@ -193,13 +193,13 @@ describe("useSession() outside a component", () => {
 
 describe("useUser() outside a component", () => {
   it("throws, because its subscription could never be removed", () => {
-    const project = configureZitadel({ projectId: "proj-1" });
+    const project = { proxyPath: "/__nextgen", projectId: "proj-1" };
 
     expect(() => useUser({ project })).toThrow(/in an effect scope/);
   });
 
   it("works inside an effect scope", () => {
-    const project = configureZitadel({ projectId: "proj-1" });
+    const project = { proxyPath: "/__nextgen", projectId: "proj-1" };
     const scope = effectScope();
 
     expect(() => scope.run(() => useUser({ project }))).not.toThrow();
