@@ -1,7 +1,7 @@
 -- +goose Up
 -- +goose StatementBegin
 -- What a person consented to a client doing with an API; see the postgres
--- migration (000064_consents.sql). scopes and declined_scopes are JSON
+-- migration (000066_consents.sql). scopes and declined_scopes are JSON
 -- arrays; times are unix
 -- nanos set in Go.
 CREATE TABLE consents (

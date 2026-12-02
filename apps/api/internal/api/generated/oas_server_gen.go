@@ -764,6 +764,9 @@ type Handler interface {
 	//
 	// With `project_id`, the state is read only when the session belongs to that project.
 	//
+	// A token issued for the person reads the state too, when it carries `user.read`. A project secret is
+	// no person: it is answered `401`, as a request without a credential.
+	//
 	// GET /users/me/password
 	GetMyPasswordState(ctx context.Context, params GetMyPasswordStateParams) (GetMyPasswordStateRes, error)
 	// GetMySession implements getMySession operation.
@@ -801,6 +804,9 @@ type Handler interface {
 	//
 	// With `project_id`, the user is returned only when the session belongs to that project.
 	//
+	// A token issued for the person reads the user too, when it carries `user.read`. A project secret is
+	// no person: it is answered `401`, as a request without a credential.
+	//
 	// GET /users/me
 	GetMyUser(ctx context.Context, params GetMyUserParams) (GetMyUserRes, error)
 	// GetMyUserSchema implements getMyUserSchema operation.
@@ -808,6 +814,9 @@ type Handler interface {
 	// Returns the schema that validates the signed-in user's own record.
 	//
 	// With `project_id`, the schema is returned only when the session belongs to that project.
+	//
+	// A token issued for the person reads the schema too, when it carries `schema.read`. A project secret
+	// is no person: it is answered `401`, as a request without a credential.
 	//
 	// GET /users/me/schema
 	GetMyUserSchema(ctx context.Context, params GetMyUserSchemaParams) (GetMyUserSchemaRes, error)
@@ -1111,6 +1120,9 @@ type Handler interface {
 	//
 	// With `project_id`, the consents are listed only when the session belongs to that project.
 	//
+	// A token issued for the person reads the consents too, when it carries `user.read`. A project secret
+	// is no person: it is answered `401`, as a request without a credential.
+	//
 	// GET /users/me/consents
 	ListMyConsents(ctx context.Context, params ListMyConsentsParams) (ListMyConsentsRes, error)
 	// ListMyIdentityLinks implements listMyIdentityLinks operation.
@@ -1119,6 +1131,9 @@ type Handler interface {
 	// provider's subject and claims, the data it asserts about the account, are never returned.
 	//
 	// With `project_id`, the links are listed only when the session belongs to that project.
+	//
+	// A token issued for the person reads the links too, when it carries `user.read`. A project secret is
+	// no person: it is answered `401`, as a request without a credential.
 	//
 	// GET /users/me/identity_links
 	ListMyIdentityLinks(ctx context.Context, params ListMyIdentityLinksParams) (ListMyIdentityLinksRes, error)
@@ -1130,6 +1145,9 @@ type Handler interface {
 	//
 	// With `project_id`, the passkeys are listed only when the session belongs to that project.
 	//
+	// A token issued for the person reads the passkeys too, when it carries `user.read`. A project secret
+	// is no person: it is answered `401`, as a request without a credential.
+	//
 	// GET /users/me/passkeys
 	ListMyPasskeys(ctx context.Context, params ListMyPasskeysParams) (ListMyPasskeysRes, error)
 	// ListMyProjects implements listMyProjects operation.
@@ -1140,8 +1158,8 @@ type Handler interface {
 	// creation time, and paged with an opaque cursor.
 	//
 	// This is not the same question as `queryProjects` (`POST /projects/query`), which answers with the
-	// one project the calling credential is bound to. Here the session is the caller and the grants are
-	// the answer, so the list spans projects.
+	// one project the calling credential is bound to. Here the person signed in is the caller and the
+	// grants are the answer, so the list spans projects.
 	//
 	// With `name_contains`, only the projects whose name contains that text are listed. The search runs on
 	// the server together with the grants, so it reaches every project the user can act on, however many
@@ -1154,13 +1172,36 @@ type Handler interface {
 	// console signs in to, which holds the console's accounts rather than an application's users. A
 	// deployment without one lists the same projects either way.
 	//
+	// A token issued for the person reads the projects too, when it carries `project.read`. A project
+	// secret is no person: it is answered `401`, as a request without a credential.
+	//
 	// GET /users/me/projects
 	ListMyProjects(ctx context.Context, params ListMyProjectsParams) (ListMyProjectsRes, error)
+	// ListMySessions implements listMySessions operation.
+	//
+	// Lists the signed-in user's own sessions in the project they signed in to, newest first, each with
+	// the IP address and user agent it began with.
+	//
+	// Sessions of every lifecycle state are listed, each with its `state`, so a person can see where they
+	// signed in and which of those sessions are still active. Revoking one of them is an administrator's
+	// `revokeSession` (`DELETE /sessions/{session_id}`), or the browser's own `revokeMySession`
+	// (`DELETE /sessions/me`) for the session it holds. A session never carries its token here.
+	//
+	// With `project_id`, the sessions are listed only when the session belongs to that project.
+	//
+	// A token issued for the person reads the sessions too, when it carries `session.read`. A project
+	// secret is no person: it is answered `401`, as a request without a credential.
+	//
+	// GET /users/me/sessions
+	ListMySessions(ctx context.Context, params ListMySessionsParams) (ListMySessionsRes, error)
 	// ListMyTeams implements listMyTeams operation.
 	//
 	// Lists the teams the signed-in user belongs to, ordered by team name.
 	//
 	// With `project_id`, the teams are listed only when the session belongs to that project.
+	//
+	// A token issued for the person reads the teams too, when it carries `team.read`. A project secret is
+	// no person: it is answered `401`, as a request without a credential.
 	//
 	// GET /users/me/teams
 	ListMyTeams(ctx context.Context, params ListMyTeamsParams) (ListMyTeamsRes, error)
@@ -1587,7 +1628,8 @@ type Handler interface {
 	// personal access token the user created through the client.
 	//
 	// With `project_id`, the consent is revoked only when the session belongs to that project. Cookie
-	// requests follow the `sessionCookie` scheme's CSRF rules.
+	// requests follow the `sessionCookie` scheme's CSRF rules. Only the person's session revokes a
+	// consent: a token issued to a client does not, as it does not end a session either.
 	//
 	// DELETE /users/me/consents/{consent_id}
 	RevokeMyConsent(ctx context.Context, params RevokeMyConsentParams) (RevokeMyConsentRes, error)
@@ -1682,6 +1724,36 @@ type Handler interface {
 	//
 	// POST /deployments/{deployment_id}/rollback
 	RollbackDeployment(ctx context.Context, req OptRollbackDeploymentRequest, params RollbackDeploymentParams) (RollbackDeploymentRes, error)
+	// RotateApplicationClientSecret implements rotateApplicationClientSecret operation.
+	//
+	// Replaces the secret of one confidential client of an application and returns the new secret once.
+	// Name the client by its slug in `client`; the application's `definition.clients` lists them, as
+	// `getApplication` (`GET /applications/{application_id}`) returns it.
+	//
+	// `previous_secrets` says what becomes of the secrets the client holds now:
+	//
+	//  - `revoke` ends them at once. Use it for a secret that leaked: from this call on, only the new
+	//    secret authenticates the client. Every app that still sends an old one fails to sign its users in
+	//    until it has the new secret, so update it right after the call.
+	//  - `keep_one_day` keeps them working for 24 hours beside the new secret. Use it to replace a secret
+	//    on a schedule: update every app that sends the secret, and the old one ends by itself. A later
+	//    call with `revoke` ends it sooner.
+	//
+	// The answer's `previous_secrets_end_at` says when the old secrets stop working. The server stores
+	// only the new secret's hash, so no later read returns it: store it where you keep secrets before you
+	// close the answer. Each call replaces the secret again, so a retry after a lost answer issues another
+	// new secret; the one the lost answer held stops working as `previous_secrets` says.
+	//
+	// The call records an `application.client_secret.rotated` event, which names who rotated the secret,
+	// the client, and when its previous secrets end.
+	//
+	// An application a release declares keeps its client's secret in a variable, so the call refuses it
+	// with `app.declared`: set a new value with `setVariables` (`PATCH /variables`) and deploy. A public
+	// client holds no secret and is refused with `app.invalid`. The application is looked up in the
+	// project in `project_id`.
+	//
+	// POST /applications/{application_id}/client_secret/rotate
+	RotateApplicationClientSecret(ctx context.Context, req *RotateClientSecretRequest, params RotateApplicationClientSecretParams) (RotateApplicationClientSecretRes, error)
 	// Search implements search operation.
 	//
 	// Finds the resources of one project, or of the projects a person can act on, that match a text,

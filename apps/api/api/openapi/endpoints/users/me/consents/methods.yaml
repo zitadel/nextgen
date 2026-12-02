@@ -1,5 +1,6 @@
 get:
   operationId: listMyConsents
+  x-zitadel-self: true
   summary: List my consents
   description: |
     Lists what the signed-in user consented to OAuth clients doing, the last
@@ -13,9 +14,15 @@ get:
 
     With `project_id`, the consents are listed only when the session belongs
     to that project.
+
+    A token issued for the person reads the consents too, when it carries
+    `user.read`. A project secret is no person: it is answered `401`, as a
+    request without a credential.
   tags:
     - Users
   security:
+    - oauth2:
+        - user.read
     - sessionCookie: []
   parameters:
     - $ref: ../../../../components/parameters/limit.yaml

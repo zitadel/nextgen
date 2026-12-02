@@ -1,5 +1,6 @@
 delete:
   operationId: revokeMyConsent
+  x-zitadel-self: true
   summary: Revoke my consent
   description: |
     Revokes one of the signed-in user's consents, by the `id` that
@@ -13,7 +14,8 @@ delete:
 
     With `project_id`, the consent is revoked only when the session belongs to
     that project. Cookie requests follow the `sessionCookie` scheme's CSRF
-    rules.
+    rules. Only the person's session revokes a consent: a token issued to a
+    client does not, as it does not end a session either.
   tags:
     - Users
   security:

@@ -2,7 +2,7 @@
 -- +goose Up
 -- +goose StatementBegin
 -- What a person consented to a client doing with an API; see the postgres
--- migration (000064_consents.sql).
+-- migration (000066_consents.sql).
 CREATE TABLE consents (
     project_id    STRING(MAX)        NOT NULL,
     id            STRING(MAX)        NOT NULL,
