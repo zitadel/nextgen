@@ -114,6 +114,26 @@ func TestCatalogMarksWhatDestroys(t *testing.T) {
 	assert.False(t, operationNamed(t, c, "createUser").destructive)
 }
 
+// The endpoint asks before every destructive call but the ones the spec marks
+// x-zitadel-unasked. Which those are is a decision, so they are named here:
+// cancelInvitation ends an invitation's link, and a client that cannot ask
+// its user must still be able to end one (ADR 092 §6).
+func TestCatalogMarksWhatIsSentUnasked(t *testing.T) {
+	t.Parallel()
+	c := embeddedCatalog(t)
+	var unasked []string
+	for _, op := range c.operations {
+		if !op.unasked {
+			assert.Equal(t, op.destructive, op.asks(), op.id)
+			continue
+		}
+		unasked = append(unasked, op.id)
+		assert.True(t, op.destructive, "%s is marked unasked, which only a destructive operation can be", op.id)
+		assert.False(t, op.asks(), op.id)
+	}
+	assert.Equal(t, []string{"cancelInvitation"}, unasked)
+}
+
 func TestInputSchemaNamesParametersAndBody(t *testing.T) {
 	t.Parallel()
 	c := embeddedCatalog(t)

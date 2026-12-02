@@ -1,4 +1,5 @@
 import type { InputSignalWithTransform, Type } from "@angular/core";
+import { it } from "@zitadel/api-mock/vitest-browser";
 import type {
   ZitadelLoginConfig,
   ZitadelLoginHandlers,
@@ -8,7 +9,7 @@ import type {
   ZitadelSessionHandlers,
 } from "@zitadel/sdk-core/types";
 
-import { describe, expect, expectTypeOf, it } from "vitest";
+import { describe, expect, expectTypeOf } from "vitest";
 
 import type { ZitadelLoginProps, ZitadelLogoutProps, ZitadelSessionProps } from "../../lib/types";
 

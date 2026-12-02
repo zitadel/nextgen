@@ -128,6 +128,8 @@ no command answers to.
   `x-zitadel-destructive: true` after its `x-zitadel-cli`.
 - So does a write that replaces a user's credential, as `setUserPassword` does:
   the one it replaces cannot be put back.
+- Mark no removal `x-zitadel-unasked` on your own: the MCP endpoint sends such a call without
+  its question, and only `cancelInvitation` is, by ADR 092 §6; `TestCatalogMarksWhatIsSentUnasked` gates it.
 - A `PATCH` is not marked, though a merge-patch `null` removes what it names:
   updates are not guarded yet, and need a follow-up of their own.
 - The CLI asks before it runs an operation marked destructive: the `api` command and

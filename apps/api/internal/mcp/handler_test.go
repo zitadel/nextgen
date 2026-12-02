@@ -864,6 +864,35 @@ func TestDestructiveCallIsRefusedWhenTheClientCannotAsk(t *testing.T) {
 	assert.Empty(t, api.requests())
 }
 
+// cancelInvitation is destructive and marked unasked: the endpoint sends it
+// from a client that cannot ask its user, since it is what ends an
+// invitation's link. Its tool still tells the client that it destroys, and
+// does not say the user is asked.
+func TestUnaskedDestructiveCallIsSentFromAClientThatCannotAsk(t *testing.T) {
+	t.Parallel()
+	api := &fakeAPI{status: http.StatusNoContent}
+	e := newEndpoint(t, everyScope, api)
+
+	res := e.post(t, testSecret, "2025-06-18", `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"cancelInvitation","arguments":{"invitation_id":"inv_1"}}}`)
+
+	body, err := io.ReadAll(res.Body)
+	require.NoError(t, err)
+	assert.Equal(t, http.StatusOK, res.StatusCode)
+	assert.NotContains(t, string(body), `"isError":true`)
+	sent := api.requests()
+	require.Len(t, sent, 1)
+	assert.Equal(t, http.MethodDelete, sent[0].Method)
+
+	c := embeddedCatalog(t)
+	op := operationNamed(t, c, "cancelInvitation")
+	schema, err := c.inputSchema(op)
+	require.NoError(t, err)
+	described := tool(op, schema)
+	assert.NotContains(t, described.Description, confirmationNote)
+	require.NotNil(t, described.Annotations.DestructiveHint)
+	assert.True(t, *described.Annotations.DestructiveHint)
+}
+
 var testDiscovery = &Discovery{
 	Resource:             "https://zitadel.example/api/v1/mcp",
 	MetadataURL:          "https://zitadel.example/.well-known/oauth-protected-resource/api/v1/mcp",
