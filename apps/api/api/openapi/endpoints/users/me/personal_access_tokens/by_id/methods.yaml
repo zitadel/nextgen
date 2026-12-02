@@ -1,6 +1,7 @@
 delete:
   operationId: revokeMyPersonalAccessToken
   x-zitadel-cli: personal-access-token revoke
+  x-zitadel-self: true
   x-zitadel-destructive: true
   x-zitadel-agent-note: Revokes one of the caller's own personal access tokens; a token may revoke itself, after which it is refused.
   summary: Revoke my personal access token

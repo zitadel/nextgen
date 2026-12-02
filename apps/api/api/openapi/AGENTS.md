@@ -166,6 +166,16 @@ no command answers to.
 - `app` is the only value; an operation that says nothing is an operator's.
   The MCP endpoint offers no `app` operation.
 
+## A person's own operations — `x-zitadel-self`
+
+- An operation that reads or acts on the person who calls it (`/users/me`,
+  `/sessions/me`) says so with `x-zitadel-self: true` after its `operationId`.
+- A project secret is no person: the API answers it there as a request with no
+  credential, the MCP endpoint shows it no such tool, and the CLI, which holds
+  one, refuses the operation ([ADR 094 §6](../../../../docs/adrs/094-project-permission-model.md#6-a-persons-own-reads-take-their-token)).
+- Name a scope under `oauth2` only where a person's token may call it;
+  `TestPersonOwnOperationsAreSelfService` holds the server's lists to the marker.
+
 ## Operations that return a credential — `x-zitadel-returns-secret`
 
 - An operation whose response carries a secret the server shows once, a link

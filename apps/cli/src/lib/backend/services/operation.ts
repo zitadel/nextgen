@@ -291,6 +291,9 @@ export class Operation {
     if (this.auth === "session") {
       return `${this.id} is authenticated by an end user's session cookie, and the CLI holds a project secret`;
     }
+    if (this.auth === "person") {
+      return `${this.id} reads the person who calls it, authenticated by their session cookie or a token issued for them, and the CLI holds a project secret, which is no person`;
+    }
     const cookie = this.parameters.find((parameter) => {
       return parameter.in === "cookie";
     });

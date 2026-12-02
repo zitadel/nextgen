@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -399,6 +400,58 @@ func TestFillFirstPartyDefaults(t *testing.T) {
 			got, err := domain.FillFirstPartyDefaults(document, tt.declared)
 			require.NoError(t, err)
 			assert.JSONEq(t, tt.want, string(got))
+		})
+	}
+}
+
+// A secret works until a newer one has been issued for a day, so a rotation
+// that keeps the previous secrets signs nobody out while every app moves to
+// the new one.
+func TestLiveApplicationClientSecrets(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
+	issued := func(name string, ago time.Duration) *domain.ApplicationClientSecret {
+		return &domain.ApplicationClientSecret{ID: name, CreatedAt: now.Add(-ago)}
+	}
+	tests := []struct {
+		name    string
+		secrets []*domain.ApplicationClientSecret
+		want    []string
+	}{
+		{name: "none", secrets: nil, want: nil},
+		{name: "one, however old", secrets: []*domain.ApplicationClientSecret{issued("a", 400*24*time.Hour)}, want: []string{"a"}},
+		{
+			name:    "a newer one issued within the day",
+			secrets: []*domain.ApplicationClientSecret{issued("a", 30*24*time.Hour), issued("b", time.Hour)},
+			want:    []string{"a", "b"},
+		},
+		{
+			name:    "a newer one issued exactly a day ago",
+			secrets: []*domain.ApplicationClientSecret{issued("a", 30*24*time.Hour), issued("b", 24*time.Hour)},
+			want:    []string{"b"},
+		},
+		{
+			name:    "two rotations, the last within the day",
+			secrets: []*domain.ApplicationClientSecret{issued("a", 30*24*time.Hour), issued("b", 25*time.Hour), issued("c", time.Hour)},
+			want:    []string{"b", "c"},
+		},
+		{
+			name:    "two rotations within the day",
+			secrets: []*domain.ApplicationClientSecret{issued("a", 30*24*time.Hour), issued("b", 5*time.Hour), issued("c", time.Hour)},
+			want:    []string{"a", "b", "c"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			live := domain.LiveApplicationClientSecrets(tt.secrets, now)
+
+			var got []string
+			for _, secret := range live {
+				got = append(got, secret.ID)
+			}
+			assert.Equal(t, tt.want, got)
 		})
 	}
 }

@@ -32,10 +32,12 @@ type operation struct {
 	queryParams []parameter
 	// body is the JSON request body, nil when the operation takes none.
 	body *requestBody
-	// secret says a project secret authenticates it: its security names the
-	// oauth2 scheme. An operation only a session cookie authenticates, and one
-	// that needs no credential, is not an operator's.
-	secret bool
+	// bearer says a bearer authenticates it: its security names the oauth2
+	// scheme, which a project secret and a token issued for a person are
+	// sent under. Which of them the API takes on it is the API's to say
+	// (Credential.Covers). An operation only a session cookie authenticates,
+	// and one that needs no credential, is no tool.
+	bearer bool
 	// scopes are the scopes that requirement names: what a bearer must carry
 	// for the API to answer the operation.
 	scopes []string
@@ -62,6 +64,9 @@ type operation struct {
 	asksWhereItCan bool
 	returnsSecret  bool
 	appPlane       bool
+	// tags are the spec's tags of the operation, which name the tool set it
+	// is in.
+	tags []string
 }
 
 // asks reports whether the endpoint asks the person at the client before it
@@ -155,6 +160,7 @@ type documentOperation struct {
 	ReturnsSecret bool                        `json:"x-zitadel-returns-secret"`
 	Plane         string                      `json:"x-zitadel-plane"`
 	AgentNote     string                      `json:"x-zitadel-agent-note"`
+	Tags          []string                    `json:"tags"`
 }
 
 // methods are the HTTP methods an operation is declared under, in the order
@@ -232,19 +238,23 @@ func newOperation(method, path string, declared documentOperation, shared []docu
 		asksWhereItCan: declared.Asks,
 		returnsSecret:  declared.ReturnsSecret,
 		appPlane:       declared.Plane == "app",
+		tags:           declared.Tags,
 	}
 	if op.id == "" {
 		return operation{}, fmt.Errorf("%s %s has no operationId", method, path)
 	}
 	for _, requirement := range declared.Security {
 		if scopes, ok := requirement["oauth2"]; ok {
-			op.secret = true
+			op.bearer = true
 			op.scopes = scopes
 		}
 	}
 	for _, param := range append(slices.Clone(shared), declared.Parameters...) {
 		own := true
 		if name, ok := strings.CutPrefix(param.Ref, parameterRefPrefix); ok {
+			if name == sessionProjectParameter {
+				continue
+			}
 			resolved, found := components[name]
 			if !found {
 				return operation{}, fmt.Errorf("%s refers to the parameter %s, which the document lacks", op.id, name)
@@ -268,6 +278,14 @@ func newOperation(method, path string, declared documentOperation, shared []docu
 	}
 	return op, nil
 }
+
+// sessionProjectParameter is the document's parameter that holds a browser's
+// session cookie to the project of the app that sends it, since a browser
+// sends one cookie to every app on its host. A bearer belongs to one project
+// and is sent by the client that holds it, so the parameter could only refuse
+// a tool's call, and its project_id would read as the project to act on.
+// No tool takes it.
+const sessionProjectParameter = "session-project-id"
 
 // pageToken is the field a call sends to ask for the next page, and
 // nextPageToken the one a page answers it with.
@@ -365,13 +383,15 @@ func objectSchema(schema map[string]any) bool {
 	return false
 }
 
-// offered reports whether an operation can be a tool at all: a project secret
-// authenticates it, it needs nothing only a browser carries, and an operator
-// has a use for it (ADR 092 §4). What its answer holds does not decide: an
-// operation that answers with a credential is a tool whose description says
-// so, and the caller's credential decides who is shown it.
+// offered reports whether an operation can be a tool at all: a bearer
+// authenticates it, it needs nothing only a browser carries, and an
+// application does not call it while one of its users signs in (ADR 092 §4).
+// What its answer holds does not decide: an operation that answers with a
+// credential is a tool whose description says so. The caller's credential
+// decides who is shown it: a person's own reads are a person's token's, never
+// a project secret's (ADR 094 §6).
 func (op operation) offered() bool {
-	return op.secret && !op.cookie && !op.appPlane
+	return op.bearer && !op.cookie && !op.appPlane
 }
 
 // bodyArgument is the argument a tool takes its JSON body under.

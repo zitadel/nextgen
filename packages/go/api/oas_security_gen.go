@@ -143,6 +143,15 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	GetInvitationOperation: []string{
 		"grant.read",
 	},
+	GetMyPasswordStateOperation: []string{
+		"user.read",
+	},
+	GetMyUserOperation: []string{
+		"user.read",
+	},
+	GetMyUserSchemaOperation: []string{
+		"schema.read",
+	},
 	GetOAuthSettingsOperation: []string{
 		"oauth_settings.read",
 	},
@@ -201,8 +210,23 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	ListInvitationsOperation: []string{
 		"grant.read",
 	},
+	ListMyIdentityLinksOperation: []string{
+		"user.read",
+	},
+	ListMyPasskeysOperation: []string{
+		"user.read",
+	},
 	ListMyPersonalAccessTokensOperation: []string{
 		"personal_access_token.read",
+	},
+	ListMyProjectsOperation: []string{
+		"project.read",
+	},
+	ListMySessionsOperation: []string{
+		"session.read",
+	},
+	ListMyTeamsOperation: []string{
+		"team.read",
 	},
 	ListPoliciesOperation: []string{
 		"policy.read",
@@ -291,6 +315,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	},
 	RollbackDeploymentOperation: []string{
 		"deployment.write",
+	},
+	RotateApplicationClientSecretOperation: []string{
+		"application.write",
 	},
 	SearchOperation: []string{
 		"project.write",
@@ -388,6 +415,7 @@ var operationRolesSessionCookie = map[string][]string{
 	ListMyPasskeysOperation:              []string{},
 	ListMyPersonalAccessTokensOperation:  []string{},
 	ListMyProjectsOperation:              []string{},
+	ListMySessionsOperation:              []string{},
 	ListMyTeamsOperation:                 []string{},
 	ListPoliciesOperation:                []string{},
 	ListPolicyRevisionsOperation:         []string{},

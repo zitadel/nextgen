@@ -10,10 +10,12 @@ import (
 	"github.com/ogen-go/ogen/ogenerrors"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.uber.org/mock/gomock"
 
 	api "github.com/zitadel/nextgen/internal/api/generated"
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/service/mocks"
 )
 
 // testPersonalAccessToken starts as a PAT does; the stub verifier judges it.
@@ -248,4 +250,12 @@ func TestAProjectSecretIsShownNoPersonalAccessTokenOperation(t *testing.T) {
 	assert.False(t, secret.Covers("createMyPersonalAccessToken", []string{domain.ScopePersonalAccessTokenCreate}))
 	assert.False(t, secret.Covers("listMyPersonalAccessTokens", []string{"personal_access_token.read"}))
 	assert.False(t, secret.Covers("revokeMyPersonalAccessToken", []string{"personal_access_token.delete"}))
+
+	// The API passes a secret over on them before it is looked at, as on a
+	// person's own read: the request is answered as one that sent no bearer.
+	tokens := mocks.NewMockTokenService(gomock.NewController(t)) // no call expected: never introspected
+	for operation := range personalAccessTokenOperations {
+		_, err := NewSecurityHandler(tokens).HandleOAuth2(t.Context(), operation, api.OAuth2{Token: "a.five.part.encrypted.secret"})
+		require.ErrorIs(t, err, ogenerrors.ErrSkipServerSecurity, operation)
+	}
 }
