@@ -287,7 +287,7 @@ describe("getAuth()", { timeout: 30_000 }, () => {
 
   it("treats an anonymous session (no user_id) as signed out", async () => {
     routeFetch(nextKid(), () =>
-      jsonResponse({ session_id: "sess-2", project_id: "t9-0", state: "active" }),
+      jsonResponse({ session_id: "sess-2", project_id: PROJECT, state: "active" }),
     );
     mockHeadersMap.set("x-zitadel-auth-token", makeJweShapedToken());
 
