@@ -161,6 +161,10 @@ interface StoreTracking {
    */
   readonly forgotten: Set<() => void>;
   /**
+   * The functions to call when a store that forgot its answer starts reading again.
+   */
+  readonly revived: Set<() => void>;
+  /**
    * Forgets the answer now, when nothing holds the store, without waiting for the retention window.
    */
   readonly expire: () => void;
@@ -192,6 +196,18 @@ export function holdersOf(store: object): number {
  */
 function whenForgotten(store: object, listener: () => void): void {
   trackedStores.get(store)?.forgotten.add(listener);
+}
+
+/**
+ * Calls a function each time a store starts reading again after it forgot its answer, so a holder
+ * of the old store can register it again.
+ *
+ * @param store - A store that {@link createResourceStore} created; any other object is ignored.
+ * @param listener - The function to call.
+ * @internal
+ */
+export function whenRevived(store: object, listener: () => void): void {
+  trackedStores.get(store)?.revived.add(listener);
 }
 
 /**
@@ -257,6 +273,10 @@ export function createResourceStore<S extends ResourceSnapshot>(
    * The functions to call when the store forgets its answer while nothing holds it.
    */
   const forgotten = new Set<() => void>();
+  /**
+   * The functions to call when the store starts again after it forgot its answer.
+   */
+  const revived = new Set<() => void>();
 
   function publish(snapshot: S): void {
     $snapshot.set(Object.freeze(snapshot) as S);
@@ -279,10 +299,6 @@ export function createResourceStore<S extends ResourceSnapshot>(
       return latest;
     }
     reading = true;
-    const current = $snapshot.value;
-    if (hasAnswer(current) && !current.isRefreshing) {
-      publish({ ...current, isRefreshing: true });
-    }
     const answer: Promise<S> = result.then(
       (snapshot) => {
         if (started === generation) {
@@ -303,8 +319,14 @@ export function createResourceStore<S extends ResourceSnapshot>(
         return latest === answer ? $snapshot.value : latest;
       },
     );
+    // Record this read before the busy snapshot is published: a subscriber that the publish runs may
+    // start a newer read, which must stay the one that the callers below wait for.
     latest = answer;
-    return answer;
+    const current = $snapshot.value;
+    if (hasAnswer(current) && !current.isRefreshing) {
+      publish({ ...current, isRefreshing: true });
+    }
+    return latest;
   }
 
   function start(cause: ResourceReadCause): Promise<S> {
@@ -312,6 +334,9 @@ export function createResourceStore<S extends ResourceSnapshot>(
       return latest;
     }
     active = true;
+    for (const listener of revived) {
+      listener();
+    }
     const first = read(cause);
     try {
       unfollow = follow?.(publish);
@@ -458,6 +483,7 @@ export function createResourceStore<S extends ResourceSnapshot>(
   trackedStores.set(store, {
     holders: () => holders,
     forgotten,
+    revived,
     expire: () => {
       if (holders === 0) {
         cancelClear();
@@ -709,11 +735,19 @@ export function isBrowser(): boolean {
 export function createKeyedResource<H extends object>(
   options: KeyedResourceOptions<H>,
 ): (resourceOptions?: ZitadelResourceOptions) => H {
-  const handles = new Map<string, { readonly handle: H; readonly proxyPath: string }>();
+  const handles = new Map<
+    string,
+    { readonly handle: H; readonly options: ZitadelResourceOptions }
+  >();
+  /**
+   * Every handle this function created that has not forgotten its answer, so that a sign-out reaches
+   * a handle that a holder registered again, even when another handle now holds its key.
+   */
+  const live = new Set<H>();
   if (options.onSignout) {
     const onSignout = options.onSignout;
     signout.handlers.add(() => {
-      for (const { handle } of handles.values()) {
+      for (const handle of live) {
         if (holdersOf(handle) > 0) {
           Promise.resolve(onSignout(handle)).then(undefined, (error: unknown) => {
             console.error(error);
@@ -730,9 +764,12 @@ export function createKeyedResource<H extends object>(
     const { proxyPath } = resolveResourceProject(resourceOptions);
     const shared = handles.get(key);
     if (shared) {
-      if (apiBaseUrl(shared.proxyPath) !== apiBaseUrl(proxyPath)) {
+      // Compare the paths that each options resolve to under the current configuration, not the
+      // path the handle was created with, so a handle made before configureZitadel() still matches.
+      const sharedPath = resolveResourceProject(shared.options).proxyPath;
+      if (!samePath(sharedPath, proxyPath)) {
         throw new Error(
-          `The shared store for this project reads through "${shared.proxyPath}", not "${proxyPath}". Pass the same proxy path everywhere, or set it once with configureZitadel().`,
+          `The shared store for this project reads through "${sharedPath}", not "${proxyPath}". Pass the same proxy path everywhere, or set it once with configureZitadel().`,
         );
       }
       return shared.handle;
@@ -742,13 +779,39 @@ export function createKeyedResource<H extends object>(
       projectId: resourceOptions.projectId,
       proxyPath: resourceOptions.proxyPath,
     });
-    const created = { handle, proxyPath };
+    const created = { handle, options: resourceOptions };
     handles.set(key, created);
+    live.add(handle);
     whenForgotten(handle, () => {
+      live.delete(handle);
       if (handles.get(key) === created) {
         handles.delete(key);
       }
     });
+    whenRevived(handle, () => {
+      live.add(handle);
+      if (!handles.has(key)) {
+        handles.set(key, created);
+      }
+    });
     return handle;
   };
+}
+
+/**
+ * Tells whether two proxy paths read the same URL. Values that are not strings are compared as they
+ * are, so a bad option is reported as it was passed, never as a normalization error.
+ *
+ * @param left - One proxy path, as resolved.
+ * @param right - The other proxy path, as resolved.
+ * @returns Whether the two paths are the same, after the trailing slashes and API prefix are dropped.
+ */
+function samePath(left: unknown, right: unknown): boolean {
+  if (left === right) {
+    return true;
+  }
+  if (typeof left !== "string" || typeof right !== "string") {
+    return false;
+  }
+  return apiBaseUrl(left) === apiBaseUrl(right);
 }

@@ -347,7 +347,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
     });
   });
 
-  it("sends the publishable-key attribute as the bearer on the first request", async () => {
+  it("sends the publishable-key property as the bearer on the first request", async () => {
     const bearers: (string | null)[] = [];
     server.events.on("request:start", ({ request }) => {
       bearers.push(request.headers.get("authorization"));

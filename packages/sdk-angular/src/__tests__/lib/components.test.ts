@@ -367,7 +367,7 @@ describe("hydrating a server-rendered login", () => {
       selector: "app-root",
       standalone: true,
       imports: [ZitadelLogin],
-      template: `<zitadel-auth-login resumeFlowId="flow_123" [projectId]="'hyd-1'" proxy-path="/__nextgen" />`,
+      template: `<zitadel-auth-login resumeFlowId="flow_123" [projectId]="'hyd-1'" [proxyPath]="'/__nextgen'" />`,
     })
     class Root {}
     await bootstrapApplication(Root, { providers: [provideClientHydration()] });
@@ -387,7 +387,7 @@ describe("hydrating a server-rendered login", () => {
       selector: "app-root",
       standalone: true,
       imports: [ZitadelLogin],
-      template: `<zitadel-auth-login purpose="register" [projectId]="'hyd-2'" proxy-path="/__nextgen" />`,
+      template: `<zitadel-auth-login purpose="register" [projectId]="'hyd-2'" [proxyPath]="'/__nextgen'" />`,
     })
     class Root {}
     await bootstrapApplication(Root, { providers: [provideClientHydration()] });
@@ -411,7 +411,7 @@ describe("hydrating a server-rendered login", () => {
       selector: "app-root",
       standalone: true,
       imports: [ZitadelLogin],
-      template: `<zitadel-auth-login resumeFlowId="flow_123" [onFlowComplete]="record" [projectId]="'hyd-3'" proxy-path="/__nextgen" />`,
+      template: `<zitadel-auth-login resumeFlowId="flow_123" [onFlowComplete]="record" [projectId]="'hyd-3'" [proxyPath]="'/__nextgen'" />`,
     })
     class Root {
       readonly record = (detail: unknown): void => {
