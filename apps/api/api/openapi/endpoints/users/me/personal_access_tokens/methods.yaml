@@ -1,5 +1,6 @@
 post:
   operationId: createMyPersonalAccessToken
+  x-zitadel-cli: pat create
   x-zitadel-asks: true
   x-zitadel-returns-secret: true
   x-zitadel-agent-note: Creates a credential in the person's name that outlives this session, for an unattended job; the token is in this answer only.
@@ -93,6 +94,7 @@ post:
 
 get:
   operationId: listMyPersonalAccessTokens
+  x-zitadel-cli: pat list
   x-zitadel-agent-note: Lists the records of the caller's own personal access tokens; it never returns a token.
   summary: List my personal access tokens
   description: |
