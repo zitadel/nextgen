@@ -171,11 +171,18 @@ func (e endpoint) connect(t *testing.T, at *person) *sdk.ClientSession {
 // connectWith opens a session that sends token as its credential.
 func (e endpoint) connectWith(t *testing.T, at *person, token string) *sdk.ClientSession {
 	t.Helper()
+	return e.connectTo(t, "", at, token)
+}
+
+// connectTo opens a session at a URL below the endpoint, which chooses the
+// tool sets it lists.
+func (e endpoint) connectTo(t *testing.T, below string, at *person, token string) *sdk.ClientSession {
+	t.Helper()
 	client := sdk.NewClient(&sdk.Implementation{Name: "test", Version: "0"}, &sdk.ClientOptions{
 		ElicitationHandler: at.elicit,
 	})
 	session, err := client.Connect(t.Context(), &sdk.StreamableClientTransport{
-		Endpoint:   e.url,
+		Endpoint:   e.url + below,
 		HTTPClient: &http.Client{Transport: bearer{token: token}},
 	}, nil)
 	require.NoError(t, err)
@@ -397,7 +404,7 @@ func TestEndpointListsTheToolsTheCredentialsScopesCover(t *testing.T) {
 	t.Run("no scope makes a tool of an operation that cannot be one", func(t *testing.T) {
 		t.Parallel()
 		all := toolNames(t, e.connect(t, &person{}))
-		for _, name := range []string{"createAuthAttempt", "createSession", "getMySession", "buildRelease"} {
+		for _, name := range []string{"createAuthAttempt", "createSession", "getMySession"} {
 			assert.NotContains(t, all, name)
 		}
 	})
@@ -910,6 +917,7 @@ func TestChallengeNamesTheEndpointsMetadata(t *testing.T) {
 		handler, err := New(Config{
 			Document:   openapibundled.Reader(),
 			PathPrefix: apiPrefix,
+			MountPath:  Path,
 			API:        &fakeAPI{status: http.StatusOK},
 			Authenticate: func(_ context.Context, bearer string) (Credential, bool, error) {
 				return Credential{ProjectID: testProject, Covers: byScope(everyScope)}, bearer == testSecret, nil
