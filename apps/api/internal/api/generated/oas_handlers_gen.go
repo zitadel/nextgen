@@ -5059,7 +5059,16 @@ func (s *Server) handleDeleteGrantRequest(args [1]string, argsEscaped bool, w ht
 // which names those projects: add another member to the team with `createTeamMembership`
 // (`POST /teams/{team_id}/memberships`), then try again.
 //
+// Removing a member ends the roles the team gave them, so it is held to the rule of
+// `createTeamMembership` ([ADR 094] §7): for a team of the deployment's platform project, the caller
+// must hold, on every project the team owns or holds a grant on, at least the role it gives (reason
+// `target_holds_more`), and from a team that owns a project only one of its active members or an
+// operator removes a member (reason `owning_team_members_only`), both answering
+// `403 team.permission_denied`.
+//
 // DELETE /teams/{team_id}/memberships/{user_id}
+//
+// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 func (s *Server) handleDeleteTeamMembershipRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter

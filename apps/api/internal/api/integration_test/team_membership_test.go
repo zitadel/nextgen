@@ -49,9 +49,9 @@ func TestTeamMembership(t *testing.T) {
 	again := addTeamMember(t, f.operatorClient, team.ID, userID)
 	assert.Equal(t, added, again, "adding an active member changes nothing")
 
-	removeTeamMember(t, f.platformClient, team.ID, userID)
+	removeTeamMember(t, f.operatorClient, team.ID, userID)
 	assert.False(t, readsProject(t), "a removed member no longer reads the project")
-	removeTeamMember(t, f.platformClient, team.ID, userID)
+	removeTeamMember(t, f.operatorClient, team.ID, userID)
 
 	readded := addTeamMember(t, f.operatorClient, team.ID, userID)
 	assert.Equal(t, added.CreatedAt, readded.CreatedAt, "adding the user again keeps created_at")

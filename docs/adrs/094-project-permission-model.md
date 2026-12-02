@@ -432,6 +432,9 @@ anyone an admin of a customer's project.
   member to a team needs, on every project the team holds a role on (as
   owner or through a team grant), at least that role. Both operations ask
   it.
+- **Removing a member is held to the same rule.** It ends the roles the
+  team gave them, a lockout as deleting the user is. Decided on 2026-12-02,
+  after the review of step 4.
 - **Who passes it.** The gate today is `admin` on the team's project, the
   platform project for an owning team. With the cover rule on top, only an
   operator passes both, and a customer still cannot add a co-owner, which

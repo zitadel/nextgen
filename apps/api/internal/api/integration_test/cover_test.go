@@ -122,6 +122,20 @@ func TestCoverCheck(t *testing.T) {
 		assert.Equal(t, http.StatusCreated, status, body)
 	})
 
+	t.Run("an admin of the platform project does not remove a customer's co-owner, a member does", func(t *testing.T) {
+		coOwnerID := platformUser(t)
+		status, body := consoleCall(t, owner, http.MethodPost, "/teams/"+owningTeam.ID+"/memberships", `{"user_id":"`+coOwnerID+`"}`)
+		require.Equal(t, http.StatusCreated, status, body)
+
+		status, body = consoleCall(t, platformAdmin, http.MethodDelete, "/teams/"+owningTeam.ID+"/memberships/"+coOwnerID, "")
+		code, reason := coverRefusal(t, status, body)
+		assert.Equal(t, "team.permission_denied", code)
+		assert.Equal(t, domain.AuthzRefusalOwningTeamMembersOnly, reason, "removing a co-owner locks them out of the customer's projects")
+
+		status, body = consoleCall(t, owner, http.MethodDelete, "/teams/"+owningTeam.ID+"/memberships/"+coOwnerID, "")
+		assert.Equal(t, http.StatusNoContent, status, body)
+	})
+
 	t.Run("an operator adds to an owning team and deletes a customer's account", func(t *testing.T) {
 		status, body := consoleCall(t, operator, http.MethodPost, "/teams/"+owningTeam.ID+"/memberships", `{"user_id":"`+platformUser(t)+`"}`)
 		assert.Equal(t, http.StatusCreated, status, body)

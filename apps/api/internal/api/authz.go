@@ -945,14 +945,15 @@ func (h *Handler) requireTeamDelete(ctx context.Context, teamID string) (project
 	return projectID, nil
 }
 
-// requireTeamMemberAdd gates adding a member to a team (ADR 094 §7, #3470).
-// On a team that owns a project, membership in the team stands in for admin
-// on the team's own project (the platform project, which holds every owning
-// team), and an operator may always add one; on any other team the gate is
-// requireTeamAdmin's. Either way the membership must not confer more than the
-// caller holds (requireTeamHeld). A caller the admin Check found no foothold
-// for is told the team does not exist, whatever it owns.
-func (h *Handler) requireTeamMemberAdd(ctx context.Context, teamID string) (projectID string, err error) {
+// requireTeamMembershipChange gates adding a member to a team, or removing
+// one, which ends what the membership conferred (ADR 094 §7, #3470). On a
+// team of the platform project that owns a project, membership in the team
+// stands in for admin on the team's own project, and an operator may always
+// act; on any other team the gate is requireTeamAdmin's. Either way the
+// membership must not confer more than the caller holds (requireTeamHeld). A
+// caller the admin Check found no foothold for is told the team does not
+// exist, whatever it owns.
+func (h *Handler) requireTeamMembershipChange(ctx context.Context, teamID string) (projectID string, err error) {
 	projectID, gateErr := h.requireTeamAdmin(ctx, teamID)
 	if gateErr != nil && !errors.Is(gateErr, teamAccess.denied()) {
 		return "", gateErr
