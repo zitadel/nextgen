@@ -2,6 +2,7 @@ package service_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -338,7 +339,11 @@ func TestApplicationService_IdempotencyKey(t *testing.T) {
 		ev := (*f.events)[0]
 		assert.Equal(t, domain.EventTypeApplicationClientSecretRotated, ev.EventType)
 		assert.Equal(t, "app_1", *ev.EntityID)
-		assert.JSONEq(t, `{"client_ids":["shop-web"],"revision_id":"apprev_1"}`, string(ev.Payload))
+		payload := rotationOf(t, ev)
+		assert.Equal(t, []string{"shop-web"}, payload.ClientIDs)
+		assert.Equal(t, "apprev_1", payload.RevisionID)
+		require.NotNil(t, payload.PreviousSecretsEndAt)
+		assert.WithinDuration(t, time.Now(), *payload.PreviousSecretsEndAt, time.Minute, "a retry deletes the secrets the clients held, so they end now")
 	})
 
 	t.Run("a record without clients rotates nothing and emits nothing", func(t *testing.T) {
@@ -566,9 +571,17 @@ func TestApplicationService_Client(t *testing.T) {
 func TestApplicationService_AuthenticateRegisteredClient(t *testing.T) {
 	t.Parallel()
 	row := &domain.ApplicationClient{ApplicationID: "app_1", ID: "appcl_1", Slug: "web", ClientID: "shop-web"}
+	now := time.Now()
+	// stored holds the secret a rotation kept an hour ago beside the one it
+	// issued, which keeps the older one working for the rest of the day.
 	stored := []*domain.ApplicationClientSecret{
-		{ApplicationClientID: "appcl_1", SecretHash: domain.HashSecret("older")},
-		{ApplicationClientID: "appcl_1", SecretHash: domain.HashSecret("newer")},
+		{ApplicationClientID: "appcl_1", SecretHash: domain.HashSecret("older"), CreatedAt: now.Add(-30 * 24 * time.Hour)},
+		{ApplicationClientID: "appcl_1", SecretHash: domain.HashSecret("newer"), CreatedAt: now.Add(-time.Hour)},
+	}
+	// replacedYesterday is the same, a day and an hour later.
+	replacedYesterday := []*domain.ApplicationClientSecret{
+		{ApplicationClientID: "appcl_1", SecretHash: domain.HashSecret("older"), CreatedAt: now.Add(-30 * 24 * time.Hour)},
+		{ApplicationClientID: "appcl_1", SecretHash: domain.HashSecret("newer"), CreatedAt: now.Add(-25 * time.Hour)},
 	}
 	tests := []struct {
 		name       string
@@ -577,10 +590,14 @@ func TestApplicationService_AuthenticateRegisteredClient(t *testing.T) {
 		secretsErr error
 		// document replaces the stored one when set.
 		document []byte
-		wantErr  error
+		// secrets replaces stored when set.
+		secrets []*domain.ApplicationClientSecret
+		wantErr error
 	}{
 		{name: "newest_secret", secret: "newer"},
-		{name: "older_secret", secret: "older"},
+		{name: "secret_a_rotation_kept_within_the_day", secret: "older"},
+		{name: "secret_a_rotation_kept_a_day_ago", secret: "older", secrets: replacedYesterday, wantErr: domain.ErrApplicationClientSecretInvalid()},
+		{name: "newest_secret_a_day_after_the_rotation", secret: "newer", secrets: replacedYesterday},
 		{name: "wrong_secret", secret: "wrong", wantErr: domain.ErrApplicationClientSecretInvalid()},
 		{name: "empty_secret", wantErr: domain.ErrApplicationClientSecretInvalid()},
 		{
@@ -609,7 +626,11 @@ func TestApplicationService_AuthenticateRegisteredClient(t *testing.T) {
 				f.pool.EXPECT().GetApplication(gomock.Any(), gomock.Any()).Return(app, nil)
 			}
 			if tt.secret != "" && tt.rowErr == nil && tt.document == nil {
-				f.pool.EXPECT().ListApplicationClientSecrets(gomock.Any(), appProjectID, "appcl_1").Return(stored, tt.secretsErr)
+				secrets := stored
+				if tt.secrets != nil {
+					secrets = tt.secrets
+				}
+				f.pool.EXPECT().ListApplicationClientSecrets(gomock.Any(), appProjectID, "appcl_1").Return(secrets, tt.secretsErr)
 			}
 
 			// The deployment is not read for a registered client: the strict mock
@@ -748,6 +769,120 @@ func TestApplicationService_ClientRefusesARevokedRelease(t *testing.T) {
 // service reads through the pool and writes through the transaction, so an
 // expectation on the wrong mock fails the test, and an event recorded on tx
 // shares the write's transaction.
+// rotationOf decodes an application.client_secret.rotated event's payload.
+func rotationOf(t *testing.T, ev *domain.Event) domain.ApplicationPayload {
+	t.Helper()
+	require.Equal(t, domain.EventTypeApplicationClientSecretRotated, ev.EventType)
+	var payload domain.ApplicationPayload
+	require.NoError(t, json.Unmarshal(ev.Payload, &payload))
+	return payload
+}
+
+func TestApplicationService_RotateClientSecret(t *testing.T) {
+	t.Parallel()
+	webRow := &domain.ApplicationClient{ProjectID: appProjectID, ApplicationID: "app_1", ID: "client_1", Slug: "web", ClientID: "shop-web"}
+	rotate := func(f applicationFixture, client string, keep bool) (*service.RotateClientSecretOutput, error) {
+		return f.svc.RotateClientSecret(context.Background(), service.RotateClientSecretInput{
+			ProjectID: appProjectID, ApplicationID: "app_1", Client: client, KeepPrevious: keep,
+		})
+	}
+
+	t.Run("revoking deletes the client's secrets and issues one in their place", func(t *testing.T) {
+		t.Parallel()
+		f := newApplicationFixture(t)
+		f.expectLockedRead(storedShop())
+		f.tx.EXPECT().ListApplicationClients(gomock.Any(), appProjectID, "app_1").Return([]*domain.ApplicationClient{webRow}, nil)
+		f.tx.EXPECT().DeleteApplicationClientSecrets(gomock.Any(), appProjectID, "client_1").Return(nil)
+		secrets := f.expectSecrets(1)
+
+		got, err := rotate(f, "web", false)
+
+		require.NoError(t, err)
+		assert.Equal(t, service.ApplicationClientSecret{Slug: "web", ClientID: "shop-web", Secret: "sk_client_1"}, got.Secret)
+		assert.WithinDuration(t, time.Now(), got.PreviousSecretsEndAt, time.Minute, "revoked secrets end now")
+		assert.Equal(t, []*domain.ApplicationClientSecret{
+			{ProjectID: appProjectID, ApplicationClientID: "client_1", SecretHash: domain.HashSecret("sk_client_1")},
+		}, *secrets)
+	})
+
+	t.Run("keeping leaves the client's secrets working for a day", func(t *testing.T) {
+		t.Parallel()
+		f := newApplicationFixture(t)
+		f.expectLockedRead(storedShop())
+		f.tx.EXPECT().ListApplicationClients(gomock.Any(), appProjectID, "app_1").Return([]*domain.ApplicationClient{webRow}, nil)
+		// The strict mock fails on DeleteApplicationClientSecrets: nothing is deleted.
+		f.expectSecrets(1)
+
+		got, err := rotate(f, "web", true)
+
+		require.NoError(t, err)
+		assert.WithinDuration(t, time.Now().Add(domain.ApplicationClientSecretOverlap), got.PreviousSecretsEndAt, time.Minute)
+	})
+
+	t.Run("records who rotated which client's secret and when the old ones end", func(t *testing.T) {
+		t.Parallel()
+		f := newApplicationFixture(t)
+		f.expectLockedRead(storedShop())
+		f.tx.EXPECT().ListApplicationClients(gomock.Any(), appProjectID, "app_1").Return([]*domain.ApplicationClient{webRow}, nil)
+		f.expectSecrets(1)
+
+		got, err := rotate(f, "web", true)
+
+		require.NoError(t, err)
+		require.Len(t, *f.events, 1)
+		ev := (*f.events)[0]
+		assert.Equal(t, "app_1", *ev.EntityID)
+		payload := rotationOf(t, ev)
+		assert.Equal(t, []string{"shop-web"}, payload.ClientIDs)
+		assert.Equal(t, "apprev_1", payload.RevisionID)
+		require.NotNil(t, payload.PreviousSecretsEndAt)
+		assert.True(t, payload.PreviousSecretsEndAt.Equal(got.PreviousSecretsEndAt))
+		assert.NotContains(t, string(ev.Payload), "sk_client_1", "the secret stays out of the event")
+	})
+
+	t.Run("refuses", func(t *testing.T) {
+		t.Parallel()
+		declared := storedShop()
+		declared.IsDeclared = true
+		// application.json allows no public client yet; one holds no secret
+		// to replace.
+		public := storedShop()
+		public.Document = shopDocument(`{"slug":"web","client_id":"shop-web","type":"public","grant_types":["authorization_code"],"redirect_uris":["https://shop.example.com/callback"]}`)
+		tests := []struct {
+			name    string
+			app     *domain.Application
+			client  string
+			wantErr error
+		}{
+			{name: "an application a release declares", app: declared, client: "web", wantErr: domain.ErrApplicationDeclared()},
+			{name: "a slug no client of the application has", app: storedShop(), client: "admin", wantErr: domain.ErrApplicationClientNotFound()},
+			{name: "a client that holds no secret", app: public, client: "web", wantErr: domain.ErrApplicationInvalid(nil, nil)},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				t.Parallel()
+				f := newApplicationFixture(t)
+				f.expectLockedRead(tt.app)
+
+				_, err := rotate(f, tt.client, false)
+
+				assert.ErrorIs(t, err, tt.wantErr)
+				assert.Empty(t, *f.events)
+			})
+		}
+	})
+
+	t.Run("answers an unknown application as not found", func(t *testing.T) {
+		t.Parallel()
+		f := newApplicationFixture(t)
+		f.tx.EXPECT().LockApplication(gomock.Any(), appProjectID, "app_1").Return(database.NewNoRowFoundError(nil))
+
+		_, err := rotate(f, "web", false)
+
+		assert.ErrorIs(t, err, domain.ErrApplicationNotFound())
+	})
+}
+
 type applicationFixture struct {
 	svc    service.ApplicationService
 	pool   *servicemocks.MockAllStatements

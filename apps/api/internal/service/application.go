@@ -29,6 +29,26 @@ type ApplicationClientSecret struct {
 	Secret   string
 }
 
+// RotateClientSecretInput names the client whose secret to replace, and what
+// becomes of the secrets it holds.
+type RotateClientSecretInput struct {
+	ProjectID     string
+	ApplicationID string
+	// Client is the client's slug in the application's document.
+	Client string
+	// KeepPrevious keeps the secrets the client holds working for
+	// [domain.ApplicationClientSecretOverlap]; false revokes them at once.
+	KeepPrevious bool
+}
+
+// RotateClientSecretOutput is the client's new secret, shown once, and when
+// the secrets it held before stop working.
+type RotateClientSecretOutput struct {
+	Application          *domain.Application
+	Secret               ApplicationClientSecret
+	PreviousSecretsEndAt time.Time
+}
+
 // ServedApplicationClient is a client as it serves a request: its
 // application at the revision serving the request, the client's document in
 // that revision, and its stored row.
@@ -77,6 +97,14 @@ type ApplicationService interface {
 	// confidential or the secret does not match, and dep.not_found when
 	// deploymentID names no deployment of the project.
 	AuthenticateClient(ctx context.Context, projectID, deploymentID, clientID, secret string) (*ServedApplicationClient, error)
+	// RotateClientSecret gives a registered confidential client a new
+	// secret, returned once, and revokes the secrets it held or keeps them
+	// working for [domain.ApplicationClientSecretOverlap]. It records
+	// application.client_secret.rotated. Errors: app.not_found for an unknown
+	// application, app.declared for one a release declares, whose secret is
+	// a variable, app.client_not_found for a slug no client of it has, and
+	// app.invalid for a client that holds no secret.
+	RotateClientSecret(ctx context.Context, input RotateClientSecretInput) (*RotateClientSecretOutput, error)
 }
 
 type applicationService struct {
@@ -219,7 +247,9 @@ func (s *applicationService) replayIdempotencyKey(ctx context.Context, stored *d
 		if err := storeClientSecrets(ctx, stmts, rotated, plainSecrets); err != nil {
 			return err
 		}
-		payload := domain.ApplicationPayload{RevisionID: current.RevisionID}
+		// The retry deleted every secret these clients held, so they ended now.
+		endedAt := time.Now().UTC()
+		payload := domain.ApplicationPayload{RevisionID: current.RevisionID, PreviousSecretsEndAt: &endedAt}
 		for _, client := range rotated {
 			payload.ClientIDs = append(payload.ClientIDs, client.ClientID)
 		}
@@ -881,12 +911,89 @@ func (s *applicationService) AuthenticateClient(ctx context.Context, projectID, 
 		return nil, applicationReadError(err)
 	}
 	presented := domain.HashSecret(secret)
-	for _, hash := range hashes {
+	for _, hash := range domain.LiveApplicationClientSecrets(hashes, time.Now()) {
 		if subtle.ConstantTimeCompare([]byte(hash.SecretHash), []byte(presented)) == 1 {
 			return served, nil
 		}
 	}
 	return nil, domain.ErrApplicationClientSecretInvalid()
+}
+
+func (s *applicationService) RotateClientSecret(ctx context.Context, input RotateClientSecretInput) (_ *RotateClientSecretOutput, err error) {
+	ctx, end := startSpan(ctx, "ApplicationService.RotateClientSecret")
+	defer end(&err)
+
+	var out *RotateClientSecretOutput
+	err = s.v2Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
+		stmts := tx.Statements()
+		out = nil
+		// The lock orders this rotation after a concurrent one, a retry that
+		// replaces the secrets, or a revision.
+		if err := stmts.LockApplication(ctx, input.ProjectID, input.ApplicationID); err != nil {
+			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+				return domain.ErrApplicationNotFound().WithParent(err)
+			}
+			return err
+		}
+		current, err := stmts.GetApplication(ctx, applicationBy(input.ProjectID, domain.ApplicationFieldID, input.ApplicationID))
+		if err != nil {
+			return err
+		}
+		// A declared client's secret is a variable the release names: the
+		// variable is replaced and deployed instead.
+		if current.IsDeclared {
+			return domain.ErrApplicationDeclared()
+		}
+		doc, err := domain.ParseApplicationDocument(current.Document)
+		if err != nil {
+			return domain.ErrInternal(err).WithMessage("failed to parse stored application")
+		}
+		i := slices.IndexFunc(doc.Clients, func(client domain.ApplicationClientDocument) bool { return client.Slug == input.Client })
+		if i < 0 {
+			return domain.ErrApplicationClientNotFound().WithMessage("application: no client of the application has this slug").
+				WithDetails(map[string]string{"client": input.Client})
+		}
+		if !doc.Clients[i].IsConfidential() {
+			return domain.ErrApplicationInvalid(map[string]string{"/client": "this client holds no secret: only a confidential client has one"}, nil)
+		}
+		clients, err := stmts.ListApplicationClients(ctx, input.ProjectID, input.ApplicationID)
+		if err != nil {
+			return err
+		}
+		j := slices.IndexFunc(clients, func(client *domain.ApplicationClient) bool { return client.Slug == input.Client })
+		if j < 0 {
+			return domain.ErrInternal(nil).WithMessage("a client of the application's document has no stored row")
+		}
+		client := clients[j]
+		secret, err := domain.NewApplicationClientSecret(s.secrets)
+		if err != nil {
+			return err
+		}
+		now := time.Now().UTC()
+		previousEndAt := now
+		if input.KeepPrevious {
+			previousEndAt = now.Add(domain.ApplicationClientSecretOverlap)
+		} else if err := stmts.DeleteApplicationClientSecrets(ctx, input.ProjectID, client.ID); err != nil {
+			return err
+		}
+		if err := storeClientSecrets(ctx, stmts, []*domain.ApplicationClient{client}, []string{secret}); err != nil {
+			return err
+		}
+		payload := domain.ApplicationPayload{RevisionID: current.RevisionID, ClientIDs: []string{client.ClientID}, PreviousSecretsEndAt: &previousEndAt}
+		if err := emitApplicationEvent(ctx, stmts, domain.EventTypeApplicationClientSecretRotated, current, payload); err != nil {
+			return err
+		}
+		out = &RotateClientSecretOutput{
+			Application:          current,
+			Secret:               ApplicationClientSecret{Slug: client.Slug, ClientID: client.ClientID, Secret: secret},
+			PreviousSecretsEndAt: previousEndAt,
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, applicationReadError(err)
+	}
+	return out, nil
 }
 
 // clientLookupError answers a missing row as a client the request does not

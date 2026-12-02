@@ -190,12 +190,13 @@ its tools may change, and on by default.
   note under 400 bytes. The rest of a description stays on the operation's
   page.
 - The list is charged to the agent's context. A credential that carries
-  every scope is shown 79 tools, about 141,600 bytes of JSON, with every
+  every scope is shown 80 tools, about 143,300 bytes of JSON, with every
   parameter's description cut to its first sentence and every example
-  dropped. A test holds the list under 142,000, so growth is a decision
+  dropped. A test holds the list under 143,766, so growth is a decision
   (open question 4): it was 130,000, raised for the agent notes and for the
   three operations that answer with a credential (§4), which weigh 7,800
-  bytes. A credential with fewer scopes is shown fewer. The whole
+  bytes, then by 1,766 for `rotateApplicationClientSecret` (open question
+  9). A credential with fewer scopes is shown fewer. The whole
   descriptions would add about 40,000 bytes. The `fields` argument (§2) is
   about 3,400 of the total, declared bare on the 66 tools that take it and
   explained once in the server's instructions.
@@ -244,9 +245,9 @@ that manages a project goes through the endpoint, and what decides is the
 caller's credential, a person's token by their consent, a personal access
 token or a machine's own, with its scopes (§5).
 
-- `publishApplication`, `createInvitation` and `createProjectClaim` are
-  tools. The three such operations an application calls while a user signs in
-  stay out by their plane.
+- `publishApplication`, `createInvitation`, `createProjectClaim` and
+  `rotateApplicationClientSecret` are tools. The three such operations an
+  application calls while a user signs in stay out by their plane.
 - The marker now words the tool: its description says the answer holds a
   credential, to pass to the user or store where they keep secrets, and to
   write nowhere else.
@@ -639,10 +640,15 @@ talks to, without a separate install. It is wanted and not built.
   - An invitation link lasts 72 hours and is ended with `cancelInvitation`,
     which the endpoint sends without its question (§6), so every client can
     end one.
-  - A client secret cannot be replaced through a tool. Only a retry of the
-    same request with its `Idempotency-Key` replaces it, and a tool sends no
-    header. A secret that leaked needs the API or the CLI until a tool can
-    replace one (open question 9).
+  - A client secret is replaced with `rotateApplicationClientSecret`
+    (amended 2026-12-02, open question 9), which the endpoint asks the
+    person about first, as a destructive call. `previous_secrets: revoke`
+    ends the secrets the client held at once, for one that leaked; every
+    app that still sends one fails to authenticate until it has the new
+    secret. `keep_one_day` keeps them working for 24 hours beside the new
+    one, so a planned change signs nobody out: a secret stops working a day
+    after a newer one was issued, which needs no job and no column. The
+    event names the credential that replaced the secret.
 
   An agent still cannot build a release from files in one call (§3).
 - A password an agent sets passes through the model as an argument, and the
@@ -683,9 +689,13 @@ talks to, without a separate install. It is wanted and not built.
    gives the project to the team of whoever opens it and signs in. Amended
    2026-12-02: the marker words the tool and no longer hides it (§4, Risks).
    Decided on 2026-12-02: a client secret is replaced through an operation
-   of its own, which follows in its own change. Open: should the endpoint
-   ask before such a call where a client can answer, and how does a tool
-   hand a credential to a person without passing it through the model?
+   of its own, `rotateApplicationClientSecret`, built the same day. It is
+   marked destructive, so the endpoint asks before it where a client can
+   answer; a client on an earlier revision cannot rotate a secret through a
+   tool and uses the API, the CLI's `api` command or the console. The
+   caller chooses whether the previous secrets end at once or after a day
+   (Risks). Open: how does a tool hand a credential to a person without
+   passing it through the model?
 10. Which scopes does the endpoint's metadata list? A client that asks for
     all of them asks for every scope a person's token can use, deletes among
     them. The consent step now lets the person narrow that, with reading
