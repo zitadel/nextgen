@@ -1306,8 +1306,9 @@
     "/users/me": {
       "get": {
         "operationId": "getMyUser",
+        "x-zitadel-self": true,
         "summary": "Get my user information",
-        "description": "Returns the user signed in to the session that authenticates the request.\n\nThe project and the user both come from the session cookie, so a caller only\never reads their own user.\n\nWith `project_id`, the user is returned only when the session belongs to\nthat project.\n",
+        "description": "Returns the user signed in to the session that authenticates the request.\n\nThe project and the user both come from the session cookie, so a caller only\never reads their own user.\n\nWith `project_id`, the user is returned only when the session belongs to\nthat project.\n\nA token issued for the person reads the user too, when it carries\n`user.read`. A project secret is no person: it is answered `401`, as\na request without a credential.\n",
         "tags": [
           "Users"
         ],
@@ -1317,6 +1318,11 @@
           }
         ],
         "security": [
+          {
+            "oauth2": [
+              "user.read"
+            ]
+          },
           {
             "sessionCookie": []
           }
@@ -1343,11 +1349,11 @@
             }
           },
           "403": {
-            "description": "The session belongs to a different project than `project_id`.",
+            "description": "`sess.project_mismatch`: the session or the token belongs to a\ndifferent project than `project_id`.\n\n`auth.scope_insufficient`: the token was not issued with `user.read`.\nAsk the person for it.\n",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/sess-project_mismatch"
+                  "$ref": "#/components/schemas/error-details"
                 }
               }
             }
@@ -1369,6 +1375,7 @@
       },
       "patch": {
         "operationId": "updateMyUser",
+        "x-zitadel-self": true,
         "summary": "Update my user information",
         "description": "Partially updates the caller's own schema-defined attributes. The merged\nresult is validated against the user's schema before commit. Concurrent\nwrites are last-write-wins.\n\nWith `project_id`, the user is updated only when the session belongs to\nthat project.\n",
         "tags": [
@@ -1465,12 +1472,18 @@
     "/users/me/identity_links": {
       "get": {
         "operationId": "listMyIdentityLinks",
+        "x-zitadel-self": true,
         "summary": "List the provider accounts linked to me",
-        "description": "Lists the identity provider accounts a sign-in linked to the signed-in user,\noldest first. The provider's subject and claims, the data it asserts about\nthe account, are never returned.\n\nWith `project_id`, the links are listed only when the session belongs to\nthat project.\n",
+        "description": "Lists the identity provider accounts a sign-in linked to the signed-in user,\noldest first. The provider's subject and claims, the data it asserts about\nthe account, are never returned.\n\nWith `project_id`, the links are listed only when the session belongs to\nthat project.\n\nA token issued for the person reads the links too, when it carries\n`user.read`. A project secret is no person: it is answered `401`, as\na request without a credential.\n",
         "tags": [
           "Users"
         ],
         "security": [
+          {
+            "oauth2": [
+              "user.read"
+            ]
+          },
           {
             "sessionCookie": []
           }
@@ -1523,11 +1536,11 @@
             }
           },
           "403": {
-            "description": "The session belongs to a different project than `project_id`.",
+            "description": "`sess.project_mismatch`: the session or the token belongs to a\ndifferent project than `project_id`.\n\n`auth.scope_insufficient`: the token was not issued with `user.read`.\nAsk the person for it.\n",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/sess-project_mismatch"
+                  "$ref": "#/components/schemas/error-details"
                 }
               }
             }
@@ -1541,12 +1554,18 @@
     "/users/me/passkeys": {
       "get": {
         "operationId": "listMyPasskeys",
+        "x-zitadel-self": true,
         "summary": "List my passkeys",
-        "description": "Lists the signed-in user's own passkeys, newest first, paginated with a\ncursor. A passkey is a WebAuthn credential that signs a user in without a\npassword. Each passkey carries its ID, its name and when it was registered,\nnever the credential itself.\n\nWith `project_id`, the passkeys are listed only when the session belongs to\nthat project.\n",
+        "description": "Lists the signed-in user's own passkeys, newest first, paginated with a\ncursor. A passkey is a WebAuthn credential that signs a user in without a\npassword. Each passkey carries its ID, its name and when it was registered,\nnever the credential itself.\n\nWith `project_id`, the passkeys are listed only when the session belongs to\nthat project.\n\nA token issued for the person reads the passkeys too, when it carries\n`user.read`. A project secret is no person: it is answered `401`, as\na request without a credential.\n",
         "tags": [
           "Users"
         ],
         "security": [
+          {
+            "oauth2": [
+              "user.read"
+            ]
+          },
           {
             "sessionCookie": []
           }
@@ -1599,11 +1618,11 @@
             }
           },
           "403": {
-            "description": "The session belongs to a different project than `project_id`.",
+            "description": "`sess.project_mismatch`: the session or the token belongs to a\ndifferent project than `project_id`.\n\n`auth.scope_insufficient`: the token was not issued with `user.read`.\nAsk the person for it.\n",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/sess-project_mismatch"
+                  "$ref": "#/components/schemas/error-details"
                 }
               }
             }
@@ -1617,12 +1636,18 @@
     "/users/me/password": {
       "get": {
         "operationId": "getMyPasswordState",
+        "x-zitadel-self": true,
         "summary": "Get my password state",
-        "description": "Returns when the signed-in user's current password was set, and leaves\n`set_at` out when they have none. The password and its hash are never\nreturned.\n\nWith `project_id`, the state is read only when the session belongs to that\nproject.\n",
+        "description": "Returns when the signed-in user's current password was set, and leaves\n`set_at` out when they have none. The password and its hash are never\nreturned.\n\nWith `project_id`, the state is read only when the session belongs to that\nproject.\n\nA token issued for the person reads the state too, when it carries\n`user.read`. A project secret is no person: it is answered `401`, as\na request without a credential.\n",
         "tags": [
           "Users"
         ],
         "security": [
+          {
+            "oauth2": [
+              "user.read"
+            ]
+          },
           {
             "sessionCookie": []
           }
@@ -1659,11 +1684,11 @@
             }
           },
           "403": {
-            "description": "The session belongs to a different project than `project_id`.",
+            "description": "`sess.project_mismatch`: the session or the token belongs to a\ndifferent project than `project_id`.\n\n`auth.scope_insufficient`: the token was not issued with `user.read`.\nAsk the person for it.\n",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/sess-project_mismatch"
+                  "$ref": "#/components/schemas/error-details"
                 }
               }
             }
@@ -1677,12 +1702,18 @@
     "/users/me/projects": {
       "get": {
         "operationId": "listMyProjects",
+        "x-zitadel-self": true,
         "summary": "List the projects I can act on",
-        "description": "Lists the projects the signed-in user can act on: those they hold an active\ngrant on, either directly or through a team they are a member of. For a\nplatform operator, someone who runs the deployment, that is every project of\nthe deployment. Ordered by project ID unless `order` asks for creation\ntime, and paged with an opaque cursor.\n\nThis is not the same question as `queryProjects` (`POST /projects/query`), which answers with the one\nproject the calling credential is bound to. Here the session is the caller\nand the grants are the answer, so the list spans projects.\n\nWith `name_contains`, only the projects whose name contains that text are\nlisted. The search runs on the server together with the grants, so it\nreaches every project the user can act on, however many there are, and\npages like the full list.\n\nWith `project_id`, the projects are listed only when the session belongs to\nthat project. It names the project the session was signed in to, not one to\nlist.\n\nWith `exclude_platform`, the deployment's reserved platform project is left\nout: the project the console signs in to, which holds the console's\naccounts rather than an application's users. A deployment without one lists\nthe same projects either way.\n",
+        "description": "Lists the projects the signed-in user can act on: those they hold an active\ngrant on, either directly or through a team they are a member of. For a\nplatform operator, someone who runs the deployment, that is every project of\nthe deployment. Ordered by project ID unless `order` asks for creation\ntime, and paged with an opaque cursor.\n\nThis is not the same question as `queryProjects` (`POST /projects/query`), which answers with the one\nproject the calling credential is bound to. Here the person signed in is\nthe caller and the grants are the answer, so the list spans projects.\n\nWith `name_contains`, only the projects whose name contains that text are\nlisted. The search runs on the server together with the grants, so it\nreaches every project the user can act on, however many there are, and\npages like the full list.\n\nWith `project_id`, the projects are listed only when the session belongs to\nthat project. It names the project the session was signed in to, not one to\nlist.\n\nWith `exclude_platform`, the deployment's reserved platform project is left\nout: the project the console signs in to, which holds the console's\naccounts rather than an application's users. A deployment without one lists\nthe same projects either way.\n\nA token issued for the person reads the projects too, when it carries\n`project.read`. A project secret is no person: it is answered `401`, as\na request without a credential.\n",
         "tags": [
           "Projects"
         ],
         "security": [
+          {
+            "oauth2": [
+              "project.read"
+            ]
+          },
           {
             "sessionCookie": []
           }
@@ -1765,11 +1796,11 @@
             }
           },
           "403": {
-            "description": "The session belongs to a different project than `project_id`.",
+            "description": "`sess.project_mismatch`: the session or the token belongs to a\ndifferent project than `project_id`.\n\n`auth.scope_insufficient`: the token was not issued with `project.read`.\nAsk the person for it.\n",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/sess-project_mismatch"
+                  "$ref": "#/components/schemas/error-details"
                 }
               }
             }
@@ -1793,12 +1824,18 @@
     "/users/me/schema": {
       "get": {
         "operationId": "getMyUserSchema",
+        "x-zitadel-self": true,
         "summary": "Get my user schema",
-        "description": "Returns the schema that validates the signed-in user's own record.\n\nWith `project_id`, the schema is returned only when the session belongs to\nthat project.\n",
+        "description": "Returns the schema that validates the signed-in user's own record.\n\nWith `project_id`, the schema is returned only when the session belongs to\nthat project.\n\nA token issued for the person reads the schema too, when it carries\n`schema.read`. A project secret is no person: it is answered `401`, as\na request without a credential.\n",
         "tags": [
           "Users"
         ],
         "security": [
+          {
+            "oauth2": [
+              "schema.read"
+            ]
+          },
           {
             "sessionCookie": []
           }
@@ -1835,11 +1872,11 @@
             }
           },
           "403": {
-            "description": "The session belongs to a different project than `project_id`.",
+            "description": "`sess.project_mismatch`: the session or the token belongs to a\ndifferent project than `project_id`.\n\n`auth.scope_insufficient`: the token was not issued with `schema.read`.\nAsk the person for it.\n",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/sess-project_mismatch"
+                  "$ref": "#/components/schemas/error-details"
                 }
               }
             }
@@ -1863,12 +1900,18 @@
     "/users/me/teams": {
       "get": {
         "operationId": "listMyTeams",
+        "x-zitadel-self": true,
         "summary": "List the teams I belong to",
-        "description": "Lists the teams the signed-in user belongs to, ordered by team name.\n\nWith `project_id`, the teams are listed only when the session belongs to\nthat project.\n",
+        "description": "Lists the teams the signed-in user belongs to, ordered by team name.\n\nWith `project_id`, the teams are listed only when the session belongs to\nthat project.\n\nA token issued for the person reads the teams too, when it carries\n`team.read`. A project secret is no person: it is answered `401`, as\na request without a credential.\n",
         "tags": [
           "Users"
         ],
         "security": [
+          {
+            "oauth2": [
+              "team.read"
+            ]
+          },
           {
             "sessionCookie": []
           }
@@ -1921,11 +1964,11 @@
             }
           },
           "403": {
-            "description": "The session belongs to a different project than `project_id`.",
+            "description": "`sess.project_mismatch`: the session or the token belongs to a\ndifferent project than `project_id`.\n\n`auth.scope_insufficient`: the token was not issued with `team.read`.\nAsk the person for it.\n",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/sess-project_mismatch"
+                  "$ref": "#/components/schemas/error-details"
                 }
               }
             }
@@ -3947,6 +3990,7 @@
     "/sessions/me": {
       "get": {
         "operationId": "getMySession",
+        "x-zitadel-self": true,
         "summary": "Get my session",
         "description": "Returns the current state of the caller's session, including its factors and all currently satisfied assurance levels.\n\nWith `project_id`, the session is returned only when it belongs to that project.\n\nAn assurance level is a profile, such as `urn:nist:aal:2`, that the\nsession's verified factors satisfy. `assurance_levels[]` may shrink over time\nas factor freshness windows expire, without the session itself expiring.\nTo restore a dropped level, use step-up authentication: create an\nauthentication attempt with the same `session_id`.\n",
         "tags": [
@@ -4030,6 +4074,7 @@
       },
       "delete": {
         "operationId": "revokeMySession",
+        "x-zitadel-self": true,
         "summary": "Revoke my session",
         "description": "Revokes the caller's own session by deleting it, which signs the user out.\n\nThe request needs the session cookie issued at creation (or superseded by a\nhandoff exchange). It also needs the session's CSRF token from\n`GET /sessions/me/csrf` in the `X-Zitadel-CSRF` header. Idempotent: if the session is already gone,\nthis still returns `204`. Any tokens derived from the session are\ninvalidated, and the response clears the cookie.\n\nWith `project_id`, only a session of that project is revoked. A session of\nanother project is left alone, and so is its cookie.\n",
         "tags": [
@@ -4083,6 +4128,7 @@
     "/sessions/me/csrf": {
       "get": {
         "operationId": "getMySessionCsrfToken",
+        "x-zitadel-self": true,
         "summary": "Get my session's CSRF token",
         "description": "Returns the session-bound token that protects against cross-site request\nforgery (CSRF). Browser code sends it in the `X-Zitadel-CSRF` header on the\nstate-changing requests that the session cookie authenticates and that\nrequire it; see the `sessionCookie` scheme. It authorizes nothing on its\nown: the HttpOnly cookie is still the credential, and a cross-site page\ncannot read this response. It stays the same for the life of the session,\nso a client fetches it once per session.\n\nWith `project_id`, the token is returned only when the session belongs to\nthat project.\n",
         "tags": [
@@ -30806,6 +30852,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -30830,6 +30879,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
@@ -30841,6 +30891,9 @@
               }
             },
             "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
@@ -30975,6 +31028,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -30999,6 +31055,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
@@ -31010,6 +31067,9 @@
               }
             },
             "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
@@ -31042,6 +31102,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -31066,6 +31129,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
@@ -31077,6 +31141,9 @@
               }
             },
             "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
@@ -31109,6 +31176,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -31133,6 +31203,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
@@ -31144,6 +31215,9 @@
               }
             },
             "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
@@ -31176,6 +31250,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -31197,6 +31274,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
@@ -31207,6 +31285,9 @@
               }
             },
             "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
@@ -31236,6 +31317,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -31260,6 +31344,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
@@ -31271,6 +31356,9 @@
               }
             },
             "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
@@ -31303,6 +31391,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -31327,6 +31418,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
@@ -31338,6 +31430,9 @@
               }
             },
             "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },

@@ -201,8 +201,9 @@ its tools may change, and on by default.
   all its servers: VS Code at 128 tools per request, Windsurf reportedly at
   100. Every tool lists its whole input schema, with every parameter's
   description cut to its first sentence and every example dropped. A
-  credential that carries every scope is shown 79 tools, about 141,500 bytes
-  of JSON; the whole descriptions would add about 40,000. The `fields`
+  credential that carries every scope is shown 86 tools, about 146,700 bytes
+  of JSON, seven of them a person's own reads, which no secret is shown; the
+  whole descriptions would add about 40,000. The `fields`
   argument (§2) is about 3,400 of the total, declared bare on the 66 tools
   that take it and explained once in the server's instructions.
 - **A person narrows the list by URL** (amendment of 2026-12-02, Proposed),
@@ -250,11 +251,11 @@ its tools may change, and on by default.
     `publishBranding`, at 13,724.
   - the list a default consent yields may weigh 80,000 bytes: the consent
     screen starts with every scope that reads ticked, and a credential with
-    every `.read` scope is listed 43 tools, 61,226 bytes. The budget leaves
-    about 30% for what comes, such as a person's own reads.
+    every `.read` scope is listed 50 tools, 66,412 bytes, a person's own
+    seven reads among them. The budget leaves about 17% for what comes.
   - a plain URL may list at most 100 tools to a credential with every scope:
-    79 today, about 91 once a person's own reads, personal access tokens and
-    a client secret's rotation land. 100 is the lowest count a client was
+    86 today, about 91 once personal access tokens and a client secret's
+    rotation land. 100 is the lowest count a client was
     reported to refuse at (Windsurf; VS Code refuses at 128), and both count
     every server's tools, so a person who connects more servers narrows by
     URL. ADR 094 step 5 makes six operations tools that are none today
@@ -302,6 +303,19 @@ Three facts are marked on the operation in the OpenAPI source, beside
 An operation is a tool only when a project secret authenticates it: one only
 a session cookie authenticates, one that reads the flow's cookie, and one that
 needs no credential are not.
+
+**Amended 2026-12-02: a bearer, not a project secret.** An operation is a tool
+when its security names the bearer scheme, which a project secret and a
+person's token are both sent under; the credential decides who is shown it.
+A person's own reads (`getMyUser`, `listMyProjects`, `listMyTeams`,
+`getMyUserSchema`, `listMyPasskeys`, `listMyIdentityLinks`,
+`getMyPasswordState`) take a person's token
+([ADR 094 §6](094-project-permission-model.md#6-a-persons-own-reads-take-their-token))
+and are shown to no secret: a secret is no person, and the API answers it on
+them as a request without a credential. Their `project_id`, which holds a
+browser's session to the project of the app that sends the cookie, is no
+argument of their tools: a bearer belongs to one project, so it could only
+refuse the call, and an agent would read it as the project to act on.
 
 **Amended 2026-12-02: an operation that answers with a credential is a
 tool.** Until then it never was one, so that no credential entered a model's
@@ -462,6 +476,14 @@ takes an access token the platform project's issuer signed for a person
   well. A replace deletes the original, so it takes `grant.delete` beside
   `grant.create`, and `grant.read` when it carries the original's metadata
   over.
+- **A person reads their own.** `getMyUser`, `listMyProjects`, `listMyTeams`,
+  `getMyUserSchema`, `listMyPasskeys`, `listMyIdentityLinks` and
+  `getMyPasswordState` take the token under the scope of what each reads
+  ([ADR 094 §6](094-project-permission-model.md#6-a-persons-own-reads-take-their-token)),
+  so an agent can ask who it acts for and which projects that person can act
+  on. The endpoint's instructions tell an agent signed in as a person to start
+  with `getMyUser`, then `listMyProjects`: the home project a `project_id` left
+  out means holds the person's account, not necessarily their work.
 - **The token ends with its session.** It names the session it was issued in,
   and the API checks that session on every call. Signing out ends what an
   agent may do.

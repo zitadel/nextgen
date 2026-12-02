@@ -8218,7 +8218,7 @@ func decodeGetMyPasswordStateResponse(resp *http.Response) (res GetMyPasswordSta
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response SessProjectMismatch
+			var response ErrorDetails
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -8975,7 +8975,7 @@ func decodeGetMyUserResponse(resp *http.Response) (res GetMyUserRes, _ error) {
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ErrorDetails
+			var response GetMyUserUnauthorized
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -9010,7 +9010,7 @@ func decodeGetMyUserResponse(resp *http.Response) (res GetMyUserRes, _ error) {
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response SessProjectMismatch
+			var response GetMyUserForbidden
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -9247,7 +9247,7 @@ func decodeGetMyUserSchemaResponse(resp *http.Response) (res GetMyUserSchemaRes,
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response SessProjectMismatch
+			var response ErrorDetails
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -12514,7 +12514,7 @@ func decodeListMyIdentityLinksResponse(resp *http.Response) (res ListMyIdentityL
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ErrorDetails
+			var response ListMyIdentityLinksBadRequest
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -12584,7 +12584,7 @@ func decodeListMyIdentityLinksResponse(resp *http.Response) (res ListMyIdentityL
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response SessProjectMismatch
+			var response ListMyIdentityLinksForbidden
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -12751,7 +12751,7 @@ func decodeListMyPasskeysResponse(resp *http.Response) (res ListMyPasskeysRes, _
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ErrorDetails
+			var response ListMyPasskeysBadRequest
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -12821,7 +12821,7 @@ func decodeListMyPasskeysResponse(resp *http.Response) (res ListMyPasskeysRes, _
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response SessProjectMismatch
+			var response ListMyPasskeysForbidden
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -13058,7 +13058,7 @@ func decodeListMyProjectsResponse(resp *http.Response) (res ListMyProjectsRes, _
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response SessProjectMismatch
+			var response ListMyProjectsForbidden
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -13260,7 +13260,7 @@ func decodeListMyTeamsResponse(resp *http.Response) (res ListMyTeamsRes, _ error
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ErrorDetails
+			var response ListMyTeamsBadRequest
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -13330,7 +13330,7 @@ func decodeListMyTeamsResponse(resp *http.Response) (res ListMyTeamsRes, _ error
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response SessProjectMismatch
+			var response ListMyTeamsForbidden
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
