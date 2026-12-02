@@ -41,19 +41,26 @@ export function bindResource<S extends object>(
   options: ZitadelResourceOptions,
 ): BoundResource<S> {
   requireHookContext(hook, getOwner() !== null);
-  const store = lookup(options);
-  const initial = store.getServerSnapshot();
+  const initial = lookup(options).getServerSnapshot();
   const [state, setState] = createStore<S>({ ...initial });
   let unsubscribe = (): void => {};
+  /**
+   * The store this owner subscribes to, found when it mounts, so a store evicted before the mount is
+   * replaced by the one the other owners share.
+   */
+  let subscribed: BindableStore<S> | undefined;
   onMount(() => {
+    const store = lookup(options);
+    subscribed = store;
     const update = (): void => {
       setState(reconcile<S, S>({ ...store.getSnapshot() }));
     };
     unsubscribe = store.subscribe(update);
     update();
   });
-  const refresh = store.refresh;
+  const refresh = (): Promise<S> => (subscribed ?? lookup(options)).refresh();
   onCleanup(() => {
+    subscribed = undefined;
     unsubscribe();
   });
   const result = { refresh } as BoundResource<S>;

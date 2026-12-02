@@ -1,7 +1,8 @@
+import { it } from "@zitadel/api-mock/vitest-browser";
 import { applySession } from "@zitadel/api-mock";
 import { sessionStore } from "@zitadel/sdk-core/session";
 import { get } from "svelte/store";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, vi } from "vitest";
 
 import { bindResource } from "../../lib/hooks/bind-resource";
 

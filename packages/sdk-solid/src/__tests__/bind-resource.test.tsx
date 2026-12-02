@@ -1,7 +1,8 @@
+import { it } from "@zitadel/api-mock/vitest-browser";
 import { applySession } from "@zitadel/api-mock";
 import { sessionStore } from "@zitadel/sdk-core/session";
 import { createRoot } from "solid-js";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, vi } from "vitest";
 
 import { bindResource } from "../hooks/bind-resource";
 
