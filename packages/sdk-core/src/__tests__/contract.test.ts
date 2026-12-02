@@ -802,7 +802,7 @@ describe("SDK public API ↔ the standard", () => {
           ...USER_NAMES,
         ];
       case "widgets":
-        return [...components, ...WIDGET_TYPES, ...SESSION_NAMES];
+        return [...components, ...WIDGET_TYPES, ...SESSION_NAMES, ...USER_NAMES];
       case "client":
         return [...SETUP, ...(entry.widgets ? ["businessLocales"] : [])];
       case "server":

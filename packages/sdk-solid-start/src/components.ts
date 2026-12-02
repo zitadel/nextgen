@@ -73,3 +73,19 @@ export type {
   ZitadelSessionStatus,
   ZitadelSessionStore,
 } from "@zitadel/sdk-solid";
+
+/**
+ * The signed-in user read of `@zitadel/sdk-solid`, re-exported by name: the hook that returns the user for a component, and
+ * the shared store it reads from. Browser only, like the session read.
+ *
+ * @example
+ * ```ts
+ * import { createUser } from "@zitadel/sdk-solid-start/components";
+ * ```
+ */
+export { createUser, userStore } from "@zitadel/sdk-solid";
+export type {
+  ZitadelUserResult,
+  ZitadelUserSnapshot,
+  ZitadelUserStore,
+} from "@zitadel/sdk-solid";

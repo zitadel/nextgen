@@ -76,3 +76,19 @@ export type {
   ZitadelSessionStatus,
   ZitadelSessionStore,
 } from "@zitadel/sdk-react";
+
+/**
+ * The signed-in user read of `@zitadel/sdk-react`, re-exported by name: the hook that returns the user for a component, and
+ * the shared store it reads from. Browser only, like the session read.
+ *
+ * @example
+ * ```ts
+ * import { useUser } from "@zitadel/sdk-next/components";
+ * ```
+ */
+export { useUser, userStore } from "@zitadel/sdk-react";
+export type {
+  ZitadelUserResult,
+  ZitadelUserSnapshot,
+  ZitadelUserStore,
+} from "@zitadel/sdk-react";
