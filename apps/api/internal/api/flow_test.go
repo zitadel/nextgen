@@ -47,7 +47,6 @@ type fakeFlowSvc struct {
 
 	gotAdmit    service.AdmitAuthRequestInput
 	gotResolves []service.ResolveFlowRequest
-	gotRefusal  string
 	// resolve, when set, answers Resolve.
 	resolve      func(service.ResolveFlowRequest) (*domain.FlowDefinition, error)
 	gotStartReq  service.StartFlowRequest
@@ -67,11 +66,6 @@ func (f *fakeFlowSvc) Resolve(_ context.Context, req service.ResolveFlowRequest)
 		return nil, domain.ErrFlowDefinitionNotFound()
 	}
 	return f.def, f.resolveErr
-}
-
-func (f *fakeFlowSvc) RefuseAuthRequest(_ context.Context, request *service.AdmittedAuthRequest, refusal string) (string, error) {
-	f.gotRefusal = refusal
-	return request.RedirectURI + "?error=" + refusal, nil
 }
 
 func (f *fakeFlowSvc) AdmitAuthRequest(_ context.Context, in service.AdmitAuthRequestInput) (*service.AdmittedAuthRequest, error) {
@@ -1366,15 +1360,19 @@ func TestSubmitFlowStep_StepErrorLogsOnce(t *testing.T) {
 
 // A request that forbids a page gets its answer at its redirect URI even when
 // no flow can start for it (ADR 081 §8): the client may be waiting in a frame
-// nobody sees. Any other request gets the error.
+// nobody sees. The handler hands it to Start without a definition, which
+// refuses it. Any other request gets the error.
 func TestCreateFlow_RefusesPromptNoneThatNoFlowCanAnswer(t *testing.T) {
 	for name, prompt := range map[string][]string{"prompt=none": {domain.AuthRequestPromptNone}, "a request that allows a page": nil} {
 		t.Run(name, func(t *testing.T) {
 			ts := newTestServer(t)
 			ts.fake.resolveDefs = map[domain.FlowDefinitionPurpose]*domain.FlowDefinition{}
-			ts.fake.admitResult = &service.AdmittedAuthRequest{
-				AuthRequest: &domain.AuthRequest{ID: "authreq_1", RedirectURI: "https://client.example.test/callback", Prompt: prompt},
-				Client:      flowengine.RequestingClient{ID: "client_1", Name: "Acme Reports", RedirectHost: "client.example.test"},
+			ts.fake.admitResult = &service.AdmittedAuthRequest{AuthRequest: &domain.AuthRequest{ID: "authreq_1", Prompt: prompt}}
+			refusal := "https://client.example.test/callback?error=login_required"
+			redirect := domain.FlowStepCompleteRedirect
+			ts.fake.startResult = flowengine.StepResult{
+				State: &flowengine.State{ProjectID: "proj_1", RedirectURI: &refusal},
+				Step:  &flowengine.Step{Complete: &redirect, RedirectURL: &refusal},
 			}
 
 			resp, respBody := doRequestWithOrigin(t, http.MethodPost, ts.srv.URL+"/flows", map[string]any{
@@ -1383,17 +1381,13 @@ func TestCreateFlow_RefusesPromptNoneThatNoFlowCanAnswer(t *testing.T) {
 
 			if prompt == nil {
 				require.Equal(t, http.StatusNotFound, resp.StatusCode, string(respBody))
-				assert.Empty(t, ts.fake.gotRefusal)
+				assert.Nil(t, ts.fake.gotStartReq.AuthRequest, "nothing starts")
 				return
 			}
 			require.Equal(t, http.StatusCreated, resp.StatusCode, string(respBody))
-			assert.Equal(t, flowengine.RefusalLoginRequired, ts.fake.gotRefusal)
+			assert.Nil(t, ts.fake.gotStartReq.Definition)
+			assert.Same(t, ts.fake.admitResult, ts.fake.gotStartReq.AuthRequest)
 			assert.Empty(t, resp.Header.Values("Set-Cookie"), "no flow started")
-			var fr gen.FlowResponse
-			require.NoError(t, json.Unmarshal(respBody, &fr))
-			assert.Equal(t, "https://client.example.test/callback?error=login_required", fr.RedirectURI.Value.String())
-			assert.Equal(t, gen.NewOptFlowStepComplete(gen.FlowStepCompleteRedirect), fr.Step.Complete)
-			assert.Equal(t, "client_1", fr.Client.Value.ClientID)
 		})
 	}
 }

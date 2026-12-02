@@ -33,11 +33,9 @@ type FlowService interface {
 	// [domain.ErrFlowAuthRequestInvalid], so a caller learns nothing about a
 	// request it does not hold, and so is one whose client is gone.
 	AdmitAuthRequest(ctx context.Context, in AdmitAuthRequestInput) (*AdmittedAuthRequest, error)
-	// RefuseAuthRequest returns the client's redirect URI with refusal, the
-	// request's state and the issuer, for an admitted request no flow can
-	// start for. The request is spent: no later flow answers it.
-	RefuseAuthRequest(ctx context.Context, request *AdmittedAuthRequest, refusal string) (redirectURI string, err error)
-	// Start mints a fresh flow on the resolved definition.
+	// Start mints a fresh flow on the resolved definition. Without one, it
+	// refuses an authorization request that says `prompt=none` at the
+	// client's redirect URI, and starts nothing.
 	Start(ctx context.Context, req StartFlowRequest) (flowengine.StepResult, error)
 	// Submit advances the flow; the engine reads the definition the state
 	// names.
@@ -230,7 +228,24 @@ func (s *flowService) Start(ctx context.Context, req StartFlowRequest) (res flow
 	defer func() { metrics.RecordFlowTransition(ctx, metrics.FlowStart, flowResult(res, err)) }()
 
 	if req.Definition == nil {
-		return flowengine.StepResult{}, fmt.Errorf("flow service: start without definition")
+		// No definition serves the request: one that forbids a page gets
+		// its refusal (ADR 081 §8).
+		if req.AuthRequest == nil || !slices.Contains(req.AuthRequest.Prompt, domain.AuthRequestPromptNone) {
+			return flowengine.StepResult{}, fmt.Errorf("flow service: start without definition")
+		}
+		result, answered, err := s.stateMachine.AnswerWithoutSignIn(ctx, flowengine.StartInput{
+			Purpose: req.Purpose,
+			AuthRequest: &flowengine.AuthRequestRef{
+				ID:        req.AuthRequest.ID,
+				ProjectID: req.AuthRequest.ProjectID,
+				Client:    req.AuthRequest.Client,
+				None:      true,
+			},
+		})
+		if err == nil && !answered {
+			return flowengine.StepResult{}, fmt.Errorf("flow service: a request without a definition was not refused")
+		}
+		return result, err
 	}
 	// A supplied session id must name a real session; reject an empty value up
 	// front so it maps to 400 rather than silently producing an unlinked flow.
@@ -274,9 +289,10 @@ func (s *flowService) Start(ctx context.Context, req StartFlowRequest) (res flow
 	}
 	if req.AuthRequest != nil {
 		in.AuthRequest = &flowengine.AuthRequestRef{
-			ID:     req.AuthRequest.ID,
-			Client: req.AuthRequest.Client,
-			None:   slices.Contains(req.AuthRequest.Prompt, domain.AuthRequestPromptNone),
+			ID:        req.AuthRequest.ID,
+			ProjectID: req.AuthRequest.ProjectID,
+			Client:    req.AuthRequest.Client,
+			None:      slices.Contains(req.AuthRequest.Prompt, domain.AuthRequestPromptNone),
 		}
 		// The session answers a sign-in only: a page that asks to register,
 		// to prove a credential afresh or for any other purpose gets its
@@ -420,13 +436,6 @@ func (s *flowService) AdmitAuthRequest(ctx context.Context, in AdmitAuthRequestI
 		DocumentHost:  client.DocumentHost,
 		FirstParty:    client.FirstParty,
 	}, ClientIdentityAssured: !client.Public || (target.Scheme == "https" && !domain.IsLoopbackOrigin(target.Scheme+"://"+target.Host))}, nil
-}
-
-func (s *flowService) RefuseAuthRequest(ctx context.Context, request *AdmittedAuthRequest, refusal string) (_ string, err error) {
-	ctx, end := startSpan(ctx, "FlowService.RefuseAuthRequest")
-	defer end(&err)
-
-	return refuseAuthRequest(ctx, s.v2Pool.Statements(), request.AuthRequest, refusal)
 }
 
 // authRequestOpenFor reports whether request may still be answered by a flow

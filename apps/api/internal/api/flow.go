@@ -126,25 +126,12 @@ func (h *Handler) CreateFlow(ctx context.Context, req *api.CreateFlowRequest, pa
 	}
 	if def == nil {
 		def, err = h.flowService.Resolve(ctx, resolveReq)
-		// A request that forbids a page gets its answer at its redirect URI,
-		// even when no flow can start for it (ADR 081 §8): the client is
-		// waiting for one, often in a frame nobody sees.
+		// A request that forbids a page gets its answer at its redirect URI
+		// even when no flow can start for it (ADR 081 §8): Start refuses it
+		// without a definition.
 		noFlow := errors.Is(err, domain.ErrFlowDefinitionNotFound()) || errors.Is(err, domain.ErrFlowDefinitionPurposeMismatch())
 		if noFlow && startReq.AuthRequest != nil && slices.Contains(startReq.AuthRequest.Prompt, domain.AuthRequestPromptNone) {
-			uri, err := h.flowService.RefuseAuthRequest(ctx, startReq.AuthRequest, flowengine.RefusalLoginRequired)
-			if err != nil {
-				return nil, err
-			}
-			redirect := domain.FlowStepCompleteRedirect
-			client := startReq.AuthRequest.Client
-			result := flowengine.StepResult{
-				State: &flowengine.State{ProjectID: string(req.ProjectID), RedirectURI: &uri, RequestingClient: &client},
-				Step:  &flowengine.Step{Purpose: purpose, Complete: &redirect, RedirectURL: &uri},
-			}
-			return &api.FlowResponseHeaders{
-				CacheControl: api.NewOptString(sessionStateCacheControl),
-				Response:     h.buildFlowResponse(ctx, result, true),
-			}, nil
+			def, err = nil, nil
 		}
 		if err != nil {
 			return nil, err

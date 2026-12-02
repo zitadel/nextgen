@@ -153,14 +153,28 @@ const ConsentFieldScopes = "scopes"
 // the person's consent is no answer unless the request forbids a page.
 func (r *Runtime) AnswerWithoutSignIn(ctx context.Context, in StartInput) (_ StepResult, answered bool, err error) {
 	ref := in.AuthRequest
+	// No flow can start, so no session may answer: a request that forbids a
+	// page still gets its refusal at the client, which waits for one, often
+	// in a frame nobody sees.
+	if ref != nil && in.Definition == nil && (ref.LiveSession != nil || !ref.None) {
+		return StepResult{}, false, fmt.Errorf("%w: an authorization request without a definition can only be refused", domain.ErrFlowIntegrity())
+	}
 	if ref == nil || (ref.LiveSession == nil && !ref.None) {
 		return StepResult{}, false, nil
 	}
 	if r.authRequests == nil {
 		return StepResult{}, false, fmt.Errorf("%w: an authorization request cannot be answered here", domain.ErrFlowIntegrity())
 	}
-	state, err := newState(in, r.now())
-	if err != nil {
+	var state *State
+	if in.Definition == nil {
+		client := ref.Client
+		state = &State{
+			ProjectID:        ref.ProjectID,
+			AuthRequestID:    &ref.ID,
+			RequestingClient: &client,
+			Progress:         Progress{Purpose: in.Purpose, CurrentPurpose: in.Purpose},
+		}
+	} else if state, err = newState(in, r.now()); err != nil {
 		return StepResult{}, false, err
 	}
 	request := AuthRequestInput{ProjectID: state.ProjectID, RequestID: ref.ID}

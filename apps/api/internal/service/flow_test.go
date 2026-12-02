@@ -1097,6 +1097,41 @@ func TestFlowService_SignupIssuanceCannotDiscardTransition(t *testing.T) {
 	require.ErrorIs(t, err, domain.ErrFlowRateLimited())
 }
 
+// A request no definition serves starts no flow: one that says prompt=none
+// goes to the engine for its refusal, with the project and the client, and
+// creates no session; any other is a caller's mistake.
+func TestFlowService_Start_RefusesWithoutADefinition(t *testing.T) {
+	client := flowengine.RequestingClient{ID: "client_1", Name: "Acme Reports"}
+	for name, prompt := range map[string][]string{"prompt=none": {domain.AuthRequestPromptNone}, "a request that allows a page": nil} {
+		t.Run(name, func(t *testing.T) {
+			refusal := "https://client.example.test/callback?error=login_required"
+			sm := &fakeStateMachine{answered: true, answerResult: flowengine.StepResult{State: &flowengine.State{ProjectID: "proj", RedirectURI: &refusal}, Step: &flowengine.Step{}}}
+			// No statement is run: a call would fail on the mock.
+			pool := servicemocks.NewMockPool(gomock.NewController(t))
+
+			result, err := service.NewFlowService(service.NewPool(pool), sm, domain.BuiltinSchemaBases{}, nil, nil).Start(t.Context(), service.StartFlowRequest{
+				Purpose: domain.FlowDefinitionPurposeLogin,
+				AuthRequest: &service.AdmittedAuthRequest{
+					AuthRequest: &domain.AuthRequest{ID: "authreq_1", ProjectID: "proj", Prompt: prompt},
+					Client:      client,
+				},
+			})
+
+			if prompt == nil {
+				require.Error(t, err)
+				assert.Nil(t, sm.gotAnswerInput, "the engine is not asked")
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, &refusal, result.State.RedirectURI)
+			require.NotNil(t, sm.gotAnswerInput)
+			assert.Nil(t, sm.gotAnswerInput.Definition)
+			assert.Equal(t, &flowengine.AuthRequestRef{ID: "authreq_1", ProjectID: "proj", Client: client, None: true}, sm.gotAnswerInput.AuthRequest)
+			assert.Nil(t, sm.gotStartInput.AuthRequest, "no flow starts")
+		})
+	}
+}
+
 // A flow that ends as it starts runs against no session of its own, so a
 // client that renews silently leaves no anonymous session behind. One that
 // signs the person in gets one, as every flow does.

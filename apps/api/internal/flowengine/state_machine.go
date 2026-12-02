@@ -129,7 +129,8 @@ type StateMachine interface {
 	// browser's live session, or with the refusal a request that says
 	// `prompt=none` gets. The flow needs no session of its own then.
 	// answered is false when the person must sign in, and Start runs the
-	// flow.
+	// flow. in.Definition is nil when no definition serves the request:
+	// only a refusal can answer it then.
 	AnswerWithoutSignIn(ctx context.Context, in StartInput) (_ StepResult, answered bool, err error)
 	// Process and Render read the flow's definition through
 	// [ActiveDefinition] on defs.
@@ -338,7 +339,10 @@ type SessionRef struct {
 // AuthRequestRef ties a flow to the OIDC authorization request it
 // is fulfilling.
 type AuthRequestRef struct {
-	ID           string
+	ID string
+	// ProjectID is the project the request belongs to: the definition's,
+	// and the one the request is answered in when no definition serves it.
+	ProjectID    string
 	RequestedACR *string
 	// Client is the client that sent the request.
 	Client RequestingClient
