@@ -1,4 +1,4 @@
-import { _resetConfigForTesting, configureZitadel } from "@zitadel/api/config";
+import { configureZitadel } from "@zitadel/api/config";
 import { serveMockFlowApi } from "@zitadel/api-mock/vitest-browser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -16,7 +16,6 @@ const mock = serveMockFlowApi();
 let login: ZitadelLogin;
 
 beforeEach(() => {
-  _resetConfigForTesting();
   history.replaceState(null, "", "?auth_request=authreq_1");
   mock.current.openAuthRequest({
     id: "authreq_1",

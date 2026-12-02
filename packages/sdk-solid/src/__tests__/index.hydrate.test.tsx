@@ -1,6 +1,6 @@
 import { render, waitFor } from "@solidjs/testing-library";
 import { applyTerminalResume } from "@zitadel/api-mock";
-import { _resetConfigForTesting, configureZitadel } from "@zitadel/api/config";
+import { configureZitadel } from "@zitadel/api/config";
 import { hydrate } from "solid-js/web";
 import { commands } from "vitest/browser";
 import { afterEach, describe, expect, it } from "vitest";
@@ -13,15 +13,10 @@ function stepTitle(login: Element | null): string | undefined {
 }
 
 describe("hydrating a server-rendered login", () => {
-  afterEach(() => {
-    _resetConfigForTesting();
-  });
+  afterEach(() => {});
 
   it("shows the step the server serves for a resumed flow id", async () => {
-    const globalProject = configureZitadel({
-      projectId: "proj-global",
-      proxyPath: "https://flow.test.invalid",
-    });
+    const globalProject = { projectId: "t0-0", proxyPath: "https://flow.test.invalid" };
     const host = document.createElement("div");
     document.body.appendChild(host);
     host.innerHTML = await commands.renderServerLogin({
@@ -50,10 +45,7 @@ describe("hydrating a server-rendered login", () => {
   });
 
   it("shows the register step once hydrated", async () => {
-    const globalProject = configureZitadel({
-      projectId: "proj-global",
-      proxyPath: "https://flow.test.invalid",
-    });
+    const globalProject = { projectId: "t1-0", proxyPath: "https://flow.test.invalid" };
     const host = document.createElement("div");
     document.body.appendChild(host);
     host.innerHTML = await commands.renderServerLogin({
@@ -81,10 +73,7 @@ describe("hydrating a server-rendered login", () => {
 
   it("runs onFlowComplete for a flow that finished before the callbacks attached", async () => {
     applyTerminalResume();
-    const globalProject = configureZitadel({
-      projectId: "proj-global",
-      proxyPath: "https://flow.test.invalid",
-    });
+    const globalProject = { projectId: "t2-0", proxyPath: "https://flow.test.invalid" };
     const completed: unknown[] = [];
     const host = document.createElement("div");
     document.body.appendChild(host);
@@ -120,10 +109,7 @@ describe("hydrating a server-rendered login", () => {
   });
 
   it("shows the register step on a client-only render", async () => {
-    const globalProject = configureZitadel({
-      projectId: "proj-global",
-      proxyPath: "https://flow.test.invalid",
-    });
+    const globalProject = { projectId: "t3-0", proxyPath: "https://flow.test.invalid" };
     const { container, unmount } = render(() => (
       <ZitadelLogin project={globalProject} purpose="register" />
     ));

@@ -6,7 +6,6 @@ import type {
 
 import { $, createSignal, render, type Signal } from "@qwik.dev/core";
 import { applyTerminalResume } from "@zitadel/api-mock";
-import { _resetConfigForTesting } from "@zitadel/api/config";
 import { businessLocales as componentsBusinessLocales } from "@zitadel/components";
 import {
   ZITADEL_LOGIN_EVENT_HANDLERS,
@@ -32,7 +31,6 @@ import { UnsetPropHarness } from "./unset-prop-harness";
 import { listenWithReplay, WRAPPER_MARKER } from "../early-events";
 import {
   businessLocales,
-  configureZitadel,
   ZitadelLogin,
   type ZitadelLoginProps,
   ZitadelLogout,
@@ -133,7 +131,7 @@ describe("ZitadelLogin", () => {
   it("emits its config as attributes, which survive SSR resume", async () => {
     const host = await renderWidget(
       <ZitadelLogin
-        project={{ ...project, url: "http://auth.test" }}
+        project={{ projectId: "qr-1", proxyPath: "/__nextgen", url: "http://auth.test" }}
         purpose="register"
         postSignInUrl="/profile"
         flowName="signup"
@@ -154,7 +152,7 @@ describe("ZitadelLogin", () => {
         "suppress-password-toggle",
       ]),
     ).toEqual({
-      "project-id": "proj-test",
+      "project-id": "qr-1",
       "proxy-path": "/__nextgen",
       url: "http://auth.test",
       purpose: "register",
@@ -178,10 +176,10 @@ describe("ZitadelLogin", () => {
   });
 
   it("emits the discrete project id and proxy path as attributes", async () => {
-    const host = await renderWidget(<ZitadelLogin projectId="proj-test" proxyPath="/__nextgen" />);
+    const host = await renderWidget(<ZitadelLogin projectId="t6-0" proxyPath="/__nextgen" />);
 
     expect(attributesOf(host, widgetTags.login, ["project-id", "proxy-path", "purpose"])).toEqual({
-      "project-id": "proj-test",
+      "project-id": "t6-0",
       "proxy-path": "/__nextgen",
       purpose: "login",
     });
@@ -194,9 +192,9 @@ describe("ZitadelLogin", () => {
   });
 
   it("binds discrete projectId/proxyPath", async () => {
-    const host = await renderWidget(<ZitadelLogin projectId="proj-test" proxyPath="/__nextgen" />);
+    const host = await renderWidget(<ZitadelLogin projectId="t8-0" proxyPath="/__nextgen" />);
     const el = host.querySelector<ZitadelLoginElement>(widgetTags.login);
-    expect(el!.projectId).toBe("proj-test");
+    expect(el!.projectId).toBe("t8-0");
     expect(el!.proxyPath).toBe("/__nextgen");
   });
 
@@ -204,7 +202,7 @@ describe("ZitadelLogin", () => {
     const received: Record<string, unknown>[] = [];
     const host = await renderWidget(
       <ZitadelLogin
-        projectId="proj-test"
+        projectId="t9-0"
         proxyPath=""
         onFlowStep$={$((detail: object) => {
           received.push(detail as Record<string, unknown>);
@@ -271,10 +269,7 @@ describe("ZitadelLogin", () => {
 
   it("runs onFlowComplete for a flow that finished before the callbacks attached", async () => {
     applyTerminalResume();
-    const globalProject = configureZitadel({
-      projectId: "proj-global",
-      proxyPath: "https://flow.test.invalid",
-    });
+    const globalProject = { projectId: "t15-0", proxyPath: "https://flow.test.invalid" };
     const completed: unknown[] = [];
     const host = await renderWidget(
       <ZitadelLogin
@@ -294,12 +289,17 @@ describe("ZitadelLogin", () => {
 
 describe("ZitadelLogout", () => {
   it("emits its config as attributes, which survive SSR resume", async () => {
-    const host = await renderWidget(<ZitadelLogout project={project} postSignOutUrl="/login" />);
+    const host = await renderWidget(
+      <ZitadelLogout
+        project={{ projectId: "qr-2", proxyPath: "/__nextgen" }}
+        postSignOutUrl="/login"
+      />,
+    );
 
     expect(
       attributesOf(host, widgetTags.logout, ["project-id", "proxy-path", "post-sign-out-url"]),
     ).toEqual({
-      "project-id": "proj-test",
+      "project-id": "qr-2",
       "proxy-path": "/__nextgen",
       "post-sign-out-url": "/login",
     });
@@ -312,9 +312,9 @@ describe("ZitadelLogout", () => {
   });
 
   it("binds discrete projectId/proxyPath", async () => {
-    const host = await renderWidget(<ZitadelLogout projectId="proj-test" proxyPath="/__nextgen" />);
+    const host = await renderWidget(<ZitadelLogout projectId="t18-0" proxyPath="/__nextgen" />);
     const el = host.querySelector<ZitadelLogoutElement>(widgetTags.logout);
-    expect(el!.projectId).toBe("proj-test");
+    expect(el!.projectId).toBe("t18-0");
     expect(el!.proxyPath).toBe("/__nextgen");
   });
 
@@ -322,7 +322,7 @@ describe("ZitadelLogout", () => {
     const received: Record<string, unknown>[] = [];
     const host = await renderWidget(
       <ZitadelLogout
-        projectId="proj-test"
+        projectId="t19-0"
         proxyPath=""
         onSignout$={$((detail: object) => {
           received.push(detail as Record<string, unknown>);
@@ -393,7 +393,12 @@ describe("ZitadelLogout", () => {
 describe("ZitadelSession", () => {
   it("emits its config as attributes, which survive SSR resume", async () => {
     const host = await renderWidget(
-      <ZitadelSession project={project} postSignOutUrl="/login" heading="Hi" logoutLabel="Leave" />,
+      <ZitadelSession
+        project={{ projectId: "qr-3", proxyPath: "/__nextgen" }}
+        postSignOutUrl="/login"
+        heading="Hi"
+        logoutLabel="Leave"
+      />,
     );
 
     expect(
@@ -405,7 +410,7 @@ describe("ZitadelSession", () => {
         "logout-label",
       ]),
     ).toEqual({
-      "project-id": "proj-test",
+      "project-id": "qr-3",
       "proxy-path": "/__nextgen",
       "post-sign-out-url": "/login",
       heading: "Hi",
@@ -420,11 +425,9 @@ describe("ZitadelSession", () => {
   });
 
   it("binds discrete projectId/proxyPath", async () => {
-    const host = await renderWidget(
-      <ZitadelSession projectId="proj-test" proxyPath="/__nextgen" />,
-    );
+    const host = await renderWidget(<ZitadelSession projectId="t25-0" proxyPath="/__nextgen" />);
     const el = host.querySelector<ZitadelSessionElement>(widgetTags.session);
-    expect(el!.projectId).toBe("proj-test");
+    expect(el!.projectId).toBe("t25-0");
     expect(el!.proxyPath).toBe("/__nextgen");
   });
 
@@ -432,7 +435,7 @@ describe("ZitadelSession", () => {
     const received: Record<string, unknown>[] = [];
     const host = await renderWidget(
       <ZitadelSession
-        projectId="proj-test"
+        projectId="t26-0"
         proxyPath=""
         onSignout$={$((detail: object) => {
           received.push(detail as Record<string, unknown>);
@@ -490,11 +493,11 @@ describe("ZitadelSession", () => {
 
 describe("a login with a keyed project handle", () => {
   it("shows the sign-in step for a project that carries a publishable key", async () => {
-    const keyedProject = configureZitadel({
-      projectId: "proj-keyed",
+    const keyedProject = {
+      projectId: "t30-0",
       proxyPath: "https://flow.test.invalid",
       publishableKey: "pk_test_123",
-    });
+    };
     const host = await renderWidget(<ZitadelLogin project={keyedProject} />);
     const el = widgetIn(host, widgetTags.login);
 
@@ -511,10 +514,7 @@ describe("businessLocales", () => {
 
 describe("hydrating a server-rendered login", () => {
   it("shows the register step once hydrated", async () => {
-    const globalProject = configureZitadel({
-      projectId: "proj-global",
-      proxyPath: "https://flow.test.invalid",
-    });
+    const globalProject = { projectId: "t32-0", proxyPath: "https://flow.test.invalid" };
     const host = document.createElement("div");
     document.body.appendChild(host);
     host.innerHTML = await serverMarkup({ project: globalProject, purpose: "register" });
@@ -526,10 +526,7 @@ describe("hydrating a server-rendered login", () => {
   });
 
   it("shows the step the server serves for a resumed flow id", async () => {
-    const globalProject = configureZitadel({
-      projectId: "proj-global",
-      proxyPath: "https://flow.test.invalid",
-    });
+    const globalProject = { projectId: "t33-0", proxyPath: "https://flow.test.invalid" };
     const host = document.createElement("div");
     document.body.appendChild(host);
     host.innerHTML = await serverMarkup({ project: globalProject, resumeFlowId: "flow_123" });
@@ -841,9 +838,7 @@ async function mountWidget(widget: ZitadelWidgetName, attributes: Attributes) {
   };
 }
 
-afterEach(() => {
-  _resetConfigForTesting();
-});
+afterEach(() => {});
 
 describeStandardAttributes<ForwardedAttributes, WidgetProps>({
   mountWidget,

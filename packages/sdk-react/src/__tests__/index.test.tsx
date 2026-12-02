@@ -6,7 +6,7 @@ import type {
 
 import { act, render, waitFor } from "@testing-library/react";
 import { applyTerminalResume } from "@zitadel/api-mock";
-import { _resetConfigForTesting, configureZitadel } from "@zitadel/api/config";
+import { configureZitadel } from "@zitadel/api/config";
 import { businessLocales as componentsBusinessLocales } from "@zitadel/components";
 import {
   ZITADEL_LOGIN_EVENT_HANDLERS,
@@ -103,9 +103,9 @@ describe("ZitadelLogin", () => {
   });
 
   it("binds discrete projectId/proxyPath", () => {
-    const { container } = render(<ZitadelLogin projectId="proj-test" proxyPath="/__nextgen" />);
+    const { container } = render(<ZitadelLogin projectId="t5-0" proxyPath="/__nextgen" />);
     const el = container.querySelector<ZitadelLoginElement>(widgetTags.login);
-    expect(el!.projectId).toBe("proj-test");
+    expect(el!.projectId).toBe("t5-0");
     expect(el!.proxyPath).toBe("/__nextgen");
   });
 
@@ -170,9 +170,9 @@ describe("ZitadelLogout", () => {
   });
 
   it("binds discrete projectId/proxyPath", () => {
-    const { container } = render(<ZitadelLogout projectId="proj-test" proxyPath="/__nextgen" />);
+    const { container } = render(<ZitadelLogout projectId="t13-0" proxyPath="/__nextgen" />);
     const el = container.querySelector<ZitadelLogoutElement>(widgetTags.logout);
-    expect(el!.projectId).toBe("proj-test");
+    expect(el!.projectId).toBe("t13-0");
     expect(el!.proxyPath).toBe("/__nextgen");
   });
 
@@ -232,9 +232,9 @@ describe("ZitadelSession", () => {
   });
 
   it("binds discrete projectId/proxyPath", () => {
-    const { container } = render(<ZitadelSession projectId="proj-test" proxyPath="/__nextgen" />);
+    const { container } = render(<ZitadelSession projectId="t18-0" proxyPath="/__nextgen" />);
     const el = container.querySelector<ZitadelSessionElement>(widgetTags.session);
-    expect(el!.projectId).toBe("proj-test");
+    expect(el!.projectId).toBe("t18-0");
     expect(el!.proxyPath).toBe("/__nextgen");
   });
 
@@ -272,15 +272,10 @@ describe("ZitadelSession", () => {
 });
 
 describe("hydrating a server-rendered login", () => {
-  afterEach(() => {
-    _resetConfigForTesting();
-  });
+  afterEach(() => {});
 
   it("shows the step the server serves for a resumed flow id", async () => {
-    const globalProject = configureZitadel({
-      projectId: "proj-global",
-      proxyPath: "https://flow.test.invalid",
-    });
+    const globalProject = { projectId: "t22-0", proxyPath: "https://flow.test.invalid" };
     const host = document.createElement("div");
     document.body.appendChild(host);
     const login = <ZitadelLogin project={globalProject} resumeFlowId="flow_123" />;
@@ -299,10 +294,7 @@ describe("hydrating a server-rendered login", () => {
 
   it("runs onFlowComplete for a flow that finished before the callbacks attached", async () => {
     applyTerminalResume();
-    const globalProject = configureZitadel({
-      projectId: "proj-global",
-      proxyPath: "https://flow.test.invalid",
-    });
+    const globalProject = { projectId: "t23-0", proxyPath: "https://flow.test.invalid" };
     const completed: unknown[] = [];
     const login = (
       <ZitadelLogin
@@ -327,10 +319,7 @@ describe("hydrating a server-rendered login", () => {
   });
 
   it("shows the register step once hydrated", async () => {
-    const globalProject = configureZitadel({
-      projectId: "proj-global",
-      proxyPath: "https://flow.test.invalid",
-    });
+    const globalProject = { projectId: "t24-0", proxyPath: "https://flow.test.invalid" };
     const host = document.createElement("div");
     document.body.appendChild(host);
     host.innerHTML = renderToString(<ZitadelLogin project={globalProject} purpose="register" />);
@@ -344,10 +333,7 @@ describe("hydrating a server-rendered login", () => {
   });
 
   it("shows the register step on a client-only render", async () => {
-    const globalProject = configureZitadel({
-      projectId: "proj-global",
-      proxyPath: "https://flow.test.invalid",
-    });
+    const globalProject = { projectId: "t25-0", proxyPath: "https://flow.test.invalid" };
     const { container } = render(<ZitadelLogin project={globalProject} purpose="register" />);
 
     await waitFor(() => expect(titleOf(container)).toContain("Create your account"));
@@ -356,11 +342,11 @@ describe("hydrating a server-rendered login", () => {
 
 describe("a login with a keyed project handle", () => {
   it("shows the sign-in step for a project that carries a publishable key", async () => {
-    const keyedProject = configureZitadel({
-      projectId: "proj-keyed",
+    const keyedProject = {
+      projectId: "t26-0",
       proxyPath: "https://flow.test.invalid",
       publishableKey: "pk_test_123",
-    });
+    };
     const { container } = render(<ZitadelLogin project={keyedProject} />);
     const el = widgetIn(container, widgetTags.login);
 
@@ -457,7 +443,7 @@ describe("props that become unset restore the element's defaults", () => {
 
 const loginConfig: Required<ZitadelLoginConfig> = {
   project,
-  projectId: "proj-parity",
+  projectId: "t29-0",
   proxyPath: "/__parity",
   variant: "page",
   theme: "dark",
@@ -474,7 +460,7 @@ const loginConfig: Required<ZitadelLoginConfig> = {
 
 const sessionConfig: Required<ZitadelSessionConfig> = {
   project,
-  projectId: "proj-parity",
+  projectId: "t29-0",
   proxyPath: "/__parity",
   postSignOutUrl: "/parity-after-sign-out",
   heading: "Parity heading",
@@ -486,7 +472,7 @@ const sessionConfig: Required<ZitadelSessionConfig> = {
 
 const logoutConfig: Required<ZitadelLogoutConfig> = {
   project,
-  projectId: "proj-parity",
+  projectId: "t29-0",
   proxyPath: "/__parity",
   postSignOutUrl: "/parity-after-sign-out",
   theme: "dark",
@@ -541,7 +527,6 @@ async function mountWidget(widget: ZitadelWidgetName, attributes: Attributes) {
     logout: ZitadelLogout,
     session: ZitadelSession,
   }[widget];
-  configureZitadel(project);
   let element: HTMLElement | null = null;
   const elementFor = ({ class: className, style, hidden, tabindex, ...rest }: Attributes) => (
     <Widget
@@ -565,9 +550,7 @@ async function mountWidget(widget: ZitadelWidgetName, attributes: Attributes) {
   };
 }
 
-afterEach(() => {
-  _resetConfigForTesting();
-});
+afterEach(() => {});
 
 describeStandardAttributes<ForwardedAttributes, WidgetProps>({
   mountWidget,

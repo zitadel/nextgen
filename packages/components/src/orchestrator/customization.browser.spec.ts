@@ -1,5 +1,5 @@
 import type { CreateFlow201 } from "@zitadel/api/generated/model";
-import { configureZitadel, _resetConfigForTesting } from "@zitadel/api/config";
+import { configureZitadel } from "@zitadel/api/config";
 import type { ZitadelProject } from "@zitadel/api/config";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -88,7 +88,6 @@ describe("<zitadel-login> host-app customisation (chromium)", () => {
   let project: ZitadelProject;
 
   beforeEach(() => {
-    _resetConfigForTesting();
     project = configureZitadel({
       proxyPath: "/__nextgen",
       projectId: "custom-test",

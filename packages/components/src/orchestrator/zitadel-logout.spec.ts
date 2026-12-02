@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
-import { configureZitadel, _resetConfigForTesting } from "@zitadel/api/config";
+import { configureZitadel } from "@zitadel/api/config";
 
 import "./zitadel-logout.js";
 import type { ZitadelLogout } from "./zitadel-logout.js";
@@ -305,7 +305,6 @@ describe("<zitadel-logout>", () => {
   });
 
   it("re-projects the template with identity when project is assigned after mount", async () => {
-    _resetConfigForTesting();
     try {
       currentName = "Carol Danvers";
       currentEmail = "carol@acme.com";
@@ -443,7 +442,6 @@ describe("<zitadel-logout>", () => {
   it("signs out using project-id / proxy-path attributes with no global config", async () => {
     // Drop the global so only the declarative attributes can configure the
     // element; restore it afterwards so later tests keep their global config.
-    _resetConfigForTesting();
     try {
       const element = mount(
         `<zitadel-logout project-id="test" proxy-path="${API_BASE}"></zitadel-logout>`,

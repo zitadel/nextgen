@@ -1,5 +1,5 @@
 import { clearBranding, setupMockHandlers, type MockHandle } from "@zitadel/api-mock";
-import { configureZitadel, _resetConfigForTesting } from "@zitadel/api/config";
+import { configureZitadel } from "@zitadel/api/config";
 import type { CreateFlow201, CreateFlow201StepFieldsItem } from "@zitadel/api/generated/model";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
@@ -25,7 +25,6 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
-  _resetConfigForTesting();
   testProject = configureZitadel({ proxyPath: API_BASE, projectId: "demo-project" });
   mock = setupMockHandlers();
   server.resetHandlers(...mock.handlers);

@@ -1,7 +1,6 @@
 import { act, render, renderHook, waitFor } from "@testing-library/react";
-import { _resetConfigForTesting, configureZitadel, type ZitadelProject } from "@zitadel/api/config";
+import type { ZitadelProject } from "@zitadel/api/config";
 import { applySession } from "@zitadel/api-mock";
-import { _resetSessionStoresForTesting } from "@zitadel/sdk-core/session";
 import { StrictMode } from "react";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -17,28 +16,13 @@ function Name({ project }: { project: ZitadelProject }) {
   return <span>{session?.display ?? "…"}</span>;
 }
 
-const BOB = {
-  project_id: "proj-1",
-  user_id: "user-1",
-  user: {
-    user_id: "user-1",
-    identifier: "bob@example.com",
-    display: "Bob",
-  },
-};
+beforeEach(() => {});
 
-beforeEach(() => {
-  _resetConfigForTesting();
-  _resetSessionStoresForTesting();
-});
-
-afterEach(() => {
-  _resetConfigForTesting();
-});
+afterEach(() => {});
 
 describe("useSession()", () => {
   it("renders loading, then the signed-out status the mock answers", async () => {
-    const project = configureZitadel({ projectId: "proj-1" });
+    const project = { proxyPath: "/__nextgen", projectId: "t0-0" };
 
     const { container, findByText } = render(<Status project={project} />);
 
@@ -55,7 +39,7 @@ describe("useSession()", () => {
   });
 
   it("shows the same status in every component of the same project", async () => {
-    const project = configureZitadel({ projectId: "proj-1" });
+    const project = { proxyPath: "/__nextgen", projectId: "t2-0" };
 
     const { findAllByText } = render(
       <StrictMode>
@@ -69,12 +53,20 @@ describe("useSession()", () => {
   });
 
   it("refresh() updates every component and resolves with the new snapshot", async () => {
-    const project = configureZitadel({ projectId: "proj-1" });
+    const project = { proxyPath: "/__nextgen", projectId: "t3-0" };
     const first = renderHook(() => useSession({ project }));
     const second = renderHook(() => useSession({ project }));
     await waitFor(() => expect(second.result.current.status).toBe("unauthenticated"));
 
-    applySession(BOB);
+    applySession({
+      project_id: "t3-0",
+      user_id: "user-1",
+      user: {
+        user_id: "user-1",
+        identifier: "bob@example.com",
+        display: "Bob",
+      },
+    });
     let snapshot: unknown;
     await act(async () => {
       snapshot = await first.result.current.refresh();
@@ -86,8 +78,16 @@ describe("useSession()", () => {
   });
 
   it("renders loading, then the signed-in user the mock answers", async () => {
-    applySession(BOB);
-    const project = configureZitadel({ projectId: "proj-1" });
+    applySession({
+      project_id: "t4-0",
+      user_id: "user-1",
+      user: {
+        user_id: "user-1",
+        identifier: "bob@example.com",
+        display: "Bob",
+      },
+    });
+    const project = { proxyPath: "/__nextgen", projectId: "t4-0" };
 
     const { result } = renderHook(() => useSession({ project }));
 
@@ -101,8 +101,16 @@ describe("useSession()", () => {
   });
 
   it("shows the signed-in user in every component of the same project", async () => {
-    applySession(BOB);
-    const project = configureZitadel({ projectId: "proj-1" });
+    applySession({
+      project_id: "t5-0",
+      user_id: "user-1",
+      user: {
+        user_id: "user-1",
+        identifier: "bob@example.com",
+        display: "Bob",
+      },
+    });
+    const project = { proxyPath: "/__nextgen", projectId: "t5-0" };
 
     const { findAllByText } = render(
       <StrictMode>
@@ -116,8 +124,16 @@ describe("useSession()", () => {
   });
 
   it("reads a session of another project as signed out", async () => {
-    applySession({ ...BOB, project_id: "proj-other" });
-    const project = configureZitadel({ projectId: "proj-1" });
+    applySession({
+      project_id: "t6-0",
+      user_id: "user-1",
+      user: {
+        user_id: "user-1",
+        identifier: "bob@example.com",
+        display: "Bob",
+      },
+    });
+    const project = { proxyPath: "/__nextgen", projectId: "t6-1" };
 
     const { result } = renderHook(() => useSession({ project }));
 
@@ -126,7 +142,7 @@ describe("useSession()", () => {
   });
 
   it("renders the loading status on the server", () => {
-    const project = configureZitadel({ projectId: "proj-1" });
+    const project = { proxyPath: "/__nextgen", projectId: "t7-0" };
 
     expect(renderToString(<Status project={project} />)).toContain("loading");
   });
