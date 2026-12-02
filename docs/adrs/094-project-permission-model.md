@@ -245,8 +245,8 @@ holds at least that role there, and, when the target holds
   workload project that is the project's own business. On the platform
   project, where every account can come to own customer projects, it is
   not, so there the credential tier, identifier changes and deletion of
-  another user are **operators' only**. That default stands until the user
-  decides how a credential set today is bounded tomorrow (open question 2).
+  another user are **operators' only** (decided on 2026-12-02: those are
+  customer accounts, so an admin setting one would be an account takeover).
 - **What it does on each kind of project:**
   - On a workload project, whose users hold no role elsewhere, it is just
     `admin`.
@@ -419,11 +419,11 @@ anyone an admin of a customer's project.
 - **Who passes it.** The gate today is `admin` on the team's project, the
   platform project for an owning team. With the cover rule on top, only an
   operator passes both, and a customer still cannot add a co-owner, which
-  #3470 asks for. Recommended: an active member of the team that owns the
-  project may add a member (they already hold its `admin`), the gate asks
-  team membership instead of `admin` on the platform project, and an admin
-  of the platform project adds one only under the recovery path below (open
-  question 1).
+  #3470 asks for. Decided on 2026-12-02: an active member of the team that
+  owns the project may add a member (they already hold its `admin`), the
+  gate asks team membership instead of `admin` on the platform project, an
+  operator may always add one, and an admin of the platform project adds
+  one only under the recovery path below.
 - ADR 054 §8's recovery path stays: an admin of the platform project may add
   an owner to an owning team that has no active member. That is the one
   exception, it is logged with `authorization.path`, and an operator may
@@ -506,7 +506,8 @@ check, and is not that read.
   `access` is the caller's, never anyone else's.
 - **`role`** is `StrongestProjectRole`.
 - **`sources`** lists every path that grants a role, not only the first one
-  that allowed. The resolver today stops at the first allow (`CheckPath`), so
+  that allowed (decided on 2026-12-02: otherwise removing the strongest
+  grant leaves access nobody saw). The resolver today stops at the first allow (`CheckPath`), so
   this needs one more statement: the caller's active assignments that close
   to a project role, plus the operator path.
 - **What it answers:**
@@ -618,11 +619,22 @@ Recorded here for the roles ADR, which is not written yet:
 - **Invitations** take the grant scopes (`grant.create`, `grant.read`,
   `grant.delete`), which answers the permission catalog's open question 8
   (zitadel/nextgen#3538).
+  `createInvitation` with `replaces_invitation_id` deletes the original, so
+  it also asks `grant.delete`, and `grant.read` when it carries the
+  original's metadata over.
+- **`cancelInvitation`** is not asked about before it runs: cancelling is
+  how a leaked invitation link is ended, and a client that cannot answer
+  the endpoint's question must be able to end one (zitadel/nextgen#3542).
+- **A leaked client secret** is replaced through a dedicated rotate
+  operation, in its own change; today only a retry with the request's
+  `Idempotency-Key` replaces it, which a tool cannot send.
 - **`search`** asks each result type's own read scope of a person's token.
+- **The roles ADR** waits until someone builds help-desk permissions; the
+  decisions above are its record until then.
 
-## Open questions for the user
+## Open questions
 
-Decided on 2026-12-02 and folded in:
+None. Decided on 2026-12-02 and folded in:
 - every management operation goes through the MCP endpoint (§5);
 - asking before a call, in two stages (§5);
 - who skips consent on the platform issuer (§8);
@@ -630,21 +642,12 @@ Decided on 2026-12-02 and folded in:
 - the platform project's sign-in configuration is operators' only (§5);
 - passkey registration stays on the application plane (§5);
 - identifier changes ask `admin` (§4);
+- another platform-project user's credentials and deletion are operators'
+  only (§4);
+- who adds a member to an owning team (§7);
 - PATs and machine identities wait for their own ADR (§5);
-- request `ip` and `user_agent` in events go to admins only.
-
-Still open:
-
-1. **Who adds a member to an owning team (§7, #3470).** Its own members, an
-   admin of the platform project only through ADR 054 §8's recovery path,
-   and operators always, as proposed; or only operators?
-2. **Credentials of a platform-project user (§4).** The cover check holds
-   only at the moment of the write. Keep setting another platform-project
-   user's password, and deleting that user, to operators, as now proposed;
-   or allow `admin` with the cover check and bound what a credential set
-   today keeps tomorrow in another way?
-3. **Effective access shows every source (§10).** Every source, as proposed,
-   or only the strongest?
+- request `ip` and `user_agent` in events go to admins only;
+- effective access lists every source (§10).
 
 ## Rejected alternatives
 
