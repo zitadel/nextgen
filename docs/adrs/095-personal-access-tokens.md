@@ -129,6 +129,21 @@ policy later.
   revocation end it, and the list shows which client made each. There is no
   operation yet that ends one client's grant; when there is, ending the PATs
   it created as well is a small change.
+- **The CLI signs in as the server's own client.** `zitadel login` presents
+  `<platform issuer>/cli-client.json` as its client ID (ADR 082 §9). The
+  platform issuer serves that document and answers that one URL from
+  memory without fetching it, so the CLI signs in to a local or
+  self-hosted server with no outside host and no domain to agree on. It is
+  a public client with a loopback redirect and PKCE, never first-party, so
+  the person sees the consent step. It is served where the platform issuer
+  admits client documents (`oauth.client_documents`), on no other
+  project's issuer, and its host is not held to
+  `oauth.client_document_hosts`, which names whose documents may be
+  fetched. Every other URL on the server's origin still names no client.
+- **Signing out forgets the sign-in on the device.** The server has no
+  revocation endpoint and no operation that ends a grant yet, so
+  `zitadel logout` deletes the stored tokens and the refresh token lives
+  until it expires; when either exists, logout calls it.
 - **Asking the person through the MCP endpoint follows ADR 094 §5.**
   Creating a PAT is a marked call with a scope of its own, so that scope is
   the gate: the endpoint asks where the client can answer, and a client that
