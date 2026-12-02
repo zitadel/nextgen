@@ -1042,9 +1042,6 @@ export class ZitadelLogin extends ZitadelSurface {
     this.loading = true;
     this.startupError = null;
     try {
-      // Resolve inside the try so a missing configuration surfaces through
-      // `handleTransportError` (rendered as `startupError`) rather than as an
-      // unhandled promise rejection from `firstUpdated`'s microtask.
       // A framework sets `project` and `project-id` after the element connects,
       // and the first render can run before that. Give it one turn before a
       // missing project counts as missing.
@@ -1053,6 +1050,9 @@ export class ZitadelLogin extends ZitadelSurface {
           setTimeout(done, 0);
         });
       }
+      // Resolve inside the try so a missing configuration surfaces through
+      // `handleTransportError` (rendered as `startupError`) rather than as an
+      // unhandled promise rejection from `firstUpdated`'s microtask.
       const { project: cfg, client } = resolveApi(
         this.project,
         this.projectAttrs,
