@@ -40,6 +40,9 @@
 - **The credential decides, not what an operation answers.** An operation
   that returns a credential is a tool whose description says so (amended
   2026-12-02).
+- **The URL chooses the tool sets.** A person narrows what a client lists by
+  the URL they configure it with: the spec's tags as tool sets, and reads
+  only, enforced at the call (amendment of 2026-12-02, Proposed, §3).
 - The MCP servers **customers build** are the other half: Zitadel protects
   them as their authorization server (ADR 082 §10), on the same OAuth pieces.
 - **Agent Skills** over MCP's Skills extension are wanted on the same
@@ -170,7 +173,7 @@ its tools may change, and on by default.
   A slash in a path value is escaped, so a call cannot name another
   operation's path.
 
-### 3. One tool per operation, and the list has a budget
+### 3. One tool per operation, tool sets by URL, and the list has a budget
 
 - **One tool per operation, not one generic "call" tool.** An MCP client
   grants permission per tool and reads each tool's read-only and destructive
@@ -189,32 +192,93 @@ its tools may change, and on by default.
   that `listProjectMembers` leaves out platform operators. A test holds each
   note under 400 bytes. The rest of a description stays on the operation's
   page.
-- The list is charged to the agent's context. A project secret, which
-  carries every scope, is shown 79 tools, about 141,600 bytes of JSON, with
-  every parameter's description cut to its first sentence and every example
-  dropped; a person's token with every scope is shown 65, about 88,500. A
-  test holds every tool together, 86 of them and about 146,700 bytes, under
-  147,142, so growth is a decision (open question 4): it was 130,000, raised
-  for the agent notes and for the three operations that answer with a
-  credential (§4), which weigh 7,800 bytes, and then by the 5,142 bytes of a
-  person's own seven reads ([ADR 094 §6](094-project-permission-model.md#6-a-persons-own-reads-take-their-token)),
-  which no secret is shown. A credential with fewer scopes is shown fewer. The whole
-  descriptions would add about 40,000 bytes. The `fields` argument (§2) is
-  about 3,400 of the total, declared bare on the 66 tools that take it and
-  explained once in the server's instructions.
+- **The list is charged to the agent's context, by a client that loads it
+  whole.** Claude and Cursor defer tool definitions: the model sees names,
+  searches them, and loads a tool's schema when it picks one, which is what
+  the protocol's own client guidance asks of hosts. A client that loads
+  everything carries the list on every turn and refuses past a count across
+  all its servers: VS Code at 128 tools per request, Windsurf reportedly at
+  100. Every tool lists its whole input schema, with every parameter's
+  description cut to its first sentence and every example dropped. A
+  credential that carries every scope is shown 86 tools, about 146,700 bytes
+  of JSON, seven of them a person's own reads, which no secret is shown; the
+  whole descriptions would add about 40,000. The `fields`
+  argument (§2) is about 3,400 of the total, declared bare on the 66 tools
+  that take it and explained once in the server's instructions.
+- **A person narrows the list by URL** (amendment of 2026-12-02, Proposed),
+  which a client that can set a URL and nothing else, such as a claude.ai
+  connector, can do too:
+
+  | URL | Lists |
+  | --- | --- |
+  | `/api/v1/mcp` | every tool set, writes included |
+  | `/api/v1/mcp/readonly` | every tool set, reads only |
+  | `/api/v1/mcp/x/{set,...}` | the sets named, writes included |
+  | `/api/v1/mcp/x/{set,...}/readonly` | the sets named, reads only |
+
+  - A tool set is the operations of one of the spec's tags, named in
+    snake_case (`identity_providers`), or every one of them (`all`). Each
+    operation that is a tool has exactly one tag. The names are in URLs
+    people configure, so they are contract, and a test holds them.
+  - What a URL does not list is not called. A write on a URL that reads only,
+    and a tool of a set the URL does not name, are refused before a request
+    is made, with what the person adds to the URL. A URL that names a set the
+    endpoint lacks is refused with the sets it has, never ignored.
+  - The server's instructions say which sets a connection lists, which there
+    are, and how the person chooses them, so an agent that misses a tool can
+    tell them. They name each heavy tool (below) the credential's scopes
+    cover and the URL does not list, with the URL that lists it.
+  - A plain URL lists everything the credential's scopes allow, as before,
+    so a client that defers and searches can find every tool; the consent
+    screen already starts a person's token at reads only.
+  - **A URL is no boundary of the credential.** It limits what that
+    connection is offered and accepts, and nothing else: the same token is
+    taken at the plain endpoint, and at the API through any other client. A
+    URL that reads only keeps a well-behaved client from writing; it
+    guarantees nothing about the credential, whose scopes stay what the API
+    allows. An agent that should not write needs a credential that cannot.
+  - A URL below the endpoint is a resource of its own: its challenge names its metadata, served below the endpoint's, whose
+    `resource` is that URL, which RFC 9728 §3.3 has a client check (the Go
+    SDK requires it to be identical; the TypeScript SDK takes a parent path
+    too). The platform project's issuer reads such a resource as the
+    endpoint, so a token issued for one is the endpoint's (§8). A path and
+    not a query, since RFC 8707 asks a resource to carry no query.
+- **The budget is three checks**, so growth is a decision (open question 4).
+  Measured on 2026-12-02 with every tool's schema whole:
+  - one tool may weigh 16,000 bytes in a plain list (below). Unchanged: only
+    `buildRelease` is over it, at 37,150; the next heaviest is
+    `publishBranding`, at 13,724.
+  - the list a default consent yields may weigh 80,000 bytes: the consent
+    screen starts with every scope that reads ticked, and a credential with
+    every `.read` scope is listed 50 tools, 66,412 bytes, a person's own
+    seven reads among them. The budget leaves about 17% for what comes.
+  - a plain URL may list at most 100 tools to a credential with every scope:
+    86 today, about 91 once personal access tokens and a client secret's
+    rotation land. 100 is the lowest count a client was
+    reported to refuse at (Windsurf; VS Code refuses at 128), and both count
+    every server's tools, so a person who connects more servers narrows by
+    URL. ADR 094 step 5 makes six operations tools that are none today
+    (`createProject`, `updateMyUser`, `completeProjectClaim`,
+    `lookupInvitation`, `acceptInvitation`, `rejectInvitation`), about 97
+    with the rest: under 100 by about three, so the ceiling binds at the
+    next addition after it, which decides then between a smaller plain list
+    and narrowing. The other operations that step opens to a person's token
+    are tools already: they change how many a person is shown, not the
+    list a credential with every scope is.
+
+  It was one budget of 142,000 bytes on the whole list, which held 141,500.
 - **The list is the caller's to keep.** Its result says `cacheScope: private`
   and a `ttlMs` of five minutes (revision `2026-07-28`): the client that
   asked may keep it, and nothing between it and the server may hand it to
   another caller, since the credential's scopes decide it (§5). For one
   credential the list changes only with the server's version. The protocol's
   default, `public`, would be wrong here.
-- **One tool may weigh 16,000 bytes at most.** An operation whose tool would
-  weigh more is not a tool, and a test names each one. Today that is
-  `buildRelease`: its input repeats the schema of every kind of config, which
-  made it 35,000 bytes, more than a fifth of the list, and it takes the files
-  of `.zitadel/` as written on disk, which an agent with a shell sends with
-  the CLI. An agent without one publishes each kind with its own tool and
-  calls `createRelease`.
+- **One tool may weigh 16,000 bytes in a plain list.** A tool that weighs
+  more is in a set of its own, named after it, and listed only where the URL
+  names that set (`/api/v1/mcp/x/all,build_release`); the server's
+  instructions name it, so an agent learns that it exists. A test names each
+  one. Today that is `buildRelease`: its input repeats the schema of every
+  kind of config, 37,000 bytes. It was left out as no tool until then.
 - **A hint claims only what the spec says.** A read is marked read-only and
   closed to the world outside the server. A write the spec marks destructive
   is marked destructive. Every other write carries neither hint, so a client
@@ -283,7 +347,8 @@ that.
   `user.read`, `user.write`, `user.delete` and so on. The endpoint shows a
   client a tool only when its credential carries every scope of the tool's
   operation, by the rule the API checks a scope with. No setting of the
-  server adds or hides a tool.
+  server adds or hides a tool; the URL a person configures the client with
+  narrows the list further (§3).
 - **The list is narrowed; authorization stays the API's** (§2). A call to a
   tool a client was not shown is still the operation's own request, and the
   API answers it by its own checks.
@@ -434,7 +499,10 @@ takes an access token the platform project's issuer signed for a person
   an application's backend calls while a user signs in.
 - **Discovery.** The endpoint serves its protected-resource metadata
   (RFC 9728) at `/.well-known/oauth-protected-resource/api/v1/mcp` and names
-  it in the challenge of a `401`. The metadata names the issuer and the
+  it in the challenge of a `401`. A URL below the endpoint that chooses tool
+  sets (§3) has its own, below that path, naming that URL as the resource;
+  the issuer reads it as the endpoint, at the authorization request, the
+  code exchange and the refresh. The metadata names the issuer and the
   scopes a person's token can be used for.
 - **The sign-in answers the request.** The platform project's issuer sends
   the browser to the Console's sign-in page with the request's handle
@@ -668,7 +736,11 @@ talks to, without a separate install. It is wanted and not built.
     header. A secret that leaked needs the API or the CLI until a tool can
     replace one (open question 9).
 
-  An agent still cannot build a release from files in one call (§3).
+  An agent builds a release from a bundle in one call only where the URL
+  names `build_release` (§3).
+- A URL is configured per client, by hand. A person who narrowed one and
+  later needs a tool outside it changes the client's configuration; the
+  refusal and the instructions say how.
 - A password an agent sets passes through the model as an argument, and the
   question shows it to the person at the client. The CLI has no command for
   it either, short of `api`, until a password can be given without passing
@@ -684,13 +756,42 @@ talks to, without a separate install. It is wanted and not built.
 
 ## Open questions
 
-1. Does `setup` write the client's configuration?
+1. Decided on 2026-12-02: `setup` writes the client's configuration, a root
+   `.mcp.json`, which Claude Code and the Copilot agent in VS Code read. It
+   names the endpoint as the server `zitadel` and holds no secret, since the
+   file is committed: its `headersHelper`, which Claude Code runs in the
+   project's directory once the person trusts the folder, reads the project
+   secret from the git-ignored `.zitadel/secret`, and its `headers` name
+   `${ZITADEL_PROJECT_SECRET}` for a client that fills it from its
+   environment. A file that already names `zitadel`, or that is not a JSON
+   object, is left as it is. Open: Cursor and Codex read files of their own
+   (`.cursor/mcp.json`, `.codex/config.toml`); the guide shows them, and
+   setup writes neither yet.
 2. Does a `PATCH` whose `null` removes ask, on `zitadel api` and here?
 3. A lint that makes every operation a project secret authenticates declare
    its plane, and that fails on a response field holding a credential whose
    operation is unmarked.
 4. Above which size does the tool list move to tags chosen by the client, or
-   to a few generic tools?
+   to a few generic tools? Proposed on 2026-12-02: to tool sets the person
+   chooses by URL, and reads only, with every tool's schema whole and a
+   plain URL unchanged (§3). Generic tools stay rejected. What the sources
+   said that day:
+   [MCP's client best practices](https://modelcontextprotocol.io/docs/2026-07-28/develop/clients/client-best-practices)
+   put deferring tool definitions on the host, with a threshold of 1% to 5%
+   of the context window, and ask servers only for `outputSchema`;
+   [Claude's tool search](https://code.claude.com/docs/en/agent-sdk/tool-search)
+   is on by default and matches names and descriptions;
+   [Cursor](https://cursor.com/blog/dynamic-context-discovery) loads names
+   first; [GitHub's MCP server](https://github.com/github/github-mcp-server/blob/main/docs/server-configuration.md),
+   at about 80 tools, narrows by tool sets and read-only in the URL or a
+   header; VS Code refuses more than 128 tools per request and Windsurf
+   reportedly 100; search-and-execute tools and
+   [code mode](https://blog.cloudflare.com/code-mode-mcp/) serve APIs an
+   order of magnitude larger and give up per-tool permissions; and no
+   filter on `tools/list` is in the specification (SEP-2084, SEP-2564 are
+   open). The count ceiling is what a decision next falls on: with ADR
+   094 step 5's six new tools the list is about 97, and the addition after
+   it passes 100.
 5. Which client made a call through the endpoint? Its `request.api` event
    says that the endpoint made it, `metadata.invoked_by: "mcp"` (§2), and carries
    the client's user agent; nothing names the MCP client otherwise.
@@ -760,6 +861,22 @@ talks to, without a separate install. It is wanted and not built.
   belong to (§1).
 - **One generic tool that calls any operation.** Smallest list, but a client's
   permissions and hints work per tool (§3).
+- **A long body listed as an object, its schema read with a tool of the
+  endpoint's own** (`getToolSchema`), for the list's size. Built and taken
+  out on 2026-12-02: it took the whole list from 141,600 bytes to 82,000, but
+  cut bytes that the largest clients no longer load up front, cost them a
+  second call for every such tool, and left the count, which is what the
+  clients that load everything refuse on, unchanged.
+- **A smaller plain list with an explicit `all`**, as GitHub's server has.
+  It hides tools from a client that defers and searches, which would find
+  them, and the consent screen already narrows a person's token to reads.
+- **The sets in a query or a header** instead of the path. A query makes the
+  URL a client must match its metadata against exactly carry it, and RFC
+  8707 asks a resource to carry none; a header is not something every
+  client can set.
+- **Search-and-execute tools, or code mode.** They fit APIs an order of
+  magnitude larger, need a sandbox, and give up per-tool permissions and
+  hints, as one generic tool does.
 - **A switch on the server for writes (`mcp.allow_writes`).** Built first,
   and off by default. One server holds many projects, so one switch is the
   wrong size. Whoever starts the binary is not who knows whether an agent may
@@ -801,4 +918,5 @@ talks to, without a separate install. It is wanted and not built.
   [`nextgen.example.yaml`](../operations/nextgen.example.yaml): `mcp.enabled`.
 - [`api/openapi/AGENTS.md`](../../apps/api/api/openapi/AGENTS.md): the three
   markers.
-- Not yet written: a guide in the docs site on connecting an MCP client.
+- [Connect an AI agent](../../apps/docs/content/docs/guides/connect-an-agent.mdx):
+  connecting an MCP client, and the `.mcp.json` `setup` writes.
