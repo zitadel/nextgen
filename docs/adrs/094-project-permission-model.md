@@ -248,8 +248,13 @@ holds at least that role there, and, when the target holds
   another user are **operators' only** (decided on 2026-12-02: those are
   customer accounts, so an admin setting one would be an account takeover).
 - **What it does on each kind of project:**
-  - On a workload project, whose users hold no role elsewhere, it is just
-    `admin`.
+  - On any other project it is just `admin`, and it counts nothing the user
+    holds elsewhere: a project that grants a role to another project's user
+    or team trusts that project with the principal's identity and roster, as
+    it already does with its status (ADR 053 §4), and a deployment without a
+    platform project lets any project grant to any user, so counting those
+    grants would let an outsider stop a project from managing its own users.
+    Decided on 2026-12-02, after the review of step 4.
   - On the platform project, writes to another user's credentials or
     identifiers are operators' only, as above. The cover check still runs,
     so an operator cannot take over another operator's account unnoticed:

@@ -92,10 +92,13 @@ type gateRow struct {
 	open string
 }
 
-// teamConfers serves the team's grants, read when the admin Check refused
-// with a foothold: an owning-team grant when owning is set.
+// teamConfers makes the team one of the platform project, the only teams
+// whose grants the rule reads (cover.go), and serves its grants, read when
+// the admin Check refused with a foothold: an owning-team grant when owning
+// is set.
 func teamConfers(owning *domain.AuthzAssignment) func(*testing.T, *gateFixture, gateCall) {
 	return func(_ *testing.T, f *gateFixture, c gateCall) {
+		f.handler.platformProjectID = contractTarget
 		var grants []*domain.AuthzAssignment
 		if owning != nil {
 			grant := *owning

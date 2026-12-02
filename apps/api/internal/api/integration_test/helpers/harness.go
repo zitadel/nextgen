@@ -46,6 +46,15 @@ type Harness struct {
 
 	platformProject dependency[*domain.Project]
 
+	// NoPlatformProject makes the harness a deployment without a platform
+	// project: platform.project_id and platform.bootstrap_project unset, as a
+	// standalone server runs by default. Every service is built without one.
+	NoPlatformProject bool
+	// ReservedPlatformProject makes the platform project the reserved
+	// domain.PlatformProjectID, as platform.bootstrap_project creates it,
+	// instead of a project with a minted id.
+	ReservedPlatformProject bool
+
 	clientDocumentHost dependency[*ClientDocumentHost]
 	clientDirectory    dependency[*service.ClientDirectory]
 	// clientDocumentProjects are the projects a test opted in to client

@@ -20,6 +20,14 @@ import (
 // caller is one too. Adding a member to a team is held to the same rule for
 // the roles the membership would confer (§7).
 //
+// It counts what the target holds only for a user or team of the platform
+// project. Elsewhere the target's home project decides: a project that grants
+// a role to another project's user or team trusts that project with the
+// principal's identity and roster, as it already does with its status (ADR
+// 053 §4), and on a deployment without a platform project any project may
+// grant to any principal, so counting such grants would let an outsider stop
+// a project from managing its own users.
+//
 // It runs after the operation's gate, like requirePlatformConfigurationAdmin:
 // "holds everything the target holds" compares two principals' whole grant
 // sets, which no relation expresses. A refusal is the operation's
@@ -51,8 +59,15 @@ func coverRefused(res resourceAccess, reason, message string) error {
 	return res.denied().WithMessage(message).WithDetails(domain.AuthzRefusalDetails{Reason: reason})
 }
 
+// platformHomed reports whether projectID is the deployment's platform
+// project, whose users and teams the cover check holds.
+func (h *Handler) platformHomed(projectID string) bool {
+	return h != nil && h.platformProjectID != "" && projectID == h.platformProjectID
+}
+
 // requireUserCover holds a write to the user targetUserID of targetProjectID
-// to the cover check. A user's own account is theirs. On the reserved
+// to the cover check. A user's own account is theirs, and a user of any
+// project but the platform project is its home project's. On the reserved
 // platform project, whose users are customer accounts that can come to own
 // any customer project, another user's credentials, identifiers and deletion
 // are operators' only (ADR 094 §4), and the cover check still runs, so an
@@ -65,7 +80,10 @@ func (h *Handler) requireUserCover(ctx context.Context, res resourceAccess, targ
 	if scope.PrincipalType == domain.AuthzPrincipalTypeUser && scope.PrincipalID == targetUserID && scope.ProjectID == targetProjectID {
 		return nil
 	}
-	if h == nil || h.pool == nil {
+	if !h.platformHomed(targetProjectID) {
+		return nil
+	}
+	if h.pool == nil {
 		return domain.ErrInternal(errors.New("authz statements not configured"))
 	}
 	stmts := h.pool.Statements()
@@ -246,7 +264,10 @@ func (h *Handler) requireCovers(ctx context.Context, r *resolver.Resolver, stmts
 // requireTeamCover holds adding a member to, or deactivating, the team to
 // the roles it confers (ADR 094 §7), after the operation's gate allowed.
 func (h *Handler) requireTeamCover(ctx context.Context, res resourceAccess, teamProjectID, teamID string) error {
-	if h == nil || h.pool == nil {
+	if !h.platformHomed(teamProjectID) {
+		return nil
+	}
+	if h.pool == nil {
 		return domain.ErrInternal(errors.New("authz statements not configured"))
 	}
 	held, owns, err := teamHoldings(ctx, h.pool.Statements(), teamID)
@@ -261,7 +282,10 @@ func (h *Handler) requireTeamCover(ctx context.Context, res resourceAccess, team
 // deactivated (team.owns_project, #1231), so the service answers that one,
 // whoever asks, and only a team's grants are held to the cover check here.
 func (h *Handler) requireTeamDeactivation(ctx context.Context, teamProjectID, teamID string) error {
-	if h == nil || h.pool == nil {
+	if !h.platformHomed(teamProjectID) {
+		return nil
+	}
+	if h.pool == nil {
 		return domain.ErrInternal(errors.New("authz statements not configured"))
 	}
 	held, owns, err := teamHoldings(ctx, h.pool.Statements(), teamID)

@@ -958,19 +958,26 @@ func (h *Handler) requireTeamMemberAdd(ctx context.Context, teamID string) (proj
 		return "", gateErr
 	}
 	stmts := h.pool.Statements()
-	held, owns, err := teamHoldings(ctx, stmts, teamID)
-	if err != nil {
-		return "", err
-	}
-	if !owns && gateErr != nil {
-		return "", gateErr
-	}
 	if projectID == "" {
 		scope, err := lookupResourceScope(ctx, stmts, "", teamID, teamAccess)
 		if err != nil {
 			return "", domain.ErrInternal(err).WithMessage("resource scope lookup failed")
 		}
 		projectID = scope.ProjectID
+	}
+	if !h.platformHomed(projectID) {
+		// A team of any other project is its home project's (cover.go).
+		if gateErr != nil {
+			return "", gateErr
+		}
+		return projectID, nil
+	}
+	held, owns, err := teamHoldings(ctx, stmts, teamID)
+	if err != nil {
+		return "", err
+	}
+	if !owns && gateErr != nil {
+		return "", gateErr
 	}
 	if err := h.requireTeamHeld(ctx, teamAccess, projectID, teamID, held, owns); err != nil {
 		if gateErr != nil && errors.Is(err, teamAccess.denied()) {
