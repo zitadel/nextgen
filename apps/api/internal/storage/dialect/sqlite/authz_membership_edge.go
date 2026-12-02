@@ -46,6 +46,14 @@ WHERE project_id = ?
       )
     )
   )`
+
+	hasActiveTeamMemberStmt = `
+SELECT EXISTS (
+    SELECT 1 FROM authz_membership_edges e
+    JOIN users u ON u.project_id = e.project_id AND u.id = e.member_id
+    WHERE e.project_id = ? AND e.set_type = 'team' AND e.set_id = ?
+      AND e.member_type = 'user' AND u.status = 'active'
+)`
 )
 
 type authzMembershipEdgeStatements struct{ statement }
@@ -130,3 +138,12 @@ func scanAuthzMembershipEdge(rows *sql.Rows) (*domain.AuthzMembershipEdge, error
 }
 
 var _ service.AuthzMembershipEdgeStatements = (*authzMembershipEdgeStatements)(nil)
+
+// HasActiveTeamMember implements [service.AuthzMembershipEdgeStatements].
+func (s authzMembershipEdgeStatements) HasActiveTeamMember(ctx context.Context, projectID, teamID string) (bool, error) {
+	var found bool
+	if err := s.client.QueryRow(ctx, hasActiveTeamMemberStmt, projectID, teamID).Scan(&found); err != nil {
+		return false, wrapError(err)
+	}
+	return found, nil
+}

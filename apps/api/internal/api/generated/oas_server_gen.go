@@ -123,8 +123,9 @@ type Handler interface {
 	// holds there, and be a platform operator when the user is one; a caller who does not answers
 	// `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
 	// the user holds. On the reserved platform project another user is a customer account, so only an
-	// operator may call it there (reason `operators_only`). A user of any other project is that project's
-	// to manage, whatever it holds elsewhere, and a user's own account is theirs.
+	// operator may call it there (reason `operators_only`); on a deployment that names no operator, its
+	// admins may, under the same check. A user of any other project is that project's to manage, whatever
+	// it holds elsewhere, and a user's own account is theirs.
 	//
 	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 	//
@@ -465,10 +466,14 @@ type Handler interface {
 	// project, the caller must hold, on every project the team owns or holds a grant on, at least the role
 	// it gives (owning a project gives admin), or the call answers `403` with `details.details.reason`
 	// `target_holds_more`; to a team that owns a project, only one of its active members or an operator
-	// adds a member, not an admin of the team's own project (reason `owning_team_members_only`). A team of
-	// any other project is that project's to manage.
+	// adds a member, not an admin of the team's own project (reason `owning_team_members_only`). The one
+	// exception: on a deployment that names no operator, an admin of the platform project adds a member to
+	// such a team that has no active member ([ADR 054] §8), and the request's events carry
+	// `metadata.authorization.path` `owning_team_recovery`. A team of any other project is that project's
+	// to manage.
 	//
 	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
+	// [ADR 054]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/054-customer-collaboration-grants.md
 	//
 	// POST /teams/{team_id}/memberships
 	CreateTeamMembership(ctx context.Context, req *CreateTeamMembershipRequest, params CreateTeamMembershipParams) (CreateTeamMembershipRes, error)
@@ -503,8 +508,9 @@ type Handler interface {
 	// holds there, and be a platform operator when the user is one; a caller who does not answers
 	// `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
 	// the user holds. On the reserved platform project another user is a customer account, so only an
-	// operator may call it there (reason `operators_only`). A user of any other project is that project's
-	// to manage, whatever it holds elsewhere, and a user's own account is theirs.
+	// operator may call it there (reason `operators_only`); on a deployment that names no operator, its
+	// admins may, under the same check. A user of any other project is that project's to manage, whatever
+	// it holds elsewhere, and a user's own account is theirs.
 	//
 	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 	//
@@ -578,8 +584,9 @@ type Handler interface {
 	// holds there, and be a platform operator when the user is one; a caller who does not answers
 	// `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
 	// the user holds. On the reserved platform project another user is a customer account, so only an
-	// operator may call it there (reason `operators_only`). A user of any other project is that project's
-	// to manage, whatever it holds elsewhere, and a user's own account is theirs.
+	// operator may call it there (reason `operators_only`); on a deployment that names no operator, its
+	// admins may, under the same check. A user of any other project is that project's to manage, whatever
+	// it holds elsewhere, and a user's own account is theirs.
 	//
 	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 	//
@@ -1784,8 +1791,9 @@ type Handler interface {
 	// holds there, and be a platform operator when the user is one; a caller who does not answers
 	// `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
 	// the user holds. On the reserved platform project another user is a customer account, so only an
-	// operator may call it there (reason `operators_only`). A user of any other project is that project's
-	// to manage, whatever it holds elsewhere, and a user's own account is theirs.
+	// operator may call it there (reason `operators_only`); on a deployment that names no operator, its
+	// admins may, under the same check. A user of any other project is that project's to manage, whatever
+	// it holds elsewhere, and a user's own account is theirs.
 	//
 	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 	//
@@ -1930,7 +1938,8 @@ type Handler interface {
 	// and be a platform operator when the user is one. A caller who does not answers
 	// `403 user.permission_denied`, with `details.details.reason` `target_holds_more` when the user holds
 	// more. On the reserved platform project only an operator changes another user's identifier (reason
-	// `operators_only`). A dry run answers the same.
+	// `operators_only`), or, on a deployment that names no operator, its admins under the same check. A
+	// dry run answers the same.
 	//
 	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 	//

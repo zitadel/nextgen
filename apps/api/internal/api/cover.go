@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/authz/resolver"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
@@ -79,7 +80,9 @@ func (h *Handler) platformHomed(projectID string) bool {
 // project but the platform project is its home project's. On the reserved
 // platform project, whose users are customer accounts that can come to own
 // any customer project, another user's credentials, identifiers and deletion
-// are operators' only (ADR 094 §4). An operator covers every target, another
+// are operators' only (ADR 094 §4), or, where the deployment names no
+// operator, its platform admins' under the cover check. An operator covers
+// every target, another
 // operator included, so for one the check ends there and the write's events
 // carry the operator path.
 func (h *Handler) requireUserCover(ctx context.Context, res resourceAccess, targetProjectID, targetUserID string) error {
@@ -107,8 +110,16 @@ func (h *Handler) requireUserCover(ctx context.Context, res resourceAccess, targ
 		return nil
 	}
 	if reserved := domain.ReservedPlatformProjectID(h.platformProjectID); reserved != "" && targetProjectID == reserved {
-		return coverRefused(res, domain.AuthzRefusalOperatorsOnly,
-			"another user of the platform project is a customer account: only an operator sets their credentials, changes their identifiers or deletes them")
+		named, err := h.operatorNamed(ctx, stmts)
+		if err != nil {
+			return err
+		}
+		// Where none is named, the platform project's admins, whom the gate
+		// let through, stand in for the operator under the cover check.
+		if named {
+			return coverRefused(res, domain.AuthzRefusalOperatorsOnly,
+				"another user of the platform project is a customer account: only an operator sets their credentials, changes their identifiers or deletes them")
+		}
 	}
 	target := resolver.Request{
 		PrincipalType:     domain.AuthzPrincipalTypeUser,
@@ -217,12 +228,12 @@ func authorizedProjectIDs(ctx context.Context, stmts service.AllStatements, home
 // admin on every project the team owns, and the role of each of its team
 // grants, wherever they sit. A grant scoped narrower than its project counts
 // as the role on the whole project, and a relation that is no project role
-// counts as admin: the rule may refuse more than it must, never less. owns
-// reports whether the team owns a project.
-func teamHoldings(ctx context.Context, stmts service.AllStatements, teamID string) (held heldRoles, owns bool, err error) {
+// counts as admin: the rule may refuse more than it must, never less. owned
+// are the projects the team owns.
+func teamHoldings(ctx context.Context, stmts service.AllStatements, teamID string) (held heldRoles, owned []string, err error) {
 	assignments, err := stmts.ListActiveAuthzAssignmentsByPrincipal(ctx, domain.AuthzPrincipalTypeTeam, teamID)
 	if err != nil {
-		return held, false, domain.ErrInternal(err).WithMessage("failed to list the team's grants")
+		return held, nil, domain.ErrInternal(err).WithMessage("failed to list the team's grants")
 	}
 	now := time.Now()
 	for _, a := range assignments {
@@ -234,11 +245,11 @@ func teamHoldings(ctx context.Context, stmts service.AllStatements, teamID strin
 			role = a.Relation
 		}
 		if a.ObjectType == "project" && a.Relation == "team" {
-			owns = true
+			owned = append(owned, a.ProjectID)
 		}
 		held.hold(a.ProjectID, role)
 	}
-	return held, owns, nil
+	return held, owned, nil
 }
 
 // requireCovers refuses a caller who does not hold every role in held, each
@@ -282,11 +293,11 @@ func (h *Handler) requireTeamCover(ctx context.Context, res resourceAccess, team
 	if h.pool == nil {
 		return domain.ErrInternal(errors.New("authz statements not configured"))
 	}
-	held, owns, err := teamHoldings(ctx, h.pool.Statements(), teamID)
+	held, owned, err := teamHoldings(ctx, h.pool.Statements(), teamID)
 	if err != nil {
 		return err
 	}
-	return h.requireTeamHeld(ctx, res, teamProjectID, teamID, held, owns)
+	return h.requireTeamHeld(ctx, res, teamProjectID, teamID, held, owned, false)
 }
 
 // requireTeamDeactivation holds deactivating a team to the roles its
@@ -300,20 +311,23 @@ func (h *Handler) requireTeamDeactivation(ctx context.Context, teamProjectID, te
 	if h.pool == nil {
 		return domain.ErrInternal(errors.New("authz statements not configured"))
 	}
-	held, owns, err := teamHoldings(ctx, h.pool.Statements(), teamID)
-	if err != nil || owns {
+	held, owned, err := teamHoldings(ctx, h.pool.Statements(), teamID)
+	if err != nil || len(owned) > 0 {
 		return err
 	}
-	return h.requireTeamHeld(ctx, teamAccess, teamProjectID, teamID, held, false)
+	return h.requireTeamHeld(ctx, teamAccess, teamProjectID, teamID, held, nil, false)
 }
 
 // requireTeamHeld is requireTeamCover with the team's holdings read. An
 // active member of the team already holds what it confers, and an operator
 // covers every team, so neither needs the walk. On a team that owns a
-// project nobody else may act, an admin of the team's own project included
-// (ADR 054 §8's recovery path for a team without an active member is
-// #1261's, not built).
-func (h *Handler) requireTeamHeld(ctx context.Context, res resourceAccess, teamProjectID, teamID string, held heldRoles, owns bool) error {
+// project nobody else may act, an admin of the team's own project included,
+// with one exception: where the deployment names no operator, an admin of
+// the platform project (admin: the gate allowed) may add a member to an
+// owning team that has no active member, ADR 054 §8's recovery path. The
+// team's other grants still hold them, and the request's events carry the
+// path. Where an operator is named, recovery is the operator's (#1261).
+func (h *Handler) requireTeamHeld(ctx context.Context, res resourceAccess, teamProjectID, teamID string, held heldRoles, owned []string, admin bool) error {
 	scope, ok := GetScopeContext(ctx)
 	if !ok || scope.PrincipalType == "" || scope.PrincipalID == "" {
 		return res.denied()
@@ -332,11 +346,67 @@ func (h *Handler) requireTeamHeld(ctx context.Context, res resourceAccess, teamP
 		markPlatformOperator(ctx, scope)
 		return nil
 	}
-	if owns {
-		return coverRefused(res, domain.AuthzRefusalOwningTeamMembersOnly,
-			"the team owns a project: only one of its active members or an operator adds a member or deactivates it")
+	recovery := false
+	if len(owned) > 0 {
+		recovery, err = h.recoversOwnerlessTeam(ctx, stmts, teamProjectID, teamID, admin)
+		if err != nil {
+			return err
+		}
+		if !recovery {
+			return coverRefused(res, domain.AuthzRefusalOwningTeamMembersOnly,
+				"the team owns a project: only one of its active members or an operator adds a member or deactivates it")
+		}
+		for _, id := range owned {
+			delete(held.byProject, id)
+		}
 	}
-	return requireCovers(ctx, r, stmts, scope, res, held)
+	if err := requireCovers(ctx, r, stmts, scope, res, held); err != nil {
+		return err
+	}
+	if recovery {
+		audit.MarkAuthorization(ctx, domain.EventAuthorizationMetadata{
+			Path:               domain.EventAuthorizationPathOwningTeamRecovery,
+			ActorHomeProjectID: scope.ProjectID,
+		})
+	}
+	return nil
+}
+
+// recoversOwnerlessTeam reports whether ADR 054 §8's recovery path admits an
+// admin of the platform project to an owning team: the deployment names no
+// operator, who would recover it, and the team has no active member.
+func (h *Handler) recoversOwnerlessTeam(ctx context.Context, stmts service.AllStatements, teamProjectID, teamID string, admin bool) (bool, error) {
+	if !admin {
+		return false, nil
+	}
+	named, err := h.operatorNamed(ctx, stmts)
+	if err != nil || named {
+		return false, err
+	}
+	active, err := stmts.HasActiveTeamMember(ctx, teamProjectID, teamID)
+	if err != nil {
+		return false, domain.ErrInternal(err).WithMessage("failed to read the team's members")
+	}
+	return !active, nil
+}
+
+// operatorNamed reports whether the deployment names a platform operator: an
+// unrevoked, unexpired platform#operator assignment in the platform project,
+// which platform.operators reconciles (ADR 075 §4). Where none is named, the
+// platform project's admins are the deployment's highest authority, and they
+// stand in where ADR 094 asks for an operator, under the cover check.
+func (h *Handler) operatorNamed(ctx context.Context, stmts service.AllStatements) (bool, error) {
+	if h.platformProjectID == "" {
+		return false, nil
+	}
+	grants, err := stmts.ListActiveAuthzAssignmentsByRelation(ctx, h.platformProjectID, domain.AuthzObjectTypePlatform, domain.AuthzRelationOperator)
+	if err != nil {
+		return false, domain.ErrInternal(err).WithMessage("failed to list the platform operators")
+	}
+	now := time.Now()
+	return slices.ContainsFunc(grants, func(a *domain.AuthzAssignment) bool {
+		return a.ExpiresAt == nil || a.ExpiresAt.After(now)
+	}), nil
 }
 
 // teamMember reports whether the caller is an active member of the team,

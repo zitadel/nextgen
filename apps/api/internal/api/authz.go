@@ -972,14 +972,14 @@ func (h *Handler) requireTeamMemberAdd(ctx context.Context, teamID string) (proj
 		}
 		return projectID, nil
 	}
-	held, owns, err := teamHoldings(ctx, stmts, teamID)
+	held, owned, err := teamHoldings(ctx, stmts, teamID)
 	if err != nil {
 		return "", err
 	}
-	if !owns && gateErr != nil {
+	if len(owned) == 0 && gateErr != nil {
 		return "", gateErr
 	}
-	if err := h.requireTeamHeld(ctx, teamAccess, projectID, teamID, held, owns); err != nil {
+	if err := h.requireTeamHeld(ctx, teamAccess, projectID, teamID, held, owned, gateErr == nil); err != nil {
 		if gateErr != nil && errors.Is(err, teamAccess.denied()) {
 			return "", gateErr
 		}
