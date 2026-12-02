@@ -1,5 +1,6 @@
 get:
   operationId: getMySessionCsrfToken
+  x-zitadel-self: true
   summary: Get my session's CSRF token
   # The CSRF design is in ADR 053 §5.
   description: |

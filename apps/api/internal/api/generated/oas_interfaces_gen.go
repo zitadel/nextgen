@@ -593,6 +593,10 @@ type RollbackDeploymentRes interface {
 	rollbackDeploymentRes()
 }
 
+type RotateApplicationClientSecretRes interface {
+	rotateApplicationClientSecretRes()
+}
+
 type SchemaCreatedRes interface {
 	schemaCreatedRes()
 }

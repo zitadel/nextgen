@@ -561,6 +561,7 @@ func (s *server) verify(ctx context.Context, token string, _ *http.Request) (*au
 // instructions is what the server tells every client about its tools.
 const instructions = "Each tool is one operation of the Zitadel API, called with the credential this connection carries. " +
 	"A project_id you leave out means the credential's own project: a project secret's project, or the home project of the person signed in, which holds their account and not necessarily their work; search reads further, as its description says. " +
+	"Signed in as a person, start with getMyUser, which says who they are, then listMyProjects, the projects they can act on, to learn where their work is. " +
 	"A tool's name is the operation's operationId, as the API reference names it. " +
 	"You are shown the tools this credential's scopes allow. " +
 	"Confirm with the user before calling a tool that creates, changes or deletes. A tool that deletes, revokes, rolls back, deploys or replaces a password asks the user itself where its description says so, and is then refused when it cannot. " +
