@@ -333,7 +333,16 @@ describe("<zl-consent>", () => {
           .shadowRoot!.querySelector('[data-testid="zitadel-consent-granted"]')!
           .textContent!.trim();
 
+      const groups = () =>
+        [
+          ...element.shadowRoot!.querySelectorAll(
+            '[data-testid="zitadel-consent-granted-groups"] > div',
+          ),
+        ].map((line) => line.textContent!.trim());
+
+      // Closed, it still names the groups allow reaches, by access.
       expect(granted()).toBe("Read only · Stay connected");
+      expect(groups()).toEqual(["View: Users, Audit log"]);
       expect(change.getAttribute("aria-expanded")).toBe("false");
       expect(panel.hidden).toBe(true);
 
@@ -346,12 +355,15 @@ describe("<zl-consent>", () => {
       element.formValue = "user.read user.write user.delete events.read";
       await element.updateComplete;
       expect(granted()).toBe("Everything requested");
+      expect(groups()).toEqual(["View: Users, Audit log", "Edit: Users", "Delete: Users"]);
       element.formValue = "user.write";
       await element.updateComplete;
       expect(granted()).toBe("1 of 4 permissions");
+      expect(groups()).toEqual(["Edit: Users"]);
       element.formValue = "offline_access";
       await element.updateComplete;
       expect(granted()).toBe("No permissions · Stay connected");
+      expect(groups()).toEqual([]);
     });
 
     it("says why allow waits while no API scope is ticked, as a live line that describes Change", async () => {
@@ -364,18 +376,25 @@ describe("<zl-consent>", () => {
       const granted = element.shadowRoot!.querySelector<HTMLElement>(
         '[data-testid="zitadel-consent-granted"]',
       )!;
+      const groups = element.shadowRoot!.querySelector<HTMLElement>(
+        '[data-testid="zitadel-consent-granted-groups"]',
+      )!;
 
-      // A tick that changes the lines is announced.
+      // A tick that changes the lines is announced, and they describe the
+      // button a visitor passes on the way to allow.
       expect(granted.getAttribute("role")).toBe("status");
+      expect(groups.getAttribute("role")).toBe("status");
       expect(required().getAttribute("role")).toBe("status");
       expect(required().textContent).toBe("");
-      expect(change.getAttribute("aria-describedby")).toBe(granted.id);
+      expect(change.getAttribute("aria-describedby")).toBe(`${granted.id} ${groups.id}`);
 
       element.formValue = "offline_access";
       await element.updateComplete;
       expect(element.allowsGrant).toBe(false);
       expect(required().textContent).toBe("Tick at least one permission to allow, or deny.");
-      expect(change.getAttribute("aria-describedby")).toBe(`${granted.id} ${required().id}`);
+      expect(change.getAttribute("aria-describedby")).toBe(
+        `${granted.id} ${groups.id} ${required().id}`,
+      );
 
       element.formValue = "user.read";
       await element.updateComplete;
@@ -389,6 +408,38 @@ describe("<zl-consent>", () => {
       expect(element.shadowRoot!.activeElement).toBe(
         element.shadowRoot!.querySelector('[data-testid="zitadel-consent-scope-user.read"]'),
       );
+    });
+
+    it("names a scope outside any group by its own line, and every group however many", async () => {
+      const many = Array.from({ length: 17 }, (_, index) => ({
+        name: `g${index}.read`,
+        label: `Read g${index}`,
+        group: `g${index}`,
+        group_label: `Group ${index}`,
+        access: "read",
+        selected: true,
+      }));
+      const loose = {
+        name: "reports",
+        label: "Run reports",
+        group: "",
+        group_label: "",
+        access: "change",
+        selected: true,
+      };
+      const element = await mount(
+        `<zl-consent client="Acme" redirect-host="acme.example" name="scopes" choices='${JSON.stringify([...many, loose])}'></zl-consent>`,
+      );
+      const lines = [
+        ...element.shadowRoot!.querySelectorAll(
+          '[data-testid="zitadel-consent-granted-groups"] > div',
+        ),
+      ].map((line) => line.textContent!.trim());
+
+      expect(lines).toEqual([
+        `View: ${many.map((choice) => choice.group_label).join(", ")}`,
+        "Edit: Run reports",
+      ]);
     });
 
     it("offers no read-only preset when nothing asked for reads", async () => {

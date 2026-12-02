@@ -335,9 +335,11 @@ checkboxes grouped by resource, with "Read only" and "Everything requested"
 presets and staying connected (`offline_access`) as a choice of its own.
 Reading and staying connected start ticked, and every change and delete
 takes a deliberate tick. The choice starts closed: one line of what is
-granted, such as "Read only · Stay connected", and a "Change" button that
-opens the checkboxes, so `accept` and `deny` follow it in the keyboard
-order. `accept` submits the ticked scopes as `fields.scopes`, and stays
+granted, such as "Read only · Stay connected", the groups that grant
+reaches by access, such as "View: Users, Audit log" (every group, so the
+visitor sees what they allow without opening the choice), and a "Change"
+button that opens the checkboxes, so `accept` and `deny` follow it in the
+keyboard order. `accept` submits the ticked scopes as `fields.scopes`, and stays
 disabled until one of the API's scopes is ticked: to grant nothing, the
 visitor denies. Meanwhile the choice says why (`consent.required`), and
 Enter opens it at its first scope. A grant the server refuses

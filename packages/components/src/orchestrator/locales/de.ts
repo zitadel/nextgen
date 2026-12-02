@@ -128,6 +128,9 @@ export const de: Locale = {
   "consent.granted": "{granted} von {requested} Berechtigungen",
   "consent.granted.none": "Keine Berechtigungen",
   "consent.granted.stay_connected": "Verbunden bleiben",
+  "consent.granted.view": "Ansehen: {groups}",
+  "consent.granted.edit": "Bearbeiten: {groups}",
+  "consent.granted.delete": "Löschen: {groups}",
   "consent.required": "Wähle mindestens eine Berechtigung, um zu erlauben, oder lehne ab.",
   "consent.offline_hint":
     "Entferne das Häkchen, um dich jedes Mal neu anzumelden, wenn der Zugriff abläuft.",

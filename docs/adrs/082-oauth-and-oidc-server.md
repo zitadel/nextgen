@@ -918,8 +918,9 @@ them by one allow.
   they follow the naming rule; a server test fails a scope that does not.
 - **Reading starts ticked.** For a client that is not the project's own,
   which is every client the step is shown to, the `read` scopes and
-  `offline_access` start ticked; every change and delete takes a deliberate
-  tick. This replaces a server-side read-only default: the person, not the
+  `offline_access` start ticked, sensitive reads such as users, the audit
+  log and variables too, since the closed choice names them; every change
+  and delete takes a deliberate tick. This replaces a server-side read-only default: the person, not the
   server, narrows the grant, and a client still learns what it got from the
   token response's `scope` (RFC 6749 §3.3). A grant of no scope at all, a
   request for only `offline_access` with staying connected unticked, has no
@@ -943,11 +944,15 @@ them by one allow.
   scopes, as the server sent them, into every consent summary a template
   renders, whatever choices the template wrote: a template words and lays
   out the choice, and never decides what is offered or what starts ticked.
-- **The choice starts closed.** The summary shows one line of what is
-  granted, "Read only · Stay connected" when nothing has changed, and a
-  button that opens the checkboxes. Allow and deny follow it in the
-  keyboard order however many scopes are asked for, so the refusal stays as
-  near as the yes.
+- **The choice starts closed, and names what it grants.** The summary
+  shows one line of what is granted, "Read only · Stay connected" when
+  nothing has changed; under it, the groups the grant reaches, a line per
+  access ("View: Users, Audit log", "Edit: Teams", "Delete: Users"), every
+  group however many, so the person sees which kinds of data they allow
+  without opening the choice; and a button that opens the checkboxes. These
+  lines describe the button, so a screen reader hears them before allow.
+  Allow and deny follow it in the keyboard order however many scopes are
+  asked for, so the refusal stays as near as the yes.
 - **The code carries the grant.** The engine checks the choice against the
   request it reads, and the code is issued for the granted scopes in the
   same write that stores it, which checks them against the stored request

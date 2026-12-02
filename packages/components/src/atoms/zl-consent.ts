@@ -130,8 +130,10 @@ function parseScopes(value: string | null): readonly string[] {
  * granted scope names separated by spaces, as OAuth's `scope` parameter
  * writes them. Reading and staying connected start ticked (`selected`);
  * every change and delete takes a deliberate tick. Closed (the default), the
- * choice is one line of what is granted and a "Change" button that opens it
- * (`open`). Open, two presets set the API scopes at once, only the ones that
+ * choice is one line of what is granted, the groups it grants by access
+ * ("View: Users, Audit log", "Edit: Teams", "Delete: Users"; every group,
+ * however many, so the lines always say what allow sends), and a "Change"
+ * button that opens it (`open`). Open, two presets set the API scopes at once, only the ones that
  * read or everything requested, above a checkbox per scope.
  * `allowsGrant` says whether the choice can be allowed: when the step offers
  * any scope but `offline_access`, one of those must be ticked, since
@@ -194,6 +196,15 @@ export class ZlConsent extends FormAtom {
   @property({ attribute: "granted-none-label" }) accessor grantedNoneLabel = "No permissions";
 
   @property({ attribute: "stay-connected-label" }) accessor stayConnectedLabel = "Stay connected";
+
+  /** The groups whose scopes that read are granted: `{groups}` joined with ", ". */
+  @property({ attribute: "granted-view-label" }) accessor grantedViewLabel = "View: {groups}";
+
+  /** The groups whose scopes that change are granted. */
+  @property({ attribute: "granted-edit-label" }) accessor grantedEditLabel = "Edit: {groups}";
+
+  /** The groups whose scopes that delete are granted. */
+  @property({ attribute: "granted-delete-label" }) accessor grantedDeleteLabel = "Delete: {groups}";
 
   /** Why the choice cannot be allowed yet, shown while no API scope is ticked. */
   @property({ attribute: "required-label" })
@@ -352,6 +363,30 @@ export class ZlConsent extends FormAtom {
     return parts.length > 0 ? parts.join(" · ") : this.noScopesLabel;
   }
 
+  /**
+   * The groups the grant reaches, one line per access: what a visitor allows
+   * without opening the choice. A scope outside any group is named by its
+   * own line.
+   */
+  private grantedGroups(): string[] {
+    const labels = {
+      read: this.grantedViewLabel,
+      change: this.grantedEditLabel,
+      delete: this.grantedDeleteLabel,
+    } as const;
+    const lines: string[] = [];
+    for (const access of ["read", "change", "delete"] as const) {
+      const names: string[] = [];
+      for (const choice of this.choices) {
+        if (choice.access !== access || !this.granted.has(choice.name)) continue;
+        const name = choice.group ? choice.group_label || choice.group : choice.label;
+        if (!names.includes(name)) names.push(name);
+      }
+      if (names.length > 0) lines.push(labels[access].replaceAll("{groups}", names.join(", ")));
+    }
+    return lines;
+  }
+
   private toggleOpen(): void {
     this.open = !this.open;
   }
@@ -369,8 +404,10 @@ export class ZlConsent extends FormAtom {
   private renderChoices() {
     const panel = `${this.panelId}-choices`;
     const granted = `${this.panelId}-granted`;
+    const groups = `${this.panelId}-groups`;
     const required = `${this.panelId}-required`;
     const blocked = !this.allowsGrant;
+    const described = blocked ? `${granted} ${groups} ${required}` : `${granted} ${groups}`;
     return html`<div class="zr-consent__choice-box" data-testid="zitadel-consent-scopes">
       <div class="zr-consent__granted-row">
         <span
@@ -389,13 +426,20 @@ export class ZlConsent extends FormAtom {
           data-testid="zitadel-consent-change"
           aria-expanded=${this.open ? "true" : "false"}
           aria-controls=${panel}
-          aria-describedby=${blocked ? `${granted} ${required}` : granted}
+          aria-describedby=${described}
           ?disabled=${this.isDisabled}
           @click=${this.toggleOpen}
         >
           ${this.changeLabel}
         </button>
       </div>
+      <div
+        id=${groups}
+        class="zr-consent__granted-groups"
+        part="granted-groups"
+        role="status"
+        data-testid="zitadel-consent-granted-groups"
+      >${this.grantedGroups().map((line) => html`<div>${line}</div>`)}</div>
       <p
         id=${required}
         class="zr-consent__required"
@@ -520,6 +564,9 @@ export const zlConsentManifest: AtomManifest = {
     "granted-label",
     "granted-none-label",
     "stay-connected-label",
+    "granted-view-label",
+    "granted-edit-label",
+    "granted-delete-label",
     "required-label",
     "client-label",
     "document-label",
@@ -534,6 +581,7 @@ export const zlConsentManifest: AtomManifest = {
     "value",
     "warning",
     "granted",
+    "granted-groups",
     "change",
     "required",
     "presets",

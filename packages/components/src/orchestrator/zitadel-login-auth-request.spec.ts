@@ -275,6 +275,8 @@ describe("the consent step", () => {
       ["Read users", "People"],
       ["project.read", "project"],
     ]);
+    // Closed, the choice names what allow reaches in the app's own words.
+    expect(shown(summary, "zitadel-consent-granted-groups")).toBe("View: People, project");
   });
 
   it("allows nothing until an API scope is ticked, and denying stays open", async () => {
