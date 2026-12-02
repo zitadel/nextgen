@@ -183,23 +183,29 @@ func TestURLThatNamesNoSetIsRefused(t *testing.T) {
 
 // The server's instructions say which sets a connection lists, which there
 // are, and how the person chooses them, so an agent that misses a tool can
-// tell them; they name the heavy tools a plain URL does not list.
+// tell them. A heavy tool the credential's scopes cover and the URL does not
+// list is named with the URL that lists it, so an agent learns it exists.
 func TestInstructionsSayWhichSetsAConnectionLists(t *testing.T) {
 	t.Parallel()
 	e := newEndpoint(t, everyScope, &fakeAPI{status: http.StatusOK})
-	instructionsOf := func(below string) string {
-		return e.connectTo(t, below, &person{}, testSecret).InitializeResult().Instructions
+	instructionsOf := func(below, token string) string {
+		return e.connectTo(t, below, &person{}, token).InitializeResult().Instructions
 	}
 
-	plain := instructionsOf("")
+	plain := instructionsOf("", testSecret)
 	assert.True(t, strings.HasPrefix(plain, instructions), "the endpoint's own instructions come first")
 	assert.Contains(t, plain, "This connection lists every tool set.")
-	assert.Contains(t, plain, "build_release")
+	assert.Contains(t, plain, "buildRelease is too large for every session to carry, so it is listed only where the URL names its set, build_release: /x/all,build_release.")
 	assert.Contains(t, plain, "/x/{set,...}")
 
-	narrowed := instructionsOf("/x/users,teams/readonly")
-	assert.Contains(t, narrowed, "the tool sets users, teams, and only the tools that read")
+	narrowed := instructionsOf("/x/users,teams", testSecret)
+	assert.Contains(t, narrowed, "the tool sets users, teams.")
 	assert.Contains(t, narrowed, "identity_providers", "it names the sets it does not list")
+	assert.Contains(t, narrowed, ": /x/users,teams,build_release.", "the URL that lists the heavy tool beside these sets")
+
+	assert.NotContains(t, instructionsOf("/x/users/readonly", testSecret), "buildRelease", "a URL that reads only never lists a write")
+	assert.NotContains(t, instructionsOf("/x/all,build_release", testSecret), "buildRelease is too large", "a URL that lists it")
+	assert.NotContains(t, instructionsOf("", userReader), "buildRelease", "a credential whose scopes do not cover it")
 }
 
 // A URL below the endpoint is a resource of its own, as RFC 9728 §3.3 has a

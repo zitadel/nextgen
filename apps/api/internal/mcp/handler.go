@@ -477,16 +477,31 @@ func (s *server) listing(offered map[string]offering) sdk.Middleware {
 			// 2026-07-28.
 			case *sdk.InitializeResult:
 				opened := *answered
-				opened.Instructions += " " + setNote(from.chosen, s.cfg.MountPath, s.sets, s.heavy)
+				opened.Instructions += " " + setNote(from.chosen, s.cfg.MountPath, s.sets, unlisted(offered, from))
 				return &opened, nil
 			case *sdk.DiscoverResult:
 				opened := *answered
-				opened.Instructions += " " + setNote(from.chosen, s.cfg.MountPath, s.sets, s.heavy)
+				opened.Instructions += " " + setNote(from.chosen, s.cfg.MountPath, s.sets, unlisted(offered, from))
 				return &opened, nil
 			}
 			return result, nil
 		}
 	}
+}
+
+// unlisted are the heavy tools the caller's credential covers and its URL
+// does not list, in the order of their names: the ones the server's
+// instructions name, with the URL that lists each.
+func unlisted(offered map[string]offering, from caller) []offering {
+	var heavy []offering
+	for _, named := range offered {
+		if named.heavy && from.credential.covers(named.op) && !from.chosen.includes(named) &&
+			(!from.chosen.readOnly || named.op.readOnly) {
+			heavy = append(heavy, named)
+		}
+	}
+	slices.SortFunc(heavy, func(a, b offering) int { return strings.Compare(a.op.id, b.op.id) })
+	return heavy
 }
 
 // outside is the answer to a call of a tool the URL does not choose: nothing
@@ -498,15 +513,9 @@ func outside(named offering, chosen selection, mount string) *sdk.CallToolResult
 			"hint":    "The person connects the client to the endpoint's URL without /" + readOnlySegment + " to let it write.",
 		})
 	}
-	// The URL that lists what this one lists, and the tool's set.
-	widened := chosen
-	widened.sets = append(slices.Clone(chosen.sets), named.set)
-	if chosen.sets == nil {
-		widened.sets = []string{allSets, named.set}
-	}
 	return failure(map[string]any{
 		"message": fmt.Sprintf("%s is in the tool set %s, which this connection does not list, so it was not sent", named.op.id, named.set),
-		"hint":    fmt.Sprintf("The person adds the set to the URL the client connects to: %s%s.", mount, widened.path()),
+		"hint":    fmt.Sprintf("The person adds the set to the URL the client connects to: %s%s.", mount, chosen.widened(named).path()),
 	})
 }
 
