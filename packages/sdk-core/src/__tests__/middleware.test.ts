@@ -1,4 +1,5 @@
 import { createSign, generateKeyPairSync } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { gzipSync } from "node:zlib";
@@ -2199,5 +2200,16 @@ describe("resolveSession", () => {
         expect.anything(),
       );
     });
+  });
+});
+
+describe("the middleware module's imports", () => {
+  it("takes nothing from @zitadel/api but the dependency-free base-url module", () => {
+    const source = readFileSync(new URL("../middleware.ts", import.meta.url), "utf8");
+    const specifiers = [...source.matchAll(/from "(@zitadel\/api[^"]*)"/g)].map((match) => {
+      return match[1];
+    });
+
+    expect(specifiers).toEqual(["@zitadel/api/runtime/base-url"]);
   });
 });

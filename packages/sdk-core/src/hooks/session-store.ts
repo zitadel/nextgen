@@ -1,5 +1,5 @@
-import { DEFAULT_PROXY_PATH, getZitadelConfig } from "@zitadel/api/config";
-import { apiBaseUrl } from "@zitadel/api/runtime/base-url";
+import { getZitadelConfig } from "@zitadel/api/config";
+import { DEFAULT_PROXY_PATH, apiBaseUrl } from "@zitadel/api/runtime/base-url";
 import { atom, computed, onMount } from "nanostores";
 
 import type { ZitadelClientSession } from "../middleware.js";

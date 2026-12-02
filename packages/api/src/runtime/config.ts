@@ -1,4 +1,5 @@
 import { createZitadelApi, type ZitadelApi } from "./api-factory";
+import { DEFAULT_PROXY_PATH } from "./base-url";
 import { ZitadelClient } from "./client";
 
 /**
@@ -86,10 +87,7 @@ const apiCache = new WeakMap<ZitadelProject, ZitadelApi>();
 /** Per-project client cache, for the same reason as {@link apiCache}. */
 const clientCache = new WeakMap<ZitadelProject, ZitadelClient>();
 
-/**
- * The proxy path an app uses when it names none.
- */
-export const DEFAULT_PROXY_PATH = "/__nextgen";
+export { DEFAULT_PROXY_PATH };
 
 /**
  * Initializes app-wide SDK configuration and returns the frozen
