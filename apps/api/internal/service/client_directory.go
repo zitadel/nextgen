@@ -3,7 +3,9 @@ package service
 import (
 	"cmp"
 	"context"
+	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/zitadel/nextgen/internal/domain"
@@ -76,6 +78,11 @@ type ClientDirectory struct {
 	// ownOrigin is the server's public origin. No client's document is
 	// fetched from it: the server would be asking itself who a client is.
 	ownOrigin string
+	// cliClientID is the URL of the CLI's document on the platform issuer,
+	// which the directory answers from memory with cliClient; empty, it
+	// serves no CLI (ServeCLIClient).
+	cliClientID string
+	cliClient   domain.ApplicationClientDocument
 }
 
 // NewClientDirectory builds the directory. admission says which issuers
@@ -84,6 +91,53 @@ type ClientDirectory struct {
 // spells it.
 func NewClientDirectory(applications applicationClients, documents clientDocumentReader, admission ClientDocumentAdmission, policy clientAdmission, ownOrigin string) *ClientDirectory {
 	return &ClientDirectory{applications: applications, documents: documents, admission: admission, policy: policy, ownOrigin: ownOrigin}
+}
+
+// ServeCLIClient makes the directory answer clientID, the URL the platform
+// issuer serves the CLI's document at (domain.CLIClientDocumentPath), with
+// that document, read from memory and never fetched. It is the one URL on
+// the server's own origin that names a client: every other one is still
+// refused, and every rule for a document on another host stays as it is.
+//
+// The CLI is a client of the platform project's issuer, where that issuer
+// admits client documents at all (oauth.client_documents), and of no other
+// project's. Its host is not held to the hosts of the auth.client.admit
+// policy, which say whose documents may be fetched: nothing is.
+func (d *ClientDirectory) ServeCLIClient(clientID string) error {
+	document, err := domain.ParseClientDocument(clientID, domain.CLIClientDocument(clientID))
+	if err != nil {
+		return fmt.Errorf("the CLI's client document: %w", err)
+	}
+	d.cliClientID, d.cliClient = clientID, document
+	return nil
+}
+
+// isCLIClient reports whether clientID is the CLI's, as ServeCLIClient set
+// it: the exact string, so no other spelling of the URL names it.
+func (d *ClientDirectory) isCLIClient(clientID string) bool {
+	return d.cliClientID != "" && clientID == d.cliClientID
+}
+
+// cliClientOf is the CLI on projectID's issuer: the platform's, where it
+// admits client documents. Elsewhere its client ID names nobody, as any
+// other unknown client ID does.
+func (d *ClientDirectory) cliClientOf(ctx context.Context, projectID string) (domain.ApplicationClientDocument, error) {
+	if projectID != domain.PlatformProjectID {
+		return domain.ApplicationClientDocument{}, domain.ErrApplicationClientNotFound()
+	}
+	admitted, err := d.admission.AdmitsClientDocuments(ctx, projectID)
+	if err != nil {
+		return domain.ApplicationClientDocument{}, err
+	}
+	if !admitted {
+		return domain.ApplicationClientDocument{}, domain.ErrApplicationClientNotFound()
+	}
+	client := d.cliClient
+	id := *client.ClientID
+	client.ClientID = &id
+	client.GrantTypes = slices.Clone(client.GrantTypes)
+	client.RedirectURIs = slices.Clone(client.RedirectURIs)
+	return client, nil
 }
 
 // AdmitsClientDocuments reports whether the project's issuer serves clients
@@ -99,6 +153,9 @@ func (d *ClientDirectory) AdmitsClientDocuments(ctx context.Context, projectID s
 // A caller that cannot vouch for a deployment names none, and a client with
 // a document is then held to the policy the project serves now.
 func (d *ClientDirectory) Client(ctx context.Context, projectID, deploymentID, clientID string) (_ domain.ApplicationClientDocument, err error) {
+	if d.isCLIClient(clientID) {
+		return d.cliClientOf(ctx, projectID)
+	}
 	if !domain.IsClientDocumentID(clientID) {
 		return d.applications.Client(ctx, projectID, deploymentID, clientID)
 	}
@@ -120,7 +177,7 @@ func (d *ClientDirectory) Client(ctx context.Context, projectID, deploymentID, c
 // AuthenticateClient finds the client when secret is its secret. A client
 // with a document has none: it is public, and proves itself with PKCE.
 func (d *ClientDirectory) AuthenticateClient(ctx context.Context, projectID, deploymentID, clientID, secret string) (*ServedApplicationClient, error) {
-	if !domain.IsClientDocumentID(clientID) {
+	if !d.isCLIClient(clientID) && !domain.IsClientDocumentID(clientID) {
 		return d.applications.AuthenticateClient(ctx, projectID, deploymentID, clientID, secret)
 	}
 	return nil, domain.ErrApplicationClientSecretInvalid()
@@ -131,6 +188,15 @@ func (d *ClientDirectory) RequestClient(ctx context.Context, projectID, deployme
 	ctx, end := startSpan(ctx, "ClientDirectory.RequestClient")
 	defer end(&err)
 
+	// The server vouches for the CLI's name: its own host serves the
+	// document.
+	if d.isCLIClient(clientID) {
+		document, err := d.cliClientOf(ctx, projectID)
+		if err != nil {
+			return nil, err
+		}
+		return &RequestClient{Name: document.Name, Public: true, DocumentHost: clientDocumentHost(clientID)}, nil
+	}
 	if domain.IsClientDocumentID(clientID) {
 		document, err := d.document(ctx, projectID, deploymentID, clientID)
 		if err != nil {
