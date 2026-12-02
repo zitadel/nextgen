@@ -8950,6 +8950,9 @@ func (s *Server) handleGetLiveRequest(args [0]string, argsEscaped bool, w http.R
 //
 // With `project_id`, the state is read only when the session belongs to that project.
 //
+// A token issued for the person reads the state too, when it carries `user.read`. A project secret is
+// no person: it is answered `401`, as a request without a credential.
+//
 // GET /users/me/password
 func (s *Server) handleGetMyPasswordStateRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
@@ -9026,6 +9029,23 @@ func (s *Server) handleGetMyPasswordStateRequest(args [0]string, argsEscaped boo
 		type bitset = [1]uint8
 		var satisfied bitset
 		{
+			sctx, ok, err := s.securityOAuth2(ctx, GetMyPasswordStateOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "OAuth2",
+					Err:              err,
+				}
+				defer recordError("Security:OAuth2", err)
+				s.cfg.ErrorHandler(ctx, w, r, err)
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+		{
 			sctx, ok, err := s.securitySessionCookie(ctx, GetMyPasswordStateOperation, r)
 			if err != nil {
 				err = &ogenerrors.SecurityError{
@@ -9038,7 +9058,7 @@ func (s *Server) handleGetMyPasswordStateRequest(args [0]string, argsEscaped boo
 				return
 			}
 			if ok {
-				satisfied[0] |= 1 << 0
+				satisfied[0] |= 1 << 1
 				ctx = sctx
 			}
 		}
@@ -9047,6 +9067,7 @@ func (s *Server) handleGetMyPasswordStateRequest(args [0]string, argsEscaped boo
 		nextRequirement:
 			for _, requirement := range []bitset{
 				{0b00000001},
+				{0b00000010},
 			} {
 				for i, mask := range requirement {
 					if satisfied[i]&mask != mask {
@@ -9530,6 +9551,9 @@ func (s *Server) handleGetMySessionCsrfTokenRequest(args [0]string, argsEscaped 
 //
 // With `project_id`, the user is returned only when the session belongs to that project.
 //
+// A token issued for the person reads the user too, when it carries `user.read`. A project secret is
+// no person: it is answered `401`, as a request without a credential.
+//
 // GET /users/me
 func (s *Server) handleGetMyUserRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
@@ -9606,6 +9630,23 @@ func (s *Server) handleGetMyUserRequest(args [0]string, argsEscaped bool, w http
 		type bitset = [1]uint8
 		var satisfied bitset
 		{
+			sctx, ok, err := s.securityOAuth2(ctx, GetMyUserOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "OAuth2",
+					Err:              err,
+				}
+				defer recordError("Security:OAuth2", err)
+				s.cfg.ErrorHandler(ctx, w, r, err)
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+		{
 			sctx, ok, err := s.securitySessionCookie(ctx, GetMyUserOperation, r)
 			if err != nil {
 				err = &ogenerrors.SecurityError{
@@ -9618,7 +9659,7 @@ func (s *Server) handleGetMyUserRequest(args [0]string, argsEscaped bool, w http
 				return
 			}
 			if ok {
-				satisfied[0] |= 1 << 0
+				satisfied[0] |= 1 << 1
 				ctx = sctx
 			}
 		}
@@ -9627,6 +9668,7 @@ func (s *Server) handleGetMyUserRequest(args [0]string, argsEscaped bool, w http
 		nextRequirement:
 			for _, requirement := range []bitset{
 				{0b00000001},
+				{0b00000010},
 			} {
 				for i, mask := range requirement {
 					if satisfied[i]&mask != mask {
@@ -9719,6 +9761,9 @@ func (s *Server) handleGetMyUserRequest(args [0]string, argsEscaped bool, w http
 //
 // With `project_id`, the schema is returned only when the session belongs to that project.
 //
+// A token issued for the person reads the schema too, when it carries `schema.read`. A project secret
+// is no person: it is answered `401`, as a request without a credential.
+//
 // GET /users/me/schema
 func (s *Server) handleGetMyUserSchemaRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
@@ -9795,6 +9840,23 @@ func (s *Server) handleGetMyUserSchemaRequest(args [0]string, argsEscaped bool, 
 		type bitset = [1]uint8
 		var satisfied bitset
 		{
+			sctx, ok, err := s.securityOAuth2(ctx, GetMyUserSchemaOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "OAuth2",
+					Err:              err,
+				}
+				defer recordError("Security:OAuth2", err)
+				s.cfg.ErrorHandler(ctx, w, r, err)
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+		{
 			sctx, ok, err := s.securitySessionCookie(ctx, GetMyUserSchemaOperation, r)
 			if err != nil {
 				err = &ogenerrors.SecurityError{
@@ -9807,7 +9869,7 @@ func (s *Server) handleGetMyUserSchemaRequest(args [0]string, argsEscaped bool, 
 				return
 			}
 			if ok {
-				satisfied[0] |= 1 << 0
+				satisfied[0] |= 1 << 1
 				ctx = sctx
 			}
 		}
@@ -9816,6 +9878,7 @@ func (s *Server) handleGetMyUserSchemaRequest(args [0]string, argsEscaped bool, 
 		nextRequirement:
 			for _, requirement := range []bitset{
 				{0b00000001},
+				{0b00000010},
 			} {
 				for i, mask := range requirement {
 					if satisfied[i]&mask != mask {
@@ -14373,6 +14436,9 @@ func (s *Server) handleListInvitationsRequest(args [0]string, argsEscaped bool, 
 //
 // With `project_id`, the links are listed only when the session belongs to that project.
 //
+// A token issued for the person reads the links too, when it carries `user.read`. A project secret is
+// no person: it is answered `401`, as a request without a credential.
+//
 // GET /users/me/identity_links
 func (s *Server) handleListMyIdentityLinksRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
@@ -14449,6 +14515,23 @@ func (s *Server) handleListMyIdentityLinksRequest(args [0]string, argsEscaped bo
 		type bitset = [1]uint8
 		var satisfied bitset
 		{
+			sctx, ok, err := s.securityOAuth2(ctx, ListMyIdentityLinksOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "OAuth2",
+					Err:              err,
+				}
+				defer recordError("Security:OAuth2", err)
+				s.cfg.ErrorHandler(ctx, w, r, err)
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+		{
 			sctx, ok, err := s.securitySessionCookie(ctx, ListMyIdentityLinksOperation, r)
 			if err != nil {
 				err = &ogenerrors.SecurityError{
@@ -14461,7 +14544,7 @@ func (s *Server) handleListMyIdentityLinksRequest(args [0]string, argsEscaped bo
 				return
 			}
 			if ok {
-				satisfied[0] |= 1 << 0
+				satisfied[0] |= 1 << 1
 				ctx = sctx
 			}
 		}
@@ -14470,6 +14553,7 @@ func (s *Server) handleListMyIdentityLinksRequest(args [0]string, argsEscaped bo
 		nextRequirement:
 			for _, requirement := range []bitset{
 				{0b00000001},
+				{0b00000010},
 			} {
 				for i, mask := range requirement {
 					if satisfied[i]&mask != mask {
@@ -14572,6 +14656,9 @@ func (s *Server) handleListMyIdentityLinksRequest(args [0]string, argsEscaped bo
 //
 // With `project_id`, the passkeys are listed only when the session belongs to that project.
 //
+// A token issued for the person reads the passkeys too, when it carries `user.read`. A project secret
+// is no person: it is answered `401`, as a request without a credential.
+//
 // GET /users/me/passkeys
 func (s *Server) handleListMyPasskeysRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
@@ -14648,6 +14735,23 @@ func (s *Server) handleListMyPasskeysRequest(args [0]string, argsEscaped bool, w
 		type bitset = [1]uint8
 		var satisfied bitset
 		{
+			sctx, ok, err := s.securityOAuth2(ctx, ListMyPasskeysOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "OAuth2",
+					Err:              err,
+				}
+				defer recordError("Security:OAuth2", err)
+				s.cfg.ErrorHandler(ctx, w, r, err)
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+		{
 			sctx, ok, err := s.securitySessionCookie(ctx, ListMyPasskeysOperation, r)
 			if err != nil {
 				err = &ogenerrors.SecurityError{
@@ -14660,7 +14764,7 @@ func (s *Server) handleListMyPasskeysRequest(args [0]string, argsEscaped bool, w
 				return
 			}
 			if ok {
-				satisfied[0] |= 1 << 0
+				satisfied[0] |= 1 << 1
 				ctx = sctx
 			}
 		}
@@ -14669,6 +14773,7 @@ func (s *Server) handleListMyPasskeysRequest(args [0]string, argsEscaped bool, w
 		nextRequirement:
 			for _, requirement := range []bitset{
 				{0b00000001},
+				{0b00000010},
 			} {
 				for i, mask := range requirement {
 					if satisfied[i]&mask != mask {
@@ -14984,8 +15089,8 @@ func (s *Server) handleListMyPersonalAccessTokensRequest(args [0]string, argsEsc
 // creation time, and paged with an opaque cursor.
 //
 // This is not the same question as `queryProjects` (`POST /projects/query`), which answers with the
-// one project the calling credential is bound to. Here the session is the caller and the grants are
-// the answer, so the list spans projects.
+// one project the calling credential is bound to. Here the person signed in is the caller and the
+// grants are the answer, so the list spans projects.
 //
 // With `name_contains`, only the projects whose name contains that text are listed. The search runs on
 // the server together with the grants, so it reaches every project the user can act on, however many
@@ -14997,6 +15102,9 @@ func (s *Server) handleListMyPersonalAccessTokensRequest(args [0]string, argsEsc
 // With `exclude_platform`, the deployment's reserved platform project is left out: the project the
 // console signs in to, which holds the console's accounts rather than an application's users. A
 // deployment without one lists the same projects either way.
+//
+// A token issued for the person reads the projects too, when it carries `project.read`. A project
+// secret is no person: it is answered `401`, as a request without a credential.
 //
 // GET /users/me/projects
 func (s *Server) handleListMyProjectsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -15074,6 +15182,23 @@ func (s *Server) handleListMyProjectsRequest(args [0]string, argsEscaped bool, w
 		type bitset = [1]uint8
 		var satisfied bitset
 		{
+			sctx, ok, err := s.securityOAuth2(ctx, ListMyProjectsOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "OAuth2",
+					Err:              err,
+				}
+				defer recordError("Security:OAuth2", err)
+				s.cfg.ErrorHandler(ctx, w, r, err)
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+		{
 			sctx, ok, err := s.securitySessionCookie(ctx, ListMyProjectsOperation, r)
 			if err != nil {
 				err = &ogenerrors.SecurityError{
@@ -15086,7 +15211,7 @@ func (s *Server) handleListMyProjectsRequest(args [0]string, argsEscaped bool, w
 				return
 			}
 			if ok {
-				satisfied[0] |= 1 << 0
+				satisfied[0] |= 1 << 1
 				ctx = sctx
 			}
 		}
@@ -15095,6 +15220,7 @@ func (s *Server) handleListMyProjectsRequest(args [0]string, argsEscaped bool, w
 		nextRequirement:
 			for _, requirement := range []bitset{
 				{0b00000001},
+				{0b00000010},
 			} {
 				for i, mask := range requirement {
 					if satisfied[i]&mask != mask {
@@ -15201,11 +15327,238 @@ func (s *Server) handleListMyProjectsRequest(args [0]string, argsEscaped bool, w
 	}
 }
 
+// handleListMySessionsRequest handles listMySessions operation.
+//
+// Lists the signed-in user's own sessions in the project they signed in to, newest first, each with
+// the IP address and user agent it began with.
+//
+// Sessions of every lifecycle state are listed, each with its `state`, so a person can see where they
+// signed in and which of those sessions are still active. Revoking one of them is an administrator's
+// `revokeSession` (`DELETE /sessions/{session_id}`), or the browser's own `revokeMySession`
+// (`DELETE /sessions/me`) for the session it holds. A session never carries its token here.
+//
+// With `project_id`, the sessions are listed only when the session belongs to that project.
+//
+// A token issued for the person reads the sessions too, when it carries `session.read`. A project
+// secret is no person: it is answered `401`, as a request without a credential.
+//
+// GET /users/me/sessions
+func (s *Server) handleListMySessionsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("listMySessions"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.HTTPRouteKey.String("/users/me/sessions"),
+	}
+	// Add attributes from config.
+	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
+
+	// Start a span for this request.
+	ctx, span := s.cfg.Tracer.Start(r.Context(), ListMySessionsOperation,
+		trace.WithAttributes(otelAttrs...),
+		serverSpanKind,
+	)
+	defer span.End()
+
+	// Add Labeler to context.
+	labeler := &Labeler{attrs: otelAttrs}
+	ctx = contextWithLabeler(ctx, labeler)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		elapsedDuration := time.Since(startTime)
+
+		attrSet := labeler.AttributeSet()
+		attrs := attrSet.ToSlice()
+		code := statusWriter.status
+		if code != 0 {
+			codeAttr := semconv.HTTPResponseStatusCode(code)
+			attrs = append(attrs, codeAttr)
+			span.SetAttributes(attrs...)
+		}
+		attrOpt := metric.WithAttributes(attrs...)
+
+		// Increment request counter.
+		s.requests.Add(ctx, 1, attrOpt)
+
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
+	}()
+
+	var (
+		recordError = func(stage string, err error) {
+			span.RecordError(err)
+
+			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
+			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
+			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
+			// max redirects exceeded), in which case status MUST be set to Error.
+			code := statusWriter.status
+			if code < 100 || code >= 500 {
+				span.SetStatus(codes.Error, stage)
+			}
+
+			attrSet := labeler.AttributeSet()
+			attrs := attrSet.ToSlice()
+			if code != 0 {
+				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
+			}
+
+			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
+		}
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: ListMySessionsOperation,
+			ID:   "listMySessions",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securityOAuth2(ctx, ListMySessionsOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "OAuth2",
+					Err:              err,
+				}
+				defer recordError("Security:OAuth2", err)
+				s.cfg.ErrorHandler(ctx, w, r, err)
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+		{
+			sctx, ok, err := s.securitySessionCookie(ctx, ListMySessionsOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "SessionCookie",
+					Err:              err,
+				}
+				defer recordError("Security:SessionCookie", err)
+				s.cfg.ErrorHandler(ctx, w, r, err)
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 1
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			defer recordError("Security", err)
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+	}
+	params, err := decodeListMySessionsParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response ListMySessionsRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ListMySessionsOperation,
+			OperationSummary: "List my sessions",
+			OperationID:      "listMySessions",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "limit",
+					In:   "query",
+				}: params.Limit,
+				{
+					Name: "page_token",
+					In:   "query",
+				}: params.PageToken,
+				{
+					Name: "project_id",
+					In:   "query",
+				}: params.ProjectID,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = ListMySessionsParams
+			Response = ListMySessionsRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackListMySessionsParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ListMySessions(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ListMySessions(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeListMySessionsResponse(response, w, span); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleListMyTeamsRequest handles listMyTeams operation.
 //
 // Lists the teams the signed-in user belongs to, ordered by team name.
 //
 // With `project_id`, the teams are listed only when the session belongs to that project.
+//
+// A token issued for the person reads the teams too, when it carries `team.read`. A project secret is
+// no person: it is answered `401`, as a request without a credential.
 //
 // GET /users/me/teams
 func (s *Server) handleListMyTeamsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -15283,6 +15636,23 @@ func (s *Server) handleListMyTeamsRequest(args [0]string, argsEscaped bool, w ht
 		type bitset = [1]uint8
 		var satisfied bitset
 		{
+			sctx, ok, err := s.securityOAuth2(ctx, ListMyTeamsOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "OAuth2",
+					Err:              err,
+				}
+				defer recordError("Security:OAuth2", err)
+				s.cfg.ErrorHandler(ctx, w, r, err)
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+		{
 			sctx, ok, err := s.securitySessionCookie(ctx, ListMyTeamsOperation, r)
 			if err != nil {
 				err = &ogenerrors.SecurityError{
@@ -15295,7 +15665,7 @@ func (s *Server) handleListMyTeamsRequest(args [0]string, argsEscaped bool, w ht
 				return
 			}
 			if ok {
-				satisfied[0] |= 1 << 0
+				satisfied[0] |= 1 << 1
 				ctx = sctx
 			}
 		}
@@ -15304,6 +15674,7 @@ func (s *Server) handleListMyTeamsRequest(args [0]string, argsEscaped bool, w ht
 		nextRequirement:
 			for _, requirement := range []bitset{
 				{0b00000001},
+				{0b00000010},
 			} {
 				for i, mask := range requirement {
 					if satisfied[i]&mask != mask {
@@ -22356,6 +22727,236 @@ func (s *Server) handleRollbackDeploymentRequest(args [1]string, argsEscaped boo
 	}
 
 	if err := encodeRollbackDeploymentResponse(response, w, span); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleRotateApplicationClientSecretRequest handles rotateApplicationClientSecret operation.
+//
+// Replaces the secret of one confidential client of an application and returns the new secret once.
+// Name the client by its slug in `client`; the application's `definition.clients` lists them, as
+// `getApplication` (`GET /applications/{application_id}`) returns it.
+//
+// `previous_secrets` says what becomes of the secrets the client holds now:
+//
+//   - `revoke` ends them at once. Use it for a secret that leaked: from this call on, only the new
+//     secret authenticates the client. Every app that still sends an old one fails to sign its users in
+//     until it has the new secret, so update it right after the call.
+//   - `keep_one_day` keeps them working for 24 hours beside the new secret. Use it to replace a secret
+//     on a schedule: update every app that sends the secret, and the old one ends by itself. A later
+//     call with `revoke` ends it sooner.
+//
+// The answer's `previous_secrets_end_at` says when the old secrets stop working. The server stores
+// only the new secret's hash, so no later read returns it: store it where you keep secrets before you
+// close the answer. Each call replaces the secret again, so a retry after a lost answer issues another
+// new secret; the one the lost answer held stops working as `previous_secrets` says.
+//
+// The call records an `application.client_secret.rotated` event, which names who rotated the secret,
+// the client, and when its previous secrets end.
+//
+// An application a release declares keeps its client's secret in a variable, so the call refuses it
+// with `app.declared`: set a new value with `setVariables` (`PATCH /variables`) and deploy. A public
+// client holds no secret and is refused with `app.invalid`. The application is looked up in the
+// project in `project_id`.
+//
+// POST /applications/{application_id}/client_secret/rotate
+func (s *Server) handleRotateApplicationClientSecretRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("rotateApplicationClientSecret"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.HTTPRouteKey.String("/applications/{application_id}/client_secret/rotate"),
+	}
+	// Add attributes from config.
+	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
+
+	// Start a span for this request.
+	ctx, span := s.cfg.Tracer.Start(r.Context(), RotateApplicationClientSecretOperation,
+		trace.WithAttributes(otelAttrs...),
+		serverSpanKind,
+	)
+	defer span.End()
+
+	// Add Labeler to context.
+	labeler := &Labeler{attrs: otelAttrs}
+	ctx = contextWithLabeler(ctx, labeler)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		elapsedDuration := time.Since(startTime)
+
+		attrSet := labeler.AttributeSet()
+		attrs := attrSet.ToSlice()
+		code := statusWriter.status
+		if code != 0 {
+			codeAttr := semconv.HTTPResponseStatusCode(code)
+			attrs = append(attrs, codeAttr)
+			span.SetAttributes(attrs...)
+		}
+		attrOpt := metric.WithAttributes(attrs...)
+
+		// Increment request counter.
+		s.requests.Add(ctx, 1, attrOpt)
+
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
+	}()
+
+	var (
+		recordError = func(stage string, err error) {
+			span.RecordError(err)
+
+			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
+			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
+			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
+			// max redirects exceeded), in which case status MUST be set to Error.
+			code := statusWriter.status
+			if code < 100 || code >= 500 {
+				span.SetStatus(codes.Error, stage)
+			}
+
+			attrSet := labeler.AttributeSet()
+			attrs := attrSet.ToSlice()
+			if code != 0 {
+				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
+			}
+
+			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
+		}
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: RotateApplicationClientSecretOperation,
+			ID:   "rotateApplicationClientSecret",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securityOAuth2(ctx, RotateApplicationClientSecretOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "OAuth2",
+					Err:              err,
+				}
+				defer recordError("Security:OAuth2", err)
+				s.cfg.ErrorHandler(ctx, w, r, err)
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			defer recordError("Security", err)
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+	}
+	params, err := decodeRotateApplicationClientSecretParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeRotateApplicationClientSecretRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response RotateApplicationClientSecretRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    RotateApplicationClientSecretOperation,
+			OperationSummary: "Rotate a client secret",
+			OperationID:      "rotateApplicationClientSecret",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "project_id",
+					In:   "query",
+				}: params.ProjectID,
+				{
+					Name: "application_id",
+					In:   "path",
+				}: params.ApplicationID,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *RotateClientSecretRequest
+			Params   = RotateApplicationClientSecretParams
+			Response = RotateApplicationClientSecretRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackRotateApplicationClientSecretParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.RotateApplicationClientSecret(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.RotateApplicationClientSecret(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeRotateApplicationClientSecretResponse(response, w, span); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)

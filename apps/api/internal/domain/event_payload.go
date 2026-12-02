@@ -540,13 +540,14 @@ type SignupChallengePayload struct{}
 // application.updated (delta) and application.client_secret.rotated.
 // ClientIDs are the clients the write created: a registered application's
 // each got a secret, a declared one's name a variable. A rotation lists the
-// clients whose secrets it replaced. The document body and the secrets stay
-// out.
+// clients whose secrets it replaced, and when the secrets they held before
+// stop working. The document body and the secrets stay out.
 type ApplicationPayload struct {
-	Slug       string   `json:"slug,omitempty"`
-	Name       string   `json:"name,omitempty"`
-	ClientIDs  []string `json:"client_ids,omitempty"`
-	RevisionID string   `json:"revision_id"`
+	Slug                 string     `json:"slug,omitempty"`
+	Name                 string     `json:"name,omitempty"`
+	ClientIDs            []string   `json:"client_ids,omitempty"`
+	RevisionID           string     `json:"revision_id"`
+	PreviousSecretsEndAt *time.Time `json:"previous_secrets_end_at,omitempty"`
 }
 
 // ApplicationPayloadSnapshot is the application.created payload. clients must
