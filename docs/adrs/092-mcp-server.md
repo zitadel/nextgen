@@ -45,8 +45,9 @@
   only, enforced at the call (amendment of 2026-12-02, Proposed, §3).
 - The MCP servers **customers build** are the other half: Zitadel protects
   them as their authorization server (ADR 082 §10), on the same OAuth pieces.
-- **Agent Skills** over MCP's Skills extension are wanted on the same
-  endpoint, and not built yet (§10).
+- **Agent Skills** over MCP's Skills extension are served on the same
+  endpoint: one skill, built into the binary, for an agent that holds only
+  the endpoint's tools (§10, amended 2026-12-02).
 
 ## Context
 
@@ -643,28 +644,57 @@ lane. This closes #375.
 
 ### 10. Skills on the same endpoint
 
-The endpoint will also serve [Agent Skills](https://agentskills.io/specification)
+The endpoint serves [Agent Skills](https://agentskills.io/specification)
 through MCP's
 [Skills extension](https://modelcontextprotocol.io/extensions/skills/overview)
-(`io.modelcontextprotocol/skills`, SEP-2640). A client that connects then
-learns how to work with Zitadel from the server it talks to, at the version it
-talks to, without a separate install. It is wanted and not built.
+(`io.modelcontextprotocol/skills`, SEP-2640). A client that connects learns
+how to work with Zitadel from the server it talks to, at the version it talks
+to, without a separate install.
 
-- **What it takes.** The server declares the `resources` capability and the
-  extension in `server/discover`, answers `skills/list` and `skills/get`, and
-  serves each skill's `SKILL.md` and supporting files through
-  `resources/read`, under the `skill://` scheme.
+**Built 2026-12-02**, against the extension's beta specification
+(`specification/beta/skills.mdx` in `modelcontextprotocol/ext-skills`, tagged
+`v0.1.0` on 2026-11-20):
+
+- **What the endpoint declares and answers.** The capabilities name the
+  extension with no optional feature (`{}`, so no
+  `resources/directory/read`) beside `resources`, in `server/discover` and in
+  `initialize` alike. `skills/list` answers every skill on one page and
+  `skills/get` the skill whose `SKILL.md` a URI names; both say
+  `resultType: "complete"`. A URI that names no skill, and a cursor, which
+  the endpoint never gives out, are `-32602`.
+- **A skill's files are resources** under `skill://<name>/<path>`, read with
+  `resources/read`; `SKILL.md` is `text/markdown` and carries the skill's
+  name and description. A skill's entry lists every file with the SHA-256
+  digest and size of the bytes a read answers, and its frontmatter as
+  written, so a host verifies what it loads.
+- **Anyone may keep them.** A skill changes only with the server's version,
+  and every caller is served the same, so the listing, the entries and the
+  files say `cacheScope: public` and a `ttlMs` of five minutes. The list of
+  tools stays `private` (§3).
 - **A skill ships in the binary.** A host follows a skill, and must follow
-  nothing a project stores (§7). So no skill is read from a project's data,
-  and a project cannot add one.
-- **The repository already has the skills**: the CLI's (`zitadel-cli`) and one
-  per SDK. Which of them a server serves is open question 8.
-- **The library has the parts, not the extension.** The Go SDK at v1.9.0 does
-  not implement it, and the extension's own page says SDK and host support is
-  still being implemented. The SDK does register custom methods
-  (`AddReceivingCustomMethod`), declare an extension among the capabilities
-  (`ServerCapabilities.AddExtension`) and serve resources, which is what the
-  extension is made of. So it can be built now, without waiting.
+  nothing a project stores (§7). The skills are embedded from
+  [`internal/mcp/skills`](../../apps/api/internal/mcp/skills); serving one
+  asks the API nothing, a test holds that every credential is served the
+  binary's skills, and a project cannot add one.
+- **One skill, for an agent without a shell** (open question 8, decided as
+  recommended): `zitadel-project` says how to find out which project and
+  person a connection acts as, find out why a user could not sign in from the
+  events, change and publish configuration as a release, invite a person,
+  register an application, and where the login UI of an app is built. A test
+  holds that every operation it names is one the API has. The CLI's skill and
+  the SDKs' assume a shell and a project directory, so the endpoint serves
+  none of them; `zitadel skills add` installs those for an agent that has
+  both.
+- **The library.** The Go SDK at v1.9.0 does not implement the extension.
+  It registers the two methods (`AddReceivingCustomMethod`), declares the
+  extension (`ServerCapabilities.AddExtension`) and serves the files as
+  resources. The SDK's own `extensions/skills` package, merged after v1.9.0
+  and not released yet, replaces this code once a release carries it; its
+  client lists, gets and verifies the endpoint's skill.
+- **Hosts.** Claude Code reads skills from a server on revision `2026-07-28`
+  from v2.1.331, as a public beta that a sign-in with an API key does not
+  have yet, and VS Code from 1.147. A client without the extension sees the
+  files as ordinary resources.
 
 ## Sequence
 
@@ -675,8 +705,7 @@ talks to, without a separate install. It is wanted and not built.
    documents and the policy that names their hosts, then the cloud (built),
    remembered consent.
 4. Customers' MCP servers.
-5. Skills on the endpoint (§10). It depends on none of 2 to 4, and can move
-   ahead of them.
+5. Skills on the endpoint (§10, built).
 
 ## Consequences
 
@@ -738,7 +767,17 @@ talks to, without a separate install. It is wanted and not built.
 
 ## Open questions
 
-1. Does `setup` write the client's configuration?
+1. Decided on 2026-12-02: `setup` writes the client's configuration, a root
+   `.mcp.json`, which Claude Code and the Copilot agent in VS Code read. It
+   names the endpoint as the server `zitadel` and holds no secret, since the
+   file is committed: its `headersHelper`, which Claude Code runs in the
+   project's directory once the person trusts the folder, reads the project
+   secret from the git-ignored `.zitadel/secret`, and its `headers` name
+   `${ZITADEL_PROJECT_SECRET}` for a client that fills it from its
+   environment. A file that already names `zitadel`, or that is not a JSON
+   object, is left as it is. Open: Cursor and Codex read files of their own
+   (`.cursor/mcp.json`, `.codex/config.toml`); the guide shows them, and
+   setup writes neither yet.
 2. Does a `PATCH` whose `null` removes ask, on `zitadel api` and here?
 3. A lint that makes every operation a project secret authenticates declare
    its plane, and that fails on a response field holding a credential whose
@@ -772,9 +811,10 @@ talks to, without a separate install. It is wanted and not built.
    nothing in the server counts them (ADR 078).
 7. Is the confirmation's state keyed by the credential once the credential
    is a person's token, or by a key of the server's?
-8. Which skills does the server serve (§10): the CLI's and the SDKs' as they
-   are, which assume a shell and a project directory, or ones written for an
-   agent that holds only the endpoint's tools?
+8. Decided on 2026-12-02: the server serves one skill written for an agent
+   that holds only the endpoint's tools, `zitadel-project` (§10). Open:
+   whether the CLI's and the SDKs' skills follow, rewritten for an agent
+   without a shell.
 9. Decided in review: `createProjectClaim` is marked
    `x-zitadel-returns-secret` as an invitation is, since its `claim_url`
    gives the project to the team of whoever opens it and signs in. Amended
@@ -890,4 +930,5 @@ talks to, without a separate install. It is wanted and not built.
   [`nextgen.example.yaml`](../operations/nextgen.example.yaml): `mcp.enabled`.
 - [`api/openapi/AGENTS.md`](../../apps/api/api/openapi/AGENTS.md): the three
   markers.
-- Not yet written: a guide in the docs site on connecting an MCP client.
+- [Connect an AI agent](../../apps/docs/content/docs/guides/connect-an-agent.mdx):
+  connecting an MCP client, and the `.mcp.json` `setup` writes.
