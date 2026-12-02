@@ -173,8 +173,11 @@ function createUserStore(options: ZitadelResourceOptions): ZitadelUserStore {
     hasAnswer: hasSessionAnswer,
     retains: retainsSessionAnswer,
     read: (_previous, cause) => {
+      // A read resolves with the session's live snapshot, not the one its promise carried: a refresh
+      // that started meanwhile has already published a newer answer, which an older view must not replace.
+      const live = (): ZitadelUserSnapshot => view(session().getSnapshot());
       if (cause === "refresh") {
-        return session().refresh().then(view);
+        return session().refresh().then(live);
       }
       // A cached answer that the session may not keep, such as a read that found no project before
       // configureZitadel() ran, is read again through settled(), as a first subscriber would get it.
@@ -182,7 +185,7 @@ function createUserStore(options: ZitadelResourceOptions): ZitadelUserStore {
       if (current.status !== "loading" && retainsSessionAnswer(current)) {
         return view(current);
       }
-      return session().settled().then(view);
+      return session().settled().then(live);
     },
     follow: (publish) => {
       publishFromSession = publish;

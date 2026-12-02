@@ -310,36 +310,43 @@ describe("userStore() reconnects on settled() without a subscriber", () => {
 });
 
 describe("userStore() refresh flag ordering", () => {
-  it("keeps isRefreshing true while a refresh is pending, after an answer is in place", async ({
+  it("keeps isRefreshing true while a refresh started between the first read and the user view is pending", async ({
     mock,
   }) => {
     applySession({
-      project_id: "us16",
+      project_id: "us18",
       user_id: "user-1",
       user: { user_id: "user-1", display: "Bob" },
     });
-    const user = userStore({ projectId: "us16" });
-    const stop = user.subscribe(() => {});
-    await user.settled();
-    const held = { open: (): void => {} };
-    mock.delayNextSessionReadUntil(
-      new Promise<void>((resolve) => {
-        held.open = resolve;
-      }),
-    );
-    const refreshed = sessionStore({ projectId: "us16" }).refresh();
-    await vi.waitFor(() => {
-      expect(user.getSnapshot().isRefreshing).toBe(true);
+    const refreshGate = { open: (): void => {} };
+    const session = sessionStore({ projectId: "us18" });
+    const stopSession = session.subscribe(() => {});
+    const firstRead = session.settled();
+    let refreshed: Promise<unknown> | undefined;
+    firstRead.then(() => {
+      mock.delayNextSessionReadUntil(
+        new Promise<void>((resolve) => {
+          refreshGate.open = resolve;
+        }),
+      );
+      refreshed = session.refresh();
     });
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    const whilePending = user.getSnapshot().isRefreshing;
-    held.open();
-    await refreshed;
-    stop();
+    const user = userStore({ projectId: "us18" });
+    const stopUser = user.subscribe(() => {});
 
-    expect({ whilePending, after: user.getSnapshot().isRefreshing }).toEqual({
-      whilePending: true,
-      after: false,
+    await vi.waitFor(() => {
+      expect(refreshed).toBeDefined();
     });
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    const whilePending = user.getSnapshot().isRefreshing;
+    refreshGate.open();
+    await refreshed;
+    await vi.waitFor(() => {
+      expect(user.getSnapshot().isRefreshing).toBe(false);
+    });
+    stopUser();
+    stopSession();
+
+    expect({ whilePending }).toEqual({ whilePending: true });
   });
 });
