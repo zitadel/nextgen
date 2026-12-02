@@ -26,11 +26,9 @@ func readFields(op operation, args map[string]json.RawMessage) ([]string, error)
 		return nil, nil
 	}
 	delete(args, fieldsArgument)
-	if string(raw) == "null" {
-		return nil, nil
-	}
 	var paths []string
-	if err := json.Unmarshal(raw, &paths); err != nil {
+	// null decodes to no list at all, and is refused as one.
+	if err := json.Unmarshal(raw, &paths); err != nil || paths == nil {
 		return nil, errors.New("fields takes a list of dot-paths, such as [\"id\", \"payload.operation_id\"]")
 	}
 	if len(paths) == 0 {

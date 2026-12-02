@@ -1031,6 +1031,7 @@ func TestFieldsThatAreNoDotPathsAreRefusedBeforeTheCall(t *testing.T) {
 		"an empty path":    []string{""},
 		"an empty segment": []string{"payload..status"},
 		"a number":         []any{1},
+		"null":             nil,
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -1068,4 +1069,23 @@ func TestFieldsAreNoArgumentOfAnOperationWithoutAResource(t *testing.T) {
 	assert.Contains(t, textOf(t, result), "takes no argument called fields")
 	assert.Empty(t, at.questions())
 	assert.Empty(t, api.requests())
+}
+
+// An operation whose answer is a resource can still answer nothing, as
+// createGrant does with a 202 for a grant by identifier: the result says
+// that, as it does without fields.
+func TestFieldsLeaveAnEmptyAnswerAsItCame(t *testing.T) {
+	t.Parallel()
+	api := &fakeAPI{status: http.StatusAccepted}
+	session := newEndpoint(t, everyScope, api).connect(t, &person{})
+
+	result, err := session.CallTool(t.Context(), &sdk.CallToolParams{
+		Name:      "createGrant",
+		Arguments: map[string]any{"body": map[string]any{"user": map[string]any{"identifier": "a@example.com"}}, "fields": []string{"id"}},
+	})
+
+	require.NoError(t, err)
+	assert.False(t, result.IsError)
+	assert.Equal(t, "No content (202).", textOf(t, result))
+	assert.Len(t, api.requests(), 1)
 }

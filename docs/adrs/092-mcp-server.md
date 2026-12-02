@@ -140,7 +140,7 @@ its tools may change, and on by default.
   beside the result, so a misspelt path does not read as data the project
   lacks. The answer is not judged against the response schema, whose open
   objects (an event's `payload`) cannot say which paths exist. A refusal
-  comes back whole, and an operation that answers no resource refuses
+  and an empty answer (`createGrant`'s 202) come back as without `fields`, and an operation that answers no resource refuses
   `fields` as any argument it does not take. No operation may declare a
   parameter of that name; a test holds it. The argument changes neither the
   request nor what it is authorized for, only how much of the answer an

@@ -484,7 +484,9 @@ func (s *server) handler(op operation) sdk.ToolHandler {
 		}
 		recorded := &recorder{header: http.Header{}}
 		s.cfg.API.ServeHTTP(recorded, inner)
-		if fields != nil && recorded.succeeded() {
+		// An empty answer (an accepted 202) has nothing to cut, and its
+		// result says so with its status.
+		if fields != nil && recorded.succeeded() && len(bytes.TrimSpace(recorded.body.Bytes())) > 0 {
 			return cut(op, bytes.TrimSpace(recorded.body.Bytes()), fields), nil
 		}
 		return recorded.result(), nil
