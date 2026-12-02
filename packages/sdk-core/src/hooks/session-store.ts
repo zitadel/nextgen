@@ -148,12 +148,16 @@ function read(fresh = false): Promise<ZitadelSessionSnapshot> {
       return running.read;
     }
     // The running read may have started before the change the caller reports, so one more read runs after it.
-    running.queued ??= running.read
+    // Chained behind the queued read too, so a refresh made while that read runs still starts a fresh one.
+    const next: Promise<ZitadelSessionSnapshot> = (running.queued ?? running.read)
       .then(() => read())
       .finally(() => {
-        running.queued = undefined;
+        if (running.queued === next) {
+          running.queued = undefined;
+        }
       });
-    return running.queued;
+    running.queued = next;
+    return next;
   }
   const previous = $session.get();
   if (previous.status !== "loading") {
