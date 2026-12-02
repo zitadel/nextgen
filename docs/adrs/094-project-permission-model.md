@@ -556,7 +556,8 @@ own. So the checks land before the operations they bound.
    oracle, then the session gates, each with its contract row.
 3. **§8:** on the platform issuer, configuration names the clients that
    skip consent. Before this, no step may let a person publish an
-   application on the platform project.
+   application on the platform project. **Built**: `oauth.first_party_clients`,
+   empty by default.
 4. **§4 and §7:** the cover check, the credential tier at `admin`, the
    operator-only rule for the platform project, and #3470.
 5. **§5:** the class rule and its tests, then the operations it opens, with
