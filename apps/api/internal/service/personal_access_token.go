@@ -1,0 +1,271 @@
+package service
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"github.com/zitadel/nextgen/internal/audit"
+	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/instrumentation/metrics"
+	"github.com/zitadel/nextgen/internal/storage/database"
+)
+
+// PersonalAccessTokenService creates, lists, revokes and verifies the
+// personal access tokens of the people homed in the platform project
+// (ADR 095).
+type PersonalAccessTokenService interface {
+	// Create stores a PAT for the person input names and returns its record
+	// and the token, which nothing returns again.
+	Create(ctx context.Context, input CreatePersonalAccessTokenInput) (*domain.Token, string, error)
+	// List pages through the PATs of the person input names, newest first.
+	List(ctx context.Context, input ListPersonalAccessTokensInput) (*database.ListResult[*domain.Token], error)
+	// Revoke deletes the PAT tokenID of userID, homed in projectID. Another
+	// person's PAT, or none, is [domain.ErrPersonalAccessTokenNotFound].
+	Revoke(ctx context.Context, projectID, userID, tokenID string) error
+	// Verify checks a presented PAT: that it is well formed, that its record
+	// is a PAT of the platform project with this secret and is unexpired,
+	// and that its owner is active. It answers the record. A PAT it refuses
+	// is [domain.ErrInvalidToken] or [domain.ErrTokenRevoked]; any other
+	// error is a server fault.
+	Verify(ctx context.Context, bearer string) (*domain.Token, error)
+}
+
+// CreatePersonalAccessTokenInput is what a person asks a PAT for, with what
+// the credential they ask with may give (domain.NewPersonalAccessTokenInput).
+type CreatePersonalAccessTokenInput struct {
+	// ProjectID is the project the person is homed in. Only the platform
+	// project's people hold PATs.
+	ProjectID string
+	UserID    string
+	Name      string
+	Scopes    []string
+	ExpiresAt time.Time
+	// Ceiling and Limited are the scopes of the token the request came with;
+	// a Console session is not limited.
+	Ceiling []string
+	Limited bool
+	// ClientID is the client of that token; empty for a Console session.
+	ClientID string
+}
+
+// ListPersonalAccessTokensInput pages through one person's PATs.
+type ListPersonalAccessTokensInput struct {
+	// ProjectID is the project the person is homed in.
+	ProjectID string
+	UserID    string
+	PageToken string
+	Limit     int
+}
+
+type personalAccessTokenService struct {
+	pool StatementPool
+	// platformProjectID is the project whose people hold PATs and where their
+	// records are. Empty refuses every PAT.
+	platformProjectID string
+	// allowed are the scopes a PAT may hold: those a token issued for a
+	// person can be used with.
+	allowed func() ([]string, error)
+	now     func() time.Time
+}
+
+// NewPersonalAccessTokenService serves the PATs of platformProjectID's people.
+// allowed lists the scopes a PAT may be created with.
+func NewPersonalAccessTokenService(pool StatementPool, platformProjectID string, allowed func() ([]string, error)) PersonalAccessTokenService {
+	return &personalAccessTokenService{
+		pool:              pool,
+		platformProjectID: platformProjectID,
+		allowed:           allowed,
+		now:               time.Now,
+	}
+}
+
+func (s *personalAccessTokenService) Create(ctx context.Context, input CreatePersonalAccessTokenInput) (_ *domain.Token, _ string, err error) {
+	ctx, end := startSpan(ctx, "PersonalAccessTokenService.Create")
+	defer end(&err)
+
+	if s.platformProjectID == "" || input.ProjectID != s.platformProjectID {
+		return nil, "", domain.ErrPersonalAccessTokenOwnerNotPlatform()
+	}
+	allowed, err := s.allowed()
+	if err != nil {
+		return nil, "", domain.ErrInternal(err).WithMessage("failed to read the scopes a personal access token may hold")
+	}
+	record, secret, err := domain.NewPersonalAccessToken(domain.NewPersonalAccessTokenInput{
+		ProjectID: input.ProjectID,
+		UserID:    input.UserID,
+		Name:      input.Name,
+		Scopes:    input.Scopes,
+		ExpiresAt: input.ExpiresAt,
+		Allowed:   allowed,
+		Ceiling:   input.Ceiling,
+		Limited:   input.Limited,
+		ClientID:  input.ClientID,
+	}, s.now())
+	if err != nil {
+		return nil, "", err
+	}
+
+	err = s.pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
+		if err := tx.Statements().CreateToken(ctx, record); err != nil {
+			return err
+		}
+		owner := record.UserID
+		actorType := domain.EventActorTypeHuman
+		return audit.Emit(ctx, tx.Statements(), audit.EmitSpec{
+			Type:       domain.EventTypeAuthTokenIssued,
+			Category:   domain.EventCategoryAuth,
+			ProjectID:  record.ProjectID,
+			EntityType: "token",
+			EntityID:   record.TokenID,
+			UserID:     owner,
+			ActorID:    &owner,
+			ActorType:  &actorType,
+			ClientID:   record.ClientID,
+			Payload: domain.AuthTokenIssuedPayload{
+				Scopes:    record.Scope,
+				ClientID:  record.ClientID,
+				Type:      domain.TokenTypePersonalAccessToken.String(),
+				ExpiresAt: record.ExpiresAt,
+			},
+		})
+	})
+	if err != nil {
+		return nil, "", personalAccessTokenStorageError(err, "failed to store the personal access token")
+	}
+	return record, domain.PersonalAccessTokenString(record.TokenID, secret), nil
+}
+
+func (s *personalAccessTokenService) List(ctx context.Context, input ListPersonalAccessTokensInput) (_ *database.ListResult[*domain.Token], err error) {
+	ctx, end := startSpan(ctx, "PersonalAccessTokenService.List")
+	defer end(&err)
+
+	if s.platformProjectID == "" || input.ProjectID != s.platformProjectID {
+		return nil, domain.ErrPersonalAccessTokenOwnerNotPlatform()
+	}
+	result, err := s.pool.Statements().ListTokens(ctx, &database.ListOptions[domain.TokenField]{
+		Filter: database.And(
+			database.Equal(database.Col(domain.TokenFieldProjectID), s.platformProjectID),
+			database.Equal(database.Col(domain.TokenFieldUserID), input.UserID),
+			database.Equal(database.Col(domain.TokenFieldType), domain.TokenTypePersonalAccessToken.String()),
+		),
+		Pagination: database.Page[domain.TokenField]{
+			Limit:  uint32(normalizeLimit(input.Limit)),
+			Cursor: []byte(input.PageToken),
+			OrderBy: database.OrderBy[domain.TokenField]{
+				Columns: []database.Column[domain.TokenField]{
+					database.Col(domain.TokenFieldCreatedAt),
+					// token_id breaks ties so the page is deterministic.
+					database.Col(domain.TokenFieldTokenID),
+				},
+				Direction: database.OrderDesc,
+			},
+		},
+	})
+	if err != nil {
+		return nil, mapListError(err, "failed to list personal access tokens")
+	}
+	return result, nil
+}
+
+func (s *personalAccessTokenService) Revoke(ctx context.Context, projectID, userID, tokenID string) (err error) {
+	ctx, end := startSpan(ctx, "PersonalAccessTokenService.Revoke")
+	defer end(&err)
+
+	if s.platformProjectID == "" || projectID != s.platformProjectID {
+		return domain.ErrPersonalAccessTokenOwnerNotPlatform()
+	}
+	err = s.pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
+		record, err := tx.Statements().GetTokenByID(ctx, s.platformProjectID, tokenID)
+		if _, missing := errors.AsType[*database.NoRowFoundError](err); missing {
+			return domain.ErrPersonalAccessTokenNotFound()
+		}
+		if err != nil {
+			return err
+		}
+		// Someone else's PAT, or a token of another kind, answers as one that
+		// does not exist, so the call tells nothing about it.
+		if record.Type != domain.TokenTypePersonalAccessToken || record.UserID != userID {
+			return domain.ErrPersonalAccessTokenNotFound()
+		}
+		if err := tx.Statements().DeleteTokenByID(ctx, s.platformProjectID, tokenID); err != nil {
+			return err
+		}
+		return audit.Emit(ctx, tx.Statements(), audit.EmitSpec{
+			Type:       domain.EventTypeAuthTokenRevoked,
+			Category:   domain.EventCategoryAuth,
+			ProjectID:  s.platformProjectID,
+			EntityType: "token",
+			EntityID:   tokenID,
+			UserID:     record.UserID,
+			Payload:    domain.AuthTokenRevokedPayload{},
+		})
+	})
+	if err != nil {
+		return personalAccessTokenStorageError(err, "failed to revoke the personal access token")
+	}
+	return nil
+}
+
+func (s *personalAccessTokenService) Verify(ctx context.Context, bearer string) (_ *domain.Token, err error) {
+	ctx, end := startSpan(ctx, "PersonalAccessTokenService.Verify")
+	defer end(&err)
+	start := time.Now()
+	defer func() {
+		metrics.RecordCredentialValidation(ctx, credentialResult(err), time.Since(start))
+	}()
+
+	// A malformed PAT, or one with a wrong checksum, is refused before any
+	// read.
+	tokenID, secret, err := domain.ParsePersonalAccessToken(bearer)
+	if err != nil {
+		return nil, err
+	}
+	if s.platformProjectID == "" {
+		return nil, domain.ErrInvalidToken()
+	}
+	record, err := s.pool.Statements().GetTokenByID(ctx, s.platformProjectID, tokenID)
+	revocation := metrics.RevocationError
+	defer func() { metrics.RecordRevocationCheck(ctx, revocation) }()
+	if _, missing := errors.AsType[*database.NoRowFoundError](err); missing {
+		revocation = metrics.RevocationRevoked
+		return nil, domain.ErrTokenRevoked()
+	}
+	if err != nil {
+		return nil, verifierFault(err, "failed to read the personal access token")
+	}
+	// The record must be a PAT of a person with this very secret; the hashes
+	// are compared in constant time (ADR 095 §4).
+	if record.Type != domain.TokenTypePersonalAccessToken || record.UserID == "" ||
+		!domain.PersonalAccessTokenSecretMatches(record, secret) {
+		revocation = metrics.RevocationActive
+		return nil, domain.ErrInvalidToken()
+	}
+	if record.ExpiresAt == nil || !record.Active(s.now()) {
+		revocation = metrics.RevocationRevoked
+		return nil, domain.ErrTokenRevoked()
+	}
+	revocation = metrics.RevocationActive
+	active, err := userIsActive(ctx, s.pool.Statements(), record.ProjectID, record.UserID)
+	if err != nil {
+		return nil, verifierFault(err, "failed to read the personal access token's owner")
+	}
+	if !active {
+		return nil, domain.ErrTokenRevoked()
+	}
+	return record, nil
+}
+
+// personalAccessTokenStorageError keeps a domain error as it is and turns
+// anything else into a server fault, an unavailable store into a 503.
+func personalAccessTokenStorageError(err error, message string) error {
+	if e, ok := errors.AsType[domain.Error](err); ok {
+		return e
+	}
+	if mapped := mapStorageError(err); mapped != err {
+		return mapped
+	}
+	return domain.ErrInternal(err).WithMessage(message)
+}
+
+var _ PersonalAccessTokenService = (*personalAccessTokenService)(nil)

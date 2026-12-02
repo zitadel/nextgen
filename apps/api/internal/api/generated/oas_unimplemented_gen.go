@@ -377,6 +377,32 @@ func (UnimplementedHandler) CreateInvitation(ctx context.Context, req CreateInvi
 	return r, ht.ErrNotImplemented
 }
 
+// CreateMyPersonalAccessToken implements createMyPersonalAccessToken operation.
+//
+// Creates a personal access token for the signed-in person and returns it once, with its record.
+//
+// A personal access token (PAT) acts as the person who created it, capped by its `scopes`: send it as
+// `Authorization: Bearer <token>` to the API or the MCP endpoint, from a CI job or an agent with no
+// person at the keyboard. It reaches the operations an access token issued for a person reaches. On
+// each call the person's grants at that moment decide, and an operation that names a scope the token
+// was not created with is refused with `auth.scope_insufficient`, naming the scope.
+//
+// `expires_at` is required and at most 90 days away; a token cannot be extended. It also stops working
+// when it is revoked with `revokeMyPersonalAccessToken`, while its owner is not active, and when its
+// owner is deleted.
+//
+// Authenticate with a console session cookie, or an access token issued for the person with the scope
+// `personal_access_token.create`, which consent never preselects. Created with an access token, the
+// PAT holds no scope that token lacks, and its record names the token's client. A personal access
+// token never creates another. The person must be homed in the platform project. Cookie requests
+// follow that scheme's CSRF rules. The `token` is in this response only; the server keeps a hash of
+// its secret. Records an `auth.token.issued` event.
+//
+// POST /users/me/personal_access_tokens
+func (UnimplementedHandler) CreateMyPersonalAccessToken(ctx context.Context, req *CreatePersonalAccessTokenRequest) (r CreateMyPersonalAccessTokenRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CreateProject implements createProject operation.
 //
 // Creates a project and returns its project secret and preview secret, which no other endpoint
@@ -1330,6 +1356,19 @@ func (UnimplementedHandler) ListMyPasskeys(ctx context.Context, params ListMyPas
 	return r, ht.ErrNotImplemented
 }
 
+// ListMyPersonalAccessTokens implements listMyPersonalAccessTokens operation.
+//
+// Lists the personal access tokens of the person the credential belongs to, newest first, expired ones
+// included, paginated with `limit` and `page_token`. A record never holds the token.
+//
+// Authenticate with a console session cookie, an access token issued for the person, or one of their
+// personal access tokens; a token needs the scope `personal_access_token.read`.
+//
+// GET /users/me/personal_access_tokens
+func (UnimplementedHandler) ListMyPersonalAccessTokens(ctx context.Context, params ListMyPersonalAccessTokensParams) (r ListMyPersonalAccessTokensRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ListMyProjects implements listMyProjects operation.
 //
 // Lists the projects the signed-in user can act on: those they hold an active grant on, either
@@ -1859,6 +1898,21 @@ func (UnimplementedHandler) RemoveProjectOrigin(ctx context.Context, req *Remove
 //
 // POST /projects/{project_id}/previews/remove
 func (UnimplementedHandler) RemoveProjectPreview(ctx context.Context, req *RemovePreviewRequest, params RemoveProjectPreviewParams) (r RemoveProjectPreviewRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// RevokeMyPersonalAccessToken implements revokeMyPersonalAccessToken operation.
+//
+// Revokes one of the caller's personal access tokens by deleting its record, so the token is refused
+// from the next call on.
+//
+// Authenticate with a console session cookie, an access token issued for the person, or one of their
+// personal access tokens, the one revoked included; a token needs the scope
+// `personal_access_token.delete`. A token that is not the caller's answers `404`, as one that does not
+// exist. Records an `auth.token.revoked` event. Cookie requests follow that scheme's CSRF rules.
+//
+// DELETE /users/me/personal_access_tokens/{personal_access_token_id}
+func (UnimplementedHandler) RevokeMyPersonalAccessToken(ctx context.Context, params RevokeMyPersonalAccessTokenParams) (r RevokeMyPersonalAccessTokenRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
