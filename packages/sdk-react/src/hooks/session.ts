@@ -58,10 +58,6 @@ import type { ZitadelSessionResult } from "./types.js";
  * }
  * ```
  *
- * @param options - Which project to read: `project`, `projectId` and `proxyPath`, as the widgets
- *   take them. Unset values fall back to `configureZitadel()`, and the proxy path then to
- *   `/__nextgen`. Without any project id the snapshot is an `error` with the code
- *   `session.no_project`, which is a misconfiguration and not a signed-out visitor.
  * @returns The session snapshot and {@link ZitadelSessionResult | refresh}, in the form the
  *   framework reads. The session holds `userId`, `identifier`, `identifierProperty` and `display`,
  *   and never a token.
