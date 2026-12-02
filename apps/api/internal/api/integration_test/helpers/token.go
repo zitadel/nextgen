@@ -5,6 +5,7 @@ package helpers
 import (
 	"testing"
 
+	"github.com/zitadel/nextgen/internal/api"
 	"github.com/zitadel/nextgen/internal/service"
 )
 
@@ -20,4 +21,16 @@ func (h *Harness) EnsureTokenService(t testing.TB) service.TokenService {
 		)
 	}
 	return h.tokenService.value
+}
+
+// PersonalAccessTokenService serves the platform project's people's personal
+// access tokens (ADR 095), as the server wires it. It holds no state, so a
+// new one is as good as a cached one.
+func (h *Harness) PersonalAccessTokenService(t testing.TB) service.PersonalAccessTokenService {
+	t.Helper()
+	return service.NewPersonalAccessTokenService(
+		h.EnsureServiceDB(t),
+		h.EnsurePlatformProject(t).ID,
+		api.PersonScopes,
+	)
 }

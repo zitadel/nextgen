@@ -133,6 +133,9 @@ func TestCatalogMarksWhatIsSentUnasked(t *testing.T) {
 	c := embeddedCatalog(t)
 	var unasked []string
 	for _, op := range c.operations {
+		if op.asksWhereItCan {
+			continue
+		}
 		if !op.unasked {
 			assert.Equal(t, op.destructive, op.asks(), op.id)
 			continue
@@ -142,6 +145,25 @@ func TestCatalogMarksWhatIsSentUnasked(t *testing.T) {
 		assert.False(t, op.asks(), op.id)
 	}
 	assert.Equal(t, []string{"cancelInvitation"}, unasked)
+}
+
+// A call that is not destructive is asked about where the client can ask
+// only when the spec marks it x-zitadel-asks. Which those are is a decision:
+// createMyPersonalAccessToken hands out a credential that leaves the
+// audience of the token that created it, so the person is asked where the
+// client can ask them (ADR 094 §5, ADR 095 §5).
+func TestCatalogMarksWhatIsAskedWhereTheClientCan(t *testing.T) {
+	t.Parallel()
+	c := embeddedCatalog(t)
+	var marked []string
+	for _, op := range c.operations {
+		if op.asksWhereItCan {
+			marked = append(marked, op.id)
+			assert.False(t, op.destructive, "%s destroys, so it is asked about everywhere", op.id)
+			assert.True(t, op.asks(), op.id)
+		}
+	}
+	assert.Equal(t, []string{"createMyPersonalAccessToken"}, marked)
 }
 
 func TestInputSchemaNamesParametersAndBody(t *testing.T) {
@@ -471,7 +493,7 @@ func TestToolsThatAnswerWithACredentialSaySo(t *testing.T) {
 		}
 	}
 	slices.Sort(saying)
-	assert.Equal(t, []string{"createInvitation", "createProjectClaim", "publishApplication", "rotateApplicationClientSecret"}, saying)
+	assert.Equal(t, []string{"createInvitation", "createMyPersonalAccessToken", "createProjectClaim", "publishApplication", "rotateApplicationClientSecret"}, saying)
 	for _, op := range c.operations {
 		if op.returnsSecret && op.appPlane {
 			assert.False(t, op.offered(), "%s is an application's, and no tool", op.id)

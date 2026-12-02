@@ -170,6 +170,14 @@ oauth:
   # Env: NEXTGEN_OAUTH_FIRST_PARTY_CLIENTS (separated by commas).
   first_party_clients: []
 
+# Personal access tokens (ADR 095): a person of the platform project creates
+# one for a CI job or an agent, a bearer that acts as them with the scopes it
+# was given, for at most 90 days. Off by default, as oauth.enabled is: off,
+# their operations answer not_implemented and no zpat_ bearer is taken.
+# Env: NEXTGEN_PERSONAL_ACCESS_TOKENS_ENABLED.
+personal_access_tokens:
+  enabled: false
+
 # The MCP endpoint at /api/v1/mcp (experimental, ADR 092): the API's operations as
 # tools for an AI agent, called with a project secret as the bearer. On by
 # default: it gives a caller what its credential's scopes give it on the API,

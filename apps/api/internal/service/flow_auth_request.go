@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/url"
+	"slices"
 
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/flowengine"
@@ -65,7 +66,9 @@ func (a *FlowAuthRequests) Consent(ctx context.Context, in flowengine.AuthReques
 	if err != nil {
 		return nil, err
 	}
-	if client.FirstParty {
+	// A first-party client is asked no consent, unless the request names a
+	// scope that is never granted without one.
+	if client.FirstParty && !slices.ContainsFunc(request.Scopes, domain.ConsentRequired) {
 		return nil, nil
 	}
 	return &flowengine.Consent{

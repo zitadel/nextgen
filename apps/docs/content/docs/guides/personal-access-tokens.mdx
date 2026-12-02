@@ -1,0 +1,52 @@
+---
+title: Give an agent a personal access token
+description: Create a personal access token for a CI job or an agent that works without you, limit it to the scopes it needs, and revoke it.
+---
+
+A **personal access token** (PAT) is a credential that acts as you, for a CI job, a scheduled task or an AI agent that works while nobody is at the keyboard. It reaches the management API and the MCP endpoint with your access, held to the scopes you give it. It expires within 90 days, and you can revoke it at any time.
+
+A PAT belongs to you, not to a project: it reaches every project your account can work on, through the roles you hold there. If you lose a role, the PAT loses it on its next call.
+
+## Before you start
+
+- **A server with personal access tokens on.** `personal_access_tokens.enabled` (`NEXTGEN_PERSONAL_ACCESS_TOKENS_ENABLED`) is off by default; off, the operations below answer `501`.
+- **An account on the platform project:** the account you sign in to the console with. A project's own users hold no PATs.
+- **Either a console session, or an access token with `personal_access_token.create`.** An agent you sign in through OAuth asks for this scope; the consent step leaves it unticked, so tick it only for a client you trust to create credentials in your name.
+
+## Create a PAT
+
+Call `createMyPersonalAccessToken` (`POST /users/me/personal_access_tokens`) with a name, the scopes, and when it expires:
+
+```sh
+curl -X POST "$ZITADEL_URL/api/v1/users/me/personal_access_tokens" \
+  -H "Authorization: Bearer $ACCESS_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Deploy from CI","scopes":["project.read","deployment.read"],"expires_at":"2027-03-02T10:00:00Z"}'
+```
+
+The response holds the token, `zpat_…`, in `token`. It is shown only once: the server keeps a hash of it. Store it in your CI's secret store.
+
+- **Scopes.** Give it only the scopes the job needs. Created with an access token, it holds no scope that access token lacks. It can never hold `personal_access_token.create`, so a PAT never creates another.
+- **Expiry.** `expires_at` is required and at most 90 days away. To keep a job running, create a new PAT and revoke the old one.
+
+An agent connected to the MCP endpoint with the create scope calls the `createMyPersonalAccessToken` tool the same way.
+
+## Use it
+
+Send it as a bearer token:
+
+```sh
+curl "$ZITADEL_URL/api/v1/projects/$ZITADEL_PROJECT_ID" -H "Authorization: Bearer $ZITADEL_PAT"
+```
+
+An operation that needs a scope the PAT lacks answers `403` with `auth.scope_insufficient`, naming the scope. Create a PAT with that scope if the job needs it.
+
+Every event of a call made with a PAT names you as the actor, the PAT's ID as `token_id`, and `pat_shared` as `delegation_type`. [Investigate with events](/docs/guides/investigate-with-events) shows how to read them.
+
+## List and revoke your PATs
+
+`listMyPersonalAccessTokens` (`GET /users/me/personal_access_tokens`) lists your PATs with their names, scopes, expiry and the client that created each. It never returns a token.
+
+`revokeMyPersonalAccessToken` (`DELETE /users/me/personal_access_tokens/{personal_access_token_id}`) revokes one; the next call with it answers `401`. A PAT may revoke itself, if it holds `personal_access_token.delete`.
+
+If a PAT leaks, revoke it at once. Changing your password or signing out does not end your PATs: after you recover your account, list them and revoke any you did not create. Deactivating your account ends all of them.
