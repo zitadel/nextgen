@@ -41,7 +41,9 @@ const email = () => page.getByTestId("zitadel-input-email");
 const password = () => page.getByTestId("zitadel-input-password");
 
 describe("<zitadel-login> consent step (chromium)", () => {
-  it("puts focus on what is asked, so the Enter that sent the password allows nothing", async ({ mock }) => {
+  it("puts focus on what is asked, so the Enter that sent the password allows nothing", async ({
+    mock,
+  }) => {
     mount(mock);
     await email().fill("alice@example.com");
     await userEvent.keyboard("{Enter}");

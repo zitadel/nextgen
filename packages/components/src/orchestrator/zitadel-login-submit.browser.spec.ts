@@ -34,7 +34,9 @@ async function expectPasswordFocus() {
 }
 
 describe("<zitadel-login> submit failures and latency (chromium)", () => {
-  it("wrong password: announces the error, refocuses the field and retries with Enter", async ({ mock }) => {
+  it("wrong password: announces the error, refocuses the field and retries with Enter", async ({
+    mock,
+  }) => {
     const completed = vi.fn();
     login.addEventListener("zitadel-flow-complete", completed);
     // Real typing reaches the atoms' native inputs, which jsdom specs bypass
@@ -70,7 +72,9 @@ describe("<zitadel-login> submit failures and latency (chromium)", () => {
     expect(atomEvent).not.toHaveBeenCalled();
   });
 
-  it("slow submit: sends one request for repeated submits, shows busy state, and focuses the next step", async ({ mock }) => {
+  it("slow submit: sends one request for repeated submits, shows busy state, and focuses the next step", async ({
+    mock,
+  }) => {
     let release!: () => void;
     const released = new Promise<void>((resolve) => {
       release = resolve;
