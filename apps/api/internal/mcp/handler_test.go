@@ -1094,6 +1094,28 @@ func TestFieldsCutEachResourceOfAPage(t *testing.T) {
 	assert.Equal(t, apiPrefix+"/events?limit=2&project_id="+testProject, requests[0].Target)
 }
 
+// search answers its matches in results beside where it looked, and marks
+// that list (x-zitadel-lists): fields cuts each match, and the scope stays,
+// so an agent that asks for ids alone still learns where the search read.
+func TestFieldsCutEachResultOfASearch(t *testing.T) {
+	t.Parallel()
+	const answer = `{"results":[{"type":"schema","id":"schema_1","project_id":"proj_1","title":"Staff"}],` +
+		`"incomplete_types":[],"more_projects":true,"searched_project_ids":["proj_1","proj_2"]}`
+	api := &fakeAPI{status: http.StatusOK, body: answer}
+	session := newEndpoint(t, everyScope, api).connect(t, &person{})
+
+	result, err := session.CallTool(t.Context(), &sdk.CallToolParams{
+		Name:      "search",
+		Arguments: map[string]any{"body": map[string]any{"query": "staff", "types": []string{"schema"}}, "fields": []string{"id"}},
+	})
+
+	require.NoError(t, err)
+	require.False(t, result.IsError, textOf(t, result))
+	require.Len(t, result.Content, 1, "no field is unmatched")
+	assert.JSONEq(t, `{"results":[{"id":"schema_1"}],"incomplete_types":[],"more_projects":true,"searched_project_ids":["proj_1","proj_2"]}`,
+		textOf(t, result))
+}
+
 func TestFieldsCutAResource(t *testing.T) {
 	t.Parallel()
 	api := &fakeAPI{status: http.StatusOK, body: `{"id":"user_1","state":"active","attributes":{"email":"a@example.com","name":"<A & B>"},"version":12345678901234567890}`}

@@ -108,7 +108,8 @@ const (
 	answersOther answerKind = iota
 	// answersResource is one resource as a JSON object.
 	answersResource
-	// answersPage is a page of resources: one list, and next_page_token.
+	// answersPage is a page of resources: one list, and what the page says
+	// beside it, such as next_page_token.
 	answersPage
 )
 
@@ -160,6 +161,7 @@ type documentOperation struct {
 	ReturnsSecret bool                        `json:"x-zitadel-returns-secret"`
 	Plane         string                      `json:"x-zitadel-plane"`
 	AgentNote     string                      `json:"x-zitadel-agent-note"`
+	Lists         string                      `json:"x-zitadel-lists"`
 	Tags          []string                    `json:"tags"`
 }
 
@@ -218,6 +220,13 @@ func readCatalog(r io.Reader) (*catalog, error) {
 			}
 			op.bodyPages = c.bodyHas(op, pageToken)
 			op.answers = c.answerOf(declared.Responses, doc.Components.Responses)
+			if declared.Lists != "" {
+				listed, err := c.listedBy(op, declared.Lists, declared.Responses, doc.Components.Responses)
+				if err != nil {
+					return nil, err
+				}
+				op.answers = listed
+			}
 			c.operations = append(c.operations, op)
 		}
 	}
@@ -307,6 +316,35 @@ func (c *catalog) bodyHas(op operation, property string) bool {
 	properties, _ := schema["properties"].(map[string]any)
 	_, found := properties[property]
 	return found
+}
+
+// listedBy is the answer of an operation that marks, in x-zitadel-lists, the
+// list its resources come in, where the answer is no page by answerOf's rule
+// (search: results beside its scope, and no next_page_token). fields then cuts
+// each listed resource and keeps what the answer says beside them, as a page
+// keeps next_page_token. A mark that names no list of the answer is a fault
+// of the document.
+func (c *catalog) listedBy(op operation, list string, responses map[string]documentResponse, components map[string]documentResponse) (answer, error) {
+	if op.answers.kind != answersResource {
+		return answer{}, fmt.Errorf("%s marks x-zitadel-lists %q, and does not answer a JSON object", op.id, list)
+	}
+	for status, response := range responses {
+		if !strings.HasPrefix(status, "2") {
+			continue
+		}
+		if name, ok := strings.CutPrefix(response.Ref, responseRefPrefix); ok {
+			response = components[name]
+		}
+		media, ok := response.Content["application/json"]
+		if !ok {
+			continue
+		}
+		properties, _ := c.resolve(media.Schema)["properties"].(map[string]any)
+		if property, ok := properties[list]; ok && c.resolve(property)["type"] == "array" {
+			return answer{kind: answersPage, items: list}, nil
+		}
+	}
+	return answer{}, fmt.Errorf("%s marks x-zitadel-lists %q, which its answer does not hold as a list", op.id, list)
 }
 
 // answerOf reads what an operation's success response is: the first 2xx
