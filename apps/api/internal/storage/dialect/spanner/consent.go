@@ -32,6 +32,8 @@ var (
 	revokeConsentStmt = `DELETE FROM consents WHERE project_id = @p1 AND user_id = @p2 AND id = @p3` +
 		` THEN RETURN ` + strings.Join(consentColumns, ", ")
 	deleteRefreshGrantsByClientStmt = `DELETE FROM refresh_grants WHERE project_id = @p1 AND user_id = @p2 AND client_id = @p3`
+	// A code the client has not redeemed would buy a token after the revoke.
+	deleteUnredeemedCodesByClientStmt = `DELETE FROM auth_requests WHERE project_id = @p1 AND user_id = @p2 AND client_id = @p3 AND code_hash IS NOT NULL`
 )
 
 type consentStatements struct{ statement }
@@ -119,7 +121,10 @@ func (s consentStatements) RevokeConsent(ctx context.Context, projectID, userID,
 		}); err != nil {
 			return err
 		}
-		_, err := tx.Update(ctx, buildStatement(deleteRefreshGrantsByClientStmt, projectID, userID, revoked.ClientID).statement())
+		if _, err := tx.Update(ctx, buildStatement(deleteRefreshGrantsByClientStmt, projectID, userID, revoked.ClientID).statement()); err != nil {
+			return err
+		}
+		_, err := tx.Update(ctx, buildStatement(deleteUnredeemedCodesByClientStmt, projectID, userID, revoked.ClientID).statement())
 		return err
 	})
 	if err != nil {

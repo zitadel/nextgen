@@ -907,8 +907,9 @@ type ConsentStatements interface {
 	// ListUserConsents returns every consent of userID, expired or not, the
 	// last answered first.
 	ListUserConsents(ctx context.Context, projectID, userID string) ([]*domain.Consent, error)
-	// RevokeConsent deletes the consent id of userID and every refresh grant
-	// its client holds for userID, and returns the consent. One that is
+	// RevokeConsent deletes the consent id of userID, every refresh grant its
+	// client holds for userID, and every authorization request of the client
+	// for userID whose code is not redeemed yet, and returns the consent. One that is
 	// unknown or another person's is left as it is and returns a
 	// [database.NoRowFoundError].
 	RevokeConsent(ctx context.Context, projectID, userID, id string) (*domain.Consent, error)

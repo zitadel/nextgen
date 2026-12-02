@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"net"
 	"net/url"
 	"slices"
 	"strings"
@@ -72,7 +73,7 @@ func (a *FlowAuthRequests) Consent(ctx context.Context, in flowengine.AuthReques
 	if client.FirstParty && !slices.ContainsFunc(request.Scopes, domain.ConsentRequired) {
 		return nil, nil
 	}
-	loopback := client.Public && domain.IsLoopbackOrigin(target.Scheme+"://"+target.Host)
+	loopback := client.Public && onDevice(target)
 	consent := &flowengine.Consent{
 		Client: flowengine.ConsentClient{
 			ID:           request.ClientID,
@@ -84,7 +85,7 @@ func (a *FlowAuthRequests) Consent(ctx context.Context, in flowengine.AuthReques
 		Resource: request.Resource,
 		Scopes:   request.Scopes,
 	}
-	remembered, err := a.remembered(ctx, in, request)
+	remembered, err := a.remembered(ctx, in, request, client.Digest)
 	if err != nil || remembered == nil {
 		return consent, err
 	}
@@ -97,11 +98,11 @@ func (a *FlowAuthRequests) Consent(ctx context.Context, in flowengine.AuthReques
 	// its answer goes to an https host that is not on the person's device.
 	// Any program on that device can present a client that holds no secret
 	// and returns there (RFC 8252 §8.6), so such a client is asked each time.
-	assured := !client.Public || (target.Scheme == "https" && !domain.IsLoopbackOrigin(target.Scheme+"://"+target.Host))
+	assured := !client.Public || (target.Scheme == "https" && !onDevice(target))
 	// A scope granted only on the consent step (ADR 095 §5) shows it: a skip
 	// would leave it out, and a first-party client cannot ask with
 	// prompt=consent.
-	if assured && remembered.ClientDigest == client.Digest && !promptsConsent(request.Prompt) &&
+	if assured && !promptsConsent(request.Prompt) &&
 		!slices.ContainsFunc(request.Scopes, domain.ConsentRequired) {
 		if granted, ok := remembered.Answered(request.Scopes, never); ok {
 			consent.Remembered, consent.Granted = true, granted
@@ -144,8 +145,10 @@ func (a *FlowAuthRequests) client(ctx context.Context, projectID string, request
 }
 
 // remembered is the person's live consent for the request's client and API,
-// or nil when there is none.
-func (a *FlowAuthRequests) remembered(ctx context.Context, in flowengine.AuthRequestInput, request *domain.AuthRequest) (*domain.Consent, error) {
+// or nil when there is none. A consent given to the client as it was before
+// its document changed (another digest) is none: neither its ticks nor its
+// answers carry over to the client it is now.
+func (a *FlowAuthRequests) remembered(ctx context.Context, in flowengine.AuthRequestInput, request *domain.AuthRequest, digest string) (*domain.Consent, error) {
 	if in.UserID == "" {
 		return nil, nil
 	}
@@ -159,7 +162,7 @@ func (a *FlowAuthRequests) remembered(ctx context.Context, in flowengine.AuthReq
 		}
 		return nil, domain.ErrInternal(err).WithMessage("failed to read the consent")
 	}
-	if !consent.Live(a.now()) {
+	if !consent.Live(a.now()) || consent.ClientDigest != digest {
 		return nil, nil
 	}
 	return consent, nil
@@ -177,6 +180,27 @@ func (a *FlowAuthRequests) never(resource string) (func(string) bool, error) {
 		}
 	}
 	return func(scope string) bool { return domain.ConsentRequired(scope) || slices.Contains(secrets, scope) }, nil
+}
+
+// onDevice reports whether a redirect may answer on the person's own
+// device, which any program there can listen on (RFC 8252 §8.6). It is
+// stricter than [domain.IsLoopbackOrigin], which other rules share: a
+// trailing dot, the unspecified address, and a host whose last label is
+// numeric, which a browser reads as an IPv4 address in any of its forms
+// (127.1, 2130706433, 0x7f.1), all count as the device, so only a DNS name
+// or a canonical address that is not the device's assures a client.
+func onDevice(target *url.URL) bool {
+	host := strings.TrimSuffix(strings.ToLower(target.Hostname()), ".")
+	if domain.IsLoopbackOrigin("https://"+target.Host) || host == "localhost" || strings.HasSuffix(host, ".localhost") {
+		return true
+	}
+	if ip := net.ParseIP(host); ip != nil {
+		return ip.IsLoopback() || ip.IsUnspecified()
+	}
+	labels := strings.Split(host, ".")
+	last := labels[len(labels)-1]
+	return last != "" && strings.Trim(strings.TrimPrefix(last, "0x"), "0123456789abcdef") == "" &&
+		(strings.HasPrefix(last, "0x") || strings.Trim(last, "0123456789") == "")
 }
 
 // promptsConsent reports whether a request's prompt asks for the consent
@@ -199,7 +223,7 @@ func (a *FlowAuthRequests) remember(ctx context.Context, in flowengine.AuthReque
 	if err != nil {
 		return err
 	}
-	previous, err := a.remembered(ctx, in, request)
+	previous, err := a.remembered(ctx, in, request, client.Digest)
 	if err != nil {
 		return err
 	}

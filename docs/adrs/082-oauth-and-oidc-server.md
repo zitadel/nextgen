@@ -1013,7 +1013,11 @@ answered without interaction unless the client's identity can be assured.
   asks for everything the metadata lists, as MCP clients do (ADR 092 open
   question 10), is asked once, not at every sign-in. Assured means the
   client authenticates at the token endpoint with a secret or key, or its
-  answer goes to an `https` URL whose host is not a loopback address. The
+  answer goes to an `https` URL whose host is not on the person's device.
+  A loopback address, `localhost` and its subdomains, the unspecified
+  address, a host with a trailing dot, and a host whose last label is
+  numeric (which a browser reads as an IPv4 address in any form) all count
+  as the device. The
   person signs in and goes straight back to the client; once a live session
   answers a request (ADR 092 §8), nothing is shown at all.
 - **Any other client is asked each time, with the last choice ticked.** A
@@ -1027,7 +1031,9 @@ answered without interaction unless the client's identity can be assured.
 - **The step is shown again** when the request names a scope the person
   has not answered for (it starts unticked, the others as answered), when
   the client's digest changed since the person answered (the client's
-  name, hosts or redirect URIs may have changed), when the request says
+  name, hosts or redirect URIs may have changed: it is then another
+  client, and none of the earlier answers ticks its step or carries over
+  into the person's new answer), when the request says
   `prompt=consent`, and when the consent is older than 90 days. Skipping the
   step does not renew it: an assured client asks at most once in 90 days.
   The authorization request now keeps its `prompt` for the flow to read, as
@@ -1063,7 +1069,9 @@ answered without interaction unless the client's identity can be assured.
   cookie only, as ending a session does, so no client revokes another's
   consent. Revoking deletes the consent and ends every
   refresh grant the client holds for that person, whichever API it named,
-  since a grant's row does not record its API. An access token already
+  since a grant's row does not record its API, and every code it was
+  issued for the person and has not redeemed, which would otherwise buy a
+  token after the revoke. An access token already
   issued lives out its few minutes (ADR 037). The MCP endpoint offers the
   list as one tool to a person's token with `user.read`, and revoking as
   none.

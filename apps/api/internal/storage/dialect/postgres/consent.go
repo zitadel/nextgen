@@ -23,14 +23,19 @@ const (
 		` RETURNING id, created_at, updated_at`
 	listUserConsentsStmt = `SELECT ` + consentColumns + ` FROM zitadel_nextgen.consents` +
 		` WHERE project_id = $1 AND user_id = $2 ORDER BY updated_at DESC, id`
-	// revokeConsentStmt deletes the consent and its client's refresh grants
-	// for the person in one statement: a data-modifying CTE runs whether or
-	// not the query reads it.
+	// revokeConsentStmt deletes the consent, its client's refresh grants for
+	// the person, and the authorization requests holding a code the client
+	// has not redeemed yet, which would otherwise buy a token after the
+	// revoke, in one statement: a data-modifying CTE runs whether or not the
+	// query reads it.
 	revokeConsentStmt = `WITH revoked AS (` +
 		`DELETE FROM zitadel_nextgen.consents WHERE project_id = $1 AND user_id = $2 AND id = $3 RETURNING ` + consentColumns +
 		`), ended AS (` +
 		`DELETE FROM zitadel_nextgen.refresh_grants AS g USING revoked AS r` +
 		` WHERE g.project_id = r.project_id AND g.user_id = r.user_id AND g.client_id = r.client_id` +
+		`), unredeemed AS (` +
+		`DELETE FROM zitadel_nextgen.auth_requests AS a USING revoked AS r` +
+		` WHERE a.project_id = r.project_id AND a.user_id = r.user_id AND a.client_id = r.client_id AND a.code_hash IS NOT NULL` +
 		`) SELECT ` + consentColumns + ` FROM revoked`
 )
 

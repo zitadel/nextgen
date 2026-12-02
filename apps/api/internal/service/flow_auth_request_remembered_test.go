@@ -211,3 +211,84 @@ func TestFlowAuthRequests_AScopeGrantedOnlyOnTheStepShowsIt(t *testing.T) {
 	assert.False(t, consent.Remembered)
 	assert.Equal(t, []string{"user.read"}, consent.Selected, "and never ticked")
 }
+
+// A client whose document changed is another client to the person: the
+// answers given to the one it was neither tick its step nor carry over into
+// what the person answers it now.
+func TestFlowAuthRequests_AChangedClientInheritsNoAnswer(t *testing.T) {
+	t.Parallel()
+	redirect := "https://client.example.test/callback"
+	request := rememberingRequest(redirect)
+	request.Scopes = []string{"user.read", "team.write", "user.delete"}
+	before := remembers(t, webClient, request, "user.read", "team.write", "user.delete")
+
+	changed := webClient
+	changed.RedirectURIs = []string{redirect, "https://elsewhere.example.test/callback"}
+	consent := asks(t, changed, request, before)
+	assert.False(t, consent.Remembered)
+	assert.Nil(t, consent.Selected, "the step starts as with nothing remembered")
+
+	w := newFlowAuthRequestWorld(t)
+	w.remembered = before
+	narrower := rememberingRequest(redirect)
+	narrower.Scopes = []string{"user.read"}
+	w.stmts.EXPECT().GetAuthRequest(gomock.Any(), "proj_1", "authreq_1").Return(narrower, nil)
+	w.client(changed)
+	w.requests.issues("dep_1.the-code", nil)
+	in := flowAuthRequestInput
+	in.Scopes, in.Answered = []string{"user.read"}, true
+	_, err := w.sut.Answer(t.Context(), in)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"user.read"}, w.put.Scopes, "team.write and user.delete were the old client's")
+	assert.NotEqual(t, before.ClientDigest, w.put.ClientDigest)
+}
+
+// Only a redirect that cannot answer on the person's device assures a client
+// that holds no secret: an https URL on a loopback host, or on a host a
+// browser resolves to the device, is asked each time.
+func TestFlowAuthRequests_AnHTTPSAnswerOnTheDeviceIsNotAssured(t *testing.T) {
+	t.Parallel()
+	for _, redirect := range []string{
+		"https://localhost:8443/cb",
+		"https://localhost./cb",
+		"https://app.localhost/cb",
+		"https://127.0.0.1./cb",
+		"https://127.1/cb",
+		"https://2130706433/cb",
+		"https://0x7f.1/cb",
+		"https://0.0.0.0/cb",
+		"https://[::1]:8443/cb",
+	} {
+		t.Run(redirect, func(t *testing.T) {
+			t.Parallel()
+			request := rememberingRequest(redirect)
+			remembered := remembers(t, webClient, request, "user.read")
+			consent := asks(t, webClient, request, remembered)
+			assert.False(t, consent.Remembered, "any program on the device could be the one asking")
+			assert.True(t, consent.Client.Loopback)
+		})
+	}
+	// A DNS name and a canonical public address do assure it.
+	for _, redirect := range []string{"https://agent.example.cafe/cb", "https://203.0.113.7/cb"} {
+		request := rememberingRequest(redirect)
+		remembered := remembers(t, webClient, request, "user.read")
+		assert.True(t, asks(t, webClient, request, remembered).Remembered, redirect)
+	}
+}
+
+// A first-party client is asked only for a scope granted on the step alone,
+// which is never remembered: its answer stores nothing.
+func TestFlowAuthRequests_AFirstPartyAnswerIsNotRemembered(t *testing.T) {
+	t.Parallel()
+	w := newFlowAuthRequestWorld(t)
+	request := rememberingRequest("https://client.example.test/callback")
+	request.Scopes = []string{"user.read", domain.ScopePersonalAccessTokenCreate}
+	w.stmts.EXPECT().GetAuthRequest(gomock.Any(), "proj_1", "authreq_1").Return(request, nil)
+	w.client(domain.ApplicationClientDocument{Type: "confidential", IsFirstParty: true})
+	w.requests.issues("dep_1.the-code", nil)
+	in := flowAuthRequestInput
+	in.Scopes, in.Answered = []string{"user.read", domain.ScopePersonalAccessTokenCreate}, true
+	_, err := w.sut.Answer(t.Context(), in)
+	require.NoError(t, err)
+	assert.Nil(t, w.put)
+}

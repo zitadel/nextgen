@@ -209,12 +209,24 @@ func TestOAuthRevokingAConsent(t *testing.T) {
 	require.NoError(t, err)
 	assert.IsType(t, &api.ConsentNotFound{}, unknown, "%+v", unknown)
 
+	// A code the client holds and has not redeemed yet.
+	asked, cookie = client.signIn(t, map[string]string{"prompt": "consent"})
+	pending := client.accept(t, asked, cookie, "offline_access")
+	f.exchange(t, signedIn{flowAnswer: pending})
+	pendingAnswer, err := url.Parse(pending.RedirectURI)
+	require.NoError(t, err)
+	pendingVerifier := client.verifier
+
 	revoked, err := person.RevokeMyConsent(t.Context(), api.RevokeMyConsentParams{ConsentID: consent.ID, ProjectID: project})
 	require.NoError(t, err)
 	require.IsType(t, &api.RevokeMyConsentNoContent{}, revoked)
 
 	resp, body := client.token(t, url.Values{"grant_type": {"refresh_token"}, "refresh_token": {refreshToken}})
 	requireInvalidGrant(t, resp, body)
+
+	resp, body = client.token(t, url.Values{"grant_type": {"authorization_code"}, "code": {pendingAnswer.Query().Get("code")}, "redirect_uri": {client.redirectURI}, "code_verifier": {pendingVerifier}})
+	require.Equal(t, http.StatusBadRequest, resp.StatusCode, body)
+	assert.Equal(t, "invalid_grant", body["error"], "a code issued before the revoke buys nothing after it")
 
 	listed, err = person.ListMyConsents(t.Context(), api.ListMyConsentsParams{ProjectID: project})
 	require.NoError(t, err)

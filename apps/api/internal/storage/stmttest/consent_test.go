@@ -202,3 +202,49 @@ func TestConsentStatements_RevokeEndsTheClientsGrants(t *testing.T) {
 		assert.ErrorIs(t, err, new(database.NoRowFoundError), "a consent is revoked once")
 	})
 }
+
+// Revoking a consent ends a code its client was issued for the person and
+// has not redeemed: it would otherwise buy a token after the revoke. Another
+// client's code, another person's, and a request without a code stay.
+func TestConsentStatements_RevokeEndsTheClientsUnredeemedCodes(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		projectID := ensureConsentUsers(t, d)
+		consent := putConsent(t, d, projectID, consentUser, "client_1", consentAPI, authRequestNow(), "user.read")
+		request := func(clientID, userID, code string) domain.AuthRequest {
+			r := createAuthRequestIn(t, d, projectID)
+			if code == "" {
+				return r
+			}
+			// createAuthRequestIn stores client_1; another client's request
+			// is stored as such.
+			if clientID != r.ClientID {
+				r = domain.AuthRequest{
+					ProjectID: projectID, ClientID: clientID, RedirectURI: r.RedirectURI, State: r.State,
+					Scopes: r.Scopes, Issuer: r.Issuer, DeploymentID: r.DeploymentID, ReleaseID: r.ReleaseID,
+					BindingHash: r.BindingHash, ExpiresAt: r.ExpiresAt,
+				}
+				require.NoError(t, d.stmts.CreateAuthRequest(t.Context(), &r))
+			}
+			setCode(&r, code)
+			r.UserID = userID
+			require.NoError(t, d.stmts.SetAuthRequestCode(t.Context(), &r, authRequestNow()))
+			return r
+		}
+		ended := request("client_1", consentUser, "code-ended")
+		otherClient := request("client_2", consentUser, "code-other-client")
+		otherPerson := request("client_1", consentOther, "code-other-person")
+		noCode := request("client_1", "", "")
+
+		_, err := d.stmts.RevokeConsent(t.Context(), projectID, consentUser, consent.ID)
+		require.NoError(t, err)
+
+		_, err = d.stmts.RedeemAuthRequestCode(t.Context(), projectID, ended.CodeHash)
+		assert.ErrorIs(t, err, new(database.NoRowFoundError), "the client's code for the person buys nothing after the revoke")
+		for name, kept := range map[string]domain.AuthRequest{"another client": otherClient, "another person": otherPerson} {
+			_, err = d.stmts.RedeemAuthRequestCode(t.Context(), projectID, kept.CodeHash)
+			assert.NoError(t, err, name)
+		}
+		_, err = d.stmts.GetAuthRequest(t.Context(), projectID, noCode.ID)
+		assert.NoError(t, err, "a request no code was issued for is not the client's grant yet")
+	})
+}
