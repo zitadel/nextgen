@@ -470,6 +470,9 @@ anyone an admin of a customer's project.
   configuration's answer, the root of trust, not whether an operator's grant
   is live: an operator who is listed but not yet seeded, or whose account
   was deleted, does not make the admins stand in (second review of step 4).
+  A server the configuration never told counts one as named. One write
+  takes no stand-in: deactivating a team that owns accounts' lifecycles
+  (below).
 - `deactivateTeam` takes a person's credential once this rule lands, under
   the same check, since deactivating an owning team ends its owners' access.
 - **A recovery is for a team that became ownerless without anyone's write.**
@@ -488,6 +491,26 @@ anyone an admin of a customer's project.
   - **Open:** when lifecycle owners ship on the platform project, whether
     admins may deactivate such a team under a cover check of each account it
     deactivates, and at what bound.
+  - **Conditions for shipping lifecycle owners.** The review of step 4's
+    pull request found these; none is reachable while nothing sets a
+    lifecycle owner, so none is built:
+    - Where no operator is named, nobody deactivates such a team: its
+      admins do not stand in, unlike every other operator's write here.
+      That is meant, as the stricter answer, until the open question is
+      decided.
+    - `owningTeamsOfLifecycleUsers` runs on every team deactivation and
+      reads a page per 100 lifecycle users, a statement per such user and
+      one per team found, in one transaction. It needs a bound or one
+      set-based statement.
+    - `ensureOwningTeamsKeepAMember` locks no project row, as
+      `ensureProjectOwnerRemains` does for a removal, so under read
+      committed a concurrent removal of the owning team's other member can
+      leave it ownerless. Found by reading; it must take the same locks.
+    - `requireTeamDeactivation` returns as soon as the team owns a project
+      and leaves that refusal to the service, which reads ownership again in
+      its own transaction. A revoke of the owning grant in between would let
+      a non-operator deactivate a lifecycle team. Plausible, not reproduced;
+      the handler must fall through to the operator check.
 
 ### 8. Who decides that a client skips consent
 
