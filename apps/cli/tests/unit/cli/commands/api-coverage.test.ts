@@ -119,15 +119,6 @@ const NOT_CALLED: Readonly<Record<string, string>> = {
   // on their own credential, revoked on their session only.
   listMyConsents: "the end user's own consents to OAuth clients, on their own credential",
   revokeMyConsent: "the end user's own consent, revoked on their own session only",
-  // A person's own personal access tokens, on their own credential. The CLI
-  // holds a project secret until it can sign a person in; its sign-in and its
-  // token commands are their own change.
-  createMyPersonalAccessToken:
-    "a person's own token, on their own credential; the CLI cannot sign a person in yet",
-  listMyPersonalAccessTokens:
-    "a person's own tokens, on their own credential; the CLI cannot sign a person in yet",
-  revokeMyPersonalAccessToken:
-    "a person's own token, on their own credential; the CLI cannot sign a person in yet",
 
   // Session and passkey protocol, driven by the SDKs and the login flow.
   createSession: "a session is minted for an end user by the SDKs and the login flow",
@@ -235,6 +226,14 @@ const STANDALONE: Readonly<Record<string, readonly string[]>> = {
   // An invitation is made, read and cancelled but never updated, and `create`
   // asks questions the registry's create does not (ADR 086 §8).
   invitations: ["invitation/create", "invitation/list", "invitation/get", "invitation/cancel"],
+  // A person's own personal access tokens act as the signed-in person, not as
+  // a project, so they take the sign-in `zitadel login` keeps rather than the
+  // registry's project secret (ADR 095).
+  personalAccessTokens: [
+    "personal-access-token/create",
+    "personal-access-token/list",
+    "personal-access-token/revoke",
+  ],
 };
 
 /**
@@ -311,6 +310,7 @@ const standaloneCommandOperations = async (): Promise<ReadonlyMap<string, Readon
     variables: ["services/variable.ts", "services/deployment.ts", "services/origin.ts"],
     previews: ["services/preview.ts", "services/origin.ts"],
     invitations: ["services/invitation.ts"],
+    personalAccessTokens: ["services/personal-access-token.ts"],
   };
   return new Map(
     await Promise.all(

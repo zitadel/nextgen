@@ -103,6 +103,9 @@
       "invitation": {
         "description": "Invite people into the project with a link."
       },
+      "personal-access-token": {
+        "description": "Create, list and revoke your personal access tokens."
+      },
       "release": {
         "description": "Build and manage releases."
       },

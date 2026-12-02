@@ -80,6 +80,11 @@ type PatchUserInput struct {
 	Attributes map[string]any
 	// DryRun answers what the patch would answer now and writes nothing.
 	DryRun bool
+	// IdentifierChange, when set, is asked before a patch that changes what
+	// a sign-in identifies the user by (domain.IdentifierChanged), a dry run
+	// included; its error refuses the patch (ADR 094 §4). It runs outside
+	// the write's transaction, with the state the patch was computed from.
+	IdentifierChange func(ctx context.Context) error
 }
 
 type PatchMyUserInput struct {
@@ -288,6 +293,15 @@ func (s *userService) CreateUser(ctx context.Context, input CreateUserInput) (_ 
 
 	action := NewCreateUserAction(input, s.schemaStore)
 	if err := s.ApplyActions(ctx, action); err != nil {
+		// The project's access check ran first, so the one reference a
+		// create can miss is the team: a membership's team is one of the
+		// user's own project, which the cover check relies on (ADR 094 §7).
+		// Spanner can report it at commit, so it is read here, not at the
+		// insert.
+		if _, ok := errors.AsType[*database.ForeignKeyError](err); ok && input.TeamID != nil {
+			return nil, domain.ErrUserInvalid().WithParent(err).
+				WithMessage("team_id names no team of this project. Use the id of a team of the project the user is created in.")
+		}
 		unique, ok := errors.AsType[*database.UniqueError](err)
 		if !ok {
 			return nil, err
@@ -1381,8 +1395,9 @@ func (o *PatchUserAction) Prepare(ctx context.Context) error {
 
 	// Compare rows, not spellings: the store resolves a built-in schema named
 	// under another base to the row the user may already be stored under.
+	currentSchema := targetSchema
 	if targetSchema.URL != user.SchemaURL {
-		currentSchema, err := o.schemaStore.GetJSONSchemaByID(ctx, o.ProjectID, user.SchemaURL)
+		currentSchema, err = o.schemaStore.GetJSONSchemaByID(ctx, o.ProjectID, user.SchemaURL)
 		if err != nil {
 			return domain.ErrInternal(err).WithMessage("failed to get the user's current schema from database")
 		}
@@ -1400,7 +1415,14 @@ func (o *PatchUserAction) Prepare(ctx context.Context) error {
 		AttributesPatch:        o.Attributes,
 		StoredUniqueTeamScopes: storedScopes,
 	})
-	return err
+	if err != nil {
+		return err
+	}
+	if o.IdentifierChange != nil &&
+		domain.IdentifierChanged(currentSchema.Schema, targetSchema.Schema, user.Attributes, o.patch.Attributes.Attributes()) {
+		return o.IdentifierChange(ctx)
+	}
+	return nil
 }
 
 func (o *PatchUserAction) Apply(ctx context.Context, stmts AllStatements) error {

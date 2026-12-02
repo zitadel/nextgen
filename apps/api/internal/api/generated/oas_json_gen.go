@@ -42861,6 +42861,22 @@ func (s DeactivateTeamErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ProjLastOwnerDeactivateTeamErrorResponse:
+		e.FieldStart("code")
+		e.Str("proj.last_owner")
+		{
+			s := s.ProjLastOwner
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case ReqInvalidDeactivateTeamErrorResponse:
 		e.FieldStart("code")
 		e.Str("req.invalid")
@@ -42979,6 +42995,9 @@ func (s *DeactivateTeamErrorResponse) Decode(d *jx.Decoder) error {
 				case "not_implemented":
 					s.Type = NotImplementedDeactivateTeamErrorResponse
 					found = true
+				case "proj.last_owner":
+					s.Type = ProjLastOwnerDeactivateTeamErrorResponse
+					found = true
 				case "req.invalid":
 					s.Type = ReqInvalidDeactivateTeamErrorResponse
 					found = true
@@ -43022,6 +43041,10 @@ func (s *DeactivateTeamErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case NotImplementedDeactivateTeamErrorResponse:
 		if err := s.NotImplemented.Decode(d); err != nil {
+			return err
+		}
+	case ProjLastOwnerDeactivateTeamErrorResponse:
+		if err := s.ProjLastOwner.Decode(d); err != nil {
 			return err
 		}
 	case ReqInvalidDeactivateTeamErrorResponse:
@@ -58626,6 +58649,8 @@ func (s *EventMetadataAuthorizationPath) Decode(d *jx.Decoder) error {
 	switch EventMetadataAuthorizationPath(v) {
 	case EventMetadataAuthorizationPathPlatformOperator:
 		*s = EventMetadataAuthorizationPathPlatformOperator
+	case EventMetadataAuthorizationPathOwningTeamRecovery:
+		*s = EventMetadataAuthorizationPathOwningTeamRecovery
 	default:
 		*s = EventMetadataAuthorizationPath(v)
 	}
