@@ -164,11 +164,13 @@ export interface ResourceStoreOptions<S extends ResourceSnapshot> {
   /**
    * Follows another source while the store is active.
    *
-   * The store calls it right after it starts its first read, and calls the function it returns
-   * when it forgets its answer. When it throws, the store forgets the read it started and lets go of
-   * the caller's hold and listener. `subscribe` then rethrows, while `refresh` and `settled` report
-   * the failure to the console and resolve with the current snapshot. Each snapshot passed to
-   * `publish` becomes the store's snapshot at once.
+   * The store calls it right after it starts its first read, and again each time a holder comes back
+   * to a store that is active. It calls the function it returns when the last holder leaves, so the
+   * store follows only while something holds it. When the function throws on the first read, the store
+   * forgets the read it started and lets go of the caller's hold and listener. `subscribe` then
+   * rethrows, while `refresh` and `settled` report the failure to the console and resolve with the
+   * current snapshot. When it throws on a later hold, the store reports the error and keeps its answer
+   * without following. Each snapshot passed to `publish` becomes the store's snapshot at once.
    *
    * @param publish - Publishes a snapshot of the source.
    * @returns The function that stops following.
@@ -240,7 +242,8 @@ function whenRevived(store: object, listener: () => void): void {
 /**
  * Creates a store for one resource.
  *
- * The store keeps its snapshot in a nanostores atom and holds one shared read at a time.
+ * The store keeps its snapshot in a nanostores atom. Reads can overlap, but only the newest one
+ * publishes: an older read that a newer one overtakes is dropped.
  * Concurrent refreshes resolve with the newest answer, and the listeners are notified once per
  * change. A listener that throws neither stops the others nor rejects the read that published,
  * because {@link ResourceStore.refresh} never rejects: the failure is reported to the console and
@@ -778,8 +781,8 @@ export function isBrowser(): boolean {
  * throws an error. On a server it returns the server store, which reads nothing.
  *
  * A handle that {@link createResourceStore} created is dropped once its store forgets its answer
- * with nothing holding it, so the map does not grow with every key a page has used. The next call
- * for that key gets a new handle; a holder that kept the old one can still use it.
+ * with nothing holding it. A handle that nothing ever held stays in the map until the page ends. The
+ * next call for a forgotten key gets a new handle; a holder that kept the old one can still use it.
  *
  * @param options - The server store, how to create a browser store, and optionally how to key it.
  * @returns The function that returns the store for the options as passed.
