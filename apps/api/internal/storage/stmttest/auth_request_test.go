@@ -37,6 +37,27 @@ func TestAuthRequestStatements_CreateAndGet(t *testing.T) {
 					CorrelationID: "chain_authorize",
 					// The API the token is for; the cases below name none.
 					Resource: "https://zitadel.example.com/api/v1",
+					// What the request asks of the sign-in; the cases below
+					// ask nothing.
+					Prompt:    []string{domain.AuthRequestPromptConsent, domain.AuthRequestPromptCreate},
+					MaxAge:    new(90 * time.Second),
+					LoginHint: "alice@example.com",
+				},
+			},
+			{
+				// prompt=login is a max_age of 0, which is a limit, not none.
+				name: "max_age_zero",
+				request: domain.AuthRequest{
+					ClientID:     "client_1",
+					RedirectURI:  "https://app.example.com/callback",
+					State:        "xyz",
+					Scopes:       []string{},
+					Prompt:       []string{domain.AuthRequestPromptLogin},
+					MaxAge:       new(time.Duration(0)),
+					Issuer:       "https://app.example.com/oauth/proj_1",
+					DeploymentID: "dep_1",
+					ReleaseID:    "rel_1",
+					BindingHash:  domain.HashSecret("nonce"),
 				},
 			},
 			{

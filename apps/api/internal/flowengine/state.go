@@ -89,6 +89,12 @@ type State struct {
 	// and when no consent was asked.
 	ConsentScopes []string `json:",omitempty"`
 
+	// LoginHint is the identifier the flow was started with: an
+	// authorization request's `login_hint`, or the page's
+	// `hint.login_name`. It fills the identifier field until the user types
+	// one, and is never submitted for them (ADR 081 §8.5).
+	LoginHint string `json:",omitempty"`
+
 	// RedirectURI is the terminal redirect destination for `complete:
 	// redirect` flows (typically the OIDC callback). Nil for `complete:
 	// show` flows that end on a success screen.

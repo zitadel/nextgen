@@ -136,6 +136,20 @@ func TestFlowAuthRequests_Consent(t *testing.T) {
 		assert.Nil(t, consent)
 	})
 
+	t.Run("a first-party client whose request says prompt=consent is asked for", func(t *testing.T) {
+		t.Parallel()
+		w := newFlowAuthRequestWorld(t)
+		request := storedFlowAuthRequest()
+		request.Prompt = []string{domain.AuthRequestPromptConsent}
+		w.stmts.EXPECT().GetAuthRequest(gomock.Any(), "proj_1", "authreq_1").Return(request, nil)
+		w.client(domain.ApplicationClientDocument{IsFirstParty: true})
+		consent, err := w.sut.Consent(t.Context(), flowAuthRequestInput)
+		require.NoError(t, err)
+		require.NotNil(t, consent)
+		assert.Equal(t, "Acme Reports", consent.Client.Name)
+		assert.Equal(t, request.Scopes, consent.Scopes)
+	})
+
 	t.Run("any other client is asked for, with what the request asks", func(t *testing.T) {
 		t.Parallel()
 		w := newFlowAuthRequestWorld(t)

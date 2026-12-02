@@ -41,6 +41,10 @@ func (stubFlowService) Resolve(_ context.Context, _ service.ResolveFlowRequest) 
 	return nil, nil
 }
 
+func (stubFlowService) AdmitAuthRequest(_ context.Context, _ service.AdmitAuthRequestInput) (*domain.AuthRequest, error) {
+	return nil, nil
+}
+
 func (stubFlowService) Start(_ context.Context, _ service.StartFlowRequest) (flowengine.StepResult, error) {
 	return flowengine.StepResult{}, nil
 }

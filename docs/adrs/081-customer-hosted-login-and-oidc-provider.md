@@ -629,3 +629,21 @@ three: starting a flow deletes the oldest the request carried beyond that,
 which ends those flows. The name depends on the request, so the cookie is no
 parameter of the spec; `x-zitadel-cookie` names it on the operations that
 read it.
+
+## Amendment (2026-12-02): §8.5, what a request asks of the sign-in
+
+The authorization endpoint stores a request's `prompt` values, its
+`max_age` (`prompt=login` arrives as 0) and its `login_hint`, and ignores a
+`prompt` value it does not know and a hint it cannot store. `POST /flows`
+admits the request before it resolves a definition, so:
+
+- `prompt=create` resolves the project's registration; a project without one
+  signs the user in as the page's `purpose` says, rather than failing.
+- The request's `login_hint` takes the place of the page's
+  `hint.login_name`: the client knows who signs in, the page's markup does
+  not. Either only pre-fills the identifier field.
+- A first-party client whose request says `prompt=consent` gets the consent
+  step (§11) in place of a refusal.
+
+`prompt=none`, `max_age` and a live session are decided together, with the
+session `POST /flows` reads.

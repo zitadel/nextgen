@@ -82,9 +82,19 @@ type AuthRequest struct {
 	Resource string
 	// CodeChallenge is the S256 PKCE challenge, empty without PKCE.
 	CodeChallenge string
-	Issuer        string
-	DeploymentID  string
-	ReleaseID     string
+	// Prompt are the request's `prompt` values the server knows
+	// ([AuthRequestPrompts]), in the order the client sent them.
+	Prompt []string
+	// MaxAge is how long ago the person may last have signed in for the
+	// request to be answered without a new sign-in, nil for no limit.
+	// `prompt=login` sets it to 0.
+	MaxAge *time.Duration
+	// LoginHint is the identifier the login pre-fills, empty for none
+	// (ADR 081 §8.5).
+	LoginHint    string
+	Issuer       string
+	DeploymentID string
+	ReleaseID    string
 	// BindingHash is the hash of the nonce in the cookie that binds the
 	// request to the browser that started it (ADR 081 §8.3).
 	BindingHash string
@@ -102,6 +112,27 @@ type AuthRequest struct {
 	// (ADR 048, amendment of 2026-11-26). Empty for a request stored before
 	// chains.
 	CorrelationID string
+}
+
+// The `prompt` values a request may carry: OpenID Connect Core §3.1.2.1's,
+// and `create` of Initiating User Registration via OpenID Connect.
+const (
+	AuthRequestPromptNone          = "none"
+	AuthRequestPromptLogin         = "login"
+	AuthRequestPromptConsent       = "consent"
+	AuthRequestPromptSelectAccount = "select_account"
+	AuthRequestPromptCreate        = "create"
+)
+
+// AuthRequestPrompts are the `prompt` values the server keeps on a request.
+// It ignores any other, as OpenID Connect leaves an unknown value to the
+// provider.
+var AuthRequestPrompts = []string{
+	AuthRequestPromptNone,
+	AuthRequestPromptLogin,
+	AuthRequestPromptConsent,
+	AuthRequestPromptSelectAccount,
+	AuthRequestPromptCreate,
 }
 
 // NewAuthRequestBinding mints the nonce of the cookie that binds a request to

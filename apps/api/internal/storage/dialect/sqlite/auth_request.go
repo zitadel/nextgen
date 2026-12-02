@@ -13,10 +13,10 @@ import (
 )
 
 const (
-	createAuthRequestColumns = `project_id, id, client_id, redirect_uri, state, scopes, code_challenge, issuer, deployment_id, release_id, binding_hash, created_at, expires_at, correlation_id, resource`
+	createAuthRequestColumns = `project_id, id, client_id, redirect_uri, state, scopes, code_challenge, issuer, deployment_id, release_id, binding_hash, created_at, expires_at, correlation_id, resource, prompt, max_age, login_hint`
 	authRequestColumns       = createAuthRequestColumns + `, code_hash, user_id, session_id, code_expires_at`
 	createAuthRequestStmt    = `INSERT INTO auth_requests (` + createAuthRequestColumns + `)` +
-		` VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+		` VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 	getAuthRequestStmt     = `SELECT ` + authRequestColumns + ` FROM auth_requests WHERE project_id = ? AND id = ?`
 	setAuthRequestCodeStmt = `UPDATE auth_requests SET code_hash = ?, user_id = ?, session_id = ?, code_expires_at = ?, scopes = ?` +
 		` WHERE project_id = ? AND id = ? AND code_hash IS NULL AND expires_at > ?`
@@ -38,6 +38,19 @@ func (s authRequestStatements) CreateAuthRequest(ctx context.Context, request *d
 	if err != nil {
 		return wrapError(err)
 	}
+	// NULL for none, as on the other dialects.
+	var prompt *string
+	if len(request.Prompt) > 0 {
+		encoded, err := encodeJSON(request.Prompt)
+		if err != nil {
+			return wrapError(err)
+		}
+		prompt = &encoded
+	}
+	var maxAgeSeconds *int64
+	if request.MaxAge != nil {
+		maxAgeSeconds = new(int64(request.MaxAge.Seconds()))
+	}
 	now := nowUnixNano()
 	if _, err := s.client.Exec(ctx, createAuthRequestStmt,
 		request.ProjectID,
@@ -55,6 +68,9 @@ func (s authRequestStatements) CreateAuthRequest(ctx context.Context, request *d
 		request.ExpiresAt.UnixNano(),
 		authattempt.EmptyStringArg(request.CorrelationID),
 		authattempt.EmptyStringArg(request.Resource),
+		prompt,
+		maxAgeSeconds,
+		authattempt.EmptyStringArg(request.LoginHint),
 	); err != nil {
 		return wrapError(err)
 	}
@@ -127,6 +143,8 @@ func scanAuthRequest(rows *sql.Rows) (*domain.AuthRequest, error) {
 		expiresNano                 int64
 		codeHash, userID, sessionID sql.NullString
 		correlationID, resource     sql.NullString
+		prompt, loginHint           sql.NullString
+		maxAgeSeconds               sql.NullInt64
 		codeExpiresNano             sql.NullInt64
 	)
 	if err := rows.Scan(
@@ -145,6 +163,9 @@ func scanAuthRequest(rows *sql.Rows) (*domain.AuthRequest, error) {
 		&expiresNano,
 		&correlationID,
 		&resource,
+		&prompt,
+		&maxAgeSeconds,
+		&loginHint,
 		&codeHash,
 		&userID,
 		&sessionID,
@@ -163,6 +184,15 @@ func scanAuthRequest(rows *sql.Rows) (*domain.AuthRequest, error) {
 	request.SessionID = sessionID.String
 	request.CorrelationID = correlationID.String
 	request.Resource = resource.String
+	if prompt.Valid {
+		if request.Prompt, err = decodeJSONStrings(prompt.String); err != nil {
+			return nil, fmt.Errorf("decode auth request prompt: %w", err)
+		}
+	}
+	if maxAgeSeconds.Valid {
+		request.MaxAge = new(time.Duration(maxAgeSeconds.Int64) * time.Second)
+	}
+	request.LoginHint = loginHint.String
 	if codeExpiresNano.Valid {
 		request.CodeExpiresAt = new(timeFromUnixNano(codeExpiresNano.Int64))
 	}

@@ -39,9 +39,9 @@ POST /flows
 |---|---|
 | `project_id` | Required — which project's flow definitions to resolve against |
 | `purpose` | What the flow achieves: `login`, `register`, `recovery`, `profiling`, `reauth`, `link_account` |
-| `auth_request_id` | Stored for future OIDC/SAML integration; the flow service does not resolve an auth request or requested ACR today |
+| `auth_request_id` | The OAuth authorization request the flow answers, admitted only from the browser it is bound to ([ADR 081 §8](../../adrs/081-customer-hosted-login-and-oidc-provider.md)); its `prompt=create` starts at registration and its `login_hint` replaces `hint.login_name` |
 | `redirect_uri` | Where to send the user on completion (from the auth request or explicit) |
-| `hint.login_name` | Reserved for OIDC `login_hint`; accepted by the wire schema but not consumed by today's handler |
+| `hint.login_name` | Pre-fills the identifier field, never submitted for the user |
 | `hint.team_id` | Scopes flow resolution to a team |
 | `hint.user_schema_id` | Scopes to a specific user type |
 | `hint.app_id` | Scopes to a specific application |

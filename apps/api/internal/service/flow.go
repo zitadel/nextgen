@@ -23,6 +23,15 @@ type FlowService interface {
 	// Resolve returns the [domain.FlowDefinition] to run. Direct lookup
 	// when Name is set; audience match otherwise.
 	Resolve(ctx context.Context, req ResolveFlowRequest) (*domain.FlowDefinition, error)
+	// AdmitAuthRequest returns the authorization request a flow may be
+	// started for, and puts the asking request into the authorization
+	// request's chain. The handle is no capability (ADR 081 §8): only a
+	// request of the project that is still open, bound to the browser that
+	// asks, sent to the origin it asks from, and resolved by the deployment
+	// that serves it is returned. Any other is
+	// [domain.ErrFlowAuthRequestInvalid], so a caller learns nothing about a
+	// request it does not hold.
+	AdmitAuthRequest(ctx context.Context, in AdmitAuthRequestInput) (*domain.AuthRequest, error)
 	// Start mints a fresh flow on the resolved definition.
 	Start(ctx context.Context, req StartFlowRequest) (flowengine.StepResult, error)
 	// Submit advances the flow; the engine reads the definition the state
@@ -32,18 +41,28 @@ type FlowService interface {
 	GetStep(ctx context.Context, req GetFlowStepRequest) (flowengine.StepResult, error)
 }
 
+// AdmitAuthRequestInput names an authorization request a flow is to be
+// started for, with what the browser that asks sent.
+type AdmitAuthRequestInput struct {
+	ProjectID string
+	ID        string
+	// Binding is the nonce of the cookie that binds the request to the
+	// browser, and Origin the origin the browser sent the request from.
+	Binding string
+	Origin  string
+}
+
 type StartFlowRequest struct {
-	Definition    *domain.FlowDefinition
-	Purpose       domain.FlowDefinitionPurpose
-	RedirectURI   *string
-	AuthRequestID *string
-	// AuthRequestBinding is the nonce of the cookie that binds the
-	// authorization request to the browser, and Origin the origin the browser
-	// sent this request from. Both are read only with AuthRequestID.
-	AuthRequestBinding string
-	Origin             string
-	SessionID          *string
-	UserAgent          *domain.UserAgent
+	Definition  *domain.FlowDefinition
+	Purpose     domain.FlowDefinitionPurpose
+	RedirectURI *string
+	// AuthRequest is the request AdmitAuthRequest returned, which the flow
+	// answers. Nil for a flow of its own.
+	AuthRequest *domain.AuthRequest
+	// LoginHint is the identifier the flow pre-fills, empty for none.
+	LoginHint string
+	SessionID *string
+	UserAgent *domain.UserAgent
 }
 
 type SubmitFlowRequest struct {
@@ -208,12 +227,8 @@ func (s *flowService) Start(ctx context.Context, req StartFlowRequest) (res flow
 	audit.BindPublicRequest(ctx, req.Definition.ProjectID, flowID, sessionID)
 	// The flow is a carrier, and so is the attempt the state machine creates
 	// for it: both store the chain this request is in from here on. A flow
-	// created for an authorization request is in that request's chain.
-	if req.AuthRequestID != nil {
-		if err := s.joinAuthRequest(ctx, req); err != nil {
-			return flowengine.StepResult{}, err
-		}
-	}
+	// created for an authorization request is in that request's chain, which
+	// AdmitAuthRequest joined.
 	correlationID, err := audit.EnsureCorrelation(ctx)
 	if err != nil {
 		return flowengine.StepResult{}, err
@@ -227,9 +242,10 @@ func (s *flowService) Start(ctx context.Context, req StartFlowRequest) (res flow
 		RedirectURI:   req.RedirectURI,
 		UserSchemaURL: userSchema.URL,
 		CorrelationID: correlationID,
+		LoginHint:     req.LoginHint,
 	}
-	if req.AuthRequestID != nil {
-		in.AuthRequest = &flowengine.AuthRequestRef{ID: *req.AuthRequestID}
+	if req.AuthRequest != nil {
+		in.AuthRequest = &flowengine.AuthRequestRef{ID: req.AuthRequest.ID}
 	}
 	if resolution := RuntimeResolutionFromContext(ctx); resolution != nil {
 		if resolution.Deployment != nil {
@@ -243,48 +259,45 @@ func (s *flowService) Start(ctx context.Context, req StartFlowRequest) (res flow
 	return s.stateMachine.Start(ctx, in)
 }
 
-// joinAuthRequest admits a flow that is created for an authorization request
-// and puts it into the request's chain. The handle is no capability
-// (ADR 081 §8): the flow starts only for a request of the flow's project that
-// is still open, from the browser that holds the request's binding cookie, on
-// the issuer's own origin, and against the deployment the request resolved
-// (§10). Every refusal is the same error, so a caller learns nothing about a
-// request it does not hold.
-func (s *flowService) joinAuthRequest(ctx context.Context, req StartFlowRequest) error {
-	request, err := s.v2Pool.Statements().GetAuthRequest(ctx, req.Definition.ProjectID, *req.AuthRequestID)
+func (s *flowService) AdmitAuthRequest(ctx context.Context, in AdmitAuthRequestInput) (_ *domain.AuthRequest, err error) {
+	ctx, end := startSpan(ctx, "FlowService.AdmitAuthRequest")
+	defer end(&err)
+
+	request, err := s.v2Pool.Statements().GetAuthRequest(ctx, in.ProjectID, in.ID)
 	if err != nil {
 		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-			return domain.ErrFlowAuthRequestInvalid()
+			return nil, domain.ErrFlowAuthRequestInvalid()
 		}
-		return fmt.Errorf("flow service: read auth request: %w", err)
+		return nil, fmt.Errorf("flow service: read auth request: %w", err)
 	}
-	if !authRequestOpenFor(request, req, time.Now()) {
-		return domain.ErrFlowAuthRequestInvalid()
+	if !authRequestOpenFor(request, in, time.Now()) {
+		return nil, domain.ErrFlowAuthRequestInvalid()
 	}
+	// The flow reads the release the request resolved (ADR 081 §10).
 	if resolution := RuntimeResolutionFromContext(ctx); resolution != nil && resolution.Deployment != nil &&
 		request.DeploymentID != "" && resolution.Deployment.ID != request.DeploymentID {
-		return domain.ErrFlowAuthRequestInvalid()
+		return nil, domain.ErrFlowAuthRequestInvalid()
 	}
 	audit.JoinCorrelation(ctx, request.CorrelationID)
-	return nil
+	return request, nil
 }
 
 // authRequestOpenFor reports whether request may still be answered by a flow
-// started with req: it has no code yet, has not expired, is bound to the
-// browser that sent req, and was sent to the origin req came from.
-func authRequestOpenFor(request *domain.AuthRequest, req StartFlowRequest, now time.Time) bool {
+// started for in: it has no code yet, has not expired, is bound to the
+// browser that sent in, and was sent to the origin in came from.
+func authRequestOpenFor(request *domain.AuthRequest, in AdmitAuthRequestInput, now time.Time) bool {
 	if request.CodeHash != "" || !now.Before(request.ExpiresAt) {
 		return false
 	}
-	if req.AuthRequestBinding == "" || request.BindingHash == "" ||
-		subtle.ConstantTimeCompare([]byte(domain.HashSecret(req.AuthRequestBinding)), []byte(request.BindingHash)) != 1 {
+	if in.Binding == "" || request.BindingHash == "" ||
+		subtle.ConstantTimeCompare([]byte(domain.HashSecret(in.Binding)), []byte(request.BindingHash)) != 1 {
 		return false
 	}
 	issuer, err := url.Parse(request.Issuer)
-	if err != nil || req.Origin == "" {
+	if err != nil || in.Origin == "" {
 		return false
 	}
-	return strings.EqualFold(issuer.Scheme+"://"+issuer.Host, req.Origin)
+	return strings.EqualFold(issuer.Scheme+"://"+issuer.Host, in.Origin)
 }
 
 func (s *flowService) Submit(ctx context.Context, req SubmitFlowRequest) (res flowengine.StepResult, err error) {

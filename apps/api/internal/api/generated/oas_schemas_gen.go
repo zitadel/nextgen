@@ -21047,11 +21047,15 @@ type CreateFlowRequest struct {
 	// its flow takes. The flow's own cookie is renewed on every step, the request is not: a sign-in that
 	// is still going at minute 15 fails on the step that would answer the request, with the same `400`.
 	//
+	// The request shapes the flow. One that says `prompt=create` starts the project's registration in
+	// place of `purpose`, and signs the user in as `purpose` says when the project has no registration.
+	// Its `login_hint` takes the place of `hint.login_name`.
+	//
 	// Such a flow ends in a `redirect` to the client, whatever its terminal step says: `redirect_uri` is
 	// the client's registered redirect URI with `code`, `state` and `iss`. Exchange the `handoff_token`
 	// before navigating there, because the code buys a token only once the session it is bound to holds
-	// the sign-in. For a client that is not the project's own, the server inserts a `consent` step before
-	// that (`step.consent`).
+	// the sign-in. For a client that is not the project's own, and for the project's own when the request
+	// says `prompt=consent`, the server inserts a `consent` step before that (`step.consent`).
 	AuthRequestID OptString `json:"auth_request_id"`
 	// The page a finished sign-in sends the browser to, when its terminal step is `redirect`. It must be
 	// on the origin that sent the request, as an absolute URL or a path such as `/dashboard`, so a request
@@ -35566,7 +35570,9 @@ func (s *FlowDefinitionStepTransitionsItemPurpose) UnmarshalText(data []byte) er
 // Optional hints that narrow how the server resolves and starts a flow.
 // Ref: #
 type FlowHint struct {
-	// Submits the identifier step automatically. Maps to the OIDC `login_hint`.
+	// Pre-fills the identifier field until the user types one. It is never submitted for the user: a link
+	// anyone can craft starts no identifier lookup. An authorization request's `login_hint` takes its
+	// place.
 	LoginName OptString `json:"login_name"`
 	// Scopes flow resolution to a team.
 	TeamID OptString `json:"team_id"`

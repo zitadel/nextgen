@@ -509,13 +509,20 @@ func TestFlowService_Start_StoresTheChainInTheState(t *testing.T) {
 		svc := service.NewFlowService(service.NewPool(pool), sm, domain.BuiltinSchemaBases{}, nil)
 
 		ctx := withPinnedSchema(t, audit.WithActorSlot(t.Context()), "human-user", testUserSchema.URL)
-		_, err := svc.Start(ctx, service.StartFlowRequest{
-			Definition:         def,
-			Purpose:            domain.FlowDefinitionPurposeLogin,
-			AuthRequestID:      authRequestID,
-			AuthRequestBinding: binding,
-			Origin:             origin,
-		})
+		startReq := service.StartFlowRequest{Definition: def, Purpose: domain.FlowDefinitionPurposeLogin}
+		if authRequestID != nil {
+			admitted, err := svc.AdmitAuthRequest(ctx, service.AdmitAuthRequestInput{
+				ProjectID: def.ProjectID,
+				ID:        *authRequestID,
+				Binding:   binding,
+				Origin:    origin,
+			})
+			if err != nil {
+				return flowengine.StartInput{}, nil, err
+			}
+			startReq.AuthRequest = admitted
+		}
+		_, err := svc.Start(ctx, startReq)
 		return sm.gotStartInput, sm.gotStartCtx, err
 	}
 	start := func(t *testing.T, authRequest *domain.AuthRequest, authRequestID *string) (flowengine.StartInput, context.Context) {
@@ -599,6 +606,19 @@ func TestFlowService_Start_StampsFlowIDBeforeStateMachine(t *testing.T) {
 	assert.Equal(t, res.State.ID, sm.gotStartInput.ID, "the attempt the state machine creates records this flow")
 	require.NotEmpty(t, slot.SessionID, "session_id was not stamped before stateMachine.Start")
 	assert.Equal(t, *slot.SessionID, sm.gotStartInput.Session.ID, "stamped session_id")
+}
+
+func TestFlowService_Start_PassesTheLoginHintThrough(t *testing.T) {
+	def := newDef("login", "1.0.0", domain.FlowDefinitionAudience{}, domain.FlowDefinitionPurposeLogin)
+	sm := &fakeStateMachine{startResult: flowengine.StepResult{State: &flowengine.State{ProjectID: def.ProjectID}, Step: &flowengine.Step{}}}
+
+	_, err := service.NewFlowService(stubDB(t), sm, domain.BuiltinSchemaBases{}, nil).Start(withPinnedSchema(t, t.Context(), "human-user", testUserSchema.URL), service.StartFlowRequest{
+		Definition: def,
+		Purpose:    domain.FlowDefinitionPurposeLogin,
+		LoginHint:  "alice@example.com",
+	})
+	require.NoError(t, err)
+	assert.Equal(t, "alice@example.com", sm.gotStartInput.LoginHint)
 }
 
 func TestFlowService_Start_PassesRedirectURIThrough(t *testing.T) {

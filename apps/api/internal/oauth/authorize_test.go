@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -540,7 +541,6 @@ func TestAuthorizeRedirectsRefusalsToTheClient(t *testing.T) {
 		{name: "state_not_utf8", set: map[string]string{"state": "xyz\xff"}, wantError: "invalid_request"},
 		{name: "state_too_long", set: map[string]string{"state": strings.Repeat("s", 2049)}, wantError: "invalid_request"},
 		{name: "no_authorization_code_grant", set: map[string]string{"client_id": "no-codes"}, wantError: "unauthorized_client"},
-		{name: "prompt_consent_of_a_first_party_client", set: map[string]string{"client_id": "own", "prompt": "login consent"}, wantError: "unauthorized_client"},
 		{name: "prompt_none", set: map[string]string{"prompt": "none"}, wantError: "interaction_required"},
 		{name: "fragment_mode", set: map[string]string{"response_mode": "fragment"}, wantError: "invalid_request"},
 		{name: "request_object", set: map[string]string{"request": "eyJhbGciOiJub25lIn0.e30."}, wantError: "request_not_supported"},
@@ -578,18 +578,62 @@ func TestAuthorizeRedirectsRefusalsToTheClient(t *testing.T) {
 	}
 }
 
-// A client that is not the project's own is asked for consent on every
-// request, so one that says prompt=consent is let through to the login.
-func TestAuthorizeTakesPromptConsentFromAClientThatIsAskedAnyway(t *testing.T) {
+// What a request asks of the sign-in is stored for the flow that answers it
+// (ADR 081 §8.5): the prompt values the server knows, max_age, which
+// prompt=login sets to 0, and login_hint. A hint the server does not store
+// is ignored, not refused.
+func TestAuthorizeStoresWhatTheRequestAsksOfTheSignIn(t *testing.T) {
 	t.Parallel()
-	store := &authRequests{}
-	mux := newMux(t, Config{Settings: deployed, Clients: shop, AuthRequests: store})
+	tests := []struct {
+		name          string
+		set           map[string]string
+		wantPrompt    []string
+		wantMaxAge    *time.Duration
+		wantLoginHint string
+	}{
+		{name: "nothing", set: map[string]string{}},
+		{
+			name:       "prompt_login_is_max_age_0",
+			set:        map[string]string{"prompt": "login"},
+			wantPrompt: []string{"login"},
+			wantMaxAge: new(time.Duration(0)),
+		},
+		{
+			name:       "an_unknown_prompt_is_dropped",
+			set:        map[string]string{"prompt": "create unheard_of select_account"},
+			wantPrompt: []string{"create", "select_account"},
+		},
+		{name: "max_age", set: map[string]string{"max_age": "300"}, wantMaxAge: new(5 * time.Minute)},
+		{name: "a_max_age_no_duration_holds_is_none", set: map[string]string{"max_age": "18446744073709551615"}},
+		{name: "login_hint", set: map[string]string{"login_hint": "alice@example.com"}, wantLoginHint: "alice@example.com"},
+		{name: "a_login_hint_too_long_is_ignored", set: map[string]string{"login_hint": strings.Repeat("a", 255)}},
+		{name: "a_login_hint_with_nul_is_ignored", set: map[string]string{"login_hint": "alice\x00"}},
+		// The project's own client is asked no consent unless the request
+		// says so, which the flow reads from the stored prompt.
+		{
+			name:       "prompt_consent_of_a_first_party_client",
+			set:        map[string]string{"client_id": "own", "prompt": "login consent"},
+			wantPrompt: []string{"login", "consent"},
+			wantMaxAge: new(time.Duration(0)),
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			store := &authRequests{}
+			mux := newMux(t, Config{Settings: deployed, Clients: shop, AuthRequests: store})
 
-	rec := send(t, mux, http.MethodGet, authorizePath+authorizeQuery(map[string]string{"prompt": "login consent"}), "app.example.com", browser)
+			rec := send(t, mux, http.MethodGet, authorizePath+authorizeQuery(tt.set), "app.example.com", browser)
 
-	require.Equal(t, http.StatusFound, rec.Code, rec.Body.String())
-	assert.Equal(t, "https://app.example.com/login?auth_request=authreq_1", rec.Header().Get("Location"))
-	require.Len(t, store.stored, 1)
+			require.Equal(t, http.StatusFound, rec.Code, rec.Body.String())
+			assert.Equal(t, "https://app.example.com/login?auth_request=authreq_1", rec.Header().Get("Location"))
+			require.Len(t, store.stored, 1)
+			stored := store.stored[0]
+			assert.Equal(t, tt.wantPrompt, stored.Prompt)
+			assert.Equal(t, tt.wantMaxAge, stored.MaxAge)
+			assert.Equal(t, tt.wantLoginHint, stored.LoginHint)
+		})
+	}
 }
 
 // bindingCookieNames is the Cookie header of a browser holding n binding

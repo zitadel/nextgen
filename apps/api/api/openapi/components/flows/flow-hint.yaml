@@ -3,7 +3,10 @@ description: Optional hints that narrow how the server resolves and starts a flo
 properties:
   login_name:
     type: string
-    description: Submits the identifier step automatically. Maps to the OIDC `login_hint`.
+    description: |
+      Pre-fills the identifier field until the user types one. It is never
+      submitted for the user: a link anyone can craft starts no identifier
+      lookup. An authorization request's `login_hint` takes its place.
   team_id:
     type: string
     description: Scopes flow resolution to a team.

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/url"
+	"slices"
 
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/flowengine"
@@ -34,8 +35,9 @@ func NewFlowAuthRequests(requests authCodeIssuer, clients RequestClients, db Sta
 }
 
 // Consent implements [flowengine.AuthRequestService]. A first-party client
-// needs no consent (ADR 082 §3); every other client is asked for on every
-// request, because no consent is remembered yet (ADR 082 §8).
+// needs no consent unless the request says `prompt=consent` (ADR 081 §11,
+// ADR 082 §3); every other client is asked for on every request, because no
+// consent is remembered yet (ADR 082 §8).
 func (a *FlowAuthRequests) Consent(ctx context.Context, in flowengine.AuthRequestInput) (_ *flowengine.Consent, err error) {
 	ctx, end := startSpan(ctx, "FlowAuthRequests.Consent")
 	defer end(&err)
@@ -65,7 +67,7 @@ func (a *FlowAuthRequests) Consent(ctx context.Context, in flowengine.AuthReques
 	if err != nil {
 		return nil, err
 	}
-	if client.FirstParty {
+	if client.FirstParty && !slices.Contains(request.Prompt, domain.AuthRequestPromptConsent) {
 		return nil, nil
 	}
 	return &flowengine.Consent{

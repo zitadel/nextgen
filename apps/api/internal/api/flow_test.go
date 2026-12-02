@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/zitadel/nextgen/internal/api"
 	gen "github.com/zitadel/nextgen/internal/api/generated"
@@ -39,14 +40,32 @@ type fakeFlowSvc struct {
 	submitErr    error
 	getResult    flowengine.StepResult
 	getErr       error
+	admitResult  *domain.AuthRequest
+	admitErr     error
+	// resolveDefs answers Resolve by purpose when set, else def does.
+	resolveDefs map[domain.FlowDefinitionPurpose]*domain.FlowDefinition
 
+	gotAdmit     service.AdmitAuthRequestInput
+	gotResolves  []service.ResolveFlowRequest
 	gotStartReq  service.StartFlowRequest
 	gotSubmitReq service.SubmitFlowRequest
 	gotGetReq    service.GetFlowStepRequest
 }
 
-func (f *fakeFlowSvc) Resolve(_ context.Context, _ service.ResolveFlowRequest) (*domain.FlowDefinition, error) {
+func (f *fakeFlowSvc) Resolve(_ context.Context, req service.ResolveFlowRequest) (*domain.FlowDefinition, error) {
+	f.gotResolves = append(f.gotResolves, req)
+	if f.resolveDefs != nil {
+		if def, ok := f.resolveDefs[req.Purpose]; ok {
+			return def, nil
+		}
+		return nil, domain.ErrFlowDefinitionNotFound()
+	}
 	return f.def, f.resolveErr
+}
+
+func (f *fakeFlowSvc) AdmitAuthRequest(_ context.Context, in service.AdmitAuthRequestInput) (*domain.AuthRequest, error) {
+	f.gotAdmit = in
+	return f.admitResult, f.admitErr
 }
 
 func (f *fakeFlowSvc) Start(_ context.Context, req service.StartFlowRequest) (flowengine.StepResult, error) {
@@ -440,8 +459,110 @@ func TestCreateFlow_RejectsARedirectURIOffTheRequestOrigin(t *testing.T) {
 			require.Equal(t, http.StatusBadRequest, resp.StatusCode, string(respBody))
 			require.Contains(t, string(respBody), "redirect_uri")
 			require.Nil(t, ts.fake.gotStartReq.RedirectURI, "no flow is started")
+			require.Empty(t, ts.fake.gotAdmit.ID, "no authorization request is read")
 		})
 	}
+}
+
+// A flow for an authorization request starts as the request asks
+// (ADR 081 §8.5): prompt=create at registration when the project has one,
+// and pre-filled with the request's login_hint over the page's
+// hint.login_name. A request the browser does not hold starts no flow.
+func TestCreateFlow_StartsAsTheAuthorizationRequestAsks(t *testing.T) {
+	login := &domain.FlowDefinition{ProjectID: "proj_1", ID: "def_login", Purposes: map[domain.FlowDefinitionPurpose]string{domain.FlowDefinitionPurposeLogin: "identify"}}
+	register := &domain.FlowDefinition{ProjectID: "proj_1", ID: "def_register", Purposes: map[domain.FlowDefinitionPurpose]string{domain.FlowDefinitionPurposeRegister: "signup"}}
+	tests := []struct {
+		name          string
+		pageHint      string
+		request       *domain.AuthRequest
+		defs          map[domain.FlowDefinitionPurpose]*domain.FlowDefinition
+		wantDef       *domain.FlowDefinition
+		wantPurpose   domain.FlowDefinitionPurpose
+		wantLoginHint string
+	}{
+		{
+			name:          "the page's hint without a request",
+			pageHint:      "page@example.com",
+			wantDef:       login,
+			wantPurpose:   domain.FlowDefinitionPurposeLogin,
+			wantLoginHint: "page@example.com",
+		},
+		{
+			name:          "the page's hint for a request without one",
+			pageHint:      "page@example.com",
+			request:       &domain.AuthRequest{ID: "authreq_1"},
+			wantDef:       login,
+			wantPurpose:   domain.FlowDefinitionPurposeLogin,
+			wantLoginHint: "page@example.com",
+		},
+		{
+			name:          "the request's hint over the page's",
+			pageHint:      "page@example.com",
+			request:       &domain.AuthRequest{ID: "authreq_1", LoginHint: "client@example.com"},
+			wantDef:       login,
+			wantPurpose:   domain.FlowDefinitionPurposeLogin,
+			wantLoginHint: "client@example.com",
+		},
+		{
+			name:        "prompt=create at registration",
+			request:     &domain.AuthRequest{ID: "authreq_1", Prompt: []string{domain.AuthRequestPromptCreate}},
+			defs:        map[domain.FlowDefinitionPurpose]*domain.FlowDefinition{domain.FlowDefinitionPurposeLogin: login, domain.FlowDefinitionPurposeRegister: register},
+			wantDef:     register,
+			wantPurpose: domain.FlowDefinitionPurposeRegister,
+		},
+		{
+			name:        "prompt=create without a registration signs in",
+			request:     &domain.AuthRequest{ID: "authreq_1", Prompt: []string{domain.AuthRequestPromptCreate}},
+			defs:        map[domain.FlowDefinitionPurpose]*domain.FlowDefinition{domain.FlowDefinitionPurposeLogin: login},
+			wantDef:     login,
+			wantPurpose: domain.FlowDefinitionPurposeLogin,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ts := newTestServer(t)
+			ts.fake.def = login
+			ts.fake.resolveDefs = tt.defs
+			ts.fake.admitResult = tt.request
+			ts.fake.startResult = flowengine.StepResult{
+				State: &flowengine.State{ID: "flow_1", ProjectID: "proj_1", SessionID: "sess_1", IssuedAt: time.Now()},
+				Step:  &flowengine.Step{Name: "identify"},
+			}
+			body := map[string]any{"project_id": "proj_1", "purpose": "login"}
+			if tt.pageHint != "" {
+				body["hint"] = map[string]any{"login_name": tt.pageHint}
+			}
+			if tt.request != nil {
+				body["auth_request_id"] = tt.request.ID
+			}
+
+			resp, respBody := doRequestWithOrigin(t, http.MethodPost, ts.srv.URL+"/flows", body, "", "https://app.test")
+
+			require.Equal(t, http.StatusCreated, resp.StatusCode, string(respBody))
+			if tt.request != nil {
+				assert.Equal(t, service.AdmitAuthRequestInput{ProjectID: "proj_1", ID: tt.request.ID, Origin: "https://app.test"}, ts.fake.gotAdmit)
+			}
+			assert.Same(t, tt.request, ts.fake.gotStartReq.AuthRequest)
+			assert.Same(t, tt.wantDef, ts.fake.gotStartReq.Definition)
+			assert.Equal(t, tt.wantPurpose, ts.fake.gotStartReq.Purpose)
+			assert.Equal(t, tt.wantLoginHint, ts.fake.gotStartReq.LoginHint)
+		})
+	}
+
+	t.Run("a request the browser does not hold", func(t *testing.T) {
+		ts := newTestServer(t)
+		ts.fake.def = login
+		ts.fake.admitErr = domain.ErrFlowAuthRequestInvalid()
+
+		resp, respBody := doRequestWithOrigin(t, http.MethodPost, ts.srv.URL+"/flows", map[string]any{
+			"project_id": "proj_1", "purpose": "login", "auth_request_id": "authreq_1",
+		}, "", "https://app.test")
+
+		require.Equal(t, http.StatusBadRequest, resp.StatusCode, string(respBody))
+		assert.Contains(t, string(respBody), domain.ErrFlowAuthRequestInvalid().Code)
+		assert.Empty(t, ts.fake.gotResolves, "no definition is resolved")
+		assert.Nil(t, ts.fake.gotStartReq.Definition, "no flow is started")
+	})
 }
 
 func TestSubmitFlowStep_PathIDMismatchReturns404(t *testing.T) {

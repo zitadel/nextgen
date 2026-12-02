@@ -151,6 +151,8 @@ type StartInput struct {
 	ReleaseID    string
 	// CorrelationID is the chain of requests the flow belongs to.
 	CorrelationID string
+	// LoginHint is the identifier the flow pre-fills, empty for none.
+	LoginHint string
 }
 
 // SubmitInput carries a single client submission.
@@ -416,6 +418,7 @@ func (r *Runtime) Start(ctx context.Context, in StartInput) (StepResult, error) 
 		IssuedAt:       r.now(),
 		SessionID:      in.Session.ID,
 		SessionVersion: in.Session.Version,
+		LoginHint:      in.LoginHint,
 	}
 	if in.AuthRequest != nil {
 		state.AuthRequestID = &in.AuthRequest.ID

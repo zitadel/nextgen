@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -39,6 +40,35 @@ func (h *Handler) CreateFlow(ctx context.Context, req *api.CreateFlowRequest, pa
 		return nil, err
 	}
 
+	// An authorization request already carries the client's registered
+	// redirect URI, so a caller cannot replace it.
+	if req.RedirectURI.IsSet() && req.AuthRequestID.IsSet() {
+		return nil, domain.ErrRequestInvalid().WithMessage("redirect_uri cannot be sent with auth_request_id")
+	}
+	startReq := service.StartFlowRequest{}
+	if hint, ok := req.Hint.Get(); ok {
+		startReq.LoginHint = hint.LoginName.Or("")
+	}
+	if id, ok := req.AuthRequestID.Get(); ok {
+		// The request is answered only from the browser that started it, on
+		// the origin it was sent to: the service compares both.
+		admit := service.AdmitAuthRequestInput{
+			ProjectID: string(req.ProjectID),
+			ID:        id,
+			Binding:   authRequestBinding(ctx, id),
+		}
+		if o, ok := params.Origin.Get(); ok && o.Scheme != "" && o.Host != "" {
+			admit.Origin = o.Scheme + "://" + o.Host
+		}
+		if startReq.AuthRequest, err = h.flowService.AdmitAuthRequest(ctx, admit); err != nil {
+			return nil, normalizeFlowError(err)
+		}
+		// The client's hint is about this sign-in; the page's is not.
+		if startReq.AuthRequest.LoginHint != "" {
+			startReq.LoginHint = startReq.AuthRequest.LoginHint
+		}
+	}
+
 	resolveReq := service.ResolveFlowRequest{
 		ProjectID: string(req.ProjectID),
 		Purpose:   purpose,
@@ -50,26 +80,36 @@ func (h *Handler) CreateFlow(ctx context.Context, req *api.CreateFlowRequest, pa
 	if v, ok := req.SchemaVersion.Get(); ok {
 		resolveReq.SchemaVersion = &v
 	}
-	def, err := h.flowService.Resolve(ctx, resolveReq)
-	if err != nil {
-		return nil, err
+	var def *domain.FlowDefinition
+	// prompt=create starts at registration, whatever the page's purpose
+	// (ADR 081 §8.5). A project that has no registration there signs the
+	// person in as the page asked.
+	if startReq.AuthRequest != nil && slices.Contains(startReq.AuthRequest.Prompt, domain.AuthRequestPromptCreate) {
+		register := resolveReq
+		register.Purpose = domain.FlowDefinitionPurposeRegister
+		def, err = h.flowService.Resolve(ctx, register)
+		switch {
+		case err == nil:
+			purpose = register.Purpose
+		case errors.Is(err, domain.ErrFlowDefinitionNotFound()), errors.Is(err, domain.ErrFlowDefinitionPurposeMismatch()):
+			def = nil
+		default:
+			return nil, err
+		}
 	}
-
-	startReq := service.StartFlowRequest{
-		Definition: def,
-		Purpose:    purpose,
+	if def == nil {
+		if def, err = h.flowService.Resolve(ctx, resolveReq); err != nil {
+			return nil, err
+		}
 	}
+	startReq.Definition = def
+	startReq.Purpose = purpose
 	if rawRedirectURI, ok := req.RedirectURI.Get(); ok {
 		// The page a finished sign-in sends the browser to is caller input,
 		// so it must be a page on the origin that sent this request, as an
 		// sso return_target is. Unlike return_target, a request without an
 		// Origin header is refused rather than held to the server's own host:
-		// only the page that starts the sign-in may say where it ends. An
-		// authorization request already carries the client's registered
-		// redirect URI, so a caller cannot replace it.
-		if req.AuthRequestID.IsSet() {
-			return nil, domain.ErrRequestInvalid().WithMessage("redirect_uri cannot be sent with auth_request_id")
-		}
+		// only the page that starts the sign-in may say where it ends.
 		requestOrigin := ""
 		if o, ok := params.Origin.Get(); ok && o.Scheme != "" && o.Host != "" {
 			requestOrigin = o.Scheme + "://" + o.Host
@@ -92,15 +132,6 @@ func (h *Handler) CreateFlow(ctx context.Context, req *api.CreateFlowRequest, pa
 		}
 		s := redirectURI.String()
 		startReq.RedirectURI = &s
-	}
-	if id, ok := req.AuthRequestID.Get(); ok {
-		startReq.AuthRequestID = &id
-		// The request is answered only from the browser that started it, on
-		// the origin it was sent to: the service compares both.
-		startReq.AuthRequestBinding = authRequestBinding(ctx, id)
-		if o, ok := params.Origin.Get(); ok && o.Scheme != "" && o.Host != "" {
-			startReq.Origin = o.Scheme + "://" + o.Host
-		}
 	}
 	sessionID, err := h.provenSessionID(ctx, string(req.ProjectID),
 		req.SessionID.Or(""), string(req.SessionToken.Or("")),

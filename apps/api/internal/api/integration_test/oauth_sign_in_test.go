@@ -683,3 +683,81 @@ func TestOAuthSignInFromTheAuthorizationEndpointToAToken(t *testing.T) {
 		assert.Equal(t, domain.ErrFlowAuthRequestInvalid().Code, errorCode(body))
 	})
 }
+
+// TestOAuthSignInAsTheRequestAsks is a sign-in shaped by what the client's
+// request asks (ADR 081 §8.5), from the authorization endpoint on: its
+// login_hint pre-fills the identifier field, a first-party client's
+// prompt=consent gets the consent step, and prompt=create starts at the
+// project's registration, whatever the page's purpose.
+func TestOAuthSignInAsTheRequestAsks(t *testing.T) {
+	t.Parallel()
+	f := newSignInFixture(t)
+
+	// start sends the browser through the authorization endpoint with set
+	// added to the client's request, and opens the login page's flow.
+	type opened struct {
+		ID   string `json:"id"`
+		Step struct {
+			Name    string `json:"name"`
+			Purpose string `json:"purpose"`
+			Fields  []struct {
+				Name     string  `json:"name"`
+				Value    *string `json:"value"`
+				ReadOnly bool    `json:"read_only"`
+			} `json:"fields"`
+		} `json:"step"`
+	}
+	start := func(t *testing.T, clientID string, set url.Values) (opened, *http.Cookie) {
+		t.Helper()
+		query := url.Values{
+			"client_id":     {clientID},
+			"redirect_uri":  {redirectOf(clientID)},
+			"response_type": {"code"},
+			"state":         {"state-of-the-client"},
+		}
+		for k, v := range set {
+			query[k] = v
+		}
+		resp, raw := browser(t, http.MethodGet, "/oauth/"+f.project.ID+"/authorize?"+query.Encode(), nil)
+		require.Equal(t, http.StatusFound, resp.StatusCode, string(raw))
+		location, err := resp.Location()
+		require.NoError(t, err)
+		require.Len(t, resp.Cookies(), 1)
+		body, err := json.Marshal(map[string]any{"project_id": f.project.ID, "purpose": "login", "auth_request_id": location.Query().Get("auth_request")})
+		require.NoError(t, err)
+		resp, raw = browser(t, http.MethodPost, "/api/v1/flows", body, resp.Cookies()[0])
+		require.Equal(t, http.StatusCreated, resp.StatusCode, string(raw))
+		var flow opened
+		require.NoError(t, json.Unmarshal(raw, &flow))
+		return flow, flowCookieFrom(t, resp)
+	}
+
+	t.Run("login_hint pre-fills the identifier", func(t *testing.T) {
+		t.Parallel()
+		flow, _ := start(t, signInPartnerClient, url.Values{"login_hint": {f.email}})
+		require.Equal(t, "identifier", flow.Step.Name)
+		require.Len(t, flow.Step.Fields, 1)
+		require.NotNil(t, flow.Step.Fields[0].Value, "the field is pre-filled")
+		assert.Equal(t, f.email, *flow.Step.Fields[0].Value)
+		assert.False(t, flow.Step.Fields[0].ReadOnly, "the person may sign in as someone else")
+	})
+
+	t.Run("prompt=consent asks the project's own client's consent", func(t *testing.T) {
+		t.Parallel()
+		flow, cookie := start(t, signInOwnClient, url.Values{"prompt": {"consent"}})
+		require.Equal(t, "identifier", flow.Step.Name)
+		in := signedIn{flowAnswer: flowAnswer{ID: flow.ID}, cookie: cookie}
+		in = in.next(t, "submit", map[string]any{"email": f.email})
+		require.Equal(t, "password", in.Step.Name)
+		in = in.next(t, "submit", map[string]any{"x-auth-methods#password": f.password})
+		require.Equal(t, "consent", in.Step.Name)
+		require.NotNil(t, in.Step.Consent)
+		assert.Equal(t, signInOwnClient, in.Step.Consent.Client.ClientID)
+	})
+
+	t.Run("prompt=create starts at registration", func(t *testing.T) {
+		t.Parallel()
+		flow, _ := start(t, signInPartnerClient, url.Values{"prompt": {"create"}})
+		assert.Equal(t, "register", flow.Step.Purpose)
+	})
+}
