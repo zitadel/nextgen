@@ -1604,6 +1604,85 @@ describe("a seeded session", () => {
 
     expect(response.status).toBe(200);
   });
+
+  /**
+   * Reads the CSRF token the session hands out, as a widget does before it signs out.
+   *
+   * @returns The token.
+   */
+  async function csrfToken(): Promise<string> {
+    const response = await fetch("http://localhost/api/v1/sessions/me/csrf");
+    const { csrf_token } = (await response.json()) as { csrf_token: string };
+    return csrf_token;
+  }
+
+  test("ends the session when the sign-out carries the CSRF token", async () => {
+    applySession({ project_id: PROJECT_ID, user_id: "user-1" });
+    const token = await csrfToken();
+
+    const signedOut = await fetch("http://localhost/api/v1/sessions/me", {
+      method: "DELETE",
+      headers: { "x-zitadel-csrf": token },
+    });
+
+    expect(signedOut.status).toBe(204);
+    expect((await fetch("http://localhost/api/v1/sessions/me")).status).toBe(401);
+  });
+
+  test("answers the CSRF read without a session with the contract's 401", async () => {
+    const response = await fetch("http://localhost/api/v1/sessions/me/csrf");
+
+    expect(response.status).toBe(401);
+  });
+
+  test.each([
+    ["without a token", {}],
+    ["with another token", { "x-zitadel-csrf": "csrf_forged" }],
+  ])("refuses a sign-out %s and keeps the session", async (_title, headers) => {
+    applySession({ project_id: PROJECT_ID, user_id: "user-1" });
+
+    const refused = await fetch("http://localhost/api/v1/sessions/me", {
+      method: "DELETE",
+      headers,
+    });
+
+    expect(refused.status).toBe(403);
+    await expect(refused.json()).resolves.toMatchObject({ code: "auth.csrf_invalid" });
+    expect((await fetch("http://localhost/api/v1/sessions/me")).status).toBe(200);
+  });
+
+  test("refuses a sign-out of another project and keeps the session", async () => {
+    applySession({ project_id: PROJECT_ID, user_id: "user-1" });
+    const token = await csrfToken();
+
+    const refused = await fetch("http://localhost/api/v1/sessions/me?project_id=proj_other", {
+      method: "DELETE",
+      headers: { "x-zitadel-csrf": token },
+    });
+
+    expect(refused.status).toBe(403);
+    await expect(refused.json()).resolves.toMatchObject({ code: "sess.project_mismatch" });
+    expect((await fetch("http://localhost/api/v1/sessions/me")).status).toBe(200);
+  });
+
+  test("fails one sign-out as a network error, leaving the session, then signs out", async () => {
+    applySession({ project_id: PROJECT_ID, user_id: "user-1" });
+    const token = await csrfToken();
+    mock.failNextSignOutWithNetworkError();
+
+    const failed = fetch("http://localhost/api/v1/sessions/me", {
+      method: "DELETE",
+      headers: { "x-zitadel-csrf": token },
+    });
+    await expect(failed).rejects.toThrow(TypeError);
+    expect((await fetch("http://localhost/api/v1/sessions/me")).status).toBe(200);
+
+    const signedOut = await fetch("http://localhost/api/v1/sessions/me", {
+      method: "DELETE",
+      headers: { "x-zitadel-csrf": token },
+    });
+    expect(signedOut.status).toBe(204);
+  });
 });
 
 describe("an overlay applied through the handlers", () => {
