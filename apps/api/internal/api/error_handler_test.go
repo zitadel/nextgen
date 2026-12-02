@@ -558,6 +558,8 @@ func TestInvalidRequestFieldsNameTheDiscriminator(t *testing.T) {
 		{name: "another operation's discriminator", operation: "createInvitation", body: `{}`, into: &api.CreateInvitationRequest{}, want: []string{"type"}},
 		{name: "a discriminator below the top, in a list", operation: "buildRelease", body: `{"bundle":{"schemas":[{"title":"x"}]}}`, into: &api.BuildReleaseRequest{}, want: []string{"bundle.schemas.kind"}},
 		{name: "nothing invented for an operation whose document names none", operation: "", body: `{}`, into: &api.EvaluatePolicyRequest{}, want: nil},
+		{name: "not the discriminator of a body that is no JSON", operation: "evaluatePolicy", body: `{"operation":"user.create","input":`, into: &api.EvaluatePolicyRequest{}, want: nil},
+		{name: "not the discriminator of a body cut short below the top", operation: "buildRelease", body: `{"bundle":{"schemas":[{"kind":"user","title":`, into: &api.BuildReleaseRequest{}, want: []string{"bundle.schemas"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()

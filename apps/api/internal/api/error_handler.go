@@ -477,9 +477,15 @@ func bodyFieldPaths(operationID string, err error) []string {
 			path = append(path, name)
 		} else if key, ok := unexpectedFieldName(own); ok && next == nil {
 			path = append(path, key)
-		} else if own == sumTypeCapture || (own == sumTypeUndetected && next == nil) {
-			// Reading the discriminator failed, or the object has none.
+		} else if own == sumTypeUndetected && next == nil {
+			// The object has no discriminator.
 			variant = true
+			break
+		} else if own == sumTypeCapture {
+			// The capture that reads the discriminator also reads the rest
+			// of the object, so a body that is no JSON fails in it too. Only
+			// a body that is JSON failed on the discriminator's value.
+			variant = wellFormedBody(err)
 			break
 		}
 		layer = next
@@ -493,6 +499,13 @@ func bodyFieldPaths(operationID string, err error) []string {
 		return nil
 	}
 	return []string{strings.Join(path, ".")}
+}
+
+// wellFormedBody reports whether the body a decode error carries is JSON.
+// Only that is read of it, never its text.
+func wellFormedBody(err error) bool {
+	var body *ogenerrors.DecodeBodyError
+	return errors.As(err, &body) && json.Valid(body.Body)
 }
 
 // What ogen's generated decoder says of a oneOf that could not pick its
