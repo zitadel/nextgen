@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -155,4 +156,66 @@ func TestCoverCheckCountsOnlyThePlatformProject(t *testing.T) {
 			assert.Empty(t, f.stmts.operators)
 		})
 	}
+}
+
+// TestTeamRuleHoldsWhatTheTeamConfers holds ADR 094 §7's team-grant half: a
+// membership in a team of the platform project confers the team's grants on
+// other projects, so adding to, removing from or deactivating the team asks
+// the caller to hold at least each of them; an active member already does,
+// and a team that owns a project is left to its members, its operator and
+// the service's team.owns_project.
+func TestTeamRuleHoldsWhatTheTeamConfers(t *testing.T) {
+	t.Parallel()
+	const teamID = "team_confers"
+	caller := ScopeContext{ProjectID: contractTarget, PrincipalType: domain.AuthzPrincipalTypeUser, PrincipalID: "user_caller", PlatformProjectID: contractTarget}
+	editorGrant := &domain.AuthzAssignment{ProjectID: "proj_granted", ObjectType: "project", Relation: editor, PrincipalType: domain.AuthzPrincipalTypeTeam, PrincipalID: teamID}
+	owningGrant := &domain.AuthzAssignment{ProjectID: "proj_owned", ObjectType: "project", Relation: "team", PrincipalType: domain.AuthzPrincipalTypeTeam, PrincipalID: teamID}
+
+	fixture := func(t *testing.T, callerRole string, member bool, grants ...*domain.AuthzAssignment) *gateFixture {
+		t.Helper()
+		f := newGateFixture(t, true)
+		f.handler.platformProjectID = contractTarget
+		mock := f.stmts.MockAllStatements.EXPECT()
+		mock.ListActiveAuthzAssignmentsByPrincipal(gomock.Any(), domain.AuthzPrincipalTypeTeam, teamID).Return(grants, nil).AnyTimes()
+		if member {
+			mock.GetAuthzMembershipEdge(gomock.Any(), domain.NewUserTeamMembershipEdgeKey(contractTarget, teamID, caller.PrincipalID)).
+				Return(domain.NewUserTeamMembershipEdge(contractTarget, teamID, caller.PrincipalID), nil).AnyTimes()
+			return f
+		}
+		mock.GetAuthzMembershipEdge(gomock.Any(), gomock.Any()).Return(nil, new(database.NoRowFoundError)).AnyTimes()
+		mock.CheckAuthzProjects(gomock.Any(), gomock.Any(), []string{"proj_granted"}).
+			DoAndReturn(func(_ context.Context, params domain.AuthzCheckParams, _ []string) ([]domain.AuthzCheckResult, error) {
+				allowed := callerRole != "" && slices.Contains(domain.ProjectRolesAtLeast(params.Relation), callerRole)
+				return []domain.AuthzCheckResult{{Allowed: allowed, Foothold: true}}, nil
+			}).AnyTimes()
+		return f
+	}
+	ctx := func(t *testing.T) context.Context { return WithScopeContext(t.Context(), caller) }
+
+	t.Run("a caller who holds less than a grant of the team is refused", func(t *testing.T) {
+		t.Parallel()
+		f := fixture(t, viewer, false, editorGrant)
+		assertCoverRefused(t, f.handler.requireTeamCover(ctx(t), teamAccess, contractTarget, teamID), teamCodes.denied, domain.AuthzRefusalTargetHoldsMore)
+		assertCoverRefused(t, f.handler.requireTeamDeactivation(ctx(t), contractTarget, teamID), teamCodes.denied, domain.AuthzRefusalTargetHoldsMore)
+	})
+
+	t.Run("a caller who holds as much is let through", func(t *testing.T) {
+		t.Parallel()
+		f := fixture(t, editor, false, editorGrant)
+		require.NoError(t, f.handler.requireTeamCover(ctx(t), teamAccess, contractTarget, teamID))
+		require.NoError(t, f.handler.requireTeamDeactivation(ctx(t), contractTarget, teamID))
+	})
+
+	t.Run("an active member holds what the team confers, unasked", func(t *testing.T) {
+		t.Parallel()
+		f := fixture(t, "", true, editorGrant, owningGrant)
+		require.NoError(t, f.handler.requireTeamCover(ctx(t), teamAccess, contractTarget, teamID))
+		assert.Empty(t, f.stmts.operators, "nor is the operator question asked")
+	})
+
+	t.Run("deactivating a team that owns a project is the service's to refuse", func(t *testing.T) {
+		t.Parallel()
+		f := fixture(t, "", false, editorGrant, owningGrant)
+		require.NoError(t, f.handler.requireTeamDeactivation(ctx(t), contractTarget, teamID))
+	})
 }
