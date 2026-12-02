@@ -443,7 +443,18 @@ anyone an admin of a customer's project.
 - ADR 054 §8's recovery path stays: an admin of the platform project may add
   an owner to an owning team that has no active member. That is the one
   exception, it is logged with `authorization.path`, and an operator may
-  always add one.
+  always add one. Decided on 2026-12-02, after the review of step 4: it is
+  built only on a deployment that names no operator, where nobody else could
+  recover the team (`owning_team_recovery`); where one is named, recovery is
+  the operator's until #1261 decides more.
+- **A deployment that names no operator.** `platform.operators` may be empty,
+  as on `zitadel start`. There the platform project's admins are the
+  deployment's highest authority (ADR 075 §4): wherever this ADR asks for an
+  operator, they stand in, and the cover check still holds them. Decided on
+  2026-12-02, after the review of step 4. `zitadel start`'s bootstrap admin
+  holds no role on the platform project, so there nobody writes another
+  user's credentials, before this ADR or after; naming the bootstrap admin an
+  operator is the user's decision.
 - `deactivateTeam` takes a person's credential once this rule lands, under
   the same check, since deactivating an owning team ends its owners' access.
 

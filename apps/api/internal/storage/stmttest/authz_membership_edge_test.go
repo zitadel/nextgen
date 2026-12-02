@@ -136,3 +136,37 @@ func TestAuthzMembershipEdgeStatements_DeleteByMemberAndSet(t *testing.T) {
 		assert.ErrorIs(t, err, new(database.NoRowFoundError))
 	})
 }
+
+func TestAuthzMembershipEdgeStatements_HasActiveTeamMember(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		projectID, schemaURL := ensureUserTestProject(t, d.stmts)
+		teamID := "team-members-" + uniqueSuffix(t)
+		otherTeamID := "team-other-" + uniqueSuffix(t)
+		lifecycleTeamID := "team-lifecycle-" + uniqueSuffix(t)
+		for _, id := range []string{teamID, otherTeamID, lifecycleTeamID} {
+			require.NoError(t, d.stmts.CreateTeam(t.Context(), newTestTeam(projectID, id)))
+		}
+		has := func(teamID string) bool {
+			t.Helper()
+			got, err := d.stmts.HasActiveTeamMember(t.Context(), projectID, teamID)
+			require.NoError(t, err)
+			return got
+		}
+		assert.False(t, has(teamID), "a team without members")
+
+		member := newTestUser(t, projectID, schemaURL, "usr-member-"+uniqueSuffix(t), "member-"+uniqueSuffix(t)+"@example.com", "Member")
+		member.LifecycleOwnerTeamID = &lifecycleTeamID
+		require.NoError(t, d.stmts.CreateUser(t.Context(), member))
+		require.NoError(t, d.stmts.UpsertAuthzMembershipEdge(t.Context(), domain.NewUserTeamMembershipEdge(projectID, otherTeamID, member.ID)))
+		assert.False(t, has(teamID), "another team's member")
+
+		require.NoError(t, d.stmts.UpsertAuthzMembershipEdge(t.Context(), domain.NewUserTeamMembershipEdge(projectID, teamID, member.ID)))
+		assert.True(t, has(teamID), "an active user's membership")
+
+		// Deactivating the team that owns the user's lifecycle deactivates
+		// the user (ADR 024).
+		_, err := d.stmts.DeactivateTeam(t.Context(), projectID, lifecycleTeamID)
+		require.NoError(t, err)
+		assert.False(t, has(teamID), "a deactivated user is no active member")
+	})
+}

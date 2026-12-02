@@ -98,7 +98,8 @@ patch:
     one. A caller who does not answers `403 user.permission_denied`, with
     `details.details.reason` `target_holds_more` when the user holds more. On
     the reserved platform project only an operator changes another user's
-    identifier (reason `operators_only`). A dry run answers the same.
+    identifier (reason `operators_only`), or, on a deployment that names no
+    operator, its admins under the same check. A dry run answers the same.
   tags:
     - Users
   parameters:
@@ -198,9 +199,10 @@ delete:
       a caller who does not answers `403 user.permission_denied` with
       `details.details.reason` `target_holds_more`, without saying what the user
       holds. On the reserved platform project another user is a customer account,
-      so only an operator may call it there (reason `operators_only`). A user of
-      any other project is that project's to manage, whatever it holds elsewhere,
-      and a user's own account is theirs.
+      so only an operator may call it there (reason `operators_only`); on a
+      deployment that names no operator, its admins may, under the same check. A
+      user of any other project is that project's to manage, whatever it holds
+      elsewhere, and a user's own account is theirs.
     tags:
       - Users
     parameters:

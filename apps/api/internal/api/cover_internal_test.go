@@ -100,10 +100,13 @@ func TestPlatformProjectUsersAreOperatorsOnly(t *testing.T) {
 		return WithScopeContext(t.Context(), scope)
 	}
 
-	t.Run("an admin who is no operator is refused", func(t *testing.T) {
+	t.Run("an admin who is no operator is refused where an operator is named", func(t *testing.T) {
 		t.Parallel()
 		f := newGateFixture(t, true)
 		f.handler.platformProjectID = domain.PlatformProjectID
+		f.stmts.MockAllStatements.EXPECT().
+			ListActiveAuthzAssignmentsByRelation(gomock.Any(), domain.PlatformProjectID, domain.AuthzObjectTypePlatform, domain.AuthzRelationOperator).
+			Return([]*domain.AuthzAssignment{domain.NewPlatformOperatorAssignment(domain.PlatformProjectID, "user_operator")}, nil)
 		err := f.handler.requireUserCover(ctx(t, platformAdmin), userAccess, domain.PlatformProjectID, "user_customer")
 		assertCoverRefused(t, err, userCodes.denied, domain.AuthzRefusalOperatorsOnly)
 		require.Len(t, f.stmts.operators, 1, "the operator question is asked")

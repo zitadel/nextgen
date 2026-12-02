@@ -84,9 +84,10 @@ put:
     a caller who does not answers `403 user.permission_denied` with
     `details.details.reason` `target_holds_more`, without saying what the user
     holds. On the reserved platform project another user is a customer account,
-    so only an operator may call it there (reason `operators_only`). A user of
-    any other project is that project's to manage, whatever it holds elsewhere,
-    and a user's own account is theirs.
+    so only an operator may call it there (reason `operators_only`); on a
+    deployment that names no operator, its admins may, under the same check. A
+    user of any other project is that project's to manage, whatever it holds
+    elsewhere, and a user's own account is theirs.
   tags:
     - Users
   parameters:
