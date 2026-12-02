@@ -102,7 +102,7 @@ const $session = atom<ZitadelSessionSnapshot>(loading);
 /**
  * The read that is running, shared by every caller that asks while it runs.
  */
-const running: { read?: Promise<ZitadelSessionSnapshot> } = {};
+const running: { read?: Promise<ZitadelSessionSnapshot>; queued?: Promise<ZitadelSessionSnapshot> } = {};
 
 /**
  * Publishes a snapshot to every subscriber.
@@ -139,9 +139,18 @@ function failed(error: ZitadelSessionError): ZitadelSessionSnapshot {
  *
  * @returns The snapshot of the read. It never rejects.
  */
-function read(): Promise<ZitadelSessionSnapshot> {
+function read(fresh = false): Promise<ZitadelSessionSnapshot> {
   if (running.read) {
-    return running.read;
+    if (!fresh) {
+      return running.read;
+    }
+    // The running read may have started before the change the caller reports, so one more read runs after it.
+    running.queued ??= running.read
+      .then(() => read())
+      .finally(() => {
+        running.queued = undefined;
+      });
+    return running.queued;
   }
   const previous = $session.get();
   if (previous.status !== "loading") {
@@ -236,7 +245,7 @@ const browserStore: ZitadelSessionStore = {
   getSnapshot: () => $session.get(),
   getServerSnapshot: () => loading,
   subscribe: (listener) => $session.listen(listener),
-  refresh: () => read(),
+  refresh: () => read(true),
   settled: () => {
     const current = $session.get();
     if (current.status !== "loading" && !running.read) {
