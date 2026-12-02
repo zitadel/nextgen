@@ -229,9 +229,20 @@ holds at least that role there, and, when the target holds
 - **How it is computed.** The target's roles are what `listMyProjects` would
   answer for the target: their direct grants, their team grants and their
   owning-team memberships, with the role each gives. The caller must hold at
-  least that role on each of those projects. Each is one `CheckProjects`
-  call, which is already one statement for the grants and at most one for
-  the operator path.
+  least that role on each of those projects. Decided on 2026-12-02, after the
+  review of step 4, which measured one statement over 840 projects at 73 s on
+  Postgres:
+  - An operator covers every target, so for one the check ends at the
+    operator question. So does an active member of the team a membership is
+    added to, who already holds what it confers.
+  - Otherwise it asks about ten projects a statement, the caller first, and
+    stops at the first project the caller does not cover: one statement per
+    ten projects when the caller administers them, at most six.
+  - It decides at most 200 of a target's projects. A target who holds roles
+    on more is refused with `operators_only`: only an operator acts on them.
+  - Measured with 200 projects and the deepest walk (`TestCoverCheckIsBounded`):
+    0.35 to 0.95 s on Postgres 16 and 1.3 s on SQLite; a target on 1,200
+    projects is refused in 15 ms on Postgres.
 - **It is a later check, not a relation.** "Holds everything the target
   holds" compares two principals' whole grant sets, which no OpenFGA relation
   expresses. It runs after the gate, like `requirePlatformConfigurationAdmin`,
@@ -248,8 +259,13 @@ holds at least that role there, and, when the target holds
   another user are **operators' only** (decided on 2026-12-02: those are
   customer accounts, so an admin setting one would be an account takeover).
 - **What it does on each kind of project:**
-  - On a workload project, whose users hold no role elsewhere, it is just
-    `admin`.
+  - On any other project it is just `admin`, and it counts nothing the user
+    holds elsewhere: a project that grants a role to another project's user
+    or team trusts that project with the principal's identity and roster, as
+    it already does with its status (ADR 053 §4), and a deployment without a
+    platform project lets any project grant to any user, so counting those
+    grants would let an outsider stop a project from managing its own users.
+    Decided on 2026-12-02, after the review of step 4.
   - On the platform project, writes to another user's credentials or
     identifiers are operators' only, as above. The cover check still runs,
     so an operator cannot take over another operator's account unnoticed:
@@ -425,6 +441,18 @@ anyone an admin of a customer's project.
   member to a team needs, on every project the team holds a role on (as
   owner or through a team grant), at least that role. Both operations ask
   it.
+- **The ways to a membership.** `createTeamMembership` and `createUser` with
+  `team_id`; an invitation grants the user who redeems it `viewer`, `editor`
+  or `admin` on the inviting project and joins no team. A membership's team
+  is one of the user's own project, a foreign key in every dialect, and
+  `createUser` answers `user.invalid` for any other `team_id`. So the rule
+  holds the teams of the platform project (§4): a team of another project
+  that the platform project granted a role has its members chosen by its
+  own project, as the granting admins accepted, and they end it with
+  `deleteGrant`. Checked on 2026-12-02, after the second review of step 4.
+- **Removing a member is held to the same rule.** It ends the roles the
+  team gave them, a lockout as deleting the user is. Decided on 2026-12-02,
+  after the review of step 4.
 - **Who passes it.** The gate today is `admin` on the team's project, the
   platform project for an owning team. With the cover rule on top, only an
   operator passes both, and a customer still cannot add a co-owner, which
@@ -436,9 +464,62 @@ anyone an admin of a customer's project.
 - ADR 054 §8's recovery path stays: an admin of the platform project may add
   an owner to an owning team that has no active member. That is the one
   exception, it is logged with `authorization.path`, and an operator may
-  always add one.
+  always add one. Decided on 2026-12-02, after the review of step 4: it is
+  built only on a deployment that names no operator, where nobody else could
+  recover the team (`owning_team_recovery`); where one is named, recovery is
+  the operator's until #1261 decides more.
+- **A deployment that names no operator.** `platform.operators` may be empty,
+  as on `zitadel start`. There the platform project's admins are the
+  deployment's highest authority (ADR 075 §4): wherever this ADR asks for an
+  operator, they stand in, and the cover check still holds them. Decided on
+  2026-12-02, after the review of step 4. `zitadel start`'s bootstrap admin
+  holds no role on the platform project, so there nobody writes another
+  user's credentials, before this ADR or after; naming the bootstrap admin an
+  operator is the user's decision. Whether one is named is the
+  configuration's answer, the root of trust, not whether an operator's grant
+  is live: an operator who is listed but not yet seeded, or whose account
+  was deleted, does not make the admins stand in (second review of step 4).
+  A server the configuration never told counts one as named. One write
+  takes no stand-in: deactivating a team that owns accounts' lifecycles
+  (below).
 - `deactivateTeam` takes a person's credential once this rule lands, under
   the same check, since deactivating an owning team ends its owners' access.
+- **A recovery is for a team that became ownerless without anyone's write.**
+  Deactivating a team cascades to the users whose lifecycle it owns (ADR
+  024), and dropped their memberships in owning teams with no
+  `proj.last_owner` refusal: a caller could empty an owning team and then
+  recover it. Decided on 2026-12-02, after the second review of step 4:
+  - A team's deactivation is refused with `proj.last_owner` when its cascade
+    would leave a team that owns a project without an active member, as
+    removing that member is: ADR 054 §8's amendment calls team deactivation
+    administration, not an identity-level security action.
+  - On the platform project, deactivating a team that owns the lifecycle of
+    an active account is an operator's alone: it deactivates customer
+    accounts, a lockout the cover check would have to judge account by
+    account. No production code sets a lifecycle owner yet.
+  - **Open:** when lifecycle owners ship on the platform project, whether
+    admins may deactivate such a team under a cover check of each account it
+    deactivates, and at what bound.
+  - **Conditions for shipping lifecycle owners.** The review of step 4's
+    pull request found these; none is reachable while nothing sets a
+    lifecycle owner, so none is built:
+    - Where no operator is named, nobody deactivates such a team: its
+      admins do not stand in, unlike every other operator's write here.
+      That is meant, as the stricter answer, until the open question is
+      decided.
+    - `owningTeamsOfLifecycleUsers` runs on every team deactivation and
+      reads a page per 100 lifecycle users, a statement per such user and
+      one per team found, in one transaction. It needs a bound or one
+      set-based statement.
+    - `ensureOwningTeamsKeepAMember` locks no project row, as
+      `ensureProjectOwnerRemains` does for a removal, so under read
+      committed a concurrent removal of the owning team's other member can
+      leave it ownerless. Found by reading; it must take the same locks.
+    - `requireTeamDeactivation` returns as soon as the team owns a project
+      and leaves that refusal to the service, which reads ownership again in
+      its own transaction. A revoke of the owning grant in between would let
+      a non-operator deactivate a lifecycle team. Plausible, not reproduced;
+      the handler must fall through to the operator check.
 
 ### 8. Who decides that a client skips consent
 
@@ -553,13 +634,19 @@ own. So the checks land before the operations they bound.
 1. **§6:** a person's own reads take their token, and `listMySessions`. This
    changes nobody's access to anyone else. Built (2026-12-02).
 2. **§2 and §3:** the session type in all three dialects, the resolver and
-   oracle, then the session gates, each with its contract row.
+   oracle, then the session gates, each with its contract row. **Built**, with
+   escalation path 6's events half: a request's `ip` and `user_agent` are
+   answered to the project's admins only.
 3. **§8:** on the platform issuer, configuration names the clients that
    skip consent. Before this, no step may let a person publish an
    application on the platform project. **Built**: `oauth.first_party_clients`,
    empty by default.
 4. **§4 and §7:** the cover check, the credential tier at `admin`, the
-   operator-only rule for the platform project, and #3470.
+   operator-only rule for the platform project, and #3470. **Built**
+   (`internal/api/cover.go`): an identifier is the attribute a schema
+   designates with `x-identifier`; a team that owns a project still cannot
+   be deactivated (`team.owns_project`); the Console cookie stays off the
+   credential tier until step 5 opens it by class.
 5. **§5:** the class rule and its tests, then the operations it opens, with
    the platform project's configuration at `platform#operator`, and ADR 092
    §4's amendment. Marked and destructive calls from clients that cannot
