@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import { type FormEvent, type ReactNode, useState } from "react";
+import { type FormEvent, Fragment, type ReactNode, useState } from "react";
 
 import { FormError } from "@/components/form-error";
 import { Button } from "@/components/ui/button";
@@ -39,7 +39,8 @@ export const SHEET_CHOICE_CARD =
  * The right-side drawer a resource is added from (decisions log D15).
  *
  * `children` renders the form and is remounted per opening, so a cancelled
- * draft never reappears.
+ * draft never reappears. It stays mounted while the drawer slides out: the
+ * content unmounts itself once its exit animation ends.
  *
  * Opened by its `trigger`, or, without one, by the caller through `open` and
  * `onOpenChange`: for a trigger inside a popover, which unmounts with it.
@@ -58,12 +59,18 @@ export function FormSheet({
   const [openState, setOpenState] = useState(false);
   const open = openProp ?? openState;
   const setOpen = onOpenChange ?? setOpenState;
+  // A new key per opening, so reopening before the exit animation ends still
+  // starts a fresh form.
+  const [opening, setOpening] = useState({ open, count: 0 });
+  if (opening.open !== open) {
+    setOpening({ open, count: open ? opening.count + 1 : opening.count });
+  }
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       {trigger && <SheetTrigger asChild>{trigger}</SheetTrigger>}
       <SheetContent side="right" showCloseButton={false} className="w-full gap-0 p-0 sm:max-w-130">
-        {open && children(() => setOpen(false))}
+        <Fragment key={opening.count}>{children(() => setOpen(false))}</Fragment>
       </SheetContent>
     </Sheet>
   );
@@ -72,7 +79,7 @@ export function FormSheet({
 /**
  * The drawer's title and close, ruled off from the body beneath. 56px with the
  * rule inside it, as the top bar is, so the two rules meet in one line across
- * the drawer's edge. `actions` sit before the close, 8px apart (Logs' event
+ * the drawer's edge. `actions` sit before the close, 8px apart (Events' event
  * panel steps to the previous and next event there).
  */
 export function FormSheetHeader({ title, actions }: { title: string; actions?: ReactNode }) {

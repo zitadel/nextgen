@@ -26,16 +26,12 @@ import "../atoms/zl-icon.js";
  * It renders an avatar trigger with a dropdown that exposes a "Sign out"
  * action, and calls the typed `revokeMySession` operation in `@zitadel/api`
  * (`DELETE /sessions/me`). The server clears the session cookie via
- * `Set-Cookie: Max-Age=0`; on success (the backend's no-session answer counts,
- * the session is already gone) the element fires `zitadel-signout` and
- * optionally navigates to `post-sign-out-url`.
+ * `Set-Cookie: Max-Age=0`; on success the element fires `zitadel-signout`
+ * and optionally navigates to `post-sign-out-url`.
  *
- * When `GET /sessions/me` gets the backend's no-session answer (`401
- * auth.unauthorized` or `404 sess.not_found`) the visitor has no session: the
- * element renders nothing (no avatar, no projected template) and does not
- * navigate, since the menu sits in an app's own chrome, often on public pages.
- * A network error, a 5xx or a gateway's 401 or 404 keeps the control and shows
- * the error.
+ * It renders only once `GET /sessions/me` names a user: while the request is
+ * in flight, when there is no session or it cannot be read, and once signed
+ * out without a `post-sign-out-url`, it renders nothing.
  *
  * ## Template-slot mode
  *
@@ -44,11 +40,13 @@ import "../atoms/zl-icon.js";
  * and `{{initial}}` substituted (`{{name}}` and `{{email}}` fill as legacy
  * aliases of the first two). Any element with `data-action="logout"` inside
  * the cloned template triggers the sign-out flow. This mirrors the
- * placeholder `<nextgen-logout>`'s contract so existing markup keeps working.
+ * placeholder element's contract so existing markup keeps working.
  *
  * Default styles consume the `--zl-*` design tokens so tenant branding
  * applies automatically.
+ * @fires {CustomEvent<SessionErrorDetail>} zitadel-session-error - Loading the session or signing out failed with something other than the backend's no-session answer.
  */
+
 @customElement("zitadel-logout")
 export class ZitadelLogout extends ZitadelConfigured {
   static override styles = [
@@ -210,10 +208,7 @@ export class ZitadelLogout extends ZitadelConfigured {
   private readonly session = new SessionController(
     this,
     () => resolveApi(this.project, this.projectAttrs, "<zitadel-logout>"),
-    {
-      onIdentitySettled: () => this.projectTemplate(),
-      onSignedOutWhileDetached: () => this.navigateAfterSignOut(),
-    },
+    () => this.projectTemplate(),
   );
 
   override connectedCallback(): void {
@@ -223,8 +218,6 @@ export class ZitadelLogout extends ZitadelConfigured {
     if (tmpl instanceof HTMLTemplateElement) {
       this.templateMode = true;
       this.pendingTemplate = tmpl;
-      // Project immediately so the logout control renders even before (or
-      // without) a resolvable config; it is re-projected once identity loads.
       this.projectTemplate();
     }
 
@@ -251,9 +244,15 @@ export class ZitadelLogout extends ZitadelConfigured {
     stampTheme(this, this.themeController);
   }
 
+  /**
+   * The avatar's letter: the first character of the identity label, upper-cased.
+   *
+   * Read only once `session.userId` is set, so the label is never empty.
+   *
+   * @returns The initial shown on the avatar and in the `{{initial}}` token.
+   */
   private get initial(): string {
-    const source = this.session.label;
-    return source ? source.charAt(0).toUpperCase() : "?";
+    return this.session.label.charAt(0).toUpperCase();
   }
 
   /**
@@ -266,12 +265,11 @@ export class ZitadelLogout extends ZitadelConfigured {
    * Re-runnable: each call replaces the previously projected clone, so a late
    * identity fetch (or a `project` assigned post-mount) updates the rendered
    * markup instead of leaving the placeholders stuck on their initial values.
+   * With no signed-in user it removes any projected clone and projects nothing.
    */
   private projectTemplate(): void {
     if (!this.templateMode || !this.pendingTemplate) return;
-    if (this.session.state === "signed-out") {
-      // Nobody to name or sign out: drop the control instead of filling it
-      // with blanks.
+    if (!this.session.userId) {
       this.projectedContainer?.remove();
       this.projectedContainer = null;
       return;
@@ -310,24 +308,59 @@ export class ZitadelLogout extends ZitadelConfigured {
 
   private toggleOpen(): void {
     this.open = !this.open;
-    // Cleared on close, not on open: a failed identity load must still show
-    // when the menu first opens, while a failed sign-out does not linger.
-    if (!this.open) this.session.clearError();
+    this.session.clearError();
   }
 
-  /** Signs out, closes the menu, then optionally navigates to `postSignOutUrl`. */
+  /**
+   * Signs out and closes the menu, then navigates to `postSignOutUrl` when one
+   * is set, or otherwise stops rendering, since nobody is signed in any more.
+   * A refused `postSignOutUrl` keeps the avatar menu, which shows why; a
+   * projected template has nowhere to show it, so it stops rendering too.
+   *
+   * @returns Once the sign-out has settled and any navigation has started.
+   */
   private async doLogout(): Promise<void> {
     const closeMenu = () => {
       this.open = false;
     };
     if (!(await this.session.signOut(closeMenu))) return;
-    this.navigateAfterSignOut();
+    if (this.postSignOutUrl && typeof window !== "undefined") {
+      const navigated = this.navigateTo(this.postSignOutUrl, (url) => {
+        window.location.href = url;
+      });
+      if (navigated || !this.templateMode) {
+        return;
+      }
+    }
+    this.session.clearIdentity();
+    this.projectTemplate();
   }
 
-  private navigateAfterSignOut(): void {
-    if (this.postSignOutUrl && typeof window !== "undefined") {
-      window.location.href = this.postSignOutUrl;
+  /**
+   * Navigates the browser to `target` when it resolves to an `http:` or
+   * `https:` URL against the document base; any other scheme (`javascript:`,
+   * `data:`, …) is refused and shown as the error message in the open menu.
+   *
+   * @param target - The app-supplied URL to navigate to.
+   * @param assign - Performs the navigation once the scheme is allowed.
+   * @returns Whether the navigation went ahead.
+   */
+  private navigateTo(target: string, assign: (url: string) => void): boolean {
+    let allowed = false;
+    try {
+      const { protocol } = new URL(target, document.baseURI);
+      allowed = protocol === "http:" || protocol === "https:";
+    } catch {
+      allowed = false;
     }
+    if (!allowed) {
+      this.session.errorMessage = "Refused to navigate: the target URL must use http or https.";
+      this.open = true;
+      this.requestUpdate();
+      return false;
+    }
+    assign(target);
+    return true;
   }
 
   private handleSignOutClick(event: Event): void {
@@ -336,9 +369,9 @@ export class ZitadelLogout extends ZitadelConfigured {
   }
 
   override render() {
-    // No session at load: an avatar menu that signs out nobody has nothing to
-    // offer.
-    if (this.session.state === "signed-out") return nothing;
+    if (!this.session.userId) {
+      return nothing;
+    }
     if (this.templateMode) {
       // Rendering happens into the light DOM via `projectTemplate`. The
       // shadow root stays empty so the projected markup is the only thing

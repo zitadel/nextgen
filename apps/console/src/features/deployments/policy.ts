@@ -21,6 +21,15 @@ type PasswordPolicyConfig = Extract<
 /** The settings of the sign-up policy; left out, the server's own challenge applies. */
 type UserCreatePolicyConfig = Extract<PolicyRevision, { operation: "user.create" }>["config"];
 
+/**
+ * The settings of the client admission policy; left out, a client's metadata
+ * document is admitted from any host.
+ */
+type ClientAdmitPolicyConfig = Extract<
+  PolicyRevision,
+  { operation: "auth.client.admit" }
+>["config"];
+
 /** One row of a policy's settings summary. */
 export interface PolicySetting {
   label: string;
@@ -34,6 +43,7 @@ export interface PolicySetting {
  * alone.
  */
 const POLICY_NAMES: Partial<Record<string, string>> = {
+  "auth.client.admit": "Client admission policy",
   "auth.factor.password.set": "Password policy",
   "user.create": "Sign-up policy",
 };
@@ -46,6 +56,8 @@ export function policyDisplayName(operation: string): string {
 /** The settings rows for a revision, by its operation. */
 export function policySettings(revision: PolicyRevision): PolicySetting[] {
   switch (revision.operation) {
+    case "auth.client.admit":
+      return clientAdmitPolicySettings(revision.config);
     case "auth.factor.password.set":
       return passwordPolicySettings(revision.config);
     case "user.create":
@@ -53,6 +65,22 @@ export function policySettings(revision: PolicyRevision): PolicySetting[] {
     default:
       return [];
   }
+}
+
+/**
+ * The client admission policy's settings as rows: the hosts whose client
+ * documents it admits. A list left out gets no row, as any rule left out: a
+ * document from any host is admitted then. An empty list is a rule, and
+ * admits none.
+ */
+export function clientAdmitPolicySettings(config: ClientAdmitPolicyConfig): PolicySetting[] {
+  if (config.document_hosts === undefined) return [];
+  return [
+    {
+      label: "Admitted hosts",
+      value: config.document_hosts.length === 0 ? "None" : config.document_hosts.join(", "),
+    },
+  ];
 }
 
 /** What each challenge a sign-up policy can name is called. */

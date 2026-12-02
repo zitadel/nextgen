@@ -49,7 +49,17 @@ export const JWK: JsonWebKey & { kid: string } = {
   alg: "RS256",
 };
 
-async function buildJwt(header: object, payload: object): Promise<string> {
+/**
+ * Signs `payload` under `header` with the mock's private key.
+ *
+ * Exported for the module's own spec, which forges one bad claim at a time under a genuine
+ * signature; this file is not a package entry, so it adds no public surface.
+ *
+ * @param header - The JOSE header, written as given, so a spec can claim any `alg`.
+ * @param payload - The claims.
+ * @returns The compact JWT.
+ */
+export async function buildJwt(header: object, payload: object): Promise<string> {
   const h = toBase64url(enc.encode(JSON.stringify(header)));
   const p = toBase64url(enc.encode(JSON.stringify(payload)));
   const signing = `${h}.${p}`;
@@ -60,10 +70,11 @@ async function buildJwt(header: object, payload: object): Promise<string> {
 }
 
 /**
- * Discriminated error for handoff-token verification failures. The
- * `/sessions/exchange` handler answers every kind alike — `400` with
- * `sess.invalid_handoff_token`, as the server does for an unknown, replayed
- * or expired token — so `kind` only names the reason when debugging.
+ * Discriminated error for handoff-token verification failures. The express
+ * server's `/sessions/exchange` route answers every kind alike — `400` with
+ * `sess.invalid_handoff_token`, as the server does for an unknown, replayed or
+ * expired token — so `kind` only names the reason when debugging. The
+ * in-process handler does not verify the token at all.
  */
 export type HandoffErrorKind =
   | "structure"

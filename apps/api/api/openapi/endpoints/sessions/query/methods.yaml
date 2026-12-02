@@ -1,6 +1,7 @@
 post:
   operationId: querySessions
-  x-zitadel-cli: sessions list
+  x-zitadel-cli: session list
+  x-zitadel-read-only: true
   summary: Query sessions
   description: |
     Returns a page of a project's sessions.

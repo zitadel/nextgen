@@ -21,13 +21,15 @@ import (
 // is deprecated: no operation moved from there (ADR 077).
 func TestBuildHTTPMuxAnswersAPathNothingServes(t *testing.T) {
 	apiServers, err := api.NewServers(oasapi.UnimplementedHandler{}, api.NewSecurityHandler(nil),
-		apiServerOptions(muxTracerProvider, noop.NewMeterProvider(), consoleLink("/console"))...)
+		apiServerOptions(muxTracerProvider, noop.NewMeterProvider(), consoleLink("/console"), 0)...)
 	require.NoError(t, err)
-	mux, err := buildHTTPMux(ServerConfig{RequestIDHeader: "x-vercel-id"}, idgen.NewULID(), apiServers, idpCallbackEcho(), nil, nil, nil)
+	mux, err := buildHTTPMux(ServerConfig{RequestIDHeader: "x-vercel-id"}, idgen.NewULID(), apiServers, idpCallbackEcho(), nil, nil, nil, nil)
 	require.NoError(t, err)
 
 	const vercelRequestID = "2vxlh-1792820352212-3ce3eb4ad630"
-	for _, path := range []string{"/no-such-page", "/api/v1/no-such-page", "/api/v1"} {
+	const requestID = "req_" + vercelRequestID
+	// With oauth.enabled off, the OAuth server's paths are such paths too.
+	for _, path := range []string{"/no-such-page", "/api/v1/no-such-page", "/api/v1", "/oauth/proj_123/token", "/.well-known/oauth-authorization-server/oauth/proj_123"} {
 		send := func(accept string) *httptest.ResponseRecorder {
 			r := httptest.NewRequest(http.MethodGet, path, nil)
 			r.Header.Set("Accept", accept)
@@ -39,14 +41,14 @@ func TestBuildHTTPMuxAnswersAPathNothingServes(t *testing.T) {
 
 		page := send("text/html,application/xhtml+xml,*/*;q=0.8")
 		assert.Equal(t, http.StatusNotFound, page.Code, path)
-		assert.Equal(t, vercelRequestID, page.Header().Get("X-Request-Id"), path)
-		assert.Contains(t, page.Body.String(), "Request ID <code>"+vercelRequestID+"</code>", path)
+		assert.Equal(t, requestID, page.Header().Get("X-Request-Id"), path)
+		assert.Contains(t, page.Body.String(), "Request ID <code>"+requestID+"</code>", path)
 		assert.Contains(t, page.Body.String(), `<a class="error-action" href="/console/">Open the console</a>`, path)
 		assert.Empty(t, page.Header().Get("Deprecation"), path)
 
 		envelope := send("*/*")
 		assert.Equal(t, http.StatusNotFound, envelope.Code, path)
-		assert.Equal(t, vercelRequestID, envelope.Header().Get("X-Request-Id"), path)
+		assert.Equal(t, requestID, envelope.Header().Get("X-Request-Id"), path)
 		assert.JSONEq(t, `{"code":"req.not_found","message":"No API operation matches this path."}`, envelope.Body.String(), path)
 		assert.Empty(t, envelope.Header().Get("Deprecation"), path)
 	}

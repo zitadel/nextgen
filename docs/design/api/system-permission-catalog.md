@@ -89,6 +89,7 @@ see [§ Drift notes](#drift-notes).
 | `billing` | read-write-only | Tier/subscription/payment — no `billing.create`. |
 | `branding` | manage | Immutable revisions: `write` publishes a revision; no update or delete. Already matches OpenAPI. |
 | `policy` | manage | Operation policies (ADR 066), immutable revisions: `write` publishes a revision; no update or delete. |
+| `oauth_settings` | manage | A project's OAuth settings, immutable revisions: `write` publishes a revision through a release (the only writer); no update or delete. |
 | `domain`, `origin`, `webhook` | manage | Project-scoped collections; `write` = create + update; `delete` separate. Class covers the full set; grant `write` and/or `delete`, never a `manage` permission. |
 | `feature` | read-write-only | Project feature configuration has no independent create/delete lifecycle. |
 | `import` | job-lifecycle | Start job (`create`); poll status (`read`). |
@@ -125,10 +126,12 @@ the target catalog for the planned paths in
 
 | Permission | Endpoints / intended operations | Notes |
 |---|---|---|
-| `branding.read` | `GET /branding`, `GET /branding/{id}` | Read/list immutable branding revisions. |
+| `branding.read` | `GET /branding`, `GET /branding/{branding_id}` | Read/list immutable branding revisions. |
 | `branding.write` | `POST /branding` | Publish a new immutable revision; no separate create/delete permission. |
 | `policy.read` | `GET /policies/revisions/{revision_id}` | Read operation policy revisions. |
 | `policy.write` | `POST /policies` | Publish a new immutable policy revision. |
+| `oauth_settings.read` | `GET /oauth_settings/{oauth_settings_id}` | Read an OAuth settings revision. |
+| `oauth_settings.write` | `POST /releases/build` with `oauth` in the bundle | Publish a new immutable OAuth settings revision; a release is the only writer. |
 | `domain.read` | Read/list `/projects/{id}/domains` | Domain context known to Zitadel; does not imply DNS/TLS infrastructure management. |
 | `domain.write` | Add/update a domain | Create + manage. |
 | `domain.delete` | Remove a domain | |
@@ -194,10 +197,10 @@ their **own** password/factors is self-service (`/me`-gated), **not**
 
 | Permission | Endpoints | Notes |
 |---|---|---|
-| `team_membership.create` | `POST /teams/{id}/memberships`, `POST /team_memberships` | Prefer nested create; flat create with `team_id` in body is legacy. |
+| `team_membership.create` | `POST /teams/{team_id}/memberships` | Adds an existing user of the team's project. The handler asks `admin` on the project: a membership can carry admin. |
 | `team_membership.read` | `GET /teams/{id}/memberships`, `GET /team_memberships/{id}`, `GET /users/{id}/teams`, `GET /users/{id}` with `team_id`, `POST /users/query` with `expand: ["teams"]` or a `team_id` filter | Required on top of `user.read` for the user-side membership reads: reading users is not reading memberships. The `team_id` filter is gated with the expansion — it answers "who is in this team" a page at a time, which is the same read. **Drift ([ADR 036](../../adrs/036-api-credential-planes.md)):** granular scopes are not minted yet and memberships have no RSI kind, so an operator project secret satisfies this interim — preview secrets do not. Tighten when #420 lands. **Sessions ([#1300](https://github.com/zitadel/nextgen/issues/1300)):** a Console session carries no scopes, so on `POST /users/query`, `GET /users/{id}` with `team_id` and `GET /users/{id}/teams` the resolver answers instead: the session needs `viewer` on the target project, the finest read role the system catalog has ([ADR 054](../../adrs/054-customer-collaboration-grants.md) §5). A partial foothold still lists, but gets 403 on the expansion. The other endpoints in this row keep requiring the scope. |
 | `team_membership.write` | `PATCH /team_memberships/{id}` | Role changes within a membership (replaces old `team.roles.assign`). |
-| `team_membership.delete` | `DELETE /team_memberships/{id}` | |
+| `team_membership.delete` | `DELETE /teams/{team_id}/memberships/{user_id}` | The handler asks `admin` on the project. Refused with `proj.last_owner` for the last active member of a team that owns a project. |
 
 ### Team invitations (MVP: folded)
 
@@ -248,9 +251,9 @@ grant them via `team.write`.
 
 | Permission | Endpoints | Notes |
 |---|---|---|
-| `application.read` | `GET /applications/{id}`; `POST /applications/query` (#2789), `GET /applications/{id}/revisions` and `GET /applications/revisions/{revision_id}` **not yet exposed** | Never returns a client secret. ADR 063 §4 requires the revision reads before a release can pin an application (#2790); they carry the same scope as the get. |
+| `application.read` | `GET /applications/{application_id}`, `GET /applications/revisions/{revision_id}`; `POST /applications/query` (#2789) and `GET /applications/{application_id}/revisions` **not yet exposed** | Never returns a client secret. A release pins an application revision, which the revision get reads (ADR 063 §4); they carry the same scope as the get. |
 | `application.write` | `POST /applications` | Create + revise: the `slug` in the submitted document decides whether it creates a registered application or appends a revision to an existing one in the project. A new client's secret is returned once. |
-| `application.delete` | `DELETE /applications/{id}` | **Not yet exposed** — target shape. |
+| `application.delete` | `DELETE /applications/{application_id}` | **Not yet exposed** — target shape. |
 
 ### Identity providers
 
@@ -258,9 +261,9 @@ grant them via `team.write`.
 
 | Permission | Endpoints | Notes                                                                                                                                                         |
 |---|---|---------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `idp.read` | `POST /idps/query`, `GET /idps/{id}`, `GET /idps/{id}/revisions`, `GET /idps/revisions/{revision_id}` | Get + list; list is project-scoped. Config files reference a connection by `slug`; the query resolves one with `equals` on `slug`, as teams resolve a name. Revision reads carry the same scope as the get. |
+| `idp.read` | `POST /idps/query`, `GET /idps/{idp_id}`, `GET /idps/{idp_id}/revisions`, `GET /idps/revisions/{revision_id}` | Get + list; list is project-scoped. Config files reference a connection by `slug`; the query resolves one with `equals` on `slug`, as teams resolve a name. Revision reads carry the same scope as the get. |
 | `idp.write` | `POST /idps` | Create + revise: the `slug` in the submitted document decides whether it creates a connection or appends a revision to an existing connection in the project. |
-| `idp.delete` | `DELETE /idps/{id}` | **Not yet exposed** — target shape.                                                                                                                           |
+| `idp.delete` | `DELETE /idps/{idp_id}` | **Not yet exposed** — target shape.                                                                                                                           |
 
 ### App groups
 
@@ -284,9 +287,9 @@ assignment). This is the `/grants` management resource — **not** OAuth
 | Permission | Endpoints | Notes |
 |---|---|---|
 | `grant.create` | `POST /grants` | Bind a principal to an application, role, or permission at a scope. |
-| `grant.read` | `GET /grants/{id}` | |
-| `grant.write` | `PATCH /grants/{id}` | Update an existing binding (e.g. role change on an application grant). |
-| `grant.delete` | `DELETE /grants/{id}` | Revoke access. |
+| `grant.read` | `GET /grants/{grant_id}` | |
+| `grant.write` | `PATCH /grants/{grant_id}` | Update an existing binding (e.g. role change on an application grant). |
+| `grant.delete` | `DELETE /grants/{grant_id}` | Revoke access. |
 
 ### Schemas (user schemas)
 
@@ -296,14 +299,14 @@ User profile / directory schema definitions. URL stays `/schemas`; permission
 prefix is `schema.*` for now. Rename to `user_schema.*` is optional if another
 schema type appears — same compound-type rule as `team_membership`. Endpoints
 are in [`resource-map.md`](resource-map.md#user-schemas); create, list, and get
-exist today (`schema.write` covers create) — `PATCH`/`DELETE /schemas/{id}` are
+exist today (`schema.write` covers create) — `PATCH`/`DELETE /schemas/{schema_id}` are
 not yet exposed.
 
 | Permission | Endpoints | Notes |
 |---|---|---|
-| `schema.read` | `GET /schemas`, `GET /schemas/{id}` | Get + list; list is project-scoped. |
-| `schema.write` | `POST /schemas`, `PATCH /schemas/{id}` | Create + manage. `POST /schemas` exists (OpenAPI `schema.write`); `PATCH` **not yet exposed**. |
-| `schema.delete` | `DELETE /schemas/{id}` | **Not yet exposed** — target shape. |
+| `schema.read` | `GET /schemas`, `GET /schemas/{schema_id}` | Get + list; list is project-scoped. |
+| `schema.write` | `POST /schemas`, `PATCH /schemas/{schema_id}` | Create + manage. `POST /schemas` exists (OpenAPI `schema.write`); `PATCH` **not yet exposed**. |
+| `schema.delete` | `DELETE /schemas/{schema_id}` | **Not yet exposed** — target shape. |
 
 ### Flow definitions
 
@@ -311,9 +314,9 @@ not yet exposed.
 
 | Permission | Endpoints | Notes |
 |---|---|---|
-| `flow_definition.read` | `GET /flow_definitions`, `GET /flow_definitions/{id}` | Get + list. Validate / simulate read-only probes are **planned**, not yet exposed. |
+| `flow_definition.read` | `GET /flow_definitions`, `GET /flow_definitions/{flow_definition_id}` | Get + list. Validate / simulate read-only probes are **planned**, not yet exposed. |
 | `flow_definition.write` | `POST /flow_definitions` | Publishes a new revision. A revision's status is fixed at creation, so there are no lifecycle verbs. |
-| `flow_definition.delete` | — | `DELETE /flow_definitions/{id}` was removed in [#530](https://github.com/zitadel/nextgen/issues/530); the scope stays until retirement is decided ([#536](https://github.com/zitadel/nextgen/issues/536)). |
+| `flow_definition.delete` | — | `DELETE /flow_definitions/{flow_definition_id}` was removed in [#530](https://github.com/zitadel/nextgen/issues/530); the scope stays until retirement is decided ([#536](https://github.com/zitadel/nextgen/issues/536)). |
 
 ### Sessions
 
@@ -354,7 +357,7 @@ not yet exposed.
 
 | Permission | Endpoints | Notes |
 |---|---|---|
-| `events.read` | `GET /events/{id}`, `GET /events` | All audit categories (`request`, `auth`, `session`, `admin`, `entity`, `signal`). Filter with `category` / `event_type`. |
+| `events.read` | `GET /events/{event_id}`, `GET /events` | All audit categories (`request`, `auth`, `session`, `admin`, `entity`, `signal`). Filter with `category` / `event_type`. |
 
 ### Imports
 
@@ -399,6 +402,7 @@ Full control over a project and its project-scoped resources.
 project.create, project.read, project.write, project.delete,
 branding.read, branding.write,
 policy.read, policy.write,
+oauth_settings.read, oauth_settings.write,
 domain.read, domain.write, domain.delete,
 feature.read, feature.write,
 origin.read, origin.write, origin.delete,
@@ -433,6 +437,7 @@ Read-only access to all project resources.
 project.read,
 branding.read,
 policy.read,
+oauth_settings.read,
 domain.read,
 feature.read,
 origin.read,
@@ -586,8 +591,29 @@ not define that implication. This PR declares `domain.*`, `feature.*`,
 request the final names. Their resource-specific endpoints and enforcement
 remain planned; declaring a scope does not make an absent endpoint available.
 
+**Grants.** OpenAPI names `grant.create`, `grant.read` and `grant.delete` on
+the grant operations, which used the project's scopes before. `grant.write`
+waits for `PATCH /grants/{grant_id}`.
+
+**Removals that stay on a `.write` scope.** An operation that removes names
+its resource's own `.delete` scope, and `check-openapi-rules` holds that.
+Four do not, each where its gate asks `editor` or its scope is undecided
+(the `open` rows of `authz_contract_internal_test.go`):
+
+- `deleteVariable` stays on `variable.write`. A `null` in `setVariables`
+  removes a variable under the same scope, and whoever may overwrite a value
+  can already destroy it, so a second scope would protect nothing.
+- `removeProjectPreview` and `revokeRelease` stay on `deployment.write` and
+  `release.write`. One ends a preview early and keeps its deployments; the
+  other marks a release revoked and keeps it.
+- `cancelInvitation` stays on `project.write` with the other invitation
+  operations ([ADR 086](../../adrs/086-invitations.md)), until open question
+  8 says whether invitations get scopes of their own.
+
+`variable`, `deployment` and `release` have no rows in this catalog yet.
+
 **Undeclared resource types.** Many other catalog resources have no OpenAPI scope
-entries yet (e.g. `grant`, `team_membership`, `billing`). `/schemas`
+entries yet (e.g. `billing`; of `team_membership`, `.write` is not declared). `/schemas`
 now appears in [`resource-map.md`](resource-map.md#user-schemas) but exposes only
 create/list/get — `schema.write` covers create today, while update and
 `schema.delete` remain target behavior without `PATCH`/`DELETE` endpoints.
@@ -602,11 +628,18 @@ create/list/get — `schema.write` covers create today, while update and
 | Session and auth-attempt endpoint scopes were undeclared | `session.*`, `auth_attempt.*` declared | Endpoint references and OAuth declarations now agree. Exchange remains `session.write`, not `auth_attempt.write`. |
 | Planned project configuration scopes were undeclared | `domain.*`, `feature.*`, `origin.*`, `signing_key.*`, `webhook.*` declared | Final names are requestable; endpoint implementation remains separate work. |
 
-**Declared ≠ enforced.** Naming a scope in `oauth2.yaml` and on an operation's
-`security` block records the contract; it does not by itself gate the request.
-`SecurityHandler.HandleOAuth2` (`internal/api/security.go`) verifies the bearer and
-stores the token's scopes in the request context, but ignores the generated
-per-operation requirement list (`oauth2ScopesOAuth2`). Enforcement happens only where
+**Declared ≠ enforced, for a secret.** Naming a scope in `oauth2.yaml` and on
+an operation's `security` block records the contract; for a project secret or a
+preview secret it does not by itself gate the request. A token issued for a
+person is the exception: `SecurityHandler.HandleOAuth2` refuses it with `403
+auth.scope_insufficient` on an operation that names a scope it was not issued
+with, by the generated per-operation requirement list (`oauth2ScopesOAuth2`), and
+its scopes are a ceiling on the person's grants, never a grant
+([ADR 092 §8](../../adrs/092-mcp-server.md#8-a-persons-token-on-the-same-endpoint)).
+For such a token `project.read` covers the project reads that name
+`project.write` (see "`project.read` vs preview secrets" above).
+For a secret, `SecurityHandler.HandleOAuth2` (`internal/api/security.go`) verifies the bearer and
+stores the token's scopes in the request context, but ignores that list. Enforcement happens only where
 a handler calls `requireProjectAccess` — currently schemas, flow definitions, users,
 teams, branding, and project management. Session and auth-attempt handlers do **not**
 check `session.*` / `auth_attempt.*` today, so those names are declarations awaiting

@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { _setRuntimeForTesting } from "@/runtime/runtime";
 import { scopedPath } from "@/test/project-scope.fixture";
 import { server } from "@/test/msw";
 import { createAppRouter } from "../../../router";
@@ -37,8 +38,8 @@ const PREVIEW: Origin = { pattern: "https://*-acmeinc.vercel.app", kind: "previe
 beforeEach(() =>
   server.use(
     http.post("http://localhost/api/v1/grants/query", () => HttpResponse.json({ grants: [] })),
-    http.get("http://localhost/api/v1/projects/:id/admins", () =>
-      HttpResponse.json({ admins: [] }),
+    http.get("http://localhost/api/v1/projects/:id/members", () =>
+      HttpResponse.json({ members: [] }),
     ),
     http.get("http://localhost/api/v1/variables", () => HttpResponse.json({})),
     http.get("http://localhost/api/v1/deployments", () =>
@@ -110,6 +111,22 @@ describe("project origins", () => {
     expect(section.getByRole("button", { name: `Copy ${PREVIEW.pattern}` })).toBeInTheDocument();
   });
 
+  it("draws the card's action outlined and a row's menu vertical", async () => {
+    stubProject([PRIMARY]);
+    await renderProject();
+
+    const section = await origins();
+    expect(section.getByRole("button", { name: "Add origin" })).toHaveAttribute(
+      "data-variant",
+      "outline",
+    );
+    expect(
+      section
+        .getByRole("button", { name: `Actions for ${PRIMARY.pattern}` })
+        .querySelector("svg.lucide-ellipsis-vertical"),
+    ).not.toBeNull();
+  });
+
   it("says that only a loopback origin is admitted while the list is empty", async () => {
     stubProject([]);
     await renderProject();
@@ -177,9 +194,11 @@ describe("project origins", () => {
     await userEvent.type(form.pattern, PREVIEW.pattern);
     await userEvent.click(form.submit);
 
-    // ADR 030: the message is the server's, verbatim, and the field it refused
-    // is marked.
-    expect(await form.dialog.findByText(message)).toBeInTheDocument();
+    // ADR 030: the message is the server's wording, started as a sentence, and
+    // the field it refused is marked.
+    expect(
+      await form.dialog.findByText("A primary origin is an exact URL, no wildcard"),
+    ).toBeInTheDocument();
     expect(form.pattern).toHaveAttribute("aria-invalid", "true");
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     // The same request would be refused again.
@@ -346,7 +365,7 @@ describe("project origins", () => {
       await userEvent.click(form.save);
 
       // The project ends as it began, and the refusal is the server's own.
-      expect(await form.dialog.findByText("refused")).toBeInTheDocument();
+      expect(await form.dialog.findByText("Refused")).toBeInTheDocument();
       expect(writes).toEqual([
         `remove ${PRIMARY.pattern}`,
         "add primary https://app2.acme.com",
@@ -367,9 +386,189 @@ describe("project origins", () => {
 
       expect(
         await screen.findByText(
-          `${PRIMARY.pattern} was removed, but could not be put back: refused`,
+          `${PRIMARY.pattern} was removed, but could not be put back. Refused`,
         ),
       ).toBeInTheDocument();
     });
+  });
+});
+
+describe("OAuth issuers", () => {
+  const STAGING: Origin = { pattern: "https://staging.acme.com", kind: "primary" };
+  const NOT_SERVED: Origin = { pattern: "https://new.acme.com", kind: "primary" };
+  const issuer = (origin: Origin) => `${origin.pattern}/__nextgen/oauth/${PROJECT_ID}`;
+
+  // The server runs its OAuth authorization server unless a test says otherwise.
+  beforeEach(() => _setRuntimeForTesting({ mode: "standalone", oauth_enabled: true }));
+
+  /**
+   * The live primary deployment serves `served`, its release (embedded, as
+   * `expand=release` carries it) with OAuth `enabled`.
+   */
+  function serveLive(served: Origin[], enabled: boolean) {
+    server.use(
+      http.get("http://localhost/api/v1/deployments", () =>
+        HttpResponse.json({
+          deployments: [
+            {
+              id: "dep_live",
+              project_id: PROJECT_ID,
+              release_id: "rel_1",
+              kind: "primary",
+              targets: served.map((origin) => ({ origin: origin.pattern })),
+              status: "live",
+              deployed_at: "2026-07-08T09:00:00Z",
+              metadata: { reason: "deploy", message: null, rollback_to: null, deployed_by: null },
+              release: {
+                id: "rel_1",
+                project_id: PROJECT_ID,
+                content_hash: `sha256:${"0".repeat(64)}`,
+                metadata: { created_at: "2026-07-08T09:00:00Z" },
+                revoked_at: null,
+                pointers: [{ kind: "oauth", handle: "default", revision_id: "oauthset_1" }],
+              },
+            },
+          ],
+          next_page_token: null,
+        }),
+      ),
+      http.get("http://localhost/api/v1/oauth_settings/oauthset_1", () =>
+        HttpResponse.json({
+          id: "oauthset_1",
+          created_at: "2026-07-08T09:00:00Z",
+          oauth: { enabled },
+        }),
+      ),
+    );
+  }
+
+  /** The origin's list item. */
+  async function row(origin: Origin) {
+    const section = await origins();
+    return within(
+      section
+        .getAllByRole("listitem")
+        .find((item) => item.textContent?.includes(origin.pattern)) as HTMLElement,
+    );
+  }
+
+  it("gives each served primary origin its own issuer URL and metadata link", async () => {
+    stubProject([PRIMARY, STAGING, PREVIEW]);
+    serveLive([PRIMARY, STAGING], true);
+    await renderProject();
+
+    for (const origin of [PRIMARY, STAGING]) {
+      const item = await row(origin);
+      expect(await item.findByText(issuer(origin))).toBeInTheDocument();
+      expect(item.getByRole("button", { name: `Copy ${issuer(origin)}` })).toBeInTheDocument();
+      expect(
+        item.getByRole("link", { name: `Open OAuth metadata for ${origin.pattern}` }),
+      ).toHaveAttribute(
+        "href",
+        `${origin.pattern}/.well-known/oauth-authorization-server/__nextgen/oauth/${PROJECT_ID}`,
+      );
+    }
+    // A preview origin is never an issuer.
+    const preview = await row(PREVIEW);
+    expect(preview.queryByText(/OAuth/)).toBeNull();
+  });
+
+  it("says Off with OAuth off, and No live deployment for an origin nothing serves", async () => {
+    stubProject([PRIMARY, NOT_SERVED]);
+    serveLive([PRIMARY], false);
+    await renderProject();
+
+    expect(await (await row(PRIMARY)).findByText("Off")).toBeInTheDocument();
+    expect((await row(NOT_SERVED)).getByText("No live deployment")).toBeInTheDocument();
+    expect(screen.queryByText(/__nextgen/)).toBeNull();
+  });
+
+  it("says Off on this server, with no issuer, while the server runs without OAuth", async () => {
+    _setRuntimeForTesting({ mode: "standalone", oauth_enabled: false });
+    stubProject([PRIMARY, NOT_SERVED]);
+    serveLive([PRIMARY], true);
+    await renderProject();
+
+    expect(await (await row(PRIMARY)).findByText("Off on this server")).toBeInTheDocument();
+    expect((await row(NOT_SERVED)).getByText("Off on this server")).toBeInTheDocument();
+    expect(screen.queryByText(/__nextgen/)).toBeNull();
+    expect(screen.queryByRole("link", { name: /Open OAuth metadata/ })).toBeNull();
+  });
+
+  it("says No live deployment while nothing is deployed", async () => {
+    stubProject([PRIMARY]);
+    await renderProject();
+
+    expect(await (await row(PRIMARY)).findByText("No live deployment")).toBeInTheDocument();
+  });
+
+  it("says Unknown when what the origins serve cannot be read", async () => {
+    stubProject([PRIMARY]);
+    server.use(
+      http.get("http://localhost/api/v1/deployments", () =>
+        HttpResponse.json({ code: "internal", message: "down" }, { status: 500 }),
+      ),
+    );
+    await renderProject();
+
+    expect(await (await row(PRIMARY)).findByText("Unknown")).toBeInTheDocument();
+  });
+
+  it("names the issuer an edit ends before it is saved", async () => {
+    stubProject([PRIMARY, STAGING]);
+    serveLive([PRIMARY, STAGING], true);
+    await renderProject();
+
+    await (await row(PRIMARY)).findByText(issuer(PRIMARY));
+    await userEvent.click(
+      (await origins()).getByRole("button", { name: `Actions for ${PRIMARY.pattern}` }),
+    );
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Edit" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Edit origin" }));
+    // Unchanged, nothing ends.
+    expect(dialog.queryByRole("alert")).toBeNull();
+
+    await userEvent.click(dialog.getByRole("radio", { name: /^Preview/ }));
+    const alert = within(dialog.getByRole("alert"));
+    expect(alert.getByText(issuer(PRIMARY)).parentElement).toHaveTextContent(
+      "a preview origin is not an issuer.",
+    );
+    expect(alert.getByText(/no longer be able to start a new OAuth sign-in/)).toBeInTheDocument();
+
+    await userEvent.click(dialog.getByRole("radio", { name: /^Primary/ }));
+    await userEvent.type(dialog.getByRole("textbox", { name: "URL" }), "x");
+    expect(
+      within(dialog.getByRole("alert")).getByText(issuer(PRIMARY)).parentElement,
+    ).toHaveTextContent("the new URL has no live deployment until the next deploy.");
+  });
+
+  it("names the issuer a remove ends", async () => {
+    stubProject([PRIMARY, STAGING]);
+    serveLive([PRIMARY, STAGING], true);
+    await renderProject();
+
+    await (await row(STAGING)).findByText(issuer(STAGING));
+    await userEvent.click(
+      (await origins()).getByRole("button", { name: `Actions for ${STAGING.pattern}` }),
+    );
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Remove" }));
+    const confirm = within(await screen.findByRole("alertdialog"));
+    expect(confirm.getByText(issuer(STAGING)).parentElement).toHaveTextContent(
+      "a removed origin is not an issuer.",
+    );
+  });
+
+  it("names no issuer when removing an origin with OAuth off", async () => {
+    stubProject([PRIMARY, STAGING]);
+    serveLive([PRIMARY, STAGING], false);
+    await renderProject();
+
+    await (await row(STAGING)).findByText("Off");
+    await userEvent.click(
+      (await origins()).getByRole("button", { name: `Actions for ${STAGING.pattern}` }),
+    );
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Remove" }));
+    const confirm = within(await screen.findByRole("alertdialog"));
+    expect(confirm.queryByRole("alert")).toBeNull();
   });
 });

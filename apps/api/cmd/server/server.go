@@ -1,10 +1,12 @@
 package server
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"net/http"
 	"net/url"
 	"os"
@@ -17,6 +19,8 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/KimMachineGun/automemlimit/memlimit"
+	"github.com/go-jose/go-jose/v4"
 	"github.com/go-viper/mapstructure/v2"
 	lru "github.com/hashicorp/golang-lru/v2"
 	"github.com/ianlancetaylor/jsonschema"
@@ -30,12 +34,13 @@ import (
 	"go.opentelemetry.io/otel/propagation"
 	"go.opentelemetry.io/otel/trace"
 
+	"github.com/zitadel/nextgen/api/client"
+	openapibundled "github.com/zitadel/nextgen/api/openapi/bundled"
 	"github.com/zitadel/nextgen/internal/api"
 	oasapi "github.com/zitadel/nextgen/internal/api/generated"
 	"github.com/zitadel/nextgen/internal/api/middleware"
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/bootstrap/platform"
-	"github.com/zitadel/nextgen/internal/bootstrap/users"
 	"github.com/zitadel/nextgen/internal/build"
 	"github.com/zitadel/nextgen/internal/cache"
 	"github.com/zitadel/nextgen/internal/crypto"
@@ -47,7 +52,10 @@ import (
 	"github.com/zitadel/nextgen/internal/instrumentation/metrics"
 	"github.com/zitadel/nextgen/internal/instrumentation/zlog"
 	"github.com/zitadel/nextgen/internal/instrumentation/zotel"
+	"github.com/zitadel/nextgen/internal/mcp"
+	"github.com/zitadel/nextgen/internal/oauth"
 	"github.com/zitadel/nextgen/internal/policy"
+	"github.com/zitadel/nextgen/internal/secrets"
 	"github.com/zitadel/nextgen/internal/securityheaders"
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/serviceping"
@@ -66,12 +74,25 @@ import (
 // silent "a key was minted for you" into a startup failure.
 const flagDisableMasterKeyGeneration = "disable-master-key-generation"
 
+// flagSeed turns seeding at start off. It is on by default: a server started
+// by hand has no deploy step that seeded its database.
+const flagSeed = "seed"
+
+// clientDocumentCacheSize is how many client metadata documents the server
+// keeps. Each is a client that signs people in, of which a deployment sees a
+// handful; the bound is for the URLs anyone can make it fetch.
+const clientDocumentCacheSize = 1024
+
 func NewCommand() *cobra.Command {
 	var configPath string
 	var userFiles []string
 	var applyMigrations bool
+	seedAtStart := true
 
 	runServer := func(cmd *cobra.Command, _ []string) error {
+		if !seedAtStart && len(userFiles) > 0 {
+			return fmt.Errorf("--user-file is imported by seeding: drop --%s=false, or pass the file to the seed command", flagSeed)
+		}
 		overrides, err := flagOverrides(cmd.Flags())
 		if err != nil {
 			return err
@@ -80,7 +101,7 @@ func NewCommand() *cobra.Command {
 		if err != nil {
 			return err
 		}
-		return run(cmd.Context(), cfg, userFiles, applyMigrations)
+		return run(cmd.Context(), cfg, userFiles, phases{migrate: applyMigrations, seed: seedAtStart, serve: true})
 	}
 
 	root := &cobra.Command{
@@ -91,19 +112,21 @@ func NewCommand() *cobra.Command {
 		RunE:          runServer,
 	}
 	root.PersistentFlags().StringVarP(&configPath, "config", "c", "", "Path to YAML configuration file")
-	addServerFlags(root, &applyMigrations, &userFiles)
+	addServerFlags(root, &applyMigrations, &seedAtStart, &userFiles)
 
 	serverCmd := &cobra.Command{
 		Use:           "server",
 		Short:         "Run the server",
+		Args:          noArguments,
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		RunE:          runServer,
 	}
-	addServerFlags(serverCmd, &applyMigrations, &userFiles)
+	addServerFlags(serverCmd, &applyMigrations, &seedAtStart, &userFiles)
 
 	root.AddCommand(serverCmd)
 	root.AddCommand(newMigrateCommand(&configPath))
+	root.AddCommand(newSeedCommand(&configPath))
 	return root
 }
 
@@ -127,11 +150,37 @@ func flagOverrides(flags *pflag.FlagSet) ([]configOverride, error) {
 	return overrides, nil
 }
 
-func addServerFlags(cmd *cobra.Command, applyMigrations *bool, userFiles *[]string) {
+// noArguments refuses positional arguments. A subcommand otherwise takes any
+// and ignores them, and a boolean flag reads no value from the next argument:
+// `--seed false` would leave seeding on and drop the "false".
+func noArguments(_ *cobra.Command, args []string) error {
+	if len(args) == 0 {
+		return nil
+	}
+	return fmt.Errorf("unexpected argument %q: this command takes no arguments, and a boolean flag takes its value after \"=\" (--flag=false)", args[0])
+}
+
+func addServerFlags(cmd *cobra.Command, applyMigrations, seedAtStart *bool, userFiles *[]string) {
 	cmd.Flags().BoolVar(applyMigrations, "migrate", false, "Apply database migrations before serving")
+	cmd.Flags().BoolVar(seedAtStart, flagSeed, true, "Seed the database before serving; false for a server whose deployment ran the seed command")
 	cmd.Flags().StringArrayVar(userFiles, "user-file", nil, "Bootstrap user JSON file (repeatable)")
 	cmd.Flags().Bool(flagDisableMasterKeyGeneration, false,
 		"Fail the start instead of generating a master key when none is configured (server.generate_master_key: false)")
+}
+
+// phases are the parts of a start. The server command runs them in one
+// process, migrating only on request. A deployment that migrates and seeds as
+// it deploys runs the migrate and seed commands there and serves alone, so
+// that starting an instance writes nothing.
+type phases struct {
+	// migrate applies the database migrations.
+	migrate bool
+	// seed writes what the configuration asks the database to hold: the
+	// platform project and the release the server ships for it, the bootstrap
+	// users, and the platform operators.
+	seed bool
+	// serve listens for requests; without it the run ends once it has seeded.
+	serve bool
 }
 
 // run is the server's lifetime. Its result is named so that the deferred report
@@ -140,7 +189,7 @@ func addServerFlags(cmd *cobra.Command, applyMigrations *bool, userFiles *[]stri
 // function-scoped err the defer used to check, so those failures went
 // unreported (#1409); the `x, err :=` returns reused that err, but it held the
 // unwrapped cause rather than the value returned.
-func run(ctx context.Context, cfg Config, userFiles []string, applyMigrations bool) (err error) {
+func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err error) {
 	sfs := &ShutdownFuncs{}
 	defer func() {
 		// Logged before the shutdown funcs run: one of them shuts down the
@@ -153,7 +202,12 @@ func run(ctx context.Context, cfg Config, userFiles []string, applyMigrations bo
 		// process would exit 0.
 		if shutdownErr := sfs.Exec(context.WithoutCancel(ctx)); shutdownErr != nil {
 			slog.Error("shutdown error", slogctx.Err(shutdownErr))
-			err = errors.Join(err, shutdownErr)
+			// What a seeding wrote is committed by now. A telemetry flush or
+			// a pool close that fails afterwards must not report it as failed:
+			// a deployment would fail its build over a database it seeded.
+			if do.serve {
+				err = errors.Join(err, shutdownErr)
+			}
 			return
 		}
 		slog.Info("shut down application")
@@ -174,8 +228,9 @@ func run(ctx context.Context, cfg Config, userFiles []string, applyMigrations bo
 	sfs.Add(telemetry.Shutdown)
 
 	setUpLogging(cfg.Instrumentation.Log, telemetry.LoggerProvider())
+	setMemoryLimit()
 
-	pool, err := startDatabase(ctx, cfg, applyMigrations)
+	pool, err := startDatabase(ctx, cfg, do.migrate)
 	if err != nil {
 		return err
 	}
@@ -191,7 +246,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, applyMigrations bo
 		return fmt.Errorf("failed to create Crypter: %w", err)
 	}
 
-	hasherFactory, err := cfg.PasswordHasher.NewHasherFactory()
+	hasherFactory, err := cfg.PasswordHasher.NewHasherFactory(metrics.WithMeterProvider(telemetry.MeterProvider()))
 	if err != nil {
 		return fmt.Errorf("failed to build password hasher: %w", err)
 	}
@@ -254,7 +309,15 @@ func run(ctx context.Context, cfg Config, userFiles []string, applyMigrations bo
 	if err != nil {
 		return fmt.Errorf("failed to build signing key cache: %w", err)
 	}
-	keyService := service.NewKeyService(serviceDBPool, *masterKey, crypterCache, signingKeyCache)
+	var publicSigningKeyCache cache.Cache[service.SigningKeyCacheKey, []jose.JSONWebKey] = cache.Disabled[service.SigningKeyCacheKey, []jose.JSONWebKey]{}
+	if cfg.OAuth.JWKSMaxAge > 0 {
+		publicSigningKeyCache, err = cache.NewMeteredExpirableLRU[service.SigningKeyCacheKey, []jose.JSONWebKey](
+			cache.NamePublicSigningKey, cfg.Keys.PublicSigningKeyLRUCacheSize, cfg.OAuth.JWKSMaxAge, cacheMeter)
+		if err != nil {
+			return fmt.Errorf("failed to build public signing key cache: %w", err)
+		}
+	}
+	keyService := service.NewKeyService(serviceDBPool, *masterKey, crypterCache, signingKeyCache, publicSigningKeyCache)
 
 	projectHashers := service.NewProjectHasherResolver(serviceDBPool, hasherFactory)
 	authAttemptSvc := service.NewAuthAttemptService(
@@ -276,16 +339,6 @@ func run(ctx context.Context, cfg Config, userFiles []string, applyMigrations bo
 		hasherFactory,
 		cfg.Origins.SharedHosts,
 	)
-
-	// Bootstrap runs here rather than straight after the migrations because it
-	// creates the project's keys and so needs the project service, which needs
-	// the key service. It must still precede the user import: that import
-	// creates a bare project row for any project id a bootstrap user names, and
-	// a project row that already exists would make this a no-op and leave the
-	// platform project without keys.
-	if err := platform.Ensure(ctx, projectService, serviceDBPool, cfg.Platform.BootstrapProject); err != nil {
-		return fmt.Errorf("failed to bootstrap platform project: %w", err)
-	}
 
 	schemaService := service.NewSchemaService(serviceDBPool, schemaResolverWithHTTP, schemaValidator, builtinBases)
 	flowDefinitionSvc := service.NewFlowDefinitionService(
@@ -310,11 +363,15 @@ func run(ctx context.Context, cfg Config, userFiles []string, applyMigrations bo
 	}
 	claimService := service.NewClaimService(serviceDBPool, consoleBase, cfg.Platform.ResolvedProjectID())
 	grantService := service.NewGrantService(serviceDBPool, userRefs, cfg.Platform.ResolvedProjectID())
+	invitationService := service.NewInvitationService(serviceDBPool, keyService, grantService, userRefs, api.ProjectRoleCheck(cfg.Platform.ResolvedProjectID()), consoleBase, cfg.Platform.ResolvedProjectID())
 	brandingService := service.NewBrandingService(serviceDBPool)
+	oauthSettingsService := service.NewOAuthSettingsService(serviceDBPool)
 	variableService := service.NewVariableService(serviceDBPool, keyService)
 	idpConnectionService := service.NewIDPConnectionService(serviceDBPool, schemaValidator)
+	applicationService := service.NewApplicationService(serviceDBPool, schemaValidator, secrets.NewRandomSecretGenerator(), variableService, keyService)
 	deploymentService := service.NewDeploymentService(serviceDBPool, variableService)
 	eventService := service.NewEventService(serviceDBPool, cfg.Platform.ResolvedProjectID())
+	authRequestService := service.NewAuthRequestService(serviceDBPool, keyService)
 	// Operation policies (ADR 066). Every template is compiled and checked
 	// here, so a template the server cannot evaluate stops it before it
 	// serves traffic. A project's published instance is resolved per password
@@ -332,32 +389,39 @@ func run(ctx context.Context, cfg Config, userFiles []string, applyMigrations bo
 		flowDefinitionSvc,
 		brandingService,
 		idpConnectionService,
+		applicationService,
 		policyService,
+		oauthSettingsService,
 		builtinBases,
 	)
-	// The console signs operators in to the platform project from the public
-	// base, the first console origin, so that project serves a deployed release
-	// there like any other project. Before the user import, which needs the
-	// platform user schema this release stores.
-	if cfg.Platform.BootstrapProject {
-		if err := platform.EnsureDeployed(ctx, cfg.Schema.BuiltinPublicBase, build.Date(), consoleHosts[0], projectService, releaseService, deploymentService); err != nil {
-			return fmt.Errorf("failed to deploy the platform project: %w", err)
+	// Everything above only wires services, and nothing below writes what a
+	// seeding does: the seeding is this one call, for the seed command and for
+	// a server that seeds as it starts.
+	if do.seed {
+		seeding := seeder{
+			pool:          serviceDBPool,
+			projects:      projectService,
+			releases:      releaseService,
+			deployments:   deploymentService,
+			hashes:        passwordHasher,
+			builtinBases:  builtinBases,
+			consoleOrigin: consoleHosts[0],
 		}
+		if err := seeding.seed(ctx, cfg, userFiles); err != nil {
+			return err
+		}
+	}
+	if !do.serve {
+		slog.Info("database seeded")
+		return nil
+	}
+	if cfg.Platform.BootstrapProject {
 		for _, origin := range consoleHosts[1:] {
 			slog.Info("console origin can preview a project's login but not sign in to the platform project", slog.String("origin", origin))
 		}
 	}
-
-	if err := users.Import(ctx, serviceDBPool, passwordHasher, users.DialectFromConfig(cfg.Database.Raw), builtinBases, userFiles); err != nil {
-		return fmt.Errorf("failed to bootstrap users: %w", err)
-	}
-
-	// After the import, so a bootstrap admin named in platform.operators
-	// exists by the time it is granted (ADR 075 §4).
-	if err := platform.ReconcileOperators(ctx, serviceDBPool, cfg.Platform.ResolvedProjectID(), cfg.Platform.Operators); err != nil {
-		return fmt.Errorf("failed to reconcile platform operators: %w", err)
-	}
-	passwordPolicy, err := service.NewPasswordPolicy(policyEngine, policyService, passwordHasher, serviceDBPool)
+	policyDecisions := service.NewPolicyDecisionRecorder(cfg.Events.Policy, serviceDBPool)
+	passwordPolicy, err := service.NewPasswordPolicy(policyEngine, policyService, passwordHasher, serviceDBPool, policyDecisions)
 	if err != nil {
 		return err
 	}
@@ -383,37 +447,64 @@ func run(ctx context.Context, cfg Config, userFiles []string, applyMigrations bo
 	)
 
 	// ── Flow engine ──────────────────
-	fields := domain.NewSchemaFieldResolver()
 	// The sign-up guard asks the project's user.create policy which challenge
 	// to issue; without one, it issues its built-in proof of work.
-	userCreatePolicy, err := service.NewUserCreatePolicy(policyEngine, policyService)
+	userCreatePolicy, err := service.NewUserCreatePolicy(policyEngine, policyService, policyDecisions)
 	if err != nil {
 		return err
 	}
 	signupProtection := service.NewSignupProtection(serviceDBPool, keyService, userCreatePolicy)
-	flowAuth := service.NewFlowAuthAttemptAdapter(authAttemptSvc, schemaStore, signupProtection)
-	createUserHandler := service.NewFlowCreateUserHandler(
-		projectHashers,
-		passwordPolicy,
-		userService,
-		schemaStore,
-		serviceDBPool,
-		signupProtection)
-	stateMachine := domain.NewFlowStateMachine(
-		storageSchemaResolver,
-		// The raw statements: the state machine only hands this store to the
-		// resolver, which follows the namespace itself, so the aliasing wrapper
-		// would only double the reads of a miss.
-		serviceDBPool.Statements(),
-		fields,
-		createUserHandler,
-		flowAuth,
-		service.NewFlowSSOProviderResolver(idpConnectionService),
-		service.NewFlowSSOIdentityResolver(serviceDBPool, idpConnectionService, userService, schemaStore, projectHashers, passwordPolicy),
-		service.NewFlowSSORedirectIssuer(idpConnectionService, authAttemptSvc, keyService, variableService, egressClient),
-		passwordPolicy,
-		time.Now,
-	)
+	// A client of an OAuth request is an application's, or one that presents
+	// the URL of its metadata document (ADR 082 §9). That URL is an unknown
+	// caller's choice, so it is fetched with the egress policy, without a
+	// redirect, and within the bounds of a document.
+	clientDocumentConfig := cfg.HTTPClient
+	clientDocumentConfig.MaxRedirects = 0
+	clientDocumentConfig.Timeout = service.ClientDocumentTimeout
+	if clientDocumentConfig.MaxBodySize == 0 || clientDocumentConfig.MaxBodySize > domain.MaxClientDocumentBytes+1 {
+		// One byte more than a document may have, so the reader tells a
+		// document that is too large from one that just fits.
+		clientDocumentConfig.MaxBodySize = domain.MaxClientDocumentBytes + 1
+	}
+	clientDocumentClient, err := clientDocumentConfig.NewClient()
+	if err != nil {
+		return fmt.Errorf("failed to build the client document http client: %w", err)
+	}
+	clientDocumentCache, err := cache.NewMeteredExpirableLRU[string, service.CachedClientDocument](
+		cache.NameClientDocument, clientDocumentCacheSize, service.MaxClientDocumentTTL, cacheMeter)
+	if err != nil {
+		return fmt.Errorf("failed to build client document cache: %w", err)
+	}
+	// Without a public base no issuer answers, so no document is asked for.
+	ownOrigin, _ := publicOrigin(cfg.Server.PublicBase)
+	// Which of those clients a project admits is its auth.client.admit
+	// policy. The platform project's comes from oauth.client_document_hosts,
+	// which the configuration's own validation holds to the policy's
+	// template.
+	runtimeResolver := service.NewRuntimeResolver(serviceDBPool, releaseService, consoleHosts...)
+	clientAdmission, err := service.NewClientAdmissionPolicy(policyEngine, policyService, runtimeResolver)
+	if err != nil {
+		return fmt.Errorf("failed to build the client admission policy: %w", err)
+	}
+	clientDirectory := service.NewClientDirectory(applicationService,
+		service.NewClientDocuments(clientDocumentClient, clientDocumentCache),
+		service.PlatformClientDocuments{Admitted: cfg.OAuth.ClientDocuments}, clientAdmission, ownOrigin)
+	stateMachine := service.NewFlowEngine(service.FlowEngineDeps{
+		DB:             serviceDBPool,
+		Schemas:        storageSchemaResolver,
+		SchemaStore:    schemaStore,
+		AuthAttempts:   authAttemptSvc,
+		AuthRequests:   authRequestService,
+		Clients:        clientDirectory,
+		Users:          userService,
+		IDPConnections: idpConnectionService,
+		Keys:           keyService,
+		Variables:      variableService,
+		Hashers:        projectHashers,
+		Passwords:      passwordPolicy,
+		Protection:     signupProtection,
+		HTTPClient:     egressClient,
+	})
 	ssoCallback := service.NewFlowSSOCallback(idpConnectionService, authAttemptSvc, keyService, variableService, egressClient)
 
 	flowService := service.NewFlowService(serviceDBPool, stateMachine, builtinBases, signupProtection)
@@ -429,7 +520,19 @@ func run(ctx context.Context, cfg Config, userFiles []string, applyMigrations bo
 	// otherwise reports the current state for operators.
 	defaultProject, err := projectService.DefaultProject(ctx, cfg.Platform.ResolvedProjectID())
 	if err != nil {
+		// A start that does not seed finds no platform project where none was
+		// seeded: say where it comes from, since nothing here creates it. Any
+		// other failure, an unreachable database among them, is not about
+		// seeding.
+		if !do.seed && cfg.Platform.BootstrapProject && errors.Is(err, domain.ErrProjectNotFound()) {
+			return fmt.Errorf("the platform project does not exist: the seed command creates it, and a server started with --%s=false does not: %w", flagSeed, err)
+		}
 		return fmt.Errorf("failed to resolve the default project: %w", err)
+	}
+	// A start that does not seed cannot repair what differs from its
+	// seeding, and nothing else would say so before the next deployment.
+	if !do.seed && cfg.Platform.BootstrapProject {
+		reportPlatformDrift(ctx, consoleHosts[0], defaultProject, deploymentService)
 	}
 	if defaultProject != nil {
 		slog.Info("default project resolved", slog.String("project_id", defaultProject.ID))
@@ -468,7 +571,9 @@ func run(ctx context.Context, cfg Config, userFiles []string, applyMigrations bo
 	pinger.Start()
 	defer pinger.Close()
 
-	runtimeResolver := service.NewRuntimeResolver(serviceDBPool, releaseService, consoleHosts...)
+	// The same platform project the handler resolves: sessions homed there
+	// can reach the platform operator path (ADR 075).
+	securityHandler := api.NewSecurityHandler(tokenService).WithPlatformProject(cfg.Platform.ResolvedProjectID())
 	apiServers, err := api.NewServers(
 		api.NewHandler(
 			flowService,
@@ -483,6 +588,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, applyMigrations bo
 			releaseService,
 			deploymentService,
 			idpConnectionService,
+			applicationService,
 			eventService,
 			tokenService,
 			keyService,
@@ -493,27 +599,102 @@ func run(ctx context.Context, cfg Config, userFiles []string, applyMigrations bo
 			// Resolved, not the raw pin: in bootstrap mode project_id is empty
 			// and an empty handler pin rejects every claim/complete session.
 			cfg.Platform.ResolvedProjectID(),
-		).WithPersonalTeamEnsurer(personalTeams).WithBuiltinSchemaBases(builtinBases).WithRuntimeResolver(runtimeResolver).WithPolicyService(policyService).WithReadinessCheck(pool),
-		// The same platform project the handler resolves: sessions homed there
-		// can reach the platform operator path (ADR 075).
-		api.NewSecurityHandler(tokenService).WithPlatformProject(cfg.Platform.ResolvedProjectID()),
-		apiServerOptions(telemetry.TracerProvider(), telemetry.MeterProvider(), consoleLink(cfg.Server.ConsolePath))...)
+		).
+			WithPersonalTeamEnsurer(personalTeams).
+			WithBuiltinSchemaBases(builtinBases).
+			WithRuntimeResolver(runtimeResolver).
+			WithPolicyService(policyService).
+			WithOAuthSettingsService(oauthSettingsService).
+			WithInvitationService(invitationService).
+			WithReadinessCheck(pool),
+		securityHandler,
+		apiServerOptions(telemetry.TracerProvider(), telemetry.MeterProvider(), consoleLink(cfg.Server.ConsolePath),
+			// A refused hash waited max_wait for a slot; the next try waits as long.
+			cmp.Or(cfg.PasswordHasher.Concurrency.MaxWait, crypto.DefaultHashMaxWait))...)
 	if err != nil {
 		return fmt.Errorf("failed to build api servers: %w", err)
 	}
 
+	// The OAuth authorization server (ADR 081), behind oauth.enabled. A
+	// project's primary origins are its issuers, and the release deployed to
+	// an origin decides whether that issuer answers.
+	var oauthHandlers *oauth.Handlers
+	// mcpDiscovery is set when something signs tokens for the MCP endpoint.
+	var mcpDiscovery *mcp.Discovery
+	if cfg.OAuth.Enabled {
+		publicBase, err := url.Parse(cfg.Server.PublicBase)
+		if err != nil {
+			return fmt.Errorf("failed to parse server public base: %w", err)
+		}
+		// Endpoint URLs and the platform issuer keep the public base's path,
+		// but spell its origin as a browser does, without a default port.
+		origin, err := publicOrigin(cfg.Server.PublicBase)
+		if err != nil {
+			return err
+		}
+		publicBase.Scheme, publicBase.Host, _ = strings.Cut(origin, "://")
+		oauthHandlers = oauth.New(oauth.Config{
+			PublicBase:      publicBase,
+			PlatformEnabled: cfg.Platform.ResolvedProjectID() == domain.PlatformProjectID,
+			Admission:       oauth.NewProjectAdmission(projectService, consoleHosts),
+			Settings:        oauth.NewReleaseSettings(runtimeResolver, oauthSettingsService),
+			Clients:         clientDirectory,
+			ClientDocuments: clientDirectory,
+			AuthRequests:    authRequestService,
+			RefreshTokens:   service.NewRefreshService(serviceDBPool, keyService),
+			SigningKeys:     keyService,
+			JWKSMaxAge:      cfg.OAuth.JWKSMaxAge,
+			// The platform project's login is the Console's sign-in page.
+			PlatformLoginPath: platformLoginPath(publicBase, cfg.Server.ConsolePath),
+			// The platform project's issuer signs tokens for the server's
+			// own API, by the API's identifier or the MCP endpoint's, with
+			// the scopes the API's document declares.
+			PlatformAPI: &oauth.ProtectedAPI{
+				Identifiers: []string{apiAudience(publicBase), endpointAudience(publicBase)},
+				Scopes:      api.DeclaredScopes,
+			},
+		})
+		// The API takes the access tokens the platform project's issuer
+		// signs for a person (ADR 036, amendment of 2026-11-25): one issued
+		// for the API, or for the MCP endpoint on the calls it makes. Without
+		// that issuer nothing signs such a token, and the API takes none.
+		if cfg.Platform.ResolvedProjectID() == domain.PlatformProjectID {
+			securityHandler.WithAccessTokens(
+				service.NewAccessTokenVerifier(keyService, serviceDBPool, domain.PlatformProjectID, oauth.PlatformIssuer(publicBase)),
+				apiAudience(publicBase), endpointAudience(publicBase))
+			// A client that holds no credential learns from the endpoint
+			// where to sign a person in (RFC 9728): the metadata names the
+			// platform project's issuer and the scopes a person's token can
+			// be used for.
+			mcpDiscovery = &mcp.Discovery{
+				Resource:             endpointAudience(publicBase),
+				MetadataURL:          strings.TrimRight(publicBase.String(), "/") + mcp.MetadataPath,
+				AuthorizationServers: []string{oauth.PlatformIssuer(publicBase)},
+				Scopes:               api.PersonScopes,
+			}
+		}
+	}
+
+	// The MCP endpoint (ADR 092), unless mcp.enabled turns it off.
+	var mounts []muxMount
+	if cfg.MCP.Enabled {
+		mounts = append(mounts, mountMCP(securityHandler, mcpDiscovery))
+	}
+
 	mux, err := buildHTTPMux(cfg.Server, idgen.NewULID(), apiServers,
 		api.NewIDPCallbackHandler(ssoCallback),
-		standaloneRuntimeResolver(projectService, tokenService, keyService, cfg.Platform.ResolvedProjectID()),
+		standaloneRuntimeResolver(projectService, tokenService, keyService, cfg.Platform.ResolvedProjectID(), cfg.OAuth.Enabled),
 		requestEventBuf,
-		retentionJob.Trigger())
+		retentionJob.Trigger(),
+		oauthHandlers,
+		mounts...)
 	if err != nil {
 		return fmt.Errorf("failed to build http mux: %w", err)
 	}
 
 	httpServer := &http.Server{
 		Addr:              cfg.Server.Address,
-		Handler:           withIncomingTraceContext(cfg.Instrumentation.Trace, telemetry.TextMapPropagator(), mux),
+		Handler:           withTracing(cfg.Instrumentation.Trace, telemetry.TextMapPropagator(), telemetry.TracerProvider(), mux),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      30 * time.Second,
@@ -531,16 +712,17 @@ func run(ctx context.Context, cfg Config, userFiles []string, applyMigrations bo
 		close(serverErr)
 	}()
 
+	// Re-wraps what a master key that is being rotated out still wraps. With
+	// one master key configured it has nothing to look for and returns at once.
+	//
 	// TODO: on a multi-replica deployment, the migration can happen multiple
 	//       times. This is not a problem since the migration will not remove
 	//       any keys. So nothing breaks. But there is no need to recompute the
 	//       same thing multiple times.
 	go func() {
-		slog.Info("migrate keys to latest master key")
 		if err := keyService.MigrateToLatestMasterKey(ctx); err != nil {
 			slog.Error("error during master key migration", slog.Any(slogctx.ErrKey, err))
 		}
-		slog.Debug("master key migration done")
 	}()
 
 	select {
@@ -554,6 +736,20 @@ func run(ctx context.Context, cfg Config, userFiles []string, applyMigrations bo
 		return nil
 	case err := <-serverErr:
 		return err
+	}
+}
+
+// reportPlatformDrift logs how the platform project differs from what a
+// seeding with this server's configuration leaves. It reads once and never
+// fails a start: what it finds is for the next seeding to repair.
+func reportPlatformDrift(ctx context.Context, consoleOrigin string, project *domain.Project, deployments *service.DeploymentService) {
+	problem, err := platform.CheckSeeded(ctx, consoleOrigin, project, deployments)
+	if err != nil {
+		slog.Warn("platform project: could not check what its seeding left", slogctx.Err(err))
+		return
+	}
+	if problem != "" {
+		slog.Error("platform project: " + problem + "; the seed command repairs it, which a deployment runs as it deploys")
 	}
 }
 
@@ -749,9 +945,18 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 			MinSha512Rounds: 5_000, MaxSha512Rounds: 1_000_000,
 		},
 	})
-	v.SetDefault("schema.lru_cache_size", 1000) // todo: temp, review
+	// How much hashing runs at once in this process: one hash per CPU it
+	// may use, inside a memory budget sized from the container's memory
+	// limit. A hash that finds no slot within max_wait is refused with a 429
+	// rather than queued without end, so a burst degrades into retries
+	// instead of into an OOM kill or a stalled server.
+	v.SetDefault("password_hasher.concurrency.max_operations", 0) // 0: one per CPU the process may use, following runtime.GOMAXPROCS
+	v.SetDefault("password_hasher.concurrency.memory_budget", 0)  // bytes shared by every running hash; 0: half the Go memory limit (set from the container's limit) when there is one, else 512 MiB
+	v.SetDefault("password_hasher.concurrency.max_wait", 0)       // how long a hash waits for a slot before the 429; 0: 1s
+	v.SetDefault("schema.lru_cache_size", 1000)                   // todo: temp, review
 	v.SetDefault("keys.crypter_lru_cache_size", 1000)
 	v.SetDefault("keys.signing_key_lru_cache_size", 1000)
+	v.SetDefault("keys.public_signing_key_lru_cache_size", 1000)
 	// An identifier namespace, not an address: it is stamped into documents
 	// and stored rows, so moving it means adding the new base to
 	// domain.KnownBuiltinSchemaBases, which keeps every earlier one resolving.
@@ -785,6 +990,20 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	v.SetDefault("platform.operators", []string{})
 	// Zero: a request does not wait for its event to be written.
 	v.SetDefault("events.request.flush_wait", time.Duration(0))
+	// Off: the OAuth authorization server is not mounted (ADR 081).
+	v.SetDefault("oauth.enabled", false)
+	// ADR 039's default propagation window.
+	v.SetDefault("oauth.jwks_max_age", 5*time.Minute)
+	// On (ADR 082 §9): with oauth.enabled, the platform project's issuer
+	// admits any client that presents its metadata document.
+	v.SetDefault("oauth.client_documents", true)
+	// Empty: a document from any host is admitted. Naming hosts makes the
+	// platform project's client admission policy of them.
+	v.SetDefault("oauth.client_document_hosts", []string{})
+	// On (ADR 092): the endpoint takes the credential the API takes and
+	// gives a caller what that credential's scopes give it on the API, so it
+	// opens nothing new.
+	v.SetDefault("mcp.enabled", true)
 	v.SetDefault("events.retention.window", 30*24*time.Hour)
 	v.SetDefault("events.retention.interval", time.Hour)
 	v.SetDefault("events.retention.enabled", true)
@@ -792,6 +1011,7 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	v.SetDefault("events.retention.trigger_secret", "")
 	v.SetDefault("events.export.enabled", false)
 	v.SetDefault("events.export.interval", 5*time.Second)
+	v.SetDefault("events.policy.decisions", service.PolicyDecisionsDeny)
 	v.SetDefault("service_ping.enabled", false)
 	v.SetDefault("service_ping.vercel_endpoint", serviceping.DefaultVercelEndpoint)
 	v.SetDefault("service_ping.mixpanel_endpoint", serviceping.DefaultMixpanelEndpoint)
@@ -927,8 +1147,9 @@ func mustBindEnv(v *viper.Viper, key string) {
 // apiServerOptions are the options of the ogen API servers that buildHTTPMux
 // mounts, to which api.NewServers adds each mount's own; shared with the
 // test of that chain. home is the way on that the error page of a path
-// nothing answers offers a person (ADR 076).
-func apiServerOptions(tracerProvider trace.TracerProvider, meterProvider metric.MeterProvider, home *errorpage.Link) []oasapi.ServerOption {
+// nothing answers offers a person (ADR 076); retryAfter is the Retry-After
+// of a user.password_hashing_busy 429.
+func apiServerOptions(tracerProvider trace.TracerProvider, meterProvider metric.MeterProvider, home *errorpage.Link, retryAfter time.Duration) []oasapi.ServerOption {
 	return []oasapi.ServerOption{
 		oasapi.WithMiddleware(
 			middleware.AddOperationIdToContext(),
@@ -936,7 +1157,7 @@ func apiServerOptions(tracerProvider trace.TracerProvider, meterProvider metric.
 		),
 		oasapi.WithMeterProvider(meterProvider),
 		oasapi.WithTracerProvider(api.NewOgenTracerProvider(tracerProvider)),
-		oasapi.WithErrorHandler(api.OgenErrorHandler),
+		oasapi.WithErrorHandler(api.OgenErrorHandler(retryAfter)),
 		oasapi.WithNotFound(api.OgenNotFound(home)),
 		oasapi.WithMethodNotAllowed(api.OgenMethodNotAllowed),
 	}
@@ -964,7 +1185,17 @@ func idleTimeout(configured time.Duration) time.Duration {
 	return configured
 }
 
-func buildHTTPMux(cfg ServerConfig, reqIdGen middleware.RequestIDGenerator, apiServers api.Servers, idpCallbackHandler http.Handler, runtime runtimeResolver, requestEvents *audit.RequestBuffer, retentionTrigger http.Handler) (http.Handler, error) {
+func buildHTTPMux(
+	cfg ServerConfig,
+	reqIdGen middleware.RequestIDGenerator,
+	apiServers api.Servers,
+	idpCallbackHandler http.Handler,
+	runtime runtimeResolver,
+	requestEvents *audit.RequestBuffer,
+	retentionTrigger http.Handler,
+	oauthHandlers *oauth.Handlers,
+	mounts ...muxMount,
+) (http.Handler, error) {
 	mux := http.NewServeMux()
 
 	if cfg.ConsoleEnabled {
@@ -1007,6 +1238,7 @@ func buildHTTPMux(cfg ServerConfig, reqIdGen middleware.RequestIDGenerator, apiS
 			middleware.WithUserAgentMiddleware,
 			api.WithSessionStateNoStore,
 			api.WithCSRFRequest,
+			api.WithAuthRequestBinding,
 			func(next http.Handler) http.Handler { return audit.WithRequestEventMiddleware(requestEvents, next) },
 		)
 	}
@@ -1041,11 +1273,97 @@ func buildHTTPMux(cfg ServerConfig, reqIdGen middleware.RequestIDGenerator, apiS
 	// pages. Outside the API's chain: a browser posts it without the CSRF
 	// token or a session, and nobody's audit trail needs it.
 	mux.Handle(securityheaders.ReportPath, observe(securityheaders.Report()))
+	// The OAuth authorization server, with oauth.enabled: the well-known
+	// metadata paths and the endpoints under oauth.Prefix, each mounted
+	// explicitly so the API's root catch-all does not swallow them. Outside
+	// the API's chain: an OAuth client's requests carry neither the CSRF
+	// token nor a session cookie, and the handlers start their own spans.
+	if oauthHandlers != nil {
+		oauthHandlers.Mount(mux, observe)
+	}
+	// What the configuration switched on beside the API, each at a path of
+	// its own, so the root catch-all does not swallow it.
+	for _, mount := range mounts {
+		if err := mount(mux, chain, observe, apiServers); err != nil {
+			return nil, err
+		}
+	}
 	// The API under /api/v1 (including the embedded OpenAPI document), the
 	// probes at the root, and the root alias for every other path until
 	// 1.0.0 (ADR 077).
 	api.MountAPI(mux, chain, observe, apiServers)
 	return securityheaders.Middleware(mux), nil
+}
+
+// platformLoginPath is the path of the Console's sign-in page on the public
+// base's origin, which is where the platform project's issuer sends a browser
+// to sign in: the public base's own path, the Console's and its login route.
+func platformLoginPath(publicBase *url.URL, consolePath string) string {
+	return strings.TrimRight(publicBase.Path, "/") + strings.TrimRight(consolePath, "/") + "/login"
+}
+
+// apiAudience is the identifier of the server's API as a token's audience
+// (RFC 8707): the URL its operations are served under.
+func apiAudience(publicBase *url.URL) string {
+	return strings.TrimRight(publicBase.String(), "/") + client.PathPrefix
+}
+
+// endpointAudience is the identifier of the MCP endpoint: its URL, which is
+// what an MCP client names as the resource it wants a token for.
+func endpointAudience(publicBase *url.URL) string {
+	return strings.TrimRight(publicBase.String(), "/") + mcp.Path
+}
+
+// muxMount puts one more handler on the server's mux. chain is the API's
+// whole middleware, for a handler that answers as the API does; observe is the
+// request ID, the access log and panic recovery, for one that does not.
+type muxMount func(mux *http.ServeMux, chain, observe func(http.Handler) http.Handler, servers api.Servers) error
+
+// mountMCP mounts the MCP endpoint at mcp.Path (ADR 092), under the API's
+// prefix and ahead of its catch-all there. The endpoint sits
+// outside the API's chain: an MCP client's request carries neither the CSRF
+// token nor a session cookie. Each tool call is the operation's own request
+// to the API behind the whole chain, with the caller's credential, so it is
+// authorized, limited and recorded as that request is over HTTP.
+func mountMCP(security *api.SecurityHandler, discovery *mcp.Discovery) muxMount {
+	return func(mux *http.ServeMux, chain, observe func(http.Handler) http.Handler, servers api.Servers) error {
+		handler, err := mcp.New(mcp.Config{
+			Version:    build.Version(),
+			Document:   openapibundled.Reader(),
+			PathPrefix: client.PathPrefix,
+			// Marked as the endpoint's own, so a token issued for the
+			// endpoint is taken on these calls and on no other.
+			API: api.ThroughEndpoint(chain(servers.API)),
+			// The API says what the bearer is and which scopes it carries,
+			// by the rule it checks a scope with, so the endpoint holds no
+			// rule of its own.
+			Authenticate: func(ctx context.Context, bearer string) (mcp.Credential, bool, error) {
+				credential, ok, err := security.CredentialOfBearer(api.ThroughEndpointContext(ctx), bearer)
+				return mcp.Credential{ProjectID: credential.ProjectID, Covers: credential.Covers}, ok, err
+			},
+			Logger:    slog.Default(),
+			Discovery: discovery,
+		})
+		if err != nil {
+			return fmt.Errorf("build the MCP endpoint: %w", err)
+		}
+		mux.Handle(mcp.Path, observe(handler))
+		// The endpoint's metadata, at a path of its own ahead of the OAuth
+		// server's well-known subtree. Public: it is what a client reads
+		// before it has a credential.
+		if discovery != nil {
+			mux.Handle(mcp.MetadataPath, observe(mcp.MetadataHandler(*discovery)))
+		}
+		return nil
+	}
+}
+
+// withTracing is the edge of the server's handler chain: what an incoming
+// trace context means (withIncomingTraceContext), then the server span of the
+// request (middleware.WithServerSpan), in front of every mount of next and
+// all their middleware.
+func withTracing(cfg instrumentation.TraceConfig, propagator propagation.TextMapPropagator, provider trace.TracerProvider, next http.Handler) http.Handler {
+	return withIncomingTraceContext(cfg, propagator, middleware.WithServerSpan(provider)(next))
 }
 
 // withIncomingTraceContext decides what an incoming trace context means for
@@ -1152,6 +1470,28 @@ func buildMasterKey(keyConfigs map[string]*MasterKeyConfig) (*domain.MasterKeys,
 	}
 
 	return masterKeys, nil
+}
+
+// setMemoryLimit sets the Go memory limit from the cgroup memory limit the
+// process runs under, when there is one: the garbage collector then keeps the
+// heap inside the container, and the password hashing budget is derived from
+// it (crypto.HashConcurrencyConfig). An operator's GOMEMLIMIT is kept, and
+// AUTOMEMLIMIT tunes the ratio or turns this off, as the library documents.
+// It runs after the logger is set up and before anything that reads the
+// limit, so the outcome is one line of the server's own: the library would
+// otherwise report every start without cgroups as an error.
+func setMemoryLimit() {
+	limit, err := memlimit.Set()
+	switch {
+	case errors.Is(err, memlimit.ErrCgroupsNotSupported), errors.Is(err, memlimit.ErrNoCgroup):
+		slog.Debug("no cgroup memory limit to derive the Go memory limit from", slogctx.Err(err))
+	case err != nil:
+		slog.Warn("the Go memory limit could not be set from the cgroup memory limit", slogctx.Err(err))
+	case limit < math.MaxInt64:
+		slog.Info("Go memory limit set", slog.Int64("limit_bytes", limit))
+	default:
+		slog.Debug("the process runs without a memory limit")
+	}
 }
 
 // ----------------------------- INSTRUMENTATION --------------------------------------

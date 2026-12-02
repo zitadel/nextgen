@@ -9,6 +9,7 @@ import (
 
 	"github.com/zitadel/nextgen/internal/crypto"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/flowengine"
 	"github.com/zitadel/nextgen/internal/instrumentation/metrics"
 	"github.com/zitadel/nextgen/internal/policy"
 	"github.com/zitadel/nextgen/internal/storage/database"
@@ -41,29 +42,16 @@ type PasswordCheck struct {
 	CurrentPasswordID string
 }
 
-// PolicyResolver returns the project's governing instance for an operation,
-// or nil when the project has none: no instance means no policy.
-type PolicyResolver interface {
-	ResolvePolicy(ctx context.Context, projectID, operation string) (*policy.Instance, error)
-}
-
-// NoPolicyResolver resolves no instance for any project, so the gate applies
-// only the server's own length cap. The server resolves through
-// [PolicyService]; this stands in where no project's policy matters, such as
-// tests.
-type NoPolicyResolver struct{}
-
-func (NoPolicyResolver) ResolvePolicy(context.Context, string, string) (*policy.Instance, error) {
-	return nil, nil
-}
-
 // PasswordPolicy is the gate for [OperationPasswordSet]: it resolves the
 // project's instance, derives the request context from the candidate and
 // evaluates the policy before the password is hashed.
 type PasswordPolicy struct {
-	engine   *policy.Engine
-	resolver PolicyResolver
-	history  passwordHistory
+	operationGate
+	history passwordHistory
+}
+
+func passwordGate(engine *policy.Engine, resolver PolicyResolver, decisions *PolicyDecisionRecorder) operationGate {
+	return operationGate{engine: engine, resolver: resolver, decisions: decisions, operation: OperationPasswordSet, label: "password"}
 }
 
 // NewPasswordPolicy builds the gate. verifier is the deployment-wide hash
@@ -71,18 +59,22 @@ type PasswordPolicy struct {
 // reads the passwords a history check compares against. It fails when the
 // catalog has no template for [OperationPasswordSet], so a renamed event or
 // template stops the server at startup instead of failing every password set.
-func NewPasswordPolicy(engine *policy.Engine, resolver PolicyResolver, verifier crypto.HashVerifier, pool StatementPool) (*PasswordPolicy, error) {
+// decisions records the gate's decisions as events; nil records none.
+func NewPasswordPolicy(engine *policy.Engine, resolver PolicyResolver, verifier crypto.HashVerifier, pool StatementPool, decisions *PolicyDecisionRecorder) (*PasswordPolicy, error) {
 	if _, err := engine.Template(OperationPasswordSet); err != nil {
 		return nil, fmt.Errorf("password policy: %w", err)
 	}
-	return &PasswordPolicy{engine: engine, resolver: resolver, history: storedPasswordHistory{verifier: verifier, pool: pool}}, nil
+	return &PasswordPolicy{
+		operationGate: passwordGate(engine, resolver, decisions),
+		history:       storedPasswordHistory{verifier: verifier, pool: pool},
+	}, nil
 }
 
 var _ PasswordGate = (*PasswordPolicy)(nil)
 
-var _ domain.FlowPasswordPolicy = (*PasswordPolicy)(nil)
+var _ flowengine.PasswordPolicy = (*PasswordPolicy)(nil)
 
-// PasswordLengthBounds implements [domain.FlowPasswordPolicy]: the length
+// PasswordLengthBounds implements [flowengine.PasswordPolicy]: the length
 // bounds of the project's policy, which a flow step that asks for a new
 // password shows and checks before the gate does. Without a policy, or for a
 // bound it leaves unset, the minimum is 0 and the maximum is the domain cap.
@@ -92,7 +84,7 @@ func (p *PasswordPolicy) PasswordLengthBounds(ctx context.Context, projectID str
 	if err != nil {
 		return 0, 0, err
 	}
-	constraints, err := bound.Constraints()
+	constraints, err := bound.policy.Constraints()
 	if err != nil {
 		return 0, 0, domain.ErrInternal(err).WithMessage("failed to read the password policy")
 	}
@@ -108,22 +100,6 @@ func (p *PasswordPolicy) PasswordLengthBounds(ctx context.Context, projectID str
 		maxLength = int(v)
 	}
 	return minLength, maxLength, nil
-}
-
-// bind resolves the project's password policy and binds it to the template.
-// A policy that cannot be read, or a stored instance the current template
-// rejects, fails closed: the compatibility test is meant to prevent the
-// latter, and refusing is the only safe answer when it happens anyway.
-func (p *PasswordPolicy) bind(ctx context.Context, projectID string) (*policy.Bound, error) {
-	inst, err := p.resolver.ResolvePolicy(ctx, projectID, OperationPasswordSet)
-	if err != nil {
-		return nil, domain.ErrInternal(err).WithMessage("failed to resolve the password policy")
-	}
-	bound, err := p.engine.Bind(ctx, OperationPasswordSet, inst)
-	if err != nil {
-		return nil, domain.ErrInternal(err).WithMessage("failed to bind the password policy")
-	}
-	return bound, nil
 }
 
 // intSetting reads an integer setting from the policy's constraints. A
@@ -168,20 +144,22 @@ func (p *PasswordPolicy) CheckPassword(ctx context.Context, in SetPasswordInput)
 	var check PasswordCheck
 	matches := []bool{}
 	if in.SelfService && length <= domain.MaxPasswordLength {
-		matches, check, err = p.historyMatches(ctx, bound, in)
+		matches, check, err = p.historyMatches(ctx, bound.policy, in)
 		if err != nil {
 			return PasswordCheck{}, err
 		}
 	}
-	decision, err := bound.Evaluate(ctx, map[string]any{
+	decision, err := bound.evaluate(ctx, passwordSubject(in), passwordRecording(in, length), map[string]any{
 		"candidate":       map[string]any{"length": length},
 		"self_service":    in.SelfService,
 		"history_matches": matches,
 	})
 	if err != nil {
-		return PasswordCheck{}, domain.ErrInternal(err).WithMessage("failed to evaluate the password policy")
+		return PasswordCheck{}, err
 	}
 
+	// The server's cap is a domain guard: it refuses like a rule and is not
+	// part of the decision that was recorded.
 	violations := decision.Violations
 	if _, reported := violations["max_length"]; !reported && length > domain.MaxPasswordLength {
 		if violations == nil {
@@ -270,17 +248,48 @@ func (h storedPasswordHistory) matches(ctx context.Context, in SetPasswordInput,
 	candidate := domain.NormalizePassword(in.Password)
 	matches := make([]bool, 0, min(int64(len(kept)), depth))
 	for _, pw := range kept[:min(int64(len(kept)), depth)] {
+		// A span per kept hash, so each one's limiter wait is its own.
+		verifyCtx, end := startSpan(ctx, "password.Verify")
 		start := time.Now()
-		err := h.verifier.VerifyHash(pw.EncodedHash, candidate)
+		err := h.verifier.VerifyHash(verifyCtx, pw.EncodedHash, candidate)
+		spanErr := err
+		if errors.Is(spanErr, crypto.ErrHashMismatch) {
+			spanErr = nil // the expected answer for an older password
+		}
+		end(&spanErr)
 		metrics.RecordPasswordVerification(ctx, metrics.PasswordHistory, passwordResult("", err), time.Since(start))
 		switch {
 		case err == nil:
 			matches = append(matches, true)
 		case errors.Is(err, crypto.ErrHashMismatch):
 			matches = append(matches, false)
+		case errors.Is(err, crypto.ErrHashingBusy):
+			// Not a verdict on the password either way: the client retries.
+			return nil, "", domain.ErrUserPasswordHashingBusy().WithParent(err)
 		default:
 			return nil, "", domain.ErrInternal(err).WithMessage("failed to compare with a kept password")
 		}
 	}
 	return matches, currentID, nil
+}
+
+// passwordSubject is the user a password decision concerns. A new user does
+// not exist when the gate decides, so a sign-up names none.
+func passwordSubject(in SetPasswordInput) decisionSubject {
+	if in.NewUser {
+		return decisionSubject{}
+	}
+	return decisionSubject{userID: in.UserID, confirmed: in.SelfService}
+}
+
+func passwordRecording(in SetPasswordInput, length int) decisionRecording {
+	switch {
+	case in.EarlyCheck:
+		return recordNothing
+	case length > domain.MaxPasswordLength:
+		// The server's cap refuses the candidate whatever the policy says.
+		return recordDenial
+	default:
+		return recordDecision
+	}
 }

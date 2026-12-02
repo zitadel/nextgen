@@ -2,6 +2,8 @@ import { ZitadelError } from "@/lib/errors";
 import { mapBounded } from "@/lib/map-bounded";
 import type { Step, StepContext, StepResult } from "@/lib/publish/pipeline";
 import { CONFIG_DIRECTORIES, type Issue, type RuleId, UserSchema } from "@/lib/zitadel";
+
+import { validateApplications } from "./application-checks";
 import { brandingAssetWarnings } from "./asset-probe";
 import { validateConnections } from "./idp-checks";
 
@@ -20,7 +22,8 @@ export const DEPLOYED_DEPENDENT_RULE: RuleId = "sso/subject-claim-unstable";
  * pass: each file's contract, the server's flow rules, the variables the
  * environment must hold, and how the files agree. What stays here needs the
  * server: a flow pinning a schema only the project holds, the variables a
- * connection names, and whether a branding asset URL serves an image.
+ * connection or a declared client names, and whether a branding asset URL
+ * serves an image.
  */
 export const validateStep: Step = {
   name: "validate",
@@ -34,9 +37,10 @@ export const validateStep: Step = {
     });
     // The local findings are refused before the server is asked anything, so
     // a server that cannot be reached never hides them.
-    refuseErrors(ctx, issues);
-    refuseErrors(ctx, await unresolvedSchemas(ctx));
+    refuseErrors(issues);
+    refuseErrors(await unresolvedSchemas(ctx));
     await validateConnections(ctx);
+    await validateApplications(ctx);
     const branding = ctx.bundle.branding;
     const brandings = branding === undefined ? [] : [branding];
     const assetWarnings = await brandingAssetWarnings(brandings);
@@ -88,18 +92,16 @@ function reported(finding: Issue | ServerFinding): ReportedFinding {
  * Stop the deploy on every error, named in one `E_VALIDATION`, before anything
  * is sent.
  *
- * @param ctx - The step's context, for the commands a hint suggests.
  * @param findings - Every finding.
  * @throws {@link ZitadelError} `E_VALIDATION` when any finding is an error.
  */
-function refuseErrors(ctx: StepContext, findings: readonly (Issue | ServerFinding)[]): void {
+function refuseErrors(findings: readonly (Issue | ServerFinding)[]): void {
   const errors = findings.filter((finding) => {
     return !("severity" in finding) || finding.severity === "error";
   });
   if (errors.length === 0) {
     return;
   }
-  const noun = errors.length === 1 ? "issue" : "issues";
   const literalSecret = errors.some((finding) => {
     return finding.rule === "connection/literal-secret";
   });
@@ -112,16 +114,21 @@ function refuseErrors(ctx: StepContext, findings: readonly (Issue | ServerFindin
     return UserSchema.refusesKey(finding);
   });
   const fix = literalSecret
-    ? `Publish a secret with \`${ctx.suggest("variable set NAME --secret")}\` and reference it as "\${{ NAME }}".`
-    : "Fix the files named above and re-run; no changes were made.";
+    ? 'Publish a secret with the command below and reference it as "${{ NAME }}".'
+    : "Fix the files named above and rerun; no changes were made.";
   const hint = refusedKey
     ? `${fix} A key a newer Zitadel server added needs a CLI as new as the server.`
     : fix;
   throw new ZitadelError(
     "E_VALIDATION",
-    `Configuration validation failed (${errors.length} ${noun}):\n${lines.join("\n")}`,
+    `Configuration validation failed (${errors.length} ${new Intl.PluralRules("en").select(errors.length) === "one" ? "issue" : "issues"}):\n${lines.join("\n")}`,
     {
       hint,
+      ...(literalSecret
+        ? {
+            nextCommands: [{ id: "variable:set", args: { name: "NAME" }, flags: { secret: true } }],
+          }
+        : {}),
       details: {
         issues: errors.map(reported),
       },

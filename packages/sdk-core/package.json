@@ -1,6 +1,6 @@
 {
   "name": "@zitadel/sdk-core",
-  "version": "0.6.0",
+  "version": "0.10.0",
   "description": "Core types and shared utilities for Zitadel SDKs",
   "homepage": "https://github.com/zitadel/nextgen/tree/main/packages/sdk-core#readme",
   "bugs": {
@@ -13,16 +13,17 @@
     "directory": "packages/sdk-core"
   },
   "files": [
-    "dist"
+    "dist",
+    "!dist/api-docs"
   ],
   "type": "module",
   "scripts": {
-    "build": "tsdown && attw --pack . --profile=esm-only",
+    "build": "vite build && attw --pack . --profile=esm-only --no-emoji --no-summary",
     "typecheck": "tsc --noEmit -p tsconfig.lib.json && tsc --noEmit -p tsconfig.spec.json",
     "test": "vitest run",
-    "test:all": "pnpm run test",
-    "lint": "biome check .",
-    "build-release": "node ../../scripts/release-clean.mjs local-dist && pnpm run build",
+    "install-browsers": "playwright install chromium",
+    "lint": "biome check . && knip --directory ../.. --workspace @zitadel/sdk-core --reporter symbols --reporter github-actions",
+    "docs:api": "typedoc",
     "prepack": "publint --strict"
   },
   "exports": {
@@ -45,6 +46,16 @@
       "@zitadel/source": "./src/middleware.ts",
       "types": "./dist/middleware.d.mts",
       "import": "./dist/middleware.mjs"
+    },
+    "./session": {
+      "@zitadel/source": "./src/session.ts",
+      "types": "./dist/session.d.mts",
+      "import": "./dist/session.mjs"
+    },
+    "./config": {
+      "@zitadel/source": "./src/config.ts",
+      "types": "./dist/config.d.mts",
+      "import": "./dist/config.mjs"
     }
   },
   "publishConfig": {
@@ -57,12 +68,15 @@
   "devDependencies": {
     "@edge-runtime/vm": "catalog:",
     "@types/node": "catalog:",
+    "@vitest/browser": "catalog:",
+    "@vitest/browser-playwright": "catalog:",
     "@vitest/coverage-v8": "catalog:",
+    "@zitadel/api-mock": "workspace:*",
     "@zitadel/components": "workspace:*",
     "@zitadel/vitest-config": "workspace:*",
-    "jsdom": "catalog:",
-    "tsdown": "catalog:",
+    "playwright": "catalog:",
     "typescript": "catalog:",
+    "unplugin-dts": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"
   }

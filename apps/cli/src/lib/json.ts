@@ -48,7 +48,11 @@ export function setTopLevelJsonKey(
         },
   }).map((edit) =>
     // The library writes a new member as `"key": value`; a compact document has no space there.
-    compact ? { ...edit, content: edit.content.replace(/^(,?"(?:[^"\\]|\\.)*"): /, "$1:") } : edit,
+    {
+      return compact
+        ? { ...edit, content: edit.content.replace(/^(,?"(?:[^"\\]|\\.)*"): /, "$1:") }
+        : edit;
+    },
   );
   const next = applyEdits(source, edits);
 
@@ -121,6 +125,16 @@ export function parseJsonOrUndefined(text: string): unknown {
  */
 export function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/**
+ * A JSON value as one word on a command line.
+ *
+ * @param value - The value.
+ * @returns A string as it is, anything else as the JSON it is.
+ */
+export function wordOf(value: unknown): string {
+  return typeof value === "string" ? value : JSON.stringify(value);
 }
 
 /**

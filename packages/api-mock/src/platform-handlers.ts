@@ -25,56 +25,89 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { serverCanonicalFlow } from "./server-canonical-flow.js";
 
 import type {
-  AddOrigin201,
-  CompleteClaim200,
-  CreateFlowDefinition201,
+  AddProjectOrigin201,
+  CompleteProjectClaim200,
+  PublishFlowDefinition201,
   CreateProject201,
   CreateProject201OriginsItem,
-  CreateSchema201,
-  GetClaimWindow200,
-  GetClaimStatus200,
+  PublishSchema201,
+  GetProjectClaimWindow200,
+  GetProjectClaimStatus200,
   GetFlowDefinition200,
   GetProject200,
-  GetSchemaById200,
-  GetSchemaById200Schema,
-  InitClaim201,
+  GetSchema200,
+  GetSchema200Schema,
+  CreateProjectClaim201,
   ListFlowDefinitions200,
   ListSchemas200,
 } from "@zitadel/api/generated/model";
 import {
-  AddOriginBody,
-  AddOriginParams,
-  AddOriginResponse,
-  CompleteClaimResponse,
-  CreateFlowDefinitionBody,
-  CreateIdpBody,
-  CreateIdpQueryParams,
-  CreateIdpResponse,
+  AddProjectOriginBody,
+  AddProjectOriginParams,
+  AddProjectOriginResponse,
+  CompleteProjectClaimResponse,
+  PublishIdpBody,
+  PublishIdpQueryParams,
+  PublishIdpResponse,
   BuildReleaseBody,
+  buildReleaseBodyBundleFlowDefinitionsMax,
   BuildReleaseQueryParams,
+  CancelInvitationParams,
+  CancelInvitationQueryParams,
+  CreateGrantBody,
+  CreateGrantQueryParams,
+  CreateGrantResponse,
+  CreateTeamBody,
+  CreateTeamQueryParams,
+  CreateTeamResponse,
+  CreateUserBody,
+  CreateUserQueryParams,
+  CreateUserResponse,
+  DeactivateTeamParams,
+  DeleteGrantParams,
+  DeleteGrantQueryParams,
+  DeleteUserParams,
+  GetTeamParams,
+  GetTeamResponse,
+  GetUserParams,
+  GetUserQueryParams,
+  GetUserResponse,
+  QueryUsersResponse,
+  QueryGrantsBody,
+  QueryGrantsQueryParams,
+  QueryGrantsResponse,
+  CreateInvitationBody,
+  CreateInvitationQueryParams,
+  CreateInvitationResponse,
   CreateDeploymentBody,
   CreateDeploymentQueryParams,
   CreateProjectBody,
   CreateReleaseBody,
   CreateReleaseQueryParams,
-  CreateSchemaQueryParams,
+  PublishSchemaQueryParams,
   DeleteVariableParams,
   DeleteVariableQueryParams,
-  GetClaimStatusParams,
-  GetClaimStatusQueryParams,
-  GetClaimStatusResponse,
-  GetClaimWindowParams,
-  GetClaimWindowQueryParams,
-  GetClaimWindowResponse,
-  GetDeploymentByIdParams,
-  GetDeploymentByIdQueryParams,
-  GetDeploymentVariablesParams,
-  GetDeploymentVariablesQueryParams,
+  GetProjectClaimStatusParams,
+  GetProjectClaimStatusQueryParams,
+  GetProjectClaimStatusResponse,
+  GetProjectClaimWindowParams,
+  GetProjectClaimWindowQueryParams,
+  GetProjectClaimWindowResponse,
+  GetDeploymentParams,
+  GetDeploymentQueryParams,
+  ListDeploymentVariablesParams,
+  ListDeploymentVariablesQueryParams,
   GetFlowDefinitionParams,
   GetFlowDefinitionResponse,
-  GetIdpByIdParams,
-  GetIdpByIdQueryParams,
-  GetIdpByIdResponse,
+  GetApplicationRevisionParams,
+  GetApplicationRevisionQueryParams,
+  GetApplicationRevisionResponse,
+  GetIdpParams,
+  GetIdpQueryParams,
+  GetIdpResponse,
+  GetInvitationParams,
+  GetInvitationQueryParams,
+  GetInvitationResponse,
   GetPolicyParams,
   GetPolicyQueryParams,
   GetPolicyResponse,
@@ -83,22 +116,24 @@ import {
   GetPolicyRevisionResponse,
   GetProjectParams,
   GetProjectResponse,
-  GetReleaseByIdParams,
-  GetReleaseByIdQueryParams,
-  GetSchemaByIdParams,
-  GetSchemaByIdQueryParams,
+  GetReleaseParams,
+  GetReleaseQueryParams,
+  GetSchemaParams,
+  GetSchemaQueryParams,
   GetVariableParams,
   GetVariableQueryParams,
   GetVariableResponse,
-  GetVariablesQueryParams,
-  GetVariablesResponse,
-  InitClaimParams,
+  ListVariablesQueryParams,
+  ListVariablesResponse,
+  CreateProjectClaimParams,
   ListDeploymentsQueryParams,
   ListFlowDefinitionsQueryParams,
+  ListInvitationsQueryParams,
+  ListInvitationsResponse,
   ListFlowDefinitionsResponse,
-  ListPreviewsParams,
-  ListPreviewsQueryParams,
-  ListPreviewsResponse,
+  ListProjectPreviewsParams,
+  ListProjectPreviewsQueryParams,
+  ListProjectPreviewsResponse,
   ListReleasesQueryParams,
   ListPoliciesQueryParams,
   ListPoliciesResponse,
@@ -115,26 +150,47 @@ import {
   QueryIdpsQueryParams,
   QueryIdpsResponse,
   QueryUsersBody,
-  RemoveOriginBody,
-  RemoveOriginParams,
-  RemovePreviewBody,
-  RemovePreviewParams,
+  CreateSessionBody,
+  CreateSessionResponse,
+  GetSessionParams,
+  GetSessionResponse,
+  RemoveProjectOriginBody,
+  RemoveProjectOriginParams,
+  RemoveProjectPreviewBody,
+  RemoveProjectPreviewParams,
   RevokeReleaseParams,
+  RevokeSessionParams,
   RevokeReleaseQueryParams,
   RollbackDeploymentBody,
   RollbackDeploymentParams,
   RollbackDeploymentQueryParams,
-  UpdateVariablesBody,
-  UpdateVariablesQueryParams,
-  UpdateVariablesResponse,
+  SetVariablesBody,
+  SetVariablesQueryParams,
+  SetVariablesResponse,
 } from "@zitadel/api/generated/endpoints/zitadelNextGen.zod";
 import { validateFlowDefinition } from "@zitadel/config/validate";
 import { getDefaultHumanUserSchema, getDefaultLoginFlow } from "@zitadel/config/defaults";
 import { missingEndpoints } from "@zitadel/config/idp";
 import { schemaFileIssues } from "@zitadel/config/meta-schemas";
-import { passwordSetPolicyFileSchema, userCreatePolicyFileSchema } from "@zitadel/config/schemas";
+import {
+  createFlowDefinitionRequestSchema,
+  flowConfigSchema,
+  clientAdmitPolicyFileSchema,
+  passwordSetPolicyFileSchema,
+  userCreatePolicyFileSchema,
+} from "@zitadel/config/schemas";
 import { http, HttpResponse } from "msw";
 import { z } from "zod";
+
+/** The build body with each flow definition as strict as the server holds it. */
+const buildReleaseRequestSchema = BuildReleaseBody.extend({
+  bundle: BuildReleaseBody.shape.bundle.extend({
+    flow_definitions: z
+      .array(flowConfigSchema)
+      .max(buildReleaseBodyBundleFlowDefinitionsMax)
+      .optional(),
+  }),
+});
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -187,19 +243,40 @@ async function readJson(request: Request): Promise<Record<string, unknown> | nul
   }
 }
 
-const INVALID_JSON = errorBody("invalid_json", "request body must be valid JSON");
+const INVALID_JSON = errorBody("req.invalid", "request body must be valid JSON");
 
 /**
  * Run `safeParse` against the generated Zod and return either the
- * parsed (and defaulted) value or a 400 `HttpResponse` carrying the
- * Zod issue list. The discriminant key (`ok`) lets the caller short-
- * circuit cleanly. One pattern, used uniformly for path params, query
- * params, request bodies, and responses-on-the-way-out.
+ * parsed (and defaulted) value or a 400 `req.invalid` `HttpResponse`
+ * carrying the Zod issue list, as the server answers a request that fails
+ * base validation. The discriminant key (`ok`) lets the caller short-
+ * circuit cleanly. Used uniformly for path params, query params and
+ * request bodies.
  */
 function parse<S extends z.ZodTypeAny>(
   schema: S,
   value: unknown,
+): { ok: true; data: z.output<S> } | { ok: false; response: HttpResponse<ErrorBody> } {
+  return check(schema, value, 400, "req.invalid", "request does not conform to spec");
+}
+
+/**
+ * `parse` for a response on its way out: a body the mock builds that breaks
+ * the spec is the mock's own fault, so it answers `500 internal`.
+ */
+function parseOut<S extends z.ZodTypeAny>(
+  schema: S,
+  value: unknown,
+): { ok: true; data: z.output<S> } | { ok: false; response: HttpResponse<ErrorBody> } {
+  return check(schema, value, 500, "internal", "mock response does not conform to spec");
+}
+
+function check<S extends z.ZodTypeAny>(
+  schema: S,
+  value: unknown,
+  status: number,
   code: string,
+  message: string,
 ): { ok: true; data: z.output<S> } | { ok: false; response: HttpResponse<ErrorBody> } {
   const result = schema.safeParse(value);
   if (result.success) {
@@ -207,12 +284,9 @@ function parse<S extends z.ZodTypeAny>(
   }
   return {
     ok: false,
-    response: HttpResponse.json(
-      errorBody(code, "request does not conform to spec", {
-        issues: result.error.issues,
-      }),
-      { status: 400 },
-    ),
+    response: HttpResponse.json(errorBody(code, message, { issues: result.error.issues }), {
+      status,
+    }),
   };
 }
 
@@ -281,7 +355,6 @@ type ProjectRecord = {
 type FlowDefinitionRecord = {
   id: string;
   projectId: string;
-  status: string;
   createdAt: string;
   updatedAt: string;
   seq: number;
@@ -290,9 +363,9 @@ type FlowDefinitionRecord = {
 
 /**
  * Server-side metadata wrapped around the schema body so the mock can answer
- * `POST /schemas` (returns id) and, for `GET /schemas/:id` and `GET /schemas`,
- * build the `{id, schema, metadata}` envelope around the stored document
- * (list filterable by object_type).
+ * `POST /schemas`, `GET /schemas/:schema_id` and `GET /schemas` with the
+ * `{id, schema, metadata}` envelope around the stored document (list
+ * filterable by object_type).
  */
 type SchemaRecord = {
   id: string;
@@ -300,7 +373,7 @@ type SchemaRecord = {
   objectType?: string;
   createdAt: string;
   seq: number;
-  body: GetSchemaById200Schema;
+  body: GetSchema200Schema;
 };
 
 /**
@@ -337,6 +410,22 @@ type ClaimRecord = {
  */
 type IdpConnectionRecord = {
   id: string;
+  revisionId: string;
+  projectId: string;
+  slug: string;
+  createdAt: string;
+  updatedAt: string;
+  seq: number;
+  body: Record<string, unknown>;
+};
+
+/**
+ * One revision of an application a release declares. Revisions of one
+ * application share `applicationId`; a build whose document for the slug
+ * equals the newest revision reuses it, any other adds one.
+ */
+type ApplicationRevisionRecord = {
+  applicationId: string;
   revisionId: string;
   projectId: string;
   slug: string;
@@ -436,15 +525,91 @@ type PreviewRecord = {
   seq: number;
 };
 
+/**
+ * An invitation as the server stores it: the token stays server-side, so no
+ * read can return the link again.
+ */
+type InvitationRecord = {
+  id: string;
+  projectId: string;
+  relation: "viewer" | "editor" | "admin";
+  metadata: { name: string } | null;
+  status: "pending" | "accepted" | "rejected";
+  createdAt: string;
+  expiresAt: string;
+  journeyId: string;
+  respondedBy: string | null;
+  respondedAt: string | null;
+  seq: number;
+};
+
+/** A team as `internal/service/team.go` keeps it; deactivating keeps it readable (ADR 024). */
+type TeamRecord = {
+  id: string;
+  projectId: string;
+  name: string;
+  status: "active" | "deactivated";
+  createdAt: string;
+  updatedAt: string;
+};
+
+/** A user as the server keeps it; deleting removes it. */
+type UserRecord = {
+  id: string;
+  projectId: string;
+  schema: string;
+  attributes: Record<string, unknown>;
+  createdAt: string;
+};
+
+/** An anonymous session, as `createSession` starts one; revoking deletes it. */
+type SessionRecord = {
+  id: string;
+  projectId: string;
+  createdAt: string;
+  expiresAt: string;
+};
+
+/** How long an anonymous session lasts before its first factor, as the contract states. */
+const ANONYMOUS_SESSION_TTL_MS = 10 * 60 * 1000;
+
+/** A collaboration grant giving a user or a team a role on a project. */
+type GrantRecord = {
+  id: string;
+  projectId: string;
+  relation: "viewer" | "editor" | "admin";
+  createdAt: string;
+  expiresAt: string | null;
+  principal: { user_id: string } | { team_id: string };
+  seq: number;
+};
+
+/** How long an invitation's link stays redeemable (`domain.InvitationExpiration`). */
+const INVITATION_TTL_MS = 72 * 60 * 60 * 1000;
+
+const INVITATION_NOT_FOUND = errorBody("inv.not_found", "invitation not found");
+const TEAM_NOT_FOUND = errorBody("team.team_not_found", "team not found");
+const USER_NOT_FOUND = errorBody("user.not_found", "user not found");
+const GRANT_NOT_FOUND = errorBody("grant.not_found", "grant not found");
+const SESSION_NOT_FOUND = errorBody("sess.not_found", "The session was not found");
+const UNAUTHORIZED = errorBody("auth.unauthorized", "missing or invalid credentials");
+
 type Store = {
   projects: Map<string, ProjectRecord>;
   schemas: Map<string, SchemaRecord>;
   flowDefinitions: Map<string, FlowDefinitionRecord>;
   idps: Map<string, IdpConnectionRecord>;
+  /** Declared application revisions, keyed by revision id. */
+  applicationRevisions: Map<string, ApplicationRevisionRecord>;
   releases: Map<string, ReleaseRecord>;
   deployments: Map<string, DeploymentRecord>;
   previews: Map<string, PreviewRecord>;
   policies: Map<string, PolicyRecord>;
+  invitations: Map<string, InvitationRecord>;
+  teams: Map<string, TeamRecord>;
+  users: Map<string, UserRecord>;
+  grants: Map<string, GrantRecord>;
+  sessions: Map<string, SessionRecord>;
   /**
    * Owner key -> variable name -> value. The project level and each
    * environment are separate owners: the project does not see into its
@@ -467,10 +632,16 @@ function makeStore(): Store {
     schemas: new Map(),
     flowDefinitions: new Map(),
     idps: new Map(),
+    applicationRevisions: new Map(),
     releases: new Map(),
     deployments: new Map(),
     previews: new Map(),
     policies: new Map(),
+    invitations: new Map(),
+    teams: new Map(),
+    users: new Map(),
+    grants: new Map(),
+    sessions: new Map(),
     variables: new Map(),
     claimChallenges: new Map(),
     claims: new Map(),
@@ -512,16 +683,13 @@ function flowResponse(r: FlowDefinitionRecord): GetFlowDefinition200 {
     flow_definition: {
       audience: {},
       ...serverCanonicalFlow(r.body as Record<string, unknown>),
-      // After the spread: an update that omits `status` keeps the stored one,
-      // which is what the endpoint documents.
-      status: r.status,
     } as unknown as GetFlowDefinition200["flow_definition"],
     created_at: r.createdAt,
     updated_at: r.updatedAt,
   } as unknown as GetFlowDefinition200;
 }
 
-function defaultHumanUserSchema(): GetSchemaById200Schema {
+function defaultHumanUserSchema(): GetSchema200Schema {
   return getDefaultHumanUserSchema();
 }
 
@@ -540,7 +708,6 @@ function seedDefaultProjectResources(projectID: string, createdAt: string): void
   store.flowDefinitions.set(id, {
     id,
     projectId: projectID,
-    status: "active",
     createdAt,
     updatedAt: createdAt,
     seq: ++store.lastSeq,
@@ -548,12 +715,12 @@ function seedDefaultProjectResources(projectID: string, createdAt: string): void
   });
 }
 
-function schemaObjectType(body: GetSchemaById200Schema): string | undefined {
+function schemaObjectType(body: GetSchema200Schema): string | undefined {
   const value = (body as unknown as { objectType?: unknown }).objectType;
   return typeof value === "string" ? value : undefined;
 }
 
-function schemaKind(body: GetSchemaById200Schema): string | undefined {
+function schemaKind(body: GetSchema200Schema): string | undefined {
   const value = (body as unknown as { kind?: unknown }).kind;
   return typeof value === "string" ? value : undefined;
 }
@@ -764,11 +931,13 @@ function publishPolicyRevision(
  * `$schema`) is ignored.
  */
 const PublishPolicyLooseBody = z.discriminatedUnion("operation", [
+  clientAdmitPolicyFileSchema.loose(),
   passwordSetPolicyFileSchema.loose(),
   userCreatePolicyFileSchema.loose(),
 ]);
 
-const [passwordSetEvaluateBody, userCreateEvaluateBody] = EvaluatePolicyBody.options;
+const [clientAdmitEvaluateBody, passwordSetEvaluateBody, userCreateEvaluateBody] =
+  EvaluatePolicyBody.options;
 
 /**
  * The evaluate body as the server decodes it. The generated schema is not
@@ -777,6 +946,10 @@ const [passwordSetEvaluateBody, userCreateEvaluateBody] = EvaluatePolicyBody.opt
  * here, per operation, while an extra top-level key is ignored, as on publish.
  */
 const EvaluatePolicyStrictBody = z.discriminatedUnion("operation", [
+  clientAdmitEvaluateBody.extend({
+    config: clientAdmitPolicyFileSchema.shape.config,
+    input: z.strictObject(clientAdmitEvaluateBody.shape.input.shape),
+  }),
   passwordSetEvaluateBody.extend({
     config: passwordSetPolicyFileSchema.shape.config,
     input: z.strictObject(passwordSetEvaluateBody.shape.input.shape),
@@ -799,6 +972,56 @@ function evaluateUserCreate(
 ): { allowed: boolean; code?: string } {
   if (config.challenge !== undefined && config.challenge !== solved) {
     return { allowed: false, code: "flow.proof_invalid" };
+  }
+  return { allowed: true };
+}
+
+/**
+ * The host a client ID names as the server of its metadata document, or
+ * `null` when it is no such URL: the server's `domain.ParseClientDocumentID`.
+ * An `https` URL with a path and no credentials or fragment, spelled as a
+ * URL parser prints it back, which is what keeps its host in lower case.
+ */
+function clientDocumentHost(clientId: string): string | null {
+  if (!URL.canParse(clientId)) {
+    return null;
+  }
+  const url = new URL(clientId);
+  // The server reads the host as the client ID spells it, so a default port
+  // spelled out stays part of it. URL drops that port, so the client ID is
+  // compared with what URL prints once the port is taken out of it too.
+  const authority = /^https:\/\/([^/?#]*)/.exec(clientId)?.[1] ?? "";
+  const withoutDefaultPort = authority.endsWith(":443")
+    ? clientId.replace(`//${authority}`, `//${authority.slice(0, -":443".length)}`)
+    : clientId;
+  const canonical =
+    url.protocol === "https:" &&
+    url.username === "" &&
+    url.password === "" &&
+    url.hash === "" &&
+    !clientId.includes("#") &&
+    url.pathname !== "/" &&
+    url.href === withoutDefaultPort;
+  return canonical ? authority : null;
+}
+
+/**
+ * What `POST /policies/evaluate` answers for a client that presents a
+ * metadata document: the server's `ClientAdmissionPolicy.Check`
+ * (internal/service/client_admission_policy.go). Without a list any host is
+ * admitted; with one, only a host it names, matched whole. Nothing is
+ * fetched.
+ */
+function evaluateClientAdmit(
+  config: { document_hosts?: string[] | undefined },
+  clientId: string,
+): { allowed: boolean; code?: string } {
+  const host = clientDocumentHost(clientId);
+  if (host === null) {
+    return { allowed: false, code: "clientdoc.invalid" };
+  }
+  if (config.document_hosts !== undefined && !config.document_hosts.includes(host)) {
+    return { allowed: false, code: "clientdoc.not_admitted" };
   }
   return { allowed: true };
 }
@@ -1008,6 +1231,41 @@ export function expireClaimChallenge(challengeId: string): void {
   }
 }
 
+/**
+ * Marks an invitation accepted, as redeeming its link would: final, and its
+ * metadata cleared. The mock serves no accept, so a test arranges it here.
+ */
+export function acceptInvitation(invitationId: string): void {
+  const invitation = store.invitations.get(invitationId);
+  if (invitation) {
+    invitation.status = "accepted";
+    invitation.metadata = null;
+    invitation.respondedBy = `user_${shortId()}`;
+    invitation.respondedAt = nowIso();
+  }
+}
+
+/**
+ * Marks an invitation declined, as the invitee's decline would: final, and it
+ * keeps its metadata. The mock serves no reject, so a test arranges it here.
+ */
+export function rejectInvitation(invitationId: string): void {
+  const invitation = store.invitations.get(invitationId);
+  if (invitation) {
+    invitation.status = "rejected";
+    invitation.respondedBy = `user_${shortId()}`;
+    invitation.respondedAt = nowIso();
+  }
+}
+
+/** Backdates an invitation past its expiry, as 72 hours passing would. */
+export function expireInvitation(invitationId: string): void {
+  const invitation = store.invitations.get(invitationId);
+  if (invitation) {
+    invitation.expiresAt = new Date(Date.now() - 1000).toISOString();
+  }
+}
+
 /** Backdates the project past the claim window, for window-expiry tests. */
 export function expireClaimWindow(projectId: string): void {
   const project = store.projects.get(projectId);
@@ -1019,7 +1277,7 @@ export function expireClaimWindow(projectId: string): void {
 export function completeClaimChallenge(
   challengeId: string,
   projectId: string,
-): { status: number; body: CompleteClaim200 | ErrorBody } {
+): { status: number; body: CompleteProjectClaim200 | ErrorBody } {
   const challenge = store.claimChallenges.get(challengeId);
   if (!challenge || challenge.projectId !== projectId) {
     return {
@@ -1075,21 +1333,21 @@ export function completeClaimChallenge(
   store.claims.set(projectId, claim);
   challenge.status = "completed";
 
-  const responseBody: CompleteClaim200 = {
+  const responseBody: CompleteProjectClaim200 = {
     project_id: projectId,
     team_id: claim.teamId,
     claimed_at: claim.claimedAt,
   };
-  const out = CompleteClaimResponse.safeParse(responseBody);
+  const out = CompleteProjectClaimResponse.safeParse(responseBody);
   if (!out.success) {
     return {
       status: 500,
-      body: errorBody("mock_response_invalid", "mock response does not conform to spec", {
+      body: errorBody("internal", "mock response does not conform to spec", {
         issues: out.error.issues,
       }),
     };
   }
-  return { status: 200, body: out.data as CompleteClaim200 };
+  return { status: 200, body: out.data as CompleteProjectClaim200 };
 }
 
 /**
@@ -1113,15 +1371,11 @@ function invalidFlowDefinitionResponse(
   if (!firstError) {
     return null;
   }
-  // `details` is a bare string here — mirroring what the Go server actually
-  // emits for ErrFlowDefinitionInvalid (its Details field is `any`), which
-  // the CLI's pickDetailString handles alongside the spec's object shape.
+  // The server wraps a producer's details in the envelope's `details` object
+  // (`internal/api/error_handler.go`), so the reason arrives at
+  // `details.details`, as the spec's object-typed `details` allows.
   return HttpResponse.json(
-    {
-      code: "flowdef.invalid",
-      message: "flow definition: invalid",
-      details: firstError.message,
-    },
+    errorBody("flowdef.invalid", "flow definition: invalid", { details: firstError.message }),
     { status: 400 },
   );
 }
@@ -1162,7 +1416,7 @@ function contentDigest(entries: { kind: string; handle: string; content: unknown
   return createHash("sha256").update(canonical).digest("hex");
 }
 
-/** The handle a schema, flow definition or branding declares. */
+/** The handle a schema, flow definition, branding or OAuth settings declare. */
 function bundleResourceHandle(kind: string, resource: Record<string, unknown>): string {
   if (kind === "schema") {
     return typeof resource.objectType === "string" ? resource.objectType : "schema";
@@ -1172,6 +1426,9 @@ function bundleResourceHandle(kind: string, resource: Record<string, unknown>): 
   }
   if (kind === "idp") {
     return typeof resource.slug === "string" ? resource.slug : "idp";
+  }
+  if (kind === "application") {
+    return typeof resource.slug === "string" ? resource.slug : "application";
   }
   if (kind === "policy") {
     return typeof resource.operation === "string" ? resource.operation : "policy";
@@ -1184,7 +1441,7 @@ function bundleResourceHandle(kind: string, resource: Record<string, unknown>): 
  * store the way the server allocates revisions from a bundle: a schema or flow
  * whose content matches the project's newest revision of the same handle reuses
  * it, anything else allocates a new one. This is what makes a deployed schema or
- * flow observable through `schemas list` / `flow-definitions list`. Branding has
+ * flow observable through `schema list` / `flow-definition list`. Branding has
  * no store here, so it keeps a synthesised revision id.
  */
 function materializeBundle(
@@ -1210,7 +1467,7 @@ function materializeBundle(
         objectType: handle,
         createdAt: nowIso(),
         seq: ++store.lastSeq,
-        body: resource as unknown as GetSchemaById200Schema,
+        body: resource as unknown as GetSchema200Schema,
       });
     }
     pointers.push({ kind: "schema", handle, revision_id: id });
@@ -1230,7 +1487,6 @@ function materializeBundle(
       store.flowDefinitions.set(id, {
         id,
         projectId,
-        status: typeof resource.status === "string" ? resource.status : "active",
         createdAt,
         updatedAt: createdAt,
         seq: ++store.lastSeq,
@@ -1276,12 +1532,47 @@ function materializeBundle(
     }
     pointers.push({ kind: "idp", handle, revision_id: record.revisionId });
   }
+  for (const item of asArray(bundle.applications)) {
+    const resource = isObject(item) ? item : {};
+    const handle = bundleResourceHandle("application", resource);
+    const revisions = [...store.applicationRevisions.values()]
+      .filter((record) => record.projectId === projectId && record.slug === handle)
+      .sort((a, b) => b.seq - a.seq);
+    const newest = revisions[0];
+    // Any revision with the same document is reused, the newest match first, as
+    // the service does: rebuilding an older bundle keeps its release id.
+    const match = revisions.find(
+      (record) => JSON.stringify(record.body) === JSON.stringify(resource),
+    );
+    const now = nowIso();
+    const record: ApplicationRevisionRecord = match ?? {
+      applicationId: newest?.applicationId ?? `app_${shortId()}`,
+      revisionId: `apprev_${shortId()}`,
+      projectId,
+      slug: handle,
+      createdAt: newest?.createdAt ?? now,
+      updatedAt: now,
+      seq: ++store.lastSeq,
+      body: resource,
+    };
+    if (!match) {
+      store.applicationRevisions.set(record.revisionId, record);
+    }
+    pointers.push({ kind: "application", handle, revision_id: record.revisionId });
+  }
   for (const item of isObject(bundle.branding) ? [bundle.branding] : []) {
     const resource = item;
     pointers.push({
       kind: "branding",
       handle: bundleResourceHandle("branding", resource),
       revision_id: `branding_${shortId()}`,
+    });
+  }
+  if (isObject(bundle.oauth)) {
+    pointers.push({
+      kind: "oauth",
+      handle: bundleResourceHandle("oauth", bundle.oauth),
+      revision_id: `oauthset_${shortId()}`,
     });
   }
   return pointers;
@@ -1391,6 +1682,7 @@ function bundleDigestEntries(
     ["schemas", "schema"],
     ["flow_definitions", "flow_definition"],
     ["idps", "idp"],
+    ["applications", "application"],
   ];
   for (const [field, kind] of groups) {
     const items = bundle[field];
@@ -1409,13 +1701,21 @@ function bundleDigestEntries(
       content: bundle.branding,
     });
   }
+  if (isObject(bundle.oauth)) {
+    entries.push({
+      kind: "oauth",
+      handle: bundleResourceHandle("oauth", bundle.oauth),
+      content: bundle.oauth,
+    });
+  }
   return entries;
 }
 
 /**
  * The handle a pinned revision declares. Resolved from the store so a release
  * records the identity of the revision it pins, as the server does; `default`
- * for branding, and the revision id itself when nothing in the store answers.
+ * for branding and OAuth settings, and the revision id itself when nothing in
+ * the store answers.
  */
 function pointerHandle(kind: string, revisionId: string): string {
   if (kind === "schema") {
@@ -1431,7 +1731,13 @@ function pointerHandle(kind: string, revisionId: string): string {
       return name;
     }
   }
-  if (kind === "branding") {
+  if (kind === "application") {
+    const record = store.applicationRevisions.get(revisionId);
+    if (record) {
+      return record.slug;
+    }
+  }
+  if (kind === "branding" || kind === "oauth") {
     return "default";
   }
   return revisionId;
@@ -1485,6 +1791,39 @@ function primaryOrigins(project: ProjectRecord): string[] {
 }
 
 /**
+ * The primary origins a project lists now, none for a project that is gone.
+ *
+ * @param projectId - The project.
+ * @returns Its primary origins, as exact URLs, sorted.
+ */
+function listedPrimaries(projectId: string): string[] {
+  const project = store.projects.get(projectId);
+
+  return project === undefined ? [] : primaryOrigins(project);
+}
+
+/**
+ * Compares two strings by code unit, which for the ASCII URLs the mock holds is
+ * the byte order the server sorts them in (`strings.Compare`). `localeCompare`
+ * orders punctuation differently, so `https://a.test:3000` would come before
+ * `https://a.test.dev` here and after it on the server.
+ *
+ * @param a - The first string.
+ * @param b - The second string.
+ * @returns A negative number when `a` sorts first, a positive one when `b` does, else zero.
+ */
+function byteOrder(a: string, b: string): number {
+  if (a < b) {
+    return -1;
+  }
+  if (a > b) {
+    return 1;
+  }
+
+  return 0;
+}
+
+/**
  * Whether a concrete origin matches one of the project's preview patterns. A
  * `*` in a pattern matches one or more characters that are not a dot, as the
  * origin rule (#1582) defines it.
@@ -1515,24 +1854,127 @@ function previewIsLive(preview: PreviewRecord | undefined): preview is PreviewRe
 }
 
 /**
- * The newest deployment to an origin, treating a preview that is gone as gone.
- * A preview's liveness is its preview row, not the expiry frozen onto the
- * deployment: `preview rm` deletes the row and a renewal moves its expiry, and
- * every endpoint has to agree on which previews are live.
+ * The newest deployment to an origin, whatever it went there as and whether or
+ * not it still serves it. The server's newest-per-origin read answers the
+ * `expected_deployment_id` guard this way, which the contract words as "the
+ * newest deployment to any of the preview URLs": a preview that was removed or
+ * has expired is still the deployment a new one replaces. What serves the
+ * origin now is a different question, which {@link servedOrigins} answers.
+ *
+ * @param projectId - The project.
+ * @param origin - The origin.
+ * @returns The newest deployment of the project that names the origin, if any.
  */
 function newestDeploymentForOrigin(
   projectId: string,
   origin: string,
 ): DeploymentRecord | undefined {
-  const previewLive = previewIsLive(store.previews.get(previewKey(projectId, origin)));
-  return [...store.deployments.values()]
-    .filter((deployment) => deployment.projectId === projectId)
-    .filter((deployment) =>
-      deployment.targets.some(
-        (target) => target.origin === origin && (target.expiresAt === null || previewLive),
-      ),
-    )
-    .sort((a, b) => b.seq - a.seq)[0];
+  return projectDeployments(projectId).find((deployment) => {
+    return deployment.targets.some((target) => {
+      return target.origin === origin;
+    });
+  });
+}
+
+/**
+ * An origin a deployment serves now.
+ */
+type ServedOrigin = {
+  /**
+   * The origin's URL.
+   */
+  origin: string;
+  /**
+   * The deployment that serves it.
+   */
+  deployment: DeploymentRecord;
+  /**
+   * Whether the deployment serves it as a primary origin or as a preview.
+   */
+  kind: "primary" | "preview";
+  /**
+   * The expiry of the preview the deployment serves it as, null for a primary
+   * origin.
+   */
+  expiresAt: string | null;
+};
+
+/**
+ * Where the deployments of a project are live now, one entry per origin a
+ * deployment serves (a row of the server's deployment origins), newest
+ * deployment first, decided row by row as the server's `RowServes` does.
+ *
+ * A primary row serves while its deployment is the project's newest primary
+ * deployment, on every origin it names, whatever the project lists now. A
+ * preview row serves while its deployment is the newest preview deployment to
+ * that origin, the origin is not a primary origin of the project, and the
+ * preview is live: removing the preview or letting it expire ends it without
+ * rewriting the deployment, and a renewed preview is reported on the clock it
+ * now runs on. One origin can be served by a primary row and a preview row at
+ * once, as on the server. The live deployment list, the check that refuses to
+ * revoke a served release and a deployment's status all read this.
+ *
+ * @param projectId - The project.
+ * @param deployments - The project's deployments, newest first, which the
+ * caller reads once.
+ * @returns One entry for each origin of each deployment of the project that is
+ * served.
+ */
+function servedOrigins(
+  projectId: string,
+  deployments: readonly DeploymentRecord[],
+): ServedOrigin[] {
+  const primaries = listedPrimaries(projectId);
+  const previewed = new Set<string>();
+  const served: ServedOrigin[] = [];
+  const newestPrimary = firstPrimary(deployments);
+  for (const deployment of deployments) {
+    for (const { origin, expiresAt } of deployment.targets) {
+      if (expiresAt === null) {
+        if (deployment.id === newestPrimary?.id) {
+          served.push({ origin, deployment, kind: "primary", expiresAt });
+        }
+        continue;
+      }
+      if (previewed.has(origin)) {
+        continue;
+      }
+      previewed.add(origin);
+      const preview = store.previews.get(previewKey(projectId, origin));
+      if (previewIsLive(preview) && !primaries.includes(origin)) {
+        served.push({ origin, deployment, kind: "preview", expiresAt: preview.expiresAt });
+      }
+    }
+  }
+  return served;
+}
+
+/**
+ * What serves one origin of a project, as the server answers a live list for
+ * an origin. It decides that with `OriginRowServes` rather than `RowServes`: a
+ * primary row counts only while the project still lists the origin as a
+ * primary origin, and a preview row only while it does not, so at most one row
+ * serves an origin.
+ *
+ * @param projectId - The project.
+ * @param origin - The origin asked about.
+ * @param served - What serves in the project now.
+ * @returns The entries that serve the origin: none, or one.
+ */
+function servedOn(
+  projectId: string,
+  origin: string,
+  served: readonly ServedOrigin[],
+): ServedOrigin[] {
+  const listed = listedPrimaries(projectId);
+
+  return served.filter((entry) => {
+    if (entry.origin !== origin) {
+      return false;
+    }
+
+    return entry.kind === "preview" || listed.includes(origin);
+  });
 }
 
 /** The release metadata block, nulls written explicitly as the server does. */
@@ -1567,33 +2009,98 @@ function deploymentKind(deployment: DeploymentRecord): "primary" | "preview" {
   return deployment.targets.some((target) => target.expiresAt !== null) ? "preview" : "primary";
 }
 
-/** The project's newest primary deployment, what a deploy or rollback replaces. */
-function newestPrimaryDeployment(projectId: string): DeploymentRecord | undefined {
+/**
+ * The deployments of a project, newest first.
+ *
+ * @param projectId - The project.
+ * @returns Its deployments ordered by sequence, newest first.
+ */
+function projectDeployments(projectId: string): DeploymentRecord[] {
   return [...store.deployments.values()]
-    .filter(
-      (deployment) =>
-        deployment.projectId === projectId && deploymentKind(deployment) === "primary",
-    )
-    .sort((a, b) => b.seq - a.seq)[0];
+    .filter((deployment) => {
+      return deployment.projectId === projectId;
+    })
+    .sort((a, b) => {
+      return b.seq - a.seq;
+    });
 }
 
 /**
- * Whether the deployment still serves its release: the newest primary deployment
- * always does, and a preview deployment while a target is served by it. A later
- * deployment, or its previews expiring or being removed, makes it `inactive`.
+ * The newest primary deployment among deployments ordered newest first.
+ *
+ * @param deployments - A project's deployments, newest first.
+ * @returns The newest one that went to the primary origins, if any.
  */
-function deploymentStatus(deployment: DeploymentRecord): "live" | "inactive" {
-  if (deploymentKind(deployment) === "primary") {
-    return newestPrimaryDeployment(deployment.projectId)?.id === deployment.id
-      ? "live"
-      : "inactive";
+function firstPrimary(deployments: readonly DeploymentRecord[]): DeploymentRecord | undefined {
+  return deployments.find((deployment) => {
+    return deploymentKind(deployment) === "primary";
+  });
+}
+
+/**
+ * The project's newest primary deployment, what a deploy or rollback replaces.
+ *
+ * @param projectId - The project.
+ * @returns Its newest deployment that went to the primary origins, if any.
+ */
+function newestPrimaryDeployment(projectId: string): DeploymentRecord | undefined {
+  return firstPrimary(projectDeployments(projectId));
+}
+
+/**
+ * A live deployment with every origin it serves.
+ */
+type LiveGroup = {
+  /**
+   * The deployment that serves the origins.
+   */
+  deployment: DeploymentRecord;
+  /**
+   * The origins it serves, with the expiry of each preview.
+   */
+  targets: DeploymentTargetRow[];
+};
+
+/**
+ * The deployments that serve what a live list asked about, each with every
+ * origin it serves, as the server attaches them.
+ *
+ * @param served - Everything that serves in the project now.
+ * @param asked - The entries the live list asked about, all of them or the
+ * ones for one origin.
+ * @returns One group per matching deployment, newest first, as `served` is.
+ */
+function liveGroups(served: readonly ServedOrigin[], asked: readonly ServedOrigin[]): LiveGroup[] {
+  const matched = new Set(
+    asked.map((entry) => {
+      return entry.deployment.id;
+    }),
+  );
+  const groups = new Map<string, LiveGroup>();
+  for (const entry of served) {
+    if (!matched.has(entry.deployment.id)) {
+      continue;
+    }
+    const group = groups.get(entry.deployment.id) ?? { deployment: entry.deployment, targets: [] };
+    group.targets.push({ origin: entry.origin, expiresAt: entry.expiresAt });
+    groups.set(entry.deployment.id, group);
   }
-  return deployment.targets.some(
-    (target) =>
-      newestDeploymentForOrigin(deployment.projectId, target.origin)?.id === deployment.id,
-  )
-    ? "live"
-    : "inactive";
+
+  return [...groups.values()];
+}
+
+/**
+ * The ids of the deployments that serve at least one origin.
+ *
+ * @param served - What serves in a project now.
+ * @returns The ids of the deployments in `served`.
+ */
+function servingIds(served: readonly ServedOrigin[]): ReadonlySet<string> {
+  return new Set(
+    served.map((entry) => {
+      return entry.deployment.id;
+    }),
+  );
 }
 
 /** Whether a deployment has this release and exactly these origins. */
@@ -1607,23 +2114,32 @@ function repeats(deployment: DeploymentRecord, releaseId: string, origins: strin
   );
 }
 
-/** The wire shape of a deployment, optionally over a restricted target set. */
+/**
+ * The wire shape of a deployment, optionally over a restricted target set.
+ *
+ * @param deployment - The deployment.
+ * @param serving - The ids of the deployments that serve an origin of its
+ * project now. It is `live` while it is among them, and `inactive` once a later
+ * deployment, or its previews expiring or being removed, leaves it serving
+ * nothing.
+ * @param targets - The targets to report, all of them when not given.
+ * @param expand - Whether to expand its release.
+ * @returns The deployment as the API answers it.
+ */
 function deploymentResponse(
   deployment: DeploymentRecord,
+  serving: ReadonlySet<string>,
   targets: DeploymentTargetRow[] = deployment.targets,
   expand?: { release: boolean },
 ): Record<string, unknown> {
+  const status = serving.has(deployment.id) ? "live" : "inactive";
   const body: Record<string, unknown> = {
     id: deployment.id,
     project_id: deployment.projectId,
     release_id: deployment.releaseId,
-    targets: targets.map((target) =>
-      target.expiresAt === null
-        ? { origin: target.origin }
-        : { origin: target.origin, expires_at: target.expiresAt },
-    ),
+    targets: targets.map((target) => ({ origin: target.origin })),
     kind: deploymentKind(deployment),
-    status: deploymentStatus(deployment),
+    status,
     deployed_at: deployment.deployedAt,
     metadata: {
       reason: deployment.reason,
@@ -1640,6 +2156,43 @@ function deploymentResponse(
     }
   }
   return body;
+}
+
+/**
+ * The wire shape of a deployment a write answers with. The server reports the
+ * deployment it wrote, or the one a refused write would have replaced, as live
+ * without asking what serves (`toAPIDeployment(..., api.DeploymentStatusLive)`
+ * in apps/api/internal/api/deployment.go), so this does too.
+ *
+ * @param deployment - The deployment the write answers with.
+ * @returns The deployment as the API answers it, `live`.
+ */
+function answeredLive(deployment: DeploymentRecord): Record<string, unknown> {
+  return deploymentResponse(deployment, new Set([deployment.id]));
+}
+
+/**
+ * The refusal of a write whose `expected_deployment_id` is not the deployment
+ * it replaces. It names that deployment, the newest to the targets whether or
+ * not a removed or expired preview still serves them, as live.
+ *
+ * @param newest - The deployment the write replaces, if there is one.
+ * @returns The `409 dep.conflict` answer, naming no deployment when there is none.
+ */
+function guardConflict(newest: DeploymentRecord | undefined) {
+  let named: Record<string, unknown> | null = null;
+  if (newest !== undefined) {
+    named = answeredLive(newest);
+  }
+
+  return HttpResponse.json(
+    errorBody(
+      "dep.conflict",
+      "deployment: the newest deployment to the targets does not match expected_deployment_id",
+      { deployment: named },
+    ),
+    { status: 409 },
+  );
 }
 
 /**
@@ -1677,6 +2230,423 @@ function upsertRelease(
   return HttpResponse.json(releaseResponse(record), { status: 201 });
 }
 
+/** An invitation's status on read: a pending one past its expiry is `expired`. */
+function invitationStatus(
+  invitation: InvitationRecord,
+): "pending" | "accepted" | "rejected" | "expired" {
+  return invitation.status === "pending" && Date.parse(invitation.expiresAt) <= Date.now()
+    ? "expired"
+    : invitation.status;
+}
+
+/** An invitation as every read answers it, without the link. */
+function invitationResponse(invitation: InvitationRecord): Record<string, unknown> {
+  return {
+    id: invitation.id,
+    project_id: invitation.projectId,
+    type: "project_member",
+    project_member: { relation: invitation.relation },
+    metadata: invitation.metadata,
+    status: invitationStatus(invitation),
+    created_by: null,
+    created_by_type: "service",
+    created_at: invitation.createdAt,
+    expires_at: invitation.expiresAt,
+    journey_id: invitation.journeyId,
+    responded_by: invitation.respondedBy,
+    responded_at: invitation.respondedAt,
+  };
+}
+
+/** The project's invitation `id`, if it holds one. */
+function projectInvitation(projectId: string, id: string): InvitationRecord | undefined {
+  const invitation = store.invitations.get(id);
+  return invitation?.projectId === projectId ? invitation : undefined;
+}
+
+/**
+ * A team as every read answers it.
+ *
+ * @param team - The stored team.
+ * @returns The team's wire shape.
+ */
+function teamResponse(team: TeamRecord): Record<string, unknown> {
+  return {
+    id: team.id,
+    name: team.name,
+    status: team.status,
+    created_at: team.createdAt,
+    updated_at: team.updatedAt,
+  };
+}
+
+/**
+ * A user as every read answers it, its `email` as the identifier the default
+ * schema designates.
+ *
+ * @param user - The stored user.
+ * @returns The user's wire shape.
+ */
+function userResponse(user: UserRecord): Record<string, unknown> {
+  const email = user.attributes.email;
+  return {
+    id: user.id,
+    schema: user.schema,
+    attributes: user.attributes,
+    ...(typeof email === "string" ? { identifier: email, identifier_property: "email" } : {}),
+    metadata: {
+      created_at: user.createdAt,
+      updated_at: user.createdAt,
+      status: "active",
+      lifecycle_owner_team_id: null,
+    },
+  };
+}
+
+/**
+ * A grant as every read answers it, its principal a ref: a user's id, or a team's id and name.
+ *
+ * @param grant - The stored grant.
+ * @returns The grant's wire shape.
+ */
+function grantResponse(grant: GrantRecord): Record<string, unknown> {
+  return {
+    id: grant.id,
+    project_id: grant.projectId,
+    object_type: "project",
+    relation: grant.relation,
+    created_at: grant.createdAt,
+    expires_at: grant.expiresAt,
+    ...("user_id" in grant.principal
+      ? { user: grant.principal }
+      : {
+          team: {
+            ...grant.principal,
+            ...(store.teams.has(grant.principal.team_id)
+              ? { name: store.teams.get(grant.principal.team_id)?.name }
+              : {}),
+          },
+        }),
+  };
+}
+
+/** One criterion of a query body's `filter`. */
+type QueryFilter = {
+  field: string;
+  operation: string;
+  value?: string | number | boolean | null;
+};
+
+/**
+ * Whether a stored value passes one filter, with the operations the contract
+ * defines: `equals` is exact, `contains` and `starts_with` fold case, and the
+ * ordering operations compare text, which orders RFC3339 timestamps.
+ *
+ * @param actual - The stored value, or null when the record has none.
+ * @param filter - The criterion, already checked by `filterRefusal`; a null value matches a missing one.
+ * @returns Whether the record passes.
+ */
+function passesFilter(actual: string | null, filter: QueryFilter): boolean {
+  if (filter.value === null) {
+    return actual === null;
+  }
+  const expected = String(filter.value);
+  if (filter.operation === "not_equals") {
+    return actual !== expected;
+  }
+  if (actual === null) {
+    return filter.operation === "not_contains";
+  }
+  const folded = actual.toLowerCase();
+  const wanted = expected.toLowerCase();
+  switch (filter.operation) {
+    case "equals":
+      return actual === expected;
+    case "contains":
+      return folded.includes(wanted);
+    case "not_contains":
+      return !folded.includes(wanted);
+    case "starts_with":
+      return folded.startsWith(wanted);
+    case "less_than":
+      return actual < expected;
+    case "less_than_or_equal":
+      return actual <= expected;
+    case "greater_than":
+      return actual > expected;
+    default:
+      return actual >= expected;
+  }
+}
+
+/** What a list accepts on one filter field. */
+type FilterRule = {
+  allowed: readonly string[];
+  unimplemented?: readonly string[];
+  once?: boolean;
+  nullable?: boolean;
+  values?: readonly string[];
+};
+
+/** Every operation, for a field the server answers them all on. */
+const ALL_OPERATIONS = [
+  "equals",
+  "not_equals",
+  "contains",
+  "not_contains",
+  "starts_with",
+  "less_than",
+  "less_than_or_equal",
+  "greater_than",
+  "greater_than_or_equal",
+] as const;
+
+/**
+ * What the user list accepts: `identifier` only `starts_with` and `team_id`
+ * only `equals`, each once, as the contract states.
+ */
+const USER_FILTER_RULES: Readonly<Record<string, FilterRule>> = {
+  created_at: { allowed: ALL_OPERATIONS },
+  id: { allowed: ALL_OPERATIONS },
+  identifier: { allowed: ["starts_with"], once: true },
+  schema: { allowed: ALL_OPERATIONS },
+  schema_object_type: { allowed: ALL_OPERATIONS },
+  status: { allowed: ALL_OPERATIONS },
+  team_id: { allowed: ["equals"], once: true },
+  lifecycle_owner_team_id: { allowed: ALL_OPERATIONS },
+};
+
+/** A timestamp filter on a grant, as `internal/service/list.go` compares one. */
+const GRANT_TIMESTAMP_RULE: FilterRule = {
+  allowed: ["equals", "less_than", "greater_than", "greater_than_or_equal"],
+  unimplemented: ["not_equals", "less_than_or_equal"],
+};
+
+/** A principal id filter on a grant, as `internal/service/list.go` matches text. */
+const GRANT_PRINCIPAL_RULE: FilterRule = {
+  allowed: ["equals", "contains"],
+  unimplemented: ["not_equals", "not_contains"],
+};
+
+/** What the grant list accepts, as `internal/service/grant.go` builds its filters. */
+const GRANT_FILTER_RULES: Readonly<Record<string, FilterRule>> = {
+  created_at: GRANT_TIMESTAMP_RULE,
+  expires_at: { ...GRANT_TIMESTAMP_RULE, nullable: true },
+  user_id: GRANT_PRINCIPAL_RULE,
+  team_id: GRANT_PRINCIPAL_RULE,
+  relation: {
+    allowed: ["equals"],
+    unimplemented: ["not_equals", "contains", "not_contains"],
+    values: ["viewer", "editor", "admin"],
+  },
+};
+
+/**
+ * Why a query's filters are refused, as the server refuses them: an operation
+ * it has not built yet answers 501 `not_implemented`, and a value that is not
+ * text, an operation the field does not take, a value outside the field's set
+ * or a field given twice that may be given once answers 400 `req.invalid`. A
+ * null value is taken only with `equals`, on a field that may be null.
+ *
+ * @param filters - The query's criteria.
+ * @param rules - What the list accepts on each field.
+ * @returns The refusal, or undefined when every filter is allowed.
+ */
+function filterRefusal(
+  filters: readonly QueryFilter[] | undefined,
+  rules: Readonly<Record<string, FilterRule>>,
+): HttpResponse<ErrorBody> | undefined {
+  for (const filter of filters ?? []) {
+    const rule = rules[filter.field];
+    const nullAllowed = rule?.nullable === true && filter.operation === "equals";
+    const badValue =
+      (filter.value === null ? !nullAllowed : typeof filter.value !== "string") ||
+      (rule?.values !== undefined && !rule.values.includes(String(filter.value)));
+    const repeated =
+      rule?.once === true &&
+      (filters ?? []).filter((other) => {
+        return other.field === filter.field;
+      }).length > 1;
+    if (rule === undefined || badValue || repeated) {
+      return HttpResponse.json(errorBody("req.invalid", `invalid filter on ${filter.field}`), {
+        status: 400,
+      });
+    }
+    if (rule.unimplemented?.includes(filter.operation) && filter.value !== null) {
+      return HttpResponse.json(
+        errorBody("not_implemented", `operation ${filter.operation} is not supported`),
+        { status: 501 },
+      );
+    }
+    if (!rule.allowed.includes(filter.operation)) {
+      return HttpResponse.json(errorBody("req.invalid", `invalid filter on ${filter.field}`), {
+        status: 400,
+      });
+    }
+  }
+  return undefined;
+}
+
+/**
+ * A user's value for a filter or sort field, as the server reads it. The mock
+ * keeps no team memberships and no lifecycle owners, so `team_id` and
+ * `lifecycle_owner_team_id` read as null and match no `equals`.
+ *
+ * @param user - The user.
+ * @param field - The filter or sort field.
+ * @returns The value, or null when the user has none.
+ */
+function userField(user: UserRecord, field: string): string | null {
+  switch (field) {
+    case "created_at":
+      return user.createdAt;
+    case "id":
+      return user.id;
+    case "identifier":
+      return identifierOf(user) ?? null;
+    case "schema":
+      return user.schema;
+    case "schema_object_type":
+      return store.schemas.get(user.schema)?.objectType ?? "";
+    case "status":
+      return "active";
+    default:
+      return null;
+  }
+}
+
+/**
+ * A grant's value for a filter or sort field.
+ *
+ * @param grant - The grant.
+ * @param field - The filter or sort field.
+ * @returns The value, or null when the grant has none.
+ */
+function grantField(grant: GrantRecord, field: string): string | null {
+  switch (field) {
+    case "created_at":
+      return grant.createdAt;
+    case "expires_at":
+      return grant.expiresAt;
+    case "id":
+      return grant.id;
+    case "relation":
+      return grant.relation;
+    case "user_id":
+      return "user_id" in grant.principal ? grant.principal.user_id : null;
+    default:
+      return "team_id" in grant.principal ? grant.principal.team_id : null;
+  }
+}
+
+/**
+ * Orders two values of a sort field, a missing value first.
+ *
+ * @param a - The first value.
+ * @param b - The second value.
+ * @returns Negative, zero or positive, as `Array.prototype.sort` wants.
+ */
+function compareNullable(a: string | null, b: string | null): number {
+  return (a ?? "").localeCompare(b ?? "");
+}
+
+/**
+ * A grant with its principal expanded: `schema`, `attributes` and `metadata`
+ * on a user, `status`, `created_at` and `updated_at` on a team. A principal
+ * that cannot be loaded stays a bare ref.
+ *
+ * @param grant - The grant.
+ * @returns The grant as an expanded read answers it.
+ */
+function expandedGrantResponse(grant: GrantRecord): Record<string, unknown> {
+  const base = grantResponse(grant);
+  if ("user_id" in grant.principal) {
+    const user = store.users.get(grant.principal.user_id);
+    if (user === undefined) {
+      return base;
+    }
+    const { schema, attributes, metadata } = userResponse(user);
+    return { ...base, user: { ...grant.principal, schema, attributes, metadata } };
+  }
+  const team = store.teams.get(grant.principal.team_id);
+  if (team === undefined) {
+    return base;
+  }
+  const { status, created_at, updated_at } = teamResponse(team);
+  return { ...base, team: { ...grant.principal, status, created_at, updated_at } };
+}
+
+/**
+ * A session as every read answers it: anonymous, so still building, with no
+ * user and no factors.
+ *
+ * @param session - The stored session.
+ * @returns The session's wire shape.
+ */
+function sessionResponse(session: SessionRecord): Record<string, unknown> {
+  return {
+    session_id: session.id,
+    project_id: session.projectId,
+    state: "building",
+    user_id: null,
+    factors: [],
+    created_at: session.createdAt,
+    expires_at: session.expiresAt,
+  };
+}
+
+/**
+ * The project whose secret the request carries as its bearer, the way the
+ * server scopes a team or a user read by id alone.
+ *
+ * @param request - The request.
+ * @returns The project's id, or undefined when the bearer names none.
+ */
+function bearerProjectId(request: Request): string | undefined {
+  const token = bearerToken(request);
+  return [...store.projects.values()].find((project) => {
+    return token !== "" && project.projectSecret === token;
+  })?.id;
+}
+
+/**
+ * Why a request on `projectId` is refused before its body is read: the bearer
+ * is not that project's secret (401). An operation that declares its own code
+ * for a project that does not exist answers that with 404 first; one that
+ * declares none answers 401, since no secret can name a missing project.
+ *
+ * @param request - The request.
+ * @param projectId - The project the request names.
+ * @param projectNotFound - The operation's own code for a missing project, if it declares one.
+ * @returns The refusal, or undefined when the request may go on.
+ */
+function projectRefusal(
+  request: Request,
+  projectId: string,
+  projectNotFound?: string,
+): HttpResponse<ErrorBody> | undefined {
+  if (projectNotFound !== undefined && !store.projects.has(projectId)) {
+    return HttpResponse.json(errorBody(projectNotFound, "project not found"), { status: 404 });
+  }
+  if (bearerProjectId(request) !== projectId) {
+    return HttpResponse.json(errorBody("auth.unauthorized", "missing or invalid credentials"), {
+      status: 401,
+    });
+  }
+  return undefined;
+}
+
+/**
+ * A user's identifier: its `email`, which the default schema designates.
+ *
+ * @param user - The user.
+ * @returns The identifier, or undefined when the user has none.
+ */
+function identifierOf(user: UserRecord): string | undefined {
+  const email = user.attributes.email;
+  return typeof email === "string" ? email.toLowerCase() : undefined;
+}
+
 export function setupPlatformHandlers() {
   return [
     http.post("*/projects", async ({ request }) => {
@@ -1684,7 +2654,7 @@ export function setupPlatformHandlers() {
       if (raw === null) {
         return HttpResponse.json(INVALID_JSON, { status: 400 });
       }
-      const body = parse(CreateProjectBody, raw, "invalid_request");
+      const body = parse(CreateProjectBody, raw);
       if (!body.ok) {
         return body.response;
       }
@@ -1716,14 +2686,16 @@ export function setupPlatformHandlers() {
     }),
 
     http.get("*/projects/:project_id", ({ params }) => {
-      const path = parse(GetProjectParams, params, "invalid_request");
+      const path = parse(GetProjectParams, params);
       if (!path.ok) {
         return path.response;
       }
 
       const project = store.projects.get(path.data.project_id);
       if (!project) {
-        return HttpResponse.json(errorBody("not_found", "resource not found"), { status: 404 });
+        return HttpResponse.json(errorBody("proj.not_found", "resource not found"), {
+          status: 404,
+        });
       }
       const responseBody: GetProject200 = {
         id: project.id,
@@ -1735,7 +2707,7 @@ export function setupPlatformHandlers() {
         // assignment does; null until the project is claimed.
         owning_team_id: store.claims.get(project.id)?.teamId ?? null,
       };
-      const out = parse(GetProjectResponse, responseBody, "mock_response_invalid");
+      const out = parseOut(GetProjectResponse, responseBody);
       if (!out.ok) {
         return out.response;
       }
@@ -1745,7 +2717,7 @@ export function setupPlatformHandlers() {
     // POST /projects/:project_id/origins/remove — drop one pattern. Missing
     // project is 404; removing an already-absent pattern is idempotent 204.
     http.post("*/projects/:project_id/origins/remove", async ({ params, request }) => {
-      const path = parse(RemoveOriginParams, params, "invalid_request");
+      const path = parse(RemoveProjectOriginParams, params);
       if (!path.ok) {
         return path.response;
       }
@@ -1753,7 +2725,7 @@ export function setupPlatformHandlers() {
       if (raw === null) {
         return HttpResponse.json(INVALID_JSON, { status: 400 });
       }
-      const body = parse(RemoveOriginBody, raw, "invalid_request");
+      const body = parse(RemoveProjectOriginBody, raw);
       if (!body.ok) {
         return body.response;
       }
@@ -1777,7 +2749,7 @@ export function setupPlatformHandlers() {
     // pattern+kind is idempotent 201; same pattern with a different kind is
     // origin.kind_conflict. No check/warning field on the response.
     http.post("*/projects/:project_id/origins", async ({ params, request }) => {
-      const path = parse(AddOriginParams, params, "invalid_request");
+      const path = parse(AddProjectOriginParams, params);
       if (!path.ok) {
         return path.response;
       }
@@ -1785,7 +2757,7 @@ export function setupPlatformHandlers() {
       if (raw === null) {
         return HttpResponse.json(INVALID_JSON, { status: 400 });
       }
-      const body = parse(AddOriginBody, raw, "invalid_request");
+      const body = parse(AddProjectOriginBody, raw);
       if (!body.ok) {
         return body.response;
       }
@@ -1817,8 +2789,8 @@ export function setupPlatformHandlers() {
         project.updatedAt = nowIso();
       }
 
-      const responseBody: AddOrigin201 = existing ?? origin;
-      const out = parse(AddOriginResponse, responseBody, "mock_response_invalid");
+      const responseBody: AddProjectOrigin201 = existing ?? origin;
+      const out = parseOut(AddProjectOriginResponse, responseBody);
       if (!out.ok) {
         return out.response;
       }
@@ -1833,7 +2805,7 @@ export function setupPlatformHandlers() {
     // `POST /releases/build` — the CLI's path: build a release from the
     // `.zitadel/` bundle, reusing matching revisions and allocating the rest.
     http.post("*/releases/build", async ({ request }) => {
-      const query = parse(BuildReleaseQueryParams, queryRecord(request), "invalid_query");
+      const query = parse(BuildReleaseQueryParams, queryRecord(request));
       if (!query.ok) {
         return query.response;
       }
@@ -1841,7 +2813,7 @@ export function setupPlatformHandlers() {
       if (raw === null) {
         return HttpResponse.json(INVALID_JSON, { status: 400 });
       }
-      const body = parse(BuildReleaseBody, raw, "invalid_request");
+      const body = parse(buildReleaseRequestSchema, raw);
       if (!body.ok) {
         return body.response;
       }
@@ -1900,7 +2872,7 @@ export function setupPlatformHandlers() {
     // `POST /releases` — pin pre-existing revision ids. Not a CLI flow, kept for
     // contract completeness.
     http.post("*/releases", async ({ request }) => {
-      const query = parse(CreateReleaseQueryParams, queryRecord(request), "invalid_query");
+      const query = parse(CreateReleaseQueryParams, queryRecord(request));
       if (!query.ok) {
         return query.response;
       }
@@ -1908,7 +2880,7 @@ export function setupPlatformHandlers() {
       if (raw === null) {
         return HttpResponse.json(INVALID_JSON, { status: 400 });
       }
-      const body = parse(CreateReleaseBody, raw, "invalid_request");
+      const body = parse(CreateReleaseBody, raw);
       if (!body.ok) {
         return body.response;
       }
@@ -1918,13 +2890,10 @@ export function setupPlatformHandlers() {
           status: 404,
         });
       }
+      // The body's zod requires `pointers`, so a create without them is
+      // refused above as malformed.
       const data = body.data as Record<string, unknown>;
-      if (!Array.isArray(data.pointers)) {
-        return HttpResponse.json(errorBody("rel.invalid", "release: a create pins pointers"), {
-          status: 400,
-        });
-      }
-      const pointers = data.pointers.map((item) => {
+      const pointers = body.data.pointers.map((item) => {
         const pointer = item as { kind: string; revision_id: string };
         return {
           kind: pointer.kind,
@@ -1943,7 +2912,7 @@ export function setupPlatformHandlers() {
     }),
 
     http.get("*/releases", ({ request }) => {
-      const query = parse(ListReleasesQueryParams, queryRecord(request), "invalid_query");
+      const query = parse(ListReleasesQueryParams, queryRecord(request));
       if (!query.ok) {
         return query.response;
       }
@@ -1967,11 +2936,11 @@ export function setupPlatformHandlers() {
     }),
 
     http.get("*/releases/:release_id", ({ params, request }) => {
-      const path = parse(GetReleaseByIdParams, params, "invalid_request");
+      const path = parse(GetReleaseParams, params);
       if (!path.ok) {
         return path.response;
       }
-      const query = parse(GetReleaseByIdQueryParams, queryRecord(request), "invalid_query");
+      const query = parse(GetReleaseQueryParams, queryRecord(request));
       if (!query.ok) {
         return query.response;
       }
@@ -1983,11 +2952,11 @@ export function setupPlatformHandlers() {
     }),
 
     http.post("*/releases/:release_id/revoke", ({ params, request }) => {
-      const path = parse(RevokeReleaseParams, params, "invalid_request");
+      const path = parse(RevokeReleaseParams, params);
       if (!path.ok) {
         return path.response;
       }
-      const query = parse(RevokeReleaseQueryParams, queryRecord(request), "invalid_query");
+      const query = parse(RevokeReleaseQueryParams, queryRecord(request));
       if (!query.ok) {
         return query.response;
       }
@@ -1999,24 +2968,22 @@ export function setupPlatformHandlers() {
         return HttpResponse.json(releaseResponse(release), { status: 200 });
       }
 
-      // A release an origin still serves cannot be revoked: the live deployment
-      // to any origin must not pin it.
-      const servedBy: { origin: string; deployment_id: string; kind: "primary" | "preview" }[] = [];
-      const origins = new Set(
-        [...store.deployments.values()]
-          .filter((deployment) => deployment.projectId === release.projectId)
-          .flatMap((deployment) => deployment.targets.map((target) => target.origin)),
-      );
-      for (const origin of origins) {
-        const newest = newestDeploymentForOrigin(release.projectId, origin);
-        if (newest?.releaseId === release.id) {
-          servedBy.push({ origin, deployment_id: newest.id, kind: deploymentKind(newest) });
-        }
-      }
+      // A release an origin still serves cannot be revoked: what is live on an
+      // origin must not pin it. Each origin names the deployment that pins the
+      // release there, and whether it is a primary origin or a preview.
+      const servedBy = servedOrigins(release.projectId, projectDeployments(release.projectId))
+        .filter((entry) => {
+          return entry.deployment.releaseId === release.id;
+        })
+        .map((entry) => {
+          return { origin: entry.origin, deployment_id: entry.deployment.id, kind: entry.kind };
+        });
       if (servedBy.length > 0) {
         return HttpResponse.json(
           errorBody("rel.in_use", "release: still served by an origin", {
-            origins: servedBy.sort((a, b) => a.origin.localeCompare(b.origin)),
+            origins: servedBy.sort((a, b) => {
+              return byteOrder(a.origin, b.origin);
+            }),
           }),
           { status: 409 },
         );
@@ -2033,7 +3000,7 @@ export function setupPlatformHandlers() {
     // freezes the variables of its kind; a rollback reuses the restored set.
 
     http.post("*/deployments", async ({ request }) => {
-      const query = parse(CreateDeploymentQueryParams, queryRecord(request), "invalid_query");
+      const query = parse(CreateDeploymentQueryParams, queryRecord(request));
       if (!query.ok) {
         return query.response;
       }
@@ -2041,7 +3008,7 @@ export function setupPlatformHandlers() {
       if (raw === null) {
         return HttpResponse.json(INVALID_JSON, { status: 400 });
       }
-      const body = parse(CreateDeploymentBody, raw, "invalid_request");
+      const body = parse(CreateDeploymentBody, raw);
       if (!body.ok) {
         return body.response;
       }
@@ -2137,7 +3104,8 @@ export function setupPlatformHandlers() {
       const expectedId =
         typeof data.expected_deployment_id === "string" ? data.expected_deployment_id : undefined;
       // The contract's guard: the newest primary deployment, or the newest
-      // deployment to any of the preview URLs.
+      // deployment to any of the preview URLs. An id given where there is no
+      // such deployment does not match either, and the answer names none.
       if (expectedId !== undefined) {
         const newest = sawPreview
           ? targets
@@ -2145,15 +3113,8 @@ export function setupPlatformHandlers() {
               .filter((deployment): deployment is DeploymentRecord => deployment !== undefined)
               .sort((a, b) => b.seq - a.seq)[0]
           : newestPrimaryDeployment(project.id);
-        if (newest && newest.id !== expectedId) {
-          return HttpResponse.json(
-            errorBody(
-              "dep.conflict",
-              "deployment: the newest deployment to the targets does not match expected_deployment_id",
-              { deployment: deploymentResponse(newest) },
-            ),
-            { status: 409 },
-          );
+        if (newest?.id !== expectedId) {
+          return guardConflict(newest);
         }
       }
 
@@ -2186,7 +3147,7 @@ export function setupPlatformHandlers() {
       // deployment (201), which is how its expiry is renewed.
       const newestPrimary = newestPrimaryDeployment(project.id);
       if (!sawPreview && newestPrimary && repeats(newestPrimary, release.id, targets)) {
-        return HttpResponse.json(deploymentResponse(newestPrimary), { status: 200 });
+        return HttpResponse.json(answeredLive(newestPrimary), { status: 200 });
       }
 
       const id = `dep_${shortId()}`;
@@ -2204,7 +3165,7 @@ export function setupPlatformHandlers() {
         variables: frozenVariables(store.variables, project.id, sawPreview ? "preview" : "primary"),
       };
       store.deployments.set(id, record);
-      return HttpResponse.json(deploymentResponse(record), { status: 201 });
+      return HttpResponse.json(answeredLive(record), { status: 201 });
     }),
 
     http.get("*/deployments", ({ request }) => {
@@ -2214,101 +3175,53 @@ export function setupPlatformHandlers() {
       const record = queryRecord(request);
       const expandRelease = (request.url.match(/[?&]expand=release\b/) ?? []).length > 0;
       const { live: liveRaw, limit, expand: _expand, ...rest } = record;
-      const query = parse(
-        ListDeploymentsQueryParams,
-        {
-          ...rest,
-          ...(liveRaw === undefined ? {} : { live: liveRaw === "true" }),
-          ...(limit === undefined ? {} : { limit: Number(limit) }),
-          ...(expandRelease ? { expand: ["release"] } : {}),
-        },
-        "invalid_query",
-      );
+      const query = parse(ListDeploymentsQueryParams, {
+        ...rest,
+        ...(liveRaw === undefined ? {} : { live: liveRaw === "true" }),
+        ...(limit === undefined ? {} : { limit: Number(limit) }),
+        ...(expandRelease ? { expand: ["release"] } : {}),
+      });
       if (!query.ok) {
         return query.response;
       }
       const origin = record.origin;
+      const releaseId = query.data.release_id;
       const live = liveRaw === "true";
+      const ofRelease = (deployment: DeploymentRecord): boolean => {
+        return releaseId === undefined || deployment.releaseId === releaseId;
+      };
 
-      let deployments = [...store.deployments.values()]
-        .filter((deployment) => deployment.projectId === query.data.project_id)
-        .sort((a, b) => b.seq - a.seq);
-      if (origin !== undefined) {
-        deployments = deployments.filter((deployment) =>
-          deployment.targets.some((target) => target.origin === origin),
-        );
-      }
-
+      const deployments = projectDeployments(query.data.project_id);
+      const served = servedOrigins(query.data.project_id, deployments);
+      const serving = servingIds(served);
       let items: Record<string, unknown>[];
       if (live) {
-        // What each target serves now: the newest deployment per origin, each
-        // carrying only the targets it still serves.
-        const serving = new Map<string, DeploymentTargetRow[]>();
-        const liveOrigins = new Set(
-          deployments.flatMap((deployment) => deployment.targets.map((target) => target.origin)),
-        );
-        for (const target of liveOrigins) {
-          if (origin !== undefined && target !== origin) {
-            continue;
-          }
-          // Pick the newest deployment targeting this origin by sequence,
-          // without applying the target's frozen historical expiry: a renewed
-          // preview extends its own row's clock (checked below), so filtering on
-          // the deployment's stale expiry here would wrongly drop a live preview.
-          const newest = [...store.deployments.values()]
-            .filter((deployment) => deployment.projectId === query.data.project_id)
-            .filter((deployment) => deployment.targets.some((t) => t.origin === target))
-            .sort((a, b) => b.seq - a.seq)[0];
-          if (!newest) {
-            continue;
-          }
-          // A primary origin is served only by the newest primary deployment:
-          // an older one that names it, such as before a rollback, serves nothing.
-          if (
-            deploymentKind(newest) === "primary" &&
-            newest.id !== newestPrimaryDeployment(query.data.project_id)?.id
-          ) {
-            continue;
-          }
-          const row = newest.targets.find((candidate) => candidate.origin === target);
-          if (!row) {
-            continue;
-          }
-          // A preview-origin target (one with an expiry) is admitted by its
-          // preview row, not by the expiry frozen onto the deployment: removing
-          // the preview drops the URL from this live view without the historical
-          // deployment being rewritten, and a renewed preview is reported on the
-          // clock it now runs on. A primary target has no preview row and stands
-          // on the deployment alone.
-          let served = row;
-          if (row.expiresAt !== null) {
-            const preview = store.previews.get(previewKey(query.data.project_id, target));
-            if (!previewIsLive(preview)) {
-              continue;
-            }
-            served = { origin: row.origin, expiresAt: preview.expiresAt };
-          }
-          const rows = serving.get(newest.id) ?? [];
-          rows.push(served);
-          serving.set(newest.id, rows);
+        let asked = served;
+        if (origin !== undefined) {
+          asked = servedOn(query.data.project_id, origin, served);
         }
-        items = [...serving.entries()]
-          .map(([id, rows]) => {
-            const deployment = store.deployments.get(id);
-            return deployment ? { deployment, rows } : undefined;
-          })
-          .filter(
-            (entry): entry is { deployment: DeploymentRecord; rows: DeploymentTargetRow[] } =>
-              entry !== undefined,
-          )
-          .sort((a, b) => b.deployment.seq - a.deployment.seq)
-          .map((entry) =>
-            deploymentResponse(entry.deployment, entry.rows, { release: expandRelease }),
-          );
+        const groups = liveGroups(served, asked).filter((group) => {
+          return ofRelease(group.deployment);
+        });
+        items = groups.map((group) => {
+          return deploymentResponse(group.deployment, serving, group.targets, {
+            release: expandRelease,
+          });
+        });
       } else {
-        items = deployments.map((deployment) =>
-          deploymentResponse(deployment, deployment.targets, { release: expandRelease }),
-        );
+        let named = deployments.filter(ofRelease);
+        if (origin !== undefined) {
+          named = named.filter((deployment) => {
+            return deployment.targets.some((target) => {
+              return target.origin === origin;
+            });
+          });
+        }
+        items = named.map((deployment) => {
+          return deploymentResponse(deployment, serving, deployment.targets, {
+            release: expandRelease,
+          });
+        });
       }
       // The real cursor is opaque; the mock's is the next start index, like the
       // schemas list. A target beyond the first page is only reachable by
@@ -2325,11 +3238,11 @@ export function setupPlatformHandlers() {
     }),
 
     http.get("*/deployments/:deployment_id", ({ params, request }) => {
-      const path = parse(GetDeploymentByIdParams, params, "invalid_request");
+      const path = parse(GetDeploymentParams, params);
       if (!path.ok) {
         return path.response;
       }
-      const query = parse(GetDeploymentByIdQueryParams, queryRecord(request), "invalid_query");
+      const query = parse(GetDeploymentQueryParams, queryRecord(request));
       if (!query.ok) {
         return query.response;
       }
@@ -2339,32 +3252,37 @@ export function setupPlatformHandlers() {
           status: 404,
         });
       }
-      return HttpResponse.json(deploymentResponse(deployment));
+      const deployments = projectDeployments(deployment.projectId);
+      const serving = servingIds(servedOrigins(deployment.projectId, deployments));
+
+      return HttpResponse.json(deploymentResponse(deployment, serving));
     }),
 
     http.post("*/deployments/:deployment_id/rollback", async ({ params, request }) => {
-      const path = parse(RollbackDeploymentParams, params, "invalid_request");
+      const path = parse(RollbackDeploymentParams, params);
       if (!path.ok) {
         return path.response;
       }
-      const query = parse(RollbackDeploymentQueryParams, queryRecord(request), "invalid_query");
+      const query = parse(RollbackDeploymentQueryParams, queryRecord(request));
       if (!query.ok) {
         return query.response;
       }
       const raw = (await readJson(request)) ?? {};
-      const body = parse(RollbackDeploymentBody, raw, "invalid_request");
+      const body = parse(RollbackDeploymentBody, raw);
       if (!body.ok) {
         return body.response;
       }
-      const target = store.deployments.get(path.data.deployment_id);
-      if (!target || target.projectId !== query.data.project_id) {
-        return HttpResponse.json(errorBody("dep.not_found", "deployment: not found"), {
-          status: 404,
-        });
-      }
+      // As on the server, project access is checked first: a write to a
+      // project it does not hold is env.project_not_found.
       const project = store.projects.get(query.data.project_id);
       if (!project) {
         return HttpResponse.json(errorBody("env.project_not_found", "project not found"), {
+          status: 404,
+        });
+      }
+      const target = store.deployments.get(path.data.deployment_id);
+      if (!target || target.projectId !== project.id) {
+        return HttpResponse.json(errorBody("dep.not_found", "deployment: not found"), {
           status: 404,
         });
       }
@@ -2394,22 +3312,11 @@ export function setupPlatformHandlers() {
           ? rollbackData.expected_deployment_id
           : undefined;
       const newestPrimary = newestPrimaryDeployment(project.id);
-      if (
-        expectedRollbackId !== undefined &&
-        newestPrimary &&
-        newestPrimary.id !== expectedRollbackId
-      ) {
-        return HttpResponse.json(
-          errorBody(
-            "dep.conflict",
-            "deployment: the newest deployment to the targets does not match expected_deployment_id",
-            { deployment: deploymentResponse(newestPrimary) },
-          ),
-          { status: 409 },
-        );
+      if (expectedRollbackId !== undefined && newestPrimary?.id !== expectedRollbackId) {
+        return guardConflict(newestPrimary);
       }
       if (newestPrimary && repeats(newestPrimary, target.releaseId, origins)) {
-        return HttpResponse.json(deploymentResponse(newestPrimary), { status: 200 });
+        return HttpResponse.json(answeredLive(newestPrimary), { status: 200 });
       }
 
       const id = `dep_${shortId()}`;
@@ -2429,7 +3336,7 @@ export function setupPlatformHandlers() {
         variables: target.variables,
       };
       store.deployments.set(id, record);
-      return HttpResponse.json(deploymentResponse(record), { status: 201 });
+      return HttpResponse.json(answeredLive(record), { status: 201 });
     }),
 
     // --- previews --------------------------------------------------------
@@ -2440,7 +3347,7 @@ export function setupPlatformHandlers() {
     // works — the Go handlers are unimplemented stubs regardless.
 
     http.get("*/projects/:project_id/previews", ({ params, request }) => {
-      const path = parse(ListPreviewsParams, params, "invalid_request");
+      const path = parse(ListProjectPreviewsParams, params);
       if (!path.ok) {
         return path.response;
       }
@@ -2448,11 +3355,10 @@ export function setupPlatformHandlers() {
       // coerce, so build it before validating, as the deployments list does.
       const record = queryRecord(request);
       const { limit, ...rest } = record;
-      const query = parse(
-        ListPreviewsQueryParams,
-        { ...rest, ...(limit === undefined ? {} : { limit: Number(limit) }) },
-        "invalid_query",
-      );
+      const query = parse(ListProjectPreviewsQueryParams, {
+        ...rest,
+        ...(limit === undefined ? {} : { limit: Number(limit) }),
+      });
       if (!query.ok) {
         return query.response;
       }
@@ -2477,11 +3383,10 @@ export function setupPlatformHandlers() {
       const previews = live.slice(start, start + query.data.limit);
       const nextPageToken =
         start + query.data.limit < live.length ? String(start + query.data.limit) : null;
-      const out = parse(
-        ListPreviewsResponse,
-        { previews, next_page_token: nextPageToken },
-        "mock_response_invalid",
-      );
+      const out = parseOut(ListProjectPreviewsResponse, {
+        previews,
+        next_page_token: nextPageToken,
+      });
       if (!out.ok) {
         return out.response;
       }
@@ -2489,7 +3394,7 @@ export function setupPlatformHandlers() {
     }),
 
     http.post("*/projects/:project_id/previews/remove", async ({ params, request }) => {
-      const path = parse(RemovePreviewParams, params, "invalid_request");
+      const path = parse(RemoveProjectPreviewParams, params);
       if (!path.ok) {
         return path.response;
       }
@@ -2497,7 +3402,7 @@ export function setupPlatformHandlers() {
       if (raw === null) {
         return HttpResponse.json(INVALID_JSON, { status: 400 });
       }
-      const body = parse(RemovePreviewBody, raw, "invalid_request");
+      const body = parse(RemoveProjectPreviewBody, raw);
       if (!body.ok) {
         return body.response;
       }
@@ -2516,7 +3421,7 @@ export function setupPlatformHandlers() {
     // mirrors the real server: the project secret is the bearer (as in GET
     // /users). First-claim-wins is a 409 derived from the existing claim.
     http.post("*/projects/:project_id/claim/init", ({ params, request }) => {
-      const path = parse(InitClaimParams, params, "invalid_request");
+      const path = parse(CreateProjectClaimParams, params);
       if (!path.ok) {
         return path.response;
       }
@@ -2561,7 +3466,7 @@ export function setupPlatformHandlers() {
         status: "pending",
         expiresAt,
       });
-      const responseBody: InitClaim201 = {
+      const responseBody: CreateProjectClaim201 = {
         claim_url: `${new URL(request.url).origin}/claim/${id}`,
         challenge_id: id,
         expires_at: expiresAt,
@@ -2574,11 +3479,11 @@ export function setupPlatformHandlers() {
     // that initiated the challenge (403 otherwise). Outbound-validated like
     // GET /projects/:id so the mock cannot lie about its own output.
     http.get("*/projects/:project_id/claim/status", ({ params, request }) => {
-      const path = parse(GetClaimStatusParams, params, "invalid_request");
+      const path = parse(GetProjectClaimStatusParams, params);
       if (!path.ok) {
         return path.response;
       }
-      const query = parse(GetClaimStatusQueryParams, queryRecord(request), "invalid_query");
+      const query = parse(GetProjectClaimStatusQueryParams, queryRecord(request));
       if (!query.ok) {
         return query.response;
       }
@@ -2618,7 +3523,7 @@ export function setupPlatformHandlers() {
       // closed window alike. `authed` initiated this challenge (403 above),
       // so it is the challenge's own project.
       const claim = store.claims.get(challenge.projectId);
-      let responseBody: GetClaimStatus200;
+      let responseBody: GetProjectClaimStatus200;
       if (claim) {
         responseBody = {
           status: "completed",
@@ -2626,7 +3531,7 @@ export function setupPlatformHandlers() {
           claimed_at: claim.claimedAt,
           dashboard_url: claim.dashboardUrl,
         };
-        const completedOut = parse(GetClaimStatusResponse, responseBody, "mock_response_invalid");
+        const completedOut = parseOut(GetProjectClaimStatusResponse, responseBody);
         if (!completedOut.ok) {
           return completedOut.response;
         }
@@ -2650,7 +3555,7 @@ export function setupPlatformHandlers() {
       }
 
       responseBody = { status: "pending" };
-      const out = parse(GetClaimStatusResponse, responseBody, "mock_response_invalid");
+      const out = parseOut(GetProjectClaimStatusResponse, responseBody);
       if (!out.ok) {
         return out.response;
       }
@@ -2663,11 +3568,11 @@ export function setupPlatformHandlers() {
     // capability. An unknown challenge is the only refusal, so a caller
     // learns nothing about which project ids exist.
     http.get("*/projects/:project_id/claim/window", ({ params, request }) => {
-      const path = parse(GetClaimWindowParams, params, "invalid_request");
+      const path = parse(GetProjectClaimWindowParams, params);
       if (!path.ok) {
         return path.response;
       }
-      const query = parse(GetClaimWindowQueryParams, queryRecord(request), "invalid_query");
+      const query = parse(GetProjectClaimWindowQueryParams, queryRecord(request));
       if (!query.ok) {
         return query.response;
       }
@@ -2695,41 +3600,89 @@ export function setupPlatformHandlers() {
       // lapsed challenge still reports it, because the page shows the
       // deadline beside the outcome it is explaining.
       const expiresAt = new Date(new Date(project.createdAt).getTime() + CLAIM_WINDOW_MS);
-      const responseBody: GetClaimWindow200 = {
+      const responseBody: GetProjectClaimWindow200 = {
         expires_at: expiresAt.toISOString(),
         expired: expiresAt.getTime() < Date.now(),
       };
-      const out = parse(GetClaimWindowResponse, responseBody, "mock_response_invalid");
+      const out = parseOut(GetProjectClaimWindowResponse, responseBody);
       if (!out.ok) {
         return out.response;
       }
       return HttpResponse.json(out.data);
     }),
 
-    // Users exist only through real sign-ups, which the platform mock has no
-    // endpoint for — the list is always empty. That is exactly the state a
-    // freshly set-up project is in, and what `status` keys its journey-staged
-    // guidance on. Auth mirrors the real server: the project secret is the
-    // bearer and scopes the (empty) result.
+    // Auth mirrors the real server: the project secret is the bearer and
+    // scopes the result to the project's own users.
     http.post("*/users/query", async ({ request }) => {
       // The query body is JSON, so `limit` arrives already numeric — unlike the
       // query string this endpoint replaced, which needed it coerced by hand.
-      const body = parse(QueryUsersBody, await request.json(), "invalid_request");
+      const body = parse(QueryUsersBody, await request.json());
       if (!body.ok) {
         return body.response;
       }
       const token = (request.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
       const project = [...store.projects.values()].find((p) => p.projectSecret === token);
       if (!project) {
-        return HttpResponse.json(errorBody("unauthenticated", "missing or invalid credentials"), {
+        return HttpResponse.json(errorBody("auth.unauthorized", "missing or invalid credentials"), {
           status: 401,
         });
       }
-      return HttpResponse.json({ users: [] });
+      const refusal = filterRefusal(body.data.filter, USER_FILTER_RULES);
+      if (refusal !== undefined) {
+        return refusal;
+      }
+      const byIdentifier = (body.data.filter ?? []).some((filter) => {
+        return filter.field === "identifier";
+      });
+      if (byIdentifier && body.data.sorting !== undefined) {
+        return HttpResponse.json(
+          errorBody("req.invalid", "an identifier filter cannot be sorted"),
+          { status: 400 },
+        );
+      }
+      const sortField = byIdentifier ? "identifier" : (body.data.sorting?.field ?? "created_at");
+      const direction = byIdentifier || body.data.sorting?.direction === "asc" ? 1 : -1;
+      const users = [...store.users.values()]
+        .filter((user) => {
+          return user.projectId === project.id;
+        })
+        .filter((user) => {
+          return (body.data.filter ?? []).every((filter) => {
+            return passesFilter(userField(user, filter.field), filter);
+          });
+        })
+        .sort((a, b) => {
+          const order =
+            compareNullable(userField(a, sortField), userField(b, sortField)) ||
+            a.id.localeCompare(b.id);
+          return direction * order;
+        });
+      const paged = pageOf(users, body.data.limit, body.data.page_token ?? undefined);
+      if (!paged.ok) {
+        return paged.response;
+      }
+      const expand = body.data.expand ?? [];
+      const out = parseOut(QueryUsersResponse, {
+        users: paged.page.map((user) => {
+          const read = userResponse(user);
+          return {
+            ...read,
+            ...(expand.includes("teams") ? { teams: [] } : {}),
+            ...(expand.includes("lifecycle_owner_team")
+              ? { metadata: { ...(read.metadata as object), lifecycle_owner_team: null } }
+              : {}),
+          };
+        }),
+        next_page_token: paged.next ?? null,
+      });
+      if (!out.ok) {
+        return out.response;
+      }
+      return HttpResponse.json(out.data);
     }),
 
     http.post("*/schemas", async ({ request }) => {
-      const query = parse(CreateSchemaQueryParams, queryRecord(request), "invalid_query");
+      const query = parse(PublishSchemaQueryParams, queryRecord(request));
       if (!query.ok) {
         return query.response;
       }
@@ -2741,22 +3694,27 @@ export function setupPlatformHandlers() {
       const issues = schemaFileIssues(raw);
       if (issues.length > 0) {
         return HttpResponse.json(
-          errorBody("invalid_schema", "request does not conform to spec", { issues }),
+          errorBody("sch.invalid_request", "request does not conform to spec", { issues }),
           { status: 400 },
         );
       }
 
-      const schemaBody = raw as unknown as GetSchemaById200Schema;
+      const schemaBody = raw as unknown as GetSchema200Schema;
       const id = `sch_${shortId()}`;
+      const createdAt = nowIso();
       store.schemas.set(id, {
         id,
         projectId: query.data.project_id,
         objectType: schemaObjectType(schemaBody),
-        createdAt: nowIso(),
+        createdAt,
         seq: ++store.lastSeq,
         body: schemaBody,
       });
-      const responseBody: CreateSchema201 = { id };
+      const responseBody: PublishSchema201 = {
+        id,
+        schema: schemaBody,
+        metadata: { created_at: createdAt },
+      };
       return HttpResponse.json(responseBody, { status: 201 });
     }),
 
@@ -2768,7 +3726,7 @@ export function setupPlatformHandlers() {
         ...listQueryRecord(request),
         ...(expand.length === 0 ? {} : { expand }),
       };
-      const query = parse(ListSchemasQueryParams, raw, "invalid_query");
+      const query = parse(ListSchemasQueryParams, raw);
       if (!query.ok) {
         return query.response;
       }
@@ -2804,23 +3762,23 @@ export function setupPlatformHandlers() {
       return HttpResponse.json(responseBody);
     }),
 
-    http.get("*/schemas/:id", ({ params, request }) => {
-      const path = parse(GetSchemaByIdParams, params, "invalid_request");
+    http.get("*/schemas/:schema_id", ({ params, request }) => {
+      const path = parse(GetSchemaParams, params);
       if (!path.ok) {
         return path.response;
       }
       // Flat-by-id: OpenAPI dropped required project_id; optional team_id may
       // still appear. Authz on the real server resolves ownership via RSI.
-      const query = parse(GetSchemaByIdQueryParams, queryRecord(request), "invalid_query");
+      const query = parse(GetSchemaQueryParams, queryRecord(request));
       if (!query.ok) {
         return query.response;
       }
 
-      const record = store.schemas.get(schemaID(path.data.id));
+      const record = store.schemas.get(schemaID(path.data.schema_id));
       if (!record) {
-        return HttpResponse.json(errorBody("not_found", "resource not found"), { status: 404 });
+        return HttpResponse.json(errorBody("sch.not_found", "resource not found"), { status: 404 });
       }
-      const responseBody: GetSchemaById200 = {
+      const responseBody: GetSchema200 = {
         id: record.id,
         schema: record.body,
         metadata: { created_at: record.createdAt },
@@ -2828,31 +3786,12 @@ export function setupPlatformHandlers() {
       return HttpResponse.json(responseBody);
     }),
 
-    http.delete("*/schemas/:id", ({ params, request }) => {
-      const path = parse(GetSchemaByIdParams, params, "invalid_request");
-      if (!path.ok) {
-        return path.response;
-      }
-      const query = parse(GetSchemaByIdQueryParams, queryRecord(request), "invalid_query");
-      if (!query.ok) {
-        return query.response;
-      }
-
-      const key = schemaID(path.data.id);
-      const record = store.schemas.get(key);
-      if (!record) {
-        return HttpResponse.json(errorBody("not_found", "resource not found"), { status: 404 });
-      }
-      store.schemas.delete(key);
-      return new HttpResponse(null, { status: 204 });
-    }),
-
     http.post("*/flow_definitions", async ({ request }) => {
       const raw = await readJson(request);
       if (raw === null) {
         return HttpResponse.json(INVALID_JSON, { status: 400 });
       }
-      const body = parse(CreateFlowDefinitionBody, raw, "invalid_request");
+      const body = parse(createFlowDefinitionRequestSchema, raw);
       if (!body.ok) {
         return body.response;
       }
@@ -2868,7 +3807,6 @@ export function setupPlatformHandlers() {
       const record: FlowDefinitionRecord = {
         id,
         projectId: body.data.project_id,
-        status: "active",
         createdAt: now,
         updatedAt: now,
         seq: ++store.lastSeq,
@@ -2878,12 +3816,12 @@ export function setupPlatformHandlers() {
           : flowDefinition,
       };
       store.flowDefinitions.set(id, record);
-      const responseBody: CreateFlowDefinition201 = flowResponse(record);
+      const responseBody: PublishFlowDefinition201 = flowResponse(record);
       return HttpResponse.json(responseBody, { status: 201 });
     }),
 
     http.get("*/flow_definitions", ({ request }) => {
-      const query = parse(ListFlowDefinitionsQueryParams, queryRecord(request), "invalid_query");
+      const query = parse(ListFlowDefinitionsQueryParams, queryRecord(request));
       if (!query.ok) {
         return query.response;
       }
@@ -2908,27 +3846,29 @@ export function setupPlatformHandlers() {
         flow_definitions: records.map(flowResponse),
         next_page_token: null,
       };
-      const out = parse(ListFlowDefinitionsResponse, responseBody, "mock_response_invalid");
+      const out = parseOut(ListFlowDefinitionsResponse, responseBody);
       if (!out.ok) {
         return out.response;
       }
       return HttpResponse.json(out.data);
     }),
 
-    http.get("*/flow_definitions/:id", ({ params }) => {
-      const path = parse(GetFlowDefinitionParams, params, "invalid_request");
+    http.get("*/flow_definitions/:flow_definition_id", ({ params }) => {
+      const path = parse(GetFlowDefinitionParams, params);
       if (!path.ok) {
         return path.response;
       }
 
       // Flat-by-id: no project_id query — ownership is resolved via RSI+Check
       // on the real server.
-      const record = store.flowDefinitions.get(path.data.id);
+      const record = store.flowDefinitions.get(path.data.flow_definition_id);
       if (!record) {
-        return HttpResponse.json(errorBody("not_found", "resource not found"), { status: 404 });
+        return HttpResponse.json(errorBody("flowdef.not_found", "resource not found"), {
+          status: 404,
+        });
       }
       const responseBody: GetFlowDefinition200 = flowResponse(record);
-      const out = parse(GetFlowDefinitionResponse, responseBody, "mock_response_invalid");
+      const out = parseOut(GetFlowDefinitionResponse, responseBody);
       if (!out.ok) {
         return out.response;
       }
@@ -2942,7 +3882,7 @@ export function setupPlatformHandlers() {
     // the real service fails.
 
     http.post("*/idps", async ({ request }) => {
-      const query = parse(CreateIdpQueryParams, queryRecord(request), "invalid_query");
+      const query = parse(PublishIdpQueryParams, queryRecord(request));
       if (!query.ok) {
         return query.response;
       }
@@ -2950,7 +3890,7 @@ export function setupPlatformHandlers() {
       if (raw === null) {
         return HttpResponse.json(INVALID_JSON, { status: 400 });
       }
-      const body = parse(CreateIdpBody, raw, "invalid_request");
+      const body = parse(PublishIdpBody, raw);
       if (!body.ok) {
         return body.response;
       }
@@ -3008,7 +3948,7 @@ export function setupPlatformHandlers() {
       store.idps.set(record.id, record);
 
       const responseBody = idpResponse(record);
-      const out = parse(CreateIdpResponse, responseBody, "mock_response_invalid");
+      const out = parseOut(PublishIdpResponse, responseBody);
       if (!out.ok) {
         return out.response;
       }
@@ -3016,7 +3956,7 @@ export function setupPlatformHandlers() {
     }),
 
     http.post("*/idps/query", async ({ request }) => {
-      const query = parse(QueryIdpsQueryParams, queryRecord(request), "invalid_query");
+      const query = parse(QueryIdpsQueryParams, queryRecord(request));
       if (!query.ok) {
         return query.response;
       }
@@ -3024,7 +3964,7 @@ export function setupPlatformHandlers() {
       // would let a CLI slug filter appear to work while returning every
       // connection in the project.
       const raw = (await readJson(request)) ?? {};
-      const body = parse(QueryIdpsBody, raw, "invalid_request");
+      const body = parse(QueryIdpsBody, raw);
       if (!body.ok) {
         return body.response;
       }
@@ -3041,30 +3981,30 @@ export function setupPlatformHandlers() {
         })
         .slice(0, body.data.limit ?? undefined);
       const responseBody = { idps: records.map(idpResponse), next_page_token: null };
-      const out = parse(QueryIdpsResponse, responseBody, "mock_response_invalid");
+      const out = parseOut(QueryIdpsResponse, responseBody);
       if (!out.ok) {
         return out.response;
       }
       return HttpResponse.json(out.data);
     }),
 
-    http.get("*/idps/:id", ({ params, request }) => {
-      const path = parse(GetIdpByIdParams, params, "invalid_request");
+    http.get("*/idps/:idp_id", ({ params, request }) => {
+      const path = parse(GetIdpParams, params);
       if (!path.ok) {
         return path.response;
       }
-      const query = parse(GetIdpByIdQueryParams, queryRecord(request), "invalid_query");
+      const query = parse(GetIdpQueryParams, queryRecord(request));
       if (!query.ok) {
         return query.response;
       }
-      const record = store.idps.get(path.data.id);
+      const record = store.idps.get(path.data.idp_id);
       if (!record || record.projectId !== query.data.project_id) {
         return HttpResponse.json(
           errorBody("idp.not_found", "identity provider connection: not found"),
           { status: 404 },
         );
       }
-      const out = parse(GetIdpByIdResponse, idpResponse(record), "mock_response_invalid");
+      const out = parseOut(GetIdpResponse, idpResponse(record));
       if (!out.ok) {
         return out.response;
       }
@@ -3074,12 +4014,12 @@ export function setupPlatformHandlers() {
     // --- operation policies ---------------------------------------------------
     // `setup` publishes the password policy here, a release build publishes
     // `.zitadel/policies/*.json` through the same revision helper, and
-    // `policies list|get` read them back. They mirror the server's answers: an
+    // `policy list|get` read them back. They mirror the server's answers: an
     // unknown setting is malformed (`req.invalid` there), and a minimum above
     // the maximum fails the template's config rule (`pol.invalid`).
 
     http.post("*/policies", async ({ request }) => {
-      const query = parse(PublishPolicyQueryParams, queryRecord(request), "invalid_query");
+      const query = parse(PublishPolicyQueryParams, queryRecord(request));
       if (!query.ok) {
         return query.response;
       }
@@ -3089,7 +4029,7 @@ export function setupPlatformHandlers() {
       }
       // Like the server's decoder: unknown settings are refused, while an
       // extra top-level key (the file's `$schema`) is ignored.
-      const body = parse(PublishPolicyLooseBody, raw, "req.invalid");
+      const body = parse(PublishPolicyLooseBody, raw);
       if (!body.ok) {
         return body.response;
       }
@@ -3104,11 +4044,7 @@ export function setupPlatformHandlers() {
       }
       const { record, revision } = publishPolicyRevision(query.data.project_id, operation, config);
 
-      const out = parse(
-        PublishPolicyResponse,
-        policyResponse(record, revision),
-        "mock_response_invalid",
-      );
+      const out = parseOut(PublishPolicyResponse, policyResponse(record, revision));
       if (!out.ok) {
         return out.response;
       }
@@ -3118,7 +4054,7 @@ export function setupPlatformHandlers() {
     // A dry run: nothing is read or stored. The config is checked as a
     // publish checks it, then evaluated as the server's password set would.
     http.post("*/policies/evaluate", async ({ request }) => {
-      const query = parse(EvaluatePolicyQueryParams, queryRecord(request), "invalid_query");
+      const query = parse(EvaluatePolicyQueryParams, queryRecord(request));
       if (!query.ok) {
         return query.response;
       }
@@ -3126,7 +4062,7 @@ export function setupPlatformHandlers() {
       if (raw === null) {
         return HttpResponse.json(INVALID_JSON, { status: 400 });
       }
-      const body = parse(EvaluatePolicyStrictBody, raw, "req.invalid");
+      const body = parse(EvaluatePolicyStrictBody, raw);
       if (!body.ok) {
         return body.response;
       }
@@ -3138,14 +4074,20 @@ export function setupPlatformHandlers() {
           { status: 400 },
         );
       }
-      const decision =
-        body.data.operation === "user.create"
-          ? evaluateUserCreate(body.data.config, body.data.input.solved_challenge)
-          : evaluatePasswordSet(body.data.config, body.data.input.password, {
-              self_service: body.data.facts?.self_service ?? true,
-              history_matches: body.data.facts?.history_matches ?? [],
+      const decision = ((evaluation) => {
+        switch (evaluation.operation) {
+          case "auth.client.admit":
+            return evaluateClientAdmit(evaluation.config, evaluation.input.client_id);
+          case "user.create":
+            return evaluateUserCreate(evaluation.config, evaluation.input.solved_challenge);
+          case "auth.factor.password.set":
+            return evaluatePasswordSet(evaluation.config, evaluation.input.password, {
+              self_service: evaluation.facts?.self_service ?? true,
+              history_matches: evaluation.facts?.history_matches ?? [],
             });
-      const out = parse(EvaluatePolicyResponse, decision, "mock_response_invalid");
+        }
+      })(body.data);
+      const out = parseOut(EvaluatePolicyResponse, decision);
       if (!out.ok) {
         return out.response;
       }
@@ -3153,7 +4095,7 @@ export function setupPlatformHandlers() {
     }),
 
     http.get("*/policies", ({ request }) => {
-      const query = parse(ListPoliciesQueryParams, listQueryRecord(request), "invalid_query");
+      const query = parse(ListPoliciesQueryParams, listQueryRecord(request));
       if (!query.ok) {
         return query.response;
       }
@@ -3170,21 +4112,55 @@ export function setupPlatformHandlers() {
         policies: paged.page.map((record) => policyResponse(record, newestRevision(record))),
         next_page_token: paged.next ?? null,
       };
-      const out = parse(ListPoliciesResponse, responseBody, "mock_response_invalid");
+      const out = parseOut(ListPoliciesResponse, responseBody);
       if (!out.ok) {
         return out.response;
       }
       return HttpResponse.json(out.data);
     }),
 
-    // Ahead of `*/policies/:policy_id`, which would otherwise read "revisions"
-    // as a policy id.
-    http.get("*/policies/revisions/:revision_id", ({ params, request }) => {
-      const path = parse(GetPolicyRevisionParams, params, "invalid_request");
+    http.get("*/applications/revisions/:revision_id", ({ params, request }) => {
+      const path = parse(GetApplicationRevisionParams, params);
       if (!path.ok) {
         return path.response;
       }
-      const query = parse(GetPolicyRevisionQueryParams, queryRecord(request), "invalid_query");
+      const query = parse(GetApplicationRevisionQueryParams, queryRecord(request));
+      if (!query.ok) {
+        return query.response;
+      }
+      const record = store.applicationRevisions.get(path.data.revision_id);
+      if (!record || record.projectId !== query.data.project_id) {
+        return HttpResponse.json(errorBody("app.not_found", "application: not found"), {
+          status: 404,
+        });
+      }
+      const out = parseOut(GetApplicationRevisionResponse, {
+        id: record.applicationId,
+        revision_id: record.revisionId,
+        slug: record.slug,
+        declared: true,
+        // A response carries each client's first_party in effect; a declared
+        // client is first-party unless its document says otherwise.
+        definition: {
+          ...record.body,
+          clients: asArray(record.body.clients).map((client) =>
+            isObject(client) ? { first_party: true, ...client } : client,
+          ),
+        },
+        created_at: record.createdAt,
+        updated_at: record.updatedAt,
+      });
+      return out.ok ? HttpResponse.json(out.data) : out.response;
+    }),
+
+    // Ahead of `*/policies/:policy_id`, which would otherwise read "revisions"
+    // as a policy id.
+    http.get("*/policies/revisions/:revision_id", ({ params, request }) => {
+      const path = parse(GetPolicyRevisionParams, params);
+      if (!path.ok) {
+        return path.response;
+      }
+      const query = parse(GetPolicyRevisionQueryParams, queryRecord(request));
       if (!query.ok) {
         return query.response;
       }
@@ -3192,11 +4168,7 @@ export function setupPlatformHandlers() {
         if (record.projectId !== query.data.project_id) continue;
         const revision = record.revisions.find((r) => r.revisionId === path.data.revision_id);
         if (revision) {
-          const out = parse(
-            GetPolicyRevisionResponse,
-            policyResponse(record, revision),
-            "mock_response_invalid",
-          );
+          const out = parseOut(GetPolicyRevisionResponse, policyResponse(record, revision));
           return out.ok ? HttpResponse.json(out.data) : out.response;
         }
       }
@@ -3204,11 +4176,11 @@ export function setupPlatformHandlers() {
     }),
 
     http.get("*/policies/:policy_id", ({ params, request }) => {
-      const path = parse(GetPolicyParams, params, "invalid_request");
+      const path = parse(GetPolicyParams, params);
       if (!path.ok) {
         return path.response;
       }
-      const query = parse(GetPolicyQueryParams, queryRecord(request), "invalid_query");
+      const query = parse(GetPolicyQueryParams, queryRecord(request));
       if (!query.ok) {
         return query.response;
       }
@@ -3216,24 +4188,16 @@ export function setupPlatformHandlers() {
       if (!record || record.projectId !== query.data.project_id) {
         return HttpResponse.json(POLICY_NOT_FOUND, { status: 404 });
       }
-      const out = parse(
-        GetPolicyResponse,
-        policyResponse(record, newestRevision(record)),
-        "mock_response_invalid",
-      );
+      const out = parseOut(GetPolicyResponse, policyResponse(record, newestRevision(record)));
       return out.ok ? HttpResponse.json(out.data) : out.response;
     }),
 
     http.get("*/policies/:policy_id/revisions", ({ params, request }) => {
-      const path = parse(ListPolicyRevisionsParams, params, "invalid_request");
+      const path = parse(ListPolicyRevisionsParams, params);
       if (!path.ok) {
         return path.response;
       }
-      const query = parse(
-        ListPolicyRevisionsQueryParams,
-        listQueryRecord(request),
-        "invalid_query",
-      );
+      const query = parse(ListPolicyRevisionsQueryParams, listQueryRecord(request));
       if (!query.ok) {
         return query.response;
       }
@@ -3253,7 +4217,7 @@ export function setupPlatformHandlers() {
         revisions: paged.page.map((revision) => policyResponse(record, revision)),
         next_page_token: paged.next ?? null,
       };
-      const out = parse(ListPolicyRevisionsResponse, responseBody, "mock_response_invalid");
+      const out = parseOut(ListPolicyRevisionsResponse, responseBody);
       return out.ok ? HttpResponse.json(out.data) : out.response;
     }),
 
@@ -3264,11 +4228,11 @@ export function setupPlatformHandlers() {
 
     // Registered ahead of `*/variables`, which would otherwise match it.
     http.get("*/deployments/:deployment_id/variables", ({ params, request }) => {
-      const path = parse(GetDeploymentVariablesParams, params, "invalid_request");
+      const path = parse(ListDeploymentVariablesParams, params);
       if (!path.ok) {
         return path.response;
       }
-      const query = parse(GetDeploymentVariablesQueryParams, queryRecord(request), "invalid_query");
+      const query = parse(ListDeploymentVariablesQueryParams, queryRecord(request));
       if (!query.ok) {
         return query.response;
       }
@@ -3282,7 +4246,7 @@ export function setupPlatformHandlers() {
     }),
 
     http.get("*/variables", ({ request }) => {
-      const query = parse(GetVariablesQueryParams, queryRecord(request), "invalid_query");
+      const query = parse(ListVariablesQueryParams, queryRecord(request));
       if (!query.ok) {
         return query.response;
       }
@@ -3291,7 +4255,7 @@ export function setupPlatformHandlers() {
         query.data.project_id,
         variableKinds(query.data.kind),
       );
-      const out = parse(GetVariablesResponse, body, "mock_response_invalid");
+      const out = parseOut(ListVariablesResponse, body);
       if (!out.ok) {
         return out.response;
       }
@@ -3301,15 +4265,11 @@ export function setupPlatformHandlers() {
     // One variable by name, which `variables get` and `variables delete`
     // address directly.
     http.get("*/variables/:variableName", ({ request, params }) => {
-      const path = parse(
-        GetVariableParams,
-        { variable_name: String(params.variableName) },
-        "invalid_request",
-      );
+      const path = parse(GetVariableParams, { variable_name: String(params.variableName) });
       if (!path.ok) {
         return path.response;
       }
-      const query = parse(GetVariableQueryParams, queryRecord(request), "invalid_query");
+      const query = parse(GetVariableQueryParams, queryRecord(request));
       if (!query.ok) {
         return query.response;
       }
@@ -3321,7 +4281,7 @@ export function setupPlatformHandlers() {
       if (body === undefined) {
         return HttpResponse.json(errorBody("var.not_found", "variable not found"), { status: 404 });
       }
-      const out = parse(GetVariableResponse, body, "mock_response_invalid");
+      const out = parseOut(GetVariableResponse, body);
       if (!out.ok) {
         return out.response;
       }
@@ -3329,15 +4289,11 @@ export function setupPlatformHandlers() {
     }),
 
     http.delete("*/variables/:variableName", ({ request, params }) => {
-      const path = parse(
-        DeleteVariableParams,
-        { variable_name: String(params.variableName) },
-        "invalid_request",
-      );
+      const path = parse(DeleteVariableParams, { variable_name: String(params.variableName) });
       if (!path.ok) {
         return path.response;
       }
-      const query = parse(DeleteVariableQueryParams, queryRecord(request), "invalid_query");
+      const query = parse(DeleteVariableQueryParams, queryRecord(request));
       if (!query.ok) {
         return query.response;
       }
@@ -3354,7 +4310,7 @@ export function setupPlatformHandlers() {
     }),
 
     http.patch("*/variables", async ({ request }) => {
-      const query = parse(UpdateVariablesQueryParams, queryRecord(request), "invalid_query");
+      const query = parse(SetVariablesQueryParams, queryRecord(request));
       if (!query.ok) {
         return query.response;
       }
@@ -3362,7 +4318,7 @@ export function setupPlatformHandlers() {
       if (raw === null) {
         return HttpResponse.json(INVALID_JSON, { status: 400 });
       }
-      const body = parse(UpdateVariablesBody, raw, "invalid_request");
+      const body = parse(SetVariablesBody, raw);
       if (!body.ok) {
         return body.response;
       }
@@ -3400,11 +4356,550 @@ export function setupPlatformHandlers() {
       }
       // 200 with the variables read back, including what the write did not touch.
       const response = variablesResponse(store.variables, projectId, kinds);
-      const out = parse(UpdateVariablesResponse, response, "mock_response_invalid");
+      const out = parseOut(SetVariablesResponse, response);
       if (!out.ok) {
         return out.response;
       }
       return HttpResponse.json(out.data);
+    }),
+    // Invitations (ADR 086), as `internal/service/invitation.go` keeps them.
+    http.post("*/invitations", async ({ request }) => {
+      const query = parse(CreateInvitationQueryParams, queryRecord(request));
+      if (!query.ok) {
+        return query.response;
+      }
+      const raw = await readJson(request);
+      if (raw === null) {
+        return HttpResponse.json(INVALID_JSON, { status: 400 });
+      }
+      const body = parse(CreateInvitationBody, raw);
+      if (!body.ok) {
+        return body.response;
+      }
+      if (body.data.type !== "project_member") {
+        return HttpResponse.json(
+          errorBody("not_implemented", "This feature is not implemented yet."),
+          { status: 501 },
+        );
+      }
+      const projectId = query.data.project_id;
+      if (!store.projects.has(projectId)) {
+        return HttpResponse.json(errorBody("proj.not_found", "resource not found"), {
+          status: 404,
+        });
+      }
+      let journeyId: string = randomUUID();
+      let metadata = body.data.metadata ?? null;
+      const replaces = body.data.replaces_invitation_id;
+      if (replaces !== undefined) {
+        const original = projectInvitation(projectId, replaces);
+        // The server answers a replace of an accepted invitation as not found.
+        if (original === undefined || original.status === "accepted") {
+          return HttpResponse.json(INVITATION_NOT_FOUND, { status: 404 });
+        }
+        journeyId = original.journeyId;
+        metadata = body.data.metadata ?? original.metadata;
+        store.invitations.delete(original.id);
+      }
+      const now = Date.now();
+      const invitation: InvitationRecord = {
+        id: `inv_${shortId()}`,
+        projectId,
+        relation: body.data.project_member.relation,
+        metadata,
+        status: "pending",
+        createdAt: new Date(now).toISOString(),
+        expiresAt: new Date(now + INVITATION_TTL_MS).toISOString(),
+        journeyId,
+        respondedBy: null,
+        respondedAt: null,
+        seq: ++store.lastSeq,
+      };
+      store.invitations.set(invitation.id, invitation);
+      const token = randomBytes(32).toString("base64url");
+      const out = parseOut(CreateInvitationResponse, {
+        ...invitationResponse(invitation),
+        link: `${new URL(request.url).origin}/invitations/accept#token=${token}`,
+      });
+      if (!out.ok) {
+        return out.response;
+      }
+      return HttpResponse.json(out.data, { status: 201 });
+    }),
+
+    http.get("*/invitations", ({ request }) => {
+      // `status` repeats, one per status, so every value is read, not the last.
+      const statuses = new URL(request.url).searchParams.getAll("status");
+      const query = parse(ListInvitationsQueryParams, {
+        ...listQueryRecord(request),
+        ...(statuses.length === 0 ? {} : { status: statuses }),
+      });
+      if (!query.ok) {
+        return query.response;
+      }
+      const { project_id: projectId, status, type, limit, page_token: pageToken } = query.data;
+      // The mock keeps project invitations only, so a `team_member` filter matches none.
+      const invitations = [...store.invitations.values()]
+        .filter((invitation) => invitation.projectId === projectId)
+        .filter(
+          (invitation) => status === undefined || status.includes(invitationStatus(invitation)),
+        )
+        .filter(() => type === undefined || type === "project_member")
+        .sort((a, b) => b.seq - a.seq);
+      const paged = pageOf(invitations, limit, pageToken);
+      if (!paged.ok) {
+        return paged.response;
+      }
+      const out = parseOut(ListInvitationsResponse, {
+        invitations: paged.page.map(invitationResponse),
+        next_page_token: paged.next ?? null,
+      });
+      if (!out.ok) {
+        return out.response;
+      }
+      return HttpResponse.json(out.data);
+    }),
+
+    http.get("*/invitations/:invitation_id", ({ params, request }) => {
+      const path = parse(GetInvitationParams, params);
+      if (!path.ok) {
+        return path.response;
+      }
+      const query = parse(GetInvitationQueryParams, queryRecord(request));
+      if (!query.ok) {
+        return query.response;
+      }
+      const invitation = projectInvitation(query.data.project_id, path.data.invitation_id);
+      if (invitation === undefined) {
+        return HttpResponse.json(INVITATION_NOT_FOUND, { status: 404 });
+      }
+      const out = parseOut(GetInvitationResponse, invitationResponse(invitation));
+      if (!out.ok) {
+        return out.response;
+      }
+      return HttpResponse.json(out.data);
+    }),
+
+    http.delete("*/invitations/:invitation_id", ({ params, request }) => {
+      const path = parse(CancelInvitationParams, params);
+      if (!path.ok) {
+        return path.response;
+      }
+      const query = parse(CancelInvitationQueryParams, queryRecord(request));
+      if (!query.ok) {
+        return query.response;
+      }
+      const invitation = projectInvitation(query.data.project_id, path.data.invitation_id);
+      // An accepted invitation can't be cancelled; the server answers it as not found.
+      if (invitation === undefined || invitationStatus(invitation) === "accepted") {
+        return HttpResponse.json(INVITATION_NOT_FOUND, { status: 404 });
+      }
+      store.invitations.delete(invitation.id);
+      return new HttpResponse(null, { status: 204 });
+    }),
+    http.post("*/teams", async ({ request }) => {
+      const query = parse(CreateTeamQueryParams, queryRecord(request));
+      if (!query.ok) {
+        return query.response;
+      }
+      const refusal = projectRefusal(request, query.data.project_id, "team.project_not_found");
+      if (refusal !== undefined) {
+        return refusal;
+      }
+      const body = parse(CreateTeamBody, await readJson(request));
+      if (!body.ok) {
+        return body.response;
+      }
+      const taken = [...store.teams.values()].some((candidate) => {
+        return (
+          candidate.projectId === query.data.project_id &&
+          candidate.name.toLowerCase() === body.data.name.toLowerCase()
+        );
+      });
+      if (taken) {
+        return HttpResponse.json(errorBody("team.already_exists", "team name already exists"), {
+          status: 409,
+        });
+      }
+      const now = nowIso();
+      const team: TeamRecord = {
+        id: `team_${shortId()}`,
+        projectId: query.data.project_id,
+        name: body.data.name,
+        status: "active",
+        createdAt: now,
+        updatedAt: now,
+      };
+      store.teams.set(team.id, team);
+      const out = parseOut(CreateTeamResponse, teamResponse(team));
+      if (!out.ok) {
+        return out.response;
+      }
+      return HttpResponse.json(out.data, { status: 201 });
+    }),
+
+    http.get("*/teams/:team_id", ({ params, request }) => {
+      const path = parse(GetTeamParams, params);
+      if (!path.ok) {
+        return path.response;
+      }
+      if (bearerProjectId(request) === undefined) {
+        return HttpResponse.json(UNAUTHORIZED, { status: 401 });
+      }
+      const team = store.teams.get(path.data.team_id);
+      if (team === undefined || team.projectId !== bearerProjectId(request)) {
+        return HttpResponse.json(TEAM_NOT_FOUND, { status: 404 });
+      }
+      const out = parseOut(GetTeamResponse, teamResponse(team));
+      if (!out.ok) {
+        return out.response;
+      }
+      return HttpResponse.json(out.data);
+    }),
+
+    http.delete("*/teams/:team_id", ({ params, request }) => {
+      const path = parse(DeactivateTeamParams, params);
+      if (!path.ok) {
+        return path.response;
+      }
+      if (bearerProjectId(request) === undefined) {
+        return HttpResponse.json(UNAUTHORIZED, { status: 401 });
+      }
+      const team = store.teams.get(path.data.team_id);
+      if (team === undefined || team.projectId !== bearerProjectId(request)) {
+        return new HttpResponse(null, { status: 204 });
+      }
+      if (team.status === "deactivated") {
+        return new HttpResponse(null, { status: 204 });
+      }
+      store.teams.set(team.id, { ...team, status: "deactivated", updatedAt: nowIso() });
+      return new HttpResponse(null, { status: 204 });
+    }),
+
+    http.post("*/users", async ({ request }) => {
+      const query = parse(CreateUserQueryParams, queryRecord(request));
+      if (!query.ok) {
+        return query.response;
+      }
+      const refusal = projectRefusal(request, query.data.project_id);
+      if (refusal !== undefined) {
+        return refusal;
+      }
+      const body = parse(CreateUserBody, await readJson(request));
+      if (!body.ok) {
+        return body.response;
+      }
+      const schema = store.schemas.get(body.data.schema);
+      if (schema === undefined || schema.projectId !== query.data.project_id) {
+        return HttpResponse.json(errorBody("req.invalid", "schema not found"), { status: 400 });
+      }
+      const email = body.data.attributes.email;
+      const taken = [...store.users.values()].some((candidate) => {
+        return (
+          candidate.projectId === query.data.project_id &&
+          typeof email === "string" &&
+          identifierOf(candidate) === email.toLowerCase()
+        );
+      });
+      if (taken) {
+        return HttpResponse.json(errorBody("user.already_exists", "user already exists"), {
+          status: 409,
+        });
+      }
+      const user: UserRecord = {
+        id: `user_${shortId()}`,
+        projectId: query.data.project_id,
+        schema: body.data.schema,
+        attributes: body.data.attributes,
+        createdAt: nowIso(),
+      };
+      store.users.set(user.id, user);
+      const out = parseOut(CreateUserResponse, userResponse(user));
+      if (!out.ok) {
+        return out.response;
+      }
+      return HttpResponse.json(out.data, { status: 201 });
+    }),
+
+    http.get("*/users/:user_id", ({ params, request }) => {
+      if (params.user_id === "me") {
+        return undefined;
+      }
+      const path = parse(GetUserParams, params);
+      if (!path.ok) {
+        return path.response;
+      }
+      if (bearerProjectId(request) === undefined) {
+        return HttpResponse.json(UNAUTHORIZED, { status: 401 });
+      }
+      const query = parse(GetUserQueryParams, queryRecord(request));
+      if (!query.ok) {
+        return query.response;
+      }
+      const user = store.users.get(path.data.user_id);
+      const member = query.data.team_id === undefined;
+      if (user === undefined || user.projectId !== bearerProjectId(request) || !member) {
+        return HttpResponse.json(USER_NOT_FOUND, { status: 404 });
+      }
+      const out = parseOut(GetUserResponse, userResponse(user));
+      if (!out.ok) {
+        return out.response;
+      }
+      return HttpResponse.json(out.data);
+    }),
+
+    http.delete("*/users/:user_id", ({ params, request }) => {
+      const path = parse(DeleteUserParams, params);
+      if (!path.ok) {
+        return path.response;
+      }
+      if (bearerProjectId(request) === undefined) {
+        return HttpResponse.json(UNAUTHORIZED, { status: 401 });
+      }
+      const user = store.users.get(path.data.user_id);
+      if (user === undefined || user.projectId !== bearerProjectId(request)) {
+        return new HttpResponse(null, { status: 204 });
+      }
+      store.users.delete(user.id);
+      for (const grant of store.grants.values()) {
+        if ("user_id" in grant.principal && grant.principal.user_id === user.id) {
+          store.grants.delete(grant.id);
+        }
+      }
+      return new HttpResponse(null, { status: 204 });
+    }),
+
+    http.post("*/sessions", async ({ request }) => {
+      const body = parse(CreateSessionBody, await readJson(request));
+      if (!body.ok) {
+        return body.response;
+      }
+      if (!store.projects.has(body.data.project_id)) {
+        return HttpResponse.json(errorBody("req.invalid", "project not found"), { status: 400 });
+      }
+      const createdAt = new Date();
+      const session: SessionRecord = {
+        id: `sess_${shortId()}`,
+        projectId: body.data.project_id,
+        createdAt: createdAt.toISOString(),
+        expiresAt: new Date(createdAt.getTime() + ANONYMOUS_SESSION_TTL_MS).toISOString(),
+      };
+      store.sessions.set(session.id, session);
+      const out = parseOut(CreateSessionResponse, {
+        session: sessionResponse(session),
+        session_token: randomBytes(32).toString("base64url"),
+        project_id: session.projectId,
+      });
+      if (!out.ok) {
+        return out.response;
+      }
+      return HttpResponse.json(out.data, { status: 201 });
+    }),
+
+    http.get("*/sessions/:session_id", ({ params, request }) => {
+      if (params.session_id === "me") {
+        return undefined;
+      }
+      const path = parse(GetSessionParams, params);
+      if (!path.ok) {
+        return path.response;
+      }
+      if (bearerProjectId(request) === undefined) {
+        return HttpResponse.json(UNAUTHORIZED, { status: 401 });
+      }
+      const session = store.sessions.get(path.data.session_id);
+      if (session === undefined || session.projectId !== bearerProjectId(request)) {
+        return HttpResponse.json(SESSION_NOT_FOUND, { status: 404 });
+      }
+      const out = parseOut(GetSessionResponse, sessionResponse(session));
+      if (!out.ok) {
+        return out.response;
+      }
+      return HttpResponse.json(out.data);
+    }),
+
+    http.delete("*/sessions/:session_id", ({ params, request }) => {
+      if (params.session_id === "me") {
+        return undefined;
+      }
+      const path = parse(RevokeSessionParams, params);
+      if (!path.ok) {
+        return path.response;
+      }
+      if (bearerProjectId(request) === undefined) {
+        return HttpResponse.json(UNAUTHORIZED, { status: 401 });
+      }
+      const session = store.sessions.get(path.data.session_id);
+      if (session !== undefined && session.projectId === bearerProjectId(request)) {
+        store.sessions.delete(session.id);
+      }
+      return new HttpResponse(null, { status: 204 });
+    }),
+
+    http.post("*/grants/query", async ({ request }) => {
+      const query = parse(QueryGrantsQueryParams, queryRecord(request));
+      if (!query.ok) {
+        return query.response;
+      }
+      const auth = projectRefusal(request, query.data.project_id);
+      if (auth !== undefined) {
+        return auth;
+      }
+      const body = parse(QueryGrantsBody, (await readJson(request)) ?? {});
+      if (!body.ok) {
+        return body.response;
+      }
+      const refusal = filterRefusal(body.data.filter, GRANT_FILTER_RULES);
+      if (refusal !== undefined) {
+        return refusal;
+      }
+      const sortField = body.data.sorting?.field ?? "created_at";
+      const direction = body.data.sorting?.direction === "desc" ? -1 : 1;
+      const grants = [...store.grants.values()]
+        .filter((grant) => {
+          return grant.projectId === query.data.project_id;
+        })
+        .filter((grant) => {
+          return (body.data.filter ?? []).every((filter) => {
+            return passesFilter(grantField(grant, filter.field), filter);
+          });
+        })
+        .sort((a, b) => {
+          const order =
+            compareNullable(grantField(a, sortField), grantField(b, sortField)) || a.seq - b.seq;
+          return direction * order;
+        });
+      const paged = pageOf(grants, body.data.limit, body.data.page_token ?? undefined);
+      if (!paged.ok) {
+        return paged.response;
+      }
+      const expanded = body.data.expand?.includes("principal") ?? false;
+      const out = parseOut(QueryGrantsResponse, {
+        grants: paged.page.map(expanded ? expandedGrantResponse : grantResponse),
+        next_page_token: paged.next ?? null,
+      });
+      if (!out.ok) {
+        return out.response;
+      }
+      return HttpResponse.json(out.data);
+    }),
+
+    http.post("*/grants", async ({ request }) => {
+      const query = parse(CreateGrantQueryParams, queryRecord(request));
+      if (!query.ok) {
+        return query.response;
+      }
+      const refusal = projectRefusal(request, query.data.project_id);
+      if (refusal !== undefined) {
+        return refusal;
+      }
+      const body = parse(CreateGrantBody, await readJson(request));
+      if (!body.ok) {
+        return body.response;
+      }
+      const locators = [
+        body.data.user?.user_id,
+        body.data.user?.identifier,
+        body.data.team?.team_id,
+        body.data.team?.name,
+      ].filter((locator) => {
+        return locator !== undefined && locator !== "";
+      });
+      const expired =
+        body.data.expires_at !== undefined &&
+        body.data.expires_at !== null &&
+        Date.parse(body.data.expires_at) <= Date.now();
+      if (locators.length !== 1 || expired) {
+        return HttpResponse.json(errorBody("grant.invalid", "the grant request is invalid"), {
+          status: 400,
+        });
+      }
+      const byIdentifier = body.data.user?.identifier !== undefined;
+      const { user: userRef, team: teamRef } = body.data;
+      const users = [...store.users.values()].filter((candidate) => {
+        return (
+          candidate.projectId === query.data.project_id &&
+          (candidate.id === userRef?.user_id ||
+            (userRef?.identifier !== undefined &&
+              identifierOf(candidate) === userRef.identifier.toLowerCase()))
+        );
+      });
+      const team = [...store.teams.values()].find((candidate) => {
+        return (
+          candidate.status === "active" &&
+          candidate.projectId === query.data.project_id &&
+          (candidate.id === teamRef?.team_id ||
+            candidate.name.toLowerCase() === teamRef?.name?.toLowerCase())
+        );
+      });
+      const principal: GrantRecord["principal"] | undefined =
+        users.length === 1 && users[0] !== undefined
+          ? { user_id: users[0].id }
+          : team === undefined
+            ? undefined
+            : { team_id: team.id };
+      const held =
+        principal !== undefined &&
+        [...store.grants.values()].some((grant) => {
+          return (
+            grant.projectId === query.data.project_id &&
+            grant.relation === body.data.relation &&
+            JSON.stringify(grant.principal) === JSON.stringify(principal)
+          );
+        });
+      if (byIdentifier && (principal === undefined || held)) {
+        return new HttpResponse(null, { status: 202 });
+      }
+      if (principal === undefined) {
+        return HttpResponse.json(
+          errorBody("grant.principal_not_found", "grant names no active user or team"),
+          { status: 404 },
+        );
+      }
+      if (held) {
+        return HttpResponse.json(errorBody("grant.already_exists", "grant already exists"), {
+          status: 409,
+        });
+      }
+      const grant: GrantRecord = {
+        id: `asgn_${shortId()}`,
+        projectId: query.data.project_id,
+        relation: body.data.relation,
+        createdAt: nowIso(),
+        expiresAt: body.data.expires_at ?? null,
+        principal,
+        seq: ++store.lastSeq,
+      };
+      store.grants.set(grant.id, grant);
+      if (byIdentifier) {
+        return new HttpResponse(null, { status: 202 });
+      }
+      const out = parseOut(CreateGrantResponse, grantResponse(grant));
+      if (!out.ok) {
+        return out.response;
+      }
+      return HttpResponse.json(out.data, { status: 201 });
+    }),
+
+    http.delete("*/grants/:grant_id", ({ params, request }) => {
+      const path = parse(DeleteGrantParams, params);
+      if (!path.ok) {
+        return path.response;
+      }
+      const query = parse(DeleteGrantQueryParams, queryRecord(request));
+      if (!query.ok) {
+        return query.response;
+      }
+      const auth = projectRefusal(request, query.data.project_id);
+      if (auth !== undefined) {
+        return auth;
+      }
+      const grant = store.grants.get(path.data.grant_id);
+      if (grant === undefined || grant.projectId !== query.data.project_id) {
+        return HttpResponse.json(GRANT_NOT_FOUND, { status: 404 });
+      }
+      store.grants.delete(grant.id);
+      return new HttpResponse(null, { status: 204 });
     }),
   ];
 }

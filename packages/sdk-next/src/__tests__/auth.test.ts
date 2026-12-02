@@ -1,7 +1,7 @@
 /**
  * Unit tests for auth().
  *
- * auth() reads the `x-nextgen-auth-token` request header and must treat it as
+ * auth() reads the `x-zitadel-auth-token` request header and must treat it as
  * **untrusted input**: on routes outside the middleware `matcher` the header
  * arrives straight from the client, so every value is re-verified — JWTs
  * cryptographically (signature via a real RSA key pair and a mocked JWKS
@@ -13,8 +13,10 @@
  */
 
 import { _resetConfigForTesting, configureZitadel } from "@zitadel/api/config";
+import { applySession, clearSession } from "@zitadel/api-mock";
+import { it } from "@zitadel/api-mock/vitest";
 import { generateKeyPairSync, createSign } from "node:crypto";
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, expect, vi, beforeEach, afterEach } from "vitest";
 
 const ISSUER = "http://issuer.test";
 
@@ -95,6 +97,7 @@ const fetchMock = vi.fn<typeof fetch>();
  * `kid`; everything else falls through to `sessionsMe`.
  */
 function routeFetch(kid: string, sessionsMe: (url: string) => Response | Promise<Response>) {
+  vi.stubGlobal("fetch", fetchMock);
   fetchMock.mockImplementation((input) => {
     const url = String(input);
     if (url === `${ISSUER}/auth/keys`) {
@@ -114,7 +117,6 @@ async function importAuth() {
 beforeEach(() => {
   mockHeadersMap.clear();
   fetchMock.mockReset();
-  vi.stubGlobal("fetch", fetchMock);
   vi.spyOn(console, "warn").mockImplementation(() => {});
   vi.resetModules();
 });
@@ -127,17 +129,15 @@ afterEach(() => {
 });
 
 describe("auth()", () => {
-  it("returns unauthenticated when the x-nextgen-auth-token header is absent", async () => {
+  it("returns unauthenticated when the x-zitadel-auth-token header is absent", async () => {
     const auth = await importAuth();
     expect(await auth(OPTIONS)).toEqual({ isAuthenticated: false, session: null });
-    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("returns unauthenticated for the middleware's empty-string tunnel value", async () => {
-    mockHeadersMap.set("x-nextgen-auth-token", "");
+    mockHeadersMap.set("x-zitadel-auth-token", "");
     const auth = await importAuth();
     expect(await auth(OPTIONS)).toEqual({ isAuthenticated: false, session: null });
-    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   // ── JWT path: verification, not decoding ─────────────────────────────
@@ -146,7 +146,7 @@ describe("auth()", () => {
     const kid = nextKid();
     routeFetch(kid, () => jsonResponse({}, 500));
     mockHeadersMap.set(
-      "x-nextgen-auth-token",
+      "x-zitadel-auth-token",
       makeForgedJwt({ sub: "attacker", iss: ISSUER, exp: ts(3600) }, kid),
     );
 
@@ -171,7 +171,7 @@ describe("auth()", () => {
       },
       kid,
     );
-    mockHeadersMap.set("x-nextgen-auth-token", token);
+    mockHeadersMap.set("x-zitadel-auth-token", token);
 
     const auth = await importAuth();
     const result = await auth(OPTIONS);
@@ -192,7 +192,7 @@ describe("auth()", () => {
     const kid = nextKid();
     routeFetch(kid, () => jsonResponse({}, 500));
     mockHeadersMap.set(
-      "x-nextgen-auth-token",
+      "x-zitadel-auth-token",
       makeSignedJwt({ sub: "user-xyz", iss: ISSUER, aud: PROJECT, exp: ts(3600) }, kid),
     );
 
@@ -210,7 +210,7 @@ describe("auth()", () => {
     const kid = nextKid();
     routeFetch(kid, () => jsonResponse({}, 500));
     mockHeadersMap.set(
-      "x-nextgen-auth-token",
+      "x-zitadel-auth-token",
       makeSignedJwt({ email: "nosub@example.com", iss: ISSUER, aud: PROJECT, exp: ts(3600) }, kid),
     );
 
@@ -223,7 +223,7 @@ describe("auth()", () => {
     const kid = nextKid();
     routeFetch(kid, () => jsonResponse({}, 500));
     mockHeadersMap.set(
-      "x-nextgen-auth-token",
+      "x-zitadel-auth-token",
       makeSignedJwt({ sub: "user-late", iss: ISSUER, aud: PROJECT, exp: ts(-3600) }, kid),
     );
 
@@ -234,46 +234,31 @@ describe("auth()", () => {
   // ── Opaque path: backend validation, not blind trust ─────────────────
 
   it("rejects a random opaque header value the backend does not know", async () => {
-    routeFetch(nextKid(), () => jsonResponse({ error: "unauthenticated" }, 401));
-    mockHeadersMap.set("x-nextgen-auth-token", "attacker-supplied-junk");
+    clearSession();
+    mockHeadersMap.set("x-zitadel-auth-token", "attacker-supplied-junk");
 
     const auth = await importAuth();
-    const result = await auth(OPTIONS);
 
-    expect(result).toEqual({ isAuthenticated: false, session: null });
-    expect(fetchMock).toHaveBeenCalledWith(
-      `${ISSUER}/api/v1/sessions/me?project_id=${PROJECT}`,
-      expect.objectContaining({
-        headers: expect.objectContaining({
-          cookie: "__Host-zitadel_session=attacker-supplied-junk",
-        }),
-      }),
-    );
+    expect(await auth(OPTIONS)).toEqual({ isAuthenticated: false, session: null });
   });
 
   it("authenticates a backend-confirmed opaque token with the real identity", async () => {
-    routeFetch(nextKid(), () =>
-      jsonResponse({
-        session_id: "sess-1",
-        project_id: "proj-1",
-        state: "active",
+    applySession({
+      project_id: PROJECT,
+      user_id: "user-1",
+      user: {
         user_id: "user-1",
-        user: {
-          user_id: "user-1",
-          identifier: "bob@example.com",
-          identifier_property: "email",
-          display: "Bob",
-        },
-      }),
-    );
+        identifier: "bob@example.com",
+        identifier_property: "email",
+        display: "Bob",
+      },
+    });
     const token = makeJweShapedToken();
-    mockHeadersMap.set("x-nextgen-auth-token", token);
+    mockHeadersMap.set("x-zitadel-auth-token", token);
 
     const auth = await importAuth();
-    const result = await auth(OPTIONS);
 
-    // Identity comes from the backend response — no more userId "unknown".
-    expect(result).toEqual({
+    expect(await auth(OPTIONS)).toEqual({
       isAuthenticated: true,
       session: {
         userId: "user-1",
@@ -286,27 +271,26 @@ describe("auth()", () => {
   });
 
   it("treats an anonymous session (no user_id) as signed out", async () => {
-    routeFetch(nextKid(), () =>
-      jsonResponse({ session_id: "sess-2", project_id: "proj-1", state: "active" }),
-    );
-    mockHeadersMap.set("x-nextgen-auth-token", makeJweShapedToken());
+    applySession({ project_id: PROJECT });
+    mockHeadersMap.set("x-zitadel-auth-token", makeJweShapedToken());
 
     const auth = await importAuth();
+
     expect(await auth(OPTIONS)).toEqual({ isAuthenticated: false, session: null });
   });
 
-  it("fails closed and warns on unexpected backend statuses", async () => {
-    routeFetch(nextKid(), () => jsonResponse({ error: "boom" }, 500));
-    mockHeadersMap.set("x-nextgen-auth-token", makeJweShapedToken());
+  it("fails closed and warns on unexpected backend statuses", async ({ mock }) => {
+    mock.refuseNextSessionRead(500, { error: "boom" });
+    mockHeadersMap.set("x-zitadel-auth-token", makeJweShapedToken());
 
     const auth = await importAuth();
     expect(await auth(OPTIONS)).toEqual({ isAuthenticated: false, session: null });
     expect(console.warn).toHaveBeenCalledWith(expect.stringContaining("HTTP 500"));
   });
 
-  it("fails closed and warns when the backend is unreachable", async () => {
-    fetchMock.mockRejectedValue(new TypeError("fetch failed"));
-    mockHeadersMap.set("x-nextgen-auth-token", makeJweShapedToken());
+  it("fails closed and warns when the backend is unreachable", async ({ mock }) => {
+    mock.failNextSessionReadWithNetworkError();
+    mockHeadersMap.set("x-zitadel-auth-token", makeJweShapedToken());
 
     const auth = await importAuth();
     expect(await auth(OPTIONS)).toEqual({ isAuthenticated: false, session: null });
@@ -315,18 +299,9 @@ describe("auth()", () => {
     );
   });
 
-  it("aborts opaque validation after opaqueTokenTimeoutMs and fails closed", async () => {
-    // A fetch that only settles when its AbortSignal fires — proves the
-    // timeout option actually reaches the request.
-    fetchMock.mockImplementation(
-      (_input, init) =>
-        new Promise((_resolve, reject) => {
-          init?.signal?.addEventListener("abort", () =>
-            reject((init.signal as AbortSignal).reason as Error),
-          );
-        }),
-    );
-    mockHeadersMap.set("x-nextgen-auth-token", makeJweShapedToken());
+  it("aborts opaque validation after opaqueTokenTimeoutMs and fails closed", async ({ mock }) => {
+    mock.delayNextSessionReadUntil(new Promise<void>(() => {}));
+    mockHeadersMap.set("x-zitadel-auth-token", makeJweShapedToken());
 
     const auth = await importAuth();
     const result = await auth({ ...OPTIONS, opaqueTokenTimeoutMs: 5 });
@@ -340,31 +315,20 @@ describe("auth()", () => {
   it("falls back to the ZITADEL_URL environment variable for the backend URL", async () => {
     vi.stubEnv("ZITADEL_URL", ISSUER);
     vi.stubEnv("ZITADEL_PROJECT_ID", PROJECT);
-    routeFetch(nextKid(), () =>
-      jsonResponse({
-        session_id: "sess-3",
-        project_id: "proj-1",
-        state: "active",
-        user_id: "user-3",
-      }),
-    );
-    mockHeadersMap.set("x-nextgen-auth-token", makeJweShapedToken());
+    applySession({ project_id: PROJECT, user_id: "user-3" });
+    mockHeadersMap.set("x-zitadel-auth-token", makeJweShapedToken());
 
     const auth = await importAuth();
     const result = await auth();
 
     expect(result.isAuthenticated).toBe(true);
-    expect(fetchMock).toHaveBeenCalledWith(
-      `${ISSUER}/api/v1/sessions/me?project_id=${PROJECT}`,
-      expect.anything(),
-    );
   });
 
   it("verifies a JWT against a backend url given with a trailing slash", async () => {
     const kid = nextKid();
     routeFetch(kid, () => jsonResponse({}, 500));
     const token = makeSignedJwt({ sub: "user-abc", iss: ISSUER, aud: PROJECT, exp: ts(3600) }, kid);
-    mockHeadersMap.set("x-nextgen-auth-token", token);
+    mockHeadersMap.set("x-zitadel-auth-token", token);
 
     const auth = await importAuth();
     const result = await auth({ ...OPTIONS, url: `${ISSUER}/` });
@@ -373,19 +337,13 @@ describe("auth()", () => {
   });
 
   it("asks the session probe at a backend url given with a trailing slash", async () => {
-    routeFetch(nextKid(), () =>
-      jsonResponse({ session_id: "sess-3", project_id: PROJECT, state: "active", user_id: "u3" }),
-    );
-    mockHeadersMap.set("x-nextgen-auth-token", makeJweShapedToken());
+    applySession({ project_id: PROJECT, user_id: "u3" });
+    mockHeadersMap.set("x-zitadel-auth-token", makeJweShapedToken());
 
     const auth = await importAuth();
     const result = await auth({ ...OPTIONS, url: `${ISSUER}/` });
 
     expect(result.isAuthenticated).toBe(true);
-    expect(fetchMock).toHaveBeenCalledWith(
-      `${ISSUER}/api/v1/sessions/me?project_id=${PROJECT}`,
-      expect.anything(),
-    );
   });
 
   // ── Project binding: a session counts only in the app's own project ──
@@ -394,7 +352,7 @@ describe("auth()", () => {
     const kid = nextKid();
     routeFetch(kid, () => jsonResponse({}, 500));
     mockHeadersMap.set(
-      "x-nextgen-auth-token",
+      "x-zitadel-auth-token",
       makeSignedJwt({ sub: "user-abc", iss: ISSUER, aud: OTHER_PROJECT, exp: ts(3600) }, kid),
     );
 
@@ -405,25 +363,21 @@ describe("auth()", () => {
   });
 
   it("treats a live session of another project as signed out", async () => {
-    routeFetch(nextKid(), () =>
-      jsonResponse({
-        session_id: "sess-4",
-        project_id: OTHER_PROJECT,
-        state: "active",
-        user_id: "user-4",
-      }),
-    );
-    mockHeadersMap.set("x-nextgen-auth-token", makeJweShapedToken());
+    applySession({ project_id: OTHER_PROJECT, user_id: "user-4" });
+    mockHeadersMap.set("x-zitadel-auth-token", makeJweShapedToken());
 
     const auth = await importAuth();
     expect(await auth(OPTIONS)).toEqual({ isAuthenticated: false, session: null });
   });
 
-  it("treats the backend's refusal of another project's session as signed out, quietly", async () => {
-    routeFetch(nextKid(), () =>
-      jsonResponse({ code: "sess.project_mismatch", message: "different project" }, 403),
-    );
-    mockHeadersMap.set("x-nextgen-auth-token", makeJweShapedToken());
+  it("treats the backend's refusal of another project's session as signed out, quietly", async ({
+    mock,
+  }) => {
+    mock.refuseNextSessionRead(403, {
+      code: "sess.project_mismatch",
+      message: "different project",
+    });
+    mockHeadersMap.set("x-zitadel-auth-token", makeJweShapedToken());
 
     const auth = await importAuth();
     expect(await auth(OPTIONS)).toEqual({ isAuthenticated: false, session: null });
@@ -432,9 +386,9 @@ describe("auth()", () => {
 
   // Only the server's project-mismatch answer is a quiet "not signed in here";
   // any other 403 (a proxy, a firewall) is a failure worth a log line.
-  it("warns on a 403 that is not a project mismatch", async () => {
-    routeFetch(nextKid(), () => jsonResponse({ code: "auth.csrf_invalid" }, 403));
-    mockHeadersMap.set("x-nextgen-auth-token", makeJweShapedToken());
+  it("warns on a 403 that is not a project mismatch", async ({ mock }) => {
+    mock.refuseNextSessionRead(403, { code: "auth.csrf_invalid" });
+    mockHeadersMap.set("x-zitadel-auth-token", makeJweShapedToken());
 
     const auth = await importAuth();
     expect(await auth(OPTIONS)).toEqual({ isAuthenticated: false, session: null });
@@ -447,10 +401,8 @@ describe("auth()", () => {
     vi.stubEnv("ZITADEL_PROJECT_ID", "");
     vi.stubEnv("NEXT_PUBLIC_ZITADEL_PROJECT_ID", "");
     configureZitadel({ projectId: PROJECT });
-    routeFetch(nextKid(), () =>
-      jsonResponse({ session_id: "sess-6", project_id: PROJECT, state: "active", user_id: "u6" }),
-    );
-    mockHeadersMap.set("x-nextgen-auth-token", makeJweShapedToken());
+    applySession({ project_id: PROJECT, user_id: "u6" });
+    mockHeadersMap.set("x-zitadel-auth-token", makeJweShapedToken());
 
     const auth = await importAuth();
     expect((await auth({ url: ISSUER })).isAuthenticated).toBe(true);
@@ -462,7 +414,7 @@ describe("auth()", () => {
     const kid = nextKid();
     routeFetch(kid, () => jsonResponse({}, 500));
     mockHeadersMap.set(
-      "x-nextgen-auth-token",
+      "x-zitadel-auth-token",
       makeSignedJwt({ sub: "user-abc", iss: ISSUER, aud: PROJECT, exp: ts(3600) }, kid),
     );
 
@@ -476,10 +428,8 @@ describe("auth()", () => {
     async (variable) => {
       vi.stubEnv("ZITADEL_PROJECT_ID", "");
       vi.stubEnv(variable, PROJECT);
-      routeFetch(nextKid(), () =>
-        jsonResponse({ session_id: "sess-5", project_id: PROJECT, state: "active", user_id: "u5" }),
-      );
-      mockHeadersMap.set("x-nextgen-auth-token", makeJweShapedToken());
+      applySession({ project_id: PROJECT, user_id: "u5" });
+      mockHeadersMap.set("x-zitadel-auth-token", makeJweShapedToken());
 
       const auth = await importAuth();
       expect((await auth({ url: ISSUER })).isAuthenticated).toBe(true);

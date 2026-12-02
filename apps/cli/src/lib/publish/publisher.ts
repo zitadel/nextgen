@@ -1,12 +1,10 @@
-import { BuildReleaseBody as BuildReleaseBodySchema } from "@/lib/backend/schemas";
-
 import {
   type Deployment,
   DeploymentService,
   type DeployToPrimaryResult,
   IdpService,
-  type Origins,
   OriginService,
+  type Origins,
   type Release,
   type ReleaseInput,
   ReleaseService,
@@ -15,12 +13,16 @@ import {
   VariableService,
   type ZitadelClient,
 } from "@/lib/backend";
+import { BuildReleaseBody as BuildReleaseBodySchema } from "@/lib/backend/schemas";
 import { isCancellation, ZitadelError } from "@/lib/errors";
-import type { SuggestedCommand } from "@/lib/suggestion";
+import { Output } from "@/lib/ui";
 import { type ConfigurationBundle, DiskStore, ZitadelConfig } from "@/lib/zitadel";
 import { SSO_RULES } from "@/lib/zitadel/rules/sso";
-import { headSha, worktreeIsDirty } from "./git";
+
+import { bundleIsDirty, headSha } from "./git";
 import {
+  type ConfigurationType,
+  type Lockout,
   type PipelineMode,
   type RunEnvironment,
   runSteps,
@@ -69,14 +71,8 @@ export type PrepareRequest = {
   /**
    * Colour and stray stdout are both suppressed under `--json`.
    */
-  readonly json: boolean;
-  readonly color: boolean;
-
-  /**
-   * A command against the project this run addresses, for a step's error to
-   * suggest its fix.
-   */
-  readonly suggest: (args: string) => SuggestedCommand;
+  readonly json?: boolean;
+  readonly color?: boolean;
 };
 
 /**
@@ -109,9 +105,21 @@ export type PreparedRelease = {
    * Existing users the release would leave unable to sign in, which the
    * command must not deploy without consent.
    */
-  readonly lockouts: readonly string[];
+  readonly lockouts: readonly Lockout[];
+
+  /**
+   * The kinds of configuration that differ from what is live, when the diff
+   * could tell.
+   */
+  readonly changedConfiguration: readonly ConfigurationType[] | undefined;
   readonly gitSha: string | undefined;
   readonly gitDirty: boolean;
+
+  /**
+   * The project-relative files the bundle inlines from outside `.zitadel/`,
+   * which a commit of the release's files has to include.
+   */
+  readonly referenced: readonly string[];
 };
 
 /**
@@ -228,13 +236,23 @@ export class Publisher {
       return issue.rule === DEPLOYED_DEPENDENT_RULE;
     });
     if (!needsDeployed) {
-      return { config: unknown, deployedUnknown: false };
+      return {
+        config: unknown,
+        deployedUnknown: false,
+      };
     }
     const deployed = await this.listDeployed();
     if (deployed === undefined) {
-      return { config: unknown, deployedUnknown: true };
+      return {
+        config: unknown,
+        deployedUnknown: true,
+      };
     }
-    return { config: unknown.withOptions({ deployed }), deployedUnknown: false };
+
+    return {
+      config: unknown.withOptions({ deployed }),
+      deployedUnknown: false,
+    };
   }
 
   /**
@@ -252,6 +270,7 @@ export class Publisher {
       if (isCancellation(error)) {
         throw error;
       }
+
       return undefined;
     }
   }
@@ -276,6 +295,9 @@ export class Publisher {
     const known = await this.loadKnowingDeployed(store);
     const config = known.config;
     const built = config.bundle(store);
+    const referenced = config.branding.all.flatMap((branding) => {
+      return branding.listReferencedPaths(store);
+    });
     const context: StepContext = {
       cwd: request.cwd,
       deployments: this.deployments,
@@ -285,13 +307,13 @@ export class Publisher {
       env: request.env,
       mode: request.mode,
       dryRun: request.dryRun,
-      json: request.json,
-      color: request.color,
+      json: request.json ?? Output.json,
+      color: request.color ?? Output.color,
       config,
       deployedUnknown: known.deployedUnknown,
       store,
+      referenced,
       bundle: built.bundle,
-      suggest: request.suggest,
       // The steps hand on what they learned, so a later one can stand on what
       // an earlier one found rather than reading it again.
       learned: {},
@@ -309,7 +331,11 @@ export class Publisher {
     const outcome = await runSteps(steps, context);
     // Together: neither answer depends on the other and each spawns git, so
     // asking in turn would cost a whole process for nothing.
-    const [sha, dirty] = await Promise.all([headSha(request.cwd), worktreeIsDirty(request.cwd)]);
+    const [sha, dirty] = await Promise.all([
+      headSha(request.cwd),
+      bundleIsDirty(request.cwd, referenced),
+    ]);
+
     return {
       bundle: Publisher.narrow(built.bundle),
       resourceCount: built.resourceCount,
@@ -317,8 +343,10 @@ export class Publisher {
       warnings: outcome.warnings,
       notices: outcome.notices,
       lockouts: outcome.lockouts,
+      changedConfiguration: outcome.learned.changedConfiguration,
       gitSha: sha ?? undefined,
       gitDirty: dirty,
+      referenced,
     };
   }
 
@@ -343,14 +371,21 @@ export class Publisher {
    * a deploy that raced in.
    *
    * @param request - The prepared bundle, the message and the origins it lands on.
+   * @param onStage - Told which stage the deploy is entering, so a failure can say where it was.
    * @returns The release, and whether the deploy landed, lost a race, or met a revoked release.
    */
-  async deploy(request: DeployRequest): Promise<DeployOutcome> {
+  async deploy(
+    request: DeployRequest,
+    onStage?: (stage: "release_creation" | "deployment") => void,
+  ): Promise<DeployOutcome> {
+    onStage?.("release_creation");
     const release = await this.createRelease(request);
+    onStage?.("deployment");
     const publication = await this.deployments.deployToPrimary({
       releaseId: release.id,
       message: request.message,
     });
+
     return {
       release,
       publication,
@@ -374,6 +409,7 @@ export class Publisher {
       message: request.message,
       ttl: request.ttl,
     });
+
     return {
       release,
       deployment,
@@ -395,6 +431,7 @@ export class Publisher {
       targets: "primary",
       message: request.message,
     });
+
     return {
       release,
       deployment,
@@ -426,15 +463,15 @@ export class Publisher {
     if (Publisher.isReleaseBundle(bundle)) {
       return bundle;
     }
+
     const issues = BuildReleaseBodySchema.shape.bundle.safeParse(bundle).error?.issues ?? [];
-    const noun = issues.length === 1 ? "issue" : "issues";
     const lines = issues.map((issue) => {
       const field = issue.path.join(".") || "(root)";
       return `  - bundle.${field} ${issue.message}`;
     });
     throw new ZitadelError(
       "E_VALIDATION",
-      `The release body does not match what the API takes, so nothing was sent (${issues.length} ${noun}):\n${lines.join("\n")}`,
+      `The release body does not match what the API takes, so nothing was sent:\n${lines.join("\n")}`,
       {
         details: {
           issues,

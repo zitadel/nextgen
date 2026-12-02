@@ -94,7 +94,7 @@ export function ResourceTitle({
   filter?: ReactNode;
   /**
    * Keeps the filter on its own row under the title at every width, for one
-   * that wants the row's whole width (Logs' search, which fills with chips).
+   * that wants the row's whole width (Events' search, which fills with chips).
    */
   filterBelow?: boolean;
   /**
@@ -186,7 +186,7 @@ export const RESOURCE_STICKY_END =
  * own `transition-colors`, or it would snap while the rest of the row fades.
  */
 export const RESOURCE_STICKY_BODY =
-  "transition-colors bg-card group-hover:bg-[color-mix(in_oklab,var(--color-muted)_40%,var(--color-card))] group-has-aria-expanded:bg-[color-mix(in_oklab,var(--color-muted)_50%,var(--color-card))]";
+  "transition-colors bg-card group-hover:bg-[color-mix(in_oklab,var(--color-muted)_40%,var(--color-card))] group-has-[[aria-haspopup][aria-expanded=true]]:bg-[color-mix(in_oklab,var(--color-muted)_50%,var(--color-card))]";
 
 /**
  * How tall a table's rows are, set once on its card (`RESOURCE_TABLE_WRAP`)
@@ -196,7 +196,7 @@ export const RESOURCE_STICKY_BODY =
  * `comfortable`, the default, is the design's 56px with 8px block padding: a
  * row with a second line under its name, or a mark beside it. `compact` is
  * 40px with 4px: one line a row, where the list is read by the screenful
- * (Logs). A compact row's menu takes `RowMenu`'s `icon-xs`, the 24px button
+ * (Events). A compact row's menu takes `RowMenu`'s `icon-xs`, the 24px button
  * a narrow menu column sizes itself for.
  */
 export const RESOURCE_DENSITY = {
@@ -299,8 +299,10 @@ export function ResourceHeadCell({
 }
 
 /**
- * The empty header cell over the row menus. `narrow` for a column that is the
- * menu's button and no wider, with {@link RESOURCE_MENU_CELL_NARROW} beneath.
+ * The header cell over the row menus: blank on screen, "Actions" to a screen
+ * reader, so the menu cells have a column header like every other cell.
+ * `narrow` for a column that is the menu's button and no wider, with
+ * {@link RESOURCE_MENU_CELL_NARROW} beneath.
  */
 export function ResourceMenuHead({
   className,
@@ -317,13 +319,16 @@ export function ResourceMenuHead({
         narrow ? "w-[calc(var(--resource-menu,2.25rem)+1rem)] px-2" : "px-6",
         className,
       )}
-    />
+    >
+      <span className="sr-only">Actions</span>
+    </TableHead>
   );
 }
 
 /**
- * A body row. With `onOpen` the whole row is a pointer target for its
- * first-cell link, and `opensRow` keeps it out of that link's way.
+ * A body row. With `onOpen` the whole row opens what its first cell opens (a
+ * link, or a disclosure), and `opensRow` keeps it out of that control's way.
+ * Clicks from a dialog or menu the row portals out do not open it.
  */
 export function ResourceRow({
   onOpen,
@@ -336,7 +341,9 @@ export function ResourceRow({
       onClick={
         onOpen &&
         ((event) => {
-          if (opensRow(event)) onOpen();
+          // A dialog or menu the row renders sits in a portal, but its clicks
+          // still bubble here through React's tree.
+          if (event.currentTarget.contains(event.target as Node) && opensRow(event)) onOpen();
         })
       }
       {...props}
@@ -366,6 +373,7 @@ export function RowMenu({
 }: {
   /** The row's name, for the trigger's accessible name. */
   name: string;
+  /** The trigger's glyph: `EllipsisVertical` where the design draws the menu vertical. */
   icon?: LucideIcon;
   /** `icon-xs`: the 24px trigger a detail card's rows draw. */
   size?: "icon" | "icon-xs";

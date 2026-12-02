@@ -35,6 +35,7 @@ type AllStatements interface {
 	JSONSchemaStatements
 	ReleaseStatements
 	IDPConnectionStatements
+	ApplicationStatements
 	PolicyStatements
 	IDPIdentityLinkStatements
 	DeploymentStatements
@@ -44,17 +45,21 @@ type AllStatements interface {
 	TokenStatements
 	SessionStatements
 	AuthAttemptStatements
+	AuthRequestStatements
+	RefreshGrantStatements
 	UserStatements
 	UserPasswordStatements
 	UserTOTPStatements
 	UserPasskeyStatements
 	UserRecoveryCodesStatements
 	BrandingStatements
+	OAuthSettingsStatements
 	VariableStatements
 	VariableSetStatements
 	ClaimStatements
 	InvitationStatements
 	ResourceScopeStatements
+	SearchEntryStatements
 	AuthzAssignmentStatements
 	AuthzMembershipEdgeStatements
 	AuthzCatalogStatements
@@ -155,6 +160,10 @@ type CryptoKeyStatements interface {
 	CreateEncryptionKey(ctx context.Context, key *domain.EncryptionKey) error
 	UpdateKey(ctx context.Context, id string, key string) error
 	GetSigningKey(ctx context.Context, filter database.Filter[domain.SigningKeyField]) (*domain.SigningKey, error)
+	// ListSigningKeys returns every signing key filter matches, in no
+	// particular order. A project holds only the few keys of its rotation,
+	// so the list is not paged.
+	ListSigningKeys(ctx context.Context, filter database.Filter[domain.SigningKeyField]) ([]*domain.SigningKey, error)
 	CreateSigningKey(ctx context.Context, key *domain.SigningKey) error
 }
 
@@ -293,6 +302,82 @@ type IDPConnectionStatements interface {
 	ListIDPConnectionRevisions(ctx context.Context, projectID, connectionID string, page database.Page[domain.IDPConnectionField]) (*database.ListResult[*domain.IDPConnection], error)
 }
 
+// ApplicationStatements persists applications, declared and registered, their
+// revisions, their clients and the clients' secrets. Like an IdP connection,
+// the newest revision is the one with the greatest created_at (ADR 063 §7).
+// Declared is fixed when the application is created.
+//
+// Clients are rows of their own, never removed by a revision. Each gets a
+// minted client_* id; an empty ClientID takes a copy of it (ADR 047 §5).
+type ApplicationStatements interface {
+	Statements
+	// CreateApplication writes the application, its first revision, the
+	// clients and the resource-scope row in one transaction, and sets the ids
+	// and timestamps on application and each client. The stored document, and
+	// application.Document, hold each client's client_id. A slug or client_id
+	// already used in the project returns *database.UniqueError.
+	CreateApplication(ctx context.Context, application *domain.Application, clients []*domain.ApplicationClient) error
+	// ReviseApplication appends a revision holding application.Document and
+	// inserts clients, the ones the revision adds, in one transaction. The
+	// revision holds the client_id of every client, stored or added, even one
+	// the document leaves out. It sets RevisionID, UpdatedAt and the filled
+	// Document on application; CreatedAt stays as the caller had it.
+	//
+	// An unknown application returns *database.NoRowFoundError. A revision
+	// created in the same instant as another, or a client_id already used in
+	// the project, returns *database.UniqueError.
+	ReviseApplication(ctx context.Context, application *domain.Application, clients []*domain.ApplicationClient) error
+	// LockApplication takes the application row's write lock for the rest of
+	// the transaction, so concurrent revisions serialize. It must be called
+	// inside a transaction. An unknown id returns *database.NoRowFoundError.
+	LockApplication(ctx context.Context, projectID, id string) error
+	// GetApplication returns the application matching filter at its newest
+	// revision. No match returns *database.NoRowFoundError.
+	GetApplication(ctx context.Context, filter database.Filter[domain.ApplicationField]) (*domain.Application, error)
+	// GetApplicationRevision returns the application at revisionID, newest or
+	// not, as a release pins it. No match returns *database.NoRowFoundError.
+	GetApplicationRevision(ctx context.Context, projectID, revisionID string) (*domain.Application, error)
+	// ListApplications returns a list of applications, with each application
+	// at its newest revision. The caller should set the sort order.
+	ListApplications(ctx context.Context, opts *database.ListOptions[domain.ApplicationField]) (*database.ListResult[*domain.Application], error)
+	// ListApplicationRevisions returns at most limit of the application's
+	// revisions, newest first. An unknown application returns none.
+	ListApplicationRevisions(ctx context.Context, projectID, applicationID string, limit uint32) ([]*domain.Application, error)
+	// ListApplicationClients returns the application's clients ordered by
+	// slug. An unknown application returns none.
+	ListApplicationClients(ctx context.Context, projectID, applicationID string) ([]*domain.ApplicationClient, error)
+	// GetApplicationClientByClientID returns the client holding clientID in
+	// the project. No match returns *database.NoRowFoundError.
+	GetApplicationClientByClientID(ctx context.Context, projectID, clientID string) (*domain.ApplicationClient, error)
+	// CreateApplicationClientSecret stores secret for a stored client and sets
+	// its id, when empty, and CreatedAt. Call it in the transaction that
+	// creates the client, so a client is never stored without its secret. An
+	// unknown client returns *database.ForeignKeyError.
+	CreateApplicationClientSecret(ctx context.Context, secret *domain.ApplicationClientSecret) error
+	// GetApplicationSecretVariable returns the claim on the variable name. No
+	// claim returns *database.NoRowFoundError.
+	GetApplicationSecretVariable(ctx context.Context, projectID, name string) (*domain.ApplicationSecretVariable, error)
+	// CreateApplicationSecretVariable stores the claim and sets CreatedAt. A
+	// name already claimed in the project returns *database.UniqueError, and
+	// an unknown client *database.ForeignKeyError.
+	CreateApplicationSecretVariable(ctx context.Context, variable *domain.ApplicationSecretVariable) error
+	// ListApplicationClientSecrets returns the client's secrets, oldest first.
+	// applicationClientID is the client's row id. An unknown client returns
+	// none.
+	ListApplicationClientSecrets(ctx context.Context, projectID, applicationClientID string) ([]*domain.ApplicationClientSecret, error)
+	// DeleteApplicationClientSecrets removes every secret of the client whose
+	// row id is applicationClientID. A client without secrets is no error.
+	DeleteApplicationClientSecrets(ctx context.Context, projectID, applicationClientID string) error
+	// GetApplicationIdempotencyKey returns the record of keyHash in the
+	// project when it expires after now. No such record returns
+	// *database.NoRowFoundError.
+	GetApplicationIdempotencyKey(ctx context.Context, projectID, keyHash string, now time.Time) (*domain.ApplicationIdempotencyKey, error)
+	// CreateApplicationIdempotencyKey stores key, replacing a record of the
+	// same key that expired by key.CreatedAt. A record that has not expired
+	// returns *database.UniqueError.
+	CreateApplicationIdempotencyKey(ctx context.Context, key *domain.ApplicationIdempotencyKey) error
+}
+
 // IDPIdentityLinkStatements stores which user a provider subject resolves to.
 type IDPIdentityLinkStatements interface {
 	Statements
@@ -332,7 +417,7 @@ type DeploymentStatements interface {
 	GetDeploymentsByIDs(ctx context.Context, projectID string, ids []string) ([]*domain.Deployment, error)
 	// ListDeployments lists deployments with every origin they named.
 	ListDeployments(ctx context.Context, filter *database.ListOptions[domain.DeploymentField]) (*database.ListResult[*domain.Deployment], error)
-	// ListLiveDeployments lists, with deployment.LiveListOptions, the
+	// ListLiveDeployments lists, with deployment.ListOptions, the
 	// deployments some origin serves at now, each narrowed to those origins.
 	ListLiveDeployments(ctx context.Context, now time.Time, filter *database.ListOptions[domain.DeploymentField]) (*database.ListResult[*domain.Deployment], error)
 	// GetLiveDeployment is the deployment origin serves at now, narrowed to the
@@ -587,6 +672,14 @@ const DefaultUserTeamsLimit = 10
 
 type UserStatements interface {
 	Statements
+	// SearchUserIndex reads, in one statement, one range of the user search
+	// index per range of ranges: the users of that project whose value of that
+	// property starts with prefix, by text then user, each to limit rows, from
+	// the index alone. The result is ranges with Hits and Full set. It is for
+	// projects whose list gate allows the caller every user, decided before
+	// the read: it needs a one-shot skip or an unrestricted context, and
+	// refuses one that carries a list filter.
+	SearchUserIndex(ctx context.Context, ranges []domain.UserSearchRange, prefix string, limit int) ([]domain.UserSearchRange, error)
 	CreateUser(ctx context.Context, user *domain.CreateUser) error
 	// PatchUser reconciles the stored user to the given post-merge state:
 	// header (schema_url, updated_at), and attribute rows with their unique
@@ -686,6 +779,15 @@ type BrandingStatements interface {
 	ListBrandings(ctx context.Context, filter *database.ListOptions[domain.BrandingField]) (*database.ListResult[*domain.Branding], error)
 }
 
+// OAuthSettingsStatements persist the immutable OAuth settings revisions a
+// release pins. Revisions are create-only, like branding.
+type OAuthSettingsStatements interface {
+	Statements
+	CreateOAuthSettings(ctx context.Context, entity *domain.OAuthSettings) error
+	GetOAuthSettingsByID(ctx context.Context, projectID, id string) (*domain.OAuthSettings, error)
+	ListOAuthSettings(ctx context.Context, filter *database.ListOptions[domain.OAuthSettingsField]) (*database.ListResult[*domain.OAuthSettings], error)
+}
+
 // TODO(IAM-marco): until go 1.27 only [StatementPool] and [Statements] are used, the rest is prepared for generic methods
 // type ClaimPool interface {
 // 	Statementer[ClaimStatements]
@@ -744,6 +846,49 @@ type VariableSetStatements interface {
 	GetDeploymentVariables(ctx context.Context, projectID, deploymentID string) (*domain.VariableSet, error)
 }
 
+// AuthRequestStatements persists the authorization requests the endpoint
+// hands to the login (ADR 081 §8). A row is updated once, when the login
+// issues its code, and deleted when the code is redeemed.
+type AuthRequestStatements interface {
+	Statements
+	// CreateAuthRequest inserts request, generates its id when empty, and sets
+	// created_at.
+	CreateAuthRequest(ctx context.Context, request *domain.AuthRequest) error
+	// GetAuthRequest returns the request, expired or not, or a
+	// [database.NoRowFoundError].
+	GetAuthRequest(ctx context.Context, projectID, id string) (*domain.AuthRequest, error)
+	// SetAuthRequestCode stores request's CodeHash, UserID, SessionID and
+	// CodeExpiresAt on the row of its ProjectID and ID. A row that is unknown,
+	// expired at now, or already has a code is left as it is, and returns a
+	// [database.NoRowFoundError].
+	SetAuthRequestCode(ctx context.Context, request *domain.AuthRequest, now time.Time) error
+	// RedeemAuthRequestCode deletes the request whose code has codeHash and
+	// returns it, expired or not, or a [database.NoRowFoundError].
+	RedeemAuthRequestCode(ctx context.Context, projectID, codeHash string) (*domain.AuthRequest, error)
+}
+
+// RefreshGrantStatements persists the grants clients renew with refresh tokens
+// (ADR 037). A row is written when a code is redeemed for a refresh token,
+// updated on every rotation and deleted when the grant ends.
+type RefreshGrantStatements interface {
+	Statements
+	// CreateRefreshGrant inserts grant, generates its id when empty, and sets
+	// created_at.
+	CreateRefreshGrant(ctx context.Context, grant *domain.RefreshGrant) error
+	// GetRefreshGrant returns the grant, expired or not, or a
+	// [database.NoRowFoundError].
+	GetRefreshGrant(ctx context.Context, projectID, id string) (*domain.RefreshGrant, error)
+	// RotateRefreshGrant makes nextTokenID the grant's current token and
+	// tokenID the one it replaced at now, and moves the expiry to expiresAt.
+	// A grant whose current token is no longer tokenID, or an unknown one, is
+	// left as it is and returns a [database.NoRowFoundError].
+	RotateRefreshGrant(ctx context.Context, projectID, id, tokenID, nextTokenID string, now, expiresAt time.Time) error
+	// DeleteRefreshGrant deletes the grant. An unknown one is no error.
+	DeleteRefreshGrant(ctx context.Context, projectID, id string) error
+	// DeleteRefreshGrantsBySessionID deletes the grants given in the session.
+	DeleteRefreshGrantsBySessionID(ctx context.Context, projectID, sessionID string) error
+}
+
 // InvitationStatements persists invitations (ADR 086). A pending invitation
 // past its expires_at reads as expired, so the guarded writes take now.
 type InvitationStatements interface {
@@ -759,17 +904,14 @@ type InvitationStatements interface {
 	// project, status and type filters.
 	ListInvitations(ctx context.Context, filter *database.ListOptions[domain.InvitationField]) (*database.ListResult[*domain.Invitation], error)
 	// ChangeInvitationStatus moves a pending, unexpired invitation to
-	// accepted, recording acceptedBy and now, or to rejected with a nil
-	// acceptedBy, and nulls its metadata. Any other invitation returns a
+	// accepted, nulling its metadata, or to rejected, recording respondedBy
+	// and now either way. Any other invitation returns a
 	// [database.NoRowFoundError].
-	ChangeInvitationStatus(ctx context.Context, projectID, id string, status domain.InvitationStatus, acceptedBy *string, now time.Time) (*domain.Invitation, error)
-	// ClearInvitationMetadata nulls the metadata of an invitation that is no
-	// longer pending at now, as replace does. A pending, unexpired or absent
-	// invitation returns a [database.NoRowFoundError].
-	ClearInvitationMetadata(ctx context.Context, projectID, id string, now time.Time) error
-	// DeletePendingInvitation removes a pending, unexpired invitation. Any
-	// other invitation returns a [database.NoRowFoundError].
-	DeletePendingInvitation(ctx context.Context, projectID, id string, now time.Time) error
+	ChangeInvitationStatus(ctx context.Context, projectID, id string, status domain.InvitationStatus, respondedBy string, now time.Time) (*domain.Invitation, error)
+	// DeleteUnacceptedInvitation removes an invitation that was not accepted,
+	// as cancel and replace do. An accepted or absent one returns a
+	// [database.NoRowFoundError].
+	DeleteUnacceptedInvitation(ctx context.Context, projectID, id string) error
 	// CountPendingInvitations counts the project's pending, unexpired
 	// invitations. The cap holds only when the count and the create run in
 	// one transaction under LockProject.
@@ -814,6 +956,31 @@ type ClaimStatements interface {
 //   - DeleteResourceScope: explicit cleanup where FK cascade does not apply (user /
 //     schema / flow_definition / session delete today; branding relies on project
 //     cascade; project delete cascades RSI via project_id FK).
+//
+// SearchEntryStatements reads what search finds teams, user schemas, flow
+// definitions and identity provider connections by (ADR 087 §5): their
+// [domain.SearchEntry] rows. The statements that write those resources write
+// their entries in the same transaction, so nothing else writes them.
+type SearchEntryStatements interface {
+	Statements
+	// SearchEntries returns the entries of kind in projectID with a text that
+	// starts with prefix, a text as [domain.SearchText] folds it, by matched
+	// text, then by key. An entry found by several of its texts appears once
+	// per text. It reads exactly one range of the index to at most limit rows,
+	// whatever the caller may see: the authz list filter on ctx (which it
+	// refuses a context without, like a list) drops rows from those it read,
+	// never reads further. full says the range held limit rows, so more may
+	// match than were read.
+	SearchEntries(ctx context.Context, kind domain.ResourceKind, projectID, prefix string, limit int) (matches []domain.SearchEntryMatch, full bool, err error)
+	// SearchEntriesInProjects reads, in one statement, the range SearchEntries
+	// reads for every pair of projectIDs and kinds, each to limit rows; the
+	// results follow projectIDs, then kinds. It is for projects whose list gate
+	// allows the caller every row, decided before the read: it needs a
+	// one-shot skip or an unrestricted context, and refuses one that carries a
+	// list filter, which it could not apply to one project alone.
+	SearchEntriesInProjects(ctx context.Context, projectIDs []string, kinds []domain.ResourceKind, prefix string, limit int) ([]domain.SearchEntryRange, error)
+}
+
 type ResourceScopeStatements interface {
 	Statements
 	UpsertResourceScope(ctx context.Context, scope *domain.ResourceScope) error
@@ -849,23 +1016,23 @@ type AuthzAssignmentStatements interface {
 	// Keyed on the principal alone: a platform user's grants sit on the
 	// projects they were granted on, not on the user's own (ADR 053).
 	RevokeAuthzAssignmentsByPrincipal(ctx context.Context, principalType domain.AuthzPrincipalType, principalID string) ([]*domain.AuthzAssignment, error)
-	// ListProjectAdmins returns a page of the people, by user id, who
-	// administer the project: as active members of the owning team, as active
-	// members of a team with an unexpired admin grant, or as existing users
-	// with an unexpired admin grant. Only people viewerUserID may see are
-	// listed: those with a grant of their own, or members of one of the
-	// project's admin teams that viewerUserID is also an active member of.
-	// Each carries every way they administer the project.
-	ListProjectAdmins(ctx context.Context, projectID, viewerUserID string, page database.Page[domain.ProjectAdminField]) (*database.ListResult[*domain.ProjectAdminRecord], error)
+	// ListProjectMembers returns a page of the people, by user id, who hold a
+	// role at least as strong as minRelation ("" for any) on the project: as
+	// active members of the owning team, which holds admin, as active members
+	// of a team with an unexpired grant, or as existing users with an
+	// unexpired grant. Each carries their strongest role and every way they
+	// hold it.
+	ListProjectMembers(ctx context.Context, projectID, minRelation string, page database.Page[domain.ProjectMemberField]) (*database.ListResult[*domain.ProjectMemberRecord], error)
 	// ListProjectsOwnedThroughMember returns the projects, ordered by project
 	// id, whose active owning team has userID as an active member (a
-	// membership edge). Admin grants, platform operators and the project
-	// secret are not owners.
-	ListProjectsOwnedThroughMember(ctx context.Context, userID string) ([]string, error)
+	// membership edge), limited to the projects teamID owns ("" for any
+	// team). Admin grants, platform operators and the project secret are not
+	// owners.
+	ListProjectsOwnedThroughMember(ctx context.Context, userID, teamID string) ([]string, error)
 	// ListProjectsLosingLastOwner returns the projects from
-	// ListProjectsOwnedThroughMember where userID is the owning team's only
-	// active member.
-	ListProjectsLosingLastOwner(ctx context.Context, userID string) ([]string, error)
+	// ListProjectsOwnedThroughMember, with the same teamID, where userID is
+	// the owning team's only active member.
+	ListProjectsLosingLastOwner(ctx context.Context, userID, teamID string) ([]string, error)
 	// GetActiveOwningTeamGrant returns the project's active owning-team grant
 	// (object project, relation team) or NoRowFoundError when the project is
 	// unclaimed. The unique active grant is the claim source of truth
@@ -969,6 +1136,9 @@ type AuthzResolverStatements interface {
 	ActiveSystemCatalogID(ctx context.Context) (string, error)
 	HasAuthzProjectFoothold(ctx context.Context, projectID, homeProjectID string, principalType domain.AuthzPrincipalType, principalID string) (bool, error)
 	CheckAuthz(ctx context.Context, params domain.AuthzCheckParams) (allowed bool, foothold bool, err error)
+	// CheckAuthzProjects is CheckAuthz for each of projectIDs in one round
+	// trip, params.ProjectID ignored; the results follow projectIDs' order.
+	CheckAuthzProjects(ctx context.Context, params domain.AuthzCheckParams, projectIDs []string) ([]domain.AuthzCheckResult, error)
 	CheckPlatformOperator(ctx context.Context, params domain.AuthzPlatformCheckParams) (bool, error)
 	ListAuthzObjectIDs(ctx context.Context, params domain.AuthzListObjectsParams) ([]string, error)
 }

@@ -17,7 +17,7 @@
  *   ill-defined).
  *
  * Scope cuts (server/service-side, not portable): pivot/switch targets
- * must name an active flow definition in the same project (needs the
+ * must name a flow definition in the same project (needs the
  * DB); the user schema itself is assumed meta-schema-valid.
  *
  * Lifecycle: this port is a local-first interim, not a second source of
@@ -50,7 +50,7 @@ export const FLOW_PURPOSES = [
 ] as const;
 
 /**
- * The identifier half of `applyOutcomeFlip` in flow_state_machine.go: the
+ * The identifier half of `applyOutcomeFlip` in flowengine/routing.go: the
  * outcome that switches each purpose to the other. `sso_user_not_found`
  * also switches login to register but comes only from SSO resolution, so
  * it is left out here.
@@ -79,7 +79,7 @@ const PASSKEY_ACTION_KINDS = new Set(["passkey", "passkey_register"]);
 
 /**
  * Action names the engine claims, with the reason the validator reports.
- * Mirrors `flowBackActionName` and `FlowActionSSO` in flow_state_machine.go,
+ * Mirrors `FlowBackActionName` and `FlowActionSSO` in flow_definition.go,
  * and `reservedOutcomes` in flow_definition_validator.go.
  * A Map, not an object, so a name like `constructor` cannot match by accident.
  */
@@ -89,10 +89,17 @@ const RESERVED_ACTION_NAMES = new Map<string, string>([
   ...RESERVED_OUTCOMES.map((outcome): [string, string] => [outcome, "flow outcomes"]),
 ]);
 
-/** Mirrors `authMethodPrefix` in flow_definition.go. */
+/**
+ * Step names the engine claims for the steps it inserts into a flow that
+ * answers an authorization request. Mirrors `reservedStepNames` in
+ * flow_definition.go.
+ */
+const RESERVED_STEP_NAMES = new Set(["consent", "account_choice"]);
+
+/** Mirrors `AuthMethodPrefix` in flow_definition.go. */
 const AUTH_METHOD_PREFIX = "x-auth-methods#";
 
-/** Mirrors `ManifestForOnSuccess` in flow_on_success.go. */
+/** Mirrors the `Manifest` entries of `flowOnSuccessSpecs` in flow_on_success.go. */
 const ON_SUCCESS_MANIFESTS: Readonly<Record<string, readonly FieldChallenge[]>> = {
   create_user: ["identifier", "password"],
 };
@@ -115,6 +122,15 @@ export function validateFlowDefinition(flow: object, schema?: object): FlowValid
   for (const step of def.steps) {
     if (stepNames.has(step.name)) {
       issues.push(error("step-names", `duplicate step name ${q(step.name)}`, step.name));
+    }
+    if (RESERVED_STEP_NAMES.has(step.name)) {
+      issues.push(
+        error(
+          "step-names",
+          `step name ${q(step.name)} is reserved for a step the engine inserts`,
+          step.name,
+        ),
+      );
     }
     stepNames.add(step.name);
   }
@@ -693,7 +709,7 @@ function schemaRequired(schema: Record<string, unknown>): string[] {
 }
 
 /**
- * Mirrors `schemaReader.RequiredPaths`: every name in `required`,
+ * Mirrors `SchemaReader.RequiredPaths`: every name in `required`,
  * recursed through the nested `required` of each required object. A
  * required object declaring no `required` of its own ends the descent at
  * the object itself.
@@ -790,7 +806,7 @@ function resolveFieldChallenge(
     return { challenge: null };
   }
 
-  // Mirrors schemaReader.JSONType: the nullable idiom `["null", X]`
+  // Mirrors SchemaReader.JSONType: the nullable idiom `["null", X]`
   // reduces to X; any other multi-entry union is unsupported. Go reduces
   // before it tests for a composite, so the union error wins and the
   // object/array test below reads the reduced type rather than the union.
