@@ -109,7 +109,8 @@ describe("QwikRouterPatcher.plan", () => {
       plan.ops
         .filter(
           (op): op is Extract<FileOp, { kind: "edit" }> =>
-            op.kind === "edit" && !["AGENTS.md", "README.md", ".mcp.json"].includes(String(op.path)),
+            op.kind === "edit" &&
+            !["AGENTS.md", "README.md", ".mcp.json"].includes(String(op.path)),
         )
         .map((op) => op.path),
     ).toEqual(["package.json"]);
