@@ -293,7 +293,7 @@ func (r *FlowSSOIdentityResolver) CreateLinked(ctx context.Context, in flowengin
 	// a unique value, and is not mistaken for a collision.
 	actions := []UserAction{&ssoClaimAction{bind: bind}, createUser}
 	if in.Password != "" {
-		actions = append(actions, NewSetUserPasswordAction(SetPasswordInput{ProjectID: in.ProjectID, UserID: userID, Password: in.Password}, r.hashers, r.passwords))
+		actions = append(actions, NewSetUserPasswordAction(SetPasswordInput{ProjectID: in.ProjectID, UserID: userID, Password: in.Password, NewUser: true}, r.hashers, r.passwords))
 	}
 	actions = append(actions, &ssoLinkAction{subject: in.Subject, bind: bind})
 	if err := r.users.ApplyActions(ctx, actions...); err != nil {

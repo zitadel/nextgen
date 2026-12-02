@@ -25,8 +25,12 @@ type AuthRequestService interface {
 	// session the login signed in. The code names the request's deployment
 	// first ([domain.NewAuthCode]). A request gets one code; an unknown
 	// request, an expired one, or one that already has a code returns
-	// [domain.ErrAuthCodeNotIssued].
-	IssueCode(ctx context.Context, projectID, authRequestID, userID, sessionID string) (code string, err error)
+	// [domain.ErrAuthCodeNotIssued]. A non-nil scopes narrows the request
+	// to the scopes the person granted on the consent step, in the same write
+	// that stores the code: it must be a subset of the requested ones, or
+	// the code is not issued ([domain.ErrFlowConsentScopesInvalid]). Nil
+	// keeps the requested scopes.
+	IssueCode(ctx context.Context, projectID, authRequestID, userID, sessionID string, scopes []string) (code string, err error)
 	// RedeemCode consumes a code and returns the tokens it is exchanged for,
 	// writing auth.token.issued: an access token, and a refresh token when
 	// the request was granted `offline_access`. Neither outlives the
@@ -85,6 +89,7 @@ func (s *authRequestService) Create(ctx context.Context, request *domain.AuthReq
 			ProjectID:  request.ProjectID,
 			EntityType: "auth_request",
 			EntityID:   request.ID,
+			ClientID:   request.ClientID,
 			Payload:    domain.AuthRequestCreatedPayload{ClientID: request.ClientID},
 		})
 	}); err != nil {
@@ -97,7 +102,7 @@ func (s *authRequestService) Create(ctx context.Context, request *domain.AuthReq
 }
 
 // IssueCode implements [AuthRequestService].
-func (s *authRequestService) IssueCode(ctx context.Context, projectID, authRequestID, userID, sessionID string) (_ string, err error) {
+func (s *authRequestService) IssueCode(ctx context.Context, projectID, authRequestID, userID, sessionID string, scopes []string) (_ string, err error) {
 	ctx, end := startSpan(ctx, "AuthRequestService.IssueCode")
 	defer end(&err)
 
@@ -117,6 +122,19 @@ func (s *authRequestService) IssueCode(ctx context.Context, projectID, authReque
 		return "", domain.ErrInternal(err).WithMessage("failed to read the authorization request")
 	}
 	audit.JoinCorrelation(ctx, request.CorrelationID)
+	// A request gets one code: once it has one, its scopes are the ones that
+	// code was issued for, and no grant is checked against them.
+	if request.CodeHash != "" {
+		return "", domain.ErrAuthCodeNotIssued()
+	}
+	granted := request.Scopes
+	if scopes != nil {
+		// The engine checked the choice against the request it read; this
+		// is the request the code is issued for.
+		if granted, err = domain.ConsentGrant(request.Scopes, scopes); err != nil {
+			return "", err
+		}
+	}
 	code, hash, err := domain.NewAuthCode(request.DeploymentID)
 	if err != nil {
 		return "", err
@@ -128,6 +146,7 @@ func (s *authRequestService) IssueCode(ctx context.Context, projectID, authReque
 		CodeHash:      hash,
 		UserID:        userID,
 		SessionID:     sessionID,
+		Scopes:        granted,
 		CodeExpiresAt: new(now.Add(domain.AuthCodeTTL)),
 	}, now); err != nil {
 		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
@@ -193,6 +212,7 @@ func (s *authRequestService) RedeemCode(ctx context.Context, input RedeemCodeInp
 				EntityID:   request.ID,
 				UserID:     request.UserID,
 				SessionID:  &request.SessionID,
+				ClientID:   input.ClientID,
 				Payload:    domain.AuthRequestExchangeFailedPayload{ClientID: input.ClientID, Reason: reason},
 			})
 		}

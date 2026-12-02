@@ -21,6 +21,11 @@ type operation struct {
 	// the spec writes to stand alone (api/openapi/AGENTS.md): what the
 	// operation does and to what, where the summary only names it.
 	description string
+	// agentNote is what an agent needs beyond that sentence and would get
+	// wrong without, as the spec says it in x-zitadel-agent-note: the rest of
+	// the description stays on the operation's page, out of the list's
+	// budget (ADR 092 §3).
+	agentNote string
 	// path and query are the parameters a call names; header and cookie
 	// parameters are not arguments.
 	pathParams  []parameter
@@ -50,6 +55,10 @@ type parameter struct {
 	required    bool
 	description string
 	schema      any
+	// own says the operation declares the parameter itself, where most take
+	// one the document shares: its description is then the operation's own
+	// word on what the parameter means.
+	own bool
 }
 
 type requestBody struct {
@@ -93,6 +102,7 @@ type documentOperation struct {
 	Destructive   bool   `json:"x-zitadel-destructive"`
 	ReturnsSecret bool   `json:"x-zitadel-returns-secret"`
 	Plane         string `json:"x-zitadel-plane"`
+	AgentNote     string `json:"x-zitadel-agent-note"`
 }
 
 // methods are the HTTP methods an operation is declared under, in the order
@@ -161,6 +171,7 @@ func newOperation(method, path string, declared documentOperation, shared []docu
 		path:          path,
 		summary:       declared.Summary,
 		description:   firstSentence(declared.Description),
+		agentNote:     strings.Join(strings.Fields(declared.AgentNote), " "),
 		readOnly:      method == http.MethodGet || declared.ReadOnly,
 		destructive:   method == http.MethodDelete || declared.Destructive,
 		returnsSecret: declared.ReturnsSecret,
@@ -176,14 +187,15 @@ func newOperation(method, path string, declared documentOperation, shared []docu
 		}
 	}
 	for _, param := range append(slices.Clone(shared), declared.Parameters...) {
+		own := true
 		if name, ok := strings.CutPrefix(param.Ref, parameterRefPrefix); ok {
 			resolved, found := components[name]
 			if !found {
 				return operation{}, fmt.Errorf("%s refers to the parameter %s, which the document lacks", op.id, name)
 			}
-			param = resolved
+			param, own = resolved, false
 		}
-		p := parameter{name: param.Name, required: param.Required, description: param.Description, schema: param.Schema}
+		p := parameter{name: param.Name, required: param.Required, description: param.Description, schema: param.Schema, own: own}
 		switch param.In {
 		case "path":
 			op.pathParams = append(op.pathParams, p)
@@ -253,11 +265,19 @@ func (c *catalog) inputSchema(op operation) (map[string]any, error) {
 			return nil, fmt.Errorf("%s, parameter %s: %w", op.id, param.name, err)
 		}
 		description := firstSentence(param.description)
-		if param.name == projectArgument {
+		switch {
+		case param.name != projectArgument:
+			if param.required {
+				required = append(required, param.name)
+			}
+		case param.required || !param.own:
+			// The endpoint fills in a required one, and the document's
+			// shared optional one says the API does the same.
 			description = projectDefault
-		} else if param.required {
-			required = append(required, param.name)
 		}
+		// An optional project_id an operation declares itself, as search
+		// does, means what that operation says: its own first sentence, and
+		// the tool's note on what leaving it out does.
 		if description != "" {
 			property["description"] = description
 		}

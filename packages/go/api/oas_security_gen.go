@@ -42,7 +42,7 @@ var oauth2ScopesOAuth2 = map[string][]string{
 		"release.write",
 	},
 	CancelInvitationOperation: []string{
-		"project.write",
+		"grant.delete",
 	},
 	CompleteUserPasskeyRegistrationOperation: []string{
 		"user.write",
@@ -63,7 +63,7 @@ var oauth2ScopesOAuth2 = map[string][]string{
 		"grant.create",
 	},
 	CreateInvitationOperation: []string{
-		"project.write",
+		"grant.create",
 	},
 	CreateProjectClaimOperation: []string{
 		"project.write",
@@ -144,7 +144,7 @@ var oauth2ScopesOAuth2 = map[string][]string{
 		"idp.read",
 	},
 	GetInvitationOperation: []string{
-		"project.write",
+		"grant.read",
 	},
 	GetOAuthSettingsOperation: []string{
 		"oauth_settings.read",
@@ -205,7 +205,7 @@ var oauth2ScopesOAuth2 = map[string][]string{
 		"idp.read",
 	},
 	ListInvitationsOperation: []string{
-		"project.write",
+		"grant.read",
 	},
 	ListPoliciesOperation: []string{
 		"policy.read",
