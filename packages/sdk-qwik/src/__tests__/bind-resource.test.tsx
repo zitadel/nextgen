@@ -121,6 +121,35 @@ describe("useBindResource()", () => {
   });
 });
 
+describe("useBindResource() after its handle is evicted", () => {
+  it("shares a refresh with a component that mounts after the store it looked up was forgotten", async () => {
+    applySession(null);
+    const projectId = "qwik-evicted";
+    const stopHolder = sessionStore({ projectId }).subscribe(() => {});
+    vi.useFakeTimers();
+    stopHolder();
+    await vi.advanceTimersByTimeAsync(1000);
+    vi.useRealTimers();
+    sessionStore({ projectId }).subscribe(() => {});
+    const view = await mount(projectId);
+    await vi.waitFor(() => {
+      expect(view.status()).toBe("unauthenticated");
+    });
+
+    applySession({
+      project_id: projectId,
+      user_id: "user-1",
+      user: { user_id: "user-1", identifier: "bob@example.com", display: "Bob" },
+    });
+    await sessionStore({ projectId }).refresh();
+
+    await vi.waitFor(() => {
+      expect(view.status()).toBe("authenticated");
+    });
+    view.unmount();
+  });
+});
+
 describe("useBindResource() after configureZitadel()", () => {
   it("refreshes the store it subscribed to after configureZitadel() runs", async () => {
     applySession(null);

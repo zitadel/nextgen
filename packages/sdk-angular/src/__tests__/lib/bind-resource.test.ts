@@ -7,6 +7,7 @@ import {
 } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { applySession } from "@zitadel/api-mock";
+import { configureZitadel } from "@zitadel/sdk-core/config";
 import { sessionStore } from "@zitadel/sdk-core/session";
 import { afterEach, describe, expect, vi } from "vitest";
 
@@ -17,6 +18,7 @@ interface View {
   refreshType: () => string;
   status: () => string;
   display: () => string | null | undefined;
+  refresh: () => Promise<unknown>;
   unmount: () => void;
 }
 
@@ -39,6 +41,7 @@ async function mount(projectId: string): Promise<View> {
       TestBed.inject(ApplicationRef).tick();
       return result.session()?.display;
     },
+    refresh: () => result.refresh(),
     unmount: () => injector.destroy(),
   };
 }
@@ -165,5 +168,31 @@ describe("useBindResource() after its handle is evicted", () => {
     });
     other.destroy();
     late.destroy();
+  });
+  it("refreshes the store it subscribed to after configureZitadel() runs", async () => {
+    applySession(null);
+    const view = await mount("");
+    await vi.waitFor(() => {
+      TestBed.inject(ApplicationRef).tick();
+      expect(view.status()).toBe("error");
+    });
+
+    configureZitadel({ projectId: "ng-late" });
+    applySession({
+      project_id: "ng-late",
+      user_id: "user-1",
+      user: { user_id: "user-1", identifier: "bob@example.com", display: "Bob" },
+    });
+    await view.refresh();
+
+    await vi.waitFor(() => {
+      TestBed.inject(ApplicationRef).tick();
+      expect(view.status()).toBe("authenticated");
+    });
+    view.unmount();
+  });
+
+  it.skip("server markup resumes, subscribes, and a refresh after resumption updates the view", () => {
+    // This SDK's server markup is not resumed by the test harness yet.
   });
 });
