@@ -10,6 +10,7 @@ import (
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/instrumentation/errlog"
 	"github.com/zitadel/nextgen/internal/service"
+	"github.com/zitadel/nextgen/internal/serviceping"
 )
 
 // consoleRuntimePath is where the embedded console discovers its pre-session
@@ -60,6 +61,47 @@ type consoleRuntime struct {
 	// field, from a server that predates it, as off. Anyone can probe the
 	// well-known metadata for the same answer.
 	OAuthEnabled bool `json:"oauth_enabled"`
+	// Analytics is present only while console.analytics.enabled is on
+	// (Console ADR 0008): the console sends product analytics only when it
+	// reads this, so a server that predates the field, and one whose operator
+	// turned it off, both read as off.
+	Analytics *consoleAnalytics `json:"analytics,omitempty"`
+}
+
+// consoleAnalytics is what the console needs for the header every analytics
+// event carries (docs/product-analytics-events.yaml): enums and a version,
+// never a host or an id.
+type consoleAnalytics struct {
+	// ServerKind is "cloud", "local" or "self_hosted".
+	ServerKind string `json:"server_kind"`
+	// ServerVersion is the release version; in the cloud, the commit.
+	ServerVersion string `json:"server_version,omitempty"`
+}
+
+// withConsoleAnalytics adds analytics to every document resolve produces. A
+// nil analytics, the operator's off switch, leaves the documents as they are.
+func withConsoleAnalytics(resolve runtimeResolver, analytics *consoleAnalytics) runtimeResolver {
+	if analytics == nil {
+		return resolve
+	}
+	return func(ctx context.Context) (consoleRuntime, error) {
+		meta, err := resolve(ctx)
+		if err != nil {
+			return consoleRuntime{}, err
+		}
+		meta.Analytics = analytics
+		return meta, nil
+	}
+}
+
+// consoleAnalyticsFor returns what the runtime document says about analytics:
+// nil while the operator has it off, otherwise the deployment's kind and
+// version as the service ping reports them.
+func consoleAnalyticsFor(cfg ConsoleAnalyticsConfig, facts serviceping.Facts) *consoleAnalytics {
+	if !cfg.Enabled {
+		return nil
+	}
+	return &consoleAnalytics{ServerKind: facts.Kind(), ServerVersion: facts.ReportedVersion()}
 }
 
 // runtimeResolver produces the current runtime document. Resolved per

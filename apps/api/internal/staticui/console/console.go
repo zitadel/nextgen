@@ -36,6 +36,10 @@ func Handler(prefix string) (http.Handler, error) {
 	}), nil
 }
 
+// AnalyticsOrigin is the origin of the endpoint the console sends product
+// analytics to, `ANALYTICS_HOST` in apps/console/src/analytics/config.ts.
+const AnalyticsOrigin = "https://preview.zitadel.com"
+
 // Policies returns the console's Content-Security-Policy for index, its
 // built index.html: the policy a browser enforces, and the stricter one it
 // only reports on until no first-party code breaks it. Both allow the page's
@@ -62,6 +66,9 @@ func Policies(index string) (enforced, reportOnly string) {
 		// The sign-in widget shows the branding's logo, which may be any
 		// https URL (logo_url).
 		"img-src 'self' data: https:",
+		// Where the console posts its page views (Console ADR 0008): the
+		// cloud's proxy to Mixpanel, another origin for a self-hosted console.
+		"connect-src 'self' "+AnalyticsOrigin,
 		"object-src 'none'",
 		"base-uri 'self'",
 		"form-action 'self'",

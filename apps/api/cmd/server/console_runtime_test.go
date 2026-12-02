@@ -18,6 +18,7 @@ import (
 	"github.com/zitadel/nextgen/internal/instrumentation/zlog"
 	"github.com/zitadel/nextgen/internal/service"
 	servicemocks "github.com/zitadel/nextgen/internal/service/mocks"
+	"github.com/zitadel/nextgen/internal/serviceping"
 	"go.uber.org/mock/gomock"
 )
 
@@ -344,4 +345,69 @@ func TestStandaloneRuntimeResolverPropagatesProjectError(t *testing.T) {
 	_, err := resolve(context.Background())
 
 	assert.Error(t, err)
+}
+
+// Console ADR 0008: the document carries analytics only while the operator
+// leaves console.analytics.enabled on, so the console reads an absent field,
+// from this server or an older one, as off.
+func TestConsoleAnalyticsForFollowsTheSwitch(t *testing.T) {
+	facts := serviceping.Facts{Version: "1.2.3", PublicBase: "http://localhost:8080"}
+
+	assert.Nil(t, consoleAnalyticsFor(ConsoleAnalyticsConfig{Enabled: false}, facts))
+	assert.Equal(t,
+		&consoleAnalytics{ServerKind: "local", ServerVersion: "1.2.3"},
+		consoleAnalyticsFor(ConsoleAnalyticsConfig{Enabled: true}, facts),
+	)
+}
+
+func TestWithConsoleAnalyticsAddsItToTheDocument(t *testing.T) {
+	base := staticResolver(consoleRuntime{Mode: ConsoleModeStandalone}, nil)
+	handler := newConsoleRuntimeHandler(withConsoleAnalytics(base, &consoleAnalytics{
+		ServerKind:    "self_hosted",
+		ServerVersion: "1.2.3",
+	}))
+
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, consoleRuntimePath, nil))
+
+	require.Equal(t, http.StatusOK, rec.Code)
+	assert.JSONEq(t,
+		`{"mode":"standalone","oauth_enabled":false,"analytics":{"server_kind":"self_hosted","server_version":"1.2.3"}}`,
+		rec.Body.String(),
+	)
+}
+
+func TestWithConsoleAnalyticsOffLeavesTheDocument(t *testing.T) {
+	base := staticResolver(consoleRuntime{Mode: ConsoleModeStandalone}, nil)
+	handler := newConsoleRuntimeHandler(withConsoleAnalytics(base, nil))
+
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, consoleRuntimePath, nil))
+
+	assert.JSONEq(t, `{"mode":"standalone","oauth_enabled":false}`, rec.Body.String())
+}
+
+func TestWithConsoleAnalyticsPropagatesResolverError(t *testing.T) {
+	resolve := withConsoleAnalytics(
+		staticResolver(consoleRuntime{}, errors.New("db down")),
+		&consoleAnalytics{ServerKind: "local"},
+	)
+
+	_, err := resolve(context.Background())
+	require.Error(t, err)
+}
+
+func TestLoadConfigConsoleAnalyticsIsOnUnlessTurnedOff(t *testing.T) {
+	t.Setenv("NEXTGEN_SERVER_ENCRYPTION_KEY", "4D61737465726B65794E65656473546F48617665333243686172616374657273")
+	configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
+	require.NoError(t, os.WriteFile(configPath, nil, 0o600))
+
+	cfg, err := loadConfig(configPath)
+	require.NoError(t, err)
+	assert.True(t, cfg.Console.Analytics.Enabled)
+
+	t.Setenv("NEXTGEN_CONSOLE_ANALYTICS_ENABLED", "false")
+	cfg, err = loadConfig(configPath)
+	require.NoError(t, err)
+	assert.False(t, cfg.Console.Analytics.Enabled)
 }

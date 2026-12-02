@@ -1,0 +1,104 @@
+# Console ADR 0008: Product analytics in the console
+
+> **Status:** Proposed (page views implemented)
+> **Date:** 2026-12-02
+> **Implementation state:** §1 to §4 are implemented. §5, the user both the
+> CLI and the console name, is open.
+> **Scope:** `apps/console` and the server's `/console/runtime.json`. Amends
+> [Console ADR 0006](0006-cloud-addon.md): the cloud's add-on is no longer
+> the only place analytics leave the console from. Amends
+> [Console ADR 0004](0004-console-deployment-modes.md) §3: the runtime
+> document carries one more server fact.
+
+## Context
+
+Until this ADR only the hosted cloud's build sent anything: Vercel's page
+views and a few custom events, through its add-on (ADR 0006). The console the
+Go server embeds sent nothing, so the developers of the preview, who run it
+from `zitadel start` or host it themselves, were invisible.
+
+Product wants to see how developers use the console during the preview,
+self-hosted installs included, in the Mixpanel project the CLI sends to
+([#2233](https://github.com/zitadel/nextgen/issues/2233),
+[#2125](https://github.com/zitadel/nextgen/issues/2125)). The consent prompt
+of [#2237](https://github.com/zitadel/nextgen/issues/2237) is planned before
+the next generation becomes the default for new customers, not for the
+preview.
+
+The console is open source and ships in every self-hoster's server. Whatever
+it sends has to be small, easy to read, and the operator's to turn off.
+
+## Decision
+
+### 1. One generic event, read off the router
+
+The console sends `viewed_page` once per resolved navigation that changed the
+path (`src/analytics/page-views.ts`). `page` is the matched route's pattern
+without the deployment prefix (`/users/$userId`), never the address, so it
+holds no id and no search parameter; an address no route matches is
+`not_found`. `view` is derived from the pattern.
+
+No screen has tracking code of its own, so a new screen, an add-on's
+included, is covered when its route exists. The console sends no click,
+form or tab event; one that is added later follows the same rule and is
+sent from a shared component, not from a screen.
+
+### 2. The server's operator decides
+
+`console.analytics.enabled` (`NEXTGEN_CONSOLE_ANALYTICS_ENABLED`) is on by
+default. While it is on, `/console/runtime.json` carries `analytics` with the
+deployment's kind and version, which the header of every event needs:
+
+```json
+{ "mode": "standalone", "oauth_enabled": false,
+  "analytics": { "server_kind": "self_hosted", "server_version": "1.2.3" } }
+```
+
+Off, the field is absent, as it is from a server that predates it. The
+console sends only when it reads the field: without it, it builds no event,
+stores no identifier and makes no request. It also sends nothing under a
+test runner or in a browser a script drives.
+
+### 3. A sender of the console's own
+
+`src/analytics/mixpanel.ts` holds everything specific to Mixpanel, so another
+destination replaces that one file; `src/analytics/send.ts` decides whether
+a page sends and calls it. It posts each event to Mixpanel's track API through
+the hosted cloud's proxy, the endpoint the CLI uses (`/telemetry/mixpanel/*`
+in the repo-root `vercel.json`). Mixpanel's browser library is not used: it
+brings autocapture and session recording, which the console must not have.
+The console's report-only Content-Security-Policy names the proxy's origin
+in `connect-src`.
+
+A released build sends to the production project and everything else (the
+dev server, a server built outside a release) to the development project,
+with `environment` saying which, as the CLI does. A delivery that fails is
+dropped: analytics never changes what the console does.
+
+### 4. A random id per browser
+
+The sender keeps one random id in the browser's local storage, written the
+first time it sends. It is tied to no account, and no location is derived
+from the request's address (`ip=0`).
+
+### 5. Open: the same user from the CLI and the console
+
+Following a developer from the CLI into the console needs both to name the
+same pseudonymous user. The CLI's install id and the console's browser id
+are unrelated today, so a funnel spans one surface only. What that id is
+built from, and how earlier CLI activity joins it, is decided in #2125; the
+sender takes it as one more property when it is.
+
+## Consequences
+
+- The embedded console contains analytics code, which ADR 0006 kept out of
+  it. It is one folder with no dependency, and does nothing unless the
+  server says so.
+- `page` follows the route tree: moving a route changes its value in
+  Mixpanel. Every event carries `console_version`, so a report can tell the
+  two apart.
+- Custom events still leave through the add-on's `track`
+  (`src/addon/analytics.ts`) to Vercel, in the cloud build only. Sending
+  one to Mixpanel as well means handing it to `sendEvent` there.
+- The runtime document names the server's version to anyone while analytics
+  is on, and not otherwise.

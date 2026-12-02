@@ -1,0 +1,87 @@
+/**
+ * Everything the console knows about Mixpanel (Console ADR 0008): the
+ * endpoint, the projects, the shape of a request and the browser's id. Only
+ * `./send` calls it, once it has decided that this page sends analytics, so
+ * another destination replaces this file and nothing else in the console.
+ *
+ * It is one request per event to Mixpanel's track API, written here instead
+ * of taken from Mixpanel's browser library, which would bring autocapture and
+ * session recording into the console.
+ */
+
+/**
+ * The hosted cloud's proxy to Mixpanel's EU track API (`/telemetry/mixpanel/*`
+ * in the repo-root vercel.json), the one the CLI sends through. A self-hosted
+ * console reaches it across origins, which its Content-Security-Policy allows
+ * (`AnalyticsOrigin` in apps/api/internal/staticui/console/console.go).
+ */
+export const MIXPANEL_ENDPOINT = "https://preview.zitadel.com/telemetry/mixpanel/track";
+
+/**
+ * The Mixpanel projects the CLI sends to (apps/cli/src/lib/telemetry/config.ts).
+ * A project token is write-only: it ingests events and reads nothing back, so
+ * it is safe in a bundle anyone can download.
+ */
+const PROJECT_TOKENS = {
+  production: "76dd7b7a353e3c5d83cf04d4244f5424",
+  development: "0fb432b08a9797b87b0eebcbee11706e",
+};
+
+/** Holds the browser's random id: tied to no account, and written only when an event is sent. */
+export const DEVICE_ID_STORAGE_KEY = "zitadel.console.analytics-id";
+
+/** Kept for the page when storage is unavailable, so one visit is still one visitor. */
+let fallbackDeviceId: string | undefined;
+
+function deviceId(): string {
+  try {
+    const stored = localStorage.getItem(DEVICE_ID_STORAGE_KEY);
+    if (stored) return stored;
+    const minted = crypto.randomUUID();
+    localStorage.setItem(DEVICE_ID_STORAGE_KEY, minted);
+    return minted;
+  } catch {
+    fallbackDeviceId ??= crypto.randomUUID();
+    return fallbackDeviceId;
+  }
+}
+
+/**
+ * Posts one event to `project`. Never throws and never waits: a failed
+ * delivery is dropped.
+ */
+export function postToMixpanel(
+  project: keyof typeof PROJECT_TOKENS,
+  event: string,
+  properties: Readonly<Record<string, string | number | boolean>>,
+): void {
+  try {
+    const id = deviceId();
+    const payload = {
+      event,
+      properties: {
+        token: PROJECT_TOKENS[project],
+        time: Date.now(),
+        distinct_id: id,
+        $device_id: id,
+        // Mixpanel drops a second event with the same id, so a retried
+        // request counts once.
+        $insert_id: crypto.randomUUID(),
+        $screen_width: window.screen.width,
+        $screen_height: window.screen.height,
+        ...properties,
+      },
+    };
+    // A form-encoded body needs no preflight, which the proxy does not answer
+    // for JSON. `ip=0`: no location is derived from the request's address.
+    void fetch(`${MIXPANEL_ENDPOINT}?ip=0`, {
+      method: "POST",
+      body: new URLSearchParams({ data: JSON.stringify([payload]) }),
+      mode: "no-cors",
+      credentials: "omit",
+      keepalive: true,
+    }).catch(() => undefined);
+  } catch {
+    // Analytics must never break the page.
+  }
+}

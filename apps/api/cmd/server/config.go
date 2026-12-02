@@ -45,6 +45,22 @@ type Config struct {
 	// ServicePing reports the deployment's version and dialect to Vercel
 	// Web Analytics, and to Mixpanel given a token (off by default).
 	ServicePing serviceping.Config `mapstructure:"service_ping"`
+	// Console configures the console the server embeds.
+	Console ConsoleConfig `mapstructure:"console"`
+}
+
+// ConsoleConfig configures the embedded console.
+type ConsoleConfig struct {
+	Analytics ConsoleAnalyticsConfig `mapstructure:"analytics"`
+}
+
+// ConsoleAnalyticsConfig is the operator's switch for the console's product
+// analytics (Console ADR 0008).
+type ConsoleAnalyticsConfig struct {
+	// Enabled lets the console send its page views to Zitadel's product
+	// analytics. On by default; off, the console loads no analytics code,
+	// stores no identifier and sends nothing.
+	Enabled bool `mapstructure:"enabled"`
 }
 
 // OriginsConfig is the instance-level origins policy. SharedHosts maps a shared

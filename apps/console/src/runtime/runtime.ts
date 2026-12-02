@@ -65,6 +65,21 @@ export interface ConsoleRuntime {
    * server that predates the field, which reads as off.
    */
   oauth_enabled?: boolean;
+  /**
+   * Present while the server lets the console send product analytics
+   * (`console.analytics.enabled`, Console ADR 0008), with what the header of
+   * every event needs. Absent when its operator turned that off and from a
+   * server that predates the field: both read as off.
+   */
+  analytics?: ConsoleAnalyticsRuntime;
+}
+
+/** The deployment, as analytics events name it: enums and a version, never a host. */
+export interface ConsoleAnalyticsRuntime {
+  /** `cloud`, `local` or `self_hosted`. */
+  server_kind: string;
+  /** The server's release version; in the cloud, the commit it was deployed from. */
+  server_version?: string;
 }
 
 /** Why discovery produced no document — ADR 0004 §3's third state. */
@@ -242,6 +257,7 @@ function parseRuntime(doc: unknown): ConsoleRuntime | undefined {
     publishable_key: publishableKey,
     platform_project_id: platformProjectId,
     oauth_enabled: oauthEnabled,
+    analytics,
   } = record;
 
   if (mode !== "standalone" && mode !== "platform") return undefined;
@@ -259,6 +275,24 @@ function parseRuntime(doc: unknown): ConsoleRuntime | undefined {
     publishable_key: publishableKey,
     ...(platformProjectId === undefined ? {} : { platform_project_id: platformProjectId }),
     ...(oauthEnabled === undefined ? {} : { oauth_enabled: oauthEnabled }),
+    ...parseAnalytics(analytics),
+  };
+}
+
+/**
+ * Unlike the fields above, an `analytics` the console cannot read does not
+ * fail discovery: it reads as off. Nothing the console shows depends on it,
+ * so the worst a server of another version can do here is send no analytics.
+ */
+function parseAnalytics(value: unknown): Pick<ConsoleRuntime, "analytics"> {
+  if (typeof value !== "object" || value === null) return {};
+  const { server_kind: kind, server_version: version } = value as Record<string, unknown>;
+  if (typeof kind !== "string" || kind === "") return {};
+  return {
+    analytics: {
+      server_kind: kind,
+      ...(typeof version === "string" && version !== "" ? { server_version: version } : {}),
+    },
   };
 }
 

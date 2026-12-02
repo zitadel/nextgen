@@ -12,7 +12,8 @@
 #
 # The CLI sends to Mixpanel, production runs to the production project and the rest to a
 # development project (apps/cli/src/lib/telemetry/config.ts);
-# the service ping has no default token, so it does not.
+# the service ping has no default token, so it does not. The Console sends
+# its page views the same way (apps/console/src/analytics/send.ts).
 
 # What every event carries, whichever component sends it. `<surface>` stands
 # for the component, as in `cli_version`: the release version of a build that
@@ -66,11 +67,15 @@ properties:
     type: string
     description: >-
       A stable page category, never a URL; on the docs, the page's path, such
-      as `/docs/reference/cli`.
+      as `/docs/reference/cli`; in the Console, the route's pattern, such as
+      `/users/$userId`, or `not_found`.
   view:
     type: string
     values: [list, details]
-    description: The kind of page; on a modal, the page it was opened from.
+    description: >-
+      The kind of page; on a modal, the page it was opened from. On the
+      Console's page views, `details` for a route that ends in a parameter,
+      `list` for one with such a route beneath it, and absent otherwise.
   tab:
     type: string
     values: [sign_in_methods, identity_providers, overview, authentication, active, deactivated]
@@ -313,7 +318,9 @@ properties:
     description: >-
       Whether the run counts as customer traffic. A run in CI, in the CLI's
       development mode (`ZITADEL_CLI_DEV`) or from a checkout of its source is
-      `development`, unless `ZITADEL_TELEMETRY_ENV` says otherwise.
+      `development`, unless `ZITADEL_TELEMETRY_ENV` says otherwise. From the
+      Console, `production` for a released build and `development` for the
+      dev server and a server built outside a release.
   install_source:
     type: string
     values: [package, source]
@@ -347,7 +354,18 @@ properties:
     description: A random id that ties one run's events together.
   distinct_id:
     type: string
-    description: The CLI's install id, a random UUID tied to no account or machine.
+    description: >-
+      The CLI's install id, a random UUID tied to no account or machine; from
+      the Console, the browser's random id, kept in its local storage.
+  $device_id:
+    type: string
+    description: The Console's `distinct_id` again, as Mixpanel names an id tied to no account.
+  $screen_width:
+    type: number
+    description: The width of the browser's screen in pixels.
+  $screen_height:
+    type: number
+    description: The height of the browser's screen in pixels.
   $name:
     type: string
     description: A readable label for the install profile, built from the host agent or platform and the install id.
@@ -644,6 +662,8 @@ components:
     source: apps/console
     automatic:
       - Vercel Web Analytics page views and Speed Insights, in the cloud build only (its add-on, `apps/cloud-console`).
+    # `viewed_page` is the Console's own (`apps/console/src/analytics`); every
+    # other emitted event goes through the cloud build's add-on.
     events:
       copied_command:
         status: emitted
@@ -700,11 +720,15 @@ components:
         destinations: [vercel, mixpanel]
         properties: [role, invitation_journey_id]
       viewed_page:
-        status: planned
+        status: emitted
         plan: "#2233"
-        trigger: A page is shown, including on a tab switch.
+        trigger: >-
+          A navigation that changed the path has resolved, on any page, from
+          every build, the one the Go server embeds included; a change of the
+          search alone sends nothing. Sent only while the server's
+          `console.analytics.enabled` is on (Console ADR 0008).
         destinations: [mixpanel]
-        properties: [page, resource_type, view, tab]
+        properties: [page, view, environment, distinct_id, $device_id, $insert_id, $screen_width, $screen_height]
       clicked_project_selector:
         status: planned
         plan: "#2233"

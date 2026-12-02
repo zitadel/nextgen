@@ -561,13 +561,14 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	}
 	defer shipper.Close()
 
-	pinger := serviceping.New(cfg.ServicePing, serviceping.Facts{
+	facts := serviceping.Facts{
 		Version:    build.Version(),
 		Commit:     build.Commit(),
 		Dialect:    databaseDialectName(cfg),
 		OnVercel:   os.Getenv("VERCEL") == "1",
 		PublicBase: cfg.Server.PublicBase,
-	})
+	}
+	pinger := serviceping.New(cfg.ServicePing, facts)
 	pinger.Start()
 	defer pinger.Close()
 
@@ -683,7 +684,10 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 
 	mux, err := buildHTTPMux(cfg.Server, idgen.NewULID(), apiServers,
 		api.NewIDPCallbackHandler(ssoCallback),
-		standaloneRuntimeResolver(projectService, tokenService, keyService, cfg.Platform.ResolvedProjectID(), cfg.OAuth.Enabled),
+		withConsoleAnalytics(
+			standaloneRuntimeResolver(projectService, tokenService, keyService, cfg.Platform.ResolvedProjectID(), cfg.OAuth.Enabled),
+			consoleAnalyticsFor(cfg.Console.Analytics, facts),
+		),
 		requestEventBuf,
 		retentionJob.Trigger(),
 		oauthHandlers,
@@ -1012,6 +1016,9 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	v.SetDefault("events.export.enabled", false)
 	v.SetDefault("events.export.interval", 5*time.Second)
 	v.SetDefault("events.policy.decisions", service.PolicyDecisionsDeny)
+	// On: the console sends its page views unless an operator turns it off
+	// (Console ADR 0008).
+	v.SetDefault("console.analytics.enabled", true)
 	v.SetDefault("service_ping.enabled", false)
 	v.SetDefault("service_ping.vercel_endpoint", serviceping.DefaultVercelEndpoint)
 	v.SetDefault("service_ping.mixpanel_endpoint", serviceping.DefaultMixpanelEndpoint)

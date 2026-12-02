@@ -4,9 +4,9 @@ This is the list of questions the CLI's events answer, and how to build each one
 
 ## How to read this
 
-- **Source.** Every event carries `surface` (`cli`, `console`, `website`, `docs`, `server`). Console and CLI events go to the same Mixpanel project, so any report can be filtered or split by `surface`. The console's Mixpanel events are planned (#2233); until they ship, `surface = cli` is the only value that has data.
+- **Source.** Every event carries `surface` (`cli`, `console`, `website`, `docs`, `server`). Console and CLI events go to the same Mixpanel project, so any report can be filtered or split by `surface`. The console sends `viewed_page` only (#2233): which pages are opened, by route pattern in `page`. Every other number here comes from `surface = cli`.
 - **Environment.** Add the filter `environment = production` to every report on the production project. Runs from CI or from a source checkout are `development`.
-- **A person.** One install is one person: `distinct_id` is the install's random id. The same human on two machines is two installs. Joining the CLI to the console needs the shared identity of #2125.
+- **A person.** One install is one person: `distinct_id` is the install's random id. From the console it is the browser's random id. The same human on two machines is two installs. Joining the CLI to the console needs the shared identity of #2125.
 - **People or agents.** `is_agent` says the CLI ran inside a coding agent and `host_agent` says which one (`claude_code`, `cursor`, `codex`, `vscode`, `unknown`). It says where the CLI ran, not who typed the command.
 - **Installed.** There is no install event. An install is its first `cli_command_started`. The Users tab counts them too, one card per install.
 - **Up and running.** A successful `deploy`: `cli_command_completed` with `command = deploy`, `dry_run = false` and `status = ok`. A dry run and a deploy the person declined (`status = skipped`) also send `cli_command_completed`, so every deploy step below carries those two filters. A failed deploy is `cli_command_failed`, so it never counts.
@@ -57,4 +57,4 @@ All funnels but F5 count unique users, use a 30-day window, and read the median 
 - **Who typed it.** `is_agent` is where the CLI ran. No property says whether a person or an agent acted.
 - **Provider tests.** No command tests an identity provider, so there is no event for it. `action_completed` is planned (#2200).
 - **One person across products.** The console's identity and the CLI's install id differ until #2125. Until then a funnel can span events of one surface only.
-- **Console events.** Today the console sends Vercel events only. Its Mixpanel events (#2233) are planned.
+- **Console events.** In Mixpanel the console has page views only: no clicks, forms or tabs. A server whose operator turned `console.analytics.enabled` off sends none, so a missing page view does not mean a missing visit.

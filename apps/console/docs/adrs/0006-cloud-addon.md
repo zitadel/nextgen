@@ -14,6 +14,11 @@
 > [Console ADR 0004](0004-console-deployment-modes.md) §5 and its first
 > consequence. See [`apps/console/AGENTS.md`](../../AGENTS.md).
 
+> **Amendment (2026-12-02) — [Console ADR 0008](0008-console-product-analytics.md):**
+> every build now sends its page views to Mixpanel from `src/analytics`,
+> unless the server's operator turns that off. The add-on still carries
+> Vercel's insights and the custom events its `track` receives.
+
 ## Context
 
 The console ships twice: embedded in the Go server, the build every

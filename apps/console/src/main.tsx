@@ -4,11 +4,15 @@ import "./features/invitations/capture-token";
 import { RouterProvider } from "@tanstack/react-router";
 import ReactDOM, { type Root } from "react-dom/client";
 
+import { watchPageViews } from "./analytics/page-views";
 import { RuntimeUnavailable } from "./components/runtime-unavailable";
 import { createAppRouter } from "./router";
 import { type ConsoleRuntimeResult, initRuntime, retryRuntime } from "./runtime/runtime";
 
 const router = createAppRouter();
+// Sends nothing unless the server's runtime document says analytics is on
+// (Console ADR 0008).
+watchPageViews(router);
 
 /** Drop stale MSW service workers from when the console embedded the orchestrator. */
 async function clearStaleServiceWorkers(): Promise<void> {

@@ -67,26 +67,26 @@ type Facts struct {
 func (f Facts) Properties() map[string]any {
 	return map[string]any{
 		"surface":        "server",
-		"server_version": f.version(),
-		"server_kind":    f.kind(),
+		"server_version": f.ReportedVersion(),
+		"server_kind":    f.Kind(),
 		"dialect":        f.Dialect,
 		"os":             nodeOS(runtime.GOOS),
 		"arch":           nodeArch(runtime.GOARCH),
 	}
 }
 
-// version is the release version, except in the cloud, which deploys every
-// commit under the same one and so reports the commit.
-func (f Facts) version() string {
+// ReportedVersion is the release version, except in the cloud, which deploys
+// every commit under the same one and so reports the commit.
+func (f Facts) ReportedVersion() string {
 	if f.OnVercel {
 		return f.Commit
 	}
 	return f.Version
 }
 
-// kind sorts the deployment as the CLI sorts the servers it talks to: a
+// Kind sorts the deployment as the CLI sorts the servers it talks to: a
 // server on a loopback host, such as one `zitadel start` runs, is local.
-func (f Facts) kind() string {
+func (f Facts) Kind() string {
 	if f.OnVercel {
 		return "cloud"
 	}
