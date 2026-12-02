@@ -144,7 +144,6 @@ describe("useBindResource()", () => {
     after.dispose();
   });
 
-
   it("delivers the loading snapshot first even with a warm cache, so hydration matches the server", async () => {
     applySession(SIGNED_IN);
     const warm = sessionStore();

@@ -122,7 +122,6 @@ describe("useBindResource()", () => {
     view.unmount();
   });
 
-
   it("shares a refresh with a component that mounts after the store was forgotten", async () => {
     applySession(null);
     const store = bindResource("useThing", sessionStore());
@@ -150,7 +149,6 @@ describe("useBindResource()", () => {
     });
     second();
   });
-
 
   it("delivers the loading snapshot first even with a warm cache, so hydration matches the server", async () => {
     applySession(SIGNED_IN);
