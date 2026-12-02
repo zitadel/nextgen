@@ -66,6 +66,7 @@ import { SsoIdentityStore } from "./lib/sso-identities.js";
 import { AuthnStore, type PasskeyProof } from "./lib/authn/index.js";
 import { clearSession, currentSession } from "./session.js";
 import { clearTerminalResume, resumesTerminal } from "./resumed-flow.js";
+import { consentGrantAccepted } from "./consent-scope.js";
 
 export type CapturedRequest =
   | { kind: "createFlow"; body: CreateFlowBody }
@@ -698,10 +699,31 @@ export function setupMockHandlers(
       }
       const before = actor.getSnapshot().value as FlowStepName | "idle";
       // Only the provider's return to the callback route leaves for the
-      // provider's result; no client action stands in for it.
-      if (before === "sso-redirect") {
+      // provider's result; no client action stands in for it. The consent
+      // step has its two answers and no other action, as the engine has it.
+      if (
+        before === "sso-redirect" ||
+        (before === "consent" && body.action !== "accept" && body.action !== "deny")
+      ) {
         return HttpResponse.json(
           { code: "flow.invalid_action", message: "action is not allowed on the current step" },
+          { status: 400 },
+        );
+      }
+      // The engine refuses an allow that grants a scope the request did not
+      // ask for, or no API scope of one that asked for some.
+      if (
+        before === "consent" &&
+        body.action === "accept" &&
+        answering !== null &&
+        !consentGrantAccepted(answering.scopes ?? [], (body.fields ?? {}).scopes)
+      ) {
+        return HttpResponse.json(
+          {
+            code: "flow.consent_scopes_invalid",
+            message:
+              "the granted scopes must be some of the requested ones, with at least one API scope",
+          },
           { status: 400 },
         );
       }

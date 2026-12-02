@@ -94,6 +94,59 @@ describe("LiquidJS engine", () => {
     ).toBe("Authorize {0}");
   });
 
+  it("consentChoices words and groups each scope, as the server ticks it", async () => {
+    const engine = await createLiquidEngine({
+      locale: {
+        ...locale,
+        "consent.scope.user.read": "Read users",
+        "consent.group.user": "People",
+      },
+    });
+    const render = (scopes: unknown) =>
+      JSON.parse(
+        engine
+          .parseAndRenderSync("{{ scopes | consentChoices | json }}", { scopes })
+          .replaceAll("&#34;", '"'),
+      ) as unknown;
+
+    expect(
+      render([
+        {
+          name: "user.read",
+          text_key: "consent.scope.user.read",
+          group: "user",
+          access: "read",
+          selected: true,
+        },
+        {
+          name: "team_membership.delete",
+          text_key: "consent.scope.team_membership.delete",
+          group: "team_membership",
+          access: "delete",
+          selected: false,
+        },
+      ]),
+    ).toEqual([
+      {
+        name: "user.read",
+        label: "Read users",
+        group: "user",
+        group_label: "People",
+        access: "read",
+        selected: true,
+      },
+      {
+        name: "team_membership.delete",
+        label: "team_membership.delete",
+        group: "team_membership",
+        group_label: "team membership",
+        access: "delete",
+        selected: false,
+      },
+    ]);
+    expect(render(undefined)).toEqual([]);
+  });
+
   it("consentScopes words each scope, or shows the scope the locale has no line for", async () => {
     const engine = await createLiquidEngine({
       locale: { ...locale, "consent.scope.user.read": "Read users" },

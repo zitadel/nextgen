@@ -297,30 +297,9 @@ func TestTheTokenEndpointsTokenOnTheAPI(t *testing.T) {
 	platform := harness.EnsurePlatformProject(t)
 	requests := service.NewAuthRequestService(harness.EnsureServiceDB(t), harness.EnsureKeyService(t))
 
-	const redirectURI = "https://agent.example.com/callback"
 	redeem := func(t *testing.T, resource string, scopes ...string) string {
 		t.Helper()
-		request := &domain.AuthRequest{
-			ProjectID:   platform.ID,
-			ClientID:    "client_test_agent",
-			RedirectURI: redirectURI,
-			State:       "xyz",
-			Issuer:      helpers.AccessTokenIssuer,
-			Resource:    resource,
-			Scopes:      scopes,
-		}
-		_, err := requests.Create(middleware.WithCorrelation(t.Context()), request)
-		require.NoError(t, err)
-		code, err := requests.IssueCode(middleware.WithCorrelation(t.Context()), platform.ID, request.ID, *session.UserID, session.ID)
-		require.NoError(t, err)
-		issued, err := requests.RedeemCode(middleware.WithCorrelation(t.Context()), service.RedeemCodeInput{
-			ProjectID:   platform.ID,
-			ClientID:    "client_test_agent",
-			Code:        code,
-			RedirectURI: redirectURI,
-		})
-		require.NoError(t, err)
-		return issued.AccessToken
+		return redeemGranted(t, requests, platform.ID, session, resource, scopes, nil)
 	}
 	queryUsers := "/users/query?project_id=" + project.ID
 
@@ -335,10 +314,61 @@ func TestTheTokenEndpointsTokenOnTheAPI(t *testing.T) {
 		assert.Equal(t, "auth.scope_insufficient", errorCode([]byte(body)))
 	})
 
+	// The person narrowed the request on the consent step: the token carries
+	// what they granted, not what the client asked for. The same request,
+	// granted as asked, creates the team, so the refusal is the narrowing's.
+	t.Run("for the scopes the person granted", func(t *testing.T) {
+		t.Parallel()
+		createTeam := func(token string) (int, string) {
+			return bearerCall(t, token, http.MethodPost, "/teams?project_id="+project.ID, `{"name":"`+helpers.RandString(8)+`"}`)
+		}
+		requested := []string{"user.read", "team.write"}
+
+		asked := redeemGranted(t, requests, platform.ID, session, helpers.APIAudience, requested, nil)
+		status, body := createTeam(asked)
+		require.Equal(t, http.StatusCreated, status, body)
+
+		granted := redeemGranted(t, requests, platform.ID, session, helpers.APIAudience, requested, []string{"user.read"})
+		status, body = bearerCall(t, granted, http.MethodPost, queryUsers, `{}`)
+		require.Equal(t, http.StatusOK, status, body)
+		status, body = createTeam(granted)
+		require.Equal(t, http.StatusForbidden, status, body)
+		assert.Equal(t, "auth.scope_insufficient", errorCode([]byte(body)))
+	})
+
 	t.Run("for the client", func(t *testing.T) {
 		t.Parallel()
 		token := redeem(t, "")
 		status, body := bearerCall(t, token, http.MethodPost, queryUsers, `{}`)
 		require.Equal(t, http.StatusUnauthorized, status, body)
 	})
+}
+
+// redeemGranted stores an authorization request of the test agent for
+// requested, issues its code for granted (nil: as requested) and redeems it,
+// returning the access token.
+func redeemGranted(t *testing.T, requests service.AuthRequestService, platformID string, session *domain.Session, resource string, requested, granted []string) string {
+	t.Helper()
+	const redirectURI = "https://agent.example.com/callback"
+	request := &domain.AuthRequest{
+		ProjectID:   platformID,
+		ClientID:    "client_test_agent",
+		RedirectURI: redirectURI,
+		State:       "xyz",
+		Issuer:      helpers.AccessTokenIssuer,
+		Resource:    resource,
+		Scopes:      requested,
+	}
+	_, err := requests.Create(middleware.WithCorrelation(t.Context()), request)
+	require.NoError(t, err)
+	code, err := requests.IssueCode(middleware.WithCorrelation(t.Context()), platformID, request.ID, *session.UserID, session.ID, granted)
+	require.NoError(t, err)
+	issued, err := requests.RedeemCode(middleware.WithCorrelation(t.Context()), service.RedeemCodeInput{
+		ProjectID:   platformID,
+		ClientID:    "client_test_agent",
+		Code:        code,
+		RedirectURI: redirectURI,
+	})
+	require.NoError(t, err)
+	return issued.AccessToken
 }
