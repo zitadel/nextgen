@@ -1128,6 +1128,37 @@ func TestFieldsSuggestThePathAnUnmatchedOneMeant(t *testing.T) {
 	}
 }
 
+// A hint names only a path fields could name, and the response read for it
+// is bounded, however many keys an open object holds.
+func TestFieldsHintNamesOnlyPathsFieldsCanName(t *testing.T) {
+	t.Parallel()
+	long := strings.Repeat("n", maxFieldPath)
+	resource := map[string]any{
+		"schema": map[string]any{
+			"properties": map[string]any{
+				long:    map[string]any{"type": "string"},
+				"a.b":   map[string]any{"type": "string"},
+				"":      map[string]any{"type": "string"},
+				"email": map[string]any{"type": "string"},
+			},
+		},
+	}
+	present := presentPaths([]map[string]any{resource})
+	assert.Equal(t, []string{"schema.properties.email.type"}, likelyMeant("Type", present))
+	for _, path := range present {
+		assert.LessOrEqual(t, len(path), maxFieldPath)
+		assert.NotContains(t, path, "..")
+		assert.NotContains(t, path, "a.b")
+	}
+
+	wide := map[string]any{}
+	for i := range 3 * maxInspectedKeys {
+		wide["k"+strconv.Itoa(i)] = i
+	}
+	many := []map[string]any{wide, wide, wide}
+	assert.LessOrEqual(t, len(presentPaths(many)), maxInspectedKeys, "the keys read are bounded across resources")
+}
+
 func TestFieldsOnAnEmptyPageNameNothing(t *testing.T) {
 	t.Parallel()
 	api := &fakeAPI{status: http.StatusOK, body: `{"events":[]}`}

@@ -162,45 +162,56 @@ func unmatchedNote(op operation, unmatched []string, resources []map[string]any)
 	return note
 }
 
-// maxHints bounds the paths suggested for one that matched nothing, and
-// maxPresentPaths and maxPresentDepth the paths of a response read for them,
-// so a large open object (a schema document) costs the note little.
+// maxHints bounds the paths suggested for one that matched nothing;
+// maxInspectedKeys the keys of a response read for them, duplicates across
+// resources included, and maxPresentDepth how deep, so a large open object (a
+// schema document) costs the note little whatever its size.
 const (
-	maxHints        = 3
-	maxPresentDepth = 8
-	maxPresentPaths = 4096
+	maxHints         = 3
+	maxPresentDepth  = 8
+	maxInspectedKeys = 4096
 )
 
 // presentPaths are the dot-paths the resources carry, objects and their
-// fields alike, without going into a list, as a fields path cannot.
+// fields alike, without going into a list, as a fields path cannot. Only a
+// path a fields argument could name is kept: none longer than maxFieldPath,
+// and none through a key that is empty or holds a dot, which lookup would
+// split. Past maxInspectedKeys the walk stops, wherever it is; likelyMeant
+// orders what it found.
 func presentPaths(resources []map[string]any) []string {
 	seen := map[string]bool{}
 	var paths []string
+	budget := maxInspectedKeys
 	var walk func(node map[string]any, prefix string, depth int)
 	walk = func(node map[string]any, prefix string, depth int) {
-		keys := make([]string, 0, len(node))
-		for key := range node {
-			keys = append(keys, key)
-		}
-		slices.Sort(keys)
-		for _, key := range keys {
-			if len(paths) >= maxPresentPaths {
+		for key, value := range node {
+			if budget == 0 {
 				return
+			}
+			budget--
+			if key == "" || strings.Contains(key, ".") {
+				continue
 			}
 			path := key
 			if prefix != "" {
 				path = prefix + "." + key
 			}
+			if len(path) > maxFieldPath {
+				continue
+			}
 			if !seen[path] {
 				seen[path] = true
 				paths = append(paths, path)
 			}
-			if child, ok := node[key].(map[string]any); ok && depth < maxPresentDepth {
+			if child, ok := value.(map[string]any); ok && depth < maxPresentDepth {
 				walk(child, path, depth+1)
 			}
 		}
 	}
 	for _, resource := range resources {
+		if budget == 0 {
+			break
+		}
 		walk(resource, "", 1)
 	}
 	return paths
