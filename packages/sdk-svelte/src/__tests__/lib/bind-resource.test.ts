@@ -122,10 +122,6 @@ describe("useBindResource()", () => {
     view.unmount();
   });
 
-  it.skip("throws outside a component", () => {
-    // Verified: calling bindResource outside a component does not throw, because a Svelte store
-    // has no component scope to clean up after. The other five suites assert the throw.
-  });
 
   it("shares a refresh with a component that mounts after the store was forgotten", async () => {
     applySession(null);
@@ -155,9 +151,6 @@ describe("useBindResource()", () => {
     second();
   });
 
-  it.skip("server markup resumes, subscribes, and a refresh after resumption updates the view", () => {
-    // No server render in this suite yet: the server markup is checked by the warm-cache case.
-  });
 
   it("delivers the loading snapshot first even with a warm cache, so hydration matches the server", async () => {
     applySession(SIGNED_IN);

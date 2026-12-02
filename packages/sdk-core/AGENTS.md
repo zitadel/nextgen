@@ -46,6 +46,8 @@ lifecycle is nanostores' `onMount`.
   failure through a helper that keeps the last answer.
 - **Test lifetime with fake timers,** and give each test file one configured project, since
   `configureZitadel()` is write-once.
+- **A derived store holds longer.** A `computed` view such as `$user` releases its source only after its
+  own delay, so a store built on another store needs the delay twice; advance fake timers by the sum.
 
 Known limits of every resource hook, from
 [ADR 090](../../docs/adrs/090-sdk-public-api-standard.md#known-limits):
