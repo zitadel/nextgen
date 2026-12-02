@@ -219,6 +219,35 @@ func TestAccessTokenThroughTheMCPEndpoint(t *testing.T) {
 	})
 }
 
+// A person's token finds through search only the types its scopes cover:
+// project.read lets it search, and each type asks the scope its own list
+// names, whatever the person behind the token may read.
+func TestAccessTokenSearchesWithinItsScopes(t *testing.T) {
+	t.Parallel()
+	project, session := personOn(t, harness.SeedProjectAdmin)
+	search := "/search?project_id=" + project.ID
+	token := func(scopes ...string) string {
+		return harness.AccessToken(t, session, helpers.APIAudience, scopes...)
+	}
+	const users = `{"query":"abc","types":["user"]}`
+
+	status, body := bearerCall(t, token("project.read"), http.MethodPost, search, users)
+	require.Equal(t, http.StatusForbidden, status, body)
+	assert.Equal(t, "auth.scope_insufficient", errorCode([]byte(body)))
+	assert.Contains(t, body, "user.read", "the refusal names the scope the token lacks")
+
+	status, body = bearerCall(t, token("project.read", "user.read"), http.MethodPost, search, users)
+	require.Equal(t, http.StatusOK, status, body)
+
+	status, body = bearerCall(t, token("project.read", "user.read"), http.MethodPost, search, `{"query":"abc","types":["user","idp"]}`)
+	require.Equal(t, http.StatusForbidden, status, body)
+	assert.Contains(t, body, "idp.read")
+
+	status, body = bearerCall(t, token("user.read"), http.MethodPost, search, users)
+	require.Equal(t, http.StatusForbidden, status, body)
+	assert.Equal(t, "auth.scope_insufficient", errorCode([]byte(body)), "a type's scope alone does not let a token search")
+}
+
 // A person's token works on a project's invitations with the grant scopes,
 // since an invitation ends in a grant: project.write, which renames a
 // project, creates none. The people who sent them are read only with
@@ -285,6 +314,57 @@ func TestAccessTokenWorksOnInvitationsWithTheGrantScopes(t *testing.T) {
 	refused(t, status, body)
 	status, body = bearerCall(t, token("grant.delete"), http.MethodDelete, one, "")
 	require.Equal(t, http.StatusNoContent, status, body)
+}
+
+// An expand reads a resource beside the operation's own, and a token's scopes
+// are a ceiling the person's grants do not lift: the three expands that
+// checked none answer auth.scope_insufficient without the scope of what they
+// read, and what they read with it.
+func TestAccessTokenExpandsWithinItsScopes(t *testing.T) {
+	t.Parallel()
+	project, session := personOn(t, harness.SeedProjectAdmin)
+	// The person's own account is in the platform project, which a principal
+	// expand also asks them to read.
+	harness.SeedProjectViewer(t, harness.EnsurePlatformProject(t).ID, *session.UserID)
+	token := func(scopes ...string) string {
+		return harness.AccessToken(t, session, helpers.APIAudience, scopes...)
+	}
+	in := "?project_id=" + project.ID
+
+	var listed struct {
+		Grants []struct {
+			ID string `json:"id"`
+		} `json:"grants"`
+	}
+	status, body := bearerCall(t, token("grant.read"), http.MethodPost, "/grants/query"+in, `{}`)
+	require.Equal(t, http.StatusOK, status, body)
+	require.NoError(t, json.Unmarshal([]byte(body), &listed))
+	require.NotEmpty(t, listed.Grants)
+	assert.NotContains(t, body, `"attributes"`)
+
+	for _, tt := range []struct {
+		name, method, path, body string
+		own, read                string
+		shows                    string
+	}{
+		{name: "the principals of a grant list", method: http.MethodPost, path: "/grants/query" + in, body: `{"expand":["principal"]}`, own: "grant.read", read: "user.read", shows: `"attributes"`},
+		{name: "the principal of a grant", method: http.MethodGet, path: "/grants/" + listed.Grants[0].ID + in + "&expand=principal", own: "grant.read", read: "user.read", shows: `"attributes"`},
+		{name: "whether a schema is in use", method: http.MethodGet, path: "/schemas" + in + "&expand=in_use", own: "schema.read", read: "user.read"},
+		{name: "the user schema of a flow definition", method: http.MethodGet, path: "/flow_definitions" + in + "&expand=user_schema", own: "flow_definition.read", read: "schema.read"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			status, body := bearerCall(t, token(tt.own), tt.method, tt.path, tt.body)
+			require.Equal(t, http.StatusForbidden, status, body)
+			assert.Equal(t, "auth.scope_insufficient", errorCode([]byte(body)))
+			assert.Contains(t, body, tt.read)
+
+			status, body = bearerCall(t, token(tt.own, tt.read), tt.method, tt.path, tt.body)
+			require.Equal(t, http.StatusOK, status, body)
+			if tt.shows != "" {
+				assert.Contains(t, body, tt.shows)
+			}
+		})
+	}
 }
 
 // The token the token endpoint signs is the token the API takes: the two

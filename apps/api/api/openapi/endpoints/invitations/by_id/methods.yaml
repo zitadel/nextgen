@@ -49,6 +49,7 @@ get:
 delete:
   operationId: cancelInvitation
   x-zitadel-cli: invitation cancel
+  x-zitadel-unasked: true
   summary: Cancel an invitation
   description: |
     Deletes a pending, expired or rejected invitation, with its metadata. A
