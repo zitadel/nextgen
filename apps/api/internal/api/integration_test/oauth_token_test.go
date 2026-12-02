@@ -77,7 +77,7 @@ func TestOAuthToken(t *testing.T) {
 
 		userID = harness.CreateUserWithTeam(t, project.ID)
 		session := harness.CreateActiveSession(t, project.ID, userID)
-		code, err = requests.IssueCode(t.Context(), project.ID, location.Query().Get("auth_request"), userID, session.ID)
+		code, err = requests.IssueCode(t.Context(), project.ID, location.Query().Get("auth_request"), userID, session.ID, nil)
 		require.NoError(t, err)
 		return code, userID
 	}

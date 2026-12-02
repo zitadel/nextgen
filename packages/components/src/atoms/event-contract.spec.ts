@@ -16,7 +16,7 @@ describe("atom event contract", () => {
     "zl-button": ["zl-submit"],
     "zl-card": [],
     "zl-checkbox": ["zl-change"],
-    "zl-consent": [],
+    "zl-consent": ["zl-change"],
     "zl-field": ["zl-input", "zl-submit"],
     "zl-icon": [],
     "zl-page-shell": [],

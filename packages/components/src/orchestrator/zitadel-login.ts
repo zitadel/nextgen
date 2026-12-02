@@ -17,7 +17,7 @@ import { customElement, state } from "lit/decorators.js";
 import { property } from "../internal/property.js";
 
 import "../atoms/index.js";
-import type { ZlFieldInputDetail, ZlSubmitDetail } from "../atoms/index.js";
+import type { ZlConsent, ZlFieldInputDetail, ZlSubmitDetail } from "../atoms/index.js";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 
 import { emit } from "../internal/emit.js";
@@ -34,6 +34,7 @@ import { resolveLogoUrl } from "./branding.js";
 import type { ResolvedTheme } from "./theme-controller.js";
 import type { Branding } from "./branding.js";
 import { stampExportparts } from "./exportparts.js";
+import { CONSENT_SCOPES_FIELD } from "./consent-choices.js";
 import { createLiquidEngine, localiseFlowErrorKeys, stepNotice, stepTexts } from "./liquid.js";
 import { type Locale, Translations } from "./locales/index.js";
 import { patchMandatoryGates } from "./mandatory-gates.js";
@@ -870,12 +871,42 @@ export class ZitadelLogin extends ZitadelSurface {
   private async restoreValuesAfterRender(): Promise<void> {
     await this.updateComplete;
     const atoms = this.shadowRoot?.querySelectorAll<LitElement>(
-      "zl-field, zl-select, zl-checkbox, zl-button",
+      "zl-field, zl-select, zl-checkbox, zl-consent, zl-button",
     );
     if (atoms) {
       await Promise.all(Array.from(atoms).map((atom) => atom.updateComplete));
     }
     this.applyValuesToFields();
+    this.syncConsentAllow();
+  }
+
+  /** The consent step's choices of scopes, when the step offers any. */
+  private consentChoices(): ZlConsent[] {
+    if (!this.response?.step.consent) return [];
+    return Array.from(this.shadowRoot?.querySelectorAll<ZlConsent>("zl-consent") ?? []).filter(
+      (consent) => consent.choices.length > 0,
+    );
+  }
+
+  /**
+   * The consent step's choice of scopes, when the step offers one. A template
+   * that renders it more than once keeps the copies in step
+   * ({@link handleAtomEdited}), so the first speaks for all.
+   */
+  private consentChoice(): ZlConsent | null {
+    return this.consentChoices()[0] ?? null;
+  }
+
+  /**
+   * Granting no API scope of a step that offers some is a deny, which has its
+   * own action: allow stays off until the visitor ticks one, and deny is never
+   * held back.
+   */
+  private syncConsentAllow(): void {
+    const consent = this.consentChoice();
+    if (!consent) return;
+    const allow = this.shadowRoot?.querySelector<HTMLElement>('zl-button[action="accept"]');
+    allow?.toggleAttribute("disabled", !consent.allowsGrant);
   }
 
   override render() {
@@ -1615,6 +1646,12 @@ export class ZitadelLogin extends ZitadelSurface {
       if (f.type === "select" && !isAllowedSelectValue(f, value)) continue;
       fields[f.name] = f.type === "date_time" ? localDateTimeToRfc3339(value) : value;
     }
+    // The consent step has no fields: an allow names the granted scopes,
+    // as a list, under `scopes`.
+    const consent = this.consentChoice();
+    if (consent) {
+      fields[CONSENT_SCOPES_FIELD] = consent.formValue.split(" ").filter(Boolean);
+    }
     return fields;
   }
 
@@ -1667,9 +1704,20 @@ export class ZitadelLogin extends ZitadelSurface {
    * in the detail. Also clears stale errors on the edited field.
    */
   private handleAtomEdited = (event: CustomEvent<{ name?: string }>): void => {
+    const atom = event.target;
+    // The consent step's choice, named or not: every copy of it shows the
+    // same grant, and allow follows it.
+    if (atom instanceof HTMLElement && atom.localName === "zl-consent") {
+      const edited = atom as ZlConsent;
+      for (const copy of this.consentChoices()) {
+        if (copy !== edited && copy.formValue !== edited.formValue) {
+          copy.formValue = edited.formValue;
+        }
+      }
+      this.syncConsentAllow();
+    }
     const name = event.detail?.name;
     if (!name) return;
-    const atom = event.target;
     if (atom instanceof HTMLElement && isFieldAtom(atom)) {
       this.formValues = { ...this.formValues, [name]: atom.formValue };
     }
@@ -1778,6 +1826,15 @@ export class ZitadelLogin extends ZitadelSurface {
     const submitter = event.submitter as HTMLElement | null;
     const explicit = submitter?.getAttribute?.("action") ?? null;
     const action = explicit ?? this.findPrimaryAction();
+    // Enter reaches here past a disabled allow: granting no API scope is a
+    // deny, and the server refuses it as an allow. The visitor is taken to
+    // the choice, which says why, rather than left with a key that did
+    // nothing.
+    const consent = this.consentChoice();
+    if (action === "accept" && consent?.allowsGrant === false) {
+      void consent.showChoice();
+      return;
+    }
     void this.submit(action);
   };
 
@@ -2053,6 +2110,12 @@ export class ZitadelLogin extends ZitadelSurface {
         await this.keepSignupForm(error, code, challengeResponse !== undefined);
         return;
       }
+      // The server refused the grant, which leaves its consent step standing:
+      // say why on it, and the visitor chooses again or denies.
+      if (code === "flow.consent_scopes_invalid" && this.response?.step.consent) {
+        await this.keepConsentStep(error);
+        return;
+      }
       this.handleTransportError(error);
     } finally {
       this.signupSolve = undefined;
@@ -2101,6 +2164,20 @@ export class ZitadelLogin extends ZitadelSurface {
     const step = { ...base.step, error: key };
     if (ceremony) delete step.challenge;
     await this.applyResponse({ ...base, step });
+    emit(this, "zitadel-flow-error", { message: this.resolveLocale()[key] ?? key });
+  }
+
+  /**
+   * Keep the consent step the server refused a grant on
+   * (`flow.consent_scopes_invalid`), with the reason as its error. The
+   * visitor's choice stays as it was.
+   */
+  private async keepConsentStep(error: unknown): Promise<void> {
+    const current = this.response;
+    if (!current) return;
+    console.warn("[zitadel-login] consent grant refused:", error);
+    const key = "error.consent_scopes_invalid";
+    await this.applyResponse({ ...current, step: { ...current.step, error: key } });
     emit(this, "zitadel-flow-error", { message: this.resolveLocale()[key] ?? key });
   }
 

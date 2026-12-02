@@ -88,12 +88,24 @@ func TestAuthRequestService_IssueCode(t *testing.T) {
 		sessionID string
 		// deploymentID is the stored request's; the code names it first.
 		deploymentID string
-		getErr       error
-		setErr       error
-		wantErr      error
+		// granted is what the person granted on the consent step, nil when
+		// no consent was asked; wantScopes is what the code is issued for.
+		granted    []string
+		wantScopes []string
+		// codeHash is the stored request's, set when it was answered already.
+		codeHash string
+		getErr   error
+		setErr   error
+		wantErr  error
 	}{
-		{name: "issued", userID: "user_1", sessionID: "sess_1", deploymentID: "dep_1"},
-		{name: "issued_without_deployment", userID: "user_1", sessionID: "sess_1"},
+		{name: "issued", userID: "user_1", sessionID: "sess_1", deploymentID: "dep_1", wantScopes: []string{"user.read", "user.write", "offline_access"}},
+		{name: "issued_for_the_granted_scopes", userID: "user_1", sessionID: "sess_1", granted: []string{"offline_access", "user.read"}, wantScopes: []string{"user.read", "offline_access"}},
+		{name: "granted_scope_not_requested", userID: "user_1", sessionID: "sess_1", granted: []string{"user.read", "user.delete"}, wantErr: domain.ErrFlowConsentScopesInvalid()},
+		{name: "granted_no_api_scope", userID: "user_1", sessionID: "sess_1", granted: []string{"offline_access"}, wantErr: domain.ErrFlowConsentScopesInvalid()},
+		// Another flow answered the request and narrowed its scopes: a second
+		// code is refused as one, not as a grant outside the narrowed scopes.
+		{name: "already_answered", userID: "user_1", sessionID: "sess_1", codeHash: "hash", granted: []string{"user.write"}, wantErr: domain.ErrAuthCodeNotIssued()},
+		{name: "issued_without_deployment", userID: "user_1", sessionID: "sess_1", wantScopes: []string{"user.read", "user.write", "offline_access"}},
 		{name: "unknown_request", userID: "user_1", sessionID: "sess_1", getErr: database.NewNoRowFoundError(nil), wantErr: domain.ErrAuthCodeNotIssued()},
 		{name: "read_unavailable", userID: "user_1", sessionID: "sess_1", getErr: database.NewUnavailableError(nil), wantErr: domain.ErrUnavailable()},
 		{name: "read_fails", userID: "user_1", sessionID: "sess_1", getErr: errors.New("boom"), wantErr: domain.ErrInternal(nil)},
@@ -117,9 +129,10 @@ func TestAuthRequestService_IssueCode(t *testing.T) {
 			if tt.userID != "" && tt.sessionID != "" {
 				pool.EXPECT().Statements().Return(stmts).AnyTimes()
 				stmts.EXPECT().GetAuthRequest(gomock.Any(), "proj_1", "authreq_1").
-					Return(&domain.AuthRequest{ProjectID: "proj_1", ID: "authreq_1", DeploymentID: tt.deploymentID}, tt.getErr)
+					Return(&domain.AuthRequest{ProjectID: "proj_1", ID: "authreq_1", DeploymentID: tt.deploymentID, Scopes: []string{"user.read", "user.write", "offline_access"}, CodeHash: tt.codeHash}, tt.getErr)
 			}
-			if tt.userID != "" && tt.sessionID != "" && tt.getErr == nil {
+			refused := errors.Is(tt.wantErr, domain.ErrFlowConsentScopesInvalid()) || tt.codeHash != ""
+			if tt.userID != "" && tt.sessionID != "" && tt.getErr == nil && !refused {
 				stmts.EXPECT().SetAuthRequestCode(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, r *domain.AuthRequest, now time.Time) error {
 					stored, storedNow = r, now
 					return tt.setErr
@@ -127,7 +140,7 @@ func TestAuthRequestService_IssueCode(t *testing.T) {
 			}
 
 			code, err := service.NewAuthRequestService(service.NewPool(pool), servicemocks.NewMockKeyService(ctrl)).
-				IssueCode(t.Context(), "proj_1", "authreq_1", tt.userID, tt.sessionID)
+				IssueCode(t.Context(), "proj_1", "authreq_1", tt.userID, tt.sessionID, tt.granted)
 			if tt.wantErr != nil {
 				assert.ErrorIs(t, err, tt.wantErr)
 				assert.Empty(t, code)
@@ -141,6 +154,7 @@ func TestAuthRequestService_IssueCode(t *testing.T) {
 			assert.Equal(t, domain.HashSecret(code), stored.CodeHash)
 			assert.Equal(t, "user_1", stored.UserID)
 			assert.Equal(t, "sess_1", stored.SessionID)
+			assert.Equal(t, tt.wantScopes, stored.Scopes, "in the request's order")
 			require.NotNil(t, stored.CodeExpiresAt)
 			// The statement refuses a request expired at storedNow.
 			assert.WithinDuration(t, time.Now(), storedNow, 5*time.Second)

@@ -10,7 +10,10 @@
  * On the consent step it also puts back the summary of what is asked
  * (`<zl-consent>`), when the template rendered none: before the template's
  * first button and not at the marker, which bundled templates place after
- * the actions. Nobody is asked to allow a client they are not shown.
+ * the actions. Nobody is asked to allow a client they are not shown. Every
+ * summary gets the step's own `choices` (and `name`), whatever the template
+ * put there: the scopes are the server's, and nobody grants one they were
+ * not shown as ticked. Words the template left out are filled in.
  *
  * Implementation: the LiquidJS `{% mandatory_gates %}` tag emits a unique
  * marker comment. After Liquid renders, this patcher parses the produced
@@ -23,6 +26,7 @@
  */
 import type { CreateFlow201Step } from "@zitadel/api/generated/model";
 
+import { CONSENT_CHOICE_DATA_ATTRIBUTES, consentChoiceAttributes } from "./consent-choices.js";
 import type { Locale } from "./locales/en.js";
 
 export const MANDATORY_GATES_MARKER = "ZL_MANDATORY_GATES";
@@ -37,6 +41,7 @@ export function patchMandatoryGates(html: string, step: CreateFlow201Step, local
   template.innerHTML = html;
   const fragment = template.content;
 
+  offerConsentChoices(fragment, step, locale);
   const consent = missingConsent(fragment, step, locale);
   const firstButton = fragment.querySelector("zl-button");
   if (consent && firstButton?.parentNode) {
@@ -120,6 +125,9 @@ function missingConsent(
     "scopes",
     JSON.stringify((consent.scopes ?? []).map((scope) => locale[scope.text_key] ?? scope.name)),
   );
+  for (const [name, value] of Object.entries(consentChoiceAttributes(consent.scopes, locale))) {
+    el.setAttribute(name, value);
+  }
   el.setAttribute("client-label", lookup(locale, "consent.client"));
   el.setAttribute("document-label", lookup(locale, "consent.document"));
   el.setAttribute("redirect-label", lookup(locale, "consent.redirect"));
@@ -127,6 +135,28 @@ function missingConsent(
   el.setAttribute("scopes-label", lookup(locale, "consent.scopes"));
   el.setAttribute("no-scopes-label", lookup(locale, "consent.no_scopes"));
   return el;
+}
+
+/**
+ * Gives every `<zl-consent>` the step's scopes as its choices and its name,
+ * overriding what the template rendered: the scopes are the server's, so a
+ * template can place and word the choice but not change what it offers. A
+ * template that forgot `| json` would otherwise show nothing to choose and
+ * leave allow on. Words the template left out come from the locale.
+ */
+function offerConsentChoices(
+  fragment: DocumentFragment,
+  step: CreateFlow201Step,
+  locale: Locale,
+): void {
+  if (!step.consent) return;
+  const attributes = consentChoiceAttributes(step.consent.scopes, locale);
+  for (const el of fragment.querySelectorAll("zl-consent")) {
+    for (const [name, value] of Object.entries(attributes)) {
+      const data = (CONSENT_CHOICE_DATA_ATTRIBUTES as readonly string[]).includes(name);
+      if (data || !el.hasAttribute(name)) el.setAttribute(name, value);
+    }
+  }
 }
 
 function hasPrimaryButton(fragment: DocumentFragment): boolean {

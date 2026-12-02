@@ -37,6 +37,12 @@ function mount(mock: MockHandle): void {
   document.body.appendChild(login);
 }
 
+/** The actions of the flow submits the mock has seen, in order. */
+const submitted = (mock: MockHandle) =>
+  mock
+    .getCaptured()
+    .flatMap((request) => (request.kind === "submitFlowStep" ? [request.body.action] : []));
+
 const email = () => page.getByTestId("zitadel-input-email");
 const password = () => page.getByTestId("zitadel-input-password");
 
@@ -59,15 +65,22 @@ describe("<zitadel-login> consent step (chromium)", () => {
       expect(summary.shadowRoot?.activeElement).toBe(summary.shadowRoot?.querySelector("dl"));
     });
 
-    // A visitor who leans on the key sends it once more.
+    // A visitor who leans on the key sends it once more: the flow sees the
+    // email's and the password's submits, and no accept.
     await userEvent.keyboard("{Enter}");
     await userEvent.keyboard(" ");
 
+    expect(submitted(mock)).toEqual(["submit", "submit"]);
     await expect.element(page.getByTestId("zitadel-consent-client")).toBeVisible();
     await expect.element(page.getByTestId("zitadel-action-accept-button")).toBeEnabled();
   });
 
-  it("leaves both answers one Tab away, the refusal as reachable as the yes", async ({ mock }) => {
+  // The choice is closed: one line of what is granted, and the button that
+  // opens it. However many scopes are asked for, the answers follow it, and
+  // the refusal is as reachable as the yes.
+  it("leaves both answers right after what is granted, the refusal as reachable as the yes", async ({
+    mock,
+  }) => {
     mount(mock);
     await email().fill("alice@example.com");
     await userEvent.keyboard("{Enter}");
@@ -78,6 +91,12 @@ describe("<zitadel-login> consent step (chromium)", () => {
     const summary = login.shadowRoot!.querySelector<ZlConsent>("zl-consent")!;
     await vi.waitFor(() => expect(login.shadowRoot?.activeElement).toBe(summary));
 
+    await userEvent.tab();
+    await vi.waitFor(() =>
+      expect(summary.shadowRoot?.activeElement?.getAttribute("data-testid")).toBe(
+        "zitadel-consent-change",
+      ),
+    );
     await userEvent.tab();
     await vi.waitFor(() =>
       expect(login.shadowRoot?.activeElement?.getAttribute("action")).toBe("accept"),

@@ -172,7 +172,13 @@ npx @zitadel/cli@latest event list --filter status_class=4xx --filter status_cla
 - Add `--filter created_at=greater_than_or_equal:<RFC 3339 time>`, such as `2026-11-30T08:00:00Z`, for the failures since then.
 - Follow a failure's `correlation_id` as in [Follow one sign-in](#follow-one-sign-in-by-its-correlation-id) to see the whole sign-in it belonged to.
 
-A `request.api` event also carries `metadata.client`: the caller's IP address, user agent and origin. Read it with `--json`. On the local runtime, the server's log says why a request failed: run `npx @zitadel/cli@latest logs --follow` while you repeat it ([Run Zitadel locally](/docs/guides/local-runtime#read-the-runtimes-log)).
+A `request.api` event also carries `metadata.client`: the caller's IP address, user agent and origin. Read it with `--json`. A request an AI agent made through the server's MCP endpoint (`/api/v1/mcp`) carries `metadata.invoked_by: "mcp"`, so an agent's calls can be told from the same credential's direct calls:
+
+```sh
+npx @zitadel/cli@latest event list --filter event_type=request.api --fields occurred_at,payload.operation_id,payload.status,metadata.invoked_by
+```
+
+On the local runtime, the server's log says why a request failed: run `npx @zitadel/cli@latest logs --follow` while you repeat it ([Run Zitadel locally](/docs/guides/local-runtime#read-the-runtimes-log)).
 
 ## Find out who changed the configuration
 
