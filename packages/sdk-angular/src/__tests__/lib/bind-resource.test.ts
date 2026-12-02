@@ -6,6 +6,7 @@ import {
   runInInjectionContext,
 } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
+import { Component } from "@angular/core";
 import { applySession } from "@zitadel/api-mock";
 import { configureZitadel } from "@zitadel/sdk-core/config";
 import { sessionStore } from "@zitadel/sdk-core/session";
@@ -192,11 +193,36 @@ describe("useBindResource() after its handle is evicted", () => {
     view.unmount();
   });
 
-  it.skip("delivers the loading snapshot first even with a warm cache, so hydration matches the server", () => {
-    // The first value is observable only through hydration, which this harness does not run.
-  });
-
   it.skip("server markup resumes, subscribes, and a refresh after resumption updates the view", () => {
     // This SDK's server markup is not resumed by the test harness yet.
+  });
+  it("delivers the loading snapshot first even with a warm cache, so hydration matches the server", async () => {
+    applySession({
+      project_id: "t25-0",
+      user_id: "user-1",
+      user: { user_id: "user-1", identifier: "bob@example.com", display: "Bob" },
+    });
+    const warm = sessionStore({ projectId: "t25-0" });
+    const unwarm = warm.subscribe(() => {});
+    await warm.settled();
+    const rendered: string[] = [];
+    @Component({ template: "{{ show() }}" })
+    class Probe {
+      readonly bound = bindResource("useThing", sessionStore, { projectId: "t25-0" });
+      show(): string {
+        rendered.push(this.bound.status());
+        return this.bound.status();
+      }
+    }
+    const fixture = TestBed.createComponent(Probe);
+    fixture.detectChanges();
+
+    expect(rendered[0]).toBe("loading");
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(fixture.nativeElement.textContent).toContain("authenticated");
+    });
+    fixture.destroy();
+    unwarm();
   });
 });
