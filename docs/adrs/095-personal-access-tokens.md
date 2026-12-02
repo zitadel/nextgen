@@ -86,6 +86,13 @@ policy later.
 - A PAT also stops working when it is revoked, when its owner is deleted (the
   record goes with the user), and while its owner is not `active`
   (suspended, deactivated, pending purge).
+- A person holds at most 50 PATs that have not expired; creating one more is
+  refused until they revoke one. Expired records stay until a purge, which
+  is a follow-up, and are not counted.
+- **PATs are off until a server switches them on**:
+  `personal_access_tokens.enabled`, off by default as `oauth.enabled` is.
+  Off, their three operations answer `not_implemented` and no `zpat_`
+  bearer is taken.
 
 ### 4. An opaque secret, stored as a hash
 
@@ -114,7 +121,9 @@ policy later.
   person's OAuth token that carries `personal_access_token.create`.
 - **The create scope is never preselected** on the consent step (ADR 082
   §8 ticks reads only), so a person ticks it on purpose for a client they
-  trust to hand out a credential in their name.
+  trust to hand out a credential in their name. **Nor is it granted without
+  the consent step**: a first-party client, asked no consent otherwise, is
+  shown the step when its request names this scope.
 - **A PAT holds no scope the token that created it lacks.** A person's token
   with `user.read` and `personal_access_token.create` creates a PAT with
   `user.read` at most. A Console session carries no scopes, so it may give
@@ -147,9 +156,10 @@ policy later.
 - **Asking the person through the MCP endpoint follows ADR 094 §5.**
   Creating a PAT is a marked call with a scope of its own, so that scope is
   the gate: the endpoint asks where the client can answer, and a client that
-  cannot is served because its token carries the scope. Until the endpoint
-  asks about marked calls (ADR 094 §12 step 5), it is not asked, as the
-  three other operations that answer with a credential are not.
+  cannot is served because its token carries the scope. It does so now,
+  ahead of ADR 094 §12 step 5, for this one operation, which the spec marks
+  `x-zitadel-asks`: a PAT leaves the audience of the token that created it
+  (see Risks), so the person is asked where they can be.
 - **Listed and revoked by the owner** with any credential of theirs that
   carries the scope: a Console session, a person's token, or a PAT (a PAT may
   revoke itself). Listing asks `personal_access_token.read`, revoking
@@ -177,10 +187,13 @@ policy later.
 
 ### 7. Where this sits in ADR 094's sequence
 
-This is ADR 094 §12 step 7. It may land before steps 2 to 6: it opens no
-operation a person's token does not already reach, and holds a PAT to the same
-scope rule. What it changes is how long a stolen credential works, bounded by
-§3 and by revocation.
+This is ADR 094 §12 step 7. It may land before steps 2 to 6: a PAT reaches
+no operation a person's token does not already reach, and is held to the
+same scope rule. It does open something new, which is why it is off by
+default (§3): on a server with `oauth.enabled` off, no person's bearer
+reached the API before, and with PATs on one does. What it changes beyond
+that is how long a stolen credential works, bounded by §3 and by revocation,
+and which audience it works in (Risks).
 
 ### 8. Machine identities, not built here
 
@@ -213,8 +226,31 @@ dialect. None of it is built by this ADR.
   its owner's grants bound it, and its events name it.
 - A person who ticks the create scope for a client lets that client hand out
   90-day credentials in their name, within the scopes they gave it.
+- **A PAT leaves the audience of the token that created it.** A token
+  issued for the MCP endpoint is refused on the API directly. Through the
+  endpoint it creates a PAT, and the PAT answers on the API directly, where
+  the endpoint's questions before a destructive call do not reach. That a
+  PAT is an API credential is its point, so it is not bound to an audience;
+  the ticked create scope accepts this, and the endpoint asks before the
+  creation where the client can (§5).
+- **A Console session becomes up to 90 days of access that recovery does
+  not end.** Any platform session can create a PAT with every scope of §2,
+  without signing in again; changing the password and signing out leave the
+  PAT working; and the Console has no page that shows them yet. A hijacked
+  session mints one, the owner recovers the account, and the PAT still
+  works. `zitadel pat list` and `pat revoke` let the owner see and end them.
+  The options, none built yet:
+  - end a person's PATs when their password is changed or reset;
+  - ask for a recent sign-in before a session creates one;
+  - tell the owner when one is created.
+
+  The recommendation is the first two together: a reset is what a person
+  does when they fear a takeover, and a recent sign-in is what a hijacked
+  session lacks. The third follows once the server sends such notices at
+  all.
 - Every call with a PAT reads the token record and the owner's status.
-- `tokens` gains three nullable columns that only PATs fill.
+- `tokens` gains three nullable columns that only PATs fill, and keeps the
+  rows of expired PATs until a purge, a follow-up.
 
 ## Rejected alternatives
 
