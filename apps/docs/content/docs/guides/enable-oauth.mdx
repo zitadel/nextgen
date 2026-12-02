@@ -95,8 +95,9 @@ A client that is not your project's own shows your users a consent step after th
 Zitadel remembers each answer, per user, client and API, for 90 days after the user last answered:
 
 - A client whose answer goes to an `https` host, or that authenticates with a secret, skips the step when the user already answered for every scope it asks. Its code carries only the scopes the user granted.
-- A client that holds no secret and returns to a loopback address, such as a command-line tool, sees the step every time, ticked as the user last answered. Any program on the user's device could present that client.
-- A new scope, a changed client document, or a request with `prompt=consent` shows the step again. A scope the user left unticked is not issued; the client asks for it with `prompt=consent`.
+- A client that holds no secret and returns to an address on the user's device, such as a command-line tool, sees the step every time, ticked as the user last answered, except that a scope that deletes starts unticked. Any program on the user's device could present that client.
+- A new scope, a changed client document, a request with `prompt=consent`, or a scope whose operation returns a credential (such as one that creates a client secret or a personal access token) shows the step again. A scope the user left unticked is not issued; the client asks for it with `prompt=consent`.
+- A password set for a user by someone else, with `setUserPassword`, ends all of that user's consents, and each client asks again.
 
 A signed-in user lists their consents with `listMyConsents` (`GET /users/me/consents`) and ends one with `revokeMyConsent` (`DELETE /users/me/consents/{consent_id}`), from their session. A token issued for the user with `user.read` can list them too. Revoking ends the client's refresh tokens, and the client asks again at its next sign-in.
 

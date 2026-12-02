@@ -236,3 +236,43 @@ func TestOAuthRevokingAConsent(t *testing.T) {
 	require.Equal(t, "consent", asked.Step.Name, "a revoked consent asks again")
 	assert.Equal(t, map[string]bool{"offline_access": true}, ticked(asked), "as if nothing was ever answered")
 }
+
+// A password set for the person by someone else is how they get back an
+// account they lost: every consent ends with it, as revoking each would end
+// it, and the client is asked again (ADR 082, amendment of 2026-12-02).
+func TestOAuthAPasswordResetEndsTheConsents(t *testing.T) {
+	t.Parallel()
+	f := newSignInFixture(t)
+	harness.AdmitClientDocuments(t, f.project.ID)
+	host := harness.EnsureClientDocumentHost(t)
+	client := documentClient{
+		f: f,
+		clientID: host.Publish(t, "/"+helpers.RandString(10)+"/client-metadata.json", map[string]any{
+			"client_name":                "Example Agent",
+			"redirect_uris":              []string{"https://agent.example.com/callback"},
+			"grant_types":                []string{"authorization_code", "refresh_token"},
+			"token_endpoint_auth_method": "none",
+		}),
+		redirectURI: "https://agent.example.com/callback",
+	}
+	asked, cookie := client.signIn(t, nil)
+	done := client.accept(t, asked, cookie, "offline_access")
+	f.exchange(t, signedIn{flowAnswer: done})
+	answer, err := url.Parse(done.RedirectURI)
+	require.NoError(t, err)
+	resp, tokens := client.token(t, url.Values{"grant_type": {"authorization_code"}, "code": {answer.Query().Get("code")}, "redirect_uri": {client.redirectURI}, "code_verifier": {client.verifier}})
+	require.Equal(t, http.StatusOK, resp.StatusCode, tokens)
+	refreshToken := refreshTokenOf(t, tokens)
+
+	f.password = "another-correct-horse-battery"
+	set, err := f.client.SetUserPassword(t.Context(), &api.SetUserPasswordRequest{Password: f.password},
+		api.SetUserPasswordParams{UserID: api.UserID(f.userID)})
+	require.NoError(t, err)
+	require.IsType(t, &api.SetUserPasswordNoContent{}, set, "%v", set)
+
+	resp, body := client.token(t, url.Values{"grant_type": {"refresh_token"}, "refresh_token": {refreshToken}})
+	requireInvalidGrant(t, resp, body)
+	client.f = f
+	asked, _ = client.signIn(t, nil)
+	require.Equal(t, "consent", asked.Step.Name, "the client is asked again")
+}

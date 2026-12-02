@@ -99,11 +99,10 @@ func (a *FlowAuthRequests) Consent(ctx context.Context, in flowengine.AuthReques
 	// Any program on that device can present a client that holds no secret
 	// and returns there (RFC 8252 §8.6), so such a client is asked each time.
 	assured := !client.Public || (target.Scheme == "https" && !onDevice(target))
-	// A scope granted only on the consent step (ADR 095 §5) shows it: a skip
-	// would leave it out, and a first-party client cannot ask with
-	// prompt=consent.
-	if assured && !promptsConsent(request.Prompt) &&
-		!slices.ContainsFunc(request.Scopes, domain.ConsentRequired) {
+	// A scope that is never remembered, one that returns a credential or is
+	// granted only on the step (ADR 095 §5), shows the step: a skip never
+	// leaves out a scope the request names.
+	if assured && !promptsConsent(request.Prompt) && !slices.ContainsFunc(request.Scopes, never) {
 		if granted, ok := remembered.Answered(request.Scopes, never); ok {
 			consent.Remembered, consent.Granted = true, granted
 			return consent, nil
@@ -112,9 +111,12 @@ func (a *FlowAuthRequests) Consent(ctx context.Context, in flowengine.AuthReques
 	// The step starts as the person last answered: what they granted
 	// ticked, everything else unticked. When that would tick none of the
 	// API scopes asked for, it starts as with nothing remembered, since an
-	// allow must grant one.
+	// allow must grant one. A client whose identity is not assured starts
+	// with no scope that deletes ticked, whatever the person answered
+	// before: any program on the device may be the one asking.
 	ticked := slices.DeleteFunc(slices.Clone(request.Scopes), func(scope string) bool {
-		return !slices.Contains(remembered.Scopes, scope) || never(scope)
+		return !slices.Contains(remembered.Scopes, scope) || never(scope) ||
+			(!assured && domain.ScopeAccessOf(scope) == domain.ScopeAccessDelete)
 	})
 	if len(domain.APIScopes(request.Scopes)) == 0 || len(domain.APIScopes(ticked)) > 0 {
 		consent.Selected = ticked

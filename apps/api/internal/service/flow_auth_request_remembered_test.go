@@ -1,6 +1,7 @@
 package service_test
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -99,12 +100,18 @@ func TestFlowAuthRequests_AnswerKeepsWhatTheStepDidNotOffer(t *testing.T) {
 	assert.Equal(t, []string{"offline_access", "user.read"}, w.put.Declined)
 }
 
+// withoutSecretScopes is request without the scope that returns a
+// credential, which always shows the step.
+func withoutSecretScopes(request *domain.AuthRequest) *domain.AuthRequest {
+	request.Scopes = slices.DeleteFunc(request.Scopes, func(scope string) bool { return scope == "session.write" })
+	return request
+}
+
 // A client on the web whose person answered for every scope it asks skips
-// the step, and is issued what was granted: no declined scope, and no scope
-// that returns a credential.
+// the step, and is issued what was granted: no declined scope.
 func TestFlowAuthRequests_RememberedConsentSkipsTheStepForAWebClient(t *testing.T) {
 	t.Parallel()
-	request := rememberingRequest("https://client.example.test/callback")
+	request := withoutSecretScopes(rememberingRequest("https://client.example.test/callback"))
 	remembered := remembers(t, webClient, request, "user.read", "offline_access")
 
 	consent := asks(t, webClient, request, remembered)
@@ -114,7 +121,7 @@ func TestFlowAuthRequests_RememberedConsentSkipsTheStepForAWebClient(t *testing.
 	// A confidential client proves itself with its secret wherever it
 	// returns to.
 	confidential := domain.ApplicationClientDocument{Type: "confidential"}
-	request = rememberingRequest(loopbackRedirect)
+	request = withoutSecretScopes(rememberingRequest(loopbackRedirect))
 	remembered = remembers(t, confidential, request, "user.read")
 	assert.True(t, asks(t, confidential, request, remembered).Remembered)
 }
@@ -270,7 +277,7 @@ func TestFlowAuthRequests_AnHTTPSAnswerOnTheDeviceIsNotAssured(t *testing.T) {
 	}
 	// A DNS name and a canonical public address do assure it.
 	for _, redirect := range []string{"https://agent.example.cafe/cb", "https://203.0.113.7/cb"} {
-		request := rememberingRequest(redirect)
+		request := withoutSecretScopes(rememberingRequest(redirect))
 		remembered := remembers(t, webClient, request, "user.read")
 		assert.True(t, asks(t, webClient, request, remembered).Remembered, redirect)
 	}
@@ -291,4 +298,34 @@ func TestFlowAuthRequests_AFirstPartyAnswerIsNotRemembered(t *testing.T) {
 	_, err := w.sut.Answer(t.Context(), in)
 	require.NoError(t, err)
 	assert.Nil(t, w.put)
+}
+
+// A request that names a scope a consent never remembers shows the step, to
+// a client that could skip it otherwise, ticked as the person answered: a
+// skip never leaves out a scope the request named.
+func TestFlowAuthRequests_ANeverRememberedScopeShowsTheStep(t *testing.T) {
+	t.Parallel()
+	request := rememberingRequest("https://client.example.test/callback")
+	remembered := remembers(t, webClient, request, "user.read", "session.write", "offline_access")
+
+	consent := asks(t, webClient, request, remembered)
+	assert.False(t, consent.Remembered)
+	assert.Equal(t, []string{"user.read", "offline_access"}, consent.Selected, "session.write is never ticked")
+}
+
+// A client whose identity is not assured starts with no scope that deletes
+// ticked, whatever the person granted it before; an assured client's step
+// shows them as answered.
+func TestFlowAuthRequests_ADeleteScopeStartsUntickedForAClientOnTheDevice(t *testing.T) {
+	t.Parallel()
+	request := rememberingRequest(loopbackRedirect)
+	request.Scopes = []string{"user.read", "user.write", "user.delete", "offline_access"}
+	remembered := remembers(t, loopbackClient, request, "user.read", "user.write", "user.delete", "offline_access")
+	assert.Equal(t, []string{"user.read", "user.write", "offline_access"}, asks(t, loopbackClient, request, remembered).Selected)
+
+	web := rememberingRequest("https://client.example.test/callback")
+	web.Scopes = append(slices.Clone(request.Scopes), "team.read")
+	remembered = remembers(t, webClient, web, "user.read", "user.write", "user.delete", "offline_access")
+	web.Prompt = "consent"
+	assert.Equal(t, []string{"user.read", "user.write", "user.delete", "offline_access"}, asks(t, webClient, web, remembered).Selected)
 }

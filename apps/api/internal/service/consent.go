@@ -94,3 +94,31 @@ func (s *consentService) RevokeMine(ctx context.Context, input RevokeMyConsentIn
 	}
 	return nil
 }
+
+// endConsentsAction revokes every consent of a person, as revokeMyConsent
+// revokes one: each client's refresh grants and unredeemed codes for them
+// end with it. It runs where the person's password is replaced for them
+// (ADR 082, amendment of 2026-12-02): the reset that gives back an account
+// someone else may have held.
+type endConsentsAction struct {
+	ProjectID string
+	UserID    string
+}
+
+func (a *endConsentsAction) Prepare(context.Context) error { return nil }
+
+func (a *endConsentsAction) Apply(ctx context.Context, stmts AllStatements) error {
+	consents, err := stmts.ListUserConsents(ctx, a.ProjectID, a.UserID)
+	if err != nil {
+		return domain.ErrInternal(err).WithMessage("failed to list the consents to end")
+	}
+	for _, consent := range consents {
+		if _, err := stmts.RevokeConsent(ctx, a.ProjectID, a.UserID, consent.ID); err != nil {
+			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+				continue
+			}
+			return domain.ErrInternal(err).WithMessage("failed to end a consent")
+		}
+	}
+	return nil
+}
