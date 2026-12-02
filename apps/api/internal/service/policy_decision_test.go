@@ -128,7 +128,6 @@ func TestSetPasswordAction_WritesNoDecisionInItsTransaction(t *testing.T) {
 	assert.Equal(t, []domain.EventType{domain.EventTypePolicyEvaluateAllowed}, f.eventTypes())
 
 	f.stmts.EXPECT().SetUserPassword(gomock.Any(), gomock.Any()).Return(nil)
-	f.stmts.EXPECT().DeletePersonalAccessTokensByUserID(gomock.Any(), "proj_1", "user_1", gomock.Any()).Return(int64(0), nil)
 	require.NoError(t, action.Apply(t.Context(), f.stmts))
 	assert.Equal(t, []domain.EventType{domain.EventTypePolicyEvaluateAllowed, domain.EventTypeAuthFactorPasswordSet}, f.eventTypes())
 }

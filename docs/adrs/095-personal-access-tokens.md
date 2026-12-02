@@ -91,11 +91,23 @@ policy later.
   administrator for them, sets a new password when they fear someone else
   got in, and a PAT created in the meantime must not outlive that.
   - Every password set for a user who exists goes through one action
-    (`SetPasswordUserAction`), and that action ends them. Today
-    `setUserPassword` is the only caller that replaces a password, and only
-    a project secret may call it. The person's own change and the reset
-    through a login flow are not built; they will set the password through
-    the same action and so end PATs without further work.
+    (`SetPasswordUserAction`), and that action ends them. The person's own
+    change and the reset through a login flow are not built; they will set
+    the password through the same action and so end PATs without further
+    work.
+  - **On a default deployment nothing triggers it yet.** `setUserPassword`
+    is the only operation that replaces a password, and it takes a project
+    secret only: no session, no person's token and no PAT. The reserved
+    platform project mints no secret unless someone deliberately creates one
+    (ADR 053 §9). So until the change or the reset exists, or ADR 094 §4
+    admits a person's credential on `setUserPassword`, a PAT's owner ends it
+    by revoking it, and the rule protects a deployment that holds a platform
+    secret.
+  - The delete runs only for the platform project's people, who alone hold
+    PATs (§1). A password set in any other project costs no statement: on
+    Spanner the delete has no named index on a token's user to hold it to
+    that person's rows, which is a follow-up before the rule becomes
+    reachable there.
   - Ends nothing: creating a user with a password, in a flow or by the
     bootstrap import (they hold no PAT yet), and storing the rehash of an
     outdated hash at sign-in (the password is the same).
@@ -304,6 +316,16 @@ dialect. None of it is built by this ADR.
     session lacks.
 
   What stays open:
+  - **a password set ends the PATs, not what can create new ones.** A
+    session signed in within the window before the password was set, and a
+    person's token or refresh grant that carries the create scope, still
+    create a PAT afterwards. Whether a password set also ends those, or a
+    creation is refused from a credential older than the current password,
+    is not decided;
+  - a creation that races a password set can commit after the set ended the
+    PATs: the check of the sign-in is read before the creation's
+    transaction, which takes no lock the password write waits for;
+  - the rule cannot be triggered on a default deployment yet (§3);
   - **telling the owner when one is created**, by email or in the Console,
     which follows once the server sends such notices at all;
   - the Console has no page that shows a person's PATs; the owner sees and

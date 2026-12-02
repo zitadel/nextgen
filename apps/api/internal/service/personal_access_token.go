@@ -181,8 +181,8 @@ func (s *personalAccessTokenService) signedInRecently(ctx context.Context, input
 // endPersonalAccessTokens ends the personal access tokens of userID that
 // have not expired, in the transaction of the change that calls for it, and
 // records one auth.token.revoked that names why and how many (ADR 095 §3).
-// Only the platform project's people hold any; for everyone else it is one
-// delete by the user's index that finds nothing. Ending none records nothing.
+// The caller runs it only in the project whose people hold any. Ending none
+// records nothing.
 func endPersonalAccessTokens(ctx context.Context, stmts AllStatements, projectID, userID, reason string, now time.Time) error {
 	ended, err := stmts.DeletePersonalAccessTokensByUserID(ctx, projectID, userID, now)
 	if err != nil {
