@@ -1,11 +1,34 @@
-import type { BindableStore, ZitadelResourceOptions } from "./resource-store.js";
+/**
+ * A store a binding reads: a snapshot, a server snapshot for hydration, subscriptions and a refresh.
+ *
+ * @typeParam S - The snapshot of the resource.
+ */
+export interface BindableStore<S> {
+  /**
+   * Returns the current snapshot. It returns the same object until the snapshot changes.
+   */
+  getSnapshot: () => S;
+  /**
+   * Returns the snapshot to render on a server and to hydrate from.
+   */
+  getServerSnapshot: () => S;
+  /**
+   * Listens for snapshot changes and returns the function that stops listening.
+   *
+   * @param listener - Called after each change.
+   */
+  subscribe: (listener: () => void) => () => void;
+  /**
+   * Reads the resource again and resolves with the newest snapshot. It never rejects.
+   */
+  refresh: () => Promise<S>;
+}
 
 /**
  * The lifecycle every framework binding shares, so each binding is only glue around it.
  *
- * It looks the store up for the options when a binding connects, not when the hook is called, so a
- * store that was evicted while a component waited to mount is replaced by the one the others share.
- * `refresh` reads the store the binding is connected to, and falls back to a lookup when none is.
+ * `connect` subscribes to the store, and `refresh` reads the store. A store has one answer for the
+ * page, so there is nothing to look up.
  *
  * @typeParam S - The snapshot of the resource.
  */
@@ -15,21 +38,21 @@ export interface ResourceBinding<S extends object> {
    */
   readonly initial: S;
   /**
-   * Returns the snapshot of the store that the options resolve to now.
+   * Returns the store's current snapshot.
    *
    * @returns The current snapshot.
    */
   snapshot(): S;
   /**
-   * Looks the store up, subscribes the listener to its changes, and returns the function that
-   * unsubscribes. The listener is not called on connect; call it yourself for the current snapshot.
+   * Subscribes the listener to the store's changes and returns the function that unsubscribes. The
+   * listener is not called on connect; call it yourself for the current snapshot.
    *
    * @param listener - Called with the snapshot after each change.
    * @returns The function that disconnects.
    */
   connect(listener: (snapshot: S) => void): () => void;
   /**
-   * Reads the resource again through the connected store, or the store the options resolve to.
+   * Reads the resource again and resolves with the newest snapshot.
    *
    * @returns The snapshot of the newest read.
    */
@@ -37,31 +60,22 @@ export interface ResourceBinding<S extends object> {
 }
 
 /**
- * Creates the binding of one resource for a set of options.
+ * Creates the binding of one store.
  *
- * @param lookup - Returns the store for the options, such as `sessionStore`.
- * @param options - Which project and proxy path to read.
+ * @param store - The store, such as `sessionStore()`.
  * @returns The binding.
  */
 export function createResourceBinding<S extends object>(
-  lookup: (options: ZitadelResourceOptions) => BindableStore<S>,
-  options: ZitadelResourceOptions,
+  store: BindableStore<S>,
 ): ResourceBinding<S> {
-  const link: { store?: BindableStore<S> } = {};
   return {
-    initial: lookup(options).getServerSnapshot(),
-    snapshot: () => lookup(options).getSnapshot(),
+    initial: store.getServerSnapshot(),
+    snapshot: () => store.getSnapshot(),
     connect(listener) {
-      const store = lookup(options);
-      link.store = store;
-      const unsubscribe = store.subscribe(() => {
+      return store.subscribe(() => {
         listener(store.getSnapshot());
       });
-      return () => {
-        link.store = undefined;
-        unsubscribe();
-      };
     },
-    refresh: () => (link.store ?? lookup(options)).refresh(),
+    refresh: () => store.refresh(),
   };
 }

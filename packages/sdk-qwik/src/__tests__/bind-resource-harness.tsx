@@ -11,8 +11,8 @@ import { useBindResource } from "../hooks/bind-resource";
  *
  * @returns The status and the sorted field names.
  */
-export const BindResourceHarness = component$<{ projectId: string }>(({ projectId }) => {
-  const bound = useBindResource("useThing", "session", { projectId });
+export const BindResourceHarness = component$(() => {
+  const bound = useBindResource("useThing", "session");
   // biome-ignore lint/correctness/noQwikUseVisibleTask: the refresh is driven from the browser, as a page event would drive it.
   useVisibleTask$(
     ({ cleanup }) => {

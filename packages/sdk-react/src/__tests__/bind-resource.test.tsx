@@ -1,5 +1,5 @@
 import { it } from "@zitadel/api-mock/vitest-browser";
-import { render, renderHook } from "@testing-library/react";
+import { cleanup, render, renderHook } from "@testing-library/react";
 import { configureZitadel } from "@zitadel/sdk-core/config";
 import { applySession } from "@zitadel/api-mock";
 import { sessionStore } from "@zitadel/sdk-core/session";
@@ -10,6 +10,10 @@ import { afterEach, describe, expect, vi } from "vitest";
 
 import { useBindResource } from "../hooks/bind-resource";
 
+const PROJECT_ID = "react-bind";
+
+configureZitadel({ projectId: PROJECT_ID, proxyPath: "/__nextgen" });
+
 interface View {
   keys: () => string[];
   refreshType: () => string;
@@ -19,9 +23,15 @@ interface View {
   unmount: () => void;
 }
 
-async function mount(projectId: string): Promise<View> {
+const SIGNED_IN = {
+  project_id: PROJECT_ID,
+  user_id: "user-1",
+  user: { user_id: "user-1", identifier: "bob@example.com", display: "Bob" },
+};
+
+async function mount(): Promise<View> {
   const { result, unmount } = renderHook(() => {
-    return useBindResource("useThing", sessionStore, { projectId });
+    return useBindResource("useThing", sessionStore());
   });
   return {
     keys: () => Object.keys(result.current).sort(),
@@ -33,21 +43,28 @@ async function mount(projectId: string): Promise<View> {
   };
 }
 
-afterEach(() => {
+/**
+ * Unmounts every tree and waits out the store's one-second hold, so the next test starts from loading.
+ */
+afterEach(async () => {
   applySession(null);
+  if (!vi.isFakeTimers()) {
+    vi.useFakeTimers();
+  }
+  cleanup();
+  await vi.advanceTimersByTimeAsync(1000);
+  vi.useRealTimers();
 });
 
 /**
  * A component that renders the bound status, reporting each render to `onRender`.
  */
 function Probe({
-  projectId,
   onRender,
 }: {
-  projectId: string;
   onRender: (bound: { status: string; refresh: () => Promise<unknown> }) => void;
 }): ReactElement {
-  const bound = useBindResource("useThing", sessionStore, { projectId });
+  const bound = useBindResource("useThing", sessionStore());
   onRender(bound);
   return <span>{bound.status}</span>;
 }
@@ -57,13 +74,11 @@ function Probe({
  * eviction and runs again when it resumes.
  */
 function Late({
-  projectId,
   blocker: Blocker,
 }: {
-  projectId: string;
   blocker: LazyExoticComponent<() => ReactElement>;
 }): ReactElement {
-  const bound = useBindResource("useThing", sessionStore, { projectId });
+  const bound = useBindResource("useThing", sessionStore());
   return (
     <span>
       {bound.status}
@@ -74,14 +89,14 @@ function Late({
 
 describe("useBindResource()", () => {
   it("returns the fields of the bound store's snapshot and refresh, nothing else", async () => {
-    const view = await mount("t0-0");
+    const view = await mount();
 
     expect(view.keys()).toEqual(["error", "isRefreshing", "refresh", "session", "status"]);
     view.unmount();
   });
 
-  it("returns the refresh of the store it looked up for the options", async () => {
-    const view = await mount("t1-0");
+  it("returns the refresh of the store", async () => {
+    const view = await mount();
 
     expect(view.refreshType()).toBe("function");
     view.unmount();
@@ -89,21 +104,13 @@ describe("useBindResource()", () => {
 
   it("shows a change of the store after a refresh", async () => {
     applySession(null);
-    const view = await mount("t2-0");
+    const view = await mount();
     await vi.waitFor(() => {
       expect(view.status()).toBe("unauthenticated");
     });
 
-    applySession({
-      project_id: "t2-0",
-      user_id: "user-1",
-      user: {
-        user_id: "user-1",
-        identifier: "bob@example.com",
-        display: "Bob",
-      },
-    });
-    await sessionStore({ projectId: "t2-0" }).refresh();
+    applySession(SIGNED_IN);
+    await sessionStore().refresh();
     await vi.waitFor(() => {
       expect(view.status()).toBe("authenticated");
     });
@@ -113,22 +120,16 @@ describe("useBindResource()", () => {
   });
 
   it("keeps the answer for a remount made within one second", async () => {
-    applySession({
-      project_id: "t3-0",
-      user_id: "user-1",
-      user: {
-        user_id: "user-1",
-        identifier: "bob@example.com",
-        display: "Bob",
-      },
-    });
-    const first = await mount("t3-0");
+    vi.useFakeTimers();
+    applySession(SIGNED_IN);
+    const first = await mount();
     await vi.waitFor(() => {
       expect(first.status()).toBe("authenticated");
     });
     first.unmount();
+    await vi.advanceTimersByTimeAsync(999);
 
-    const second = await mount("t3-0");
+    const second = await mount();
     await vi.waitFor(() => {
       expect(second.status()).toBe("authenticated");
     });
@@ -136,7 +137,7 @@ describe("useBindResource()", () => {
   });
 
   it("starts from the loading snapshot before the first read", async () => {
-    const view = await mount("t4-0");
+    const view = await mount();
 
     expect(view.status()).toBe("loading");
     view.unmount();
@@ -144,45 +145,18 @@ describe("useBindResource()", () => {
 
   it("throws outside a component", () => {
     expect(() => {
-      useBindResource("useThing", sessionStore, { projectId: "t5-0" });
+      useBindResource("useThing", sessionStore());
     }).toThrow(/useThing\(\)/);
-  });
-  it("refreshes the store it subscribed to after configureZitadel() runs", async () => {
-    applySession(null);
-    const view = await mount("");
-    await vi.waitFor(() => {
-      expect(view.status()).toBe("error");
-    });
-
-    configureZitadel({ projectId: "react-late" });
-    applySession({
-      project_id: "react-late",
-      user_id: "user-1",
-      user: { user_id: "user-1", identifier: "bob@example.com", display: "Bob" },
-    });
-    await view.refresh();
-
-    await vi.waitFor(() => {
-      expect(view.status()).toBe("authenticated");
-    });
-    view.unmount();
   });
 
   it("server markup resumes, subscribes, and a refresh after resumption updates the view", async () => {
     applySession(null);
     const host = document.createElement("div");
     document.body.appendChild(host);
-    host.innerHTML = renderToString(<Probe projectId="t26-0" onRender={() => {}} />);
-    applySession({
-      project_id: "t26-0",
-      user_id: "user-1",
-      user: { user_id: "user-1", identifier: "bob@example.com", display: "Bob" },
-    });
+    host.innerHTML = renderToString(<Probe onRender={() => {}} />);
+    applySession(SIGNED_IN);
     const bounds: { refresh: () => Promise<unknown> }[] = [];
-    const root = hydrateRoot(
-      host,
-      <Probe projectId="t26-0" onRender={(bound) => bounds.push(bound)} />,
-    );
+    const root = hydrateRoot(host, <Probe onRender={(bound) => bounds.push(bound)} />);
 
     await vi.waitFor(() => {
       expect(host.textContent).toBe("authenticated");
@@ -196,9 +170,9 @@ describe("useBindResource()", () => {
     root.unmount();
     host.remove();
   });
-  it("shares a refresh with a component that mounts after the store it looked up was forgotten", async () => {
+
+  it("shares a refresh with a component that mounts after the store was forgotten", async () => {
     applySession(null);
-    const projectId = "t24-0";
     const release = { open: (): void => {} };
     const gate = new Promise<{ default: () => ReactElement }>((resolve) => {
       release.open = () => resolve({ default: () => <i>released</i> });
@@ -206,11 +180,11 @@ describe("useBindResource()", () => {
     const Blocker = lazy(() => gate);
     const screen = render(
       <Suspense fallback={<i>waiting</i>}>
-        <Late projectId={projectId} blocker={Blocker} />
+        <Late blocker={Blocker} />
       </Suspense>,
     );
 
-    const holder = renderHook(() => useBindResource("useThing", sessionStore, { projectId }));
+    const holder = renderHook(() => useBindResource("useThing", sessionStore()));
     await vi.waitFor(() => {
       expect(holder.result.current.status).toBe("unauthenticated");
     });
@@ -218,51 +192,38 @@ describe("useBindResource()", () => {
     holder.unmount();
     vi.advanceTimersByTime(1000);
     vi.useRealTimers();
-    renderHook(() => useBindResource("useThing", sessionStore, { projectId }));
+    renderHook(() => useBindResource("useThing", sessionStore()));
 
     release.open();
     await vi.waitFor(() => {
       expect(screen.container.textContent).toContain("unauthenticated");
     });
-    applySession({
-      project_id: projectId,
-      user_id: "user-1",
-      user: { user_id: "user-1", identifier: "bob@example.com", display: "Bob" },
-    });
-    await sessionStore({ projectId }).refresh();
+    applySession(SIGNED_IN);
+    await sessionStore().refresh();
 
     await vi.waitFor(() => {
       expect(screen.container.textContent).toContain("authenticated");
     });
     screen.unmount();
   });
+
   it("delivers the loading snapshot first even with a warm cache, so hydration matches the server", async () => {
-    applySession({
-      project_id: "t25-0",
-      user_id: "user-1",
-      user: { user_id: "user-1", identifier: "bob@example.com", display: "Bob" },
-    });
-    const warm = sessionStore({ projectId: "t25-0" });
+    applySession(SIGNED_IN);
+    const warm = sessionStore();
     const unwarm = warm.subscribe(() => {});
     await warm.settled();
     const rendered: string[] = [];
     const host = document.createElement("div");
     document.body.appendChild(host);
-    host.innerHTML = renderToString(
-      <Probe projectId="t25-0" onRender={(bound) => rendered.push(bound.status)} />,
-    );
+    host.innerHTML = renderToString(<Probe onRender={(bound) => rendered.push(bound.status)} />);
     rendered.length = 0;
 
     const recoverable: unknown[] = [];
-    const root = hydrateRoot(
-      host,
-      <Probe projectId="t25-0" onRender={(bound) => rendered.push(bound.status)} />,
-      {
-        onRecoverableError: (error) => {
-          recoverable.push(error);
-        },
+    const root = hydrateRoot(host, <Probe onRender={(bound) => rendered.push(bound.status)} />, {
+      onRecoverableError: (error) => {
+        recoverable.push(error);
       },
-    );
+    });
     await vi.waitFor(() => {
       expect(rendered.length).toBeGreaterThan(0);
     });

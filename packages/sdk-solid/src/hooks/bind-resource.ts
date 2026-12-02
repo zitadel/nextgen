@@ -4,7 +4,6 @@ import {
   type BindableStore,
   createResourceBinding,
   requireHookContext,
-  type ZitadelResourceOptions,
 } from "@zitadel/sdk-core/session";
 
 type BoundResource<S> = S & {
@@ -12,29 +11,18 @@ type BoundResource<S> = S & {
 };
 
 /**
- * Binds one resource store to Solid, in the shape every hook of this SDK shares.
- *
- * Each hook is one call of it, so the hooks cannot drift apart. In order it runs the guard
- * (`requireHookContext`), looks the store up for the options as passed, builds the framework's
- * state from the store's initial snapshot, subscribes, takes `refresh` from the store, registers
- * the cleanup and returns the result. It subscribes on mount, so the server render and hydration
- * show the initial snapshot. Each snapshot field is a getter on the result, so a reader tracks it
- * by property access and must not destructure the result.
+ * Binds one store to Solid: its fields as reactive getters, and `refresh`.
  *
  * @param hook - The hook's name, for the guard's message.
- * @param lookup - Returns the store for the options, such as `sessionStore`.
- * @param options - Which project and proxy path to read; they fall back to `configureZitadel`.
- * @returns The snapshot's fields and `refresh`, in the form the framework reads.
- * @throws {ZitadelRuntimeError} With the code `E_ZITADEL_HOOK_OUTSIDE_COMPONENT` when the hook
- *   runs where the framework cannot clean up after it.
+ * @param store - The store to bind, such as `sessionStore()`.
+ * @returns The snapshot's fields and `refresh`.
  */
 export function bindResource<S extends object>(
   hook: string,
-  lookup: (options: ZitadelResourceOptions) => BindableStore<S>,
-  options: ZitadelResourceOptions,
+  store: BindableStore<S>,
 ): BoundResource<S> {
   requireHookContext(hook, getOwner() !== null);
-  const binding = createResourceBinding(lookup, options);
+  const binding = createResourceBinding(store);
   const [state, setState] = createStore<S>({ ...binding.initial });
   const link: { disconnect?: () => void } = {};
   onMount(() => {

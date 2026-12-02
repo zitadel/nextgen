@@ -1,14 +1,14 @@
-import { configureZitadel } from "@zitadel/api/config";
+import { configureZitadel } from "@zitadel/sdk-core/config";
 import { get } from "svelte/store";
 import { describe, expect, it } from "vitest";
 
 import { zitadelSession } from "../../lib/hooks/session";
 
-describe("zitadelSession() on a server", () => {
-  it("holds the loading status and reads nothing", () => {
-    const project = configureZitadel({ projectId: "proj-1" });
+configureZitadel({ projectId: "svelte-session-ssr", proxyPath: "/__nextgen" });
 
-    expect(get(zitadelSession({ project }))).toMatchObject({
+describe("zitadelSession()", () => {
+  it("renders the loading status on the server", () => {
+    expect(get(zitadelSession())).toMatchObject({
       status: "loading",
       session: null,
       error: null,

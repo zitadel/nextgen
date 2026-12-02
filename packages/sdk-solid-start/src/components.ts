@@ -72,5 +72,4 @@ export type {
   ZitadelSessionSnapshot,
   ZitadelSessionStatus,
   ZitadelSessionStore,
-  ZitadelSessionStoreOptions,
 } from "@zitadel/sdk-solid";

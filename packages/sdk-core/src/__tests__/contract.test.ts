@@ -749,7 +749,6 @@ describe("SDK public API ↔ the standard", () => {
     "ZitadelSessionError",
     "ZitadelSessionErrorCode",
     "ZitadelSessionStore",
-    "ZitadelSessionStoreOptions",
     "ZitadelClientSession",
   ];
   /**
@@ -762,6 +761,7 @@ describe("SDK public API ↔ the standard", () => {
     "ZitadelClientAuthResult",
     "ZitadelClientAuthState",
     "ZitadelGetSessionOptions",
+    "ZitadelSessionStoreOptions",
     "getSession",
   ];
   const SERVER_TYPES = [

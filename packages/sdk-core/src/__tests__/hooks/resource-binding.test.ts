@@ -12,10 +12,10 @@ interface Item {
  */
 function fakeStore(value: string) {
   const listeners = new Set<() => void>();
-  const snapshot: Item = { value };
-  const refresh = vi.fn(() => Promise.resolve(snapshot));
+  const current: { snapshot: Item } = { snapshot: { value } };
+  const refresh = vi.fn(() => Promise.resolve(current.snapshot));
   const store: BindableStore<Item> = {
-    getSnapshot: () => snapshot,
+    getSnapshot: () => current.snapshot,
     getServerSnapshot: () => ({ value: "server" }),
     subscribe: (listener) => {
       listeners.add(listener);
@@ -25,71 +25,48 @@ function fakeStore(value: string) {
     },
     refresh,
   };
-  return { store, listeners, refresh };
+  const publish = (next: string): void => {
+    current.snapshot = { value: next };
+    for (const listener of listeners) {
+      listener();
+    }
+  };
+  return { store, listeners, refresh, publish };
 }
 
 describe("createResourceBinding()", () => {
   it("takes its initial snapshot from the store's server snapshot", () => {
     const { store } = fakeStore("live");
-    const binding = createResourceBinding(() => store, {});
 
-    expect(binding.initial).toEqual({ value: "server" });
+    expect(createResourceBinding(store).initial).toEqual({ value: "server" });
   });
 
-  it("looks the store up when it connects, not when it is created", () => {
-    const { store } = fakeStore("live");
-    const lookup = vi.fn(() => store);
-    const binding = createResourceBinding(lookup, {});
-    const calledAtCreation = lookup.mock.calls.length;
-
-    binding.connect(() => {});
-
-    expect({ atCreation: calledAtCreation, afterConnect: lookup.mock.calls.length }).toEqual({
-      atCreation: 1,
-      afterConnect: 2,
-    });
-  });
-
-  it("delivers each change of the connected store, and stops after disconnect", () => {
-    const { store, listeners } = fakeStore("live");
-    const binding = createResourceBinding(() => store, {});
+  it("delivers each change to the listener, and stops after disconnect", () => {
+    const { store, listeners, publish } = fakeStore("live");
     const seen: string[] = [];
+    const binding = createResourceBinding(store);
 
     const disconnect = binding.connect((snapshot) => {
       seen.push(snapshot.value);
     });
-    for (const listener of listeners) {
-      listener();
-    }
+    publish("changed");
     disconnect();
-    for (const listener of listeners) {
-      listener();
-    }
+    publish("after");
 
-    expect({ seen, left: listeners.size }).toEqual({ seen: ["live"], left: 0 });
+    expect({ seen, left: listeners.size }).toEqual({ seen: ["changed"], left: 0 });
   });
 
-  it("refreshes the connected store, and looks up again once disconnected", async () => {
-    const connected = fakeStore("connected");
-    const other = fakeStore("other");
-    const lookup = vi.fn(() => (lookup.mock.calls.length <= 2 ? connected.store : other.store));
-    const binding = createResourceBinding(lookup, {});
-    const disconnect = binding.connect(() => {});
+  it("refreshes the store it is bound to", async () => {
+    const { store, refresh } = fakeStore("live");
 
-    await binding.refresh();
-    disconnect();
-    await binding.refresh();
+    await createResourceBinding(store).refresh();
 
-    expect({
-      connected: connected.refresh.mock.calls.length,
-      other: other.refresh.mock.calls.length,
-    }).toEqual({ connected: 1, other: 1 });
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 
-  it("reports the snapshot of the store the options resolve to now", () => {
+  it("reports the store's current snapshot", () => {
     const { store } = fakeStore("now");
-    const binding = createResourceBinding(() => store, {});
 
-    expect(binding.snapshot()).toEqual({ value: "now" });
+    expect(createResourceBinding(store).snapshot()).toEqual({ value: "now" });
   });
 });

@@ -11,7 +11,6 @@ import {
   type BindableStore,
   createResourceBinding,
   requireHookContext,
-  type ZitadelResourceOptions,
 } from "@zitadel/sdk-core/session";
 
 type BoundResource<S> = {
@@ -33,29 +32,18 @@ function inInjectionContext(): boolean {
 }
 
 /**
- * Binds one resource store to Angular, in the shape every hook of this SDK shares.
- *
- * Each hook is one call of it, so the hooks cannot drift apart. In order it runs the guard
- * (`requireHookContext`), looks the store up for the options as passed, builds the framework's
- * state from the store's initial snapshot, subscribes, takes `refresh` from the store, registers
- * the cleanup and returns the result. It subscribes after the next render, so the server render
- * and hydration show the initial snapshot, and not at all when the owner is destroyed before that
- * render. It must run in an injection context.
+ * Binds one store to Angular: each field as a signal, and `refresh`.
  *
  * @param hook - The hook's name, for the guard's message.
- * @param lookup - Returns the store for the options, such as `sessionStore`.
- * @param options - Which project and proxy path to read; they fall back to `configureZitadel`.
- * @returns The snapshot's fields and `refresh`, in the form the framework reads.
- * @throws {ZitadelRuntimeError} With the code `E_ZITADEL_HOOK_OUTSIDE_COMPONENT` when the hook
- *   runs where the framework cannot clean up after it.
+ * @param store - The store to bind, such as `sessionStore()`.
+ * @returns The snapshot's fields as signals, and `refresh`.
  */
 export function bindResource<S extends object>(
   hook: string,
-  lookup: (options: ZitadelResourceOptions) => BindableStore<S>,
-  options: ZitadelResourceOptions,
+  store: BindableStore<S>,
 ): BoundResource<S> {
   requireHookContext(hook, inInjectionContext());
-  const binding = createResourceBinding(lookup, options);
+  const binding = createResourceBinding(store);
   const state = signal<S>({ ...binding.initial });
   const link: { disconnect?: () => void; destroyed: boolean } = { destroyed: false };
   afterNextRender(() => {
