@@ -197,6 +197,7 @@ npx @zitadel/cli@latest event list --filter event_type=policy.evaluate.denied --
 - The list holds the refusals of every policy. `payload.operation` says which one refused: `auth.factor.password.set` is a password the [password policy](/docs/guides/password-policy) turned down, `user.create` a sign-up.
 - `payload.violations` holds each rule that failed with the policy's setting for it, never the password or its length. `payload.revision_id` names the policy revision that decided.
 - `user_id` is set when the user exists. A sign-up names none, since its user is not created yet: follow its `correlation_id` as in [Follow one sign-in](#follow-one-sign-in-by-its-correlation-id).
+- For one policy alone, such as the password policy, take its ID from `npx @zitadel/cli@latest policy list --fields id,operation` and filter on it in place of the type: `--filter entity_id=<policy-id> --filter category=policy`.
 - Add `--filter user_id=<user-id>` for one user's refusals.
 - A password the login form turns away for its length never reaches the password policy, so it writes no event.
 

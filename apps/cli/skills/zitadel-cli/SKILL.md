@@ -394,6 +394,9 @@ exists, so a sign-up's refusal names none and is found by its
 `correlation_id`. `--filter category=policy` returns the same events, and the
 admitted operations too (`policy.evaluate.allowed`) on a server whose operator
 set `events.policy.decisions` to `all`; one set to `none` records neither.
+The list holds every policy's decisions, and `payload.operation` tells them
+apart. For one policy alone, take its `id` from `policy list --json` and
+filter with `--filter entity_id=<policy-id> --filter category=policy`.
 
 To find the API requests that failed: `event list --filter status_class=4xx
 --filter status_class=5xx --json`, and add `--filter operation_id=<operation>`
