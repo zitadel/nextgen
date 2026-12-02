@@ -289,8 +289,8 @@ type Invoker interface {
 	//
 	// Every `409` comes from the target and its newest deployment, never from a pin.
 	//
-	// An app may pin the release it was built against with the `X-Zitadel-Release` header. A pin the
-	// target does not serve gets the newest deployment with the same `201`, and records a
+	// An app may pin the release it was built against with the `X-Zitadel-Release` header. A pin that is
+	// not served gets the deployment the flow would get without it, with the same `201`, and records a
 	// `flow.pin_not_served` event. The `X-Zitadel-Release` response header names the release that serves
 	// the flow.
 	//
@@ -3635,8 +3635,8 @@ func (c *Client) sendCreateDeployment(ctx context.Context, request *CreateDeploy
 //
 // Every `409` comes from the target and its newest deployment, never from a pin.
 //
-// An app may pin the release it was built against with the `X-Zitadel-Release` header. A pin the
-// target does not serve gets the newest deployment with the same `201`, and records a
+// An app may pin the release it was built against with the `X-Zitadel-Release` header. A pin that is
+// not served gets the deployment the flow would get without it, with the same `201`, and records a
 // `flow.pin_not_served` event. The `X-Zitadel-Release` response header names the release that serves
 // the flow.
 //

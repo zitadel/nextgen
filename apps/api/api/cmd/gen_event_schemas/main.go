@@ -249,7 +249,7 @@ var webhookByEventType = map[string]webhookDoc{
 		"per deployment, however many targets it has. A deployment makes a release live on a set of origins."},
 
 	"flow.pin_not_served": {description: "A flow started with an `X-Zitadel-Release` pin that its target does " +
-		"not serve, and was served the newest deployment instead. The payload names the release the pin asked for " +
+		"not serve, and was served another release instead. The payload names the release the pin asked for " +
 		"and the one that served.", status: statusContracted},
 
 	"origin.added": {description: "An origin was added to a project. The payload holds its `pattern` " +
