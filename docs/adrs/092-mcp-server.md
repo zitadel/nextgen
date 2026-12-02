@@ -295,7 +295,8 @@ takes an access token the platform project's issuer signed for a person
 
 - **The person is the principal.** They act with the grants their Console
   session has, on the operations a Console session may call, and the events
-  name them and the client that acted for them.
+  name them and the client that acted for them. A test holds the token's
+  operations to the spec's.
 - **Scopes narrow the agent and never widen it.** The token is refused on an
   operation that names a scope it was not issued with. `project.write` is one
   scope among the others, not the umbrella it is for a project secret. Where a
@@ -307,6 +308,11 @@ takes an access token the platform project's issuer signed for a person
   `project.write`, because `project.read` is the preview secret's scope until
   the credential planes split. For a person's token `project.read` covers
   them, as the catalog has it for an operator, and writes nothing.
+- **Invitations take the grant scopes.** An invitation ends in a grant, so
+  creating one takes `grant.create`, reading `grant.read` and cancelling
+  `grant.delete`. `project.write`, which renames a project, creates none. An
+  invitation's inviter is a user, so `expand=inviter` takes `user.read` as
+  well.
 - **The token ends with its session.** It names the session it was issued in,
   and the API checks that session on every call. Signing out ends what an
   agent may do.

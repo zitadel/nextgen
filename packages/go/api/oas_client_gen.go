@@ -346,8 +346,9 @@ type Invoker interface {
 	// without a platform project, and when the project already has 100 pending unexpired invitations.
 	//
 	// Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`).
-	// Creation needs the same project `admin` check as `createGrant` (`POST /grants`). Cookie requests
-	// follow that scheme's CSRF rules.
+	// Creation needs the same project `admin` check as `createGrant` (`POST /grants`), and of a token its
+	// scope, `grant.create`: an invitation ends in a grant. Cookie requests follow that scheme's CSRF
+	// rules.
 	//
 	// POST /invitations
 	CreateInvitation(ctx context.Context, request CreateInvitationRequest, params CreateInvitationParams) (CreateInvitationRes, error)
@@ -1105,9 +1106,10 @@ type Invoker interface {
 	//
 	// Optional `status` and `type` filters narrow the page. Repeat `status` to match any of several
 	// statuses, for example `status=pending&status=expired&status=rejected`. `expired` is derived on read
-	// from `expires_at`. `expand=inviter` adds `inviter` to each invitation. Authenticate with a project
-	// secret (`oauth2`) or a console session cookie (`sessionCookie`). Listing needs the same project
-	// `admin` check as `createGrant` (`POST /grants`).
+	// from `expires_at`. `expand=inviter` adds `inviter` to each invitation; an access token issued for a
+	// person needs `user.read` for it. Authenticate with a project secret (`oauth2`) or a console session
+	// cookie (`sessionCookie`). Listing needs the same project `admin` check as `createGrant`
+	// (`POST /grants`).
 	//
 	// GET /invitations
 	ListInvitations(ctx context.Context, params ListInvitationsParams) (ListInvitationsRes, error)
@@ -3924,8 +3926,9 @@ func (c *Client) sendCreateGrant(ctx context.Context, request *CreateGrantReques
 // without a platform project, and when the project already has 100 pending unexpired invitations.
 //
 // Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`).
-// Creation needs the same project `admin` check as `createGrant` (`POST /grants`). Cookie requests
-// follow that scheme's CSRF rules.
+// Creation needs the same project `admin` check as `createGrant` (`POST /grants`), and of a token its
+// scope, `grant.create`: an invitation ends in a grant. Cookie requests follow that scheme's CSRF
+// rules.
 //
 // POST /invitations
 func (c *Client) CreateInvitation(ctx context.Context, request CreateInvitationRequest, params CreateInvitationParams) (CreateInvitationRes, error) {
@@ -13111,9 +13114,10 @@ func (c *Client) sendListIdpRevisions(ctx context.Context, params ListIdpRevisio
 //
 // Optional `status` and `type` filters narrow the page. Repeat `status` to match any of several
 // statuses, for example `status=pending&status=expired&status=rejected`. `expired` is derived on read
-// from `expires_at`. `expand=inviter` adds `inviter` to each invitation. Authenticate with a project
-// secret (`oauth2`) or a console session cookie (`sessionCookie`). Listing needs the same project
-// `admin` check as `createGrant` (`POST /grants`).
+// from `expires_at`. `expand=inviter` adds `inviter` to each invitation; an access token issued for a
+// person needs `user.read` for it. Authenticate with a project secret (`oauth2`) or a console session
+// cookie (`sessionCookie`). Listing needs the same project `admin` check as `createGrant`
+// (`POST /grants`).
 //
 // GET /invitations
 func (c *Client) ListInvitations(ctx context.Context, params ListInvitationsParams) (ListInvitationsRes, error) {

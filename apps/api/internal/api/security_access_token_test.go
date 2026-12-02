@@ -239,6 +239,20 @@ func TestCredentialOfBearerForAPersonsToken(t *testing.T) {
 	assert.False(t, credential.Covers("", nil))
 }
 
+// A person's token reaches what a Console session of theirs reaches: every
+// operation the spec lets both a session cookie and a bearer call takes it.
+// A new such operation joins userBoundSessionOperations.
+func TestAPersonsTokenReachesWhatASessionReaches(t *testing.T) {
+	t.Parallel()
+	for name, operation := range bundledOperations(t) {
+		if !operation.schemes["oauth2"] || !operation.schemes["sessionCookie"] {
+			continue
+		}
+		assert.True(t, userBoundSessionOperations[api.OperationName(name)],
+			"%s takes a session cookie and a bearer, but not a person's token", name)
+	}
+}
+
 // Every operation that takes a person's token names at least one scope: an
 // operation with none would let any token through, whatever it was issued
 // for.

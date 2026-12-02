@@ -597,8 +597,8 @@ waits for `PATCH /grants/{grant_id}`.
 
 **Removals that stay on a `.write` scope.** An operation that removes names
 its resource's own `.delete` scope, and `check-openapi-rules` holds that.
-Four do not, each where its gate asks `editor` or its scope is undecided
-(the `open` rows of `authz_contract_internal_test.go`):
+Three do not, each where its gate asks `editor` (the `open` rows of
+`authz_contract_internal_test.go`):
 
 - `deleteVariable` stays on `variable.write`. A `null` in `setVariables`
   removes a variable under the same scope, and whoever may overwrite a value
@@ -606,9 +606,15 @@ Four do not, each where its gate asks `editor` or its scope is undecided
 - `removeProjectPreview` and `revokeRelease` stay on `deployment.write` and
   `release.write`. One ends a preview early and keeps its deployments; the
   other marks a release revoked and keeps it.
-- `cancelInvitation` stays on `project.write` with the other invitation
-  operations ([ADR 086](../../adrs/086-invitations.md)), until open question
-  8 says whether invitations get scopes of their own.
+
+**Project invitations take the grant scopes.** An invitation to a project
+([ADR 086](../../adrs/086-invitations.md)) ends in a grant, and its gate asks
+what creating a grant asks. So `createInvitation` names `grant.create`,
+`listInvitations` and `getInvitation` name `grant.read`, and
+`cancelInvitation` names `grant.delete`. They named `project.write` until a
+person's token reached them: a client allowed to change a project could
+then have created an `admin` invitation. Team invitations stay open
+question 8.
 
 `variable`, `deployment` and `release` have no rows in this catalog yet.
 
@@ -678,8 +684,10 @@ enforcement. Two related consequences:
    `/schemas`. Rename permission prefix if a second schema kind appears.
 7. **Billing** — `billing.read` / `billing.write` reserved for platform-project
    teams; endpoints not specified yet (see [Billing](#billing-platform-project--explicit-not-folded)).
-8. **Invitations** — folded into `team_membership.create` / `.delete` for MVP;
-   promote to `invitation.*` if invite-without-membership-admin is needed.
+8. **Team invitations** — folded into `team_membership.create` / `.delete` for
+   MVP; promote to `invitation.*` if invite-without-membership-admin is
+   needed. Project invitations are decided: they take the grant scopes (see
+   [Drift notes](#drift-notes)).
 9. **Project creation gating across deployments** — `POST /projects` is
    anonymous bootstrap + claim in cloud (self-service signup, `security: []`),
    but authenticated `project.create` with no claim on-prem / when an admin
