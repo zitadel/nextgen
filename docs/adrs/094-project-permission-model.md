@@ -607,7 +607,8 @@ own. So the checks land before the operations they bound.
    answered to the project's admins only.
 3. **§8:** on the platform issuer, configuration names the clients that
    skip consent. Before this, no step may let a person publish an
-   application on the platform project.
+   application on the platform project. **Built**: `oauth.first_party_clients`,
+   empty by default.
 4. **§4 and §7:** the cover check, the credential tier at `admin`, the
    operator-only rule for the platform project, and #3470. **Built**
    (`internal/api/cover.go`): an identifier is the attribute a schema

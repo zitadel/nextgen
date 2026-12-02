@@ -71,8 +71,8 @@ const SCOPES: Record<ConsentArgs["scopes"], readonly string[]> = {
  *
  * One controls-driven story: the states are the `resource` and `documentHost`
  * texts (empty leaves the row out), the `scopes` knob, `choice` (the scopes
- * as checkboxes the visitor grants, or a plain list), `open` (the choice
- * opened, as after pressing Change) and the `loopback` warning.
+ * as checkboxes the visitor grants, or a plain list), `open` (every section
+ * opened) and the `loopback` warning.
  */
 const meta: Meta<ConsentArgs> = {
   title: "Atoms/Consent",
@@ -102,12 +102,12 @@ const meta: Meta<ConsentArgs> = {
     choice: {
       control: "boolean",
       description:
-        "The scopes as choices, grouped by resource, with presets and staying connected apart; off shows a plain list.",
+        "The scopes as choices, in a section per access, with staying connected apart; off shows a plain list.",
     },
     open: {
       control: "boolean",
       description:
-        "The choice opened, as after pressing Change; closed shows one line of what is granted.",
+        "Every section opened; closed, a section is one line that grants all of it and says how much is granted.",
     },
     documentHost: {
       control: "text",
