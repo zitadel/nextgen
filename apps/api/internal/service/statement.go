@@ -47,6 +47,7 @@ type AllStatements interface {
 	AuthAttemptStatements
 	AuthRequestStatements
 	RefreshGrantStatements
+	ConsentStatements
 	UserStatements
 	UserPasswordStatements
 	UserTOTPStatements
@@ -888,6 +889,29 @@ type RefreshGrantStatements interface {
 	DeleteRefreshGrant(ctx context.Context, projectID, id string) error
 	// DeleteRefreshGrantsBySessionID deletes the grants given in the session.
 	DeleteRefreshGrantsBySessionID(ctx context.Context, projectID, sessionID string) error
+}
+
+// ConsentStatements persists what people consented to clients doing (ADR 082
+// §8, amendment of 2026-12-02): one row per person, client and API.
+type ConsentStatements interface {
+	Statements
+	// GetConsent returns the consent of userID for clientID and resource,
+	// expired or not, or a [database.NoRowFoundError].
+	GetConsent(ctx context.Context, projectID, userID, clientID, resource string) (*domain.Consent, error)
+	// PutConsent stores consent as the one of its person, client and API:
+	// it inserts it with a new id and created_at when there is none, and
+	// otherwise replaces the scopes, declined scopes, client digest,
+	// session, updated_at and expiry of the one there is, keeping its id and
+	// created_at. Either way it sets consent's ID, CreatedAt and UpdatedAt.
+	PutConsent(ctx context.Context, consent *domain.Consent) error
+	// ListUserConsents returns every consent of userID, expired or not, the
+	// last answered first.
+	ListUserConsents(ctx context.Context, projectID, userID string) ([]*domain.Consent, error)
+	// RevokeConsent deletes the consent id of userID and every refresh grant
+	// its client holds for userID, and returns the consent. One that is
+	// unknown or another person's is left as it is and returns a
+	// [database.NoRowFoundError].
+	RevokeConsent(ctx context.Context, projectID, userID, id string) (*domain.Consent, error)
 }
 
 // InvitationStatements persists invitations (ADR 086). A pending invitation
