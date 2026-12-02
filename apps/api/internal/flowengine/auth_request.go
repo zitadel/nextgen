@@ -189,6 +189,13 @@ func (r *Runtime) askConsent(ctx context.Context, state *State) (*Step, error) {
 		state.ConsentScopes = append(make([]string, 0, len(consent.Granted)), consent.Granted...)
 		return nil, nil
 	}
+	// A step shown again must show the client the flow holds: the state is
+	// not sealed again on a reload, so a client that changed since would be
+	// answered under the one the person saw first. The flow starts over and
+	// shows the client as it is now.
+	if state.Consent == ConsentShown && state.ConsentDigest != consent.Digest {
+		return nil, domain.ErrFlowRestartRequired()
+	}
 	state.ConsentDigest = consent.Digest
 	return consentStep(consent, state.CurrentPurpose), nil
 }
