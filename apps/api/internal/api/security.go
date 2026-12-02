@@ -191,8 +191,6 @@ func (s SecurityHandler) issuedFor(ctx context.Context, audiences []string) bool
 	return throughEndpoint(ctx) && s.endpointAudience != "" && slices.Contains(audiences, s.endpointAudience)
 }
 
-type throughEndpointKey struct{}
-
 // ThroughEndpoint marks every request next serves as one the MCP endpoint
 // made for its caller, which is what lets a token issued for the endpoint
 // through. The mark is a context value, so no header a client sends sets it.
@@ -203,14 +201,15 @@ func ThroughEndpoint(next http.Handler) http.Handler {
 }
 
 // ThroughEndpointContext is the mark of [ThroughEndpoint] on a context, for
-// the endpoint's own check of the credential it was sent.
+// the endpoint's own check of the credential it was sent. It is
+// [middleware.InvokedByMCP], which the request's event also records, so the call
+// is told from the same request sent to the API directly.
 func ThroughEndpointContext(ctx context.Context) context.Context {
-	return context.WithValue(ctx, throughEndpointKey{}, true)
+	return middleware.WithInvokedBy(ctx, middleware.InvokedByMCP)
 }
 
 func throughEndpoint(ctx context.Context) bool {
-	through, _ := ctx.Value(throughEndpointKey{}).(bool)
-	return through
+	return middleware.InvokedByFromContext(ctx) == middleware.InvokedByMCP
 }
 
 // HandleSessionCookie handles the sessionCookie security scheme: the
@@ -458,6 +457,16 @@ var userBoundSessionOperations = map[api.OperationName]bool{
 	// The Logs screen lists a project's events and opens one.
 	api.ListEventsOperation: true,
 	api.GetEventOperation:   true,
+	// A session may call these as well, so a person's token may too: the
+	// project's invitations, created, read and cancelled under the grant
+	// scopes, since an invitation ends in a grant; a revision of an
+	// application; and a policy's decision.
+	api.CreateInvitationOperation:       true,
+	api.ListInvitationsOperation:        true,
+	api.GetInvitationOperation:          true,
+	api.CancelInvitationOperation:       true,
+	api.GetApplicationRevisionOperation: true,
+	api.EvaluatePolicyOperation:         true,
 	// The Webhooks page lists a project's webhooks and manages them.
 	api.ListWebhooksOperation:        true,
 	api.GetWebhookOperation:          true,

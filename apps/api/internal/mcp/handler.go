@@ -373,7 +373,8 @@ func (s *server) verify(ctx context.Context, token string, _ *http.Request) (*au
 }
 
 // instructions is what the server tells every client about its tools.
-const instructions = "Each tool is one operation of the Zitadel API, called with the credential this connection carries; a project_id you leave out is that credential's project. " +
+const instructions = "Each tool is one operation of the Zitadel API, called with the credential this connection carries. " +
+	"A project_id you leave out means the credential's own project: a project secret's project, or the home project of the person signed in, which holds their account and not necessarily their work; search reads further, as its description says. " +
 	"A tool's name is the operation's operationId, as the API reference names it. " +
 	"You are shown the tools this credential's scopes allow. " +
 	"Confirm with the user before calling a tool that creates, changes or deletes. A tool that deletes, revokes, rolls back, deploys or replaces a password asks the user itself, and is refused when it cannot. " +
@@ -397,6 +398,9 @@ const (
 // sent twice.
 func tool(op operation, schema map[string]any) *sdk.Tool {
 	description := fmt.Sprintf("%s API: %s %s.", op.does(), op.method, op.path)
+	if op.agentNote != "" {
+		description += " " + op.agentNote
+	}
 	switch {
 	case op.pages():
 		description += " " + pagingNote

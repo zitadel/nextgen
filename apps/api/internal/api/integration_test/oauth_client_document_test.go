@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -207,6 +208,44 @@ func TestOAuthClientWithADocument(t *testing.T) {
 		resp, body := client.token(t, url.Values{"grant_type": {"refresh_token"}, "refresh_token": {refreshTokenOf(t, renewed)}})
 		require.Equal(t, http.StatusUnauthorized, resp.StatusCode, body)
 		assert.Equal(t, "invalid_client", body["error"])
+	})
+
+	// The person unticks staying connected: the allow names the scopes it
+	// grants, the code is issued for those alone, and the token endpoint
+	// answers with no refresh token and says what was granted.
+	t.Run("the person grants less than the client asked for", func(t *testing.T) {
+		t.Parallel()
+		client := codeClient(t)
+		asked, cookie := client.consent(t)
+		require.Len(t, asked.Step.Consent.Scopes, 1)
+		assert.Equal(t, "offline", asked.Step.Consent.Scopes[0].Access)
+		assert.True(t, asked.Step.Consent.Scopes[0].Selected, "staying connected starts ticked")
+
+		done, _ := client.step(t, "/flows/"+asked.ID+"/submit", map[string]any{
+			"action": "accept",
+			"fields": map[string]any{"scopes": []string{}},
+		}, cookie)
+		require.Equal(t, "redirect", done.Step.Complete)
+		answer, err := url.Parse(done.RedirectURI)
+		require.NoError(t, err)
+		f.exchange(t, signedIn{flowAnswer: done})
+
+		resp, tokens := client.token(t, url.Values{"grant_type": {"authorization_code"}, "code": {answer.Query().Get("code")}, "redirect_uri": {client.redirectURI}, "code_verifier": {client.verifier}})
+		require.Equal(t, http.StatusOK, resp.StatusCode, tokens)
+		assert.NotEmpty(t, tokens["access_token"])
+		assert.NotContains(t, tokens, "refresh_token", "the person did not grant offline_access")
+		assert.NotContains(t, fmt.Sprint(tokens["scope"]), "offline_access")
+	})
+
+	t.Run("an allow that grants what nobody asked for is refused, and the step stays", func(t *testing.T) {
+		t.Parallel()
+		client := codeClient(t)
+		asked, cookie := client.consent(t)
+		raw, err := json.Marshal(map[string]any{"action": "accept", "fields": map[string]any{"scopes": []string{"offline_access", "user.delete"}}})
+		require.NoError(t, err)
+		resp, body := browser(t, http.MethodPost, "/api/v1/flows/"+asked.ID+"/submit", raw, cookie)
+		require.Equal(t, http.StatusBadRequest, resp.StatusCode, string(body))
+		assert.Equal(t, "flow.consent_scopes_invalid", errorCode(body))
 	})
 
 	t.Run("a code without its verifier buys nothing", func(t *testing.T) {

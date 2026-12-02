@@ -1,7 +1,7 @@
 import { _resetConfigForTesting, configureZitadel } from "@zitadel/api/config";
 import { applySession } from "@zitadel/api-mock";
-import { serveMockFlowApi } from "@zitadel/api-mock/vitest-browser";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { it } from "@zitadel/api-mock/vitest-browser";
+import { afterEach, beforeEach, describe, expect } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import "./zitadel-logout.js";
@@ -20,8 +20,6 @@ import type { ZitadelLogout } from "./zitadel-logout.js";
  * The project the element is configured with and the seeded session belongs to.
  */
 const PROJECT_ID = "proj_demo";
-
-serveMockFlowApi();
 
 beforeEach(() => {
   _resetConfigForTesting();

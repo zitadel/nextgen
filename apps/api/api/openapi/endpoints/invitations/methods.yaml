@@ -24,13 +24,16 @@ post:
 
     Authenticate with a project secret (`oauth2`) or a console session cookie
     (`sessionCookie`). Creation needs the same project `admin` check as
-    `createGrant` (`POST /grants`). Cookie requests follow that scheme's CSRF
-    rules.
+    `createGrant` (`POST /grants`), and of a token its scope, `grant.create`:
+    an invitation ends in a grant. A replace also needs `grant.delete` of an
+    access token issued for a person, since it deletes the original, and
+    `grant.read` when it sends no `metadata`, since the answer then holds the
+    original's. Cookie requests follow that scheme's CSRF rules.
   tags:
     - Invitations
   security:
     - oauth2:
-        - project.write
+        - grant.create
     - sessionCookie: []
   parameters:
     - $ref: ../../components/parameters/project-id.yaml
@@ -128,14 +131,15 @@ get:
     match any of several statuses, for example
     `status=pending&status=expired&status=rejected`. `expired` is derived on
     read from `expires_at`. `expand=inviter` adds `inviter` to each
-    invitation. Authenticate with a project secret (`oauth2`) or
+    invitation; an access token issued for a person needs `user.read` for it.
+    Authenticate with a project secret (`oauth2`) or
     a console session cookie (`sessionCookie`). Listing needs the same project
     `admin` check as `createGrant` (`POST /grants`).
   tags:
     - Invitations
   security:
     - oauth2:
-        - project.write
+        - grant.read
     - sessionCookie: []
   parameters:
     - $ref: ../../components/parameters/project-id.yaml

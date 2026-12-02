@@ -25,6 +25,7 @@ import type { FlowError } from "./template-context.js";
 import type { Locale } from "./locales/en.js";
 import { CUSTOM_IDENTIFIER_SUFFIX } from "./locales/index.js";
 import { hookName } from "../internal/hook-name.js";
+import { consentChoices } from "./consent-choices.js";
 import { mandatoryGatesMarkerComment } from "./mandatory-gates.js";
 import defaultTemplate from "./templates/default.liquid";
 
@@ -151,6 +152,13 @@ export async function createLiquidEngine(options: CreateLiquidOptions): Promise<
       })
       .filter((line) => line !== "");
   });
+
+  /**
+   * The consent step's scopes as the visitor's choices, worded
+   * (`consentChoices`). Piped through `| json` into `<zl-consent>`'s
+   * `choices` attribute.
+   */
+  engine.registerFilter("consentChoices", (scopes: unknown) => consentChoices(scopes, locale));
 
   /** Resolves `{text_key}.placeholder` — empty when undefined (not the raw key). */
   engine.registerFilter("fieldPlaceholder", (textKey: unknown) => {
