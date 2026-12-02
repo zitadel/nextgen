@@ -59,9 +59,16 @@ func newMCPServer(t *testing.T) *httptest.Server {
 
 func connectMCP(t *testing.T, server *httptest.Server, project *domain.Project) *sdk.ClientSession {
 	t.Helper()
+	return connectMCPAt(t, server, "", project)
+}
+
+// connectMCPAt connects to a URL below the endpoint, which chooses the tool
+// sets it lists.
+func connectMCPAt(t *testing.T, server *httptest.Server, below string, project *domain.Project) *sdk.ClientSession {
+	t.Helper()
 	session, err := sdk.NewClient(&sdk.Implementation{Name: "test", Version: "0"}, nil).Connect(t.Context(),
 		&sdk.StreamableClientTransport{
-			Endpoint:   server.URL,
+			Endpoint:   server.URL + below,
 			HTTPClient: &http.Client{Transport: projectSecret{secret: harness.ProjectSecret(t, project)}},
 		}, nil)
 	require.NoError(t, err)
@@ -161,6 +168,34 @@ func TestMCPEndpoint(t *testing.T) {
 			assert.Contains(t, names, name)
 		}
 		assert.NotContains(t, names, "createSession", "an application calls it while a user signs in")
+	})
+
+	t.Run("a URL that chooses tool sets lists theirs, and refuses a write when it reads only", func(t *testing.T) {
+		narrowed := connectMCPAt(t, server, "/x/projects,teams/readonly", project)
+		var names []string
+		for tool, err := range narrowed.Tools(t.Context(), nil) {
+			require.NoError(t, err)
+			names = append(names, tool.Name)
+		}
+		assert.ElementsMatch(t, []string{"queryProjects", "getProject", "listProjectMembers", "getProjectClaimStatus", "queryTeams", "getTeam"}, names)
+
+		read, err := narrowed.CallTool(t.Context(), &sdk.CallToolParams{Name: "getProject"})
+		require.NoError(t, err)
+		require.False(t, read.IsError, mcpText(t, read))
+		assert.Contains(t, mcpText(t, read), project.ID)
+
+		write, err := narrowed.CallTool(t.Context(), &sdk.CallToolParams{
+			Name:      "createTeam",
+			Arguments: map[string]any{"body": map[string]any{"name": "refused-" + helpers.ProjectName()}},
+		})
+		require.NoError(t, err)
+		require.True(t, write.IsError)
+		assert.Contains(t, mcpText(t, write), "reads only")
+
+		teams, err := session.CallTool(t.Context(), &sdk.CallToolParams{Name: "queryTeams"})
+		require.NoError(t, err)
+		require.False(t, teams.IsError, mcpText(t, teams))
+		assert.NotContains(t, mcpText(t, teams), "refused-", "nothing was created")
 	})
 
 	t.Run("an operation that answers with a credential answers the tool with it", func(t *testing.T) {

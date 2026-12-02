@@ -16203,7 +16203,7 @@
           "required": {
             "type": "boolean",
             "default": false,
-            "description": "The field MUST be present and non-empty on submit. Mirrors the\nschema's top-level `required` array.\n"
+            "description": "The field MUST be present and non-empty on submit. Mirrors the\nschema's top-level `required` array.\n\nA `checkbox` always submits a boolean, so `required` alone never\nmakes it one to tick: `validation.const` does.\n"
           },
           "value": {
             "description": "Pre-filled value, for example an identifier carried over from a pivot."
@@ -16243,6 +16243,10 @@
                   "type": "string"
                 },
                 "description": "Closed list of allowed values. Mirrors the JSON Schema `enum`\nkeyword on the underlying user property. When `type` is\n`select` the client renders these as options; for other types\nthe rule still applies as a membership check.\n"
+              },
+              "const": {
+                "description": "The only value the field accepts. Mirrors the JSON Schema `const`\nkeyword on the underlying user property. On a `checkbox`, `true`\nmeans the box must be ticked to continue, as for accepting terms:\nrender it as required and refuse an unticked submit.\n",
+                "example": true
               }
             }
           }

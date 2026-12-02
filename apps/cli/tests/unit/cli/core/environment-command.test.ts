@@ -193,7 +193,7 @@ describe("the credentials", () => {
   it("name the variable each one is read from", () => {
     expect(CREDENTIALS).toEqual({
       project: "ZITADEL_PROJECT_SECRET",
-      preview: "ZITADEL_PREVIEW_TOKEN",
+      preview: "ZITADEL_PUBLISHABLE_KEY",
     });
   });
 });
@@ -307,7 +307,7 @@ describe("EnvironmentCommand.connect", () => {
   });
 
   it("does not fall back to the preview token for the project secret", async ({ dir }) => {
-    const file = await envFile(dir, `${URL_AND_PROJECT}ZITADEL_PREVIEW_TOKEN=preview_staging\n`);
+    const file = await envFile(dir, `${URL_AND_PROJECT}ZITADEL_PUBLISHABLE_KEY=preview_staging\n`);
 
     await expect(
       new ProjectProbe(["--cwd", dir, "--env-file", file], config).probe(),
@@ -321,12 +321,12 @@ describe("EnvironmentCommand.connect", () => {
       new PreviewProbe(["--cwd", dir, "--env-file", file], config).probe(),
     ).rejects.toMatchObject({
       code: "E_VALIDATION",
-      message: expect.stringContaining("ZITADEL_PREVIEW_TOKEN"),
+      message: expect.stringContaining("ZITADEL_PUBLISHABLE_KEY"),
     });
   });
 
   it("connects with the preview token when that is the credential declared", async ({ dir }) => {
-    const file = await envFile(dir, `${URL_AND_PROJECT}ZITADEL_PREVIEW_TOKEN=preview_staging\n`);
+    const file = await envFile(dir, `${URL_AND_PROJECT}ZITADEL_PUBLISHABLE_KEY=preview_staging\n`);
 
     const { connection } = await new PreviewProbe(
       ["--cwd", dir, "--env-file", file],
@@ -345,7 +345,7 @@ describe("EnvironmentCommand.connect", () => {
   });
 
   it("records the credential kind and that a file was used, never its name", async ({ dir }) => {
-    const file = await envFile(dir, `${URL_AND_PROJECT}ZITADEL_PREVIEW_TOKEN=preview_staging\n`);
+    const file = await envFile(dir, `${URL_AND_PROJECT}ZITADEL_PUBLISHABLE_KEY=preview_staging\n`);
 
     const { telemetry } = await new PreviewProbe(
       ["--cwd", dir, "--env-file", file],

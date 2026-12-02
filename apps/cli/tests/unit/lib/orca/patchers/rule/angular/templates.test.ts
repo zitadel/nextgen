@@ -47,7 +47,8 @@ function ctx(projectId = "proj-1"): PatchContext {
 const LOCAL_ID = "proj_local";
 
 /** A `.env.local` as setup writes it: the id beside the project's secret. */
-const ENV_LOCAL = `ZITADEL_PROJECT_ID=${LOCAL_ID}\nZITADEL_PROJECT_SECRET=sk_secret\n`;
+const KEY = "pk_local";
+const ENV_LOCAL = `ZITADEL_PROJECT_ID=${LOCAL_ID}\nZITADEL_PUBLISHABLE_KEY=${KEY}\nZITADEL_PROJECT_SECRET=sk_secret\n`;
 
 /**
  * An Angular CLI that prints the arguments it was given and whether the
@@ -70,7 +71,11 @@ async function anAppWithTheLauncher(
 
 /** How a launcher runs in `cwd`: this process's environment, without ZITADEL_PROJECT_ID, plus `env`. */
 function launchedIn(cwd: string, env: Record<string, string> = {}) {
-  const { ZITADEL_PROJECT_ID: _unset, ...inherited } = process.env;
+  const {
+    ZITADEL_PROJECT_ID: _unset,
+    ZITADEL_PUBLISHABLE_KEY: _unsetKey,
+    ...inherited
+  } = process.env;
   return { cwd, env: { ...inherited, ...env } };
 }
 
@@ -92,7 +97,7 @@ describe("launcherTemplate", () => {
 
       await run(process.execPath, [LAUNCHER_PATH, "build"], launchedIn(dir));
 
-      expect(await moduleIn(dir)).toBe(projectIdModule(LOCAL_ID));
+      expect(await moduleIn(dir)).toBe(projectIdModule(LOCAL_ID, KEY));
     });
 
     it("keeps the rest of the file, the project secret included, out of the Angular CLI's environment", async ({
@@ -114,7 +119,7 @@ describe("launcherTemplate", () => {
         launchedIn(join(dir, "src")),
       );
 
-      expect(await moduleIn(dir)).toBe(projectIdModule(LOCAL_ID));
+      expect(await moduleIn(dir)).toBe(projectIdModule(LOCAL_ID, KEY));
     });
 
     it("leaves a module that already holds the id untouched, so a watcher is not woken", async ({
@@ -122,7 +127,7 @@ describe("launcherTemplate", () => {
     }) => {
       await anAppWithTheLauncher(dir, {
         ".env.local": ENV_LOCAL,
-        [PROJECT_ID_MODULE_PATH]: projectIdModule(LOCAL_ID),
+        [PROJECT_ID_MODULE_PATH]: projectIdModule(LOCAL_ID, KEY),
       });
       await utimes(join(dir, PROJECT_ID_MODULE_PATH), LONG_AGO, LONG_AGO);
 
@@ -139,10 +144,10 @@ describe("launcherTemplate", () => {
       await run(
         process.execPath,
         [LAUNCHER_PATH, "build"],
-        launchedIn(dir, { ZITADEL_PROJECT_ID: "proj_ci" }),
+        launchedIn(dir, { ZITADEL_PROJECT_ID: "proj_ci", ZITADEL_PUBLISHABLE_KEY: KEY }),
       );
 
-      expect(await moduleIn(dir)).toBe(projectIdModule("proj_ci"));
+      expect(await moduleIn(dir)).toBe(projectIdModule("proj_ci", KEY));
     });
 
     it("prefers it to .env.local's, as the dev proxy does", async ({ dir }) => {
@@ -151,10 +156,10 @@ describe("launcherTemplate", () => {
       await run(
         process.execPath,
         [LAUNCHER_PATH, "build"],
-        launchedIn(dir, { ZITADEL_PROJECT_ID: "proj_ci" }),
+        launchedIn(dir, { ZITADEL_PROJECT_ID: "proj_ci", ZITADEL_PUBLISHABLE_KEY: KEY }),
       );
 
-      expect(await moduleIn(dir)).toBe(projectIdModule("proj_ci"));
+      expect(await moduleIn(dir)).toBe(projectIdModule("proj_ci", KEY));
     });
   });
 
@@ -189,10 +194,10 @@ describe("launcherTemplate", () => {
     await run(process.execPath, [LAUNCHER_PATH, "build"], launchedIn(dir));
 
     const specifier = appComponentTemplate(ctx()).match(
-      /import \{ ZITADEL_PROJECT_ID \} from "(.+)";/,
+      /import \{ ZITADEL_PROJECT_ID, ZITADEL_PUBLISHABLE_KEY \} from "(.+)";/,
     )?.[1];
     const imported = posix.join(dirname("src/app/app.ts"), `${specifier}.ts`);
-    expect(await readFile(join(dir, imported), "utf8")).toBe(projectIdModule(LOCAL_ID));
+    expect(await readFile(join(dir, imported), "utf8")).toBe(projectIdModule(LOCAL_ID, KEY));
   });
 });
 
@@ -206,15 +211,15 @@ describe("appComponentTemplate", () => {
 
 describe("projectIdModuleEdit", () => {
   it("writes the module for the project when it is absent", () => {
-    const written = projectIdModuleEdit("proj_setup")(undefined);
+    const written = projectIdModuleEdit("proj_setup", KEY)(undefined);
 
-    expect(written).toBe(projectIdModule("proj_setup"));
+    expect(written).toBe(projectIdModule("proj_setup", KEY));
   });
 
   it("leaves a module that exists as it is, whichever project it holds", () => {
-    const existing = projectIdModule("proj_other");
+    const existing = projectIdModule("proj_other", KEY);
 
-    expect(projectIdModuleEdit("proj_setup")(existing)).toBe(existing);
+    expect(projectIdModuleEdit("proj_setup", KEY)(existing)).toBe(existing);
   });
 });
 

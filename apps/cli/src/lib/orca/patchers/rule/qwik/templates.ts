@@ -39,6 +39,7 @@ import { ${importNames} } from "@zitadel/sdk-qwik";${localesComment}
 
 const project = configureZitadel({
   projectId: import.meta.env.VITE_ZITADEL_PROJECT_ID,
+  publishableKey: import.meta.env.VITE_ZITADEL_PUBLISHABLE_KEY,
   proxyPath: "${PROXY_PATH}",
 });
 

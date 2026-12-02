@@ -33845,6 +33845,9 @@ type Field struct {
 	// Autofill only: it says nothing about validation, and the input's `type` still comes from `type`.
 	Autocomplete OptString `json:"autocomplete"`
 	// The field MUST be present and non-empty on submit. Mirrors the schema's top-level `required` array.
+	//
+	// A `checkbox` always submits a boolean, so `required` alone never makes it one to tick:
+	// `validation.const` does.
 	Required OptBool `json:"required"`
 	// Pre-filled value, for example an identifier carried over from a pivot.
 	Value jx.Raw `json:"value"`
@@ -34072,6 +34075,10 @@ type FieldValidation struct {
 	// property. When `type` is `select` the client renders these as options; for other types the rule
 	// still applies as a membership check.
 	Enum []string `json:"enum"`
+	// The only value the field accepts. Mirrors the JSON Schema `const` keyword on the underlying user
+	// property. On a `checkbox`, `true` means the box must be ticked to continue, as for accepting terms:
+	// render it as required and refuse an unticked submit.
+	Const jx.Raw `json:"const"`
 }
 
 // GetFormat returns the value of Format.
@@ -34094,6 +34101,11 @@ func (s *FieldValidation) GetEnum() []string {
 	return s.Enum
 }
 
+// GetConst returns the value of Const.
+func (s *FieldValidation) GetConst() jx.Raw {
+	return s.Const
+}
+
 // SetFormat sets the value of Format.
 func (s *FieldValidation) SetFormat(val OptFieldValidationFormat) {
 	s.Format = val
@@ -34112,6 +34124,11 @@ func (s *FieldValidation) SetMaxLength(val OptInt) {
 // SetEnum sets the value of Enum.
 func (s *FieldValidation) SetEnum(val []string) {
 	s.Enum = val
+}
+
+// SetConst sets the value of Const.
+func (s *FieldValidation) SetConst(val jx.Raw) {
+	s.Const = val
 }
 
 // Semantic format the value must match. Values mirror the user meta-schema. When `type` already
