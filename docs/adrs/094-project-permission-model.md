@@ -460,6 +460,22 @@ anyone an admin of a customer's project.
   operator is the user's decision.
 - `deactivateTeam` takes a person's credential once this rule lands, under
   the same check, since deactivating an owning team ends its owners' access.
+- **A recovery is for a team that became ownerless without anyone's write.**
+  Deactivating a team cascades to the users whose lifecycle it owns (ADR
+  024), and dropped their memberships in owning teams with no
+  `proj.last_owner` refusal: a caller could empty an owning team and then
+  recover it. Decided on 2026-12-02, after the second review of step 4:
+  - A team's deactivation is refused with `proj.last_owner` when its cascade
+    would leave a team that owns a project without an active member, as
+    removing that member is: ADR 054 §8's amendment calls team deactivation
+    administration, not an identity-level security action.
+  - On the platform project, deactivating a team that owns the lifecycle of
+    an active account is an operator's alone: it deactivates customer
+    accounts, a lockout the cover check would have to judge account by
+    account. No production code sets a lifecycle owner yet.
+  - **Open:** when lifecycle owners ship on the platform project, whether
+    admins may deactivate such a team under a cover check of each account it
+    deactivates, and at what bound.
 
 ### 8. Who decides that a client skips consent
 

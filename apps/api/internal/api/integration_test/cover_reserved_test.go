@@ -19,6 +19,7 @@ import (
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/storage/database"
 	"github.com/zitadel/nextgen/internal/storage/events"
+	api "go.zitadel.com/zitadel/v5/api"
 )
 
 var (
@@ -161,6 +162,41 @@ func TestCoverCheckWithoutAnOperator(t *testing.T) {
 		status, body = reservedCall(t, h, admin, http.MethodPost, "/teams/"+ownerless.ID+"/memberships", `{"user_id":"`+reservedUser(t, h)+`"}`)
 		_, reason := coverRefusal(t, status, body)
 		assert.Equal(t, domain.AuthzRefusalOwningTeamMembersOnly, reason, "a recovered team is a healthy one: its members add the next")
+	})
+
+	t.Run("deactivating a lifecycle team does not make an owning team ownerless for a recovery", func(t *testing.T) {
+		// The only member of a team that owns a customer project has their
+		// lifecycle owned by another team; deactivating that team would
+		// deactivate them and leave the owning team for a recovery.
+		memberID, lifecycleTeamID := h.CreateUserOwnedByTeam(t, platform.ID)
+		t.Cleanup(func() {
+			_ = h.EnsureServiceDB(t).Statements().DeleteUserByID(context.Background(), platform.ID, memberID)
+		})
+		owning := createLastOwnerTeam(t, platform.ID, memberID)
+		owned, err := h.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		require.NoError(t, err)
+		h.SeedOwningTeam(t, owned.ID, owning.ID)
+		t.Cleanup(func() {
+			_, _ = h.EnsureServiceDB(t).Statements().DeactivateTeam(context.Background(), platform.ID, owning.ID)
+		})
+
+		secret, err := helpers.NewApiClient(h.EnsureTestServer(t).URL)
+		require.NoError(t, err)
+		h.SetProjectSecretOnApiClient(t, secret, platform)
+		resp, err := secret.DeactivateTeam(t.Context(), api.DeactivateTeamParams{TeamID: api.TeamID(lifecycleTeamID)})
+		require.NoError(t, err)
+		refused, ok := resp.(*api.DeactivateTeamForbidden)
+		require.True(t, ok, "deactivating a team that owns accounts' lifecycles is an operator's: %s", helpers.MustMarshal(t, resp))
+		_, reason := coverRefusal(t, http.StatusForbidden, string(helpers.MustMarshal(t, refused)))
+		assert.Equal(t, domain.AuthzRefusalOperatorsOnly, reason)
+
+		// Whoever deactivates it, the cascade may not end the project's last owner.
+		err = h.EnsureTeamService(t).Delete(t.Context(), platform.ID, lifecycleTeamID)
+		require.ErrorIs(t, err, domain.ErrProjectLastOwner([]string{owned.ID}))
+
+		status, body := reservedCall(t, h, admin, http.MethodPost, "/teams/"+owning.ID+"/memberships", `{"user_id":"`+reservedUser(t, h)+`"}`)
+		_, reason = coverRefusal(t, status, body)
+		assert.Equal(t, domain.AuthzRefusalOwningTeamMembersOnly, reason, "the owning team kept its member, so there is nothing to recover")
 	})
 
 	t.Run("once an operator is named, the platform project's admins are no operators", func(t *testing.T) {

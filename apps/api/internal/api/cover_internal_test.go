@@ -172,12 +172,20 @@ func TestTeamRuleHoldsWhatTheTeamConfers(t *testing.T) {
 	editorGrant := &domain.AuthzAssignment{ProjectID: "proj_granted", ObjectType: "project", Relation: editor, PrincipalType: domain.AuthzPrincipalTypeTeam, PrincipalID: teamID}
 	owningGrant := &domain.AuthzAssignment{ProjectID: "proj_owned", ObjectType: "project", Relation: "team", PrincipalType: domain.AuthzPrincipalTypeTeam, PrincipalID: teamID}
 
+	// lifecycle answers which active users' lifecycle the team owns: none
+	// unless a case sets it.
+	var lifecycle *database.ListResult[*domain.User]
 	fixture := func(t *testing.T, callerRole string, member bool, grants ...*domain.AuthzAssignment) *gateFixture {
 		t.Helper()
+		lifecycle := lifecycle
 		f := newGateFixture(t, true)
 		f.handler.platformProjectID = contractTarget
 		mock := f.stmts.MockAllStatements.EXPECT()
 		mock.ListActiveAuthzAssignmentsByPrincipal(gomock.Any(), domain.AuthzPrincipalTypeTeam, teamID).Return(grants, nil).AnyTimes()
+		if lifecycle == nil {
+			lifecycle = &database.ListResult[*domain.User]{}
+		}
+		mock.ListUsers(gomock.Any(), gomock.Any(), gomock.Any()).Return(lifecycle, nil).AnyTimes()
 		if member {
 			mock.GetAuthzMembershipEdge(gomock.Any(), domain.NewUserTeamMembershipEdgeKey(contractTarget, teamID, caller.PrincipalID)).
 				Return(domain.NewUserTeamMembershipEdge(contractTarget, teamID, caller.PrincipalID), nil).AnyTimes()
@@ -218,6 +226,18 @@ func TestTeamRuleHoldsWhatTheTeamConfers(t *testing.T) {
 		t.Parallel()
 		f := fixture(t, "", false, editorGrant, owningGrant)
 		require.NoError(t, f.handler.requireTeamDeactivation(ctx(t), contractTarget, teamID))
+	})
+
+	t.Run("deactivating a team that owns an account's lifecycle is an operator's", func(t *testing.T) {
+		t.Parallel()
+		f := newGateFixture(t, true)
+		f.handler.platformProjectID = contractTarget
+		mock := f.stmts.MockAllStatements.EXPECT()
+		mock.ListActiveAuthzAssignmentsByPrincipal(gomock.Any(), domain.AuthzPrincipalTypeTeam, teamID).Return(nil, nil)
+		mock.ListUsers(gomock.Any(), gomock.Any(), gomock.Any()).
+			Return(&database.ListResult[*domain.User]{Items: []*domain.User{{ID: "user_owned"}}}, nil)
+		assertCoverRefused(t, f.handler.requireTeamDeactivation(ctx(t), contractTarget, teamID), teamCodes.denied, domain.AuthzRefusalOperatorsOnly)
+		require.Len(t, f.stmts.operators, 1, "the operator question is asked")
 	})
 }
 
