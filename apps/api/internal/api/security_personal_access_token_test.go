@@ -216,3 +216,22 @@ func TestCredentialOfBearerForAPersonalAccessToken(t *testing.T) {
 	assert.False(t, credential.Covers("createMyPersonalAccessToken", []string{domain.ScopePersonalAccessTokenCreate}), "not even one that held the scope")
 	assert.False(t, credential.Covers("publishApplication", []string{"user.read"}), "where a person's token is not taken")
 }
+
+// With personal_access_tokens.enabled off the server holds no PAT service,
+// and the three operations say so, for any caller, rather than act.
+func TestPersonalAccessTokenOperationsWhenTheyAreOff(t *testing.T) {
+	t.Parallel()
+	ctx := context.WithValue(t.Context(), sessionTokenKey{}, &domain.Token{
+		ProjectID: domain.PlatformProjectID,
+		UserID:    "user_1",
+		Type:      domain.TokenTypeSessionToken,
+	})
+	h := &Handler{}
+
+	_, err := h.CreateMyPersonalAccessToken(ctx, &api.CreatePersonalAccessTokenRequest{Name: "CI", Scopes: []string{"user.read"}})
+	require.ErrorIs(t, err, domain.ErrNotImplemented())
+	_, err = h.ListMyPersonalAccessTokens(ctx, api.ListMyPersonalAccessTokensParams{})
+	require.ErrorIs(t, err, domain.ErrNotImplemented())
+	_, err = h.RevokeMyPersonalAccessToken(ctx, api.RevokeMyPersonalAccessTokenParams{PersonalAccessTokenID: "tkn_1"})
+	require.ErrorIs(t, err, domain.ErrNotImplemented())
+}

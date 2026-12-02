@@ -37,6 +37,8 @@ type Config struct {
 	OAuth OAuthConfig `mapstructure:"oauth"`
 	// MCP configures the MCP endpoint (ADR 092).
 	MCP MCPConfig `mapstructure:"mcp"`
+	// PersonalAccessTokens switches personal access tokens on (ADR 095).
+	PersonalAccessTokens PersonalAccessTokensConfig `mapstructure:"personal_access_tokens"`
 	// HTTPClient configures the hardened egress client used for every fetch
 	// of a URL a platform user can inject (see the egress-policy ADR).
 	HTTPClient httputil.ClientConfig `mapstructure:"httpclient"`
@@ -52,6 +54,16 @@ type Config struct {
 // config decode hook compiles them into *regexp.Regexp.
 type OriginsConfig struct {
 	SharedHosts map[string]*regexp.Regexp `mapstructure:"shared_hosts"`
+}
+
+// PersonalAccessTokensConfig configures the credential a person of the
+// platform project creates for a CI job or an agent (ADR 095).
+type PersonalAccessTokensConfig struct {
+	// Enabled lets a person create, list and revoke their personal access
+	// tokens, and the API and the MCP endpoint take one as a bearer. Off by
+	// default, as oauth.enabled is: off, no person's bearer reaches the API
+	// through it, and its operations answer not_implemented.
+	Enabled bool `mapstructure:"enabled"`
 }
 
 // OAuthConfig configures the OAuth 2.0 authorization server each project
