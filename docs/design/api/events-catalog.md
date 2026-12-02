@@ -108,6 +108,13 @@ are not inputs to the live risk evaluator
   exchange's caller, the app, and its user is the payload's `user_id`.
   [events-for-people.md](events-for-people.md#4-the-actor-is-the-authenticated-caller)
   proposes one rule.
+- Clients: `client_id` is the OAuth client of the credential the request
+  presented. The OAuth endpoints authenticate no bearer, so their events name
+  the client themselves: `auth.request.created` the client the request names,
+  `auth.request.exchange.failed` the client that presented the code, and the
+  `auth.token.issued` and `auth.token.revoked` of a code or refresh grant the
+  grant's client. A filter on `client_id` then finds an application's tokens
+  beside the requests they authenticated.
 - Tokens: `token_id` is the credential the request presented, on every event,
   and never the token an event is about; that one is `entity_id`. An export
   joins the requests a token authenticates to its `auth.token.issued` by
