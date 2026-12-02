@@ -48,6 +48,7 @@ catalog:
   "@lit/task": ^1.0.3
   "@modelcontextprotocol/server": ^2.4.0
   "@mswjs/http-middleware": ^0.10.3
+  "@nanostores/query": ^0.3.4
   "@nuxt/kit": ^4.6.3
   "@nuxt/schema": ^4.6.3
   '@oclif/core': ^4.14.0

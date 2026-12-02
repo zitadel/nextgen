@@ -1,8 +1,9 @@
-import { getZitadelConfig } from "@zitadel/api/config";
+import { getZitadelConfig, ZITADEL_CONFIGURED_EVENT } from "@zitadel/api/config";
 import { DEFAULT_PROXY_PATH, apiBaseUrl } from "@zitadel/api/runtime/base-url";
+import { nanoquery } from "@nanostores/query";
 import { atom, computed, onMount } from "nanostores";
 
-import type { ZitadelClientSession } from "../middleware.js";
+import type { ZitadelClientAuthResult, ZitadelClientSession } from "../middleware.js";
 import { getSession } from "../session-read.js";
 
 /**
@@ -76,8 +77,8 @@ export interface ZitadelSessionStore {
    */
   subscribe: (listener: (snapshot: ZitadelSessionSnapshot) => void) => () => void;
   /**
-   * Reads the session again, after any read that is already running, and resolves with that answer.
-   * Calls made before the next read starts share it. It never rejects.
+   * Reads the session again and resolves with the answer of the newest read. An answer from a read
+   * that began earlier is never shown. It never rejects.
    */
   refresh: () => Promise<ZitadelSessionSnapshot>;
   /**
@@ -85,6 +86,16 @@ export interface ZitadelSessionStore {
    */
   settled: () => Promise<ZitadelSessionSnapshot>;
 }
+
+/**
+ * The session as a user view: the session's answer, with the user in place of the session.
+ */
+export type ZitadelUserSnapshot = Omit<ZitadelSessionSnapshot, "session"> & {
+  /**
+   * The signed-in user, or `null` unless `authenticated`.
+   */
+  readonly user: Readonly<ZitadelClientSession> | null;
+};
 
 const loading: ZitadelSessionSnapshot = Object.freeze({
   status: "loading",
@@ -94,173 +105,172 @@ const loading: ZitadelSessionSnapshot = Object.freeze({
 });
 
 /**
- * The page's session. Its lifecycle is nanostores' `onMount`: the first subscriber starts it, and
- * it is dropped one second after the last subscriber leaves.
+ * The failure of a read that ran before `configureZitadel()`.
  */
-const $session = atom<ZitadelSessionSnapshot>(loading);
-
-/**
- * The reads in flight, and the generation they belong to.
- *
- * `read` is the read that is running, shared by every caller that asks while it runs. `queued` is
- * the one read that waits for it, shared by every `refresh()` made before that read starts. `started`
- * counts the reads begun so far. `epoch` changes when the store is forgotten, so a read begun before
- * that never publishes its answer into the next generation.
- */
-const running: {
-  read?: Promise<ZitadelSessionSnapshot>;
-  queued?: Promise<ZitadelSessionSnapshot>;
-  started: number;
-  epoch: number;
-} = { started: 0, epoch: 0 };
-
-/**
- * Publishes a snapshot to every subscriber.
- *
- * @param snapshot - The new snapshot.
- */
-function publish(snapshot: ZitadelSessionSnapshot): void {
-  // Freeze the identity and the error too, so no subscriber can change what every other one reads.
-  $session.set(
-    Object.freeze({
-      ...snapshot,
-      session: snapshot.session ? Object.freeze({ ...snapshot.session }) : null,
-      error: snapshot.error ? Object.freeze({ ...snapshot.error }) : null,
-    }),
-  );
+class MissingProjectError extends Error {
+  /**
+   * Creates the failure with the message the snapshot shows.
+   */
+  constructor() {
+    super("No project id is known: call configureZitadel() before reading the session.");
+  }
 }
 
 /**
- * Builds the snapshot of a failed read. A failed read keeps the last answer and reports the failure.
- *
- * @param error - The failure.
- * @returns The snapshot to publish.
+ * Which read the store shows. Every reason to read again moves it on, which gives the read a new
+ * key; the query library publishes only the answer of the current key, so an answer from a read
+ * that began earlier is dropped instead of shown.
  */
-function failed(error: ZitadelSessionError): ZitadelSessionSnapshot {
-  const previous = $session.value ?? loading;
-  if (previous.status === "authenticated" || previous.status === "unauthenticated") {
-    return Object.freeze({ ...previous, error, isRefreshing: false });
-  }
-  return Object.freeze({ status: "error", session: null, error, isRefreshing: false });
-}
+const $generation = atom(0);
+
+const [createFetcherStore] = nanoquery({
+  dedupeTime: 0,
+  cacheLifetime: 0,
+  onErrorRetry: null,
+  revalidateOnFocus: true,
+});
 
 /**
- * Runs one read of the session for the configured project, sharing it with any read that runs.
- *
- * The read never touches the atom through `get()`, which would mount the store from inside a read.
- * Its answer is dropped when the store was forgotten while it ran.
- *
- * @returns The snapshot of the read. It never rejects.
+ * The read of `GET /sessions/me` for the configured project.
  */
-function read(): Promise<ZitadelSessionSnapshot> {
-  if (running.read) {
-    return running.read;
-  }
-  const epoch = running.epoch;
-  const publishIfCurrent = (snapshot: ZitadelSessionSnapshot): void => {
-    if (epoch === running.epoch) {
-      publish(snapshot);
+const $read = createFetcherStore<ZitadelClientAuthResult>(["session:", $generation], {
+  fetcher: async () => {
+    const config = getZitadelConfig();
+    if (!config?.projectId) {
+      throw new MissingProjectError();
     }
+    return getSession({
+      projectId: config.projectId,
+      proxyPath: apiBaseUrl(config.proxyPath ?? DEFAULT_PROXY_PATH),
+    });
+  },
+});
+
+/**
+ * Freezes a snapshot and the identity and error in it, so no subscriber can change what every other
+ * one reads.
+ *
+ * @param snapshot - The snapshot to freeze.
+ * @returns The frozen snapshot.
+ */
+function frozen(snapshot: ZitadelSessionSnapshot): ZitadelSessionSnapshot {
+  return Object.freeze({
+    ...snapshot,
+    session: snapshot.session ? Object.freeze({ ...snapshot.session }) : null,
+    error: snapshot.error ? Object.freeze({ ...snapshot.error }) : null,
+  });
+}
+
+/**
+ * Describes a failed read as plain data.
+ *
+ * @param error - What the read threw.
+ * @returns The error of the snapshot.
+ */
+function describe(error: unknown): ZitadelSessionError {
+  if (error instanceof MissingProjectError) {
+    return { code: "session.no_project", message: error.message };
+  }
+  return {
+    code: "session.read_failed",
+    message: error instanceof Error ? error.message : String(error),
   };
-  const previous = $session.value ?? loading;
-  if (previous.status !== "loading") {
-    publish(Object.freeze({ ...previous, isRefreshing: true }));
-  }
-  running.started += 1;
-  const current: Promise<ZitadelSessionSnapshot> = (async (): Promise<ZitadelSessionSnapshot> => {
-    try {
-      const config = getZitadelConfig();
-      if (!config?.projectId) {
-        publishIfCurrent(
-          failed({
-            code: "session.no_project",
-            message: "No project id is known: call configureZitadel() before reading the session.",
-          }),
-        );
-        return $session.value ?? loading;
-      }
-      const auth = await getSession({
-        projectId: config.projectId,
-        proxyPath: apiBaseUrl(config.proxyPath ?? DEFAULT_PROXY_PATH),
-      });
-      publishIfCurrent(
-        auth.isAuthenticated
-          ? { status: "authenticated", session: auth.session, error: null, isRefreshing: false }
-          : { status: "unauthenticated", session: null, error: null, isRefreshing: false },
-      );
-    } catch (error) {
-      publishIfCurrent(
-        failed({
-          code: "session.read_failed",
-          message: error instanceof Error ? error.message : String(error),
-        }),
-      );
-    }
-    return $session.value ?? loading;
-  })().finally(() => {
-    if (running.read === current) {
-      running.read = undefined;
-    }
-  });
-  running.read = current;
-  return current;
 }
 
 /**
- * Reads the session for a caller that reports a change: the answer reflects the server as it is after
- * this call, never a read that began before it.
+ * Whether the read still runs under an earlier generation's key. The query library moves to the
+ * new key a moment after the generation changes, and the store counts as reading from the start.
  *
- * With no read running it reads now. A read that this call itself started, by mounting the store,
- * counts. Otherwise one read waits for the running read, and every call made before that read starts
- * shares it; a call made once it runs waits for the next one.
- *
- * @returns The snapshot of the read. It never rejects.
+ * @param generation - The current generation.
+ * @returns `true` while the read has not reached the generation.
  */
-function readAfterNow(): Promise<ZitadelSessionSnapshot> {
-  const startedBefore = running.started;
-  // Mounting the store starts its first read, which began after this call and so counts.
-  $session.get();
-  if (!running.read) {
-    return read();
-  }
-  if (running.started > startedBefore) {
-    return running.read;
-  }
-  if (running.queued) {
-    return running.queued;
-  }
-  const epoch = running.epoch;
-  const queued: Promise<ZitadelSessionSnapshot> = running.read.then(() => {
-    if (epoch !== running.epoch) {
-      return $session.value ?? loading;
+function isBehind(generation: number): boolean {
+  return $read.key !== undefined && $read.key !== `session:${generation}`;
+}
+
+/**
+ * The last snapshot shown, so a read running over an answer keeps it, and a failed read keeps the
+ * answer it could not renew. It goes back to `loading` when the store is forgotten.
+ */
+const shown: { snapshot: ZitadelSessionSnapshot } = { snapshot: loading };
+
+/**
+ * The page's session. It follows the read; nanostores keeps it, and so the read, for one second
+ * after the last subscriber leaves.
+ */
+const $session = computed([$read, $generation], (value, generation): ZitadelSessionSnapshot => {
+  const previous = shown.snapshot;
+  const answered = previous.status === "authenticated" || previous.status === "unauthenticated";
+  if (value.loading || isBehind(generation)) {
+    if (previous.status === "loading" || previous.isRefreshing) {
+      return previous;
     }
-    if (running.queued === queued) {
-      running.queued = undefined;
-    }
-    return read();
-  });
-  running.queued = queued;
-  return queued;
+    shown.snapshot = frozen({ ...previous, isRefreshing: true });
+  } else if (value.error !== undefined) {
+    const error = describe(value.error);
+    shown.snapshot = frozen(
+      answered
+        ? { ...previous, error, isRefreshing: false }
+        : { status: "error", session: null, error, isRefreshing: false },
+    );
+  } else if (value.data !== undefined) {
+    shown.snapshot = frozen(
+      value.data.isAuthenticated
+        ? { status: "authenticated", session: value.data.session, error: null, isRefreshing: false }
+        : { status: "unauthenticated", session: null, error: null, isRefreshing: false },
+    );
+  } else {
+    shown.snapshot = loading;
+  }
+  return shown.snapshot;
+});
+
+/**
+ * Starts a read that replaces any read still running.
+ */
+function readAgain(): void {
+  $generation.set($generation.get() + 1);
 }
 
 onMount($session, () => {
-  void read();
-  const onEvent = (): void => {
-    void read();
-  };
-  document.addEventListener("zitadel-signout", onEvent);
-  document.addEventListener("zitadel-flow-complete", onEvent);
+  const events = ["zitadel-signout", "zitadel-flow-complete", ZITADEL_CONFIGURED_EVENT];
+  for (const event of events) {
+    document.addEventListener(event, readAgain);
+  }
   return () => {
-    document.removeEventListener("zitadel-signout", onEvent);
-    document.removeEventListener("zitadel-flow-complete", onEvent);
-    // Forget the answer, so a later mount never shows an identity the server may have ended. The reads
-    // begun before now are abandoned: their answers are dropped, and the next mount reads again.
-    running.epoch += 1;
-    running.read = undefined;
-    running.queued = undefined;
-    $session.set(loading);
+    for (const event of events) {
+      document.removeEventListener(event, readAgain);
+    }
+    // Forget the answer, so a later mount never shows an identity the server may have ended, and
+    // move on the generation, so the next mount reads again instead of joining a read begun now.
+    shown.snapshot = loading;
+    $generation.set($generation.get() + 1);
   };
 });
+
+/**
+ * Resolves with the answer of the read of the current generation, holding the store until then so
+ * the answer is not forgotten while the caller waits.
+ *
+ * @returns The snapshot of that answer. It never rejects.
+ */
+function answer(): Promise<ZitadelSessionSnapshot> {
+  return new Promise((resolve) => {
+    const wait = { done: false, stop: (): void => {} };
+    const check = (snapshot: ZitadelSessionSnapshot): void => {
+      const current = $read.key === `session:${$generation.get()}`;
+      if (wait.done || !current || snapshot.isRefreshing || snapshot.status === "loading") {
+        return;
+      }
+      wait.done = true;
+      resolve(snapshot);
+      queueMicrotask(() => {
+        wait.stop();
+      });
+    };
+    wait.stop = $session.subscribe(check);
+  });
+}
 
 /**
  * The page's session store. Components share it: every call returns the same store.
@@ -300,28 +310,15 @@ const browserStore: ZitadelSessionStore = {
   getSnapshot: () => $session.get(),
   getServerSnapshot: () => loading,
   subscribe: (listener) => $session.listen(listener),
-  refresh: readAfterNow,
-  settled: () => {
-    const current = $session.get();
-    if (current.status !== "loading" && !running.read) {
-      return Promise.resolve(current);
-    }
-    return read();
+  refresh: () => {
+    readAgain();
+    return answer();
   },
+  settled: answer,
 };
 
 /**
- * The session as a user view: the session's answer, with the user in place of the session.
- */
-export type ZitadelUserSnapshot = Omit<ZitadelSessionSnapshot, "session"> & {
-  /**
-   * The signed-in user, or `null` unless `authenticated`.
-   */
-  readonly user: Readonly<ZitadelClientSession> | null;
-};
-
-/**
- * The user view of the session, derived from the session atom.
+ * The user view of the session, derived from the session.
  */
 export const $user = computed($session, (snapshot): ZitadelUserSnapshot => {
   const { session, ...rest } = snapshot;
