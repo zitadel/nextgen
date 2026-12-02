@@ -49,6 +49,7 @@ export function bindResource<S extends object>(
       set(store.getSnapshot());
     };
     const unsubscribe = store.subscribe(update);
+    update();
     queueMicrotask(() => {
       if (active) {
         update();
