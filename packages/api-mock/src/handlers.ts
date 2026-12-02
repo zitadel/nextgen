@@ -28,7 +28,7 @@ import type {
   ExchangeHandoffBody,
   SubmitFlowStepBody,
 } from "@zitadel/api/generated/model";
-import { http, HttpResponse, type RequestHandler } from "msw";
+import { http, HttpResponse, type JsonBodyType, type RequestHandler } from "msw";
 
 import { withBranding } from "./branding.js";
 import { withPasskey } from "./passkey.js";
@@ -84,6 +84,34 @@ export type MockHandle = {
   rejectNextSubmit: (errorKey: string) => void;
   /** Hold one captured submit until the test releases it; callers must settle the promise. */
   delayNextSubmitUntil: (released: Promise<void>) => void;
+  /**
+   * Refuse one session read with the given status and body, then answer as usual again.
+   *
+   * Only the `GET /sessions/me` read is affected. The refusal is used once: the read after it answers
+   * the seeded session, or the contract's 401 when none is seeded. A string body is sent as
+   * `text/html`, as a framework's own error page would be; any other body is sent as JSON.
+   *
+   * @param status - The HTTP status to answer with.
+   * @param body - The response body, such as a canonical error envelope or an HTML page.
+   */
+  refuseNextSessionRead: (status: number, body: unknown) => void;
+  /**
+   * Hold one session read until the test releases it, then answer as usual.
+   *
+   * Only the `GET /sessions/me` read is affected, and only the next one. Callers must settle the
+   * promise, or that read never answers.
+   *
+   * @param released - Resolves when the held read may answer.
+   */
+  delayNextSessionReadUntil: (released: Promise<void>) => void;
+  /**
+   * Make one session read fail as a network error, then answer as usual again.
+   *
+   * Only the `GET /sessions/me` read is affected, and only the next one. The request gets no
+   * response at all, so the caller's `fetch` rejects with a `TypeError`, as it does when the
+   * backend is unreachable.
+   */
+  failNextSessionReadWithNetworkError: () => void;
   /** Fail one exchange with a 503 error envelope. */
   failNextExchange: () => void;
   /**
@@ -304,6 +332,9 @@ export function setupMockHandlers(
   let submitError: string | undefined;
   let submitDelay: Promise<void> | undefined;
   let exchangeFails = false;
+  let sessionReadRefusal: { status: number; body: unknown } | undefined;
+  let sessionReadDelay: Promise<void> | undefined;
+  let sessionReadNetworkError = false;
   // Typed emails and the provider's return ask the same store, so an account
   // is one whichever way the visitor arrives.
   const authn = new AuthnStore(options.accounts);
@@ -367,6 +398,9 @@ export function setupMockHandlers(
     submitError = undefined;
     submitDelay = undefined;
     exchangeFails = false;
+    sessionReadRefusal = undefined;
+    sessionReadDelay = undefined;
+    sessionReadNetworkError = false;
     authn.clear();
     // Links too: a caller asking for a clean mock must not inherit an email
     // that a previous test signed up through a provider, which would turn the
@@ -693,6 +727,17 @@ export function setupMockHandlers(
         returnTarget = acceptedTarget;
       }
       const fields = (body.fields ?? {}) as Record<string, string>;
+      const declared = (await renderCurrentStep()).step.fields ?? [];
+      const missing = declared
+        .filter((field) => field.required === true && (fields[field.name] ?? "") === "")
+        .map((field) => `error.${field.name}_required`);
+      if (body.action === "submit" && missing.length > 0) {
+        const response = withOverlays(await renderCurrentStep());
+        return HttpResponse.json(
+          { ...response, step: { ...response.step, error: missing.join("; ") } },
+          { status: 400 },
+        );
+      }
       const email = fields.email;
       const snapshot = actor.getSnapshot();
       const fixtureInput = {
@@ -865,9 +910,30 @@ export function setupMockHandlers(
     // mount and on sign-out. In-process there is no session cookie to present, so
     // `GET /sessions/me` answers the session `applySession` seeded, or the contract's
     // 401 without one; the CSRF read and the sign-out always answer 401.
-    http.get("*/sessions/me", ({ request }) => {
+    http.get("*/sessions/me", async ({ request }) => {
+      const delayed = sessionReadDelay;
+      const refusal = sessionReadRefusal;
+      const networkError = sessionReadNetworkError;
+      sessionReadDelay = undefined;
+      sessionReadRefusal = undefined;
+      sessionReadNetworkError = false;
+      if (delayed) {
+        await delayed;
+      }
+      if (networkError) {
+        return HttpResponse.error();
+      }
       const session = currentSession();
       const headers = { "Cache-Control": "private, no-store" };
+      if (refusal) {
+        if (typeof refusal.body === "string") {
+          return new HttpResponse(refusal.body, {
+            status: refusal.status,
+            headers: { ...headers, "Content-Type": "text/html" },
+          });
+        }
+        return HttpResponse.json(refusal.body as JsonBodyType, { status: refusal.status, headers });
+      }
       // A session the server would not hold a user to reads like no session at all: the contract
       // answers both with the same 401.
       if (session?.state !== "active") {
@@ -921,6 +987,15 @@ export function setupMockHandlers(
     },
     delayNextSubmitUntil: (released) => {
       submitDelay = released;
+    },
+    refuseNextSessionRead: (status, body) => {
+      sessionReadRefusal = { status, body };
+    },
+    delayNextSessionReadUntil: (released) => {
+      sessionReadDelay = released;
+    },
+    failNextSessionReadWithNetworkError: () => {
+      sessionReadNetworkError = true;
     },
     failNextExchange: () => {
       exchangeFails = true;
