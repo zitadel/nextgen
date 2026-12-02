@@ -397,8 +397,19 @@ func TestEndpointListsTheToolsTheCredentialsScopesCover(t *testing.T) {
 	t.Run("no scope makes a tool of an operation that cannot be one", func(t *testing.T) {
 		t.Parallel()
 		all := toolNames(t, e.connect(t, &person{}))
-		for _, name := range []string{"createAuthAttempt", "publishApplication", "createSession", "createInvitation", "createProjectClaim", "getMySession", "buildRelease"} {
+		for _, name := range []string{"createAuthAttempt", "createSession", "getMySession", "buildRelease"} {
 			assert.NotContains(t, all, name)
+		}
+	})
+	t.Run("an operation that answers with a credential is a tool its scopes decide", func(t *testing.T) {
+		t.Parallel()
+		all := toolNames(t, e.connect(t, &person{}))
+		for _, name := range []string{"publishApplication", "createInvitation", "createProjectClaim"} {
+			assert.Contains(t, all, name)
+		}
+		narrow := toolNames(t, e.connectWith(t, &person{}, userReader))
+		for _, name := range []string{"publishApplication", "createInvitation", "createProjectClaim"} {
+			assert.NotContains(t, narrow, name, "user.read does not cover it")
 		}
 	})
 	t.Run("a credential the API takes on some operations is shown no other, whatever its scopes", func(t *testing.T) {

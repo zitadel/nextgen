@@ -227,10 +227,12 @@ func (c *catalog) bodyHas(op operation, property string) bool {
 }
 
 // offered reports whether an operation can be a tool at all: a project secret
-// authenticates it, it needs nothing only a browser carries, an operator has a
-// use for it, and its response holds no credential (ADR 092 §4).
+// authenticates it, it needs nothing only a browser carries, and an operator
+// has a use for it (ADR 092 §4). What its answer holds does not decide: an
+// operation that answers with a credential is a tool whose description says
+// so, and the caller's credential decides who is shown it.
 func (op operation) offered() bool {
-	return op.secret && !op.cookie && !op.appPlane && !op.returnsSecret
+	return op.secret && !op.cookie && !op.appPlane
 }
 
 // bodyArgument is the argument a tool takes its JSON body under.
