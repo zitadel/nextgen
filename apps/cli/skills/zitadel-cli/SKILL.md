@@ -1354,7 +1354,7 @@ The `pat` commands act as the signed-in person, take no project, and refuse
 with `E_CREDENTIAL_MISSING` and `next_commands` naming `login` when nobody
 signed in at `--server`, or `E_AUTH` when the sign-in ended:
 
-- `pat create --name <name> --scope <scope> [--scope …] [--expires-in <days>]`
+- `personal-access-token create --name <name> --scope <scope> [--scope …] [--expires-in <days>]`
   creates a personal access token for a CI job or an agent with no person at
   hand. It lives 30 days unless `--expires-in` says 1 to 90, and cannot be
   extended. It holds no scope the sign-in lacks (refused with `E_VALIDATION`,
@@ -1363,15 +1363,15 @@ signed in at `--server`, or `E_AUTH` when the sign-in ended:
   it. Treat it as a secret: put it straight into the CI's or the agent's
   secret store, never into a file in the project, a commit or a log, and send
   it as `Authorization: Bearer <token>` to the API or the MCP endpoint.
-- `pat list` shows the person's tokens, newest first, with their scopes,
+- `personal-access-token list` shows the person's tokens, newest first, with their scopes,
   expiry and the client that created each, never a token.
-- `pat revoke <tkn_…>` stops a token at once. It is destructive: ask the
+- `personal-access-token revoke <tkn_…>` stops a token at once. It is destructive: ask the
   person before you add `--force`.
 
 `zitadel logout` forgets the sign-in on this machine. The server cannot end
 the grant yet, so `data.revoked` is `false` and the refresh token lives until
 it expires. Personal access tokens are untouched: revoke them with
-`pat revoke`. An agent with no person to sign in uses a token the person
+`personal-access-token revoke`. An agent with no person to sign in uses a token the person
 created for it.
 
 ## Reference files

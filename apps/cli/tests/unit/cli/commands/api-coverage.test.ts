@@ -219,7 +219,11 @@ const STANDALONE: Readonly<Record<string, readonly string[]>> = {
   // A person's own personal access tokens act as the signed-in person, not as
   // a project, so they take the sign-in `zitadel login` keeps rather than the
   // registry's project secret (ADR 095).
-  personalAccessTokens: ["pat/create", "pat/list", "pat/revoke"],
+  personalAccessTokens: [
+    "personal-access-token/create",
+    "personal-access-token/list",
+    "personal-access-token/revoke",
+  ],
 };
 
 /**

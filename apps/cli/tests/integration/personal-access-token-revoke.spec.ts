@@ -7,7 +7,7 @@ const UNKNOWN = "tkn_01JD3B7K2M9P4R6T8V0X2Z4C6E";
 
 const platform = usePlatformMock();
 
-describe("pat revoke", () => {
+describe("personal-access-token revoke", () => {
   describe("against an invalid server", () => {
     describe("that is not a zitadel api", () => {
       it("fails", async () => {
@@ -15,7 +15,13 @@ describe("pat revoke", () => {
         await app.signedIn();
         platform.isNotZitadel();
 
-        const result = await app.run(["pat", "revoke", UNKNOWN, "--force", "--json"]);
+        const result = await app.run([
+          "personal-access-token",
+          "revoke",
+          UNKNOWN,
+          "--force",
+          "--json",
+        ]);
 
         expect(result).toFail();
       });
@@ -27,7 +33,13 @@ describe("pat revoke", () => {
         await app.signedIn();
         platform.isUnavailable();
 
-        const result = await app.run(["pat", "revoke", UNKNOWN, "--force", "--json"]);
+        const result = await app.run([
+          "personal-access-token",
+          "revoke",
+          UNKNOWN,
+          "--force",
+          "--json",
+        ]);
 
         expect(result).toFailWith("E_NETWORK");
       });
@@ -39,7 +51,7 @@ describe("pat revoke", () => {
       const app = await anApp();
       await app.signedIn();
       platform.servesAHostilePersonalAccessToken();
-      const args = ["pat", "revoke", "tkn_hostile", "--force"];
+      const args = ["personal-access-token", "revoke", "tkn_hostile", "--force"];
 
       await app.inEveryRendering((how) => app.run(how.json ? [...args, "--json"] : args, how.env));
     });
@@ -50,7 +62,13 @@ describe("pat revoke", () => {
         await app.signedIn();
         const token = await app.aPersonalAccessToken();
 
-        const result = await app.run(["pat", "revoke", token, "--force", "--json"]);
+        const result = await app.run([
+          "personal-access-token",
+          "revoke",
+          token,
+          "--force",
+          "--json",
+        ]);
 
         expect(result).toSucceed();
       });
@@ -60,7 +78,7 @@ describe("pat revoke", () => {
         await app.signedIn();
         const token = await app.aPersonalAccessToken();
 
-        await app.run(["pat", "revoke", token, "--force", "--json"]);
+        await app.run(["personal-access-token", "revoke", token, "--force", "--json"]);
 
         expect(await app.personalAccessTokenIds()).toEqual([]);
       });
@@ -69,7 +87,13 @@ describe("pat revoke", () => {
         const app = await anApp();
         await app.signedIn();
 
-        const result = await app.run(["pat", "revoke", UNKNOWN, "--force", "--json"]);
+        const result = await app.run([
+          "personal-access-token",
+          "revoke",
+          UNKNOWN,
+          "--force",
+          "--json",
+        ]);
 
         expect(result).toFailWith("E_NOT_FOUND");
       });
@@ -78,7 +102,13 @@ describe("pat revoke", () => {
         const app = await anApp();
         await app.signedIn();
 
-        const result = await app.run(["pat", "revoke", "inv_123", "--force", "--json"]);
+        const result = await app.run([
+          "personal-access-token",
+          "revoke",
+          "inv_123",
+          "--force",
+          "--json",
+        ]);
 
         expect(result).toFailWith("E_VALIDATION");
       });
@@ -88,7 +118,7 @@ describe("pat revoke", () => {
         await app.signedIn();
         await app.aPersonalAccessToken();
 
-        const result = await app.run(["pat", "revoke", "--force", "--json"]);
+        const result = await app.run(["personal-access-token", "revoke", "--force", "--json"]);
 
         expect(result).toFailWith("E_VALIDATION");
       });
@@ -100,7 +130,7 @@ describe("pat revoke", () => {
         await app.signedIn();
         const token = await app.aPersonalAccessToken();
 
-        const result = await app.run(["pat", "revoke", token, "--json"]);
+        const result = await app.run(["personal-access-token", "revoke", token, "--json"]);
 
         expect(result).toFailWith("E_CONFIRMATION_REQUIRED");
       });
@@ -110,7 +140,7 @@ describe("pat revoke", () => {
         await app.signedIn();
         const token = await app.aPersonalAccessToken();
 
-        await app.run(["pat", "revoke", token, "--json"]);
+        await app.run(["personal-access-token", "revoke", token, "--json"]);
 
         expect(await app.personalAccessTokenIds()).toEqual([token]);
       });
@@ -122,7 +152,7 @@ describe("pat revoke", () => {
         await app.signedIn();
         const token = await app.aPersonalAccessToken();
 
-        await app.run(["pat", "revoke", token, "--dry-run", "--json"]);
+        await app.run(["personal-access-token", "revoke", token, "--dry-run", "--json"]);
 
         expect(await app.personalAccessTokenIds()).toEqual([token]);
       });
@@ -134,7 +164,7 @@ describe("pat revoke", () => {
         await app.signedIn();
         const token = await app.aPersonalAccessToken();
 
-        const result = await app.run(["pat", "revoke", token, "--force"]);
+        const result = await app.run(["personal-access-token", "revoke", token, "--force"]);
 
         expect(result).toPrint(token);
       });

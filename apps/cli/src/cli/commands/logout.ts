@@ -12,11 +12,11 @@ import { Telemetered } from "@/cli/telemetry/telemetered";
  * endpoint the refresh token is revoked there too, which ends the grant; a
  * server without one keeps the grant until its refresh token expires
  * (ADR 095 §5). Personal access tokens are not touched: revoke those with
- * `zitadel pat revoke`.
+ * `zitadel personal-access-token revoke`.
  */
 export default class Logout extends Telemetered(PersonChangeCommand) {
   static override description =
-    "Forget your sign-in at a Zitadel server on this machine.\n\nYour personal access tokens keep working; revoke them with pat revoke.";
+    "Forget your sign-in at a Zitadel server on this machine.\n\nYour personal access tokens keep working; revoke them with personal-access-token revoke.";
   static override group = CommandGroups.usersAndAccess;
   static override groupOrder = 14;
 
@@ -68,7 +68,7 @@ export default class Logout extends Telemetered(PersonChangeCommand) {
           "Your personal access tokens keep working until they expire or you revoke them.",
         ],
       },
-      next: { commands: [this.suggest({ id: "pat:list" })] },
+      next: { commands: [this.suggest({ id: "personal-access-token:list" })] },
     };
   }
 }

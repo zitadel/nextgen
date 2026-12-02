@@ -49,7 +49,9 @@ describe("logout", () => {
 
         await app.run(["logout", "--json"]);
 
-        expect(await app.run(["pat", "list", "--json"])).toFailWith("E_CREDENTIAL_MISSING");
+        expect(await app.run(["personal-access-token", "list", "--json"])).toFailWith(
+          "E_CREDENTIAL_MISSING",
+        );
       });
 
       it("says so when nobody was signed in", async () => {
