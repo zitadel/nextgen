@@ -1,9 +1,24 @@
-import { useMemo, useSyncExternalStore } from "react";
+import { useId, useMemo, useSyncExternalStore } from "react";
 import {
   type BindableStore,
   type ZitadelResourceOptions,
   requireHookContext,
 } from "@zitadel/sdk-core/session";
+
+/**
+ * Whether the code runs inside a component, which is where the framework's hooks work. The probe is a
+ * hook call that throws outside a component, so a `false` names the hook in the guard's message.
+ *
+ * @returns `true` inside a component, `false` outside one.
+ */
+function insideComponent(): boolean {
+  try {
+    useId();
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /**
  * What a bound resource returns: each snapshot field as a plain value, and `refresh`.
@@ -40,7 +55,7 @@ export function useBindResource<S extends object>(
   lookup: (options: ZitadelResourceOptions) => BindableStore<S>,
   options: ZitadelResourceOptions,
 ): BoundResource<S> {
-  requireHookContext(hook);
+  requireHookContext(hook, insideComponent());
   const store = lookup(options);
   const initial = store.getServerSnapshot();
   const state = useSyncExternalStore(store.subscribe, store.getSnapshot, () => initial);

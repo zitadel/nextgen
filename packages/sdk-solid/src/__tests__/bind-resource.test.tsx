@@ -86,4 +86,10 @@ describe("useBindResource()", () => {
 
     expect(result.status).toBe("loading");
   });
+
+  it("throws outside a component", () => {
+    expect(() => {
+      bindResource("useThing", sessionStore, { projectId: "proj-1" });
+    }).toThrow(/useThing\(\)/);
+  });
 });

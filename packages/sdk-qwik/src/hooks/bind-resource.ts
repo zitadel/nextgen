@@ -1,4 +1,4 @@
-import { $, useStore, useVisibleTask$ } from "@qwik.dev/core";
+import { $, useSignal, useStore, useVisibleTask$ } from "@qwik.dev/core";
 import {
   type BindableStore,
   type ZitadelResourceOptions,
@@ -6,6 +6,21 @@ import {
   sessionStore,
 } from "@zitadel/sdk-core/session";
 import type { ZitadelSessionResult } from "./types.js";
+
+/**
+ * Whether the code runs inside a component, which is where the framework's hooks work. The probe is a
+ * hook call that throws outside a component, so a `false` names the hook in the guard's message.
+ *
+ * @returns `true` inside a component, `false` outside one.
+ */
+function insideComponent(): boolean {
+  try {
+    useSignal();
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /**
  * The store lookup of each resource, by kind.
@@ -51,7 +66,7 @@ export function useBindResource<K extends keyof BoundResources>(
   kind: K,
   options: ZitadelResourceOptions,
 ): BoundResources[K] {
-  requireHookContext(hook);
+  requireHookContext(hook, insideComponent());
   const store = RESOURCES[kind](options);
   const initial = store.getServerSnapshot();
   const refresh = $(() => RESOURCES[kind](options).refresh()) as BoundResources[K]["refresh"];

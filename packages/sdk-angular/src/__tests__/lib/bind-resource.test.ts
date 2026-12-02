@@ -89,4 +89,10 @@ describe("useBindResource()", () => {
   it("starts from the loading snapshot before the first read", () => {
     expect(bind().status()).toBe("loading");
   });
+
+  it("throws outside a component", () => {
+    expect(() => {
+      bindResource("useThing", sessionStore, { projectId: "proj-1" });
+    }).toThrow(/useThing\(\)/);
+  });
 });
