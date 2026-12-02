@@ -1,7 +1,8 @@
+import { it } from "@zitadel/api-mock/vitest-browser";
 import { renderHook } from "@testing-library/react";
 import { applySession } from "@zitadel/api-mock";
 import { sessionStore } from "@zitadel/sdk-core/session";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, vi } from "vitest";
 
 import { useBindResource } from "../hooks/bind-resource";
 

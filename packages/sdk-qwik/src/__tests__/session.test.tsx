@@ -1,7 +1,8 @@
+import { it } from "@zitadel/api-mock/vitest-browser";
 import { createSignal, render, type Signal } from "@qwik.dev/core";
 import { applySession, clearSession } from "@zitadel/api-mock";
 import type { ZitadelSessionSnapshot } from "@zitadel/sdk-core/session";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect } from "vitest";
 
 import { NoProjectHarness, SessionHarness } from "./session-harness";
 

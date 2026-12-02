@@ -1,8 +1,9 @@
+import { it } from "@zitadel/api-mock/vitest-browser";
 import { render, renderHook, waitFor } from "@solidjs/testing-library";
 import type { ZitadelProject } from "@zitadel/api/config";
 import { applySession } from "@zitadel/api-mock";
 import { createEffect, createRoot } from "solid-js";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect } from "vitest";
 
 import { createSession } from "../index";
 
