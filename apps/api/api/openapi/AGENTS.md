@@ -158,6 +158,12 @@ no command answers to.
 - `app` is the only value; an operation that says nothing is an operator's.
   The MCP endpoint offers no `app` operation.
 
+## Cookies only a browser carries — `x-zitadel-cookie`
+
+- An operation that reads a cookie whose name depends on the request, which
+  no cookie parameter can declare, names it in `x-zitadel-cookie`
+  (`_zflow_{flow_id}`); the CLI refuses to call it.
+
 ## Operations that return a credential — `x-zitadel-returns-secret`
 
 - An operation whose response carries a secret the server shows once, a link

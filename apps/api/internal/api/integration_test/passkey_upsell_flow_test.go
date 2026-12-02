@@ -69,14 +69,13 @@ func TestPostCreateUserPasskeyUpsell(t *testing.T) {
 	)
 
 	// register → register-password
-	regResp, err := client.SubmitFlowStep(t.Context(), &api.FlowSubmitRequest{
+	regResp, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), zflow), &api.FlowSubmitRequest{
 		Action: "submit",
 		Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{
 			"email": jx.Raw(`"` + newEmail + `"`),
 		}),
 	}, api.SubmitFlowStepParams{
 		FlowID: flowID,
-		Zflow:  zflow,
 	})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, regResp, helpers.MustMarshal(t, regResp))
@@ -86,7 +85,7 @@ func TestPostCreateUserPasskeyUpsell(t *testing.T) {
 
 	// register-password → passkey-upsell (create_user fires here)
 	proof := currentSignupProofs(t, client, flowID, zflow)
-	pwResp, err := client.SubmitFlowStep(t.Context(), &api.FlowSubmitRequest{
+	pwResp, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), zflow), &api.FlowSubmitRequest{
 		GateProofs: proof,
 		Action:     "submit",
 		Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{
@@ -94,7 +93,6 @@ func TestPostCreateUserPasskeyUpsell(t *testing.T) {
 		}),
 	}, api.SubmitFlowStepParams{
 		FlowID: flowID,
-		Zflow:  zflow,
 	})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, pwResp, helpers.MustMarshal(t, pwResp))
@@ -103,12 +101,12 @@ func TestPostCreateUserPasskeyUpsell(t *testing.T) {
 		"after create_user the session must be threaded into the passkey-upsell step")
 	// Replay the solved proof with the pre-signup cookie while the attempt is
 	// still live at the password step, before handoff.
-	replay, err := client.SubmitFlowStep(t.Context(), &api.FlowSubmitRequest{
+	replay, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), zflow), &api.FlowSubmitRequest{
 		Action: "submit", GateProofs: proof,
 		Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{
 			"x-auth-methods#password": jx.Raw(`"` + newPass + `"`),
 		}),
-	}, api.SubmitFlowStepParams{FlowID: flowID, Zflow: zflow})
+	}, api.SubmitFlowStepParams{FlowID: flowID})
 	require.NoError(t, err)
 	require.IsType(t, &api.SubmitFlowStepErrorResponseStatusCode{}, replay, helpers.MustMarshal(t, replay))
 	require.Equal(t, 403, replay.(*api.SubmitFlowStepErrorResponseStatusCode).StatusCode)
@@ -121,11 +119,10 @@ func TestPostCreateUserPasskeyUpsell(t *testing.T) {
 	require.NoError(t, err, "create_user must persist exactly one user before the upsell")
 
 	// passkey-upsell: issue passkey_register challenge for the just-created user.
-	issueResp, err := client.SubmitFlowStep(t.Context(), &api.FlowSubmitRequest{
+	issueResp, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), zflow), &api.FlowSubmitRequest{
 		Action: "passkey_register",
 	}, api.SubmitFlowStepParams{
 		FlowID: flowID,
-		Zflow:  zflow,
 		Origin: api.NewOptURI(*rpOriginURL),
 	})
 	require.NoError(t, err)
@@ -161,7 +158,7 @@ func TestPostCreateUserPasskeyUpsell(t *testing.T) {
 	require.NoError(t, json.Unmarshal([]byte(attestationJSON), &attestProof))
 
 	// Verify passkey_register → done.
-	verifyResp, err := client.SubmitFlowStep(t.Context(), &api.FlowSubmitRequest{
+	verifyResp, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), zflow), &api.FlowSubmitRequest{
 		Action: "passkey_register",
 		ChallengeResponse: api.NewOptFlowSubmitRequestChallengeResponse(api.FlowSubmitRequestChallengeResponse{
 			ChallengeID: api.NewOptString(challengeID),
@@ -170,7 +167,6 @@ func TestPostCreateUserPasskeyUpsell(t *testing.T) {
 		}),
 	}, api.SubmitFlowStepParams{
 		FlowID: flowID,
-		Zflow:  zflow,
 	})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, verifyResp, helpers.MustMarshal(t, verifyResp))
@@ -222,33 +218,33 @@ func TestPostCreateUserPasskeyUpsell_SkipsToDone(t *testing.T) {
 		newPass  = "very-good-password-2"
 	)
 
-	regResp, err := client.SubmitFlowStep(t.Context(), &api.FlowSubmitRequest{
+	regResp, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), zflow), &api.FlowSubmitRequest{
 		Action: "submit",
 		Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{
 			"email": jx.Raw(`"` + newEmail + `"`),
 		}),
-	}, api.SubmitFlowStepParams{FlowID: flowID, Zflow: zflow})
+	}, api.SubmitFlowStepParams{FlowID: flowID})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, regResp, helpers.MustMarshal(t, regResp))
 	regOK := regResp.(*api.FlowResponseHeaders)
 	zflow = mustExtractZflow(t, regOK.SetCookie)
 
-	pwResp, err := client.SubmitFlowStep(t.Context(), &api.FlowSubmitRequest{
+	pwResp, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), zflow), &api.FlowSubmitRequest{
 		GateProofs: currentSignupProofs(t, client, flowID, mustExtractZflow(t, regOK.SetCookie)),
 		Action:     "submit",
 		Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{
 			"x-auth-methods#password": jx.Raw(`"` + newPass + `"`),
 		}),
-	}, api.SubmitFlowStepParams{FlowID: flowID, Zflow: zflow})
+	}, api.SubmitFlowStepParams{FlowID: flowID})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, pwResp, helpers.MustMarshal(t, pwResp))
 	pwOK := pwResp.(*api.FlowResponseHeaders)
 	require.Equal(t, "passkey-upsell", pwOK.Response.Step.Name)
 	zflow = mustExtractZflow(t, pwOK.SetCookie)
 
-	skipResp, err := client.SubmitFlowStep(t.Context(), &api.FlowSubmitRequest{
+	skipResp, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), zflow), &api.FlowSubmitRequest{
 		Action: "skip",
-	}, api.SubmitFlowStepParams{FlowID: flowID, Zflow: zflow})
+	}, api.SubmitFlowStepParams{FlowID: flowID})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, skipResp, helpers.MustMarshal(t, skipResp))
 	skipOK := skipResp.(*api.FlowResponseHeaders)

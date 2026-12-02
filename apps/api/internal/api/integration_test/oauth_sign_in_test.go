@@ -242,7 +242,7 @@ func (s signedIn) next(t *testing.T, action string, fields map[string]any) signe
 	require.NoError(t, json.Unmarshal(raw, &next.flowAnswer))
 	// A terminal step clears the cookie; any other one replaces it.
 	if next.Step.Complete == "" {
-		next.cookie = &http.Cookie{Name: "_zflow", Value: flowCookie(t, resp)}
+		next.cookie = flowCookieFrom(t, resp)
 	}
 	return next
 }
@@ -253,7 +253,7 @@ func signIn(t *testing.T, f signInFixture, request *domain.AuthRequest, cookie *
 	t.Helper()
 	resp, opened := startSignIn(t, f, request.ID, signInIssuerOrigin, cookie)
 	require.Equal(t, http.StatusCreated, resp.StatusCode, string(opened))
-	flow := signedIn{cookie: &http.Cookie{Name: "_zflow", Value: flowCookie(t, resp)}}
+	flow := signedIn{cookie: flowCookieFrom(t, resp)}
 	require.NoError(t, json.Unmarshal(opened, &flow.flowAnswer))
 	require.Equal(t, "identifier", flow.Step.Name)
 
@@ -555,7 +555,7 @@ func TestOAuthSignInFromTheAuthorizationEndpointToAToken(t *testing.T) {
 		if answer.Step.Complete != "" {
 			return answer, nil
 		}
-		return answer, &http.Cookie{Name: "_zflow", Value: flowCookie(t, resp)}
+		return answer, flowCookieFrom(t, resp)
 	}
 	// consent runs the page's flow up to the consent step.
 	consent := func(t *testing.T) (flowAnswer, *http.Cookie) {

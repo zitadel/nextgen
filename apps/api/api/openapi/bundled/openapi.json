@@ -1941,7 +1941,7 @@
         "operationId": "createFlow",
         "x-zitadel-returns-secret": true,
         "summary": "Start a flow",
-        "description": "Starts a flow: resolves a flow definition from the request's purpose and\naudience, and returns the first step.\n\nThe flow endpoints are the runtime calls the login component\n(`<zitadel-login>`) makes, step by step. It starts a flow here, renders the\nstep it gets back, and submits the user's input with `submitFlowStep` (`POST /flows/{flow_id}/submit`) to\nget the next step. This call creates a new session implicitly, unless\n`session_id` is provided together with that session's `session_token`\n(for step-up or reauthentication on an existing session).\n\nThe browser `Origin` header selects which deployment serves this attempt.\nThe server checks the origin against the project's origin patterns and live\npreviews, and the deployment that origin serves is the target: the\nproject's newest primary deployment when it names a primary origin, or the\nnewest live deployment to a preview URL. A\ndeployment is a release, the immutable bundle of the project's\nconfiguration, made live at an origin. The deployment's release supplies\nflow definitions, user schemas and branding. The resolved deployment is\nsealed into the `_zflow` cookie so later steps keep the same\nconfiguration.\n\n- An origin that matches no pattern answers `403` with\n  `proj.origin_not_allowed`, including when the project lists no origins.\n  Add the origin with `zitadel origin add`.\n- An origin that matches a preview pattern with no live preview answers\n  `403` with `proj.preview_not_live`. Run `zitadel preview` on the branch.\n- Nothing deployed to a listed origin or a live preview answers `409`\n  with `rel.not_deployed`. Run `zitadel deploy`: a primary origin added\n  since the last deploy serves nothing until the next one.\n- A loopback origin the project does not list answers `409` with\n  `rel.not_deployed` too, as no deployment can name it. Add it with\n  `zitadel origin add <origin> --kind primary`, then run `zitadel deploy`.\n- A revoked release answers `409` with `rel.revoked`.\n\nA request with no `Origin` passes the check, and so does the server's own\norigin, from which its console previews a project's login. Both are served\nthe project's newest primary deployment unless the project lists that\norigin; with no primary deployment they answer `409` with\n`rel.no_default`. A loopback origin passes the check and is its own\ntarget. A step submitted from the server's own origin is still refused\nunless the project lists it.\n\nThe response contains an `id` field, the flow handle. Use it as the path\nparameter for all subsequent `/flows/{flow_id}/submit` calls.\n\nThe response also sets an encrypted `HttpOnly` cookie (`_zflow`) containing\nthe flow's orchestration state (current step, collected data, history).\nThe server is stateless between requests: all flow state lives in this\ncookie. The browser sends it automatically on subsequent requests.\n",
+        "description": "Starts a flow: resolves a flow definition from the request's purpose and\naudience, and returns the first step.\n\nThe flow endpoints are the runtime calls the login component\n(`<zitadel-login>`) makes, step by step. It starts a flow here, renders the\nstep it gets back, and submits the user's input with `submitFlowStep` (`POST /flows/{flow_id}/submit`) to\nget the next step. This call creates a new session implicitly, unless\n`session_id` is provided together with that session's `session_token`\n(for step-up or reauthentication on an existing session).\n\nThe browser `Origin` header selects which deployment serves this attempt.\nThe server checks the origin against the project's origin patterns and live\npreviews, and the deployment that origin serves is the target: the\nproject's newest primary deployment when it names a primary origin, or the\nnewest live deployment to a preview URL. A\ndeployment is a release, the immutable bundle of the project's\nconfiguration, made live at an origin. The deployment's release supplies\nflow definitions, user schemas and branding. The resolved deployment is\nsealed into the flow's cookie so later steps keep the same\nconfiguration.\n\n- An origin that matches no pattern answers `403` with\n  `proj.origin_not_allowed`, including when the project lists no origins.\n  Add the origin with `zitadel origin add`.\n- An origin that matches a preview pattern with no live preview answers\n  `403` with `proj.preview_not_live`. Run `zitadel preview` on the branch.\n- Nothing deployed to a listed origin or a live preview answers `409`\n  with `rel.not_deployed`. Run `zitadel deploy`: a primary origin added\n  since the last deploy serves nothing until the next one.\n- A loopback origin the project does not list answers `409` with\n  `rel.not_deployed` too, as no deployment can name it. Add it with\n  `zitadel origin add <origin> --kind primary`, then run `zitadel deploy`.\n- A revoked release answers `409` with `rel.revoked`.\n\nA request with no `Origin` passes the check, and so does the server's own\norigin, from which its console previews a project's login. Both are served\nthe project's newest primary deployment unless the project lists that\norigin; with no primary deployment they answer `409` with\n`rel.no_default`. A loopback origin passes the check and is its own\ntarget. A step submitted from the server's own origin is still refused\nunless the project lists it.\n\nThe response contains an `id` field, the flow handle. Use it as the path\nparameter for all subsequent `/flows/{flow_id}/submit` calls.\n\nThe response also sets an encrypted `HttpOnly` cookie, `_zflow_{id}`,\ncontaining the flow's orchestration state (current step, collected\ndata, history). The server is stateless between requests: all flow state\nlives in this cookie. The browser sends it automatically on subsequent\nrequests. Each flow has a cookie of its own, so two sign-ins in one\nbrowser do not end each other. A browser keeps at most three: starting\na flow deletes the oldest flow cookies the request carried beyond that,\nand ends their flows.\n",
         "tags": [
           "Flows"
         ],
@@ -2066,9 +2066,10 @@
     "/flows/{flow_id}": {
       "get": {
         "operationId": "getFlowStep",
+        "x-zitadel-cookie": "_zflow_{flow_id}",
         "x-zitadel-returns-secret": true,
         "summary": "Get the current step of a flow",
-        "description": "Returns the current step of a flow without advancing it. Use it to render\nthe step again after a page reload or a network error.\n\nThe flow endpoints are the runtime calls the login component\n(`<zitadel-login>`) makes, step by step. `createFlow` (`POST /flows`) starts a flow, and\n`submitFlowStep` (`POST /flows/{flow_id}/submit`) advances it.\n\nFor a sign-up step, prepares `step.gates.signup_pow.challenge`: one that\ncreates its user on submit, or one carrying a passkey registration that\ncreates its user.\nReuses challenges with more than a minute remaining; otherwise issues a\nnew one. If this render resolves parked SSO state, it first returns the\nupdated cookie; fetch the step again to obtain its puzzle.\n\nReuses the deployment sealed into `_zflow` at `createFlow`; it does not\nre-resolve from `Origin`. If that release was revoked since the attempt\nstarted, the response is `409` with `rel.revoked`.\n",
+        "description": "Returns the current step of a flow without advancing it. Use it to render\nthe step again after a page reload or a network error.\n\nThe flow endpoints are the runtime calls the login component\n(`<zitadel-login>`) makes, step by step. `createFlow` (`POST /flows`) starts a flow, and\n`submitFlowStep` (`POST /flows/{flow_id}/submit`) advances it.\n\nFor a sign-up step, prepares `step.gates.signup_pow.challenge`: one that\ncreates its user on submit, or one carrying a passkey registration that\ncreates its user.\nReuses challenges with more than a minute remaining; otherwise issues a\nnew one. If this render resolves parked SSO state, it first returns the\nupdated cookie; fetch the step again to obtain its puzzle.\n\nThe browser sends the flow's cookie, `_zflow_{flow_id}`, which\n`createFlow` or the last submit set. A request without it, or whose\ncookie holds another flow, answers `404` with `flow.not_found`.\n\nReuses the deployment sealed into the flow's cookie at `createFlow`; it\ndoes not re-resolve from `Origin`. If that release was revoked since the attempt\nstarted, the response is `409` with `rel.revoked`.\n",
         "tags": [
           "Flows"
         ],
@@ -2076,9 +2077,6 @@
         "parameters": [
           {
             "$ref": "#/components/parameters/flow-id"
-          },
-          {
-            "$ref": "#/components/parameters/flow-cookie"
           }
         ],
         "responses": {
@@ -2163,9 +2161,10 @@
     "/flows/{flow_id}/submit": {
       "post": {
         "operationId": "submitFlowStep",
+        "x-zitadel-cookie": "_zflow_{flow_id}",
         "x-zitadel-returns-secret": true,
         "summary": "Submit a flow step",
-        "description": "Submits the user's input for the current step of a flow. The server\nvalidates it, processes it (for example, verifies a credential), advances\nthe flow through any invisible steps, and returns the next visible step.\nThe flow endpoints are the runtime calls the login component\n(`<zitadel-login>`) makes, step by step; `createFlow` (`POST /flows`) starts a flow.\n\nThe response sets an updated encrypted `HttpOnly` cookie (`_zflow`)\nwith the new flow state. The server is stateless: all orchestration\nstate is carried in this cookie between requests.\n\nSign-up additionally requires a single-use `gate_proofs.signup_pow`\nsolution for `step.gates.signup_pow`: a password sign-up (`create_user`)\nsends it with the submit, and a passkey registration that creates its user\nsends it with the attestation in `challenge_response`. Pending\nchallenges and rate counters are stored on the server. Invalid or spent\nproofs return `403 flow.proof_invalid`; exhausted per-flow budgets return\n`429 flow.rate_limited`. GET the current step to obtain or refresh its\nchallenge before solving. Start and Submit announce the gate without a puzzle.\n\n**Important:** The `id` in the response may differ from the `id` used in\nthe request. This happens when a flow pivots (pushes a new flow onto the\nstack) or when a stacked flow completes (auto-pops to the parent flow).\nAlways use the `id` from the latest response for the next request.\n\n## Flow completion\n\nWhen `step.type` is `complete`, the flow is terminal. The `step.behavior`\nfield tells the frontend what to do:\n\n| `behavior`   | Action                                                     |\n|------------- |------------------------------------------------------------|\n| `redirect`   | Navigate to `redirect_uri` (OIDC/SAML auth request done). |\n| `show`       | Render the step as a success screen, such as registration. |\n\nA `complete` step is only returned when the **entire flow stack** is done.\nIf a stacked flow (for example, recovery pivoted from login) finishes, the\nserver auto-pops to the parent flow and returns the parent's next step.\nThe frontend never sees a `complete` for intermediate flows.\n\n## External sign-in\n\n`{action: \"sso\", sso_provider_id, return_target}` on a step that offers\n`sso_providers` returns the server-emitted `sso-redirect` step, whose\n`redirect_url` the frontend navigates to.\n\n- The flow state does not change, but `_zflow` is re-sealed like on\n  every response, so its ten-minute window restarts at this submission;\n  the external sign-in and the return must complete within it.\n- A second `Set-Cookie` line carries the browser-binding cookie the\n  callback checks: `HttpOnly`, `Path=/`, `SameSite=Lax`.\n- On every host except http loopback it is `__Host-_zsso` with `Secure`.\n- When the request host is http loopback (local development, where\n  Safari rejects `Secure`), it is `_zsso` with no `Secure`; the\n  `__Host-` prefix is dropped because it requires `Secure`.\n\nAn identity provider (an external sign-in such as Google) whose\n`client_id` is a `${{ NAME }}` reference has it filled from the project's\nvariables. A provider the server cannot start a sign-in with, including a\nreference with no variable behind it, re-renders the step with\n`error.sso_unavailable`.\n\nReuses the deployment sealed into `_zflow` at `createFlow`; it does not\nre-resolve from `Origin`. If that release was revoked since the attempt\nstarted, the response is `409` with `rel.revoked`.\n",
+        "description": "Submits the user's input for the current step of a flow. The server\nvalidates it, processes it (for example, verifies a credential), advances\nthe flow through any invisible steps, and returns the next visible step.\nThe flow endpoints are the runtime calls the login component\n(`<zitadel-login>`) makes, step by step; `createFlow` (`POST /flows`) starts a flow.\n\nThe browser sends the flow's encrypted `HttpOnly` cookie,\n`_zflow_{flow_id}`, and the response sets it again with the new flow\nstate. The server is stateless: all orchestration state is carried in\nthis cookie between requests. A request without it answers `401` with\n`flow.cookie_invalid`.\n\nSign-up additionally requires a single-use `gate_proofs.signup_pow`\nsolution for `step.gates.signup_pow`: a password sign-up (`create_user`)\nsends it with the submit, and a passkey registration that creates its user\nsends it with the attestation in `challenge_response`. Pending\nchallenges and rate counters are stored on the server. Invalid or spent\nproofs return `403 flow.proof_invalid`; exhausted per-flow budgets return\n`429 flow.rate_limited`. GET the current step to obtain or refresh its\nchallenge before solving. Start and Submit announce the gate without a puzzle.\n\n**Important:** The `id` in the response may differ from the `id` used in\nthe request. This happens when a flow pivots (pushes a new flow onto the\nstack) or when a stacked flow completes (auto-pops to the parent flow).\nAlways use the `id` from the latest response for the next request: the\ncookie moves with it, to `_zflow_{id}`, and the response deletes the\none under the old `id`.\n\n## Flow completion\n\nWhen `step.type` is `complete`, the flow is terminal. The `step.behavior`\nfield tells the frontend what to do:\n\n| `behavior`   | Action                                                     |\n|------------- |------------------------------------------------------------|\n| `redirect`   | Navigate to `redirect_uri` (OIDC/SAML auth request done). |\n| `show`       | Render the step as a success screen, such as registration. |\n\nA `complete` step is only returned when the **entire flow stack** is done.\nIf a stacked flow (for example, recovery pivoted from login) finishes, the\nserver auto-pops to the parent flow and returns the parent's next step.\nThe frontend never sees a `complete` for intermediate flows.\n\n## External sign-in\n\n`{action: \"sso\", sso_provider_id, return_target}` on a step that offers\n`sso_providers` returns the server-emitted `sso-redirect` step, whose\n`redirect_url` the frontend navigates to.\n\n- The flow state does not change, but its cookie is re-sealed like on\n  every response, so its ten-minute window restarts at this submission;\n  the external sign-in and the return must complete within it.\n- A second `Set-Cookie` line carries the browser-binding cookie the\n  callback checks: `HttpOnly`, `Path=/`, `SameSite=Lax`.\n- On every host except http loopback it is `__Host-_zsso` with `Secure`.\n- When the request host is http loopback (local development, where\n  Safari rejects `Secure`), it is `_zsso` with no `Secure`; the\n  `__Host-` prefix is dropped because it requires `Secure`.\n\nAn identity provider (an external sign-in such as Google) whose\n`client_id` is a `${{ NAME }}` reference has it filled from the project's\nvariables. A provider the server cannot start a sign-in with, including a\nreference with no variable behind it, re-renders the step with\n`error.sso_unavailable`.\n\nReuses the deployment sealed into the flow's cookie at `createFlow`; it\ndoes not re-resolve from `Origin`. If that release was revoked since the attempt\nstarted, the response is `409` with `rel.revoked`.\n",
         "tags": [
           "Flows"
         ],
@@ -2173,9 +2172,6 @@
         "parameters": [
           {
             "$ref": "#/components/parameters/flow-id"
-          },
-          {
-            "$ref": "#/components/parameters/flow-cookie"
           },
           {
             "name": "Origin",
@@ -16518,7 +16514,7 @@
           },
           "session_token": {
             "type": "string",
-            "description": "Reserved for future rotation. The sealed `_zflow` cookie carries the flow state today."
+            "description": "Reserved for future rotation. The flow's sealed `_zflow_{flow_id}` cookie carries the flow state today."
           },
           "step": {
             "$ref": "#/components/schemas/flow-step"
@@ -16993,7 +16989,7 @@
         "properties": {
           "session_token": {
             "type": "string",
-            "description": "Reserved for future rotation. The sealed `_zflow` cookie carries the flow state today."
+            "description": "Reserved for future rotation. The flow's sealed `_zflow_{flow_id}` cookie carries the flow state today."
           },
           "action": {
             "type": "string",
@@ -40325,20 +40321,11 @@
         "name": "flow_id",
         "in": "path",
         "required": true,
-        "description": "Flow ID returned by POST /flows or the latest POST /flows/{flow_id}/submit.\nUsed to look up the correct flow state from the encrypted cookie,\nwhich can hold multiple concurrent flows. May change between responses\nwhen a flow pivot or pop occurs — always use the `id` from the latest response.\n",
+        "description": "Flow ID returned by POST /flows or the latest POST /flows/{flow_id}/submit.\nNames the flow's encrypted cookie, `_zflow_{flow_id}`, which holds its\nstate; each flow in a browser has its own. May change between responses\nwhen a flow pivot or pop occurs — always use the `id` from the latest response.\n",
         "schema": {
           "type": "string"
         },
         "example": "flow_01KWH8Q5NZT7F0N9WD3P2E4YM7"
-      },
-      "flow-cookie": {
-        "name": "_zflow",
-        "in": "cookie",
-        "required": true,
-        "description": "Encrypted flow state cookie set by `POST /flows` or the previous\n`POST /flows/{flow_id}/submit`. The cookie holds the sealed state of one\nflow; the `{flow_id}` path parameter must name that flow, any other id is\nrefused.\n\nBrowsers send this automatically; non-browser clients must capture the\n`Set-Cookie` header and resend it.\n",
-        "schema": {
-          "type": "string"
-        }
       },
       "attempt-id": {
         "name": "attempt_id",
@@ -40632,7 +40619,7 @@
         "example": "private, no-store"
       },
       "set-cookie-flow": {
-        "description": "The cookies this response sets, one `Set-Cookie` line per element; the\ngenerated server emits the lines separately, since the comma-joined form\nOpenAPI prescribes for array headers is invalid for `Set-Cookie`\n(RFC 6265). Browsers never expose the header to script, so this shape\nconcerns server-side and generated non-browser clients only.\n\nThe first element is always `_zflow`, the encrypted flow state: HttpOnly,\nSecure, SameSite=Strict, Path=/. Starting a flow and every submit\nresponse that returns a step rotate it, including validation failures; a\nsubmission refused with an error sets no cookie. `GET /flows/{flow_id}`\nsets it only when the render resolved a parked SSO identity. The\n`sso-redirect` response appends the browser-binding cookie the callback\nchecks.\n",
+        "description": "The cookies this response sets, one `Set-Cookie` line per element; the\ngenerated server emits the lines separately, since the comma-joined form\nOpenAPI prescribes for array headers is invalid for `Set-Cookie`\n(RFC 6265). Browsers never expose the header to script, so this shape\nconcerns server-side and generated non-browser clients only.\n\nThe first element is always the flow's cookie, `_zflow_{id}` for the\nresponse's `id`, holding the encrypted flow state: HttpOnly, Secure,\nSameSite=Strict, Path=/. Starting a flow and every submit response that\nreturns a step rotate it, including validation failures; a submission\nrefused with an error sets no cookie. `GET /flows/{flow_id}` sets it only\nwhen the render resolved a parked SSO identity. A response whose `id`\ndiffers from the request's deletes the cookie under the old one. Starting\na flow deletes the oldest flow cookies the request carried, so a browser\nholds at most three. The `sso-redirect` response appends the\nbrowser-binding cookie the callback checks.\n",
         "schema": {
           "type": "array",
           "items": {
@@ -40643,13 +40630,13 @@
           "step": {
             "summary": "Any step response",
             "value": [
-              "_zflow=<encrypted-payload>; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=600"
+              "_zflow_flow_01H8Z=<encrypted-payload>; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=600"
             ]
           },
           "sso-redirect": {
             "summary": "The sso-redirect step adds the binding cookie",
             "value": [
-              "_zflow=<encrypted-payload>; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=600",
+              "_zflow_flow_01H8Z=<encrypted-payload>; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=600",
               "__Host-_zsso=<nonce>; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=900"
             ]
           }

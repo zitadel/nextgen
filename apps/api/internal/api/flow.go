@@ -22,11 +22,6 @@ import (
 	"github.com/zitadel/nextgen/internal/service"
 )
 
-const (
-	flowCookieName          = "_zflow"
-	flowCookieMaxAgeSeconds = 600
-)
-
 func (h *Handler) CreateFlow(ctx context.Context, req *api.CreateFlowRequest, params api.CreateFlowParams) (api.CreateFlowRes, error) {
 	audit.BindPublicRequest(ctx, string(req.ProjectID), "", "")
 
@@ -133,7 +128,7 @@ func (h *Handler) CreateFlow(ctx context.Context, req *api.CreateFlowRequest, pa
 
 	resp := h.buildFlowResponse(ctx, result, false)
 	return &api.FlowResponseHeaders{
-		SetCookie:    []string{flowSetCookie(ctx, cookieValue, false)},
+		SetCookie:    startFlowSetCookies(ctx, result.State.ID, cookieValue),
 		CacheControl: api.NewOptString(sessionStateCacheControl),
 		Response:     resp,
 	}, nil
@@ -148,7 +143,7 @@ func bindFlowRequest(ctx context.Context, state *flowengine.State) {
 }
 
 func (h *Handler) SubmitFlowStep(ctx context.Context, req *api.FlowSubmitRequest, params api.SubmitFlowStepParams) (api.SubmitFlowStepRes, error) {
-	state, err := h.openState(ctx, params.Zflow)
+	state, err := h.openState(ctx, flowCookie(ctx, params.FlowID))
 	if err != nil {
 		return nil, normalizeFlowError(err)
 	}
@@ -286,16 +281,16 @@ func (h *Handler) SubmitFlowStep(ctx context.Context, req *api.FlowSubmitRequest
 	if result.Step != nil && result.Step.Error != nil {
 		logFlowStepFailure(ctx, state.ProjectID, result.Step)
 		return &api.SubmitFlowStepBadRequestHeaders{
-			SetCookie:    []string{flowSetCookie(ctx, cookieValue, false)},
+			SetCookie:    continueFlowSetCookies(ctx, state.ID, result.State.ID, cookieValue, false),
 			CacheControl: api.NewOptString(sessionStateCacheControl),
 			Response:     api.NewFlowResponseSubmitFlowStepBadRequest(flowResp),
 		}, nil
 	}
 
-	// _zflow stays first: the generated client reads only the first
+	// The flow cookie stays first: the generated client reads only the first
 	// Set-Cookie line. The redirect step adds the binding cookie the callback
 	// checks.
-	cookies := []string{flowSetCookie(ctx, cookieValue, terminal)}
+	cookies := continueFlowSetCookies(ctx, state.ID, result.State.ID, cookieValue, terminal)
 	if result.SSOBindingNonce != "" {
 		cookies = append(cookies, ssoBindingSetCookie(ctx, result.SSOBindingNonce))
 	}
@@ -307,7 +302,7 @@ func (h *Handler) SubmitFlowStep(ctx context.Context, req *api.FlowSubmitRequest
 }
 
 func (h *Handler) GetFlowStep(ctx context.Context, params api.GetFlowStepParams) (api.GetFlowStepRes, error) {
-	state, err := h.openState(ctx, params.Zflow)
+	state, err := h.openState(ctx, flowCookie(ctx, params.FlowID))
 	if err != nil {
 		return mapFlowGetError(ctx, err)
 	}
@@ -339,13 +334,13 @@ func (h *Handler) GetFlowStep(ctx context.Context, params api.GetFlowStepParams)
 	var setCookie []string
 	switch {
 	case terminal:
-		setCookie = []string{flowSetCookie(ctx, "", true)}
+		setCookie = continueFlowSetCookies(ctx, state.ID, result.State.ID, "", true)
 	case result.Reseal:
 		cookieValue, err := h.sealState(ctx, result.State)
 		if err != nil {
 			return nil, err
 		}
-		setCookie = []string{flowSetCookie(ctx, cookieValue, false)}
+		setCookie = continueFlowSetCookies(ctx, state.ID, result.State.ID, cookieValue, false)
 	}
 	// A render can end on an error key too: a parked ceremony failure, or a
 	// provider the engine could not route.
@@ -417,29 +412,6 @@ func (h *Handler) sealState(ctx context.Context, state *flowengine.State) (strin
 		return "", err
 	}
 	return cookieCrypter.Encrypt(string(payload))
-}
-
-func flowSetCookie(ctx context.Context, value string, clear bool) string {
-	c := &http.Cookie{
-		Name:     flowCookieName,
-		HttpOnly: true,
-		// Secure follows the request scheme so Safari can keep the cookie on
-		// http://localhost (see cookieSecureFromContext).
-		Secure:   cookieSecureFromContext(ctx),
-		SameSite: http.SameSiteStrictMode,
-		// Path=/ ensures that each Set-Cookie replaces the previous one in
-		// the browser's cookie jar rather than accumulating — without an
-		// explicit path the browser derives the path from the request URI,
-		// which differs across /flows and /flows/{flow_id}/submit endpoints.
-		Path: "/",
-	}
-	if clear {
-		c.MaxAge = -1 // emits "Max-Age=0", instructing browsers to delete
-		return c.String()
-	}
-	c.Value = value
-	c.MaxAge = flowCookieMaxAgeSeconds
-	return c.String()
 }
 
 // buildFlowResponse assembles the wire response for a flow step. Branding is

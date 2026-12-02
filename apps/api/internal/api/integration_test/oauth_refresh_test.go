@@ -84,7 +84,7 @@ func (r refreshRun) grant(t *testing.T, scope string) (tokens map[string]any, co
 		if answer.Step.Complete != "" {
 			return answer, nil
 		}
-		return answer, &http.Cookie{Name: "_zflow", Value: flowCookie(t, resp)}
+		return answer, flowCookieFrom(t, resp)
 	}
 	flow, cookie := step("/flows", map[string]any{"project_id": r.f.project.ID, "purpose": "login", "auth_request_id": handle}, resp.Cookies()[0])
 	submit := "/flows/" + flow.ID + "/submit"

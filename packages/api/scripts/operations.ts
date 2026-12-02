@@ -30,6 +30,7 @@ type Operation = {
   "x-zitadel-read-only"?: unknown;
   "x-zitadel-plane"?: unknown;
   "x-zitadel-returns-secret"?: unknown;
+  "x-zitadel-cookie"?: unknown;
 };
 type PathItem = { parameters?: Parameter[] } & Partial<Record<(typeof METHODS)[number], Operation>>;
 
@@ -85,7 +86,26 @@ function operationOf(path: string, method: string, item: PathItem, operation: Op
     readOnly: method === "get" || operation["x-zitadel-read-only"] === true,
     plane: plane(operation),
     returnsSecret: operation["x-zitadel-returns-secret"] === true,
+    cookie: cookie(parameters, operation),
   };
+}
+
+/**
+ * The cookie only a browser carries that an operation reads: a cookie
+ * parameter, or one whose name depends on the request and so is no parameter
+ * (`x-zitadel-cookie`, such as `_zflow_{flow_id}`).
+ */
+function cookie(
+  parameters: readonly { name: string; in: string }[],
+  operation: Operation,
+): string | null {
+  const named = operation["x-zitadel-cookie"];
+  if (named !== undefined && typeof named !== "string") {
+    throw new Error(
+      `${operation.operationId} sets x-zitadel-cookie to ${JSON.stringify(named)}; it names a cookie`,
+    );
+  }
+  return named ?? parameters.find((parameter) => parameter.in === "cookie")?.name ?? null;
 }
 
 /**
@@ -319,6 +339,11 @@ export type ApiOperation = Readonly<{
    * signs a caller in (\`x-zitadel-returns-secret\`).
    */
   returnsSecret: boolean;
+  /**
+   * The cookie only a browser carries that it reads, a cookie parameter or
+   * one \`x-zitadel-cookie\` names, or \`null\` when it reads none.
+   */
+  cookie: string | null;
 }>;
 
 /** Every operation of the API, in the order the spec declares them. */

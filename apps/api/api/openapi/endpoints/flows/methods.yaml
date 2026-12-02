@@ -21,7 +21,7 @@ post:
     deployment is a release, the immutable bundle of the project's
     configuration, made live at an origin. The deployment's release supplies
     flow definitions, user schemas and branding. The resolved deployment is
-    sealed into the `_zflow` cookie so later steps keep the same
+    sealed into the flow's cookie so later steps keep the same
     configuration.
 
     - An origin that matches no pattern answers `403` with
@@ -48,10 +48,14 @@ post:
     The response contains an `id` field, the flow handle. Use it as the path
     parameter for all subsequent `/flows/{flow_id}/submit` calls.
 
-    The response also sets an encrypted `HttpOnly` cookie (`_zflow`) containing
-    the flow's orchestration state (current step, collected data, history).
-    The server is stateless between requests: all flow state lives in this
-    cookie. The browser sends it automatically on subsequent requests.
+    The response also sets an encrypted `HttpOnly` cookie, `_zflow_{id}`,
+    containing the flow's orchestration state (current step, collected
+    data, history). The server is stateless between requests: all flow state
+    lives in this cookie. The browser sends it automatically on subsequent
+    requests. Each flow has a cookie of its own, so two sign-ins in one
+    browser do not end each other. A browser keeps at most three: starting
+    a flow deletes the oldest flow cookies the request carried beyond that,
+    and ends their flows.
   tags:
     - Flows
   security: []

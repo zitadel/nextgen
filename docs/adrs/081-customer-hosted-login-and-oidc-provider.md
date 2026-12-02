@@ -617,3 +617,15 @@ bound of §8.3 could not count the bindings it holds. The authorization
 endpoint answers such a `POST`, or one whose browser does not say where it
 came from (`Sec-Fetch-Site`), with a `303` to the same request as a `GET`,
 which sends them. A `POST` from the issuer's own site goes on as it is.
+
+## Amendment (2026-12-02): §8.3, a cookie per flow
+
+Each flow has a cookie of its own, `_zflow_{flow_id}`, so two sign-ins in one
+browser no longer end each other. The cookie follows the flow's `id`: a
+response whose `id` changed, after a pivot or a pop, sets the new cookie and
+deletes the old one. A sealed flow state is a few KB, and a browser sends
+every flow cookie with every request to the host, so a browser keeps at most
+three: starting a flow deletes the oldest the request carried beyond that,
+which ends those flows. The name depends on the request, so the cookie is no
+parameter of the spec; `x-zitadel-cookie` names it on the operations that
+read it.

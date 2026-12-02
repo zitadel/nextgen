@@ -35942,7 +35942,8 @@ type FlowResponse struct {
 	ID string `json:"id"`
 	// Underlying session ID. Stable across all stacked flows.
 	SessionID string `json:"session_id"`
-	// Reserved for future rotation. The sealed `_zflow` cookie carries the flow state today.
+	// Reserved for future rotation. The flow's sealed `_zflow_{flow_id}` cookie carries the flow state
+	// today.
 	SessionToken OptString `json:"session_token"`
 	Step         FlowStep  `json:"step"`
 	// Resolved branding inherited from the app → team → project hierarchy. Determined at flow creation
@@ -38089,7 +38090,8 @@ func (s *FlowStepPurpose) UnmarshalText(data []byte) error {
 // The request body for submitting the current step of a flow.
 // Ref: #
 type FlowSubmitRequest struct {
-	// Reserved for future rotation. The sealed `_zflow` cookie carries the flow state today.
+	// Reserved for future rotation. The flow's sealed `_zflow_{flow_id}` cookie carries the flow state
+	// today.
 	SessionToken OptString `json:"session_token"`
 	// Which action to take. Must be a key from the step's `actions` dictionary:
 	//
