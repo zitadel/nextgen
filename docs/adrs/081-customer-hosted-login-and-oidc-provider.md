@@ -646,14 +646,17 @@ admits the request before it resolves a definition, so:
   step (§11) in place of a refusal.
 
 `POST /flows` reads the session cookie the proxy forwards (ADR 073). A
-session of the project answers a request whose client needs no consent at
-once: the flow's first step is the terminal `redirect` with the code, bound
+session of the project answers a sign-in (a flow of purpose `login`) whose
+client needs no consent at once: the flow's first step is the terminal `redirect` with the code, bound
 to that session, and no handoff. The session must be active, and signed in
 to an active user who last proved a credential within `max_age`. The user
 must also be one the flow's definition would sign in, of its user schema,
 and the one `login_hint` names, when the request names one: a session never
 skips who a sign-in admits. Otherwise:
 
+- A page that starts any other purpose (`register`, `reauth`) gets that
+  flow's step: a session never answers for a registration or a fresh
+  proof.
 - `prompt=login` (a `max_age` of 0, which no clock skew meets) and
   `prompt=select_account` sign the person in, until account choice is a step
   (§11). `prompt=create` registers a new account.

@@ -70,10 +70,10 @@ properties:
       signs the user in as `purpose` says when the project has no
       registration. Its `login_hint` takes the place of `hint.login_name`.
 
-      A user already signed in needs no page. The flow ends at once in a
-      `redirect` that carries the code, with no `handoff_token`, when the
-      browser's session cookie holds an active session of the project and
-      all of these hold:
+      A user already signed in needs no page to sign in. A flow of purpose
+      `login` ends at once in a `redirect` that carries the code, with no
+      `handoff_token`, when the browser's session cookie holds an active
+      session of the project and all of these hold:
 
       - its user is active, of the flow definition's user schema, and the
         one the request's `login_hint` names, when it names one;

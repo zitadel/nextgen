@@ -638,6 +638,7 @@ func TestFlowService_Start_TheBrowsersSessionAnswers(t *testing.T) {
 	}
 	tests := []struct {
 		name       string
+		purpose    domain.FlowDefinitionPurpose
 		prompt     []string
 		maxAge     *time.Duration
 		session    *domain.Session
@@ -662,10 +663,13 @@ func TestFlowService_Start_TheBrowsersSessionAnswers(t *testing.T) {
 		{name: "a user of another user schema", session: signedInAgo(time.Hour), userActive: new(true), userSchemaURL: "urn:zitadel:schema:partner-user:1"},
 		{name: "prompt=select_account", prompt: []string{domain.AuthRequestPromptSelectAccount}},
 		{name: "prompt=create", prompt: []string{domain.AuthRequestPromptCreate}},
+		{name: "a page that registers", purpose: domain.FlowDefinitionPurposeRegister},
+		{name: "a page that asks for a fresh proof", purpose: domain.FlowDefinitionPurposeReauth},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			def := newDef("login", "1.0.0", domain.FlowDefinitionAudience{}, domain.FlowDefinitionPurposeLogin)
+			// The zero purpose is login.
+			def := newDef("login", "1.0.0", domain.FlowDefinitionAudience{}, tt.purpose)
 			sm := &fakeStateMachine{startResult: flowengine.StepResult{State: &flowengine.State{ProjectID: def.ProjectID}, Step: &flowengine.Step{}}}
 			ctrl := gomock.NewController(t)
 			pool := servicemocks.NewMockPool(ctrl)
@@ -689,7 +693,7 @@ func TestFlowService_Start_TheBrowsersSessionAnswers(t *testing.T) {
 			_, err := service.NewFlowService(service.NewPool(pool), sm, domain.BuiltinSchemaBases{}, nil, nil).Start(
 				withPinnedSchema(t, t.Context(), "human-user", testUserSchema.URL), service.StartFlowRequest{
 					Definition:     def,
-					Purpose:        domain.FlowDefinitionPurposeLogin,
+					Purpose:        tt.purpose,
 					AuthRequest:    &service.AdmittedAuthRequest{AuthRequest: &domain.AuthRequest{ID: "authreq_1", ProjectID: def.ProjectID, Prompt: tt.prompt, MaxAge: tt.maxAge}},
 					BrowserSession: browser,
 				})

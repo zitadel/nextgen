@@ -271,10 +271,13 @@ func (s *flowService) Start(ctx context.Context, req StartFlowRequest) (res flow
 			Client: req.AuthRequest.Client,
 			None:   slices.Contains(req.AuthRequest.Prompt, domain.AuthRequestPromptNone),
 		}
-		// prompt=select_account asks for a page: the person picks the account
-		// by signing in, until account choice is a step (ADR 081 §11).
-		// prompt=create asks for a new account, which no session holds.
-		if req.BrowserSession != nil && !slices.Contains(req.AuthRequest.Prompt, domain.AuthRequestPromptSelectAccount) &&
+		// The session answers a sign-in only: a page that asks to register,
+		// to prove a credential afresh or for any other purpose gets its
+		// step. prompt=select_account asks for a page: the person picks the
+		// account by signing in, until account choice is a step (ADR 081
+		// §11). prompt=create asks for a new account, which no session holds.
+		if req.BrowserSession != nil && req.Purpose == domain.FlowDefinitionPurposeLogin &&
+			!slices.Contains(req.AuthRequest.Prompt, domain.AuthRequestPromptSelectAccount) &&
 			!slices.Contains(req.AuthRequest.Prompt, domain.AuthRequestPromptCreate) {
 			answers, err := sessionMayAnswer(ctx, s.v2Pool.Statements(), req.AuthRequest.AuthRequest, *req.BrowserSession, userSchema.URL, time.Now())
 			if err != nil {
