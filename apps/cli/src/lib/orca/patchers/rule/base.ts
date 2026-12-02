@@ -62,7 +62,7 @@ const LOCAL_SERVER_ENV_COMMENT = [
 const DEVELOPMENT_ENV_FILE = ".env.development.local";
 
 /** The reason a proxy wiring is reported as unknown rather than outdated or detached, for an app whose client predates the key. */
-export const LEGACY_CLIENT_REASON =
+const LEGACY_CLIENT_REASON =
   "the app's client does not pass publishableKey to configureZitadel yet, so the proxy an earlier CLI wrote stays until it does; then doctor --fix replaces it";
 
 /** The source with its comments removed, so a commented-out wiring is not read as a live one. */
@@ -71,7 +71,7 @@ function withoutComments(source: string): string {
 }
 
 /** Whether a client passes `publishableKey` to `configureZitadel` in code that runs. */
-export function wiresPublishableKey(source: string): boolean {
+function wiresPublishableKey(source: string): boolean {
   return /configureZitadel\(\s*\{[^}]*\bpublishableKey\s*:/.test(withoutComments(source));
 }
 
