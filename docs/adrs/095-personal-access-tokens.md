@@ -129,9 +129,12 @@ policy later.
   revocation end it, and the list shows which client made each. There is no
   operation yet that ends one client's grant; when there is, ending the PATs
   it created as well is a small change.
-- **The MCP endpoint does not ask before creating one.** Like the other
-  operations that answer with a credential (ADR 094 §5, PR 3542), the
-  deliberately ticked scope is the gate, and the event names the client.
+- **Asking the person through the MCP endpoint follows ADR 094 §5.**
+  Creating a PAT is a marked call with a scope of its own, so that scope is
+  the gate: the endpoint asks where the client can answer, and a client that
+  cannot is served because its token carries the scope. Until the endpoint
+  asks about marked calls (ADR 094 §12 step 5), it is not asked, as the
+  three other operations that answer with a credential are not.
 - **Listed and revoked by the owner** with any credential of theirs that
   carries the scope: a Console session, a person's token, or a PAT (a PAT may
   revoke itself). Listing asks `personal_access_token.read`, revoking
