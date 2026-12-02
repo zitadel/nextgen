@@ -41,15 +41,17 @@ export function bindResource<S extends object>(
   options: ZitadelResourceOptions,
 ): Readable<BoundResource<S>> & { refresh: () => Promise<S> } {
   requireHookContext(hook);
-  const store = lookup(options);
-  const initial = store.getServerSnapshot();
+  const initial = lookup(options).getServerSnapshot();
   const state = readable<S>(initial, (set) => {
+    // Look the store up when the first subscriber comes, not when the hook is called: core forgets
+    // an unheld store after its retention window, and a store looked up earlier would no longer be
+    // the one that other hooks of the same project share.
+    const store = lookup(options);
     let active = true;
     const update = (): void => {
       set(store.getSnapshot());
     };
     const unsubscribe = store.subscribe(update);
-    update();
     queueMicrotask(() => {
       if (active) {
         update();
@@ -60,7 +62,7 @@ export function bindResource<S extends object>(
       unsubscribe();
     };
   });
-  const refresh = store.refresh;
+  const refresh = (): Promise<S> => lookup(options).refresh();
   const { subscribe } = derived<Readable<S>, BoundResource<S>>(
     state,
     (snapshot) => ({ ...snapshot, refresh }),
