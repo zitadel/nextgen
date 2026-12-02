@@ -494,6 +494,11 @@ type TokenStatements interface {
 	ListTokens(ctx context.Context, filter *database.ListOptions[domain.TokenField]) (*database.ListResult[*domain.Token], error)
 	DeleteTokenByID(ctx context.Context, projectID, tokenID string) error
 	DeleteTokensBySessionID(ctx context.Context, projectID, sessionID string) error
+	// DeletePersonalAccessTokensByUserID ends the personal access tokens of
+	// userID in projectID that have not expired at now, and answers how
+	// many. Expired records stay for the purge (ADR 095 §3), so the number
+	// counts only tokens that worked until this call.
+	DeletePersonalAccessTokensByUserID(ctx context.Context, projectID, userID string, now time.Time) (int64, error)
 }
 
 // TODO(adlerhurst): until go 1.27 only [StatementPool] and [Statements] are used, the rest is prepared for generic methods

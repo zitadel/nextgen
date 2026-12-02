@@ -49,7 +49,7 @@ var payloadByEventType = map[string]string{
 	"team.membership.updated": "team-membership-updated-payload.yaml",
 
 	"auth.token.issued":  "auth-token-issued-payload.yaml",
-	"auth.token.revoked": "empty-event-payload.yaml",
+	"auth.token.revoked": "auth-token-revoked-payload.yaml",
 
 	"session.established": "session-established-payload.yaml",
 	"session.deleted":     "session-deleted-payload.yaml",
@@ -168,7 +168,9 @@ var webhookByEventType = map[string]webhookDoc{
 
 	"auth.token.issued": {description: "A token was issued."},
 	"auth.token.revoked": {description: "A token was revoked. Deleting a session revokes its tokens too. " +
-		"Those events carry the session's `session_id` and no `entity_id`."},
+		"Those events carry the session's `session_id` and no `entity_id`. Setting a person's password " +
+		"ends their personal access tokens: that event carries the person's `user_id`, no `entity_id`, " +
+		"and a payload with the `reason`, the `type` and the `count` of tokens that ended."},
 
 	"session.established": {description: "A session was established, by a sign-in or by exchanging a session."},
 	"session.deleted":     {description: "A session was revoked."},
