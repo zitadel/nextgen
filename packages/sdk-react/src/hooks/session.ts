@@ -1,6 +1,27 @@
-import { sessionStore } from "@zitadel/sdk-core/session";
+import { type ZitadelSessionSnapshot, sessionStore } from "@zitadel/sdk-core/session";
 import { useBindResource } from "./bind-resource.js";
-import type { ZitadelSessionResult } from "./types.js";
+
+/**
+ * The state {@link useSession} returns: the session snapshot and a way to read it again.
+ *
+ * The snapshot part is flat plain data: `status`, `session`, `error` and `isRefreshing`. They are
+ * documented on {@link ZitadelSessionSnapshot}. The session never carries a token, because the token
+ * is an `HttpOnly` cookie that client code cannot read.
+ */
+export type ZitadelSessionResult = ZitadelSessionSnapshot & {
+  /**
+   * Reads the session again and updates every component on the page.
+   *
+   * Call it after your code changes the session, for example from a sign-out handler, to update
+   * every component on the page without a page load. It resolves with the snapshot
+   * of the newest read, which can be a read that started after this call, and it never rejects. A
+   * failed read resolves with a snapshot whose `error` is set, and the earlier answer stays
+   * visible.
+   *
+   * @returns The snapshot of the newest read.
+   */
+  refresh: () => Promise<ZitadelSessionSnapshot>;
+};
 
 /**
  * Reads whether a user is signed in, and who, for an app's own UI.
@@ -9,8 +30,8 @@ import type { ZitadelSessionResult } from "./types.js";
  * {@link ZitadelSession} card is not enough. It binds the framework's reactivity to
  * {@link sessionStore}. The first component that uses it asks the server, with the same
  * `GET /sessions/me` read that the {@link ZitadelSession} card performs, and every component that
- * uses the hook shares that one read, so a header, a menu and a guard cause one request.
- * When the last
+ * is on the page shares that one read, so a header, a menu and a guard cause one request. The
+ * project comes from `configureZitadel()`, and the read keeps the answer for the page. When the last
  * component leaves, the answer is kept for one second after that final leave and then dropped, so a
  * mount after that reads again, while a mount within that second keeps the answer.
  *
@@ -54,9 +75,9 @@ import type { ZitadelSessionResult } from "./types.js";
  * ```tsx
  * import { ZitadelSession, useSession } from "@zitadel/sdk-react";
  *
- * export function AccountCard() {
+ * export function Account() {
  *   const { refresh } = useSession();
- *   return <ZitadelSession onSignout={() => refresh()} />;
+ *   return <ZitadelSession postSignOutUrl="/login" onSignout={() => refresh()} />;
  * }
  * ```
  *
