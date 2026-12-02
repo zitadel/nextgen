@@ -5,6 +5,7 @@
     "local-runtime",
     "deploy",
     "investigate-with-events",
+    "connect-an-agent",
     "verify-webhook-signatures",
     "troubleshooting",
     "---Sign-in---",

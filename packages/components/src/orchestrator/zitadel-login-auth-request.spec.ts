@@ -275,8 +275,8 @@ describe("the consent step", () => {
       ["Read users", "People"],
       ["project.read", "project"],
     ]);
-    // Closed, the choice names what allow reaches in the app's own words.
-    expect(shown(summary, "zitadel-consent-granted-groups")).toBe("View: People, project");
+    // Closed, a section says how much of it allow reaches.
+    expect(shown(summary, "zitadel-consent-count-read")).toBe("2 of 2");
   });
 
   it("allows nothing until an API scope is ticked, and denying stays open", async () => {
@@ -305,7 +305,13 @@ describe("the consent step", () => {
     const write = summary.shadowRoot!.querySelector<HTMLInputElement>(
       '[data-testid="zitadel-consent-scope-user.write"]',
     )!;
-    await vi.waitFor(() => expect(summary.open).toBe(true));
+    await vi.waitFor(() =>
+      expect(
+        summary
+          .shadowRoot!.querySelector('[data-testid="zitadel-consent-toggle-change"]')!
+          .getAttribute("aria-expanded"),
+      ).toBe("true"),
+    );
     expect(summary.shadowRoot!.activeElement).toBe(write);
 
     write.checked = true;
@@ -559,8 +565,15 @@ describe("the answer", () => {
     pressPrimary();
 
     await vi.waitFor(() => expect(failed).toHaveBeenCalled());
-    expect(seen()).toContain("exchangeHandoff");
-    expect(assign).not.toHaveBeenCalled();
+    // Diagnostic for a CI-only flake: on failure, the message shows every request
+    // the page sent, each navigation, and each error the page reported.
+    const diagnostic = JSON.stringify({
+      requests: seen(),
+      navigated: navigations.map((navigation) => navigation.target),
+      errors: failed.mock.calls.map((call) => call[0]?.detail?.message),
+    });
+    expect(seen(), diagnostic).toContain("exchangeHandoff");
+    expect(assign, diagnostic).not.toHaveBeenCalled();
   });
 
   it("of a refusal is followed at once: it carries no handoff", async () => {
