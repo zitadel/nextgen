@@ -30,7 +30,7 @@ func (h *Harness) PersonalAccessTokenService(t testing.TB) service.PersonalAcces
 	t.Helper()
 	return service.NewPersonalAccessTokenService(
 		h.EnsureServiceDB(t),
-		h.EnsurePlatformProject(t).ID,
+		h.platformProjectID(t),
 		api.PersonScopes,
 	)
 }

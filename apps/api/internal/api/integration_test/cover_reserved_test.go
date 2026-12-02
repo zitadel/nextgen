@@ -83,6 +83,23 @@ func reservedCall(t *testing.T, h *helpers.Harness, cookie *http.Cookie, method,
 	return resp.StatusCode, string(payload)
 }
 
+// reservedBearerCall is bearerCall against the reserved harness's server.
+func reservedBearerCall(t *testing.T, h *helpers.Harness, bearer, method, path, body string) (int, string) {
+	t.Helper()
+	req, err := http.NewRequestWithContext(t.Context(), method, h.APIBaseURL(t)+path, strings.NewReader(body))
+	require.NoError(t, err)
+	req.Header.Set("Authorization", "Bearer "+bearer)
+	if body != "" {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	resp, err := h.EnsureHttpClient(t).Do(req)
+	require.NoError(t, err)
+	defer resp.Body.Close()
+	payload, err := io.ReadAll(resp.Body)
+	require.NoError(t, err)
+	return resp.StatusCode, string(payload)
+}
+
 // TestCoverCheckWithoutAnOperator holds ADR 094 §4 and §7 on a deployment
 // that names no operator, as `zitadel start` makes one. Its bootstrap admin
 // holds no role on the platform project, so neither before ADR 094 nor after
@@ -144,6 +161,32 @@ func TestCoverCheckWithoutAnOperator(t *testing.T) {
 		status, body := reservedCall(t, h, admin, http.MethodDelete, "/users/"+grantee, "")
 		_, reason := coverRefusal(t, status, body)
 		assert.Equal(t, domain.AuthzRefusalTargetHoldsMore, reason)
+	})
+
+	t.Run("the cover check holds the admin's personal access token as it holds their session", func(t *testing.T) {
+		// A PAT acts as its owner (ADR 095), so it writes a user its owner
+		// covers and is refused one who holds more, for the same reason.
+		status, body := reservedCall(t, h, admin, http.MethodPost, personalAccessTokens,
+			patBody("cover "+helpers.RandString(6), "user.write", "user.delete"))
+		require.Equal(t, http.StatusCreated, status, body)
+		pat := decodePAT(t, body)
+
+		status, body = reservedBearerCall(t, h, pat.Token, http.MethodPatch, "/users/"+reservedUser(t, h),
+			`{"attributes":{"email":"renamed-`+helpers.RandString(6)+`@example.com"}}`)
+		assert.Equal(t, http.StatusOK, status, body)
+
+		customer, err := h.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		require.NoError(t, err)
+		grantee := reservedUser(t, h)
+		h.SeedProjectViewer(t, customer.ID, grantee)
+		for _, write := range []struct{ method, body string }{
+			{http.MethodPatch, `{"attributes":{"email":"taken-` + helpers.RandString(6) + `@example.com"}}`},
+			{http.MethodDelete, ""},
+		} {
+			status, body = reservedBearerCall(t, h, pat.Token, write.method, "/users/"+grantee, write.body)
+			_, reason := coverRefusal(t, status, body)
+			assert.Equal(t, domain.AuthzRefusalTargetHoldsMore, reason, write.method)
+		}
 	})
 
 	ownerless := createLastOwnerTeam(t, platform.ID)
