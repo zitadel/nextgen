@@ -19,10 +19,10 @@ import (
 // decide on (ADR 092 §3). It was raised from 130,000 for the agent notes,
 // the three operations that answer with a credential, and the fields
 // argument of the tools that return a resource or a page of them. It is
-// raised by 3,700 bytes, exactly what the three personal access token tools
+// raised by 3,784 bytes, exactly what the three personal access token tools
 // weigh (ADR 095), until the change that makes room in the list lands and
 // this raise is dropped.
-const listBudget = 145_700
+const listBudget = 145_784
 
 func embeddedCatalog(t *testing.T) *catalog {
 	t.Helper()
@@ -126,6 +126,9 @@ func TestCatalogMarksWhatIsSentUnasked(t *testing.T) {
 	c := embeddedCatalog(t)
 	var unasked []string
 	for _, op := range c.operations {
+		if op.asksWhereItCan {
+			continue
+		}
 		if !op.unasked {
 			assert.Equal(t, op.destructive, op.asks(), op.id)
 			continue
@@ -135,6 +138,25 @@ func TestCatalogMarksWhatIsSentUnasked(t *testing.T) {
 		assert.False(t, op.asks(), op.id)
 	}
 	assert.Equal(t, []string{"cancelInvitation"}, unasked)
+}
+
+// A call that is not destructive is asked about where the client can ask
+// only when the spec marks it x-zitadel-asks. Which those are is a decision:
+// createMyPersonalAccessToken hands out a credential that leaves the
+// audience of the token that created it, so the person is asked where the
+// client can ask them (ADR 094 §5, ADR 095 §5).
+func TestCatalogMarksWhatIsAskedWhereTheClientCan(t *testing.T) {
+	t.Parallel()
+	c := embeddedCatalog(t)
+	var marked []string
+	for _, op := range c.operations {
+		if op.asksWhereItCan {
+			marked = append(marked, op.id)
+			assert.False(t, op.destructive, "%s destroys, so it is asked about everywhere", op.id)
+			assert.True(t, op.asks(), op.id)
+		}
+	}
+	assert.Equal(t, []string{"createMyPersonalAccessToken"}, marked)
 }
 
 func TestInputSchemaNamesParametersAndBody(t *testing.T) {
