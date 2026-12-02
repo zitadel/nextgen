@@ -135,9 +135,8 @@ export default function ChooseVersionPage() {
                 <dd>
                   The next version&apos;s cloud runs at preview.zitadel.com, apart from Zitadel
                   v4&apos;s on zitadel.com. It does not have full backup and recovery yet, runs in
-                  fewer regions, and has no account management, billing or pricing yet. As with
-                  Zitadel today: for full control over your data, backups and region, host it
-                  yourself.
+                  fewer regions and is offered as a developer preview. Self-host Zitadel if you need
+                  to choose where your data lives and manage your own backups.
                 </dd>
               </div>
             </dl>

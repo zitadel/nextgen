@@ -172,8 +172,8 @@ export default function PoliciesPage() {
 
       <FeatureSection
         id="decide"
-        title="What a policy can decide today."
-        line="One policy for each thing that can happen. Two ship, and a setting you leave out is off."
+        title="Choose what gets checked at registration."
+        line="A password rule checks the credential a user sets. A sign-up rule checks the request before Zitadel creates the account."
       >
         <Tiles columns="1-1">
           <Tile
@@ -212,8 +212,8 @@ export default function PoliciesPage() {
 
       <FeatureSection
         id="test"
-        title="You test a rule before it applies."
-        line="Write the cases beside the rule. Zitadel's server decides each one as it would a real request, and changes nothing."
+        title="Catch a weaker password rule in code review."
+        line="Commit an example that should pass and one that should fail alongside the policy. CI can run both against the server’s evaluator before the pull request deploys."
       >
         <Tiles columns="1-1">
           <Tile
@@ -238,16 +238,17 @@ export default function PoliciesPage() {
         </Tiles>
       </FeatureSection>
 
-      <FeatureSection id="ship" title="Rules ship like everything else.">
+      <FeatureSection id="ship" title="Try the rule on a preview, then trace its decisions.">
         <Points
           items={[
             {
-              lead: "A file in your repo.",
-              line: "Each policy is one file your agent edits and you review, beside your user model and login flow.",
+              lead: "Investigate a denied request.",
+              line: "By default a denied policy check emits a policy.evaluate.denied event. Support can look up the decision when a sign-up fails.",
+              more: { href: featurePath("events"), label: "Explore Events" },
             },
             {
               lead: "With a release.",
-              line: "A changed rule applies once its release is deployed, and a rollback brings the rule before back.",
+              line: "Deploy the policy with the flow it protects. Restoring the prior release also restores that release’s rule.",
               more: {
                 href: featurePath("releases"),
                 label: `See ${featureOf("releases").name}`,

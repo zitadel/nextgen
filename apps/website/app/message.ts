@@ -27,12 +27,12 @@ export const QUESTIONS: readonly { question: string; answer: string }[] = [
   {
     question: "Does Zitadel have its own AI agent?",
     answer:
-      "No. It opens every part of auth to the agent you already use, and that agent acts with your permissions. You review each change before it goes live.",
+      "No. It opens every part of auth to the agent you already use, and that agent acts with your permissions. You can review configuration changes as a diff before deploying them.",
   },
   {
     question: "Can a coding agent set up sign-in with it?",
     answer:
-      "Yes. Your agent adds sign-in to your app and changes every setting, and you review each change.",
+      "Yes. Your agent can scaffold the login, configure its methods and show you the configuration diff before deployment.",
   },
   {
     question: "How do the agents in my product get identity?",

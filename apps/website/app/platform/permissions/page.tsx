@@ -35,8 +35,8 @@ export default function PermissionsPage() {
     >
       <SplitSection
         id="invite"
-        title="You decide who gets in."
-        line="Invite a colleague with a link. Whoever opens it gets the role you chose, and the link expires in 72 hours."
+        title="Give a colleague access to a claimed project."
+        line="Choose a role and share a single-use invitation privately. The recipient signs in and accepts. An unused link expires after 72 hours."
         lead
       >
         <InvitationsPicture />
@@ -45,7 +45,7 @@ export default function PermissionsPage() {
       <FeatureSection
         id="roles"
         title="You give each colleague just enough."
-        line="Three roles, each including the one before."
+        line="A support engineer can inspect a user as a viewer, an editor can correct their profile, and an admin can delete the account."
       >
         <table className="w-full text-left">
           <thead>
@@ -85,15 +85,15 @@ export default function PermissionsPage() {
           items={[
             {
               lead: "Access with an end date.",
-              line: "Give Sam admin access until Friday, and the grant stops working then.",
+              line: "Give an incident responder a grant that expires on Friday. You can also revoke it as soon as the incident is resolved.",
             },
             {
               lead: "Who holds what.",
               line: "See everyone with editor access or more, and where each one's access comes from.",
             },
             {
-              lead: "For your project, not your app.",
-              line: "These roles are for the colleagues who run your Zitadel project, not for your customers' people.",
+              lead: "Project administration.",
+              line: "These roles govern the people administering Zitadel. Your app defines what a customer can do inside your product.",
             },
           ]}
         />

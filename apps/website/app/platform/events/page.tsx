@@ -43,8 +43,8 @@ export default function EventsPage() {
 
       <FeatureSection
         id="record"
-        title="Every check is on record."
-        line="Each step of a sign-in is an event: what was checked, when, and how it went."
+        title="Read the evidence behind the support reply."
+        line="Start with the user and the incident window. Each check records a time and outcome, and its correlation ID lets you follow the rest of that attempt."
       >
         <Tiles columns="2-1">
           <Tile
@@ -60,20 +60,20 @@ export default function EventsPage() {
         </Tiles>
       </FeatureSection>
 
-      <FeatureSection id="more" title="You can ask about anything that happened.">
+      <FeatureSection id="more" title="Follow the question beyond one user.">
         <Points
           items={[
             {
               lead: "One sign-in, start to finish.",
-              line: "Every event from its first step to the token, joined by one ID.",
+              line: "Follow a correlation ID to see where an attempt stopped or whether it reached token issuance.",
             },
             {
               lead: "Failed API requests.",
-              line: "Each request that answered 4xx or 5xx, narrowed to one operation.",
+              line: "Filter by operation and response class to see whether the same API call is failing across users.",
             },
             {
-              lead: "Changes, too.",
-              line: "Sign-ins, changes and API requests are all recorded as events.",
+              lead: "Who changed the project?",
+              line: "Filter change events by actor to investigate what someone did during an incident.",
             },
           ]}
         />

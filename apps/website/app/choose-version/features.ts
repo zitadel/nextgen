@@ -3,7 +3,7 @@
 // when one of them changes what ships, change its row here.
 
 // The day the rows last changed, shown on the page: change it with them.
-export const UPDATED = "2026-11-10";
+export const UPDATED = "2026-12-01";
 
 // The guide above the tables: when to start with the next version, when
 // with v4. Keep it in step with the rows.
@@ -12,7 +12,7 @@ export const CHOOSE = {
     "You are starting a new app.",
     "Password, passkeys and single sign-on cover how your users sign in.",
     "You want the login inside your app, in your framework.",
-    "You want configuration as code and a CLI your agents can drive.",
+    "You want to review auth configuration in Git or investigate sign-ins with an MCP client.",
     "Your project is a home lab or an uncritical service, or goes live in a few months.",
   ],
   v4: [
@@ -150,7 +150,10 @@ export const AREAS: Area[] = [
       },
       {
         name: "OpenID Connect and OAuth 2.0 provider for other apps",
-        preview: { status: "next" },
+        preview: {
+          status: "partial",
+          note: "OAuth authorization code with PKCE and refresh tokens. OIDC ID tokens are not available.",
+        },
         v4: { status: "available" },
       },
       {
@@ -170,7 +173,10 @@ export const AREAS: Area[] = [
       },
       {
         name: "MCP authorization",
-        preview: { status: "roadmap", note: "Sign-in for agents calling MCP servers." },
+        preview: {
+          status: "partial",
+          note: "Connect a client to Zitadel’s own MCP endpoint with OAuth. Authorization for your own MCP servers is planned.",
+        },
         v4: { status: "unavailable" },
       },
       {
@@ -180,7 +186,10 @@ export const AREAS: Area[] = [
       },
       {
         name: "Client ID metadata documents (CIMD)",
-        preview: { status: "roadmap", note: "An MCP client's id is a URL to its metadata." },
+        preview: {
+          status: "partial",
+          note: "The platform issuer accepts client documents from admitted hosts.",
+        },
         v4: { status: "unavailable" },
       },
       {
@@ -368,7 +377,7 @@ export const AREAS: Area[] = [
         name: "Zitadel Cloud",
         preview: {
           status: "partial",
-          note: "No full backup and recovery, fewer regions, no account or billing yet",
+          note: "Developer preview with fewer regions and limited backup and recovery",
         },
         v4: { status: "available" },
       },

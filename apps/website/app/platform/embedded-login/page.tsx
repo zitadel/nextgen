@@ -27,8 +27,8 @@ export default function EmbeddedLoginPage() {
     >
       <SplitSection
         id="look"
-        title="You own the look."
-        line="The login takes your colour, your corners and your type from your app's stylesheet."
+        title="Put the login on a page you already own."
+        line="Mount the login component on your sign-in route. The buttons, fields and headings take their colours, corners and type from your stylesheet."
         points={[
           { lead: "A few lines of CSS.", line: "No theme to build and no component to fork." },
           {
@@ -50,7 +50,7 @@ export default function EmbeddedLoginPage() {
       <SplitSection
         id="words"
         title="You own the words."
-        line="Any text on any screen can be yours, in English, German or Italian."
+        line="The component picks English, German or Italian from the browser. Override a single error message or field label and keep the rest of the translation."
         flip
       >
         {anmelden && <LoginStill screen={anmelden} label="The login in German" />}
@@ -59,7 +59,7 @@ export default function EmbeddedLoginPage() {
       <SplitSection
         id="flow"
         title="You own the flow."
-        line="Which step comes first, and what each one asks for, is a file in your repo."
+        line="Choose where to ask for an email, a password or a company name by editing the steps in your login flow."
         points={[
           { lead: "Password first.", line: "The email, then the password: what setup writes." },
           { lead: "Passkey first.", line: "A passkey to start, another way under it." },
@@ -73,8 +73,8 @@ export default function EmbeddedLoginPage() {
 
       <BandSection
         id="security"
-        title="Zitadel owns the security."
-        line="Every answer is checked on Zitadel's server, which decides the next screen and issues the session."
+        title="Your app gets a verified session."
+        line="Zitadel checks the credential and decides which step comes next. After sign-in, your SDK validates the session to protect routes in your app."
       >
         <RowsStill
           className="rounded-b-none border-b-0"

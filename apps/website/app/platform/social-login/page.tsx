@@ -67,7 +67,7 @@ export default function SocialLoginPage() {
       <FeatureSection
         id="mapping"
         title="You decide what a provider fills in."
-        line="Map what the provider sends to your own fields. A first sign-in creates the user with them."
+        line="Map provider claims to your user schema when someone registers. Prefill the details the provider supplies and ask for the rest on your registration form. A unique email must arrive verified to skip the form."
       >
         <Tiles columns="2-1">
           <Tile
@@ -101,7 +101,7 @@ export default function SocialLoginPage() {
             </table>
           </Tile>
           <Tile
-            lead="A user, with no form."
+            lead="Riley skips the registration form."
             line="Riley's first sign-in created the account, department included."
           >
             <div className={`${CARD} mx-auto max-w-[19rem] px-5 py-4`}>
@@ -117,6 +117,10 @@ export default function SocialLoginPage() {
             </div>
           </Tile>
         </Tiles>
+        <p className="mt-8 max-w-3xl text-pretty text-text-secondary leading-7">
+          If the email already belongs to a password or passkey account, the login asks the person
+          to use their original method. A matching email alone cannot link two accounts.
+        </p>
       </FeatureSection>
     </FeatureFrame>
   );

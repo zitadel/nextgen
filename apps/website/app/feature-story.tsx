@@ -42,7 +42,7 @@ type UpToThree<T> = readonly [T] | readonly [T, T] | readonly [T, T, T];
  * feature does (AGENTS.md).
  */
 export type FeatureStoryContent = {
-  story: Omit<Story, "link">;
+  story: Story;
   asks?: readonly [Exchange] | readonly [Exchange, Exchange];
   hood?: { line: ReactNode; artifact: ReactNode };
   next?: UpToThree<string>;

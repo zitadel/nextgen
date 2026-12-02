@@ -204,7 +204,7 @@ export default function SignInMethodsPage() {
         <div className="mx-auto grid max-w-6xl gap-4 lg:grid-cols-3">
           <Choice
             name="Passkeys"
-            line="A touch is the whole sign-in. Their device asks for a fingerprint, a face or its PIN, and there is nothing to type."
+            line="At sign-up the user creates a passkey on their device or in a password manager. They unlock it with a fingerprint, face or device PIN when they return."
             fits="People who sign in often, on their own phone or laptop."
             lit
           >
@@ -212,15 +212,15 @@ export default function SignInMethodsPage() {
           </Choice>
           <Choice
             name="Username and password"
-            line="An email as the username, and a password that meets your rules: 15 characters unless you set another length."
-            fits="Everyone, on any device, with nothing to set up first."
+            line="Users sign in with their email and password. The default policy requires at least 15 characters when they set a password."
+            fits="Customers who need to sign in on a shared or unfamiliar device."
           >
             <PasswordDrawing />
           </Choice>
           <Choice
             name="One-time codes"
-            line="A code from an authenticator app, or sent by email or SMS."
-            fits="People who already use an authenticator app, or expect a code."
+            line="Authenticator codes and codes delivered by email or SMS are planned for Next. Zitadel v4 supports them today."
+            fits="Apps that require a code as part of sign-in."
           >
             <CodeDrawing />
           </Choice>
@@ -229,8 +229,8 @@ export default function SignInMethodsPage() {
 
       <FeatureSection
         id="mix"
-        title="You mix them for each kind of user."
-        line="Each kind of user has its own switches, so partners can sign in differently from customers."
+        title="Choose a sign-in method for each user type."
+        line="Enable passkeys, passwords or both in each user schema. Customers can start with a passkey while partners keep their password flow."
       >
         <Tiles columns="1-1-1">
           <Tile lead="Passkeys only." line="One step, with nothing to type." top>

@@ -23,7 +23,7 @@ import { StructuredData } from "./structured-data";
 // The hero covers building and operating auth. Concrete asks stay in the
 // start window; the title stays still.
 const LINE =
-  "Add sign-in, manage users, and investigate access problems with the agent you already use. Open source, on your servers or in our cloud.";
+  "Embed sign-in in your app, connect a customer's SSO, and investigate failed logins with the agent you already use. Self-host Zitadel or use our cloud.";
 
 // What stays yours, whatever your agent runs, in the order the section's
 // heading names them: each with its notched card's label and what is behind
@@ -36,17 +36,19 @@ const DECIDE: readonly {
 }[] = [
   {
     label: "Review",
-    point: "Every change is a diff you review before it goes live.",
+    point:
+      "See which fields, login steps and policies a deploy would change before you approve it.",
     command: dryRunCommand,
   },
   {
     label: "Audit",
-    point: "Every sign-in, change and API request is an event you can ask about.",
+    point:
+      "Follow a failed sign-in through its checks, or look up the actor behind a project change.",
     command: eventListCommand,
   },
   {
     label: "Roll back",
-    point: "You can roll back to the release before.",
+    point: "Restore the previous login configuration. People keep their accounts and profile data.",
     command: rollbackCommand,
   },
 ];
@@ -150,7 +152,7 @@ export default function Home() {
         <Part
           id="how-it-works"
           title="You ask. Your agent does the work."
-          line="Your agent works through Zitadel's CLI or MCP connection to set up sign-in, manage your project, and investigate its activity."
+          line="Your coding agent can add a login to your app and open the configuration diff for review. A connected agent can also look up what happened in a running project."
           wide
           divider={<Divider number="01" tag="How it works" shape="slats" />}
         >
@@ -169,7 +171,7 @@ export default function Home() {
 
         <Part
           id="in-charge"
-          title="Review, audit and roll back every change."
+          title="Review what ships. Know what changed."
           wide
           divider={<Divider number="03" tag="You stay in charge" shape="rosette" />}
         >
@@ -256,12 +258,13 @@ export default function Home() {
             {/* Who it fits today, as the page on choosing a version says it
                 (choose-version/page.tsx), and the way there. */}
             <p className="mt-8 max-w-xl text-balance text-center text-sm text-text-muted leading-6">
-              A fit for an app you build now and launch in a few months. Going live now with an SLA?{" "}
+              Building a new app? Try the Next preview. If your launch requires SAML, SCIM or a
+              production SLA,{" "}
               <a
                 href={links.chooseVersion}
                 className="text-text-secondary underline decoration-border-secondary underline-offset-4 transition-colors hover:text-text-primary"
               >
-                Choose a version
+                compare Next with Zitadel v4
               </a>
               .
             </p>

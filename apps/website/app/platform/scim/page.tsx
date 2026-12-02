@@ -19,12 +19,12 @@ export default function ScimPage() {
         meanwhile: [
           {
             name: "Connect a customer's single sign-on",
-            line: "The guide in the docs: their people sign in with their work accounts, and the first sign-in creates each one.",
+            line: "Use OpenID Connect if the customer can create accounts at first sign-in and handle offboarding separately.",
             href: "/docs/guides/social-sign-in#connect-any-other-openid-connect-provider",
           },
           {
             name: "Choose a version",
-            line: "Zitadel v4 provisions people through SCIM today. Compare what each version has.",
+            line: "If a customer requires SCIM before signing a contract, Zitadel v4 supports it today.",
             href: `${links.chooseVersion}#protocols`,
           },
         ],

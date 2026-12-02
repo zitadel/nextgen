@@ -27,7 +27,7 @@ export default function ReleasesPage() {
       <BandSection
         id="history"
         title="You know what went live, and why."
-        line="Every change your agent makes goes live as a release, with the reason it was made."
+        line="Each deployment records which configuration went live and why. Here the team added Acme SSO, then rolled it back while Acme registered the callback."
         lead
       >
         <div className="[&>div]:rounded-b-none [&>div]:border-b-0">
@@ -37,16 +37,22 @@ export default function ReleasesPage() {
 
       <SplitSection
         id="review"
-        title="You read every change before it ships."
-        line="A change is a diff against what's live. Nothing goes live until you deploy."
+        title="Review the diff against the live release."
+        line="A dry run shows the proposed diff. Deploy it to a pull request’s preview URL to try the new login before shipping it to your primary origins."
+        points={[
+          {
+            lead: "Preview data.",
+            line: "Origins in one project share users and sessions. Use a separate project when staging needs its own user data.",
+          },
+        ]}
       >
         <SchemaDiff />
       </SplitSection>
 
       <SplitSection
         id="rollback"
-        title="You take it back in one step."
-        line="Roll back, and the release before is live again. Your users keep their data."
+        title="Restore a working login."
+        line="Rollback redeploys the earlier configuration with the variable values that deployment used. Users keep their data and schema revisions."
         flip
       >
         <RowsStill rows={NEWEST.map(([reason, message]) => [reason, message])} />
@@ -54,8 +60,8 @@ export default function ReleasesPage() {
 
       <FeatureSection
         id="files"
-        title="A release pins everything sign-in runs on."
-        line="It is a snapshot of one folder in your repo, built from a commit."
+        title="Keep the pieces of a login in one release."
+        line="A sign-in uses the same release from its first step to its last, even if another deployment goes live halfway through."
       >
         <Points
           mono

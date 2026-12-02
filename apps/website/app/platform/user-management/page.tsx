@@ -27,8 +27,8 @@ export default function UserManagementPage() {
     >
       <FeatureSection
         id="fields"
-        title="You define the fields."
-        line="A user holds what your app needs. Add a field to the schema, and sign-up asks for it."
+        title="Collect the fields your product needs."
+        line="To collect a company name, add it to the user schema and put it on the registration step. Make it required and the server validates it when the account is created."
         lead
       >
         <FieldsPictures />
@@ -36,21 +36,27 @@ export default function UserManagementPage() {
       <FeatureSection
         id="user-types"
         title="You define the user types."
-        line="Customers and partners are not the same. Each kind of user gets a schema of its own, with its own fields and ways to sign in."
+        line="Give customers and partners separate schemas in one project. Partners can provide their company and use passwords while customers sign up with a passkey."
       >
         <TypesPictures />
       </FeatureSection>
       <FeatureSection
         id="revisions"
-        title="You change it when you're ready."
-        line="Update a schema whenever your app changes. Nobody is moved to the new version until you say so."
+        title="Roll out a new profile without rewriting existing users."
+        line="New registrations use the deployed revision. To require a region for existing partners, find users on the older revision and supply a valid region as you migrate each one."
       >
         <RevisionsPictures />
+        <a
+          className="mt-8 inline-block text-sm text-text-secondary underline underline-offset-4 hover:text-text-primary"
+          href="/docs/guides/migrate-user-schema"
+        >
+          See which schema changes need data during migration
+        </a>
       </FeatureSection>
       <FeatureSection
         id="manage"
         title="You manage users your way."
-        line="Create, read, update and delete users from the CLI or in the console."
+        line="Support can look up one account in the console. An engineer can list users by schema revision in the CLI to see who still needs migrating."
       >
         <ManagePictures />
       </FeatureSection>

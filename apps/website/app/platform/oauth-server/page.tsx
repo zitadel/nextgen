@@ -5,30 +5,22 @@ import { HOODS } from "../../hoods";
 
 export const metadata = featureMetadata("oauth-server");
 
-// What ships with CLI 0.10.0 (apps/cli/CHANGELOG.md, #3378, #3355, #3261;
-// apps/docs/content/docs/guides/enable-oauth.mdx): `settings oauth enable`
-// writes the switch, `deploy` ships it and the applications declared in
-// .zitadel/applications/, and the issuer's metadata answers at the app's own
-// address. Sign-in through it does not work end to end yet: the login issues
-// no authorization codes (the 0.10.0 changelog entry,
-// apps/website/changelog/turn-on-oauth-from-the-cli.md on main), so nothing
-// here says another app signs people in today. No OpenID Connect, MCP or
-// partner APIs either. The first picture is the recorded run
-// (showcase/runs.ts), the second the metadata as the docs give it
-// (hoods.tsx). The last point says what is not there yet, since the page
-// would be false without it; the roadmap's MCP authorization and dynamic
-// client registration (choose-version/features.ts) are not on the page.
+// The recording shows enabling the issuer. Its current protocol is documented
+// in the enable-oauth guide and the server's OAuth metadata and token handlers.
 export default function OAuthServerPage() {
   return (
     <FeatureFrame
       slug="oauth-server"
-      docs={{ title: "Turn on the OAuth authorization server", href: "/docs/guides/enable-oauth" }}
+      docs={{
+        title: "Turn on the OAuth authorization server",
+        href: "https://preview.zitadel.com/docs/guides/enable-oauth",
+      }}
       wide
     >
       <SplitSection
         id="switch"
-        title="You turn it on with one switch."
-        line="The switch is a file in your repo, and it goes live as a release."
+        title="Let another app request access."
+        line="A dashboard can send a user to your app to authorize access. Enable OAuth on your server and deploy the project setting to serve the issuer on your primary origin."
         lead
       >
         <OAuthSwitchPicture />
@@ -36,27 +28,27 @@ export default function OAuthServerPage() {
 
       <SplitSection
         id="address"
-        title="It answers at your app's own address."
-        line="The issuer is your domain, not ours. This is the metadata it serves once the switch is live."
+        title="Clients discover the issuer on your domain."
+        line="Your SDK proxy serves the issuer metadata. The client sends the browser to the authorization endpoint and exchanges the returned code at the token endpoint using PKCE."
         flip
       >
         {HOODS["oauth-server"].artifact}
       </SplitSection>
 
-      <FeatureSection id="clients" title="You declare what may connect.">
+      <FeatureSection id="clients" title="Give each integration its own client.">
         <Points
           items={[
             {
-              lead: "Each app is a client.",
-              line: "Give your dashboard its own client: a file in your repo, its secret a project variable, live with your next deploy.",
+              lead: "Register a callback for each client.",
+              line: "Keep each app’s client ID and allowed redirect URLs in its application definition. A confidential client keeps its secret on its server.",
             },
             {
-              lead: "Off is one change too.",
-              line: "Turn the switch off, and the issuer stops answering at your next deploy.",
+              lead: "Keep a connection active.",
+              line: "A client configured for refresh tokens can request offline access. Each refresh replaces the previous refresh token.",
             },
             {
-              lead: "Not yet: signing people in.",
-              line: "Today it serves its metadata and holds your clients. Your other apps signing people in through it is planned.",
+              lead: "Choose the token your integration needs.",
+              line: "The authorization code flow issues OAuth access tokens. Integrations that require an OpenID Connect ID token still need an OIDC provider.",
             },
           ]}
         />

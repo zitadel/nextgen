@@ -86,7 +86,7 @@ export const FEATURES: readonly Feature[] = [
     slug: "embedded-login",
     group: "Your users",
     name: "Embedded login",
-    title: "You own the experience. Zitadel owns the security.",
+    title: "Keep sign-in inside your app.",
     line: "The screens live in your app, in your brand and your flow. Zitadel's server checks every answer, decides the next screen and issues the session.",
     metaTitle: "Embedded login: UI components in your app — Zitadel",
     description:
@@ -179,7 +179,7 @@ export const FEATURES: readonly Feature[] = [
     slug: "policies",
     group: "Your project",
     name: "Policies",
-    title: "Set the rules. Zitadel checks them every time.",
+    title: "Test your sign-up rules before they go live.",
     line: "A policy is a check before something happens: how long a password must be, how a sign-up is protected. You set it in your repo and test it before it applies.",
     metaTitle: "Password policy and sign-up protection, tested like code — Zitadel",
     description:
@@ -190,8 +190,8 @@ export const FEATURES: readonly Feature[] = [
     slug: "releases",
     group: "Your project",
     name: "Releases",
-    title: "Every change is a release you can roll back.",
-    line: "Your agent's changes go live as releases. Read each as a diff before it ships, and roll back to the one before.",
+    title: "Ship auth configuration with a way back.",
+    line: "Preview the configuration diff, deploy it to the origins you choose, and restore an earlier release while users keep their data.",
     metaTitle: "Auth configuration as code: diff, deploy and roll back — Zitadel",
     description:
       "Your sign-in's configuration lives in your repo and goes live as releases. Review each change as a diff before it ships, and roll back to the release before.",
@@ -201,11 +201,11 @@ export const FEATURES: readonly Feature[] = [
     slug: "events",
     group: "Your project",
     name: "Events",
-    title: "Ask what happened.",
-    line: "Sign-ins, changes and API requests are recorded as events. Your agent reads them and tells you why.",
+    title: "Trace a sign-in from request to session.",
+    line: "Find a user's failed checks, follow one request across events, and see which actor changed the project.",
     metaTitle: "Audit log of sign-ins, changes and API requests — Zitadel",
     description:
-      "Sign-ins, changes and API requests are recorded as events. Ask your agent why someone couldn't sign in, and it reads the events and tells you.",
+      "Investigate a failed sign-in with timestamped events. Follow a correlation ID across checks or find failed requests for one API operation.",
     related: ["releases", "user-management"],
   },
 ];

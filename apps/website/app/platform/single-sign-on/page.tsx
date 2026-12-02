@@ -29,8 +29,8 @@ export default function SingleSignOnPage() {
     >
       <SplitSection
         id="connect"
-        title="You connect a customer's own sign-in."
-        line="Acme sends the details of its OpenID Connect provider. One command later, Acme's people sign in with their work accounts."
+        title="Let Acme staff use their work accounts."
+        line="Acme supplies its OpenID Connect issuer and client credentials. You register the callback with Acme and deploy the connection. People can then choose Acme SSO on your login."
         lead
       >
         <div className="flex flex-col gap-8">
@@ -44,7 +44,7 @@ export default function SingleSignOnPage() {
       <FeatureSection
         id="files"
         title="You keep the connection in your repo."
-        line="The command writes files you can read, review and roll back. The secret never lands in one."
+        line="The connection belongs to the project. Its button appears on the login flows that offer it, so adding Acme SSO does not by itself restrict sign-in to Acme’s team."
       >
         <Points
           mono
@@ -63,7 +63,7 @@ export default function SingleSignOnPage() {
             },
             {
               lead: "Project variables",
-              line: "The client ID and the client secret, the secret encrypted.",
+              line: "The server uses the client credentials for the exchange. The secret is encrypted on the project and the repo holds only a reference.",
             },
           ]}
         />

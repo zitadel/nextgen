@@ -41,10 +41,11 @@ const OAUTH_METADATA = `{
   "jwks_uri": "<zitadel-url>/oauth/<project-id>/jwks",
   "response_types_supported": ["code"],
   "response_modes_supported": ["query"],
-  "grant_types_supported": ["authorization_code"],
+  "grant_types_supported": ["authorization_code", "refresh_token"],
   "token_endpoint_auth_methods_supported": [
     "client_secret_basic",
-    "client_secret_post"
+    "client_secret_post",
+    "none"
   ],
   "code_challenge_methods_supported": ["S256"]
 }`;
@@ -72,11 +73,11 @@ export const HOODS = {
     artifact: <CodeFile title="POST /api/v1/teams" code={CREATE_TEAM} />,
   },
   "oauth-server": {
-    line: "Each project's authorization server has your app's own address as its issuer. This is the metadata it serves once the switch is live, as the docs give it: the authorization code flow with PKCE, for apps that keep a secret on their server.",
+    line: "Selected metadata from a project issuer. Clients discover its endpoints and the grants it supports.",
     artifact: <CodeFile title="/.well-known/oauth-authorization-server" code={OAUTH_METADATA} />,
   },
   scim: {
-    line: "SCIM isn't built in Zitadel Next yet. This is what works in its place today, what's planned, and where it ships now.",
+    line: "An enterprise customer may need an account ready before a hire starts, or disabled when someone leaves. SCIM lets their directory send those lifecycle changes to an app.",
     artifact: (
       // Nothing of SCIM is in the API, the CLI or the docs. Today's sign-in
       // creates a person at their first sign-in with a customer's provider
@@ -88,11 +89,11 @@ export const HOODS = {
         rows={[
           {
             term: "Today",
-            text: "Single sign-on creates each of a customer's people the first time they sign in with their work account.",
+            text: "Next can create a user at their first SSO sign-in. A directory removal does not deactivate that user in Next.",
           },
           {
             term: "Planned",
-            text: "Your customers' directories, such as Okta and Entra ID, add and remove their people in your app.",
+            text: "When a customer adds or removes a person in their directory, Next would receive that change for your app.",
           },
           { term: "Zitadel v4", text: "Provisions people through SCIM 2.0 today." },
         ]}
