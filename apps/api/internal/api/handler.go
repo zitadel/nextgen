@@ -46,6 +46,7 @@ type Handler struct {
 	// platformOperatorsNamed says platform.operators names an operator (ADR
 	// 075 §4). Where it names none, the platform project's admins stand in
 	// where ADR 094 asks for an operator (see WithPlatformOperatorsNamed).
+	// Nil counts as named, so a handler built without it grants no stand-in.
 	platformOperatorsNamed *atomic.Bool
 	// personalTeams is optional (see WithPersonalTeamEnsurer); nil skips the
 	// exchange-time ensure.

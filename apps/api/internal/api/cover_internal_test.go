@@ -117,10 +117,25 @@ func TestPlatformProjectUsersAreOperatorsOnly(t *testing.T) {
 		t.Parallel()
 		f := newGateFixture(t, true)
 		f.handler.platformProjectID = domain.PlatformProjectID
+		f.handler.WithPlatformOperatorsNamed(false)
 		f.stmts.MockAllStatements.EXPECT().ListAuthorizedProjects(gomock.Any(), domain.PlatformProjectID, "user_customer", gomock.Any()).
 			Return(&database.ListResult[*domain.Project]{}, nil)
 		require.NoError(t, f.handler.requireUserCover(ctx(t, platformAdmin), userAccess, domain.PlatformProjectID, "user_customer"),
 			"a customer who holds nothing is covered by the stand-in")
+	})
+
+	// Only cmd/server tells the handler today. A handler built without it,
+	// as a future constructor might be, must not widen access.
+	t.Run("a handler the configuration never told gives the admin no stand-in", func(t *testing.T) {
+		t.Parallel()
+		f := newGateFixture(t, true)
+		f.handler.platformProjectID = domain.PlatformProjectID
+		err := f.handler.requireUserCover(ctx(t, platformAdmin), userAccess, domain.PlatformProjectID, "user_customer")
+		assertCoverRefused(t, err, userCodes.denied, domain.AuthzRefusalOperatorsOnly)
+
+		recovers, err := f.handler.recoversOwnerlessTeam(ctx(t, platformAdmin), f.stmts, domain.PlatformProjectID, "team_ownerless", true)
+		require.NoError(t, err)
+		assert.False(t, recovers, "nor the recovery of an ownerless owning team")
 	})
 
 	t.Run("a user's own account is theirs", func(t *testing.T) {

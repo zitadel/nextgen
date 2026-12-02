@@ -493,9 +493,11 @@ func (h *Handler) recoversOwnerlessTeam(ctx context.Context, stmts service.AllSt
 // operatorNamed reports whether the deployment's configuration names a
 // platform operator (WithPlatformOperatorsNamed). Where it names none, the
 // platform project's admins are the deployment's highest authority, and they
-// stand in where ADR 094 asks for an operator, under the cover check.
+// stand in where ADR 094 asks for an operator, under the cover check. The
+// stand-in widens access, so a handler the configuration never told counts
+// one as named: only a configuration that names none grants it.
 func (h *Handler) operatorNamed() bool {
-	return h.platformOperatorsNamed != nil && h.platformOperatorsNamed.Load()
+	return h.platformOperatorsNamed == nil || h.platformOperatorsNamed.Load()
 }
 
 // teamMember reports whether the caller is an active member of the team,
