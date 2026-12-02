@@ -1,5 +1,6 @@
 post:
   operationId: createFlow
+  x-zitadel-returns-secret: true
   summary: Start a flow
   description: |
     Starts a flow: resolves a flow definition from the request's purpose and

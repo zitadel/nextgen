@@ -175,6 +175,14 @@ func (s *server) platformIssuer(r *http.Request, issuer Issuer, origin string) (
 	return issuer, nil
 }
 
+// PlatformIssuer is the platform project's issuer for a server whose public
+// base is publicBase, with its origin spelled as a browser does: the `iss`
+// of every token that issuer signs, which is what a verifier compares.
+func PlatformIssuer(publicBase *url.URL) string {
+	issuer := url.URL{Scheme: publicBase.Scheme, Host: publicBase.Host, Path: strings.TrimRight(publicBase.Path, "/") + Prefix}
+	return issuer.String()
+}
+
 // forwardedPrefix is the path prefix the client's request carried before a
 // proxy stripped it: "" when the client called the server directly, and the
 // SDK proxy's prefix through a scaffolded app. The issuer must equal the

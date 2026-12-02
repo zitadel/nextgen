@@ -101,6 +101,51 @@ export const de: Locale = {
   "done.title": "Du bist angemeldet",
   "done.description": "",
 
+  // ═══════════════════════════════════════════════════════════════════════════
+  // Step: consent (inserted by the server before it answers an OAuth client
+  // that is not the project's own). `{client}` is the client's name, which the
+  // page fills in whatever a template passes to the title. A scope's line
+  // is `consent.scope.<scope>`, and its group's name `consent.group.<group>`;
+  // without one the scope or the group itself is shown. Each API defines its
+  // own scopes, so their lines come from the app that asks for consent to it
+  // (its `locales`), not from here.
+  // ═══════════════════════════════════════════════════════════════════════════
+  "consent.title": "{client} autorisieren",
+  "consent.description":
+    "Diese App möchte in deinem Namen handeln. Prüfe, wer anfragt, bevor du zustimmst.",
+  "consent.client": "App",
+  "consent.document": "Name veröffentlicht von",
+  "consent.redirect": "Leitet dich zurück zu",
+  "consent.loopback_warning":
+    "Das geht an ein Programm auf deinem Gerät. Jedes Programm darauf kann den Namen dieser App verwenden. Erlaube es nur, wenn du diese Anmeldung selbst gestartet hast.",
+  "consent.resource": "Fragt Zugriff an auf",
+  "consent.scopes": "Berechtigungen",
+  "consent.no_scopes": "Nichts außer dich anzumelden.",
+  "consent.presets": "Schnellauswahl",
+  "consent.preset.read_only": "Nur lesen",
+  "consent.preset.everything": "Alles Angefragte",
+  "consent.change": "Ändern",
+  "consent.granted": "{granted} von {requested} Berechtigungen",
+  "consent.granted.none": "Keine Berechtigungen",
+  "consent.granted.stay_connected": "Verbunden bleiben",
+  "consent.granted.view": "Ansehen: {groups}",
+  "consent.granted.edit": "Bearbeiten: {groups}",
+  "consent.granted.delete": "Löschen: {groups}",
+  "consent.required": "Wähle mindestens eine Berechtigung, um zu erlauben, oder lehne ab.",
+  "consent.offline_hint":
+    "Entferne das Häkchen, um dich jedes Mal neu anzumelden, wenn der Zugriff abläuft.",
+  "consent.scope.offline_access": "Verbunden bleiben, bis deine Sitzung endet",
+  "consent.action.accept": "Zulassen",
+  "consent.action.deny": "Ablehnen",
+  // Shown when the sign-in page was opened for an OAuth request that has
+  // ended or belongs to another browser (`flow.auth_request_invalid`).
+  // The server refused an allow that grants none of the API's scopes
+  // (`flow.consent_scopes_invalid`); the consent step stays.
+  "error.consent_scopes_invalid":
+    "Die App braucht mindestens eine der Berechtigungen, um die sie bittet. Wähle eine aus oder lehne ab.",
+  "error.auth_request_invalid":
+    "Diese Anmeldeanfrage ist abgelaufen oder wurde in einem anderen Browser geöffnet. Geh zurück zur App und starte erneut.",
+
   // --- Step-Name-Aliase für den Standard-Login-Flow ---
   "password.title": "Anmelden",
   "password.description": "Gib dein Passwort ein",

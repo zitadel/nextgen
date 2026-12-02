@@ -536,6 +536,21 @@ describe("policyTestFileSchema", () => {
     expect(
       parses({ ...signup, cases: [{ ...signup.cases[0], facts: { self_service: true } }] }),
     ).toBe(false);
+
+    const client = {
+      operation: "auth.client.admit",
+      cases: [
+        {
+          name: "a client the policy names",
+          input: { client_id: "https://client.example.com/oauth/client-metadata.json" },
+          expect: { allowed: true },
+        },
+      ],
+    };
+    expect(parses(client)).toBe(true);
+    expect(
+      parses({ ...client, cases: [{ ...client.cases[0], input: { host: "client.example.com" } }] }),
+    ).toBe(false);
   });
 
   it("has a branch for every operation the evaluate body takes", () => {
@@ -558,6 +573,15 @@ describe("policyConfigSchema", () => {
     );
     expect(parses({ operation: "user.create", config: { challenge: "zitadel_pow" } })).toBe(true);
     expect(parses({ operation: "user.create", config: {} })).toBe(true);
+    expect(
+      parses({
+        operation: "auth.client.admit",
+        config: { document_hosts: ["client.example.com", "agent.example.org:8443"] },
+      }),
+    ).toBe(true);
+    // No host named admits none, and no list admits any.
+    expect(parses({ operation: "auth.client.admit", config: { document_hosts: [] } })).toBe(true);
+    expect(parses({ operation: "auth.client.admit", config: {} })).toBe(true);
   });
 
   it.each([
@@ -567,6 +591,29 @@ describe("policyConfigSchema", () => {
       { operation: "user.create", config: { challenge: "turnstile" } },
     ],
     ["an unknown operation", { operation: "auth.check", config: {} }],
+    [
+      "a URL where a host is listed",
+      {
+        operation: "auth.client.admit",
+        config: { document_hosts: ["https://client.example.com"] },
+      },
+    ],
+    [
+      "a host in upper case",
+      { operation: "auth.client.admit", config: { document_hosts: ["Client.example.com"] } },
+    ],
+    [
+      "one host where a list is expected",
+      { operation: "auth.client.admit", config: { document_hosts: "client.example.com" } },
+    ],
+    ["a misspelled setting", { operation: "auth.client.admit", config: { hosts: [] } }],
+    [
+      "a host listed twice",
+      {
+        operation: "auth.client.admit",
+        config: { document_hosts: ["client.example.com", "client.example.com"] },
+      },
+    ],
   ])("refuses %s", (_, value) => {
     expect(parses(value)).toBe(false);
   });

@@ -9,7 +9,7 @@ import { SecretFile } from "./secret-file";
  * A managed `.env.<name>.local` file, and the single writer for it.
  *
  * These files may hold a credential (`ZITADEL_PROJECT_SECRET`,
- * `ZITADEL_PREVIEW_TOKEN`), so the mode, the chmod-failure policy and the
+ * `ZITADEL_PUBLISHABLE_KEY`), so the mode, the chmod-failure policy and the
  * line-break guard are decided here once rather than re-decided, or forgotten,
  * at each write site. Nothing else in the CLI should write one of these files
  * with `node:fs`.

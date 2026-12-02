@@ -46,3 +46,28 @@ policy; the policy chooses the challenge and never switches the guard off.
 | Values tied to | `domain.SignupGateProvider` (the enum offers it; `TestUserCreateTemplate_OffersTheGuardsChallenge`) |
 | Domain guards, not policy | the proof of work on every password or passkey sign-up from a flow, and the per-flow issuance and verification limits (`service.SignupProtection`) |
 | Call site | `SignupProtection.Challenge` when a sign-up step renders: one whose `on_success` is `create_user`, or one carrying a passkey registration whose pending challenge was issued provisional, read from the sealed cookie. `SignupProtection.Consume` when the first submits, and in `FlowAuthAttempts.VerifyChallenge` before the second's attestation creates the user. Not gated: user creation through the API, whose credentialed callers are never challenged (ADR 088 §3), and sign-up through a sign-in provider, which needs an account at the provider |
+
+## `auth.client.admit`
+
+Evaluated before the OAuth server serves a client nobody registered: one
+that presents the URL of its client ID metadata document as its client ID
+([ADR 082 §9](../../adrs/082-oauth-and-oidc-server.md#9-registration)). It
+narrows admission where an issuer admits such clients at all, which today is
+the platform project's issuer only, and never switches off what holds for
+every such client: consent on each request, public addresses only for the
+fetch, tokens that end with the session.
+
+| | |
+|---|---|
+| Template | [`auth.client.admit.json`](../../../apps/api/internal/policy/templates/auth.client.admit.json) |
+| Settings | `document_hosts` (a list of at most 64 hosts of at most 64 bytes each); optional, omitted means a document from any host. An empty list admits none |
+| Config rules | `document_hosts_are_hosts`: each entry is a host in lower case, with `:port` when its client IDs name one. An entry spelled any other way would match no client |
+| Rules | `document_hosts`, named after the setting it reads |
+| Context | `document_host`: the host of the client ID, and its port when the URL names one, as `domain.ParseClientDocumentID` admits it (lower case). The document is not read |
+| Context builder and gate | `service.ClientAdmissionPolicy.Check`. A host longer than an entry may be is refused without asking the rule, whose cost estimate assumes no longer string |
+| Instance resolution | `service.PolicyService.ResolveDeploymentPolicy` (a `service.DeploymentPolicyResolver`): the revision pinned by the release of the deployment the OAuth endpoint resolved, none when it pins none. A revoked release serves none, and no client |
+| Denial | `clientdoc.not_admitted`. At the authorization endpoint `400` with `invalid_client` and a description that says the server does not admit clients whose document that host serves; at the token endpoint `401` with `invalid_client`. No violations: the answer never says which hosts the policy names. A sign-in keeps the policy it began under: a flow continues only a request of its own deployment (ADR 081 §10), so a deploy ends the sign-ins under way whatever its policy says |
+| Platform project's policy | Built from the server's `oauth.client_document_hosts` and deployed with the platform's release at start (`platform.EnsureDeployed`). No host named deploys no policy |
+| Values tied to | The entry pattern in the spec (`client-admit-config.yaml`) and in the config rule (`TestPolicySpec_ClientAdmitHostsMatchTheTemplate`) |
+| Domain guards, not policy | Whether the issuer admits client documents at all (`service.PlatformClientDocuments`, the server's `oauth.client_documents`); a document on the server's own origin; everything read from the document (`domain.ParseClientDocument`) |
+| Call site | `service.ClientDirectory`, before the document is fetched (`document`, and `Client` for a caller that names no deployment), so a host the policy does not name is never contacted. Every lookup of such a client goes through it: the authorization endpoint, the token endpoint for a code (with the project's newest primary deployment: the deployment a code names is its sender's word until the code is redeemed, and must not choose the policy) and for each refresh (with the newest deployment to the token's issuer, so a client the policy stops naming is refused at its next refresh; the grant is not deleted, and is answered again if the host returns to the list before the session ends), and the consent step. Not gated: clients of the project's applications |

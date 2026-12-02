@@ -466,7 +466,26 @@ func TestFlowService_Start_PassesTheResolvedDeploymentAndRelease(t *testing.T) {
 // request's chain, so the sign-in an OAuth client asked for is one chain from
 // the authorization endpoint on; any other flow starts its own.
 func TestFlowService_Start_StoresTheChainInTheState(t *testing.T) {
-	start := func(t *testing.T, authRequest *domain.AuthRequest, authRequestID *string) (flowengine.StartInput, context.Context) {
+	const (
+		bindingNonce = "nonce-of-this-browser"
+		issuerOrigin = "https://login.example.com"
+	)
+	// openRequest is a request the flow may answer: no code yet, not expired,
+	// bound to the browser that holds bindingNonce and sent to issuerOrigin.
+	openRequest := func(change func(*domain.AuthRequest)) *domain.AuthRequest {
+		request := &domain.AuthRequest{
+			ID:            "authreq_1",
+			CorrelationID: "chain_authorize",
+			Issuer:        issuerOrigin + "/oauth/proj_1",
+			BindingHash:   domain.HashSecret(bindingNonce),
+			ExpiresAt:     time.Now().Add(time.Minute),
+		}
+		if change != nil {
+			change(request)
+		}
+		return request
+	}
+	startWith := func(t *testing.T, authRequest *domain.AuthRequest, authRequestID *string, binding, origin string) (flowengine.StartInput, context.Context, error) {
 		t.Helper()
 		def := newDef("login", "1.0.0", domain.FlowDefinitionAudience{}, domain.FlowDefinitionPurposeLogin)
 		sm := &fakeStateMachine{startResult: flowengine.StepResult{
@@ -491,12 +510,19 @@ func TestFlowService_Start_StoresTheChainInTheState(t *testing.T) {
 
 		ctx := withPinnedSchema(t, audit.WithActorSlot(t.Context()), "human-user", testUserSchema.URL)
 		_, err := svc.Start(ctx, service.StartFlowRequest{
-			Definition:    def,
-			Purpose:       domain.FlowDefinitionPurposeLogin,
-			AuthRequestID: authRequestID,
+			Definition:         def,
+			Purpose:            domain.FlowDefinitionPurposeLogin,
+			AuthRequestID:      authRequestID,
+			AuthRequestBinding: binding,
+			Origin:             origin,
 		})
+		return sm.gotStartInput, sm.gotStartCtx, err
+	}
+	start := func(t *testing.T, authRequest *domain.AuthRequest, authRequestID *string) (flowengine.StartInput, context.Context) {
+		t.Helper()
+		in, startCtx, err := startWith(t, authRequest, authRequestID, bindingNonce, issuerOrigin)
 		require.NoError(t, err)
-		return sm.gotStartInput, sm.gotStartCtx
+		return in, startCtx
 	}
 
 	t.Run("a flow of its own starts a chain", func(t *testing.T) {
@@ -507,15 +533,45 @@ func TestFlowService_Start_StoresTheChainInTheState(t *testing.T) {
 	})
 	t.Run("a flow for an authorization request joins its chain", func(t *testing.T) {
 		id := "authreq_1"
-		in, startCtx := start(t, &domain.AuthRequest{ID: id, CorrelationID: "chain_authorize"}, &id)
+		in, startCtx := start(t, openRequest(nil), &id)
 		assert.Equal(t, "chain_authorize", in.CorrelationID)
 		assert.Equal(t, "chain_authorize", middleware.CorrelationFromContext(startCtx).Chain())
+		require.NotNil(t, in.AuthRequest)
+		assert.Equal(t, id, in.AuthRequest.ID)
 	})
-	t.Run("an authorization request the project does not hold starts none", func(t *testing.T) {
-		id := "authreq_unknown"
-		in, _ := start(t, nil, &id)
-		assert.Regexp(t, `^corr_[0-9a-f]{32}$`, in.CorrelationID, "the flow still has a chain of its own")
-	})
+
+	// The handle is no capability (ADR 081 §8): a flow starts for a request
+	// only while the request is open, from the browser that holds its binding
+	// cookie, on the issuer's own origin. Every refusal reads the same, so a
+	// caller learns nothing about a request it does not hold.
+	id := "authreq_1"
+	for name, tc := range map[string]struct {
+		request *domain.AuthRequest
+		binding string
+		origin  string
+	}{
+		"a request the project does not hold":  {binding: bindingNonce, origin: issuerOrigin},
+		"a browser without the binding cookie": {request: openRequest(nil), origin: issuerOrigin},
+		"another browser's binding cookie":     {request: openRequest(nil), binding: "another-nonce", origin: issuerOrigin},
+		"a request that stores no binding": {
+			request: openRequest(func(r *domain.AuthRequest) { r.BindingHash = "" }), origin: issuerOrigin,
+		},
+		"a request that expired": {
+			request: openRequest(func(r *domain.AuthRequest) { r.ExpiresAt = time.Now().Add(-time.Second) }),
+			binding: bindingNonce, origin: issuerOrigin,
+		},
+		"a request that already has its code": {
+			request: openRequest(func(r *domain.AuthRequest) { r.CodeHash = domain.HashSecret("code") }),
+			binding: bindingNonce, origin: issuerOrigin,
+		},
+		"a page on another origin":      {request: openRequest(nil), binding: bindingNonce, origin: "https://evil.example.com"},
+		"a caller that names no origin": {request: openRequest(nil), binding: bindingNonce},
+	} {
+		t.Run(name+" starts no flow", func(t *testing.T) {
+			_, _, err := startWith(t, tc.request, &id, tc.binding, tc.origin)
+			require.ErrorIs(t, err, domain.ErrFlowAuthRequestInvalid())
+		})
+	}
 }
 
 // Path B auth.attempt.created runs inside stateMachine.Start. The flow id

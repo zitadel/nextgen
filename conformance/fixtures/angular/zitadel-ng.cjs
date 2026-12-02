@@ -1,7 +1,7 @@
 // zitadel-cli: managed-file v1
-// Writes the project id into src/app/zitadel-project.ts, which .gitignore
-// excludes, then runs the Angular CLI with the arguments it was given. The id
-// comes from the environment, else from .env.local, which zitadel setup writes.
+// Writes the project id and the publishable key into src/app/zitadel-project.ts, which .gitignore
+// excludes, then runs the Angular CLI with the arguments it was given. Both come from the
+// environment, else from .env.local, which zitadel setup writes.
 const { readFileSync, writeFileSync } = require("node:fs");
 const { join } = require("node:path");
 const util = require("node:util");
@@ -16,21 +16,25 @@ function read(file) {
   }
 }
 
-function fromEnvLocal() {
+function fromEnvLocal(name) {
   const text = read(join(__dirname, ".env.local"));
   if (text === undefined) return undefined;
   if (typeof util.parseEnv !== "function") {
-    throw new Error("Reading .env.local needs Node.js 20.12 or newer; or set ZITADEL_PROJECT_ID in the environment.");
+    throw new Error("Reading .env.local needs Node.js 20.12 or newer; or set the variable in the environment.");
   }
-  return util.parseEnv(text).ZITADEL_PROJECT_ID;
+  return util.parseEnv(text)[name];
 }
 
-const projectId = process.env.ZITADEL_PROJECT_ID || fromEnvLocal();
+const projectId = process.env.ZITADEL_PROJECT_ID || fromEnvLocal("ZITADEL_PROJECT_ID");
 if (!projectId) {
   throw new Error("ZITADEL_PROJECT_ID is not set: add it to .env.local (zitadel setup writes it) or to the environment.");
 }
+const publishableKey = process.env.ZITADEL_PUBLISHABLE_KEY || fromEnvLocal("ZITADEL_PUBLISHABLE_KEY");
+if (!publishableKey) {
+  throw new Error("ZITADEL_PUBLISHABLE_KEY is not set: add it to .env.local (zitadel setup writes it) or to the environment.");
+}
 const path = join(__dirname, "src/app/zitadel-project.ts");
-const contents = `// Written by zitadel-ng.cjs from ZITADEL_PROJECT_ID. Not committed.\nexport const ZITADEL_PROJECT_ID = ${JSON.stringify(projectId)};\n`;
+const contents = `// Written by zitadel-ng.cjs from ZITADEL_PROJECT_ID and ZITADEL_PUBLISHABLE_KEY. Not committed.\nexport const ZITADEL_PROJECT_ID = ${JSON.stringify(projectId)};\nexport const ZITADEL_PUBLISHABLE_KEY = ${JSON.stringify(publishableKey)};\n`;
 if (read(path) !== contents) {
   writeFileSync(path, contents);
 }

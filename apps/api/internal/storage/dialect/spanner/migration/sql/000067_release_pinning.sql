@@ -1,6 +1,6 @@
 -- +goose NO TRANSACTION
 -- +goose Up
--- See the postgres peer (000061_release_pinning.sql).
+-- See the postgres peer (000063_release_pinning.sql).
 -- +goose StatementBegin
 ALTER TABLE releases ADD COLUMN pinning_keep INT64
 -- +goose StatementEnd
