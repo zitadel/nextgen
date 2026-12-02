@@ -185,6 +185,8 @@ function createUserStore(options: ZitadelResourceOptions): ZitadelUserStore {
       const unsubscribe = followed.subscribe(() => {
         publish(view(followed.getSnapshot()));
       });
+      // Subscribing does not replay an answer that changed while nothing followed, so publish it now.
+      publish(view(followed.getSnapshot()));
       return unsubscribe;
     },
   });

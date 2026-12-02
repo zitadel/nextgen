@@ -263,3 +263,30 @@ describe("userStore() on a session answer that may not be kept", () => {
     unsubscribe();
   });
 });
+
+describe("userStore() after a sign-out it did not see", () => {
+  it("shows the signed-out answer to a user hook that remounts within the retention window", async () => {
+    applySession({
+      project_id: "us13",
+      user_id: "user-1",
+      user: { user_id: "user-1", display: "Bob" },
+    });
+    const user = userStore({ projectId: "us13" });
+    const unmount = user.subscribe(() => {});
+    await user.settled();
+    const session = sessionStore({ projectId: "us13" });
+    session.subscribe(() => {});
+    await session.settled();
+
+    unmount();
+    applySession(null);
+    await session.refresh();
+    expect(session.getSnapshot().status).toBe("unauthenticated");
+
+    const remounted = userStore({ projectId: "us13" });
+    remounted.subscribe(() => {});
+    const snapshot = await remounted.settled();
+
+    expect(snapshot).toMatchObject({ status: "unauthenticated", user: null });
+  });
+});
