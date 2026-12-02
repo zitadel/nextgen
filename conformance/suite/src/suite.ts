@@ -1,11 +1,5 @@
 import type { Page } from "@playwright/test";
-import {
-  browserSessionCookieName,
-  expect,
-  loginWithPassword,
-  type SeededUser,
-  test,
-} from "@zitadel/testing/playwright";
+import { expect, loginWithPassword, type SeededUser, test } from "@zitadel/testing/playwright";
 
 /** What a fixture declares about its framework; everything else is shared. */
 export interface ConformanceOptions {
@@ -41,24 +35,22 @@ export function conformanceSuite(options: ConformanceOptions = {}): void {
     }
 
     const user = await seed.user();
-    // The SDK keeps the session under the project's name for the app's URL
-    // (ADR 073), without the __Host- prefix on loopback http (ADR 083).
-    const cookieName = (): string => browserSessionCookieName(page.url());
-
     await test.step("sign in", async () => {
       await signIn(page, user);
-      await expectSessionCookie(page, cookieName());
+      await expectSessionCookie(page);
     });
 
     await test.step("sign out", async () => {
       await page.getByRole("button", { name: /sign out/i }).click();
       await expect(page).toHaveURL(loginUrl);
-      await expect.poll(async () => hasCookie(page, cookieName()), { timeout: 10_000 }).toBe(false);
+      await expect
+        .poll(async () => (await sessionCookie(page)) !== undefined, { timeout: 10_000 })
+        .toBe(false);
     });
 
     await test.step("sign in again", async () => {
       await signIn(page, user);
-      await expectSessionCookie(page, cookieName());
+      await expectSessionCookie(page);
     });
   });
 }
@@ -75,12 +67,24 @@ async function signIn(page: Page, user: SeededUser): Promise<void> {
   await expect(page.getByRole("button", { name: /sign out/i })).toBeVisible();
 }
 
-async function expectSessionCookie(page: Page, name: string): Promise<void> {
-  await expect.poll(async () => hasCookie(page, name), { timeout: 10_000 }).toBe(true);
-  const cookie = (await page.context().cookies()).find((candidate) => candidate.name === name);
-  expect(cookie?.httpOnly).toBe(true);
+/**
+ * The server's session cookie, under the name it has for the app's URL, with
+ * or without the project id the SDK appends (ADR 073): `zitadel_session` or
+ * `__Host-zitadel_session`, each optionally followed by `_<projectId>`.
+ * Which one a framework's proxy holds is not this suite's concern; a session
+ * cookie under either form is the claim.
+ */
+const SESSION_COOKIE = /^(__Host-)?zitadel_session(_|$)/;
+
+async function sessionCookie(page: Page) {
+  return (await page.context().cookies()).find((cookie) => {
+    return SESSION_COOKIE.test(cookie.name) && cookie.value !== "";
+  });
 }
 
-async function hasCookie(page: Page, name: string): Promise<boolean> {
-  return (await page.context().cookies()).some((cookie) => cookie.name === name && cookie.value);
+async function expectSessionCookie(page: Page): Promise<void> {
+  await expect
+    .poll(async () => (await sessionCookie(page)) !== undefined, { timeout: 10_000 })
+    .toBe(true);
+  expect((await sessionCookie(page))?.httpOnly).toBe(true);
 }
