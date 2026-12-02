@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/zitadel/nextgen/internal/audit"
@@ -107,6 +108,9 @@ func (s *personalAccessTokenService) Create(ctx context.Context, input CreatePer
 	}
 
 	err = s.pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
+		if err := s.underTheCap(ctx, tx.Statements(), record.UserID); err != nil {
+			return err
+		}
 		if err := tx.Statements().CreateToken(ctx, record); err != nil {
 			return err
 		}
@@ -134,6 +138,46 @@ func (s *personalAccessTokenService) Create(ctx context.Context, input CreatePer
 		return nil, "", personalAccessTokenStorageError(err, "failed to store the personal access token")
 	}
 	return record, domain.PersonalAccessTokenString(record.TokenID, secret), nil
+}
+
+// capWindow is how many of a person's newest PATs underTheCap reads. Every
+// live one was created within the longest lifetime, so it is among them
+// unless the person created this many since.
+const capWindow = 10 * domain.PersonalAccessTokenMaxLive
+
+// underTheCap refuses a PAT to a person who holds
+// [domain.PersonalAccessTokenMaxLive] that have not expired. Expired ones
+// stay until they are purged, so they are read and passed over, not counted.
+func (s *personalAccessTokenService) underTheCap(ctx context.Context, stmts AllStatements, userID string) error {
+	newest, err := stmts.ListTokens(ctx, &database.ListOptions[domain.TokenField]{
+		Filter: database.And(
+			database.Equal(database.Col(domain.TokenFieldProjectID), s.platformProjectID),
+			database.Equal(database.Col(domain.TokenFieldUserID), userID),
+			database.Equal(database.Col(domain.TokenFieldType), domain.TokenTypePersonalAccessToken.String()),
+		),
+		Pagination: database.Page[domain.TokenField]{
+			Limit: capWindow,
+			OrderBy: database.OrderBy[domain.TokenField]{
+				Columns:   []database.Column[domain.TokenField]{database.Col(domain.TokenFieldCreatedAt), database.Col(domain.TokenFieldTokenID)},
+				Direction: database.OrderDesc,
+			},
+		},
+	})
+	if err != nil {
+		return mapListError(err, "failed to count personal access tokens")
+	}
+	now, live := s.now(), 0
+	for _, token := range newest.Items {
+		if token.ExpiresAt != nil && token.ExpiresAt.After(now) {
+			live++
+		}
+	}
+	if live >= domain.PersonalAccessTokenMaxLive {
+		return domain.ErrPersonalAccessTokenInvalid().WithMessage(fmt.Sprintf(
+			"You hold %d personal access tokens that have not expired, the most a person may. Revoke one you no longer use, then create this one.",
+			domain.PersonalAccessTokenMaxLive))
+	}
+	return nil
 }
 
 func (s *personalAccessTokenService) List(ctx context.Context, input ListPersonalAccessTokensInput) (_ *database.ListResult[*domain.Token], err error) {

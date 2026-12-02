@@ -20,6 +20,10 @@ const PersonalAccessTokenPrefix = "zpat_"
 // policy setting; raising it then breaks nobody, lowering it would.
 const PersonalAccessTokenMaxLifetime = 90 * 24 * time.Hour
 
+// PersonalAccessTokenMaxLive is how many PATs a person holds that have not
+// expired: a credential that is only ever added to is one nobody reviews.
+const PersonalAccessTokenMaxLive = 50
+
 // ScopePersonalAccessTokenCreate is the scope a person's token needs to
 // create a PAT. A PAT never holds it, so no PAT creates another (ADR 095 §5).
 const ScopePersonalAccessTokenCreate = "personal_access_token.create"

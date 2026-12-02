@@ -465,3 +465,27 @@ func TestAnAgentCreatesItsOwnPersonalAccessTokenThroughTheMCPEndpoint(t *testing
 	require.NoError(t, err)
 	require.False(t, read.IsError, mcpText(t, read))
 }
+
+// A person holds at most domain.PersonalAccessTokenMaxLive PATs that have not
+// expired; revoking one makes room for the next.
+func TestPersonalAccessTokenCap(t *testing.T) {
+	t.Parallel()
+	_, session := personOn(t, harness.SeedProjectAdmin)
+	cookie := sessionCookieOf(t, session)
+	var first createdPAT
+	for i := range domain.PersonalAccessTokenMaxLive {
+		created := createPAT(t, cookie, "user.read")
+		if i == 0 {
+			first = created
+		}
+	}
+
+	status, body := consoleCall(t, cookie, http.MethodPost, personalAccessTokens, patBody("one too many", "user.read"))
+	require.Equal(t, http.StatusBadRequest, status, body)
+	assert.Equal(t, "tkn.pat_invalid", errorCode([]byte(body)))
+	assert.Contains(t, body, "50 personal access tokens")
+
+	status, body = consoleCall(t, cookie, http.MethodDelete, personalAccessTokens+"/"+first.ID, "")
+	require.Equal(t, http.StatusNoContent, status, body)
+	createPAT(t, cookie, "user.read")
+}
