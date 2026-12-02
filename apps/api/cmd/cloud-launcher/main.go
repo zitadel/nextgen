@@ -34,6 +34,10 @@
 //     JSON and the public base is the deployment's URL unless a NEXTGEN_*
 //     variable says otherwise. The URLs Vercel serves the deployment at are
 //     added to NEXTGEN_SERVER_CONSOLE_ORIGINS, whatever it already names.
+//   - The OAuth authorization server is on, so an MCP client signs a person
+//     in, and its platform issuer fetches client documents from the hosts of
+//     the MCP clients that publish one (clientDocumentHosts) and from no
+//     other, unless a NEXTGEN_OAUTH_* variable says otherwise.
 //
 // A deployment migrates and seeds at deploy time, never at startup. A turbo
 // task runs `launcher migrate` after compiling, which creates a preview's
@@ -96,6 +100,12 @@ const (
 	// two seconds late instead of holding the instance.
 	requestEventFlushWait = "2s"
 )
+
+// clientDocumentHosts are the hosts of the client ID metadata documents the
+// MCP clients publish (ADR 092 §8), as their client IDs spell them: Claude
+// and Claude Code, ChatGPT and Codex, VS Code, Zed, goose and Antigravity. A
+// client whose document lives elsewhere is refused before anything is fetched.
+var clientDocumentHosts = []string{"claude.ai", "chatgpt.com", "vscode.dev", "zed.dev", "goose-docs.ai", "antigravity.google"}
 
 // servingParams size the pgx pool of one function instance and keep pgx off
 // named prepared statements, so nothing depends on the pooler tracking them
@@ -648,6 +658,15 @@ func render() (*rendered, error) {
 		// waits for its audit event to be written: a flush after the
 		// response may run minutes later, or never.
 		"NEXTGEN_EVENTS_REQUEST_FLUSH_WAIT": requestEventFlushWait,
+		// The OAuth authorization server (ADR 082), whose paths vercel.json
+		// sends here: the platform project's issuer signs a person in for an
+		// MCP client (ADR 092), and a project's issuer answers once its
+		// release turns OAuth on. "false" turns it off again.
+		"NEXTGEN_OAUTH_ENABLED": "true",
+		// The only hosts the platform project's issuer fetches a client
+		// document from: an issuer that admits any host fetches whatever URL
+		// a caller names, on the cloud's own egress.
+		"NEXTGEN_OAUTH_CLIENT_DOCUMENT_HOSTS": strings.Join(clientDocumentHosts, ","),
 	} {
 		if err := setDefault(key, value); err != nil {
 			return nil, err

@@ -96,7 +96,9 @@ Event **columns** carry correlation: `request_id`, `session_id`, `flow_id`,
 `correlation_id`, `client_id`, `token_id`, `actor_id`, `entity_id`, `user_id`.
 
 Path A `request.api` may also carry observed requestor context on metadata
-(`ip`, `user_agent`, `origin` under `client`). Join Path B mutations to that
+(`ip`, `user_agent`, `origin` under `client`), and `invoked_by: "mcp"` when
+the MCP endpoint made the request for a tool call
+([ADR 048, amendment of 2026-12-02](../../adrs/048-wide-events-internal-audit-primitive.md#amendment-2026-12-02-what-invoked-a-request)). Join Path B mutations to that
 snapshot via `request_id`. Exported events enable offline SIEM rules; they
 are not inputs to the live risk evaluator
 ([bot-detection.md](../flowengine/bot-detection.md)).
@@ -112,6 +114,13 @@ are not inputs to the live risk evaluator
   exchange's caller, the app, and its user is the payload's `user_id`.
   [events-for-people.md](events-for-people.md#4-the-actor-is-the-authenticated-caller)
   proposes one rule.
+- Clients: `client_id` is the OAuth client of the credential the request
+  presented. The OAuth endpoints authenticate no bearer, so their events name
+  the client themselves: `auth.request.created` the client the request names,
+  `auth.request.exchange.failed` the client that presented the code, and the
+  `auth.token.issued` and `auth.token.revoked` of a code or refresh grant the
+  grant's client. A filter on `client_id` then finds an application's tokens
+  beside the requests they authenticated.
 - Tokens: `token_id` is the credential the request presented, on every event,
   and never the token an event is about; that one is `entity_id`. An export
   joins the requests a token authenticates to its `auth.token.issued` by
@@ -155,9 +164,12 @@ event's payload equals its `correlation_id`.
   `auth.factor.passkey.enrolled`, `idp.identity_link.created`.
 - A grant to a user: `authz.granted`, `authz.revoked`.
 - A user's membership of a team: `team.membership.updated`.
+- A policy decision on the password of an existing user:
+  `policy.evaluate.denied`, `policy.evaluate.allowed`.
 
 An event of these types that concerns no user leaves it empty: an anonymous
-session, a check before the identifier resolved, a grant to a team or a key.
+session, a check before the identifier resolved, a grant to a team or a key,
+a policy decision at sign-up.
 `TestUserEventsSetUserID` holds the emitters to this list. The payload's
 `user_id` stays where it is.
 
@@ -237,6 +249,8 @@ tracked below.
 | ReleaseService build (new OAuth settings revision) | `oauth_settings.created` | `admin` | `oauth_settings` | `enabled` |
 | PolicyService publish (first revision of an operation's policy) | `policy.created` | `admin` | `policy` | `operation`, `revision_id`, `config` |
 | PolicyService publish (later revision) | `policy.updated` | `admin` | `policy` | `operation`, `revision_id`, `config` |
+| A policy gate refuses its operation (best-effort, outside any transaction, so a decision can leave no event; ADR 093) | `policy.evaluate.denied` | `policy` | `policy` | `operation`, `revision_id`, `violations` |
+| A policy gate admits its operation, written the same way when it decides, when the server records every decision | `policy.evaluate.allowed` | `policy` | `policy` | `operation`, `revision_id` |
 | ReleaseService create | `release.created` | `admin` | `release` | `content_hash`, `message`, `git_sha`, `git_dirty`, `pointers` |
 | ReleaseService revoke | `release.revoked` | `admin` | `release` | `content_hash` |
 | IDPConnectionService create (new slug) | `idp.created` | `admin` | `idp_connection` | `slug`, `protocol`, `template`, `display_name`, `revision_id` |
@@ -252,7 +266,7 @@ tracked below.
 | WebhookService update (enabling and disabling included) | `webhook.updated` | `admin` | `webhook` | delta: the fields the update named, of `url` (no query), `description`, `event_types`, `enabled` |
 | WebhookService delete | `webhook.deleted` | `admin` | `webhook` | _(empty)_ |
 | WebhookService rotate secret | `webhook.secret_rotated` | `admin` | `webhook` | _(empty; never a secret)_ |
-| Webhook delivery disabling a webhook whose deliveries failed for 3 days without a success, or whose endpoint answered `410` ([ADR 094 §4](../../adrs/094-project-webhooks.md)), in the transaction that disables it; actor type `system`. Disabling through the API is `webhook.updated` | `webhook.disabled` | `admin` | `webhook` | `reason` (`failing`, `gone`) |
+| Webhook delivery disabling a webhook whose deliveries failed for 3 days without a success, or whose endpoint answered `410` ([ADR 095 §4](../../adrs/095-project-webhooks.md)), in the transaction that disables it; actor type `system`. Disabling through the API is `webhook.updated` | `webhook.disabled` | `admin` | `webhook` | `reason` (`failing`, `gone`) |
 | Project create seed `CreateAuthzAssignment` (sk_proj) | `authz.granted` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `relation` |
 | GrantService create (`CreateAuthzAssignment` for user/team on project.viewer, editor, or admin) | `authz.granted` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `relation` |
 | GrantService revoke (`RevokeAuthzAssignment`) | `authz.revoked` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `relation` |

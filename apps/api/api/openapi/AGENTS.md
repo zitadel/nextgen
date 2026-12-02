@@ -162,6 +162,13 @@ no command answers to.
 - The MCP endpoint offers no such operation, so no credential enters a model's
   context.
 
+## Notes for agents — `x-zitadel-agent-note`
+
+- Where an agent would guess wrong from the first sentence, the only one the
+  MCP endpoint shows, add `x-zitadel-agent-note` beside the `x-zitadel-` keys.
+- Keep it to one or two sentences under 400 bytes; the description still says
+  it in full ([ADR 092 §3](../../../../docs/adrs/092-mcp-server.md#3-one-tool-per-operation-and-the-list-has-a-budget)).
+
 ## Descriptions — the first sentence stands alone
 
 Every operation and webhook has a `description`, the body of its API reference

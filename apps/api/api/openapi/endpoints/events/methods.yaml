@@ -1,6 +1,12 @@
 get:
   operationId: listEvents
   x-zitadel-cli: event list
+  x-zitadel-agent-note: >-
+    To read one sign-in, filter by the `correlation_id` of any of its events:
+    it starts with `auth.request.created` or `auth.attempt.created`, a failed
+    check is `auth.check.failed`, and it ends with `session.established` or
+    `auth.token.issued`. Only `request.api` events carry the caller's IP and
+    user agent, in `metadata.client`.
   summary: List events
   # Pages are keyset-paginated on (created_at, id) (ADR 027 / ADR 049). The
   # event types are catalogued in docs/design/api/events-catalog.md.
@@ -18,6 +24,12 @@ get:
 
     Each item carries an `event_type` that says which type of event it is, and
     the matching `payload`. To read one event, pass its `id` to `getEvent` (`GET /events/{event_id}`).
+
+    One sign-in writes several events, which share a `correlation_id`: filter
+    by it to read that sign-in. It starts with `auth.request.created` or
+    `auth.attempt.created`, a failed check is `auth.check.failed`, and it ends
+    with `session.established` or `auth.token.issued`. Only `request.api`
+    events carry the caller's IP address and user agent, in `metadata.client`.
 
     Filters combine. These are answered from an index and fill their pages: no
     filter, `category`, `event_type`, `status_class`, `operation_id` with or
@@ -53,6 +65,7 @@ get:
             - admin
             - entity
             - signal
+            - policy
     - name: event_type
       in: query
       description: |
