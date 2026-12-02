@@ -134,6 +134,10 @@ describe("useBindResource()", () => {
     // React looks the store up again on every render and subscribes on commit, so a component never
     // keeps a handle from before an eviction across a suspended render, and there is nothing to share.
   });
+  it.skip("delivers the loading snapshot first even with a warm cache, so hydration matches the server", () => {
+    // The first value is observable only through hydration, which this harness does not run.
+  });
+
   it.skip("server markup resumes, subscribes, and a refresh after resumption updates the view", () => {
     // This SDK's server markup is not resumed by the test harness yet.
   });

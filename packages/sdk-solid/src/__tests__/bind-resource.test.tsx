@@ -18,11 +18,10 @@ interface View {
 }
 
 async function mount(projectId: string): Promise<View> {
-  let dispose = (): void => {};
-  const result = createRoot((root) => {
-    dispose = root;
-    return bindResource("useThing", sessionStore, { projectId });
-  });
+  const { result, dispose } = createRoot((dispose) => ({
+    dispose,
+    result: bindResource("useThing", sessionStore, { projectId }),
+  }));
   return {
     keys: () => Object.keys(result).sort(),
     refreshType: () => typeof result.refresh,
@@ -115,9 +114,9 @@ describe("useBindResource()", () => {
   it("shares a refresh with a component that mounts after the store it looked up was forgotten", async () => {
     applySession(null);
     const projectId = "t22-0";
-    let openGate: () => void = () => {};
+    const release = { open: (): void => {} };
     const gate = new Promise<boolean>((resolve) => {
-      openGate = () => resolve(true);
+      release.open = () => resolve(true);
     });
     function Late() {
       const bound = bindResource("useThing", sessionStore, { projectId });
@@ -145,7 +144,7 @@ describe("useBindResource()", () => {
       bindResource("useThing", sessionStore, { projectId });
     });
 
-    openGate();
+    release.open();
     await waitFor(() => {
       expect(screen.container.textContent).toBe("unauthenticated");
     });
@@ -180,6 +179,10 @@ describe("useBindResource()", () => {
     });
     view.unmount();
   });
+  it.skip("delivers the loading snapshot first even with a warm cache, so hydration matches the server", () => {
+    // The first value is observable only through hydration, which this harness does not run.
+  });
+
   it.skip("server markup resumes, subscribes, and a refresh after resumption updates the view", () => {
     // This SDK's server markup is not resumed by the test harness yet.
   });

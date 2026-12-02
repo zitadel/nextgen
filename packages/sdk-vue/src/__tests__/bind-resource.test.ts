@@ -116,9 +116,9 @@ describe("useBindResource()", () => {
   it("shares a refresh with a component that mounts after the store it looked up was forgotten", async () => {
     applySession(null);
     const projectId = "t21-0";
-    let openGate: () => void = () => {};
+    const release = { open: (): void => {} };
     const gate = new Promise<void>((resolve) => {
-      openGate = resolve;
+      release.open = resolve;
     });
     const Late = defineComponent({
       async setup() {
@@ -144,7 +144,7 @@ describe("useBindResource()", () => {
     const other = effectScope();
     other.run(() => bindResource("useThing", sessionStore, { projectId }));
 
-    openGate();
+    release.open();
     await vi.waitFor(() => {
       expect(host.textContent).toBe("unauthenticated");
     });
@@ -181,6 +181,10 @@ describe("useBindResource()", () => {
     });
     view.unmount();
   });
+  it.skip("delivers the loading snapshot first even with a warm cache, so hydration matches the server", () => {
+    // The first value is observable only through hydration, which this harness does not run.
+  });
+
   it.skip("server markup resumes, subscribes, and a refresh after resumption updates the view", () => {
     // This SDK's server markup is not resumed by the test harness yet.
   });
