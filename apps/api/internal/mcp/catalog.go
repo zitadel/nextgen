@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"regexp"
 	"slices"
@@ -379,22 +380,46 @@ const projectArgument = "project_id"
 
 const projectDefault = "Defaults to the project the credential belongs to."
 
-// inputSchema is the JSON Schema of a tool's arguments: the path and query
-// parameters by name and the JSON body as "body". The component schemas it
-// refers to travel in its $defs, so the schema stands alone. Every description
-// is cut to its first sentence and every example is dropped: a client holds
-// the whole list in an agent's context, and the API validates the call anyway.
-func (c *catalog) inputSchema(op operation) (map[string]any, error) {
+// bodyBudget is the most a body's schema may weigh in a tool's listed input
+// schema, in bytes of JSON with the component schemas it reaches. A heavier
+// one is listed as an object whose description says to read its schema with
+// schemaToolName: every session carries the list, and only the sessions that
+// send such a body need its schema (ADR 092 §3). The query bodies sit above
+// it and search's and the small writes' below it.
+const bodyBudget = 1_250
+
+// onDemandBody is the description of a body listed without its schema.
+const onDemandBody = "Its schema is too long to list: read it with " + schemaToolName + " before you send one."
+
+// inputSchema is the JSON Schema of a tool's arguments as a client lists it:
+// the path and query parameters by name and the JSON body as "body". The
+// component schemas it refers to travel in its $defs, so the schema stands
+// alone. Every description is cut to its first sentence and every example is
+// dropped: a client holds the whole list in an agent's context, and the API
+// validates the call anyway. A body whose schema outweighs bodyBudget is
+// listed as an object, and onDemand reports it; wholeInputSchema has it.
+func (c *catalog) inputSchema(op operation) (schema map[string]any, onDemand bool, err error) {
+	return c.schemaOf(op, true)
+}
+
+// wholeInputSchema is a tool's input schema with its body's schema whatever
+// it weighs: what schemaToolName answers.
+func (c *catalog) wholeInputSchema(op operation) (map[string]any, error) {
+	schema, _, err := c.schemaOf(op, false)
+	return schema, err
+}
+
+func (c *catalog) schemaOf(op operation, listed bool) (schema map[string]any, onDemand bool, err error) {
 	defs := map[string]any{}
 	properties := map[string]any{}
 	var required []string
 	for _, param := range append(slices.Clone(op.pathParams), op.queryParams...) {
 		if param.name == bodyArgument || param.name == fieldsArgument {
-			return nil, fmt.Errorf("%s has a parameter called %s, which its tool keeps for itself", op.id, param.name)
+			return nil, false, fmt.Errorf("%s has a parameter called %s, which its tool keeps for itself", op.id, param.name)
 		}
 		property, err := c.property(param.schema, defs)
 		if err != nil {
-			return nil, fmt.Errorf("%s, parameter %s: %w", op.id, param.name, err)
+			return nil, false, fmt.Errorf("%s, parameter %s: %w", op.id, param.name, err)
 		}
 		description := firstSentence(param.description)
 		switch {
@@ -416,9 +441,28 @@ func (c *catalog) inputSchema(op operation) (map[string]any, error) {
 		properties[param.name] = property
 	}
 	if op.body != nil {
-		property, err := c.property(op.body.schema, defs)
+		// The body's schema is copied apart first, so it is weighed with the
+		// component schemas it reaches and with no parameter's.
+		bodyDefs := map[string]any{}
+		property, err := c.property(op.body.schema, bodyDefs)
 		if err != nil {
-			return nil, fmt.Errorf("%s, body: %w", op.id, err)
+			return nil, false, fmt.Errorf("%s, body: %w", op.id, err)
+		}
+		weight, err := json.Marshal(map[string]any{"schema": property, "$defs": bodyDefs})
+		if err != nil {
+			return nil, false, fmt.Errorf("%s, body: %w", op.id, err)
+		}
+		if listed && len(weight) > bodyBudget {
+			// Any object passes, so a client that checks arguments against
+			// the listed schema lets every body the API takes through; the
+			// API checks it as it checks one sent over HTTP.
+			property = map[string]any{"description": onDemandBody}
+			if objectSchema(c.resolve(op.body.schema)) {
+				property["type"] = "object"
+			}
+			onDemand = true
+		} else {
+			maps.Copy(defs, bodyDefs)
 		}
 		properties[bodyArgument] = property
 	}
@@ -428,7 +472,7 @@ func (c *catalog) inputSchema(op operation) (map[string]any, error) {
 		// session (toolBudget).
 		properties[fieldsArgument] = map[string]any{"type": "array", "items": map[string]any{"type": "string"}}
 	}
-	schema := map[string]any{
+	schema = map[string]any{
 		"type":                 "object",
 		"properties":           properties,
 		"additionalProperties": false,
@@ -439,7 +483,7 @@ func (c *catalog) inputSchema(op operation) (map[string]any, error) {
 	if len(defs) > 0 {
 		schema["$defs"] = defs
 	}
-	return schema, nil
+	return schema, onDemand, nil
 }
 
 // property copies a schema for a tool's input schema, with the component

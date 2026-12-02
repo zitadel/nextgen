@@ -40,6 +40,10 @@
 - **The credential decides, not what an operation answers.** An operation
   that returns a credential is a tool whose description says so (amended
   2026-12-02).
+- **A long body is read on demand.** A tool lists a body whose schema is
+  long as an object, and the endpoint's own `getToolSchema` answers the
+  tool's whole schema, so the list every session carries stays small and
+  every operation stays a tool (amendment of 2026-12-02, Proposed, §3).
 - The MCP servers **customers build** are the other half: Zitadel protects
   them as their authorization server (ADR 082 §10), on the same OAuth pieces.
 - **Agent Skills** over MCP's Skills extension are wanted on the same
@@ -116,7 +120,8 @@ its tools may change, and on by default.
   every tool from the same document the binary embeds.
 - A tool is named by its `operationId`. Its arguments are the path and query
   parameters by name and the JSON body as `body`. Its input schema is the
-  spec's, with the component schemas it refers to in its own `$defs`.
+  spec's, with the component schemas it refers to in its own `$defs`; a body
+  whose schema is long is listed without it and read on demand (§3).
   Examples, vendor extensions and OpenAPI's `discriminator` are left out: the
   last is no JSON Schema keyword, and its mapping names components a tool's
   schema does not hold.
@@ -189,29 +194,64 @@ its tools may change, and on by default.
   that `listProjectMembers` leaves out platform operators. A test holds each
   note under 400 bytes. The rest of a description stays on the operation's
   page.
-- The list is charged to the agent's context. A credential that carries
-  every scope is shown 79 tools, about 141,600 bytes of JSON, with every
-  parameter's description cut to its first sentence and every example
-  dropped. A test holds the list under 142,000, so growth is a decision
-  (open question 4): it was 130,000, raised for the agent notes and for the
-  three operations that answer with a credential (§4), which weigh 7,800
-  bytes. A credential with fewer scopes is shown fewer. The whole
-  descriptions would add about 40,000 bytes. The `fields` argument (§2) is
-  about 3,400 of the total, declared bare on the 66 tools that take it and
-  explained once in the server's instructions.
+- The list is charged to the agent's context. A client that loads it whole
+  carries it on every turn; one that defers tools (Claude Code, Cursor, the
+  Copilot CLI, Goose) carries the names and loads a tool's schema when the
+  agent picks it. The protocol says nothing of either: `tools/list` answers
+  every tool whole. A credential that carries every scope is shown 81 tools,
+  about 82,000 bytes of JSON, with every parameter's description cut to its
+  first sentence and every example dropped. A test holds the list under
+  100,000, so growth is a decision (open question 4). It was 142,000, and
+  the list 141,600 bytes in 79 tools, until long bodies were read on demand.
+  A credential with fewer scopes is shown fewer. The whole descriptions
+  would add about 40,000 bytes. The `fields` argument (§2) is about 3,400
+  of the total, declared bare on the tools that take it and explained once
+  in the server's instructions.
+- **A long body is read on demand** (amendment of 2026-12-02, Proposed). Of
+  the 141,600 bytes, the component schemas each tool carried in its `$defs`
+  were 79,000, and nine configuration bodies 52,000 alone. Now a body whose
+  schema, with the component schemas it reaches, weighs more than 1,250
+  bytes is listed as an object whose description says to read its schema
+  first. `getToolSchema`, the endpoint's one tool of its own, answers any
+  tool's whole input schema. Twenty tools list their body so: the
+  configuration documents (`publishBranding` and the other `publish*`,
+  `buildRelease`), the query filters (`queryUsers` and the other `query*`),
+  `createDeployment`, `createInvitation`, `createGrant`, `createRelease`,
+  `updateProject` and `evaluatePolicy`. `search` and the small writes
+  (`createUser`, `setVariables`) list theirs whole.
+  - A tool keeps its name, title, description, hints and parameters in the
+    list: they are what an agent picks a tool by and what a client asks its
+    user by. Only the body's schema moves, and only an agent that sends such
+    a body reads it, once.
+  - The listed body takes any object, so a client that checks arguments
+    against the listed schema lets every body the API takes through. The API
+    checks the body as it checks one sent over HTTP, and a body that does
+    not decode is refused with `req.invalid`, which names a field that is
+    missing or whose value is outside its enum or pattern.
+  - `getToolSchema` is read-only and reads nothing of a project: the schemas
+    are the API's contract, which the server serves to anyone at
+    `/api/v1/openapi.json`. It is listed whenever a tool shown lists its body
+    without its schema. No operation may take its name; the endpoint does
+    not build if one does.
+  - It is a tool and not a resource: a model calls a tool, where many
+    clients let only the person attach a resource.
+  - The cost is one read-only call before the first call of a tool whose
+    body an agent does not know. A client that defers tools loaded the whole
+    schema when the agent picked the tool before; for it this is one more
+    round trip and no more context.
 - **The list is the caller's to keep.** Its result says `cacheScope: private`
   and a `ttlMs` of five minutes (revision `2026-07-28`): the client that
   asked may keep it, and nothing between it and the server may hand it to
   another caller, since the credential's scopes decide it (§5). For one
   credential the list changes only with the server's version. The protocol's
   default, `public`, would be wrong here.
-- **One tool may weigh 16,000 bytes at most.** An operation whose tool would
-  weigh more is not a tool, and a test names each one. Today that is
-  `buildRelease`: its input repeats the schema of every kind of config, which
-  made it 35,000 bytes, more than a fifth of the list, and it takes the files
-  of `.zitadel/` as written on disk, which an agent with a shell sends with
-  the CLI. An agent without one publishes each kind with its own tool and
-  calls `createRelease`.
+- **One tool may weigh 4,000 bytes at most.** With long bodies read on
+  demand, what a tool weighs is its parameters and its words. An operation
+  whose tool would weigh more is not a tool, and a test names each one. None
+  does today; the heaviest is `listEvents`, at 3,500. It was 16,000, which
+  left out `buildRelease`, whose bundle repeats the schema of every kind of
+  config: 37,000 bytes. It is a tool now, and an agent reads that schema only
+  to build a release in one call.
 - **A hint claims only what the spec says.** A read is marked read-only and
   closed to the world outside the server. A write the spec marks destructive
   is marked destructive. Every other write carries neither hint, so a client
@@ -644,7 +684,13 @@ talks to, without a separate install. It is wanted and not built.
     header. A secret that leaked needs the API or the CLI until a tool can
     replace one (open question 9).
 
-  An agent still cannot build a release from files in one call (§3).
+  `buildRelease` builds a release from a bundle in one call; its bundle's
+  schema is read on demand (§3).
+- An agent that sends a long body without reading its schema first is
+  refused by the API, and reads the schema then: one wasted call where the
+  list used to carry it. A body whose schema grows past 1,250 bytes moves
+  out of the list without anyone deciding it; the budget test logs which
+  tools list their body so.
 - A password an agent sets passes through the model as an argument, and the
   question shows it to the person at the client. The CLI has no command for
   it either, short of `api`, until a password can be given without passing
@@ -666,7 +712,14 @@ talks to, without a separate install. It is wanted and not built.
    its plane, and that fails on a response field holding a credential whose
    operation is unmarked.
 4. Above which size does the tool list move to tags chosen by the client, or
-   to a few generic tools?
+   to a few generic tools? Proposed on 2026-12-02: to neither yet. A long
+   body is read on demand (§3), which took the list from 141,600 bytes to
+   82,000 and keeps one tool per operation. Generic tools stay rejected
+   (§3). Tags a client chooses wait for the protocol: groups of tools
+   (SEP-2084) and filters on `tools/list` (SEP-2564) are proposals, no
+   client sends either, and a filter of the endpoint's own would be set by
+   hand in each client's configuration. Open: whether to take groups up when
+   a revision carries them, or when the list nears its budget again.
 5. Which client made a call through the endpoint? Its `request.api` event
    says that the endpoint made it, `metadata.invoked_by: "mcp"` (§2), and carries
    the client's user agent; nothing names the MCP client otherwise.
@@ -736,6 +789,20 @@ talks to, without a separate install. It is wanted and not built.
   belong to (§1).
 - **One generic tool that calls any operation.** Smallest list, but a client's
   permissions and hints work per tool (§3).
+- **Tool sets a client chooses by tag**, for the list's size (open question
+  4). The spec's tags group the operations, and the endpoint could take the
+  ones to list as a parameter of its URL. But no client sends one: the
+  person would set it by hand in each client, an agent could not widen its
+  own list mid-task without the person, and the protocol's own groups
+  (SEP-2084) and list filters (SEP-2564) are not settled. A long body read on
+  demand cuts more and asks nothing of the client.
+- **Cutting what `$defs` carry further**, for the list's size: the
+  descriptions, patterns and bounds of the component schemas. It loses what
+  an agent fills a body by, saves a fraction of what moving the long bodies
+  out does, and still grows with every schema.
+- **The whole schema as a resource** (`resources/read`) instead of
+  `getToolSchema`. Many clients let only the person attach a resource, so an
+  agent could not read it on its own.
 - **A switch on the server for writes (`mcp.allow_writes`).** Built first,
   and off by default. One server holds many projects, so one switch is the
   wrong size. Whoever starts the binary is not who knows whether an agent may
