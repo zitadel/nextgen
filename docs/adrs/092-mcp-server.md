@@ -131,7 +131,9 @@ its tools may change, and on by default.
   refused request an error result with the status and the API's error body,
   whose code lets the agent correct the call.
 - A `project_id` a call leaves out is the credential's project. A required
-  body left out is the empty document, as on the CLI's `api` command.
+  body left out is the empty document, as on the CLI's `api` command. For a
+  person's token that is their home project, which holds their account and
+  not necessarily their work, so the server's instructions say so.
 - An argument the operation does not take, and a path value that is empty, a
   dot path or holds a control character, is refused before anything is sent.
   A slash in a path value is escaped, so a call cannot name another
@@ -148,11 +150,21 @@ its tools may change, and on by default.
   operation's description, which the spec writes to stand alone. A model
   reads the description and a person the title, so a test holds that the
   title opens with the verb the name opens with.
+- **An agent note where the first sentence misleads.** An operation whose
+  first sentence leaves an agent to guess wrong says the rest in
+  `x-zitadel-agent-note`, a sentence or two the tool's description adds after
+  its method and path: how `listEvents` reads one sign-in, that `search`
+  without `project_id` reads only the newest projects a person can act on,
+  that `listProjectMembers` leaves out platform operators. A test holds each
+  note under 400 bytes. The rest of a description stays on the operation's
+  page.
 - The list is charged to the agent's context. A credential that carries
-  every scope is shown 76 tools, about 127,000 bytes of JSON, with every
+  every scope is shown 76 tools, about 130,200 bytes of JSON, with every
   parameter's description cut to its first sentence and every example
-  dropped. A test holds the list under 130,000, so growth is a decision (open
-  question 4). A credential with fewer scopes is shown fewer.
+  dropped. A test holds the list under 132,000, raised from 130,000 for the
+  agent notes, so growth is a decision (open question 4). A credential with
+  fewer scopes is shown fewer. The whole descriptions would add about 40,000
+  bytes.
 - **The list is the caller's to keep.** Its result says `cacheScope: private`
   and a `ttlMs` of five minutes (revision `2026-07-28`): the client that
   asked may keep it, and nothing between it and the server may hand it to
