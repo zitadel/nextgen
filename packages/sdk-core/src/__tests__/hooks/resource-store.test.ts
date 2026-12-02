@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createKeyedResource,
   createResourceStore,
+  expireIfUnheld,
   holdersOf,
   isBrowser,
   keepLastAnswer,
@@ -522,6 +523,29 @@ describe("createResourceStore()", () => {
     send(item("followed"));
 
     expect(store.getSnapshot()).toEqual(item("followed"));
+  });
+
+  it("forgets its answer at once when nothing holds it and it is expired", async () => {
+    const store = makeStore(() => item("read"));
+    const unsubscribe = store.subscribe(() => {});
+    await store.settled();
+    vi.useFakeTimers();
+    unsubscribe();
+
+    expireIfUnheld(store);
+
+    expect(store.getSnapshot()).toEqual(initial);
+    vi.useRealTimers();
+  });
+
+  it("keeps its answer when something still holds it and it is expired", async () => {
+    const store = makeStore(() => item("read"));
+    store.subscribe(() => {});
+    await store.settled();
+
+    expireIfUnheld(store);
+
+    expect(store.getSnapshot()).toEqual(item("read"));
   });
 
   it("holds nothing after a subscribe whose follow throws", () => {
