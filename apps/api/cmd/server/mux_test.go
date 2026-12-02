@@ -472,6 +472,40 @@ func TestBuildHTTPMuxHandsTheAPITheLoopbackSessionCookie(t *testing.T) {
 	}
 }
 
+// The flow handlers read the browser's cookies only through
+// api.WithFlowCookies and api.WithBrowserSessionCookie: a chain without the
+// first refuses every flow but a new one, and without the second a signed-in
+// browser always gets the login page. The session cookie is read after
+// api.WithLoopbackSessionCookie gave a loopback cookie its canonical name.
+// Pinned so neither can drop out of the chain or move above it unnoticed.
+func TestBuildHTTPMuxHandsTheFlowsTheBrowsersCookies(t *testing.T) {
+	t.Parallel()
+	var flow, session string
+	mux, err := buildHTTPMux(uiConfig(false), idgen.NewULID(),
+		doubleServers(t, func(string) http.HandlerFunc {
+			return func(w http.ResponseWriter, r *http.Request) {
+				flow, session = api.FlowCookie(r.Context(), "flow_1"), api.BrowserSessionCookie(r.Context())
+				w.WriteHeader(http.StatusTeapot)
+			}
+		}),
+		idpCallbackEcho(),
+		staticResolver(consoleRuntime{Mode: ConsoleModeStandalone, ConsoleProjectID: "proj_first"}, nil),
+		nil, nil, nil)
+	require.NoError(t, err)
+
+	// Under the prefix and at the root alias (ADR 077).
+	for _, path := range []string{"/api/v1/flows", "/flows"} {
+		flow, session = "", ""
+		req := httptest.NewRequest(http.MethodPost, "http://localhost:8080"+path, nil)
+		req.Header.Set("Cookie", api.FlowCookieName("flow_1")+"=sealed; zitadel_session=tok")
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+		require.Equal(t, http.StatusTeapot, rec.Code, "%s must reach the API handler", path)
+		assert.Equal(t, "sealed", flow, "the flow's cookie reaches the handler at %s", path)
+		assert.Equal(t, "tok", session, "the loopback session cookie reaches the handler at %s", path)
+	}
+}
+
 // Every response carries the security headers, and each surface its own
 // policy: the console the pair its page needs, everything else the policy of
 // a response that is no page.

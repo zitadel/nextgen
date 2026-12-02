@@ -21276,6 +21276,13 @@ type CreateFlowRequest struct {
 	// picks. It signs the user in as `purpose` says when the project has no registration. Its `login_hint`
 	// takes the place of `hint.login_name`.
 	//
+	// A flow that signs the user in ends in a `redirect` to the client, whatever its terminal step says:
+	// `redirect_uri` is the client's registered redirect URI with `code`, `state` and `iss`. Exchange the
+	// `handoff_token` before navigating there, because the code buys a token only once the session it is
+	// bound to holds the sign-in. For a client that is not the project's own, and for the project's own
+	// when the request says `prompt=consent`, the server inserts a `consent` step before that
+	// (`step.consent`).
+	//
 	// A user already signed in needs no page to sign in. A flow of purpose `login` ends at once in a
 	// `redirect` that carries the code, with no `handoff_token`, when the browser's session cookie holds
 	// an active session of the project and all of these hold:
@@ -21291,13 +21298,8 @@ type CreateFlowRequest struct {
 	// `error=consent_required` when the client needs consent. So does one no flow definition resolves for,
 	// with `error=login_required`. A refusal spends the request: a later flow for it is refused with
 	// `400`. A flow that ends at once runs against no session of its own: `session_id` is the live
-	// session's, or empty for a refusal.
-	//
-	// Such a flow ends in a `redirect` to the client, whatever its terminal step says: `redirect_uri` is
-	// the client's registered redirect URI with `code`, `state` and `iss`. Exchange the `handoff_token`
-	// before navigating there, because the code buys a token only once the session it is bound to holds
-	// the sign-in. For a client that is not the project's own, and for the project's own when the request
-	// says `prompt=consent`, the server inserts a `consent` step before that (`step.consent`).
+	// session's, or empty for a refusal. It has no `handoff_token` and sets no flow cookie, so navigate to
+	// `redirect_uri` at once; for a refusal it carries `error` in place of `code`.
 	AuthRequestID OptString `json:"auth_request_id"`
 	// The page a finished sign-in sends the browser to, when its terminal step is `redirect`. It must be
 	// on the origin that sent the request, as an absolute URL or a path such as `/dashboard`, so a request

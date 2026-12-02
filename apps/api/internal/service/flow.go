@@ -352,15 +352,8 @@ func sessionMayAnswer(ctx context.Context, stmts AllStatements, request *domain.
 			return false, nil
 		}
 	}
-	user, err := stmts.GetUser(ctx, database.And(
-		database.Equal(database.Col(domain.UserFieldProjectID), request.ProjectID),
-		database.Equal(database.Col(domain.UserFieldID), browser.UserID),
-		database.Equal(database.Col(domain.UserFieldStatus), domain.UserStatusActive.String()),
-	), UserQueryOptions{})
-	if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-		return false, nil
-	}
-	if err != nil {
+	user, err := activeUser(ctx, stmts, request.ProjectID, browser.UserID)
+	if err != nil || user == nil {
 		return false, err
 	}
 	// A sign-in through the definition finds only users of its schema

@@ -70,18 +70,15 @@ func (h *Handler) CreateFlow(ctx context.Context, req *api.CreateFlowRequest, pa
 		// The session the browser is signed in to may answer the request
 		// without a sign-in. A cookie that proves no session of this project
 		// is no session: the person signs in.
-		if raw := browserSessionCookie(ctx); raw != "" {
+		if raw := BrowserSessionCookie(ctx); raw != "" {
 			token, err := h.tokenService.IntrospectToken(ctx, raw)
 			switch {
 			case err == nil:
 				if domain.ValidateSessionToken(token) == nil && token.ProjectID == string(req.ProjectID) && token.UserID != "" {
 					startReq.BrowserSession = &service.BrowserSession{ID: *token.SessionID, UserID: token.UserID}
 				}
-			case isRejectedToken(err):
-			case domain.IsServerFault(err):
-				return nil, err
-			default:
-				return nil, domain.ErrInternal(err)
+			case !isRejectedToken(err):
+				return nil, introspectionFailure(err)
 			}
 		}
 	}
@@ -233,7 +230,7 @@ func bindFlowRequest(ctx context.Context, state *flowengine.State) {
 }
 
 func (h *Handler) SubmitFlowStep(ctx context.Context, req *api.FlowSubmitRequest, params api.SubmitFlowStepParams) (api.SubmitFlowStepRes, error) {
-	state, err := h.openState(ctx, flowCookie(ctx, params.FlowID))
+	state, err := h.openState(ctx, FlowCookie(ctx, params.FlowID))
 	if err != nil {
 		return nil, normalizeFlowError(err)
 	}
@@ -392,7 +389,7 @@ func (h *Handler) SubmitFlowStep(ctx context.Context, req *api.FlowSubmitRequest
 }
 
 func (h *Handler) GetFlowStep(ctx context.Context, params api.GetFlowStepParams) (api.GetFlowStepRes, error) {
-	state, err := h.openState(ctx, flowCookie(ctx, params.FlowID))
+	state, err := h.openState(ctx, FlowCookie(ctx, params.FlowID))
 	if err != nil {
 		return mapFlowGetError(ctx, err)
 	}

@@ -44,8 +44,10 @@ func WithBrowserSessionCookie(next http.Handler) http.Handler {
 	})
 }
 
-// browserSessionCookie is the session cookie the browser sent, or "".
-func browserSessionCookie(ctx context.Context) string {
+// BrowserSessionCookie is the session cookie the browser sent, or "". The
+// server's wiring test reads it too, to pin WithBrowserSessionCookie in the
+// API's chain.
+func BrowserSessionCookie(ctx context.Context) string {
 	value, _ := ctx.Value(browserSessionCookieKey{}).(string)
 	return value
 }
@@ -66,9 +68,10 @@ func WithFlowCookies(next http.Handler) http.Handler {
 	})
 }
 
-// flowCookie is the sealed state the browser holds for the flow with flowID,
-// or "" when it holds none.
-func flowCookie(ctx context.Context, flowID string) string {
+// FlowCookie is the sealed state the browser holds for the flow with flowID,
+// or "" when it holds none. The server's wiring test reads it too, to pin
+// WithFlowCookies in the API's chain.
+func FlowCookie(ctx context.Context, flowID string) string {
 	held, _ := ctx.Value(flowCookiesKey{}).([]*http.Cookie)
 	for _, c := range held {
 		if c.Name == FlowCookieName(flowID) {
