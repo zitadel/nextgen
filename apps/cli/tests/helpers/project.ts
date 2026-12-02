@@ -37,7 +37,6 @@ export type InterruptedRun = Readonly<{
 import { aBinaryRecord } from "./runtime-record";
 import { parseJson, pressCtrlC, runCliForTest, stripAnsi } from "./run-cli";
 import { asTerminal, offTerminal, onTerminalReadingAFile } from "@tests/fixtures/terminal";
-import { BARE_VITE_CONFIG } from "./vite-config";
 import { assertRunnableSuggestions, assertSuggestionsCarryTheRun } from "./suggestions";
 import { holdingADryRunToNothing } from "@tests/helpers/dry-run";
 
@@ -2970,51 +2969,6 @@ export async function anApp({
     "export default function RootLayout({ children }: { children: React.ReactNode }) { return <html><body>{children}</body></html>; }\n",
   );
   return new ScaffoldedApp(path);
-}
-
-/** A Vite app's config, into which setup merges the dev proxy. */
-const VITE_CONFIG = "vite.config.ts";
-
-/** A React app as create-vite's react-ts template leaves it, before setup. */
-async function aReactApp(): Promise<ScaffoldedApp> {
-  const path = await scratchDir("zitadel-react-");
-  await mkdir(join(path, "src"), { recursive: true });
-  const files = {
-    "package.json": JSON.stringify(
-      {
-        name: "demo-react-app",
-        private: true,
-        type: "module",
-        scripts: { dev: "vite" },
-        dependencies: { react: "^19.0.0", "react-dom": "^19.0.0" },
-        devDependencies: { vite: "^8.0.0" },
-      },
-      null,
-      2,
-    ),
-    ".gitignore": "node_modules\n",
-    "index.html":
-      '<!doctype html>\n<html>\n  <body>\n    <div id="root"></div>\n    <script type="module" src="/src/main.tsx"></script>\n  </body>\n</html>\n',
-    "src/main.tsx":
-      'import { createRoot } from "react-dom/client";\nimport App from "./App.tsx";\n\ncreateRoot(document.getElementById("root")!).render(<App />);\n',
-    "src/App.tsx": "export default function App() {\n  return null;\n}\n",
-    [VITE_CONFIG]: BARE_VITE_CONFIG,
-  };
-  for (const [relativePath, contents] of Object.entries(files)) {
-    await writeFile(join(path, relativePath), contents);
-  }
-  return new ScaffoldedApp(path);
-}
-
-/**
- * A React app already through `setup`, for specs about its dev proxy. Setup
- * replaces create-vite's own `src/App.tsx` only when forced.
- */
-export async function aSetUpReactApp(): Promise<ScaffoldedApp> {
-  const app = await aReactApp();
-  const result = await app.setup(["--no-git", "--force", "--framework", "react"]);
-  expect(result, "arranging setup should have succeeded").toSucceed();
-  return app;
 }
 
 /**
