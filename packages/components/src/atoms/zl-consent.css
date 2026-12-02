@@ -5,8 +5,9 @@
 }
 
 /* Label beside value, every row alike: who asks, where the answer goes and
-   the API read as one block. A value too long for its line (an API
-   identifier) is cut with an ellipsis at its end, which keeps its host, and
+   the API read as one block. A name or a host too long for its line wraps:
+   the end of a host is what tells one site from another, so it is never
+   cut. Only the API's identifier is cut with an ellipsis at its end, and
    shows in full on hover (`title`); a screen reader reads all of it. */
 .zr-consent {
   display: grid;
@@ -29,8 +30,10 @@
   display: contents;
 }
 .zr-consent__row > dd {
-  overflow: hidden;
   text-align: end;
+}
+.zr-consent__row > dd.zr-consent__value--cut {
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -45,9 +48,7 @@
   margin-block-start: var(--zl-spacing-2);
 }
 .zr-consent__row--stacked > dd {
-  overflow: visible;
   text-align: start;
-  white-space: normal;
 }
 .zr-consent dt {
   color: var(--zl-muted-foreground);
@@ -72,12 +73,10 @@
 .zr-consent dd.zr-consent__warning {
   grid-column: 1 / -1;
   order: 1;
-  overflow: visible;
   padding-inline-start: var(--zl-spacing-3);
   border-inline-start: 2px solid var(--zl-warning);
   font-weight: var(--zl-font-weight-normal);
   text-align: start;
-  white-space: normal;
 }
 
 /* The visitor's choice of scopes: one section per access (view, create and

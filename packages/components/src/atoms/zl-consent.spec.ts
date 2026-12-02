@@ -104,6 +104,27 @@ describe("<zl-consent>", () => {
     ).toBeNull();
   });
 
+  it("never cuts a name or a host, whose end tells one site from another; only the API's identifier", async () => {
+    const element = await mount(
+      `<zl-consent
+        client="Acme Reports"
+        document-host="trusted.example.attacker.example"
+        redirect-host="trusted.example.attacker.example"
+        resource="https://zitadel.example/api/v1/mcp"
+      ></zl-consent>`,
+    );
+    const value = (name: string) =>
+      element.shadowRoot!.querySelector<HTMLElement>(`[data-testid="zitadel-consent-${name}"]`)!;
+
+    for (const name of ["client", "document", "redirect"]) {
+      expect(value(name).classList.contains("zr-consent__value--cut"), name).toBe(false);
+      expect(value(name).hasAttribute("title"), name).toBe(false);
+    }
+    expect(value("resource").classList.contains("zr-consent__value--cut")).toBe(true);
+    // Cut, it still shows in full on hover.
+    expect(value("resource").title).toBe("https://zitadel.example/api/v1/mcp");
+  });
+
   it("leaves the API's row out when the client names none", async () => {
     const element = await mount(
       `<zl-consent client="Acme Reports" redirect-host="reports.acme.example"></zl-consent>`,
