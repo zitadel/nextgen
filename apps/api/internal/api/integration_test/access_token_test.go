@@ -219,6 +219,35 @@ func TestAccessTokenThroughTheMCPEndpoint(t *testing.T) {
 	})
 }
 
+// A person's token finds through search only the types its scopes cover:
+// project.read lets it search, and each type asks the scope its own list
+// names, whatever the person behind the token may read.
+func TestAccessTokenSearchesWithinItsScopes(t *testing.T) {
+	t.Parallel()
+	project, session := personOn(t, harness.SeedProjectAdmin)
+	search := "/search?project_id=" + project.ID
+	token := func(scopes ...string) string {
+		return harness.AccessToken(t, session, helpers.APIAudience, scopes...)
+	}
+	const users = `{"query":"abc","types":["user"]}`
+
+	status, body := bearerCall(t, token("project.read"), http.MethodPost, search, users)
+	require.Equal(t, http.StatusForbidden, status, body)
+	assert.Equal(t, "auth.scope_insufficient", errorCode([]byte(body)))
+	assert.Contains(t, body, "user.read", "the refusal names the scope the token lacks")
+
+	status, body = bearerCall(t, token("project.read", "user.read"), http.MethodPost, search, users)
+	require.Equal(t, http.StatusOK, status, body)
+
+	status, body = bearerCall(t, token("project.read", "user.read"), http.MethodPost, search, `{"query":"abc","types":["user","idp"]}`)
+	require.Equal(t, http.StatusForbidden, status, body)
+	assert.Contains(t, body, "idp.read")
+
+	status, body = bearerCall(t, token("user.read"), http.MethodPost, search, users)
+	require.Equal(t, http.StatusForbidden, status, body)
+	assert.Equal(t, "auth.scope_insufficient", errorCode([]byte(body)), "a type's scope alone does not let a token search")
+}
+
 // A person's token works on a project's invitations with the grant scopes,
 // since an invitation ends in a grant: project.write, which renames a
 // project, creates none. The people who sent them are read only with

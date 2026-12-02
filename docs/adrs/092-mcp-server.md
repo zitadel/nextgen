@@ -356,7 +356,12 @@ takes an access token the platform project's issuer signed for a person
   reaches, `getProject`, `listProjectMembers` and `search`, name
   `project.write`, because `project.read` is the preview secret's scope until
   the credential planes split. For a person's token `project.read` covers
-  them, as the catalog has it for an operator, and writes nothing.
+  them, as the catalog has it for an operator, and writes nothing. `search`
+  also asks the read scope of each type it is to find, the one that type's
+  own list names: `project.read` alone finds no user. The tool list follows
+  an operation's own scope, so it shows `search` to such a token all the
+  same; a call for a type the token does not cover is refused with the scope
+  it lacks, which is what an agent needs to ask the person for it.
 - **Invitations take the grant scopes.** An invitation ends in a grant, so
   creating one takes `grant.create`, reading `grant.read` and cancelling
   `grant.delete`. `project.write`, which renames a project, creates none. An
