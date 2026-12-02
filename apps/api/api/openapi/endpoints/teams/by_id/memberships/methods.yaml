@@ -15,6 +15,14 @@ post:
     The team must be active: a deactivated team answers `404 team.team_not_found`.
     A user who is not active is refused with `409 team.user_not_active`:
     reactivate the user first.
+
+    A membership confers the team's roles
+    ([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §7):
+    the caller must hold, on every project the team owns or holds a grant on, at
+    least the role it gives (owning a project gives admin), or the call answers
+    `403` with `details.details.reason` `target_holds_more`. To a team that owns a
+    project, only one of its active members or an operator adds a member, not an
+    admin of the team's own project (reason `owning_team_members_only`).
   tags:
     - Teams
   parameters:

@@ -1,0 +1,128 @@
+package api
+
+import (
+	"context"
+	"errors"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"go.uber.org/mock/gomock"
+
+	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/storage/database"
+)
+
+// coverFixture is a gate fixture whose gate allows, with a target user in
+// contractTarget who holds targetRole on proj_elsewhere, and a caller who
+// holds callerRole there ("" for nothing).
+func coverFixture(t *testing.T, targetRole, callerRole string) *gateFixture {
+	t.Helper()
+	f := newGateFixture(t, true, true)
+	f.stmts.rsi["user_target"] = domain.ResourceScope{ResourceID: "user_target", ResourceKind: domain.ResourceKindUser, ProjectID: contractTarget}
+	mock := f.stmts.MockAllStatements.EXPECT()
+	mock.ListAuthorizedProjects(gomock.Any(), contractTarget, "user_target", gomock.Any()).
+		Return(&database.ListResult[*domain.Project]{Items: []*domain.Project{{ID: "proj_elsewhere"}}}, nil).AnyTimes()
+	holds := func(role, wanted string) bool {
+		for _, r := range domain.ProjectRolesAtLeast(wanted) {
+			if r == role {
+				return true
+			}
+		}
+		return false
+	}
+	mock.CheckAuthzProjects(gomock.Any(), gomock.Any(), []string{"proj_elsewhere"}).
+		DoAndReturn(func(_ context.Context, params domain.AuthzCheckParams, _ []string) ([]domain.AuthzCheckResult, error) {
+			role := callerRole
+			if params.PrincipalID == "user_target" {
+				role = targetRole
+			}
+			return []domain.AuthzCheckResult{{Allowed: role != "" && holds(role, params.Relation), Foothold: true}}, nil
+		}).AnyTimes()
+	return f
+}
+
+func assertCoverRefused(t *testing.T, err error, code, reason string) {
+	t.Helper()
+	assertDomainCode(t, err, code)
+	var de domain.Error
+	require.True(t, errors.As(err, &de))
+	assert.Equal(t, domain.AuthzRefusalDetails{Reason: reason}, de.Details)
+}
+
+// TestCredentialTierOperationsRunTheCoverCheck holds ADR 094 §4 for every
+// credential-tier operation, whichever credential calls it: once its admin
+// gate allows, a target who holds a role the caller does not is refused
+// before any service is reached, and a covered target is let through.
+func TestCredentialTierOperationsRunTheCoverCheck(t *testing.T) {
+	t.Parallel()
+	for _, op := range credentialTierOperations {
+		row := soleGateRow(t, op)
+		for _, p := range gatePrincipals {
+			t.Run(op+"/"+p.name+"/the target holds more", func(t *testing.T) {
+				t.Parallel()
+				f := coverFixture(t, admin, editor)
+				call := gateCall{project: p.scope.ProjectID, id: "user_target"}
+				f.stmts.rsi["user_target"] = domain.ResourceScope{ResourceID: "user_target", ResourceKind: domain.ResourceKindUser, ProjectID: contractTarget}
+				if p.scope.PrincipalType != domain.AuthzPrincipalTypeUser {
+					// A project secret looks the user up in its own project.
+					f.stmts.rsi["user_target"] = domain.ResourceScope{ResourceID: "user_target", ResourceKind: domain.ResourceKindUser, ProjectID: p.scope.ProjectID}
+					f.stmts.MockAllStatements.EXPECT().ListAuthorizedProjects(gomock.Any(), p.scope.ProjectID, "user_target", gomock.Any()).
+						Return(&database.ListResult[*domain.Project]{Items: []*domain.Project{{ID: "proj_elsewhere"}}}, nil).AnyTimes()
+				}
+				err := callOperation(t, f.handler, op, buildArgs(t, row, call), p.scope, nil)
+				assertCoverRefused(t, err, userCodes.denied, domain.AuthzRefusalTargetHoldsMore)
+				f.assertNoFakeReached(t)
+				checks := f.stmts.recordedChecks()
+				require.NotEmpty(t, checks)
+				assert.Equal(t, admin, checks[0].Relation, "the gate asks admin")
+			})
+		}
+	}
+}
+
+// TestPlatformProjectUsersAreOperatorsOnly holds ADR 094 §4 on the reserved
+// platform project: another user there is a customer account, so writing
+// their credentials, identifiers or deletion is an operator's alone, an
+// admin of the platform project's included. A user's own account stays theirs.
+func TestPlatformProjectUsersAreOperatorsOnly(t *testing.T) {
+	t.Parallel()
+	platformAdmin := ScopeContext{
+		ProjectID:         domain.PlatformProjectID,
+		PrincipalType:     domain.AuthzPrincipalTypeUser,
+		PrincipalID:       "user_platform_admin",
+		PlatformProjectID: domain.PlatformProjectID,
+	}
+	ctx := func(t *testing.T, scope ScopeContext) context.Context {
+		return WithScopeContext(t.Context(), scope)
+	}
+
+	t.Run("an admin who is no operator is refused", func(t *testing.T) {
+		t.Parallel()
+		f := newGateFixture(t, true)
+		f.handler.platformProjectID = domain.PlatformProjectID
+		err := f.handler.requireUserCover(ctx(t, platformAdmin), userAccess, domain.PlatformProjectID, "user_customer")
+		assertCoverRefused(t, err, userCodes.denied, domain.AuthzRefusalOperatorsOnly)
+		require.Len(t, f.stmts.operators, 1, "the operator question is asked")
+	})
+
+	t.Run("a user's own account is theirs", func(t *testing.T) {
+		t.Parallel()
+		f := newGateFixture(t, true)
+		f.handler.platformProjectID = domain.PlatformProjectID
+		require.NoError(t, f.handler.requireUserCover(ctx(t, platformAdmin), userAccess, domain.PlatformProjectID, platformAdmin.PrincipalID))
+		assert.Empty(t, f.stmts.operators)
+	})
+
+	t.Run("a pinned platform project that is not the reserved one keeps the cover check alone", func(t *testing.T) {
+		t.Parallel()
+		f := newGateFixture(t, true)
+		f.handler.platformProjectID = "proj_pinned"
+		pinnedAdmin := platformAdmin
+		pinnedAdmin.ProjectID, pinnedAdmin.PlatformProjectID = "proj_pinned", "proj_pinned"
+		f.stmts.MockAllStatements.EXPECT().ListAuthorizedProjects(gomock.Any(), "proj_pinned", "user_customer", gomock.Any()).
+			Return(&database.ListResult[*domain.Project]{}, nil)
+		require.NoError(t, f.handler.requireUserCover(ctx(t, pinnedAdmin), userAccess, "proj_pinned", "user_customer"),
+			"a customer who holds nothing is covered by the project's admin")
+	})
+}

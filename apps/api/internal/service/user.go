@@ -80,6 +80,11 @@ type PatchUserInput struct {
 	Attributes map[string]any
 	// DryRun answers what the patch would answer now and writes nothing.
 	DryRun bool
+	// IdentifierChange, when set, is asked before a patch that changes what
+	// a sign-in identifies the user by (domain.IdentifierChanged), a dry run
+	// included; its error refuses the patch (ADR 094 §4). It runs outside
+	// the write's transaction, with the state the patch was computed from.
+	IdentifierChange func(ctx context.Context) error
 }
 
 type PatchMyUserInput struct {
@@ -1379,8 +1384,9 @@ func (o *PatchUserAction) Prepare(ctx context.Context) error {
 
 	// Compare rows, not spellings: the store resolves a built-in schema named
 	// under another base to the row the user may already be stored under.
+	currentSchema := targetSchema
 	if targetSchema.URL != user.SchemaURL {
-		currentSchema, err := o.schemaStore.GetJSONSchemaByID(ctx, o.ProjectID, user.SchemaURL)
+		currentSchema, err = o.schemaStore.GetJSONSchemaByID(ctx, o.ProjectID, user.SchemaURL)
 		if err != nil {
 			return domain.ErrInternal(err).WithMessage("failed to get the user's current schema from database")
 		}
@@ -1398,7 +1404,14 @@ func (o *PatchUserAction) Prepare(ctx context.Context) error {
 		AttributesPatch:        o.Attributes,
 		StoredUniqueTeamScopes: storedScopes,
 	})
-	return err
+	if err != nil {
+		return err
+	}
+	if o.IdentifierChange != nil &&
+		domain.IdentifierChanged(currentSchema.Schema, targetSchema.Schema, user.Attributes, o.patch.Attributes.Attributes()) {
+		return o.IdentifierChange(ctx)
+	}
+	return nil
 }
 
 func (o *PatchUserAction) Apply(ctx context.Context, stmts AllStatements) error {

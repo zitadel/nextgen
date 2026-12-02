@@ -30,7 +30,7 @@ func TestLastProjectOwner(t *testing.T) {
 		team := createLastOwnerTeam(t, f.platform.ID, userID)
 		harness.SeedOwningTeam(t, f.customer.ID, team.ID)
 
-		resp, err := f.platformClient.DeleteUser(t.Context(), api.DeleteUserParams{UserID: api.UserID(userID)})
+		resp, err := f.operatorClient.DeleteUser(t.Context(), api.DeleteUserParams{UserID: api.UserID(userID)})
 		require.NoError(t, err)
 		conflict, ok := resp.(*api.DeleteUserConflict)
 		require.True(t, ok, helpers.MustMarshal(t, resp))
@@ -43,7 +43,7 @@ func TestLastProjectOwner(t *testing.T) {
 		other := harness.CreateUserWithTeam(t, f.platform.ID)
 		require.NoError(t, harness.EnsureServiceDB(t).Statements().UpsertAuthzMembershipEdge(
 			t.Context(), domain.NewUserTeamMembershipEdge(f.platform.ID, team.ID, other)))
-		resp, err = f.platformClient.DeleteUser(t.Context(), api.DeleteUserParams{UserID: api.UserID(userID)})
+		resp, err = f.operatorClient.DeleteUser(t.Context(), api.DeleteUserParams{UserID: api.UserID(userID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.DeleteUserNoContent{}, resp, helpers.MustMarshal(t, resp))
 	})
@@ -56,7 +56,7 @@ func TestLastProjectOwner(t *testing.T) {
 		harness.SeedOwningTeam(t, f.customer.ID, team.ID)
 		createLastOwnerGrant(t, f.customerClient, f.customer.ID, userIDGrant(harness.CreateUserWithTeam(t, f.platform.ID), api.CreateGrantRequestRelationAdmin))
 
-		resp, err := f.platformClient.DeleteUser(t.Context(), api.DeleteUserParams{UserID: api.UserID(userID)})
+		resp, err := f.operatorClient.DeleteUser(t.Context(), api.DeleteUserParams{UserID: api.UserID(userID)})
 		require.NoError(t, err)
 		conflict, ok := resp.(*api.DeleteUserConflict)
 		require.True(t, ok, helpers.MustMarshal(t, resp))
@@ -87,7 +87,7 @@ func TestLastProjectOwner(t *testing.T) {
 		userID := harness.CreateUserWithTeam(t, f.platform.ID)
 		createLastOwnerGrant(t, f.customerClient, f.customer.ID, userIDGrant(userID, api.CreateGrantRequestRelationAdmin))
 
-		resp, err := f.platformClient.DeleteUser(t.Context(), api.DeleteUserParams{UserID: api.UserID(userID)})
+		resp, err := f.operatorClient.DeleteUser(t.Context(), api.DeleteUserParams{UserID: api.UserID(userID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.DeleteUserNoContent{}, resp, helpers.MustMarshal(t, resp))
 	})
@@ -175,6 +175,11 @@ type lastOwnerFixture struct {
 	customer       *domain.Project
 	platformClient *helpers.ApiClient
 	customerClient *helpers.ApiClient
+	// operatorClient is a platform operator's Console session: the one who
+	// deletes a customer's account or adds to a customer's owning team, since
+	// the platform project's own admins do not cover what those accounts hold
+	// (ADR 094 §4, §7).
+	operatorClient *helpers.ApiClient
 }
 
 func newLastOwnerFixture(t *testing.T) lastOwnerFixture {
@@ -194,7 +199,20 @@ func newLastOwnerFixture(t *testing.T) lastOwnerFixture {
 		customer:       customer,
 		platformClient: platformClient,
 		customerClient: customerClient,
+		operatorClient: operatorSessionClient(t),
 	}
+}
+
+// operatorSessionClient is a client with the Console session of a new
+// platform operator, whose grant ends with the test.
+func operatorSessionClient(t *testing.T) *helpers.ApiClient {
+	t.Helper()
+	operatorID := platformUser(t)
+	grantPlatformOperator(t, operatorID)
+	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
+	require.NoError(t, err)
+	client.SetSessionToken(platformSessionCookie(t, operatorID).Value)
+	return client
 }
 
 func createLastOwnerTeam(t *testing.T, projectID string, members ...string) *domain.Team {

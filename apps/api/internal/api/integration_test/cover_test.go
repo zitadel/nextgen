@@ -1,0 +1,185 @@
+//go:build postgres_integration || spanner_integration || sqlite_integration
+
+package integration_test
+
+import (
+	"encoding/json"
+	"net/http"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
+	"github.com/zitadel/nextgen/internal/domain"
+	api "go.zitadel.com/zitadel/v5/api"
+)
+
+// coverRefusal is a 403's code and its details.details.reason.
+func coverRefusal(t *testing.T, status int, body string) (code, reason string) {
+	t.Helper()
+	require.Equal(t, http.StatusForbidden, status, body)
+	var refusal struct {
+		Code    string `json:"code"`
+		Details struct {
+			Details struct {
+				Reason string `json:"reason"`
+			} `json:"details"`
+		} `json:"details"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(body), &refusal), body)
+	return refusal.Code, refusal.Details.Details.Reason
+}
+
+// TestCoverCheck closes ADR 094's escalation paths 2 to 5 end to end: a write
+// that can take over or lock out a user, or a membership that confers a
+// project role, needs the caller to hold at least what the target holds or
+// would gain. Customer accounts live in the platform project and own customer
+// projects through their teams; an admin of the platform project is not an
+// operator and holds none of those projects.
+func TestCoverCheck(t *testing.T) {
+	t.Parallel()
+
+	platform := harness.EnsurePlatformProject(t)
+	customer, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	require.NoError(t, err)
+
+	ownerID := platformMember(t, platform.ID)
+	owningTeam := createLastOwnerTeam(t, platform.ID, ownerID)
+	cleanupPlatformTeam(t, platform.ID, owningTeam.ID)
+	harness.SeedOwningTeam(t, customer.ID, owningTeam.ID)
+
+	adminID := platformUser(t)
+	harness.SeedProjectAdmin(t, platform.ID, adminID)
+	platformAdmin := platformSessionCookie(t, adminID)
+
+	operatorID := platformUser(t)
+	grantPlatformOperator(t, operatorID)
+	operator := platformSessionCookie(t, operatorID)
+
+	owner := platformSessionCookie(t, ownerID)
+
+	t.Run("an admin of the platform project does not delete a customer's account", func(t *testing.T) {
+		status, body := consoleCall(t, platformAdmin, http.MethodDelete, "/users/"+ownerID, "")
+		code, reason := coverRefusal(t, status, body)
+		assert.Equal(t, "user.permission_denied", code)
+		assert.Equal(t, domain.AuthzRefusalTargetHoldsMore, reason)
+		assert.NotContains(t, body, customer.ID, "the refusal does not say what the target holds")
+
+		got, err := harness.EnsureServiceDB(t).Statements().UserExists(t.Context(), platform.ID, ownerID)
+		require.NoError(t, err)
+		assert.True(t, got, "the refused delete left the account")
+	})
+
+	t.Run("an admin of the platform project does not change a customer's identifier", func(t *testing.T) {
+		status, body := consoleCall(t, platformAdmin, http.MethodPatch, "/users/"+ownerID,
+			`{"attributes":{"email":"taken-over-`+helpers.RandString(6)+`@example.com"}}`)
+		code, reason := coverRefusal(t, status, body)
+		assert.Equal(t, "user.permission_denied", code)
+		assert.Equal(t, domain.AuthzRefusalTargetHoldsMore, reason)
+	})
+
+	t.Run("an editor of the platform project changes no identifier at all", func(t *testing.T) {
+		editorID := platformUser(t)
+		harness.SeedProjectEditor(t, platform.ID, editorID)
+		editor := platformSessionCookie(t, editorID)
+		plainID := platformUser(t)
+
+		status, body := consoleCall(t, editor, http.MethodPatch, "/users/"+plainID,
+			`{"attributes":{"email":"renamed-`+helpers.RandString(6)+`@example.com"}}`)
+		assert.Equal(t, http.StatusForbidden, status, "an identifier change asks admin: %s", body)
+
+		status, body = consoleCall(t, editor, http.MethodPatch, "/users/"+plainID, `{"dry_run":true,"attributes":{"email":"renamed@example.com"}}`)
+		assert.Equal(t, http.StatusForbidden, status, "a dry run answers what the write would: %s", body)
+	})
+
+	t.Run("an admin changes the identifier of a user who holds nothing elsewhere", func(t *testing.T) {
+		plainID := platformUser(t)
+		status, body := consoleCall(t, platformAdmin, http.MethodPatch, "/users/"+plainID,
+			`{"attributes":{"email":"renamed-`+helpers.RandString(6)+`@example.com"}}`)
+		assert.Equal(t, http.StatusOK, status, body)
+	})
+
+	t.Run("an admin of the platform project does not add to a customer's owning team", func(t *testing.T) {
+		status, body := consoleCall(t, platformAdmin, http.MethodPost, "/teams/"+owningTeam.ID+"/memberships",
+			`{"user_id":"`+platformUser(t)+`"}`)
+		code, reason := coverRefusal(t, status, body)
+		assert.Equal(t, "team.permission_denied", code)
+		assert.Equal(t, domain.AuthzRefusalOwningTeamMembersOnly, reason)
+	})
+
+	t.Run("an admin of the platform project does not create a user into a customer's owning team", func(t *testing.T) {
+		status, body := consoleCall(t, platformAdmin, http.MethodPost, "/users?project_id="+platform.ID+"&team_id="+owningTeam.ID,
+			`{"schema":"`+defaultSchemaURL()+`","attributes":{"email":"smuggled-`+helpers.RandString(6)+`@example.com"}}`)
+		code, reason := coverRefusal(t, status, body)
+		assert.Equal(t, "user.permission_denied", code)
+		assert.Equal(t, domain.AuthzRefusalOwningTeamMembersOnly, reason)
+	})
+
+	t.Run("a member of the owning team adds a co-owner", func(t *testing.T) {
+		coOwnerID := platformUser(t)
+		status, body := consoleCall(t, owner, http.MethodPost, "/teams/"+owningTeam.ID+"/memberships", `{"user_id":"`+coOwnerID+`"}`)
+		assert.Equal(t, http.StatusCreated, status, body)
+	})
+
+	t.Run("an operator adds to an owning team and deletes a customer's account", func(t *testing.T) {
+		status, body := consoleCall(t, operator, http.MethodPost, "/teams/"+owningTeam.ID+"/memberships", `{"user_id":"`+platformUser(t)+`"}`)
+		assert.Equal(t, http.StatusCreated, status, body)
+
+		otherOwnerID := platformMember(t, platform.ID)
+		otherTeam := createLastOwnerTeam(t, platform.ID, otherOwnerID, platformUser(t))
+		cleanupPlatformTeam(t, platform.ID, otherTeam.ID)
+		other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		require.NoError(t, err)
+		harness.SeedOwningTeam(t, other.ID, otherTeam.ID)
+		status, body = consoleCall(t, operator, http.MethodDelete, "/users/"+otherOwnerID, "")
+		assert.Equal(t, http.StatusNoContent, status, body)
+	})
+
+	t.Run("an operator's account is an operator's to touch", func(t *testing.T) {
+		status, body := consoleCall(t, platformAdmin, http.MethodDelete, "/users/"+operatorID, "")
+		_, reason := coverRefusal(t, status, body)
+		assert.Equal(t, domain.AuthzRefusalTargetHoldsMore, reason, "the target's operator is a role the caller must hold")
+	})
+}
+
+// TestCredentialTierCoversTheTarget closes escalation path 2 for a project
+// secret, the one credential the credential tier takes today: it sets the
+// password of a user who holds nothing elsewhere, and not of one who holds a
+// role on a project the secret does not administer.
+func TestCredentialTierCoversTheTarget(t *testing.T) {
+	t.Parallel()
+
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	require.NoError(t, err)
+	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
+	require.NoError(t, err)
+	harness.SetProjectSecretOnApiClient(t, client, project)
+	elsewhere, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	require.NoError(t, err)
+
+	setPassword := func(t *testing.T, userID string) api.SetUserPasswordRes {
+		t.Helper()
+		resp, err := client.SetUserPassword(t.Context(), &api.SetUserPasswordRequest{Password: "a long enough password 1!"},
+			api.SetUserPasswordParams{UserID: api.UserID(userID)})
+		require.NoError(t, err)
+		return resp
+	}
+
+	// The project has no deployment, so the password policy the write reads
+	// next is not found: what this pins is that the cover check let it by.
+	plain := harness.CreateUserWithTeam(t, project.ID)
+	resp := setPassword(t, plain)
+	answered, ok := resp.(*api.SetUserPasswordErrorResponseStatusCode)
+	require.True(t, ok, helpers.MustMarshal(t, resp))
+	assert.NotEqual(t, http.StatusForbidden, answered.StatusCode, helpers.MustMarshal(t, resp))
+
+	grantee := harness.CreateUserWithTeam(t, project.ID)
+	harness.SeedProjectViewer(t, elsewhere.ID, grantee)
+	resp = setPassword(t, grantee)
+	denied, ok := resp.(*api.SetUserPasswordErrorResponseStatusCode)
+	require.True(t, ok, helpers.MustMarshal(t, resp))
+	code, reason := coverRefusal(t, denied.StatusCode, string(helpers.MustMarshal(t, denied.Response)))
+	assert.Equal(t, "user.permission_denied", code)
+	assert.Equal(t, domain.AuthzRefusalTargetHoldsMore, reason)
+}
