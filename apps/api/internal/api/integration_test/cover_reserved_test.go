@@ -217,6 +217,33 @@ func TestCoverCheckWithoutAnOperator(t *testing.T) {
 		assert.Equal(t, domain.AuthzRefusalOwningTeamMembersOnly, reason, "the owning team kept its member, so there is nothing to recover")
 	})
 
+	// platform.operators lists an operator whose user is not seeded yet, or
+	// whose account was deleted: the configuration names one and no grant is
+	// live. The configuration decides, so the admins still stand in for no one.
+	t.Run("an operator the configuration names but nobody seeded leaves the admins no stand-in", func(t *testing.T) {
+		h.EnsureHandler(t).WithPlatformOperatorsNamed(true)
+		t.Cleanup(func() { h.EnsureHandler(t).WithPlatformOperatorsNamed(false) })
+		live, err := h.EnsureServiceDB(t).Statements().ListActiveAuthzAssignmentsByRelation(t.Context(),
+			platform.ID, domain.AuthzObjectTypePlatform, domain.AuthzRelationOperator)
+		require.NoError(t, err)
+		require.Empty(t, live, "no operator's grant is live")
+
+		status, body := reservedCall(t, h, admin, http.MethodDelete, "/users/"+reservedUser(t, h), "")
+		_, reason := coverRefusal(t, status, body)
+		assert.Equal(t, domain.AuthzRefusalOperatorsOnly, reason)
+
+		empty := createLastOwnerTeam(t, platform.ID)
+		other, err := h.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		require.NoError(t, err)
+		h.SeedOwningTeam(t, other.ID, empty.ID)
+		t.Cleanup(func() {
+			_, _ = h.EnsureServiceDB(t).Statements().DeactivateTeam(context.Background(), platform.ID, empty.ID)
+		})
+		status, body = reservedCall(t, h, admin, http.MethodPost, "/teams/"+empty.ID+"/memberships", `{"user_id":"`+reservedUser(t, h)+`"}`)
+		_, reason = coverRefusal(t, status, body)
+		assert.Equal(t, domain.AuthzRefusalOwningTeamMembersOnly, reason, "recovery is the named operator's")
+	})
+
 	t.Run("once an operator is named, the platform project's admins are no operators", func(t *testing.T) {
 		// As listing one in platform.operators does: the configuration names
 		// the operator, and seeding grants them.
