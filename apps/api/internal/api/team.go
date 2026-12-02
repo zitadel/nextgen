@@ -74,7 +74,7 @@ func (h *Handler) DeactivateTeam(ctx context.Context, params api.DeactivateTeamP
 }
 
 func (h *Handler) CreateTeamMembership(ctx context.Context, req *api.CreateTeamMembershipRequest, params api.CreateTeamMembershipParams) (api.CreateTeamMembershipRes, error) {
-	projectID, err := h.requireTeamMembershipChange(ctx, string(params.TeamID))
+	projectID, err := h.requireTeamMembershipChange(ctx, string(params.TeamID), true)
 	if err != nil {
 		return nil, err
 	}
@@ -98,7 +98,7 @@ func (h *Handler) CreateTeamMembership(ctx context.Context, req *api.CreateTeamM
 // DeleteTeamMembership is held to the team rule as adding one is: removing a
 // member ends the roles the team gave them (ADR 094 §7).
 func (h *Handler) DeleteTeamMembership(ctx context.Context, params api.DeleteTeamMembershipParams) (api.DeleteTeamMembershipRes, error) {
-	projectID, err := h.requireTeamMembershipChange(ctx, string(params.TeamID))
+	projectID, err := h.requireTeamMembershipChange(ctx, string(params.TeamID), false)
 	if err != nil {
 		return nil, err
 	}

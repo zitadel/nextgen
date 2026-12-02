@@ -141,8 +141,12 @@ func TestCoverCheckWithoutAnOperator(t *testing.T) {
 	})
 
 	t.Run("an admin of the platform project recovers an owning team without an active member", func(t *testing.T) {
+		status, body := reservedCall(t, h, admin, http.MethodDelete, "/teams/"+ownerless.ID+"/memberships/"+reservedUser(t, h), "")
+		_, reason := coverRefusal(t, status, body)
+		assert.Equal(t, domain.AuthzRefusalOwningTeamMembersOnly, reason, "the recovery adds a member, it removes none")
+
 		recovered := reservedUser(t, h)
-		status, body := reservedCall(t, h, admin, http.MethodPost, "/teams/"+ownerless.ID+"/memberships", `{"user_id":"`+recovered+`"}`)
+		status, body = reservedCall(t, h, admin, http.MethodPost, "/teams/"+ownerless.ID+"/memberships", `{"user_id":"`+recovered+`"}`)
 		require.Equal(t, http.StatusCreated, status, body)
 
 		opts := events.ListOptions(platform.ID, 100)
@@ -160,7 +164,7 @@ func TestCoverCheckWithoutAnOperator(t *testing.T) {
 		assert.True(t, marked, "the recovery is marked in the platform project's events")
 
 		status, body = reservedCall(t, h, admin, http.MethodPost, "/teams/"+ownerless.ID+"/memberships", `{"user_id":"`+reservedUser(t, h)+`"}`)
-		_, reason := coverRefusal(t, status, body)
+		_, reason = coverRefusal(t, status, body)
 		assert.Equal(t, domain.AuthzRefusalOwningTeamMembersOnly, reason, "a recovered team is a healthy one: its members add the next")
 	})
 

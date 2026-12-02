@@ -421,11 +421,12 @@ func ownsActiveLifecycle(ctx context.Context, stmts service.AllStatements, proje
 // covers every team, so neither needs the walk. On a team that owns a
 // project nobody else may act, an admin of the team's own project included,
 // with one exception: where the deployment names no operator, an admin of
-// the platform project (admin: the gate allowed) may add a member to an
-// owning team that has no active member, ADR 054 §8's recovery path. The
+// the platform project may add a member to an owning team that has no active
+// member, ADR 054 §8's recovery path. recovers says the caller may: the gate
+// allowed them admin, and the change adds a member, never removes one. The
 // team's other grants still hold them, and the request's events carry the
 // path. Where an operator is named, recovery is the operator's (#1261).
-func (h *Handler) requireTeamHeld(ctx context.Context, res resourceAccess, teamProjectID, teamID string, held heldRoles, owned []string, admin bool) error {
+func (h *Handler) requireTeamHeld(ctx context.Context, res resourceAccess, teamProjectID, teamID string, held heldRoles, owned []string, recovers bool) error {
 	scope, ok := GetScopeContext(ctx)
 	if !ok || scope.PrincipalType == "" || scope.PrincipalID == "" {
 		return res.denied()
@@ -446,7 +447,7 @@ func (h *Handler) requireTeamHeld(ctx context.Context, res resourceAccess, teamP
 	}
 	recovery := false
 	if len(owned) > 0 {
-		recovery, err = h.recoversOwnerlessTeam(ctx, stmts, teamProjectID, teamID, admin)
+		recovery, err = h.recoversOwnerlessTeam(ctx, stmts, teamProjectID, teamID, recovers)
 		if err != nil {
 			return err
 		}
@@ -471,10 +472,11 @@ func (h *Handler) requireTeamHeld(ctx context.Context, res resourceAccess, teamP
 }
 
 // recoversOwnerlessTeam reports whether ADR 054 §8's recovery path admits an
-// admin of the platform project to an owning team: the deployment names no
-// operator, who would recover it, and the team has no active member.
-func (h *Handler) recoversOwnerlessTeam(ctx context.Context, stmts service.AllStatements, teamProjectID, teamID string, admin bool) (bool, error) {
-	if !admin {
+// admin of the platform project adding a member to an owning team: the
+// deployment names no operator, who would recover it, and the team has no
+// active member.
+func (h *Handler) recoversOwnerlessTeam(ctx context.Context, stmts service.AllStatements, teamProjectID, teamID string, recovers bool) (bool, error) {
+	if !recovers {
 		return false, nil
 	}
 	named, err := h.operatorNamed(ctx, stmts)

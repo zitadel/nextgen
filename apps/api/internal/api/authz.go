@@ -953,7 +953,7 @@ func (h *Handler) requireTeamDelete(ctx context.Context, teamID string) (project
 // membership must not confer more than the caller holds (requireTeamHeld). A
 // caller the admin Check found no foothold for is told the team does not
 // exist, whatever it owns.
-func (h *Handler) requireTeamMembershipChange(ctx context.Context, teamID string) (projectID string, err error) {
+func (h *Handler) requireTeamMembershipChange(ctx context.Context, teamID string, adding bool) (projectID string, err error) {
 	projectID, gateErr := h.requireTeamAdmin(ctx, teamID)
 	if gateErr != nil && !errors.Is(gateErr, teamAccess.denied()) {
 		return "", gateErr
@@ -980,7 +980,7 @@ func (h *Handler) requireTeamMembershipChange(ctx context.Context, teamID string
 	if len(owned) == 0 && gateErr != nil {
 		return "", gateErr
 	}
-	if err := h.requireTeamHeld(ctx, teamAccess, projectID, teamID, held, owned, gateErr == nil); err != nil {
+	if err := h.requireTeamHeld(ctx, teamAccess, projectID, teamID, held, owned, gateErr == nil && adding); err != nil {
 		if gateErr != nil && errors.Is(err, teamAccess.denied()) {
 			return "", gateErr
 		}
