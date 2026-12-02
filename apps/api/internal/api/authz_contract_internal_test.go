@@ -282,10 +282,10 @@ var gateRows = []gateRow{
 	{op: "GetTeam", cookie: true, relation: viewer, target: onResource, idField: "TeamID", kind: domain.ResourceKindTeam, denied: teamCodes.denied, miss: teamCodes.readMiss},
 	{op: "UpdateTeam", cookie: true, relation: editor, target: onResource, idField: "TeamID", kind: domain.ResourceKindTeam, denied: teamCodes.denied, miss: teamCodes.readMiss},
 	{op: "DeactivateTeam", relation: admin, target: onResource, idField: "TeamID", kind: domain.ResourceKindTeam, denied: teamCodes.denied, miss: teamCodes.denied},
-	// Adding a member reads what the team confers once the admin Check found
-	// a foothold: a team that owns a project lets its own active members add
-	// one instead (ADR 094 §7), which no principal here is, so both answer
-	// alike (TestTeamMembershipRule).
+	// Adding or removing a member reads what the team confers once the admin
+	// Check found a foothold: a team that owns a project lets its own active
+	// members act instead (ADR 094 §7), which no principal here is, so both
+	// answer alike. The rule itself is TestCoverCheck's, end to end.
 	{
 		op: "CreateTeamMembership", variant: "a team that owns no project", cookie: true, relation: admin, why: whyMembershipEscalation,
 		target: onResource, idField: "TeamID", kind: domain.ResourceKindTeam, denied: teamCodes.denied, miss: teamCodes.readMiss,
@@ -296,7 +296,16 @@ var gateRows = []gateRow{
 		target: onResource, idField: "TeamID", kind: domain.ResourceKindTeam, denied: teamCodes.denied, miss: teamCodes.readMiss,
 		setup: teamConfers(&domain.AuthzAssignment{ProjectID: "proj_owned", ObjectType: "project", Relation: "team"}),
 	},
-	{op: "DeleteTeamMembership", cookie: true, relation: admin, target: onResource, idField: "TeamID", kind: domain.ResourceKindTeam, denied: teamCodes.denied, miss: teamCodes.readMiss},
+	{
+		op: "DeleteTeamMembership", variant: "a team that owns no project", cookie: true, relation: admin,
+		target: onResource, idField: "TeamID", kind: domain.ResourceKindTeam, denied: teamCodes.denied, miss: teamCodes.readMiss,
+		setup: teamConfers(nil),
+	},
+	{
+		op: "DeleteTeamMembership", variant: "a team that owns a project", cookie: true, relation: admin,
+		target: onResource, idField: "TeamID", kind: domain.ResourceKindTeam, denied: teamCodes.denied, miss: teamCodes.readMiss,
+		setup: teamConfers(&domain.AuthzAssignment{ProjectID: "proj_owned", ObjectType: "project", Relation: "team"}),
+	},
 
 	// Users.
 	{op: "CreateUser", cookie: true, relation: editor, target: onProject, denied: userCodes.denied, miss: userCodes.writeMiss},
