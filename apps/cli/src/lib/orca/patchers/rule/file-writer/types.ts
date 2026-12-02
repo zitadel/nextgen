@@ -85,18 +85,11 @@ export type FileOp =
       readonly edit: (source: string | undefined) => string;
       readonly overwrites?: true;
       /**
-       * Marks a wholesale edit that the CLI owns: it replaces a file only when that file
-       * carries the managed marker, and refuses any other file with `E_CONFLICT` unless
-       * `force` is set. Such an edit is also `overwrites`, so a missing-only repair leaves
-       * an existing file alone.
-       */
-      readonly managed?: true;
-      /**
        * Marks a merging edit as managed *wiring* the doctor managed-files
        * check verifies via the transform's idempotency: when running the
        * transform against the current file changes it, the wiring is absent.
        * `infrastructure` wirings (dev proxy merges, route registrations) fail
-       * the check when detached; `convenience` (the dev-script port and the Angular module)
+       * the check when detached; `convenience` (the Angular proxy's session-cookie hooks)
        * only warns. Unlabelled edits (guidance sections, the overwriting
        * home page) are not probed.
        */
@@ -115,7 +108,7 @@ export type FileOp =
     };
 
 /** A wiring's state as an edit's own {@link FileOp} `verify` reads it. */
-type WiringVerdict =
+export type WiringVerdict =
   | "applied"
   | "detached"
   | { readonly unknown: string }

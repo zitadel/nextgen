@@ -1,5 +1,6 @@
 post:
   operationId: createAuthAttempt
+  x-zitadel-plane: app
   summary: Create an authentication attempt
   # Sealed `deployment_id` and `release_id` are filled only when create runs
   # with a runtime resolution already on the context (the flow create path).

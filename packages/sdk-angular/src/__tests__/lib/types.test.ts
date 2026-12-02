@@ -1,0 +1,153 @@
+import type { InputSignalWithTransform, Type } from "@angular/core";
+import { it } from "@zitadel/api-mock/vitest-browser";
+import type {
+  ZitadelLoginConfig,
+  ZitadelLoginHandlers,
+  ZitadelLogoutConfig,
+  ZitadelLogoutHandlers,
+  ZitadelSessionConfig,
+  ZitadelSessionHandlers,
+} from "@zitadel/sdk-core/types";
+
+import { describe, expect, expectTypeOf } from "vitest";
+
+import type { ZitadelLoginProps, ZitadelLogoutProps, ZitadelSessionProps } from "../../lib/types";
+
+import { ZitadelLogin } from "../../lib/zitadel-login.component";
+import { ZitadelLogout } from "../../lib/zitadel-logout.component";
+import { ZitadelSession } from "../../lib/zitadel-session.component";
+
+/**
+ * The write type of every signal input of a component instance, keyed by input name.
+ */
+type InputsOf<Instance> = {
+  readonly [K in keyof Instance as Instance[K] extends InputSignalWithTransform<
+    infer _Read,
+    infer _Written
+  >
+    ? K
+    : never]?: Instance[K] extends InputSignalWithTransform<infer _Read, infer Written>
+    ? Written
+    : never;
+};
+
+/**
+ * One object type with the keys, modifiers and value types of an intersection.
+ *
+ * The Props types are the shared config intersected with the shared handlers, and an intersection
+ * is not the identical type to the single mapped object that `InputsOf` builds, even when both
+ * describe the same keys. Flattening one side makes the equality assertions below compare what
+ * they are about: the names, the optionality and the types.
+ */
+type Flattened<Props> = { [K in keyof Props]: Props[K] };
+
+/**
+ * Every key of a props type, as an object that fails to compile when a key is missing or extra.
+ */
+type KeysOf<Props> = { readonly [K in keyof Required<Props>]: true };
+
+/**
+ * Reads the input names Angular registered for a component class.
+ *
+ * Angular has no public API that lists the inputs of a component, so this reads the private
+ * `ɵcmp.inputs` field. The specs below assert the list is not empty, so a future Angular that
+ * moves the field fails loudly instead of comparing two empty sets.
+ *
+ * @param component - The component class to read.
+ * @returns The sorted input names.
+ */
+function inputNames(component: Type<unknown>): string[] {
+  const definition = (component as unknown as { ɵcmp: { inputs: Record<string, unknown> } }).ɵcmp;
+  return Object.keys(definition.inputs).sort();
+}
+
+const loginKeys: KeysOf<ZitadelLoginProps> = {
+  project: true,
+  projectId: true,
+  proxyPath: true,
+  variant: true,
+  theme: true,
+  suppressHeader: true,
+  suppressPasswordToggle: true,
+  purpose: true,
+  flowName: true,
+  postSignInUrl: true,
+  forcePostSignInUrl: true,
+  resumeFlowId: true,
+  locales: true,
+  lang: true,
+  onFlowStep: true,
+  onFlowInput: true,
+  onFlowComplete: true,
+  onFlowRedirect: true,
+  onFlowError: true,
+};
+
+const logoutKeys: KeysOf<ZitadelLogoutProps> = {
+  project: true,
+  projectId: true,
+  proxyPath: true,
+  postSignOutUrl: true,
+  theme: true,
+  onSignout: true,
+};
+
+const sessionKeys: KeysOf<ZitadelSessionProps> = {
+  project: true,
+  projectId: true,
+  proxyPath: true,
+  postSignOutUrl: true,
+  heading: true,
+  logoutLabel: true,
+  variant: true,
+  theme: true,
+  suppressHeader: true,
+  onSignout: true,
+};
+
+describe("the exported props types describe what the components accept", () => {
+  it("ZitadelLoginProps is accepted by ZitadelLogin", () => {
+    type Accepted = InputsOf<ZitadelLogin>;
+
+    expectTypeOf<keyof ZitadelLoginProps>().toExtend<keyof Accepted>();
+    expectTypeOf<ZitadelLoginProps>().toExtend<Accepted>();
+  });
+
+  it("ZitadelLogoutProps is accepted by ZitadelLogout", () => {
+    type Accepted = InputsOf<ZitadelLogout>;
+
+    expectTypeOf<keyof ZitadelLogoutProps>().toExtend<keyof Accepted>();
+    expectTypeOf<ZitadelLogoutProps>().toExtend<Accepted>();
+  });
+
+  it("ZitadelSessionProps is accepted by ZitadelSession", () => {
+    type Accepted = InputsOf<ZitadelSession>;
+
+    expectTypeOf<keyof ZitadelSessionProps>().toExtend<keyof Accepted>();
+    expectTypeOf<ZitadelSessionProps>().toExtend<Accepted>();
+  });
+});
+
+describe("the Props types equal the component inputs", () => {
+  it.each([
+    ["ZitadelLogin", ZitadelLogin, loginKeys],
+    ["ZitadelLogout", ZitadelLogout, logoutKeys],
+    ["ZitadelSession", ZitadelSession, sessionKeys],
+  ])("%s declares exactly the keys of its Props type", (_name, component, keys) => {
+    const names = inputNames(component);
+
+    expect(names.length).toBeGreaterThan(0);
+    expect(names).toEqual(Object.keys(keys).sort());
+  });
+
+  it("types the inputs of each component as its shared config and callbacks", () => {
+    expectTypeOf<ZitadelLoginProps>().toEqualTypeOf<ZitadelLoginConfig & ZitadelLoginHandlers>();
+    expectTypeOf<ZitadelLogoutProps>().toEqualTypeOf<ZitadelLogoutConfig & ZitadelLogoutHandlers>();
+    expectTypeOf<ZitadelSessionProps>().toEqualTypeOf<
+      ZitadelSessionConfig & ZitadelSessionHandlers
+    >();
+    expectTypeOf<InputsOf<ZitadelLogin>>().toEqualTypeOf<Flattened<ZitadelLoginProps>>();
+    expectTypeOf<InputsOf<ZitadelLogout>>().toEqualTypeOf<Flattened<ZitadelLogoutProps>>();
+    expectTypeOf<InputsOf<ZitadelSession>>().toEqualTypeOf<Flattened<ZitadelSessionProps>>();
+  });
+});

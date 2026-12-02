@@ -1,6 +1,9 @@
+import { join } from "node:path";
 import { ZitadelRuntime } from "@/lib/server";
+import { parseEnv } from "node:util";
 
 import { Environment } from "@/lib/environment";
+import { readIfReadable } from "@/lib/fs";
 import { issuerFromPort, Orca } from "@/lib/orca";
 import type { PatchContext } from "@/lib/orca/patchers/types";
 import { Project } from "@/lib/project";
@@ -23,7 +26,10 @@ import { CliPackage } from "@/lib/upgrade";
  *
  * The issuer is the one setup configured, else the one the scaffold's dev port
  * implies, else the framework's own URL; a file the resolver cannot read leaves
- * it to those fallbacks rather than failing the repair.
+ * it to those fallbacks rather than failing the repair. `developmentServerUrl`
+ * is `ZITADEL_URL` as `.env.development.local` sets it, which the base ops keep
+ * and Vite ranks above the other env files; `undefined` when the file does not
+ * set it or cannot be read.
  */
 export async function loadPatchContext(
   cwd: string,
@@ -41,6 +47,7 @@ export async function loadPatchContext(
     (typeof issuerScaffold?.dev_port === "number"
       ? issuerFromPort(issuerScaffold.dev_port)
       : framework.url);
+  const developmentEnv = await readIfReadable(join(cwd, ".env.development.local"));
   return {
     framework,
     rendererId: config.rendererId,
@@ -53,6 +60,8 @@ export async function loadPatchContext(
     posture: scaffold?.posture ?? "page",
     preset: config.preset,
     useCase: config.useCase,
+    developmentServerUrl:
+      developmentEnv === undefined ? undefined : parseEnv(developmentEnv).ZITADEL_URL,
     project: {
       id: secret.data.project_id,
       project_secret: secret.data.project_secret,

@@ -45,9 +45,38 @@ properties:
     $ref: ../schemas/session-proof-token.yaml
   auth_request_id:
     type: string
-    description: OIDC/SAML auth request ID (links flow to protocol request).
+    description: |
+      The handle of the OAuth authorization request this flow answers: the
+      `auth_request` query parameter the authorization endpoint sent the
+      browser to the login page with. The login component sends it; page
+      code never needs to.
+
+      The handle alone opens nothing. The flow starts only from the browser
+      the authorization endpoint redirected, which holds the cookie that
+      endpoint set for the request, on the issuer's origin, and only while
+      the request is open: not expired, and not answered. Anything else
+      answers `400` with `flow.auth_request_invalid`, and the client starts
+      its sign-in again.
+
+      Such a flow ends in a `redirect` to the client, whatever its terminal
+      step says: `redirect_uri` is the client's registered redirect URI with
+      `code`, `state` and `iss`. Exchange the `handoff_token` before
+      navigating there, because the code buys a token only once the session
+      it is bound to holds the sign-in. For a client that is not the
+      project's own, the server inserts a `consent` step before that
+      (`step.consent`).
   redirect_uri:
     type: string
-    format: uri
+    maxLength: 2048
+    description: |
+      The page a finished sign-in sends the browser to, when its terminal
+      step is `redirect`. It must be on the origin that sent the request,
+      as an absolute URL or a path such as `/dashboard`, so a request
+      without an `Origin` header cannot set it. A target a browser could
+      read as another host (a leading `//`, a backslash, an encoded dot or
+      slash, userinfo, a non-http(s) scheme) is refused with
+      `req.invalid`. Not allowed together with `auth_request_id`: an
+      authorization request already carries the client's registered
+      redirect URI.
   hint:
     $ref: flow-hint.yaml

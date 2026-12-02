@@ -12,7 +12,7 @@ import type {
   PatchResult,
   PatchView,
 } from "@/lib/orca/patchers/types";
-import { AbstractRulePatcher, resolveServerOrigin } from "@/lib/orca/patchers/rule/base";
+import { AbstractRulePatcher } from "@/lib/orca/patchers/rule/base";
 import {
   angularEntry,
   assertMountsRootComponent,
@@ -30,9 +30,12 @@ import {
   PROJECT_ID_MODULE_GITIGNORE,
   PROJECT_ID_MODULE_PATH,
   projectIdModuleEdit,
+  proxyConfApiPrefixEdit,
+  proxyConfApiPrefixVerdict,
   proxyConfEdit,
+  proxyConfSessionCookieEdit,
+  proxyConfSessionCookieVerdict,
 } from "./templates";
-import { PROXY_FILE, buildZitadelFileOp } from "@/lib/orca/patchers/rule/proxy";
 
 const SDK_DEPENDENCY = "@zitadel/sdk-angular";
 
@@ -108,7 +111,7 @@ function bothRuns(a: PatchResult, b: PatchResult): PatchResult {
  * the `zitadel-ng.cjs` launcher, which writes the project id `app.ts` imports
  * into a git-ignored module before it runs `ng`, and the SDK dep.
  *
- * Unlike the Vite-based frameworks (whose dev proxy lives in `vite.config.ts`), Angular owns its
+ * Unlike React/Vue (whose dev proxy lives in `vite.config.ts`), Angular owns its
  * Vite config, so the proxy is a separate `proxy.conf.cjs` referenced from the
  * `serve` target. In production the same-origin path comes from a platform
  * rewrite or minimal worker (ADR 036).
@@ -200,14 +203,33 @@ export class AngularPatcher extends AbstractRulePatcher {
         // Without the auth routes the router bounces /login back to /.
         wiring: "infrastructure",
       },
-      buildZitadelFileOp(),
       {
         kind: "edit",
         path: "proxy.conf.cjs",
-        // The same server setup writes, so a doctor rebuilding the context from zitadel.json
-        // reads the wrapper as applied, not detached.
-        edit: proxyConfEdit(resolveServerOrigin(ctx.server, ctx.defaultServer)),
+        edit: proxyConfEdit(),
+        // The transform creates the managed proxy when absent and safely
+        // migrates the exact unconditional bearer hook emitted by older CLIs.
         wiring: "infrastructure",
+      },
+      {
+        kind: "edit",
+        path: "proxy.conf.cjs",
+        edit: proxyConfSessionCookieEdit(),
+        // A session cookie per project (ADR 073) keeps the Console and the app
+        // from signing each other out on localhost. Sign-in works without it,
+        // so the doctor only warns while it is missing.
+        wiring: "convenience",
+        verify: proxyConfSessionCookieVerdict,
+      },
+      {
+        kind: "edit",
+        path: "proxy.conf.cjs",
+        edit: proxyConfApiPrefixEdit(),
+        // The packages call the API under /api/v1 (ADR 077), and a v2 proxy
+        // attaches the project secret only to the exchange at the root, so
+        // sign-in fails: the doctor fails until `doctor --fix` moves it to v3.
+        wiring: "infrastructure",
+        verify: proxyConfApiPrefixVerdict,
       },
       {
         kind: "edit",
@@ -226,14 +248,14 @@ export class AngularPatcher extends AbstractRulePatcher {
   }
 
   protected routeFiles(_view: PatchView): ReadonlyArray<string> {
-    return [ROOT.path, "src/app/app.html", "proxy.conf.cjs", PROXY_FILE, LAUNCHER_PATH];
+    return [ROOT.path, "src/app/app.html", "proxy.conf.cjs", LAUNCHER_PATH];
   }
 
   protected override infrastructureFiles(_view: PatchView): ReadonlyArray<string> {
     // The dev proxy is the auth request path (it also attaches the project
     // secret), and the launcher writes the project id the client imports; the
     // root component pair is the user's customization surface.
-    return ["proxy.conf.cjs", PROXY_FILE, LAUNCHER_PATH];
+    return ["proxy.conf.cjs", LAUNCHER_PATH];
   }
 
   protected override conditionallyScaffoldedFiles(_view: PatchView): ReadonlyArray<string> {

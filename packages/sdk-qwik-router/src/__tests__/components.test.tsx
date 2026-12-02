@@ -1,0 +1,59 @@
+import { render } from "@qwik.dev/core";
+import { it } from "@zitadel/api-mock/vitest-browser";
+import * as ui from "@zitadel/sdk-qwik";
+import { configureZitadel } from "@zitadel/sdk-core/config";
+import { widgetTags } from "@zitadel/sdk-core/types";
+import { describe, expect, vi } from "vitest";
+
+import * as entry from "../components";
+import { ZitadelLogin } from "../components";
+
+describe("@zitadel/sdk-qwik-router/components", () => {
+  it("re-exports the widgets @zitadel/sdk-qwik ships", () => {
+    expect(entry.ZitadelLogin).toBe(ui.ZitadelLogin);
+    expect(entry.ZitadelLogout).toBe(ui.ZitadelLogout);
+    expect(entry.ZitadelSession).toBe(ui.ZitadelSession);
+  });
+
+  it("re-exports the helpers @zitadel/sdk-qwik ships", () => {
+    expect(entry.configureZitadel).toBe(ui.configureZitadel);
+    expect(entry.businessLocales).toBe(ui.businessLocales);
+  });
+
+  it("exports nothing besides the widgets and the helpers", () => {
+    expect(Object.keys(entry).sort()).toEqual([
+      "ZitadelLogin",
+      "ZitadelLogout",
+      "ZitadelSession",
+      "businessLocales",
+      "configureZitadel",
+    ]);
+  });
+});
+
+describe("the widgets @zitadel/sdk-qwik-router/components re-exports", () => {
+  const titleOf = (root: ParentNode): string | undefined =>
+    root
+      .querySelector(widgetTags.login)
+      ?.shadowRoot?.querySelector(".zl-card-title")
+      ?.textContent?.trim();
+
+  const renderWidget = async (jsx: Parameters<typeof render>[1]): Promise<HTMLElement> => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    await render(host, jsx);
+    return host;
+  };
+
+  it("shows the register step on a client-only render", async () => {
+    const project = configureZitadel({
+      projectId: "proj-global",
+      proxyPath: "https://flow.test.invalid",
+    });
+
+    const host = await renderWidget(<ZitadelLogin project={project} purpose="register" />);
+
+    await vi.waitFor(() => expect(titleOf(host)).toBe("Create your account"));
+    host.remove();
+  });
+});

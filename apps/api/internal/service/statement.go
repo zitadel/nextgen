@@ -46,6 +46,7 @@ type AllStatements interface {
 	SessionStatements
 	AuthAttemptStatements
 	AuthRequestStatements
+	RefreshGrantStatements
 	UserStatements
 	UserPasswordStatements
 	UserTOTPStatements
@@ -336,6 +337,9 @@ type ApplicationStatements interface {
 	// GetApplicationRevision returns the application at revisionID, newest or
 	// not, as a release pins it. No match returns *database.NoRowFoundError.
 	GetApplicationRevision(ctx context.Context, projectID, revisionID string) (*domain.Application, error)
+	// ListApplications returns a list of applications, with each application
+	// at its newest revision. The caller should set the sort order.
+	ListApplications(ctx context.Context, opts *database.ListOptions[domain.ApplicationField]) (*database.ListResult[*domain.Application], error)
 	// ListApplicationRevisions returns at most limit of the application's
 	// revisions, newest first. An unknown application returns none.
 	ListApplicationRevisions(ctx context.Context, projectID, applicationID string, limit uint32) ([]*domain.Application, error)
@@ -863,6 +867,28 @@ type AuthRequestStatements interface {
 	RedeemAuthRequestCode(ctx context.Context, projectID, codeHash string) (*domain.AuthRequest, error)
 }
 
+// RefreshGrantStatements persists the grants clients renew with refresh tokens
+// (ADR 037). A row is written when a code is redeemed for a refresh token,
+// updated on every rotation and deleted when the grant ends.
+type RefreshGrantStatements interface {
+	Statements
+	// CreateRefreshGrant inserts grant, generates its id when empty, and sets
+	// created_at.
+	CreateRefreshGrant(ctx context.Context, grant *domain.RefreshGrant) error
+	// GetRefreshGrant returns the grant, expired or not, or a
+	// [database.NoRowFoundError].
+	GetRefreshGrant(ctx context.Context, projectID, id string) (*domain.RefreshGrant, error)
+	// RotateRefreshGrant makes nextTokenID the grant's current token and
+	// tokenID the one it replaced at now, and moves the expiry to expiresAt.
+	// A grant whose current token is no longer tokenID, or an unknown one, is
+	// left as it is and returns a [database.NoRowFoundError].
+	RotateRefreshGrant(ctx context.Context, projectID, id, tokenID, nextTokenID string, now, expiresAt time.Time) error
+	// DeleteRefreshGrant deletes the grant. An unknown one is no error.
+	DeleteRefreshGrant(ctx context.Context, projectID, id string) error
+	// DeleteRefreshGrantsBySessionID deletes the grants given in the session.
+	DeleteRefreshGrantsBySessionID(ctx context.Context, projectID, sessionID string) error
+}
+
 // InvitationStatements persists invitations (ADR 086). A pending invitation
 // past its expires_at reads as expired, so the guarded writes take now.
 type InvitationStatements interface {
@@ -999,13 +1025,14 @@ type AuthzAssignmentStatements interface {
 	ListProjectMembers(ctx context.Context, projectID, minRelation string, page database.Page[domain.ProjectMemberField]) (*database.ListResult[*domain.ProjectMemberRecord], error)
 	// ListProjectsOwnedThroughMember returns the projects, ordered by project
 	// id, whose active owning team has userID as an active member (a
-	// membership edge). Admin grants, platform operators and the project
-	// secret are not owners.
-	ListProjectsOwnedThroughMember(ctx context.Context, userID string) ([]string, error)
+	// membership edge), limited to the projects teamID owns ("" for any
+	// team). Admin grants, platform operators and the project secret are not
+	// owners.
+	ListProjectsOwnedThroughMember(ctx context.Context, userID, teamID string) ([]string, error)
 	// ListProjectsLosingLastOwner returns the projects from
-	// ListProjectsOwnedThroughMember where userID is the owning team's only
-	// active member.
-	ListProjectsLosingLastOwner(ctx context.Context, userID string) ([]string, error)
+	// ListProjectsOwnedThroughMember, with the same teamID, where userID is
+	// the owning team's only active member.
+	ListProjectsLosingLastOwner(ctx context.Context, userID, teamID string) ([]string, error)
 	// GetActiveOwningTeamGrant returns the project's active owning-team grant
 	// (object project, relation team) or NoRowFoundError when the project is
 	// unclaimed. The unique active grant is the claim source of truth

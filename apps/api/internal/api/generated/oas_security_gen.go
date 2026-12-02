@@ -77,7 +77,7 @@ var oauth2ScopesOAuth2 = map[string][]string{
 		"deployment.write",
 	},
 	CreateGrantOperation: []string{
-		"project.write",
+		"grant.create",
 	},
 	CreateInvitationOperation: []string{
 		"project.write",
@@ -94,6 +94,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	CreateTeamOperation: []string{
 		"team.write",
 	},
+	CreateTeamMembershipOperation: []string{
+		"team_membership.create",
+	},
 	CreateUserOperation: []string{
 		"user.write",
 	},
@@ -104,7 +107,10 @@ var oauth2ScopesOAuth2 = map[string][]string{
 		"team.delete",
 	},
 	DeleteGrantOperation: []string{
-		"project.write",
+		"grant.delete",
+	},
+	DeleteTeamMembershipOperation: []string{
+		"team_membership.delete",
 	},
 	DeleteUserOperation: []string{
 		"user.delete",
@@ -140,7 +146,7 @@ var oauth2ScopesOAuth2 = map[string][]string{
 		"flow_definition.read",
 	},
 	GetGrantOperation: []string{
-		"project.read",
+		"grant.read",
 	},
 	GetIdpOperation: []string{
 		"idp.read",
@@ -258,8 +264,11 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	PublishSchemaOperation: []string{
 		"schema.write",
 	},
+	QueryApplicationsOperation: []string{
+		"application.read",
+	},
 	QueryGrantsOperation: []string{
-		"project.read",
+		"grant.read",
 	},
 	QueryIdpsOperation: []string{
 		"idp.read",
@@ -346,8 +355,10 @@ var operationRolesSessionCookie = map[string][]string{
 	CreateGrantOperation:            []string{},
 	CreateInvitationOperation:       []string{},
 	CreateTeamOperation:             []string{},
+	CreateTeamMembershipOperation:   []string{},
 	CreateUserOperation:             []string{},
 	DeleteGrantOperation:            []string{},
+	DeleteTeamMembershipOperation:   []string{},
 	DeleteUserOperation:             []string{},
 	EvaluatePolicyOperation:         []string{},
 	GetApplicationOperation:         []string{},
@@ -394,6 +405,7 @@ var operationRolesSessionCookie = map[string][]string{
 	ListUserTeamsOperation:          []string{},
 	ListVariablesOperation:          []string{},
 	LookupInvitationOperation:       []string{},
+	QueryApplicationsOperation:      []string{},
 	QueryGrantsOperation:            []string{},
 	QueryIdpsOperation:              []string{},
 	QueryTeamsOperation:             []string{},

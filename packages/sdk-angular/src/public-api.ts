@@ -4,15 +4,9 @@
  */
 import "@zitadel/components";
 
-export {
-  ZitadelLogin,
-  ZitadelLogin as ZitadelLoginComponent,
-} from "./lib/zitadel-login.component.js";
+export { ZitadelLogin } from "./lib/zitadel-login.component.js";
 export { ZitadelLogout } from "./lib/zitadel-logout.component.js";
-export {
-  ZitadelSession,
-  ZitadelSession as ZitadelSessionComponent,
-} from "./lib/zitadel-session.component.js";
+export { ZitadelSession } from "./lib/zitadel-session.component.js";
 export type {
   ZitadelLoginProps,
   ZitadelLogoutProps,

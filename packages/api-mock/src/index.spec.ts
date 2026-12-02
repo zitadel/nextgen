@@ -13,8 +13,15 @@ import type { MockHandle } from "./handlers.js";
 import {
   applyBranding,
   applyPasskey,
+  applySession,
+  applySsoProviders,
+  applyTerminalResume,
   clearBranding,
   clearPasskey,
+  clearSession,
+  clearSsoProviders,
+  clearTerminalResume,
+  MOCK_AUTHORIZATION_CODE,
   PASSWORD_FIELD,
   setupMockHandlers,
 } from "./index.js";
@@ -62,6 +69,9 @@ beforeEach(() => {
   // The passkey offer is a module-level overlay like branding; clear it so a
   // test that enables it cannot leak the action into the next test's flow.
   clearPasskey();
+  clearSession();
+  clearSsoProviders();
+  clearTerminalResume();
 });
 
 afterEach(() => {
@@ -72,12 +82,14 @@ describe("setupMockHandlers", () => {
   test("a one-shot submit refusal preserves the current step for retry", async () => {
     const start = await createFlow(client, { purpose: "login", project_id: PROJECT_ID });
     const password = await submitFlowStep(client, start.id, {
+      session_token: start.session_token,
       action: "submit",
       fields: { email: "alice@example.com" },
     });
     mock.rejectNextSubmit("error.invalid_credentials");
     await expect(
       submitFlowStep(client, start.id, {
+        session_token: password.session_token,
         action: "submit",
         fields: { [PASSWORD_FIELD]: "incorrect" },
       }),
@@ -87,6 +99,7 @@ describe("setupMockHandlers", () => {
     });
     expect((await getFlowStep(client, start.id)).step.name).toBe(password.step.name);
     const done = await submitFlowStep(client, start.id, {
+      session_token: password.session_token,
       action: "submit",
       fields: { [PASSWORD_FIELD]: "corrected" },
     });
@@ -103,6 +116,7 @@ describe("setupMockHandlers", () => {
       }),
     );
     const pending = submitFlowStep(client, start.id, {
+      session_token: start.session_token,
       action: "submit",
       fields: { email: "alice@example.com" },
     });
@@ -123,6 +137,7 @@ describe("setupMockHandlers", () => {
     expect(
       (
         await submitFlowStep(client, fresh.id, {
+          session_token: fresh.session_token,
           action: "submit",
           fields: { email: "alice@example.com" },
         })
@@ -453,6 +468,7 @@ describe("setupMockHandlers", () => {
     mock.rejectNextSubmit("error.password_policy");
     await expect(
       submitFlowStep(client, passwordStep.id, {
+        session_token: passwordStep.session_token,
         action: "submit",
         gate_proofs: { signup_pow: signupProof(prepared.session_token) },
         fields: { [PASSWORD_FIELD]: "short" },
@@ -1205,5 +1221,392 @@ describe("passkey overlay", () => {
 
     const start = await createFlow(client, { purpose: "login", project_id: PROJECT_ID });
     expect(start.step.actions?.some((a) => a.name === "passkey")).toBe(false);
+  });
+});
+
+describe("a flow that answers an authorization request", () => {
+  const request = {
+    id: "authreq_reports",
+    client: { client_id: "client_reports", name: "Acme Reports" },
+    redirect_uri: "https://reports.acme.example/callback",
+    state: "state-1",
+    resource: "https://zitadel.example/api/v1/mcp",
+    scopes: ["user.read", "project.read"],
+  };
+
+  /** Signs in as far as the step after the password. */
+  async function signIn(authRequestId: string) {
+    const start = await createFlow(client, {
+      purpose: "login",
+      project_id: PROJECT_ID,
+      auth_request_id: authRequestId,
+    });
+    const typed = await submitFlowStep(client, start.id, {
+      session_token: start.session_token,
+      action: "submit",
+      fields: { email: "alice@example.com" },
+    });
+    const next = await submitFlowStep(client, start.id, {
+      session_token: typed.session_token,
+      action: "submit",
+      fields: { [PASSWORD_FIELD]: "correct" },
+    });
+    return { id: start.id, next };
+  }
+
+  test("asks for consent where the sign-in would end, as the engine renders the step", async () => {
+    mock.openAuthRequest(request);
+
+    const { next } = await signIn(request.id);
+
+    expect(next.step).toMatchObject({
+      name: "consent",
+      texts: { title_key: "consent.title", description_key: "consent.description" },
+      fields: [],
+      actions: [
+        { name: "accept", kind: "submit", text_key: "consent.action.accept", primary: true },
+        { name: "deny", kind: "submit", text_key: "consent.action.deny" },
+      ],
+      consent: {
+        client: {
+          client_id: "client_reports",
+          name: "Acme Reports",
+          redirect_host: "reports.acme.example",
+        },
+        resource: "https://zitadel.example/api/v1/mcp",
+        scopes: [
+          { name: "user.read", text_key: "consent.scope.user.read" },
+          { name: "project.read", text_key: "consent.scope.project.read" },
+        ],
+      },
+    });
+    // Nobody is signed in, and no client is answered, before the visitor says so.
+    expect(next.step.complete).toBeUndefined();
+    expect(next.handoff_token).toBeUndefined();
+    expect(next.redirect_uri).toBeUndefined();
+  });
+
+  test("accepting ends in the client's redirect, with the code and the handoff", async () => {
+    mock.openAuthRequest(request);
+    const { id, next } = await signIn(request.id);
+
+    const done = await submitFlowStep(client, id, {
+      session_token: next.session_token,
+      action: "accept",
+      fields: {},
+    });
+
+    expect(done.step).toMatchObject({ name: "done", complete: "redirect" });
+    const target = new URL(done.redirect_uri as string);
+    expect(target.origin + target.pathname).toBe("https://reports.acme.example/callback");
+    expect(target.searchParams.get("code")).toBe(MOCK_AUTHORIZATION_CODE);
+    expect(target.searchParams.get("state")).toBe("state-1");
+    expect(target.searchParams.get("iss")).toBe("http://localhost:8080");
+    expect(decodeJwtPayload(done.handoff_token as string).sub).toBe("alice@example.com");
+  });
+
+  test("denying ends in the client's redirect with the refusal, and signs nobody in", async () => {
+    mock.openAuthRequest(request);
+    const { id, next } = await signIn(request.id);
+
+    const done = await submitFlowStep(client, id, {
+      session_token: next.session_token,
+      action: "deny",
+      fields: {},
+    });
+
+    expect(done.step).toMatchObject({ name: "done", complete: "redirect" });
+    const target = new URL(done.redirect_uri as string);
+    expect(target.searchParams.get("error")).toBe("access_denied");
+    expect(target.searchParams.get("code")).toBeNull();
+    expect(target.searchParams.get("state")).toBe("state-1");
+    expect(done.handoff_token).toBeUndefined();
+  });
+
+  test("an action the consent step does not have leaves it standing", async () => {
+    mock.openAuthRequest(request);
+    const { id, next } = await signIn(request.id);
+
+    const still = await submitFlowStep(client, id, {
+      session_token: next.session_token,
+      action: "submit",
+      fields: {},
+    });
+
+    expect(still.step.name).toBe("consent");
+    expect(still.handoff_token).toBeUndefined();
+  });
+
+  test("the project's own client is asked no consent", async () => {
+    mock.openAuthRequest({ ...request, client: { ...request.client, first_party: true } });
+
+    const { next } = await signIn(request.id);
+
+    expect(next.step).toMatchObject({ name: "done", complete: "redirect" });
+    expect(new URL(next.redirect_uri as string).searchParams.get("code")).toBe(
+      MOCK_AUTHORIZATION_CODE,
+    );
+    expect(next.handoff_token).toBeTruthy();
+  });
+
+  test("a handle nobody opened starts nothing", async () => {
+    await expect(
+      createFlow(client, {
+        purpose: "login",
+        project_id: PROJECT_ID,
+        auth_request_id: "authreq_of_nobody",
+      }),
+    ).rejects.toMatchObject({ status: 400, body: { code: "flow.auth_request_invalid" } });
+  });
+
+  test("a flow started without a handle ends as it always did", async () => {
+    mock.openAuthRequest(request);
+    const start = await createFlow(client, { purpose: "login", project_id: PROJECT_ID });
+    const typed = await submitFlowStep(client, start.id, {
+      session_token: start.session_token,
+      action: "submit",
+      fields: { email: "alice@example.com" },
+    });
+
+    const done = await submitFlowStep(client, start.id, {
+      session_token: typed.session_token,
+      action: "submit",
+      fields: { [PASSWORD_FIELD]: "correct" },
+    });
+
+    expect(done.step).toMatchObject({ name: "done", complete: "show" });
+    expect(done.redirect_uri).toBeUndefined();
+  });
+});
+
+describe("a flow read that answers with its terminal step", () => {
+  test("carries the branding every other response carries", async () => {
+    applyBranding({ layout: "split", logo_url: "https://logo.example/img.svg" });
+    const start = await createFlow(client, { purpose: "login", project_id: PROJECT_ID });
+    applyTerminalResume();
+
+    const resumed = await getFlowStep(client, start.id);
+
+    expect(resumed.step.name).toBe("done");
+    expect(resumed.branding).toMatchObject({
+      layout: "split",
+      logo_url: "https://logo.example/img.svg",
+    });
+  });
+
+  test("hands off the user the flow captured, not a placeholder", async () => {
+    const start = await createFlow(client, { purpose: "login", project_id: PROJECT_ID });
+    await submitFlowStep(client, start.id, {
+      session_token: start.session_token,
+      action: "submit",
+      fields: { email: "alice@example.com" },
+    });
+    applyTerminalResume();
+
+    const resumed = await getFlowStep(client, start.id);
+
+    expect(resumed.handoff_token).toBeDefined();
+    expect(decodeJwtPayload(resumed.handoff_token as string).sub).toBe("alice@example.com");
+  });
+
+  test("consumes a parked step error instead of leaving it for the next response", async () => {
+    const id = mock.returnFromProvider({
+      provider: "google",
+      email: "alice@example.com",
+      error: "access_denied",
+    });
+    applyTerminalResume();
+
+    const resumed = await getFlowStep(client, id);
+    expect(resumed.step.error).toBe("error.sso_cancelled");
+
+    clearTerminalResume();
+    const next = await getFlowStep(client, id);
+
+    expect(next.step.error).toBeUndefined();
+    expect(next.step.name).not.toBe("done");
+    expect(next.handoff_token).toBeUndefined();
+  });
+
+  // A2: the beforeEach above clears both, so a test that relies on it cannot see reset() do it.
+  test("reset puts the session and the terminal resume back itself", async () => {
+    applySession({ project_id: PROJECT_ID, user_id: "user-1" });
+    applyTerminalResume();
+
+    mock.reset();
+
+    await expect(fetch("http://localhost/api/v1/sessions/me")).resolves.toMatchObject({
+      status: 401,
+    });
+    const start = await createFlow(client, { purpose: "login", project_id: PROJECT_ID });
+    expect((await getFlowStep(client, start.id)).step.name).not.toBe("done");
+  });
+});
+
+describe("a seeded session", () => {
+  test("answers the read with the signed-in session", async () => {
+    applySession({
+      project_id: PROJECT_ID,
+      user_id: "user-1",
+      user: { user_id: "user-1", identifier: "alice@example.com", display: "Alice" },
+    });
+
+    const response = await fetch("http://localhost/api/v1/sessions/me");
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({
+      project_id: PROJECT_ID,
+      user_id: "user-1",
+    });
+  });
+
+  test("falls back to the baseline for a field the seed leaves undefined", async () => {
+    applySession({ project_id: PROJECT_ID, user_id: "user-1", state: undefined });
+
+    const response = await fetch("http://localhost/api/v1/sessions/me");
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({ state: "active" });
+  });
+
+  test.each([
+    ["refuses a session of another project", "proj_other", 403, "sess.project_mismatch"],
+    ["refuses a malformed project id", "not a project", 400, "req.invalid"],
+  ])("%s, as the server does", async (_title, projectId, status, code) => {
+    applySession({ project_id: PROJECT_ID, user_id: "user-1" });
+
+    const response = await fetch(
+      `http://localhost/api/v1/sessions/me?project_id=${encodeURIComponent(projectId)}`,
+    );
+
+    expect(response.status).toBe(status);
+    await expect(response.json()).resolves.toMatchObject({ code });
+  });
+
+  test("hands over the session to its own project", async () => {
+    applySession({ project_id: PROJECT_ID, user_id: "user-1" });
+
+    const response = await fetch(`http://localhost/api/v1/sessions/me?project_id=${PROJECT_ID}`);
+
+    expect(response.status).toBe(200);
+  });
+
+  test("answers the read as the server does for a session that is not active", async () => {
+    applySession({ project_id: PROJECT_ID, user_id: "user-1", state: "expired" });
+
+    const response = await fetch("http://localhost/api/v1/sessions/me");
+
+    expect(response.status).toBe(401);
+  });
+
+  test("refuses one read with the given status and body, then answers the session again", async () => {
+    applySession({ project_id: PROJECT_ID, user_id: "user-1" });
+    mock.refuseNextSessionRead(502, { error: "boom" });
+
+    const refused = await fetch("http://localhost/api/v1/sessions/me");
+    const resumed = await fetch("http://localhost/api/v1/sessions/me");
+
+    expect(refused.status).toBe(502);
+    await expect(refused.json()).resolves.toEqual({ error: "boom" });
+    expect(resumed.status).toBe(200);
+  });
+
+  test("holds one read until released, then answers the session", async () => {
+    applySession({ project_id: PROJECT_ID, user_id: "user-1" });
+    const releases: Array<() => void> = [];
+    mock.delayNextSessionReadUntil(
+      new Promise<void>((resolve) => {
+        releases.push(resolve);
+      }),
+    );
+
+    const held = fetch("http://localhost/api/v1/sessions/me");
+    const settled = await Promise.race([held.then(() => "answered"), Promise.resolve("waiting")]);
+    releases.forEach((release) => {
+      release();
+    });
+
+    expect(settled).toBe("waiting");
+    expect((await held).status).toBe(200);
+  });
+
+  test("fails one read as a network error, then answers the session again", async () => {
+    applySession({ project_id: PROJECT_ID, user_id: "user-1" });
+    mock.failNextSessionReadWithNetworkError();
+
+    const failed = fetch("http://localhost/api/v1/sessions/me");
+    const resumed = await fetch("http://localhost/api/v1/sessions/me");
+
+    await expect(failed).rejects.toBeInstanceOf(TypeError);
+    expect(resumed.status).toBe(200);
+  });
+
+  test("reset clears a pending refusal, a pending delay and a pending network error", async () => {
+    applySession({ project_id: PROJECT_ID, user_id: "user-1" });
+    mock.refuseNextSessionRead(502, { error: "boom" });
+    mock.failNextSessionReadWithNetworkError();
+    mock.delayNextSessionReadUntil(new Promise<void>(() => {}));
+    mock.reset();
+    applySession({ project_id: PROJECT_ID, user_id: "user-1" });
+
+    const response = await fetch("http://localhost/api/v1/sessions/me");
+
+    expect(response.status).toBe(200);
+  });
+});
+
+describe("an overlay applied through the handlers", () => {
+  const google = { id: "google", name: "Google", template: "google" };
+
+  test("offers the providers on the identifier step and drops them when given null", async () => {
+    applySsoProviders([google]);
+    const offered = await createFlow(client, { purpose: "login", project_id: PROJECT_ID });
+
+    applySsoProviders(null);
+    const withdrawn = await createFlow(client, { purpose: "login", project_id: PROJECT_ID });
+
+    expect(offered.step.sso_providers).toEqual([google]);
+    expect(withdrawn.step.sso_providers).toBeUndefined();
+  });
+
+  test("removes the branding when given null", async () => {
+    applyBranding({ layout: "split", logo_url: "https://logo.example/img.svg" });
+    applyBranding(null);
+
+    const start = await createFlow(client, { purpose: "login", project_id: PROJECT_ID });
+
+    expect(start.branding).toBeUndefined();
+  });
+
+  test("withdraws the passkey offer when given false", async () => {
+    applyPasskey(true);
+    applyPasskey(false);
+
+    const start = await createFlow(client, { purpose: "login", project_id: PROJECT_ID });
+
+    expect(start.step.actions?.some((action) => action.name === "passkey")).toBe(false);
+  });
+
+  test("signs the session out when given null", async () => {
+    applySession({ project_id: PROJECT_ID, user_id: "user-1" });
+    applySession(null);
+
+    const response = await fetch("http://localhost/api/v1/sessions/me");
+
+    expect(response.status).toBe(401);
+  });
+});
+
+// The in-process mock is looser than server.ts on purpose: the SDK specs resume flows by a fixed
+// id and exchange a placeholder handoff, so these name what it accepts rather than leave it implied.
+describe("where the in-process mock is looser than the server", () => {
+  test("exchanges a handoff token it never verifies", async () => {
+    await expect(
+      exchangeHandoff(client, { handoff_token: "not-a-jwt" }, { project_id: PROJECT_ID }),
+    ).resolves.toBeDefined();
+  });
+
+  test("answers a read for a flow id it never created", async () => {
+    await expect(getFlowStep(client, "flow_never_created")).resolves.toBeDefined();
   });
 });

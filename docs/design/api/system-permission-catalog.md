@@ -197,10 +197,10 @@ their **own** password/factors is self-service (`/me`-gated), **not**
 
 | Permission | Endpoints | Notes |
 |---|---|---|
-| `team_membership.create` | `POST /teams/{id}/memberships`, `POST /team_memberships` | Prefer nested create; flat create with `team_id` in body is legacy. |
+| `team_membership.create` | `POST /teams/{team_id}/memberships` | Adds an existing user of the team's project. The handler asks `admin` on the project: a membership can carry admin. |
 | `team_membership.read` | `GET /teams/{id}/memberships`, `GET /team_memberships/{id}`, `GET /users/{id}/teams`, `GET /users/{id}` with `team_id`, `POST /users/query` with `expand: ["teams"]` or a `team_id` filter | Required on top of `user.read` for the user-side membership reads: reading users is not reading memberships. The `team_id` filter is gated with the expansion — it answers "who is in this team" a page at a time, which is the same read. **Drift ([ADR 036](../../adrs/036-api-credential-planes.md)):** granular scopes are not minted yet and memberships have no RSI kind, so an operator project secret satisfies this interim — preview secrets do not. Tighten when #420 lands. **Sessions ([#1300](https://github.com/zitadel/nextgen/issues/1300)):** a Console session carries no scopes, so on `POST /users/query`, `GET /users/{id}` with `team_id` and `GET /users/{id}/teams` the resolver answers instead: the session needs `viewer` on the target project, the finest read role the system catalog has ([ADR 054](../../adrs/054-customer-collaboration-grants.md) §5). A partial foothold still lists, but gets 403 on the expansion. The other endpoints in this row keep requiring the scope. |
 | `team_membership.write` | `PATCH /team_memberships/{id}` | Role changes within a membership (replaces old `team.roles.assign`). |
-| `team_membership.delete` | `DELETE /team_memberships/{id}` | |
+| `team_membership.delete` | `DELETE /teams/{team_id}/memberships/{user_id}` | The handler asks `admin` on the project. Refused with `proj.last_owner` for the last active member of a team that owns a project. |
 
 ### Team invitations (MVP: folded)
 
@@ -591,8 +591,29 @@ not define that implication. This PR declares `domain.*`, `feature.*`,
 request the final names. Their resource-specific endpoints and enforcement
 remain planned; declaring a scope does not make an absent endpoint available.
 
+**Grants.** OpenAPI names `grant.create`, `grant.read` and `grant.delete` on
+the grant operations, which used the project's scopes before. `grant.write`
+waits for `PATCH /grants/{grant_id}`.
+
+**Removals that stay on a `.write` scope.** An operation that removes names
+its resource's own `.delete` scope, and `check-openapi-rules` holds that.
+Four do not, each where its gate asks `editor` or its scope is undecided
+(the `open` rows of `authz_contract_internal_test.go`):
+
+- `deleteVariable` stays on `variable.write`. A `null` in `setVariables`
+  removes a variable under the same scope, and whoever may overwrite a value
+  can already destroy it, so a second scope would protect nothing.
+- `removeProjectPreview` and `revokeRelease` stay on `deployment.write` and
+  `release.write`. One ends a preview early and keeps its deployments; the
+  other marks a release revoked and keeps it.
+- `cancelInvitation` stays on `project.write` with the other invitation
+  operations ([ADR 086](../../adrs/086-invitations.md)), until open question
+  8 says whether invitations get scopes of their own.
+
+`variable`, `deployment` and `release` have no rows in this catalog yet.
+
 **Undeclared resource types.** Many other catalog resources have no OpenAPI scope
-entries yet (e.g. `grant`, `team_membership`, `billing`). `/schemas`
+entries yet (e.g. `billing`; of `team_membership`, `.write` is not declared). `/schemas`
 now appears in [`resource-map.md`](resource-map.md#user-schemas) but exposes only
 create/list/get — `schema.write` covers create today, while update and
 `schema.delete` remain target behavior without `PATCH`/`DELETE` endpoints.
@@ -607,11 +628,18 @@ create/list/get — `schema.write` covers create today, while update and
 | Session and auth-attempt endpoint scopes were undeclared | `session.*`, `auth_attempt.*` declared | Endpoint references and OAuth declarations now agree. Exchange remains `session.write`, not `auth_attempt.write`. |
 | Planned project configuration scopes were undeclared | `domain.*`, `feature.*`, `origin.*`, `signing_key.*`, `webhook.*` declared | Final names are requestable; endpoint implementation remains separate work. |
 
-**Declared ≠ enforced.** Naming a scope in `oauth2.yaml` and on an operation's
-`security` block records the contract; it does not by itself gate the request.
-`SecurityHandler.HandleOAuth2` (`internal/api/security.go`) verifies the bearer and
-stores the token's scopes in the request context, but ignores the generated
-per-operation requirement list (`oauth2ScopesOAuth2`). Enforcement happens only where
+**Declared ≠ enforced, for a secret.** Naming a scope in `oauth2.yaml` and on
+an operation's `security` block records the contract; for a project secret or a
+preview secret it does not by itself gate the request. A token issued for a
+person is the exception: `SecurityHandler.HandleOAuth2` refuses it with `403
+auth.scope_insufficient` on an operation that names a scope it was not issued
+with, by the generated per-operation requirement list (`oauth2ScopesOAuth2`), and
+its scopes are a ceiling on the person's grants, never a grant
+([ADR 092 §8](../../adrs/092-mcp-server.md#8-a-persons-token-on-the-same-endpoint)).
+For such a token `project.read` covers the project reads that name
+`project.write` (see "`project.read` vs preview secrets" above).
+For a secret, `SecurityHandler.HandleOAuth2` (`internal/api/security.go`) verifies the bearer and
+stores the token's scopes in the request context, but ignores that list. Enforcement happens only where
 a handler calls `requireProjectAccess` — currently schemas, flow definitions, users,
 teams, branding, and project management. Session and auth-attempt handlers do **not**
 check `session.*` / `auth_attempt.*` today, so those names are declarations awaiting

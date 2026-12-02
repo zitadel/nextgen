@@ -1,4 +1,3 @@
-import { copyFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import { defineConfig } from "tsdown";
@@ -19,12 +18,6 @@ import { bundleSkills } from "./src/lib/skills/bundle.ts";
 export default defineConfig({
   hooks: {
     "build:done": async () => {
-      for (const name of ["zitadel.js", "zitadel.d.ts"]) {
-        copyFileSync(
-          fileURLToPath(new URL(`src/lib/orca/patchers/rule/${name}`, import.meta.url)),
-          fileURLToPath(new URL(`dist/${name}`, import.meta.url)),
-        );
-      }
       await bundleSkills(
         fileURLToPath(new URL("../..", import.meta.url)),
         fileURLToPath(new URL("dist/skills", import.meta.url)),

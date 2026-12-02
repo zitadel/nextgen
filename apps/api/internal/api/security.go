@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -24,6 +25,16 @@ type SecurityHandler struct {
 	// session of a user homed there carries it in ScopeContext, which is what
 	// opens the platform operator path; empty opens it for nobody.
 	platformProjectID string
+	// accessTokens verifies an access token a client presents for a person
+	// (ADR 036, amendment of 2026-11-25). Nil refuses every such token, as
+	// before the API took one.
+	accessTokens service.AccessTokenVerifier
+	// audience is the identifier a person's token must be issued for to call
+	// the API. endpointAudience is the MCP endpoint's: a token issued for it
+	// is taken only on the calls the endpoint makes ([ThroughEndpoint]), so
+	// a client holding one cannot call an operation the endpoint offers no
+	// tool for.
+	audience, endpointAudience string
 }
 
 func NewSecurityHandler(
@@ -42,9 +53,22 @@ func (s *SecurityHandler) WithPlatformProject(projectID string) *SecurityHandler
 	return s
 }
 
+// WithAccessTokens lets the API take an access token issued for a person
+// (ADR 036, amendment of 2026-11-25): verifier checks it, audience is the
+// API's identifier and endpointAudience the MCP endpoint's.
+func (s *SecurityHandler) WithAccessTokens(verifier service.AccessTokenVerifier, audience, endpointAudience string) *SecurityHandler {
+	s.accessTokens = verifier
+	s.audience = audience
+	s.endpointAudience = endpointAudience
+	return s
+}
+
 func (s SecurityHandler) HandleOAuth2(ctx context.Context, operationName api.OperationName, t api.OAuth2) (context.Context, error) {
 	if t.Token == "" {
 		return nil, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+	}
+	if isAccessToken(t.Token) {
+		return s.handleAccessToken(ctx, operationName, t)
 	}
 
 	payload, err := s.tokenService.IntrospectToken(ctx, t.Token)
@@ -70,6 +94,123 @@ func (s SecurityHandler) HandleOAuth2(ctx context.Context, operationName api.Ope
 	ctx = WithScopeContext(ctx, scope)
 	ctx = withActorFromToken(ctx, payload)
 	return ctx, nil
+}
+
+// isAccessToken reports whether a bearer has the shape of a signed token
+// (three parts) and not of a secret, which is an encrypted one (five).
+func isAccessToken(bearer string) bool {
+	return strings.Count(bearer, ".") == 2
+}
+
+// handleAccessToken takes an access token a client presents for a person. The
+// person is the principal, with the grants a Console session of theirs has,
+// and the token's scopes are a ceiling on them: the token is refused on an
+// operation whose scopes it was not issued with, and on every operation a
+// Console session cannot call. With operationName empty, which names no
+// operation ([SecurityHandler.CredentialOfBearer]), only the token is judged.
+func (s SecurityHandler) handleAccessToken(ctx context.Context, operationName api.OperationName, t api.OAuth2) (context.Context, error) {
+	if s.accessTokens == nil {
+		return nil, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+	}
+	token, err := s.accessTokens.Verify(ctx, t.Token)
+	if err != nil {
+		return nil, introspectionFailure(err)
+	}
+	if !s.issuedFor(ctx, token.Audience) {
+		return nil, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+	}
+	if operationName != "" {
+		if !userBoundSessionOperations[operationName] {
+			return nil, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+		for _, scope := range t.Scopes {
+			if !personScopeCovers(token.Scopes, operationName, scope) {
+				return nil, domain.ErrAuthScopeInsufficient().WithMessage("The token was not issued with the scope " + scope + ", which this operation needs.")
+			}
+		}
+	}
+
+	session := token.SessionToken()
+	ctx = context.WithValue(ctx, sessionTokenKey{}, session)
+	// The events name the person, as for their session, and the client and
+	// the token that acted for them (ADR 048 §5, "Direct").
+	ctx = withActorFromToken(ctx, session)
+	if actor, ok := audit.ActorFromContext(ctx); ok {
+		actor.ClientID = token.ClientID
+		actor.TokenID = token.TokenID
+		ctx = audit.WithActorContext(ctx, actor)
+	}
+	scope := ScopeContext{
+		ProjectID:     token.ProjectID,
+		PrincipalType: domain.AuthzPrincipalTypeUser,
+		PrincipalID:   token.UserID,
+		// Scope stays empty, as for a session: a person's scopes grant nothing.
+		Ceiling: token.Scopes,
+		Limited: true,
+	}
+	if s.platformProjectID != "" && token.ProjectID == s.platformProjectID {
+		scope.PlatformProjectID = s.platformProjectID
+	}
+	return WithScopeContext(ctx, scope), nil
+}
+
+// projectReads are the operations that only read and name project.write. They
+// name it because project.read is the preview secret's scope until the
+// credential planes split (permission catalog, "project.read vs preview
+// secrets"). A person's token is no secret, so for it project.read is the
+// scope these are read with, as the catalog has it for an operator.
+var projectReads = map[api.OperationName]bool{
+	api.GetProjectOperation:         true,
+	api.ListProjectMembersOperation: true,
+	api.SearchOperation:             true,
+}
+
+const (
+	scopeProjectRead  = "project.read"
+	scopeProjectWrite = "project.write"
+)
+
+// personScopeCovers reports whether a token issued for a person with granted
+// may be used on operation as far as needed, one of the scopes the operation
+// names, goes: granted holds it, or it is the write scope a project read
+// names and granted holds the read scope.
+func personScopeCovers(granted []string, operation api.OperationName, needed string) bool {
+	if slices.Contains(granted, needed) {
+		return true
+	}
+	return needed == scopeProjectWrite && projectReads[operation] && slices.Contains(granted, scopeProjectRead)
+}
+
+// issuedFor reports whether a token with these audiences may be used on this
+// request: one issued for the API always, one issued for the MCP endpoint
+// only on a call the endpoint makes.
+func (s SecurityHandler) issuedFor(ctx context.Context, audiences []string) bool {
+	if s.audience != "" && slices.Contains(audiences, s.audience) {
+		return true
+	}
+	return throughEndpoint(ctx) && s.endpointAudience != "" && slices.Contains(audiences, s.endpointAudience)
+}
+
+type throughEndpointKey struct{}
+
+// ThroughEndpoint marks every request next serves as one the MCP endpoint
+// made for its caller, which is what lets a token issued for the endpoint
+// through. The mark is a context value, so no header a client sends sets it.
+func ThroughEndpoint(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		next.ServeHTTP(w, r.WithContext(ThroughEndpointContext(r.Context())))
+	})
+}
+
+// ThroughEndpointContext is the mark of [ThroughEndpoint] on a context, for
+// the endpoint's own check of the credential it was sent.
+func ThroughEndpointContext(ctx context.Context) context.Context {
+	return context.WithValue(ctx, throughEndpointKey{}, true)
+}
+
+func throughEndpoint(ctx context.Context) bool {
+	through, _ := ctx.Value(throughEndpointKey{}).(bool)
+	return through
 }
 
 // HandleSessionCookie handles the sessionCookie security scheme: the
@@ -123,6 +264,65 @@ func (s SecurityHandler) HandleSessionCookie(ctx context.Context, operationName 
 		ctx = WithScopeContext(ctx, scope)
 	}
 	return ctx, nil
+}
+
+// BearerCredential is a bearer HandleOAuth2 accepts, for a surface outside the
+// generated server that takes the same credential: the MCP endpoint, which
+// then sends it on with each operation's own request.
+type BearerCredential struct {
+	// ProjectID is the project the credential belongs to.
+	ProjectID string
+	granted   []string
+	// person says the credential is a token issued for a person: held to its
+	// scopes one by one, and to the operations a Console session may call.
+	person bool
+}
+
+// Covers reports whether the credential may be used on an operation that
+// names scopes, by the rules the API checks one with: a secret by its scopes,
+// a person's token by its scopes and only where a Console session may call.
+// operationID is the operation's ID as the spec spells it.
+func (c BearerCredential) Covers(operationID string, scopes []string) bool {
+	if !c.person {
+		return !slices.ContainsFunc(scopes, func(scope string) bool { return !scopeGranted(c.granted, scope) })
+	}
+	operation, ok := personOperation(operationID)
+	if !ok {
+		return false
+	}
+	return !slices.ContainsFunc(scopes, func(scope string) bool { return !personScopeCovers(c.granted, operation, scope) })
+}
+
+// personOperation is the operation with operationID when the API takes a
+// person's token on it: one a Console session may call.
+func personOperation(operationID string) (api.OperationName, bool) {
+	if operationID == "" {
+		return "", false
+	}
+	// The generated server names an operation after its ID, capitalized.
+	operation := api.OperationName(strings.ToUpper(operationID[:1]) + operationID[1:])
+	return operation, userBoundSessionOperations[operation]
+}
+
+// CredentialOfBearer says what a bearer is. ok is false for a credential
+// HandleOAuth2 refuses. err is a server that could not decide, which is never
+// a refusal.
+func (s SecurityHandler) CredentialOfBearer(ctx context.Context, bearer string) (credential BearerCredential, ok bool, err error) {
+	authenticated, err := s.HandleOAuth2(ctx, "", api.OAuth2{Token: bearer})
+	if errors.Is(err, ogenerrors.ErrSecurityRequirementIsNotSatisfied) {
+		return BearerCredential{}, false, nil
+	}
+	if err != nil {
+		return BearerCredential{}, false, err
+	}
+	scope, found := GetScopeContext(authenticated)
+	if !found {
+		return BearerCredential{}, false, nil
+	}
+	if scope.Limited {
+		return BearerCredential{ProjectID: scope.ProjectID, granted: scope.Ceiling, person: true}, true, nil
+	}
+	return BearerCredential{ProjectID: scope.ProjectID, granted: scope.Scope}, true, nil
 }
 
 var _ api.SecurityHandler = (*SecurityHandler)(nil)
@@ -216,6 +416,8 @@ var userBoundSessionOperations = map[api.OperationName]bool{
 	api.DeleteUserOperation:            true,
 	api.CreateTeamOperation:            true,
 	api.UpdateTeamOperation:            true,
+	api.CreateTeamMembershipOperation:  true,
+	api.DeleteTeamMembershipOperation:  true,
 	api.ListSchemasOperation:           true,
 	api.GetSchemaOperation:             true,
 	api.ListFlowDefinitionsOperation:   true,
@@ -226,9 +428,11 @@ var userBoundSessionOperations = map[api.OperationName]bool{
 	api.QueryIdpsOperation:             true,
 	api.GetIdpOperation:                true,
 	api.GetIdpRevisionOperation:        true,
-	// The application detail page reads one application. Registering one
-	// stays with the project secret.
-	api.GetApplicationOperation: true,
+	// The application detail page reads one application; the list is for the
+	// console's application list, not built yet. Registering one stays with the
+	// project secret.
+	api.QueryApplicationsOperation: true,
+	api.GetApplicationOperation:    true,
 	// The Releases screens read a project's releases and where each went,
 	// deploy one, roll a deployment back and revoke a release.
 	api.ListReleasesOperation:       true,
@@ -428,6 +632,12 @@ type ScopeContext struct {
 	// service stores it on init and compares it on status; it is set only on
 	// those two operations.
 	SecretHash string
+	// Ceiling holds the scopes of a token issued for a person, when Limited:
+	// what the token may be used for at most. It never grants: the person's
+	// own grants decide, as for their session. Without Limited the credential
+	// has no ceiling of this kind.
+	Ceiling []string
+	Limited bool
 }
 
 func WithScopeContext(ctx context.Context, scopeCtx ScopeContext) context.Context {

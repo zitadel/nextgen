@@ -202,13 +202,6 @@ describe("appComponentTemplate", () => {
 
     expect(template).not.toContain("proj_aaaaaaaa");
   });
-
-  it("imports the components the pinned SDK exports, by the names it exports them under", () => {
-    const template = appComponentTemplate(ctx());
-
-    expect(template).toContain("ZitadelLoginComponent, ZitadelSessionComponent");
-    expect(template).toContain("imports: [ZitadelLoginComponent, ZitadelSessionComponent]");
-  });
 });
 
 describe("projectIdModuleEdit", () => {

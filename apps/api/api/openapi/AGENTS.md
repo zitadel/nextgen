@@ -123,12 +123,44 @@ no command answers to.
 
 ## Destructive operations — `x-zitadel-destructive`
 
-- Every `DELETE` is destructive; a `POST` that removes, revokes or rolls back
-  says so with `x-zitadel-destructive: true` after its `x-zitadel-cli`.
+- Every `DELETE` is destructive; a `POST` that removes, revokes or rolls back,
+  or that replaces what a project serves, as a deployment does, says so with
+  `x-zitadel-destructive: true` after its `x-zitadel-cli`.
+- So does a write that replaces a user's credential, as `setUserPassword` does:
+  the one it replaces cannot be put back.
 - A `PATCH` is not marked, though a merge-patch `null` removes what it names:
   updates are not guarded yet, and need a follow-up of their own.
 - The CLI asks before it runs an operation marked destructive: the `api` command and
   each `Destructive` command ([consent](../../../cli/src/lib/consent/consent.ts)).
+- Name the resource's own `.delete` scope on an operation that removes (`DELETE`, `delete…`,
+  `remove…`, `revoke…`, `cancel…`); `check-openapi-rules` gates it and lists the exceptions.
+
+## Read-only operations — `x-zitadel-read-only`
+
+- Every `GET` only reads; a `POST` that searches or evaluates and changes
+  nothing says so with `x-zitadel-read-only: true` after its `x-zitadel-cli`.
+- The server's MCP endpoint marks such an operation's tool read-only, and a
+  client may then call it without asking its user
+  ([ADR 092](../../../../docs/adrs/092-mcp-server.md)).
+- The endpoint shows a client a tool only when its credential carries every
+  scope the operation names under `oauth2`, so name the scope that fits.
+
+## Application operations — `x-zitadel-plane`
+
+- An operation an application's backend calls while one of its users signs in
+  (an auth attempt, a session's creation or exchange, a passkey registration)
+  says so with `x-zitadel-plane: app`
+  ([ADR 036](../../../../docs/adrs/036-api-credential-planes.md)).
+- `app` is the only value; an operation that says nothing is an operator's.
+  The MCP endpoint offers no `app` operation.
+
+## Operations that return a credential — `x-zitadel-returns-secret`
+
+- An operation whose response carries a secret the server shows once, a link
+  that gives a role to whoever opens it, or a token that signs a caller in,
+  says so with `x-zitadel-returns-secret: true`.
+- The MCP endpoint offers no such operation, so no credential enters a model's
+  context.
 
 ## Descriptions — the first sentence stands alone
 

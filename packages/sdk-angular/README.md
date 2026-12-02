@@ -10,7 +10,7 @@ pnpm add @zitadel/sdk-angular@latest
 
 ## Requirements
 
-Peer dependencies: `@angular/core` and `@angular/common`, both `>=19`, the first release where signal inputs and `output()` are stable. The components use `input()` and `output()`, so you bind them with the same template syntax as any input and output.
+Peer dependencies: `@angular/core` and `@angular/common`, both `>=19`, the first release where signal inputs are stable. Every prop, the event callbacks included, is a signal input (`input()`), so you bind them all with the same template syntax as any input.
 
 Edge support follows Angular's own: its server rendering targets Node, and the application builder produces a bundle without Node APIs only through the experimental `ssr.platform: "neutral"` option. In an Angular 22.2.3 app built with that option and `conditions: ["workerd", "browser"]`, the three wrappers bundle, load and server-render inside the `edge-runtime` VM, each as its custom element tag with its attributes. The package's tests cover the built package in that VM with the Angular linker applied, as a consumer's build applies it: they load it without a DOM, render each widget by its tag name, and check the attributes written into the login markup and that `lang` is left out when unset. Without those `conditions` the build stops while extracting routes with `document is not defined`, because the components root then loads Lit. The builder applies `conditions` to the browser bundle too, and the edge build of `@zitadel/components` registers no elements, so that bundle does not register the widgets; the browser side of an edge deployment has not been verified.
 
@@ -53,7 +53,7 @@ The signed-in session card is `<zitadel-auth-session>` (exported as `ZitadelSess
 
 ## Widget props and events
 
-`ZitadelLogin`, `ZitadelLogout` and `ZitadelSession` take the props below as signal inputs (`input()`), spelled the same in every SPA SDK. An unset prop keeps the widget's own default. The exported `ZitadelLoginProps`, `ZitadelLogoutProps` and `ZitadelSessionProps` types describe these inputs only, and a unit test fails when they and a component's inputs differ.
+`ZitadelLogin`, `ZitadelLogout` and `ZitadelSession` take the props below as signal inputs (`input()`), spelled the same in every SPA SDK. An unset prop keeps the widget's own default. The exported `ZitadelLoginProps`, `ZitadelLogoutProps` and `ZitadelSessionProps` types describe these inputs and the event callbacks below, and a unit test fails when they and a component's inputs differ.
 
 | Prop | Type | Default | Widgets | Description |
 | --- | --- | --- | --- | --- |
@@ -75,22 +75,24 @@ The signed-in session card is `<zitadel-auth-session>` (exported as `ZitadelSess
 | `locales` | `Record<string, Partial<Record<string, string>>>` | unset | Login | Copy overrides merged over the builtin dictionaries, keyed by primary language subtag, for example `{ en: { "identifier.title": "Welcome back" } }`. |
 | `lang` | `string` | browser language | Login | BCP-47 language override. |
 
-Each widget event is an Angular output (`output()`) named in the last column, which emits the event's `detail` payload. There are no callback props.
+Each widget event reaches your code through the callback input named in the last column, which receives the event's `detail` payload. They are inputs, not outputs, so bind the function itself and not a call: `[onFlowComplete]="track"`.
 
-| Widget event | Fires when | Detail | Widgets | Output |
+| Widget event | Fires when | Detail | Widgets | Callback |
 | --- | --- | --- | --- | --- |
-| `zitadel-flow-step` | Login shows a step, the first one included. | `{ step }` | Login | `(flowStep)` |
-| `zitadel-flow-input` | The visitor edits a field. | `{ name, value }` | Login | `(flowInput)` |
-| `zitadel-flow-complete` | The flow reaches a terminal step. | `{ behavior, redirect_uri?, handoff_token?, handoff_token_expires_at? }` | Login | `(flowComplete)` |
-| `zitadel-flow-redirect` | The widget hands the browser to an identity provider; nobody is signed in yet. | `{ redirect_url, step }` | Login | `(flowRedirect)` |
-| `zitadel-flow-error` | The flow reports an error. | `{ message }` | Login | `(flowError)` |
-| `zitadel-signout` | The user signs out. | `{ display, identifier }` | Logout, Session | `(signout)` |
+| `zitadel-flow-step` | Login shows a step, the first one included. | `{ step }` | Login | `onFlowStep` |
+| `zitadel-flow-input` | The visitor edits a field. | `{ name, value }` | Login | `onFlowInput` |
+| `zitadel-flow-complete` | The flow reaches a terminal step. | `{ behavior, redirect_uri?, handoff_token?, handoff_token_expires_at? }` | Login | `onFlowComplete` |
+| `zitadel-flow-redirect` | The widget hands the browser to an identity provider; nobody is signed in yet. | `{ redirect_url, step }` | Login | `onFlowRedirect` |
+| `zitadel-flow-error` | The flow reports an error. | `{ message }` | Login | `onFlowError` |
+| `zitadel-signout` | The user signs out. | `{ display, identifier }` | Logout, Session | `onSignout` |
 
 ```html
-<zitadel-auth-login [project]="project" theme="light" (flowComplete)="track($event)" />
+<zitadel-auth-login [project]="project" theme="light" [onFlowComplete]="track" />
 ```
 
-The `zitadel-flow-complete`, `zitadel-flow-redirect` and `zitadel-signout` details carry a `waitUntil(promise)`; call it from your handler to make the widget wait for your async work before it navigates, for at most two seconds. A component output cannot capture a handler's return value, so unlike the React, Solid, Svelte and Qwik SDKs a promise your handler returns is not awaited; `waitUntil` is the supported way.
+The `zitadel-flow-complete`, `zitadel-flow-redirect` and `zitadel-signout` details carry a `waitUntil(promise)`, and the component already registers whatever your callback returns on it: an `async` callback finishes before the widget navigates, for at most two seconds, exactly as in the React, Solid, Svelte, Vue and Qwik SDKs. Call `waitUntil` by hand only for work your callback starts after it returns.
+
+> **Breaking in this release:** these events were Angular outputs. Replace `(flowComplete)="track($event)"` with `[onFlowComplete]="track"`, and `(signout)="onSignout($event)"` with `[onSignout]="onSignout"`; a callback bound this way takes the detail as its one argument.
 
 ## Reading the session in your own UI
 

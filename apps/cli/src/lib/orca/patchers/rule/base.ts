@@ -20,6 +20,7 @@ import {
 } from "./guidance";
 import type {
   ConfigWiringStatus,
+  DevelopmentServerUrl,
   EjectActions,
   Patcher,
   PatchContext,
@@ -348,6 +349,7 @@ export abstract class AbstractRulePatcher implements Patcher {
         entries: {
           ZITADEL_PROJECT_ID: "",
           ZITADEL_PROJECT_SECRET: "",
+          ZITADEL_PREVIEW_TOKEN: "",
           ZITADEL_ENVIRONMENT: "",
           ZITADEL_ISSUER: "",
           ZITADEL_URL: "",
@@ -360,6 +362,8 @@ export abstract class AbstractRulePatcher implements Patcher {
         entries: {
           ZITADEL_PROJECT_ID: ctx.project.id,
           ZITADEL_PROJECT_SECRET: ctx.project.project_secret,
+          // The publishable key: the dev proxy attaches it to the sign-in exchange, not the secret.
+          ZITADEL_PREVIEW_TOKEN: ctx.project.preview_secret,
           ZITADEL_ENVIRONMENT: "development",
           ZITADEL_ISSUER: ctx.issuer,
           ZITADEL_URL: ctx.server,
@@ -392,6 +396,21 @@ export abstract class AbstractRulePatcher implements Patcher {
       },
       ...guidanceOps(ctx),
     ];
+  }
+
+  /**
+   * The `ZITADEL_URL` a Vite app's dev proxy reads from its env files once
+   * {@link baseOps} ran. They write it to `.env.development.local`, replacing a
+   * value on setup and adding a missing one on repair, and Vite ranks that
+   * file above the others, so the rest of the chain never decides it. It is
+   * the value the file holds when `doctor` read one there, and `ctx.server`,
+   * the server `zitadel.json` names, otherwise.
+   */
+  protected developmentServerUrl(ctx: PatchContext): DevelopmentServerUrl {
+    const held = ctx.developmentServerUrl;
+    return held === undefined
+      ? { value: ctx.server, file: DEVELOPMENT_ENV_FILE, held: false }
+      : { value: held, file: DEVELOPMENT_ENV_FILE, held: true };
   }
 
   /**
@@ -467,11 +486,8 @@ function projectConfig(ctx: PatchContext): Record<string, unknown> {
   };
 }
 
-/**
- * Normalizes a server URL to its origin, falling back to `defaultServer`. Setup and
- * doctor both use it, so a file that embeds the server compares equal on either side.
- */
-export function resolveServerOrigin(source: string, defaultServer: string): string {
+/** Normalizes a server URL to its origin, falling back to `defaultServer`. */
+function resolveServerOrigin(source: string, defaultServer: string): string {
   try {
     return new URL(source).origin;
   } catch {

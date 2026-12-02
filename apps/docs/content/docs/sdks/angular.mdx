@@ -19,7 +19,7 @@ The Angular SDK (`@zitadel/sdk-angular`) is the single-page-app wrapper for the 
 - Node.js 24 or newer. Run `node --version` to check.
 - Angular 19 or newer. To create a new Angular app, use a Node version the Angular CLI accepts ([Node versions](/docs/get-started/quickstart#node-versions)).
 - A Zitadel project from `zitadel setup`. Start the local runtime with `npx @zitadel/cli@latest start`, then run `npx @zitadel/cli@latest setup --server local` in your app's directory. See the [Quickstart](/docs/get-started/quickstart#scaffold-the-app-with-sign-in), or [Add Zitadel to an existing app](/docs/get-started/existing-app).
-- The project ID, the project secret and the server URL. Setup writes them to `.env.local` as `ZITADEL_PROJECT_ID`, `ZITADEL_PROJECT_SECRET` and `ZITADEL_URL`. The launcher stops `npm run dev` and the build when `ZITADEL_PROJECT_ID` is missing. A missing `ZITADEL_PROJECT_SECRET` does not stop the dev server: the proxy answers the sign-in exchange with `500` that names the variable.
+- The project ID, the project secret and the server URL. Setup writes them to `.env.local` as `ZITADEL_PROJECT_ID`, `ZITADEL_PROJECT_SECRET` and `ZITADEL_URL`. The dev proxy stops with an error when `ZITADEL_URL` or `ZITADEL_PROJECT_SECRET` is missing.
 
 ## Install the SDK
 
@@ -109,21 +109,21 @@ Setup installs the SDK. To add it yourself, run:
 | `locales` | `Record<string, Partial<Record<string, string>>>` | unset | Login | Copy overrides, merged over the built-in dictionaries and keyed by primary language subtag. For example, `{ en: { "identifier.title": "Welcome back" } }`. |
 | `lang` | `string` | browser language | Login | A BCP-47 language override. |
 
-Each component event reaches the callback in the last column. The callback receives the event's `detail` payload.
+Each component event reaches the callback input in the last column. The callback receives the event's `detail` payload. The callbacks are inputs and not outputs, so bind the function itself and not a call, and the component registers whatever the callback returns on the detail's `waitUntil`: an `async` callback finishes before the widget navigates.
 
 | Event | Fires when | Detail | Components | Callback |
 | --- | --- | --- | --- | --- |
-| `zitadel-flow-step` | Login shows a step, including the first one. | `{ step }` | Login | `(flowStep)` |
-| `zitadel-flow-input` | The visitor edits a field. | `{ name, value }` | Login | `(flowInput)` |
-| `zitadel-flow-complete` | The flow reaches a terminal step. | `{ behavior, redirect_uri?, handoff_token?, handoff_token_expires_at? }` | Login | `(flowComplete)` |
-| `zitadel-flow-redirect` | The component hands the browser to an identity provider. Nobody is signed in yet. | `{ redirect_url, step }` | Login | `(flowRedirect)` |
-| `zitadel-flow-error` | The flow reports an error. | `{ message }` | Login | `(flowError)` |
-| `zitadel-signout` | The user signs out. | `{ display, identifier }` | Logout, Session | `(signout)` |
+| `zitadel-flow-step` | Login shows a step, including the first one. | `{ step }` | Login | `onFlowStep` |
+| `zitadel-flow-input` | The visitor edits a field. | `{ name, value }` | Login | `onFlowInput` |
+| `zitadel-flow-complete` | The flow reaches a terminal step. | `{ behavior, redirect_uri?, handoff_token?, handoff_token_expires_at? }` | Login | `onFlowComplete` |
+| `zitadel-flow-redirect` | The component hands the browser to an identity provider. Nobody is signed in yet. | `{ redirect_url, step }` | Login | `onFlowRedirect` |
+| `zitadel-flow-error` | The flow reports an error. | `{ message }` | Login | `onFlowError` |
+| `zitadel-signout` | The user signs out. | `{ display, identifier }` | Logout, Session | `onSignout` |
 
 `handoff_token` is the short-lived credential that a completed flow returns. The proxy exchanges it for a session.
 
 ```html
-<zitadel-auth-login [project]="project" theme="light" (flowComplete)="track($event)" />
+<zitadel-auth-login [project]="project" theme="light" [onFlowComplete]="track" />
 ```
 
 ## Standard HTML attributes

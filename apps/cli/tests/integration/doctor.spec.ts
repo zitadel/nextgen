@@ -5,6 +5,7 @@ import { asAnOlderSetupLeft, SVELTEKIT_GITIGNORE } from "@tests/helpers/gitignor
 import { usePlatformMock } from "@tests/helpers/platform";
 import {
   aSetUpApp,
+  aSetUpReactApp,
   MOCK_SERVER_URL,
   SETUP_ORIGIN,
   type ScaffoldedApp,
@@ -187,6 +188,15 @@ const CHECK = {
     message: "Project is not on a server where teams apply",
     path: ".zitadel/secret",
     category: "project",
+  },
+};
+
+/** A passing doctor run whose managed-files check passed. */
+const MANAGED_FILES_PASSING = {
+  data: {
+    checks: expect.arrayContaining([
+      expect.objectContaining({ name: "managed-files", status: "pass" }),
+    ]),
   },
 };
 
@@ -611,6 +621,15 @@ describe("doctor", () => {
 
         expect(app.envelopeOf(result)).toMatchObject({ status: "ok", data: { ok: true } });
         expect((await before.changes()).added).toContain(".zitadel/secret");
+      });
+
+      it("moves a Vite app's dev proxy that fixes the server's address onto ZITADEL_URL", async () => {
+        const app = await aSetUpReactApp();
+        await app.fixesItsServerAddress();
+
+        const result = await app.doctor(["--fix"]);
+
+        expect(app.envelopeOf(result)).toMatchObject(MANAGED_FILES_PASSING);
       });
 
       describe("in an app an older setup left with .env.example ignored", () => {

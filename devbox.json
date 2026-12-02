@@ -6,5 +6,5 @@
     "GOROOT":      null,
     "DEVBOX_COREPACK_ENABLED": "true"
   },
-  "packages": ["go@1.27", "github:NixOS/nixpkgs/nixos-26.05#nodejs_24"]
+  "packages": ["go@1.27", "nodejs@24"]
 }

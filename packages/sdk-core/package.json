@@ -1,6 +1,6 @@
 {
   "name": "@zitadel/sdk-core",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "Core types and shared utilities for Zitadel SDKs",
   "homepage": "https://github.com/zitadel/nextgen/tree/main/packages/sdk-core#readme",
   "bugs": {
@@ -21,6 +21,7 @@
     "build": "vite build && attw --pack . --profile=esm-only --no-emoji --no-summary",
     "typecheck": "tsc --noEmit -p tsconfig.lib.json && tsc --noEmit -p tsconfig.spec.json",
     "test": "vitest run",
+    "install-browsers": "playwright install chromium",
     "lint": "biome check . && knip --directory ../.. --workspace @zitadel/sdk-core --reporter symbols --reporter github-actions",
     "docs:api": "typedoc",
     "prepack": "publint --strict"
@@ -67,10 +68,13 @@
   "devDependencies": {
     "@edge-runtime/vm": "catalog:",
     "@types/node": "catalog:",
+    "@vitest/browser": "catalog:",
+    "@vitest/browser-playwright": "catalog:",
     "@vitest/coverage-v8": "catalog:",
+    "@zitadel/api-mock": "workspace:*",
     "@zitadel/components": "workspace:*",
     "@zitadel/vitest-config": "workspace:*",
-    "jsdom": "catalog:",
+    "playwright": "catalog:",
     "typescript": "catalog:",
     "unplugin-dts": "catalog:",
     "vite": "catalog:",

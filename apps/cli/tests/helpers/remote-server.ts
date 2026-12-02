@@ -12,7 +12,7 @@ import tls from "node:tls";
 import { afterAll, beforeAll } from "vitest";
 
 /** The remote server's name, which resolves to loopback only in this process. */
-const REMOTE_HOST = "zitadel.test";
+export const REMOTE_HOST = "zitadel.test";
 
 /** A request as it reached the remote server. */
 interface ReceivedRequest {

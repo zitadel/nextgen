@@ -1,9 +1,9 @@
-import { proxyConfSource } from "@/lib/orca/patchers/rule/angular/templates";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { chmod, lstat, mkdir, readdir, readFile, rm, stat, symlink } from "node:fs/promises";
 import { LocalRuntime } from "@/lib/server";
 import { join } from "node:path";
 
+import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, vi } from "vitest";
 
 import {
@@ -23,13 +23,16 @@ import {
 import { loadPatchContext } from "@/cli/commands/doctor/patch-context";
 import { MetaSchemas, type ProjectMetaSchema } from "@/lib/meta-schemas";
 import { Orca, createOrca } from "@/lib/orca";
+import { proxyConfTemplate } from "@/lib/orca/patchers/rule/angular/templates";
 import { aCheckContext, CHECK_CLI_VERSION } from "@tests/helpers/check-context";
 import { aUserSchema } from "@tests/helpers/config";
 import { it } from "@tests/fixtures";
 import { git, ignoredByGit, isolateGit, write } from "@tests/helpers/git-repo";
 import { asAnOlderSetupLeft, SVELTEKIT_GITIGNORE } from "@tests/helpers/gitignore";
 import { readJson } from "@tests/helpers/local-project";
+import { bearerOnlyProxyConf, v1ProxyConf } from "@tests/helpers/proxy-conf";
 import { rejectionOf } from "@tests/helpers/thrown-value";
+import { viteConfig, withFixedAddress, withoutBlankLines } from "@tests/helpers/vite-config";
 import { ManagedFile } from "@/lib/orca/managed-file";
 
 /**
@@ -100,6 +103,7 @@ const ANGULAR_PROXY = "proxy.conf.cjs";
 /**
  * A Vite app's config, into which setup merges the dev proxy.
  */
+const VITE_CONFIG = "vite.config.ts";
 
 /**
  * A recorded hash no file on disk has, so the file reads as edited.
@@ -322,12 +326,53 @@ async function anAngularProject(dir: string): Promise<void> {
     ].join("\n"),
     "src/app/app.ts": `${ManagedFile.MARKER}\nexport class App {}\n`,
     "src/app/app.html": `<!-- ${ManagedFile.MARKER} -->\n<main></main>\n`,
-    [ANGULAR_PROXY]: proxyConfSource(CLOUD),
-    // The copy setup writes: the shared proxy the wrapper requires, which doctor verifies.
-    "zitadel.js": readFileSync(
-      new URL("../../../../../src/lib/orca/patchers/rule/zitadel.js", import.meta.url),
-      "utf8",
-    ),
+    [ANGULAR_PROXY]: proxyConfTemplate(),
+  });
+  await writeSecret(dir, SECRET);
+}
+
+/**
+ * `ZITADEL_URL` in the env files setup writes, as it writes them: the server
+ * `zitadel.json` names.
+ */
+const SETUP_ENV_FILES = {
+  ".env.local": `ZITADEL_ISSUER=http://localhost:5173\nZITADEL_URL=${CLOUD}\n`,
+  ".env.development.local": `ZITADEL_URL=${CLOUD}\n`,
+};
+
+/**
+ * A server other than {@link CLOUD}.
+ */
+const OTHER_SERVER = "https://other.example";
+
+/**
+ * Fills `dir` with a React (Vite) managed project whose `vite.config.ts` is
+ * `config`, with `files` beside it, its env files as setup writes them unless
+ * `files` replaces one.
+ *
+ * @param dir - The directory to fill.
+ * @param config - The Vite config.
+ * @param files - Files written over the project's own, such as an env file.
+ */
+async function aReactProject(
+  dir: string,
+  config: string,
+  files: Readonly<Record<string, string>> = {},
+): Promise<void> {
+  await write(dir, {
+    "package.json": JSON.stringify({
+      name: "demo",
+      dependencies: { react: "^19", vite: "^8", "@zitadel/sdk-react": "latest" },
+    }),
+    "zitadel.json": JSON.stringify({
+      project: PROJECT_ID,
+      server: CLOUD,
+      framework: { id: "react" },
+    }),
+    ...SETUP_ENV_FILES,
+    [VITE_CONFIG]: config,
+    "src/App.tsx": `${ManagedFile.MARKER}\nexport default function App() {}\n`,
+    ...files,
   });
   await writeSecret(dir, SECRET);
 }
@@ -419,6 +464,77 @@ function thisCliMetaSchema(path: string): ProjectMetaSchema {
  * @returns The proxy's source.
  * @throws When the current template no longer holds what the v2 one lacked.
  */
+function aV2ProxyConf(): string {
+  const v2 = proxyConfTemplate()
+    .replace("/* zitadel:proxy:v3 */", "/* zitadel:proxy:v2 */")
+    .replace(
+      '(pathname === "/sessions/exchange" || pathname === "/api/v1/sessions/exchange")',
+      'pathname === "/sessions/exchange"',
+    );
+  if (v2 === proxyConfTemplate()) {
+    throw new Error("the template no longer differs from the v2 proxy");
+  }
+  return v2;
+}
+
+/**
+ * The managed Angular proxy rewritten so its bearer is set on every request,
+ * in a shape no template matches.
+ *
+ * @returns The proxy's source.
+ * @throws When the current template no longer holds the guarded bearer.
+ */
+function anUnguardedProxyConf(): string {
+  const managed = proxyConfTemplate();
+  const unsafe = managed.replace(
+    `/* zitadel:proxy:v3 */
+function setBearer(proxyReq) {
+  const pathname = new URL(proxyReq.path, "http://zitadel.local").pathname;
+  if (
+    proxyReq.method === "POST" &&
+    (pathname === "/sessions/exchange" || pathname === "/api/v1/sessions/exchange") &&
+    !proxyReq.getHeader("authorization")
+  ) {
+    proxyReq.setHeader("authorization", bearer);
+  }
+}`,
+    `function setBearer(proxyReq) {
+  proxyReq
+    .setHeader("authorization", bearer);
+}`,
+  );
+  if (unsafe === managed) {
+    throw new Error("the template no longer holds the guarded bearer");
+  }
+  return unsafe;
+}
+
+/**
+ * The managed proxy's session-cookie hooks from before ADR 083, changed by
+ * hand so no template matches them.
+ *
+ * @returns The proxy's source.
+ */
+function aHandChangedV1ProxyConf(): string {
+  return v1ProxyConf().replace(
+    "function renameSessionCookie(proxyRes) {",
+    'function renameSessionCookie(proxyRes) {\n  console.debug("cookies");',
+  );
+}
+
+/**
+ * The bearer-only managed proxy reformatted, so no template matches it and a
+ * repair cannot add the session-cookie hooks.
+ *
+ * @returns The proxy's source.
+ */
+function aReformattedBearerOnlyProxyConf(): string {
+  return bearerOnlyProxyConf().replace(
+    'configure: (proxy) => proxy.on("proxyReq", setBearer),',
+    "configure: (proxy) => proxy.on('proxyReq', setBearer),",
+  );
+}
+
 /**
  * The text of a file in the project.
  *
@@ -1517,6 +1633,233 @@ describe("ManagedFilesCheck", () => {
     });
   });
 
+  describe("with an Angular project's config wirings", () => {
+    it("passes, saying its wirings were verified", async ({ dir }) => {
+      await anAngularProject(dir);
+
+      const outcome = await new ManagedFilesCheck().run(aCheckContext(dir));
+
+      expect(outcome).toMatchObject({
+        status: "pass",
+        message: expect.stringContaining("wirings verified"),
+      });
+    });
+
+    it("fails when a wiring is detached though every marked file is pristine", async ({ dir }) => {
+      await anAngularProject(dir);
+      await write(dir, {
+        "angular.json": JSON.stringify({
+          projects: { demo: { architect: { serve: { options: { port: 4200 } } } } },
+        }),
+      });
+
+      const outcome = await new ManagedFilesCheck().run(aCheckContext(dir));
+
+      expect(outcome).toMatchObject({
+        status: "fail",
+        message: expect.stringContaining("detached managed config wiring: angular.json"),
+      });
+    });
+
+    it("fails when a wiring's host config file is deleted outright", async ({ dir }) => {
+      await anAngularProject(dir);
+      await rm(join(dir, "angular.json"));
+
+      const outcome = await new ManagedFilesCheck().run(aCheckContext(dir));
+
+      expect(outcome).toMatchObject({
+        status: "fail",
+        message: expect.stringContaining("detached managed config wiring: angular.json"),
+      });
+    });
+
+    it("warns that a wiring is unverifiable when two projects leave no default to patch", async ({
+      dir,
+    }) => {
+      await anAngularProject(dir);
+      await write(dir, { "angular.json": JSON.stringify({ projects: { a: {}, b: {} } }) });
+
+      const outcome = await new ManagedFilesCheck().run(aCheckContext(dir));
+
+      expect(outcome).toMatchObject({
+        status: "warn",
+        message: expect.stringMatching(/unverifiable managed config wiring[\s\S]*angular\.json/),
+      });
+    });
+
+    it("warns while the managed proxy lacks the session-cookie hooks", async ({ dir }) => {
+      await anAngularProject(dir);
+      await write(dir, { [ANGULAR_PROXY]: bearerOnlyProxyConf() });
+
+      const outcome = await new ManagedFilesCheck().run(aCheckContext(dir));
+
+      expect(outcome).toMatchObject({
+        status: "warn",
+        message: expect.stringContaining(
+          "unapplied managed config edit(s): proxy.conf.cjs (doctor --fix applies them)",
+        ),
+      });
+    });
+
+    it("fails while the managed proxy knows only the bare exchange", async ({ dir }) => {
+      await anAngularProject(dir);
+      await write(dir, { [ANGULAR_PROXY]: aV2ProxyConf() });
+
+      const outcome = await new ManagedFilesCheck().run(aCheckContext(dir));
+
+      expect(outcome).toMatchObject({
+        status: "fail",
+        message: expect.stringContaining("detached managed config wiring: proxy.conf.cjs"),
+      });
+    });
+
+    it("fails on the session-cookie hooks from before ADR 083, offering doctor --fix", async ({
+      dir,
+    }) => {
+      await anAngularProject(dir);
+      await write(dir, { [ANGULAR_PROXY]: v1ProxyConf() });
+
+      const outcome = await new ManagedFilesCheck().run(aCheckContext(dir));
+
+      expect(outcome).toMatchObject({
+        status: "fail",
+        message: expect.stringMatching(
+          /outdated managed config wiring: proxy\.conf\.cjs[\s\S]*doctor --fix updates them/,
+        ),
+      });
+    });
+
+    it("fails on hooks from before ADR 083 changed by hand, leaving them to the developer", async ({
+      dir,
+    }) => {
+      await anAngularProject(dir);
+      await write(dir, { [ANGULAR_PROXY]: aHandChangedV1ProxyConf() });
+
+      const outcome = await new ManagedFilesCheck().run(aCheckContext(dir));
+
+      expect(outcome).toMatchObject({
+        status: "fail",
+        message: expect.stringContaining("must be updated by hand"),
+      });
+    });
+
+    it("warns that the session-cookie hooks need adding by hand to a proxy changed since", async ({
+      dir,
+    }) => {
+      await anAngularProject(dir);
+      await write(dir, { [ANGULAR_PROXY]: aReformattedBearerOnlyProxyConf() });
+
+      const outcome = await new ManagedFilesCheck().run(aCheckContext(dir));
+
+      expect(outcome).toMatchObject({
+        status: "warn",
+        message: expect.stringMatching(
+          /unverifiable managed config wiring[\s\S]*session-cookie hooks \(ADR 073\) must be added by hand/,
+        ),
+      });
+    });
+
+    it("warns when an unrecognized legacy proxy may over-forward the project secret", async ({
+      dir,
+    }) => {
+      await anAngularProject(dir);
+      await write(dir, { [ANGULAR_PROXY]: anUnguardedProxyConf() });
+
+      const outcome = await new ManagedFilesCheck().run(aCheckContext(dir));
+
+      expect(outcome).toMatchObject({
+        status: "warn",
+        message: expect.stringMatching(
+          /proxy\.conf\.cjs[\s\S]*may forward ZITADEL_PROJECT_SECRET outside POST \/sessions\/exchange/,
+        ),
+      });
+    });
+  });
+
+  describe("with a Vite project's dev proxy", () => {
+    it("passes a proxy that reads the server's address from ZITADEL_URL", async ({ dir }) => {
+      await aReactProject(dir, viteConfig(CLOUD));
+
+      const outcome = await new ManagedFilesCheck().run(aCheckContext(dir));
+
+      expect(outcome.status).toBe("pass");
+    });
+
+    it("warns, offering doctor --fix, on a proxy that fixes the server's address", async ({
+      dir,
+    }) => {
+      await aReactProject(dir, withFixedAddress(viteConfig(CLOUD), CLOUD));
+
+      const outcome = await new ManagedFilesCheck().run(aCheckContext(dir));
+
+      expect(outcome).toMatchObject({
+        status: "warn",
+        message: expect.stringContaining(
+          "unapplied managed config edit(s): vite.config.ts (doctor --fix applies them)",
+        ),
+      });
+    });
+
+    it("warns, naming both addresses and the file, while .env.development.local names another server", async ({
+      dir,
+    }) => {
+      await aReactProject(dir, withFixedAddress(viteConfig(CLOUD), CLOUD), {
+        ".env.development.local": `ZITADEL_URL=${OTHER_SERVER}\n`,
+      });
+
+      const outcome = await new ManagedFilesCheck().run(aCheckContext(dir));
+
+      expect(outcome).toMatchObject({
+        status: "warn",
+        message: expect.stringContaining(
+          `fixes ${CLOUD}, but .env.development.local sets ZITADEL_URL to ${OTHER_SERVER}`,
+        ),
+      });
+    });
+
+    it("warns, naming the server zitadel.json names, while .env.development.local does not set one yet", async ({
+      dir,
+    }) => {
+      await aReactProject(dir, withFixedAddress(viteConfig(CLOUD), OTHER_SERVER), {
+        ".env.development.local": "ZITADEL_PROJECT_ID=proj-001\n",
+      });
+
+      const outcome = await new ManagedFilesCheck().run(aCheckContext(dir));
+
+      expect(outcome).toMatchObject({
+        status: "warn",
+        message: expect.stringContaining(
+          `fixes ${OTHER_SERVER}, but zitadel.json names ${CLOUD}, which doctor --fix writes to .env.development.local as ZITADEL_URL`,
+        ),
+      });
+    });
+
+    it("warns, not fails, on a proxy whose bearer hook was changed by hand", async ({ dir }) => {
+      await aReactProject(
+        dir,
+        withFixedAddress(viteConfig(CLOUD), CLOUD).replace(
+          'proxyReq.setHeader("authorization", bearer);',
+          'proxyReq.setHeader("authorization", bearer);\n            console.debug("exchange");',
+        ),
+      );
+
+      const outcome = await new ManagedFilesCheck().run(aCheckContext(dir));
+
+      expect(outcome).toMatchObject({
+        status: "warn",
+        message: expect.stringContaining("was changed since zitadel setup wrote it"),
+      });
+    });
+
+    it("says why a config it cannot read is unverifiable once", async ({ dir }) => {
+      await aReactProject(dir, "module.exports = () => ({});\n");
+
+      const outcome = await new ManagedFilesCheck().run(aCheckContext(dir));
+
+      expect(outcome.message.match(/vite\.config\.ts \(/g)).toHaveLength(1);
+    });
+  });
+
   describe("with Next's request boundary", () => {
     /**
      * Fills `dir` with a Next 16 app whose manifest records a pristine
@@ -2074,6 +2417,160 @@ describe("ManagedFilesCheck", () => {
       });
     });
 
+    describe("with an Angular project's config wirings", () => {
+      it("re-applies a detached wiring", async ({ dir }) => {
+        await anAngularProject(dir);
+        await write(dir, {
+          "angular.json": JSON.stringify({
+            projects: { demo: { architect: { serve: { options: { port: 4200 } } } } },
+          }),
+        });
+
+        await new ManagedFilesCheck().fix(aCheckContext(dir));
+
+        expect(await readJson(dir, "angular.json")).toHaveProperty(
+          ["projects", "demo", "architect", "serve", "options", "proxyConfig"],
+          ANGULAR_PROXY,
+        );
+      });
+
+      it("leaves the check passing after re-applying a detached wiring", async ({ dir }) => {
+        await anAngularProject(dir);
+        await write(dir, {
+          "angular.json": JSON.stringify({
+            projects: { demo: { architect: { serve: { options: { port: 4200 } } } } },
+          }),
+        });
+
+        await new ManagedFilesCheck().fix(aCheckContext(dir));
+
+        expect((await new ManagedFilesCheck().run(aCheckContext(dir))).status).toBe("pass");
+      });
+
+      it.for([
+        ["a proxy lacking the session-cookie hooks", bearerOnlyProxyConf],
+        ["a proxy knowing only the bare exchange", aV2ProxyConf],
+        ["the session-cookie hooks from before ADR 083", v1ProxyConf],
+      ] as const)("replaces %s with the current template", async ([, proxy], { dir }) => {
+        await anAngularProject(dir);
+        await write(dir, { [ANGULAR_PROXY]: proxy() });
+
+        await new ManagedFilesCheck().fix(aCheckContext(dir));
+
+        expect(await textOf(dir, ANGULAR_PROXY)).toBe(proxyConfTemplate());
+      });
+
+      it.for([
+        ["a proxy lacking the session-cookie hooks", bearerOnlyProxyConf],
+        ["a proxy knowing only the bare exchange", aV2ProxyConf],
+        ["the session-cookie hooks from before ADR 083", v1ProxyConf],
+      ] as const)("leaves the check passing after replacing %s", async ([, proxy], { dir }) => {
+        await anAngularProject(dir);
+        await write(dir, { [ANGULAR_PROXY]: proxy() });
+
+        await new ManagedFilesCheck().fix(aCheckContext(dir));
+
+        expect((await new ManagedFilesCheck().run(aCheckContext(dir))).status).toBe("pass");
+      });
+
+      it.for([
+        ["hooks from before ADR 083 changed by hand", aHandChangedV1ProxyConf],
+        ["a bearer-only proxy changed since", aReformattedBearerOnlyProxyConf],
+      ] as const)("leaves %s as they are", async ([, proxy], { dir }) => {
+        await anAngularProject(dir);
+        await write(dir, { [ANGULAR_PROXY]: proxy() });
+
+        await new ManagedFilesCheck().fix(aCheckContext(dir));
+
+        expect(await textOf(dir, ANGULAR_PROXY)).toBe(proxy());
+      });
+    });
+
+    describe("with a Vite proxy that fixes the server's address", () => {
+      it("moves the proxy onto ZITADEL_URL, keeping the address as its fallback", async ({
+        dir,
+      }) => {
+        await aReactProject(dir, withFixedAddress(viteConfig(CLOUD), CLOUD));
+
+        await new ManagedFilesCheck().fix(aCheckContext(dir));
+
+        expect(withoutBlankLines(await textOf(dir, VITE_CONFIG))).toBe(
+          withoutBlankLines(viteConfig(CLOUD)),
+        );
+      });
+
+      it.for([".env.local", ".env.development.local"])(
+        "leaves the ZITADEL_URL in %s as it was",
+        async (file, { dir }) => {
+          await aReactProject(dir, withFixedAddress(viteConfig(CLOUD), CLOUD));
+
+          await new ManagedFilesCheck().fix(aCheckContext(dir));
+
+          expect((await textOf(dir, file)).match(/^ZITADEL_URL=.*$/gm)).toEqual([
+            `ZITADEL_URL=${CLOUD}`,
+          ]);
+        },
+      );
+
+      it("moves a proxy whose env files set ZITADEL_URL empty, so the app keeps its address", async ({
+        dir,
+      }) => {
+        await aReactProject(dir, withFixedAddress(viteConfig(CLOUD), CLOUD), {
+          ".env.development.local": "ZITADEL_URL=\n",
+        });
+
+        await new ManagedFilesCheck().fix(aCheckContext(dir));
+
+        expect(withoutBlankLines(await textOf(dir, VITE_CONFIG))).toBe(
+          withoutBlankLines(viteConfig(CLOUD)),
+        );
+      });
+
+      it("leaves the check passing", async ({ dir }) => {
+        await aReactProject(dir, withFixedAddress(viteConfig(CLOUD), CLOUD));
+
+        await new ManagedFilesCheck().fix(aCheckContext(dir));
+
+        expect((await new ManagedFilesCheck().run(aCheckContext(dir))).status).toBe("pass");
+      });
+
+      it("changes nothing when run a second time", async ({ dir }) => {
+        await aReactProject(dir, withFixedAddress(viteConfig(CLOUD), CLOUD));
+        await new ManagedFilesCheck().fix(aCheckContext(dir));
+        const once = await textOf(dir, VITE_CONFIG);
+
+        await new ManagedFilesCheck().fix(aCheckContext(dir));
+
+        expect(await textOf(dir, VITE_CONFIG)).toBe(once);
+      });
+
+      it.for([
+        ["while .env.development.local names another server", CLOUD, OTHER_SERVER],
+        ["once its target was changed to another server", OTHER_SERVER, CLOUD],
+      ] as const)("leaves the proxy as it is %s", async ([, target, envServer], { dir }) => {
+        const config = withFixedAddress(viteConfig(CLOUD), target);
+        await aReactProject(dir, config, {
+          ".env.development.local": `ZITADEL_URL=${envServer}\n`,
+        });
+
+        await new ManagedFilesCheck().fix(aCheckContext(dir));
+
+        expect(await textOf(dir, VITE_CONFIG)).toBe(config);
+      });
+
+      it("leaves a literal put back after the move as it is", async ({ dir }) => {
+        const pinned = withFixedAddress(viteConfig(CLOUD), CLOUD).replace(
+          "zitadel:proxy:v3",
+          "zitadel:proxy:v4",
+        );
+        await aReactProject(dir, pinned);
+
+        await new ManagedFilesCheck().fix(aCheckContext(dir));
+
+        expect(await textOf(dir, VITE_CONFIG)).toBe(pinned);
+      });
+    });
+
     describe("with a fresh scaffold the manifest recorded", () => {
       /**
        * Fills `dir` with a project whose manifest records a fresh scaffold's
@@ -2204,6 +2701,14 @@ describe("ProjectMatchCheck", () => {
 });
 
 describe("ClaimCheck", () => {
+  it.beforeEach(({ server }) => {
+    server.use(
+      http.get("*/projects/:project_id", () => {
+        return HttpResponse.json({ owning_team_id: null });
+      }),
+    );
+  });
+
   it("warns that a cloud project with no owning team is temporary", async ({ dir }) => {
     await aNextProject(dir);
 
@@ -2229,6 +2734,91 @@ describe("ClaimCheck", () => {
     const outcome = await new ClaimCheck().run(aCheckContext(dir));
 
     expect(outcome).toMatchObject({ status: "pass", message: expect.stringContaining("team-001") });
+  });
+
+  // The local record is written only where the claim ran, so a project claimed
+  // from another machine reads detached until the server is asked.
+  describe("for a project claimed from another machine", () => {
+    it.beforeEach(({ server }) => {
+      server.use(
+        http.get(`*/projects/${PROJECT_ID}`, () => {
+          return HttpResponse.json({ owning_team_id: "team-002" });
+        }),
+      );
+    });
+
+    it("warns that the record does not name the team", async ({ dir }) => {
+      await aNextProject(dir);
+
+      const outcome = await new ClaimCheck().run(aCheckContext(dir));
+
+      expect(outcome).toEqual({
+        name: "claim",
+        status: "warn",
+        message: "Project is attached to team team-002, but .zitadel/secret does not record it",
+        details: { recorded: false },
+        path: ".zitadel/secret",
+      });
+    });
+
+    it("records the team under --fix", async ({ dir }) => {
+      await aNextProject(dir);
+
+      await new ClaimCheck().fix(aCheckContext(dir));
+
+      expect((await readJson(dir, SECRET_FILE)).team_id).toBe("team-002");
+    });
+
+    it("passes once --fix has recorded it", async ({ dir }) => {
+      await aNextProject(dir);
+      await new ClaimCheck().fix(aCheckContext(dir));
+
+      const outcome = await new ClaimCheck().run(aCheckContext(dir));
+
+      expect(outcome).toEqual({
+        name: "claim",
+        status: "pass",
+        message: "Project is attached to team team-002",
+        path: ".zitadel/secret",
+      });
+    });
+
+    it("writes nothing on a dry run", async ({ dir }) => {
+      await aNextProject(dir);
+      const before = await textOf(dir, SECRET_FILE);
+
+      await new ClaimCheck().fix(aCheckContext(dir, { dryRun: true }));
+
+      expect(await textOf(dir, SECRET_FILE)).toBe(before);
+    });
+
+    it("asks the server nothing on a dry run", async ({ dir, server }) => {
+      await aNextProject(dir);
+      const asked: string[] = [];
+      server.use(
+        http.get(`*/projects/${PROJECT_ID}`, ({ request }) => {
+          asked.push(request.url);
+          return HttpResponse.json({ owning_team_id: null });
+        }),
+      );
+
+      await new ClaimCheck().fix(aCheckContext(dir, { dryRun: true }));
+
+      expect(asked).toEqual([]);
+    });
+  });
+
+  it("warns from the local record when the server cannot say", async ({ dir, server }) => {
+    await aNextProject(dir);
+    server.use(
+      http.get(`*/projects/${PROJECT_ID}`, () => {
+        return HttpResponse.error();
+      }),
+    );
+
+    const outcome = await new ClaimCheck().run(aCheckContext(dir));
+
+    expect(outcome.details).toEqual({ claimable: true });
   });
 
   it.for(["http://localhost:8080", "https://zitadel.example.com"])(

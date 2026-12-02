@@ -171,6 +171,9 @@ export class Operation {
   readonly paging: ApiOperation["paging"];
   readonly cli: string | null;
   readonly destructive: boolean;
+  readonly readOnly: boolean;
+  readonly plane: ApiOperation["plane"];
+  readonly returnsSecret: boolean;
   private readonly record: ApiOperation;
 
   /**
@@ -190,6 +193,9 @@ export class Operation {
     this.paging = record.paging;
     this.cli = record.cli;
     this.destructive = record.destructive;
+    this.readOnly = record.readOnly;
+    this.plane = record.plane;
+    this.returnsSecret = record.returnsSecret;
     this.record = record;
   }
 

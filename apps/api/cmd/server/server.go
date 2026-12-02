@@ -34,6 +34,8 @@ import (
 	"go.opentelemetry.io/otel/propagation"
 	"go.opentelemetry.io/otel/trace"
 
+	"github.com/zitadel/nextgen/api/client"
+	openapibundled "github.com/zitadel/nextgen/api/openapi/bundled"
 	"github.com/zitadel/nextgen/internal/api"
 	oasapi "github.com/zitadel/nextgen/internal/api/generated"
 	"github.com/zitadel/nextgen/internal/api/middleware"
@@ -45,12 +47,12 @@ import (
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/errorpage"
 	"github.com/zitadel/nextgen/internal/errreport"
-	"github.com/zitadel/nextgen/internal/flowengine"
 	"github.com/zitadel/nextgen/internal/httputil"
 	"github.com/zitadel/nextgen/internal/instrumentation"
 	"github.com/zitadel/nextgen/internal/instrumentation/metrics"
 	"github.com/zitadel/nextgen/internal/instrumentation/zlog"
 	"github.com/zitadel/nextgen/internal/instrumentation/zotel"
+	"github.com/zitadel/nextgen/internal/mcp"
 	"github.com/zitadel/nextgen/internal/oauth"
 	"github.com/zitadel/nextgen/internal/policy"
 	"github.com/zitadel/nextgen/internal/secrets"
@@ -75,6 +77,11 @@ const flagDisableMasterKeyGeneration = "disable-master-key-generation"
 // flagSeed turns seeding at start off. It is on by default: a server started
 // by hand has no deploy step that seeded its database.
 const flagSeed = "seed"
+
+// clientDocumentCacheSize is how many client metadata documents the server
+// keeps. Each is a client that signs people in, of which a deployment sees a
+// handful; the bound is for the URLs anyone can make it fetch.
+const clientDocumentCacheSize = 1024
 
 func NewCommand() *cobra.Command {
 	var configPath string
@@ -413,7 +420,8 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			slog.Info("console origin can preview a project's login but not sign in to the platform project", slog.String("origin", origin))
 		}
 	}
-	passwordPolicy, err := service.NewPasswordPolicy(policyEngine, policyService, passwordHasher, serviceDBPool)
+	policyDecisions := service.NewPolicyDecisionRecorder(cfg.Events.Policy, serviceDBPool)
+	passwordPolicy, err := service.NewPasswordPolicy(policyEngine, policyService, passwordHasher, serviceDBPool, policyDecisions)
 	if err != nil {
 		return err
 	}
@@ -439,36 +447,63 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	)
 
 	// ── Flow engine ──────────────────
-	fields := domain.NewSchemaFieldResolver()
 	// The sign-up guard asks the project's user.create policy which challenge
 	// to issue; without one, it issues its built-in proof of work.
-	userCreatePolicy, err := service.NewUserCreatePolicy(policyEngine, policyService)
+	userCreatePolicy, err := service.NewUserCreatePolicy(policyEngine, policyService, policyDecisions)
 	if err != nil {
 		return err
 	}
 	signupProtection := service.NewSignupProtection(serviceDBPool, keyService, userCreatePolicy)
-	flowAuth := service.NewFlowAuthAttemptAdapter(authAttemptSvc, schemaStore, signupProtection)
-	createUserHandler := service.NewFlowCreateUserHandler(
-		projectHashers,
-		passwordPolicy,
-		userService,
-		schemaStore,
-		serviceDBPool,
-		signupProtection)
-	stateMachine := flowengine.NewFlowStateMachine(flowengine.FlowStateMachineDeps{
-		Schemas: storageSchemaResolver,
-		// The raw statements: the state machine only hands this store to the
-		// resolver, which follows the namespace itself, so the aliasing wrapper
-		// would only double the reads of a miss.
-		SchemaStore:   serviceDBPool.Statements(),
-		Fields:        fields,
-		CreateUser:    createUserHandler,
-		AuthAttempts:  flowAuth,
-		SSOProviders:  service.NewFlowSSOProviderResolver(idpConnectionService),
-		SSOIdentities: service.NewFlowSSOIdentityResolver(serviceDBPool, idpConnectionService, userService, schemaStore, projectHashers, passwordPolicy),
-		SSORedirects:  service.NewFlowSSORedirectIssuer(idpConnectionService, authAttemptSvc, keyService, variableService, egressClient),
-		Passwords:     passwordPolicy,
-		Now:           time.Now,
+	// A client of an OAuth request is an application's, or one that presents
+	// the URL of its metadata document (ADR 082 §9). That URL is an unknown
+	// caller's choice, so it is fetched with the egress policy, without a
+	// redirect, and within the bounds of a document.
+	clientDocumentConfig := cfg.HTTPClient
+	clientDocumentConfig.MaxRedirects = 0
+	clientDocumentConfig.Timeout = service.ClientDocumentTimeout
+	if clientDocumentConfig.MaxBodySize == 0 || clientDocumentConfig.MaxBodySize > domain.MaxClientDocumentBytes+1 {
+		// One byte more than a document may have, so the reader tells a
+		// document that is too large from one that just fits.
+		clientDocumentConfig.MaxBodySize = domain.MaxClientDocumentBytes + 1
+	}
+	clientDocumentClient, err := clientDocumentConfig.NewClient()
+	if err != nil {
+		return fmt.Errorf("failed to build the client document http client: %w", err)
+	}
+	clientDocumentCache, err := cache.NewMeteredExpirableLRU[string, service.CachedClientDocument](
+		cache.NameClientDocument, clientDocumentCacheSize, service.MaxClientDocumentTTL, cacheMeter)
+	if err != nil {
+		return fmt.Errorf("failed to build client document cache: %w", err)
+	}
+	// Without a public base no issuer answers, so no document is asked for.
+	ownOrigin, _ := publicOrigin(cfg.Server.PublicBase)
+	// Which of those clients a project admits is its auth.client.admit
+	// policy. The platform project's comes from oauth.client_document_hosts,
+	// which the configuration's own validation holds to the policy's
+	// template.
+	runtimeResolver := service.NewRuntimeResolver(serviceDBPool, releaseService, consoleHosts...)
+	clientAdmission, err := service.NewClientAdmissionPolicy(policyEngine, policyService, runtimeResolver)
+	if err != nil {
+		return fmt.Errorf("failed to build the client admission policy: %w", err)
+	}
+	clientDirectory := service.NewClientDirectory(applicationService,
+		service.NewClientDocuments(clientDocumentClient, clientDocumentCache),
+		service.PlatformClientDocuments{Admitted: cfg.OAuth.ClientDocuments}, clientAdmission, ownOrigin)
+	stateMachine := service.NewFlowEngine(service.FlowEngineDeps{
+		DB:             serviceDBPool,
+		Schemas:        storageSchemaResolver,
+		SchemaStore:    schemaStore,
+		AuthAttempts:   authAttemptSvc,
+		AuthRequests:   authRequestService,
+		Clients:        clientDirectory,
+		Users:          userService,
+		IDPConnections: idpConnectionService,
+		Keys:           keyService,
+		Variables:      variableService,
+		Hashers:        projectHashers,
+		Passwords:      passwordPolicy,
+		Protection:     signupProtection,
+		HTTPClient:     egressClient,
 	})
 	ssoCallback := service.NewFlowSSOCallback(idpConnectionService, authAttemptSvc, keyService, variableService, egressClient)
 
@@ -536,7 +571,9 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	pinger.Start()
 	defer pinger.Close()
 
-	runtimeResolver := service.NewRuntimeResolver(serviceDBPool, releaseService, consoleHosts...)
+	// The same platform project the handler resolves: sessions homed there
+	// can reach the platform operator path (ADR 075).
+	securityHandler := api.NewSecurityHandler(tokenService).WithPlatformProject(cfg.Platform.ResolvedProjectID())
 	apiServers, err := api.NewServers(
 		api.NewHandler(
 			flowService,
@@ -570,9 +607,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			WithOAuthSettingsService(oauthSettingsService).
 			WithInvitationService(invitationService).
 			WithReadinessCheck(pool),
-		// The same platform project the handler resolves: sessions homed there
-		// can reach the platform operator path (ADR 075).
-		api.NewSecurityHandler(tokenService).WithPlatformProject(cfg.Platform.ResolvedProjectID()),
+		securityHandler,
 		apiServerOptions(telemetry.TracerProvider(), telemetry.MeterProvider(), consoleLink(cfg.Server.ConsolePath),
 			// A refused hash waited max_wait for a slot; the next try waits as long.
 			cmp.Or(cfg.PasswordHasher.Concurrency.MaxWait, crypto.DefaultHashMaxWait))...)
@@ -584,6 +619,8 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	// project's primary origins are its issuers, and the release deployed to
 	// an origin decides whether that issuer answers.
 	var oauthHandlers *oauth.Handlers
+	// mcpDiscovery is set when something signs tokens for the MCP endpoint.
+	var mcpDiscovery *mcp.Discovery
 	if cfg.OAuth.Enabled {
 		publicBase, err := url.Parse(cfg.Server.PublicBase)
 		if err != nil {
@@ -601,19 +638,56 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			PlatformEnabled: cfg.Platform.ResolvedProjectID() == domain.PlatformProjectID,
 			Admission:       oauth.NewProjectAdmission(projectService, consoleHosts),
 			Settings:        oauth.NewReleaseSettings(runtimeResolver, oauthSettingsService),
-			Clients:         applicationService,
+			Clients:         clientDirectory,
+			ClientDocuments: clientDirectory,
 			AuthRequests:    authRequestService,
+			RefreshTokens:   service.NewRefreshService(serviceDBPool, keyService),
 			SigningKeys:     keyService,
 			JWKSMaxAge:      cfg.OAuth.JWKSMaxAge,
+			// The platform project's login is the Console's sign-in page.
+			PlatformLoginPath: platformLoginPath(publicBase, cfg.Server.ConsolePath),
+			// The platform project's issuer signs tokens for the server's
+			// own API, by the API's identifier or the MCP endpoint's, with
+			// the scopes the API's document declares.
+			PlatformAPI: &oauth.ProtectedAPI{
+				Identifiers: []string{apiAudience(publicBase), endpointAudience(publicBase)},
+				Scopes:      api.DeclaredScopes,
+			},
 		})
+		// The API takes the access tokens the platform project's issuer
+		// signs for a person (ADR 036, amendment of 2026-11-25): one issued
+		// for the API, or for the MCP endpoint on the calls it makes. Without
+		// that issuer nothing signs such a token, and the API takes none.
+		if cfg.Platform.ResolvedProjectID() == domain.PlatformProjectID {
+			securityHandler.WithAccessTokens(
+				service.NewAccessTokenVerifier(keyService, serviceDBPool, domain.PlatformProjectID, oauth.PlatformIssuer(publicBase)),
+				apiAudience(publicBase), endpointAudience(publicBase))
+			// A client that holds no credential learns from the endpoint
+			// where to sign a person in (RFC 9728): the metadata names the
+			// platform project's issuer and the scopes a person's token can
+			// be used for.
+			mcpDiscovery = &mcp.Discovery{
+				Resource:             endpointAudience(publicBase),
+				MetadataURL:          strings.TrimRight(publicBase.String(), "/") + mcp.MetadataPath,
+				AuthorizationServers: []string{oauth.PlatformIssuer(publicBase)},
+				Scopes:               api.PersonScopes,
+			}
+		}
+	}
+
+	// The MCP endpoint (ADR 092), unless mcp.enabled turns it off.
+	var mounts []muxMount
+	if cfg.MCP.Enabled {
+		mounts = append(mounts, mountMCP(securityHandler, mcpDiscovery))
 	}
 
 	mux, err := buildHTTPMux(cfg.Server, idgen.NewULID(), apiServers,
 		api.NewIDPCallbackHandler(ssoCallback),
-		standaloneRuntimeResolver(projectService, tokenService, keyService, cfg.Platform.ResolvedProjectID()),
+		standaloneRuntimeResolver(projectService, tokenService, keyService, cfg.Platform.ResolvedProjectID(), cfg.OAuth.Enabled),
 		requestEventBuf,
 		retentionJob.Trigger(),
-		oauthHandlers)
+		oauthHandlers,
+		mounts...)
 	if err != nil {
 		return fmt.Errorf("failed to build http mux: %w", err)
 	}
@@ -920,6 +994,16 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	v.SetDefault("oauth.enabled", false)
 	// ADR 039's default propagation window.
 	v.SetDefault("oauth.jwks_max_age", 5*time.Minute)
+	// On (ADR 082 §9): with oauth.enabled, the platform project's issuer
+	// admits any client that presents its metadata document.
+	v.SetDefault("oauth.client_documents", true)
+	// Empty: a document from any host is admitted. Naming hosts makes the
+	// platform project's client admission policy of them.
+	v.SetDefault("oauth.client_document_hosts", []string{})
+	// On (ADR 092): the endpoint takes the credential the API takes and
+	// gives a caller what that credential's scopes give it on the API, so it
+	// opens nothing new.
+	v.SetDefault("mcp.enabled", true)
 	v.SetDefault("events.retention.window", 30*24*time.Hour)
 	v.SetDefault("events.retention.interval", time.Hour)
 	v.SetDefault("events.retention.enabled", true)
@@ -927,6 +1011,7 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	v.SetDefault("events.retention.trigger_secret", "")
 	v.SetDefault("events.export.enabled", false)
 	v.SetDefault("events.export.interval", 5*time.Second)
+	v.SetDefault("events.policy.decisions", service.PolicyDecisionsDeny)
 	v.SetDefault("service_ping.enabled", false)
 	v.SetDefault("service_ping.vercel_endpoint", serviceping.DefaultVercelEndpoint)
 	v.SetDefault("service_ping.mixpanel_endpoint", serviceping.DefaultMixpanelEndpoint)
@@ -1109,6 +1194,7 @@ func buildHTTPMux(
 	requestEvents *audit.RequestBuffer,
 	retentionTrigger http.Handler,
 	oauthHandlers *oauth.Handlers,
+	mounts ...muxMount,
 ) (http.Handler, error) {
 	mux := http.NewServeMux()
 
@@ -1152,6 +1238,7 @@ func buildHTTPMux(
 			middleware.WithUserAgentMiddleware,
 			api.WithSessionStateNoStore,
 			api.WithCSRFRequest,
+			api.WithAuthRequestBinding,
 			func(next http.Handler) http.Handler { return audit.WithRequestEventMiddleware(requestEvents, next) },
 		)
 	}
@@ -1194,11 +1281,81 @@ func buildHTTPMux(
 	if oauthHandlers != nil {
 		oauthHandlers.Mount(mux, observe)
 	}
+	// What the configuration switched on beside the API, each at a path of
+	// its own, so the root catch-all does not swallow it.
+	for _, mount := range mounts {
+		if err := mount(mux, chain, observe, apiServers); err != nil {
+			return nil, err
+		}
+	}
 	// The API under /api/v1 (including the embedded OpenAPI document), the
 	// probes at the root, and the root alias for every other path until
 	// 1.0.0 (ADR 077).
 	api.MountAPI(mux, chain, observe, apiServers)
 	return securityheaders.Middleware(mux), nil
+}
+
+// platformLoginPath is the path of the Console's sign-in page on the public
+// base's origin, which is where the platform project's issuer sends a browser
+// to sign in: the public base's own path, the Console's and its login route.
+func platformLoginPath(publicBase *url.URL, consolePath string) string {
+	return strings.TrimRight(publicBase.Path, "/") + strings.TrimRight(consolePath, "/") + "/login"
+}
+
+// apiAudience is the identifier of the server's API as a token's audience
+// (RFC 8707): the URL its operations are served under.
+func apiAudience(publicBase *url.URL) string {
+	return strings.TrimRight(publicBase.String(), "/") + client.PathPrefix
+}
+
+// endpointAudience is the identifier of the MCP endpoint: its URL, which is
+// what an MCP client names as the resource it wants a token for.
+func endpointAudience(publicBase *url.URL) string {
+	return strings.TrimRight(publicBase.String(), "/") + mcp.Path
+}
+
+// muxMount puts one more handler on the server's mux. chain is the API's
+// whole middleware, for a handler that answers as the API does; observe is the
+// request ID, the access log and panic recovery, for one that does not.
+type muxMount func(mux *http.ServeMux, chain, observe func(http.Handler) http.Handler, servers api.Servers) error
+
+// mountMCP mounts the MCP endpoint at mcp.Path (ADR 092), under the API's
+// prefix and ahead of its catch-all there. The endpoint sits
+// outside the API's chain: an MCP client's request carries neither the CSRF
+// token nor a session cookie. Each tool call is the operation's own request
+// to the API behind the whole chain, with the caller's credential, so it is
+// authorized, limited and recorded as that request is over HTTP.
+func mountMCP(security *api.SecurityHandler, discovery *mcp.Discovery) muxMount {
+	return func(mux *http.ServeMux, chain, observe func(http.Handler) http.Handler, servers api.Servers) error {
+		handler, err := mcp.New(mcp.Config{
+			Version:    build.Version(),
+			Document:   openapibundled.Reader(),
+			PathPrefix: client.PathPrefix,
+			// Marked as the endpoint's own, so a token issued for the
+			// endpoint is taken on these calls and on no other.
+			API: api.ThroughEndpoint(chain(servers.API)),
+			// The API says what the bearer is and which scopes it carries,
+			// by the rule it checks a scope with, so the endpoint holds no
+			// rule of its own.
+			Authenticate: func(ctx context.Context, bearer string) (mcp.Credential, bool, error) {
+				credential, ok, err := security.CredentialOfBearer(api.ThroughEndpointContext(ctx), bearer)
+				return mcp.Credential{ProjectID: credential.ProjectID, Covers: credential.Covers}, ok, err
+			},
+			Logger:    slog.Default(),
+			Discovery: discovery,
+		})
+		if err != nil {
+			return fmt.Errorf("build the MCP endpoint: %w", err)
+		}
+		mux.Handle(mcp.Path, observe(handler))
+		// The endpoint's metadata, at a path of its own ahead of the OAuth
+		// server's well-known subtree. Public: it is what a client reads
+		// before it has a credential.
+		if discovery != nil {
+			mux.Handle(mcp.MetadataPath, observe(mcp.MetadataHandler(*discovery)))
+		}
+		return nil
+	}
 }
 
 // withTracing is the edge of the server's handler chain: what an incoming
