@@ -69,7 +69,6 @@
         "$TURBO_ROOT$/packages/sdk-qwik-router/src/__tests__/request-handler.edge.test.ts",
         "$TURBO_ROOT$/packages/sdk-tanstack-start/src/__tests__/middleware.edge.test.ts",
         "$TURBO_ROOT$/packages/sdk-*/public-api.json",
-        "$TURBO_ROOT$/packages/client-sdk-contract/src/hooks.json",
         "$TURBO_ROOT$/packages/sdk-*/src/**",
         "$TURBO_ROOT$/packages/sdk-*/package.json",
         "$TURBO_ROOT$/packages/sdk-*/README.md",

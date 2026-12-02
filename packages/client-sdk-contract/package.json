@@ -8,7 +8,6 @@
   "exports": {
     "./client-edge": "./src/client-edge.ts",
     "./config-helpers": "./src/config-helpers.ts",
-    "./hooks": "./src/hooks.ts",
     "./server-render": "./src/server-render.ts",
     "./standard-attributes": "./src/standard-attributes.ts"
   },
