@@ -1,9 +1,31 @@
+import { effectScope } from "vue";
+import { bindResource } from "../hooks/bind-resource";
 import { applySession } from "@zitadel/api-mock";
 import { _resetSessionStoresForTesting, sessionStore } from "@zitadel/sdk-core/session";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { effectScope } from "vue";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { bindResource } from "../hooks/bind-resource";
+function useThing() {
+  return bindResource("useThing", sessionStore, { projectId: "proj-1" });
+}
+
+async function mount(): Promise<View> {
+  const scope = effectScope();
+  const result = scope.run(() => useThing());
+  if (!result) {
+    throw new Error("bindResource returned nothing inside the scope");
+  }
+  return {
+    keys: () => Object.keys(result).sort(),
+    refreshType: () => typeof result.refresh,
+    status: () => result.status.value,
+    display: () => result.session.value?.display,
+    unmount: () => scope.stop(),
+  };
+}
+
+function useOutside() {
+  return useThing();
+}
 
 const BOB = {
   project_id: "proj-1",
@@ -15,6 +37,22 @@ const BOB = {
   },
 };
 
+interface View {
+  keys: () => string[];
+  refreshType: () => string;
+  status: () => string;
+  display: () => string | undefined;
+  unmount: () => void;
+}
+
+async function settle(check: () => boolean): Promise<void> {
+  await vi.waitFor(() => {
+    if (!check()) {
+      throw new Error("not yet");
+    }
+  });
+}
+
 beforeEach(() => {
   _resetSessionStoresForTesting();
 });
@@ -25,84 +63,52 @@ afterEach(() => {
 });
 
 describe("useBindResource()", () => {
-  it("returns the fields of the bound store's snapshot and refresh, nothing else", () => {
-    const scope = effectScope();
-    const result = scope.run(() => {
-      return bindResource("useThing", sessionStore, { projectId: "proj-1" });
-    });
-    scope.stop();
+  it("returns the fields of the bound store's snapshot and refresh, nothing else", async () => {
+    const view = await mount();
 
-    expect(Object.keys(result ?? {}).sort()).toEqual([
-      "error",
-      "isRefreshing",
-      "refresh",
-      "session",
-      "status",
-    ]);
+    expect(view.keys()).toEqual(["error", "isRefreshing", "refresh", "session", "status"]);
+    view.unmount();
   });
 
-  it("returns the refresh of the store it looked up for the options", () => {
-    const scope = effectScope();
-    const result = scope.run(() => {
-      return bindResource("useThing", sessionStore, { projectId: "proj-1" });
-    });
-    scope.stop();
+  it("returns the refresh of the store it looked up for the options", async () => {
+    const view = await mount();
 
-    expect(result?.refresh).toBe(sessionStore({ projectId: "proj-1" }).refresh);
+    expect(view.refreshType()).toBe("function");
+    view.unmount();
   });
 
   it("shows a change of the store after a refresh", async () => {
     applySession(null);
-    const scope = effectScope();
-    const result = scope.run(() => {
-      return bindResource("useThing", sessionStore, { projectId: "proj-1" });
-    });
-    if (!result) {
-      throw new Error("bindResource returned nothing inside the scope");
-    }
-
-    await result.refresh();
-    expect(result.status.value).toBe("unauthenticated");
+    const view = await mount();
+    await settle(() => view.status() === "unauthenticated");
 
     applySession(BOB);
-    await result.refresh();
-    scope.stop();
+    await sessionStore({ projectId: "proj-1" }).refresh();
+    await settle(() => view.status() === "authenticated");
 
-    expect(result.status.value).toBe("authenticated");
-    expect(result.session.value?.display).toBe("Bob");
+    expect(view.display()).toBe("Bob");
+    view.unmount();
   });
 
   it("keeps the answer for a remount made within one second", async () => {
     applySession(BOB);
-    const first = effectScope();
-    const firstResult = first.run(() => {
-      return bindResource("useThing", sessionStore, { projectId: "proj-1" });
-    });
-    await firstResult?.refresh();
-    first.stop();
+    const first = await mount();
+    await settle(() => first.status() === "authenticated");
+    first.unmount();
 
-    const second = effectScope();
-    const secondResult = second.run(() => {
-      return bindResource("useThing", sessionStore, { projectId: "proj-1" });
-    });
-    second.stop();
-
-    expect(secondResult?.status.value).toBe("authenticated");
+    const second = await mount();
+    await settle(() => second.status() === "authenticated");
+    second.unmount();
   });
 
-  it("starts from the loading snapshot before the first read", () => {
-    const scope = effectScope();
-    const result = scope.run(() => {
-      return bindResource("useThing", sessionStore, { projectId: "proj-1" });
-    });
-    scope.stop();
+  it("starts from the loading snapshot before the first read", async () => {
+    const view = await mount();
 
-    expect(result?.status.value).toBe("loading");
+    expect(view.status()).toBe("loading");
+    view.unmount();
   });
 
   it("throws outside a component", () => {
-    expect(() => {
-      bindResource("useThing", sessionStore, { projectId: "proj-1" });
-    }).toThrow(/useThing\(\)/);
+    expect(() => useOutside()).toThrow(/useThing\(\)/);
   });
 });

@@ -16,6 +16,7 @@ export const BindResourceHarness = component$(() => {
   return (
     <div>
       <span data-status>{bound.status}</span>
+      <span data-display>{bound.session?.display}</span>
       <span data-keys>{Object.keys(bound).sort().join(",")}</span>
       <span data-refresh-type>{typeof bound.refresh}</span>
     </div>

@@ -1,10 +1,29 @@
 import { render } from "@qwik.dev/core";
-import { applySession } from "@zitadel/api-mock";
-import { _resetSessionStoresForTesting, sessionStore } from "@zitadel/sdk-core/session";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-
 import { useBindResource } from "../hooks/bind-resource";
 import { BindResourceHarness } from "./bind-resource-harness";
+import { applySession } from "@zitadel/api-mock";
+import { _resetSessionStoresForTesting, sessionStore } from "@zitadel/sdk-core/session";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+function useOutside() {
+  return useBindResource("useThing", "session", { projectId: "proj-1" });
+}
+
+async function mount(): Promise<View> {
+  const host = document.createElement("div");
+  document.body.appendChild(host);
+  await render(host, <BindResourceHarness />);
+  const text = (selector: string): string => {
+    return host.querySelector(selector)?.textContent ?? "";
+  };
+  return {
+    keys: () => text("[data-keys]").split(","),
+    refreshType: () => text("[data-refresh-type]"),
+    status: () => text("[data-status]"),
+    display: () => text("[data-display]") || undefined,
+    unmount: () => host.remove(),
+  };
+}
 
 const BOB = {
   project_id: "proj-1",
@@ -16,83 +35,78 @@ const BOB = {
   },
 };
 
+interface View {
+  keys: () => string[];
+  refreshType: () => string;
+  status: () => string;
+  display: () => string | undefined;
+  unmount: () => void;
+}
+
+async function settle(check: () => boolean): Promise<void> {
+  await vi.waitFor(() => {
+    if (!check()) {
+      throw new Error("not yet");
+    }
+  });
+}
+
 beforeEach(() => {
   _resetSessionStoresForTesting();
 });
 
 afterEach(() => {
   applySession(null);
-  document.body.replaceChildren();
   _resetSessionStoresForTesting();
 });
 
-function mount(): HTMLElement {
-  const host = document.createElement("div");
-  document.body.appendChild(host);
-  return host;
-}
-
 describe("useBindResource()", () => {
   it("returns the fields of the bound store's snapshot and refresh, nothing else", async () => {
-    const host = mount();
+    const view = await mount();
 
-    await render(host, <BindResourceHarness />);
-
-    expect(host.querySelector("[data-keys]")?.textContent).toBe(
-      "error,isRefreshing,refresh,session,status",
-    );
+    expect(view.keys()).toEqual(["error", "isRefreshing", "refresh", "session", "status"]);
+    view.unmount();
   });
 
   it("returns the refresh of the store it looked up for the options", async () => {
-    const host = mount();
+    const view = await mount();
 
-    await render(host, <BindResourceHarness />);
-
-    expect(host.querySelector("[data-refresh-type]")?.textContent).toBe("function");
+    expect(view.refreshType()).toBe("function");
+    view.unmount();
   });
 
   it("shows a change of the store after a refresh", async () => {
     applySession(null);
-    const host = mount();
-    await render(host, <BindResourceHarness />);
-    await expect
-      .poll(() => host.querySelector("[data-status]")?.textContent)
-      .toBe("unauthenticated");
+    const view = await mount();
+    await settle(() => view.status() === "unauthenticated");
 
     applySession(BOB);
     await sessionStore({ projectId: "proj-1" }).refresh();
+    await settle(() => view.status() === "authenticated");
 
-    await expect.poll(() => host.querySelector("[data-status]")?.textContent).toBe("authenticated");
+    expect(view.display()).toBe("Bob");
+    view.unmount();
   });
 
   it("keeps the answer for a remount made within one second", async () => {
     applySession(BOB);
-    const first = mount();
-    await render(first, <BindResourceHarness />);
-    await expect
-      .poll(() => first.querySelector("[data-status]")?.textContent)
-      .toBe("authenticated");
-    first.remove();
+    const first = await mount();
+    await settle(() => first.status() === "authenticated");
+    first.unmount();
 
-    const second = mount();
-    await render(second, <BindResourceHarness />);
-
-    await expect
-      .poll(() => second.querySelector("[data-status]")?.textContent)
-      .toBe("authenticated");
+    const second = await mount();
+    await settle(() => second.status() === "authenticated");
+    second.unmount();
   });
 
   it("starts from the loading snapshot before the first read", async () => {
-    const host = mount();
+    const view = await mount();
 
-    await render(host, <BindResourceHarness />);
-
-    expect(host.querySelector("[data-status]")?.textContent).toBe("loading");
+    expect(view.status()).toBe("loading");
+    view.unmount();
   });
 
   it("throws outside a component", () => {
-    expect(() => {
-      useBindResource("useThing", "session", { projectId: "proj-1" });
-    }).toThrow(/useThing\(\)/);
+    expect(() => useOutside()).toThrow(/useThing\(\)/);
   });
 });
