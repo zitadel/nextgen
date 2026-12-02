@@ -54,14 +54,14 @@ export function appComponentTemplate(ctx: PatchContext): string {
   const business = ctx.useCase === "business";
   const importNames = business
     ? `
-  ZitadelLogin,
-  ZitadelSession,
+  ZitadelLoginComponent,
+  ZitadelSessionComponent,
   businessLocales,
   configureZitadel,
 `
     : `
-  ZitadelLogin,
-  ZitadelSession,
+  ZitadelLoginComponent,
+  ZitadelSessionComponent,
   configureZitadel,
 `;
   // The overlay ships with the SDK, so the generated app only wires it up
@@ -82,7 +82,7 @@ import { ZITADEL_PROJECT_ID } from "${PROJECT_ID_IMPORT}";
 @Component({
   selector: "app-root",
   standalone: true,
-  imports: [ZitadelLogin, ZitadelSession],
+  imports: [ZitadelLoginComponent, ZitadelSessionComponent],
   templateUrl: "./app.html",
 })
 export class App implements OnInit {

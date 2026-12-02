@@ -9,3 +9,5 @@ The Angular dev proxy (`proxy.conf.cjs`) gets the same routing, and `zitadel set
 `zitadel.js` and `zitadel.d.ts` are managed files: setup, `doctor --fix` and `upgrade` replace them only while they carry the managed marker, and stop with `E_CONFLICT` at a file of your own with the same name unless `--force` is given. An app's own `proxy.conf.cjs` stops `setup` with `E_CONFLICT`: move its entries into `proxy.conf.local.cjs`, which the managed wrapper spreads in, then delete `proxy.conf.cjs` and run `setup` again. A proxy an older CLI wrote into `vite.config.*` is cut and replaced by `doctor --fix`, and a Vite config keeps its own `loadEnv` import in use.
 
 A missing or invalid `ZITADEL_URL` or `ZITADEL_PROJECT_SECRET` no longer stops the dev server or `vite build` at startup. The proxy answers `500` with the variable's name for the requests it cannot serve: every request for an invalid `ZITADEL_URL`, such as one with a path, and the sign-in exchange without a secret.
+
+The Angular app component imports `ZitadelLoginComponent` and `ZitadelSessionComponent`, the names the pinned `@zitadel/sdk-angular` exports, so a fresh scaffold compiles.
