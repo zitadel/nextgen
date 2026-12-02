@@ -489,7 +489,8 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	}
 	clientDirectory := service.NewClientDirectory(applicationService,
 		service.NewClientDocuments(clientDocumentClient, clientDocumentCache),
-		service.PlatformClientDocuments{Admitted: cfg.OAuth.ClientDocuments}, clientAdmission, ownOrigin)
+		service.PlatformClientDocuments{Admitted: cfg.OAuth.ClientDocuments}, clientAdmission, ownOrigin).
+		WithPlatformFirstPartyClients(cfg.OAuth.FirstPartyClients)
 	stateMachine := service.NewFlowEngine(service.FlowEngineDeps{
 		DB:             serviceDBPool,
 		Schemas:        storageSchemaResolver,
@@ -1013,6 +1014,9 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	// Empty: a document from any host is admitted. Naming hosts makes the
 	// platform project's client admission policy of them.
 	v.SetDefault("oauth.client_document_hosts", []string{})
+	// Empty (ADR 094 §8): the platform project's issuer asks every client for
+	// consent until the configuration names the deployment's own.
+	v.SetDefault("oauth.first_party_clients", []string{})
 	// On (ADR 092): the endpoint takes the credential the API takes and
 	// gives a caller what that credential's scopes give it on the API, so it
 	// opens nothing new.

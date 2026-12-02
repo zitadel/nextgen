@@ -326,3 +326,69 @@ func clientHost(t *testing.T, clientID string) string {
 	require.NoError(t, err)
 	return u.Host
 }
+
+// TestClientDirectory_PlatformFirstPartyClients holds ADR 094 §8, escalation
+// path 9: on the platform project's issuer the deployment's configuration
+// names the clients that skip consent, so an admin of the platform project
+// who publishes an application marked first_party gets no client that
+// carries every customer's scopes unasked. Every other issuer keeps the
+// document's flag, its project's admins being the ones to decide it.
+func TestClientDirectory_PlatformFirstPartyClients(t *testing.T) {
+	t.Parallel()
+	const configured, published = "console", "published_by_an_admin"
+	marked := domain.ApplicationClientDocument{Name: "App", Type: "public", GrantTypes: []string{"authorization_code"}, IsFirstParty: true}
+	unmarked := marked
+	unmarked.IsFirstParty = false
+	served := func(doc domain.ApplicationClientDocument) *service.ServedApplicationClient {
+		return &service.ServedApplicationClient{
+			Application: &domain.Application{Document: []byte(`{"name":"App"}`)},
+			Document:    doc,
+		}
+	}
+
+	tests := []struct {
+		name      string
+		projectID string
+		clientID  string
+		document  domain.ApplicationClientDocument
+		want      bool
+	}{
+		{name: "the platform issuer: a configured client skips consent", projectID: domain.PlatformProjectID, clientID: configured, document: unmarked, want: true},
+		{name: "the platform issuer: a document's flag decides nothing", projectID: domain.PlatformProjectID, clientID: published, document: marked, want: false},
+		{name: "another issuer: the document's flag decides", projectID: "proj_customer", clientID: published, document: marked, want: true},
+		{name: "another issuer: the configuration decides nothing", projectID: "proj_customer", clientID: configured, document: unmarked, want: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			applications := servicemocks.NewMockApplicationService(gomock.NewController(t))
+			applications.EXPECT().ServedClientOf(gomock.Any(), tt.projectID, "dep_1", tt.clientID).Return(served(tt.document), nil)
+			applications.EXPECT().Client(gomock.Any(), tt.projectID, "dep_1", tt.clientID).Return(tt.document, nil)
+			applications.EXPECT().AuthenticateClient(gomock.Any(), tt.projectID, "dep_1", tt.clientID, "secret").Return(served(tt.document), nil)
+			directory := service.NewClientDirectory(applications, clientDocuments{}, admitsClientDocuments(true), clientPolicy(admitsEveryClient), "https://zitadel.example.test").
+				WithPlatformFirstPartyClients([]string{configured})
+
+			requestClient, err := directory.RequestClient(t.Context(), tt.projectID, "dep_1", tt.clientID)
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, requestClient.FirstParty, "consent")
+
+			doc, err := directory.Client(t.Context(), tt.projectID, "dep_1", tt.clientID)
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, doc.IsFirstParty, "the authorization endpoint's client")
+
+			authenticated, err := directory.AuthenticateClient(t.Context(), tt.projectID, "dep_1", tt.clientID, "secret")
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, authenticated.Document.IsFirstParty, "the token endpoint's client")
+		})
+	}
+
+	t.Run("without the setting no client of the platform issuer skips consent", func(t *testing.T) {
+		t.Parallel()
+		applications := servicemocks.NewMockApplicationService(gomock.NewController(t))
+		applications.EXPECT().ServedClientOf(gomock.Any(), domain.PlatformProjectID, "dep_1", configured).Return(served(marked), nil)
+		directory := service.NewClientDirectory(applications, clientDocuments{}, admitsClientDocuments(true), clientPolicy(admitsEveryClient), "https://zitadel.example.test")
+		requestClient, err := directory.RequestClient(t.Context(), domain.PlatformProjectID, "dep_1", configured)
+		require.NoError(t, err)
+		assert.False(t, requestClient.FirstParty)
+	})
+}

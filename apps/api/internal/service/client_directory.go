@@ -83,6 +83,33 @@ type ClientDirectory struct {
 	// serves no CLI (ServeCLIClient).
 	cliClientID string
 	cliClient   domain.ApplicationClientDocument
+	// platformFirstParty are the clients the platform project's issuer asks
+	// no consent, named by the deployment's configuration (ADR 094 §8).
+	platformFirstParty []string
+}
+
+// WithPlatformFirstPartyClients names the clients the platform project's
+// issuer asks no consent (oauth.first_party_clients, ADR 094 §8). There the
+// first_party flag of a client's document decides nothing: an admin of the
+// platform project may publish an application, and a first-party client of
+// that issuer would carry every scope it asks for, for every customer who
+// signs in to it, unasked. Every other issuer keeps the flag.
+func (d *ClientDirectory) WithPlatformFirstPartyClients(clientIDs []string) *ClientDirectory {
+	d.platformFirstParty = slices.Clone(clientIDs)
+	return d
+}
+
+// firstParty is doc with IsFirstParty as the project's issuer decides it: on
+// the platform project's, by the configuration's list; on any other, as the
+// document says. A client with a metadata document is never first-party.
+func (d *ClientDirectory) firstParty(projectID, clientID string, doc domain.ApplicationClientDocument) domain.ApplicationClientDocument {
+	switch {
+	case domain.IsClientDocumentID(clientID):
+		doc.IsFirstParty = false
+	case projectID == domain.PlatformProjectID:
+		doc.IsFirstParty = slices.Contains(d.platformFirstParty, clientID)
+	}
+	return doc
 }
 
 // NewClientDirectory builds the directory. admission says which issuers
@@ -157,7 +184,11 @@ func (d *ClientDirectory) Client(ctx context.Context, projectID, deploymentID, c
 		return d.cliClientOf(ctx, projectID)
 	}
 	if !domain.IsClientDocumentID(clientID) {
-		return d.applications.Client(ctx, projectID, deploymentID, clientID)
+		doc, err := d.applications.Client(ctx, projectID, deploymentID, clientID)
+		if err != nil {
+			return domain.ApplicationClientDocument{}, err
+		}
+		return d.firstParty(projectID, clientID, doc), nil
 	}
 	ctx, end := startSpan(ctx, "ClientDirectory.Client")
 	defer end(&err)
@@ -178,7 +209,17 @@ func (d *ClientDirectory) Client(ctx context.Context, projectID, deploymentID, c
 // with a document has none: it is public, and proves itself with PKCE.
 func (d *ClientDirectory) AuthenticateClient(ctx context.Context, projectID, deploymentID, clientID, secret string) (*ServedApplicationClient, error) {
 	if !d.isCLIClient(clientID) && !domain.IsClientDocumentID(clientID) {
-		return d.applications.AuthenticateClient(ctx, projectID, deploymentID, clientID, secret)
+		served, err := d.applications.AuthenticateClient(ctx, projectID, deploymentID, clientID, secret)
+		if err != nil {
+			return nil, err
+		}
+		doc := d.firstParty(projectID, clientID, served.Document)
+		if doc.IsFirstParty == served.Document.IsFirstParty {
+			return served, nil
+		}
+		decided := *served
+		decided.Document = doc
+		return &decided, nil
 	}
 	return nil, domain.ErrApplicationClientSecretInvalid()
 }
@@ -215,7 +256,7 @@ func (d *ClientDirectory) RequestClient(ctx context.Context, projectID, deployme
 	}
 	return &RequestClient{
 		Name:       cmp.Or(served.Document.Name, application.Name),
-		FirstParty: served.Document.IsFirstParty,
+		FirstParty: d.firstParty(projectID, clientID, served.Document).IsFirstParty,
 		Public:     served.Document.IsPublic(),
 	}, nil
 }
