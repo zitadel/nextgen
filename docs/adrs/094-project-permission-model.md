@@ -635,8 +635,10 @@ Recorded here for the roles ADR, which is not written yet:
   how a leaked invitation link is ended, and a client that cannot answer
   the endpoint's question must be able to end one (zitadel/nextgen#3542).
 - **A leaked client secret** is replaced through a dedicated rotate
-  operation, in its own change; today only a retry with the request's
-  `Idempotency-Key` replaces it, which a tool cannot send.
+  operation, `rotateApplicationClientSecret`, built in its own change. It
+  asks `application.write` of a token and the editor relation on the
+  project, as revising the application does: a retry with the request's
+  `Idempotency-Key` already replaced a secret under the same scope.
 - **`search`** asks each result type's own read scope of a person's token.
 - **The roles ADR** waits until someone builds help-desk permissions; the
   decisions above are its record until then.

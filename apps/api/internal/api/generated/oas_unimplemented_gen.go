@@ -1986,6 +1986,39 @@ func (UnimplementedHandler) RollbackDeployment(ctx context.Context, req OptRollb
 	return r, ht.ErrNotImplemented
 }
 
+// RotateApplicationClientSecret implements rotateApplicationClientSecret operation.
+//
+// Replaces the secret of one confidential client of an application and returns the new secret once.
+// Name the client by its slug in `client`; the application's `definition.clients` lists them, as
+// `getApplication` (`GET /applications/{application_id}`) returns it.
+//
+// `previous_secrets` says what becomes of the secrets the client holds now:
+//
+//   - `revoke` ends them at once. Use it for a secret that leaked: from this call on, only the new
+//     secret authenticates the client. Every app that still sends an old one fails to sign its users in
+//     until it has the new secret, so update it right after the call.
+//   - `keep_one_day` keeps them working for 24 hours beside the new secret. Use it to replace a secret
+//     on a schedule: update every app that sends the secret, and the old one ends by itself. A later
+//     call with `revoke` ends it sooner.
+//
+// The answer's `previous_secrets_end_at` says when the old secrets stop working. The server stores
+// only the new secret's hash, so no later read returns it: store it where you keep secrets before you
+// close the answer. Each call replaces the secret again, so a retry after a lost answer issues another
+// new secret; the one the lost answer held stops working as `previous_secrets` says.
+//
+// The call records an `application.client_secret.rotated` event, which names who rotated the secret,
+// the client, and when its previous secrets end.
+//
+// An application a release declares keeps its client's secret in a variable, so the call refuses it
+// with `app.declared`: set a new value with `setVariables` (`PATCH /variables`) and deploy. A public
+// client holds no secret and is refused with `app.invalid`. The application is looked up in the
+// project in `project_id`.
+//
+// POST /applications/{application_id}/client_secret/rotate
+func (UnimplementedHandler) RotateApplicationClientSecret(ctx context.Context, req *RotateClientSecretRequest, params RotateApplicationClientSecretParams) (r RotateApplicationClientSecretRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // Search implements search operation.
 //
 // Finds the resources of one project, or of the projects a person can act on, that match a text,

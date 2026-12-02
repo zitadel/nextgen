@@ -304,6 +304,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	RollbackDeploymentOperation: []string{
 		"deployment.write",
 	},
+	RotateApplicationClientSecretOperation: []string{
+		"application.write",
+	},
 	SearchOperation: []string{
 		"project.write",
 	},

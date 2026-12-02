@@ -2918,9 +2918,10 @@ func (s *ApplicationFilterField) UnmarshalText(data []byte) error {
 
 // Payload for `application.created`, which holds every field, and `application.updated`, which holds
 // the new `revision_id`, `name` when it changed, and `client_ids` when the revision added a client.
-// `application.client_secret.rotated` holds the `client_ids` whose secrets were replaced and the
-// newest `revision_id`. The application ID is the event's `entity_id`. The application document and
-// the client secrets are never included.
+// `application.client_secret.rotated` holds the `client_ids` whose secrets were replaced, the newest
+// `revision_id`, and `previous_secrets_end_at`. The application ID is the event's `entity_id`, and who
+// replaced the secrets is its actor. The application document and the client secrets are never
+// included.
 // Ref: #
 type ApplicationPayload struct {
 	Slug OptString `json:"slug"`
@@ -2930,8 +2931,12 @@ type ApplicationPayload struct {
 	// `application.client_secret.rotated`, the clients whose secrets were replaced.
 	ClientIds []string `json:"client_ids"`
 	// The revision the write appended. For `application.client_secret.rotated`, the newest revision, which
-	// the retry did not change.
+	// the rotation did not change.
 	RevisionID string `json:"revision_id"`
+	// For `application.client_secret.rotated`, when the last of the secrets the clients held before stops
+	// working: the time of the rotation when they were revoked, 24 hours after the new secret was stored
+	// when they were kept.
+	PreviousSecretsEndAt OptDateTime `json:"previous_secrets_end_at"`
 }
 
 // GetSlug returns the value of Slug.
@@ -2954,6 +2959,11 @@ func (s *ApplicationPayload) GetRevisionID() string {
 	return s.RevisionID
 }
 
+// GetPreviousSecretsEndAt returns the value of PreviousSecretsEndAt.
+func (s *ApplicationPayload) GetPreviousSecretsEndAt() OptDateTime {
+	return s.PreviousSecretsEndAt
+}
+
 // SetSlug sets the value of Slug.
 func (s *ApplicationPayload) SetSlug(val OptString) {
 	s.Slug = val
@@ -2972,6 +2982,11 @@ func (s *ApplicationPayload) SetClientIds(val []string) {
 // SetRevisionID sets the value of RevisionID.
 func (s *ApplicationPayload) SetRevisionID(val string) {
 	s.RevisionID = val
+}
+
+// SetPreviousSecretsEndAt sets the value of PreviousSecretsEndAt.
+func (s *ApplicationPayload) SetPreviousSecretsEndAt(val OptDateTime) {
+	s.PreviousSecretsEndAt = val
 }
 
 // An application at its newest revision, with its document as `definition`. It never carries a client
@@ -108160,6 +108175,485 @@ func (s *RollbackDeploymentRequest) SetMessage(val OptString) {
 func (s *RollbackDeploymentRequest) SetExpectedDeploymentID(val OptDeploymentID) {
 	s.ExpectedDeploymentID = val
 }
+
+type RotateApplicationClientSecretBadRequest ErrorDetails
+
+func (*RotateApplicationClientSecretBadRequest) rotateApplicationClientSecretRes() {}
+
+type RotateApplicationClientSecretConflict ErrorDetails
+
+func (*RotateApplicationClientSecretConflict) rotateApplicationClientSecretRes() {}
+
+// RotateApplicationClientSecretErrorResponse represents sum type.
+type RotateApplicationClientSecretErrorResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                RotateApplicationClientSecretErrorResponseType
+	AppClientNotFound   AppClientNotFound
+	AppDeclared         AppDeclared
+	AppInvalid          AppInvalid
+	AppNotFound         AppNotFound
+	AppPermissionDenied AppPermissionDenied
+	AuthUnauthorized    AuthUnauthorized
+	EvtInvalid          EvtInvalid
+	Internal            Internal
+	NotImplemented      NotImplemented
+	ReqInvalid          ReqInvalid
+	Unavailable         Unavailable
+}
+
+// RotateApplicationClientSecretErrorResponseType is oneOf type of RotateApplicationClientSecretErrorResponse.
+type RotateApplicationClientSecretErrorResponseType string
+
+// Possible values for RotateApplicationClientSecretErrorResponseType.
+const (
+	AppClientNotFoundRotateApplicationClientSecretErrorResponse   RotateApplicationClientSecretErrorResponseType = "app.client_not_found"
+	AppDeclaredRotateApplicationClientSecretErrorResponse         RotateApplicationClientSecretErrorResponseType = "app.declared"
+	AppInvalidRotateApplicationClientSecretErrorResponse          RotateApplicationClientSecretErrorResponseType = "app.invalid"
+	AppNotFoundRotateApplicationClientSecretErrorResponse         RotateApplicationClientSecretErrorResponseType = "app.not_found"
+	AppPermissionDeniedRotateApplicationClientSecretErrorResponse RotateApplicationClientSecretErrorResponseType = "app.permission_denied"
+	AuthUnauthorizedRotateApplicationClientSecretErrorResponse    RotateApplicationClientSecretErrorResponseType = "auth.unauthorized"
+	EvtInvalidRotateApplicationClientSecretErrorResponse          RotateApplicationClientSecretErrorResponseType = "evt.invalid"
+	InternalRotateApplicationClientSecretErrorResponse            RotateApplicationClientSecretErrorResponseType = "internal"
+	NotImplementedRotateApplicationClientSecretErrorResponse      RotateApplicationClientSecretErrorResponseType = "not_implemented"
+	ReqInvalidRotateApplicationClientSecretErrorResponse          RotateApplicationClientSecretErrorResponseType = "req.invalid"
+	UnavailableRotateApplicationClientSecretErrorResponse         RotateApplicationClientSecretErrorResponseType = "unavailable"
+)
+
+// IsAppClientNotFound reports whether RotateApplicationClientSecretErrorResponse is AppClientNotFound.
+func (s RotateApplicationClientSecretErrorResponse) IsAppClientNotFound() bool {
+	return s.Type == AppClientNotFoundRotateApplicationClientSecretErrorResponse
+}
+
+// IsAppDeclared reports whether RotateApplicationClientSecretErrorResponse is AppDeclared.
+func (s RotateApplicationClientSecretErrorResponse) IsAppDeclared() bool {
+	return s.Type == AppDeclaredRotateApplicationClientSecretErrorResponse
+}
+
+// IsAppInvalid reports whether RotateApplicationClientSecretErrorResponse is AppInvalid.
+func (s RotateApplicationClientSecretErrorResponse) IsAppInvalid() bool {
+	return s.Type == AppInvalidRotateApplicationClientSecretErrorResponse
+}
+
+// IsAppNotFound reports whether RotateApplicationClientSecretErrorResponse is AppNotFound.
+func (s RotateApplicationClientSecretErrorResponse) IsAppNotFound() bool {
+	return s.Type == AppNotFoundRotateApplicationClientSecretErrorResponse
+}
+
+// IsAppPermissionDenied reports whether RotateApplicationClientSecretErrorResponse is AppPermissionDenied.
+func (s RotateApplicationClientSecretErrorResponse) IsAppPermissionDenied() bool {
+	return s.Type == AppPermissionDeniedRotateApplicationClientSecretErrorResponse
+}
+
+// IsAuthUnauthorized reports whether RotateApplicationClientSecretErrorResponse is AuthUnauthorized.
+func (s RotateApplicationClientSecretErrorResponse) IsAuthUnauthorized() bool {
+	return s.Type == AuthUnauthorizedRotateApplicationClientSecretErrorResponse
+}
+
+// IsEvtInvalid reports whether RotateApplicationClientSecretErrorResponse is EvtInvalid.
+func (s RotateApplicationClientSecretErrorResponse) IsEvtInvalid() bool {
+	return s.Type == EvtInvalidRotateApplicationClientSecretErrorResponse
+}
+
+// IsInternal reports whether RotateApplicationClientSecretErrorResponse is Internal.
+func (s RotateApplicationClientSecretErrorResponse) IsInternal() bool {
+	return s.Type == InternalRotateApplicationClientSecretErrorResponse
+}
+
+// IsNotImplemented reports whether RotateApplicationClientSecretErrorResponse is NotImplemented.
+func (s RotateApplicationClientSecretErrorResponse) IsNotImplemented() bool {
+	return s.Type == NotImplementedRotateApplicationClientSecretErrorResponse
+}
+
+// IsReqInvalid reports whether RotateApplicationClientSecretErrorResponse is ReqInvalid.
+func (s RotateApplicationClientSecretErrorResponse) IsReqInvalid() bool {
+	return s.Type == ReqInvalidRotateApplicationClientSecretErrorResponse
+}
+
+// IsUnavailable reports whether RotateApplicationClientSecretErrorResponse is Unavailable.
+func (s RotateApplicationClientSecretErrorResponse) IsUnavailable() bool {
+	return s.Type == UnavailableRotateApplicationClientSecretErrorResponse
+}
+
+// SetAppClientNotFound sets RotateApplicationClientSecretErrorResponse to AppClientNotFound.
+func (s *RotateApplicationClientSecretErrorResponse) SetAppClientNotFound(v AppClientNotFound) {
+	s.Type = AppClientNotFoundRotateApplicationClientSecretErrorResponse
+	s.AppClientNotFound = v
+}
+
+// GetAppClientNotFound returns AppClientNotFound and true boolean if RotateApplicationClientSecretErrorResponse is AppClientNotFound.
+func (s RotateApplicationClientSecretErrorResponse) GetAppClientNotFound() (v AppClientNotFound, ok bool) {
+	if !s.IsAppClientNotFound() {
+		return v, false
+	}
+	return s.AppClientNotFound, true
+}
+
+// NewAppClientNotFoundRotateApplicationClientSecretErrorResponse returns new RotateApplicationClientSecretErrorResponse from AppClientNotFound.
+func NewAppClientNotFoundRotateApplicationClientSecretErrorResponse(v AppClientNotFound) RotateApplicationClientSecretErrorResponse {
+	var s RotateApplicationClientSecretErrorResponse
+	s.SetAppClientNotFound(v)
+	return s
+}
+
+// SetAppDeclared sets RotateApplicationClientSecretErrorResponse to AppDeclared.
+func (s *RotateApplicationClientSecretErrorResponse) SetAppDeclared(v AppDeclared) {
+	s.Type = AppDeclaredRotateApplicationClientSecretErrorResponse
+	s.AppDeclared = v
+}
+
+// GetAppDeclared returns AppDeclared and true boolean if RotateApplicationClientSecretErrorResponse is AppDeclared.
+func (s RotateApplicationClientSecretErrorResponse) GetAppDeclared() (v AppDeclared, ok bool) {
+	if !s.IsAppDeclared() {
+		return v, false
+	}
+	return s.AppDeclared, true
+}
+
+// NewAppDeclaredRotateApplicationClientSecretErrorResponse returns new RotateApplicationClientSecretErrorResponse from AppDeclared.
+func NewAppDeclaredRotateApplicationClientSecretErrorResponse(v AppDeclared) RotateApplicationClientSecretErrorResponse {
+	var s RotateApplicationClientSecretErrorResponse
+	s.SetAppDeclared(v)
+	return s
+}
+
+// SetAppInvalid sets RotateApplicationClientSecretErrorResponse to AppInvalid.
+func (s *RotateApplicationClientSecretErrorResponse) SetAppInvalid(v AppInvalid) {
+	s.Type = AppInvalidRotateApplicationClientSecretErrorResponse
+	s.AppInvalid = v
+}
+
+// GetAppInvalid returns AppInvalid and true boolean if RotateApplicationClientSecretErrorResponse is AppInvalid.
+func (s RotateApplicationClientSecretErrorResponse) GetAppInvalid() (v AppInvalid, ok bool) {
+	if !s.IsAppInvalid() {
+		return v, false
+	}
+	return s.AppInvalid, true
+}
+
+// NewAppInvalidRotateApplicationClientSecretErrorResponse returns new RotateApplicationClientSecretErrorResponse from AppInvalid.
+func NewAppInvalidRotateApplicationClientSecretErrorResponse(v AppInvalid) RotateApplicationClientSecretErrorResponse {
+	var s RotateApplicationClientSecretErrorResponse
+	s.SetAppInvalid(v)
+	return s
+}
+
+// SetAppNotFound sets RotateApplicationClientSecretErrorResponse to AppNotFound.
+func (s *RotateApplicationClientSecretErrorResponse) SetAppNotFound(v AppNotFound) {
+	s.Type = AppNotFoundRotateApplicationClientSecretErrorResponse
+	s.AppNotFound = v
+}
+
+// GetAppNotFound returns AppNotFound and true boolean if RotateApplicationClientSecretErrorResponse is AppNotFound.
+func (s RotateApplicationClientSecretErrorResponse) GetAppNotFound() (v AppNotFound, ok bool) {
+	if !s.IsAppNotFound() {
+		return v, false
+	}
+	return s.AppNotFound, true
+}
+
+// NewAppNotFoundRotateApplicationClientSecretErrorResponse returns new RotateApplicationClientSecretErrorResponse from AppNotFound.
+func NewAppNotFoundRotateApplicationClientSecretErrorResponse(v AppNotFound) RotateApplicationClientSecretErrorResponse {
+	var s RotateApplicationClientSecretErrorResponse
+	s.SetAppNotFound(v)
+	return s
+}
+
+// SetAppPermissionDenied sets RotateApplicationClientSecretErrorResponse to AppPermissionDenied.
+func (s *RotateApplicationClientSecretErrorResponse) SetAppPermissionDenied(v AppPermissionDenied) {
+	s.Type = AppPermissionDeniedRotateApplicationClientSecretErrorResponse
+	s.AppPermissionDenied = v
+}
+
+// GetAppPermissionDenied returns AppPermissionDenied and true boolean if RotateApplicationClientSecretErrorResponse is AppPermissionDenied.
+func (s RotateApplicationClientSecretErrorResponse) GetAppPermissionDenied() (v AppPermissionDenied, ok bool) {
+	if !s.IsAppPermissionDenied() {
+		return v, false
+	}
+	return s.AppPermissionDenied, true
+}
+
+// NewAppPermissionDeniedRotateApplicationClientSecretErrorResponse returns new RotateApplicationClientSecretErrorResponse from AppPermissionDenied.
+func NewAppPermissionDeniedRotateApplicationClientSecretErrorResponse(v AppPermissionDenied) RotateApplicationClientSecretErrorResponse {
+	var s RotateApplicationClientSecretErrorResponse
+	s.SetAppPermissionDenied(v)
+	return s
+}
+
+// SetAuthUnauthorized sets RotateApplicationClientSecretErrorResponse to AuthUnauthorized.
+func (s *RotateApplicationClientSecretErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
+	s.Type = AuthUnauthorizedRotateApplicationClientSecretErrorResponse
+	s.AuthUnauthorized = v
+}
+
+// GetAuthUnauthorized returns AuthUnauthorized and true boolean if RotateApplicationClientSecretErrorResponse is AuthUnauthorized.
+func (s RotateApplicationClientSecretErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
+	if !s.IsAuthUnauthorized() {
+		return v, false
+	}
+	return s.AuthUnauthorized, true
+}
+
+// NewAuthUnauthorizedRotateApplicationClientSecretErrorResponse returns new RotateApplicationClientSecretErrorResponse from AuthUnauthorized.
+func NewAuthUnauthorizedRotateApplicationClientSecretErrorResponse(v AuthUnauthorized) RotateApplicationClientSecretErrorResponse {
+	var s RotateApplicationClientSecretErrorResponse
+	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetEvtInvalid sets RotateApplicationClientSecretErrorResponse to EvtInvalid.
+func (s *RotateApplicationClientSecretErrorResponse) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidRotateApplicationClientSecretErrorResponse
+	s.EvtInvalid = v
+}
+
+// GetEvtInvalid returns EvtInvalid and true boolean if RotateApplicationClientSecretErrorResponse is EvtInvalid.
+func (s RotateApplicationClientSecretErrorResponse) GetEvtInvalid() (v EvtInvalid, ok bool) {
+	if !s.IsEvtInvalid() {
+		return v, false
+	}
+	return s.EvtInvalid, true
+}
+
+// NewEvtInvalidRotateApplicationClientSecretErrorResponse returns new RotateApplicationClientSecretErrorResponse from EvtInvalid.
+func NewEvtInvalidRotateApplicationClientSecretErrorResponse(v EvtInvalid) RotateApplicationClientSecretErrorResponse {
+	var s RotateApplicationClientSecretErrorResponse
+	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetInternal sets RotateApplicationClientSecretErrorResponse to Internal.
+func (s *RotateApplicationClientSecretErrorResponse) SetInternal(v Internal) {
+	s.Type = InternalRotateApplicationClientSecretErrorResponse
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if RotateApplicationClientSecretErrorResponse is Internal.
+func (s RotateApplicationClientSecretErrorResponse) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalRotateApplicationClientSecretErrorResponse returns new RotateApplicationClientSecretErrorResponse from Internal.
+func NewInternalRotateApplicationClientSecretErrorResponse(v Internal) RotateApplicationClientSecretErrorResponse {
+	var s RotateApplicationClientSecretErrorResponse
+	s.SetInternal(v)
+	return s
+}
+
+// SetNotImplemented sets RotateApplicationClientSecretErrorResponse to NotImplemented.
+func (s *RotateApplicationClientSecretErrorResponse) SetNotImplemented(v NotImplemented) {
+	s.Type = NotImplementedRotateApplicationClientSecretErrorResponse
+	s.NotImplemented = v
+}
+
+// GetNotImplemented returns NotImplemented and true boolean if RotateApplicationClientSecretErrorResponse is NotImplemented.
+func (s RotateApplicationClientSecretErrorResponse) GetNotImplemented() (v NotImplemented, ok bool) {
+	if !s.IsNotImplemented() {
+		return v, false
+	}
+	return s.NotImplemented, true
+}
+
+// NewNotImplementedRotateApplicationClientSecretErrorResponse returns new RotateApplicationClientSecretErrorResponse from NotImplemented.
+func NewNotImplementedRotateApplicationClientSecretErrorResponse(v NotImplemented) RotateApplicationClientSecretErrorResponse {
+	var s RotateApplicationClientSecretErrorResponse
+	s.SetNotImplemented(v)
+	return s
+}
+
+// SetReqInvalid sets RotateApplicationClientSecretErrorResponse to ReqInvalid.
+func (s *RotateApplicationClientSecretErrorResponse) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidRotateApplicationClientSecretErrorResponse
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if RotateApplicationClientSecretErrorResponse is ReqInvalid.
+func (s RotateApplicationClientSecretErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidRotateApplicationClientSecretErrorResponse returns new RotateApplicationClientSecretErrorResponse from ReqInvalid.
+func NewReqInvalidRotateApplicationClientSecretErrorResponse(v ReqInvalid) RotateApplicationClientSecretErrorResponse {
+	var s RotateApplicationClientSecretErrorResponse
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetUnavailable sets RotateApplicationClientSecretErrorResponse to Unavailable.
+func (s *RotateApplicationClientSecretErrorResponse) SetUnavailable(v Unavailable) {
+	s.Type = UnavailableRotateApplicationClientSecretErrorResponse
+	s.Unavailable = v
+}
+
+// GetUnavailable returns Unavailable and true boolean if RotateApplicationClientSecretErrorResponse is Unavailable.
+func (s RotateApplicationClientSecretErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
+	if !s.IsUnavailable() {
+		return v, false
+	}
+	return s.Unavailable, true
+}
+
+// NewUnavailableRotateApplicationClientSecretErrorResponse returns new RotateApplicationClientSecretErrorResponse from Unavailable.
+func NewUnavailableRotateApplicationClientSecretErrorResponse(v Unavailable) RotateApplicationClientSecretErrorResponse {
+	var s RotateApplicationClientSecretErrorResponse
+	s.SetUnavailable(v)
+	return s
+}
+
+// RotateApplicationClientSecretErrorResponseStatusCode wraps RotateApplicationClientSecretErrorResponse with StatusCode.
+type RotateApplicationClientSecretErrorResponseStatusCode struct {
+	StatusCode int
+	Response   RotateApplicationClientSecretErrorResponse
+}
+
+// GetStatusCode returns the value of StatusCode.
+func (s *RotateApplicationClientSecretErrorResponseStatusCode) GetStatusCode() int {
+	return s.StatusCode
+}
+
+// GetResponse returns the value of Response.
+func (s *RotateApplicationClientSecretErrorResponseStatusCode) GetResponse() RotateApplicationClientSecretErrorResponse {
+	return s.Response
+}
+
+// SetStatusCode sets the value of StatusCode.
+func (s *RotateApplicationClientSecretErrorResponseStatusCode) SetStatusCode(val int) {
+	s.StatusCode = val
+}
+
+// SetResponse sets the value of Response.
+func (s *RotateApplicationClientSecretErrorResponseStatusCode) SetResponse(val RotateApplicationClientSecretErrorResponse) {
+	s.Response = val
+}
+
+func (*RotateApplicationClientSecretErrorResponseStatusCode) rotateApplicationClientSecretRes() {}
+
+type RotateApplicationClientSecretForbidden ErrorDetails
+
+func (*RotateApplicationClientSecretForbidden) rotateApplicationClientSecretRes() {}
+
+type RotateApplicationClientSecretNotFound ErrorDetails
+
+func (*RotateApplicationClientSecretNotFound) rotateApplicationClientSecretRes() {}
+
+type RotateApplicationClientSecretUnauthorized ErrorDetails
+
+func (*RotateApplicationClientSecretUnauthorized) rotateApplicationClientSecretRes() {}
+
+// The client whose secret to replace, and what becomes of the secrets it holds now.
+// Ref: #
+type RotateClientSecretRequest struct {
+	// The slug of the client whose secret to replace, as the application's `definition.clients[].slug`
+	// names it.
+	Client string `json:"client"`
+	// What becomes of the secrets the client holds now. `revoke` ends them at once: use it for a secret
+	// that leaked. Every app that still sends one fails to authenticate the client until it has the new
+	// secret. `keep_one_day` keeps them working for 24 hours beside the new one, so each app can move to
+	// the new secret before the old one ends.
+	PreviousSecrets RotateClientSecretRequestPreviousSecrets `json:"previous_secrets"`
+}
+
+// GetClient returns the value of Client.
+func (s *RotateClientSecretRequest) GetClient() string {
+	return s.Client
+}
+
+// GetPreviousSecrets returns the value of PreviousSecrets.
+func (s *RotateClientSecretRequest) GetPreviousSecrets() RotateClientSecretRequestPreviousSecrets {
+	return s.PreviousSecrets
+}
+
+// SetClient sets the value of Client.
+func (s *RotateClientSecretRequest) SetClient(val string) {
+	s.Client = val
+}
+
+// SetPreviousSecrets sets the value of PreviousSecrets.
+func (s *RotateClientSecretRequest) SetPreviousSecrets(val RotateClientSecretRequestPreviousSecrets) {
+	s.PreviousSecrets = val
+}
+
+// What becomes of the secrets the client holds now. `revoke` ends them at once: use it for a secret
+// that leaked. Every app that still sends one fails to authenticate the client until it has the new
+// secret. `keep_one_day` keeps them working for 24 hours beside the new one, so each app can move to
+// the new secret before the old one ends.
+type RotateClientSecretRequestPreviousSecrets string
+
+const (
+	RotateClientSecretRequestPreviousSecretsRevoke     RotateClientSecretRequestPreviousSecrets = "revoke"
+	RotateClientSecretRequestPreviousSecretsKeepOneDay RotateClientSecretRequestPreviousSecrets = "keep_one_day"
+)
+
+// AllValues returns all RotateClientSecretRequestPreviousSecrets values.
+func (RotateClientSecretRequestPreviousSecrets) AllValues() []RotateClientSecretRequestPreviousSecrets {
+	return []RotateClientSecretRequestPreviousSecrets{
+		RotateClientSecretRequestPreviousSecretsRevoke,
+		RotateClientSecretRequestPreviousSecretsKeepOneDay,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s RotateClientSecretRequestPreviousSecrets) MarshalText() ([]byte, error) {
+	switch s {
+	case RotateClientSecretRequestPreviousSecretsRevoke:
+		return []byte(s), nil
+	case RotateClientSecretRequestPreviousSecretsKeepOneDay:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *RotateClientSecretRequestPreviousSecrets) UnmarshalText(data []byte) error {
+	switch RotateClientSecretRequestPreviousSecrets(data) {
+	case RotateClientSecretRequestPreviousSecretsRevoke:
+		*s = RotateClientSecretRequestPreviousSecretsRevoke
+		return nil
+	case RotateClientSecretRequestPreviousSecretsKeepOneDay:
+		*s = RotateClientSecretRequestPreviousSecretsKeepOneDay
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The client's new secret, and when the secrets it held before stop working.
+// Ref: #
+type RotateClientSecretResponse struct {
+	ClientSecret ApplicationClientSecret `json:"client_secret"`
+	// When the last of the secrets the client held before stops working: the time of this call for
+	// `revoke`, 24 hours after the new secret was stored for `keep_one_day`. A secret an earlier
+	// `keep_one_day` kept still ends when that call said, which can be sooner.
+	PreviousSecretsEndAt time.Time `json:"previous_secrets_end_at"`
+}
+
+// GetClientSecret returns the value of ClientSecret.
+func (s *RotateClientSecretResponse) GetClientSecret() ApplicationClientSecret {
+	return s.ClientSecret
+}
+
+// GetPreviousSecretsEndAt returns the value of PreviousSecretsEndAt.
+func (s *RotateClientSecretResponse) GetPreviousSecretsEndAt() time.Time {
+	return s.PreviousSecretsEndAt
+}
+
+// SetClientSecret sets the value of ClientSecret.
+func (s *RotateClientSecretResponse) SetClientSecret(val ApplicationClientSecret) {
+	s.ClientSecret = val
+}
+
+// SetPreviousSecretsEndAt sets the value of PreviousSecretsEndAt.
+func (s *RotateClientSecretResponse) SetPreviousSecretsEndAt(val time.Time) {
+	s.PreviousSecretsEndAt = val
+}
+
+func (*RotateClientSecretResponse) rotateApplicationClientSecretRes() {}
 
 // A runtime security challenge that must be satisfied before this step's submission is accepted. The
 // engine may also inject gates at runtime based on policy or risk evaluation.

@@ -19504,6 +19504,45 @@ func (c *MockApplicationServiceListCall) DoAndReturn(f func(context.Context, ser
 	return c
 }
 
+// RotateClientSecret mocks base method.
+func (m *MockApplicationService) RotateClientSecret(ctx context.Context, input service.RotateClientSecretInput) (*service.RotateClientSecretOutput, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RotateClientSecret", ctx, input)
+	ret0, _ := ret[0].(*service.RotateClientSecretOutput)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// RotateClientSecret indicates an expected call of RotateClientSecret.
+func (mr *MockApplicationServiceMockRecorder) RotateClientSecret(ctx, input any) *MockApplicationServiceRotateClientSecretCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RotateClientSecret", reflect.TypeOf((*MockApplicationService)(nil).RotateClientSecret), ctx, input)
+	return &MockApplicationServiceRotateClientSecretCall{Call: call}
+}
+
+// MockApplicationServiceRotateClientSecretCall wrap *gomock.Call
+type MockApplicationServiceRotateClientSecretCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockApplicationServiceRotateClientSecretCall) Return(arg0 *service.RotateClientSecretOutput, arg1 error) *MockApplicationServiceRotateClientSecretCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockApplicationServiceRotateClientSecretCall) Do(f func(context.Context, service.RotateClientSecretInput) (*service.RotateClientSecretOutput, error)) *MockApplicationServiceRotateClientSecretCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockApplicationServiceRotateClientSecretCall) DoAndReturn(f func(context.Context, service.RotateClientSecretInput) (*service.RotateClientSecretOutput, error)) *MockApplicationServiceRotateClientSecretCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // ServedClient mocks base method.
 func (m *MockApplicationService) ServedClient(ctx context.Context, projectID, clientID string) (*service.ServedApplicationClient, error) {
 	m.ctrl.T.Helper()
