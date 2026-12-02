@@ -204,6 +204,8 @@ operator, may set another person's password. The draft added that only an
 operator sets an operator's password. This section states that rule as a
 property of every project.
 
+Decided on 2026-12-02: the cover check applies on every project.
+
 **The rule.** A write that can take over or lock out a user needs `admin` on
 the user's project, and the caller must cover the target. The caller covers
 the target when, for every role the target holds on any project, the caller
@@ -219,10 +221,11 @@ holds at least that role there, and, when the target holds
     (identity model). Each is account takeover by another name;
   - `deleteUser` (lockout);
   - `updateUser` when it changes an attribute a sign-in identifies by (the
-    email or the username). The catalog's `user.write` row already warns that
-    an editor changing identifiers is safe only while no sign-in trusts the
-    email alone. This closes that before `magic_link` or `otp` arrive, rather
-    than after.
+    email or the username). Decided on 2026-12-02: such a change asks
+    `admin`, raised from `editor`, on every project, since it is a takeover
+    path. The catalog's `user.write` row already warns that an editor
+    changing identifiers is safe only while no sign-in trusts the email
+    alone; this closes it before `magic_link` or `otp` arrive.
 - **How it is computed.** The target's roles are what `listMyProjects` would
   answer for the target: their direct grants, their team grants and their
   owning-team memberships, with the role each gives. The caller must hold at
@@ -242,8 +245,8 @@ holds at least that role there, and, when the target holds
   workload project that is the project's own business. On the platform
   project, where every account can come to own customer projects, it is
   not, so there the credential tier, identifier changes and deletion of
-  another user are **operators' only** until the user decides otherwise
-  (open question 6).
+  another user are **operators' only**. That default stands until the user
+  decides how a credential set today is bounded tomorrow (open question 2).
 - **What it does on each kind of project:**
   - On a workload project, whose users hold no role elsewhere, it is just
     `admin`.
@@ -285,10 +288,11 @@ test holds.
   capped by its scopes. A principal client acting for its owner never holds
   more than the owner; a client acting as itself holds its own grants, which
   stay when the owner loses a role (identity model). ADR 053 §9 makes
-  platform-homed automation wait for that principal's own record. So this
-  ADR admits a person's token and a Console session now, and PATs and
-  machine identities once their own record (ADR 036's PAT conditions, the
-  identity model's principal client) is accepted (open question 7).
+  platform-homed automation wait for that principal's own record. Decided
+  on 2026-12-02: this ADR admits a person's token and a Console session;
+  PATs and machine identities are admitted only once their own ADR (ADR
+  036's PAT conditions, the identity model's principal client) is accepted.
+  Staff automation never holds `operator`.
 - **Nothing is hidden for what it returns or takes.** ADR 092 §4's rule that
   an operation answering with a credential is never a tool is withdrawn, and
   `x-zitadel-takes-secret` hides nothing. Both marks stay, as warnings:
@@ -298,7 +302,9 @@ test holds.
     `client_id`;
   - the tool's description says what the answer or the argument holds.
 - **Asking the person before a marked or destructive call (ADR 092 §6).**
-  Recommended, in two stages:
+  Decided on 2026-12-02: the consented scope is the gate, the endpoint asks
+  only where the client can answer, and a machine is never asked. In two
+  stages:
   - **Until scope choice ships** (PR 3543): consent on main grants all
     requested scopes or none (`flowengine/auth_request.go`), and most
     marked operations share a scope with harmless ones (`createDeployment`
@@ -314,6 +320,13 @@ test holds.
     endpoint still asks where the client can answer; a client that cannot is
     served if its token carries that operation's own scope.
   - A machine identity is never asked: its grants are the decision.
+  - **Today, PR 3542** offers the three operations that answer with a
+    credential (`publishApplication`, `createProjectClaim`,
+    `createInvitation`) as tools and asks about none of them: the
+    `x-zitadel-returns-secret` mark only words the tool's description. That
+    is consistent with the decision only while those three are not
+    destructive; marking any of them destructive brings it under the first
+    stage.
 - **What stays with a person's own session.** `getMySession`,
   `revokeMySession` and `getMySessionCsrfToken` describe the browser session
   that calls them, so they stay cookie-only. The other session-cookie-only
@@ -364,8 +377,8 @@ What this opens to a person, a PAT and a machine identity, each at its gate:
 
 - The last two rows wait for §4 and §7: neither admits a person's credential
   before the cover check is enforced.
-- The passkey registrations stay on the application plane, which the user
-  kept out of MCP, until the user decides otherwise (open question 5).
+- The passkey registrations stay on the application plane, out of MCP,
+  with the other application sign-in calls (decided on 2026-12-02).
 - **The platform project's sign-in configuration is operators' only.** Today
   its identity providers, flows, schemas, policies, applications and
   releases take only a project secret, and the platform project mints none
@@ -375,9 +388,9 @@ What this opens to a person, a PAT and a machine identity, each at its gate:
   linked to it, operators included (links resolve by connection and
   subject, `flow_sso_identity_resolver.go`). So on the platform project
   `requirePlatformConfigurationAdmin` asks `platform#operator` for every
-  configuration write a person's credential newly reaches, until the user
-  decides otherwise (open question 4). The writes a Console session already
-  makes there (origins, deployments) keep today's `admin`.
+  configuration write a person's credential newly reaches (decided on
+  2026-12-02: operators only). The writes a Console session already makes
+  there (origins, deployments) keep today's `admin`.
 
 ### 6. A person's own reads take their token
 
@@ -410,7 +423,7 @@ anyone an admin of a customer's project.
   project may add a member (they already hold its `admin`), the gate asks
   team membership instead of `admin` on the platform project, and an admin
   of the platform project adds one only under the recovery path below (open
-  question 8).
+  question 1).
 - ADR 054 §8's recovery path stays: an admin of the platform project may add
   an owner to an owning team that has no active member. That is the one
   exception, it is logged with `authorization.path`, and an operator may
@@ -436,7 +449,7 @@ What remains of the finding is consent itself:
   an admin of the platform project may call. A first-party client of the
   platform issuer is asked no consent (ADR 082 §3), so its tokens carry
   every scope it asks for, for every customer who signs in to it.
-- **Recommendation:** on the platform issuer, the deployment's configuration
+- **Decided on 2026-12-02:** on the platform issuer, the deployment's configuration
   names the clients that skip consent (`oauth.first_party_clients`: the
   Console, the CLI). The document's flag still decides consent on every
   other project's issuer, where the project's own admins are the right
@@ -516,7 +529,7 @@ check, and is not that read.
 | Setting a password | `user.set_password` is admin-only and credential-tier (lines 85, 178) | asks `editor`, marked `openCredentialTier` | **The catalog wins**, plus the cover check (§4), and operators only on the platform project; `open` is removed. |
 | Passkey registration for another user | under `user.set_password` | asks `editor`, marked `openCredentialTier` | Same as setting a password. |
 | A password's scope | `user.set_password` | the spec names `user.write` (catalog drift note) | **The catalog wins**: the scope becomes `user.set_password`. |
-| Changing a user's identifiers | `user.write` at `editor`, safe only until email-trusting sign-in | `UpdateUser` asks `editor` | `editor` stays on a workload project, with the cover check (§4); on the platform project, operators only until open question 6 is answered. |
+| Changing a user's identifiers | `user.write` at `editor`, safe only until email-trusting sign-in | `UpdateUser` asks `editor` | **Decided:** `admin` and the cover check on every project (§4); on the platform project, operators only. |
 | Removing a preview | write never implies delete (line 53) | asks `editor`, `whyPreviewRemoval`, marked `openWriteIsNotDelete` | **The contract wins** for previews: removing one ends a preview early and keeps its history. The `open` note stays for `deleteVariable` and `revokeRelease`, which this ADR does not decide. |
 | Invitation reads | folded into `team_membership.read`, which viewers hold | ADR 086 asks `admin`, marked `openInvitationRead` | Not decided here. A person's token keeps ADR 086's `admin`. |
 | Operators as a role on the platform project | `platform.operator` is not a role on the platform project (line 246) | — | Unchanged: `listPlatformOperators` gates on `platform#operator`, not on `project#admin`. |
@@ -554,7 +567,7 @@ own. So the checks land before the operations they bound.
 | 3 | An editor changes an operator's or a customer's email, then signs in by email | Safe only while no sign-in trusts the email alone (catalog `user.write`) | The cover check on identifier changes (§4) |
 | 4 | An admin of the platform project deletes or deactivates an operator's user (lockout) | `deleteUser` asks `admin` | The cover check on `deleteUser` (§4) |
 | 5 | An admin of the platform project adds a member to a customer's owning team | Open (#3470): `createTeamMembership` asks `admin`, `createUser` with `team_id` asks `editor` | The membership must not confer more than the caller holds (§7); ADR 054 §8 recovery is the one exception |
-| 6 | A viewer reads every session's IP, user agent and `metadata` | The catalog's viewer bundle; events also show a request's `ip` and `user_agent` to viewers | `session#reader` (§3) for sessions. **Still open for events:** `listEvents` and `getEvent` ask `viewer` and answer the request metadata. Recommended: answer `ip` and `user_agent` only to `admin`, as sessions do |
+| 6 | A viewer reads every session's IP, user agent and `metadata` | The catalog's viewer bundle; events also show a request's `ip` and `user_agent` to viewers | `session#reader` (§3) for sessions. **Still open for events:** `listEvents` and `getEvent` ask `viewer` and answer the request metadata. Decided on 2026-12-02: `ip` and `user_agent` are answered only to `admin`, as sessions are |
 | 7 | Someone grants themselves `session#reader` on another user's session | Not possible yet: no session type | `ValidateAssignment` refuses every `session` assignment (§2) |
 | 8 | A credential lands in an outside app's context | No person's token reaches one (#3538 before 049c3080b) | Accepted by the user's decision (§5). Bounded by the operation's scope, never preselected on consent; its event names the principal and `client_id`; the endpoint asks where the client can answer |
 | 9 | An admin of the platform project marks an application `first_party`, so the platform issuer asks customers no consent for it | Not possible today: a person cannot publish an application (`security.go`, ADR 092 §4) | On the platform issuer, configuration names the clients that skip consent (§8), landing before any person may publish an application there (§12); and the platform project's configuration is operators' only (§5) |
@@ -590,40 +603,48 @@ own. So the checks land before the operations they bound.
   releases. Serving one stays a deployment, which the MCP endpoint asks
   before.
 
+## Related decisions of 2026-12-02
+
+Recorded here for the roles ADR, which is not written yet:
+
+- **Roles.** Viewer, editor and admin stay the only ladder (ADR 054 §5).
+  There is no `user_manager` role and no `supporter` level. A help-desk
+  person is a viewer who is granted the single permissions they need; a
+  named bundle can follow. Staff support is an operator giving one staff
+  member a viewer grant on one project, with an expiry.
+- **The project secret** shrinks to an application's sign-in calls and local
+  development once PATs and service accounts exist. No date is set, and it
+  keeps working until people have moved.
+- **Invitations** take the grant scopes (`grant.create`, `grant.read`,
+  `grant.delete`), which answers the permission catalog's open question 8
+  (zitadel/nextgen#3538).
+- **`search`** asks each result type's own read scope of a person's token.
+
 ## Open questions for the user
 
-Decided on 2026-12-02 and folded in: every management operation goes
-through the MCP endpoint for a person (consent), a PAT or a machine identity
-(§5); the endpoint leaves out the application sign-in and public operations;
-`createInvitation` takes a person's token.
+Decided on 2026-12-02 and folded in:
+- every management operation goes through the MCP endpoint (§5);
+- asking before a call, in two stages (§5);
+- who skips consent on the platform issuer (§8);
+- the cover check on every project (§4);
+- the platform project's sign-in configuration is operators' only (§5);
+- passkey registration stays on the application plane (§5);
+- identifier changes ask `admin` (§4);
+- PATs and machine identities wait for their own ADR (§5);
+- request `ip` and `user_agent` in events go to admins only.
 
-1. **Asking before a marked or destructive call (§5).** Accept the two
-   stages: refused from clients that cannot answer until scope choice and
-   per-operation scopes ship, then the ticked scope is the gate?
-2. **Consent on the platform issuer (§8).** Accept that configuration names
-   the clients that skip consent there, rather than the application's own
-   `first_party` flag?
-3. **The cover check's reach (§4).** Every project, as proposed, or only
-   where the target holds roles elsewhere?
-4. **The platform project's sign-in configuration (§5).** Operators only, as
-   proposed, or may its administrators change it with a personal credential?
-   Proposed: operators only, since an identity provider published there
-   signs in as anyone linked to it, operators included.
-5. **Registering a passkey for another user (§5).** Stays on the application
-   plane, as the user's rule has it, or becomes a management operation under
-   §4? Proposed: stays.
-6. **Credentials and identifiers of a platform-project user (§4).** Operators
-   only, as proposed, because a credential set today keeps whatever the
-   account owns tomorrow; or `admin` plus the cover check, as elsewhere?
-   This also settles `updateUser`'s identifier changes there; elsewhere they
-   stay at `editor` plus the cover check (§11).
-7. **PATs and machine identities (§5).** Admitted with this ADR, or once
-   their own record is accepted? Proposed: once their record is accepted
-   (ADR 053 §9).
-8. **Who adds a member to an owning team (§7).** Its own members, as
-   proposed, or only operators?
-9. **Effective access shows every source (§10).** Every source, as
-   proposed, or only the strongest?
+Still open:
+
+1. **Who adds a member to an owning team (§7, #3470).** Its own members, an
+   admin of the platform project only through ADR 054 §8's recovery path,
+   and operators always, as proposed; or only operators?
+2. **Credentials of a platform-project user (§4).** The cover check holds
+   only at the moment of the write. Keep setting another platform-project
+   user's password, and deleting that user, to operators, as now proposed;
+   or allow `admin` with the cover check and bound what a credential set
+   today keeps tomorrow in another way?
+3. **Effective access shows every source (§10).** Every source, as proposed,
+   or only the strongest?
 
 ## Rejected alternatives
 
