@@ -3579,7 +3579,7 @@
       "flags": [
         {
           "name": "project",
-          "description": "Bind this existing project instead of creating one. Its secrets come from ZITADEL_PROJECT_SECRET and ZITADEL_PREVIEW_TOKEN in the process environment.",
+          "description": "Bind this existing project instead of creating one. Its secrets come from ZITADEL_PROJECT_SECRET and ZITADEL_PUBLISHABLE_KEY in the process environment.",
           "type": "option"
         },
         {

@@ -16,7 +16,8 @@ import (
 //   - checkbox field: non-bool value → [FlowFieldValidationRuleFormat]
 //   - non-string value (non-checkbox) → [FlowFieldValidationRuleFormat]
 //   - empty string + [FlowField.Required] → [FlowFieldValidationRuleRequired]
-//   - value differs from a pinned [FlowFieldValidation.Const] → [FlowFieldValidationRuleFormat]
+//   - value differs from a pinned [FlowFieldValidation.Const] → [FlowFieldValidationRuleFormat],
+//     or [FlowFieldValidationRuleRequired] for an unticked must-accept checkbox
 //   - rules in [FlowField.Validation] (MinLength, MaxLength, Format)
 //
 // Validate only visits submitted fields; an omitted required field is
@@ -46,9 +47,14 @@ func (r *SchemaFieldResolver) Validate(fields FlowResolvedFields, values map[str
 				errs = append(errs, FlowFieldValidationError{Field: name, Rule: FlowFieldValidationRuleFormat})
 				continue
 			}
-			// A must-accept checkbox pins `const: true`.
+			// A must-accept checkbox pins `const: true`; unticked, it is
+			// missing an answer, as the login reports it.
 			if violatesConst(value, field.Validation) {
-				errs = append(errs, FlowFieldValidationError{Field: name, Rule: FlowFieldValidationRuleFormat})
+				rule := FlowFieldValidationRuleFormat
+				if field.Validation.Const == true {
+					rule = FlowFieldValidationRuleRequired
+				}
+				errs = append(errs, FlowFieldValidationError{Field: name, Rule: rule})
 			}
 			continue
 		}

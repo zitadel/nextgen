@@ -176,3 +176,16 @@ oauth:
 # and nothing more. Env: NEXTGEN_MCP_ENABLED.
 mcp:
   enabled: true
+
+# Which decisions of the projects' password and sign-up policies are written
+# as events (ADR 093); the client admission policy records none. A policy
+# decides on an operation such as setting a password:
+#   deny  writes policy.evaluate.denied for each operation a policy refuses
+#   all   also writes policy.evaluate.allowed for each one a policy admits
+#   none  writes neither
+# An event is written when the policy decides, separately from the operation,
+# so it can be missing when the database does not answer. The server refuses
+# to start on any other value. Env: NEXTGEN_EVENTS_POLICY_DECISIONS.
+events:
+  policy:
+    decisions: deny
