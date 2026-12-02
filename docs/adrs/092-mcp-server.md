@@ -604,12 +604,14 @@ takes an access token the platform project's issuer signed for a person
 
 **Not built, and what keeps a client from signing a person in today:**
 
-- **Remembered consent.** Nothing stores a consent, so a client that is not
-  the project's own is asked for on every request, and a person has no list
-  to end an agent's access from. A first-party client cannot ask for consent
-  with `prompt=consent`, because the request's prompt is not kept for the
-  flow. The screen lists the scopes by name: the platform's scopes have no
-  lines of their own yet.
+- **Remembered consent** is decided in
+  [ADR 082's amendment of 2026-12-02](082-oauth-and-oidc-server.md#amendment-2026-12-02-remembered-consent),
+  Proposed: a client whose answer goes to an `https` host asks once for what
+  it was granted, one that returns to a loopback address is asked each time
+  with the person's last choice ticked, and a person lists and revokes their
+  consents. A first-party client still cannot ask for consent with
+  `prompt=consent`. The screen lists the scopes by name: the platform's
+  scopes have no lines of their own yet.
 - **A live session.** Someone already signed in to the Console signs in
   again for a client: no request is answered from a session.
 - **The rest of the admission policy.**
@@ -721,7 +723,7 @@ to, without a separate install.
    and a sign-in with consent that answers the request for one (§8, built).
 3. The rest of §8: refresh tokens, clients without a secret, client
    documents and the policy that names their hosts, then the cloud (built),
-   remembered consent.
+   remembered consent (decided in ADR 082's amendment of 2026-12-02).
 4. Customers' MCP servers.
 5. Skills on the endpoint (§10, built).
 
