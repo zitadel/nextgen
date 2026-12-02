@@ -61,4 +61,4 @@ Every event of a call made with a PAT names you as the actor, the PAT's ID as `t
 
 `revokeMyPersonalAccessToken` (`DELETE /users/me/personal_access_tokens/{personal_access_token_id}`) revokes one; the next call with it answers `401`. A PAT may revoke itself, if it holds `personal_access_token.delete`.
 
-If a PAT leaks, revoke it at once. Deactivating your account ends all of your PATs.
+If a PAT leaks, revoke it at once. Changing your password or signing out does not end your PATs: after you recover your account, list them and revoke any you did not create. Deactivating your account ends all of them.
