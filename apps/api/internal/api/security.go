@@ -387,6 +387,7 @@ var personOwnOperations = map[api.OperationName]bool{
 	api.ListMyPasskeysOperation:      true,
 	api.ListMyIdentityLinksOperation: true,
 	api.GetMyPasswordStateOperation:  true,
+	api.ListMySessionsOperation:      true,
 }
 
 // sessionCookieOperations is the session-only 401 rewrite allowlist.
@@ -407,6 +408,7 @@ var sessionCookieOperations = map[api.OperationName]bool{
 	api.ListMyPasskeysOperation:        true,
 	api.ListMyIdentityLinksOperation:   true,
 	api.GetMyPasswordStateOperation:    true,
+	api.ListMySessionsOperation:        true,
 	api.LookupInvitationOperation:      true,
 	api.AcceptInvitationOperation:      true,
 	api.RejectInvitationOperation:      true,
@@ -432,6 +434,7 @@ var userBoundSessionOperations = map[api.OperationName]bool{
 	api.ListMyPasskeysOperation:      true,
 	api.ListMyIdentityLinksOperation: true,
 	api.GetMyPasswordStateOperation:  true,
+	api.ListMySessionsOperation:      true,
 	api.GetProjectOperation:          true,
 	api.UpdateProjectOperation:       true,
 	api.ListProjectMembersOperation:  true,

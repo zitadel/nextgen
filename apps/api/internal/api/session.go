@@ -251,6 +251,37 @@ func (h Handler) QuerySessions(ctx context.Context, req *api.QuerySessionsReques
 	return resp, nil
 }
 
+// ListMySessions lists the sessions of the person the request is made for,
+// newest first: the project's list held to their own user, in the project
+// they signed in to (ADR 094 §6). The filter is the session's user_id, so no
+// Check is asked, and another user's session is never in it.
+func (h Handler) ListMySessions(ctx context.Context, params api.ListMySessionsParams) (api.ListMySessionsRes, error) {
+	self, err := requireSelf(ctx, params.ProjectID)
+	if err != nil {
+		return nil, err
+	}
+	listed, err := h.sessionService.List(ctx, service.ListSessionInput{
+		ProjectID: self.ProjectID(),
+		Limit:     int(params.Limit.Value),
+		PageToken: string(params.PageToken.Value),
+		Filters:   []service.Filter{{Field: sessionUserFilter, Operation: string(api.FilterOperationEquals), Value: self.UserID()}},
+	})
+	if err != nil {
+		return nil, err
+	}
+	resp := sessionsToAPI(listed.Sessions)
+	if listed.NextPageToken != "" {
+		resp.NextPageToken = api.NewOptNilPageToken(api.PageToken(listed.NextPageToken))
+	}
+	return &api.QuerySessionsResponseHeaders{
+		CacheControl: api.NewOptString(sessionStateCacheControl),
+		Response:     *resp,
+	}, nil
+}
+
+// sessionUserFilter is the session list's filter field for the session's user.
+const sessionUserFilter = string(api.SessionFilterFieldUserID)
+
 func mapQuerySessionsToService(projectID string, req *api.QuerySessionsRequest) service.ListSessionInput {
 	input := service.ListSessionInput{
 		ProjectID: projectID,

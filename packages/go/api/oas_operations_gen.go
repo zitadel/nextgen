@@ -76,6 +76,7 @@ const (
 	ListMyIdentityLinksOperation             OperationName = "ListMyIdentityLinks"
 	ListMyPasskeysOperation                  OperationName = "ListMyPasskeys"
 	ListMyProjectsOperation                  OperationName = "ListMyProjects"
+	ListMySessionsOperation                  OperationName = "ListMySessions"
 	ListMyTeamsOperation                     OperationName = "ListMyTeams"
 	ListPoliciesOperation                    OperationName = "ListPolicies"
 	ListPolicyRevisionsOperation             OperationName = "ListPolicyRevisions"

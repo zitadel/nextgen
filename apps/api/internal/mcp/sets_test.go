@@ -76,6 +76,7 @@ func TestURLChoosesTheToolSets(t *testing.T) {
 			"createUser", "queryUsers", "getUser", "updateUser", "deleteUser", "listUserIdentityLinks",
 			"listUserPasskeys", "getUserPasswordState", "setUserPassword", "listUserTeams", "search",
 			"getMyUser", "getMyUserSchema", "listMyTeams", "listMyPasskeys", "listMyIdentityLinks", "getMyPasswordState",
+			"listMySessions",
 		}, names(t, "/x/users,search"))
 	})
 	t.Run("a URL that reads only lists the tools that read", func(t *testing.T) {
@@ -83,6 +84,7 @@ func TestURLChoosesTheToolSets(t *testing.T) {
 		assert.ElementsMatch(t, []string{
 			"queryUsers", "getUser", "listUserIdentityLinks", "listUserPasskeys", "getUserPasswordState", "listUserTeams",
 			"getMyUser", "getMyUserSchema", "listMyTeams", "listMyPasskeys", "listMyIdentityLinks", "getMyPasswordState",
+			"listMySessions",
 		}, names(t, "/x/users/readonly"))
 		reads := names(t, "/readonly")
 		assert.Contains(t, reads, "evaluatePolicy", "a POST the spec marks read-only")
