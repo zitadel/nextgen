@@ -8,7 +8,7 @@
 > `pat_shared` row)
 > **Related:** [ADR 094](094-project-permission-model.md) §5 and §12 step 7,
 > [ADR 053](053-cross-project-principals.md) §9,
-> [ADR 082](082-oauth-and-oidc-server.md) §7,
+> [ADR 082](082-oauth-and-oidc-server.md) §7 and §8,
 > [ADR 092](092-mcp-server.md) §6,
 > [ADR 033](033-internal-permission-management.md) §3,
 > [identity model](../design/api/identity-model.md#principals),
@@ -34,14 +34,19 @@ record.
 
 The identity model draft gives PATs to principals, and turns `sk_proj` and
 `sk_team` into PATs with an owner type. It predates the 2026-11-25
-amendment. Where the two differ, this ADR follows the amendment.
+amendment. Where the two differ, this ADR follows the amendment. Its "one
+hash, one verify path" for secrets is what §4 builds.
+
+The user decided on 2026-12-02 that the CLI, the API and MCP matter more
+than the Console for creating one, and that the lifetime limit becomes a
+policy later.
 
 ## Decision
 
 ### 1. A PAT is a person's credential on the platform
 
-- Its owner is a person homed in the platform project: someone who signs in to
-  the Console. A customer project's own users hold none.
+- Its owner is a person homed in the platform project: someone who signs in
+  to the Console. A customer project's own users hold none.
 - Its record is in the platform project, beside the person's sessions.
   Nothing about a PAT is stored in a workload project.
 - It reaches a project only through its owner's grants there: owning teams,
@@ -56,15 +61,16 @@ amendment. Where the two differ, this ADR follows the amendment.
 
 - **Scopes.** A PAT is created with one or more scopes. Each must be one a
   person's token can be used for (`PersonScopes`, the list the MCP endpoint
-  advertises). Its scopes never change.
+  advertises), except `personal_access_token.create` (§5). Its scopes never
+  change.
 - **Ceiling, never grant.** The scopes cap what the owner's grants allow at
   the moment of each call. A PAT whose owner loses a role loses what that role
   gave, on the next call.
 - **The same operations as a person's token.** The API takes a PAT on exactly
   the operations it takes a person's OAuth token on (today the Console
-  session's set, after ADR 094 §5 the management class). Each scope an
-  operation names must be among the PAT's, and a refusal names the missing
-  scope.
+  session's set, after ADR 094 §5 the management class), except creating a
+  PAT (§5). Each scope an operation names must be among the PAT's, and a
+  refusal names the missing scope.
 - **Through the MCP endpoint** a PAT is a person's credential, not a
   machine's: the tool list is cut to its scopes, and a destructive call from a
   client that cannot answer the question is refused (ADR 092 §6, ADR 094 §5's
@@ -72,39 +78,60 @@ amendment. Where the two differ, this ADR follows the amendment.
 
 ### 3. Lifetime
 
-- `expires_at` is required, and at most 90 days after creation.
+- `expires_at` is required, and at most 90 days after creation. The limit is
+  one constant now and is meant to become a policy setting later; raising it
+  then breaks nobody, lowering it would.
 - It cannot be extended. A person replaces a PAT by creating another and
   revoking the old one.
 - A PAT also stops working when it is revoked, when its owner is deleted (the
   record goes with the user), and while its owner is not `active`
-  (suspended, deactivated, pending purge). The owner's status is read on
-  every call.
+  (suspended, deactivated, pending purge).
 
-### 4. Shown once, never stored
+### 4. An opaque secret, stored as a hash
 
-- A PAT is `zpat_` followed by a JWE sealed with the platform project's token
-  key. The JWE carries the record's id (`jti`), the owner, the scopes and the
-  expiry: the same format, and the same verify path, as a project secret.
-- The `zpat_` prefix lets secret scanners and the server tell a PAT from
-  other bearers without decrypting it.
-- The create response returns it once (`x-zitadel-returns-secret`). The
-  server stores the record (`tokens`, type `personal_access_token`) and a
-  name, never the token, its hash or any part of it. A list returns the
-  records.
-- Every call reads the record, so revocation takes effect on the next call.
+- A PAT reads `zpat_<id>_<secret><checksum>`:
+  - `<id>` is its record's ID without the `tkn_` prefix, so the server finds
+    the record without a search;
+  - `<secret>` is 43 base62 characters from the system's random source, 256
+    bits;
+  - `<checksum>` is 6 base62 characters of the CRC-32 of everything before
+    it, so a scanner recognises a PAT and a mistyped one is refused without a
+    lookup.
+- The record (`tokens`, type `personal_access_token`) stores the SHA-256 of
+  the secret, never the PAT or the secret. The random secret needs no slow
+  hash. A verification compares the hashes in constant time.
+- The create response returns the PAT once (`x-zitadel-returns-secret`). A
+  list answers the records.
+- **What a call costs.** Every call reads the record by its key, then the
+  owner's status: two point reads, so a revocation takes effect on the next
+  call. No key is involved, so replacing the platform project's keys leaves
+  every PAT working, and a copy of the table holds nothing a caller can use.
 
 ### 5. Who creates, lists and revokes
 
-- **Created only from a Console session**, by its owner, for themselves.
-  Neither a person's OAuth token nor a PAT may create one:
-  - A PAT outlives the consent and the session it was made in. A client
-    granted a person's token through consent could otherwise turn five
-    minutes into ninety days.
-  - Consent grants all requested scopes or none until scope choice ships, and
-    MCP clients ask for every scope the endpoint lists. So a "create PAT"
-    scope that the consent screen never preselects cannot be enforced yet.
-  - A PAT that could create PATs would let a leaked one outlive its own
-    expiry.
+- **Created by the owner, for themselves, through the API**, from the CLI,
+  an MCP client or the Console. A Console session may, and so may a
+  person's OAuth token that carries `personal_access_token.create`.
+- **The create scope is never preselected** on the consent step (ADR 082
+  §8 ticks reads only), so a person ticks it on purpose for a client they
+  trust to hand out a credential in their name.
+- **A PAT holds no scope the token that created it lacks.** A person's token
+  with `user.read` and `personal_access_token.create` creates a PAT with
+  `user.read` at most. A Console session carries no scopes, so it may give
+  any of §2's.
+- **A PAT never creates a PAT**, and never holds
+  `personal_access_token.create`: a leaked one cannot outlive its own expiry.
+- **The client is recorded.** The record and its `auth.token.issued` event
+  name the client of the token that created it (`client_id`), and a list
+  answers it. A Console session's PAT names none.
+- **A PAT outlives its client's grant.** It is meant to outlive the session
+  and the client that made it: that is why it exists. Its own expiry and
+  revocation end it, and the list shows which client made each. There is no
+  operation yet that ends one client's grant; when there is, ending the PATs
+  it created as well is a small change.
+- **The MCP endpoint does not ask before creating one.** Like the other
+  operations that answer with a credential (ADR 094 §5, PR 3542), the
+  deliberately ticked scope is the gate, and the event names the client.
 - **Listed and revoked by the owner** with any credential of theirs that
   carries the scope: a Console session, a person's token, or a PAT (a PAT may
   revoke itself). Listing asks `personal_access_token.read`, revoking
@@ -118,15 +145,17 @@ amendment. Where the two differ, this ADR follows the amendment.
 ### 6. Events
 
 - Creating a PAT records `auth.token.issued` on the token, with the owner as
-  actor and the PAT's scopes, type, name and expiry in its payload.
+  actor, the creating client as `client_id`, and the PAT's scopes, type and
+  expiry in its payload. Its name stays out of the event, as user text does.
 - Revoking one records `auth.token.revoked`, with whoever revoked it as actor.
 - Every event of a call made with a PAT names the owner as `actor_id`, the
   owner's kind (`human`) as `actor_type`, the PAT's id as `token_id`, and
   `pat_shared` as `delegation_type`. So "what did this PAT do" is a filter on
   `token_id`, and "what did PATs do" one on `delegation_type`.
 - ADR 048 §5's row for `pat_shared` names a `client_id` from an
-  `on_behalf_of_app`. A PAT is never bound to an application (ADR 036), so
-  that `client_id` stays empty.
+  `on_behalf_of_app`. A PAT is never a client's identity (ADR 036), so the
+  events of its calls carry no `client_id`; the client that created it is on
+  its record and its `auth.token.issued`.
 
 ### 7. Where this sits in ADR 094's sequence
 
@@ -154,9 +183,9 @@ dialect. None of it is built by this ADR.
 ### Positive
 
 - A CI job or a remote agent can hold a credential that names a person, is
-  capped by scopes, expires and can be revoked.
-- No new verify path: a PAT is introspected as a project secret is, then
-  authorized as a person's token is.
+  capped by scopes, expires and can be revoked, and an agent the person
+  trusts can make one for itself.
+- A PAT is authorized as a person's token is, by the same gate.
 - The project secret can shrink to an application's sign-in calls and local
   development once people have moved (ADR 094, related decisions).
 
@@ -164,19 +193,30 @@ dialect. None of it is built by this ADR.
 
 - A leaked PAT works for up to 90 days unless it is revoked. Its scopes and
   its owner's grants bound it, and its events name it.
-- Every call with a PAT reads the token record and the owner's status: two
-  reads where a project secret needs one.
-- A PAT is a JWE of a few hundred bytes, longer than an opaque secret.
-- Creating a PAT needs the Console, so until it has a screen for it, the only
-  caller is a browser with a Console session.
+- A person who ticks the create scope for a client lets that client hand out
+  90-day credentials in their name, within the scopes they gave it.
+- Every call with a PAT reads the token record and the owner's status.
+- `tokens` gains three nullable columns that only PATs fill.
 
 ## Rejected alternatives
 
-### An opaque random secret, stored hashed
+### A JWE sealed with the platform project's token key
 
-The usual shape (`ghp_…`). It needs a hash column and index on `tokens` in
-three dialects, and a second verify path. A JWE stores nothing secret either,
-and its verify path exists.
+The format and verify path of a project secret. It works only while that
+key, or an older one kept for it, can still open the PAT, so replacing the
+key would end or keep every PAT at once. A hashed secret does not depend on a
+key.
+
+### Creating a PAT from a Console session only
+
+The safest gate, but the Console has no page for it, and the CLI, the API and
+MCP are where agents work. The never-preselected scope and the scope ceiling
+keep the consent meaningful instead.
+
+### Only the CLI's own client creates a PAT
+
+It would exclude MCP clients and other tools the person consented to, which
+the agent-native goal wants. A client is recorded instead.
 
 ### A PAT per project
 
@@ -184,16 +224,11 @@ A person works on many projects through teams and grants, and a project's own
 users are not the people who manage it. A per-project PAT would also put a
 person's credential in a customer's project.
 
-### Creating a PAT with a person's OAuth token under a scope never preselected
-
-Right once a person can choose scopes on the consent screen. Until then every
-MCP client would be granted it with the rest. Revisit with scope choice, for
-`zitadel login` users who want a PAT from the command line.
-
 ### A PAT without expiry, or with a year
 
 ADR 036 makes expiry a condition. A year is common, but a PAT is a bridge to
-workload identity and machine identities, and 90 days bounds a leak.
+workload identity and machine identities, and 90 days bounds a leak until
+the limit is a policy.
 
 ### Its own principal with a copy of the owner's grants
 
@@ -207,4 +242,4 @@ would outlive a role the owner lost.
 - The API reference for the three operations; the guide for an agent's
   credential.
 - `docs/design/api/identity-model.md`: PATs belong to a person, per this ADR.
-- `apps/cli/skills/zitadel-cli/SKILL.md`, once the CLI uses a PAT.
+- `apps/cli/skills/zitadel-cli/SKILL.md`, once the CLI creates or uses a PAT.
