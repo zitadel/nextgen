@@ -678,7 +678,9 @@ export function setupMockHandlers(
       }
       // A pin is never refused: one the mock does not serve gets the newest release.
       servedRelease =
-        pin !== undefined && !pinsIgnored && RELEASE_ID.test(pin) ? pin : NEWEST_RELEASE_ID;
+        pin !== undefined && !pinsIgnored && !answered && RELEASE_ID.test(pin)
+          ? pin
+          : NEWEST_RELEASE_ID;
       startFlow(body.purpose, answered);
       return HttpResponse.json(await currentResponse(), {
         status: 201,

@@ -3,8 +3,8 @@ type: object
 description: |
   Payload for `flow.pin_not_served`. The event's `entity_id` is the
   authentication attempt the flow started, and its `flow_id` is the flow.
-  The flow was served the newest deployment on its target instead of the
-  release its `X-Zitadel-Release` header named.
+  The flow was served another release than the one its `X-Zitadel-Release`
+  header named.
 required:
   - requested_release
   - served_release_id
