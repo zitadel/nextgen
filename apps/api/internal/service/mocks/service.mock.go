@@ -520,6 +520,45 @@ func (c *MockAllStatementsCheckPlatformOperatorCall) DoAndReturn(f func(context.
 	return c
 }
 
+// CheckSessionUser mocks base method.
+func (m *MockAllStatements) CheckSessionUser(ctx context.Context, params domain.AuthzSessionUserParams) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CheckSessionUser", ctx, params)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CheckSessionUser indicates an expected call of CheckSessionUser.
+func (mr *MockAllStatementsMockRecorder) CheckSessionUser(ctx, params any) *MockAllStatementsCheckSessionUserCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CheckSessionUser", reflect.TypeOf((*MockAllStatements)(nil).CheckSessionUser), ctx, params)
+	return &MockAllStatementsCheckSessionUserCall{Call: call}
+}
+
+// MockAllStatementsCheckSessionUserCall wrap *gomock.Call
+type MockAllStatementsCheckSessionUserCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsCheckSessionUserCall) Return(arg0 bool, arg1 error) *MockAllStatementsCheckSessionUserCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsCheckSessionUserCall) Do(f func(context.Context, domain.AuthzSessionUserParams) (bool, error)) *MockAllStatementsCheckSessionUserCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsCheckSessionUserCall) DoAndReturn(f func(context.Context, domain.AuthzSessionUserParams) (bool, error)) *MockAllStatementsCheckSessionUserCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // ConsumeSSOState mocks base method.
 func (m *MockAllStatements) ConsumeSSOState(ctx context.Context, projectID, stateHash, bindingNonce string) (*domain.SSOCallbackCheck, error) {
 	m.ctrl.T.Helper()
@@ -15890,6 +15929,45 @@ func (c *MockAuthzResolverStatementsCheckPlatformOperatorCall) Do(f func(context
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockAuthzResolverStatementsCheckPlatformOperatorCall) DoAndReturn(f func(context.Context, domain.AuthzPlatformCheckParams) (bool, error)) *MockAuthzResolverStatementsCheckPlatformOperatorCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// CheckSessionUser mocks base method.
+func (m *MockAuthzResolverStatements) CheckSessionUser(ctx context.Context, params domain.AuthzSessionUserParams) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CheckSessionUser", ctx, params)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CheckSessionUser indicates an expected call of CheckSessionUser.
+func (mr *MockAuthzResolverStatementsMockRecorder) CheckSessionUser(ctx, params any) *MockAuthzResolverStatementsCheckSessionUserCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CheckSessionUser", reflect.TypeOf((*MockAuthzResolverStatements)(nil).CheckSessionUser), ctx, params)
+	return &MockAuthzResolverStatementsCheckSessionUserCall{Call: call}
+}
+
+// MockAuthzResolverStatementsCheckSessionUserCall wrap *gomock.Call
+type MockAuthzResolverStatementsCheckSessionUserCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAuthzResolverStatementsCheckSessionUserCall) Return(arg0 bool, arg1 error) *MockAuthzResolverStatementsCheckSessionUserCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAuthzResolverStatementsCheckSessionUserCall) Do(f func(context.Context, domain.AuthzSessionUserParams) (bool, error)) *MockAuthzResolverStatementsCheckSessionUserCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAuthzResolverStatementsCheckSessionUserCall) DoAndReturn(f func(context.Context, domain.AuthzSessionUserParams) (bool, error)) *MockAuthzResolverStatementsCheckSessionUserCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
