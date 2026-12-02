@@ -1,5 +1,6 @@
 import { it } from "@zitadel/api-mock/vitest-browser";
 import { applySession } from "@zitadel/api-mock";
+import { configureZitadel } from "@zitadel/sdk-core/config";
 import { sessionStore } from "@zitadel/sdk-core/session";
 import { get } from "svelte/store";
 import { afterEach, describe, expect, vi } from "vitest";
@@ -157,5 +158,29 @@ describe("useBindResource()", () => {
       expect(after).toContain("authenticated");
     });
     second();
+  });
+  it("refreshes the store it subscribed to after configureZitadel() runs, so the readable shows the answer", async () => {
+    applySession(null);
+    const store = bindResource("useThing", sessionStore, {});
+    let latest: { status: string } = { status: "" };
+    const unsubscribe = store.subscribe((value) => {
+      latest = value;
+    });
+    await vi.waitFor(() => {
+      expect(latest.status).toBe("error");
+    });
+
+    configureZitadel({ projectId: "sv-late" });
+    applySession({
+      project_id: "sv-late",
+      user_id: "user-1",
+      user: { user_id: "user-1", identifier: "bob@example.com", display: "Bob" },
+    });
+    await store.refresh();
+
+    await vi.waitFor(() => {
+      expect(latest.status).toBe("authenticated");
+    });
+    unsubscribe();
   });
 });
