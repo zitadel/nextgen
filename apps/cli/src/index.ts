@@ -33,9 +33,9 @@ import Logs from "./cli/commands/server/logs";
 import OriginAdd from "./cli/commands/origin/add";
 import OriginList from "./cli/commands/origin/list";
 import OriginRm from "./cli/commands/origin/rm";
-import PatCreate from "./cli/commands/pat/create";
-import PatList from "./cli/commands/pat/list";
-import PatRevoke from "./cli/commands/pat/revoke";
+import PatCreate from "./cli/commands/personal-access-token/create";
+import PatList from "./cli/commands/personal-access-token/list";
+import PatRevoke from "./cli/commands/personal-access-token/revoke";
 import Preview from "./cli/commands/preview/index";
 import PreviewList from "./cli/commands/preview/list";
 import PreviewRm from "./cli/commands/preview/rm";
@@ -114,9 +114,9 @@ export const WORKFLOW_COMMANDS = {
   "origin:add": OriginAdd,
   "origin:list": OriginList,
   "origin:rm": OriginRm,
-  "pat:create": PatCreate,
-  "pat:list": PatList,
-  "pat:revoke": PatRevoke,
+  "personal-access-token:create": PatCreate,
+  "personal-access-token:list": PatList,
+  "personal-access-token:revoke": PatRevoke,
   "policy:test": PolicyTest,
   "preview:list": PreviewList,
   "preview:rm": PreviewRm,

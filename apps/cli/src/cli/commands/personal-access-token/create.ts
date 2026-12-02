@@ -78,7 +78,7 @@ const SHOWN_ONCE =
   "This token is shown only once. Store it as a secret now, for example in your CI's secret store.";
 
 /**
- * `zitadel pat create` — create a personal access token for a CI job or an
+ * `zitadel personal-access-token create` — create a personal access token for a CI job or an
  * agent with no person at the keyboard (ADR 095). It acts as you, with the
  * scopes you give it and no more than your sign-in holds, until it expires
  * or you revoke it. The token is in this command's output and nowhere else.
@@ -90,8 +90,8 @@ export default class PatCreate extends Telemetered(Promptable(PersonChangeComman
   static override groupOrder = 11;
 
   static override examples = [
-    '<%= config.bin %> pat create --name "Deploy from CI" --scope deployment.read --scope release.read',
-    '<%= config.bin %> pat create --name "Nightly report" --scope project.read --expires-in 7 --json',
+    '<%= config.bin %> personal-access-token create --name "Deploy from CI" --scope deployment.read --scope release.read',
+    '<%= config.bin %> personal-access-token create --name "Nightly report" --scope project.read --expires-in 7 --json',
   ];
   static override flags = {
     name: Flags.custom<string>({ parse: reads(NAME) })({
@@ -152,7 +152,10 @@ export default class PatCreate extends Telemetered(Promptable(PersonChangeComman
       placeholder: "Deploy from CI",
       flag: "--name",
       given: flags.name,
-      retry: this.suggest({ id: "pat:create", flags: { name: "Deploy from CI" } }),
+      retry: this.suggest({
+        id: "personal-access-token:create",
+        flags: { name: "Deploy from CI" },
+      }),
       parse: (value) => {
         const parsed = NAME_SCHEMA.safeParse(value);
         return parsed.success
@@ -169,7 +172,7 @@ export default class PatCreate extends Telemetered(Promptable(PersonChangeComman
         flag: "--scope",
         required: true,
         retry: this.suggest({
-          id: "pat:create",
+          id: "personal-access-token:create",
           flags: { name, scope: [held[0] ?? "project.read"] },
         }),
         options: held.map((scope) => {
@@ -203,7 +206,7 @@ export default class PatCreate extends Telemetered(Promptable(PersonChangeComman
         ],
         lines: [escapeControlCharacters(created.token), SHOWN_ONCE],
       },
-      next: { commands: [this.suggest({ id: "pat:list" })] },
+      next: { commands: [this.suggest({ id: "personal-access-token:list" })] },
     };
   }
 }

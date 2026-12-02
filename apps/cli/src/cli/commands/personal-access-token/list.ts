@@ -30,7 +30,7 @@ const LIMIT = {
 } as const satisfies Refused<number>;
 
 /**
- * `zitadel pat list` — list your personal access tokens, newest first: their
+ * `zitadel personal-access-token list` — list your personal access tokens, newest first: their
  * names, scopes, expiry and the client that created each. Never a token.
  */
 export default class PatList extends Telemetered(PersonReadCommand) {
@@ -40,8 +40,8 @@ export default class PatList extends Telemetered(PersonReadCommand) {
   static override groupOrder = 12;
 
   static override examples = [
-    "<%= config.bin %> pat list",
-    "<%= config.bin %> pat list --all --json",
+    "<%= config.bin %> personal-access-token list",
+    "<%= config.bin %> personal-access-token list --all --json",
   ];
   static override flags = relatedFlags(
     {

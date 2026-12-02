@@ -1312,7 +1312,7 @@ export class ScaffoldedApp {
   /** Creates a personal access token as the signed-in person, and answers its id. */
   async aPersonalAccessToken(): Promise<string> {
     const result = await this.cli([
-      "pat",
+      "personal-access-token",
       "create",
       "--name",
       "Deploy from CI",
@@ -1320,14 +1320,14 @@ export class ScaffoldedApp {
       "project.read",
       "--json",
     ]);
-    expect(result, "pat create should have succeeded").toSucceed();
+    expect(result, "personal-access-token create should have succeeded").toSucceed();
     return this.envelopeOf<{ id: string }>(result).data.id;
   }
 
-  /** The ids of the signed-in person's tokens, newest first, as `pat list` reports them. */
+  /** The ids of the signed-in person's tokens, newest first, as `personal-access-token list` reports them. */
   async personalAccessTokenIds(): Promise<string[]> {
-    const result = await this.cli(["pat", "list", "--all", "--json"]);
-    expect(result, "pat list should have succeeded").toSucceed();
+    const result = await this.cli(["personal-access-token", "list", "--all", "--json"]);
+    expect(result, "personal-access-token list should have succeeded").toSucceed();
     return this.envelopeOf<{ items: { id: string }[] }>(result).data.items.map((token) => token.id);
   }
 
@@ -3298,7 +3298,12 @@ export { asTerminal };
  * @returns True when the command declares `--server`, or when no command is named.
  */
 /** The commands that act as the signed-in person, which read the CLI's config directory. */
-const ACTS_AS_A_PERSON: ReadonlySet<string> = new Set(["login", "logout", "pat", "pats"]);
+const ACTS_AS_A_PERSON: ReadonlySet<string> = new Set([
+  "login",
+  "logout",
+  "personal-access-token",
+  "personal-access-tokens",
+]);
 
 function takesServer(args: readonly string[]): boolean {
   const words = args.filter((arg) => {

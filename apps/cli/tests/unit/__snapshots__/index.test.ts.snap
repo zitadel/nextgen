@@ -751,7 +751,7 @@ exports[`the flags each command takes > are pinned for every command 1`] = `
     "telemetry",
     "verbose",
   ],
-  "pat:create": [
+  "personal-access-token:create": [
     "color",
     "cwd",
     "debug",
@@ -765,7 +765,7 @@ exports[`the flags each command takes > are pinned for every command 1`] = `
     "telemetry",
     "verbose",
   ],
-  "pat:list": [
+  "personal-access-token:list": [
     "all",
     "color",
     "cwd",
@@ -780,7 +780,7 @@ exports[`the flags each command takes > are pinned for every command 1`] = `
     "telemetry",
     "verbose",
   ],
-  "pat:revoke": [
+  "personal-access-token:revoke": [
     "color",
     "cwd",
     "debug",

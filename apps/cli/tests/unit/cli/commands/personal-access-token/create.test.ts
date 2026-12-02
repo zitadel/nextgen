@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import PatCreate from "@/cli/commands/pat/create";
+import PatCreate from "@/cli/commands/personal-access-token/create";
 import { parseFlag } from "@tests/helpers/inputs";
 
-describe("pat create", () => {
+describe("personal-access-token create", () => {
   describe("with --name", () => {
     it("takes a name, trimmed", async () => {
       await expect(parseFlag(PatCreate.flags.name, "  Deploy from CI ", "name")).resolves.toBe(

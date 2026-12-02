@@ -69,7 +69,9 @@ describe("login", () => {
 
         await app.run(["login", "--dry-run", "--json"]);
 
-        expect(await app.run(["pat", "list", "--json"])).toFailWith("E_CREDENTIAL_MISSING");
+        expect(await app.run(["personal-access-token", "list", "--json"])).toFailWith(
+          "E_CREDENTIAL_MISSING",
+        );
       });
     });
   });

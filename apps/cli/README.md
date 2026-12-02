@@ -182,9 +182,9 @@ which ships in this package.
 * [`zitadel origin add PATTERN`](#zitadel-origin-add-pattern)
 * [`zitadel origin list`](#zitadel-origin-list)
 * [`zitadel origin rm PATTERN`](#zitadel-origin-rm-pattern)
-* [`zitadel pat create`](#zitadel-pat-create)
-* [`zitadel pat list`](#zitadel-pat-list)
-* [`zitadel pat revoke [TOKEN_ID]`](#zitadel-pat-revoke-token_id)
+* [`zitadel personal-access-token create`](#zitadel-personal-access-token-create)
+* [`zitadel personal-access-token list`](#zitadel-personal-access-token-list)
+* [`zitadel personal-access-token revoke [TOKEN_ID]`](#zitadel-personal-access-token-revoke-token_id)
 * [`zitadel policy get POLICY`](#zitadel-policy-get-policy)
 * [`zitadel policy list`](#zitadel-policy-list)
 * [`zitadel policy test [OPERATION]`](#zitadel-policy-test-operation)
@@ -2200,8 +2200,8 @@ DESCRIPTION
   Sign in to a Zitadel server as yourself, in the browser.
 
   The browser signs you in through the server's own login and asks which scopes to grant. The sign-in is kept in the
-  CLI's config directory, outside every project, and refreshed as it expires. The commands that act as you, such as pat
-  create, use it.
+  CLI's config directory, outside every project, and refreshed as it expires. The commands that act as you, such as
+  personal-access-token create, use it.
 
 EXAMPLES
   $ zitadel login
@@ -2238,7 +2238,7 @@ GLOBAL FLAGS
 DESCRIPTION
   Forget your sign-in at a Zitadel server on this machine.
 
-  Your personal access tokens keep working; revoke them with pat revoke.
+  Your personal access tokens keep working; revoke them with personal-access-token revoke.
 
 EXAMPLES
   $ zitadel logout
@@ -2406,13 +2406,13 @@ EXAMPLES
   $ zitadel origin rm https://app.acme.com --force
 ```
 
-## `zitadel pat create`
+## `zitadel personal-access-token create`
 
 Create a personal access token for a CI job or an agent, acting as you.
 
 ```
 USAGE
-  $ zitadel pat create [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color]
+  $ zitadel personal-access-token create [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color]
     [--dry-run] [--telemetry] [--name <value>] [--scope <value>...] [--expires-in <value>]
 
 FLAGS
@@ -2440,18 +2440,18 @@ DESCRIPTION
   most 90). It is shown once. Send it as an Authorization: Bearer header to the API or the MCP endpoint.
 
 EXAMPLES
-  $ zitadel pat create --name "Deploy from CI" --scope deployment.read --scope release.read
+  $ zitadel personal-access-token create --name "Deploy from CI" --scope deployment.read --scope release.read
 
-  $ zitadel pat create --name "Nightly report" --scope project.read --expires-in 7 --json
+  $ zitadel personal-access-token create --name "Nightly report" --scope project.read --expires-in 7 --json
 ```
 
-## `zitadel pat list`
+## `zitadel personal-access-token list`
 
 List your personal access tokens, newest first. A token is never shown again.
 
 ```
 USAGE
-  $ zitadel pat list [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color]
+  $ zitadel personal-access-token list [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color]
     [--telemetry] [--limit <value>] [-a | --page-token <value>] [--fields <value>] [--plain]
 
 FLAGS
@@ -2478,18 +2478,18 @@ DESCRIPTION
   List your personal access tokens, newest first. A token is never shown again.
 
 EXAMPLES
-  $ zitadel pat list
+  $ zitadel personal-access-token list
 
-  $ zitadel pat list --all --json
+  $ zitadel personal-access-token list --all --json
 ```
 
-## `zitadel pat revoke [TOKEN_ID]`
+## `zitadel personal-access-token revoke [TOKEN_ID]`
 
 Revoke one of your personal access tokens, so it stops working at once.
 
 ```
 USAGE
-  $ zitadel pat revoke [TOKEN_ID] [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug]
+  $ zitadel personal-access-token revoke [TOKEN_ID] [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug]
     [--color] [--dry-run] [-f] [--telemetry]
 
 ARGUMENTS
@@ -2515,9 +2515,9 @@ DESCRIPTION
   Revoke one of your personal access tokens, so it stops working at once.
 
 EXAMPLES
-  $ zitadel pat revoke
+  $ zitadel personal-access-token revoke
 
-  $ zitadel pat revoke tkn_01JD3B7K2M9P4R6T8V0X2Z4C6E --force
+  $ zitadel personal-access-token revoke tkn_01JD3B7K2M9P4R6T8V0X2Z4C6E --force
 ```
 
 ## `zitadel policy get POLICY`

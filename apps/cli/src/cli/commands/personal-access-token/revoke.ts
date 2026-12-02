@@ -15,7 +15,7 @@ import { Telemetered } from "@/cli/telemetry/telemetered";
 import { personalAccessTokenIdSchema } from "./id";
 
 /**
- * The token `pat revoke` revokes, as the API spells its id. It is annotated
+ * The token `personal-access-token revoke` revokes, as the API spells its id. It is annotated
  * because its `next` names this topic's list, which would make the type
  * circular.
  */
@@ -23,8 +23,8 @@ const TOKEN_ID: Refused<string> = {
   schema: personalAccessTokenIdSchema,
   refusal: {
     message: "Invalid {input}: {problem}",
-    hint: "Find one with `zitadel pat list`.",
-    next: [{ id: "pat:list" }],
+    hint: "Find one with `zitadel personal-access-token list`.",
+    next: [{ id: "personal-access-token:list" }],
     details: { argument: "{input}" },
   },
 };
@@ -32,18 +32,18 @@ const TOKEN_ID: Refused<string> = {
 /** How a bare revoke is refused when it cannot pick. */
 const NO_ID_REFUSAL = {
   message: "Name the personal access token to revoke",
-  hint: "Pass its id; find one with `zitadel pat list`.",
-  next: [{ id: "pat:list" }],
+  hint: "Pass its id; find one with `zitadel personal-access-token list`.",
+  next: [{ id: "personal-access-token:list" }],
 } as const satisfies Refusal;
 
 /** How a bare revoke is refused when the person has no token. */
 const NOTHING_TO_REVOKE_REFUSAL = {
   message: "You have no personal access tokens",
-  next: [{ id: "pat:create" }],
+  next: [{ id: "personal-access-token:create" }],
 } as const satisfies Refusal;
 
 /**
- * `zitadel pat revoke [token_id]` — revoke one of your personal access
+ * `zitadel personal-access-token revoke [token_id]` — revoke one of your personal access
  * tokens: it stops working on its next call. Without an id it offers your
  * tokens to pick from.
  */
@@ -59,8 +59,8 @@ export default class PatRevoke extends Telemetered(
   static override groupOrder = 13;
 
   static override examples = [
-    "<%= config.bin %> pat revoke",
-    "<%= config.bin %> pat revoke tkn_01JD3B7K2M9P4R6T8V0X2Z4C6E --force",
+    "<%= config.bin %> personal-access-token revoke",
+    "<%= config.bin %> personal-access-token revoke tkn_01JD3B7K2M9P4R6T8V0X2Z4C6E --force",
   ];
   static override args = {
     token_id: Args.custom<string>({ parse: taken(TOKEN_ID) })({
@@ -108,7 +108,7 @@ export default class PatRevoke extends Telemetered(
       (await this.ask.select({
         name: "token id",
         message: "Which personal access token would you like to revoke?",
-        retry: this.suggest({ id: "pat:list" }),
+        retry: this.suggest({ id: "personal-access-token:list" }),
         options: listed.map((token) => {
           return {
             value: token.id,

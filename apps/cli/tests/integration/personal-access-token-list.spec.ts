@@ -3,11 +3,11 @@ import { describe, expect, it } from "vitest";
 import { usePlatformMock } from "@tests/helpers/platform";
 import { anApp } from "@tests/helpers/project";
 
-const LIST = ["pat", "list"];
+const LIST = ["personal-access-token", "list"];
 
 const platform = usePlatformMock();
 
-describe("pat list", () => {
+describe("personal-access-token list", () => {
   describe("against an invalid server", () => {
     describe("that is not a zitadel api", () => {
       it("fails", async () => {

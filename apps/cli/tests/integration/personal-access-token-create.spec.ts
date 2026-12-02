@@ -3,11 +3,18 @@ import { describe, expect, it } from "vitest";
 import { usePlatformMock } from "@tests/helpers/platform";
 import { anApp } from "@tests/helpers/project";
 
-const CREATE = ["pat", "create", "--name", "Deploy from CI", "--scope", "project.read"];
+const CREATE = [
+  "personal-access-token",
+  "create",
+  "--name",
+  "Deploy from CI",
+  "--scope",
+  "project.read",
+];
 
 const platform = usePlatformMock();
 
-describe("pat create", () => {
+describe("personal-access-token create", () => {
   describe("against an invalid server", () => {
     describe("that is not a zitadel api", () => {
       it("fails", async () => {
@@ -77,7 +84,7 @@ describe("pat create", () => {
         await app.signedIn();
 
         const result = await app.run([
-          "pat",
+          "personal-access-token",
           "create",
           "--name",
           "CI",
@@ -111,7 +118,13 @@ describe("pat create", () => {
         const app = await anApp();
         await app.signedIn();
 
-        const result = await app.run(["pat", "create", "--scope", "project.read", "--json"]);
+        const result = await app.run([
+          "personal-access-token",
+          "create",
+          "--scope",
+          "project.read",
+          "--json",
+        ]);
 
         expect(result).toFail();
       });

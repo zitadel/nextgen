@@ -19,11 +19,11 @@ Sign in once with `zitadel login`. It opens your browser on the server's own sig
 
 ```sh
 zitadel login --server "$ZITADEL_URL"
-zitadel pat create --server "$ZITADEL_URL" --name "Deploy from CI" \
+zitadel personal-access-token create --server "$ZITADEL_URL" --name "Deploy from CI" \
   --scope project.read --scope deployment.read --expires-in 30
 ```
 
-`pat create` prints the token once. `zitadel pat list` shows your PATs without their tokens, `zitadel pat revoke <id>` revokes one, and `zitadel logout` forgets the sign-in on this machine; your PATs keep working until they expire or you revoke them.
+`personal-access-token create` prints the token once. `zitadel personal-access-token list` shows your PATs without their tokens, `zitadel personal-access-token revoke <id>` revokes one, and `zitadel logout` forgets the sign-in on this machine; your PATs keep working until they expire or you revoke them.
 
 ## Create a PAT through the API
 
