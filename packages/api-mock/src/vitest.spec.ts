@@ -1,18 +1,17 @@
 /**
- * The per-test clearing every SDK's suite depends on.
+ * The per-test clearing every suite depends on.
  *
- * `serveMockFlowApi()` is called once from a `setupFiles` entry, and its `beforeEach` is what
- * gives each spec a mock with no overlay left over from the one before. Nothing tested that, so a
- * dropped line would have leaked branding, providers, a passkey offer, a session or a terminal
- * resume into every later spec in every SDK, where a test would then pass or fail for a reason
- * that is not in it.
+ * The `mock` fixture is what gives each spec a mock with no overlay left over from the one before.
+ * Nothing tested that, so a dropped line would leak branding, providers, a passkey offer, a session
+ * or a terminal resume into every later spec, where a test would pass or fail for a reason that is
+ * not in it.
  *
  * The two tests below are ordered: the first applies all five overlays and the second asserts the
- * slate is clean, which only holds if the harness cleared them in between.
+ * slate is clean, which only holds if the fixture cleared them in between.
  */
 import { createFlow, getFlowStep } from "@zitadel/api/generated/endpoints/zitadelNextGen";
 import { ZitadelClient } from "@zitadel/api/runtime/client";
-import { describe, expect, it } from "vitest";
+import { describe, expect } from "vitest";
 
 import {
   applyBranding,
@@ -21,15 +20,13 @@ import {
   applySsoProviders,
   applyTerminalResume,
 } from "./index.js";
-import { serveMockFlowApi } from "./vitest.js";
+import { it } from "./vitest.js";
 
 const PROJECT_ID = "proj_mock";
 
-serveMockFlowApi();
-
 const client = new ZitadelClient({ baseUrl: "http://localhost/api/v1" });
 
-describe("the harness clears every overlay between tests", () => {
+describe("the fixture clears every overlay between tests", () => {
   it("applies all five overlays", async () => {
     applyBranding({ layout: "split", logo_url: "https://logo.example/img.svg" });
     applySsoProviders([{ id: "google", name: "Google", template: "google" }]);

@@ -1,9 +1,10 @@
 import { render, waitFor } from "@solidjs/testing-library";
 import { applyTerminalResume } from "@zitadel/api-mock";
+import { it } from "@zitadel/api-mock/vitest-browser";
 import { _resetConfigForTesting, configureZitadel } from "@zitadel/api/config";
 import { hydrate } from "solid-js/web";
 import { commands } from "vitest/browser";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect } from "vitest";
 
 import { ZitadelLogin } from "../index";
 import { widgetTags } from "@zitadel/sdk-core/types";

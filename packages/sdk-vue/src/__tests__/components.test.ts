@@ -1,3 +1,4 @@
+import { it } from "@zitadel/api-mock/vitest-browser";
 import type {
   ZitadelLogin as ZitadelLoginElement,
   ZitadelLogout as ZitadelLogoutElement,
@@ -20,7 +21,7 @@ import {
   widgetNames,
   widgetTags,
 } from "@zitadel/sdk-core/types";
-import { afterEach, describe, expect, expectTypeOf, it } from "vitest";
+import { afterEach, describe, expect, expectTypeOf } from "vitest";
 import { createSSRApp, defineComponent, h, nextTick, shallowRef, type Ref } from "vue";
 import { renderToString } from "vue/server-renderer";
 
@@ -768,6 +769,7 @@ afterEach(() => {
 });
 
 describeStandardAttributes<ForwardedAttributes, WidgetProps>({
+  it,
   mountWidget,
   staleOnRemoval,
   accepted: true,

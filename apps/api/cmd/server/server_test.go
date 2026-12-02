@@ -23,6 +23,7 @@ import (
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/instrumentation"
 	"github.com/zitadel/nextgen/internal/instrumentation/zlog"
+	"github.com/zitadel/nextgen/internal/service"
 )
 
 func TestLoadConfigReadsPostgresDatabaseEnv(t *testing.T) {
@@ -553,6 +554,41 @@ func TestLoadConfigMCP(t *testing.T) {
 		cfg, err := loadConfig(configPath)
 		require.NoError(t, err)
 		assert.Equal(t, MCPConfig{}, cfg.MCP)
+	})
+}
+
+func TestLoadConfigPolicyDecisions(t *testing.T) {
+	emptyConfig := func(t *testing.T) string {
+		t.Helper()
+		configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
+		require.NoError(t, os.WriteFile(configPath, nil, 0o600))
+		return configPath
+	}
+
+	t.Run("defaults to denials", func(t *testing.T) {
+		t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+		cfg, err := loadConfig(emptyConfig(t))
+		require.NoError(t, err)
+		assert.Equal(t, service.PolicyDecisionsDeny, cfg.Events.Policy.Decisions)
+		require.NoError(t, cfg.Validate())
+	})
+
+	t.Run("is set from the environment", func(t *testing.T) {
+		t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+		t.Setenv("NEXTGEN_EVENTS_POLICY_DECISIONS", "all")
+		cfg, err := loadConfig(emptyConfig(t))
+		require.NoError(t, err)
+		assert.Equal(t, service.PolicyDecisionsAll, cfg.Events.Policy.Decisions)
+	})
+
+	t.Run("refuses a value that names no selection", func(t *testing.T) {
+		t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+		t.Setenv("NEXTGEN_EVENTS_POLICY_DECISIONS", "denied")
+		cfg, err := loadConfig(emptyConfig(t))
+		if err == nil {
+			err = cfg.Validate()
+		}
+		require.ErrorContains(t, err, "events.policy.decisions")
 	})
 }
 

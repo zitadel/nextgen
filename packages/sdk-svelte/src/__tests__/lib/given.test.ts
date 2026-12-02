@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { it } from "@zitadel/api-mock/vitest-browser";
+import { describe, expect } from "vitest";
 
 import { assignGiven } from "../../lib/given";
 

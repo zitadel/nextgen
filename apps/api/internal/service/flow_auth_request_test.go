@@ -97,10 +97,12 @@ type codeIssuer struct {
 	code   string
 	err    error
 	calls  int
+	scopes []string
 }
 
-func (c *codeIssuer) IssueCode(_ context.Context, projectID, authRequestID, userID, sessionID string) (string, error) {
+func (c *codeIssuer) IssueCode(_ context.Context, projectID, authRequestID, userID, sessionID string, scopes []string) (string, error) {
 	c.calls++
+	c.scopes = scopes
 	require.True(c.t, c.expect && c.calls == 1, "a code issued that the test did not expect")
 	assert.Equal(c.t, []string{"proj_1", "authreq_1", "user_1", "sess_1"}, []string{projectID, authRequestID, userID, sessionID})
 	return c.code, c.err
@@ -298,11 +300,14 @@ func TestFlowAuthRequests_Answer(t *testing.T) {
 	w.stored()
 	w.requests.issues("dep_1.the-code", nil)
 
-	redirect, err := w.sut.Answer(t.Context(), flowAuthRequestInput)
+	in := flowAuthRequestInput
+	in.Scopes = []string{"user.read"}
+	redirect, err := w.sut.Answer(t.Context(), in)
 	require.NoError(t, err)
 	query := answered(t, redirect)
 	assert.Equal(t, "dep_1.the-code", query.Get("code"))
 	assert.False(t, query.Has("error"))
+	assert.Equal(t, []string{"user.read"}, w.requests.scopes, "the code is issued for the scopes the person granted")
 }
 
 // A refusal spends the request like an answer does, and hands nobody the
@@ -313,8 +318,11 @@ func TestFlowAuthRequests_Deny(t *testing.T) {
 	w.stored()
 	w.requests.issues("dep_1.the-code", nil)
 
-	redirect, err := w.sut.Deny(t.Context(), flowAuthRequestInput)
+	in := flowAuthRequestInput
+	in.Scopes = []string{"user.read"}
+	redirect, err := w.sut.Deny(t.Context(), in)
 	require.NoError(t, err)
+	assert.Nil(t, w.requests.scopes, "a refusal grants nothing to narrow")
 	query := answered(t, redirect)
 	assert.Equal(t, "access_denied", query.Get("error"))
 	assert.False(t, query.Has("code"))
@@ -355,6 +363,17 @@ func TestFlowAuthRequests_RequestThatCannotBeAnswered(t *testing.T) {
 			require.NotErrorIs(t, err, domain.ErrFlowAuthRequestInvalid())
 		})
 		if name == "consent" {
+			// Another flow answered it: what it stores now are the scopes
+			// that flow granted, so nothing is asked about them again.
+			t.Run(name+" of a request with a code already", func(t *testing.T) {
+				t.Parallel()
+				w := newFlowAuthRequestWorld(t)
+				answered := storedFlowAuthRequest()
+				answered.CodeHash = domain.HashSecret("the-code")
+				answered.Scopes = []string{"user.read"}
+				w.stmts.EXPECT().GetAuthRequest(gomock.Any(), "proj_1", "authreq_1").Return(answered, nil)
+				require.ErrorIs(t, call(w.sut, t), domain.ErrFlowAuthRequestInvalid())
+			})
 			continue
 		}
 		t.Run(name+" of a request with a code already", func(t *testing.T) {

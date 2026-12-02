@@ -48,6 +48,8 @@
   "/docs/reference/api/event-webhooks/originAdded": "/docs/reference/api/event-webhooks/eventStored",
   "/docs/reference/api/event-webhooks/originRemoved": "/docs/reference/api/event-webhooks/eventStored",
   "/docs/reference/api/event-webhooks/policyCreated": "/docs/reference/api/event-webhooks/eventStored",
+  "/docs/reference/api/event-webhooks/policyEvaluateAllowed": "/docs/reference/api/event-webhooks/eventStored",
+  "/docs/reference/api/event-webhooks/policyEvaluateDenied": "/docs/reference/api/event-webhooks/eventStored",
   "/docs/reference/api/event-webhooks/policyUpdated": "/docs/reference/api/event-webhooks/eventStored",
   "/docs/reference/api/event-webhooks/previewRemoved": "/docs/reference/api/event-webhooks/eventStored",
   "/docs/reference/api/event-webhooks/projectCreated": "/docs/reference/api/event-webhooks/eventStored",

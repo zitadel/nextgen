@@ -64,7 +64,7 @@ func TestOAuthCodeRedemption(t *testing.T) {
 		}
 		_, err := requests.Create(t.Context(), request)
 		require.NoError(t, err)
-		code, err = requests.IssueCode(t.Context(), project.ID, request.ID, userID, session.ID)
+		code, err = requests.IssueCode(t.Context(), project.ID, request.ID, userID, session.ID, nil)
 		require.NoError(t, err)
 		return code, request, session
 	}
@@ -114,7 +114,7 @@ func TestOAuthCodeRedemption(t *testing.T) {
 		_, err := requests.Create(newRequest(), request)
 		require.NoError(t, err)
 		require.Regexp(t, `^corr_[0-9a-f]{32}$`, request.CorrelationID)
-		code, err := requests.IssueCode(newRequest(), project.ID, request.ID, userID, session.ID)
+		code, err := requests.IssueCode(newRequest(), project.ID, request.ID, userID, session.ID, nil)
 		require.NoError(t, err)
 		_, err = requests.RedeemCode(newRequest(), input(code))
 		require.NoError(t, err)

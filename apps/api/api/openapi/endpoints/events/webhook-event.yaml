@@ -589,6 +589,43 @@ oneOf:
             const: policy.created
           data:
             $ref: payloads/policy-payload.yaml
+  - title: policy.evaluate.allowed
+    description: |
+      A project's policy admitted an operation. The event is written when
+      the policy decides: the operation can still fail afterwards, and its
+      own event, joined by `request_id`, says that it happened. Sent only by
+      a server that records every policy decision; by default only refusals
+      are recorded.
+    allOf:
+      - $ref: webhook-event-base.yaml
+      - type: object
+        required:
+          - type
+          - data
+        properties:
+          type:
+            type: string
+            const: policy.evaluate.allowed
+          data:
+            $ref: payloads/policy-decision-payload.yaml
+  - title: policy.evaluate.denied
+    description: |
+      A project's policy refused an operation, such as setting a password
+      that is too short. The payload names the policy revision and the rules
+      that failed. The event is written separately from the refusal and can
+      be missing for one.
+    allOf:
+      - $ref: webhook-event-base.yaml
+      - type: object
+        required:
+          - type
+          - data
+        properties:
+          type:
+            type: string
+            const: policy.evaluate.denied
+          data:
+            $ref: payloads/policy-decision-payload.yaml
   - title: policy.updated
     description: |
       A project published a new revision of its policy for an operation.
