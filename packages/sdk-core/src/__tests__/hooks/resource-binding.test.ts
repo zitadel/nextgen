@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { createResourceBinding } from "../../hooks/resource-binding.js";
-import type { BindableStore } from "../../hooks/resource-store.js";
+import type { BindableStore } from "../../hooks/resource-binding.js";
 
 interface Item {
   readonly value: string;

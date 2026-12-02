@@ -105,7 +105,7 @@ const $session = atom<ZitadelSessionSnapshot>(loading);
 const running: { read?: Promise<ZitadelSessionSnapshot> } = {};
 
 /**
- * Publishes a snapshot, unless it is the same answer already held.
+ * Publishes a snapshot to every subscriber.
  *
  * @param snapshot - The new snapshot.
  */
@@ -229,12 +229,7 @@ const browserStore: ZitadelSessionStore = {
   getSnapshot: () => $session.get(),
   getServerSnapshot: () => loading,
   subscribe: (listener) => $session.listen(listener),
-  refresh: () => {
-    if ($session.get().status === "loading") {
-      return read();
-    }
-    return read();
-  },
+  refresh: () => read(),
   settled: () => {
     const current = $session.get();
     if (current.status !== "loading" && !running.read) {
