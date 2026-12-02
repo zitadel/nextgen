@@ -237,7 +237,7 @@ function whenForgotten(store: object, listener: () => void): void {
  * @param listener - The function to call.
  * @internal
  */
-export function whenRevived(store: object, listener: () => void): void {
+function whenRevived(store: object, listener: () => void): void {
   trackedStores.get(store)?.revived.add(listener);
 }
 
