@@ -339,9 +339,21 @@ export interface ZitadelFlowErrorDetail {
  * code.
  */
 export interface ZitadelSessionErrorDetail {
+  /**
+   * The HTTP status of the response, when one came back.
+   */
   readonly status?: number;
+  /**
+   * The backend's error code, when the response carried one.
+   */
   readonly code?: string;
+  /**
+   * The message the widget shows for the failure.
+   */
   readonly message: string;
+  /**
+   * Whether loading the session (`"load"`) or signing out (`"signout"`) failed.
+   */
   readonly phase: "load" | "signout";
 }
 
