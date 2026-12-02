@@ -316,20 +316,6 @@ export interface ZitadelFlowErrorDetail {
 }
 
 /**
- * The payload of the `zitadel-signout` event.
- *
- * The `<zitadel-logout>` and `<zitadel-session>` widgets fire the event once the session has been
- * ended and before the widget navigates away. Use it to clear client-side state that belongs to
- * the user, such as a cache or a store.
- *
- * @example
- * ```ts
- * const onSignout = (detail: ZitadelSignoutDetail) => {
- *   detail.waitUntil(queryClient.clear());
- * };
- * ```
- */
-/**
  * Payload of the `zitadel-session-error` event: loading the identity
  * (`phase: "load"`) or signing out (`phase: "signout"`) failed with something
  * other than the backend's no-session answer, such as a 5xx, a network error,
@@ -357,6 +343,20 @@ export interface ZitadelSessionErrorDetail {
   readonly phase: "load" | "signout";
 }
 
+/**
+ * The payload of the `zitadel-signout` event.
+ *
+ * The `<zitadel-logout>` and `<zitadel-session>` widgets fire the event once the session has been
+ * ended and before the widget navigates away. Use it to clear client-side state that belongs to
+ * the user, such as a cache or a store.
+ *
+ * @example
+ * ```ts
+ * const onSignout = (detail: ZitadelSignoutDetail) => {
+ *   detail.waitUntil(queryClient.clear());
+ * };
+ * ```
+ */
 export interface ZitadelSignoutDetail extends ZitadelNavigationDetail {
   /**
    * The display rendering of the signed-out user.

@@ -116,7 +116,6 @@ function shadowQuery<T extends Element>(host: Element, selector: string): T {
   return found;
 }
 
-/** Waits for the async identity fetch + re-render to settle. */
 /**
  * Resolves with the next event of the given name that the element dispatches.
  *
@@ -130,6 +129,7 @@ function nextEvent(element: ZitadelLogout, name: string): Promise<CustomEvent> {
   });
 }
 
+/** Waits for the async identity fetch + re-render to settle. */
 async function flush(element: ZitadelLogout): Promise<void> {
   await element.updateComplete;
   await new Promise((resolve) => setTimeout(resolve, 16));
