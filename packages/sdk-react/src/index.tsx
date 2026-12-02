@@ -58,7 +58,6 @@ export type {
   ZitadelSessionSnapshot,
   ZitadelSessionStatus,
   ZitadelSessionStore,
-  ZitadelSessionStoreOptions,
 } from "@zitadel/sdk-core/session";
 export { useSession } from "./hooks/session.js";
 export type { ZitadelSessionResult } from "./hooks/session.js";

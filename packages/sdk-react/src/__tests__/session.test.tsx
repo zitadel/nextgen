@@ -1,52 +1,55 @@
 import { it } from "@zitadel/api-mock/vitest-browser";
-import { act, render, renderHook, waitFor } from "@testing-library/react";
-import type { ZitadelProject } from "@zitadel/api/config";
+import { act, cleanup, render, renderHook, waitFor } from "@testing-library/react";
+import { configureZitadel } from "@zitadel/api/config";
 import { applySession } from "@zitadel/api-mock";
 import { StrictMode } from "react";
 import { renderToString } from "react-dom/server";
-import { afterEach, beforeEach, describe, expect } from "vitest";
+import { afterEach, describe, expect } from "vitest";
 
 import { useSession } from "../index";
 
-function Status({ project }: { project: ZitadelProject }) {
-  return <span>{useSession({ project }).status}</span>;
+const PROJECT_ID = "react-session";
+
+configureZitadel({ projectId: PROJECT_ID, proxyPath: "/__nextgen" });
+
+const SIGNED_IN = {
+  project_id: PROJECT_ID,
+  user_id: "user-1",
+  user: { user_id: "user-1", identifier: "bob@example.com", display: "Bob" },
+};
+
+function Status() {
+  return <span>{useSession().status}</span>;
 }
 
-function Name({ project }: { project: ZitadelProject }) {
-  const { session } = useSession({ project });
+function Name() {
+  const { session } = useSession();
   return <span>{session?.display ?? "…"}</span>;
 }
 
-beforeEach(() => {});
-
-afterEach(() => {});
+/**
+ * Unmounts every view and waits out the store's one-second hold, so the next test starts from loading.
+ */
+afterEach(async () => {
+  cleanup();
+  applySession(null);
+  await new Promise((resolve) => setTimeout(resolve, 1100));
+});
 
 describe("useSession()", () => {
   it("renders loading, then the signed-out status the mock answers", async () => {
-    const project = { proxyPath: "/__nextgen", projectId: "t0-0" };
-
-    const { container, findByText } = render(<Status project={project} />);
+    const { container, findByText } = render(<Status />);
 
     expect(container.textContent).toBe("loading");
     expect(await findByText("unauthenticated")).toBeTruthy();
   });
 
-  it("reports a missing project as an error, never as signed out", async () => {
-    const { result } = renderHook(() => useSession());
-
-    await waitFor(() => expect(result.current.status).toBe("error"));
-    expect(result.current.error).toMatchObject({ code: "session.no_project" });
-    expect(result.current.session).toBeNull();
-  });
-
-  it("shows the same status in every component of the same project", async () => {
-    const project = { proxyPath: "/__nextgen", projectId: "t2-0" };
-
+  it("shows the same status in every component of the page", async () => {
     const { findAllByText } = render(
       <StrictMode>
-        <Status project={project} />
-        <Status project={project} />
-        <Status project={project} />
+        <Status />
+        <Status />
+        <Status />
       </StrictMode>,
     );
 
@@ -54,20 +57,11 @@ describe("useSession()", () => {
   });
 
   it("refresh() updates every component and resolves with the new snapshot", async () => {
-    const project = { proxyPath: "/__nextgen", projectId: "t3-0" };
-    const first = renderHook(() => useSession({ project }));
-    const second = renderHook(() => useSession({ project }));
+    const first = renderHook(() => useSession());
+    const second = renderHook(() => useSession());
     await waitFor(() => expect(second.result.current.status).toBe("unauthenticated"));
 
-    applySession({
-      project_id: "t3-0",
-      user_id: "user-1",
-      user: {
-        user_id: "user-1",
-        identifier: "bob@example.com",
-        display: "Bob",
-      },
-    });
+    applySession(SIGNED_IN);
     let snapshot: unknown;
     await act(async () => {
       snapshot = await first.result.current.refresh();
@@ -79,72 +73,30 @@ describe("useSession()", () => {
   });
 
   it("renders loading, then the signed-in user the mock answers", async () => {
-    applySession({
-      project_id: "t4-0",
-      user_id: "user-1",
-      user: {
-        user_id: "user-1",
-        identifier: "bob@example.com",
-        display: "Bob",
-      },
-    });
-    const project = { proxyPath: "/__nextgen", projectId: "t4-0" };
+    applySession(SIGNED_IN);
 
-    const { result } = renderHook(() => useSession({ project }));
+    const { result } = renderHook(() => useSession());
 
-    expect(result.current).toMatchObject({
-      status: "loading",
-      session: null,
-      error: null,
-    });
+    expect(result.current).toMatchObject({ status: "loading", session: null, error: null });
     await waitFor(() => expect(result.current.status).toBe("authenticated"));
     expect(result.current.session).toMatchObject({ userId: "user-1", display: "Bob" });
   });
 
-  it("shows the signed-in user in every component of the same project", async () => {
-    applySession({
-      project_id: "t5-0",
-      user_id: "user-1",
-      user: {
-        user_id: "user-1",
-        identifier: "bob@example.com",
-        display: "Bob",
-      },
-    });
-    const project = { proxyPath: "/__nextgen", projectId: "t5-0" };
+  it("shows the signed-in user in every component of the page", async () => {
+    applySession(SIGNED_IN);
 
     const { findAllByText } = render(
       <StrictMode>
-        <Name project={project} />
-        <Name project={project} />
-        <Name project={project} />
+        <Name />
+        <Name />
+        <Name />
       </StrictMode>,
     );
 
     expect(await findAllByText("Bob")).toHaveLength(3);
   });
 
-  it("reads a session of another project as signed out", async () => {
-    applySession({
-      project_id: "t6-0",
-      user_id: "user-1",
-      user: {
-        user_id: "user-1",
-        identifier: "bob@example.com",
-        display: "Bob",
-      },
-    });
-    const project = { proxyPath: "/__nextgen", projectId: "t6-1" };
-
-    const { result } = renderHook(() => useSession({ project }));
-
-    await waitFor(() => expect(result.current.status).toBe("unauthenticated"));
-    expect(result.current.session).toBeNull();
-  });
-
   it("renders the loading status on the server", () => {
-    const project = { proxyPath: "/__nextgen", projectId: "t7-0" };
-
-    expect(renderToString(<Status project={project} />)).toContain("loading");
+    expect(renderToString(<Status />)).toContain("loading");
   });
 });
