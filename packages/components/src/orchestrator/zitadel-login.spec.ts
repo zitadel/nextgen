@@ -353,9 +353,11 @@ describe("<zitadel-login> against the typed Flow API", () => {
       bearers.push(request.headers.get("authorization"));
     });
     const element = document.createElement("zitadel-login") as ZitadelLogin;
-    element.setAttribute("project-id", "demo-project");
-    element.setAttribute("proxy-path", API_BASE);
-    element.setAttribute("publishable-key", "pk_test_123");
+    element.project = {
+      projectId: "demo-project",
+      proxyPath: API_BASE,
+      publishableKey: "pk_test_123",
+    };
     host.appendChild(element);
     await waitFor(() => element.shadowRoot?.querySelector("zl-field"));
     server.events.removeAllListeners();

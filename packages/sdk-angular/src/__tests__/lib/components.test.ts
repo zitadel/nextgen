@@ -425,7 +425,10 @@ describe("hydrating a server-rendered login", () => {
 
   it("shows the register step on a client-only render", async () => {
     const { container } = await render(ZitadelLogin, {
-      inputs: { purpose: "register" },
+      inputs: {
+        project: { projectId: "t-register", proxyPath: "https://flow.test.invalid" },
+        purpose: "register",
+      },
     });
 
     await waitFor(() =>
