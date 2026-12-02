@@ -30,7 +30,7 @@ func (h *Handler) CreateMyPersonalAccessToken(ctx context.Context, req *api.Crea
 		return nil, err
 	}
 	if h.personalAccessTokens == nil {
-		return nil, domain.ErrPersonalAccessTokenOwnerNotPlatform()
+		return nil, errPersonalAccessTokensOff()
 	}
 	input := service.CreatePersonalAccessTokenInput{
 		ProjectID: self.ProjectID(),
@@ -73,7 +73,7 @@ func (h *Handler) ListMyPersonalAccessTokens(ctx context.Context, params api.Lis
 		return nil, err
 	}
 	if h.personalAccessTokens == nil {
-		return nil, domain.ErrPersonalAccessTokenOwnerNotPlatform()
+		return nil, errPersonalAccessTokensOff()
 	}
 	page, err := h.personalAccessTokens.List(ctx, service.ListPersonalAccessTokensInput{
 		ProjectID: self.ProjectID(),
@@ -105,7 +105,7 @@ func (h *Handler) RevokeMyPersonalAccessToken(ctx context.Context, params api.Re
 		return nil, err
 	}
 	if h.personalAccessTokens == nil {
-		return nil, domain.ErrPersonalAccessTokenOwnerNotPlatform()
+		return nil, errPersonalAccessTokensOff()
 	}
 	if err := h.personalAccessTokens.Revoke(ctx, self.ProjectID(), self.UserID(), string(params.PersonalAccessTokenID)); err != nil {
 		return nil, err
@@ -132,4 +132,11 @@ func apiPersonalAccessToken(record *domain.Token) api.PersonalAccessToken {
 		pat.ClientID = api.NewOptNilString(record.ClientID)
 	}
 	return pat
+}
+
+// errPersonalAccessTokensOff answers an operation on personal access tokens
+// where the server serves none: personal_access_tokens.enabled is off, or it
+// has no platform project.
+func errPersonalAccessTokensOff() error {
+	return domain.ErrNotImplemented().WithMessage("personal access tokens are not enabled on this server")
 }
