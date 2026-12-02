@@ -193,6 +193,15 @@ func TestAuthRequestService_RedeemCode(t *testing.T) {
 		// activeSession expires in an hour, after the token.
 		{name: "issued", reach: reachIssue},
 		{
+			// A request that names an API gets a token for the API, which
+			// names the session the API checks on every call.
+			name: "issued_for_an_api",
+			change: func(r *domain.AuthRequest, _ *service.RedeemCodeInput) {
+				r.Resource = "https://zitadel.example.com/api/v1"
+			},
+			reach: reachIssue,
+		},
+		{
 			// The token never outlives its session.
 			name: "issued_until_the_session_expires",
 			session: func() *domain.Session {
@@ -275,6 +284,33 @@ func TestAuthRequestService_RedeemCode(t *testing.T) {
 			change:     func(_ *domain.AuthRequest, in *service.RedeemCodeInput) { in.RedirectURI += "/" },
 			wantErr:    domain.ErrAuthCodeRedirectURIMismatch(),
 			wantReason: domain.AuthRequestExchangeReasonRedirectURIMismatch,
+		},
+		{
+			// RFC 8707 §2.2: the token request may name the request's
+			// resource again, and no other.
+			name: "resource_named_again",
+			change: func(r *domain.AuthRequest, in *service.RedeemCodeInput) {
+				r.Resource = "https://zitadel.example.com/api/v1"
+				in.Resource = r.Resource
+			},
+			reach: reachIssue,
+		},
+		{
+			name: "other_resource",
+			change: func(r *domain.AuthRequest, in *service.RedeemCodeInput) {
+				r.Resource = "https://zitadel.example.com/api/v1"
+				in.Resource = "https://zitadel.example.com/api/v1/mcp"
+			},
+			wantErr:    domain.ErrAuthCodeResourceMismatch(),
+			wantReason: domain.AuthRequestExchangeReasonResourceMismatch,
+		},
+		{
+			name: "resource_for_a_request_without_one",
+			change: func(_ *domain.AuthRequest, in *service.RedeemCodeInput) {
+				in.Resource = "https://zitadel.example.com/api/v1"
+			},
+			wantErr:    domain.ErrAuthCodeResourceMismatch(),
+			wantReason: domain.AuthRequestExchangeReasonResourceMismatch,
 		},
 		{
 			name:       "verifier_missing",
@@ -395,6 +431,8 @@ func TestAuthRequestService_RedeemCode(t *testing.T) {
 				},
 			)
 
+			keys.EXPECT().GetProjectCrypter(gomock.Any(), "proj_1", domain.EncryptionKeyPurposeToken).Return(testTokenCrypter, nil)
+
 			request := &domain.AuthRequest{
 				ProjectID:     "proj_1",
 				ID:            "authreq_1",
@@ -473,7 +511,9 @@ func TestAuthRequestService_RedeemCode(t *testing.T) {
 			}
 
 			before := time.Now()
-			token, expiresIn, err := service.NewAuthRequestService(service.NewPool(pool), keys).RedeemCode(t.Context(), input)
+			issued, err := service.NewAuthRequestService(service.NewPool(pool), keys).RedeemCode(t.Context(), input)
+			token, expiresIn := issued.AccessToken, issued.ExpiresIn
+			assert.Empty(t, issued.RefreshToken, "no request here was granted offline_access")
 			if tt.wantErr != nil {
 				assert.ErrorIs(t, err, tt.wantErr)
 				assert.Empty(t, token)
@@ -540,12 +580,16 @@ func TestAuthRequestService_RedeemCode(t *testing.T) {
 				"client_id": "shop",
 				"jti":       "tkn_1",
 			}
+			if request.Resource != "" {
+				want["aud"] = []any{request.Resource}
+				want[service.AccessTokenSessionClaim] = "sess_1"
+			}
 			wantPayload := `{"client_id":"shop"}`
 			if len(request.Scopes) > 0 {
 				want["scope"] = "read write"
 				wantPayload = `{"client_id":"shop","scopes":["read","write"]}`
 			}
-			assert.Equal(t, want, claims, "no nbf or sid, and scope only with stored scopes")
+			assert.Equal(t, want, claims, "no nbf, sid only for an API, and scope only with stored scopes")
 
 			require.Len(t, events, 1)
 			event := events[0]
@@ -569,14 +613,13 @@ func TestAuthRequestService_RedeemCodeWithoutSigner(t *testing.T) {
 	signerErr := domain.ErrInternal(errors.New("boom")).WithMessage("failed to load the signing key")
 	keys.EXPECT().GetProjectSigner(gomock.Any(), "proj_1", domain.SigningKeyPurposeToken, gomock.Any()).Return(nil, signerErr)
 
-	token, expiresIn, err := service.NewAuthRequestService(service.NewPool(pool), keys).RedeemCode(t.Context(), service.RedeemCodeInput{
+	issued, err := service.NewAuthRequestService(service.NewPool(pool), keys).RedeemCode(t.Context(), service.RedeemCodeInput{
 		ProjectID: "proj_1",
 		ClientID:  "shop",
 		Code:      redeemCode,
 	})
 	assert.Equal(t, signerErr, err)
-	assert.Empty(t, token)
-	assert.Zero(t, expiresIn)
+	assert.Zero(t, issued)
 }
 
 func activeSession(userID *string) *domain.Session {

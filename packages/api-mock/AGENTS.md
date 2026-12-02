@@ -81,6 +81,15 @@ default flow's switch between sign-in and sign-up (its JSDoc has the rules).
   `303` to the recorded target. `returnFromProvider(...)` drives the same
   transition in process.
 
+## Authorization requests
+
+- Open a request with the handle's `openAuthRequest(...)`, then start the flow with its `id` as
+  `auth_request_id`: the mock serves no authorization endpoint, so nothing else opens one.
+- The `consent` step is in no flow definition: its fixture follows `consentStep` in
+  `internal/flowengine/auth_request.go`, which is its authority.
+- The request's binding cookie is not checked: a handle nobody opened is the one refusal
+  (`flow.auth_request_invalid`).
+
 ## Sessions
 
 - `applySession(...)` is how a test reaches the signed-in state: `GET /sessions/me` then answers

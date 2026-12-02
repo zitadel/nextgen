@@ -37,8 +37,16 @@ func GetRequestContext(ctx context.Context) (RequestContext, bool) {
 // ID.
 func WithRequestContextMiddleware(generator RequestIDGenerator, idHeader string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// A request the server sends itself, as the MCP endpoint does for a
+		// tool call, comes with the ID of the request it serves on its
+		// context, and keeps it: its log lines and events are then found by
+		// the ID of the request that caused them. A request from the network
+		// has no context of the server's making, so no client sets this.
+		id, _ := GetRequestIDContext(r.Context())
 		r = r.WithContext(WithCorrelation(r.Context()))
-		id := proxyRequestID(r, idHeader)
+		if id == "" {
+			id = proxyRequestID(r, idHeader)
+		}
 		if id == "" {
 			if minted, err := generator.New(RequestIDPrefix); err == nil {
 				id = minted

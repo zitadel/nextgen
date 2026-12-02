@@ -84,7 +84,7 @@ nothing; `data.skills` and `data.directories` say what it added where.
 - **Ask the user before `--force` on anything destructive.** A command that
   deletes, revokes or rolls back (`user delete`, `variable rm`, `origin rm`,
   `invitation cancel`, `deployment rollback`, `reset`, `eject`, a destructive
-  `api` call) asks a person first. Non-interactive and without `--force`, it fails with
+  `api` call, which includes `api createDeployment` and `api setUserPassword`) asks a person first. Non-interactive and without `--force`, it fails with
   `E_CONFIRMATION_REQUIRED` and changes nothing; `next_commands` holds the
   same command with `--force`, except for `api`, whose body may hold a secret
   or come from a pipe: rerun that call yourself, with its `-F` fields or
@@ -1211,6 +1211,14 @@ handles would be written to one file (`E_CONFLICT`).
 `policy test` reads every file under `.zitadel/policies/`; a file that is not
 valid JSON is listed, as text, in `details.issues` of its `E_VALIDATION`
 (naming one operation limits that to its own files).
+A third operation has a policy `setup` does not write: `auth.client.admit`,
+whose `document_hosts` lists the hosts an authorization server admits OAuth
+clients from by their client ID metadata document. A case of its test file
+names a `client_id` (`{"input": {"client_id": "https://client.example.com/oauth/client-metadata.json"}}`)
+and is refused with `clientdoc.not_admitted`, or `clientdoc.invalid` for a
+client ID that is no such URL. No project's own issuer admits such clients
+yet, so the file changes nothing when deployed; a self-hosted server sets it
+for its own API with `oauth.client_document_hosts`.
 
 An SPA's dev proxy (`vite.config.*`, Angular's `proxy.conf.cjs`) keeps the
 app's session in a cookie of its own project, `zitadel_session_<project id>`

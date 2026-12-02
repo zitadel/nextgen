@@ -35,6 +35,8 @@ func TestAuthRequestStatements_CreateAndGet(t *testing.T) {
 					// The chain the request starts, which the redemption of
 					// its code reads back; the cases below store none.
 					CorrelationID: "chain_authorize",
+					// The API the token is for; the cases below name none.
+					Resource: "https://zitadel.example.com/api/v1",
 				},
 			},
 			{

@@ -321,6 +321,24 @@ the promises its listeners pass, up to two seconds, before it navigates.
 that follows them. The framework wrappers surface it as `onFlowRedirect`, except
 Vue and Angular, which emit `flowRedirect`, and Qwik, which takes
 `onFlowRedirect$`.
+A login page the OAuth authorization endpoint sends a browser to carries the
+request's handle in its `auth_request` query parameter. The element reads it
+there and sends it with the flow it starts, so the page needs no code for it.
+Such a flow ends in a redirect to the OAuth client: the element exchanges the
+`handoff_token` first, so the visitor is signed in on the login's origin too,
+and then follows `redirect_uri`. For a client that is not the project's own,
+the server puts a `consent` step before that. A template renders it like any
+step, with `<zl-consent>` for what is asked: the client's name, the host its
+answer goes to, the API it asks for and one line per scope, above the step's
+`accept` and `deny`. A template that leaves the summary out, such as one
+written before the step existed, gets it back before its first button. A
+scope's line is the text of `consent.scope.<scope>` in `locales`, or the
+scope itself when there is none. The step's title names the client through
+`{client}` in `consent.title`, whatever the template passes to its title. For
+a client nobody registered, which is known by the metadata document it
+publishes, the summary also shows the host that serves that document, and a
+warning when the answer goes to a program on the visitor's own device.
+
 The orchestrator exposes `::part(form)` for tenant-side CSS hooks. Adopts
 design tokens and `branding.font_url` into its shadow root on each update.
 

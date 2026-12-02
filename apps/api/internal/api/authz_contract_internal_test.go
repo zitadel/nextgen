@@ -123,14 +123,15 @@ const (
 
 // Why a relation is not the one its operation implies.
 const (
-	whyQuery           = "a query sent as POST: it reads"
-	whyGrantEscalation = "a grant can carry any role up to admin, so an editor minting one could escalate itself (grant.go)"
-	whyInvitationGrant = "an invitation offers a project role, so it asks what creating a grant asks (ADR 086)"
-	whyInvitationRead  = "ADR 086 asks admin for every invitation operation, reads included"
-	whyEvaluate        = "evaluates a policy against the request's input and changes nothing"
-	whyPreviewRemoval  = "ends a preview early and keeps its deployments in the history; the spec scopes it to deployment.write"
-	whyReleaseRevoke   = "marks the release revoked and keeps it; the spec scopes it to release.write"
-	whyVariableDelete  = "a variable is configuration: whoever may overwrite one can already destroy it (variable.go)"
+	whyQuery                = "a query sent as POST: it reads"
+	whyGrantEscalation      = "a grant can carry any role up to admin, so an editor minting one could escalate itself (grant.go)"
+	whyInvitationGrant      = "an invitation offers a project role, so it asks what creating a grant asks (ADR 086)"
+	whyMembershipEscalation = "a membership in the team that owns the project, or in a team with an admin grant, carries admin, so an editor adding one could raise its own role"
+	whyInvitationRead       = "ADR 086 asks admin for every invitation operation, reads included"
+	whyEvaluate             = "evaluates a policy against the request's input and changes nothing"
+	whyPreviewRemoval       = "ends a preview early and keeps its deployments in the history; the spec scopes it to deployment.write"
+	whyReleaseRevoke        = "marks the release revoked and keeps it; the spec scopes it to release.write"
+	whyVariableDelete       = "a variable is configuration: whoever may overwrite one can already destroy it (variable.go)"
 )
 
 // gateRows is the contract table, one row per gated operation (two for an
@@ -259,6 +260,8 @@ var gateRows = []gateRow{
 	{op: "GetTeam", cookie: true, relation: viewer, target: onResource, idField: "TeamID", kind: domain.ResourceKindTeam, denied: teamCodes.denied, miss: teamCodes.readMiss},
 	{op: "UpdateTeam", cookie: true, relation: editor, target: onResource, idField: "TeamID", kind: domain.ResourceKindTeam, denied: teamCodes.denied, miss: teamCodes.readMiss},
 	{op: "DeactivateTeam", relation: admin, target: onResource, idField: "TeamID", kind: domain.ResourceKindTeam, denied: teamCodes.denied, miss: teamCodes.denied},
+	{op: "CreateTeamMembership", cookie: true, relation: admin, why: whyMembershipEscalation, target: onResource, idField: "TeamID", kind: domain.ResourceKindTeam, denied: teamCodes.denied, miss: teamCodes.readMiss},
+	{op: "DeleteTeamMembership", cookie: true, relation: admin, target: onResource, idField: "TeamID", kind: domain.ResourceKindTeam, denied: teamCodes.denied, miss: teamCodes.readMiss},
 
 	// Users.
 	{op: "CreateUser", cookie: true, relation: editor, target: onProject, denied: userCodes.denied, miss: userCodes.writeMiss},
@@ -893,6 +896,11 @@ type specOperation struct {
 	// schemes are the security schemes any of its requirements names; none
 	// for a public operation.
 	schemes map[string]bool
+	// scopes are the scopes its oauth2 requirement names.
+	scopes []string
+	// readOnly says the operation changes nothing: a GET, or a POST the spec
+	// marks x-zitadel-read-only.
+	readOnly bool
 }
 
 var bundledOperationsOnce = sync.OnceValues(func() (map[string]specOperation, error) {
@@ -913,6 +921,7 @@ var bundledOperationsOnce = sync.OnceValues(func() (map[string]specOperation, er
 			var op struct {
 				OperationID string                `json:"operationId"`
 				Security    []map[string][]string `json:"security"`
+				ReadOnly    bool                  `json:"x-zitadel-read-only"`
 			}
 			if err := json.Unmarshal(raw, &op); err != nil {
 				return nil, fmt.Errorf("%s %s: %w", method, path, err)
@@ -926,12 +935,19 @@ var bundledOperationsOnce = sync.OnceValues(func() (map[string]specOperation, er
 				return nil, fmt.Errorf("operation %s appears twice", name)
 			}
 			schemes := map[string]bool{}
+			var scopes []string
 			for _, requirement := range op.Security {
-				for scheme := range requirement {
+				for scheme, named := range requirement {
 					schemes[scheme] = true
+					if scheme == "oauth2" {
+						scopes = named
+					}
 				}
 			}
-			ops[name] = specOperation{method: strings.ToUpper(method), path: path, schemes: schemes}
+			ops[name] = specOperation{
+				method: strings.ToUpper(method), path: path, schemes: schemes, scopes: scopes,
+				readOnly: method == "get" || op.ReadOnly,
+			}
 		}
 	}
 	return ops, nil
