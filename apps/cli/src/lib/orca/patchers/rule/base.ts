@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { PROJECT_FILE_SCHEMA_REF } from "@zitadel/config/meta-schemas";
 
 import { Origins } from "@/lib/backend";
+import { readIfReadable } from "@/lib/fs";
 import { stableStringify } from "@/lib/json";
 import { MetaSchemas } from "@/lib/meta-schemas";
 import { CONFIG_DIRECTORIES } from "@/lib/zitadel";
@@ -135,7 +136,8 @@ export abstract class AbstractRulePatcher implements Patcher {
     const reclaimable = opts.missingOnly
       ? await withoutExistingTargets(reclaimableOps(plan), opts.cwd)
       : reclaimableOps(plan);
-    const excluded = new Set(opts.excludePaths ?? []);
+    const keptProxy = (await this.keepsLegacyClient(opts.cwd)) ? this.proxyWiringPaths() : [];
+    const excluded = new Set([...(opts.excludePaths ?? []), ...keptProxy]);
     const ops =
       excluded.size === 0
         ? reclaimable
@@ -143,7 +145,7 @@ export abstract class AbstractRulePatcher implements Patcher {
             if (op.kind === "write") {
               return !excluded.has(op.path);
             }
-            if (op.kind === "edit" && op.overwrites) {
+            if (op.kind === "edit") {
               const candidates = typeof op.path === "string" ? [op.path] : op.path;
               return !candidates.some((candidate) => {
                 return excluded.has(candidate);
@@ -153,6 +155,33 @@ export abstract class AbstractRulePatcher implements Patcher {
           });
     const execOpts = opts.missingOnly ? { ...opts, force: false } : opts;
     return new FileWriter(execOpts).scaffold({ ops, summary: plan.summary });
+  }
+
+  /**
+   * The client file whose `configureZitadel` must pass the publishable key before the dev proxy
+   * may stop attaching the project secret. Undefined for a patcher with no such client.
+   */
+  protected publishableKeyClient(): string | undefined {
+    return undefined;
+  }
+
+  /** The proxy wiring that attaches the project secret, which a repair keeps while the client lacks the key. */
+  protected proxyWiringPaths(): ReadonlyArray<string> {
+    return [];
+  }
+
+  /**
+   * Whether the app's client predates the publishable key, or is missing: then a repair keeps the
+   * proxy an earlier CLI wrote, since replacing it would leave sign-in unauthenticated. A missing
+   * client counts as predating it; the next repair, with the client restored, migrates the proxy.
+   */
+  private async keepsLegacyClient(cwd: string): Promise<boolean> {
+    const client = this.publishableKeyClient();
+    if (client === undefined) {
+      return false;
+    }
+    const source = await readIfReadable(join(cwd, client));
+    return source === undefined || !source.includes("publishableKey");
   }
 
   /** See {@link Patcher.moveDevPort}. */

@@ -168,6 +168,48 @@ describe("viteProxyEdit", () => {
     expect(viteProxyEdit(5173, SERVER, 4000)(pinned)).toContain("port: 3000");
   });
 
+  it.each([" , ", "\n      ,\n      "])(
+    "removes an earlier entry followed by %j before its comma, leaving the config parseable",
+    (separator) => {
+      const spaced = EARLIER_ENTRY.replace(
+        "      },\n    },",
+        `      }${separator}"/api": "http://localhost:4000",\n    },`,
+      );
+
+      const out = edit(spaced);
+
+      expect(out).not.toContain("zitadel:proxy:v4");
+      expect(out).toContain('"/api": "http://localhost:4000"');
+      expect(viteProxyVerdict(out)).toBe("applied");
+    },
+  );
+
+  it("leaves a developer's /__nextgen entry alone when another proxy's hook holds the bearer", () => {
+    const otherHook = `import { defineConfig, loadEnv } from "vite";
+
+export default defineConfig({
+  server: {
+    proxy: {
+      "/api": {
+        target: "http://localhost:4000",
+        configure: (proxy) => {
+          const secret = loadEnv("development", process.cwd(), "ZITADEL_").ZITADEL_PROJECT_SECRET;
+          const bearer = \`Bearer \${secret}\`;
+          proxy.on("proxyReq", (proxyReq) => proxyReq.setHeader("authorization", bearer));
+        },
+      },
+      "/__nextgen": { target: "https://custom.example" },
+    },
+  },
+});
+`;
+
+    const out = edit(otherHook);
+
+    expect(out).toContain('"/__nextgen": { target: "https://custom.example" }');
+    expect(out).toContain('"/api"');
+  });
+
   it("throws E_VALIDATION when the config is missing", () => {
     const thrown = thrownBy(() => edit(undefined));
 
@@ -189,6 +231,21 @@ describe("viteProxyVerdict", () => {
 
   it("reads a config with no /__nextgen entry as detached", () => {
     expect(viteProxyVerdict(BARE_CONFIG)).toBe("detached");
+  });
+
+  it("reads a written entry whose strict port was removed as detached, so repair restores it", () => {
+    const unpinned = edit(BARE_CONFIG).replace(/\s*strictPort: true,?/, "");
+
+    expect(viteProxyVerdict(unpinned)).toBe("detached");
+  });
+
+  it("reads a written entry whose loadEnv import was removed as detached", () => {
+    const unimported = edit(BARE_CONFIG).replace(
+      /import \{[^}]*\} from "vite";/,
+      'import { defineConfig } from "vite";',
+    );
+
+    expect(viteProxyVerdict(unimported)).toBe("detached");
   });
 
   it("reads a developer's own entry as unknown", () => {

@@ -1,5 +1,8 @@
 import { runInNewContext } from "node:vm";
 
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+
 import { describe, expect } from "vitest";
 
 import { ZitadelError } from "@/lib/errors";
@@ -9,6 +12,7 @@ import type { FileOp, ScaffoldPlan } from "@/lib/orca/patchers/rule/file-writer/
 import { proxyConfEdit, proxyConfTemplate } from "@/lib/orca/patchers/rule/angular/templates";
 import type { PatchContext } from "@/lib/orca/patchers/types";
 import { it } from "@tests/fixtures";
+import { write } from "@tests/helpers/git-repo";
 import { thrownBy } from "@tests/helpers/thrown-value";
 import { CliPackage } from "@/lib/upgrade";
 
@@ -98,10 +102,82 @@ describe("the generated proxy.conf.cjs, loaded as Node loads it", () => {
     );
   });
 
+  it("merges the developer's entries from proxy.conf.local.cjs beside the managed one", () => {
+    const module = { exports: {} as Record<string, unknown> };
+    const localPath = "./proxy.conf.local.cjs";
+    const fs = {
+      existsSync: (path: string) => path === ".env.local" || path === localPath,
+      readFileSync: () => "ZITADEL_URL=https://zitadel.example.com\n",
+    };
+    runInNewContext(proxyConfTemplate(), {
+      module,
+      exports: module.exports,
+      require: (id: string) => {
+        if (id === "node:fs") return fs;
+        return id === localPath ? { "/api": { target: "http://localhost:4000" } } : undefined;
+      },
+      process: { env: {} },
+      URL,
+    });
+
+    expect(module.exports["/api"]).toEqual({ target: "http://localhost:4000" });
+    expect(module.exports["/__nextgen"]).toMatchObject({ target: "https://zitadel.example.com" });
+  });
+
   it("refuses to load without a server to forward to", () => {
     const thrown = thrownBy(() => loadProxyConf(proxyConfTemplate(), ""));
 
     expect(thrown).toMatchObject({ message: expect.stringMatching(/ZITADEL_URL is not set/) });
+  });
+});
+
+const ANGULAR_JSON = JSON.stringify({
+  version: 1,
+  projects: {
+    app: {
+      projectType: "application",
+      architect: { serve: { builder: "@angular-devkit/build-angular:dev-server", options: {} } },
+    },
+  },
+});
+
+const ROUTES_TS =
+  'import { Routes } from "@angular/router";\n\nexport const routes: Routes = [];\n';
+
+describe("AngularPatcher.repair", () => {
+  const repairOpts = (cwd: string) => {
+    return { cwd, dryRun: false, force: false, missingOnly: true };
+  };
+  const legacyProxy = `${ManagedFile.MARKER}\nconst bearer = \`Bearer \${secret}\`;\n`;
+
+  it("keeps the proxy an earlier CLI wrote while the root component predates the publishable key", async ({
+    dir,
+  }) => {
+    await write(dir, {
+      "src/app/app.ts": "export class App {}\n",
+      "package.json": '{ "name": "app", "dependencies": {} }\n',
+      "angular.json": ANGULAR_JSON,
+      "src/app/app.routes.ts": ROUTES_TS,
+      "proxy.conf.cjs": legacyProxy,
+    });
+
+    await new AngularPatcher().repair(ctx(), repairOpts(dir));
+
+    expect(await readFile(join(dir, "proxy.conf.cjs"), "utf8")).toBe(legacyProxy);
+  });
+
+  it("migrates the proxy once the root component passes the publishable key", async ({ dir }) => {
+    await write(dir, {
+      "src/app/app.ts": "configureZitadel({ publishableKey: ZITADEL_PUBLISHABLE_KEY });\n",
+      "package.json": '{ "name": "app", "dependencies": {} }\n',
+      "angular.json": ANGULAR_JSON,
+      "src/app/app.routes.ts": ROUTES_TS,
+      "proxy.conf.cjs": legacyProxy,
+    });
+
+    await new AngularPatcher().repair(ctx(), repairOpts(dir));
+
+    expect(await readFile(join(dir, "proxy.conf.cjs"), "utf8")).toBe(proxyConfTemplate());
   });
 });
 

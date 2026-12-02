@@ -7,7 +7,11 @@ import {
   type RootMount,
   viteEntry,
 } from "@/lib/orca/patchers/rule/root-component";
-import { type ViteSupport, buildViteProxyOp } from "@/lib/orca/patchers/rule/vite-support";
+import {
+  type ViteSupport,
+  buildViteProxyOp,
+  viteConfigPaths,
+} from "@/lib/orca/patchers/rule/vite-support";
 import { appTemplate } from "./templates";
 
 const SDK_DEPENDENCY = "@zitadel/sdk-svelte";
@@ -41,6 +45,15 @@ const ROOT: RootMount = {
 export class SveltePatcher extends AbstractRulePatcher implements ViteSupport {
   canPatch(framework: string): boolean {
     return framework === "svelte";
+  }
+
+  /** The root component passes the publishable key, so a repair migrates the proxy only once it does. */
+  protected override publishableKeyClient(): string {
+    return ROOT.path;
+  }
+
+  protected override proxyWiringPaths(): ReadonlyArray<string> {
+    return viteConfigPaths();
   }
 
   viteProxyOp(devPort: number, server: string, previousPort?: number): FileOp {

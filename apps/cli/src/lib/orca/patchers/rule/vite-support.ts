@@ -9,6 +9,11 @@ import { withLfLineEnds } from "./utils/line-ends";
 const VITE_CONFIG_LABEL = "the Vite config (vite.config.*)";
 const VITE_CONFIG_PATHS = configCandidates("vite.config");
 
+/** The candidate paths of the Vite config the `/__nextgen` wiring is merged into. */
+export function viteConfigPaths(): ReadonlyArray<string> {
+  return VITE_CONFIG_PATHS;
+}
+
 /** The marker the managed `/__nextgen` entry carries. An entry without one is the developer's. */
 const PROXY_MARKER = "zitadel:proxy:v5";
 const ANY_MANAGED_MARKER = /zitadel:proxy:v\d/;
@@ -69,33 +74,45 @@ function propertyOf(node: AstNode | undefined, name: string): AstNode | undefine
   });
 }
 
+/**
+ * Removes `node` and the separator after it: the comma, with any whitespace or line breaks
+ * between the entry and the comma, so the object still parses. A line the entry starts is removed whole.
+ */
 function cutProperty(text: string, node: AstNode): string {
   const lineStart = text.lastIndexOf("\n", node.start - 1) + 1;
   const start = /^[\t ]*$/.test(text.slice(lineStart, node.start)) ? lineStart : node.start;
-  const end = text.slice(node.end).match(/^,?\r?\n?/)?.[0].length ?? 0;
-  return text.slice(0, start) + text.slice(node.end + end);
+  const after = text.slice(node.end);
+  const separator =
+    after.match(/^\s*,[\t ]*\r?\n?/)?.[0] ?? after.match(/^[\t ]*\r?\n?/)?.[0] ?? "";
+  return text.slice(0, start) + text.slice(node.end + separator.length);
 }
 
-/** Whether `text` holds the oldest CLI's unmarked proxy, which reads the secret in its own hook. */
+/** Whether `text`, a `/__nextgen` entry's own text, is the oldest CLI's, whose bearer hook reads the secret. */
 function isLegacyManagedProxy(text: string): boolean {
   return LEGACY_FINGERPRINTS.every((fingerprint) => {
     return text.includes(fingerprint);
   });
 }
 
+/** The `/__nextgen` entry of the `server.proxy` object in `text`, or undefined when there is none. Throws when `text` cannot be read. */
+function managedEntryOf(text: string): AstNode | undefined {
+  const proxy = propertyOf(propertyOf(rootOf(text), "server")?.value, "proxy")?.value;
+  return propertyOf(proxy, PROXY_PATH);
+}
+
 /**
  * `text` without the `/__nextgen` entry an earlier CLI wrote, marked or the oldest unmarked
- * shape. A `/__nextgen` entry that reads the project secret and is the developer's own throws,
+ * shape. The entry's own text decides, so an unrelated proxy's hook never claims it. A
+ * `/__nextgen` entry that reads the project secret and is the developer's own throws,
  * since nothing here may rewrite it.
  */
 function withoutManagedEntry(text: string): string {
-  const proxy = propertyOf(propertyOf(rootOf(text), "server")?.value, "proxy")?.value;
-  const entry = propertyOf(proxy, PROXY_PATH);
+  const entry = managedEntryOf(text);
   if (entry === undefined) {
     return text;
   }
   const printed = text.slice(entry.start, entry.end);
-  if (ANY_MANAGED_MARKER.test(printed) || isLegacyManagedProxy(text)) {
+  if (ANY_MANAGED_MARKER.test(printed) || isLegacyManagedProxy(printed)) {
     return cutProperty(text, entry);
   }
   if (printed.includes("ZITADEL_PROJECT_SECRET")) {
@@ -161,18 +178,45 @@ export function viteProxyEdit(
  * when there is none. An entry the developer wrote is `unknown`, since it is not ours to judge.
  */
 export function viteProxyVerdict(source: string): WiringVerdict {
-  if (source.includes(`/* ${PROXY_MARKER} */`)) {
-    return "applied";
+  let entry: AstNode | undefined;
+  try {
+    entry = managedEntryOf(source);
+  } catch {
+    return { unknown: "the Vite config cannot be read to find its /__nextgen proxy" };
   }
-  if (ANY_MANAGED_MARKER.test(source) || isLegacyManagedProxy(source)) {
+  if (entry === undefined) {
+    return source.includes(PROXY_PATH)
+      ? { unknown: "its /__nextgen proxy is not the one zitadel setup writes" }
+      : "detached";
+  }
+  const printed = source.slice(entry.start, entry.end);
+  if (printed.includes(`/* ${PROXY_MARKER} */`)) {
+    return wiringComplete(source) ? "applied" : "detached";
+  }
+  if (ANY_MANAGED_MARKER.test(printed) || isLegacyManagedProxy(printed)) {
     return {
       outdated: "the /__nextgen proxy was written by an older CLI; doctor --fix replaces it",
     };
   }
-  if (source.includes(PROXY_PATH)) {
-    return { unknown: "its /__nextgen proxy is not the one zitadel setup writes" };
-  }
-  return "detached";
+  return { unknown: "its /__nextgen proxy is not the one zitadel setup writes" };
+}
+
+/**
+ * Whether `source` holds the rest of the wiring the transform writes: the `loadEnv` import from
+ * `vite`, and the server's `port` and `strictPort`. Their values are the developer's to choose.
+ */
+function wiringComplete(source: string): boolean {
+  const importsLoadEnv = ConfigModule.open(source, VITE_CONFIG_LABEL).module.imports.$items.some(
+    (item) => {
+      return item.local === "loadEnv" && item.from === "vite";
+    },
+  );
+  const server = propertyOf(rootOf(source), "server")?.value;
+  return (
+    importsLoadEnv &&
+    propertyOf(server, "port") !== undefined &&
+    propertyOf(server, "strictPort") !== undefined
+  );
 }
 
 /** The file-op that writes the proxy into the Vite config, infrastructure the doctor checks. */

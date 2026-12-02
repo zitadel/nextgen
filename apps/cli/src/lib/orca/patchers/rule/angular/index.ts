@@ -147,6 +147,15 @@ export class AngularPatcher extends AbstractRulePatcher {
           excludePaths: [...(opts.excludePaths ?? []), ROOT.path, LAUNCHER_PATH],
         });
   }
+  /** The root component passes the publishable key, so a repair migrates `proxy.conf.cjs` only once it does. */
+  protected override publishableKeyClient(): string {
+    return ROOT.path;
+  }
+
+  protected override proxyWiringPaths(): ReadonlyArray<string> {
+    return ["proxy.conf.cjs"];
+  }
+
   /**
    * The base wirings, and, in an app whose scripts run `ng` (set up by an
    * earlier CLI) and whose `app.ts` is missing, why the repair leaves it

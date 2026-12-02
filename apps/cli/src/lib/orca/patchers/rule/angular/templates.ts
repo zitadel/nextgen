@@ -317,7 +317,12 @@ function stripPrefix(path) {
   return path.replace(/^\\${PROXY_PATH}/, "").replace(/^(?!\\/)/, "/");
 }
 
+// The developer's own entries, from proxy.conf.local.cjs when it exists; the managed entry wins.
+const localPath = "./proxy.conf.local.cjs";
+const local = existsSync(localPath) ? require(localPath) : {};
+
 module.exports = {
+  ...local,
   "${PROXY_PATH}": {
     target: server,
     changeOrigin: true,
