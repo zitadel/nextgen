@@ -532,7 +532,16 @@ func toFlowStepConsent(c flowengine.StepConsent) api.FlowStepConsent {
 		out.Resource = api.NewOptString(c.Resource)
 	}
 	for _, scope := range c.Scopes {
-		out.Scopes = append(out.Scopes, api.FlowStepConsentScopesItem{Name: scope.Name, TextKey: scope.TextKey})
+		item := api.FlowStepConsentScopesItem{
+			Name:     scope.Name,
+			TextKey:  scope.TextKey,
+			Access:   api.FlowStepConsentScopesItemAccess(scope.Access),
+			Selected: scope.Selected,
+		}
+		if scope.Resource != "" {
+			item.Resource = api.NewOptString(scope.Resource)
+		}
+		out.Scopes = append(out.Scopes, item)
 	}
 	return out
 }
@@ -730,6 +739,7 @@ var (
 	codeFlowNotFound          = domain.ErrFlowNotFound().Code
 	codeFlowCompleted         = domain.ErrFlowCompleted().Code
 	codeFlowInvalidAction     = domain.ErrFlowInvalidAction().Code
+	codeFlowConsentScopes     = domain.ErrFlowConsentScopesInvalid().Code
 	codeFlowSessionConflict   = domain.ErrFlowSessionConflict().Code
 	codeFlowUnsupported       = domain.ErrFlowUnsupported().Code
 	codeFlowInvalidPurpose    = domain.ErrFlowInvalidPurpose().Code
@@ -751,7 +761,7 @@ func flowErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 		return errorResponseWithStatusCode(http.StatusGone, err)
 	case codeFlowSessionConflict, codeFlowRestartRequired, codeFlowSSOSchemaMismatch:
 		return errorResponseWithStatusCode(http.StatusConflict, err)
-	case codeFlowInvalidAction, codeFlowUnsupported, codeFlowInvalidPurpose, domain.ErrFlowAuthRequestInvalid().Code:
+	case codeFlowInvalidAction, codeFlowConsentScopes, codeFlowUnsupported, codeFlowInvalidPurpose, domain.ErrFlowAuthRequestInvalid().Code:
 		return errorResponseWithStatusCode(http.StatusBadRequest, err)
 	default:
 		return internalErrorResponse(err)
@@ -787,6 +797,7 @@ func normalizeFlowError(err error) error {
 		domain.ErrFlowNotFound(),
 		domain.ErrFlowCompleted(),
 		domain.ErrFlowInvalidAction(),
+		domain.ErrFlowConsentScopesInvalid(),
 		domain.ErrFlowSessionConflict(),
 		domain.ErrFlowUnsupported(),
 		domain.ErrFlowInvalidPurpose(),

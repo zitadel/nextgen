@@ -33,6 +33,10 @@ type AuthRequestInput struct {
 	RequestID string
 	UserID    string
 	SessionID string
+	// Scopes are the scopes the person granted on the consent step, which
+	// the code is issued for in place of the requested ones. Nil when no
+	// consent was asked: the request keeps the scopes it asked for.
+	Scopes []string
 }
 
 // Consent is what a client asks a person to let it do.
@@ -94,7 +98,19 @@ type StepConsent struct {
 type ConsentScope struct {
 	Name    string
 	TextKey string
+	// Resource is what the scope is about, which the step groups by: `user`
+	// for `user.read`. Empty for `offline_access`.
+	Resource string
+	// Access is what the scope lets the client do with Resource.
+	Access domain.ScopeAccess
+	// Selected is whether the line starts ticked: reading and staying
+	// connected do, changing and deleting take a deliberate tick.
+	Selected bool
 }
+
+// ConsentFieldScopes is the field of an accept that names the scopes the
+// person grants, as a list of scope names.
+const ConsentFieldScopes = "scopes"
 
 func (r *Runtime) authRequestInput(state *State) AuthRequestInput {
 	return AuthRequestInput{
@@ -102,6 +118,7 @@ func (r *Runtime) authRequestInput(state *State) AuthRequestInput {
 		RequestID: *state.AuthRequestID,
 		UserID:    state.CollectedData.UserID,
 		SessionID: state.SessionID,
+		Scopes:    state.ConsentScopes,
 	}
 }
 
@@ -136,13 +153,20 @@ func (r *Runtime) askConsent(ctx context.Context, state *State) (*Step, error) {
 	return consentStep(consent, state.CurrentPurpose), nil
 }
 
-// consentStep renders the step. Both actions are submits that collect
-// nothing: the step has no fields.
+// consentStep renders the step. Both actions are submits; accept names the
+// scopes the person grants under [ConsentFieldScopes], which the step offers
+// as its scopes rather than as fields.
 func consentStep(consent *Consent, purpose domain.FlowDefinitionPurpose) *Step {
 	name := domain.FlowStepNameConsent
 	scopes := make([]ConsentScope, 0, len(consent.Scopes))
 	for _, scope := range consent.Scopes {
-		scopes = append(scopes, ConsentScope{Name: scope, TextKey: name + ".scope." + scope})
+		scopes = append(scopes, ConsentScope{
+			Name:     scope,
+			TextKey:  name + ".scope." + scope,
+			Resource: domain.ScopeResource(scope),
+			Access:   domain.ScopeAccessOf(scope),
+			Selected: domain.ConsentPreselected(scope),
+		})
 	}
 	return &Step{
 		Name:    name,
@@ -166,12 +190,66 @@ func (r *Runtime) processConsent(pc *processCtx) (StepResult, error) {
 	}
 	switch pc.in.Action {
 	case ConsentActionAccept:
+		granted, err := r.consentGrant(pc)
+		if err != nil {
+			return StepResult{}, err
+		}
 		pc.state.Consent = ConsentGiven
+		pc.state.ConsentScopes = granted
 		return r.completeFlow(pc, *pc.currentStep.Complete)
 	case ConsentActionDeny:
 		return r.denyAuthRequest(pc)
 	default:
 		return StepResult{}, fmt.Errorf("%w: %q on step %q", domain.ErrFlowInvalidAction(), pc.in.Action, domain.FlowStepNameConsent)
+	}
+}
+
+// consentGrant reads the scopes an accept grants and checks them against the
+// ones the request asks for now. An accept that names none grants the
+// preselected ones ([domain.ConsentDefaultGrant]): a login component that
+// shows no choice grants no write it never offered as one.
+func (r *Runtime) consentGrant(pc *processCtx) ([]string, error) {
+	if r.authRequests == nil || pc.state.AuthRequestID == nil {
+		return nil, fmt.Errorf("%w: no authorization request to consent to", domain.ErrFlowIntegrity())
+	}
+	consent, err := r.authRequests.Consent(pc.ctx, r.authRequestInput(pc.state))
+	if err != nil {
+		return nil, fmt.Errorf("flow state machine: consent: %w", err)
+	}
+	// The client became first-party since the step was shown: there is
+	// nothing left to consent to, and the request keeps its scopes.
+	if consent == nil {
+		return nil, nil
+	}
+	raw, named := pc.in.Fields[ConsentFieldScopes]
+	if !named {
+		return domain.ConsentGrant(consent.Scopes, domain.ConsentDefaultGrant(consent.Scopes))
+	}
+	chosen, ok := scopeNames(raw)
+	if !ok {
+		return nil, domain.ErrFlowConsentScopesInvalid()
+	}
+	return domain.ConsentGrant(consent.Scopes, chosen)
+}
+
+// scopeNames reads a list of scope names from a submitted field, as JSON
+// decodes it.
+func scopeNames(raw any) ([]string, bool) {
+	switch list := raw.(type) {
+	case []string:
+		return list, true
+	case []any:
+		names := make([]string, 0, len(list))
+		for _, item := range list {
+			name, ok := item.(string)
+			if !ok {
+				return nil, false
+			}
+			names = append(names, name)
+		}
+		return names, true
+	default:
+		return nil, false
 	}
 }
 
