@@ -145,43 +145,50 @@ type ConsentScope struct {
 // person grants, as a list of scope names.
 const ConsentFieldScopes = "scopes"
 
-// answerWithoutSignIn answers the flow's request from the browser's live
-// session, or refuses a request that says `prompt=none` and cannot be
-// answered without a page (ADR 081 §8). The flow ends there: its step is the
-// entry step turned into the redirect to the client, with no handoff, since
-// the session is already the browser's. answered is false when the person
-// must sign in: a live session for a client that needs their consent, and
-// the request allows a page.
-func (r *Runtime) answerWithoutSignIn(ctx context.Context, ref *AuthRequestRef, state *State, entryStep string) (_ StepResult, answered bool, err error) {
+// AnswerWithoutSignIn implements [StateMachine]. It answers from the live
+// session the request carries, or refuses a request that says `prompt=none`
+// and cannot be answered so. Its step is the entry step turned into the
+// redirect to the client, with no handoff, since the browser already holds
+// the session, or the client gets no code. A live session whose client needs
+// the person's consent is no answer unless the request forbids a page.
+func (r *Runtime) AnswerWithoutSignIn(ctx context.Context, in StartInput) (_ StepResult, answered bool, err error) {
+	ref := in.AuthRequest
+	if ref == nil || (ref.LiveSession == nil && !ref.None) {
+		return StepResult{}, false, nil
+	}
 	if r.authRequests == nil {
 		return StepResult{}, false, fmt.Errorf("%w: an authorization request cannot be answered here", domain.ErrFlowIntegrity())
 	}
-	in := AuthRequestInput{ProjectID: state.ProjectID, RequestID: ref.ID}
+	state, err := newState(in, r.now())
+	if err != nil {
+		return StepResult{}, false, err
+	}
+	request := AuthRequestInput{ProjectID: state.ProjectID, RequestID: ref.ID}
 	var uri string
 	if ref.LiveSession != nil {
-		in.UserID, in.SessionID = ref.LiveSession.UserID, ref.LiveSession.ID
-		consent, err := r.authRequests.Consent(ctx, in)
+		request.UserID, request.SessionID = ref.LiveSession.UserID, ref.LiveSession.ID
+		consent, err := r.authRequests.Consent(ctx, request)
 		if err != nil {
 			return StepResult{}, false, fmt.Errorf("flow state machine: consent: %w", err)
 		}
 		switch {
 		case consent == nil:
-			if uri, err = r.authRequests.Answer(ctx, in); err != nil {
+			if uri, err = r.authRequests.Answer(ctx, request); err != nil {
 				return StepResult{}, false, fmt.Errorf("flow state machine: answer authorization request: %w", err)
 			}
-			state.SessionID = in.SessionID
-			state.CollectedData.UserID = in.UserID
+			state.SessionID = request.SessionID
+			state.CollectedData.UserID = request.UserID
 		case !ref.None:
 			return StepResult{}, false, nil
 		default:
-			if uri, err = r.authRequests.Refuse(ctx, in, RefusalConsentRequired); err != nil {
+			if uri, err = r.authRequests.Refuse(ctx, request, RefusalConsentRequired); err != nil {
 				return StepResult{}, false, fmt.Errorf("flow state machine: refuse authorization request: %w", err)
 			}
 		}
-	} else if uri, err = r.authRequests.Refuse(ctx, in, RefusalLoginRequired); err != nil {
+	} else if uri, err = r.authRequests.Refuse(ctx, request, RefusalLoginRequired); err != nil {
 		return StepResult{}, false, fmt.Errorf("flow state machine: refuse authorization request: %w", err)
 	}
-	step := &Step{Name: entryStep, Purpose: state.CurrentPurpose}
+	step := &Step{Name: state.CurrentStep, Purpose: state.CurrentPurpose}
 	redirectTo(state, step, uri)
 	return StepResult{State: state, Step: step}, true, nil
 }

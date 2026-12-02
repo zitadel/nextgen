@@ -1,6 +1,7 @@
 package service_test
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"strconv"
@@ -326,8 +327,12 @@ func TestResolve_PassesTheRequestsCriteriaToTheEngine(t *testing.T) {
 
 // fakeStateMachine captures inputs and returns pre-loaded results.
 type fakeStateMachine struct {
-	startResult   flowengine.StepResult
-	startErr      error
+	startResult flowengine.StepResult
+	startErr    error
+	// answerResult is what AnswerWithoutSignIn ends the flow with, when
+	// answered is set.
+	answerResult  flowengine.StepResult
+	answered      bool
 	processResult flowengine.StepResult
 	processErr    error
 	renderResult  flowengine.StepResult
@@ -335,9 +340,15 @@ type fakeStateMachine struct {
 
 	gotStartCtx    context.Context
 	gotStartInput  flowengine.StartInput
+	gotAnswerInput *flowengine.StartInput
 	gotSubmitInput flowengine.SubmitInput
 	gotProcessDef  *domain.FlowDefinition
 	gotRenderState *flowengine.State
+}
+
+func (f *fakeStateMachine) AnswerWithoutSignIn(_ context.Context, in flowengine.StartInput) (flowengine.StepResult, bool, error) {
+	f.gotAnswerInput = &in
+	return f.answerResult, f.answered, nil
 }
 
 func (f *fakeStateMachine) Start(ctx context.Context, in flowengine.StartInput) (flowengine.StepResult, error) {
@@ -613,9 +624,10 @@ func (c requestClients) RequestClient(_ context.Context, _, _, clientID string) 
 
 // A flow for an authorization request is answered by the browser's session
 // when that session may: it is active, signed in to an active user, who
-// proved a credential within the request's max_age (ADR 081 §8). Anything
-// else leaves the person to sign in. prompt=select_account asks for a page,
-// so the session is not read.
+// proved a credential within the request's max_age (ADR 081 §8), and who is
+// of the definition's user schema. Anything else leaves the person to sign
+// in. prompt=select_account and prompt=create ask for a page, so the session
+// is not read.
 func TestFlowService_Start_TheBrowsersSessionAnswers(t *testing.T) {
 	const userID = "user_alice"
 	browser := &service.BrowserSession{ID: "sess_live", UserID: userID}
@@ -632,18 +644,24 @@ func TestFlowService_Start_TheBrowsersSessionAnswers(t *testing.T) {
 		sessionErr error
 		// userActive is nil when the user is not read.
 		userActive *bool
-		wantLive   bool
-		wantNone   bool
+		// userSchemaURL is the user's schema, the definition's when empty.
+		userSchemaURL string
+		wantLive      bool
+		wantNone      bool
 	}{
 		{name: "a live session", session: signedInAgo(time.Hour), userActive: new(true), wantLive: true},
 		{name: "within max_age", maxAge: new(time.Hour), session: signedInAgo(time.Minute), userActive: new(true), wantLive: true},
 		{name: "past max_age", maxAge: new(time.Minute), session: signedInAgo(time.Hour)},
 		{name: "prompt=login", prompt: []string{domain.AuthRequestPromptLogin}, maxAge: new(time.Duration(0)), session: signedInAgo(time.Second)},
+		// A clock ahead of this one stamped the last sign-in.
+		{name: "prompt=login after a sign-in stamped ahead", prompt: []string{domain.AuthRequestPromptLogin}, maxAge: new(time.Duration(0)), session: signedInAgo(-time.Minute)},
 		{name: "prompt=none", prompt: []string{domain.AuthRequestPromptNone}, session: signedInAgo(time.Hour), userActive: new(true), wantLive: true, wantNone: true},
 		{name: "a session gone", sessionErr: domain.ErrSessionNotFound()},
 		{name: "a session of another user", session: &domain.Session{ID: "sess_live", UserID: new("user_bob"), Factors: signedInAgo(time.Hour).Factors}},
 		{name: "a user no longer active", session: signedInAgo(time.Hour), userActive: new(false)},
+		{name: "a user of another user schema", session: signedInAgo(time.Hour), userActive: new(true), userSchemaURL: "urn:zitadel:schema:partner-user:1"},
 		{name: "prompt=select_account", prompt: []string{domain.AuthRequestPromptSelectAccount}},
+		{name: "prompt=create", prompt: []string{domain.AuthRequestPromptCreate}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -661,7 +679,7 @@ func TestFlowService_Start_TheBrowsersSessionAnswers(t *testing.T) {
 			if tt.userActive != nil {
 				read := stmts.EXPECT().GetUser(gomock.Any(), gomock.Any(), gomock.Any())
 				if *tt.userActive {
-					read.Return(&domain.User{ID: userID}, nil)
+					read.Return(&domain.User{ID: userID, SchemaURL: cmp.Or(tt.userSchemaURL, testUserSchema.URL)}, nil)
 				} else {
 					read.Return(nil, database.NewNoRowFoundError(nil))
 				}
@@ -1066,4 +1084,52 @@ func TestFlowService_SignupIssuanceCannotDiscardTransition(t *testing.T) {
 	svc = service.NewFlowService(stubGetFlowDefinition(t, def), sm, domain.BuiltinSchemaBases{}, protection, nil)
 	_, err = svc.GetStep(t.Context(), service.GetFlowStepRequest{State: state})
 	require.ErrorIs(t, err, domain.ErrFlowRateLimited())
+}
+
+// A flow that ends as it starts runs against no session of its own, so a
+// client that renews silently leaves no anonymous session behind. One that
+// signs the person in gets one, as every flow does.
+func TestFlowService_Start_CreatesASessionOnlyForASignIn(t *testing.T) {
+	answer := "https://client.example.test/callback?code=c"
+	for name, answered := range map[string]bool{"answered as it starts": true, "signed in": false} {
+		t.Run(name, func(t *testing.T) {
+			def := newDef("login", "1.0.0", domain.FlowDefinitionAudience{}, domain.FlowDefinitionPurposeLogin)
+			sm := &fakeStateMachine{
+				answered:     answered,
+				answerResult: flowengine.StepResult{State: &flowengine.State{ProjectID: def.ProjectID, RedirectURI: &answer}, Step: &flowengine.Step{}},
+				startResult:  flowengine.StepResult{State: &flowengine.State{ProjectID: def.ProjectID}, Step: &flowengine.Step{}},
+			}
+			ctrl := gomock.NewController(t)
+			pool := servicemocks.NewMockPool(ctrl)
+			stmts := servicemocks.NewMockAllStatements(ctrl)
+			stmts.EXPECT().NewManagedID(gomock.Any()).Return("flow_1", nil).AnyTimes()
+			// Storage mints the session's id.
+			created := stmts.EXPECT().CreateSession(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, session *domain.Session) error {
+				session.ID = "sess_anonymous"
+				return nil
+			})
+			if answered {
+				created.Times(0)
+			}
+			stubUserSchemas(stmts, testUserSchema)
+			pool.EXPECT().Statements().Return(stmts).AnyTimes()
+
+			result, err := service.NewFlowService(service.NewPool(pool), sm, domain.BuiltinSchemaBases{}, nil, nil).Start(
+				withPinnedSchema(t, t.Context(), "human-user", testUserSchema.URL), service.StartFlowRequest{
+					Definition:  def,
+					Purpose:     domain.FlowDefinitionPurposeLogin,
+					AuthRequest: &service.AdmittedAuthRequest{AuthRequest: &domain.AuthRequest{ID: "authreq_1", ProjectID: def.ProjectID, Prompt: []string{domain.AuthRequestPromptNone}}},
+				})
+
+			require.NoError(t, err)
+			require.NotNil(t, sm.gotAnswerInput, "the engine is asked first")
+			assert.Empty(t, sm.gotAnswerInput.Session.ID, "before any session exists")
+			if answered {
+				assert.Equal(t, &answer, result.State.RedirectURI)
+				assert.Nil(t, sm.gotStartInput.Definition, "the flow is not started")
+				return
+			}
+			assert.Equal(t, "sess_anonymous", sm.gotStartInput.Session.ID, "the sign-in runs against a new session")
+		})
+	}
 }

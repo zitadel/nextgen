@@ -3,10 +3,12 @@ description: Optional hints that narrow how the server resolves and starts a flo
 properties:
   login_name:
     type: string
+    maxLength: 254
     description: |
       Pre-fills the identifier field until the user types one. It is never
       submitted for the user: a link anyone can craft starts no identifier
-      lookup. An authorization request's `login_hint` takes its place.
+      lookup. An authorization request's `login_hint` takes its place. At
+      most 254 characters, as the flow's cookie carries it.
   team_id:
     type: string
     description: Scopes flow resolution to a team.

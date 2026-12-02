@@ -130,3 +130,22 @@ func TestClassifiesDefaultErrorResponse(t *testing.T) {
 		})
 	}
 }
+
+// TestFlowCookieSkipsTheCookiesStartingAFlowDeletes: the k6 module rebuilds
+// Set-Cookie from a map, so a deletion of an older flow's cookie can come
+// first. The live cookie is the one with a value.
+func TestFlowCookieSkipsTheCookiesStartingAFlowDeletes(t *testing.T) {
+	got, err := flowCookie([]string{
+		"_zflow_flow_old=; Path=/; Max-Age=0",
+		"_zflow_flow_new=sealed; Path=/; HttpOnly",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Name != "_zflow_flow_new" || got.Value != "sealed" {
+		t.Fatalf("flow cookie = %s=%s, want _zflow_flow_new=sealed", got.Name, got.Value)
+	}
+	if _, err := flowCookie([]string{"_zflow_flow_old=; Path=/; Max-Age=0"}); err == nil {
+		t.Fatal("a response that only deletes flow cookies carried a flow cookie")
+	}
+}

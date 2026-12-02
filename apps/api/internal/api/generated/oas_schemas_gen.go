@@ -21272,15 +21272,24 @@ type CreateFlowRequest struct {
 	// is still going at minute 15 fails on the step that would answer the request, with the same `400`.
 	//
 	// The request shapes the flow. One that says `prompt=create` starts the project's registration in
-	// place of `purpose`, and signs the user in as `purpose` says when the project has no registration.
-	// Its `login_hint` takes the place of `hint.login_name`.
+	// place of `purpose`: in the definition `flow_definition_name` names, else in the one the audience
+	// picks. It signs the user in as `purpose` says when the project has no registration. Its `login_hint`
+	// takes the place of `hint.login_name`.
 	//
-	// A user already signed in needs no page. When the browser's session cookie holds an active session of
-	// the project, signed in to an active user within the request's `max_age`, and the client needs no
-	// consent, the flow ends at once in a `redirect` that carries the code, with no `handoff_token`: the
-	// browser already holds the session. `prompt=login` and `prompt=select_account` ask for a sign-in all
-	// the same. A request that says `prompt=none` and cannot be answered so ends at once too, with
-	// `error=login_required`, or `error=consent_required` when the client needs consent.
+	// A user already signed in needs no page. The flow ends at once in a `redirect` that carries the code,
+	// with no `handoff_token`, when the browser's session cookie holds an active session of the project
+	// and all of these hold:
+	//
+	//  - its user is active, of the flow definition's user schema, and the one the request's `login_hint`
+	//    names, when it names one;
+	//  - the user last signed in within the request's `max_age`;
+	//  - the client needs no consent.
+	//
+	// `prompt=login`, `prompt=select_account` and `prompt=create` ask for a page all the same. A request
+	// that says `prompt=none` and cannot be answered so ends at once too, with `error=login_required`, or
+	// `error=consent_required` when the client needs consent. So does one no flow definition resolves for,
+	// with `error=login_required`. A flow that ends at once runs against no session of its own:
+	// `session_id` is the live session's, or empty for a refusal.
 	//
 	// Such a flow ends in a `redirect` to the client, whatever its terminal step says: `redirect_uri` is
 	// the client's registered redirect URI with `code`, `state` and `iss`. Exchange the `handoff_token`
@@ -35885,7 +35894,7 @@ func (s *FlowDefinitionStepTransitionsItemPurpose) UnmarshalText(data []byte) er
 type FlowHint struct {
 	// Pre-fills the identifier field until the user types one. It is never submitted for the user: a link
 	// anyone can craft starts no identifier lookup. An authorization request's `login_hint` takes its
-	// place.
+	// place. At most 254 characters, as the flow's cookie carries it.
 	LoginName OptString `json:"login_name"`
 	// Scopes flow resolution to a team.
 	TeamID OptString `json:"team_id"`
@@ -36258,9 +36267,12 @@ func (s *FlowRateLimitedDetails) init() FlowRateLimitedDetails {
 // Ref: #
 type FlowResponse struct {
 	// Flow handle. Use this as the path parameter for subsequent submit/event calls. May change between
-	// responses when a flow pivot or pop occurs.
+	// responses when a flow pivot or pop occurs. Empty when a `prompt=none` request is refused because no
+	// flow can start for it: nothing is left to submit.
 	ID string `json:"id"`
-	// Underlying session ID. Stable across all stacked flows.
+	// Underlying session ID. Stable across all stacked flows. Empty when a flow for an authorization
+	// request ends as it starts with a refusal, which no session is behind; the browser's live session
+	// when it ends with the code.
 	SessionID string `json:"session_id"`
 	// Reserved for future rotation. The flow's sealed `_zflow_{flow_id}` cookie carries the flow state
 	// today.

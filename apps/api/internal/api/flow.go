@@ -107,12 +107,17 @@ func (h *Handler) CreateFlow(ctx context.Context, req *api.CreateFlowRequest, pa
 	}
 	var def *domain.FlowDefinition
 	// prompt=create starts at registration, whatever the page's purpose
-	// (ADR 081 §8.5). A project that has no registration there signs the
+	// (ADR 081 §8.5): in the definition the page names, else in the one the
+	// audience picks. A project that has no registration there signs the
 	// person in as the page asked.
 	if startReq.AuthRequest != nil && slices.Contains(startReq.AuthRequest.Prompt, domain.AuthRequestPromptCreate) {
 		register := resolveReq
 		register.Purpose = domain.FlowDefinitionPurposeRegister
 		def, err = h.flowService.Resolve(ctx, register)
+		if register.Name != nil && (errors.Is(err, domain.ErrFlowDefinitionNotFound()) || errors.Is(err, domain.ErrFlowDefinitionPurposeMismatch())) {
+			register.Name = nil
+			def, err = h.flowService.Resolve(ctx, register)
+		}
 		switch {
 		case err == nil:
 			purpose = register.Purpose
@@ -123,7 +128,28 @@ func (h *Handler) CreateFlow(ctx context.Context, req *api.CreateFlowRequest, pa
 		}
 	}
 	if def == nil {
-		if def, err = h.flowService.Resolve(ctx, resolveReq); err != nil {
+		def, err = h.flowService.Resolve(ctx, resolveReq)
+		// A request that forbids a page gets its answer at its redirect URI,
+		// even when no flow can start for it (ADR 081 §8): the client is
+		// waiting for one, often in a frame nobody sees.
+		noFlow := errors.Is(err, domain.ErrFlowDefinitionNotFound()) || errors.Is(err, domain.ErrFlowDefinitionPurposeMismatch())
+		if noFlow && startReq.AuthRequest != nil && slices.Contains(startReq.AuthRequest.Prompt, domain.AuthRequestPromptNone) {
+			uri, err := h.flowService.RefuseAuthRequest(ctx, startReq.AuthRequest, flowengine.RefusalLoginRequired)
+			if err != nil {
+				return nil, err
+			}
+			redirect := domain.FlowStepCompleteRedirect
+			client := startReq.AuthRequest.Client
+			result := flowengine.StepResult{
+				State: &flowengine.State{ProjectID: string(req.ProjectID), RedirectURI: &uri, RequestingClient: &client},
+				Step:  &flowengine.Step{Purpose: purpose, Complete: &redirect, RedirectURL: &uri},
+			}
+			return &api.FlowResponseHeaders{
+				CacheControl: api.NewOptString(sessionStateCacheControl),
+				Response:     h.buildFlowResponse(ctx, result, true),
+			}, nil
+		}
+		if err != nil {
 			return nil, err
 		}
 	}

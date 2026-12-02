@@ -50,6 +50,12 @@ func OpFromRequest(r *http.Request) string {
 // of the generated client carries it.
 type flowCookieKey struct{}
 
+// WithFlowCookie is ctx carrying the flow cookie the client's Do sends with
+// a typed call made with it.
+func WithFlowCookie(ctx context.Context, cookie *http.Cookie) context.Context {
+	return context.WithValue(ctx, flowCookieKey{}, cookie)
+}
+
 // FlowCookieFromRequest returns the flow cookie a typed call attached, which
 // the client's Do sends with the request.
 func FlowCookieFromRequest(r *http.Request) (*http.Cookie, bool) {
@@ -126,7 +132,7 @@ func submit(ctx context.Context, c *api.Client, op, id string, cookie *http.Cook
 		raw[k] = jx.Raw(b)
 	}
 	req := &api.FlowSubmitRequest{Action: "submit", Fields: api.NewOptFlowSubmitRequestFields(raw)}
-	res, err := c.SubmitFlowStep(context.WithValue(WithOp(ctx, op), flowCookieKey{}, cookie), req, api.SubmitFlowStepParams{FlowID: id})
+	res, err := c.SubmitFlowStep(WithFlowCookie(WithOp(ctx, op), cookie), req, api.SubmitFlowStepParams{FlowID: id})
 	if err != nil {
 		return nil, Classify(op, err)
 	}
@@ -171,15 +177,16 @@ func GetUser(ctx context.Context, c *api.Client, t Target) (*api.User, error) {
 }
 
 // flowCookie finds the flow cookie among the Set-Cookie headers the typed
-// response carries as plain strings: the first one, as the others delete
-// flow cookies.
+// response carries as plain strings: the one with a value. The others delete
+// flow cookies, and the headers' order is not the server's: the k6 module
+// rebuilds them from a map.
 func flowCookie(setCookie []string) (*http.Cookie, error) {
 	for _, raw := range setCookie {
 		c, err := http.ParseSetCookie(raw)
 		if err != nil {
 			return nil, err
 		}
-		if strings.HasPrefix(c.Name, "_zflow_") {
+		if strings.HasPrefix(c.Name, "_zflow_") && c.Value != "" {
 			return &http.Cookie{Name: c.Name, Value: c.Value}, nil
 		}
 	}

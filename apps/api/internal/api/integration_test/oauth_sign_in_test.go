@@ -819,7 +819,7 @@ func TestOAuthSignInFromALiveSession(t *testing.T) {
 	// start sends the browser through the authorization endpoint for
 	// clientID with set added to the request, and opens the login page's
 	// flow with cookies beside the request's binding.
-	start := func(t *testing.T, clientID string, set url.Values, cookies ...*http.Cookie) (*http.Response, flowAnswer) {
+	start := func(t *testing.T, clientID string, set url.Values, page map[string]any, cookies ...*http.Cookie) (*http.Response, flowAnswer) {
 		t.Helper()
 		query := url.Values{
 			"client_id":     {clientID},
@@ -834,7 +834,11 @@ func TestOAuthSignInFromALiveSession(t *testing.T) {
 		require.Equal(t, http.StatusFound, resp.StatusCode, string(raw))
 		location, err := resp.Location()
 		require.NoError(t, err)
-		body, err := json.Marshal(map[string]any{"project_id": f.project.ID, "purpose": "login", "auth_request_id": location.Query().Get("auth_request")})
+		sent := map[string]any{"project_id": f.project.ID, "purpose": "login", "auth_request_id": location.Query().Get("auth_request")}
+		for k, v := range page {
+			sent[k] = v
+		}
+		body, err := json.Marshal(sent)
 		require.NoError(t, err)
 		resp, raw = browser(t, http.MethodPost, "/api/v1/flows", body, append(resp.Cookies(), cookies...)...)
 		require.Equal(t, http.StatusCreated, resp.StatusCode, string(raw))
@@ -872,43 +876,90 @@ func TestOAuthSignInFromALiveSession(t *testing.T) {
 
 	t.Run("a live session answers at once", func(t *testing.T) {
 		t.Parallel()
-		resp, flow := start(t, signInOwnClient, nil, session)
+		resp, flow := start(t, signInOwnClient, nil, nil, session)
 		code := answered(t, resp, flow, signInOwnClient).Get("code")
 		require.NotEmpty(t, code)
 		assert.Equal(t, http.StatusOK, token(t, signInOwnClient, code).StatusCode, "the code is bound to the live session")
 	})
 	t.Run("within max_age", func(t *testing.T) {
 		t.Parallel()
-		resp, flow := start(t, signInOwnClient, url.Values{"max_age": {"3600"}}, session)
+		resp, flow := start(t, signInOwnClient, url.Values{"max_age": {"3600"}}, nil, session)
 		assert.NotEmpty(t, answered(t, resp, flow, signInOwnClient).Get("code"))
 	})
 	t.Run("prompt=none with a live session answers", func(t *testing.T) {
 		t.Parallel()
-		resp, flow := start(t, signInOwnClient, url.Values{"prompt": {"none"}}, session)
+		resp, flow := start(t, signInOwnClient, url.Values{"prompt": {"none"}}, nil, session)
 		assert.NotEmpty(t, answered(t, resp, flow, signInOwnClient).Get("code"))
 	})
 	t.Run("prompt=login signs in again", func(t *testing.T) {
 		t.Parallel()
-		_, flow := start(t, signInOwnClient, url.Values{"prompt": {"login"}}, session)
+		_, flow := start(t, signInOwnClient, url.Values{"prompt": {"login"}}, nil, session)
 		assert.Equal(t, "identifier", flow.Step.Name)
 	})
 	t.Run("a client that needs consent signs in again", func(t *testing.T) {
 		t.Parallel()
-		_, flow := start(t, signInPartnerClient, nil, session)
+		_, flow := start(t, signInPartnerClient, nil, nil, session)
 		assert.Equal(t, "identifier", flow.Step.Name)
 	})
 	t.Run("prompt=none without a session is login_required", func(t *testing.T) {
 		t.Parallel()
-		resp, flow := start(t, signInOwnClient, url.Values{"prompt": {"none"}})
+		resp, flow := start(t, signInOwnClient, url.Values{"prompt": {"none"}}, nil)
 		query := answered(t, resp, flow, signInOwnClient)
 		assert.Equal(t, "login_required", query.Get("error"))
 		assert.False(t, query.Has("code"))
 	})
 	t.Run("prompt=none for a client that needs consent is consent_required", func(t *testing.T) {
 		t.Parallel()
-		resp, flow := start(t, signInPartnerClient, url.Values{"prompt": {"none"}}, session)
+		resp, flow := start(t, signInPartnerClient, url.Values{"prompt": {"none"}}, nil, session)
 		query := answered(t, resp, flow, signInPartnerClient)
 		assert.Equal(t, "consent_required", query.Get("error"))
 		assert.False(t, query.Has("code"))
 	})
+	t.Run("prompt=create asks for a new account", func(t *testing.T) {
+		t.Parallel()
+		_, flow := start(t, signInOwnClient, url.Values{"prompt": {"create"}}, nil, session)
+		assert.Empty(t, flow.Step.Complete, "the person registers")
+		assert.NotEmpty(t, flow.Step.Name)
+	})
+	t.Run("a login_hint of the session's user answers", func(t *testing.T) {
+		t.Parallel()
+		resp, flow := start(t, signInOwnClient, url.Values{"login_hint": {f.email}}, nil, session)
+		assert.NotEmpty(t, answered(t, resp, flow, signInOwnClient).Get("code"))
+	})
+	t.Run("a login_hint of someone else signs in", func(t *testing.T) {
+		t.Parallel()
+		_, flow := start(t, signInOwnClient, url.Values{"login_hint": {"someone-else@example.com"}}, nil, session)
+		assert.Equal(t, "identifier", flow.Step.Name)
+	})
+	t.Run("prompt=none that no flow can answer is login_required", func(t *testing.T) {
+		t.Parallel()
+		resp, flow := start(t, signInOwnClient, url.Values{"prompt": {"none"}}, map[string]any{"flow_definition_name": "no-such-flow"}, session)
+		query := answered(t, resp, flow, signInOwnClient)
+		assert.Equal(t, "login_required", query.Get("error"))
+		assert.False(t, query.Has("code"))
+	})
+	t.Run("a page's hint too long for the flow's cookie is refused", func(t *testing.T) {
+		t.Parallel()
+		body, err := json.Marshal(map[string]any{"project_id": f.project.ID, "purpose": "login", "hint": map[string]any{"login_name": strings.Repeat("a", 255)}})
+		require.NoError(t, err)
+		resp, raw := browser(t, http.MethodPost, "/api/v1/flows", body)
+		assert.Equal(t, http.StatusBadRequest, resp.StatusCode, string(raw))
+		assert.Empty(t, resp.Header.Values("Set-Cookie"))
+	})
+	// Not parallel: it counts the project's sessions, which the parallel
+	// subtests' sign-ins add to; it runs before them.
+	t.Run("a flow that ends as it starts leaves no session behind", func(t *testing.T) {
+		sessions := func() int {
+			list, err := harness.EnsureSessionService(t).List(t.Context(), service.ListSessionInput{ProjectID: f.project.ID, Limit: 100})
+			require.NoError(t, err)
+			return len(list.Sessions)
+		}
+		before := sessions()
+		resp, flow := start(t, signInOwnClient, url.Values{"prompt": {"none"}}, nil, session)
+		require.NotEmpty(t, answered(t, resp, flow, signInOwnClient).Get("code"))
+		resp, flow = start(t, signInOwnClient, url.Values{"prompt": {"none"}}, nil)
+		require.Equal(t, "login_required", answered(t, resp, flow, signInOwnClient).Get("error"))
+		assert.Equal(t, before, sessions())
+	})
+
 }

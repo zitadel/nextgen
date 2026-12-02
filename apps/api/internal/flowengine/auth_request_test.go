@@ -368,8 +368,8 @@ func TestAuthRequestFlow_WithoutTheRequestService(t *testing.T) {
 
 // A request the browser's live session may answer, or one that says
 // prompt=none, ends the flow as it starts (ADR 081 §8): the entry step turned
-// into the redirect to the client, with no attempt, no handoff and no step to
-// render. A live session whose client needs the person's consent signs them
+// into the redirect to the client, with no attempt, no handoff, no step to
+// render and no session but the live one. A live session whose client needs the person's consent signs them
 // in again, unless the request forbids a page.
 func TestFlowStateMachine_AnswersWithoutASignIn(t *testing.T) {
 	t.Parallel()
@@ -413,8 +413,7 @@ func TestFlowStateMachine_AnswersWithoutASignIn(t *testing.T) {
 			expect: func(requests *flowenginemock.MockAuthRequestService) {
 				requests.EXPECT().Refuse(gomock.Any(), anonymous, flowengine.RefusalLoginRequired).Return(authRequestRefusal, nil)
 			},
-			wantURI:     authRequestRefusal,
-			wantSession: authRequestSession,
+			wantURI: authRequestRefusal,
 		},
 		{
 			name: "prompt=none for a client that needs consent is consent_required",
@@ -423,8 +422,12 @@ func TestFlowStateMachine_AnswersWithoutASignIn(t *testing.T) {
 				requests.EXPECT().Consent(gomock.Any(), asLive).Return(thirdPartyConsent(), nil)
 				requests.EXPECT().Refuse(gomock.Any(), asLive, flowengine.RefusalConsentRequired).Return(authRequestRefusal, nil)
 			},
-			wantURI:     authRequestRefusal,
-			wantSession: authRequestSession,
+			wantURI: authRequestRefusal,
+		},
+		{
+			name:   "a request that neither forbids a page nor has a live session signs in",
+			ref:    flowengine.AuthRequestRef{ID: authRequestID},
+			expect: func(*flowenginemock.MockAuthRequestService) {},
 		},
 		{
 			name: "a live session for a client that needs consent signs in",
@@ -442,30 +445,24 @@ func TestFlowStateMachine_AnswersWithoutASignIn(t *testing.T) {
 			deps := w.deps
 			deps.AuthRequests = requests
 			tt.expect(requests)
-			if tt.wantURI == "" {
-				w.schemaResolver.EXPECT().
-					Resolve(gomock.Any(), gomock.Any(), gomock.Any(), defaultSchemaURL, gomock.Any()).
-					Return(mustUnmarshal[jsonschema.Schema](t, defaultSchemaContent), nil).
-					AnyTimes()
-				w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return(authRequestAttempt, nil)
-			}
 			ref := tt.ref
 
-			result, err := flowengine.New(deps).Start(t.Context(), flowengine.StartInput{
+			// The service asks before it creates any session for the flow.
+			result, answered, err := flowengine.New(deps).AnswerWithoutSignIn(t.Context(), flowengine.StartInput{
 				Definition:    loginDefinition(),
 				Purpose:       domain.FlowDefinitionPurposeLogin,
-				Session:       flowengine.SessionRef{ID: authRequestSession, Version: 1},
 				AuthRequest:   &ref,
 				UserSchemaURL: defaultSchemaURL,
 			})
 
 			require.NoError(t, err)
-			require.NotNil(t, result.Step)
 			if tt.wantURI == "" {
-				assert.Nil(t, result.Step.Complete, "the person signs in")
-				assert.Equal(t, authRequestAttempt, result.State.AuthAttemptID)
+				assert.False(t, answered, "the person signs in")
 				return
 			}
+			require.True(t, answered)
+			require.NotNil(t, result.Step)
+			assert.Equal(t, "credentials", result.Step.Name, "the entry step")
 			require.NotNil(t, result.Step.Complete)
 			assert.Equal(t, domain.FlowStepCompleteRedirect, *result.Step.Complete)
 			require.NotNil(t, result.Step.RedirectURL)

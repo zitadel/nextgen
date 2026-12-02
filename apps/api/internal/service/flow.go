@@ -33,6 +33,10 @@ type FlowService interface {
 	// [domain.ErrFlowAuthRequestInvalid], so a caller learns nothing about a
 	// request it does not hold, and so is one whose client is gone.
 	AdmitAuthRequest(ctx context.Context, in AdmitAuthRequestInput) (*AdmittedAuthRequest, error)
+	// RefuseAuthRequest returns the client's redirect URI with refusal, the
+	// request's state and the issuer, for an admitted request no flow can
+	// start for. The request stays open.
+	RefuseAuthRequest(ctx context.Context, request *AdmittedAuthRequest, refusal string) (redirectURI string, err error)
 	// Start mints a fresh flow on the resolved definition.
 	Start(ctx context.Context, req StartFlowRequest) (flowengine.StepResult, error)
 	// Submit advances the flow; the engine reads the definition the state
@@ -236,18 +240,13 @@ func (s *flowService) Start(ctx context.Context, req StartFlowRequest) (res flow
 			fmt.Sprintf("failed to resolve user schema %q of flow definition %s", req.Definition.UserSchema, req.Definition.ID))
 	}
 
-	sessionID, err := s.resolveFlowSession(ctx, req)
-	if err != nil {
-		return flowengine.StepResult{}, err
-	}
-
 	// Mint and stamp before the state machine so Path B emits during Start
 	// (auth.attempt.created) share flow_id / session_id with Path A request.api.
 	flowID, err := s.v2Pool.Statements().NewManagedID(string(domain.PrefixFlow))
 	if err != nil {
 		return flowengine.StepResult{}, fmt.Errorf("flow service: mint flow id: %w", err)
 	}
-	audit.BindPublicRequest(ctx, req.Definition.ProjectID, flowID, sessionID)
+	audit.BindPublicRequest(ctx, req.Definition.ProjectID, flowID, "")
 	// The flow is a carrier, and so is the attempt the state machine creates
 	// for it: both store the chain this request is in from here on. A flow
 	// created for an authorization request is in that request's chain, which
@@ -261,7 +260,6 @@ func (s *flowService) Start(ctx context.Context, req StartFlowRequest) (res flow
 		ID:            flowID,
 		Definition:    req.Definition,
 		Purpose:       req.Purpose,
-		Session:       flowengine.SessionRef{ID: sessionID},
 		RedirectURI:   req.RedirectURI,
 		UserSchemaURL: userSchema.URL,
 		CorrelationID: correlationID,
@@ -275,8 +273,10 @@ func (s *flowService) Start(ctx context.Context, req StartFlowRequest) (res flow
 		}
 		// prompt=select_account asks for a page: the person picks the account
 		// by signing in, until account choice is a step (ADR 081 §11).
-		if req.BrowserSession != nil && !slices.Contains(req.AuthRequest.Prompt, domain.AuthRequestPromptSelectAccount) {
-			answers, err := sessionMayAnswer(ctx, s.v2Pool.Statements(), req.AuthRequest.AuthRequest, *req.BrowserSession, time.Now())
+		// prompt=create asks for a new account, which no session holds.
+		if req.BrowserSession != nil && !slices.Contains(req.AuthRequest.Prompt, domain.AuthRequestPromptSelectAccount) &&
+			!slices.Contains(req.AuthRequest.Prompt, domain.AuthRequestPromptCreate) {
+			answers, err := sessionMayAnswer(ctx, s.v2Pool.Statements(), req.AuthRequest.AuthRequest, *req.BrowserSession, userSchema.URL, time.Now())
 			if err != nil {
 				return flowengine.StepResult{}, fmt.Errorf("flow service: read the browser's session: %w", err)
 			}
@@ -294,14 +294,28 @@ func (s *flowService) Start(ctx context.Context, req StartFlowRequest) (res flow
 		}
 	}
 
+	// A flow that ends as it starts runs against no session of its own, so
+	// a client that renews silently leaves none behind.
+	result, answered, err := s.stateMachine.AnswerWithoutSignIn(ctx, in)
+	if err != nil || answered {
+		return result, err
+	}
+	sessionID, err := s.resolveFlowSession(ctx, req)
+	if err != nil {
+		return flowengine.StepResult{}, err
+	}
+	audit.BindPublicRequest(ctx, req.Definition.ProjectID, flowID, sessionID)
+	in.Session = flowengine.SessionRef{ID: sessionID}
 	return s.stateMachine.Start(ctx, in)
 }
 
 // sessionMayAnswer reports whether the browser's session may answer request
 // without a sign-in: it is active and signed in to an active user, who last
 // proved a credential within the request's max_age. `prompt=login` is a
-// max_age of 0, which no session meets.
-func sessionMayAnswer(ctx context.Context, stmts AllStatements, request *domain.AuthRequest, browser BrowserSession, now time.Time) (bool, error) {
+// max_age of 0, which no session meets. The user must be one the flow's
+// definition signs in, of its user schema (userSchemaURL), and the one the
+// request's login_hint names, when it names one.
+func sessionMayAnswer(ctx context.Context, stmts AllStatements, request *domain.AuthRequest, browser BrowserSession, userSchemaURL string, now time.Time) (bool, error) {
 	session, err := stmts.GetSessionByID(ctx, request.ProjectID, browser.ID)
 	if errors.Is(err, domain.ErrSessionNotFound()) {
 		return false, nil
@@ -310,6 +324,10 @@ func sessionMayAnswer(ctx context.Context, stmts AllStatements, request *domain.
 		return false, err
 	}
 	if !sessionCarries(session, browser.UserID, now) {
+		return false, nil
+	}
+	// prompt=login: a new sign-in, whatever the clocks say about the last.
+	if request.MaxAge != nil && *request.MaxAge == 0 {
 		return false, nil
 	}
 	if request.MaxAge != nil {
@@ -323,7 +341,43 @@ func sessionMayAnswer(ctx context.Context, stmts AllStatements, request *domain.
 			return false, nil
 		}
 	}
-	return userIsActive(ctx, stmts, request.ProjectID, browser.UserID)
+	user, err := stmts.GetUser(ctx, database.And(
+		database.Equal(database.Col(domain.UserFieldProjectID), request.ProjectID),
+		database.Equal(database.Col(domain.UserFieldID), browser.UserID),
+		database.Equal(database.Col(domain.UserFieldStatus), domain.UserStatusActive.String()),
+	), UserQueryOptions{})
+	if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	// A sign-in through the definition finds only users of its schema
+	// (ADR 058 §5): a session of anyone else's is no answer for it.
+	revisions, err := userSchemaRevisionURLs(ctx, stmts, request.ProjectID, userSchemaURL)
+	// The flow resolved this schema a moment ago.
+	if errors.Is(err, domain.ErrJSONSchemaNotFound()) {
+		return false, domain.ErrInternal(err).WithMessage("user schema revision not found")
+	}
+	if err != nil {
+		return false, err
+	}
+	if !slices.Contains(revisions, user.SchemaURL) {
+		return false, nil
+	}
+	if request.LoginHint == "" {
+		return true, nil
+	}
+	// The client says who signs in; a session of someone else, or a hint
+	// that names nobody, leaves the person to sign in.
+	hinted, err := resolveDesignatedUser(ctx, stmts, request.ProjectID, request.LoginHint, false, "flow")
+	if errors.Is(err, errIdentifierUnresolved) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return hinted.ID == user.ID, nil
 }
 
 func (s *flowService) AdmitAuthRequest(ctx context.Context, in AdmitAuthRequestInput) (_ *AdmittedAuthRequest, err error) {
@@ -362,6 +416,19 @@ func (s *flowService) AdmitAuthRequest(ctx context.Context, in AdmitAuthRequestI
 		DocumentHost:  client.DocumentHost,
 		FirstParty:    client.FirstParty,
 	}}, nil
+}
+
+func (s *flowService) RefuseAuthRequest(ctx context.Context, request *AdmittedAuthRequest, refusal string) (_ string, err error) {
+	_, end := startSpan(ctx, "FlowService.RefuseAuthRequest")
+	defer end(&err)
+
+	target, err := url.Parse(request.RedirectURI)
+	if err != nil {
+		return "", domain.ErrInternal(err).WithMessage("the authorization request holds a redirect URI that does not parse")
+	}
+	query := target.Query()
+	query.Set("error", refusal)
+	return answerTo(target, query, request.AuthRequest), nil
 }
 
 // authRequestOpenFor reports whether request may still be answered by a flow

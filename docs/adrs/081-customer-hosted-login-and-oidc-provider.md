@@ -646,20 +646,35 @@ admits the request before it resolves a definition, so:
   step (§11) in place of a refusal.
 
 `POST /flows` reads the session cookie the proxy forwards (ADR 073). A
-session of the project, active, signed in to an active user who last proved
-a credential within `max_age`, answers a request whose client needs no
-consent at once: the flow's first step is the terminal `redirect` with the
-code, bound to that session, and no handoff. Otherwise:
+session of the project answers a request whose client needs no consent at
+once: the flow's first step is the terminal `redirect` with the code, bound
+to that session, and no handoff. The session must be active, and signed in
+to an active user who last proved a credential within `max_age`. The user
+must also be one the flow's definition would sign in, of its user schema,
+and the one `login_hint` names, when the request names one: a session never
+skips who a sign-in admits. Otherwise:
 
-- `prompt=login` (a `max_age` of 0) and `prompt=select_account` sign the
-  person in, until account choice is a step (§11).
+- `prompt=login` (a `max_age` of 0, which no clock skew meets) and
+  `prompt=select_account` sign the person in, until account choice is a step
+  (§11). `prompt=create` registers a new account.
 - A client that needs consent signs the person in again before the consent
   step: showing consent alone on a live session waits for the step to
   stand without a sign-in in front of it.
 - `prompt=none` is refused at the client's redirect URI with
   `login_required`, or `consent_required` when the client needs consent
   (OpenID Connect Core §3.1.2.6). The request stays open: the client has
-  its answer, and a later flow for it asks the same question again.
+  its answer, and a later flow for it asks the same question again. A
+  `prompt=none` request no definition resolves for gets `login_required`
+  too, rather than an error the client never sees.
+
+Not yet: the factors a definition asks for beyond its user schema. The
+engine evaluates no factor requirement or `acr_values` yet, so a session
+from a password sign-in answers a definition whose sign-in wants a passkey.
+That check comes with step-up.
+
+A flow that ends as it starts runs against no session of its own, so a
+client that renews silently leaves no anonymous session behind: the engine
+answers or refuses before the service creates one for a sign-in.
 
 ## Amendment (2026-12-02): §8.6, the client on every response
 
