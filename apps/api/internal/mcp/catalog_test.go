@@ -449,7 +449,11 @@ func TestNoOperationTakesAParameterCalledFields(t *testing.T) {
 func TestInputSchemaTakesFieldsWhereTheAnswerIsAResource(t *testing.T) {
 	t.Parallel()
 	c := embeddedCatalog(t)
-	for id, takes := range map[string]bool{"listEvents": true, "queryUsers": true, "getUser": true, "deleteUser": false} {
+	for id, takes := range map[string]bool{
+		"listEvents": true, "queryUsers": true, "getUser": true, "deleteUser": false,
+		// Their answers hold a credential shown once, which a path could cut.
+		"publishApplication": false, "createInvitation": false, "createProjectClaim": false,
+	} {
 		schema, err := c.inputSchema(operationNamed(t, c, id))
 		require.NoError(t, err)
 		_, ok := schema["properties"].(map[string]any)[fieldsArgument]

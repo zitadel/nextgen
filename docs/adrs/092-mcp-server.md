@@ -144,7 +144,10 @@ its tools may change, and on by default.
   and an empty answer (`createGrant`'s 202) come back as without `fields`, and an operation that answers no resource refuses
   `fields` as any argument it does not take. A call names at most 64 paths of at
   most 256 bytes each. The question before a destructive call (§6) does not
-  show `fields`, which only cuts the answer. No operation may declare a
+  show `fields`, which only cuts the answer. A tool whose operation
+  answers with a credential (§4, `x-zitadel-returns-secret`) takes no
+  `fields`: the credential is shown once, and a path that cut it out would
+  lose it, since nothing reads it again. No operation may declare a
   parameter of that name; a test holds it. The argument changes neither the
   request nor what it is authorized for, only how much of the answer an
   agent's context carries: twenty events with their payloads and metadata
@@ -179,14 +182,14 @@ its tools may change, and on by default.
   note under 400 bytes. The rest of a description stays on the operation's
   page.
 - The list is charged to the agent's context. A credential that carries
-  every scope is shown 79 tools, about 141,700 bytes of JSON, with every
+  every scope is shown 79 tools, about 141,500 bytes of JSON, with every
   parameter's description cut to its first sentence and every example
   dropped. A test holds the list under 142,000, so growth is a decision
   (open question 4): it was 130,000, raised for the agent notes and for the
   three operations that answer with a credential (§4), which weigh 7,800
   bytes. A credential with fewer scopes is shown fewer. The whole
   descriptions would add about 40,000 bytes. The `fields` argument (§2) is
-  about 3,600 of the total, declared bare on the 69 tools that take it and
+  about 3,400 of the total, declared bare on the 66 tools that take it and
   explained once in the server's instructions.
 - **The list is the caller's to keep.** Its result says `cacheScope: private`
   and a `ttlMs` of five minutes (revision `2026-07-28`): the client that

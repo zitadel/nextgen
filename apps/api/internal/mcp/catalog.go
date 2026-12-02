@@ -409,7 +409,7 @@ func (c *catalog) inputSchema(op operation) (map[string]any, error) {
 		}
 		properties[bodyArgument] = property
 	}
-	if op.answers.kind != answersOther {
+	if op.takesFields() {
 		// Bare, without a description: the server's instructions say what
 		// it does once, where every tool repeating it would weigh on every
 		// session (toolBudget).

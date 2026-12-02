@@ -25,13 +25,22 @@ type fieldPath struct {
 	segments []string
 }
 
+// takesFields reports whether a tool takes the fields argument: its
+// operation answers a resource or a page of them, and its answer holds no
+// credential. A credential shown once (a new client secret, an invitation's
+// link) and cut out by a path the agent named would be lost, as nothing reads
+// it again (ADR 092 §2).
+func (op operation) takesFields() bool {
+	return op.answers.kind != answersOther && !op.returnsSecret
+}
+
 // readFields takes the fields argument out of a call's arguments: the
 // dot-paths a resource, or each resource of a page, is cut to. A call that
 // names none gets the response whole. The argument is the endpoint's own and
 // never reaches the API, so it is gone from args once read.
 func readFields(op operation, args map[string]json.RawMessage) ([]fieldPath, error) {
 	raw, given := args[fieldsArgument]
-	if !given || op.answers.kind == answersOther {
+	if !given || !op.takesFields() {
 		// Left in args, an operation that takes no fields refuses it as any
 		// argument it does not know.
 		return nil, nil

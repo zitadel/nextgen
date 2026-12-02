@@ -1126,3 +1126,24 @@ func TestDestructiveCallAsksWithoutFields(t *testing.T) {
 	assert.NotContains(t, asked[0], `"fields"`)
 	assert.Empty(t, api.requests())
 }
+
+// A tool whose answer holds a credential shown once takes no fields: a path
+// that cut the credential out would lose it. It is refused as any argument
+// the tool does not take, before anything is sent or asked.
+func TestFieldsAreNoArgumentOfAToolThatAnswersACredential(t *testing.T) {
+	t.Parallel()
+	api := &fakeAPI{status: http.StatusOK, body: `{"id":"inv_1","link":"https://example.com/i/secret"}`}
+	at := &person{answer: "accept"}
+	session := newEndpoint(t, everyScope, api).connect(t, at)
+
+	result, err := session.CallTool(t.Context(), &sdk.CallToolParams{
+		Name:      "createInvitation",
+		Arguments: map[string]any{bodyArgument: map[string]any{}, fieldsArgument: []string{"id"}},
+	})
+
+	require.NoError(t, err)
+	assert.True(t, result.IsError)
+	assert.Contains(t, textOf(t, result), "takes no argument called fields")
+	assert.Empty(t, at.questions())
+	assert.Empty(t, api.requests())
+}
