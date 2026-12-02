@@ -5,6 +5,6 @@
 
 `sdk-core` gains a session store that shares one read between components, refreshes it, and forgets it when nothing is mounted. `@zitadel/sdk-react` exports `useSession()` on top of it. The other UI SDKs follow in a later release.
 
-**Breaking:** one project now has one store per page, so a second lookup for the same project through a different proxy path throws synchronously instead of creating a second store. During a React render this throws the error into the component tree. Use one consistent proxy path per project, and set it once with `configureZitadel()` where it can.
+**Breaking:** there is one session store per page, and it reads the project that `configureZitadel()` set up. `sessionStore()` and `useSession()` take no options, so the project is no longer passed per call, and `ZitadelSessionStoreOptions` is removed. Set the project and proxy path once with `configureZitadel()`.
 
-**Breaking:** the result type of the React hook is renamed from `ZitadelUseSessionResult` to `ZitadelSessionResult`. The `ZitadelClientAuthResult`, `ZitadelClientAuthState` and `ZitadelGetSessionOptions` types are no longer exported from `@zitadel/sdk-react`. `getSession` is still exported from `@zitadel/sdk-react` and unchanged.
+**Breaking:** the result type of the React hook is renamed from `ZitadelUseSessionResult` to `ZitadelSessionResult`. The `ZitadelClientAuthResult`, `ZitadelClientAuthState`, `ZitadelGetSessionOptions` and `ZitadelSessionStoreOptions` types are no longer exported from `@zitadel/sdk-react`. `getSession` is still exported from `@zitadel/sdk-react` and unchanged.

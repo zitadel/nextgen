@@ -750,7 +750,6 @@ describe("SDK public API ↔ the standard", () => {
     "ZitadelSessionError",
     "ZitadelSessionErrorCode",
     "ZitadelSessionStore",
-    "ZitadelSessionStoreOptions",
     "ZitadelClientSession",
   ];
   /**
