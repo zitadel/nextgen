@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"testing"
 
@@ -218,4 +219,48 @@ func TestTeamRuleHoldsWhatTheTeamConfers(t *testing.T) {
 		f := fixture(t, "", false, editorGrant, owningGrant)
 		require.NoError(t, f.handler.requireTeamDeactivation(ctx(t), contractTarget, teamID))
 	})
+}
+
+// TestCoverWalkIsChunkedAndStopsEarly holds the cover check's bound (ADR 094
+// §4): it asks at most ten of the target's projects a statement, asks the
+// target only where the caller holds less than admin, and stops at the first
+// project the caller does not cover.
+func TestCoverWalkIsChunkedAndStopsEarly(t *testing.T) {
+	t.Parallel()
+	caller := ScopeContext{ProjectID: contractTarget, PrincipalType: domain.AuthzPrincipalTypeUser, PrincipalID: "user_caller", PlatformProjectID: contractTarget}
+	var listed []*domain.Project
+	for i := range 35 {
+		listed = append(listed, &domain.Project{ID: fmt.Sprintf("proj_%02d", i)})
+	}
+	f := newGateFixture(t, true)
+	f.handler.platformProjectID = contractTarget
+	mock := f.stmts.MockAllStatements.EXPECT()
+	mock.ListAuthorizedProjects(gomock.Any(), contractTarget, "user_target", gomock.Any()).
+		Return(&database.ListResult[*domain.Project]{Items: listed}, nil)
+	var asked [][]string
+	var targetAsked int
+	mock.CheckAuthzProjects(gomock.Any(), gomock.Any(), gomock.Any()).
+		DoAndReturn(func(_ context.Context, params domain.AuthzCheckParams, ids []string) ([]domain.AuthzCheckResult, error) {
+			asked = append(asked, slices.Clone(ids))
+			results := make([]domain.AuthzCheckResult, len(ids))
+			for i, id := range ids {
+				if params.PrincipalID == "user_target" {
+					targetAsked++
+					// The target holds viewer everywhere.
+					results[i].Allowed = params.Relation == viewer
+					continue
+				}
+				// The caller administers every project but proj_23.
+				results[i].Allowed = id != "proj_23"
+			}
+			return results, nil
+		}).AnyTimes()
+
+	err := f.handler.requireUserCover(WithScopeContext(t.Context(), caller), userAccess, contractTarget, "user_target")
+	assertCoverRefused(t, err, userCodes.denied, domain.AuthzRefusalTargetHoldsMore)
+	for _, ids := range asked {
+		assert.LessOrEqual(t, len(ids), coverChunk, "%v", ids)
+		assert.NotContains(t, ids, "proj_30", "the walk stopped at the chunk the caller does not cover")
+	}
+	assert.Equal(t, 3, targetAsked, "the target is asked only about proj_23, the one project the caller holds less than admin on: at viewer, admin and editor")
 }
