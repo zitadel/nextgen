@@ -169,10 +169,13 @@ its tools may change, and on by default.
   agent's context carries: twenty events with their payloads and metadata
   are tens of kilobytes, the two fields an investigation reads a few hundred
   bytes.
-- A `project_id` a call leaves out is the credential's project. A required
-  body left out is the empty document, as on the CLI's `api` command. For a
+- A `project_id` a call leaves out is the credential's project. For a
   person's token that is their home project, which holds their account and
   not necessarily their work, so the server's instructions say so.
+- A body the operation requires is required in the tool's input schema, so a
+  client that checks a call asks for it. One left out all the same is the
+  empty document, as on the CLI's `api` command: a query's first page, or the
+  API's refusal naming the field the body lacks.
 - An argument the operation does not take, and a path value that is empty, a
   dot path or holds a control character, is refused before anything is sent.
   A slash in a path value is escaped, so a call cannot name another
@@ -205,7 +208,7 @@ its tools may change, and on by default.
   all its servers: VS Code at 128 tools per request, Windsurf reportedly at
   100. Every tool lists its whole input schema, with every parameter's
   description cut to its first sentence and every example dropped. A
-  credential that carries every scope is shown 91 tools, about 153,100 bytes
+  credential that carries every scope is shown 92 tools, about 154,500 bytes
   of JSON, eleven of them a person's own reads and personal access tokens,
   which no secret is shown; the whole descriptions would add about 40,000. The `fields`
   argument (§2) is about 3,400 of the total, declared bare on the 66 tools
@@ -251,15 +254,15 @@ its tools may change, and on by default.
 - **The budget is three checks**, so growth is a decision (open question 4).
   Measured on 2026-12-02 with every tool's schema whole:
   - one tool may weigh 16,000 bytes in a plain list (below). Unchanged: only
-    `buildRelease` is over it, at 37,150; the next heaviest is
-    `publishBranding`, at 13,724.
+    `buildRelease` is over it, at 37,170; the next heaviest is
+    `publishBranding`, at 13,744.
   - the list a default consent yields may weigh 80,000 bytes: the consent
     screen starts with every scope that reads ticked, and a credential with
-    every `.read` scope is listed 52 tools, 68,271 bytes, a person's own
+    every `.read` scope is listed 53 tools, 69,236 bytes, a person's own
     eight reads and the list of their personal access tokens among them. The
     budget leaves about 15% for what comes.
   - a plain URL may list at most 100 tools to a credential with every scope:
-    91 today. 100 is the lowest count a client was reported to refuse at (Windsurf; VS Code refuses at 128), and both count
+    92 today. 100 is the lowest count a client was reported to refuse at (Windsurf; VS Code refuses at 128), and both count
     every server's tools, so a person who connects more servers narrows by
     URL. ADR 094 step 5 makes six operations tools that are none today
     (`createProject`, `updateMyUser`, `completeProjectClaim`,
