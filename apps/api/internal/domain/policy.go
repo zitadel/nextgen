@@ -33,9 +33,9 @@ func ErrPolicyRevisionConflict() Error {
 	return newError(PrefixPolicy.ErrorCodePrefix("revision_conflict"), "policy: another revision of the same policy was published at the same instant; retry", nil, nil)
 }
 
-// PolicyDenialDetails is the client-facing detail of an operation its policy
-// refused: the operation, and every failed rule keyed by name with the value
-// of the setting it is named after, e.g. {"min_length": 12}.
+// PolicyDenialDetails is the client-facing detail of a policy denial: the
+// operation, and each failed rule with the value of its setting, e.g.
+// {"min_length": 12}.
 type PolicyDenialDetails struct {
 	Operation  string         `json:"operation"`
 	Violations map[string]any `json:"violations"`

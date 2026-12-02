@@ -760,31 +760,37 @@ the operation's gate. [ADR 093](093-policy-decision-events.md) decides the
 events, their category and the server setting that selects them; they are the
 event type [Enforcement modes](#enforcement-modes) waits for.
 
-## Amendment (2026-12-02): a denial names its operation, and `require` is not added
+## Amendment (2026-12-02): no `require` decision, and one shape for a denial
 
-[Decisions](#decisions) deferred a third outcome, `require`, for an operation
-that is not yet permissible and can become so, such as a sign-in that lacks a
-second factor. It is not added. A decision stays `allow` or `deny`, and a rule
-takes no field that says what its failure causes.
+[Decisions](#decisions) kept a third decision, `require`, for later. It was
+meant for an operation that cannot go ahead yet, but can after the user does
+more, such as a sign-in that needs a second factor.
 
-A rule cannot say what follows from its failure, because that depends on
-more than the rule. A sign-in that fails an `mfa` rule goes on when the user
-has a second method to complete and is refused when the user has none. The
-operation knows which, so the operation decides: it rejects, or it keeps its
-own state open and tells the caller what is missing in its own response.
-The violations of the denial are what it decides from.
+`require` is not added. A decision is `allow` or `deny`, and a rule has no
+field that says what happens when it fails.
 
-A caller handles every refusal by a policy in one way:
+The reason is that a rule cannot know what happens next. Take a sign-in that
+fails an `mfa` rule:
 
-- The error an operation refuses with carries the operation and the failed
-  rules in its details, as
-  `{ "operation": "auth.factor.password.set", "violations": { "min_length": 12 } }`.
-  The operation gives a rule name its meaning, and `violations` is the map
-  the decision has.
-- An operation with one error code for several rules always carries them.
-  An operation whose error code already names its only rule may leave the
-  details out, as `user.create` and `auth.client.admit` do.
+- A user who has a passkey is asked for it, and the sign-in goes on.
+- A user who has no second method cannot go on.
 
-A field on a rule can still be added when a template has both rules its
-operation treats as final and rules it does not, and the operation should not
-tell them apart by name.
+The rule and the decision are the same in both cases. Only the operation
+knows the user's methods, so the operation decides what to do with a denial:
+reject the request, or keep it open and say in its own response what the
+user can do next.
+
+So that a client can handle every denial in the same way, the error of a
+denial carries the operation and the failed rules in its details:
+
+```json
+{ "operation": "auth.factor.password.set", "violations": { "min_length": 12 } }
+```
+
+`violations` is the map of the decision: each failed rule with the value of
+its setting. `operation` says which policy the rule names belong to.
+
+An operation that has several rules behind one error code must send these
+details. An operation with a single rule may leave them out when its error
+code already says which rule failed, as `user.create` and
+`auth.client.admit` do.

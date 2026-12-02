@@ -2,4 +2,4 @@
 "@zitadel/server": patch
 ---
 
-A password the password policy refuses now names the policy's operation in the error: the details of `user.password_policy_violation` hold `"operation": "auth.factor.password.set"` next to `violations`, so a client handles every refusal by a policy with the same code.
+When the password policy refuses a password, the details of the error `user.password_policy_violation` now also say which policy refused it: `"operation": "auth.factor.password.set"`, next to `violations`.
