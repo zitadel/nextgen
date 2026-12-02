@@ -191,6 +191,10 @@ interface StoreTracking {
    * The functions to call when the store, with no holder left, forgets its answer.
    */
   readonly forgotten: Set<() => void>;
+  /**
+   * Forgets the answer now, when nothing holds the store, without waiting for the retention window.
+   */
+  readonly expire: () => void;
 }
 
 /**
@@ -219,6 +223,20 @@ export function holdersOf(store: object): number {
  */
 export function whenForgotten(store: object, listener: () => void): void {
   trackedStores.get(store)?.forgotten.add(listener);
+}
+
+/**
+ * Forgets a store's answer at once when nothing holds the store, instead of after its retention
+ * window. A store that something still holds keeps its answer.
+ *
+ * A store that derives its answer from another one uses this when it lets go of that other store,
+ * so the two retention windows do not run one after the other.
+ *
+ * @param store - A store that {@link createResourceStore} created; any other object is ignored.
+ * @internal
+ */
+export function expireIfUnheld(store: object): void {
+  trackedStores.get(store)?.expire();
 }
 
 /**
@@ -468,7 +486,16 @@ export function createResourceStore<S extends ResourceSnapshot>(
       return holdWhile(ensureRead);
     },
   };
-  trackedStores.set(store, { holders: () => holders, forgotten });
+  trackedStores.set(store, {
+    holders: () => holders,
+    forgotten,
+    expire: () => {
+      if (holders === 0) {
+        cancelClear();
+        clear();
+      }
+    },
+  });
   return store;
 }
 
