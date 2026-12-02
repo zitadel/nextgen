@@ -1,3 +1,4 @@
+import { it } from "@zitadel/api-mock/vitest-browser";
 import type {
   ZitadelLogin as ZitadelLoginElement,
   ZitadelLogout as ZitadelLogoutElement,
@@ -20,7 +21,7 @@ import {
 } from "@zitadel/sdk-core/types";
 import { hydrate, unmount } from "svelte";
 import { commands } from "vitest/browser";
-import { afterEach, describe, expect, expectTypeOf, it } from "vitest";
+import { afterEach, describe, expect, expectTypeOf } from "vitest";
 
 import { businessLocales } from "../lib/index";
 import type { ZitadelLoginProps, ZitadelLogoutProps, ZitadelSessionProps } from "../lib/types";
@@ -596,6 +597,7 @@ async function mountWidget(widget: ZitadelWidgetName, attributes: Attributes) {
 afterEach(() => {});
 
 describeStandardAttributes<ForwardedAttributes, WidgetProps>({
+  it,
   mountWidget,
   staleOnRemoval,
   accepted: true,

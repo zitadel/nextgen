@@ -1,3 +1,4 @@
+import { it } from "@zitadel/api-mock/vitest-browser";
 import type {
   ZitadelLogin as ZitadelLoginElement,
   ZitadelLogout as ZitadelLogoutElement,
@@ -22,7 +23,7 @@ import {
 import * as React from "react";
 import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
-import { afterEach, describe, expect, expectTypeOf, it } from "vitest";
+import { afterEach, describe, expect, expectTypeOf } from "vitest";
 
 import {
   businessLocales,
@@ -553,6 +554,7 @@ async function mountWidget(widget: ZitadelWidgetName, attributes: Attributes) {
 afterEach(() => {});
 
 describeStandardAttributes<ForwardedAttributes, WidgetProps>({
+  it,
   mountWidget,
   staleOnRemoval,
   accepted: true,

@@ -1,10 +1,8 @@
 import { applySession } from "@zitadel/api-mock";
-import { serveMockFlowApi } from "@zitadel/api-mock/vitest-browser";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { it } from "@zitadel/api-mock/vitest-browser";
+import { afterEach, describe, expect, vi } from "vitest";
 
 import { sessionStore } from "../../session.js";
-
-const mock = serveMockFlowApi();
 
 const BOB = {
   project_id: "proj-1",
@@ -69,8 +67,11 @@ describe("sessionStore()", () => {
     });
   });
 
-  it("reports a failed first read as error session.read_failed", async () => {
-    mock.current.failNextSessionRead();
+  it("reports a failed first read as error session.read_failed", async ({ mock }) => {
+    mock.refuseNextSessionRead(503, {
+      code: "unavailable",
+      message: "The session read is temporarily unavailable.",
+    });
 
     const snapshot = await sessionStore({ projectId: "proj-failed-read" }).settled();
 
@@ -81,8 +82,11 @@ describe("sessionStore()", () => {
     });
   });
 
-  it("freezes the error of a failed read, so a component cannot change it", async () => {
-    mock.current.failNextSessionRead();
+  it("freezes the error of a failed read, so a component cannot change it", async ({ mock }) => {
+    mock.refuseNextSessionRead(503, {
+      code: "unavailable",
+      message: "The session read is temporarily unavailable.",
+    });
 
     const snapshot = await sessionStore({ projectId: "proj-frozen-error" }).settled();
 
@@ -107,13 +111,18 @@ describe("sessionStore()", () => {
     });
   });
 
-  it("keeps the last answer when a refresh fails, and reports the failure beside it", async () => {
+  it("keeps the last answer when a refresh fails, and reports the failure beside it", async ({
+    mock,
+  }) => {
     applySession({ ...BOB, project_id: "proj-keep-answer" });
     const store = sessionStore({ projectId: "proj-keep-answer" });
     store.subscribe(() => {});
     await store.settled();
 
-    mock.current.failNextSessionRead();
+    mock.refuseNextSessionRead(503, {
+      code: "unavailable",
+      message: "The session read is temporarily unavailable.",
+    });
     const snapshot = await store.refresh();
 
     expect(snapshot).toMatchObject({

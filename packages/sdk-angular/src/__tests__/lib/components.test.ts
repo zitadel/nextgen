@@ -1,3 +1,4 @@
+import { it } from "@zitadel/api-mock/vitest-browser";
 import type {
   ZitadelLogin as ZitadelLoginElement,
   ZitadelLogout as ZitadelLogoutElement,
@@ -20,7 +21,7 @@ import {
   widgetTags,
 } from "@zitadel/sdk-core/types";
 import { commands } from "vitest/browser";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect } from "vitest";
 
 import { businessLocales } from "../../public-api";
 import { ZitadelLogin } from "../../lib/zitadel-login.component";
