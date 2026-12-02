@@ -55,6 +55,10 @@ type parameter struct {
 	required    bool
 	description string
 	schema      any
+	// own says the operation declares the parameter itself, where most take
+	// one the document shares: its description is then the operation's own
+	// word on what the parameter means.
+	own bool
 }
 
 type requestBody struct {
@@ -183,14 +187,15 @@ func newOperation(method, path string, declared documentOperation, shared []docu
 		}
 	}
 	for _, param := range append(slices.Clone(shared), declared.Parameters...) {
+		own := true
 		if name, ok := strings.CutPrefix(param.Ref, parameterRefPrefix); ok {
 			resolved, found := components[name]
 			if !found {
 				return operation{}, fmt.Errorf("%s refers to the parameter %s, which the document lacks", op.id, name)
 			}
-			param = resolved
+			param, own = resolved, false
 		}
-		p := parameter{name: param.Name, required: param.Required, description: param.Description, schema: param.Schema}
+		p := parameter{name: param.Name, required: param.Required, description: param.Description, schema: param.Schema, own: own}
 		switch param.In {
 		case "path":
 			op.pathParams = append(op.pathParams, p)
@@ -262,11 +267,19 @@ func (c *catalog) inputSchema(op operation) (map[string]any, error) {
 			return nil, fmt.Errorf("%s, parameter %s: %w", op.id, param.name, err)
 		}
 		description := firstSentence(param.description)
-		if param.name == projectArgument {
+		switch {
+		case param.name != projectArgument:
+			if param.required {
+				required = append(required, param.name)
+			}
+		case param.required || !param.own:
+			// The endpoint fills in a required one, and the document's
+			// shared optional one says the API does the same.
 			description = projectDefault
-		} else if param.required {
-			required = append(required, param.name)
 		}
+		// An optional project_id an operation declares itself, as search
+		// does, means what that operation says: its own first sentence, and
+		// the tool's note on what leaving it out does.
 		if description != "" {
 			property["description"] = description
 		}
