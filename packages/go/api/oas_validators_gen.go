@@ -7742,24 +7742,6 @@ func (s *EventMetadata) Validate() error {
 			Error: err,
 		})
 	}
-	if err := func() error {
-		if value, ok := s.InvokedBy.Get(); ok {
-			if err := func() error {
-				if err := value.Validate(); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return err
-			}
-		}
-		return nil
-	}(); err != nil {
-		failures = append(failures, validate.FieldError{
-			Name:  "invoked_by",
-			Error: err,
-		})
-	}
 	if len(failures) > 0 {
 		return &validate.Error{Fields: failures}
 	}
@@ -7792,15 +7774,6 @@ func (s *EventMetadataAuthorization) Validate() error {
 func (s EventMetadataAuthorizationPath) Validate() error {
 	switch s {
 	case "platform_operator":
-		return nil
-	default:
-		return errors.Errorf("invalid value: %v", s)
-	}
-}
-
-func (s EventMetadataInvokedBy) Validate() error {
-	switch s {
-	case "mcp":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)

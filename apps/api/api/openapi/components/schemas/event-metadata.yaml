@@ -46,9 +46,9 @@ properties:
       (`/api/v1/mcp`), which the endpoint sends as the operation's own
       request. Absent on a request a client sent directly, so the same
       credential's calls through an agent and its direct calls can be told
-      apart. The server sets it; no header does. It is not a filter.
-    enum:
-      - mcp
+      apart. The server sets it; no header does. It is not a filter. Values
+      today: `mcp`. A later server may record another surface, so a reader
+      keeps a value it does not know rather than refusing the event.
   client:
     description: The observed HTTP requestor context, set only on events from an API request (`request.api`).
     type: object

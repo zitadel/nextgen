@@ -1163,6 +1163,9 @@ the same `request.api` event.
 - Path A records `metadata.invoked_by` on a request the server made for its
   caller: `mcp` for a call the MCP endpoint made. A request a client sent the
   API itself has none.
+- It is an open string, not an enum: a later surface adds a value, and a
+  reader built from today's spec keeps a value it does not know instead of
+  refusing the event.
 - The name follows CloudTrail's `userIdentity.invokedBy`, which names the
   service that made a call on someone's behalf, so a SIEM reads it as it
   reads that. Not `via`: beside `metadata.client`, which records headers a
