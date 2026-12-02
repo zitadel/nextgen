@@ -106,8 +106,8 @@ type TeamMembershipUpdatedPayload struct {
 
 type AuthTokenIssuedPayload struct {
 	Scopes []string `json:"scopes,omitempty"`
-	// ClientID is the client that redeemed an authorization code; empty for
-	// every other token.
+	// ClientID is the client an authorization code or a refresh token was
+	// exchanged by; empty for every other token.
 	ClientID string `json:"client_id,omitempty"`
 }
 
@@ -143,6 +143,7 @@ const (
 	AuthRequestExchangeReasonCodeVerifierMissing    = "code_verifier_missing"
 	AuthRequestExchangeReasonCodeVerifierInvalid    = "code_verifier_invalid"
 	AuthRequestExchangeReasonCodeVerifierUnexpected = "code_verifier_unexpected"
+	AuthRequestExchangeReasonResourceMismatch       = "resource_mismatch"
 	AuthRequestExchangeReasonReleaseRevoked         = "release_revoked"
 	AuthRequestExchangeReasonSessionNotActive       = "session_not_active"
 	AuthRequestExchangeReasonUserNotActive          = "user_not_active"
@@ -262,6 +263,16 @@ type PolicyPayload struct {
 	Operation  string          `json:"operation"`
 	RevisionID string          `json:"revision_id"`
 	Config     json.RawMessage `json:"config"`
+}
+
+// PolicyDecisionPayload records the decision of a policy evaluation for
+// policy.evaluate.denied and policy.evaluate.allowed. The policy id is the
+// event's entity_id. Violations is each failed rule of that revision with
+// its setting, never a value derived from the input.
+type PolicyDecisionPayload struct {
+	Operation  string         `json:"operation"`
+	RevisionID string         `json:"revision_id"`
+	Violations map[string]any `json:"violations,omitempty"`
 }
 
 // ReleasePayload records what a release pinned, so the audit stream answers

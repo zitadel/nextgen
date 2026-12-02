@@ -1,8 +1,9 @@
 import { act, render, waitFor } from "@testing-library/react";
+import { it } from "@zitadel/api-mock/vitest-browser";
 import * as ui from "@zitadel/sdk-react";
 import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect } from "vitest";
 
 import * as client from "../client";
 import { configureZitadel } from "../client";

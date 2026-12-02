@@ -24,9 +24,12 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/zitadel/nextgen/api/client"
+	"github.com/zitadel/nextgen/cmd/server"
 	"github.com/zitadel/nextgen/internal/api"
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/instrumentation/zotel"
+	"github.com/zitadel/nextgen/internal/mcp"
+	"github.com/zitadel/nextgen/internal/oauth"
 	"github.com/zitadel/nextgen/internal/securityheaders"
 )
 
@@ -128,6 +131,8 @@ func setLauncherEnv(t *testing.T, dataDir string) {
 		"NEXTGEN_INSTRUMENTATION_SERVICE_NAME",
 		"NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_BATCH_DURATION",
 		"NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_TYPE",
+		"NEXTGEN_OAUTH_CLIENT_DOCUMENT_HOSTS",
+		"NEXTGEN_OAUTH_ENABLED",
 		"NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT",
 		"NEXTGEN_PLATFORM_OPERATORS",
 		"NEXTGEN_SERVER_ADDRESS",
@@ -396,6 +401,15 @@ func TestPrepareServerPinsTheDeploymentShape(t *testing.T) {
 	assert.Equal(t, "json", os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_FORMAT"))
 	assert.Equal(t, "https://nextgen-preview-cloud.vercel.app", os.Getenv("NEXTGEN_SERVER_PUBLIC_BASE"))
 	assert.Equal(t, "https://nextgen-preview-cloud.vercel.app", os.Getenv("NEXTGEN_SERVER_CONSOLE_ORIGINS"))
+	assert.Equal(t, "true", os.Getenv("NEXTGEN_OAUTH_ENABLED"), "an MCP client signs a person in")
+	assert.Equal(t, "claude.ai,chatgpt.com,vscode.dev,zed.dev,goose-docs.ai,antigravity.google", os.Getenv("NEXTGEN_OAUTH_CLIENT_DOCUMENT_HOSTS"),
+		"the platform issuer fetches no client document from any other host")
+}
+
+// The server starts only with a host list the auth.client.admit policy takes:
+// a list it refuses would fail the build's seeding.
+func TestClientDocumentHostsAreAListTheServerTakes(t *testing.T) {
+	require.NoError(t, server.OAuthConfig{ClientDocumentHosts: clientDocumentHosts}.Validate())
 }
 
 // Behind the Node.js wrapper's collector the server listens on loopback only
@@ -711,9 +725,12 @@ func TestVercelJSONSchedulesTheEventRetentionPurge(t *testing.T) {
 // the root paths of the API's resources, which clients released before the
 // prefix call (ADR 077 §4). Their names are fixed: a client can only call an
 // operation it knows, so a resource added since needs no root rule, and
-// neither does `/flows`, which no client calls without the prefix. Every
-// other path is the website's, whose 404 answers what nothing serves
-// (ADR 076, as amended). A missed rule shows here, not in production.
+// neither does `/flows`, which no client calls without the prefix. The OAuth
+// server's paths are the server's too, and of `/.well-known/` the two
+// metadata documents an MCP client reads (ADR 092), not the website's
+// `security.txt`. Every other path is the website's, whose 404 answers what
+// nothing serves (ADR 076, as amended). A missed rule shows here, not in
+// production.
 func TestVercelJSONSendsTheServerOnlyItsOwnPaths(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "vercel.json"))
 	require.NoError(t, err)
@@ -749,8 +766,17 @@ func TestVercelJSONSendsTheServerOnlyItsOwnPaths(t *testing.T) {
 		"/readyz",
 		securityheaders.ReportPath,
 		audit.RetentionTriggerPath,
+		mcp.Path,
+		mcp.MetadataPath,
 		api.IDPCallbackUpstreamPath("github"),
 		api.IDPCallbackPath("github"),
+		// The platform project's issuer and a project's.
+		oauth.Prefix + "/authorize",
+		oauth.Prefix + "/token",
+		oauth.Prefix + "/proj_1/token",
+		oauth.Prefix + "/proj_1/jwks",
+		"/.well-known/oauth-authorization-server" + oauth.Prefix,
+		"/.well-known/oauth-authorization-server" + oauth.Prefix + "/proj_1",
 	}
 	for _, name := range []string{
 		"auth_attempts", "branding", "deployments", "events", "flow", "flow_definitions",
@@ -764,20 +790,24 @@ func TestVercelJSONSendsTheServerOnlyItsOwnPaths(t *testing.T) {
 	}
 
 	others := map[string]string{
-		"/":                            "website",
-		"/changelog":                   "website",
-		"/robots.txt":                  "website",
-		"/.env":                        "website",
-		"/api":                         "website",
-		"/flows":                       "website",
-		"/userss/x":                    "website",
-		"/idp/github":                  "website",
-		"/oauth/proj_1/token":          "website",
-		"/schemas/v1/user-schema.json": "schemas",
-		"/console/users":               "console",
-		"/docs/reference/api":          "docs",
-		"/cloud/zitadel/api/v1/flows":  "cloud-functions",
-		"/telemetry/mixpanel/track":    "(external)",
+		"/":                                 "website",
+		"/changelog":                        "website",
+		"/robots.txt":                       "website",
+		"/.env":                             "website",
+		"/api":                              "website",
+		"/flows":                            "website",
+		"/userss/x":                         "website",
+		"/idp/github":                       "website",
+		"/oauth":                            "website",
+		"/oauthx/token":                     "website",
+		"/.well-known/security.txt":         "website",
+		"/.well-known/openid-configuration": "website",
+		"/mcp":                              "website",
+		"/schemas/v1/user-schema.json":      "schemas",
+		"/console/users":                    "console",
+		"/docs/reference/api":               "docs",
+		"/cloud/zitadel/api/v1/flows":       "cloud-functions",
+		"/telemetry/mixpanel/track":         "(external)",
 	}
 	for path, want := range others {
 		assert.Equal(t, want, serviceFor(path), path)
@@ -862,12 +892,18 @@ func TestPrepareServerKeepsExplicitDefaults(t *testing.T) {
 	t.Setenv("VERCEL_PROJECT_PRODUCTION_URL", "nextgen-preview-cloud.vercel.app")
 	t.Setenv("NEXTGEN_SERVER_PUBLIC_BASE", "https://cloud.example.com")
 	t.Setenv("NEXTGEN_INSTRUMENTATION_LOG_FORMAT", "text")
+	// The switch an operator turns the OAuth server off with, and a narrower
+	// host list.
+	t.Setenv("NEXTGEN_OAUTH_ENABLED", "false")
+	t.Setenv("NEXTGEN_OAUTH_CLIENT_DOCUMENT_HOSTS", "claude.ai")
 
 	_, err := prepareServer(nil)
 	require.NoError(t, err)
 
 	assert.Equal(t, "https://cloud.example.com", os.Getenv("NEXTGEN_SERVER_PUBLIC_BASE"))
 	assert.Equal(t, "text", os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_FORMAT"))
+	assert.Equal(t, "false", os.Getenv("NEXTGEN_OAUTH_ENABLED"))
+	assert.Equal(t, "claude.ai", os.Getenv("NEXTGEN_OAUTH_CLIENT_DOCUMENT_HOSTS"))
 }
 
 func TestPrepareServerExportsTelemetryOnlyWithAnOTLPEndpoint(t *testing.T) {

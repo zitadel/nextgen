@@ -151,6 +151,14 @@ describe("step-names / definition", () => {
     expect(messages(issues)).toContain('duplicate step name "password"');
   });
 
+  it.each(["consent", "account_choice"])("rejects a step named %s", (name) => {
+    const def = flow();
+    step(def, "password").name = name;
+    expect(messages(validateFlowDefinition(def))).toContain(
+      `step name "${name}" is reserved for a step the engine inserts`,
+    );
+  });
+
   it("rejects a flow with no purposes", () => {
     const def = flow();
     def.purposes = {};

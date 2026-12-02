@@ -1,6 +1,7 @@
 post:
   operationId: createDeployment
   x-zitadel-cli: deployment create
+  x-zitadel-destructive: true
   summary: Create a deployment
   description: |
     Creates a deployment: it makes a release live on the project's primary

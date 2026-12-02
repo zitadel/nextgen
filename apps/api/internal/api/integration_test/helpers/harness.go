@@ -46,6 +46,12 @@ type Harness struct {
 
 	platformProject dependency[*domain.Project]
 
+	clientDocumentHost dependency[*ClientDocumentHost]
+	clientDirectory    dependency[*service.ClientDirectory]
+	// clientDocumentProjects are the projects a test opted in to client
+	// documents (AdmitClientDocuments).
+	clientDocumentProjects sync.Map
+
 	schemaService         dependency[*service.SchemaService]
 	sessionService        dependency[service.SessionService]
 	flowService           dependency[service.FlowService]

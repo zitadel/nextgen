@@ -64,7 +64,7 @@ func TestOAuthCodeRedemption(t *testing.T) {
 		}
 		_, err := requests.Create(t.Context(), request)
 		require.NoError(t, err)
-		code, err = requests.IssueCode(t.Context(), project.ID, request.ID, userID, session.ID)
+		code, err = requests.IssueCode(t.Context(), project.ID, request.ID, userID, session.ID, nil)
 		require.NoError(t, err)
 		return code, request, session
 	}
@@ -114,9 +114,9 @@ func TestOAuthCodeRedemption(t *testing.T) {
 		_, err := requests.Create(newRequest(), request)
 		require.NoError(t, err)
 		require.Regexp(t, `^corr_[0-9a-f]{32}$`, request.CorrelationID)
-		code, err := requests.IssueCode(newRequest(), project.ID, request.ID, userID, session.ID)
+		code, err := requests.IssueCode(newRequest(), project.ID, request.ID, userID, session.ID, nil)
 		require.NoError(t, err)
-		_, _, err = requests.RedeemCode(newRequest(), input(code))
+		_, err = requests.RedeemCode(newRequest(), input(code))
 		require.NoError(t, err)
 
 		opts := events.ListOptions(project.ID, 100)
@@ -134,9 +134,11 @@ func TestOAuthCodeRedemption(t *testing.T) {
 		userID := harness.CreateUserWithTeam(t, project.ID)
 		code, request, _ := issue(t, userID)
 
-		token, expiresIn, err := requests.RedeemCode(t.Context(), input(code))
+		issued, err := requests.RedeemCode(t.Context(), input(code))
 		require.NoError(t, err)
+		token, expiresIn := issued.AccessToken, issued.ExpiresIn
 		assert.Equal(t, domain.AccessTokenTTL, expiresIn, "the session outlives the token")
+		assert.Empty(t, issued.RefreshToken, "the request was not granted offline_access")
 
 		key, err := harness.EnsureKeyService(t).GetProjectSigningKey(t.Context(), project.ID, domain.SigningKeyPurposeToken)
 		require.NoError(t, err)
@@ -165,7 +167,7 @@ func TestOAuthCodeRedemption(t *testing.T) {
 			"client_id": "web",
 		}, claims, "no scope, nbf or sid")
 
-		_, _, err = requests.RedeemCode(t.Context(), input(code))
+		_, err = requests.RedeemCode(t.Context(), input(code))
 		assert.ErrorIs(t, err, domain.ErrAuthCodeInvalid(), "a replayed code is refused")
 		assert.Empty(t, exchangeFailures(t, request.ID), "a replayed code consumes nothing")
 	})
@@ -179,12 +181,12 @@ func TestOAuthCodeRedemption(t *testing.T) {
 		_, random, _ := strings.Cut(code, ".")
 
 		for _, changed := range []string{"dep_other." + random, random} {
-			_, _, err := requests.RedeemCode(t.Context(), input(changed))
+			_, err := requests.RedeemCode(t.Context(), input(changed))
 			assert.ErrorIs(t, err, domain.ErrAuthCodeInvalid(), "code %q", changed)
 		}
 		assert.Empty(t, exchangeFailures(t, request.ID), "a changed code consumes nothing")
 
-		_, _, err := requests.RedeemCode(t.Context(), input(code))
+		_, err := requests.RedeemCode(t.Context(), input(code))
 		require.NoError(t, err, "the code still redeems")
 	})
 
@@ -194,10 +196,10 @@ func TestOAuthCodeRedemption(t *testing.T) {
 
 		wrong := input(code)
 		wrong.RedirectURI += "/other"
-		_, _, err := requests.RedeemCode(t.Context(), wrong)
+		_, err := requests.RedeemCode(t.Context(), wrong)
 		require.ErrorIs(t, err, domain.ErrAuthCodeRedirectURIMismatch())
 
-		_, _, err = requests.RedeemCode(t.Context(), input(code))
+		_, err = requests.RedeemCode(t.Context(), input(code))
 		assert.ErrorIs(t, err, domain.ErrAuthCodeInvalid())
 
 		failures := exchangeFailures(t, request.ID)
@@ -211,7 +213,7 @@ func TestOAuthCodeRedemption(t *testing.T) {
 		code, request, session := issue(t, harness.CreateUserWithTeam(t, project.ID))
 		require.NoError(t, stmts.DeleteSessionByID(t.Context(), project.ID, session.ID))
 
-		_, _, err := requests.RedeemCode(t.Context(), input(code))
+		_, err := requests.RedeemCode(t.Context(), input(code))
 		assert.ErrorIs(t, err, domain.ErrAuthCodeInvalid())
 		failures := exchangeFailures(t, request.ID)
 		require.Len(t, failures, 1)
@@ -223,7 +225,7 @@ func TestOAuthCodeRedemption(t *testing.T) {
 		code, request, _ := issue(t, userID)
 		require.NoError(t, stmts.DeactivateUser(t.Context(), project.ID, userID))
 
-		_, _, err := requests.RedeemCode(t.Context(), input(code))
+		_, err := requests.RedeemCode(t.Context(), input(code))
 		assert.ErrorIs(t, err, domain.ErrAuthCodeInvalid())
 		failures := exchangeFailures(t, request.ID)
 		require.Len(t, failures, 1)

@@ -1139,3 +1139,43 @@ them requests, that also share a `flow_id`:
 Spanner was not measured: no local Spanner shows a plan. Its statements and
 migrations pass the Spanner lane. There the index takes an entry for every
 event, as each index of the first amendment does.
+
+## Amendment (2026-12-01): a category for policy decisions
+
+`category` gains a seventh value, `policy`, for the decision a policy gate
+makes on an operation ([ADR 093](093-policy-decision-events.md)).
+
+| `category` | When emitted | Emission path → durability | Sampling |
+|------------|--------------|----------------------------|----------|
+| `policy` | A policy gate allowed or denied an operation | Path B, on its own, outside any transaction → best-effort; a failed write loses the event | None |
+
+It is the one Path B category that is not transactional audit. Compliance
+readers hold it to Path A's bar, not to the other Path B categories'.
+
+## Amendment (2026-12-02): what invoked a request
+
+A tool call on the MCP endpoint is the operation's own request, served
+in-process behind the API's whole chain
+([ADR 092 §2](092-mcp-server.md#2-a-tool-call-is-the-operations-own-request)).
+A project secret works there and on the API directly, and both calls were
+the same `request.api` event.
+
+- Path A records `metadata.invoked_by` on a request the server made for its
+  caller: `mcp` for a call the MCP endpoint made. A request a client sent the
+  API itself has none.
+- It is an open string, not an enum: a later surface adds a value, and a
+  reader built from today's spec keeps a value it does not know instead of
+  refusing the event.
+- The name follows CloudTrail's `userIdentity.invokedBy`, which names the
+  service that made a call on someone's behalf, so a SIEM reads it as it
+  reads that. Not `via`: beside `metadata.client`, which records headers a
+  client sent, it would read as the HTTP `Via` header, which anyone sets.
+  Not a flag that the actor is an agent: the endpoint cannot know that.
+- It is read from a context value the endpoint sets
+  (`middleware.WithInvokedBy`), the same mark that admits a token issued for
+  the endpoint. No header sets it.
+- It is observed context, as `metadata.client` and `metadata.trace_id` are:
+  on `request.api` only, not indexed, not a filter. Path B metadata stays
+  free of it (§4), so a domain event of the same call is joined to it by
+  `request_id`.
+
