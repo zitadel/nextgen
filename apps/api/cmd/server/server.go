@@ -508,6 +508,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	}
 	stateMachine := service.NewFlowEngine(service.FlowEngineDeps{
 		SecretScopes:   secretScopes,
+		NoConsentSkip:  !cfg.OAuth.ConsentSkip,
 		DB:             serviceDBPool,
 		Schemas:        storageSchemaResolver,
 		SchemaStore:    schemaStore,
@@ -1047,6 +1048,9 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	// Empty (ADR 094 §8): the platform project's issuer asks every client for
 	// consent until the configuration names the deployment's own.
 	v.SetDefault("oauth.first_party_clients", []string{})
+	// On (ADR 082, amendment of 2026-12-02): a remembered consent skips the
+	// step for a client whose identity is assured.
+	v.SetDefault("oauth.consent_skip", true)
 	// On (ADR 092): the endpoint takes the credential the API takes and
 	// gives a caller what that credential's scopes give it on the API, so it
 	// opens nothing new.

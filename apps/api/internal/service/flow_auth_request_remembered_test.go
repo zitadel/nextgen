@@ -126,6 +126,25 @@ func TestFlowAuthRequests_RememberedConsentSkipsTheStepForAWebClient(t *testing.
 	assert.True(t, asks(t, confidential, request, remembered).Remembered)
 }
 
+// A deployment whose people cannot reach revoking a consent skips no step: a
+// remembered answer only ticks it, for a client that could otherwise skip.
+func TestFlowAuthRequests_WithoutConsentSkipARememberedConsentTicksTheStep(t *testing.T) {
+	t.Parallel()
+	request := withoutSecretScopes(rememberingRequest("https://client.example.test/callback"))
+	remembered := remembers(t, webClient, request, "user.read", "offline_access")
+
+	w := newFlowAuthRequestWorld(t)
+	w.sut = w.sut.WithoutConsentSkip()
+	w.remembered = remembered
+	w.stmts.EXPECT().GetAuthRequest(gomock.Any(), "proj_1", "authreq_1").Return(request, nil)
+	w.client(webClient)
+	consent, err := w.sut.Consent(t.Context(), flowAuthRequestInput)
+	require.NoError(t, err)
+	require.NotNil(t, consent, "the step is shown")
+	assert.False(t, consent.Remembered)
+	assert.Equal(t, []string{"user.read", "offline_access"}, consent.Selected, "with the person's last answer ticked")
+}
+
 // Any program on the person's device can present a client that holds no
 // secret and returns to a loopback address, so it is asked each time, with
 // the person's last answer ticked.
