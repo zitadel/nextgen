@@ -549,7 +549,11 @@ type Invoker interface {
 	//
 	// A team that still owns a project is refused with `409 team.owns_project`. Deactivating it would
 	// leave the project owned by a deactivated team and so unmanageable. No endpoint ends a team's
-	// ownership of a project yet, so for now such a team cannot be deactivated through the API.
+	// ownership of a project yet, so for now such a team cannot be deactivated through the API. A team
+	// whose deactivation would deactivate the last active member of a team that owns a project is refused
+	// with `409 proj.last_owner`, which names those projects: add another member to that team first. On
+	// the deployment's platform project, a team that owns the lifecycle of an active account is
+	// deactivated only by an operator (`403 team.permission_denied`, reason `operators_only`).
 	//
 	// Deactivating a team ends the roles its members hold through it ([ADR 094] §7): for a team of the
 	// deployment's platform project, the caller must hold, on every project the team holds a grant on, at
@@ -5479,7 +5483,11 @@ func (c *Client) sendCreateUserPasskeyRegistration(ctx context.Context, request 
 //
 // A team that still owns a project is refused with `409 team.owns_project`. Deactivating it would
 // leave the project owned by a deactivated team and so unmanageable. No endpoint ends a team's
-// ownership of a project yet, so for now such a team cannot be deactivated through the API.
+// ownership of a project yet, so for now such a team cannot be deactivated through the API. A team
+// whose deactivation would deactivate the last active member of a team that owns a project is refused
+// with `409 proj.last_owner`, which names those projects: add another member to that team first. On
+// the deployment's platform project, a team that owns the lifecycle of an active account is
+// deactivated only by an operator (`403 team.permission_denied`, reason `operators_only`).
 //
 // Deactivating a team ends the roles its members hold through it ([ADR 094] §7): for a team of the
 // deployment's platform project, the caller must hold, on every project the team holds a grant on, at

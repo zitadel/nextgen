@@ -349,10 +349,14 @@ func (h *Handler) requireTeamCover(ctx context.Context, res resourceAccess, team
 	return h.requireTeamHeld(ctx, res, teamProjectID, teamID, held, owned, false)
 }
 
-// requireTeamDeactivation holds deactivating a team to the roles its
-// members hold through it (ADR 094 §7). A team that owns a project is never
-// deactivated (team.owns_project, #1231), so the service answers that one,
-// whoever asks, and only a team's grants are held to the cover check here.
+// requireTeamDeactivation holds deactivating a team of the platform project
+// to the roles its members hold through it (ADR 094 §7). A team that owns a
+// project is never deactivated (team.owns_project, #1231), so the service
+// answers that one, whoever asks. A team that owns the lifecycle of an active
+// account deactivates that account with it (ADR 024): on the platform project
+// that is a customer account's lockout, so only an operator deactivates such
+// a team, and the service still refuses one whose cascade would leave a
+// project without an active owner.
 func (h *Handler) requireTeamDeactivation(ctx context.Context, teamProjectID, teamID string) error {
 	if !h.platformHomed(teamProjectID) {
 		return nil
@@ -360,11 +364,56 @@ func (h *Handler) requireTeamDeactivation(ctx context.Context, teamProjectID, te
 	if h.pool == nil {
 		return domain.ErrInternal(errors.New("authz statements not configured"))
 	}
-	held, owned, err := teamHoldings(ctx, h.pool.Statements(), teamID)
+	stmts := h.pool.Statements()
+	held, owned, err := teamHoldings(ctx, stmts, teamID)
 	if err != nil || len(owned) > 0 {
 		return err
 	}
+	ownsAccounts, err := ownsActiveLifecycle(ctx, stmts, teamProjectID, teamID)
+	if err != nil {
+		return err
+	}
+	if ownsAccounts {
+		scope, ok := GetScopeContext(ctx)
+		if !ok || scope.PrincipalType == "" || scope.PrincipalID == "" {
+			return teamAccess.denied()
+		}
+		operator, err := h.platformOperatorWith(ctx, resolver.New(), scope)
+		if err != nil {
+			return err
+		}
+		if !operator {
+			return coverRefused(teamAccess, domain.AuthzRefusalOperatorsOnly,
+				"the team owns the lifecycle of accounts of the platform project, which deactivating it deactivates: only an operator does")
+		}
+		markPlatformOperator(ctx, scope)
+		return nil
+	}
 	return h.requireTeamHeld(ctx, teamAccess, teamProjectID, teamID, held, nil, false)
+}
+
+// ownsActiveLifecycle reports whether the team owns the lifecycle of an
+// active user of its project (ADR 024).
+func ownsActiveLifecycle(ctx context.Context, stmts service.AllStatements, projectID, teamID string) (bool, error) {
+	// A check of the server's own, not a list the caller reads.
+	page, err := stmts.ListUsers(service.WithAuthzListUnrestricted(ctx), &database.ListOptions[domain.UserField]{
+		Filter: database.And(
+			database.Equal(database.Col(domain.UserFieldProjectID), projectID),
+			database.Equal(database.Col(domain.UserFieldLifecycleOwnerTeamID), teamID),
+			database.Equal(database.Col(domain.UserFieldStatus), domain.UserStatusActive.String()),
+		),
+		Pagination: database.Page[domain.UserField]{
+			Limit: 1,
+			OrderBy: database.OrderBy[domain.UserField]{
+				Columns:   []database.Column[domain.UserField]{database.Col(domain.UserFieldID)},
+				Direction: database.OrderAsc,
+			},
+		},
+	}, service.UserQueryOptions{})
+	if err != nil {
+		return false, domain.ErrInternal(err).WithMessage("failed to list the team's users")
+	}
+	return len(page.Items) > 0, nil
 }
 
 // requireTeamHeld is requireTeamCover with the team's holdings read. An
