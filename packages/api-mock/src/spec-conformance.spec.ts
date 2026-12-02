@@ -4059,6 +4059,28 @@ describe("api-mock error paths — each refusal a handler names", () => {
       expect(notAnId.status, "a pin is never refused").toBe(201);
       expect(notAnId.headers.get("x-zitadel-release")).toBe(NEWEST_RELEASE_ID);
 
+      mock.openAuthRequest({
+        id: "authreq_pinned",
+        client: { client_id: "client_pinned", name: "Pinned" },
+        redirect_uri: "https://pinned.example/callback",
+      });
+      const answering = await fetch(`${IN_PROCESS_ORIGIN}${API_PREFIX}/flows`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-zitadel-release": "rel_01KB3F7Y4Q2M8XVN",
+        },
+        body: JSON.stringify({
+          purpose: "login",
+          project_id: "proj_in_process",
+          auth_request_id: "authreq_pinned",
+        }),
+      });
+      expect(
+        answering.headers.get("x-zitadel-release"),
+        "a flow answering an authorization request serves no pin",
+      ).toBe(NEWEST_RELEASE_ID);
+
       mock.ignorePins();
       const ignored = await pinned("rel_01KB3F7Y4Q2M8XVN");
       expect(ignored.status).toBe(201);
