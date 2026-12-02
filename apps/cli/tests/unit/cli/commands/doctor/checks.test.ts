@@ -1770,7 +1770,7 @@ describe("ManagedFilesCheck", () => {
       expect(outcome).toMatchObject({
         status: "warn",
         message: expect.stringMatching(
-          /proxy\.conf\.cjs[\s\S]*may forward ZITADEL_PROJECT_SECRET outside POST \/sessions\/exchange/,
+          /proxy\.conf\.cjs[\s\S]*may forward the project credential outside POST \/sessions\/exchange/,
         ),
       });
     });

@@ -429,7 +429,7 @@ describe("AngularPatcher.plan", () => {
     expect(unsafe).not.toContain(BEARER);
 
     expect(() => edit(unsafe)).toThrowError(
-      /may forward ZITADEL_PROJECT_SECRET outside POST \/sessions\/exchange/,
+      /may forward the project credential outside POST \/sessions\/exchange/,
     );
   });
 
@@ -867,7 +867,7 @@ describe("the generated proxy.conf.cjs, run by Vite against a remote https serve
   async function serve(proxyConf: string, projectId = ""): Promise<DevApp> {
     const app = await aProxyConfApp(proxyConf, {
       ZITADEL_URL: remote.url,
-      ZITADEL_PROJECT_SECRET: "sk_proj_test",
+      ZITADEL_PREVIEW_TOKEN: "sk_proj_test",
       ZITADEL_PROJECT_ID: projectId,
     });
     onTestFinished(async () => {

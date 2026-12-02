@@ -151,8 +151,8 @@ describe("viteProxyEdit", () => {
     const out = edit('import { defineConfig } from "vite";\nexport default defineConfig({});');
     expect(out).toContain("/__nextgen");
     expect(out).toContain("loadEnv");
-    expect(out).toContain("ZITADEL_PROJECT_SECRET");
-    expect(out).toContain("Bearer ${secret}");
+    expect(out).toContain("ZITADEL_PREVIEW_TOKEN");
+    expect(out).toContain("Bearer ${publishable}");
     expect(out).toContain('proxyReq.method === "POST"');
     expect(out).toContain(BOTH_EXCHANGE_PATHS);
     expect(out).toContain('!proxyReq.getHeader("authorization")');
@@ -311,7 +311,7 @@ export default defineConfig({
 });`;
 
     expect(() => edit(reformattedLegacy)).toThrowError(
-      /may forward ZITADEL_PROJECT_SECRET outside POST \/sessions\/exchange/,
+      /may forward the project credential outside POST \/sessions\/exchange/,
     );
   });
 
@@ -322,7 +322,7 @@ export default defineConfig({
     );
 
     expect(() => edit(widened)).toThrowError(
-      /may forward ZITADEL_PROJECT_SECRET outside POST \/sessions\/exchange/,
+      /may forward the project credential outside POST \/sessions\/exchange/,
     );
   });
 
@@ -342,7 +342,7 @@ export default defineConfig({
     );
 
     expect(() => edit(other)).toThrowError(
-      /may forward ZITADEL_PROJECT_SECRET outside POST \/sessions\/exchange/,
+      /may forward the project credential outside POST \/sessions\/exchange/,
     );
   });
 
@@ -956,7 +956,7 @@ describe("the generated vite.config.ts, type-checked as a create-vite TS templat
 
 describe("the generated proxy, run by Vite against a remote https server", () => {
   const remote = useRemoteServer();
-  const env = { ZITADEL_PROJECT_SECRET: "sk_proj_test" };
+  const env = { ZITADEL_PREVIEW_TOKEN: "sk_proj_test" };
   /** An app whose `.env.local` names its project, as setup writes it. */
   const withProject = { ...env, ZITADEL_PROJECT_ID: "proj_spa" };
 

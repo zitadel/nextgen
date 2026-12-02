@@ -61,15 +61,7 @@ function proxyEntryCode(server: string): string {
   changeOrigin: true,
   xfwd: true,
   rewrite: (path) => path.replace(/^\\${PROXY_PATH}/, "").replace(/^(?!\\/)/, "/"),
-  configure: (proxy) => {
-    const publishable = loadEnv("development", process.cwd(), "ZITADEL_").ZITADEL_PREVIEW_TOKEN;
-    if (!publishable) {
-      throw new Error("ZITADEL_PREVIEW_TOKEN is not set; add it to .env.local (zitadel setup writes it).");
-    }
-    const bearer = \`Bearer \${publishable}\`;
-${bearerListener("    ")}
-${indented(viteSessionCookieStatements(), "    ")}
-  },
+
 }`;
 }
 
@@ -525,7 +517,7 @@ export function viteApiPrefixVerdict(source: string): WiringVerdict {
   }
   if (
     text.includes(PROXY_PATH) &&
-    text.includes("ZITADEL_PROJECT_SECRET") &&
+    (text.includes("ZITADEL_PROJECT_SECRET") || text.includes("ZITADEL_PREVIEW_TOKEN")) &&
     !text.includes(PREFIXED_EXCHANGE_PATH)
   ) {
     return {

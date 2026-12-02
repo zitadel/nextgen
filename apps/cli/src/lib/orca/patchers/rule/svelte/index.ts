@@ -84,12 +84,15 @@ export class SveltePatcher extends AbstractRulePatcher implements ViteSupport {
       {
         kind: "merge-env",
         path: ".env.example",
-        entries: { [PUBLIC_PROJECT_ID_VARIABLE.svelte]: "" },
+        entries: { [PUBLIC_PROJECT_ID_VARIABLE.svelte]: "", VITE_ZITADEL_PUBLISHABLE_KEY: "" },
       },
       {
         kind: "merge-env",
         path: ".env.local",
-        entries: { [PUBLIC_PROJECT_ID_VARIABLE.svelte]: ctx.project.id },
+        entries: {
+          [PUBLIC_PROJECT_ID_VARIABLE.svelte]: ctx.project.id,
+          VITE_ZITADEL_PUBLISHABLE_KEY: ctx.project.preview_secret,
+        },
       },
       {
         kind: "add-dep",

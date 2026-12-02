@@ -80,12 +80,15 @@ export class SolidPatcher extends AbstractRulePatcher implements ViteSupport {
       {
         kind: "merge-env",
         path: ".env.example",
-        entries: { [PUBLIC_PROJECT_ID_VARIABLE.solid]: "" },
+        entries: { [PUBLIC_PROJECT_ID_VARIABLE.solid]: "", VITE_ZITADEL_PUBLISHABLE_KEY: "" },
       },
       {
         kind: "merge-env",
         path: ".env.local",
-        entries: { [PUBLIC_PROJECT_ID_VARIABLE.solid]: ctx.project.id },
+        entries: {
+          [PUBLIC_PROJECT_ID_VARIABLE.solid]: ctx.project.id,
+          VITE_ZITADEL_PUBLISHABLE_KEY: ctx.project.preview_secret,
+        },
       },
       {
         kind: "add-dep",

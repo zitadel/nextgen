@@ -51,7 +51,7 @@ export const V2_EXCHANGE_PATH_CHECK = 'pathname === "/sessions/exchange"';
 export function assertNoUnreviewedProjectSecretProxy(source: string, label: string): void {
   if (
     !source.includes(PROXY_PATH) ||
-    !source.includes("ZITADEL_PROJECT_SECRET") ||
+    !(source.includes("ZITADEL_PROJECT_SECRET") || source.includes("ZITADEL_PREVIEW_TOKEN")) ||
     !/authorization/i.test(source) ||
     hasExchangeOnlyGuard(source)
   ) {
@@ -60,7 +60,7 @@ export function assertNoUnreviewedProjectSecretProxy(source: string, label: stri
 
   throw new ZitadelError(
     "E_VALIDATION",
-    `${label} may forward ZITADEL_PROJECT_SECRET outside POST /sessions/exchange`,
+    `${label} may forward the project credential outside POST /sessions/exchange`,
     {
       hint: `Review the proxy manually: restrict the bearer to the exact POST /sessions/exchange or ${PREFIXED_EXCHANGE_PATH} pathname and preserve caller-provided authorization.`,
     },

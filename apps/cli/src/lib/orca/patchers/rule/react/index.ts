@@ -80,12 +80,15 @@ export class ReactPatcher extends AbstractRulePatcher implements ViteSupport {
       {
         kind: "merge-env",
         path: ".env.example",
-        entries: { [PUBLIC_PROJECT_ID_VARIABLE.react]: "" },
+        entries: { [PUBLIC_PROJECT_ID_VARIABLE.react]: "", VITE_ZITADEL_PUBLISHABLE_KEY: "" },
       },
       {
         kind: "merge-env",
         path: ".env.local",
-        entries: { [PUBLIC_PROJECT_ID_VARIABLE.react]: ctx.project.id },
+        entries: {
+          [PUBLIC_PROJECT_ID_VARIABLE.react]: ctx.project.id,
+          VITE_ZITADEL_PUBLISHABLE_KEY: ctx.project.preview_secret,
+        },
       },
       {
         kind: "add-dep",
