@@ -657,6 +657,11 @@ skips who a sign-in admits. Otherwise:
 - A page that starts any other purpose (`register`, `reauth`) gets that
   flow's step: a session never answers for a registration or a fresh
   proof.
+- A client that holds no secret and is answered at a loopback address or
+  a custom scheme signs the person in: any program on the device can
+  present it and listen there, so its identity is not assured (RFC 8252
+  §8.6). No such client is the project's own yet; the rule waits for
+  public application clients (ADR 082).
 - `prompt=login` (a `max_age` of 0, which no clock skew meets) and
   `prompt=select_account` sign the person in, until account choice is a step
   (§11). `prompt=create` registers a new account.

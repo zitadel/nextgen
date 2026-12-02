@@ -647,8 +647,10 @@ func TestFlowService_Start_TheBrowsersSessionAnswers(t *testing.T) {
 		userActive *bool
 		// userSchemaURL is the user's schema, the definition's when empty.
 		userSchemaURL string
-		wantLive      bool
-		wantNone      bool
+		// clientUnassured is a client any program could present.
+		clientUnassured bool
+		wantLive        bool
+		wantNone        bool
 	}{
 		{name: "a live session", session: signedInAgo(time.Hour), userActive: new(true), wantLive: true},
 		{name: "within max_age", maxAge: new(time.Hour), session: signedInAgo(time.Minute), userActive: new(true), wantLive: true},
@@ -665,6 +667,8 @@ func TestFlowService_Start_TheBrowsersSessionAnswers(t *testing.T) {
 		{name: "prompt=create", prompt: []string{domain.AuthRequestPromptCreate}},
 		{name: "a page that registers", purpose: domain.FlowDefinitionPurposeRegister},
 		{name: "a page that asks for a fresh proof", purpose: domain.FlowDefinitionPurposeReauth},
+		{name: "a client any program could present", clientUnassured: true},
+		{name: "prompt=none for a client any program could present", prompt: []string{domain.AuthRequestPromptNone}, clientUnassured: true, wantNone: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -692,9 +696,12 @@ func TestFlowService_Start_TheBrowsersSessionAnswers(t *testing.T) {
 
 			_, err := service.NewFlowService(service.NewPool(pool), sm, domain.BuiltinSchemaBases{}, nil, nil).Start(
 				withPinnedSchema(t, t.Context(), "human-user", testUserSchema.URL), service.StartFlowRequest{
-					Definition:     def,
-					Purpose:        tt.purpose,
-					AuthRequest:    &service.AdmittedAuthRequest{AuthRequest: &domain.AuthRequest{ID: "authreq_1", ProjectID: def.ProjectID, Prompt: tt.prompt, MaxAge: tt.maxAge}},
+					Definition: def,
+					Purpose:    tt.purpose,
+					AuthRequest: &service.AdmittedAuthRequest{
+						AuthRequest:           &domain.AuthRequest{ID: "authreq_1", ProjectID: def.ProjectID, Prompt: tt.prompt, MaxAge: tt.maxAge},
+						ClientIdentityAssured: !tt.clientUnassured,
+					},
 					BrowserSession: browser,
 				})
 

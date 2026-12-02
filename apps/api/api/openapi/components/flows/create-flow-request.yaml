@@ -78,6 +78,8 @@ properties:
       - its user is active, of the flow definition's user schema, and the
         one the request's `login_hint` names, when it names one;
       - the user last signed in within the request's `max_age`;
+      - the client holds a secret, or its answer goes to an `https` address
+        that is not a loopback one;
       - the client needs no consent.
 
       `prompt=login`, `prompt=select_account` and `prompt=create` ask for a

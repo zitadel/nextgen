@@ -51,6 +51,13 @@ type FlowService interface {
 type AdmittedAuthRequest struct {
 	*domain.AuthRequest
 	Client flowengine.RequestingClient
+	// ClientIdentityAssured is whether only the client can receive the
+	// answer: it holds a secret, or its answer goes to an https address
+	// that is not a loopback one. Any program on the person's device can
+	// present any other client and listen where its answer goes, so a
+	// request of such a client is never answered without a page (RFC 8252
+	// §8.6).
+	ClientIdentityAssured bool
 }
 
 // AdmitAuthRequestInput names an authorization request a flow is to be
@@ -273,10 +280,11 @@ func (s *flowService) Start(ctx context.Context, req StartFlowRequest) (res flow
 		}
 		// The session answers a sign-in only: a page that asks to register,
 		// to prove a credential afresh or for any other purpose gets its
-		// step. prompt=select_account asks for a page: the person picks the
+		// step. A client anyone could present gets the page, where the
+		// person sees what signs in. prompt=select_account asks for a page: the person picks the
 		// account by signing in, until account choice is a step (ADR 081
 		// §11). prompt=create asks for a new account, which no session holds.
-		if req.BrowserSession != nil && req.Purpose == domain.FlowDefinitionPurposeLogin &&
+		if req.BrowserSession != nil && req.Purpose == domain.FlowDefinitionPurposeLogin && req.AuthRequest.ClientIdentityAssured &&
 			!slices.Contains(req.AuthRequest.Prompt, domain.AuthRequestPromptSelectAccount) &&
 			!slices.Contains(req.AuthRequest.Prompt, domain.AuthRequestPromptCreate) {
 			answers, err := sessionMayAnswer(ctx, s.v2Pool.Statements(), req.AuthRequest.AuthRequest, *req.BrowserSession, userSchema.URL, time.Now())
@@ -418,7 +426,7 @@ func (s *flowService) AdmitAuthRequest(ctx context.Context, in AdmitAuthRequestI
 		RedirectHost:  target.Host,
 		DocumentHost:  client.DocumentHost,
 		FirstParty:    client.FirstParty,
-	}}, nil
+	}, ClientIdentityAssured: !client.Public || (target.Scheme == "https" && !domain.IsLoopbackOrigin(target.Scheme+"://"+target.Host))}, nil
 }
 
 func (s *flowService) RefuseAuthRequest(ctx context.Context, request *AdmittedAuthRequest, refusal string) (_ string, err error) {
