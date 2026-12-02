@@ -45,9 +45,9 @@
       its answer goes to a program on the visitor's own device, which any
       program there could be, the visitor is told.
       The visitor chooses the scopes to grant (`choices`, grouped by
-      resource): reading and staying connected start ticked, every change and
-      delete takes a deliberate tick. Closed, the choice is one line of what
-      is granted and a "Change" button that opens it. The choice is the atom's
+      access: view, create and change, delete): reading and staying connected
+      start ticked, every change and delete takes a deliberate tick. A section
+      is one line that grants all of it and a button that opens its scopes. The choice is the atom's
       value under `name`, which an allow submits as `fields.scopes`; the
       server's choices replace whatever a template puts in `choices`.
       The step's two actions, `accept` and `deny`, render below like any
@@ -64,17 +64,12 @@
         {% if consent.resource and consent.resource != blank %}resource="{{ consent.resource }}"{% endif %}
         name="scopes"
         choices='{{ consent.scopes | consentChoices | json }}'
-        presets-label="{{ 'consent.presets' | t }}"
-        read-only-label="{{ 'consent.preset.read_only' | t }}"
-        everything-label="{{ 'consent.preset.everything' | t }}"
+        view-label="{{ 'consent.access.read' | t }}"
+        edit-label="{{ 'consent.access.change' | t }}"
+        delete-label="{{ 'consent.access.delete' | t }}"
+        count-label="{{ 'consent.count' | t }}"
+        details-label="{{ 'consent.details' | t }}"
         offline-hint="{{ 'consent.offline_hint' | t }}"
-        change-label="{{ 'consent.change' | t }}"
-        granted-label="{{ 'consent.granted' | t }}"
-        granted-none-label="{{ 'consent.granted.none' | t }}"
-        stay-connected-label="{{ 'consent.granted.stay_connected' | t }}"
-        granted-view-label="{{ 'consent.granted.view' | t }}"
-        granted-edit-label="{{ 'consent.granted.edit' | t }}"
-        granted-delete-label="{{ 'consent.granted.delete' | t }}"
         required-label="{{ 'consent.required' | t }}"
         client-label="{{ 'consent.client' | t }}"
         document-label="{{ 'consent.document' | t }}"

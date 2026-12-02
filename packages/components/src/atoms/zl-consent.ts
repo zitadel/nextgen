@@ -61,22 +61,10 @@ function parseChoices(value: string | null): readonly ConsentChoice[] {
   }
 }
 
-/** The choices of one resource, in the order the request names them. */
-type ChoiceGroup = { group: string; label: string; choices: ConsentChoice[] };
+/** The accesses a section of the choice is for: every one but staying connected. */
+type ApiAccess = Exclude<ConsentAccess, "offline">;
 
-function groupChoices(choices: readonly ConsentChoice[]): ChoiceGroup[] {
-  const groups: ChoiceGroup[] = [];
-  for (const choice of choices) {
-    if (choice.access === "offline") continue;
-    let group = groups.find((candidate) => candidate.group === choice.group);
-    if (!group) {
-      group = { group: choice.group, label: choice.group_label, choices: [] };
-      groups.push(group);
-    }
-    group.choices.push(choice);
-  }
-  return groups;
-}
+const API_ACCESS: readonly ApiAccess[] = ["read", "change", "delete"];
 
 /** Reads the `scopes` attribute: a JSON array of the lines to show. */
 function parseScopes(value: string | null): readonly string[] {
@@ -97,9 +85,11 @@ function parseScopes(value: string | null): readonly string[] {
  *
  * Values:
  *
- *   layout      label over value, so a long API identifier or scope line
- *               wraps on its own row rather than squeezing a column
- *   gap         12px between rows (`--zl-spacing-3`)
+ *   layout      label beside value, so who asks and where the answer goes
+ *               read as one short block; a value too long for its line, such
+ *               as an API identifier, wraps under its label rather than
+ *               squeezing a column. The permissions sit under their label
+ *   gap         8px between rows (`--zl-spacing-2`)
  *   font        `--zl-text-sm-*`; the label muted, the value at
  *               `--zl-font-weight-medium`
  *
@@ -117,8 +107,10 @@ function parseScopes(value: string | null): readonly string[] {
  *   resource        the API the token is for; left out, the row is too
  *   choices         a JSON array of the scopes the visitor chooses from
  *                   ({@link ConsentChoice}), already worded. Each is a native
- *                   checkbox, grouped by resource; `offline_access` is a
- *                   choice of its own below the groups ("stay connected")
+ *                   checkbox, in a section per access: what the client may
+ *                   view, what it may create and change, what it may delete;
+ *                   `offline_access` is a choice of its own below the
+ *                   sections ("stay connected")
  *   scopes          without `choices`: a JSON array of the lines to show,
  *                   already worded, for a template that offers no choice
  *
@@ -129,20 +121,21 @@ function parseScopes(value: string | null): readonly string[] {
  * With `choices` the atom holds the visitor's grant: its `formValue` is the
  * granted scope names separated by spaces, as OAuth's `scope` parameter
  * writes them. Reading and staying connected start ticked (`selected`);
- * every change and delete takes a deliberate tick. Closed (the default), the
- * choice is one line of what is granted, the groups it grants by access
- * ("View: Users, Audit log", "Edit: Teams", "Delete: Users"; every group,
- * however many, so the lines always say what allow sends), and a "Change"
- * button that opens it (`open`). Open, two presets set the API scopes at once, only the ones that
- * read or everything requested, above a checkbox per scope.
+ * every change and delete takes a deliberate tick. A section is one line:
+ * a checkbox that grants or withdraws all of its scopes (mixed while only
+ * some are granted), how many of them are granted, and a button that opens
+ * its scopes, a checkbox each. So what a client may change or delete is
+ * seen, and refused or allowed, without opening anything, and the step's
+ * answers stay close however many scopes are asked for. `open` opens every
+ * section.
  * `allowsGrant` says whether the choice can be allowed: when the step offers
  * any scope but `offline_access`, one of those must be ticked, since
  * granting none of them is a deny; a step that offers only
  * `offline_access`, or nothing, can always be allowed. While it cannot, the
- * choice says why under what is granted (`required-label`). Both lines are a
- * live region, so a tick that changes them is announced, and they describe
- * the "Change" button. `showChoice()` opens the choice and puts focus on its
- * first scope, for a page whose Allow was pressed while it could not be.
+ * choice says why (`required-label`), as a live line that describes each
+ * section's checkbox. `showChoice()` opens the first section and puts focus
+ * on its first scope, for a page whose Allow was pressed while it could not
+ * be.
  *
  * The summary takes focus when asked (`focus()`), so the page can put a
  * visitor at what is asked rather than on a button, and it draws no ring.
@@ -170,41 +163,29 @@ export class ZlConsent extends FormAtom {
   @property({ converter: { fromAttribute: parseChoices } })
   accessor choices: readonly ConsentChoice[] = [];
 
-  @property({ attribute: "presets-label" }) accessor presetsLabel = "Choose";
+  /** The heading of the section of scopes that read. */
+  @property({ attribute: "view-label" }) accessor viewLabel = "View";
 
-  @property({ attribute: "read-only-label" }) accessor readOnlyLabel = "Read only";
+  /** The heading of the section of scopes that create or change. */
+  @property({ attribute: "edit-label" }) accessor editLabel = "Create and change";
 
-  @property({ attribute: "everything-label" }) accessor everythingLabel = "Everything requested";
+  /** The heading of the section of scopes that delete. */
+  @property({ attribute: "delete-label" }) accessor deleteLabel = "Delete";
+
+  /** How much of a section is granted: `{granted}` of `{requested}`. */
+  @property({ attribute: "count-label" }) accessor countLabel = "{granted} of {requested}";
+
+  /** The name of the button that opens a section, read before the section's heading. */
+  @property({ attribute: "details-label" }) accessor detailsLabel = "Show details";
 
   @property({ attribute: "offline-hint" })
   accessor offlineHint = "Untick to sign in again when access runs out.";
 
   /**
-   * Whether the choice is open. Closed, it is one line of what is granted
-   * ("Read only · Stay connected") and a button that opens it, so the step's
-   * answers stay two Tab stops from the summary however many scopes are
-   * asked for.
+   * Whether every section is open. Closed, a section is one line, so the
+   * step's answers stay close however many scopes are asked for.
    */
   @property({ type: Boolean, reflect: true }) accessor open = false;
-
-  @property({ attribute: "change-label" }) accessor changeLabel = "Change";
-
-  /** What is granted when it is no preset: `{granted}` of `{requested}`. */
-  @property({ attribute: "granted-label" })
-  accessor grantedLabel = "{granted} of {requested} permissions";
-
-  @property({ attribute: "granted-none-label" }) accessor grantedNoneLabel = "No permissions";
-
-  @property({ attribute: "stay-connected-label" }) accessor stayConnectedLabel = "Stay connected";
-
-  /** The groups whose scopes that read are granted: `{groups}` joined with ", ". */
-  @property({ attribute: "granted-view-label" }) accessor grantedViewLabel = "View: {groups}";
-
-  /** The groups whose scopes that change are granted. */
-  @property({ attribute: "granted-edit-label" }) accessor grantedEditLabel = "Edit: {groups}";
-
-  /** The groups whose scopes that delete are granted. */
-  @property({ attribute: "granted-delete-label" }) accessor grantedDeleteLabel = "Delete: {groups}";
 
   /** Why the choice cannot be allowed yet, shown while no API scope is ticked. */
   @property({ attribute: "required-label" })
@@ -214,6 +195,9 @@ export class ZlConsent extends FormAtom {
 
   /** The granted scope names. Reset to the preselected ones when `choices` changes. */
   @state() private accessor granted: ReadonlySet<string> = new Set();
+
+  /** The sections the visitor opened. */
+  @state() private accessor opened: ReadonlySet<ApiAccess> = new Set();
 
   @property({ attribute: "client-label" }) accessor clientLabel = "App";
 
@@ -295,20 +279,31 @@ export class ZlConsent extends FormAtom {
     this.commit(next);
   }
 
-  /** Sets every API scope to `keep(choice)`; staying connected is left as it is. */
-  private applyPreset(keep: (choice: ConsentChoice) => boolean): void {
-    const next = new Set<string>();
-    for (const choice of this.choices) {
-      const on = choice.access === "offline" ? this.granted.has(choice.name) : keep(choice);
+  private sectionChoices(access: ApiAccess): ConsentChoice[] {
+    return this.choices.filter((choice) => choice.access === access);
+  }
+
+  /** Grants or withdraws every scope of one section; the others stay as they are. */
+  private setSection(access: ApiAccess, on: boolean): void {
+    const next = new Set(this.granted);
+    for (const choice of this.sectionChoices(access)) {
       if (on) next.add(choice.name);
+      else next.delete(choice.name);
     }
     this.commit(next);
   }
 
-  private presetMatches(keep: (choice: ConsentChoice) => boolean): boolean {
-    return this.choices
-      .filter((choice) => choice.access !== "offline")
-      .every((choice) => this.granted.has(choice.name) === keep(choice));
+  private isOpen(access: ApiAccess): boolean {
+    return this.open || this.opened.has(access);
+  }
+
+  private toggleSection(access: ApiAccess): void {
+    // `open` opens them all; closing one of them leaves the others open.
+    const next = new Set<ApiAccess>(this.open ? API_ACCESS : this.opened);
+    if (next.has(access)) next.delete(access);
+    else next.add(access);
+    this.open = false;
+    this.opened = next;
   }
 
   override render() {
@@ -317,7 +312,7 @@ export class ZlConsent extends FormAtom {
       ${this.documentHost ? this.row(this.documentLabel, this.documentHost, "document") : nothing}
       ${this.row(this.redirectLabel, this.redirectHost, "redirect", this.loopbackWarning)}
       ${this.resource ? this.row(this.resourceLabel, this.resource, "resource") : nothing}
-      <div class="zr-consent__row">
+      <div class="zr-consent__row zr-consent__row--stacked">
         <dt part="label">${this.scopesLabel}</dt>
         <dd part="value">
           ${
@@ -334,158 +329,29 @@ export class ZlConsent extends FormAtom {
     </dl>`;
   }
 
-  /** One line of what is granted: the preset it matches, or a count. */
-  private grantedSummary(): string {
-    const api = this.choices.filter((choice) => choice.access !== "offline");
-    const offline = this.choices.filter((choice) => choice.access === "offline");
-    const parts: string[] = [];
-    if (api.length > 0) {
-      const granted = api.filter((choice) => this.granted.has(choice.name));
-      const reads = api.filter((choice) => choice.access === "read");
-      const isReads =
-        reads.length > 0 &&
-        granted.length === reads.length &&
-        granted.every((choice) => choice.access === "read");
-      if (granted.length === 0) parts.push(this.grantedNoneLabel);
-      else if (isReads) parts.push(this.readOnlyLabel);
-      else if (granted.length === api.length) parts.push(this.everythingLabel);
-      else {
-        parts.push(
-          this.grantedLabel
-            .replaceAll("{granted}", String(granted.length))
-            .replaceAll("{requested}", String(api.length)),
-        );
-      }
-    }
-    if (offline.some((choice) => this.granted.has(choice.name))) {
-      parts.push(this.stayConnectedLabel);
-    }
-    return parts.length > 0 ? parts.join(" · ") : this.noScopesLabel;
-  }
-
   /**
-   * The groups the grant reaches, one line per access: what a visitor allows
-   * without opening the choice. A scope outside any group is named by its
-   * own line.
-   */
-  private grantedGroups(): string[] {
-    const labels = {
-      read: this.grantedViewLabel,
-      change: this.grantedEditLabel,
-      delete: this.grantedDeleteLabel,
-    } as const;
-    const lines: string[] = [];
-    for (const access of ["read", "change", "delete"] as const) {
-      const names: string[] = [];
-      for (const choice of this.choices) {
-        if (choice.access !== access || !this.granted.has(choice.name)) continue;
-        const name = choice.group ? choice.group_label || choice.group : choice.label;
-        if (!names.includes(name)) names.push(name);
-      }
-      if (names.length > 0) lines.push(labels[access].replaceAll("{groups}", names.join(", ")));
-    }
-    return lines;
-  }
-
-  private toggleOpen(): void {
-    this.open = !this.open;
-  }
-
-  /**
-   * Opens the choice and puts focus on its first scope: where a visitor who
-   * pressed Allow before it could grant anything chooses one.
+   * Opens the first section and puts focus on its first scope: where a
+   * visitor who pressed Allow before it could grant anything chooses one.
    */
   async showChoice(): Promise<void> {
-    this.open = true;
+    const first = API_ACCESS.find((access) => this.sectionChoices(access).length > 0);
+    if (first && !this.isOpen(first)) this.opened = new Set([...this.opened, first]);
     await this.updateComplete;
     this.shadowRoot?.querySelector<HTMLInputElement>(".zr-consent__choices input")?.focus();
   }
 
   private renderChoices() {
-    const panel = `${this.panelId}-choices`;
-    const granted = `${this.panelId}-granted`;
-    const groups = `${this.panelId}-groups`;
     const required = `${this.panelId}-required`;
     const blocked = !this.allowsGrant;
-    const described = blocked ? `${granted} ${groups} ${required}` : `${granted} ${groups}`;
-    return html`<div class="zr-consent__choice-box" data-testid="zitadel-consent-scopes">
-      <div class="zr-consent__granted-row">
-        <span
-          id=${granted}
-          class="zr-consent__granted"
-          part="granted"
-          role="status"
-          data-testid="zitadel-consent-granted"
-        >
-          ${this.grantedSummary()}
-        </span>
-        <button
-          type="button"
-          class="zr-consent__change"
-          part="change"
-          data-testid="zitadel-consent-change"
-          aria-expanded=${this.open ? "true" : "false"}
-          aria-controls=${panel}
-          aria-describedby=${described}
-          ?disabled=${this.isDisabled}
-          @click=${this.toggleOpen}
-        >
-          ${this.changeLabel}
-        </button>
-      </div>
-      <div
-        id=${groups}
-        class="zr-consent__granted-groups"
-        part="granted-groups"
-        role="status"
-        data-testid="zitadel-consent-granted-groups"
-      >${this.grantedGroups().map((line) => html`<div>${line}</div>`)}</div>
-      <p
-        id=${required}
-        class="zr-consent__required"
-        part="required"
-        role="status"
-        data-testid="zitadel-consent-required"
-      >${blocked ? this.requiredLabel : nothing}</p>
-      <div id=${panel} class="zr-consent__choices" ?hidden=${!this.open}>
-        ${this.renderChoiceControls()}
-      </div>
-    </div>`;
-  }
-
-  private renderChoiceControls() {
-    const groups = groupChoices(this.choices);
     const offline = this.choices.filter((choice) => choice.access === "offline");
-    const readOnly = (choice: ConsentChoice) => choice.access === "read";
-    const everything = () => true;
-    const hasRead = this.choices.some(readOnly);
-    return html`
-      ${
-        groups.length > 0
-          ? html`<div class="zr-consent__presets" part="presets" role="group" aria-label=${this.presetsLabel}>
-              ${
-                hasRead
-                  ? this.renderPreset(
-                      "read",
-                      this.readOnlyLabel,
-                      this.presetMatches(readOnly),
-                      () => this.applyPreset(readOnly),
-                    )
-                  : nothing
-              }
-              ${this.renderPreset("all", this.everythingLabel, this.presetMatches(everything), () =>
-                this.applyPreset(everything),
-              )}
-            </div>`
-          : nothing
-      }
-      ${groups.map(
-        (
-          group,
-        ) => html`<fieldset class="zr-consent__group" part="group" ?disabled=${this.isDisabled}>
-          <legend part="group-label">${group.label}</legend>
-          ${group.choices.map((choice) => this.renderChoice(choice))}
-        </fieldset>`,
+    const labels: Record<ApiAccess, string> = {
+      read: this.viewLabel,
+      change: this.editLabel,
+      delete: this.deleteLabel,
+    };
+    return html`<div class="zr-consent__choice-box" data-testid="zitadel-consent-scopes">
+      ${API_ACCESS.map((access) =>
+        this.renderSection(access, labels[access], blocked ? required : undefined),
       )}
       ${
         offline.length > 0
@@ -493,21 +359,76 @@ export class ZlConsent extends FormAtom {
               ${offline.map((choice) => this.renderChoice(choice, this.offlineHint))}
             </div>`
           : nothing
-      }`;
+      }
+      <p
+        id=${required}
+        class="zr-consent__required"
+        part="required"
+        role="status"
+        data-testid="zitadel-consent-required"
+      >${blocked ? this.requiredLabel : nothing}</p>
+    </div>`;
   }
 
-  private renderPreset(name: string, label: string, pressed: boolean, apply: () => void) {
-    return html`<button
-      type="button"
-      class="zr-consent__preset"
-      part="preset"
-      data-testid=${`zitadel-consent-preset-${name}`}
-      aria-pressed=${pressed ? "true" : "false"}
-      ?disabled=${this.isDisabled}
-      @click=${apply}
+  private renderSection(access: ApiAccess, label: string, required: string | undefined) {
+    const choices = this.sectionChoices(access);
+    if (choices.length === 0) return nothing;
+    const granted = choices.filter((choice) => this.granted.has(choice.name)).length;
+    const open = this.isOpen(access);
+    const id = `${this.panelId}-${access}`;
+    const count = this.countLabel
+      .replaceAll("{granted}", String(granted))
+      .replaceAll("{requested}", String(choices.length));
+    return html`<div
+      class="zr-consent__section"
+      part="section"
+      role="group"
+      aria-labelledby=${`${id}-label`}
+      data-access=${access}
     >
-      ${label}
-    </button>`;
+      <div class="zr-consent__section-head">
+        <label class="zr-consent__choice zr-consent__section-choice">
+          <input
+            type="checkbox"
+            part="checkbox"
+            data-testid=${`zitadel-consent-access-${access}`}
+            aria-describedby=${required ? `${id}-count ${required}` : `${id}-count`}
+            .checked=${live(granted === choices.length)}
+            .indeterminate=${live(granted > 0 && granted < choices.length)}
+            ?disabled=${this.isDisabled}
+            @change=${(event: Event) =>
+              this.setSection(access, (event.target as HTMLInputElement).checked)}
+          />
+          <span id=${`${id}-label`} part="section-label">${label}</span>
+        </label>
+        <span
+          id=${`${id}-count`}
+          class="zr-consent__count"
+          part="count"
+          role="status"
+          data-granted=${granted > 0 ? "some" : "none"}
+          data-testid=${`zitadel-consent-count-${access}`}
+          >${count}</span
+        >
+        <button
+          type="button"
+          class="zr-consent__toggle"
+          part="toggle"
+          data-testid=${`zitadel-consent-toggle-${access}`}
+          aria-expanded=${open ? "true" : "false"}
+          aria-controls=${`${id}-choices`}
+          aria-labelledby=${`${id}-toggle ${id}-label`}
+          ?disabled=${this.isDisabled}
+          @click=${() => this.toggleSection(access)}
+        >
+          <span id=${`${id}-toggle`} class="zr-consent__sr">${this.detailsLabel}</span>
+          <span class="zr-consent__chevron" aria-hidden="true"></span>
+        </button>
+      </div>
+      <div id=${`${id}-choices`} class="zr-consent__choices" ?hidden=${!open}>
+        ${choices.map((choice) => this.renderChoice(choice))}
+      </div>
+    </div>`;
   }
 
   private renderChoice(choice: ConsentChoice, hint?: string) {
@@ -555,18 +476,13 @@ export const zlConsentManifest: AtomManifest = {
     "scopes",
     "choices",
     "name",
-    "presets-label",
-    "read-only-label",
-    "everything-label",
+    "view-label",
+    "edit-label",
+    "delete-label",
+    "count-label",
+    "details-label",
     "offline-hint",
     "open",
-    "change-label",
-    "granted-label",
-    "granted-none-label",
-    "stay-connected-label",
-    "granted-view-label",
-    "granted-edit-label",
-    "granted-delete-label",
     "required-label",
     "client-label",
     "document-label",
@@ -580,14 +496,11 @@ export const zlConsentManifest: AtomManifest = {
     "label",
     "value",
     "warning",
-    "granted",
-    "granted-groups",
-    "change",
     "required",
-    "presets",
-    "preset",
-    "group",
-    "group-label",
+    "section",
+    "section-label",
+    "count",
+    "toggle",
     "choice",
     "checkbox",
     "choice-label",

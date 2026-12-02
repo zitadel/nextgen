@@ -4,12 +4,13 @@
   display: block;
 }
 
-/* Label over value, so a long API identifier or scope line wraps on its own
-   row rather than squeezing a column. */
+/* Label beside value: who asks and where the answer goes are short, and read
+   as one block. A value too long for its line (an API identifier) wraps under
+   its label rather than squeezing a column. */
 .zr-consent {
   display: flex;
   flex-direction: column;
-  gap: var(--zl-spacing-3);
+  gap: var(--zl-spacing-2);
   margin: 0;
   font-family: var(--zl-font-family-sans);
   font-size: var(--zl-text-sm-size);
@@ -22,7 +23,17 @@
 }
 .zr-consent__row {
   display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  column-gap: var(--zl-spacing-3);
+}
+/* The permissions are a list, not a value: under their label, full width. */
+.zr-consent__row--stacked {
   flex-direction: column;
+  align-items: stretch;
+  row-gap: var(--zl-spacing-2);
+  margin-block-start: var(--zl-spacing-2);
 }
 .zr-consent dt {
   color: var(--zl-muted-foreground);
@@ -43,64 +54,111 @@
    The warning colour marks it as a rule beside the text, which keeps the
    text's own contrast. */
 .zr-consent dd.zr-consent__warning {
+  flex-basis: 100%;
   margin-block-start: var(--zl-spacing-2);
   padding-inline-start: var(--zl-spacing-3);
   border-inline-start: 2px solid var(--zl-warning);
   font-weight: var(--zl-font-weight-normal);
 }
 
-/* The visitor's choice of scopes: presets, then one group per resource, then
-   staying connected on its own. Native checkboxes, painted with the primary
-   colour, so agents, password managers and screen readers drive real
-   controls. */
-.zr-consent__choices {
+/* The visitor's choice of scopes: one section per access (view, create and
+   change, delete), then staying connected on its own. A section is a line
+   that grants all of it, says how much of it is granted and opens its scopes.
+   Native checkboxes, painted with the primary colour, so agents, password
+   managers and screen readers drive real controls. */
+.zr-consent__choice-box {
   display: flex;
   flex-direction: column;
-  gap: var(--zl-spacing-3);
-  margin-block-start: var(--zl-spacing-2);
+  gap: var(--zl-spacing-2);
   font-weight: var(--zl-font-weight-normal);
 }
-.zr-consent__presets {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--zl-spacing-2);
-}
-.zr-consent__preset {
-  padding: var(--zl-spacing-1) var(--zl-spacing-3);
+.zr-consent__section {
   border: 1px solid var(--zl-input);
   border-radius: var(--zl-radius-md);
-  background: var(--zl-background);
-  color: var(--zl-foreground);
-  font: inherit;
+}
+.zr-consent__section-head {
+  display: flex;
+  align-items: center;
+  gap: var(--zl-spacing-2);
+  padding: var(--zl-spacing-2) var(--zl-spacing-3);
+}
+.zr-consent__section-choice {
+  flex: 1;
+  min-inline-size: 0;
+  font-weight: var(--zl-font-weight-medium);
+}
+/* How much of the section is granted. Marked once anything is, so a section
+   that lets a client change or delete stands out from one that does not. */
+.zr-consent__count {
+  flex: none;
+  color: var(--zl-muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+.zr-consent__count[data-granted="some"] {
+  color: var(--zl-card-foreground);
+}
+.zr-consent__toggle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--zl-spacing-6);
+  block-size: var(--zl-spacing-6);
+  padding: 0;
+  border: 0;
+  border-radius: var(--zl-radius-md);
+  background: none;
+  color: var(--zl-muted-foreground);
   cursor: pointer;
 }
-.zr-consent__preset[aria-pressed="true"] {
-  border-color: var(--zl-primary);
+.zr-consent__toggle:hover {
   background: var(--zl-secondary);
   color: var(--zl-secondary-foreground);
 }
-.zr-consent__preset:focus-visible,
+.zr-consent__toggle:focus-visible,
 .zr-consent__choice input:focus-visible {
   outline: var(--zl-focus-width) solid var(--zl-ring);
   outline-offset: var(--zl-focus-offset);
 }
-.zr-consent__preset:disabled {
+.zr-consent__toggle:disabled {
   cursor: default;
   opacity: 0.6;
 }
-.zr-consent__group {
+/* Points to the side while closed and down while open. Mirrored with the
+   writing direction by the logical border. */
+.zr-consent__chevron {
+  inline-size: 0.45em;
+  block-size: 0.45em;
+  border-block-end: 1.5px solid currentColor;
+  border-inline-end: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+}
+.zr-consent__toggle[aria-expanded="true"] .zr-consent__chevron {
+  transform: rotate(45deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .zr-consent__chevron {
+    transition: transform 120ms ease-out;
+  }
+}
+/* Read by a screen reader as the button's name, with the section's heading. */
+.zr-consent__sr {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.zr-consent__choices {
   display: flex;
   flex-direction: column;
   gap: var(--zl-spacing-1);
-  margin: 0;
-  padding: 0;
-  border: 0;
-  min-inline-size: 0;
+  padding: var(--zl-spacing-2) var(--zl-spacing-3) var(--zl-spacing-3);
+  border-block-start: 1px solid var(--zl-input);
 }
-.zr-consent__group legend {
-  padding: 0;
-  margin-block-end: var(--zl-spacing-1);
-  color: var(--zl-muted-foreground);
+.zr-consent__choices[hidden] {
+  display: none;
 }
 .zr-consent__choice {
   display: flex;
@@ -122,51 +180,9 @@
 .zr-consent__hint {
   color: var(--zl-muted-foreground);
 }
+/* In line with the sections' checkboxes, which sit inside a border. */
 .zr-consent__offline {
-  padding-block-start: var(--zl-spacing-3);
-  border-block-start: 1px solid var(--zl-input);
-}
-
-/* Closed, the choice is one line of what is granted and the button that
-   opens it, so the step's answers stay close however many scopes are asked
-   for. */
-.zr-consent__granted-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--zl-spacing-2);
-}
-.zr-consent__change {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--zl-primary);
-  font: inherit;
-  font-weight: var(--zl-font-weight-medium);
-  text-decoration: underline;
-  cursor: pointer;
-}
-.zr-consent__change:focus-visible {
-  outline: var(--zl-focus-width) solid var(--zl-ring);
-  outline-offset: var(--zl-focus-offset);
-}
-.zr-consent__change:disabled {
-  cursor: default;
-  opacity: 0.6;
-}
-/* The groups the grant reaches, a line per access, under what is granted:
-   what Allow sends, seen without opening the choice. Long lists wrap. */
-.zr-consent__granted-groups {
-  display: flex;
-  flex-direction: column;
-  gap: var(--zl-spacing-1);
-  color: var(--zl-muted-foreground);
-  font-weight: var(--zl-font-weight-normal);
-  overflow-wrap: anywhere;
-}
-.zr-consent__granted-groups:empty {
-  display: none;
+  padding-inline: calc(var(--zl-spacing-3) + 1px);
 }
 
 /* Why Allow waits: shown while no API scope is ticked. The element stays
@@ -177,8 +193,5 @@
   font-weight: var(--zl-font-weight-normal);
 }
 .zr-consent__required:empty {
-  display: none;
-}
-.zr-consent__choices[hidden] {
   display: none;
 }
