@@ -66,6 +66,9 @@ post:
         `attributes.country` or `attributes.address.zip`, and a failure inside
         an array item by the item's index, such as `attributes.phones.0.fax`.
         Only the field names are reported, never the rejected values.
+
+        A `team_id` that names no team of `project_id` answers `user.invalid`:
+        a user joins only a team of their own project.
       content:
         application/json:
           schema:

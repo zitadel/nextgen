@@ -117,6 +117,20 @@ func TestCoverCheck(t *testing.T) {
 		assert.Equal(t, domain.AuthzRefusalOwningTeamMembersOnly, reason)
 	})
 
+	// The cover check counts teams of the platform project only, so it must
+	// hold that a user of another project never joins one: the team_id of a
+	// create names a team of the user's own project.
+	t.Run("an admin of another project does not create a user into a platform team", func(t *testing.T) {
+		outsiderID := platformUser(t)
+		harness.SeedProjectAdmin(t, customer.ID, outsiderID)
+		outsider := platformSessionCookie(t, outsiderID)
+
+		status, body := consoleCall(t, outsider, http.MethodPost, "/users?project_id="+customer.ID+"&team_id="+owningTeam.ID,
+			`{"schema":"`+defaultSchemaURL()+`","attributes":{"email":"smuggled-`+helpers.RandString(6)+`@example.com"}}`)
+		require.Equal(t, http.StatusBadRequest, status, body)
+		assert.Contains(t, body, `"code":"user.invalid"`)
+	})
+
 	t.Run("a member of the owning team adds a co-owner", func(t *testing.T) {
 		coOwnerID := platformUser(t)
 		status, body := consoleCall(t, owner, http.MethodPost, "/teams/"+owningTeam.ID+"/memberships", `{"user_id":"`+coOwnerID+`"}`)
