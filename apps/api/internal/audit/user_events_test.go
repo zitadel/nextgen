@@ -36,6 +36,7 @@ var variableTypeEmitters = map[string][]string{
 	"emitOperatorEvent":      {"authz.granted", "authz.revoked"},
 	"emitIDPConnectionEvent": {"idp.created", "idp.updated"},
 	"emitPolicyEvent":        {"policy.created", "policy.updated"},
+	"recordDecision":         {"policy.evaluate.denied", "policy.evaluate.allowed"},
 	"emitWebhookEvent":       {"webhook.created", "webhook.updated", "webhook.deleted", "webhook.secret_rotated"},
 }
 

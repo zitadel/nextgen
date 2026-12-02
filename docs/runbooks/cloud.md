@@ -27,7 +27,7 @@ One Vercel deployment, seven [services](https://vercel.com/docs/services):
 
 | Service | Built by | Serves |
 |---|---|---|
-| `server` | a Node.js function, `apps/cloud/server/index.mjs`, rooted at `apps/cloud`: it runs the launcher and hands the server's spans to Vercel Tracing, its metrics to Vercel custom metrics and its log lines to Vercel's logs at their level and under their request, which only a Node.js function can. The build command enters the repo root, puts Go on `PATH` (`apps/cloud/install-go.sh`, as the Node.js build image has none), and then runs `node_modules/.bin/turbo run deploy --filter=@zitadel/cloud`. `@zitadel/cloud`'s `build` compiles `apps/api/cmd/cloud-launcher` without the console (`-tags noconsole`), then `migrate` migrates, `seed` seeds and `deploy` checks the binary is in `dist/`, where the function's `includeFiles` ships it from, none of them cached | `/api/*`, the API; its own root paths, `/console/runtime.json`, `/livez`, `/readyz`, `/csp-report`, `/cron/events-retention`, `/cron/events-webhooks` and the IdP callbacks (`/idp/{slug}/callback`, `/__nextgen/idp/{slug}/callback`); and until 1.0.0 the root paths of the API's resources (`/users`, `/flow`, … in one rule). Nothing else |
+| `server` | a Node.js function, `apps/cloud/server/index.mjs`, rooted at `apps/cloud`: it runs the launcher and hands the server's spans to Vercel Tracing, its metrics to Vercel custom metrics and its log lines to Vercel's logs at their level and under their request, which only a Node.js function can. The build command enters the repo root, puts Go on `PATH` (`apps/cloud/install-go.sh`, as the Node.js build image has none), and then runs `node_modules/.bin/turbo run deploy --filter=@zitadel/cloud`. `@zitadel/cloud`'s `build` compiles `apps/api/cmd/cloud-launcher` without the console (`-tags noconsole`), then `migrate` migrates, `seed` seeds and `deploy` checks the binary is in `dist/`, where the function's `includeFiles` ships it from, none of them cached | `/api/*`, the API; its own root paths, `/console/runtime.json`, `/livez`, `/readyz`, `/csp-report`, `/cron/events-retention`, `/cron/events-webhooks` and the IdP callbacks (`/idp/{slug}/callback`, `/__nextgen/idp/{slug}/callback`); the OAuth authorization server's `/oauth/*` and its metadata, `/.well-known/oauth-authorization-server/*`, and the MCP endpoint's metadata, `/.well-known/oauth-protected-resource/*`; and until 1.0.0 the root paths of the API's resources (`/users`, `/flow`, … in one rule). Nothing else |
 | `console` | Vite; `turbo run build` with `CONSOLE_BASE_PATH=/console/` and `CONSOLE_ADDON=../cloud-console`, which compiles in the cloud's add-on ([`apps/cloud-console`](../../apps/cloud-console/AGENTS.md)): it reports Vercel Web Analytics and Speed Insights, adds the unlisted sign-up page `/console/signup`, and adds Billing and Support to Settings, which until their systems are live say the cloud is free during the preview and point to GitHub issues, starts onboarding on each signed-in page and on the CLI's claim page, and reports `signup_completed` when the sign-in widget makes an account; in previews it also adds Email and sends the sign-in widget's calls through BotID's check in `cloud-functions`; the service serves the build where it lands, `apps/api/internal/staticui/console/dist` | `/console/*` (bare `/console` redirects to the slash form; `/ui/console` and `/ui/console/*` redirect here with a 307) |
 | `docs` | Next.js; `turbo run build --filter=@zitadel/docs`, after `@zitadel/components`, `@zitadel/api-mock` and the `@zitadel/api` client the mock calls, which the live examples render, and the docs' typecheck. The build's cache key holds the deployment's ID, which Skew Protection bakes into it, so it never comes from the cache | `/docs` and `/docs/*`: pages, assets (`/docs/_next/`), search, `llms.txt`, each page's `.md` and the MCP server |
 | `website` | Next.js; `turbo run build --filter=@zitadel/website`, after the atoms of `@zitadel/components` its showcase renders; keyed by the deployment's ID, as the docs' | `/`, the front page, `/changelog` (`/changelog/` redirects there) with its entries' pages and its feed under it, `/changelog/*`, and their assets at `/_next/*`; the host's `/llms.txt`; the host's favicons at `/favicon.ico` and `/favicons/*`, which the console, the login UI and the docs link; and every path no other service claims, which its 404 answers ([ADR 076](../adrs/076-error-pages-and-unmatched-routes.md)) |
@@ -90,7 +90,8 @@ each response carries security headers:
 The launcher pins what follows from this layout (listen address from
 `PORT`, console off with its links at `/console`, idle connections kept
 open) and defaults the rest (platform project bootstrapped, JSON logs, public
-base from Vercel's URL, a request waiting for its audit event).
+base from Vercel's URL, a request waiting for its audit event, the OAuth
+authorization server on, with the hosts it takes client documents from).
 Any `NEXTGEN_*` variable overrides a default. The URLs Vercel serves a
 deployment at are added to `NEXTGEN_SERVER_CONSOLE_ORIGINS`, never replaced
 by it.
@@ -346,7 +347,9 @@ project's Vercel Firewall, each counting per address in a fixed window of
   them.
 - **The server's root paths are listed in the rule.** A resource added to
   `vercel.json`'s rule for the API's root paths belongs in
-  `server-per-address` too; paths under `/api/` need nothing.
+  `server-per-address` too, and so does any other root path `vercel.json`
+  sends to the server, such as `/oauth/*` and the two
+  `/.well-known/oauth-*` prefixes; paths under `/api/` need nothing.
 - **No challenge on API paths:** the CLI and the SDKs cannot answer one.
   Attack Mode (`vercel firewall attack-mode`) is an incident switch for
   browser paths only.
@@ -686,6 +689,24 @@ the root admin.
   `npx -y vercel@64.5.0 api "/v1/query/web-analytics/events/aggregate?projectId=cloud&teamId=team_IDtOs36TGPOejsKm40wr1p3C&since=<date>&until=<date>&by=eventData/utm_source&filter=eventName%20eq%20%27signup_completed%27"`.
   The browser sends it, so a blocker drops a sign-up as it drops page views;
   the contacts' `signup_*` count every sign-up that reached onboarding.
+- **The OAuth authorization server** is on: the launcher defaults
+  `NEXTGEN_OAUTH_ENABLED` to `true`, so an MCP client signs a person in at
+  the platform project's issuer, `<public base>/oauth`, and a project's
+  issuer answers once its release turns OAuth on
+  ([ADR 082](../adrs/082-oauth-and-oidc-server.md),
+  [ADR 092](../adrs/092-mcp-server.md)). The platform issuer answers on the
+  public base only, so a client connects to the production domain, never to
+  a deployment's own URL or a protected preview.
+  - The issuer fetches a client's metadata document only from the hosts in
+    `NEXTGEN_OAUTH_CLIENT_DOCUMENT_HOSTS`, which the launcher defaults to
+    those of the MCP clients that publish one (`clientDocumentHosts` in
+    [`cmd/cloud-launcher`](../../apps/api/cmd/cloud-launcher/main.go)). A
+    client whose document lives elsewhere is refused before anything is
+    fetched. Set the variable to narrow the list; the build's seeding
+    deploys it as the platform project's `auth.client.admit` policy.
+  - To turn the server off, set `NEXTGEN_OAUTH_ENABLED` to `false` for the
+    environment and redeploy: the seeding deploys the platform project
+    without OAuth, and `/oauth/*` answers 404.
 - **Logs:** Vercel runtime logs of the `server` function (JSON). The
   wrapper prints each line of the server's output at the line's own `level`
   and under the request its `request_id` names
@@ -821,7 +842,7 @@ the root admin.
 - **Webhook delivery:** for the same reason the server's delivery loop is
   off here (`events.webhooks.trigger_secret` is `CRON_SECRET`), and two things
   call `/cron/events-webhooks` in its place
-  ([ADR 094](../adrs/094-project-webhooks.md) §4,
+  ([ADR 095](../adrs/095-project-webhooks.md) §4,
   [configuration](../quick-start/configuration.md#webhook-delivery)).
   - **The hourly round.** A second Vercel Cron Job calls the path at 47
     minutes past every hour, for every project. It delivers whatever a

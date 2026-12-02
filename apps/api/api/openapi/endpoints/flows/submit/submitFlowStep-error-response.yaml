@@ -22,6 +22,7 @@ content:
         - $ref: '../../../components/schemas/errors/enc_key-not_found.yaml'
         - $ref: '../../../components/schemas/errors/evt-invalid.yaml'
         - $ref: '../../../components/schemas/errors/flow-auth_request_invalid.yaml'
+        - $ref: '../../../components/schemas/errors/flow-consent_scopes_invalid.yaml'
         - $ref: '../../../components/schemas/errors/flow-cookie_expired.yaml'
         - $ref: '../../../components/schemas/errors/flow-cookie_invalid.yaml'
         - $ref: '../../../components/schemas/errors/flow-integrity.yaml'
@@ -77,6 +78,7 @@ content:
           enc_key.not_found: '../../../components/schemas/errors/enc_key-not_found.yaml'
           evt.invalid: '../../../components/schemas/errors/evt-invalid.yaml'
           flow.auth_request_invalid: '../../../components/schemas/errors/flow-auth_request_invalid.yaml'
+          flow.consent_scopes_invalid: '../../../components/schemas/errors/flow-consent_scopes_invalid.yaml'
           flow.cookie_expired: '../../../components/schemas/errors/flow-cookie_expired.yaml'
           flow.cookie_invalid: '../../../components/schemas/errors/flow-cookie_invalid.yaml'
           flow.integrity: '../../../components/schemas/errors/flow-integrity.yaml'
@@ -148,6 +150,8 @@ content:
         $ref: '../../../components/examples/errors/evt-invalid.yaml'
       flow.auth_request_invalid:
         $ref: '../../../components/examples/errors/flow-auth_request_invalid.yaml'
+      flow.consent_scopes_invalid:
+        $ref: '../../../components/examples/errors/flow-consent_scopes_invalid.yaml'
       flow.cookie_expired:
         $ref: '../../../components/examples/errors/flow-cookie_expired.yaml'
       flow.cookie_invalid:

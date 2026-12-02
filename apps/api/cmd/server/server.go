@@ -426,7 +426,8 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			slog.Info("console origin can preview a project's login but not sign in to the platform project", slog.String("origin", origin))
 		}
 	}
-	passwordPolicy, err := service.NewPasswordPolicy(policyEngine, policyService, passwordHasher, serviceDBPool)
+	policyDecisions := service.NewPolicyDecisionRecorder(cfg.Events.Policy, serviceDBPool)
+	passwordPolicy, err := service.NewPasswordPolicy(policyEngine, policyService, passwordHasher, serviceDBPool, policyDecisions)
 	if err != nil {
 		return err
 	}
@@ -454,7 +455,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	// ── Flow engine ──────────────────
 	// The sign-up guard asks the project's user.create policy which challenge
 	// to issue; without one, it issues its built-in proof of work.
-	userCreatePolicy, err := service.NewUserCreatePolicy(policyEngine, policyService)
+	userCreatePolicy, err := service.NewUserCreatePolicy(policyEngine, policyService, policyDecisions)
 	if err != nil {
 		return err
 	}
@@ -568,7 +569,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 
 	// A webhook's URL is a customer's: deliveries go through the hardened
 	// egress client (ADR 061), built apart from the schema one because it
-	// follows no redirect and has the delivery's deadline (ADR 094 §4).
+	// follows no redirect and has the delivery's deadline (ADR 095 §4).
 	webhookClient, err := audit.WebhookClientConfig(cfg.HTTPClient).NewClient()
 	if err != nil {
 		return fmt.Errorf("failed to build webhook http client: %w", err)
@@ -579,7 +580,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		PlatformProjectID: cfg.Platform.ResolvedProjectID(),
 	}, webhookClient, cfg.Events.Webhooks)
 	// Delivery starts with the commit of an event, not with the next tick
-	// (ADR 094 §4).
+	// (ADR 095 §4).
 	serviceDBPool.NotifyEventsStored(webhookShipper.Wake)
 	webhookShipper.Start()
 	defer webhookShipper.Close()
@@ -1038,6 +1039,7 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	v.SetDefault("events.retention.trigger_secret", "")
 	v.SetDefault("events.export.enabled", false)
 	v.SetDefault("events.export.interval", 5*time.Second)
+	v.SetDefault("events.policy.decisions", service.PolicyDecisionsDeny)
 	// On: a project that created a webhook expects its events delivered.
 	v.SetDefault("events.webhooks.enabled", true)
 	v.SetDefault("events.webhooks.interval", 5*time.Second)
@@ -1299,7 +1301,7 @@ func buildHTTPMux(
 	// The triggers by path, each present when a scheduler outside the process
 	// runs its job: the event retention purge
 	// (events.retention.trigger_secret, ADR 049) and delivery to the
-	// projects' webhooks (events.webhooks.trigger_secret, ADR 094). They are
+	// projects' webhooks (events.webhooks.trigger_secret, ADR 095). They are
 	// the operator's, not the API's, so they take the request ID and the
 	// request line but none of the middleware a client's request passes.
 	for path, trigger := range triggers {
