@@ -86,7 +86,7 @@ func cut(op operation, body []byte, paths []fieldPath) *sdk.CallToolResult {
 	decoder := json.NewDecoder(bytes.NewReader(body))
 	decoder.UseNumber()
 	if decoder.Decode(&whole) != nil || whole == nil {
-		return text(string(body))
+		return structured(body)
 	}
 	matched := map[string]bool{}
 	var resources []map[string]any
@@ -95,7 +95,7 @@ func cut(op operation, body []byte, paths []fieldPath) *sdk.CallToolResult {
 	case answersPage:
 		listed, ok := whole[op.answers.items].([]any)
 		if !ok && whole[op.answers.items] != nil {
-			return text(string(body))
+			return structured(body)
 		}
 		picked := make([]any, 0, len(listed))
 		for _, item := range listed {
@@ -122,9 +122,9 @@ func cut(op operation, body []byte, paths []fieldPath) *sdk.CallToolResult {
 	}
 	encoded, err := encode(kept)
 	if err != nil {
-		return text(string(body))
+		return structured(body)
 	}
-	result := text(encoded)
+	result := structured([]byte(encoded))
 	var unmatched []string
 	for _, path := range paths {
 		if !matched[path.path] && !slices.Contains(unmatched, path.path) {
@@ -132,31 +132,69 @@ func cut(op operation, body []byte, paths []fieldPath) *sdk.CallToolResult {
 		}
 	}
 	if len(resources) > 0 && len(unmatched) > 0 {
-		result.Content = append(result.Content, &sdk.TextContent{Text: unmatchedNote(op, unmatched, resources)})
+		misses := unmatchedPaths(unmatched, resources)
+		result.Content = append(result.Content, &sdk.TextContent{Text: unmatchedNote(op, misses)})
+		if result.Meta == nil {
+			result.Meta = sdk.Meta{}
+		}
+		result.Meta[fieldsMetaKey] = fieldsMeta{Unmatched: misses}
 	}
 	return result
 }
 
-// unmatchedNote names the paths that matched nothing and, for each, the
-// paths of this response it most likely meant: those whose last name, or
-// whole path, reads the same without case, underscores, hyphens and dots
-// (object_type for schema.objectType). The response is the only source, so
-// the hint holds for every operation and an open object (a schema document,
-// an event's payload) alike. Where every path found one, the general advice
-// is left out: the hint says more.
-func unmatchedNote(op operation, unmatched []string, resources []map[string]any) string {
+// fieldsMetaKey names, in a result's _meta, what fields made of the call:
+// the paths that matched nothing, with the paths each likely meant. The note
+// beside the result says the same to a model; this says it to a client that
+// reads results as data, which need not parse the note.
+const fieldsMetaKey = "zitadel.com/fields"
+
+type fieldsMeta struct {
+	Unmatched []unmatchedPath `json:"unmatched"`
+}
+
+// unmatchedPath is a fields path that matched nothing in the answer, and the
+// answer's paths it likely meant, if any.
+type unmatchedPath struct {
+	Path  string   `json:"path"`
+	Meant []string `json:"meant"`
+}
+
+// unmatchedPaths pairs each path that matched nothing with the paths of this
+// response it most likely meant: those whose last name, or whole path, reads
+// the same without case, underscores, hyphens and dots (object_type for
+// schema.objectType). The response is the only source, so the hint holds for
+// every operation and an open object (a schema document, an event's payload)
+// alike.
+func unmatchedPaths(unmatched []string, resources []map[string]any) []unmatchedPath {
 	present := presentPaths(resources)
-	var hints []string
+	misses := make([]unmatchedPath, 0, len(unmatched))
 	for _, path := range unmatched {
-		if meant := likelyMeant(path, present); len(meant) > 0 {
-			hints = append(hints, fmt.Sprintf("%s for %s", strings.Join(meant, " or "), path))
+		meant := likelyMeant(path, present)
+		if meant == nil {
+			meant = []string{}
+		}
+		misses = append(misses, unmatchedPath{Path: path, Meant: meant})
+	}
+	return misses
+}
+
+// unmatchedNote says which paths matched nothing and what each likely
+// meant. Where every path found one, the general advice is left out: the hint
+// says more.
+func unmatchedNote(op operation, misses []unmatchedPath) string {
+	paths := make([]string, 0, len(misses))
+	var hints []string
+	for _, miss := range misses {
+		paths = append(paths, miss.Path)
+		if len(miss.Meant) > 0 {
+			hints = append(hints, fmt.Sprintf("%s for %s", strings.Join(miss.Meant, " or "), miss.Path))
 		}
 	}
-	note := fmt.Sprintf("fields: %s matched nothing in this response.", strings.Join(unmatched, ", "))
+	note := fmt.Sprintf("fields: %s matched nothing in this response.", strings.Join(paths, ", "))
 	if len(hints) > 0 {
 		note += " Did you mean " + strings.Join(hints, "; ") + "?"
 	}
-	if len(hints) < len(unmatched) {
+	if len(hints) < len(misses) {
 		note += fmt.Sprintf(" A path names a field of %s, such as id, and a nested one by its parents, such as metadata.client.ip.", subject(op))
 	}
 	return note

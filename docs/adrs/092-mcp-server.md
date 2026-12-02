@@ -143,6 +143,15 @@ its tools may change, and on by default.
 - The API's answer is the result: the response body on success, and for a
   refused request an error result with the status and the API's error body,
   whose code lets the agent correct the call.
+- **An answer that is a JSON object is also the result's
+  `structuredContent`,** so a client that reads results as data need not
+  parse text. The JSON text stays beside it, as the protocol asks, for the
+  clients that read only that; a list or a body that is no JSON is text
+  alone, which a client that predates other structured values expects. No
+  tool declares an `outputSchema`, although the protocol's client guidance
+  asks for one: the response schemas would weigh on every session's tool list
+  (§3), and an answer cut by `fields` would no longer match its operation's.
+  Adding them is a later decision, against the budget.
 - **A result can be cut to the fields the agent needs.** A tool whose
   operation answers a resource, or a page of them (an object that declares
   `next_page_token` and one list), takes `fields`: dot-paths, as the CLI's
@@ -151,7 +160,9 @@ its tools may change, and on by default.
   keeps `next_page_token`. A path a resource does not carry is left out of it;
   one that matched nothing in a non-empty answer is named in a second text
   beside the result, so a misspelt path does not read as data the project
-  lacks. The text names the answer's paths it likely meant: those whose last
+  lacks, and as data in the result's `_meta` under `zitadel.com/fields`
+  (`{"unmatched": [{"path", "meant"}]}`), so a client need not parse the
+  text. The text names the answer's paths it likely meant: those whose last
   name, or whole path, reads the same without case, underscores, hyphens and
   dots (`object_type` for `schema.objectType`). The answer is not judged
   against the response schema, whose open objects (an event's `payload`)
