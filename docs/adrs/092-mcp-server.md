@@ -229,11 +229,9 @@ its tools may change, and on by default.
     not decode is refused with `req.invalid`, which names the fields it got
     wrong: one missing, one the body has no property for, and one whose
     value has the wrong type or is outside its enum or pattern, by its path
-    from the body's top (`application.clients.slug`). Decoding stops at the
-    first field it cannot read, so a body wrong in two places is refused
-    twice; validation names every field it refuses at once. The server's
-    instructions say where the fields are, so an agent that sent a body
-    without reading its schema corrects the field it is told.
+    from the body's top (`application.clients.slug`). The server's
+    instructions say so, so an agent that sent a body without reading its
+    schema corrects the field it is told.
   - `getToolSchema` is read-only and reads nothing of a project: the schemas
     are the API's contract, which the server serves to anyone at
     `/api/v1/openapi.json`. It is listed whenever a tool shown lists its body
@@ -244,10 +242,7 @@ its tools may change, and on by default.
   - The cost is one read-only call before the first call of a tool whose
     body an agent does not know. A client that defers tools loaded the whole
     schema when the agent picked the tool before; for it this is one more
-    round trip and no more context. Tried on 2026-12-02 against a local
-    server: Claude Code, asked to set the branding's layout, read
-    `getToolSchema` for `publishBranding` before calling it, unprompted,
-    and its first body was taken.
+    round trip and no more context.
 - **The list is the caller's to keep.** Its result says `cacheScope: private`
   and a `ttlMs` of five minutes (revision `2026-07-28`): the client that
   asked may keep it, and nothing between it and the server may hand it to
@@ -806,11 +801,9 @@ talks to, without a separate install. It is wanted and not built.
   (SEP-2084) and list filters (SEP-2564) are not settled. A long body read on
   demand cuts more and asks nothing of the client.
 - **Cutting what `$defs` carry further**, for the list's size: the
-  descriptions, patterns and bounds of the component schemas. Measured on
-  2026-12-02, it takes the 79 tools to 96,700 bytes and leaves
-  `buildRelease` at 13,300, where a long body read on demand takes 81 tools,
-  `buildRelease` among them, to 82,000. It loses what an agent fills a body
-  by, and still grows with every schema.
+  descriptions, patterns and bounds of the component schemas. It loses what
+  an agent fills a body by, saves a fraction of what moving the long bodies
+  out does, and still grows with every schema.
 - **The whole schema as a resource** (`resources/read`) instead of
   `getToolSchema`. Many clients let only the person attach a resource, so an
   agent could not read it on its own.
