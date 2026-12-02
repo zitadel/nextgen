@@ -306,6 +306,7 @@ func TestRefreshService_Refresh(t *testing.T) {
 				assert.Equal(t, new("refresh_1"), events[0].EntityID)
 				assert.Equal(t, new("user_1"), events[0].UserID)
 				assert.Equal(t, new("sess_1"), events[0].SessionID)
+				assert.Equal(t, "shop", events[0].ClientID, "the grant's client, though the endpoint authenticated no bearer")
 				return
 			}
 			require.NoError(t, err)
@@ -343,6 +344,7 @@ func TestRefreshService_Refresh(t *testing.T) {
 			var payload domain.AuthTokenIssuedPayload
 			require.NoError(t, json.Unmarshal(events[0].Payload, &payload))
 			assert.Equal(t, "shop", payload.ClientID)
+			assert.Equal(t, "shop", events[0].ClientID)
 		})
 	}
 }
@@ -634,9 +636,11 @@ func TestAuthRequestService_RedeemCodeStartsARefreshGrant(t *testing.T) {
 			assert.Equal(t, new("sess_1"), events[0].SessionID)
 			assert.Equal(t, new("user_1"), events[0].ActorID)
 			assert.JSONEq(t, `{"client_id":"shop","scopes":["user.read","offline_access"]}`, string(events[0].Payload))
+			assert.Equal(t, "shop", events[0].ClientID)
 			assert.Equal(t, new("token"), events[1].EntityType)
 			assert.Equal(t, new("tkn_access"), events[1].EntityID)
 			assert.JSONEq(t, `{"client_id":"shop","scopes":["user.read"]}`, string(events[1].Payload))
+			assert.Equal(t, "shop", events[1].ClientID)
 		})
 	}
 }

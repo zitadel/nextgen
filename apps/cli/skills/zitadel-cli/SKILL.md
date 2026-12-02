@@ -294,7 +294,9 @@ nothing; `data.skills` and `data.directories` say what it added where.
   takes the whole body, under the `-F` fields. `--paginate` follows
   `next_page_token` to the last page. `--dry-run` sends nothing and returns
   the request. An operation only an end user's session or the login flow's
-  cookie authenticates is refused with `E_VALIDATION`. Prefer a resource
+  cookie authenticates is refused with `E_VALIDATION`, and so is one that reads
+  the person who calls it (`auth` `person` in `api ls`, such as `getMyUser`): a
+  project secret is no person. Prefer a resource
   command where one exists: `api ls --json` names it in each operation's
   `command`.
 - **Never put secrets on the command line.** A property whose name reads as a
@@ -384,6 +386,21 @@ from the OAuth authorization request, or the first step of its login flow, to
 the session and the token it ends with. An event whose request was the whole
 of its work has no `correlation_id`; its `request_id` joins what that request
 wrote. Only events recorded by a server that has this filter carry it.
+
+To find what the password policy or the sign-up policy refused, such as a
+password shorter than the policy's minimum: `event list --filter
+event_type=policy.evaluate.denied --json`. Each event's `payload` names the
+`operation`, the policy's `revision_id` and the `violations`: every rule that
+failed with the policy's setting for it. `user_id` is set only when the user
+exists, so a sign-up's refusal names none and is found by its
+`correlation_id`. `--filter category=policy` returns the same events, and the
+admitted operations too (`policy.evaluate.allowed`) on a server whose operator
+set `events.policy.decisions` to `all`; one set to `none` records neither.
+The list holds both policies' decisions, and `payload.operation` tells them
+apart (`auth.factor.password.set`, `user.create`); the client admission policy
+(`auth.client.admit`) records none. For one policy alone, take its `id` from
+`policy list --json` and add `--filter entity_id=<policy-id>` to the type
+filter.
 
 To find the API requests that failed: `event list --filter status_class=4xx
 --filter status_class=5xx --json`, and add `--filter operation_id=<operation>`
@@ -854,6 +871,20 @@ is not ignored, and warns when `.env.example` is, as an older setup left
 SvelteKit, Nuxt and SolidStart apps; `doctor --fix` appends `!.env.example`
 while the file names variables without values.
 
+`setup` also writes `.mcp.json` at the app's root, the file Claude Code and
+the Copilot agent in VS Code read: the server `zitadel` at the server's MCP
+endpoint, `<server>/api/v1/mcp`, whose tools are the API's operations. The
+file is committed and holds no secret: its `headersHelper` reads the project
+secret from `.zitadel/secret` for Claude Code, and its `headers` name
+`${ZITADEL_PROJECT_SECRET}` for a client that fills it from its environment.
+Setup adds its server to a `.mcp.json` that names others, keeping their entries,
+and leaves alone one that already names `zitadel` or is not a JSON object, so
+`data.files_written` lists the file only when setup changed it. It writes
+none for `--server mock`. A session the developer starts in the app later
+sees the endpoint's tools once they approve the server. You have a shell, so
+keep using the CLI: `api <operationId>` calls the same operations and its
+output costs your context less.
+
 In an app that already exists, `setup` adds the sign-in, sign-up and profile
 pages and the protection for the pages it guards, and leaves the app's own
 pages as they are. Read the app's pages afterwards and add what the developer
@@ -1220,35 +1251,16 @@ client ID that is no such URL. No project's own issuer admits such clients
 yet, so the file changes nothing when deployed; a self-hosted server sets it
 for its own API with `oauth.client_document_hosts`.
 
-An SPA's dev proxy (`vite.config.*`, Angular's `proxy.conf.cjs`) keeps the
-app's session in a cookie of its own project, `zitadel_session_<project id>`
-on `http://localhost` and `__Host-zitadel_session_<project id>` over https.
-`doctor` fails (`managed-files`, `outdated managed config wiring`) on the
-session-cookie hooks a CLI wrote before these names: the server no longer
-reads the cookies they keep. `doctor --fix` replaces hooks that are as the CLI
-wrote them; ones changed by hand must be updated by hand, which the failure
-says. Browsers signed in before the change sign in again.
-
-A Vite app's dev proxy (React, Vue, Solid, Svelte, Qwik) reaches the server
-at `ZITADEL_URL`, read with Vite's `loadEnv`: the process environment first,
-then `.env.development.local` (which `setup` writes it to, beside
-`.env.local`), `.env.development`, `.env.local` and `.env`, then the address
-`setup` ran against, which `vite.config.*` carries as the fallback. So a test
-run points the app at its own server through the environment, and an app
-without the variable keeps working. An empty value counts as unset and hides
-the sources below it: an empty `ZITADEL_URL` in the process environment skips
-the env files and lands on the fallback. A value that is no http(s) URL stops
-the config from loading, `vite build` included, naming the variable; one with a
-path is reduced to its origin. A proxy an older CLI wrote fixes the address in
-`vite.config.*`: it still works, and `doctor` warns (`managed-files`,
-`unapplied managed config edit(s)`). `doctor --fix`, which `upgrade` runs,
-turns it into the current target with that address as the fallback, moving
-nothing between files, so with the env files as they are the app reaches the
-same server; a `ZITADEL_URL` the shell or CI exports now takes effect. It leaves the proxy alone, with a warning naming both
-addresses and the file, while the env files set `ZITADEL_URL` to another
-server, and it warns about a proxy changed by hand or a target set on purpose
-without touching either. Angular's `proxy.conf.cjs` reads the process
-environment, then `.env.local`, and stops when neither sets `ZITADEL_URL`.
+An SPA's dev proxy (`vite.config.*`, Angular's `proxy.conf.cjs`) is a plain
+rewrite of `/__nextgen` to the server at `ZITADEL_URL`. It adds no header and no
+credential: the browser sends the project's publishable key on sign-in, and the
+app passes it to the SDK. `setup` writes the key to `.env.local`, as
+`VITE_ZITADEL_PUBLISHABLE_KEY` for the Vite apps and `ZITADEL_PUBLISHABLE_KEY` for
+Angular. A Vite app reads `ZITADEL_URL` with `loadEnv`, from the process
+environment, then the env files, then the address `setup` ran against. A proxy
+an earlier CLI wrote is reported as outdated, and `doctor --fix` replaces it. A
+value that is no http(s) URL stops the config from loading, naming the variable.
+Angular's `proxy.conf.cjs` reads the process environment, then `.env.local`.
 
 The `src/app/app.ts` `setup` writes into an Angular app imports its project id
 from `src/app/zitadel-project.ts`, a git-ignored module setup writes once and

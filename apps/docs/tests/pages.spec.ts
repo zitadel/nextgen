@@ -205,6 +205,9 @@ function apiCommand(found: ReturnType<typeof operationOf>): string | undefined {
   const session =
     security.length > 0 &&
     !security.some((item) => Object.keys(item).length === 0 || "oauth2" in item);
+  // A person's own operation takes no project secret, which the CLI holds
+  // (`x-zitadel-self`, lib/sdk-sample.ts).
+  const self = (operation as { "x-zitadel-self"?: unknown })["x-zitadel-self"] === true;
   const cookie = (operation.parameters ?? []).some((parameter) => {
     const resolved =
       "$ref" in parameter
@@ -212,7 +215,7 @@ function apiCommand(found: ReturnType<typeof operationOf>): string | undefined {
         : parameter;
     return resolved?.in === "cookie";
   });
-  return session || cookie ? undefined : `api ${operation.operationId}`;
+  return session || self || cookie ? undefined : `api ${operation.operationId}`;
 }
 
 test("every API operation shows its call through @zitadel/api, its CLI command and cURL", async ({

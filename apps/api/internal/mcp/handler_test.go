@@ -171,11 +171,18 @@ func (e endpoint) connect(t *testing.T, at *person) *sdk.ClientSession {
 // connectWith opens a session that sends token as its credential.
 func (e endpoint) connectWith(t *testing.T, at *person, token string) *sdk.ClientSession {
 	t.Helper()
+	return e.connectTo(t, "", at, token)
+}
+
+// connectTo opens a session at a URL below the endpoint, which chooses the
+// tool sets it lists.
+func (e endpoint) connectTo(t *testing.T, below string, at *person, token string) *sdk.ClientSession {
+	t.Helper()
 	client := sdk.NewClient(&sdk.Implementation{Name: "test", Version: "0"}, &sdk.ClientOptions{
 		ElicitationHandler: at.elicit,
 	})
 	session, err := client.Connect(t.Context(), &sdk.StreamableClientTransport{
-		Endpoint:   e.url,
+		Endpoint:   e.url + below,
 		HTTPClient: &http.Client{Transport: bearer{token: token}},
 	}, nil)
 	require.NoError(t, err)
@@ -397,8 +404,19 @@ func TestEndpointListsTheToolsTheCredentialsScopesCover(t *testing.T) {
 	t.Run("no scope makes a tool of an operation that cannot be one", func(t *testing.T) {
 		t.Parallel()
 		all := toolNames(t, e.connect(t, &person{}))
-		for _, name := range []string{"createAuthAttempt", "publishApplication", "createSession", "createInvitation", "createProjectClaim", "getMySession", "buildRelease"} {
+		for _, name := range []string{"createAuthAttempt", "createSession", "getMySession"} {
 			assert.NotContains(t, all, name)
+		}
+	})
+	t.Run("an operation that answers with a credential is a tool its scopes decide", func(t *testing.T) {
+		t.Parallel()
+		all := toolNames(t, e.connect(t, &person{}))
+		for _, name := range []string{"publishApplication", "createInvitation", "createProjectClaim"} {
+			assert.Contains(t, all, name)
+		}
+		narrow := toolNames(t, e.connectWith(t, &person{}, userReader))
+		for _, name := range []string{"publishApplication", "createInvitation", "createProjectClaim"} {
+			assert.NotContains(t, narrow, name, "user.read does not cover it")
 		}
 	})
 	t.Run("a credential the API takes on some operations is shown no other, whatever its scopes", func(t *testing.T) {
@@ -853,6 +871,77 @@ func TestDestructiveCallIsRefusedWhenTheClientCannotAsk(t *testing.T) {
 	assert.Empty(t, api.requests())
 }
 
+// cancelInvitation is destructive and marked unasked: the endpoint sends it
+// from a client that cannot ask its user, since it is what ends an
+// invitation's link. Its tool still tells the client that it destroys, and
+// does not say the user is asked.
+func TestUnaskedDestructiveCallIsSentFromAClientThatCannotAsk(t *testing.T) {
+	t.Parallel()
+	api := &fakeAPI{status: http.StatusNoContent}
+	e := newEndpoint(t, everyScope, api)
+
+	res := e.post(t, testSecret, "2025-06-18", `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"cancelInvitation","arguments":{"invitation_id":"inv_1"}}}`)
+
+	body, err := io.ReadAll(res.Body)
+	require.NoError(t, err)
+	assert.Equal(t, http.StatusOK, res.StatusCode)
+	assert.NotContains(t, string(body), `"isError":true`)
+	sent := api.requests()
+	require.Len(t, sent, 1)
+	assert.Equal(t, http.MethodDelete, sent[0].Method)
+
+	c := embeddedCatalog(t)
+	op := operationNamed(t, c, "cancelInvitation")
+	schema, err := c.inputSchema(op)
+	require.NoError(t, err)
+	described := tool(op, schema)
+	assert.NotContains(t, described.Description, confirmationNote)
+	require.NotNil(t, described.Annotations.DestructiveHint)
+	assert.True(t, *described.Annotations.DestructiveHint)
+}
+
+var createPAT = &sdk.CallToolParams{Name: "createMyPersonalAccessToken", Arguments: map[string]any{
+	"body": map[string]any{"name": "CI", "scopes": []any{"user.read"}, "expires_at": "2027-01-01T00:00:00Z"},
+}}
+
+// createMyPersonalAccessToken is marked x-zitadel-asks: the person is asked
+// where the client can ask them, since the PAT leaves the audience of the
+// token that creates it (ADR 095 §5), and a no sends nothing.
+func TestCallMarkedAsksIsAskedWhereTheClientCan(t *testing.T) {
+	t.Parallel()
+	api := &fakeAPI{status: http.StatusCreated, body: `{}`}
+	at := &person{answer: "decline"}
+
+	result, err := newEndpoint(t, everyScope, api).connect(t, at).CallTool(t.Context(), createPAT)
+
+	require.NoError(t, err)
+	assert.True(t, result.IsError)
+	assert.Len(t, at.questions(), 1)
+	assert.Empty(t, api.requests())
+}
+
+// From a client that cannot ask, the same call is sent: the scope that
+// creates a PAT, which the person ticked on purpose, is its gate
+// (ADR 094 §5). Its tool says the user is asked only where the client can.
+func TestCallMarkedAsksIsSentFromAClientThatCannotAsk(t *testing.T) {
+	t.Parallel()
+	api := &fakeAPI{status: http.StatusCreated, body: `{}`}
+	e := newEndpoint(t, everyScope, api)
+
+	res := e.post(t, testSecret, "2025-06-18", `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"createMyPersonalAccessToken","arguments":{"body":{"name":"CI","scopes":["user.read"],"expires_at":"2027-01-01T00:00:00Z"}}}}`)
+
+	body, err := io.ReadAll(res.Body)
+	require.NoError(t, err)
+	assert.NotContains(t, string(body), `"isError":true`)
+	require.Len(t, api.requests(), 1)
+
+	c := embeddedCatalog(t)
+	op := operationNamed(t, c, "createMyPersonalAccessToken")
+	schema, err := c.inputSchema(op)
+	require.NoError(t, err)
+	assert.Contains(t, tool(op, schema).Description, confirmationWhereItCanNote)
+}
+
 var testDiscovery = &Discovery{
 	Resource:             "https://zitadel.example/api/v1/mcp",
 	MetadataURL:          "https://zitadel.example/.well-known/oauth-protected-resource/api/v1/mcp",
@@ -870,6 +959,7 @@ func TestChallengeNamesTheEndpointsMetadata(t *testing.T) {
 		handler, err := New(Config{
 			Document:   openapibundled.Reader(),
 			PathPrefix: apiPrefix,
+			MountPath:  Path,
 			API:        &fakeAPI{status: http.StatusOK},
 			Authenticate: func(_ context.Context, bearer string) (Credential, bool, error) {
 				return Credential{ProjectID: testProject, Covers: byScope(everyScope)}, bearer == testSecret, nil
@@ -928,4 +1018,211 @@ func TestMetadataHandler(t *testing.T) {
 		assert.Equal(t, http.StatusInternalServerError, rec.Code)
 		assert.NotContains(t, rec.Body.String(), "unreadable")
 	})
+}
+
+const eventsPage = `{"events":[` +
+	`{"event_id":"ev_1","occurred_at":"2026-12-01T10:00:00Z","payload":{"operation_id":"getUser","status":200},"metadata":{"client":{"ip":"192.0.2.1"}}},` +
+	`{"event_id":"ev_2","occurred_at":"2026-12-01T10:01:00Z","payload":{"status":401},"metadata":{}}` +
+	`],"next_page_token":"tok_2"}`
+
+func TestFieldsCutEachResourceOfAPage(t *testing.T) {
+	t.Parallel()
+	api := &fakeAPI{status: http.StatusOK, body: eventsPage}
+	session := newEndpoint(t, readScopes, api).connect(t, &person{})
+
+	result, err := session.CallTool(t.Context(), &sdk.CallToolParams{
+		Name:      "listEvents",
+		Arguments: map[string]any{"limit": 2, "fields": []string{"occurred_at", "payload.operation_id", "metadata.client.ip"}},
+	})
+
+	require.NoError(t, err)
+	require.False(t, result.IsError, textOf(t, result))
+	assert.JSONEq(t, `{"events":[`+
+		`{"occurred_at":"2026-12-01T10:00:00Z","payload":{"operation_id":"getUser"},"metadata":{"client":{"ip":"192.0.2.1"}}},`+
+		`{"occurred_at":"2026-12-01T10:01:00Z"}`+
+		`],"next_page_token":"tok_2"}`, textOf(t, result))
+	// The argument is the endpoint's: the API is asked as it always is.
+	requests := api.requests()
+	require.Len(t, requests, 1)
+	assert.Equal(t, apiPrefix+"/events?limit=2&project_id="+testProject, requests[0].Target)
+}
+
+func TestFieldsCutAResource(t *testing.T) {
+	t.Parallel()
+	api := &fakeAPI{status: http.StatusOK, body: `{"id":"user_1","state":"active","attributes":{"email":"a@example.com","name":"<A & B>"},"version":12345678901234567890}`}
+	session := newEndpoint(t, readScopes, api).connect(t, &person{})
+
+	result, err := session.CallTool(t.Context(), &sdk.CallToolParams{
+		Name:      "getUser",
+		Arguments: map[string]any{"user_id": "user_1", "fields": []string{"attributes", "attributes.email", "version"}},
+	})
+
+	require.NoError(t, err)
+	// A value is kept as the API wrote it: no number rounded, no HTML escaped.
+	assert.Equal(t, `{"attributes":{"email":"a@example.com","name":"<A & B>"},"version":12345678901234567890}`, textOf(t, result))
+}
+
+// A path a resource does not carry is left out of it; one that matched nothing
+// at all is named beside the result, so a misspelt path does not read as data
+// the project lacks.
+func TestFieldsNameAPathThatMatchedNothing(t *testing.T) {
+	t.Parallel()
+	api := &fakeAPI{status: http.StatusOK, body: eventsPage}
+	session := newEndpoint(t, readScopes, api).connect(t, &person{})
+
+	result, err := session.CallTool(t.Context(), &sdk.CallToolParams{
+		Name:      "listEvents",
+		Arguments: map[string]any{"fields": []string{"occured_at", "payload.operation_id"}},
+	})
+
+	require.NoError(t, err)
+	require.Len(t, result.Content, 2)
+	assert.JSONEq(t, `{"events":[{"payload":{"operation_id":"getUser"}},{}],"next_page_token":"tok_2"}`,
+		result.Content[0].(*sdk.TextContent).Text)
+	note := result.Content[1].(*sdk.TextContent).Text
+	assert.Contains(t, note, "occured_at matched nothing")
+	assert.NotContains(t, note, "payload.operation_id matched")
+}
+
+func TestFieldsOnAnEmptyPageNameNothing(t *testing.T) {
+	t.Parallel()
+	api := &fakeAPI{status: http.StatusOK, body: `{"events":[]}`}
+	session := newEndpoint(t, readScopes, api).connect(t, &person{})
+
+	result, err := session.CallTool(t.Context(), &sdk.CallToolParams{
+		Name:      "listEvents",
+		Arguments: map[string]any{"fields": []string{"occured_at"}},
+	})
+
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"events":[]}`, textOf(t, result))
+}
+
+func TestFieldsLeaveARefusalAsItCame(t *testing.T) {
+	t.Parallel()
+	api := &fakeAPI{status: http.StatusForbidden, body: `{"code":"forbidden","message":"no"}`}
+	session := newEndpoint(t, readScopes, api).connect(t, &person{})
+
+	result, err := session.CallTool(t.Context(), &sdk.CallToolParams{
+		Name:      "getUser",
+		Arguments: map[string]any{"user_id": "user_1", "fields": []string{"id"}},
+	})
+
+	require.NoError(t, err)
+	assert.True(t, result.IsError)
+	assert.JSONEq(t, `{"status":403,"error":{"code":"forbidden","message":"no"}}`, textOf(t, result))
+}
+
+func TestFieldsThatAreNoDotPathsAreRefusedBeforeTheCall(t *testing.T) {
+	t.Parallel()
+	for name, fields := range map[string]any{
+		"not a list":       "id",
+		"an empty list":    []string{},
+		"an empty path":    []string{""},
+		"an empty segment": []string{"payload..status"},
+		"a path too long":  []string{strings.Repeat("a", maxFieldPath+1)},
+		"a number":         []any{1},
+		"null":             nil,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			api := &fakeAPI{status: http.StatusOK, body: eventsPage}
+			session := newEndpoint(t, readScopes, api).connect(t, &person{})
+
+			result, err := session.CallTool(t.Context(), &sdk.CallToolParams{
+				Name:      "listEvents",
+				Arguments: map[string]any{"fields": fields},
+			})
+
+			require.NoError(t, err)
+			assert.True(t, result.IsError)
+			assert.Contains(t, textOf(t, result), "fields")
+			assert.Empty(t, api.requests())
+		})
+	}
+}
+
+// An operation that answers no resource takes no fields, and is refused it
+// as any argument it does not know, before anyone is asked to confirm.
+func TestFieldsAreNoArgumentOfAnOperationWithoutAResource(t *testing.T) {
+	t.Parallel()
+	api := &fakeAPI{status: http.StatusNoContent}
+	at := &person{answer: "accept"}
+	session := newEndpoint(t, everyScope, api).connect(t, at)
+
+	result, err := session.CallTool(t.Context(), &sdk.CallToolParams{
+		Name:      "deleteUser",
+		Arguments: map[string]any{"user_id": "user_1", "fields": []string{"id"}},
+	})
+
+	require.NoError(t, err)
+	assert.True(t, result.IsError)
+	assert.Contains(t, textOf(t, result), "takes no argument called fields")
+	assert.Empty(t, at.questions())
+	assert.Empty(t, api.requests())
+}
+
+// An operation whose answer is a resource can still answer nothing, as
+// createGrant does with a 202 for a grant by identifier: the result says
+// that, as it does without fields.
+func TestFieldsLeaveAnEmptyAnswerAsItCame(t *testing.T) {
+	t.Parallel()
+	api := &fakeAPI{status: http.StatusAccepted}
+	session := newEndpoint(t, everyScope, api).connect(t, &person{})
+
+	result, err := session.CallTool(t.Context(), &sdk.CallToolParams{
+		Name:      "createGrant",
+		Arguments: map[string]any{"body": map[string]any{"user": map[string]any{"identifier": "a@example.com"}}, "fields": []string{"id"}},
+	})
+
+	require.NoError(t, err)
+	assert.False(t, result.IsError)
+	assert.Equal(t, "No content (202).", textOf(t, result))
+	assert.Len(t, api.requests(), 1)
+}
+
+// fields only cuts the answer, so the question before a destructive call
+// leaves it out: a long one would push what the call does out of the cut.
+func TestDestructiveCallAsksWithoutFields(t *testing.T) {
+	t.Parallel()
+	api := &fakeAPI{status: http.StatusOK, body: `{}`}
+	at := &person{answer: "decline"}
+	session := newEndpoint(t, everyScope, api).connect(t, at)
+
+	_, err := session.CallTool(t.Context(), &sdk.CallToolParams{
+		Name: "createDeployment",
+		Arguments: map[string]any{
+			"project_id":   "proj_9",
+			bodyArgument:   map[string]any{"release_id": "rel_1", "targets": []any{"https://app.example.com"}},
+			fieldsArgument: []string{strings.Repeat("x", maxFieldPath)},
+		},
+	})
+
+	require.NoError(t, err)
+	asked := at.questions()
+	require.Len(t, asked, 1)
+	assert.Contains(t, asked[0], `"project_id":"proj_9"`)
+	assert.NotContains(t, asked[0], `"fields"`)
+	assert.Empty(t, api.requests())
+}
+
+// A tool whose answer holds a credential shown once takes no fields: a path
+// that cut the credential out would lose it. It is refused as any argument
+// the tool does not take, before anything is sent or asked.
+func TestFieldsAreNoArgumentOfAToolThatAnswersACredential(t *testing.T) {
+	t.Parallel()
+	api := &fakeAPI{status: http.StatusOK, body: `{"id":"inv_1","link":"https://example.com/i/secret"}`}
+	at := &person{answer: "accept"}
+	session := newEndpoint(t, everyScope, api).connect(t, at)
+
+	result, err := session.CallTool(t.Context(), &sdk.CallToolParams{
+		Name:      "createInvitation",
+		Arguments: map[string]any{bodyArgument: map[string]any{}, fieldsArgument: []string{"id"}},
+	})
+
+	require.NoError(t, err)
+	assert.True(t, result.IsError)
+	assert.Contains(t, textOf(t, result), "takes no argument called fields")
+	assert.Empty(t, at.questions())
+	assert.Empty(t, api.requests())
 }

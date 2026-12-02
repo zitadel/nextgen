@@ -92,7 +92,9 @@ Event **columns** carry correlation: `request_id`, `session_id`, `flow_id`,
 `correlation_id`, `client_id`, `token_id`, `actor_id`, `entity_id`, `user_id`.
 
 Path A `request.api` may also carry observed requestor context on metadata
-(`ip`, `user_agent`, `origin` under `client`). Join Path B mutations to that
+(`ip`, `user_agent`, `origin` under `client`), and `invoked_by: "mcp"` when
+the MCP endpoint made the request for a tool call
+([ADR 048, amendment of 2026-12-02](../../adrs/048-wide-events-internal-audit-primitive.md#amendment-2026-12-02-what-invoked-a-request)). Join Path B mutations to that
 snapshot via `request_id`. Exported events enable offline SIEM rules; they
 are not inputs to the live risk evaluator
 ([bot-detection.md](../flowengine/bot-detection.md)).
@@ -108,10 +110,21 @@ are not inputs to the live risk evaluator
   exchange's caller, the app, and its user is the payload's `user_id`.
   [events-for-people.md](events-for-people.md#4-the-actor-is-the-authenticated-caller)
   proposes one rule.
+- Clients: `client_id` is the OAuth client of the credential the request
+  presented. The OAuth endpoints authenticate no bearer, so their events name
+  the client themselves: `auth.request.created` the client the request names,
+  `auth.request.exchange.failed` the client that presented the code, and the
+  `auth.token.issued` and `auth.token.revoked` of a code or refresh grant the
+  grant's client. A filter on `client_id` then finds an application's tokens
+  beside the requests they authenticated.
 - Tokens: `token_id` is the credential the request presented, on every event,
   and never the token an event is about; that one is `entity_id`. An export
   joins the requests a token authenticates to its `auth.token.issued` by
   `token_id` ↔ `entity_id`; `GET /events` has no `token_id` filter.
+- Personal access tokens: an event of a request a PAT authenticated names its
+  owner as `actor_id` with the owner's kind (`human`), the PAT as `token_id`,
+  and `pat_shared` as `delegation_type`, with no `client_id`
+  ([ADR 095 §6](../../adrs/095-personal-access-tokens.md#6-events)).
 
 ### The chain an event belongs to
 
@@ -212,8 +225,9 @@ tracked below.
 | `DeactivateTeam` (when status changed) | `team.deactivated` | `admin` | `team` | _(empty)_ |
 | `createTeamMembership` / `deleteTeamMembership` (when the membership changed) | `team.membership.updated` | `admin` | `team` | `user_id`, `team_id`, `status` |
 | `CreateToken` / session mint / `GenerateJWE` / authorization code redemption (`RedeemCode`) / a refresh (`RefreshService.Refresh`) | `auth.token.issued` | `auth` | `token` | `scopes[]`, `client_id` (code redemption and refresh only) |
+| `PersonalAccessTokenService.Create`: a person created a personal access token (ADR 095) | `auth.token.issued` | `auth` | `token` | `scopes[]`, `client_id` (the client of the access token that created it; none from a Console session), `type` (`personal_access_token`), `expires_at`; the owner is the actor and the `user_id` |
 | `RedeemCode` started a refresh grant, for a request that was granted `offline_access` (`CreateRefreshGrant`) | `auth.token.issued` | `auth` | `refresh_grant` | `scopes[]` (`offline_access` among them), `client_id`; `user_id` and `session_id` columns set. A rotation (`RotateRefreshGrant`) writes no event of its own: the refresh writes the access token's |
-| `DeleteTokenByID` / `RevokeToken` | `auth.token.revoked` | `auth` | `token` | _(empty)_ |
+| `DeleteTokenByID` / `RevokeToken` / `PersonalAccessTokenService.Revoke` | `auth.token.revoked` | `auth` | `token` | _(empty)_ |
 | Session delete token peers (`DeleteTokensBySessionID`, `DeleteRefreshGrantsBySessionID`; ids unavailable) | `auth.token.revoked` | `auth` | `token` | _(empty; `session_id` column set, `entity_id` empty)_ |
 | A refresh ended its grant (`DeleteRefreshGrant`): a refresh token replaced longer ago than a minute was presented, the grant expired, or its session or user is no longer active | `auth.token.revoked` | `auth` | `refresh_grant` | _(empty; `user_id` and `session_id` columns set)_ |
 | `CreateSession` / `ExchangeSession` | `session.established` | `session` | `session` | `user_id` (secondary) |

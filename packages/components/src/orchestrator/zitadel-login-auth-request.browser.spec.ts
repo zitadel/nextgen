@@ -37,6 +37,12 @@ function mount(mock: MockHandle): void {
   document.body.appendChild(login);
 }
 
+/** The actions of the flow submits the mock has seen, in order. */
+const submitted = (mock: MockHandle) =>
+  mock
+    .getCaptured()
+    .flatMap((request) => (request.kind === "submitFlowStep" ? [request.body.action] : []));
+
 const email = () => page.getByTestId("zitadel-input-email");
 const password = () => page.getByTestId("zitadel-input-password");
 
@@ -59,15 +65,21 @@ describe("<zitadel-login> consent step (chromium)", () => {
       expect(summary.shadowRoot?.activeElement).toBe(summary.shadowRoot?.querySelector("dl"));
     });
 
-    // A visitor who leans on the key sends it once more.
+    // A visitor who leans on the key sends it once more: the flow sees the
+    // email's and the password's submits, and no accept.
     await userEvent.keyboard("{Enter}");
     await userEvent.keyboard(" ");
 
+    expect(submitted(mock)).toEqual(["submit", "submit"]);
     await expect.element(page.getByTestId("zitadel-consent-client")).toBeVisible();
     await expect.element(page.getByTestId("zitadel-action-accept-button")).toBeEnabled();
   });
 
-  it("leaves both answers one Tab away, the refusal as reachable as the yes", async ({ mock }) => {
+  // The sections are closed: a line each, however many scopes are asked
+  // for. The answers follow them, and the refusal is as reachable as the yes.
+  it("leaves both answers right after the sections, the refusal as reachable as the yes", async ({
+    mock,
+  }) => {
     mount(mock);
     await email().fill("alice@example.com");
     await userEvent.keyboard("{Enter}");
@@ -78,7 +90,19 @@ describe("<zitadel-login> consent step (chromium)", () => {
     const summary = login.shadowRoot!.querySelector<ZlConsent>("zl-consent")!;
     await vi.waitFor(() => expect(login.shadowRoot?.activeElement).toBe(summary));
 
+    // The sections come first, each a checkbox and the button that opens
+    // it, so a visitor passes what is asked on the way to allow.
     await userEvent.tab();
+    await vi.waitFor(() =>
+      expect(summary.shadowRoot?.activeElement?.getAttribute("data-testid")).toMatch(
+        /^zitadel-consent-access-/,
+      ),
+    );
+    // A closed section's scopes are hidden, so they are no stops.
+    const controls = summary.shadowRoot!.querySelectorAll(
+      ".zr-consent__section-head input, .zr-consent__section-head button, .zr-consent__offline input",
+    ).length;
+    for (let stop = 0; stop < controls; stop += 1) await userEvent.tab();
     await vi.waitFor(() =>
       expect(login.shadowRoot?.activeElement?.getAttribute("action")).toBe("accept"),
     );

@@ -325,11 +325,37 @@ type Handler interface {
 	// without a platform project, and when the project already has 100 pending unexpired invitations.
 	//
 	// Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`).
-	// Creation needs the same project `admin` check as `createGrant` (`POST /grants`). Cookie requests
-	// follow that scheme's CSRF rules.
+	// Creation needs the same project `admin` check as `createGrant` (`POST /grants`), and of a token its
+	// scope, `grant.create`: an invitation ends in a grant. A replace also needs `grant.delete` of an
+	// access token issued for a person, since it deletes the original, and `grant.read` when it sends no
+	// `metadata`, since the answer then holds the original's. Cookie requests follow that scheme's CSRF
+	// rules.
 	//
 	// POST /invitations
 	CreateInvitation(ctx context.Context, req CreateInvitationRequest, params CreateInvitationParams) (CreateInvitationRes, error)
+	// CreateMyPersonalAccessToken implements createMyPersonalAccessToken operation.
+	//
+	// Creates a personal access token for the signed-in person and returns it once, with its record.
+	//
+	// A personal access token (PAT) acts as the person who created it, capped by its `scopes`: send it as
+	// `Authorization: Bearer <token>` to the API or the MCP endpoint, from a CI job or an agent with no
+	// person at the keyboard. It reaches the operations an access token issued for a person reaches. On
+	// each call the person's grants at that moment decide, and an operation that names a scope the token
+	// was not created with is refused with `auth.scope_insufficient`, naming the scope.
+	//
+	// `expires_at` is required and at most 90 days away; a token cannot be extended. It also stops working
+	// when it is revoked with `revokeMyPersonalAccessToken`, while its owner is not active, and when its
+	// owner is deleted.
+	//
+	// Authenticate with a console session cookie, or an access token issued for the person with the scope
+	// `personal_access_token.create`, which consent never preselects. Created with an access token, the
+	// PAT holds no scope that token lacks, and its record names the token's client. A personal access
+	// token never creates another. The person must be homed in the platform project. Cookie requests
+	// follow that scheme's CSRF rules. The `token` is in this response only; the server keeps a hash of
+	// its secret. Records an `auth.token.issued` event.
+	//
+	// POST /users/me/personal_access_tokens
+	CreateMyPersonalAccessToken(ctx context.Context, req *CreatePersonalAccessTokenRequest) (CreateMyPersonalAccessTokenRes, error)
 	// CreateProject implements createProject operation.
 	//
 	// Creates a project and returns its project secret and preview secret, which no other endpoint
@@ -761,6 +787,9 @@ type Handler interface {
 	//
 	// With `project_id`, the state is read only when the session belongs to that project.
 	//
+	// A token issued for the person reads the state too, when it carries `user.read`. A project secret is
+	// no person: it is answered `401`, as a request without a credential.
+	//
 	// GET /users/me/password
 	GetMyPasswordState(ctx context.Context, params GetMyPasswordStateParams) (GetMyPasswordStateRes, error)
 	// GetMySession implements getMySession operation.
@@ -798,6 +827,9 @@ type Handler interface {
 	//
 	// With `project_id`, the user is returned only when the session belongs to that project.
 	//
+	// A token issued for the person reads the user too, when it carries `user.read`. A project secret is
+	// no person: it is answered `401`, as a request without a credential.
+	//
 	// GET /users/me
 	GetMyUser(ctx context.Context, params GetMyUserParams) (GetMyUserRes, error)
 	// GetMyUserSchema implements getMyUserSchema operation.
@@ -805,6 +837,9 @@ type Handler interface {
 	// Returns the schema that validates the signed-in user's own record.
 	//
 	// With `project_id`, the schema is returned only when the session belongs to that project.
+	//
+	// A token issued for the person reads the schema too, when it carries `schema.read`. A project secret
+	// is no person: it is answered `401`, as a request without a credential.
 	//
 	// GET /users/me/schema
 	GetMyUserSchema(ctx context.Context, params GetMyUserSchemaParams) (GetMyUserSchemaRes, error)
@@ -1046,6 +1081,11 @@ type Handler interface {
 	// Each item carries an `event_type` that says which type of event it is, and the matching `payload`.
 	// To read one event, pass its `id` to `getEvent` (`GET /events/{event_id}`).
 	//
+	// One sign-in writes several events, which share a `correlation_id`: filter by it to read that
+	// sign-in. It starts with `auth.request.created` or `auth.attempt.created`, a failed check is
+	// `auth.check.failed`, and it ends with `session.established` or `auth.token.issued`. Only
+	// `request.api` events carry the caller's IP address and user agent, in `metadata.client`.
+	//
 	// Filters combine. These are answered from an index and fill their pages: no filter, `category`,
 	// `event_type`, `status_class`, `operation_id` with or without `status_class`, `request_id`,
 	// `flow_id`, `correlation_id`, and `session_id`, `entity_id`, `user_id`, `actor_id` or `entity_type`
@@ -1084,9 +1124,10 @@ type Handler interface {
 	//
 	// Optional `status` and `type` filters narrow the page. Repeat `status` to match any of several
 	// statuses, for example `status=pending&status=expired&status=rejected`. `expired` is derived on read
-	// from `expires_at`. `expand=inviter` adds `inviter` to each invitation. Authenticate with a project
-	// secret (`oauth2`) or a console session cookie (`sessionCookie`). Listing needs the same project
-	// `admin` check as `createGrant` (`POST /grants`).
+	// from `expires_at`. `expand=inviter` adds `inviter` to each invitation; an access token issued for a
+	// person needs `user.read` for it. Authenticate with a project secret (`oauth2`) or a console session
+	// cookie (`sessionCookie`). Listing needs the same project `admin` check as `createGrant`
+	// (`POST /grants`).
 	//
 	// GET /invitations
 	ListInvitations(ctx context.Context, params ListInvitationsParams) (ListInvitationsRes, error)
@@ -1096,6 +1137,9 @@ type Handler interface {
 	// provider's subject and claims, the data it asserts about the account, are never returned.
 	//
 	// With `project_id`, the links are listed only when the session belongs to that project.
+	//
+	// A token issued for the person reads the links too, when it carries `user.read`. A project secret is
+	// no person: it is answered `401`, as a request without a credential.
 	//
 	// GET /users/me/identity_links
 	ListMyIdentityLinks(ctx context.Context, params ListMyIdentityLinksParams) (ListMyIdentityLinksRes, error)
@@ -1107,8 +1151,21 @@ type Handler interface {
 	//
 	// With `project_id`, the passkeys are listed only when the session belongs to that project.
 	//
+	// A token issued for the person reads the passkeys too, when it carries `user.read`. A project secret
+	// is no person: it is answered `401`, as a request without a credential.
+	//
 	// GET /users/me/passkeys
 	ListMyPasskeys(ctx context.Context, params ListMyPasskeysParams) (ListMyPasskeysRes, error)
+	// ListMyPersonalAccessTokens implements listMyPersonalAccessTokens operation.
+	//
+	// Lists the personal access tokens of the person the credential belongs to, newest first, expired ones
+	// included, paginated with `limit` and `page_token`. A record never holds the token.
+	//
+	// Authenticate with a console session cookie, an access token issued for the person, or one of their
+	// personal access tokens; a token needs the scope `personal_access_token.read`.
+	//
+	// GET /users/me/personal_access_tokens
+	ListMyPersonalAccessTokens(ctx context.Context, params ListMyPersonalAccessTokensParams) (ListMyPersonalAccessTokensRes, error)
 	// ListMyProjects implements listMyProjects operation.
 	//
 	// Lists the projects the signed-in user can act on: those they hold an active grant on, either
@@ -1117,8 +1174,8 @@ type Handler interface {
 	// creation time, and paged with an opaque cursor.
 	//
 	// This is not the same question as `queryProjects` (`POST /projects/query`), which answers with the
-	// one project the calling credential is bound to. Here the session is the caller and the grants are
-	// the answer, so the list spans projects.
+	// one project the calling credential is bound to. Here the person signed in is the caller and the
+	// grants are the answer, so the list spans projects.
 	//
 	// With `name_contains`, only the projects whose name contains that text are listed. The search runs on
 	// the server together with the grants, so it reaches every project the user can act on, however many
@@ -1131,13 +1188,36 @@ type Handler interface {
 	// console signs in to, which holds the console's accounts rather than an application's users. A
 	// deployment without one lists the same projects either way.
 	//
+	// A token issued for the person reads the projects too, when it carries `project.read`. A project
+	// secret is no person: it is answered `401`, as a request without a credential.
+	//
 	// GET /users/me/projects
 	ListMyProjects(ctx context.Context, params ListMyProjectsParams) (ListMyProjectsRes, error)
+	// ListMySessions implements listMySessions operation.
+	//
+	// Lists the signed-in user's own sessions in the project they signed in to, newest first, each with
+	// the IP address and user agent it began with.
+	//
+	// Sessions of every lifecycle state are listed, each with its `state`, so a person can see where they
+	// signed in and which of those sessions are still active. Revoking one of them is an administrator's
+	// `revokeSession` (`DELETE /sessions/{session_id}`), or the browser's own `revokeMySession`
+	// (`DELETE /sessions/me`) for the session it holds. A session never carries its token here.
+	//
+	// With `project_id`, the sessions are listed only when the session belongs to that project.
+	//
+	// A token issued for the person reads the sessions too, when it carries `session.read`. A project
+	// secret is no person: it is answered `401`, as a request without a credential.
+	//
+	// GET /users/me/sessions
+	ListMySessions(ctx context.Context, params ListMySessionsParams) (ListMySessionsRes, error)
 	// ListMyTeams implements listMyTeams operation.
 	//
 	// Lists the teams the signed-in user belongs to, ordered by team name.
 	//
 	// With `project_id`, the teams are listed only when the session belongs to that project.
+	//
+	// A token issued for the person reads the teams too, when it carries `team.read`. A project secret is
+	// no person: it is answered `401`, as a request without a credential.
 	//
 	// GET /users/me/teams
 	ListMyTeams(ctx context.Context, params ListMyTeamsParams) (ListMyTeamsRes, error)
@@ -1187,9 +1267,12 @@ type Handler interface {
 	// Pass `relation` to list only the people whose strongest role is at least that strong:
 	// `relation=admin` lists the people who can administer the project.
 	//
-	// The list follows the authorization check. A person who left a team, or whose team or user was
-	// deactivated, is not listed through it. Expired grants are left out. Like the check, a direct user
-	// grant requires an active user, so a suspended person's direct grant is not listed.
+	// For those two sources the list follows the authorization check. A person who left a team, or whose
+	// team or user was deactivated, is not listed through it. Expired grants are left out. Like the check,
+	// a direct user grant requires an active user, so a suspended person's direct grant is not listed.
+	//
+	// The people who run the deployment, its platform operators, can act on every project and are not
+	// listed: they hold no role on the project itself.
 	//
 	// Every caller who passes the project read check sees every listed person and every team name on
 	// `sources`. Co-membership no longer filters the roster.
@@ -1551,6 +1634,18 @@ type Handler interface {
 	//
 	// POST /projects/{project_id}/previews/remove
 	RemoveProjectPreview(ctx context.Context, req *RemovePreviewRequest, params RemoveProjectPreviewParams) (RemoveProjectPreviewRes, error)
+	// RevokeMyPersonalAccessToken implements revokeMyPersonalAccessToken operation.
+	//
+	// Revokes one of the caller's personal access tokens by deleting its record, so the token is refused
+	// from the next call on.
+	//
+	// Authenticate with a console session cookie, an access token issued for the person, or one of their
+	// personal access tokens, the one revoked included; a token needs the scope
+	// `personal_access_token.delete`. A token that is not the caller's answers `404`, as one that does not
+	// exist. Records an `auth.token.revoked` event. Cookie requests follow that scheme's CSRF rules.
+	//
+	// DELETE /users/me/personal_access_tokens/{personal_access_token_id}
+	RevokeMyPersonalAccessToken(ctx context.Context, params RevokeMyPersonalAccessTokenParams) (RevokeMyPersonalAccessTokenRes, error)
 	// RevokeMySession implements revokeMySession operation.
 	//
 	// Revokes the caller's own session by deleting it, which signs the user out.
@@ -1642,6 +1737,36 @@ type Handler interface {
 	//
 	// POST /deployments/{deployment_id}/rollback
 	RollbackDeployment(ctx context.Context, req OptRollbackDeploymentRequest, params RollbackDeploymentParams) (RollbackDeploymentRes, error)
+	// RotateApplicationClientSecret implements rotateApplicationClientSecret operation.
+	//
+	// Replaces the secret of one confidential client of an application and returns the new secret once.
+	// Name the client by its slug in `client`; the application's `definition.clients` lists them, as
+	// `getApplication` (`GET /applications/{application_id}`) returns it.
+	//
+	// `previous_secrets` says what becomes of the secrets the client holds now:
+	//
+	//  - `revoke` ends them at once. Use it for a secret that leaked: from this call on, only the new
+	//    secret authenticates the client. Every app that still sends an old one fails to sign its users in
+	//    until it has the new secret, so update it right after the call.
+	//  - `keep_one_day` keeps them working for 24 hours beside the new secret. Use it to replace a secret
+	//    on a schedule: update every app that sends the secret, and the old one ends by itself. A later
+	//    call with `revoke` ends it sooner.
+	//
+	// The answer's `previous_secrets_end_at` says when the old secrets stop working. The server stores
+	// only the new secret's hash, so no later read returns it: store it where you keep secrets before you
+	// close the answer. Each call replaces the secret again, so a retry after a lost answer issues another
+	// new secret; the one the lost answer held stops working as `previous_secrets` says.
+	//
+	// The call records an `application.client_secret.rotated` event, which names who rotated the secret,
+	// the client, and when its previous secrets end.
+	//
+	// An application a release declares keeps its client's secret in a variable, so the call refuses it
+	// with `app.declared`: set a new value with `setVariables` (`PATCH /variables`) and deploy. A public
+	// client holds no secret and is refused with `app.invalid`. The application is looked up in the
+	// project in `project_id`.
+	//
+	// POST /applications/{application_id}/client_secret/rotate
+	RotateApplicationClientSecret(ctx context.Context, req *RotateClientSecretRequest, params RotateApplicationClientSecretParams) (RotateApplicationClientSecretRes, error)
 	// Search implements search operation.
 	//
 	// Finds the resources of one project, or of the projects a person can act on, that match a text,
@@ -1673,7 +1798,10 @@ type Handler interface {
 	// caller with access to part of a project finds only what that access covers.
 	//
 	// Authenticate with the project secret (`oauth2`) or a console session cookie (`sessionCookie`). A
-	// preview secret is refused, as on every management operation.
+	// preview secret is refused, as on every management operation. An access token issued for a person
+	// also needs the read scope of each type it names in `types`, the one that type's own list names:
+	// `user.read`, `team.read`, `schema.read`, `flow_definition.read` or `idp.read`. Without one the
+	// request answers `403` `auth.scope_insufficient` and names the scope.
 	//
 	// Results come best match first, at most `limit_per_type` of each type across every searched project,
 	// and types can be mixed in the order. `incomplete_types` lists the types that have more to show: page

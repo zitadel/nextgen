@@ -3,6 +3,7 @@ package service_test
 import (
 	"context"
 	"errors"
+	"net/url"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -221,4 +222,173 @@ func TestPlatformClientDocuments(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, tt.want, got, "admitted %v, project %q", tt.admitted, tt.projectID)
 	}
+}
+
+// The CLI signs in to the platform issuer as the client whose document that
+// issuer serves (ADR 095 §5). The directory answers its one URL from memory,
+// on plain http as on https, without fetching it or asking the hosts of the
+// policy: the document and the policy here would refuse it if asked.
+func TestClientDirectory_TheCLI(t *testing.T) {
+	t.Parallel()
+	boom := domain.ErrInternal(errors.New("boom"))
+	for _, cliClientID := range []string{
+		"https://zitadel.example.test/oauth/cli-client.json",
+		"http://localhost:8080/oauth/cli-client.json",
+	} {
+		t.Run(cliClientID, func(t *testing.T) {
+			t.Parallel()
+			applications := servicemocks.NewMockApplicationService(gomock.NewController(t))
+			refusesEverything := clientPolicy(func(string, string, string) error { return boom })
+			directory := service.NewClientDirectory(applications, clientDocuments{cliClientID: boom},
+				admitsClientDocuments(true), refusesEverything, "https://zitadel.example.test")
+			require.NoError(t, directory.ServeCLIClient(cliClientID))
+
+			for _, deploymentID := range []string{"dep_1", ""} {
+				got, err := directory.Client(t.Context(), domain.PlatformProjectID, deploymentID, cliClientID)
+				require.NoError(t, err)
+				assert.Equal(t, cliClientID, *got.ClientID)
+				assert.Equal(t, domain.CLIClientName, got.Name)
+				assert.True(t, got.IsPublic(), "it holds no secret")
+				assert.False(t, got.IsFirstParty, "the person is asked to consent")
+				assert.Equal(t, []string{"authorization_code", "refresh_token"}, got.GrantTypes)
+				assert.Equal(t, []string{"http://127.0.0.1/callback"}, got.RedirectURIs)
+			}
+
+			// A caller that changes what it was given changes no later answer.
+			got, err := directory.Client(t.Context(), domain.PlatformProjectID, "", cliClientID)
+			require.NoError(t, err)
+			got.RedirectURIs[0], *got.ClientID = "https://attacker.example.test/callback", "changed"
+			again, err := directory.Client(t.Context(), domain.PlatformProjectID, "", cliClientID)
+			require.NoError(t, err)
+			assert.Equal(t, []string{"http://127.0.0.1/callback"}, again.RedirectURIs)
+			assert.Equal(t, cliClientID, *again.ClientID)
+
+			// The consent step names the server as who vouches for it.
+			shown, err := directory.RequestClient(t.Context(), domain.PlatformProjectID, "dep_1", cliClientID)
+			require.NoError(t, err)
+			assert.Equal(t, &service.RequestClient{Name: domain.CLIClientName, Public: true, DocumentHost: clientHost(t, cliClientID)}, shown)
+
+			_, err = directory.AuthenticateClient(t.Context(), domain.PlatformProjectID, "dep_1", cliClientID, "a-secret")
+			assert.ErrorIs(t, err, domain.ErrApplicationClientSecretInvalid())
+		})
+	}
+}
+
+// The CLI is a client of the platform project's issuer alone, and only while
+// that issuer admits client documents. Every other URL on the server's own
+// origin still names no client.
+func TestClientDirectory_TheCLIIsThePlatformsAlone(t *testing.T) {
+	t.Parallel()
+	const cliClientID = "https://zitadel.example.test/oauth/cli-client.json"
+	applications := servicemocks.NewMockApplicationService(gomock.NewController(t))
+	directory := func(t *testing.T, admitted bool) *service.ClientDirectory {
+		t.Helper()
+		d := service.NewClientDirectory(applications, clientDocuments{}, admitsClientDocuments(admitted), clientPolicy(admitsEveryClient), "https://zitadel.example.test")
+		require.NoError(t, d.ServeCLIClient(cliClientID))
+		return d
+	}
+
+	// A customer project's issuer, even one that admits client documents.
+	_, err := directory(t, true).Client(t.Context(), "proj_1", "dep_1", cliClientID)
+	require.ErrorIs(t, err, domain.ErrApplicationClientNotFound())
+	_, err = directory(t, true).RequestClient(t.Context(), "proj_1", "dep_1", cliClientID)
+	require.ErrorIs(t, err, domain.ErrApplicationClientNotFound())
+
+	// The platform's issuer with oauth.client_documents off.
+	_, err = directory(t, false).Client(t.Context(), domain.PlatformProjectID, "dep_1", cliClientID)
+	require.ErrorIs(t, err, domain.ErrApplicationClientNotFound())
+
+	// The admission cannot decide.
+	failing := service.NewClientDirectory(applications, clientDocuments{}, failingAdmission{err: domain.ErrInternal(errors.New("boom"))},
+		clientPolicy(admitsEveryClient), "https://zitadel.example.test")
+	require.NoError(t, failing.ServeCLIClient(cliClientID))
+	_, err = failing.Client(t.Context(), domain.PlatformProjectID, "dep_1", cliClientID)
+	require.ErrorIs(t, err, domain.ErrInternal(nil))
+
+	// Another path, or the same URL spelled with its port, is no CLI.
+	for _, other := range []string{
+		"https://zitadel.example.test/oauth/client-metadata.json",
+		"https://zitadel.example.test:443/oauth/cli-client.json",
+	} {
+		_, err := directory(t, true).Client(t.Context(), domain.PlatformProjectID, "dep_1", other)
+		require.ErrorIs(t, err, domain.ErrClientDocumentInvalid(""), other)
+	}
+
+	// A directory never told of the CLI serves none.
+	none := service.NewClientDirectory(applications, clientDocuments{}, admitsClientDocuments(true), clientPolicy(admitsEveryClient), "https://zitadel.example.test")
+	_, err = none.Client(t.Context(), domain.PlatformProjectID, "dep_1", cliClientID)
+	require.ErrorIs(t, err, domain.ErrClientDocumentInvalid(""))
+}
+
+func clientHost(t *testing.T, clientID string) string {
+	t.Helper()
+	u, err := url.Parse(clientID)
+	require.NoError(t, err)
+	return u.Host
+}
+
+// TestClientDirectory_PlatformFirstPartyClients holds ADR 094 §8, escalation
+// path 9: on the platform project's issuer the deployment's configuration
+// names the clients that skip consent, so an admin of the platform project
+// who publishes an application marked first_party gets no client that
+// carries every customer's scopes unasked. Every other issuer keeps the
+// document's flag, its project's admins being the ones to decide it.
+func TestClientDirectory_PlatformFirstPartyClients(t *testing.T) {
+	t.Parallel()
+	const configured, published = "console", "published_by_an_admin"
+	marked := domain.ApplicationClientDocument{Name: "App", Type: "public", GrantTypes: []string{"authorization_code"}, IsFirstParty: true}
+	unmarked := marked
+	unmarked.IsFirstParty = false
+	served := func(doc domain.ApplicationClientDocument) *service.ServedApplicationClient {
+		return &service.ServedApplicationClient{
+			Application: &domain.Application{Document: []byte(`{"name":"App"}`)},
+			Document:    doc,
+		}
+	}
+
+	tests := []struct {
+		name      string
+		projectID string
+		clientID  string
+		document  domain.ApplicationClientDocument
+		want      bool
+	}{
+		{name: "the platform issuer: a configured client skips consent", projectID: domain.PlatformProjectID, clientID: configured, document: unmarked, want: true},
+		{name: "the platform issuer: a document's flag decides nothing", projectID: domain.PlatformProjectID, clientID: published, document: marked, want: false},
+		{name: "another issuer: the document's flag decides", projectID: "proj_customer", clientID: published, document: marked, want: true},
+		{name: "another issuer: the configuration decides nothing", projectID: "proj_customer", clientID: configured, document: unmarked, want: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			applications := servicemocks.NewMockApplicationService(gomock.NewController(t))
+			applications.EXPECT().ServedClientOf(gomock.Any(), tt.projectID, "dep_1", tt.clientID).Return(served(tt.document), nil)
+			applications.EXPECT().Client(gomock.Any(), tt.projectID, "dep_1", tt.clientID).Return(tt.document, nil)
+			applications.EXPECT().AuthenticateClient(gomock.Any(), tt.projectID, "dep_1", tt.clientID, "secret").Return(served(tt.document), nil)
+			directory := service.NewClientDirectory(applications, clientDocuments{}, admitsClientDocuments(true), clientPolicy(admitsEveryClient), "https://zitadel.example.test").
+				WithPlatformFirstPartyClients([]string{configured})
+
+			requestClient, err := directory.RequestClient(t.Context(), tt.projectID, "dep_1", tt.clientID)
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, requestClient.FirstParty, "consent")
+
+			doc, err := directory.Client(t.Context(), tt.projectID, "dep_1", tt.clientID)
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, doc.IsFirstParty, "the authorization endpoint's client")
+
+			authenticated, err := directory.AuthenticateClient(t.Context(), tt.projectID, "dep_1", tt.clientID, "secret")
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, authenticated.Document.IsFirstParty, "the token endpoint's client")
+		})
+	}
+
+	t.Run("without the setting no client of the platform issuer skips consent", func(t *testing.T) {
+		t.Parallel()
+		applications := servicemocks.NewMockApplicationService(gomock.NewController(t))
+		applications.EXPECT().ServedClientOf(gomock.Any(), domain.PlatformProjectID, "dep_1", configured).Return(served(marked), nil)
+		directory := service.NewClientDirectory(applications, clientDocuments{}, admitsClientDocuments(true), clientPolicy(admitsEveryClient), "https://zitadel.example.test")
+		requestClient, err := directory.RequestClient(t.Context(), domain.PlatformProjectID, "dep_1", configured)
+		require.NoError(t, err)
+		assert.False(t, requestClient.FirstParty)
+	})
 }

@@ -95,6 +95,11 @@ const NOT_CALLED: Readonly<Record<string, string>> = {
   publishFlowDefinition:
     "configuration is written from .zitadel/ as a release bundle (deploy, ADR 035)",
 
+  // Replacing a leaked client secret has no command of its own yet; `zitadel api
+  // rotateApplicationClientSecret` sends it, asking first as it is destructive.
+  rotateApplicationClientSecret:
+    "no command of its own yet; `zitadel api rotateApplicationClientSecret` sends it and asks first",
+
   // End-user self-service, authenticated as that user. The CLI holds an
   // operator credential (ADR 036), so these are not its to call.
   getMyUser: "the end user's own view of themselves, on their own credential",
@@ -104,11 +109,21 @@ const NOT_CALLED: Readonly<Record<string, string>> = {
   listMyPasskeys: "the end user's own view of themselves, on their own credential",
   listMyIdentityLinks: "the end user's own view of themselves, on their own credential",
   getMyPasswordState: "the end user's own view of themselves, on their own credential",
+  listMySessions: "the end user's own sessions, on their own credential",
   getMySession: "the end user's own session, on their own credential",
   getMySessionCsrfToken:
     "the session's CSRF token (ADR 053 §5), read on the session's own credential; only the local-admin claim helper, not a command, uses it",
   listMyProjects: "the projects the signed-in user can act on, read on their own credential",
   revokeMySession: "the end user's own session, on their own credential",
+  // A person's own personal access tokens, on their own credential. The CLI
+  // holds a project secret until it can sign a person in; its sign-in and its
+  // token commands are their own change.
+  createMyPersonalAccessToken:
+    "a person's own token, on their own credential; the CLI cannot sign a person in yet",
+  listMyPersonalAccessTokens:
+    "a person's own tokens, on their own credential; the CLI cannot sign a person in yet",
+  revokeMyPersonalAccessToken:
+    "a person's own token, on their own credential; the CLI cannot sign a person in yet",
 
   // Session and passkey protocol, driven by the SDKs and the login flow.
   createSession: "a session is minted for an end user by the SDKs and the login flow",

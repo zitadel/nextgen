@@ -185,6 +185,16 @@ against) and `GET /users/me/teams` (the caller's own roster). A user changing
 their **own** password/factors is self-service (`/me`-gated), **not**
 `user.set_password`.
 
+A token issued for a person reads their own as their session does, capped by
+the scope of what each read returns: `user.read` for `GET /users/me`, its
+`passkeys`, `identity_links` and `password`; `project.read` for
+`GET /users/me/projects`; `team.read` for `/teams`; `schema.read` for
+`/schema`; `session.read` for `/sessions`, which lists their own sessions
+([ADR 094 §6](../../adrs/094-project-permission-model.md#6-a-persons-own-reads-take-their-token)).
+The scope is a ceiling, not a permission: no Check is asked. A project secret
+is no person and reads none of them. `PATCH /users/me` and the `/sessions/me`
+operations stay with the session cookie.
+
 **Factor lifecycle** (passkey / OTP / recovery-code enroll, verify, remove) is
 **not** a `user.*` permission — factor mutations flow through `auth_attempts`
 (self-service / nonce-gated); see
@@ -252,7 +262,7 @@ grant them via `team.write`.
 | Permission | Endpoints | Notes |
 |---|---|---|
 | `application.read` | `GET /applications/{application_id}`, `GET /applications/revisions/{revision_id}`; `POST /applications/query` (#2789) and `GET /applications/{application_id}/revisions` **not yet exposed** | Never returns a client secret. A release pins an application revision, which the revision get reads (ADR 063 §4); they carry the same scope as the get. |
-| `application.write` | `POST /applications` | Create + revise: the `slug` in the submitted document decides whether it creates a registered application or appends a revision to an existing one in the project. A new client's secret is returned once. |
+| `application.write` | `POST /applications`, `POST /applications/{application_id}/client_secret/rotate` | Create + revise: the `slug` in the submitted document decides whether it creates a registered application or appends a revision to an existing one in the project. A new client's secret is returned once. Replacing a client's secret is an update of the application, as a retry with the same `Idempotency-Key` already was: it asks the editor relation on the project, as a publish does, and returns the new secret once. Its `revoke` ends the previous secrets, a removal under `.write` for the same reason. |
 | `application.delete` | `DELETE /applications/{application_id}` | **Not yet exposed** — target shape. |
 
 ### Identity providers
@@ -331,7 +341,7 @@ not yet exposed.
 
 | Permission | Endpoints | Notes |
 |---|---|---|
-| `session.read` | `POST /sessions/query`, `GET /sessions/{id}` | Operator list + get. |
+| `session.read` | `POST /sessions/query`, `GET /sessions/{id}`, `GET /users/me/sessions` | Operator list + get. `GET /users/me/sessions` is self-access: a person's own sessions, the scope capping their token. |
 | `session.write` | `POST /sessions`, `POST /sessions/exchange` | App plane: optional anonymous shell; handoff exchange (create or upgrade authenticated session). |
 | `session.delete` | `DELETE /sessions/{id}` | Operator revoke. |
 
@@ -597,8 +607,8 @@ waits for `PATCH /grants/{grant_id}`.
 
 **Removals that stay on a `.write` scope.** An operation that removes names
 its resource's own `.delete` scope, and `check-openapi-rules` holds that.
-Four do not, each where its gate asks `editor` or its scope is undecided
-(the `open` rows of `authz_contract_internal_test.go`):
+Three do not, each where its gate asks `editor` (the `open` rows of
+`authz_contract_internal_test.go`):
 
 - `deleteVariable` stays on `variable.write`. A `null` in `setVariables`
   removes a variable under the same scope, and whoever may overwrite a value
@@ -606,9 +616,18 @@ Four do not, each where its gate asks `editor` or its scope is undecided
 - `removeProjectPreview` and `revokeRelease` stay on `deployment.write` and
   `release.write`. One ends a preview early and keeps its deployments; the
   other marks a release revoked and keeps it.
-- `cancelInvitation` stays on `project.write` with the other invitation
-  operations ([ADR 086](../../adrs/086-invitations.md)), until open question
-  8 says whether invitations get scopes of their own.
+
+**Project invitations take the grant scopes.** An invitation to a project
+([ADR 086](../../adrs/086-invitations.md)) ends in a grant, and its gate asks
+what creating a grant asks. So `createInvitation` names `grant.create`,
+`listInvitations` and `getInvitation` name `grant.read`, and
+`cancelInvitation` names `grant.delete`. They named `project.write` until a
+person's token reached them: a client allowed to change a project could
+then have created an `admin` invitation. Unlike `deleteVariable` above, the
+write does not stand in for the removal: `createInvitation` with
+`replaces_invitation_id` deletes the original, so of a person's token it
+asks `grant.delete` too, and `grant.read` when it sends no `metadata` and so
+answers with the original's. Team invitations stay open question 8.
 
 `variable`, `deployment` and `release` have no rows in this catalog yet.
 
@@ -678,8 +697,10 @@ enforcement. Two related consequences:
    `/schemas`. Rename permission prefix if a second schema kind appears.
 7. **Billing** — `billing.read` / `billing.write` reserved for platform-project
    teams; endpoints not specified yet (see [Billing](#billing-platform-project--explicit-not-folded)).
-8. **Invitations** — folded into `team_membership.create` / `.delete` for MVP;
-   promote to `invitation.*` if invite-without-membership-admin is needed.
+8. **Team invitations** — folded into `team_membership.create` / `.delete` for
+   MVP; promote to `invitation.*` if invite-without-membership-admin is
+   needed. Project invitations are decided: they take the grant scopes (see
+   [Drift notes](#drift-notes)).
 9. **Project creation gating across deployments** — `POST /projects` is
    anonymous bootstrap + claim in cloud (self-service signup, `security: []`),
    but authenticated `project.create` with no claim on-prem / when an admin

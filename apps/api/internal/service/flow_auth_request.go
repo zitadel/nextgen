@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/url"
+	"slices"
 
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/flowengine"
@@ -18,7 +19,7 @@ type RequestClients interface {
 
 // authCodeIssuer is the part of [AuthRequestService] a flow needs.
 type authCodeIssuer interface {
-	IssueCode(ctx context.Context, projectID, authRequestID, userID, sessionID string) (string, error)
+	IssueCode(ctx context.Context, projectID, authRequestID, userID, sessionID string, scopes []string) (string, error)
 }
 
 // FlowAuthRequests answers authorization requests for the flow engine.
@@ -44,6 +45,11 @@ func (a *FlowAuthRequests) Consent(ctx context.Context, in flowengine.AuthReques
 	if err != nil {
 		return nil, err
 	}
+	// Another flow answered the request: its scopes are the ones that flow
+	// granted, and nothing is left to consent to.
+	if request.CodeHash != "" {
+		return nil, domain.ErrFlowAuthRequestInvalid()
+	}
 	client, err := a.clients.RequestClient(ctx, in.ProjectID, request.DeploymentID, request.ClientID)
 	// The client, the release that declared it or the document that
 	// describes it went away while the person signed in, or the project's
@@ -60,7 +66,9 @@ func (a *FlowAuthRequests) Consent(ctx context.Context, in flowengine.AuthReques
 	if err != nil {
 		return nil, err
 	}
-	if client.FirstParty {
+	// A first-party client is asked no consent, unless the request names a
+	// scope that is never granted without one.
+	if client.FirstParty && !slices.ContainsFunc(request.Scopes, domain.ConsentRequired) {
 		return nil, nil
 	}
 	return &flowengine.Consent{
@@ -88,7 +96,7 @@ func (a *FlowAuthRequests) Answer(ctx context.Context, in flowengine.AuthRequest
 	if err != nil {
 		return "", err
 	}
-	code, err := a.issueCode(ctx, in)
+	code, err := a.issueCode(ctx, in, in.Scopes)
 	if err != nil {
 		return "", err
 	}
@@ -108,7 +116,7 @@ func (a *FlowAuthRequests) Deny(ctx context.Context, in flowengine.AuthRequestIn
 	if err != nil {
 		return "", err
 	}
-	if _, err := a.issueCode(ctx, in); err != nil {
+	if _, err := a.issueCode(ctx, in, nil); err != nil {
 		return "", err
 	}
 	query := target.Query()
@@ -137,8 +145,8 @@ func (a *FlowAuthRequests) request(ctx context.Context, in flowengine.AuthReques
 	return request, target, nil
 }
 
-func (a *FlowAuthRequests) issueCode(ctx context.Context, in flowengine.AuthRequestInput) (string, error) {
-	code, err := a.requests.IssueCode(ctx, in.ProjectID, in.RequestID, in.UserID, in.SessionID)
+func (a *FlowAuthRequests) issueCode(ctx context.Context, in flowengine.AuthRequestInput, scopes []string) (string, error) {
+	code, err := a.requests.IssueCode(ctx, in.ProjectID, in.RequestID, in.UserID, in.SessionID, scopes)
 	if errors.Is(err, domain.ErrAuthCodeNotIssued()) {
 		return "", domain.ErrFlowAuthRequestInvalid()
 	}

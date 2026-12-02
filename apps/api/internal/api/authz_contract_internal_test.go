@@ -117,7 +117,7 @@ var (
 // contradicts. Each stays as the handler asks it until someone decides.
 const (
 	openWriteIsNotDelete = "the catalog says write never implies delete (system-permission-catalog.md:53), but this removal asks editor"
-	openInvitationRead   = "ADR 086 asks admin for every invitation operation, reads included; the catalog folds invitations into team_membership.*, whose read the viewer bundle holds, and reading grants asks only viewer"
+	openInvitationRead   = "ADR 086 asks admin for every invitation operation, reads included; the catalog gives project invitations the grant scopes, and grant.read is in the viewer bundle: reading grants asks only viewer"
 	openCredentialTier   = "credential-tier: the catalog keeps user.set_password to admin bundles (system-permission-catalog.md:175), but this asks editor; only the bearer-only plane keeps a platform-project editor off an operator's credential"
 )
 
@@ -191,6 +191,7 @@ var gateRows = []gateRow{
 	},
 
 	{op: "QueryApplications", cookie: true, relation: viewer, why: whyQuery, target: onProject, list: true, miss: applicationCodes.readMiss},
+	{op: "RotateApplicationClientSecret", relation: editor, target: onProject, denied: applicationCodes.denied, miss: applicationCodes.writeMiss},
 	// An application revision is gated on its application, an unknown one on
 	// its own id as the target (#2112).
 	{
@@ -901,6 +902,9 @@ type specOperation struct {
 	// readOnly says the operation changes nothing: a GET, or a POST the spec
 	// marks x-zitadel-read-only.
 	readOnly bool
+	// self says it reads or acts on the person who calls it
+	// (x-zitadel-self), which no project secret is.
+	self bool
 }
 
 var bundledOperationsOnce = sync.OnceValues(func() (map[string]specOperation, error) {
@@ -922,6 +926,7 @@ var bundledOperationsOnce = sync.OnceValues(func() (map[string]specOperation, er
 				OperationID string                `json:"operationId"`
 				Security    []map[string][]string `json:"security"`
 				ReadOnly    bool                  `json:"x-zitadel-read-only"`
+				Self        bool                  `json:"x-zitadel-self"`
 			}
 			if err := json.Unmarshal(raw, &op); err != nil {
 				return nil, fmt.Errorf("%s %s: %w", method, path, err)
@@ -947,6 +952,7 @@ var bundledOperationsOnce = sync.OnceValues(func() (map[string]specOperation, er
 			ops[name] = specOperation{
 				method: strings.ToUpper(method), path: path, schemes: schemes, scopes: scopes,
 				readOnly: method == "get" || op.ReadOnly,
+				self:     op.Self,
 			}
 		}
 	}

@@ -857,8 +857,9 @@ type AuthRequestStatements interface {
 	// GetAuthRequest returns the request, expired or not, or a
 	// [database.NoRowFoundError].
 	GetAuthRequest(ctx context.Context, projectID, id string) (*domain.AuthRequest, error)
-	// SetAuthRequestCode stores request's CodeHash, UserID, SessionID and
-	// CodeExpiresAt on the row of its ProjectID and ID. A row that is unknown,
+	// SetAuthRequestCode stores request's CodeHash, UserID, SessionID,
+	// CodeExpiresAt and Scopes, the scopes the code is issued for, on the row
+	// of its ProjectID and ID. A row that is unknown,
 	// expired at now, or already has a code is left as it is, and returns a
 	// [database.NoRowFoundError].
 	SetAuthRequestCode(ctx context.Context, request *domain.AuthRequest, now time.Time) error
@@ -1140,6 +1141,9 @@ type AuthzResolverStatements interface {
 	// trip, params.ProjectID ignored; the results follow projectIDs' order.
 	CheckAuthzProjects(ctx context.Context, params domain.AuthzCheckParams, projectIDs []string) ([]domain.AuthzCheckResult, error)
 	CheckPlatformOperator(ctx context.Context, params domain.AuthzPlatformCheckParams) (bool, error)
+	// CheckSessionUser reports whether a user, active in a session's project,
+	// is that session's own user (ADR 094 §2's implied session.user).
+	CheckSessionUser(ctx context.Context, params domain.AuthzSessionUserParams) (bool, error)
 	ListAuthzObjectIDs(ctx context.Context, params domain.AuthzListObjectsParams) ([]string, error)
 }
 

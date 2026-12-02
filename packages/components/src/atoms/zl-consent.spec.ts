@@ -104,6 +104,25 @@ describe("<zl-consent>", () => {
     ).toBeNull();
   });
 
+  it("never cuts a value, since the end of a host tells one site from another", async () => {
+    const element = await mount(
+      `<zl-consent
+        client="Acme Reports"
+        document-host="trusted.example.attacker.example"
+        redirect-host="trusted.example.attacker.example"
+        resource="https://trusted.example.attacker.example/api/v1/mcp"
+      ></zl-consent>`,
+    );
+    const value = (name: string) =>
+      element.shadowRoot!.querySelector<HTMLElement>(`[data-testid="zitadel-consent-${name}"]`)!;
+
+    for (const name of ["client", "document", "redirect", "resource"]) {
+      // Nothing marks a value to be cut, and none needs a tooltip to be read.
+      expect(value(name).className, name).toBe("");
+      expect(value(name).hasAttribute("title"), name).toBe(false);
+    }
+  });
+
   it("leaves the API's row out when the client names none", async () => {
     const element = await mount(
       `<zl-consent client="Acme Reports" redirect-host="reports.acme.example"></zl-consent>`,
@@ -167,5 +186,286 @@ describe("<zl-consent>", () => {
     element.focus();
 
     expect(element.shadowRoot!.activeElement).toBe(summary);
+  });
+
+  describe("with choices", () => {
+    const choices = JSON.stringify([
+      {
+        name: "user.read",
+        label: "View users",
+        group: "user",
+        group_label: "Users",
+        access: "read",
+        selected: true,
+      },
+      {
+        name: "user.write",
+        label: "Change users",
+        group: "user",
+        group_label: "Users",
+        access: "change",
+        selected: false,
+      },
+      {
+        name: "user.delete",
+        label: "Delete users",
+        group: "user",
+        group_label: "Users",
+        access: "delete",
+        selected: false,
+      },
+      {
+        name: "events.read",
+        label: "View the audit log",
+        group: "events",
+        group_label: "Audit log",
+        access: "read",
+        selected: true,
+      },
+      {
+        name: "offline_access",
+        label: "Stay connected",
+        group: "",
+        group_label: "",
+        access: "offline",
+        selected: true,
+      },
+    ]);
+
+    async function chooser(): Promise<ZlConsent> {
+      return mount(
+        `<zl-consent client="Acme" redirect-host="acme.example" name="scopes" choices='${choices}' offline-hint="Untick to sign in again."></zl-consent>`,
+      );
+    }
+
+    function box(element: ZlConsent, name: string): HTMLInputElement {
+      return element.shadowRoot!.querySelector<HTMLInputElement>(
+        `[data-testid="zitadel-consent-scope-${name}"]`,
+      )!;
+    }
+
+    function part(element: ZlConsent, testid: string): HTMLElement {
+      return element.shadowRoot!.querySelector<HTMLElement>(`[data-testid="${testid}"]`)!;
+    }
+
+    function section(element: ZlConsent, access: string): HTMLInputElement {
+      return part(element, `zitadel-consent-access-${access}`) as HTMLInputElement;
+    }
+
+    function count(element: ZlConsent, access: string): string {
+      return part(element, `zitadel-consent-count-${access}`).textContent!.trim();
+    }
+
+    function tick(input: HTMLInputElement, checked: boolean): void {
+      input.checked = checked;
+      input.dispatchEvent(new Event("change"));
+    }
+
+    it("sections the API's scopes by access, as native checkboxes, and keeps staying connected apart", async () => {
+      const element = await chooser();
+      const sections = Array.from(
+        element.shadowRoot!.querySelectorAll<HTMLElement>(".zr-consent__section"),
+        (group) => [
+          group.dataset.access,
+          element
+            .shadowRoot!.querySelector(`#${group.getAttribute("aria-labelledby")}`)!
+            .textContent!.trim(),
+          Array.from(
+            group.querySelectorAll<HTMLInputElement>(".zr-consent__choices input[type=checkbox]"),
+            (input) => input.value,
+          ),
+        ],
+      );
+      expect(sections).toEqual([
+        ["read", "View", ["user.read", "events.read"]],
+        ["change", "Create and change", ["user.write"]],
+        ["delete", "Delete", ["user.delete"]],
+      ]);
+      for (const group of element.shadowRoot!.querySelectorAll(".zr-consent__section")) {
+        expect(group.getAttribute("role")).toBe("group");
+      }
+      const offline = element.shadowRoot!.querySelector(".zr-consent__offline")!;
+      expect(offline.textContent).toContain("Stay connected");
+      expect(offline.textContent).toContain("Untick to sign in again.");
+    });
+
+    it("starts with reading and staying connected ticked, and holds the grant as OAuth writes a scope", async () => {
+      const element = await chooser();
+      expect(box(element, "user.read").checked).toBe(true);
+      expect(box(element, "user.write").checked).toBe(false);
+      expect(box(element, "user.delete").checked).toBe(false);
+      expect(element.formValue).toBe("user.read events.read offline_access");
+      expect(element.grantsApiScope).toBe(true);
+    });
+
+    it("takes a tick and says so", async () => {
+      const element = await chooser();
+      const changes: unknown[] = [];
+      element.addEventListener("zl-change", (event) => changes.push((event as CustomEvent).detail));
+
+      tick(box(element, "user.write"), true);
+      await element.updateComplete;
+
+      expect(element.formValue).toBe("user.read user.write events.read offline_access");
+      expect(changes).toEqual([
+        { name: "scopes", value: "user.read user.write events.read offline_access" },
+      ]);
+    });
+
+    it("grants or withdraws a whole section with its checkbox, and leaves the others as they are", async () => {
+      const element = await chooser();
+
+      tick(section(element, "change"), true);
+      tick(section(element, "delete"), true);
+      await element.updateComplete;
+      expect(element.formValue).toBe("user.read user.write user.delete events.read offline_access");
+
+      tick(section(element, "read"), false);
+      await element.updateComplete;
+      expect(element.formValue).toBe("user.write user.delete offline_access");
+      expect(section(element, "read").checked).toBe(false);
+      expect(section(element, "change").checked).toBe(true);
+    });
+
+    it("says how much of a section is granted, and shows a part of it as mixed", async () => {
+      const element = await chooser();
+      expect(count(element, "read")).toBe("2 of 2");
+      expect(count(element, "change")).toBe("0 of 1");
+      expect(section(element, "read").checked).toBe(true);
+      expect(section(element, "change").checked).toBe(false);
+
+      tick(box(element, "events.read"), false);
+      await element.updateComplete;
+
+      expect(count(element, "read")).toBe("1 of 2");
+      expect(section(element, "read").checked).toBe(false);
+      expect(section(element, "read").indeterminate).toBe(true);
+      // The count is announced when a tick changes it, and describes the
+      // section's checkbox.
+      const line = part(element, "zitadel-consent-count-read");
+      expect(line.getAttribute("role")).toBe("status");
+      expect(section(element, "read").getAttribute("aria-describedby")).toBe(line.id);
+    });
+
+    it("grants no API scope when only staying connected is ticked", async () => {
+      const element = await chooser();
+      element.formValue = "offline_access unknown.scope";
+      await element.updateComplete;
+      expect(element.formValue).toBe("offline_access");
+      expect(element.grantsApiScope).toBe(false);
+      expect(box(element, "user.read").checked).toBe(false);
+    });
+
+    it("can be allowed with nothing ticked when it offers no API scope", async () => {
+      const element = await mount(
+        `<zl-consent client="Acme" redirect-host="acme.example" name="scopes" choices='[{"name":"offline_access","label":"Stay connected","group":"","group_label":"","access":"offline","selected":true}]'></zl-consent>`,
+      );
+      element.formValue = "";
+      await element.updateComplete;
+      expect(element.grantsApiScope).toBe(false);
+      expect(element.allowsGrant).toBe(true);
+    });
+
+    it("starts closed: a line per section, each with a button that opens its scopes", async () => {
+      const element = await chooser();
+      const toggle = part(element, "zitadel-consent-toggle-change");
+      const panel = element.shadowRoot!.querySelector<HTMLElement>(
+        `#${toggle.getAttribute("aria-controls")}`,
+      )!;
+      const other = element.shadowRoot!.querySelector<HTMLElement>(
+        `#${part(element, "zitadel-consent-toggle-read").getAttribute("aria-controls")}`,
+      )!;
+
+      expect(toggle.getAttribute("aria-expanded")).toBe("false");
+      expect(panel.hidden).toBe(true);
+      // The button is named by what it does and the section it opens.
+      const name = toggle
+        .getAttribute("aria-labelledby")!
+        .split(" ")
+        .map((id) => element.shadowRoot!.querySelector(`#${id}`)!.textContent!.trim());
+      expect(name).toEqual(["Show details", "Create and change"]);
+
+      toggle.click();
+      await element.updateComplete;
+      expect(toggle.getAttribute("aria-expanded")).toBe("true");
+      expect(panel.hidden).toBe(false);
+      expect(other.hidden).toBe(true);
+
+      toggle.click();
+      await element.updateComplete;
+      expect(panel.hidden).toBe(true);
+    });
+
+    it("opens every section with `open`, and closes one of them alone", async () => {
+      const element = await chooser();
+      element.open = true;
+      await element.updateComplete;
+      const panels = () =>
+        Array.from(
+          element.shadowRoot!.querySelectorAll<HTMLElement>(".zr-consent__choices"),
+          (panel) => panel.hidden,
+        );
+      expect(panels()).toEqual([false, false, false]);
+
+      part(element, "zitadel-consent-toggle-read").click();
+      await element.updateComplete;
+      expect(panels()).toEqual([true, false, false]);
+    });
+
+    it("says why allow waits while no API scope is ticked, as a live line that describes each section", async () => {
+      const element = await chooser();
+      const required = () => part(element, "zitadel-consent-required");
+
+      expect(required().getAttribute("role")).toBe("status");
+      expect(required().textContent).toBe("");
+
+      element.formValue = "offline_access";
+      await element.updateComplete;
+      expect(element.allowsGrant).toBe(false);
+      expect(required().textContent).toBe("Tick at least one permission to allow, or deny.");
+      expect(section(element, "read").getAttribute("aria-describedby")).toBe(
+        `${part(element, "zitadel-consent-count-read").id} ${required().id}`,
+      );
+
+      element.formValue = "user.read";
+      await element.updateComplete;
+      expect(required().textContent).toBe("");
+    });
+
+    it("opens the first section on showChoice() and puts focus on its first scope", async () => {
+      const element = await chooser();
+      await element.showChoice();
+      expect(part(element, "zitadel-consent-toggle-read").getAttribute("aria-expanded")).toBe(
+        "true",
+      );
+      expect(element.shadowRoot!.activeElement).toBe(box(element, "user.read"));
+    });
+
+    it("words its sections and counts as the template passes them", async () => {
+      const element = await mount(
+        `<zl-consent client="Acme" redirect-host="acme.example" name="scopes" choices='${choices}' view-label="Ansehen" count-label="{granted} von {requested}" details-label="Details anzeigen"></zl-consent>`,
+      );
+      expect(count(element, "read")).toBe("2 von 2");
+      const toggle = part(element, "zitadel-consent-toggle-read");
+      expect(
+        toggle
+          .getAttribute("aria-labelledby")!
+          .split(" ")
+          .map((id) => element.shadowRoot!.querySelector(`#${id}`)!.textContent!.trim()),
+      ).toEqual(["Details anzeigen", "Ansehen"]);
+    });
+
+    it("leaves out a section nothing was asked for", async () => {
+      const element = await mount(
+        `<zl-consent client="Acme" redirect-host="acme.example" name="scopes" choices='[{"name":"user.write","label":"Change users","group":"user","group_label":"Users","access":"change","selected":false}]'></zl-consent>`,
+      );
+      expect(
+        Array.from(
+          element.shadowRoot!.querySelectorAll<HTMLElement>(".zr-consent__section"),
+          (group) => group.dataset.access,
+        ),
+      ).toEqual(["change"]);
+      expect(element.grantsApiScope).toBe(false);
+    });
   });
 });
