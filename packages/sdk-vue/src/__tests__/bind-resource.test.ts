@@ -3,7 +3,8 @@ import { applySession } from "@zitadel/api-mock";
 import { configureZitadel } from "@zitadel/sdk-core/config";
 import { sessionStore } from "@zitadel/sdk-core/session";
 import { afterEach, describe, expect, vi } from "vitest";
-import { createApp, defineComponent, effectScope, h, Suspense } from "vue";
+import { createApp, createSSRApp, defineComponent, effectScope, h, Suspense } from "vue";
+import { renderToString } from "vue/server-renderer";
 
 import { bindResource } from "../hooks/bind-resource";
 
@@ -181,11 +182,44 @@ describe("useBindResource()", () => {
     });
     view.unmount();
   });
-  it.skip("delivers the loading snapshot first even with a warm cache, so hydration matches the server", () => {
-    // The first value is observable only through hydration, which this harness does not run.
-  });
 
   it.skip("server markup resumes, subscribes, and a refresh after resumption updates the view", () => {
     // This SDK's server markup is not resumed by the test harness yet.
+  });
+  it("delivers the loading snapshot first even with a warm cache, so hydration matches the server", async () => {
+    applySession({
+      project_id: "t25-0",
+      user_id: "user-1",
+      user: { user_id: "user-1", identifier: "bob@example.com", display: "Bob" },
+    });
+    const warm = sessionStore({ projectId: "t25-0" });
+    const unwarm = warm.subscribe(() => {});
+    await warm.settled();
+    const rendered: string[] = [];
+    const Probe = defineComponent({
+      setup() {
+        const bound = bindResource("useThing", sessionStore, { projectId: "t25-0" });
+        return () => {
+          rendered.push(bound.status.value);
+          return h("span", bound.status.value);
+        };
+      },
+    });
+    const html = await renderToString(createSSRApp(Probe));
+    rendered.length = 0;
+    const host = document.createElement("div");
+    host.innerHTML = html;
+    document.body.appendChild(host);
+
+    const app = createSSRApp(Probe);
+    app.mount(host);
+
+    expect(rendered[0]).toBe("loading");
+    await vi.waitFor(() => {
+      expect(host.textContent).toBe("authenticated");
+    });
+    app.unmount();
+    host.remove();
+    unwarm();
   });
 });

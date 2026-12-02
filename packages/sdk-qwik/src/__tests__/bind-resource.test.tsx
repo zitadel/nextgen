@@ -196,7 +196,20 @@ describe("useBindResource() on server markup", () => {
     });
     host.remove();
   });
-  it.skip("delivers the loading snapshot first even with a warm cache, so hydration matches the server", () => {
-    // The first value is observable only through hydration, which this harness does not run.
+  it("delivers the loading snapshot first even with a warm cache, so hydration matches the server", async () => {
+    applySession({
+      project_id: "qwik-warm",
+      user_id: "user-1",
+      user: { user_id: "user-1", identifier: "bob@example.com", display: "Bob" },
+    });
+    const warm = sessionStore({ projectId: "qwik-warm" });
+    const unwarm = warm.subscribe(() => {});
+    await warm.settled();
+    const html = await commands.renderBindHarness("qwik-warm");
+
+    expect(html).toContain("data-status");
+    expect(html).toContain(">loading<");
+    expect(html).not.toContain("authenticated");
+    unwarm();
   });
 });
