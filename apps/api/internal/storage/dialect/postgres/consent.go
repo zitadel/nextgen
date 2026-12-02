@@ -23,20 +23,12 @@ const (
 		` RETURNING id, created_at, updated_at`
 	listUserConsentsStmt = `SELECT ` + consentColumns + ` FROM zitadel_nextgen.consents` +
 		` WHERE project_id = $1 AND user_id = $2 ORDER BY updated_at DESC, id`
-	// revokeConsentStmt deletes the consent, its client's refresh grants for
-	// the person, and the authorization requests holding a code the client
-	// has not redeemed yet, which would otherwise buy a token after the
-	// revoke, in one statement: a data-modifying CTE runs whether or not the
-	// query reads it.
-	revokeConsentStmt = `WITH revoked AS (` +
-		`DELETE FROM zitadel_nextgen.consents WHERE project_id = $1 AND user_id = $2 AND id = $3 RETURNING ` + consentColumns +
-		`), ended AS (` +
-		`DELETE FROM zitadel_nextgen.refresh_grants AS g USING revoked AS r` +
-		` WHERE g.project_id = r.project_id AND g.user_id = r.user_id AND g.client_id = r.client_id` +
-		`), unredeemed AS (` +
-		`DELETE FROM zitadel_nextgen.auth_requests AS a USING revoked AS r` +
-		` WHERE a.project_id = r.project_id AND a.user_id = r.user_id AND a.client_id = r.client_id AND a.code_hash IS NOT NULL` +
-		`) SELECT ` + consentColumns + ` FROM revoked`
+	revokeConsentStmt = `DELETE FROM zitadel_nextgen.consents WHERE project_id = $1 AND user_id = $2 AND id = $3 RETURNING ` + consentColumns
+	// A code the client has not redeemed would buy a token after the revoke.
+	deleteUnredeemedCodesByClientStmt = `DELETE FROM zitadel_nextgen.auth_requests` +
+		` WHERE project_id = $1 AND user_id = $2 AND client_id = $3 AND code_hash IS NOT NULL`
+	// The client's refresh grants for the person end with the consent.
+	deleteRefreshGrantsByClientStmt = `DELETE FROM zitadel_nextgen.refresh_grants WHERE project_id = $1 AND user_id = $2 AND client_id = $3`
 )
 
 type consentStatements struct{ statement }
@@ -94,17 +86,33 @@ func (s consentStatements) ListUserConsents(ctx context.Context, projectID, user
 	return consents, nil
 }
 
-// RevokeConsent implements [service.ConsentStatements].
+// RevokeConsent implements [service.ConsentStatements]. The client's codes
+// end before its grants, each in its own statement: a redemption that has
+// taken a code but not yet committed its grant holds that code's row, so the
+// code delete waits for it, and the grant delete after it reads afresh and
+// ends the grant the redemption made. One statement reads with one snapshot,
+// taken before the wait, and would leave that grant behind.
 func (s consentStatements) RevokeConsent(ctx context.Context, projectID, userID, id string) (*domain.Consent, error) {
-	rows, err := s.client.Query(ctx, revokeConsentStmt, projectID, userID, id)
+	var revoked *domain.Consent
+	err := withTransaction(ctx, s.client, func(ctx context.Context, tx queryExecutor) error {
+		rows, err := tx.Query(ctx, revokeConsentStmt, projectID, userID, id)
+		if err != nil {
+			return wrapError(err)
+		}
+		revoked, err = pgx.CollectExactlyOneRow(rows, scanConsent)
+		if err != nil {
+			return wrapError(err)
+		}
+		if _, err := tx.Exec(ctx, deleteUnredeemedCodesByClientStmt, projectID, userID, revoked.ClientID); err != nil {
+			return wrapError(err)
+		}
+		_, err = tx.Exec(ctx, deleteRefreshGrantsByClientStmt, projectID, userID, revoked.ClientID)
+		return wrapError(err)
+	})
 	if err != nil {
-		return nil, wrapError(err)
+		return nil, err
 	}
-	consent, err := pgx.CollectExactlyOneRow(rows, scanConsent)
-	if err != nil {
-		return nil, wrapError(err)
-	}
-	return consent, nil
+	return revoked, nil
 }
 
 // consentScopesArg is the scopes column's value: never NULL.
