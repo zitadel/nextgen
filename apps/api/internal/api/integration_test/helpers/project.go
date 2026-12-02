@@ -117,17 +117,20 @@ func (h *Harness) EnsurePlatformProject(t testing.TB) *domain.Project {
 	return h.platformProject.value
 }
 
-// ensureReservedPlatformProject creates the reserved platform project once
-// for the database, fully provisioned like EnsurePlatformProject's, and reads
-// it when an earlier harness on the same database already did.
+// ensureReservedPlatformProject creates the reserved platform project for
+// this harness, fully provisioned like EnsurePlatformProject's. Its id is
+// fixed, so one an earlier run left in a database that outlives runs, whose
+// keys an earlier master key encrypts, is deleted first.
 func (h *Harness) ensureReservedPlatformProject(t testing.TB) *domain.Project {
 	t.Helper()
 	project, err := h.ensureProjectService(t).CreateWithID(t.Context(), domain.PlatformProjectID, ProjectName(), nil, true)
 	if err == nil {
 		return project
 	}
-	project, getErr := h.ensureProjectService(t).Get(t.Context(), domain.PlatformProjectID, service.ProjectQueryOptions{})
-	require.NoError(t, getErr, "create the reserved platform project: %v", err)
+	_, delErr := h.EnsureServiceDB(t).Statements().DeleteProjectByID(t.Context(), domain.PlatformProjectID)
+	require.NoError(t, delErr, "replace the reserved platform project an earlier run left: %v", err)
+	project, err = h.ensureProjectService(t).CreateWithID(t.Context(), domain.PlatformProjectID, ProjectName(), nil, true)
+	require.NoError(t, err)
 	return project
 }
 
