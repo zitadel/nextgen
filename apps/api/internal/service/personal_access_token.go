@@ -48,10 +48,13 @@ type CreatePersonalAccessTokenInput struct {
 	Limited bool
 	// ClientID is the client of that token; empty for a Console session.
 	ClientID string
-	// SessionID is the Console session the request came with. A request that
-	// is not Limited must name one, and the session must have a recent
-	// sign-in ([domain.SignedInRecently]). A token issued for the person is
-	// held to its create scope instead, which the person ticked at consent.
+	// SessionID is the session the request came with: the Console session,
+	// or the one a token issued for the person was issued in. Every request
+	// must name one, and it must have signed in no earlier than the person's
+	// current password was set ([domain.SignedInWithPassword]). A request
+	// that is not Limited must also have signed in recently
+	// ([domain.SignedInRecently]); a token issued for the person is held to
+	// its create scope instead, which the person ticked at consent.
 	SessionID string
 }
 
@@ -93,11 +96,6 @@ func (s *personalAccessTokenService) Create(ctx context.Context, input CreatePer
 	if s.platformProjectID == "" || input.ProjectID != s.platformProjectID {
 		return nil, "", domain.ErrPersonalAccessTokenOwnerNotPlatform()
 	}
-	if !input.Limited {
-		if err := s.signedInRecently(ctx, input); err != nil {
-			return nil, "", err
-		}
-	}
 	allowed, err := s.allowed()
 	if err != nil {
 		return nil, "", domain.ErrInternal(err).WithMessage("failed to read the scopes a personal access token may hold")
@@ -118,6 +116,14 @@ func (s *personalAccessTokenService) Create(ctx context.Context, input CreatePer
 	}
 
 	err = s.pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
+		// Read with the write, so a password set that commits first is seen:
+		// SQLite's one writer and Spanner's serializable transactions then
+		// leave no gap. Postgres reads committed data without a lock on the
+		// user, so there a set that commits between this read and the commit
+		// below still lets the token through.
+		if err := s.signedIn(ctx, tx.Statements(), input); err != nil {
+			return err
+		}
 		if err := s.underTheCap(ctx, tx.Statements(), record.UserID); err != nil {
 			return err
 		}
@@ -150,32 +156,59 @@ func (s *personalAccessTokenService) Create(ctx context.Context, input CreatePer
 	return record, domain.PersonalAccessTokenString(record.TokenID, secret), nil
 }
 
-// signedInRecently refuses a PAT to a Console session whose person last
-// proved a credential in it longer ago than
-// [domain.PersonalAccessTokenSignInWindow] (ADR 095 §5). A credential with no
-// scopes to hold it to and no session is refused the same way, so nothing
-// creates a PAT unheld. The session is read where it is stored: the token a
-// request presents says when the session began, not when its person last
-// signed in.
-func (s *personalAccessTokenService) signedInRecently(ctx context.Context, input CreatePersonalAccessTokenInput) error {
+// signedIn refuses a PAT to a credential whose sign-in does not hold
+// (ADR 095 §3, §5). Whatever the credential, its session must be the
+// person's own and must have signed in no earlier than their current
+// password was set: a session, or a token issued in one, from before a new
+// password creates nothing. A Console session must also have signed in
+// within [domain.PersonalAccessTokenSignInWindow]; a token issued for the
+// person is held to its create scope instead. A credential with no session
+// is refused the same way, so nothing creates a PAT unheld.
+//
+// The session is read where it is stored: the token a request presents says
+// when the session began, not when its person last signed in.
+func (s *personalAccessTokenService) signedIn(ctx context.Context, stmts AllStatements, input CreatePersonalAccessTokenInput) error {
 	if input.SessionID == "" {
-		return domain.PersonalAccessTokenSignInRequired()
+		return domain.PersonalAccessTokenSignInRequired(domain.SignInTooOld)
 	}
-	session, err := s.pool.Statements().GetSessionByID(ctx, input.ProjectID, input.SessionID)
+	session, err := stmts.GetSessionByID(ctx, input.ProjectID, input.SessionID)
 	if errors.Is(err, domain.ErrSessionNotFound()) {
-		return domain.PersonalAccessTokenSignInRequired()
+		return domain.PersonalAccessTokenSignInRequired(domain.SignInTooOld)
 	}
 	if err != nil {
-		// Whatever else failed, the server could not decide: never a refusal.
-		if _, unavailable := errors.AsType[*database.UnavailableError](err); unavailable {
-			return domain.ErrUnavailable().WithParent(err)
-		}
-		return domain.ErrInternal(err).WithMessage("failed to read the session that creates the personal access token")
+		return signInReadFault(err, "failed to read the session that creates the personal access token")
 	}
-	if session.UserID == nil || *session.UserID != input.UserID || !domain.SignedInRecently(session, s.now()) {
-		return domain.PersonalAccessTokenSignInRequired()
+	if session.UserID == nil || *session.UserID != input.UserID {
+		return domain.PersonalAccessTokenSignInRequired(domain.SignInTooOld)
+	}
+	if !input.Limited && !domain.SignedInRecently(session, s.now()) {
+		return domain.PersonalAccessTokenSignInRequired(domain.SignInTooOld)
+	}
+	password, err := stmts.GetUserPassword(ctx, database.And(
+		database.Equal(database.Col(domain.UserPasswordFieldProjectID), input.ProjectID),
+		database.Equal(database.Col(domain.UserPasswordFieldUserID), input.UserID),
+	))
+	if _, none := errors.AsType[*database.NoRowFoundError](err); none {
+		// A person with no password has none a sign-in could predate.
+		return nil
+	}
+	if err != nil {
+		return signInReadFault(err, "failed to read when the person's password was set")
+	}
+	if !domain.SignedInWithPassword(session, password.CreatedAt) {
+		return domain.PersonalAccessTokenSignInRequired(domain.SignInBeforePassword)
 	}
 	return nil
+}
+
+// signInReadFault keeps a failed read a failure: an unavailable store
+// answers 503 and anything else 500, never a refusal. The cause stays in the
+// chain, which is what lets Spanner replay an aborted transaction.
+func signInReadFault(err error, message string) error {
+	if _, unavailable := errors.AsType[*database.UnavailableError](err); unavailable {
+		return domain.ErrUnavailable().WithParent(err)
+	}
+	return domain.ErrInternal(err).WithMessage(message)
 }
 
 // endPersonalAccessTokens ends the personal access tokens of userID that

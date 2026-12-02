@@ -225,12 +225,46 @@ func TestSignedInRecently(t *testing.T) {
 	}
 }
 
-// The refusal tells a client how recent the sign-in must be, and is the
-// error a caller matches on.
-func TestPersonalAccessTokenSignInRequiredNamesTheWindow(t *testing.T) {
+// The refusal tells a client why the sign-in does not hold, and is the error
+// a caller matches on whatever the reason.
+func TestPersonalAccessTokenSignInRequiredNamesTheReason(t *testing.T) {
 	t.Parallel()
-	err := PersonalAccessTokenSignInRequired()
-	require.ErrorIs(t, err, ErrPersonalAccessTokenSignInRequired())
-	assert.Equal(t, PersonalAccessTokenSignInRequiredDetails{MaxAgeSeconds: 900}, err.Details)
-	assert.False(t, IsServerFault(err))
+	tooOld := PersonalAccessTokenSignInRequired(SignInTooOld)
+	require.ErrorIs(t, tooOld, ErrPersonalAccessTokenSignInRequired())
+	assert.Equal(t, PersonalAccessTokenSignInRequiredDetails{Reason: "sign_in_too_old", MaxAgeSeconds: 900}, tooOld.Details)
+	assert.False(t, IsServerFault(tooOld))
+
+	beforePassword := PersonalAccessTokenSignInRequired(SignInBeforePassword)
+	require.ErrorIs(t, beforePassword, ErrPersonalAccessTokenSignInRequired())
+	assert.Equal(t, PersonalAccessTokenSignInRequiredDetails{Reason: "password_set_after_sign_in"}, beforePassword.Details)
+	assert.Contains(t, beforePassword.Message, "password")
+}
+
+// A credential from before the person's current password creates no PAT
+// (ADR 095 §3). A registration writes the password and the first sign-in
+// together, so a sign-in a moment "before" its own password still counts.
+func TestSignedInWithPassword(t *testing.T) {
+	t.Parallel()
+	passwordSetAt := time.Now().Add(-time.Hour)
+	signedIn := func(at time.Time) *Session {
+		return &Session{Factors: []AuthFactor{SetAuthFactorPassword(at)}}
+	}
+	for name, tt := range map[string]struct {
+		session *Session
+		want    bool
+	}{
+		"signed in after the password was set":           {signedIn(passwordSetAt.Add(time.Minute)), true},
+		"signed in a day before it":                      {signedIn(passwordSetAt.Add(-24 * time.Hour)), false},
+		"signed in a minute before it":                   {signedIn(passwordSetAt.Add(-time.Minute)), false},
+		"written with it, read a moment earlier":         {signedIn(passwordSetAt.Add(-time.Second)), true},
+		"at the edge of the skew":                        {signedIn(passwordSetAt.Add(-PersonalAccessTokenSignInSkew)), true},
+		"just past the skew":                             {signedIn(passwordSetAt.Add(-PersonalAccessTokenSignInSkew - time.Millisecond)), false},
+		"no credential proven at all":                    {&Session{}, false},
+		"a passkey after the password was set also does": {&Session{Factors: []AuthFactor{SetAuthFactorPasskey(passwordSetAt.Add(time.Minute))}}, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, SignedInWithPassword(tt.session, passwordSetAt))
+		})
+	}
 }

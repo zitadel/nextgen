@@ -13,6 +13,7 @@ A PAT belongs to you, not to a project: it reaches every project your account ca
 - **An account on the platform project:** the account you sign in to the console with. A project's own users hold no PATs.
 - **Either a console session, or an access token with `personal_access_token.create`.** An agent you sign in through OAuth asks for this scope; the consent step leaves it unticked, so tick it only for a client you trust to create credentials in your name.
 - **With a console session, a sign-in in the last 15 minutes.** A session that signed in longer ago answers `403` with `tkn.pat_sign_in_required`: sign in again, then create the PAT. An access token with the create scope is not held to this.
+- **A sign-in made with your current password.** After your password is set, neither a session nor an access token from before creates a PAT until you sign in again.
 
 ## Create a PAT
 
@@ -59,6 +60,6 @@ When your password is set, every PAT of yours that has not expired stops working
 **This also stops every CI job and agent that uses one of your PATs.** Their next call answers `401`. After a password change, create a new PAT for each job and store it in the job's secret store. An `auth.token.revoked` event with `reason` `password_set` and a `count` records how many ended.
 
 - Today only `setUserPassword` sets a password, and it takes a project secret, which the platform project has only if an operator created one. The server has no page yet where you change or reset your own password; those will end your PATs the same way. Until then, revoke a PAT you no longer trust yourself.
-- A new password ends your PATs, not your sessions or the access an agent you signed in already holds. Revoke the PATs you do not recognise.
+- A new password does not end your sessions or the access an agent you signed in already holds, but neither can create a PAT any more: they answer `403` with `tkn.pat_sign_in_required` until you sign in again with the new password. Create the replacement PATs after that sign-in.
 - Signing out does not end your PATs: a PAT is meant to outlive the session that created it.
 - If you sign in with a passkey or an identity provider and have no password, nothing ends your PATs for you. After a lost device or a taken-over provider account, list your PATs and revoke any you did not create.

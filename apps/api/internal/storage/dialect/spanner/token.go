@@ -23,9 +23,13 @@ const (
 	@p5, @p6, @p7,
 	@p8, @p9, @p10, @p11, @p12
 ) THEN RETURN created_at`
-	deleteByIDTokenStmt                     = `DELETE FROM tokens WHERE project_id = @p1 AND token_id = @p2`
-	deleteBySessionIDTokenStmt              = `DELETE FROM tokens WHERE project_id = @p1 AND session_id = @p2`
-	deleteUnexpiredByUserIDAndTypeTokenStmt = `DELETE FROM tokens WHERE project_id = @p1 AND user_id = @p2 AND token_type = @p3
+	deleteByIDTokenStmt        = `DELETE FROM tokens WHERE project_id = @p1 AND token_id = @p2`
+	deleteBySessionIDTokenStmt = `DELETE FROM tokens WHERE project_id = @p1 AND session_id = @p2`
+	// FORCE_INDEX keeps the delete on the person's rows, so it does not lock
+	// the project's other tokens, as redeemAuthRequestCodeStmt does for its
+	// table.
+	deleteUnexpiredByUserIDAndTypeTokenStmt = `DELETE FROM tokens@{FORCE_INDEX=idx_tokens_user}
+	WHERE project_id = @p1 AND user_id = @p2 AND token_type = @p3
 	AND (expires_at IS NULL OR expires_at > @p4)`
 	tokenQuery = `SELECT project_id, token_id, user_id, token_type,
 	session_id, oidc_session_id, saml_session_id,

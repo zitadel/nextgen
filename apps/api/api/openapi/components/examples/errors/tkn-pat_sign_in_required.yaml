@@ -2,4 +2,4 @@
 summary: tkn.pat_sign_in_required
 value:
   code: tkn.pat_sign_in_required
-  message: 'Sign in again, then create the personal access token: a session creates one only within 15 minutes of a sign-in.'
+  message: 'Sign in again, then create the personal access token.'

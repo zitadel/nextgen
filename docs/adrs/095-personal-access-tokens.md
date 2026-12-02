@@ -99,20 +99,39 @@ policy later.
     is the only operation that replaces a password, and it takes a project
     secret only: no session, no person's token and no PAT. The reserved
     platform project mints no secret unless someone deliberately creates one
-    (ADR 053 §9). So until the change or the reset exists, or ADR 094 §4
-    admits a person's credential on `setUserPassword`, a PAT's owner ends it
-    by revoking it, and the rule protects a deployment that holds a platform
+    (ADR 053 §9). So until the change or the reset exists, or ADR 094 opens
+    `setUserPassword` to a person's credential, a PAT's owner ends it by
+    revoking it, and the rule protects a deployment that holds a platform
     secret.
   - The delete runs only for the platform project's people, who alone hold
-    PATs (§1). A password set in any other project costs no statement: on
-    Spanner the delete has no named index on a token's user to hold it to
-    that person's rows, which is a follow-up before the rule becomes
-    reachable there.
+    PATs (§1); a password set in any other project costs no statement. On
+    Spanner it forces an index on a token's user (`idx_tokens_user`), so it
+    locks that person's rows and not the project's other tokens.
   - Ends nothing: creating a user with a password, in a flow or by the
     bootstrap import (they hold no PAT yet), and storing the rehash of an
     outdated hash at sign-in (the password is the same).
   - It ends the PATs that have not expired; expired records stay for the
     purge. It records one `auth.token.revoked` for all of them (§6).
+  - **No credential from before the password set creates a PAT.** Ending the
+    PATs alone is undone a moment later from the same session, so the rule
+    has a second half: creating one is refused, with
+    `tkn.pat_sign_in_required` and the reason `password_set_after_sign_in`,
+    when the session the credential stands in last proved a credential
+    before the person's current password was set. That is the Console
+    session itself, and for a person's token the session it was issued in,
+    however often the token was refreshed. The person signs in again, and
+    both paths create one. The session and the token go on doing everything
+    else: a password set ends neither today.
+    - The same refusal code as the window's (§5), with a `reason` in its
+      details: the caller's remedy is the same, a new sign-in.
+    - A sign-in may read up to five seconds earlier than its password and
+      still count: a registration writes both in one transaction, and the
+      two times come from different clocks.
+    - The check runs in the transaction that stores the PAT. On SQLite and
+      Spanner a password set that commits first is then always seen. On
+      Postgres a set that commits between the check and the creation's
+      commit still lets the PAT through; closing that needs a lock on the
+      person's row that the password write waits for, and is not built.
   - **This breaks a CI job or an agent that uses one of the person's PATs.**
     That is the price of the rule, and the same as for a revocation: the next
     call answers `401`, and the person creates a new PAT (from a session,
@@ -280,6 +299,22 @@ client key, a client secret, or workload identity federation, #3482); the
 revocation, introspection mapping, resolver behaviour and tests in every
 dialect. None of it is built by this ADR.
 
+### 9. Defaults now, settings for the policy work later
+
+Customers will not all want the same answers here, so the rules above that
+are a matter of taste are fixed defaults for now and open points for the
+policy work ([ADR 066](066-operation-policies.md)). No further fixed rule is
+added until then. PATs exist only for the platform project's people, so
+today each of these is a setting of the deployment; it becomes a customer's
+policy only if PATs are opened to customer projects.
+
+| Open point | Today's default |
+| --- | --- |
+| What a password set ends | The person's PATs, and the ability of every earlier credential to create one (§3). Sessions and OAuth grants are not ended. |
+| How recent a sign-in must be for a session to create a PAT | 15 minutes (§5). |
+| Whether a person's OAuth token is held to that window | No. Every authorization runs a sign-in flow: the server answers none from a live session alone. The draft that remembers a consent (#3574) never remembers the create scope and always shows the step for it. |
+| Whether a PAT may set another user's password | Not possible: `setUserPassword` takes a project secret only, and stays so when ADR 094 §4 lands. A question for ADR 094 §12 step 5, which opens operations to a person's credentials; the default is no. |
+
 ## Consequences
 
 ### Positive
@@ -316,15 +351,11 @@ dialect. None of it is built by this ADR.
     session lacks.
 
   What stays open:
-  - **a password set ends the PATs, not what can create new ones.** A
-    session signed in within the window before the password was set, and a
-    person's token or refresh grant that carries the create scope, still
-    create a PAT afterwards. Whether a password set also ends those, or a
-    creation is refused from a credential older than the current password,
-    is not decided;
-  - a creation that races a password set can commit after the set ended the
-    PATs: the check of the sign-in is read before the creation's
-    transaction, which takes no lock the password write waits for;
+  - a password set ends the person's PATs and stops every earlier
+    credential from creating one; it does not end the sessions or the OAuth
+    grants themselves (§9);
+  - on Postgres a creation that races a password set can still commit after
+    it (§3);
   - the rule cannot be triggered on a default deployment yet (§3);
   - **telling the owner when one is created**, by email or in the Console,
     which follows once the server sends such notices at all;

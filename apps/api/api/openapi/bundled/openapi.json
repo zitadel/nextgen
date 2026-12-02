@@ -1707,7 +1707,7 @@
         "x-zitadel-returns-secret": true,
         "x-zitadel-agent-note": "Creates a credential in the person's name that outlives this session, for an unattended job; the token is in this answer only.",
         "summary": "Create a personal access token",
-        "description": "Creates a personal access token for the signed-in person and returns it\nonce, with its record.\n\nA personal access token (PAT) acts as the person who created it, capped by\nits `scopes`: send it as `Authorization: Bearer <token>` to the API or the\nMCP endpoint, from a CI job or an agent with no person at the keyboard. It\nreaches the operations an access token issued for a person reaches. On\neach call the person's grants at that moment decide, and an operation that\nnames a scope the token was not created with is refused with\n`auth.scope_insufficient`, naming the scope.\n\n`expires_at` is required and at most 90 days away; a token cannot be\nextended. It also stops working when it is revoked with\n`revokeMyPersonalAccessToken`, when its owner's password is set\n(`setUserPassword`), while its owner is not active, and when its owner is\ndeleted.\n\nAuthenticate with a console session cookie, or an access token issued for\nthe person with the scope `personal_access_token.create`, which consent\nnever preselects. A session creates one only within 15 minutes of a\nsign-in in that session; later it answers `403 tkn.pat_sign_in_required`,\nand the person signs in again. Created with an access token, the PAT holds\nno scope that token lacks, and its record names the token's client. A\npersonal access token never creates another. The person must be homed in the\nplatform project. Cookie requests follow that scheme's CSRF rules. The\n`token` is in this response only; the server keeps a hash of its secret.\nRecords an `auth.token.issued` event.\n",
+        "description": "Creates a personal access token for the signed-in person and returns it\nonce, with its record.\n\nA personal access token (PAT) acts as the person who created it, capped by\nits `scopes`: send it as `Authorization: Bearer <token>` to the API or the\nMCP endpoint, from a CI job or an agent with no person at the keyboard. It\nreaches the operations an access token issued for a person reaches. On\neach call the person's grants at that moment decide, and an operation that\nnames a scope the token was not created with is refused with\n`auth.scope_insufficient`, naming the scope.\n\n`expires_at` is required and at most 90 days away; a token cannot be\nextended. It also stops working when it is revoked with\n`revokeMyPersonalAccessToken`, when its owner's password is set\n(`setUserPassword`), while its owner is not active, and when its owner is\ndeleted.\n\nAuthenticate with a console session cookie, or an access token issued for\nthe person with the scope `personal_access_token.create`, which consent\nnever preselects. A session creates one only within 15 minutes of a\nsign-in in that session; later it answers `403 tkn.pat_sign_in_required`,\nand the person signs in again. Neither creates one when its session\nsigned in before the person's current password was set: after a password\nset, the person signs in again first. Created with an access token, the\nPAT holds no scope that token lacks, and its record names the token's\nclient. A personal access token never creates another. The person must be\nhomed in the platform project. Cookie requests follow that scheme's CSRF rules. The\n`token` is in this response only; the server keeps a hash of its secret.\nRecords an `auth.token.issued` event.\n",
         "tags": [
           "Users"
         ],
@@ -1781,7 +1781,7 @@
             }
           },
           "403": {
-            "description": "`auth.scope_insufficient`: the token was not issued with\n`personal_access_token.create`. `auth.csrf_invalid`: the request did\nnot carry the session's CSRF token. `tkn.pat_owner_not_platform`: the\nperson is not homed in the platform project, so cannot hold a\npersonal access token. `tkn.pat_sign_in_required`: the session's last\nsign-in is longer ago than the `max_age_seconds` in the error's\ndetails; sign in again, then repeat the request.\n",
+            "description": "`auth.scope_insufficient`: the token was not issued with\n`personal_access_token.create`. `auth.csrf_invalid`: the request did\nnot carry the session's CSRF token. `tkn.pat_owner_not_platform`: the\nperson is not homed in the platform project, so cannot hold a\npersonal access token. `tkn.pat_sign_in_required`: sign in again,\nthen repeat the request. The `reason` in the error's details says\nwhy: `sign_in_too_old`, the session's last sign-in is longer ago than\n`max_age_seconds`; or `password_set_after_sign_in`, the session the\ncookie or the access token belongs to signed in before the person's\ncurrent password was set.\n",
             "content": {
               "application/json": {
                 "schema": {
@@ -15615,7 +15615,7 @@
         ]
       },
       "tkn-pat_sign_in_required": {
-        "description": "Sign in again, then create the personal access token: a session creates one only within 15 minutes of a sign-in.\n\nError code: tkn.pat_sign_in_required\n",
+        "description": "Sign in again, then create the personal access token.\n\nError code: tkn.pat_sign_in_required\n",
         "allOf": [
           {
             "$ref": "#/components/schemas/error-details"
@@ -29403,7 +29403,7 @@
         "summary": "tkn.pat_sign_in_required",
         "value": {
           "code": "tkn.pat_sign_in_required",
-          "message": "Sign in again, then create the personal access token: a session creates one only within 15 minutes of a sign-in."
+          "message": "Sign in again, then create the personal access token."
         }
       },
       "tkn-pat_not_found": {

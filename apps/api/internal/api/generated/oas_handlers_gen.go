@@ -2921,10 +2921,12 @@ func (s *Server) handleCreateInvitationRequest(args [0]string, argsEscaped bool,
 // Authenticate with a console session cookie, or an access token issued for the person with the scope
 // `personal_access_token.create`, which consent never preselects. A session creates one only within 15
 // minutes of a sign-in in that session; later it answers `403 tkn.pat_sign_in_required`, and the
-// person signs in again. Created with an access token, the PAT holds no scope that token lacks, and
-// its record names the token's client. A personal access token never creates another. The person must
-// be homed in the platform project. Cookie requests follow that scheme's CSRF rules. The `token` is in
-// this response only; the server keeps a hash of its secret. Records an `auth.token.issued` event.
+// person signs in again. Neither creates one when its session signed in before the person's current
+// password was set: after a password set, the person signs in again first. Created with an access
+// token, the PAT holds no scope that token lacks, and its record names the token's client. A personal
+// access token never creates another. The person must be homed in the platform project. Cookie
+// requests follow that scheme's CSRF rules. The `token` is in this response only; the server keeps a
+// hash of its secret. Records an `auth.token.issued` event.
 //
 // POST /users/me/personal_access_tokens
 func (s *Server) handleCreateMyPersonalAccessTokenRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {

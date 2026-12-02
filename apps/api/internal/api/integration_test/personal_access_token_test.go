@@ -577,12 +577,115 @@ func TestPersonalAccessTokensEndWithThePassword(t *testing.T) {
 				assert.Len(t, events.Events, 1)
 			})
 
-			t.Run("the person creates a new one afterwards", func(t *testing.T) {
-				replacement := createPAT(t, cookie, "personal_access_token.read")
+			t.Run("the person creates a new one after signing in with the new password", func(t *testing.T) {
+				again := harness.CreateActiveSession(t, platform.ID, *session.UserID)
+				replacement := createPAT(t, sessionCookieOf(t, again), "personal_access_token.read")
 				assert.Equal(t, http.StatusOK, listOwn(t, replacement))
 			})
 		})
 	}
+}
+
+// A password set also stops what could create a new token: no credential
+// from before it creates one, a Console session or a token issued in one,
+// until its person signs in again (ADR 095 §3). Without this the token the
+// set ended is replaced a moment later from the same hijacked session.
+func TestNoCredentialFromBeforeAPasswordSetCreatesAPersonalAccessToken(t *testing.T) {
+	t.Parallel()
+	platform := harness.EnsurePlatformProject(t)
+	// Signed in a minute ago: within the window, and clearly before the
+	// password set below, beyond the skew the rule allows between the clocks
+	// that stamp a sign-in and a password.
+	session := signedInAt(t, platformUser(t), time.Now().Add(-time.Minute))
+	cookie := sessionCookieOf(t, session)
+	token := harness.AccessToken(t, session, helpers.APIAudience, "user.read", "personal_access_token.create")
+	requireNewSignIn := func(t *testing.T, status int, body string) {
+		t.Helper()
+		require.Equal(t, http.StatusForbidden, status, body)
+		assert.Equal(t, "tkn.pat_sign_in_required", errorCode([]byte(body)))
+		assert.Contains(t, body, `"reason":"password_set_after_sign_in"`)
+		assert.NotContains(t, body, "max_age_seconds", "no window to wait out: only a new sign-in helps")
+	}
+
+	// Both credentials create one while the password they signed in with
+	// stands.
+	createPAT(t, cookie, "user.read")
+	status, body := bearerCall(t, token, http.MethodPost, personalAccessTokens, patBody("from a token", "user.read"))
+	require.Equal(t, http.StatusCreated, status, body)
+
+	require.NoError(t, harness.EnsureUserService(t).SetPassword(releaseContext(t), service.SetPasswordInput{
+		ProjectID: platform.ID,
+		UserID:    *session.UserID,
+		Password:  "A new passw0rd, after a scare!",
+	}))
+
+	t.Run("the session that signed in a moment before the set", func(t *testing.T) {
+		status, body := consoleCall(t, cookie, http.MethodPost, personalAccessTokens, patBody("again", "user.read"))
+		requireNewSignIn(t, status, body)
+	})
+
+	t.Run("the access token issued in that session", func(t *testing.T) {
+		status, body := bearerCall(t, token, http.MethodPost, personalAccessTokens, patBody("again", "user.read"))
+		requireNewSignIn(t, status, body)
+	})
+
+	t.Run("a new access token issued in that session", func(t *testing.T) {
+		refreshed := harness.AccessToken(t, session, helpers.APIAudience, "user.read", "personal_access_token.create")
+		status, body := bearerCall(t, refreshed, http.MethodPost, personalAccessTokens, patBody("again", "user.read"))
+		requireNewSignIn(t, status, body)
+	})
+
+	t.Run("both still do everything else", func(t *testing.T) {
+		status, body := consoleCall(t, cookie, http.MethodGet, personalAccessTokens, "")
+		require.Equal(t, http.StatusOK, status, body)
+		readOnly := harness.AccessToken(t, session, helpers.APIAudience, "personal_access_token.read")
+		status, body = bearerCall(t, readOnly, http.MethodGet, personalAccessTokens, "")
+		require.Equal(t, http.StatusOK, status, body)
+	})
+
+	t.Run("a sign-in after the set creates one again, on both paths", func(t *testing.T) {
+		again := harness.CreateActiveSession(t, platform.ID, *session.UserID)
+		createPAT(t, sessionCookieOf(t, again), "user.read")
+		fresh := harness.AccessToken(t, again, helpers.APIAudience, "user.read", "personal_access_token.create")
+		status, body := bearerCall(t, fresh, http.MethodPost, personalAccessTokens, patBody("from a new sign-in", "user.read"))
+		require.Equal(t, http.StatusCreated, status, body)
+	})
+}
+
+// A registration writes the person's password and their first sign-in in one
+// transaction, where the database may stamp the sign-in a moment before the
+// password (Postgres stamps one at the transaction's start, the other at the
+// statement). That sign-in was made with that password, so the person
+// creates a token with it.
+func TestASignInWrittenWithItsPasswordCreatesAPersonalAccessToken(t *testing.T) {
+	t.Parallel()
+	platform := harness.EnsurePlatformProject(t)
+	userID := platformUser(t)
+	pool := harness.EnsureServiceDB(t)
+	attempt := &domain.AuthAttempt{ProjectID: platform.ID}
+	require.NoError(t, pool.Statements().CreateAuthAttempt(t.Context(), attempt))
+	t.Cleanup(func() { _ = pool.Statements().DeleteAuthAttemptByID(context.Background(), platform.ID, attempt.ID) })
+
+	// As the create_user step does: the password, then the factors.
+	require.NoError(t, pool.Transaction(t.Context(), func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
+		if err := tx.Statements().SetUserPassword(ctx, &domain.SetUserPassword{ProjectID: platform.ID, UserID: userID, EncodedHash: "not-a-real-hash"}); err != nil {
+			return err
+		}
+		for _, factor := range []domain.AuthFactor{&domain.AuthFactorUser{UserID: userID}, &domain.AuthFactorPassword{}} {
+			if _, err := tx.Statements().SetAuthAttemptFactor(ctx, platform.ID, attempt.ID, factor); err != nil {
+				return err
+			}
+		}
+		return nil
+	}))
+	plain := "handoff_" + helpers.RandString(12)
+	sum := sha256.Sum256([]byte(plain))
+	attempt.HandoffToken = &domain.HandoffToken{TokenHash: sum[:]}
+	require.NoError(t, pool.Statements().HandoffAuthAttempt(t.Context(), attempt))
+	session, err := harness.EnsureSessionService(t).Exchange(t.Context(), service.ExchangeInput{ProjectID: platform.ID, HandoffToken: plain})
+	require.NoError(t, err)
+
+	createPAT(t, sessionCookieOf(t, session), "user.read")
 }
 
 // signedInAt signs userID in to the platform project as CreateActiveSession
@@ -625,6 +728,7 @@ func TestPersonalAccessTokenNeedsARecentSignIn(t *testing.T) {
 		t.Helper()
 		require.Equal(t, http.StatusForbidden, status, body)
 		assert.Equal(t, "tkn.pat_sign_in_required", errorCode([]byte(body)))
+		assert.Contains(t, body, `"reason":"sign_in_too_old"`)
 		assert.Contains(t, body, `"max_age_seconds":900`, "the refusal names the window")
 	}
 	longAgo := func() time.Time { return time.Now().Add(-domain.PersonalAccessTokenSignInWindow - time.Minute) }
