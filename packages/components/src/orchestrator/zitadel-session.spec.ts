@@ -185,6 +185,15 @@ describe("<zitadel-session>", () => {
     expect(element.shadowRoot?.querySelector(".identity")).toBeNull();
   });
 
+  it("shows the error when the session cannot be read", async () => {
+    sessionStatus = 500;
+    const element = mount();
+    await flush(element);
+    expect(shadowQuery<HTMLElement>(element, ".error").textContent?.trim().length).toBeGreaterThan(
+      0,
+    );
+  });
+
   it("asks for the session in its own project", async () => {
     const element = mount();
     await flush(element);

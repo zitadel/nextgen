@@ -413,6 +413,7 @@ export type {
   ZitadelFlowRedirectDetail,
   ZitadelFlowStepDetail,
   ZitadelSignoutDetail,
+  ZitadelSessionErrorDetail,
 } from "./types.js";
 
 /*

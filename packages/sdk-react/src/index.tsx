@@ -48,6 +48,7 @@ export type {
   ZitadelFlowRedirectDetail,
   ZitadelFlowStepDetail,
   ZitadelSignoutDetail,
+  ZitadelSessionErrorDetail,
 } from "@zitadel/sdk-core/types";
 
 export { getSession, sessionStore } from "@zitadel/sdk-core/session";
