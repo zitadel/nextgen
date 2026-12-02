@@ -24,13 +24,14 @@ post:
 
     Authenticate with a project secret (`oauth2`) or a console session cookie
     (`sessionCookie`). Creation needs the same project `admin` check as
-    `createGrant` (`POST /grants`). Cookie requests follow that scheme's CSRF
+    `createGrant` (`POST /grants`), and of a token its scope, `grant.create`:
+    an invitation ends in a grant. Cookie requests follow that scheme's CSRF
     rules.
   tags:
     - Invitations
   security:
     - oauth2:
-        - project.write
+        - grant.create
     - sessionCookie: []
   parameters:
     - $ref: ../../components/parameters/project-id.yaml
@@ -136,7 +137,7 @@ get:
     - Invitations
   security:
     - oauth2:
-        - project.write
+        - grant.read
     - sessionCookie: []
   parameters:
     - $ref: ../../components/parameters/project-id.yaml

@@ -3,6 +3,7 @@
 package integration_test
 
 import (
+	"encoding/json"
 	"io"
 	"net/http"
 	"strings"
@@ -218,36 +219,56 @@ func TestAccessTokenThroughTheMCPEndpoint(t *testing.T) {
 	})
 }
 
-// A person's token reads a project's invitations with project.read, and the
-// people who sent them only with user.read as well: an inviter is a user, and
-// the token's scopes are a ceiling the person's grants do not lift.
-func TestAccessTokenReadsInvitationsWithinItsScopes(t *testing.T) {
+// A person's token works on a project's invitations with the grant scopes,
+// since an invitation ends in a grant: project.write, which renames a
+// project, creates none. The people who sent them are read only with
+// user.read as well: an inviter is a user, and the token's scopes are a
+// ceiling the person's grants do not lift.
+func TestAccessTokenWorksOnInvitationsWithTheGrantScopes(t *testing.T) {
 	t.Parallel()
 	project, session := personOn(t, harness.SeedProjectAdmin)
 	claimProject(t, project.ID)
 	invitations := "/invitations?project_id=" + project.ID
+	const viewer = `{"type":"project_member","project_member":{"relation":"viewer"}}`
+	token := func(scopes ...string) string {
+		return harness.AccessToken(t, session, helpers.APIAudience, scopes...)
+	}
+	refused := func(t *testing.T, status int, body string) {
+		t.Helper()
+		require.Equal(t, http.StatusForbidden, status, body)
+		assert.Equal(t, "auth.scope_insufficient", errorCode([]byte(body)))
+	}
 
-	writer := harness.AccessToken(t, session, helpers.APIAudience, "project.write")
-	status, body := bearerCall(t, writer, http.MethodPost, invitations, `{"type":"project_member","project_member":{"relation":"viewer"}}`)
+	status, body := bearerCall(t, token("project.write", "project.read"), http.MethodPost, invitations, viewer)
+	refused(t, status, body)
+
+	status, body = bearerCall(t, token("grant.create"), http.MethodPost, invitations, viewer)
 	require.Equal(t, http.StatusCreated, status, body)
+	var created struct {
+		ID string `json:"id"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(body), &created))
+	one := "/invitations/" + created.ID + "?project_id=" + project.ID
 
-	reader := harness.AccessToken(t, session, helpers.APIAudience, "project.read")
-	status, body = bearerCall(t, reader, http.MethodGet, invitations, "")
+	status, body = bearerCall(t, token("project.read"), http.MethodGet, invitations, "")
+	refused(t, status, body)
+
+	status, body = bearerCall(t, token("grant.read"), http.MethodGet, invitations, "")
 	require.Equal(t, http.StatusOK, status, body)
 	assert.NotContains(t, body, `"inviter"`)
+	status, body = bearerCall(t, token("grant.read"), http.MethodGet, one, "")
+	require.Equal(t, http.StatusOK, status, body)
 
-	status, body = bearerCall(t, reader, http.MethodGet, invitations+"&expand=inviter", "")
-	require.Equal(t, http.StatusForbidden, status, body)
-	assert.Equal(t, "auth.scope_insufficient", errorCode([]byte(body)))
-
-	both := harness.AccessToken(t, session, helpers.APIAudience, "project.read", "user.read")
-	status, body = bearerCall(t, both, http.MethodGet, invitations+"&expand=inviter", "")
+	status, body = bearerCall(t, token("grant.read"), http.MethodGet, invitations+"&expand=inviter", "")
+	refused(t, status, body)
+	status, body = bearerCall(t, token("grant.read", "user.read"), http.MethodGet, invitations+"&expand=inviter", "")
 	require.Equal(t, http.StatusOK, status, body)
 	assert.Contains(t, body, `"inviter"`)
 
-	status, body = bearerCall(t, reader, http.MethodPost, invitations, `{"type":"project_member","project_member":{"relation":"viewer"}}`)
-	require.Equal(t, http.StatusForbidden, status, body)
-	assert.Equal(t, "auth.scope_insufficient", errorCode([]byte(body)), "the read scope creates no invitation")
+	status, body = bearerCall(t, token("grant.create", "grant.read"), http.MethodDelete, one, "")
+	refused(t, status, body)
+	status, body = bearerCall(t, token("grant.delete"), http.MethodDelete, one, "")
+	require.Equal(t, http.StatusNoContent, status, body)
 }
 
 // The token the token endpoint signs is the token the API takes: the two

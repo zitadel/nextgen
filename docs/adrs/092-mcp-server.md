@@ -303,13 +303,16 @@ takes an access token the platform project's issuer signed for a person
   session's grants waive a scope on an expanded read, a token still needs the
   scope. So a tool list that follows the scopes (§5) is now a list the API
   holds to.
-- **Reading the project takes `project.read`.** Five reads a person's token
-  reaches, `getProject`, `listProjectMembers`, `search`, `listInvitations`
-  and `getInvitation`, name `project.write`, because `project.read` is the
-  preview secret's scope until the credential planes split. For a person's
-  token `project.read` covers them, as the catalog has it for an operator,
-  and writes nothing. An invitation's inviter is a user, so `expand=inviter`
-  takes `user.read` as well.
+- **Reading the project takes `project.read`.** Three reads a person's token
+  reaches, `getProject`, `listProjectMembers` and `search`, name
+  `project.write`, because `project.read` is the preview secret's scope until
+  the credential planes split. For a person's token `project.read` covers
+  them, as the catalog has it for an operator, and writes nothing.
+- **Invitations take the grant scopes.** An invitation ends in a grant, so
+  creating one takes `grant.create`, reading `grant.read` and cancelling
+  `grant.delete`. `project.write`, which renames a project, creates none. An
+  invitation's inviter is a user, so `expand=inviter` takes `user.read` as
+  well.
 - **The token ends with its session.** It names the session it was issued in,
   and the API checks that session on every call. Signing out ends what an
   agent may do.

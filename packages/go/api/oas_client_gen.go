@@ -346,8 +346,9 @@ type Invoker interface {
 	// without a platform project, and when the project already has 100 pending unexpired invitations.
 	//
 	// Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`).
-	// Creation needs the same project `admin` check as `createGrant` (`POST /grants`). Cookie requests
-	// follow that scheme's CSRF rules.
+	// Creation needs the same project `admin` check as `createGrant` (`POST /grants`), and of a token its
+	// scope, `grant.create`: an invitation ends in a grant. Cookie requests follow that scheme's CSRF
+	// rules.
 	//
 	// POST /invitations
 	CreateInvitation(ctx context.Context, request CreateInvitationRequest, params CreateInvitationParams) (CreateInvitationRes, error)
@@ -3925,8 +3926,9 @@ func (c *Client) sendCreateGrant(ctx context.Context, request *CreateGrantReques
 // without a platform project, and when the project already has 100 pending unexpired invitations.
 //
 // Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`).
-// Creation needs the same project `admin` check as `createGrant` (`POST /grants`). Cookie requests
-// follow that scheme's CSRF rules.
+// Creation needs the same project `admin` check as `createGrant` (`POST /grants`), and of a token its
+// scope, `grant.create`: an invitation ends in a grant. Cookie requests follow that scheme's CSRF
+// rules.
 //
 // POST /invitations
 func (c *Client) CreateInvitation(ctx context.Context, request CreateInvitationRequest, params CreateInvitationParams) (CreateInvitationRes, error) {

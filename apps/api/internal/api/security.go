@@ -163,8 +163,6 @@ var projectReads = map[api.OperationName]bool{
 	api.GetProjectOperation:         true,
 	api.ListProjectMembersOperation: true,
 	api.SearchOperation:             true,
-	api.ListInvitationsOperation:    true,
-	api.GetInvitationOperation:      true,
 }
 
 const (
@@ -461,8 +459,9 @@ var userBoundSessionOperations = map[api.OperationName]bool{
 	api.ListEventsOperation: true,
 	api.GetEventOperation:   true,
 	// A session may call these as well, so a person's token may too: the
-	// project's invitations, created, read and cancelled, a revision of an
-	// application, and a policy's decision.
+	// project's invitations, created, read and cancelled under the grant
+	// scopes, since an invitation ends in a grant; a revision of an
+	// application; and a policy's decision.
 	api.CreateInvitationOperation:       true,
 	api.ListInvitationsOperation:        true,
 	api.GetInvitationOperation:          true,
