@@ -35,6 +35,7 @@ properties:
     type: string
     format: date-time
     description: |
-      For `application.client_secret.rotated`, when the secrets the clients
-      held before stop working: the time of the rotation when they were
-      revoked, 24 hours later when they were kept.
+      For `application.client_secret.rotated`, when the last of the secrets
+      the clients held before stops working: the time of the rotation when
+      they were revoked, 24 hours after the new secret was stored when they
+      were kept.

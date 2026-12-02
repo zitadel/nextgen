@@ -21993,7 +21993,7 @@
           "previous_secrets_end_at": {
             "type": "string",
             "format": "date-time",
-            "description": "When the secrets the client held before stop working: the time of\nthis call for `revoke`, 24 hours later for `keep_one_day`.\n",
+            "description": "When the last of the secrets the client held before stops working:\nthe time of this call for `revoke`, 24 hours after the new secret was\nstored for `keep_one_day`. A secret an earlier `keep_one_day` kept\nstill ends when that call said, which can be sooner.\n",
             "example": "2026-12-03T09:14:00Z"
           }
         }
@@ -24976,7 +24976,7 @@
           "previous_secrets_end_at": {
             "type": "string",
             "format": "date-time",
-            "description": "For `application.client_secret.rotated`, when the secrets the clients\nheld before stop working: the time of the rotation when they were\nrevoked, 24 hours later when they were kept.\n"
+            "description": "For `application.client_secret.rotated`, when the last of the secrets\nthe clients held before stops working: the time of the rotation when\nthey were revoked, 24 hours after the new secret was stored when they\nwere kept.\n"
           }
         }
       },

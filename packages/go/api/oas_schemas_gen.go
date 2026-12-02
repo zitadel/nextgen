@@ -2933,8 +2933,9 @@ type ApplicationPayload struct {
 	// The revision the write appended. For `application.client_secret.rotated`, the newest revision, which
 	// the rotation did not change.
 	RevisionID string `json:"revision_id"`
-	// For `application.client_secret.rotated`, when the secrets the clients held before stop working: the
-	// time of the rotation when they were revoked, 24 hours later when they were kept.
+	// For `application.client_secret.rotated`, when the last of the secrets the clients held before stops
+	// working: the time of the rotation when they were revoked, 24 hours after the new secret was stored
+	// when they were kept.
 	PreviousSecretsEndAt OptDateTime `json:"previous_secrets_end_at"`
 }
 
@@ -108379,8 +108380,9 @@ func (s *RotateClientSecretRequestPreviousSecrets) UnmarshalText(data []byte) er
 // Ref: #
 type RotateClientSecretResponse struct {
 	ClientSecret ApplicationClientSecret `json:"client_secret"`
-	// When the secrets the client held before stop working: the time of this call for `revoke`, 24 hours
-	// later for `keep_one_day`.
+	// When the last of the secrets the client held before stops working: the time of this call for
+	// `revoke`, 24 hours after the new secret was stored for `keep_one_day`. A secret an earlier
+	// `keep_one_day` kept still ends when that call said, which can be sooner.
 	PreviousSecretsEndAt time.Time `json:"previous_secrets_end_at"`
 }
 

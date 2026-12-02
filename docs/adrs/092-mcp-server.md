@@ -647,8 +647,12 @@ talks to, without a separate install. It is wanted and not built.
     app that still sends one fails to authenticate until it has the new
     secret. `keep_one_day` keeps them working for 24 hours beside the new
     one, so a planned change signs nobody out: a secret stops working a day
-    after a newer one was issued, which needs no job and no column. The
-    event names the credential that replaced the secret.
+    after a newer one was issued, which needs no job and no column. Every
+    other write leaves a client one secret, so the rule ends only secrets a
+    rotation kept; a test pins the writes that store one. The day is read
+    from the stored secret's `created_at`: the database's clock, the
+    server's on SQLite. The event names the credential that replaced the
+    secret.
 
   An agent still cannot build a release from files in one call (§3).
 - A password an agent sets passes through the model as an argument, and the

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -811,12 +812,14 @@ func TestApplicationService_RotateClientSecret(t *testing.T) {
 		f.expectLockedRead(storedShop())
 		f.tx.EXPECT().ListApplicationClients(gomock.Any(), appProjectID, "app_1").Return([]*domain.ApplicationClient{webRow}, nil)
 		// The strict mock fails on DeleteApplicationClientSecrets: nothing is deleted.
-		f.expectSecrets(1)
+		storedAt := time.Date(2026, 12, 2, 9, 14, 0, 0, time.UTC)
+		f.expectSecretsStoredAt(1, storedAt)
 
 		got, err := rotate(f, "web", true)
 
 		require.NoError(t, err)
-		assert.WithinDuration(t, time.Now().Add(domain.ApplicationClientSecretOverlap), got.PreviousSecretsEndAt, time.Minute)
+		assert.Equal(t, storedAt.Add(domain.ApplicationClientSecretOverlap), got.PreviousSecretsEndAt,
+			"the end is read from the stored row's created_at, the time the rule reads")
 	})
 
 	t.Run("records who rotated which client's secret and when the old ones end", func(t *testing.T) {
@@ -883,6 +886,154 @@ func TestApplicationService_RotateClientSecret(t *testing.T) {
 	})
 }
 
+// TestApplicationService_ClientSecretsPerClient holds the invariant the
+// one-day rule rests on: a client holds one secret, plus one for each rotation
+// that kept the previous ones since the last write that ended them. Creating,
+// revising, retrying a keyed request and rotating with revoke leave one, so
+// on secrets no rotation kept [domain.LiveApplicationClientSecrets] changes
+// nothing. TestClientSecretWriters keeps these the only writes that store one.
+func TestApplicationService_ClientSecretsPerClient(t *testing.T) {
+	t.Parallel()
+	f := newApplicationFixture(t)
+	store := newApplicationStore(t, f)
+	const key = "key-1"
+	created := shopDocument(shopWebFixed)
+	// held asserts how many secrets each client row holds, and that the newest
+	// is the one the write answered.
+	held := func(t *testing.T, want map[string]int, newest map[string]string) {
+		t.Helper()
+		got := map[string]int{}
+		for id, rows := range store.secrets {
+			got[id] = len(rows)
+		}
+		assert.Equal(t, want, got)
+		for id, secret := range newest {
+			rows := store.secrets[id]
+			require.NotEmpty(t, rows)
+			assert.Equal(t, domain.HashSecret(secret), rows[len(rows)-1].SecretHash, "client %s", id)
+		}
+	}
+	rotate := func(t *testing.T, client string, keep bool) string {
+		t.Helper()
+		out, err := f.svc.RotateClientSecret(t.Context(), service.RotateClientSecretInput{
+			ProjectID: appProjectID, ApplicationID: "app_1", Client: client, KeepPrevious: keep,
+		})
+		require.NoError(t, err)
+		return out.Secret.Secret
+	}
+
+	out, err := f.svc.CreateOrReviseRegistered(t.Context(), appProjectID, created, key)
+	require.NoError(t, err)
+	require.True(t, out.Created)
+	held(t, map[string]int{"client_1": 1}, map[string]string{"client_1": out.Secrets[0].Secret})
+
+	out, err = f.svc.CreateOrReviseRegistered(t.Context(), appProjectID, shopDocument(shopWebFixed, shopAdmin), "")
+	require.NoError(t, err)
+	held(t, map[string]int{"client_1": 1, "client_2": 1}, map[string]string{"client_2": out.Secrets[0].Secret})
+
+	web := rotate(t, "web", true)
+	held(t, map[string]int{"client_1": 2, "client_2": 1}, map[string]string{"client_1": web})
+	web = rotate(t, "web", true)
+	held(t, map[string]int{"client_1": 3, "client_2": 1}, map[string]string{"client_1": web})
+
+	// A retry of the keyed create replaces the secrets of the clients it
+	// created, the kept ones too.
+	out, err = f.svc.CreateOrReviseRegistered(t.Context(), appProjectID, created, key)
+	require.NoError(t, err)
+	held(t, map[string]int{"client_1": 1, "client_2": 1}, map[string]string{"client_1": out.Secrets[0].Secret})
+
+	admin := rotate(t, "admin", true)
+	held(t, map[string]int{"client_1": 1, "client_2": 2}, map[string]string{"client_2": admin})
+	admin = rotate(t, "admin", false)
+	held(t, map[string]int{"client_1": 1, "client_2": 1}, map[string]string{"client_2": admin})
+}
+
+// applicationStore is the storage of one application in memory: enough to
+// run every write that stores a client secret, one after another.
+type applicationStore struct {
+	app     *domain.Application
+	clients []*domain.ApplicationClient
+	key     *domain.ApplicationIdempotencyKey
+	// secrets are the client secrets by client row id, oldest first.
+	secrets map[string][]*domain.ApplicationClientSecret
+}
+
+func newApplicationStore(t *testing.T, f applicationFixture) *applicationStore {
+	t.Helper()
+	s := &applicationStore{secrets: map[string][]*domain.ApplicationClientSecret{}}
+	revisions := 0
+	read := func(context.Context, database.Filter[domain.ApplicationField]) (*domain.Application, error) {
+		if s.app == nil {
+			return nil, database.NewNoRowFoundError(nil)
+		}
+		app := *s.app
+		return &app, nil
+	}
+	// store gives each new client a row id and appends a revision.
+	store := func(app *domain.Application, clients []*domain.ApplicationClient) {
+		revisions++
+		app.ID, app.RevisionID = "app_1", fmt.Sprintf("apprev_%d", revisions)
+		for _, client := range clients {
+			client.ID = fmt.Sprintf("client_%d", len(s.clients)+1)
+			if client.ClientID == "" {
+				client.ClientID = client.ID
+			}
+			s.clients = append(s.clients, client)
+		}
+		stored := *app
+		s.app = &stored
+	}
+	for _, stmts := range []*servicemocks.MockAllStatements{f.pool, f.tx} {
+		stmts.EXPECT().GetApplication(gomock.Any(), gomock.Any()).DoAndReturn(read).AnyTimes()
+		stmts.EXPECT().GetApplicationIdempotencyKey(gomock.Any(), appProjectID, gomock.Any(), gomock.Any()).DoAndReturn(
+			func(_ context.Context, _, keyHash string, _ time.Time) (*domain.ApplicationIdempotencyKey, error) {
+				if s.key == nil || s.key.KeyHash != keyHash {
+					return nil, database.NewNoRowFoundError(nil)
+				}
+				return s.key, nil
+			},
+		).AnyTimes()
+	}
+	f.tx.EXPECT().LockApplication(gomock.Any(), appProjectID, "app_1").Return(nil).AnyTimes()
+	f.tx.EXPECT().CreateApplication(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(
+		func(_ context.Context, app *domain.Application, clients []*domain.ApplicationClient) error {
+			store(app, clients)
+			return nil
+		},
+	).AnyTimes()
+	f.tx.EXPECT().ReviseApplication(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(
+		func(_ context.Context, app *domain.Application, clients []*domain.ApplicationClient) error {
+			store(app, clients)
+			return nil
+		},
+	).AnyTimes()
+	f.tx.EXPECT().ListApplicationClients(gomock.Any(), appProjectID, "app_1").DoAndReturn(
+		func(context.Context, string, string) ([]*domain.ApplicationClient, error) {
+			return slices.Clone(s.clients), nil
+		},
+	).AnyTimes()
+	f.tx.EXPECT().CreateApplicationIdempotencyKey(gomock.Any(), gomock.Any()).DoAndReturn(
+		func(_ context.Context, key *domain.ApplicationIdempotencyKey) error {
+			s.key = key
+			return nil
+		},
+	).AnyTimes()
+	f.tx.EXPECT().CreateApplicationClientSecret(gomock.Any(), gomock.Any()).DoAndReturn(
+		func(_ context.Context, secret *domain.ApplicationClientSecret) error {
+			secret.CreatedAt = time.Now().UTC()
+			s.secrets[secret.ApplicationClientID] = append(s.secrets[secret.ApplicationClientID], secret)
+			return nil
+		},
+	).AnyTimes()
+	f.tx.EXPECT().DeleteApplicationClientSecrets(gomock.Any(), appProjectID, gomock.Any()).DoAndReturn(
+		func(_ context.Context, _, clientID string) error {
+			delete(s.secrets, clientID)
+			return nil
+		},
+	).AnyTimes()
+	return s
+}
+
 type applicationFixture struct {
 	svc    service.ApplicationService
 	pool   *servicemocks.MockAllStatements
@@ -945,6 +1096,20 @@ func (f applicationFixture) expectSecrets(n int) *[]*domain.ApplicationClientSec
 	secrets := new([]*domain.ApplicationClientSecret)
 	f.tx.EXPECT().CreateApplicationClientSecret(gomock.Any(), gomock.Any()).Times(n).DoAndReturn(
 		func(_ context.Context, secret *domain.ApplicationClientSecret) error {
+			*secrets = append(*secrets, secret)
+			return nil
+		},
+	)
+	return secrets
+}
+
+// expectSecretsStoredAt is expectSecrets for storage that sets each row's
+// created_at to at, as a database does.
+func (f applicationFixture) expectSecretsStoredAt(n int, at time.Time) *[]*domain.ApplicationClientSecret {
+	secrets := new([]*domain.ApplicationClientSecret)
+	f.tx.EXPECT().CreateApplicationClientSecret(gomock.Any(), gomock.Any()).Times(n).DoAndReturn(
+		func(_ context.Context, secret *domain.ApplicationClientSecret) error {
+			secret.CreatedAt = at
 			*secrets = append(*secrets, secret)
 			return nil
 		},

@@ -244,7 +244,7 @@ func (s *applicationService) replayIdempotencyKey(ctx context.Context, stored *d
 		if len(rotated) == 0 {
 			return nil
 		}
-		if err := storeClientSecrets(ctx, stmts, rotated, plainSecrets); err != nil {
+		if _, err := storeClientSecrets(ctx, stmts, rotated, plainSecrets); err != nil {
 			return err
 		}
 		// The retry deleted every secret these clients held, so they ended now.
@@ -362,7 +362,7 @@ func (s *applicationService) createRegistered(ctx context.Context, projectID str
 		if err := stmts.CreateApplication(ctx, app, clients); err != nil {
 			return err
 		}
-		if err := storeClientSecrets(ctx, stmts, clients, plainSecrets); err != nil {
+		if _, err := storeClientSecrets(ctx, stmts, clients, plainSecrets); err != nil {
 			return err
 		}
 		if err := storeIdempotencyKey(ctx, stmts, key, app, clients, true); err != nil {
@@ -436,7 +436,7 @@ func (s *applicationService) reviseRegistered(ctx context.Context, projectID str
 		if err := stmts.ReviseApplication(ctx, revisedApp, addedClients); err != nil {
 			return err
 		}
-		if err := storeClientSecrets(ctx, stmts, addedClients, plainSecrets); err != nil {
+		if _, err := storeClientSecrets(ctx, stmts, addedClients, plainSecrets); err != nil {
 			return err
 		}
 		if err := storeIdempotencyKey(ctx, stmts, key, revisedApp, addedClients, false); err != nil {
@@ -464,17 +464,23 @@ func (s *applicationService) reviseRegistered(ctx context.Context, projectID str
 	return &CreateApplicationOutput{Application: revisedApp, Secrets: clientSecrets(addedClients, plainSecrets)}, nil
 }
 
-// storeClientSecrets stores the hash of plain[i] as the secret of clients[i].
-// It runs after the write that gave the clients their ids, in the same
-// transaction.
-func storeClientSecrets(ctx context.Context, stmts AllStatements, clients []*domain.ApplicationClient, plain []string) error {
+// storeClientSecrets stores the hash of plain[i] as the secret of clients[i]
+// and returns the rows it stored, with the created_at storage set. It runs
+// after the write that gave the clients their ids, in the same transaction.
+//
+// It is the one writer of client secrets (TestClientSecretWriters), so a
+// client holds one secret plus those rotations kept, the rows
+// [domain.LiveApplicationClientSecrets] reads.
+func storeClientSecrets(ctx context.Context, stmts AllStatements, clients []*domain.ApplicationClient, plain []string) ([]*domain.ApplicationClientSecret, error) {
+	stored := make([]*domain.ApplicationClientSecret, len(clients))
 	for i, client := range clients {
 		secret := &domain.ApplicationClientSecret{ProjectID: client.ProjectID, ApplicationClientID: client.ID, SecretHash: domain.HashSecret(plain[i])}
 		if err := stmts.CreateApplicationClientSecret(ctx, secret); err != nil {
-			return err
+			return nil, err
 		}
+		stored[i] = secret
 	}
-	return nil
+	return stored, nil
 }
 
 // clientIDTaken runs after a unique error, to tell whether the client_id index
@@ -969,15 +975,20 @@ func (s *applicationService) RotateClientSecret(ctx context.Context, input Rotat
 		if err != nil {
 			return err
 		}
-		now := time.Now().UTC()
-		previousEndAt := now
-		if input.KeepPrevious {
-			previousEndAt = now.Add(domain.ApplicationClientSecretOverlap)
-		} else if err := stmts.DeleteApplicationClientSecrets(ctx, input.ProjectID, client.ID); err != nil {
+		previousEndAt := time.Now().UTC()
+		if !input.KeepPrevious {
+			if err := stmts.DeleteApplicationClientSecrets(ctx, input.ProjectID, client.ID); err != nil {
+				return err
+			}
+		}
+		stored, err := storeClientSecrets(ctx, stmts, []*domain.ApplicationClient{client}, []string{secret})
+		if err != nil {
 			return err
 		}
-		if err := storeClientSecrets(ctx, stmts, []*domain.ApplicationClient{client}, []string{secret}); err != nil {
-			return err
+		if input.KeepPrevious {
+			// The end is read from the row the rule reads, so the answer is
+			// the end the servers enforce, whichever clock set created_at.
+			previousEndAt = stored[0].CreatedAt.UTC().Add(domain.ApplicationClientSecretOverlap)
 		}
 		payload := domain.ApplicationPayload{RevisionID: current.RevisionID, ClientIDs: []string{client.ClientID}, PreviousSecretsEndAt: &previousEndAt}
 		if err := emitApplicationEvent(ctx, stmts, domain.EventTypeApplicationClientSecretRotated, current, payload); err != nil {

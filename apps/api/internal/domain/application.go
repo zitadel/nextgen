@@ -181,6 +181,11 @@ const ApplicationClientSecretOverlap = 24 * time.Hour
 // was issued: a rotation that keeps the previous secrets leaves them beside
 // the new one, and the time decides, so no job has to remove them. A rotation
 // that revokes them deletes them instead.
+//
+// now is the authenticating server's clock; CreatedAt is the one storage set:
+// the database's on PostgreSQL and Spanner, the server's on SQLite. A skew
+// between the two moves the end of a kept secret by the skew: a database
+// clock behind the servers ends it early, one ahead ends it late.
 func LiveApplicationClientSecrets(secrets []*ApplicationClientSecret, now time.Time) []*ApplicationClientSecret {
 	cutoff := now.Add(-ApplicationClientSecretOverlap)
 	first := 0
