@@ -82,19 +82,44 @@ function cutProperty(text: string, node: AstNode): string {
   const lineStart = text.lastIndexOf("\n", node.start - 1) + 1;
   const start = /^[\t ]*$/.test(text.slice(lineStart, node.start)) ? lineStart : node.start;
   const after = text.slice(node.end);
-  const commented = after.match(SEPARATOR_WITH_COMMENTS);
-  if (commented) {
+  const comma = commaIndexAfter(after);
+  if (comma !== -1) {
     // Only the comma goes; the whitespace and comments before it stay, so no comment is lost.
-    const kept = commented[0].slice(0, -1);
-    return text.slice(0, start) + kept + text.slice(node.end + commented[0].length);
+    const kept = after.slice(0, comma);
+    return text.slice(0, start) + kept + text.slice(node.end + comma + 1);
   }
   const separator =
     after.match(/^\s*,[\t ]*\r?\n?/)?.[0] ?? after.match(/^[\t ]*\r?\n?/)?.[0] ?? "";
   return text.slice(0, start) + text.slice(node.end + separator.length);
 }
 
-/** Whitespace and comments, then the comma that separates the entry from the next property. */
-const SEPARATOR_WITH_COMMENTS = /^(?:\s|\/\*[\s\S]*?\*\/|\/\/[^\n]*\n)*,/;
+/**
+ * The index of the comma that separates the entry from the next property, when only whitespace
+ * and comments come before it; -1 otherwise. A plain scan, so a long run of comments cannot backtrack.
+ */
+function commaIndexAfter(text: string): number {
+  let i = 0;
+  while (i < text.length) {
+    if (/\s/.test(text.charAt(i))) {
+      i++;
+    } else if (text.startsWith("/*", i)) {
+      const close = text.indexOf("*/", i + 2);
+      if (close === -1) {
+        return -1;
+      }
+      i = close + 2;
+    } else if (text.startsWith("//", i)) {
+      const eol = text.indexOf("\n", i);
+      if (eol === -1) {
+        return -1;
+      }
+      i = eol + 1;
+    } else {
+      return text.charAt(i) === "," ? i : -1;
+    }
+  }
+  return -1;
+}
 
 /**
  * `out`, the transform's result for `source`, with its `/__nextgen` entry as `source` holds it: an

@@ -211,6 +211,18 @@ export default defineConfig({
     expect(out).toContain('"/api"');
   });
 
+  it("removes an earlier entry followed by a long run of comments before its comma", () => {
+    const manyComments = EARLIER_ENTRY.replace(
+      "      },\n    },",
+      `      }${"/**/ ".repeat(5000)}\n    },`,
+    );
+
+    const out = edit(manyComments);
+
+    expect(out).not.toContain("zitadel:proxy:v4");
+    expect(viteProxyVerdict(out)).toBe("applied");
+  });
+
   it("removes an earlier entry followed by a comment before its comma, keeping the comment", () => {
     const commented = EARLIER_ENTRY.replace(
       "      },\n    },",
