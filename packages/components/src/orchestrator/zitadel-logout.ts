@@ -44,7 +44,7 @@ import "../atoms/zl-icon.js";
  *
  * Default styles consume the `--zl-*` design tokens so tenant branding
  * applies automatically.
- * @fires {CustomEvent<SessionErrorDetail>} zitadel-session-error - Loading the session or signing out failed with something other than the backend's no-session answer.
+ * @fires {CustomEvent<ZitadelSessionErrorDetail>} zitadel-session-error - Loading the session or signing out failed with something other than the backend's no-session answer.
  */
 
 @customElement("zitadel-logout")

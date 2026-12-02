@@ -12023,7 +12023,7 @@
           "events": [
             {
               "type": {
-                "text": "CustomEvent<SessionErrorDetail>"
+                "text": "CustomEvent<ZitadelSessionErrorDetail>"
               },
               "description": "Loading the session or signing out failed with something other than the backend's no-session answer.",
               "name": "zitadel-session-error"
@@ -12394,7 +12394,7 @@
           "events": [
             {
               "type": {
-                "text": "CustomEvent<SessionErrorDetail>"
+                "text": "CustomEvent<ZitadelSessionErrorDetail>"
               },
               "description": "Loading the session or signing out failed with something other than the backend's no-session answer.",
               "name": "zitadel-session-error"

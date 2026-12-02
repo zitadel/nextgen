@@ -8,20 +8,6 @@ import { emit } from "../internal/emit.js";
 
 type Resolved = ReturnType<typeof resolveApi>;
 
-/** The step of the session widget that failed: loading the identity or signing out. */
-export type SessionErrorPhase = "load" | "signout";
-
-/**
- * The `zitadel-session-error` payload: the step that failed, the response status and the backend's
- * error code when a response came back, and the message the widget shows.
- */
-export interface SessionErrorDetail {
-  readonly status?: number;
-  readonly code?: string;
-  readonly message: string;
-  readonly phase: SessionErrorPhase;
-}
-
 /**
  * The backend itself answered that the request carries no live session: a `401` with its
  * `auth.unauthorized` code or a `404` with `sess.not_found`. A gateway's 401 or 404 without the
@@ -46,9 +32,9 @@ function isNoSession(error: unknown): boolean {
  *
  * @param error - What the request rejected with.
  * @param phase - Whether the identity load or the sign-out failed.
- * @returns The event's detail.
+ * @returns The event's detail, as `ZitadelSessionErrorDetail` in `@zitadel/sdk-core` describes it.
  */
-function sessionErrorDetail(error: unknown, phase: SessionErrorPhase): SessionErrorDetail {
+function sessionErrorDetail(error: unknown, phase: "load" | "signout") {
   const message = error instanceof Error ? error.message : "";
   const fallback =
     phase === "load"
