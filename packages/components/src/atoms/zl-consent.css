@@ -5,10 +5,9 @@
 }
 
 /* Label beside value, every row alike: who asks, where the answer goes and
-   the API read as one block. A name or a host too long for its line wraps:
-   the end of a host is what tells one site from another, so it is never
-   cut. Only the API's identifier is cut with an ellipsis at its end, and
-   shows in full on hover (`title`); a screen reader reads all of it. */
+   the API read as one block. A value too long for its line wraps in full:
+   the end of a host is what tells one site from another, so no value is
+   ever cut. */
 .zr-consent {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -31,11 +30,6 @@
 }
 .zr-consent__row > dd {
   text-align: end;
-}
-.zr-consent__row > dd.zr-consent__value--cut {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 /* The permissions are a list, not a value: under their label, full width,
    and after everything said of who asks. */

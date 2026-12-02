@@ -86,10 +86,9 @@ function parseScopes(value: string | null): readonly string[] {
  * Values:
  *
  *   layout      label beside value, so who asks, where the answer goes and
- *               the API read as one block. A name or host too long for its
- *               line wraps, so a host's end is never hidden; only the API's
- *               identifier is cut with an ellipsis, and shows in full on
- *               hover. The permissions sit under their label
+ *               the API read as one block. A value too long for its line
+ *               wraps in full, so a host's end is never hidden. The
+ *               permissions sit under their label
  *   gap         8px between rows (`--zl-spacing-2`)
  *   font        `--zl-text-sm-*`; the label muted, the value at
  *               `--zl-font-weight-medium`
@@ -312,7 +311,7 @@ export class ZlConsent extends FormAtom {
       ${this.row(this.clientLabel, this.client, "client")}
       ${this.documentHost ? this.row(this.documentLabel, this.documentHost, "document") : nothing}
       ${this.row(this.redirectLabel, this.redirectHost, "redirect", this.loopbackWarning)}
-      ${this.resource ? this.row(this.resourceLabel, this.resource, "resource", undefined, true) : nothing}
+      ${this.resource ? this.row(this.resourceLabel, this.resource, "resource") : nothing}
       <div class="zr-consent__row zr-consent__row--stacked">
         <dt part="label">${this.scopesLabel}</dt>
         <dd part="value">
@@ -451,20 +450,11 @@ export class ZlConsent extends FormAtom {
     </label>`;
   }
 
-  /**
-   * One labelled value. `cut` shows a value too long for its line with an
-   * ellipsis and in full on hover; it is for the API's identifier only, since
-   * the end of a host is what tells one site from another.
-   */
-  private row(label: string, value: string, name: string, warning?: string, cut = false) {
+  /** One labelled value, shown in full however long it is. */
+  private row(label: string, value: string, name: string, warning?: string) {
     return html`<div class="zr-consent__row">
       <dt part="label">${label}</dt>
-      <dd
-        part="value"
-        class=${cut ? "zr-consent__value--cut" : nothing}
-        title=${cut ? value : nothing}
-        data-testid=${`zitadel-consent-${name}`}
-      >${value}</dd>
+      <dd part="value" data-testid=${`zitadel-consent-${name}`}>${value}</dd>
       ${
         warning
           ? html`<dd class="zr-consent__warning" part="warning" data-testid="zitadel-consent-loopback">
