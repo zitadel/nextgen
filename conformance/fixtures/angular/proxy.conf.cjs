@@ -29,13 +29,30 @@ function stripPrefix(path) {
 const localPath = "./proxy.conf.local.cjs";
 const local = existsSync(localPath) ? require(localPath) : {};
 
+// The OAuth metadata path holds the prefix in the middle (RFC 8414), so only that segment goes.
+function stripMetadataPrefix(path) {
+  return path.replace("/__nextgen", "");
+}
+
+// X-Forwarded-Prefix names the prefix, so the server builds its issuer under it.
+const headers = { "X-Forwarded-Prefix": "/__nextgen" };
+
 module.exports = {
   ...local,
   "/__nextgen": {
     target: server,
     changeOrigin: true,
     xfwd: true,
+    headers,
     pathRewrite: stripPrefix,
     rewrite: stripPrefix,
+  },
+  "/.well-known/oauth-authorization-server/__nextgen": {
+    target: server,
+    changeOrigin: true,
+    xfwd: true,
+    headers,
+    pathRewrite: stripMetadataPrefix,
+    rewrite: stripMetadataPrefix,
   },
 };

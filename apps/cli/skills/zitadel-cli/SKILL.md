@@ -1224,7 +1224,7 @@ An SPA's dev proxy (`vite.config.*`, Angular's `proxy.conf.cjs`) is a plain
 rewrite of `/__nextgen` to the server at `ZITADEL_URL`. It adds no header and no
 credential: the browser sends the project's publishable key on sign-in, and the
 app passes it to the SDK. `setup` writes the key to `.env.local`, as
-`VITE_ZITADEL_PUBLISHABLE_KEY` for the Vite apps and `ZITADEL_PREVIEW_TOKEN` for
+`VITE_ZITADEL_PUBLISHABLE_KEY` for the Vite apps and `ZITADEL_PUBLISHABLE_KEY` for
 Angular. A Vite app reads `ZITADEL_URL` with `loadEnv`, from the process
 environment, then the env files, then the address `setup` ran against. A proxy
 an earlier CLI wrote is reported as outdated, and `doctor --fix` replaces it. A

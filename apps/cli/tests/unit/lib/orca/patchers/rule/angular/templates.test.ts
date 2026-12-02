@@ -48,7 +48,7 @@ const LOCAL_ID = "proj_local";
 
 /** A `.env.local` as setup writes it: the id beside the project's secret. */
 const KEY = "pk_local";
-const ENV_LOCAL = `ZITADEL_PROJECT_ID=${LOCAL_ID}\nZITADEL_PREVIEW_TOKEN=${KEY}\nZITADEL_PROJECT_SECRET=sk_secret\n`;
+const ENV_LOCAL = `ZITADEL_PROJECT_ID=${LOCAL_ID}\nZITADEL_PUBLISHABLE_KEY=${KEY}\nZITADEL_PROJECT_SECRET=sk_secret\n`;
 
 /**
  * An Angular CLI that prints the arguments it was given and whether the
@@ -73,7 +73,7 @@ async function anAppWithTheLauncher(
 function launchedIn(cwd: string, env: Record<string, string> = {}) {
   const {
     ZITADEL_PROJECT_ID: _unset,
-    ZITADEL_PREVIEW_TOKEN: _unsetKey,
+    ZITADEL_PUBLISHABLE_KEY: _unsetKey,
     ...inherited
   } = process.env;
   return { cwd, env: { ...inherited, ...env } };
@@ -144,7 +144,7 @@ describe("launcherTemplate", () => {
       await run(
         process.execPath,
         [LAUNCHER_PATH, "build"],
-        launchedIn(dir, { ZITADEL_PROJECT_ID: "proj_ci", ZITADEL_PREVIEW_TOKEN: KEY }),
+        launchedIn(dir, { ZITADEL_PROJECT_ID: "proj_ci", ZITADEL_PUBLISHABLE_KEY: KEY }),
       );
 
       expect(await moduleIn(dir)).toBe(projectIdModule("proj_ci", KEY));
@@ -156,7 +156,7 @@ describe("launcherTemplate", () => {
       await run(
         process.execPath,
         [LAUNCHER_PATH, "build"],
-        launchedIn(dir, { ZITADEL_PROJECT_ID: "proj_ci", ZITADEL_PREVIEW_TOKEN: KEY }),
+        launchedIn(dir, { ZITADEL_PROJECT_ID: "proj_ci", ZITADEL_PUBLISHABLE_KEY: KEY }),
       );
 
       expect(await moduleIn(dir)).toBe(projectIdModule("proj_ci", KEY));

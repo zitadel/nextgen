@@ -463,7 +463,7 @@ export abstract class AbstractRulePatcher implements Patcher {
         entries: {
           ZITADEL_PROJECT_ID: "",
           ZITADEL_PROJECT_SECRET: "",
-          ZITADEL_PREVIEW_TOKEN: "",
+          ZITADEL_PUBLISHABLE_KEY: "",
           ZITADEL_ENVIRONMENT: "",
           ZITADEL_ISSUER: "",
           ZITADEL_URL: "",
@@ -477,7 +477,7 @@ export abstract class AbstractRulePatcher implements Patcher {
           ZITADEL_PROJECT_ID: ctx.project.id,
           ZITADEL_PROJECT_SECRET: ctx.project.project_secret,
           // The publishable key: the dev proxy attaches it to the sign-in exchange, not the secret.
-          ZITADEL_PREVIEW_TOKEN: ctx.project.preview_secret,
+          ZITADEL_PUBLISHABLE_KEY: ctx.project.preview_secret,
           ZITADEL_ENVIRONMENT: "development",
           ZITADEL_ISSUER: ctx.issuer,
           ZITADEL_URL: ctx.server,
@@ -495,7 +495,7 @@ export abstract class AbstractRulePatcher implements Patcher {
           ZITADEL_URL: ctx.server,
           ZITADEL_PROJECT_ID: ctx.project.id,
           ZITADEL_PROJECT_SECRET: ctx.project.project_secret,
-          ZITADEL_PREVIEW_TOKEN: ctx.project.preview_secret,
+          ZITADEL_PUBLISHABLE_KEY: ctx.project.preview_secret,
           // The setup issuer, so the SSO recovery command (which pins
           // `--env-file .env.development.local`) resolves the local origin
           // rather than falling through to a production `ZITADEL_ISSUER` in

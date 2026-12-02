@@ -494,7 +494,7 @@ describe("SecretCheck.fix", () => {
     await rm(join(dir, SECRET_FILE));
     await write(dir, {
       ".env.development.local":
-        "ZITADEL_PROJECT_ID=other\nZITADEL_PROJECT_SECRET=sk\nZITADEL_PREVIEW_TOKEN=pk\n",
+        "ZITADEL_PROJECT_ID=other\nZITADEL_PROJECT_SECRET=sk\nZITADEL_PUBLISHABLE_KEY=pk\n",
     });
 
     await expect(new SecretCheck().fix(aCheckContext(dir))).rejects.toThrow(
@@ -507,7 +507,7 @@ describe("SecretCheck.fix", () => {
     await aNextProject(dir);
     await rm(join(dir, SECRET_FILE));
     await write(dir, {
-      ".env.development.local": `ZITADEL_PROJECT_ID=${PROJECT_ID}\nZITADEL_PROJECT_SECRET=sk\nZITADEL_PREVIEW_TOKEN=pk\n`,
+      ".env.development.local": `ZITADEL_PROJECT_ID=${PROJECT_ID}\nZITADEL_PROJECT_SECRET=sk\nZITADEL_PUBLISHABLE_KEY=pk\n`,
     });
 
     await new SecretCheck().fix(aCheckContext(dir, { dryRun: true }));

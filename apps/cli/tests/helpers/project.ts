@@ -2333,7 +2333,7 @@ export class ScaffoldedApp {
     return {
       ZITADEL_PROJECT_ID: secret.project_id,
       ZITADEL_PROJECT_SECRET: secret.project_secret,
-      ZITADEL_PREVIEW_TOKEN: secret.preview_secret,
+      ZITADEL_PUBLISHABLE_KEY: secret.preview_secret,
       ...Object.fromEntries(
         Object.entries(file).filter((entry): entry is [string, string] => entry[1] !== undefined),
       ),

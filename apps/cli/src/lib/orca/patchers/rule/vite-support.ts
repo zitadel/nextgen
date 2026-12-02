@@ -37,17 +37,33 @@ function serverAddress(fallback: string): string {
 })(loadEnv("development", process.cwd(), "ZITADEL_").ZITADEL_URL || ${JSON.stringify(fallback)})`;
 }
 
+/** The OAuth metadata path under the proxy prefix: RFC 8414 puts the well-known segment before the issuer's path. */
+const OAUTH_METADATA_KEY = `/.well-known/oauth-authorization-server${PROXY_PATH}`;
+
+/** The `server.proxy` keys the managed wiring writes. */
+const MANAGED_KEYS: ReadonlyArray<string> = [PROXY_PATH, OAUTH_METADATA_KEY];
+
 /**
- * The generated `/__nextgen` entry: a plain rewrite that strips the prefix and forwards the
- * request. It adds no header and no credential. The browser sends the publishable key itself.
+ * The text of a managed entry: a plain rewrite that forwards the request and names the prefix in
+ * `X-Forwarded-Prefix`, so the server builds its issuer under the prefix. It adds no credential.
+ * The browser sends the publishable key itself.
  */
-function proxyEntryCode(server: string): string {
+function proxyEntryCode(server: string, rewrite: string): string {
   return `/* ${PROXY_MARKER} */ {
   target: ${serverAddress(server)},
   changeOrigin: true,
   xfwd: true,
-  rewrite: (path) => path.replace(/^\\${PROXY_PATH}/, "").replace(/^(?!\\/)/, "/"),
+  headers: { "X-Forwarded-Prefix": "${PROXY_PATH}" },
+  rewrite: (path) => ${rewrite},
 }`;
+}
+
+/** The text of the managed entry for `key`: the app's requests lose the prefix, and the metadata path loses it from the middle. */
+function entryCodeOf(key: string, server: string): string {
+  if (key === PROXY_PATH) {
+    return proxyEntryCode(server, `path.replace(/^\\${PROXY_PATH}/, "").replace(/^(?!\\/)/, "/")`);
+  }
+  return proxyEntryCode(server, `path.replace("${PROXY_PATH}", "")`);
 }
 
 /** The slice of a babel AST node this module reads. */
@@ -127,11 +143,15 @@ function commaIndexAfter(text: string): number {
  * entry would drop the sign-in's credential before the client sends the publishable key.
  */
 export function keepLegacyEntry(source: string, out: string): string {
-  const written = managedEntryOf(out);
+  return MANAGED_KEYS.reduce((kept, key) => keepLegacyEntryUnder(source, kept, key), out);
+}
+
+function keepLegacyEntryUnder(source: string, out: string, key: string): string {
+  const written = managedEntryOf(out, key);
   if (written === undefined) {
     return out;
   }
-  const existing = managedEntryOf(source);
+  const existing = managedEntryOf(source, key);
   if (existing === undefined) {
     return cutProperty(out, written);
   }
@@ -149,10 +169,10 @@ function isLegacyManagedProxy(text: string): boolean {
   });
 }
 
-/** The `/__nextgen` entry of the `server.proxy` object in `text`, or undefined when there is none. Throws when `text` cannot be read. */
-function managedEntryOf(text: string): AstNode | undefined {
+/** The entry under `key` in the `server.proxy` object of `text`, or undefined when there is none. Throws when `text` cannot be read. */
+function managedEntryOf(text: string, key: string = PROXY_PATH): AstNode | undefined {
   const proxy = propertyOf(propertyOf(rootOf(text), "server")?.value, "proxy")?.value;
-  return propertyOf(proxy, PROXY_PATH);
+  return propertyOf(proxy, key);
 }
 
 /**
@@ -162,7 +182,11 @@ function managedEntryOf(text: string): AstNode | undefined {
  * since nothing here may rewrite it.
  */
 function withoutManagedEntry(text: string): string {
-  const entry = managedEntryOf(text);
+  return MANAGED_KEYS.reduce((kept, key) => withoutEntry(kept, key), text);
+}
+
+function withoutEntry(text: string, key: string): string {
+  const entry = managedEntryOf(text, key);
   if (entry === undefined) {
     return text;
   }
@@ -211,9 +235,11 @@ export function viteProxyEdit(
       }
       serverConfig.proxy ??= {};
       const proxyConfig = config.objectAt(serverConfig, "proxy");
-      const addsProxy = proxyConfig[PROXY_PATH] === undefined;
-      if (addsProxy) {
-        proxyConfig[PROXY_PATH] = builders.raw(proxyEntryCode(server));
+      const addsProxy = MANAGED_KEYS.some((key) => proxyConfig[key] === undefined);
+      for (const key of MANAGED_KEYS) {
+        if (proxyConfig[key] === undefined) {
+          proxyConfig[key] = builders.raw(entryCodeOf(key, server));
+        }
       }
       const addsImport = !config.module.imports.$items.some((item) => {
         return item.local === "loadEnv" && item.from === "vite";
@@ -267,10 +293,12 @@ function wiringComplete(source: string): boolean {
     },
   );
   const server = propertyOf(rootOf(source), "server")?.value;
+  const proxy = propertyOf(server, "proxy")?.value;
   return (
     importsLoadEnv &&
     propertyOf(server, "port") !== undefined &&
-    propertyOf(server, "strictPort") !== undefined
+    propertyOf(server, "strictPort") !== undefined &&
+    MANAGED_KEYS.every((key) => propertyOf(proxy, key) !== undefined)
   );
 }
 

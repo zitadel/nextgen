@@ -74,7 +74,7 @@ describe("AngularPatcher.plan", () => {
     expect(proxy).toContain('"/__nextgen"');
     expect(proxy).toContain("pathRewrite: stripPrefix");
     expect(proxy).not.toContain("ZITADEL_PROJECT_SECRET");
-    expect(proxy).not.toContain("authorization");
+    expect(proxy).not.toContain('"authorization"');
   });
 
   it("hands the app the publishable key through the project module", () => {
@@ -100,6 +100,19 @@ describe("the generated proxy.conf.cjs, loaded as Node loads it", () => {
     expect(conf["/__nextgen"]?.rewrite("/__nextgen/api/v1/sessions/exchange")).toBe(
       "/api/v1/sessions/exchange",
     );
+  });
+
+  it("forwards the OAuth metadata path with the prefix taken out of its middle", () => {
+    const conf = loadProxyConf(
+      proxyConfTemplate(),
+      "ZITADEL_URL=https://zitadel.example.com\n",
+    ) as Record<string, { rewrite: (path: string) => string; headers: Record<string, string> }>;
+    const metadata = conf["/.well-known/oauth-authorization-server/__nextgen"];
+
+    expect(metadata?.rewrite("/.well-known/oauth-authorization-server/__nextgen/oauth/p1")).toBe(
+      "/.well-known/oauth-authorization-server/oauth/p1",
+    );
+    expect(metadata?.headers["X-Forwarded-Prefix"]).toBe("/__nextgen");
   });
 
   it("merges the developer's entries from proxy.conf.local.cjs beside the managed one", () => {

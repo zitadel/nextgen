@@ -79,8 +79,16 @@ describe("viteProxyEdit", () => {
     expect(out).toContain("xfwd: true");
     expect(out).toContain("rewrite:");
     expect(out).not.toContain("ZITADEL_PROJECT_SECRET");
-    expect(out).not.toContain("authorization");
+    expect(out).not.toContain('"authorization"');
     expect(out).not.toContain("configure");
+  });
+
+  it("names the prefix in X-Forwarded-Prefix and forwards the OAuth metadata path under it", () => {
+    const out = edit(BARE_CONFIG);
+
+    expect(out).toContain('"X-Forwarded-Prefix": "/__nextgen"');
+    expect(out).toContain('"/.well-known/oauth-authorization-server/__nextgen"');
+    expect(out.match(/zitadel:proxy:v5/g)).toHaveLength(2);
   });
 
   it("keeps the developer's own proxy entries alongside the managed one", () => {
@@ -122,7 +130,7 @@ describe("viteProxyEdit", () => {
     const out = edit(custom);
 
     expect(out).toContain("https://custom.example");
-    expect(out).not.toContain("zitadel:proxy:");
+    expect(out.match(/zitadel:proxy:v5/g)).toHaveLength(1);
   });
 
   it("imports loadEnv from vite, once", () => {

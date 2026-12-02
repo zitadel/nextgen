@@ -29,12 +29,12 @@ const projectId = process.env.ZITADEL_PROJECT_ID || fromEnvLocal("ZITADEL_PROJEC
 if (!projectId) {
   throw new Error("ZITADEL_PROJECT_ID is not set: add it to .env.local (zitadel setup writes it) or to the environment.");
 }
-const publishableKey = process.env.ZITADEL_PREVIEW_TOKEN || fromEnvLocal("ZITADEL_PREVIEW_TOKEN");
+const publishableKey = process.env.ZITADEL_PUBLISHABLE_KEY || fromEnvLocal("ZITADEL_PUBLISHABLE_KEY");
 if (!publishableKey) {
-  throw new Error("ZITADEL_PREVIEW_TOKEN is not set: add it to .env.local (zitadel setup writes it) or to the environment.");
+  throw new Error("ZITADEL_PUBLISHABLE_KEY is not set: add it to .env.local (zitadel setup writes it) or to the environment.");
 }
 const path = join(__dirname, "src/app/zitadel-project.ts");
-const contents = `// Written by zitadel-ng.cjs from ZITADEL_PROJECT_ID and ZITADEL_PREVIEW_TOKEN. Not committed.\nexport const ZITADEL_PROJECT_ID = ${JSON.stringify(projectId)};\nexport const ZITADEL_PUBLISHABLE_KEY = ${JSON.stringify(publishableKey)};\n`;
+const contents = `// Written by zitadel-ng.cjs from ZITADEL_PROJECT_ID and ZITADEL_PUBLISHABLE_KEY. Not committed.\nexport const ZITADEL_PROJECT_ID = ${JSON.stringify(projectId)};\nexport const ZITADEL_PUBLISHABLE_KEY = ${JSON.stringify(publishableKey)};\n`;
 if (read(path) !== contents) {
   writeFileSync(path, contents);
 }

@@ -132,7 +132,7 @@ describe("preview list", () => {
         await app.bindEnvironment("preview", {
           ZITADEL_PROJECT_ID: "proj_preview",
           ...(PREVIEW_CREDENTIAL === "project"
-            ? { ZITADEL_PREVIEW_TOKEN: "pt" }
+            ? { ZITADEL_PUBLISHABLE_KEY: "pt" }
             : { ZITADEL_PROJECT_SECRET: "sk" }),
         });
 
