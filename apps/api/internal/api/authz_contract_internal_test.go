@@ -64,7 +64,10 @@ type gateRow struct {
 	// it finds before the gate.
 	variant string
 	// cookie pins whether the spec lets the Console session cookie call it.
-	cookie   bool
+	cookie bool
+	// object is the catalog type the Check names when it is not the project:
+	// a resource with relations of its own (ADR 094 §1), asked by id.
+	object   string
 	relation string
 	// why explains a relation that is not the one the operation implies
 	// (impliedRelation); it must be empty on a row that follows the rule.
@@ -132,6 +135,7 @@ const (
 	whyPreviewRemoval       = "ends a preview early and keeps its deployments in the history; the spec scopes it to deployment.write"
 	whyReleaseRevoke        = "marks the release revoked and keeps it; the spec scopes it to release.write"
 	whyVariableDelete       = "a variable is configuration: whoever may overwrite one can already destroy it (variable.go)"
+	whySessionList          = "each session records the IP and user agent its user signed in from, so only the project's admins list them; a person lists their own with listMySessions (ADR 094 §3)"
 )
 
 // gateRows is the contract table, one row per gated operation (two for an
@@ -248,10 +252,11 @@ var gateRows = []gateRow{
 	// Search answers for the project before it reads any type.
 	{op: "Search", cookie: true, relation: viewer, why: whyQuery, target: onProject, list: true, miss: projectCodes.readMiss},
 
-	// Sessions, as an operator manages them.
-	{op: "QuerySessions", relation: viewer, why: whyQuery, target: onProject, denied: sessionCodes.denied, miss: sessionCodes.readMiss},
-	{op: "GetSession", relation: viewer, target: onResource, idField: "SessionID", kind: domain.ResourceKindSession, denied: sessionCodes.denied, miss: sessionCodes.readMiss},
-	{op: "RevokeSession", relation: admin, target: onResource, idField: "SessionID", kind: domain.ResourceKindSession, denied: sessionCodes.denied, miss: sessionCodes.readMiss},
+	// Sessions (ADR 094 §3): read and ended by the session's own user, an
+	// admin of its project and operators; listed to the project's admins.
+	{op: "QuerySessions", relation: admin, why: whySessionList, target: onProject, denied: sessionCodes.denied, miss: sessionCodes.readMiss},
+	{op: "GetSession", object: domain.AuthzObjectTypeSession, relation: domain.AuthzRelationSessionReader, target: onResource, idField: "SessionID", kind: domain.ResourceKindSession, denied: sessionCodes.denied, miss: sessionCodes.readMiss},
+	{op: "RevokeSession", object: domain.AuthzObjectTypeSession, relation: domain.AuthzRelationSessionRevoker, target: onResource, idField: "SessionID", kind: domain.ResourceKindSession, denied: sessionCodes.denied, miss: sessionCodes.readMiss},
 
 	// Teams. A refused delete is team.permission_denied, whatever the Check
 	// answered (requireTeamDelete).
@@ -333,9 +338,20 @@ type recordingAuthzStmts struct {
 	foothold bool
 	rsi      map[string]domain.ResourceScope
 
-	mu        sync.Mutex
-	checks    []domain.AuthzCheckParams
-	operators []domain.AuthzPlatformCheckParams
+	// sessionUser answers CheckSessionUser.
+	sessionUser bool
+
+	mu           sync.Mutex
+	checks       []domain.AuthzCheckParams
+	operators    []domain.AuthzPlatformCheckParams
+	sessionUsers []domain.AuthzSessionUserParams
+}
+
+func (s *recordingAuthzStmts) CheckSessionUser(_ context.Context, params domain.AuthzSessionUserParams) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.sessionUsers = append(s.sessionUsers, params)
+	return s.sessionUser, nil
 }
 
 func (s *recordingAuthzStmts) ActiveSystemCatalogID(context.Context) (string, error) {
@@ -542,6 +558,7 @@ func runGateRow(t *testing.T, row gateRow, p gatePrincipal, foothold bool) {
 	require.Len(t, checks, 1, "the gate asks one Check before it refuses")
 	assert.Equal(t, want, checks[0], "the Check the gate asked")
 	assert.Empty(t, f.stmts.operators, "a principal outside the platform project is never asked the operator question")
+	assert.Empty(t, f.stmts.sessionUsers, "a principal homed outside the session's project is never asked whether it is the session's user")
 	f.assertNoFakeReached(t)
 	wantCode := row.miss
 	if foothold {
@@ -617,10 +634,24 @@ func prepareGateCall(t *testing.T, f *gateFixture, row gateRow, p gatePrincipal)
 	case onTarget:
 		want.ResourceID = call.id
 	}
+	if row.object != "" {
+		// The resolver answers an object relation from the object's row and
+		// then the project: storage is asked the admin half (sessionArms).
+		want = sessionArms(t, row, want)
+	}
 	if row.setup != nil {
 		row.setup(t, f, call)
 	}
 	return call, want
+}
+
+// sessionArms is the project Check a session relation becomes (ADR 094 §2):
+// reader and revoker close from admin on the session's project, which storage
+// is asked once the caller is not the session's own user.
+func sessionArms(t *testing.T, row gateRow, projectCheck domain.AuthzCheckParams) domain.AuthzCheckParams {
+	t.Helper()
+	require.Equal(t, domain.AuthzObjectTypeSession, row.object, "%s: only the session has relations of its own", row.op)
+	return projectCheck.SessionAdminParams()
 }
 
 // opArgs are an operation's arguments after the context: a zero request body
@@ -817,8 +848,16 @@ var removalVerb = regexp.MustCompile(`^(Delete|Remove|Revoke|Cancel)([A-Z]|$)`)
 
 // impliedRelation is the relation an operation implies by what it does: a
 // removal (DELETE, or a removal verb) asks admin, any other read (GET) viewer,
-// anything else editor.
-func impliedRelation(op string, spec specOperation) string {
+// anything else editor. A session is read by its reader and ended by its
+// revoker (ADR 094 §3).
+func impliedRelation(op, object string, spec specOperation) string {
+	removal := spec.method == "DELETE" || removalVerb.MatchString(op)
+	if object == domain.AuthzObjectTypeSession {
+		if removal {
+			return domain.AuthzRelationSessionRevoker
+		}
+		return domain.AuthzRelationSessionReader
+	}
 	switch {
 	case spec.method == "DELETE" || removalVerb.MatchString(op):
 		return admin
@@ -840,7 +879,7 @@ func TestGateRelationsFollowTheOperation(t *testing.T) {
 		if !ok {
 			continue // TestGateContractCoversEveryOperation reports it
 		}
-		rule := impliedRelation(row.op, spec)
+		rule := impliedRelation(row.op, row.object, spec)
 		if row.relation == rule {
 			assert.Empty(t, row.why, "%s: %s %s asks %s, as it implies, so its why is stale", rowName(row), spec.method, spec.path, rule)
 			continue

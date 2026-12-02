@@ -32938,9 +32938,11 @@ func (s *EventMetadataAuthorizationPath) UnmarshalText(data []byte) error {
 
 // The observed HTTP requestor context, set only on events from an API request (`request.api`).
 type EventMetadataClient struct {
-	// The client IP, from the first `X-Forwarded-For` hop or the remote address.
+	// The client IP, from the first `X-Forwarded-For` hop or the remote address. Answered only to an admin
+	// of the event's project, as a session's IP is; absent for anyone else.
 	IP OptString `json:"ip"`
-	// The observed `User-Agent` header.
+	// The observed `User-Agent` header. Answered only to an admin of the event's project, as a session's
+	// user agent is; absent for anyone else.
 	UserAgent OptString `json:"user_agent"`
 	// The `Origin` header, when present.
 	Origin OptString `json:"origin"`

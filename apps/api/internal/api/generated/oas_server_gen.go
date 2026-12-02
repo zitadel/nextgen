@@ -949,6 +949,9 @@ type Handler interface {
 	// session itself expiring. To restore a dropped level, use step-up authentication: create an
 	// authentication attempt with the same `session_id`.
 	//
+	// A session is read by its own user, by an admin of its project and by the deployment's operators. A
+	// viewer or an editor of the project is refused.
+	//
 	// GET /sessions/{session_id}
 	GetSession(ctx context.Context, params GetSessionParams) (GetSessionRes, error)
 	// GetTeam implements getTeam operation.
@@ -1496,7 +1499,8 @@ type Handler interface {
 	// Returns a page of a project's sessions.
 	//
 	// Sessions of every lifecycle state are returned; each carries its `state`. Requires the
-	// `session.read` scope.
+	// `session.read` scope and the admin role on the project: each session records the IP and user agent
+	// its user signed in from, so a viewer or an editor is refused.
 	//
 	// POST /sessions/query
 	QuerySessions(ctx context.Context, req *QuerySessionsRequest, params QuerySessionsParams) (QuerySessionsRes, error)
@@ -1607,9 +1611,9 @@ type Handler interface {
 	// Revokes a session by deleting it, immediately and for good. A later `getSession`
 	// (`GET /sessions/{session_id}`) for it answers `404`.
 	//
-	// This is the operator revoke path. It requires the `session.delete` scope on a project-bound
-	// credential. End-user sign-out with the session cookie is `DELETE /sessions/me` (`sessionCookie`
-	// scheme).
+	// It requires the `session.delete` scope, and is allowed to the session's own user, to an admin of its
+	// project and to the deployment's operators. End-user sign-out with the session cookie is
+	// `DELETE /sessions/me` (`sessionCookie` scheme).
 	//
 	// Idempotent: revoking a session that does not exist, or was already revoked, still returns `204`.
 	// After revocation, any tokens derived from the session are invalidated.

@@ -544,7 +544,9 @@ own. So the checks land before the operations they bound.
 1. **§6:** a person's own reads take their token, and `listMySessions`. This
    changes nobody's access to anyone else.
 2. **§2 and §3:** the session type in all three dialects, the resolver and
-   oracle, then the session gates, each with its contract row.
+   oracle, then the session gates, each with its contract row. **Built**, with
+   escalation path 6's events half: a request's `ip` and `user_agent` are
+   answered to the project's admins only.
 3. **§8:** on the platform issuer, configuration names the clients that
    skip consent. Before this, no step may let a person publish an
    application on the platform project.

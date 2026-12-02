@@ -137,6 +137,8 @@ func exchangeInputFromRequest(req *api.ExchangeRequest, params api.ExchangeHando
 	return input, nil
 }
 
+// GetSession reads a session for whoever holds session#reader on it (ADR 094
+// §3): its own user, an admin of its project, or an operator.
 func (h Handler) GetSession(ctx context.Context, params api.GetSessionParams) (api.GetSessionRes, error) {
 	projectID, err := h.requireResourceAccess(ctx, string(params.SessionID), sessionAccess, opRead)
 	if err != nil {
@@ -231,8 +233,11 @@ func (h Handler) GetMySessionCsrfToken(ctx context.Context, params api.GetMySess
 	}, nil
 }
 
+// QuerySessions lists a project's sessions to its admins (ADR 094 §3): each
+// records the IP and user agent its user signed in from, so a viewer or an
+// editor is refused. A person lists their own sessions with listMySessions.
 func (h Handler) QuerySessions(ctx context.Context, req *api.QuerySessionsRequest, params api.QuerySessionsParams) (api.QuerySessionsRes, error) {
-	if err := h.requireProjectAccess(ctx, string(params.ProjectID), sessionAccess, opRead); err != nil {
+	if err := h.requireProjectAccess(ctx, string(params.ProjectID), sessionAccess, opAdminRead); err != nil {
 		return nil, err
 	}
 	listed, err := h.sessionService.List(ctx, mapQuerySessionsToService(string(params.ProjectID), req))
@@ -261,6 +266,8 @@ func mapQuerySessionsToService(projectID string, req *api.QuerySessionsRequest) 
 	return input
 }
 
+// RevokeSession ends a session for whoever holds session#revoker on it (ADR
+// 094 §3): its own user, an admin of its project, or an operator.
 func (h Handler) RevokeSession(ctx context.Context, params api.RevokeSessionParams) (api.RevokeSessionRes, error) {
 	projectID, err := h.requireResourceAccess(ctx, string(params.SessionID), sessionAccess, opDelete)
 	if err != nil {

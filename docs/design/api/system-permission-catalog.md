@@ -327,13 +327,22 @@ not yet exposed.
 >
 > **Held by:** runtime-plane `session.write` belongs to the first-party app /
 > flow-engine backend (`sk_proj_`), **not** admin bundles, `sk_team_`, or browser
-> nonces. Operator `session.read` / `session.delete` are the admin/bundle grants.
+> nonces. `session.read` / `session.delete` are admin grants: each session records
+> the IP and user agent its user signed in from, so no viewer bundle holds them.
+>
+> **Relations of its own ([ADR 094](../../adrs/094-project-permission-model.md) §2–§3):**
+> `session` is the catalog's first type below a project.
+> `define reader: user or admin from project` and
+> `define revoker: user or admin from project`, where `project` and `user` are
+> implied by the session's own row and never assigned. A session is read and
+> ended by its own user, by an admin of its project (an owning team's member
+> included) and by operators; a viewer or an editor is refused.
 
 | Permission | Endpoints | Notes |
 |---|---|---|
-| `session.read` | `POST /sessions/query`, `GET /sessions/{id}` | Operator list + get. |
+| `session.read` | `POST /sessions/query`, `GET /sessions/{id}` | List: `admin` on the project. Get: `session#reader`. |
 | `session.write` | `POST /sessions`, `POST /sessions/exchange` | App plane: optional anonymous shell; handoff exchange (create or upgrade authenticated session). |
-| `session.delete` | `DELETE /sessions/{id}` | Operator revoke. |
+| `session.delete` | `DELETE /sessions/{id}` | Revoke: `session#revoker`. |
 
 ### Auth attempts
 
@@ -357,7 +366,7 @@ not yet exposed.
 
 | Permission | Endpoints | Notes |
 |---|---|---|
-| `events.read` | `GET /events/{event_id}`, `GET /events` | All audit categories (`request`, `auth`, `session`, `admin`, `entity`, `signal`). Filter with `category` / `event_type`. |
+| `events.read` | `GET /events/{event_id}`, `GET /events` | All audit categories (`request`, `auth`, `session`, `admin`, `entity`, `signal`). Filter with `category` / `event_type`. The IP and user agent a request came from (`metadata.client.ip`, `metadata.client.user_agent`) are answered only to an admin of the project, as a session's are ([ADR 094](../../adrs/094-project-permission-model.md), escalation path 6). |
 
 ### Imports
 
@@ -452,11 +461,13 @@ app_group.read,
 grant.read,
 schema.read,
 flow_definition.read,
-session.read,
 auth_attempt.read,
 events.read,
 import.read
 ```
+
+`session.read` is not in this bundle: a viewer reads no session, its own
+excepted ([ADR 094](../../adrs/094-project-permission-model.md) §3).
 
 ### `team_admin`
 
