@@ -1,4 +1,3 @@
-import { _resetConfigForTesting } from "@zitadel/api/config";
 import type { ZitadelGetSessionOptions as CoreGetSessionOptions } from "@zitadel/sdk-core/session";
 
 import { beforeEach, describe, expect, expectTypeOf, it } from "vitest";
@@ -7,9 +6,7 @@ import type { ZitadelGetSessionOptions } from "../session";
 
 import { getSession } from "../session";
 
-beforeEach(() => {
-  _resetConfigForTesting();
-});
+beforeEach(() => {});
 
 describe("getSession()", () => {
   it("refuses to run server-side and points at auth()", async () => {

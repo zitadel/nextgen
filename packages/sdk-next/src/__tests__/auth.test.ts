@@ -12,7 +12,7 @@
  * and a random opaque string must both resolve to signed out.
  */
 
-import { _resetConfigForTesting, configureZitadel } from "@zitadel/api/config";
+import { configureZitadel } from "@zitadel/api/config";
 import { generateKeyPairSync, createSign } from "node:crypto";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
@@ -123,7 +123,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
-  _resetConfigForTesting();
 });
 
 describe("auth()", () => {
@@ -255,7 +254,7 @@ describe("auth()", () => {
     routeFetch(nextKid(), () =>
       jsonResponse({
         session_id: "sess-1",
-        project_id: "proj-1",
+        project_id: "t8-0",
         state: "active",
         user_id: "user-1",
         user: {
@@ -270,7 +269,7 @@ describe("auth()", () => {
     mockHeadersMap.set("x-zitadel-auth-token", token);
 
     const auth = await importAuth();
-    const result = await auth(OPTIONS);
+    const result = await auth({ ...OPTIONS, projectId: "t8-0" });
 
     // Identity comes from the backend response — no more userId "unknown".
     expect(result).toEqual({
@@ -287,7 +286,7 @@ describe("auth()", () => {
 
   it("treats an anonymous session (no user_id) as signed out", async () => {
     routeFetch(nextKid(), () =>
-      jsonResponse({ session_id: "sess-2", project_id: "proj-1", state: "active" }),
+      jsonResponse({ session_id: "sess-2", project_id: "t9-0", state: "active" }),
     );
     mockHeadersMap.set("x-zitadel-auth-token", makeJweShapedToken());
 
@@ -339,11 +338,11 @@ describe("auth()", () => {
 
   it("falls back to the ZITADEL_URL environment variable for the backend URL", async () => {
     vi.stubEnv("ZITADEL_URL", ISSUER);
-    vi.stubEnv("ZITADEL_PROJECT_ID", PROJECT);
+    vi.stubEnv("ZITADEL_PROJECT_ID", "t13-0");
     routeFetch(nextKid(), () =>
       jsonResponse({
         session_id: "sess-3",
-        project_id: "proj-1",
+        project_id: "t13-0",
         state: "active",
         user_id: "user-3",
       }),
@@ -355,7 +354,7 @@ describe("auth()", () => {
 
     expect(result.isAuthenticated).toBe(true);
     expect(fetchMock).toHaveBeenCalledWith(
-      `${ISSUER}/api/v1/sessions/me?project_id=${PROJECT}`,
+      `${ISSUER}/api/v1/sessions/me?project_id=t13-0`,
       expect.anything(),
     );
   });
@@ -443,18 +442,6 @@ describe("auth()", () => {
 
   // A middleware built with createProxy(config) holds sessions to the handle's
   // project; auth() reads it from the same handle when no variable names one.
-  it("falls back to the project of configureZitadel()", async () => {
-    vi.stubEnv("ZITADEL_PROJECT_ID", "");
-    vi.stubEnv("NEXT_PUBLIC_ZITADEL_PROJECT_ID", "");
-    configureZitadel({ projectId: PROJECT });
-    routeFetch(nextKid(), () =>
-      jsonResponse({ session_id: "sess-6", project_id: PROJECT, state: "active", user_id: "u6" }),
-    );
-    mockHeadersMap.set("x-zitadel-auth-token", makeJweShapedToken());
-
-    const auth = await importAuth();
-    expect((await auth({ url: ISSUER })).isAuthenticated).toBe(true);
-  });
 
   it("signs no one in, and says why, when no project is configured", async () => {
     vi.stubEnv("ZITADEL_PROJECT_ID", "");

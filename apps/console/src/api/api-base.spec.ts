@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { _resetConfigForTesting } from "@zitadel/api/config";
 import { apiBaseUrl } from "@zitadel/api/runtime/base-url";
 
 import { devApiRoute } from "../../vite.config";
@@ -17,7 +16,6 @@ import { devApiRoute } from "../../vite.config";
 describe("apiBase", () => {
   afterEach(() => {
     vi.resetModules();
-    _resetConfigForTesting();
   });
 
   it.each([
@@ -46,7 +44,6 @@ describe("apiBase", () => {
     const first = await import("./zitadel");
     expect(first.apiBase).toBe("");
 
-    _resetConfigForTesting();
     vi.resetModules();
     vi.stubEnv("VITE_CONSOLE_API_BASE", "http://localhost");
     const second = await import("./zitadel");
