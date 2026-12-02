@@ -18,7 +18,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/go-faster/jx"
 	"github.com/ogen-go/ogen/ogenerrors"
 	"github.com/ogen-go/ogen/validate"
 	"github.com/stretchr/testify/require"
@@ -444,9 +443,9 @@ func TestDomainErrorDetails_fullErrorInResponseComposesWithProducerDetails(t *te
 	require.Contains(t, string(details.Details.Value["parent"]), "json: cannot unmarshal number")
 }
 
-// bodyFieldPaths turns ogen's nested validation failures into the dotted
+// validationFieldPaths turns ogen's nested validation failures into the dotted
 // paths the decode error names, without any of the leaf error text.
-func TestBodyFieldPathsOfAValidationFailure(t *testing.T) {
+func TestValidationFieldPaths(t *testing.T) {
 	t.Parallel()
 
 	nested := &validate.Error{Fields: []validate.FieldError{
@@ -459,82 +458,8 @@ func TestBodyFieldPathsOfAValidationFailure(t *testing.T) {
 	}}
 	wrapped := &ogenerrors.DecodeRequestError{Err: fmt.Errorf("validate: %w", nested)}
 
-	require.Equal(t, []string{"idp.slug", "idp.oidc.client_secret"}, bodyFieldPaths(wrapped))
-	require.Nil(t, bodyFieldPaths(&ogenerrors.DecodeRequestError{Err: errors.New("unexpected end of JSON input")}))
-}
-
-// asOgenDecodes fails a body as ogen's request decoder does: decoding wrapped
-// in the body's error and joined with the closers' (none failed), validation
-// after it wrapped as "validate", and either wrapped in the request's error.
-func asOgenDecodes(t *testing.T, body string, into interface {
-	Decode(*jx.Decoder) error
-	Validate() error
-},
-) error {
-	t.Helper()
-	err := into.Decode(jx.DecodeStr(body))
-	if err != nil {
-		err = errors.Join(&ogenerrors.DecodeBodyError{ContentType: "application/json", Body: []byte(body), Err: err}, nil)
-	} else if err = into.Validate(); err != nil {
-		err = fmt.Errorf("validate: %w", err)
-	}
-	require.Error(t, err, "%s decodes and validates", body)
-	return &ogenerrors.DecodeRequestError{Err: err}
-}
-
-// A body that would not decode is refused naming the field it got wrong,
-// whatever it got wrong, so a client that sent it without reading its schema
-// (an agent, from a tool that lists the body without one) can fix it.
-func TestBodyFieldPathsNameWhatABodyGotWrong(t *testing.T) {
-	t.Parallel()
-	application := func() interface {
-		Decode(*jx.Decoder) error
-		Validate() error
-	} {
-		return &api.CreateApplicationRequest{}
-	}
-	for _, tt := range []struct {
-		name string
-		body string
-		want []string
-	}{
-		{name: "a value of the wrong type", body: `{"application":{"slug":"shop","name":5,"clients":[]}}`, want: []string{"application.name"}},
-		{name: "an object where a string goes", body: `{"application":{"slug":"shop","name":{"a":1},"clients":[]}}`, want: []string{"application.name"}},
-		{name: "a field missing below the top", body: `{"application":{"slug":"shop"}}`, want: []string{"application.name", "application.clients"}},
-		{name: "a field the body has no property for", body: `{"application":{"slug":"shop","name":"Shop","clients":[],"nmae":"Shop"}}`, want: []string{"application.nmae"}},
-		{name: "a wrong value inside a list", body: `{"application":{"slug":"shop","name":"Shop","clients":[{"slug":5}]}}`, want: []string{"application.clients.slug"}},
-		{name: "a field missing at the top", body: `{}`, want: []string{"application"}},
-	} {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			require.Equal(t, tt.want, bodyFieldPaths(asOgenDecodes(t, tt.body, application())))
-		})
-	}
-
-	t.Run("a value of the wrong type at the top", func(t *testing.T) {
-		t.Parallel()
-		require.Equal(t, []string{"limit"}, bodyFieldPaths(asOgenDecodes(t, `{"limit":"ten"}`, &api.QueryUsersRequest{})))
-	})
-	t.Run("a value validation refuses after decoding", func(t *testing.T) {
-		t.Parallel()
-		require.Equal(t, []string{"limit"}, bodyFieldPaths(asOgenDecodes(t, `{"limit":1000}`, &api.QueryUsersRequest{})))
-	})
-	t.Run("nothing, for a body that is no JSON", func(t *testing.T) {
-		t.Parallel()
-		require.Nil(t, bodyFieldPaths(asOgenDecodes(t, `{"application":`, application())))
-	})
-	t.Run("a name and never a value", func(t *testing.T) {
-		t.Parallel()
-		err := asOgenDecodes(t, `{"application":{"slug":"shop","name":["s3cr3t-value-xyz"],"clients":[]}}`, application())
-		require.Contains(t, err.Error(), "decode field", "ogen's own text says where it failed")
-		require.Equal(t, []string{"application.name"}, bodyFieldPaths(err))
-	})
-	t.Run("not a key too long to be a name", func(t *testing.T) {
-		t.Parallel()
-		key := strings.Repeat("k", maxFieldName+1)
-		err := asOgenDecodes(t, `{"application":{"slug":"shop","name":"Shop","clients":[],"`+key+`":1}}`, application())
-		require.Equal(t, []string{"application"}, bodyFieldPaths(err))
-	})
+	require.Equal(t, []string{"idp.slug", "idp.oidc.client_secret"}, validationFieldPaths(wrapped))
+	require.Nil(t, validationFieldPaths(&ogenerrors.DecodeRequestError{Err: errors.New("unexpected end of JSON input")}))
 }
 
 // unmappedClientCodes are the codes errorResponse answers with 500 only because

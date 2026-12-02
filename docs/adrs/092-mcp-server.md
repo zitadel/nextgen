@@ -226,12 +226,8 @@ its tools may change, and on by default.
   - The listed body takes any object, so a client that checks arguments
     against the listed schema lets every body the API takes through. The API
     checks the body as it checks one sent over HTTP, and a body that does
-    not decode is refused with `req.invalid`, which names the fields it got
-    wrong: one missing, one the body has no property for, and one whose
-    value has the wrong type or is outside its enum or pattern, by its path
-    from the body's top (`application.clients.slug`). The server's
-    instructions say so, so an agent that sent a body without reading its
-    schema corrects the field it is told.
+    not decode is refused with `req.invalid`, which names a field that is
+    missing or whose value is outside its enum or pattern.
   - `getToolSchema` is read-only and reads nothing of a project: the schemas
     are the API's contract, which the server serves to anyone at
     `/api/v1/openapi.json`. It is listed whenever a tool shown lists its body

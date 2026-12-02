@@ -194,32 +194,6 @@ func TestMCPEndpoint(t *testing.T) {
 		assert.Equal(t, http.StatusBadRequest, answer.Status)
 		assert.Equal(t, "req.invalid", answer.Error.Code)
 		assert.Equal(t, []string{"layout"}, answer.Error.Details.Details.Fields)
-
-		// Whatever the body got wrong, the refusal names where: a value of
-		// the wrong type, a field the body has no property for, and a field
-		// missing below the top.
-		for body, fields := range map[string][]string{
-			`{"theme":"dark"}`:                 {"theme"},
-			`{"layuot":"split"}`:               {"layuot"},
-			`{"typography":{"font_family":5}}`: {"typography.font_family"},
-		} {
-			var arguments map[string]any
-			require.NoError(t, json.Unmarshal([]byte(`{"body":`+body+`}`), &arguments))
-			refused, err := session.CallTool(t.Context(), &sdk.CallToolParams{Name: "publishBranding", Arguments: arguments})
-			require.NoError(t, err)
-			require.True(t, refused.IsError, body)
-			require.NoError(t, json.Unmarshal([]byte(mcpText(t, refused)), &answer), mcpText(t, refused))
-			assert.Equal(t, "req.invalid", answer.Error.Code, body)
-			assert.Equal(t, fields, answer.Error.Details.Details.Fields, body)
-		}
-		missing, err := session.CallTool(t.Context(), &sdk.CallToolParams{
-			Name:      "publishApplication",
-			Arguments: map[string]any{"body": map[string]any{"application": map[string]any{"slug": "shop"}}},
-		})
-		require.NoError(t, err)
-		require.True(t, missing.IsError)
-		require.NoError(t, json.Unmarshal([]byte(mcpText(t, missing)), &answer), mcpText(t, missing))
-		assert.Equal(t, []string{"application.name", "application.clients"}, answer.Error.Details.Details.Fields)
 	})
 
 	t.Run("an operation that answers with a credential answers the tool with it", func(t *testing.T) {

@@ -466,7 +466,6 @@ const instructions = "Each tool but " + schemaToolName + " is one operation of t
 	"A project_id you leave out means the credential's own project: a project secret's project, or the home project of the person signed in, which holds their account and not necessarily their work; search reads further, as its description says. " +
 	"A tool's name is the operation's operationId, as the API reference names it. " +
 	"A body whose schema is too long to list says so: read the tool's whole schema with " + schemaToolName + " before you send one. " +
-	"A body the API cannot read is refused as req.invalid, with the fields it got wrong in details.details.fields. " +
 	"You are shown the tools this credential's scopes allow. " +
 	"Confirm with the user before calling a tool that creates, changes or deletes. A tool that deletes, revokes, rolls back, deploys or replaces a password asks the user itself where its description says so, and is then refused when it cannot. " +
 	"A tool that returns a resource, or a page of them, and no credential, takes fields: dot-paths such as [\"occurred_at\", \"payload.operation_id\"] that each resource is cut to, nested as it was; a page keeps its next_page_token. Name them to keep a large result small. " +
