@@ -139,6 +139,28 @@ its tools may change, and on by default.
 - The API's answer is the result: the response body on success, and for a
   refused request an error result with the status and the API's error body,
   whose code lets the agent correct the call.
+- **A result can be cut to the fields the agent needs.** A tool whose
+  operation answers a resource, or a page of them (an object that declares
+  `next_page_token` and one list), takes `fields`: dot-paths, as the CLI's
+  `--fields` takes them. The endpoint asks the API as it always does and cuts
+  the answer: each resource keeps those paths, nested as they were, and a page
+  keeps `next_page_token`. A path a resource does not carry is left out of it;
+  one that matched nothing in a non-empty answer is named in a second text
+  beside the result, so a misspelt path does not read as data the project
+  lacks. The answer is not judged against the response schema, whose open
+  objects (an event's `payload`) cannot say which paths exist. A refusal
+  and an empty answer (`createGrant`'s 202) come back as without `fields`, and an operation that answers no resource refuses
+  `fields` as any argument it does not take. A call names at most 64 paths of at
+  most 256 bytes each. The question before a destructive call (§6) does not
+  show `fields`, which only cuts the answer. A tool whose operation
+  answers with a credential (§4, `x-zitadel-returns-secret`) takes no
+  `fields`: the credential is shown once, and a path that cut it out would
+  lose it, since nothing reads it again. No operation may declare a
+  parameter of that name; a test holds it. The argument changes neither the
+  request nor what it is authorized for, only how much of the answer an
+  agent's context carries: twenty events with their payloads and metadata
+  are tens of kilobytes, the two fields an investigation reads a few hundred
+  bytes.
 - A `project_id` a call leaves out is the credential's project. A required
   body left out is the empty document, as on the CLI's `api` command. For a
   person's token that is their home project, which holds their account and
@@ -168,13 +190,15 @@ its tools may change, and on by default.
   note under 400 bytes. The rest of a description stays on the operation's
   page.
 - The list is charged to the agent's context. A credential that carries
-  every scope is shown 79 tools, about 138,100 bytes of JSON, with every
+  every scope is shown 79 tools, about 141,600 bytes of JSON, with every
   parameter's description cut to its first sentence and every example
   dropped. A test holds the list under 142,000, so growth is a decision
   (open question 4): it was 130,000, raised for the agent notes and for the
   three operations that answer with a credential (§4), which weigh 7,800
   bytes. A credential with fewer scopes is shown fewer. The whole
-  descriptions would add about 40,000 bytes.
+  descriptions would add about 40,000 bytes. The `fields` argument (§2) is
+  about 3,400 of the total, declared bare on the 66 tools that take it and
+  explained once in the server's instructions.
 - **The list is the caller's to keep.** Its result says `cacheScope: private`
   and a `ttlMs` of five minutes (revision `2026-07-28`): the client that
   asked may keep it, and nothing between it and the server may hand it to

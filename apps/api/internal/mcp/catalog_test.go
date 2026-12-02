@@ -16,8 +16,9 @@ import (
 // listBudget is the most the whole tool list may weigh, in bytes of JSON, as
 // a client whose credential carries every scope is shown it. Every session
 // carries the list in the agent's context, so growth is a cost someone has to
-// decide on (ADR 092 §3). It was raised from 130,000 for the agent notes, and
-// to this for the three operations that answer with a credential.
+// decide on (ADR 092 §3). It was raised from 130,000 for the agent notes,
+// the three operations that answer with a credential, and the fields
+// argument of the tools that return a resource or a page of them.
 const listBudget = 142_000
 
 func embeddedCatalog(t *testing.T) *catalog {
@@ -429,5 +430,53 @@ func TestFirstSentence(t *testing.T) {
 			t.Parallel()
 			assert.Equal(t, tt.want, firstSentence(tt.markdown))
 		})
+	}
+}
+
+func TestCatalogReadsWhatAnOperationAnswers(t *testing.T) {
+	t.Parallel()
+	c := embeddedCatalog(t)
+	for _, tt := range []struct {
+		id      string
+		answers answer
+	}{
+		{id: "listEvents", answers: answer{kind: answersPage, items: "events"}},
+		{id: "queryUsers", answers: answer{kind: answersPage, items: "users"}},
+		{id: "getUser", answers: answer{kind: answersResource}},
+		// A oneOf of the event types is still one resource.
+		{id: "getEvent", answers: answer{kind: answersResource}},
+		{id: "createUser", answers: answer{kind: answersResource}},
+		{id: "deleteUser", answers: answer{}},
+	} {
+		t.Run(tt.id, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.answers, operationNamed(t, c, tt.id).answers)
+		})
+	}
+}
+
+// The fields argument is the endpoint's own, so no operation may take a
+// parameter of that name, which its tool could then not pass on.
+func TestNoOperationTakesAParameterCalledFields(t *testing.T) {
+	t.Parallel()
+	for _, op := range embeddedCatalog(t).operations {
+		for _, param := range append(slices.Clone(op.pathParams), op.queryParams...) {
+			assert.NotEqual(t, fieldsArgument, param.name, op.id)
+		}
+	}
+}
+
+func TestInputSchemaTakesFieldsWhereTheAnswerIsAResource(t *testing.T) {
+	t.Parallel()
+	c := embeddedCatalog(t)
+	for id, takes := range map[string]bool{
+		"listEvents": true, "queryUsers": true, "getUser": true, "deleteUser": false,
+		// Their answers hold a credential shown once, which a path could cut.
+		"publishApplication": false, "createInvitation": false, "createProjectClaim": false,
+	} {
+		schema, err := c.inputSchema(operationNamed(t, c, id))
+		require.NoError(t, err)
+		_, ok := schema["properties"].(map[string]any)[fieldsArgument]
+		assert.Equal(t, takes, ok, id)
 	}
 }
