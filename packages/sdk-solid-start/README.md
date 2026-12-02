@@ -281,7 +281,7 @@ import { createUser } from '@zitadel/sdk-solid-start/components';
 import { Show } from 'solid-js';
 
 export function Greeting() {
-  const user = createUser({ projectId: "296547382910273" });
+  const user = createUser();
   return (
     <Show when={user.status === 'authenticated'}>
       <p>Hello, {user.user?.display ?? user.user?.identifier}</p>

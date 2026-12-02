@@ -292,11 +292,9 @@ Every UI SDK exports a user hook beside its session hook, for code that needs on
 A resource is a shared browser read that every UI SDK binds to a hook, like the session and the user. A new
 resource is these changes, and the contract spec and the shared cases fail until all of them are in:
 
-- the store, in `packages/sdk-core/src/hooks/<name>-store.ts`, built with `createKeyedResource` and
-  `createResourceStore`;
+- the store, in `packages/sdk-core/src/hooks/<name>-store.ts`, one atom per page that takes no arguments;
 - its export, in `packages/sdk-core/src/session.ts`;
-- the hook in each of the six UI SDKs, one call of the SDK's `bindResource` (a row in the `RESOURCES` table of
-  `sdk-qwik` too), and its re-export from every widget entry;
+- the hook in each of the six UI SDKs, one call of the SDK's `bindResource`, and its re-export from every widget entry;
 - the hook, declared under the resource word, on every `ui` and `widgets` entry of each SDK's `public-api.json`;
 - one row in `packages/client-sdk-contract/src/hooks.json`, which names the store, its types, the file stem and
   the start of the hook summary;

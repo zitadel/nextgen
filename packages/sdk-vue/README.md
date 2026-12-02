@@ -137,7 +137,7 @@ Outside components, `sessionStore()` returns the same shared read: `settled()` r
 <script setup lang="ts">
 import { useUser } from '@zitadel/sdk-vue';
 
-const { status, user } = useUser({ projectId: "296547382910273" });
+const { status, user } = useUser();
 </script>
 
 <template>

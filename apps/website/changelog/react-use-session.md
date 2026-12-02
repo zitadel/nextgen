@@ -11,7 +11,7 @@ pulls: [3264]
 import { useSession } from "@zitadel/sdk-react";
 
 export function AccountMenu() {
-  const { status, session } = useSession({ project });
+  const { status, session } = useSession();
   if (status === "loading") return null;
   return status === "authenticated"
     ? <a href="/profile">{session?.display ?? "Account"}</a>

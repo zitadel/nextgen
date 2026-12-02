@@ -46,12 +46,16 @@ describe("bindResource()", () => {
       providers: [provideClientHydration()],
     });
 
-    await waitFor(() => expect(document.body.textContent).toContain("authenticated"));
+    await waitFor(() =>
+      expect(document.body.querySelector("bind-harness span")?.textContent).toBe("authenticated"),
+    );
     expect(document.body.querySelector("bind-harness span")).toBe(rendered);
     applySession(null);
     await sessionStore().refresh();
 
-    await waitFor(() => expect(document.body.textContent).toContain("unauthenticated"));
+    await waitFor(() =>
+      expect(document.body.querySelector("bind-harness span")?.textContent).toBe("unauthenticated"),
+    );
     appRef.destroy();
   });
 });

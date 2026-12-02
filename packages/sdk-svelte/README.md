@@ -134,7 +134,7 @@ Outside components, `sessionStore()` returns the same shared read: `settled()` r
 <script lang="ts">
   import { zitadelUser } from '@zitadel/sdk-svelte';
 
-  const user = zitadelUser({ projectId: "296547382910273" });
+  const user = zitadelUser();
 </script>
 
 {#if $user.status === 'authenticated'}

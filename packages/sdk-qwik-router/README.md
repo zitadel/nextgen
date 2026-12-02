@@ -187,7 +187,7 @@ export const AccountMenu = component$(() => {
 
 The result is a Qwik store: read its fields in the component's JSX or in a `track` call, and do not destructure the result before the JSX, because a copied value no longer updates. `refresh` is a QRL, so it is serializable and callable from other QRLs and event handlers.
 
-The project and proxy path come from `configureZitadel()`, and the proxy path falls back to `/__nextgen`. Without any project id the snapshot is an `error` with the code `session.no_project`, which is a misconfiguration and not a signed-out visitor. It reads the project that `configureZitadel()` set up in this browser page; in Qwik Router, pass `project` or `projectId`, because a route's `configureZitadel()` call does not run in the browser. The result holds the snapshot's fields and `refresh`:
+The project and proxy path come from `configureZitadel()`, and the proxy path falls back to `/__nextgen`. Without any project id the snapshot is an `error` with the code `session.no_project`, which is a misconfiguration and not a signed-out visitor. It reads the project that `configureZitadel()` set up in this browser page; in Qwik Router, call `configureZitadel()` in a module the browser loads before the hook first reads, such as the root component's module, because a route's `configureZitadel()` call does not run in the browser. The result holds the snapshot's fields and `refresh`:
 
 | Field | Meaning |
 | --- | --- |
@@ -224,7 +224,7 @@ import { component$ } from '@qwik.dev/core';
 import { useUser } from '@zitadel/sdk-qwik-router/components';
 
 export const Greeting = component$(() => {
-  const user = useUser({ projectId: "296547382910273" });
+  const user = useUser();
   return user.status === 'authenticated' ? <p>Hello, {user.user?.display ?? user.user?.identifier}</p> : null;
 });
 ```
