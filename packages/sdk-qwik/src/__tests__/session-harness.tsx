@@ -1,4 +1,4 @@
-import { component$, type Signal, useTask$ } from "@qwik.dev/core";
+import { component$, type Signal, useConstant, useTask$ } from "@qwik.dev/core";
 import type { ZitadelSessionSnapshot } from "@zitadel/sdk-core/session";
 
 import { useSession } from "../index";
@@ -15,11 +15,11 @@ import { useSession } from "../index";
  * @returns The status, the display name and the refresh button.
  */
 export const SessionHarness = component$<{
-  projectId: string;
   refreshes?: Signal<number>;
   refreshed?: Signal<ZitadelSessionSnapshot | undefined>;
 }>((props) => {
-  const session = useSession({ project: { projectId: props.projectId, proxyPath: "/__nextgen" } });
+  const session = useSession();
+  const firstStatus = useConstant(() => session.status);
   useTask$(async ({ track }) => {
     const count = track(() => props.refreshes?.value ?? 0);
     if (count > 0 && props.refreshed) {
@@ -28,23 +28,9 @@ export const SessionHarness = component$<{
   });
   return (
     <div>
+      <span data-first={firstStatus}>{firstStatus}</span>
       <span data-status>{session.status}</span>
       <span data-name>{session.session?.display ?? "none"}</span>
-    </div>
-  );
-});
-
-/**
- * Renders the status and the error code of {@link useSession} for a page with no project id.
- *
- * It lives in the harness for the same reason as {@link SessionHarness}.
- */
-export const NoProjectHarness = component$(() => {
-  const session = useSession();
-  return (
-    <div>
-      <span data-status>{session.status}</span>
-      <span data-code>{session.error?.code ?? ""}</span>
     </div>
   );
 });

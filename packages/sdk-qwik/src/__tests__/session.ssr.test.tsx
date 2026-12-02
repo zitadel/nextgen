@@ -3,9 +3,9 @@ import { describe, expect, it } from "vitest";
 
 import { SessionHarness } from "./session-harness";
 
-describe("useSession() on the server", () => {
-  it("renders loading and reads nothing", async () => {
-    const { html } = await renderToString(<SessionHarness projectId="proj-ssr" />, {
+describe("useSession()", () => {
+  it("renders the loading status on the server", async () => {
+    const { html } = await renderToString(<SessionHarness />, {
       containerTagName: "div",
     });
 

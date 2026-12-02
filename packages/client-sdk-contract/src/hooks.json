@@ -9,7 +9,6 @@
       "ZitadelSessionError",
       "ZitadelSessionErrorCode",
       "ZitadelSessionStore",
-      "ZitadelSessionStoreOptions",
       "ZitadelClientSession"
     ],
     "stem": "session",
@@ -18,7 +17,11 @@
   {
     "kind": "user",
     "store": "userStore",
-    "names": ["ZitadelUserResult", "ZitadelUserSnapshot", "ZitadelUserStore", "ZitadelResourceOptions"],
+    "names": [
+      "ZitadelUserResult",
+      "ZitadelUserSnapshot",
+      "ZitadelUserStore"
+    ],
     "stem": "user",
     "summary": "Reads the signed-in user"
   }

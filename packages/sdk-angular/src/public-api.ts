@@ -10,13 +10,11 @@ export { ZitadelSession } from "./lib/zitadel-session.component.js";
 export { sessionStore } from "@zitadel/sdk-core/session";
 export type {
   ZitadelClientSession,
-  ZitadelResourceOptions,
   ZitadelSessionError,
   ZitadelSessionErrorCode,
   ZitadelSessionSnapshot,
   ZitadelSessionStatus,
   ZitadelSessionStore,
-  ZitadelSessionStoreOptions,
 } from "@zitadel/sdk-core/session";
 export { injectSession } from "./lib/hooks/inject-session.js";
 export type { ZitadelSessionResult } from "./lib/hooks/types.js";

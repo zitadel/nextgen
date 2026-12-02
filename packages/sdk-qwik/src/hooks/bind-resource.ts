@@ -2,19 +2,21 @@ import {
   $,
   type NoSerialize,
   noSerialize,
+  type Signal,
   useSignal,
   useStore,
+  useTask$,
   useVisibleTask$,
 } from "@qwik.dev/core";
 import {
   type BindableStore,
   createResourceBinding,
-  type ResourceBinding,
   requireHookContext,
+  type ResourceBinding,
   sessionStore,
   userStore,
-  type ZitadelResourceOptions,
 } from "@zitadel/sdk-core/session";
+
 import type { ZitadelSessionResult, ZitadelUserResult } from "./types.js";
 
 /**
@@ -33,20 +35,13 @@ function insideComponent(): boolean {
 }
 
 /**
- * The store lookup of each resource, by kind.
- *
- * A QRL can capture only serializable values, so a hook names its resource by kind and the
- * browser-only task and `refresh` look the store up here. It is the one place where Qwik differs
- * from the other SDKs, which pass the lookup function itself.
+ * The store of each kind. A QRL can capture only serializable values, so a hook names its resource
+ * by kind, and the browser-only task and `refresh` look the store up here.
  */
-const RESOURCES = {
+const STORES = {
   session: sessionStore,
   user: userStore,
-} as const satisfies {
-  readonly [K in keyof BoundResources]: (
-    options: ZitadelResourceOptions,
-  ) => BindableStore<Omit<BoundResources[K], "refresh">>;
-};
+} as const;
 
 /**
  * What a bound resource returns, by kind: each snapshot field as a property of a Qwik store, and
@@ -58,64 +53,87 @@ interface BoundResources {
 }
 
 /**
- * The store lookup for a kind, typed to that kind's snapshot.
+ * The store of a kind, typed to that kind's snapshot.
  *
- * @param kind - Which resource's store to look up.
- * @returns The lookup, which takes the options and returns the kind's store.
+ * @param kind - Which resource's store to get.
+ * @returns The store.
  */
 function storeOf<K extends keyof BoundResources>(
   kind: K,
-): (options: ZitadelResourceOptions) => BindableStore<Omit<BoundResources[K], "refresh">> {
-  return RESOURCES[kind] as unknown as (
-    options: ZitadelResourceOptions,
-  ) => BindableStore<Omit<BoundResources[K], "refresh">>;
+): BindableStore<Omit<BoundResources[K], "refresh">> {
+  return STORES[kind]() as unknown as BindableStore<Omit<BoundResources[K], "refresh">>;
 }
 
 /**
- * Binds one resource store to Qwik, in the shape every hook of this SDK shares.
+ * Connects the store to the bound state, once per component and only in the browser, and registers
+ * the cleanup that disconnects it. A component removed before its visible task runs stays released,
+ * so the late task cannot connect a store nothing will disconnect.
  *
- * Each hook is one call of it, so the hooks cannot drift apart. In order it runs the guard
- * (`requireHookContext`), looks the store up for the options as passed, builds the framework's
- * state from the store's initial snapshot and `refresh`, subscribes, registers the cleanup and
- * returns the result. The store is looked up again inside the browser-only task and inside
- * `refresh`, because a QRL cannot capture it.
+ * @param kind - Which resource's store to connect.
+ * @param subscribed - The connected binding, if any.
+ * @param released - Whether the component has been removed.
+ * @param state - The Qwik store that receives each snapshot.
+ * @param cleanup - Registers the function that runs when the task reruns or the component goes.
+ */
+function attachBinding<K extends keyof BoundResources>(
+  kind: K,
+  subscribed: Signal<NoSerialize<ResourceBinding<object>> | undefined>,
+  released: Signal<boolean>,
+  state: BoundResources[K],
+  cleanup: (callback: () => void) => void,
+): void {
+  if (typeof window === "undefined" || released.value || subscribed.value) {
+    return;
+  }
+  const binding = createResourceBinding(storeOf(kind));
+  subscribed.value = noSerialize(binding);
+  const update = (snapshot: object): void => {
+    Object.assign(state, snapshot);
+  };
+  const disconnect = binding.connect(update);
+  update(binding.snapshot());
+  cleanup(() => {
+    disconnect();
+    subscribed.value = undefined;
+    released.value = true;
+  });
+}
+
+/**
+ * Binds one kind of store to Qwik: its fields as a Qwik store, and `refresh` as a QRL.
  *
  * @param hook - The hook's name, for the guard's message.
  * @param kind - Which resource to bind, such as `session`.
- * @param options - Which project and proxy path to read; they fall back to `configureZitadel`.
  * @returns The snapshot's fields and `refresh`, in the form the framework reads.
- * @throws Nothing from the guard, which does not apply in Qwik; Qwik's own check rejects
- *   `useStore` and `useVisibleTask$` outside a component.
  */
 export function useBindResource<K extends keyof BoundResources>(
   hook: string,
   kind: K,
-  options: ZitadelResourceOptions,
 ): BoundResources[K] {
   requireHookContext(hook, insideComponent());
-  const initial = createResourceBinding(storeOf(kind), options).initial;
+  const initial = createResourceBinding(storeOf(kind)).initial;
   // The connected binding, kept out of serialization so only the browser holds it. A QRL cannot
   // capture the binding itself, so `refresh` and the browser-only task each build one from the kind.
   const subscribed = useSignal<NoSerialize<ResourceBinding<object>>>();
   const refresh = $(() => {
     const current = subscribed.value as ResourceBinding<object> | undefined;
-    return (current ?? createResourceBinding(storeOf(kind), options)).refresh();
+    return (current ?? createResourceBinding(storeOf(kind))).refresh();
   }) as BoundResources[K]["refresh"];
   const state = useStore<BoundResources[K]>(
     { ...(initial as BoundResources[K]), refresh },
     { deep: false },
   );
-  // biome-ignore lint/correctness/noQwikUseVisibleTask: the subscription must start in the browser only, so the server render stays `loading` and reads nothing.
+  const released = useSignal(false);
+  // The subscription starts in the browser only, so the server render stays `loading` and reads nothing.
+  // The task connects during the first render, before the page can be removed. The visible task
+  // connects a resumed page, where the first render ran on the server.
+  useTask$(({ cleanup }) => {
+    attachBinding(kind, subscribed, released, state, cleanup);
+  });
+  // biome-ignore lint/correctness/noQwikUseVisibleTask: a resumed page ran its first render on the server, where no task runs, so the visible task connects it.
   useVisibleTask$(
     ({ cleanup }) => {
-      const binding = createResourceBinding(storeOf(kind), options);
-      subscribed.value = noSerialize(binding);
-      const update = (snapshot: object): void => {
-        Object.assign(state, snapshot);
-      };
-      const disconnect = binding.connect(update);
-      update(binding.snapshot());
-      cleanup(disconnect);
+      attachBinding(kind, subscribed, released, state, cleanup);
     },
     { strategy: "document-ready" },
   );

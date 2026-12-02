@@ -81,7 +81,7 @@ next page load instead. The zero-argument form reads the project that
 `configureZitadel()` set up in this browser page. A mounted hook reads again only on `refresh`. The README has the options,
 the result fields and the statuses.
 - For an app's own UI that needs only who is signed in, read the user with the
-  `createUser()` primitive, passing the same `project`. It is the user view of
+  `createUser()` primitive. It is the user view of
   the session: it shares the read of `createSession`, loads the same way and
   never carries a token. The README has the options, the result fields and the
   statuses.

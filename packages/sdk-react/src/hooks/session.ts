@@ -1,4 +1,4 @@
-import { type ZitadelResourceOptions, sessionStore } from "@zitadel/sdk-core/session";
+import { sessionStore } from "@zitadel/sdk-core/session";
 import { useBindResource } from "./bind-resource.js";
 import type { ZitadelSessionResult } from "./types.js";
 
@@ -9,12 +9,10 @@ import type { ZitadelSessionResult } from "./types.js";
  * {@link ZitadelSession} card is not enough. It binds the framework's reactivity to
  * {@link sessionStore}. The first component that uses it asks the server, with the same
  * `GET /sessions/me` read that the {@link ZitadelSession} card performs, and every component that
- * passes the same options shares that one read, so a header, a menu and a guard cause one request.
- * Handles are keyed on the resolved project, and the project is read per request. When the last
+ * uses the hook shares that one read, so a header, a menu and a guard cause one request.
+ * When the last
  * component leaves, the answer is kept for one second after that final leave and then dropped, so a
- * mount after that reads again, while a mount within that second keeps the answer. A mounted hook
- * reads again only on refresh: a change of the configuration does not restart it, and the next
- * refresh reads the newly configured project.
+ * mount after that reads again, while a mount within that second keeps the answer.
  *
  * A second lookup for the same project through a different proxy path throws, so use one proxy path per project.
  *
@@ -29,15 +27,14 @@ import type { ZitadelSessionResult } from "./types.js";
  * session card runs after the session cookie is cleared, so calling refresh there updates every
  * component. The stock login widget sets the session cookie only when post-sign-in-url is set,
  * after its flow-complete event, so a refresh inside the flow-complete handler reads the previous
- * state; read the session after the next page load instead. The zero-argument form reads the
- * project that configureZitadel() set up in this browser page.
+ * state; read the session after the next page load instead.
  *
  * @example
  * ```tsx
  * import { useSession } from "@zitadel/sdk-react";
  *
  * export function AccountMenu() {
- *   const { status, session } = useSession({ projectId: "296547382910273" });
+ *   const { status, session } = useSession();
  *   if (status === "loading") {
  *     return null;
  *   }
@@ -60,15 +57,14 @@ import type { ZitadelSessionResult } from "./types.js";
  * }
  * ```
  *
- * @param options - Which project to read: `project`, `projectId` and `proxyPath`, as the widgets
- *   take them. Unset values fall back to `configureZitadel()`, and the proxy path then to
- *   `/__nextgen`. Without any project id the snapshot is an `error` with the code
- *   `session.no_project`, which is a misconfiguration and not a signed-out visitor.
+ * The project and proxy path come from `configureZitadel()`. Without a project id the snapshot is an
+ * `error` with the code `session.no_project`, which is a misconfiguration and not a signed-out visitor.
+ *
  * @returns The session snapshot and {@link ZitadelSessionResult | refresh}, in the form the
  *   framework reads. The session holds `userId`, `identifier`, `identifierProperty` and `display`,
  *   and never a token.
  * @see {@link sessionStore}
  */
-export function useSession(options: ZitadelResourceOptions = {}): ZitadelSessionResult {
-  return useBindResource("useSession", sessionStore, options);
+export function useSession(): ZitadelSessionResult {
+  return useBindResource("useSession", sessionStore());
 }

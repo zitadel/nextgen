@@ -53,13 +53,11 @@ export type {
 export { sessionStore } from "@zitadel/sdk-core/session";
 export type {
   ZitadelClientSession,
-  ZitadelResourceOptions,
   ZitadelSessionError,
   ZitadelSessionErrorCode,
   ZitadelSessionSnapshot,
   ZitadelSessionStatus,
   ZitadelSessionStore,
-  ZitadelSessionStoreOptions,
 } from "@zitadel/sdk-core/session";
 export { useSession } from "./hooks/session.js";
 export type { ZitadelSessionResult } from "./hooks/types.js";

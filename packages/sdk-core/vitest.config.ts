@@ -16,7 +16,6 @@ export default defineConfig({
           globals: true,
           include: [
             "src/__tests__/contract-elements.test.ts",
-            "src/__tests__/hooks/resource-store.browser.test.ts",
             "src/__tests__/hooks/session-store.test.ts",
             "src/__tests__/hooks/user-store.test.ts",
           ],
@@ -39,7 +38,6 @@ export default defineConfig({
           exclude: [
             edgeSpecs,
             "src/__tests__/contract-elements.test.ts",
-            "src/__tests__/hooks/resource-store.browser.test.ts",
             "src/__tests__/hooks/session-store.test.ts",
             "src/__tests__/hooks/user-store.test.ts",
           ],

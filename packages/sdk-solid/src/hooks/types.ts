@@ -11,10 +11,10 @@ import type { ZitadelSessionSnapshot, ZitadelUserSnapshot } from "@zitadel/sdk-c
  */
 export type ZitadelSessionResult = ZitadelSessionSnapshot & {
   /**
-   * Reads the session again and updates every component that passes the same options.
+   * Reads the session again and updates every component that uses the session.
    *
    * Call it after your code changes the session, for example from a sign-out handler, to update
-   * every component that passes the same options without a page load. It resolves with the snapshot
+   * every component that uses the session without a page load. It resolves with the snapshot
    * of the newest read, which can be a read that started after this call, and it never rejects. A
    * failed read resolves with a snapshot whose `error` is set, and the earlier answer stays
    * visible.
@@ -33,7 +33,7 @@ export type ZitadelSessionResult = ZitadelSessionSnapshot & {
  */
 export type ZitadelUserResult = ZitadelUserSnapshot & {
   /**
-   * Reads the session again and updates every component that passes the same options.
+   * Reads the session again and updates every component that uses the user.
    *
    * @returns The user snapshot of the newest read.
    */

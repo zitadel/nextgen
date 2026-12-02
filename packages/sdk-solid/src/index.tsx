@@ -415,13 +415,11 @@ export { businessLocales } from "@zitadel/components";
 export { sessionStore } from "@zitadel/sdk-core/session";
 export type {
   ZitadelClientSession,
-  ZitadelResourceOptions,
   ZitadelSessionError,
   ZitadelSessionErrorCode,
   ZitadelSessionSnapshot,
   ZitadelSessionStatus,
   ZitadelSessionStore,
-  ZitadelSessionStoreOptions,
 } from "@zitadel/sdk-core/session";
 export { createSession } from "./hooks/session.js";
 export type { ZitadelSessionResult } from "./hooks/types.js";

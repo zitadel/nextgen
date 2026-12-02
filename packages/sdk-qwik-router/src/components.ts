@@ -10,8 +10,7 @@
  * imports stay as they are.
  *
  * {@link useSession} reads whether a user is signed in for your own UI, and {@link sessionStore}
- * reads the same session outside components. {@link useUser} reads only the signed-in identity, and
- * {@link userStore} reads the same user outside components.
+ * reads the same session outside components.
  *
  * The sign-in form is drawn in the browser. Call {@link configureZitadel} before the widgets mount,
  * or pass a project handle to each one.
@@ -38,8 +37,6 @@ export {
   configureZitadel,
   sessionStore,
   useSession,
-  useUser,
-  userStore,
   ZitadelLogin,
   ZitadelLogout,
   ZitadelSession,
@@ -58,15 +55,10 @@ export type {
   ZitadelSessionProps,
   ZitadelSignoutDetail,
   ZitadelClientSession,
-  ZitadelResourceOptions,
   ZitadelSessionError,
   ZitadelSessionErrorCode,
   ZitadelSessionResult,
   ZitadelSessionSnapshot,
   ZitadelSessionStatus,
   ZitadelSessionStore,
-  ZitadelSessionStoreOptions,
-  ZitadelUserResult,
-  ZitadelUserSnapshot,
-  ZitadelUserStore,
 } from "@zitadel/sdk-qwik";

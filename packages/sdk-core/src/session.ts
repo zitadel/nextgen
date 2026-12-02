@@ -11,8 +11,8 @@ export * from "./session-read.js";
 export * from "./hooks/session-store.js";
 export * from "./hooks/user-store.js";
 export { requireHookContext } from "./hooks/guard.js";
-export type {
-  BindableStore,
-  ZitadelResourceOptions,
-} from "./hooks/resource-store.js";
-export { createResourceBinding, type ResourceBinding } from "./hooks/resource-binding.js";
+export {
+  createResourceBinding,
+  type BindableStore,
+  type ResourceBinding,
+} from "./hooks/resource-binding.js";

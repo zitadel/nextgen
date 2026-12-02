@@ -74,9 +74,9 @@ export default component$(() => {
   run in the browser. A mounted hook reads again only on `refresh`. The README has the options, the result fields and the
   statuses.
 - For an app's own UI that needs only who is signed in, read the user with the
-  `useUser()` hook, passing the same `project`. It is the user view of the
+  `useUser()` hook, which takes no options. It is the user view of the
   session: it shares the read of `useSession`, loads the same way and never
-  carries a token. The README has the options, the result fields and the
+  carries a token. The README has the result fields and the
   statuses.
 
 ## Widget props and events

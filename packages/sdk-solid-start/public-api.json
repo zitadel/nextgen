@@ -49,10 +49,6 @@
         "name": "createSession",
         "why": "Solid primitives are named create*, and createSession returns a store that the session subscription updates, so reading session.status in JSX stays reactive."
       },
-      "user": {
-        "name": "createUser",
-        "why": "Solid primitives are named create*, and createUser returns a store that the shared session subscription updates, so reading user.status in JSX stays reactive."
-      },
       "extras": [
         "businessLocales",
         "configureZitadel"

@@ -63,18 +63,13 @@ export type {
  * import { createSession } from "@zitadel/sdk-solid-start/components";
  * ```
  */
-export { sessionStore, createSession, createUser, userStore } from "@zitadel/sdk-solid";
+export { sessionStore, createSession } from "@zitadel/sdk-solid";
 export type {
   ZitadelClientSession,
-  ZitadelResourceOptions,
   ZitadelSessionError,
   ZitadelSessionErrorCode,
   ZitadelSessionResult,
   ZitadelSessionSnapshot,
   ZitadelSessionStatus,
   ZitadelSessionStore,
-  ZitadelSessionStoreOptions,
-  ZitadelUserResult,
-  ZitadelUserSnapshot,
-  ZitadelUserStore,
 } from "@zitadel/sdk-solid";
