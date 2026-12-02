@@ -350,8 +350,9 @@ takes an access token the platform project's issuer signed for a person
   operation that names a scope it was not issued with. `project.write` is one
   scope among the others, not the umbrella it is for a project secret. Where a
   session's grants waive a scope on an expanded read, a token still needs the
-  scope. So a tool list that follows the scopes (§5) is now a list the API
-  holds to.
+  scope: every expand names the scope of what it reads in one table, which a
+  test holds to the spec's expands. So a tool list that follows the scopes
+  (§5) is now a list the API holds to.
 - **Reading the project takes `project.read`.** Three reads a person's token
   reaches, `getProject`, `listProjectMembers` and `search`, name
   `project.write`, because `project.read` is the preview secret's scope until
