@@ -130,8 +130,10 @@ function parseScopes(value: string | null): readonly string[] {
  * writes them. Reading and staying connected start ticked (`selected`);
  * every change and delete takes a deliberate tick. Two presets set the API
  * scopes at once: only the ones that read, or everything requested.
- * `grantsApiScope` says whether any scope but `offline_access` is ticked:
- * granting none of them is a deny, so the page keeps its allow action off.
+ * `allowsGrant` says whether the choice can be allowed: when the step offers
+ * any scope but `offline_access`, one of those must be ticked, since
+ * granting none of them is a deny; a step that offers only
+ * `offline_access`, or nothing, can always be allowed.
  *
  * The summary takes focus when asked (`focus()`), so the page can put a
  * visitor at what is asked rather than on a button, and it draws no ring.
@@ -204,11 +206,20 @@ export class ZlConsent extends FormAtom {
     );
   }
 
-  /** Whether any scope but `offline_access` is granted: allowing none is a deny. */
+  /** Whether any scope but `offline_access` is granted. */
   get grantsApiScope(): boolean {
     return this.choices.some(
       (choice) => choice.access !== "offline" && this.granted.has(choice.name),
     );
+  }
+
+  /**
+   * Whether the choice can be allowed: an API scope is ticked, or the step
+   * offers none. Allowing no API scope of a step that offers some is a deny,
+   * which the server refuses as an allow.
+   */
+  get allowsGrant(): boolean {
+    return this.grantsApiScope || !this.choices.some((choice) => choice.access !== "offline");
   }
 
   protected readDefaultFormValue(): string {

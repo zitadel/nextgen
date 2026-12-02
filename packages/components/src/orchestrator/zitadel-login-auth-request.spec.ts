@@ -130,6 +130,24 @@ async function signIn(path = "/login?auth_request=authreq_1"): Promise<ZlConsent
   return consent();
 }
 
+/** Unticks or ticks the scope `name` in `summary`, as the visitor would. */
+async function tick(summary: ZlConsent, name: string, checked: boolean): Promise<void> {
+  const box = summary.shadowRoot!.querySelector<HTMLInputElement>(
+    `[data-testid="zitadel-consent-scope-${name}"]`,
+  )!;
+  box.checked = checked;
+  box.dispatchEvent(new Event("change", { bubbles: true }));
+  await summary.updateComplete;
+}
+
+/** The fields of the accept that reached the server. */
+function acceptedFields(): unknown {
+  const accept = mock
+    .getCaptured()
+    .find((request) => request.kind === "submitFlowStep" && request.body.action === "accept");
+  return accept?.kind === "submitFlowStep" ? accept.body.fields : undefined;
+}
+
 function shown(summary: ZlConsent, testid: string): string | undefined {
   return summary.shadowRoot?.querySelector(`[data-testid="${testid}"]`)?.textContent?.trim();
 }
@@ -381,6 +399,57 @@ describe("the consent step under a project's own template", () => {
   });
 });
 
+describe("the consent step's choice under a project's own template", () => {
+  const consent = (attributes: string) => `
+    <zl-consent
+      client="{{ consent.client.name }}"
+      redirect-host="{{ consent.client.redirect_host }}"
+      choices='{{ consent.scopes | consentChoices | json }}'
+      ${attributes}
+    ></zl-consent>`;
+  const template = (summaries: string) => `
+    <section data-testid="tenant-template">
+      {% if consent %}${summaries}{% endif %}
+      {% for a in actions %}
+        <zl-button
+          hierarchy="{% if a.primary %}primary{% else %}secondary{% endif %}"
+          type="{% if a.primary %}submit{% else %}button{% endif %}"
+          action="{{ a.name }}"
+          data-testid="zitadel-action-{{ a.name }}"
+          label="{{ a.text_key | t }}"
+        ></zl-button>
+      {% endfor %}
+    </section>`;
+
+  it("keeps every copy of the choice showing one grant, and submits it", async () => {
+    applyBranding({
+      liquid_template: template(consent('name="scopes"') + consent('name="scopes"')),
+    });
+    mock.openAuthRequest({ ...REQUEST, scopes: ["user.read", "project.read"] });
+    await signIn();
+    const [first, second] = Array.from(root().querySelectorAll<ZlConsent>("zl-consent"));
+
+    await tick(second!, "project.read", false);
+
+    expect(first!.formValue).toBe("user.read");
+    pressPrimary();
+    await vi.waitFor(() => expect(seen()).toContain("submit:accept"));
+    expect(acceptedFields()).toEqual({ scopes: ["user.read"] });
+  });
+
+  it("keeps allow in step with a choice the template left unnamed", async () => {
+    applyBranding({ liquid_template: template(consent("")) });
+    mock.openAuthRequest({ ...REQUEST, scopes: ["user.read", "user.write"] });
+    const summary = await signIn();
+    const allow = () => root().querySelector('[data-testid="zitadel-action-accept"]')!;
+    await vi.waitFor(() => expect(allow().hasAttribute("disabled")).toBe(false));
+
+    await tick(summary, "user.read", false);
+
+    expect(allow().hasAttribute("disabled")).toBe(true);
+  });
+});
+
 describe("the answer", () => {
   it("is followed only after the handoff bought the session its code is bound to", async () => {
     await signIn();
@@ -421,6 +490,23 @@ describe("the answer", () => {
     expect(accept?.kind === "submitFlowStep" && accept.body.fields).toEqual({
       scopes: ["user.read"],
     });
+  });
+
+  // A client that names no API asks for no API scope: staying connected, or
+  // nothing, is all there is to allow.
+  it("of a request for no API scope can be allowed, with or without staying connected", async () => {
+    mock.openAuthRequest({ ...REQUEST, resource: undefined, scopes: ["offline_access"] });
+    const summary = await signIn();
+    const allow = () => root().querySelector('[data-testid="zitadel-action-accept"]')!;
+
+    await vi.waitFor(() => expect(allow().hasAttribute("disabled")).toBe(false));
+    await tick(summary, "offline_access", false);
+    expect(allow().hasAttribute("disabled")).toBe(false);
+
+    pressPrimary();
+
+    await vi.waitFor(() => expect(seen()).toContain("submit:accept"));
+    expect(acceptedFields()).toEqual({ scopes: [] });
   });
 
   it("is not followed when the exchange fails", async () => {

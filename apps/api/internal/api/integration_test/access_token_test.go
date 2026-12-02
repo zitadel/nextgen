@@ -246,14 +246,23 @@ func TestTheTokenEndpointsTokenOnTheAPI(t *testing.T) {
 	})
 
 	// The person narrowed the request on the consent step: the token carries
-	// what they granted, not what the client asked for.
+	// what they granted, not what the client asked for. The same request,
+	// granted as asked, creates the team, so the refusal is the narrowing's.
 	t.Run("for the scopes the person granted", func(t *testing.T) {
 		t.Parallel()
-		token := redeemGranted(t, requests, platform.ID, session, helpers.APIAudience, []string{"user.read", "team.create"}, []string{"user.read"})
-		status, body := bearerCall(t, token, http.MethodPost, queryUsers, `{}`)
-		require.Equal(t, http.StatusOK, status, body)
+		createTeam := func(token string) (int, string) {
+			return bearerCall(t, token, http.MethodPost, "/teams?project_id="+project.ID, `{"name":"`+helpers.RandString(8)+`"}`)
+		}
+		requested := []string{"user.read", "team.write"}
 
-		status, body = bearerCall(t, token, http.MethodPost, "/teams?project_id="+project.ID, `{"name":"`+helpers.RandString(8)+`"}`)
+		asked := redeemGranted(t, requests, platform.ID, session, helpers.APIAudience, requested, nil)
+		status, body := createTeam(asked)
+		require.Equal(t, http.StatusCreated, status, body)
+
+		granted := redeemGranted(t, requests, platform.ID, session, helpers.APIAudience, requested, []string{"user.read"})
+		status, body = bearerCall(t, granted, http.MethodPost, queryUsers, `{}`)
+		require.Equal(t, http.StatusOK, status, body)
+		status, body = createTeam(granted)
 		require.Equal(t, http.StatusForbidden, status, body)
 		assert.Equal(t, "auth.scope_insufficient", errorCode([]byte(body)))
 	})

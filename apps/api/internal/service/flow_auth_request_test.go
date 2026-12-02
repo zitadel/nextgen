@@ -363,6 +363,17 @@ func TestFlowAuthRequests_RequestThatCannotBeAnswered(t *testing.T) {
 			require.NotErrorIs(t, err, domain.ErrFlowAuthRequestInvalid())
 		})
 		if name == "consent" {
+			// Another flow answered it: what it stores now are the scopes
+			// that flow granted, so nothing is asked about them again.
+			t.Run(name+" of a request with a code already", func(t *testing.T) {
+				t.Parallel()
+				w := newFlowAuthRequestWorld(t)
+				answered := storedFlowAuthRequest()
+				answered.CodeHash = domain.HashSecret("the-code")
+				answered.Scopes = []string{"user.read"}
+				w.stmts.EXPECT().GetAuthRequest(gomock.Any(), "proj_1", "authreq_1").Return(answered, nil)
+				require.ErrorIs(t, call(w.sut, t), domain.ErrFlowAuthRequestInvalid())
+			})
 			continue
 		}
 		t.Run(name+" of a request with a code already", func(t *testing.T) {

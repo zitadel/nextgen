@@ -1,6 +1,7 @@
 package api
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -12,6 +13,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	openapibundled "github.com/zitadel/nextgen/api/openapi/bundled"
 	apigen "github.com/zitadel/nextgen/internal/api/generated"
 	"github.com/zitadel/nextgen/internal/domain"
 )
@@ -32,6 +34,53 @@ func TestDeclaredScopesFollowTheConsentNamingRule(t *testing.T) {
 		assert.Regexp(t, rule, scope)
 		assert.NotEmpty(t, domain.ScopeGroup(scope), scope)
 	}
+}
+
+// A grant of only the scopes that read, which the consent step ticks to start
+// with, reaches only operations that read and that neither take nor return a
+// secret: a scope named `.read` that also gated a change would be granted by
+// the person's first click on Allow.
+func TestReadScopesReachOnlyReads(t *testing.T) {
+	t.Parallel()
+	var document struct {
+		Paths map[string]map[string]json.RawMessage `json:"paths"`
+	}
+	require.NoError(t, json.NewDecoder(openapibundled.Reader()).Decode(&document))
+	reads := 0
+	for _, item := range document.Paths {
+		for method, raw := range item {
+			var operation struct {
+				OperationID   string                `json:"operationId"`
+				Security      []map[string][]string `json:"security"`
+				ReadOnly      bool                  `json:"x-zitadel-read-only"`
+				ReturnsSecret bool                  `json:"x-zitadel-returns-secret"`
+				TakesSecret   bool                  `json:"x-zitadel-takes-secret"`
+			}
+			if json.Unmarshal(raw, &operation) != nil || operation.OperationID == "" {
+				continue
+			}
+			name, admitted := personOperation(operation.OperationID)
+			if !admitted {
+				continue
+			}
+			for _, requirement := range operation.Security {
+				needed, ok := requirement["oauth2"]
+				if !ok || len(needed) == 0 {
+					continue
+				}
+				readsAlone := !slices.ContainsFunc(needed, func(scope string) bool {
+					return domain.ScopeAccessOf(scope) != domain.ScopeAccessRead && !personScopeCovers([]string{scopeProjectRead}, name, scope)
+				})
+				if !readsAlone {
+					continue
+				}
+				reads++
+				assert.True(t, method == "get" || operation.ReadOnly, "%s is reached by %v alone and changes something", operation.OperationID, needed)
+				assert.False(t, operation.ReturnsSecret || operation.TakesSecret, "%s is reached by %v alone and handles a secret", operation.OperationID, needed)
+			}
+		}
+	}
+	assert.NotZero(t, reads, "the check reached no operation")
 }
 
 // The console's login, the one that asks for consent to this API, words

@@ -28,10 +28,16 @@ export function consentScopeItem(name: string): CreateFlow201StepConsentScopesIt
 /**
  * Whether an accept's `fields.scopes` is one the engine takes: a list of
  * requested scope names that, when the request asks for any API scope,
- * holds one. An accept that names none grants the preselected scopes.
+ * holds one. An accept that names none grants the preselected scopes, under
+ * the same rule: a request for no scope that reads is refused.
  */
 export function consentGrantAccepted(requested: readonly string[], chosen: unknown): boolean {
-  if (chosen === undefined) return true;
+  if (chosen === undefined) {
+    return consentGrantAccepted(
+      requested,
+      requested.filter((name) => consentScopeItem(name).selected),
+    );
+  }
   if (!Array.isArray(chosen) || !chosen.every((name) => typeof name === "string")) return false;
   if (!chosen.every((name) => requested.includes(name))) return false;
   const api = (names: readonly string[]) => names.filter((name) => name !== "offline_access");

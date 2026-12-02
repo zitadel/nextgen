@@ -170,8 +170,11 @@ type flowAnswer struct {
 			} `json:"client"`
 			Resource string `json:"resource"`
 			Scopes   []struct {
-				Name    string `json:"name"`
-				TextKey string `json:"text_key"`
+				Name     string `json:"name"`
+				TextKey  string `json:"text_key"`
+				Group    string `json:"group"`
+				Access   string `json:"access"`
+				Selected bool   `json:"selected"`
 			} `json:"scopes"`
 		} `json:"consent"`
 	} `json:"step"`

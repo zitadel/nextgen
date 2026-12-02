@@ -880,22 +880,33 @@ export class ZitadelLogin extends ZitadelSurface {
     this.syncConsentAllow();
   }
 
-  /** The consent step's choice of scopes, when the step offers one. */
-  private consentChoice(): ZlConsent | null {
-    if (!this.response?.step.consent) return null;
-    const consent = this.shadowRoot?.querySelector<ZlConsent>("zl-consent") ?? null;
-    return consent && consent.choices.length > 0 ? consent : null;
+  /** The consent step's choices of scopes, when the step offers any. */
+  private consentChoices(): ZlConsent[] {
+    if (!this.response?.step.consent) return [];
+    return Array.from(this.shadowRoot?.querySelectorAll<ZlConsent>("zl-consent") ?? []).filter(
+      (consent) => consent.choices.length > 0,
+    );
   }
 
   /**
-   * Granting no API scope is a deny, which has its own action: allow stays
-   * off until the visitor ticks one, and deny is never held back.
+   * The consent step's choice of scopes, when the step offers one. A template
+   * that renders it more than once keeps the copies in step
+   * ({@link handleAtomEdited}), so the first speaks for all.
+   */
+  private consentChoice(): ZlConsent | null {
+    return this.consentChoices()[0] ?? null;
+  }
+
+  /**
+   * Granting no API scope of a step that offers some is a deny, which has its
+   * own action: allow stays off until the visitor ticks one, and deny is never
+   * held back.
    */
   private syncConsentAllow(): void {
     const consent = this.consentChoice();
     if (!consent) return;
     const allow = this.shadowRoot?.querySelector<HTMLElement>('zl-button[action="accept"]');
-    allow?.toggleAttribute("disabled", !consent.grantsApiScope);
+    allow?.toggleAttribute("disabled", !consent.allowsGrant);
   }
 
   override render() {
@@ -1693,14 +1704,22 @@ export class ZitadelLogin extends ZitadelSurface {
    * in the detail. Also clears stale errors on the edited field.
    */
   private handleAtomEdited = (event: CustomEvent<{ name?: string }>): void => {
+    const atom = event.target;
+    // The consent step's choice, named or not: every copy of it shows the
+    // same grant, and allow follows it.
+    if (atom instanceof HTMLElement && atom.localName === "zl-consent") {
+      const edited = atom as ZlConsent;
+      for (const copy of this.consentChoices()) {
+        if (copy !== edited && copy.formValue !== edited.formValue) {
+          copy.formValue = edited.formValue;
+        }
+      }
+      this.syncConsentAllow();
+    }
     const name = event.detail?.name;
     if (!name) return;
-    const atom = event.target;
     if (atom instanceof HTMLElement && isFieldAtom(atom)) {
       this.formValues = { ...this.formValues, [name]: atom.formValue };
-    }
-    if (atom instanceof HTMLElement && atom.localName === "zl-consent") {
-      this.syncConsentAllow();
     }
     this.clearStaleErrors(name);
   };
@@ -1809,7 +1828,7 @@ export class ZitadelLogin extends ZitadelSurface {
     const action = explicit ?? this.findPrimaryAction();
     // Enter reaches here past a disabled allow: granting no API scope is a
     // deny, and the server refuses it as an allow.
-    if (action === "accept" && this.consentChoice()?.grantsApiScope === false) return;
+    if (action === "accept" && this.consentChoice()?.allowsGrant === false) return;
     void this.submit(action);
   };
 

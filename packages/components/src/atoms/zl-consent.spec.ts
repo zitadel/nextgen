@@ -310,6 +310,16 @@ describe("<zl-consent>", () => {
       expect(box(element, "user.read").checked).toBe(false);
     });
 
+    it("can be allowed with nothing ticked when it offers no API scope", async () => {
+      const element = await mount(
+        `<zl-consent client="Acme" redirect-host="acme.example" name="scopes" choices='[{"name":"offline_access","label":"Stay connected","group":"","group_label":"","access":"offline","selected":true}]'></zl-consent>`,
+      );
+      element.formValue = "";
+      await element.updateComplete;
+      expect(element.grantsApiScope).toBe(false);
+      expect(element.allowsGrant).toBe(true);
+    });
+
     it("offers no read-only preset when nothing asked for reads", async () => {
       const element = await mount(
         `<zl-consent client="Acme" redirect-host="acme.example" name="scopes" choices='[{"name":"user.write","label":"Change users","group":"user","group_label":"Users","access":"change","selected":false}]'></zl-consent>`,

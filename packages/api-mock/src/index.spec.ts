@@ -1335,6 +1335,20 @@ describe("a flow that answers an authorization request", () => {
     expect(done.step).toMatchObject({ name: "done", complete: "redirect" });
   });
 
+  // As the engine grants the preselected scopes to an allow that names none,
+  // a request that asks only to change has nothing to grant that way.
+  test("an allow that names no scopes is refused when nothing preselected reaches an API", async () => {
+    mock.openAuthRequest({ ...request, scopes: ["user.write", "offline_access"] });
+    const { id } = await signIn(request.id);
+
+    await expect(
+      submitFlowStep(client, id, { action: "accept", fields: {} }),
+    ).rejects.toMatchObject({
+      status: 400,
+      body: { code: "flow.consent_scopes_invalid" },
+    });
+  });
+
   test("an action the consent step does not have leaves it standing", async () => {
     mock.openAuthRequest(request);
     const { id } = await signIn(request.id);

@@ -121,6 +121,11 @@ func (s *authRequestService) IssueCode(ctx context.Context, projectID, authReque
 		return "", domain.ErrInternal(err).WithMessage("failed to read the authorization request")
 	}
 	audit.JoinCorrelation(ctx, request.CorrelationID)
+	// A request gets one code: once it has one, its scopes are the ones that
+	// code was issued for, and no grant is checked against them.
+	if request.CodeHash != "" {
+		return "", domain.ErrAuthCodeNotIssued()
+	}
 	granted := request.Scopes
 	if scopes != nil {
 		// The engine checked the choice against the request it read; this

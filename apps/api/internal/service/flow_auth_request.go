@@ -44,6 +44,11 @@ func (a *FlowAuthRequests) Consent(ctx context.Context, in flowengine.AuthReques
 	if err != nil {
 		return nil, err
 	}
+	// Another flow answered the request: its scopes are the ones that flow
+	// granted, and nothing is left to consent to.
+	if request.CodeHash != "" {
+		return nil, domain.ErrFlowAuthRequestInvalid()
+	}
 	client, err := a.clients.RequestClient(ctx, in.ProjectID, request.DeploymentID, request.ClientID)
 	// The client, the release that declared it or the document that
 	// describes it went away while the person signed in, or the project's

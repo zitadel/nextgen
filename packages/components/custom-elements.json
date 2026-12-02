@@ -1748,7 +1748,7 @@
       "declarations": [
         {
           "kind": "class",
-          "description": "Atom: `<zl-consent>` — what an OAuth client asks the visitor to allow, as\na summary above the step's two actions, and the scopes the visitor grants.\n\nValues:\n\n  layout      label over value, so a long API identifier or scope line\n              wraps on its own row rather than squeezing a column\n  gap         12px between rows (`--zl-spacing-3`)\n  font        `--zl-text-sm-*`; the label muted, the value at\n              `--zl-font-weight-medium`\n\nThe template passes what the step carries (`step.consent`):\n\n  client          the client's name\n  document-host   for a client nobody registered, the host that serves the\n                  document it is known by: who vouches for the name. Left\n                  out, the row is too\n  redirect-host   the host the answer goes to, shown beside the name: a\n                  client can take any name, and cannot take another's host\n  loopback-warning  what to say under that host when the answer goes to a\n                  program on the visitor's own device, which any program\n                  there could be. Left out, nothing is said\n  resource        the API the token is for; left out, the row is too\n  choices         a JSON array of the scopes the visitor chooses from\n                  (ConsentChoice), already worded. Each is a native\n                  checkbox, grouped by resource; `offline_access` is a\n                  choice of its own below the groups (\"stay connected\")\n  scopes          without `choices`: a JSON array of the lines to show,\n                  already worded, for a template that offers no choice\n\nand each row's label, already localised (atoms do not translate). The\nfallbacks are English, so a template that forgets one still renders a word\nrather than nothing.\n\nWith `choices` the atom holds the visitor's grant: its `formValue` is the\ngranted scope names separated by spaces, as OAuth's `scope` parameter\nwrites them. Reading and staying connected start ticked (`selected`);\nevery change and delete takes a deliberate tick. Two presets set the API\nscopes at once: only the ones that read, or everything requested.\n`grantsApiScope` says whether any scope but `offline_access` is ticked:\ngranting none of them is a deny, so the page keeps its allow action off.\n\nThe summary takes focus when asked (`focus()`), so the page can put a\nvisitor at what is asked rather than on a button, and it draws no ring.",
+          "description": "Atom: `<zl-consent>` — what an OAuth client asks the visitor to allow, as\na summary above the step's two actions, and the scopes the visitor grants.\n\nValues:\n\n  layout      label over value, so a long API identifier or scope line\n              wraps on its own row rather than squeezing a column\n  gap         12px between rows (`--zl-spacing-3`)\n  font        `--zl-text-sm-*`; the label muted, the value at\n              `--zl-font-weight-medium`\n\nThe template passes what the step carries (`step.consent`):\n\n  client          the client's name\n  document-host   for a client nobody registered, the host that serves the\n                  document it is known by: who vouches for the name. Left\n                  out, the row is too\n  redirect-host   the host the answer goes to, shown beside the name: a\n                  client can take any name, and cannot take another's host\n  loopback-warning  what to say under that host when the answer goes to a\n                  program on the visitor's own device, which any program\n                  there could be. Left out, nothing is said\n  resource        the API the token is for; left out, the row is too\n  choices         a JSON array of the scopes the visitor chooses from\n                  (ConsentChoice), already worded. Each is a native\n                  checkbox, grouped by resource; `offline_access` is a\n                  choice of its own below the groups (\"stay connected\")\n  scopes          without `choices`: a JSON array of the lines to show,\n                  already worded, for a template that offers no choice\n\nand each row's label, already localised (atoms do not translate). The\nfallbacks are English, so a template that forgets one still renders a word\nrather than nothing.\n\nWith `choices` the atom holds the visitor's grant: its `formValue` is the\ngranted scope names separated by spaces, as OAuth's `scope` parameter\nwrites them. Reading and staying connected start ticked (`selected`);\nevery change and delete takes a deliberate tick. Two presets set the API\nscopes at once: only the ones that read, or everything requested.\n`allowsGrant` says whether the choice can be allowed: when the step offers\nany scope but `offline_access`, one of those must be ticked, since\ngranting none of them is a deny; a step that offers only\n`offline_access`, or nothing, can always be allowed.\n\nThe summary takes focus when asked (`focus()`), so the page can put a\nvisitor at what is asked rather than on a button, and it draws no ring.",
           "name": "ZlConsent",
           "members": [
             {
@@ -1951,7 +1951,16 @@
               "type": {
                 "text": "boolean"
               },
-              "description": "Whether any scope but `offline_access` is granted: allowing none is a deny.",
+              "description": "Whether any scope but `offline_access` is granted.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "allowsGrant",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the choice can be allowed: an API scope is ticked, or the step\noffers none. Allowing no API scope of a step that offers some is a deny,\nwhich the server refuses as an allow.",
               "readonly": true
             },
             {
@@ -10351,6 +10360,17 @@
             },
             {
               "kind": "method",
+              "name": "consentChoices",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "ZlConsent[]"
+                }
+              },
+              "description": "The consent step's choices of scopes, when the step offers any."
+            },
+            {
+              "kind": "method",
               "name": "consentChoice",
               "privacy": "private",
               "return": {
@@ -10358,7 +10378,7 @@
                   "text": "ZlConsent | null"
                 }
               },
-              "description": "The consent step's choice of scopes, when the step offers one."
+              "description": "The consent step's choice of scopes, when the step offers one. A template\nthat renders it more than once keeps the copies in step\n(handleAtomEdited), so the first speaks for all."
             },
             {
               "kind": "method",
@@ -10369,7 +10389,7 @@
                   "text": "void"
                 }
               },
-              "description": "Granting no API scope is a deny, which has its own action: allow stays\noff until the visitor ticks one, and deny is never held back."
+              "description": "Granting no API scope of a step that offers some is a deny, which has its\nown action: allow stays off until the visitor ticks one, and deny is never\nheld back."
             },
             {
               "kind": "method",
