@@ -274,6 +274,7 @@ func (c Config) Validate() error {
 		c.Schema.Validate,
 		c.Events.Retention.Validate,
 		c.Events.Policy.Validate,
+		c.Jobs.Validate,
 		c.OAuth.Validate,
 	} {
 		if err := validate(); err != nil {
