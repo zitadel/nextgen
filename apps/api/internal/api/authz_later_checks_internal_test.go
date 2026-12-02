@@ -14,7 +14,10 @@ import (
 
 // The checks a handler asks after its gate allowed. TestGateContract refuses
 // every first Check, so it never reaches these. Nothing finds a handler that
-// gains such a check: a new one needs a row here by hand.
+// gains such a check: a new one needs a row here by hand. A later check that
+// decides what an answer holds rather than whether it is refused is pinned
+// beside its handler: listEvents and getEvent ask admin to answer a
+// request's IP and user agent (TestEventsAnswerTheRequestClientToAdminsOnly).
 
 // gateAnswer is how the gate's Check answers before a later check.
 type gateAnswer int

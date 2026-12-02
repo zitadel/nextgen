@@ -3999,7 +3999,7 @@
         "x-zitadel-cli": "session list",
         "x-zitadel-read-only": true,
         "summary": "Query sessions",
-        "description": "Returns a page of a project's sessions.\n\nSessions of every lifecycle state are returned; each carries its `state`.\nRequires the `session.read` scope.\n",
+        "description": "Returns a page of a project's sessions.\n\nSessions of every lifecycle state are returned; each carries its `state`.\nRequires the `session.read` scope and the admin role on the project: each\nsession records the IP and user agent its user signed in from, so a viewer\nor an editor is refused.\n",
         "tags": [
           "Sessions"
         ],
@@ -4201,7 +4201,7 @@
         "operationId": "getSession",
         "x-zitadel-cli": "session get",
         "summary": "Get a session by ID",
-        "description": "Returns the current state of a session, including its factors and all currently satisfied assurance levels.\n\nAn assurance level is a profile, such as `urn:nist:aal:2`, that the\nsession's verified factors satisfy. `assurance_levels[]` may shrink over time\nas factor freshness windows expire, without the session itself expiring.\nTo restore a dropped level, use step-up authentication: create an\nauthentication attempt with the same `session_id`.\n",
+        "description": "Returns the current state of a session, including its factors and all currently satisfied assurance levels.\n\nAn assurance level is a profile, such as `urn:nist:aal:2`, that the\nsession's verified factors satisfy. `assurance_levels[]` may shrink over time\nas factor freshness windows expire, without the session itself expiring.\nTo restore a dropped level, use step-up authentication: create an\nauthentication attempt with the same `session_id`.\n\nA session is read by its own user, by an admin of its project and by the\ndeployment's operators. A viewer or an editor of the project is refused.\n",
         "tags": [
           "Sessions"
         ],
@@ -4267,7 +4267,7 @@
         "operationId": "revokeSession",
         "x-zitadel-cli": "session revoke",
         "summary": "Revoke a session",
-        "description": "Revokes a session by deleting it, immediately and for good. A later\n`getSession` (`GET /sessions/{session_id}`) for it answers `404`.\n\nThis is the operator revoke path. It requires the `session.delete` scope on a\nproject-bound credential. End-user sign-out with the session cookie is\n`DELETE /sessions/me` (`sessionCookie` scheme).\n\nIdempotent: revoking a session that does not exist, or was already revoked,\nstill returns `204`. After revocation, any tokens derived from the session are\ninvalidated.\n",
+        "description": "Revokes a session by deleting it, immediately and for good. A later\n`getSession` (`GET /sessions/{session_id}`) for it answers `404`.\n\nIt requires the `session.delete` scope, and is allowed to the session's own\nuser, to an admin of its project and to the deployment's operators.\nEnd-user sign-out with the session cookie is `DELETE /sessions/me`\n(`sessionCookie` scheme).\n\nIdempotent: revoking a session that does not exist, or was already revoked,\nstill returns `204`. After revocation, any tokens derived from the session are\ninvalidated.\n",
         "tags": [
           "Sessions"
         ],
@@ -25329,11 +25329,11 @@
             "properties": {
               "ip": {
                 "type": "string",
-                "description": "The client IP, from the first `X-Forwarded-For` hop or the remote address."
+                "description": "The client IP, from the first `X-Forwarded-For` hop or the remote\naddress. Answered only to an admin of the event's project, as a\nsession's IP is; absent for anyone else.\n"
               },
               "user_agent": {
                 "type": "string",
-                "description": "The observed `User-Agent` header."
+                "description": "The observed `User-Agent` header. Answered only to an admin of the\nevent's project, as a session's user agent is; absent for anyone\nelse.\n"
               },
               "origin": {
                 "type": "string",

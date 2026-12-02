@@ -25,6 +25,9 @@ const (
 	opRead accessOp = iota
 	opWrite
 	opDelete
+	// opAdminRead is a read only the project's admins make: it changes
+	// nothing, so a miss answers as a read does, and asks admin.
+	opAdminRead
 )
 
 // errResourceGone means path.id has no RSI row in the caller's project scope.
@@ -44,7 +47,7 @@ func projectRelation(op accessOp) string {
 		return domain.ProjectRoleViewer
 	case opWrite:
 		return domain.ProjectRoleEditor
-	case opDelete:
+	case opDelete, opAdminRead:
 		return domain.ProjectRoleAdmin
 	default:
 		return domain.ProjectRoleAdmin
@@ -69,6 +72,27 @@ type resourceAccess struct {
 	// clients sign in to it. On the reserved platform project only its admins
 	// write it (requirePlatformConfigurationAdmin).
 	configuration bool
+	// object, when set, is the catalog type a by-id Check names instead of
+	// the resource's project, for a resource whose access differs from its
+	// project's roles (ADR 094 §1): the Check asks the resource itself.
+	object *objectRelations
+}
+
+// objectRelations are the relations a resource with relations of its own is
+// asked by each op, on its own catalog type.
+type objectRelations struct {
+	objectType string
+	relations  map[accessOp]string
+}
+
+// relation is what op asks of the resource; an op the resource does not name
+// is a programming error, refused rather than asked of the project.
+func (o *objectRelations) relation(op accessOp) (string, error) {
+	relation, ok := o.relations[op]
+	if !ok {
+		return "", domain.ErrInternal(nil).WithMessage("authz: " + o.objectType + " names no relation for this operation")
+	}
+	return relation, nil
 }
 
 func (res resourceAccess) miss(op accessOp) error {
@@ -109,15 +133,23 @@ var teamAccess = resourceAccess{
 	denied:    domain.ErrTeamPermissionDenied,
 }
 
-// sessionAccess gates operator session get/list/revoke. Create/exchange stay
-// on the runtime plane. MVP: same project.write ceiling + project relation
-// Check as other management resources (replacing the old fail-closed session.*
-// scope gate until #420).
+// sessionAccess gates session get and revoke (ADR 094 §3). A session is read
+// and ended by its own user, by an admin of its project and by operators: the
+// by-id Check asks session#reader or session#revoker, which the resolver
+// answers from the session's row. The list asks admin on the project
+// (requireSessionListAccess). Create and exchange stay on the runtime plane.
 var sessionAccess = resourceAccess{
 	kind:      domain.ResourceKindSession,
 	readMiss:  domain.ErrSessionNotFound,
 	writeMiss: domain.ErrSessionNotFound,
 	denied:    domain.ErrSessionPermissionDenied,
+	object: &objectRelations{
+		objectType: domain.AuthzObjectTypeSession,
+		relations: map[accessOp]string{
+			opRead:   domain.AuthzRelationSessionReader,
+			opDelete: domain.AuthzRelationSessionRevoker,
+		},
+	},
 }
 
 var brandingAccess = resourceAccess{
@@ -458,7 +490,7 @@ func requireProjectAccessAfterRSI(ctx context.Context, stmts service.AuthzResolv
 }
 
 func requireProjectAccessMapped(ctx context.Context, stmts service.AuthzResolverStatements, projectID string, res resourceAccess, op accessOp, rsi *domain.ResourceScope) error {
-	dec, err := checkProjectAccess(ctx, resolver.New(), stmts, projectID, op, rsi)
+	dec, err := checkAccess(ctx, resolver.New(), stmts, projectID, res, op, rsi)
 	if err != nil {
 		return mapCeilingError(err, res, op, rsi)
 	}
@@ -543,6 +575,14 @@ func projectCheckRequest(scope ScopeContext, projectID string, op accessOp, rsi 
 // Ceiling failures are errAuthzNoScope / errAuthzPreviewDenied; Check
 // failures are already domain.ErrInternal.
 func checkProjectAccess(ctx context.Context, r *resolver.Resolver, stmts service.AuthzResolverStatements, projectID string, op accessOp, rsi *domain.ResourceScope) (resolver.Decision, error) {
+	var projectRoles resourceAccess // no relations of its own: the project role op implies
+	return checkAccess(ctx, r, stmts, projectID, projectRoles, op, rsi)
+}
+
+// checkAccess is checkProjectAccess for res: a by-id Check of a resource with
+// relations of its own (resourceAccess.object) asks that relation of the
+// resource, anything else the project role op implies.
+func checkAccess(ctx context.Context, r *resolver.Resolver, stmts service.AuthzResolverStatements, projectID string, res resourceAccess, op accessOp, rsi *domain.ResourceScope) (resolver.Decision, error) {
 	scope, ok := GetScopeContext(ctx)
 	if !ok || scope.PrincipalType == "" || scope.PrincipalID == "" {
 		return resolver.DecisionUnspecified, errAuthzNoScope
@@ -550,7 +590,15 @@ func checkProjectAccess(ctx context.Context, r *resolver.Resolver, stmts service
 	if err := credentialCeiling(scope, projectID); err != nil {
 		return resolver.DecisionUnspecified, err
 	}
-	dec, path, err := r.CheckPath(ctx, stmts, projectCheckRequest(scope, projectID, op, rsi))
+	req := projectCheckRequest(scope, projectID, op, rsi)
+	if res.object != nil && rsi != nil {
+		relation, err := res.object.relation(op)
+		if err != nil {
+			return resolver.DecisionUnspecified, err
+		}
+		req.ObjectType, req.Relation = res.object.objectType, relation
+	}
+	dec, path, err := r.CheckPath(ctx, stmts, req)
 	if err != nil {
 		return resolver.DecisionUnspecified, domain.ErrInternal(err).WithMessage("authz permission check failed")
 	}
