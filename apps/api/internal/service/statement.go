@@ -1141,6 +1141,9 @@ type AuthzResolverStatements interface {
 	// trip, params.ProjectID ignored; the results follow projectIDs' order.
 	CheckAuthzProjects(ctx context.Context, params domain.AuthzCheckParams, projectIDs []string) ([]domain.AuthzCheckResult, error)
 	CheckPlatformOperator(ctx context.Context, params domain.AuthzPlatformCheckParams) (bool, error)
+	// CheckSessionUser reports whether a user, active in a session's project,
+	// is that session's own user (ADR 094 §2's implied session.user).
+	CheckSessionUser(ctx context.Context, params domain.AuthzSessionUserParams) (bool, error)
 	ListAuthzObjectIDs(ctx context.Context, params domain.AuthzListObjectsParams) ([]string, error)
 }
 

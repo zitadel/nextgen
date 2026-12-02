@@ -19431,6 +19431,40 @@ func (s *RollbackDeploymentRequest) Validate() error {
 	return nil
 }
 
+func (s *RotateClientSecretRequest) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.PreviousSecrets.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "previous_secrets",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s RotateClientSecretRequestPreviousSecrets) Validate() error {
+	switch s {
+	case "revoke":
+		return nil
+	case "keep_one_day":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
 func (s *RuntimeGate) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer

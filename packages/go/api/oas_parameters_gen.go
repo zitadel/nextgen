@@ -1158,6 +1158,16 @@ type RollbackDeploymentParams struct {
 	DeploymentID DeploymentID
 }
 
+// RotateApplicationClientSecretParams is parameters of rotateApplicationClientSecret operation.
+type RotateApplicationClientSecretParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
+	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// `ZITADEL_PROJECT_ID`.
+	ProjectID ProjectID
+	// The application ID: the `id` that `publishApplication` (`POST /applications`) returns.
+	ApplicationID string
+}
+
 // SearchParams is parameters of search operation.
 type SearchParams struct {
 	// The project to search, by the `id` that `createProject` (`POST /projects`) returns. Omit it to

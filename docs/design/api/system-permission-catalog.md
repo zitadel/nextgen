@@ -262,7 +262,7 @@ grant them via `team.write`.
 | Permission | Endpoints | Notes |
 |---|---|---|
 | `application.read` | `GET /applications/{application_id}`, `GET /applications/revisions/{revision_id}`; `POST /applications/query` (#2789) and `GET /applications/{application_id}/revisions` **not yet exposed** | Never returns a client secret. A release pins an application revision, which the revision get reads (ADR 063 §4); they carry the same scope as the get. |
-| `application.write` | `POST /applications` | Create + revise: the `slug` in the submitted document decides whether it creates a registered application or appends a revision to an existing one in the project. A new client's secret is returned once. |
+| `application.write` | `POST /applications`, `POST /applications/{application_id}/client_secret/rotate` | Create + revise: the `slug` in the submitted document decides whether it creates a registered application or appends a revision to an existing one in the project. A new client's secret is returned once. Replacing a client's secret is an update of the application, as a retry with the same `Idempotency-Key` already was: it asks the editor relation on the project, as a publish does, and returns the new secret once. Its `revoke` ends the previous secrets, a removal under `.write` for the same reason. |
 | `application.delete` | `DELETE /applications/{application_id}` | **Not yet exposed** — target shape. |
 
 ### Identity providers
