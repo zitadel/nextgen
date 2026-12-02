@@ -1109,7 +1109,11 @@ answered without interaction unless the client's identity can be assured.
 Open, to decide with the policy work: how long a consent lasts, whether
 using it renews it, and whether that becomes a policy setting
 ([ADR 066](066-operation-policies.md)). Until then it lasts 90 days from
-the person's last answer.
+the person's last answer. Likewise what a password set for the person
+ends (their consents and the clients' grants here, their personal access
+tokens in ADR 095) is to become a setting with that work, since projects
+will not all want the same; until then every password set for the person
+ends their consents, in every project.
 
 Not decided here: consent events (`consent.given`, `consent.revoked`) and a
 consent's `delegation_id` (§7), which wait for the delegation record; and
