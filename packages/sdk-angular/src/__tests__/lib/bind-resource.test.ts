@@ -192,6 +192,10 @@ describe("useBindResource() after its handle is evicted", () => {
     view.unmount();
   });
 
+  it.skip("delivers the loading snapshot first even with a warm cache, so hydration matches the server", () => {
+    // The first value is observable only through hydration, which this harness does not run.
+  });
+
   it.skip("server markup resumes, subscribes, and a refresh after resumption updates the view", () => {
     // This SDK's server markup is not resumed by the test harness yet.
   });

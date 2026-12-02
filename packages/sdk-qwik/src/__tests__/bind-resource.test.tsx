@@ -196,4 +196,7 @@ describe("useBindResource() on server markup", () => {
     });
     host.remove();
   });
+  it.skip("delivers the loading snapshot first even with a warm cache, so hydration matches the server", () => {
+    // The first value is observable only through hydration, which this harness does not run.
+  });
 });
