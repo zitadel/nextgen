@@ -36430,8 +36430,8 @@ func (s *FlowPinNotServedEventDelegationType) UnmarshalText(data []byte) error {
 }
 
 // Payload for `flow.pin_not_served`. The event's `entity_id` is the authentication attempt the flow
-// started, and its `flow_id` is the flow. The flow was served the newest deployment on its target
-// instead of the release its `X-Zitadel-Release` header named.
+// started, and its `flow_id` is the flow. The flow was served another release than the one its
+// `X-Zitadel-Release` header named.
 // Ref: #
 type FlowPinNotServedPayload struct {
 	// The `X-Zitadel-Release` header as the request sent it. It need not be a release id, nor a release of

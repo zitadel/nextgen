@@ -841,7 +841,9 @@ type CreateFlowParams struct {
 	// The `Origin` header picks the target and its newest deployment first, as it does without a pin. The
 	// pinned release serves when it is that deployment's release or the release of a deployment on that
 	// deployment's pin list, and it is not revoked. Any other pin, a revoked release included, is served
-	// the newest deployment, as if the request carried none, and never fails the request.
+	// the newest deployment, as if the request carried none, and never fails the request. A flow that
+	// answers an authorization request (`auth_request_id`) serves no pin: it stays on the deployment the
+	// authorization request started on.
 	XZitadelRelease OptString `json:",omitempty,omitzero"`
 }
 
