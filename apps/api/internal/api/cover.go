@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strconv"
 	"time"
 
 	"github.com/zitadel/nextgen/internal/authz/resolver"
@@ -34,14 +35,22 @@ import (
 // permission_denied with a reason, and never names the project or role the
 // caller lacks, which would say what the target holds.
 
-// coverPageSize is how many of the target's projects one statement reads.
-const coverPageSize = 500
+const (
+	// coverChunk is how many projects one CheckProjects statement of the
+	// check decides. A statement writes the check once per project, and
+	// planning grows faster than the projects: on Postgres 16, 200 projects
+	// took 0.17 s as 20 statements of 10 and 0.66 s as one, and one of 840
+	// took 73 s.
+	coverChunk = 10
+	// coverLimit is how many of a target's projects the check decides. A
+	// target who holds roles on more is refused, unless the caller is an
+	// operator, who covers every target without the walk.
+	coverLimit = 200
+)
 
-// heldRoles are the roles a principal holds or would confer, by project, and
-// whether that includes platform#operator.
+// heldRoles are the roles a team confers, by project.
 type heldRoles struct {
 	byProject map[string]string
-	operator  bool
 }
 
 // hold records role on projectID, keeping the stronger of two.
@@ -70,8 +79,9 @@ func (h *Handler) platformHomed(projectID string) bool {
 // project but the platform project is its home project's. On the reserved
 // platform project, whose users are customer accounts that can come to own
 // any customer project, another user's credentials, identifiers and deletion
-// are operators' only (ADR 094 §4), and the cover check still runs, so an
-// operator cannot take over another operator's account unnoticed.
+// are operators' only (ADR 094 §4). An operator covers every target, another
+// operator included, so for one the check ends there and the write's events
+// carry the operator path.
 func (h *Handler) requireUserCover(ctx context.Context, res resourceAccess, targetProjectID, targetUserID string) error {
 	scope, ok := GetScopeContext(ctx)
 	if !ok || scope.PrincipalType == "" || scope.PrincipalID == "" {
@@ -88,104 +98,119 @@ func (h *Handler) requireUserCover(ctx context.Context, res resourceAccess, targ
 	}
 	stmts := h.pool.Statements()
 	r := resolver.New()
-	if reserved := domain.ReservedPlatformProjectID(h.platformProjectID); reserved != "" && targetProjectID == reserved {
-		operator, err := h.platformOperatorWith(ctx, r, scope)
-		if err != nil {
-			return err
-		}
-		if !operator {
-			return coverRefused(res, domain.AuthzRefusalOperatorsOnly,
-				"another user of the platform project is a customer account: only an operator sets their credentials, changes their identifiers or deletes them")
-		}
-	}
-	held, err := h.userHoldings(ctx, r, stmts, targetProjectID, targetUserID)
+	operator, err := h.platformOperatorWith(ctx, r, scope)
 	if err != nil {
 		return err
 	}
-	return h.requireCovers(ctx, r, stmts, scope, res, held)
-}
-
-// userHoldings is what listMyProjects would answer for the user, with the
-// strongest role on each project (ADR 094 §4), and whether they are a
-// platform operator. A project the user is listed on but where no role is
-// found now (a deactivated user keeps their direct grants) counts as admin:
-// the write would outlast the user's next reactivation.
-func (h *Handler) userHoldings(ctx context.Context, r *resolver.Resolver, stmts service.AllStatements, homeProjectID, userID string) (heldRoles, error) {
-	var held heldRoles
-	req := resolver.Request{
-		PrincipalType: domain.AuthzPrincipalTypeUser,
-		PrincipalID:   userID,
-		HomeProjectID: homeProjectID,
-		ObjectType:    "project",
+	if operator {
+		markPlatformOperator(ctx, scope)
+		return nil
 	}
-	if h.platformProjectID != "" && homeProjectID == h.platformProjectID {
-		req.PlatformProjectID = h.platformProjectID
+	if reserved := domain.ReservedPlatformProjectID(h.platformProjectID); reserved != "" && targetProjectID == reserved {
+		return coverRefused(res, domain.AuthzRefusalOperatorsOnly,
+			"another user of the platform project is a customer account: only an operator sets their credentials, changes their identifiers or deletes them")
 	}
-	if req.PlatformOperatorEligible() {
-		req.Relation = domain.ProjectRoleViewer
-		operator, err := r.PlatformOperator(ctx, stmts, req)
-		if err != nil {
-			return held, domain.ErrInternal(err).WithMessage("authz permission check failed")
-		}
-		held.operator = operator
+	target := resolver.Request{
+		PrincipalType:     domain.AuthzPrincipalTypeUser,
+		PrincipalID:       targetUserID,
+		HomeProjectID:     targetProjectID,
+		PlatformProjectID: h.platformProjectID,
+		ObjectType:        "project",
+		Relation:          domain.ProjectRoleViewer,
 	}
-
-	ids, err := authorizedProjectIDs(ctx, stmts, homeProjectID, userID)
+	targetOperator, err := r.PlatformOperator(ctx, stmts, target)
 	if err != nil {
-		return held, err
+		return domain.ErrInternal(err).WithMessage("authz permission check failed")
 	}
-	// Strongest first: a project found at one level is not asked again.
-	for _, role := range slices.Backward(domain.ProjectRoles) {
-		if len(ids) == 0 {
-			break
-		}
-		req.Relation = role
-		decisions, _, err := r.CheckProjects(ctx, stmts, req, ids)
-		if err != nil {
-			return held, domain.ErrInternal(err).WithMessage("authz permission check failed")
-		}
-		var rest []string
-		for i, id := range ids {
-			if decisions[i] == resolver.DecisionAllow {
-				held.hold(id, role)
-				continue
-			}
-			rest = append(rest, id)
-		}
-		ids = rest
+	if targetOperator {
+		return coverRefused(res, domain.AuthzRefusalTargetHoldsMore, coverMessage)
 	}
-	for _, id := range ids {
-		held.hold(id, domain.ProjectRoleAdmin)
+	ids, err := authorizedProjectIDs(ctx, stmts, targetProjectID, targetUserID)
+	if err != nil {
+		return err
 	}
-	return held, nil
+	if len(ids) > coverLimit {
+		return coverRefusedBeyondLimit(res)
+	}
+	return requireCoversUser(ctx, r, stmts, scope, res, target, ids)
 }
 
-// authorizedProjectIDs pages through every project the user is listed on.
-func authorizedProjectIDs(ctx context.Context, stmts service.AllStatements, homeProjectID, userID string) ([]string, error) {
-	var ids []string
-	var cursor []byte
-	for {
-		page, err := stmts.ListAuthorizedProjects(ctx, homeProjectID, userID, &database.ListOptions[domain.ProjectField]{
-			Pagination: database.Page[domain.ProjectField]{
-				Limit: coverPageSize,
-				OrderBy: database.OrderBy[domain.ProjectField]{
-					Columns:   []database.Column[domain.ProjectField]{database.Col(domain.ProjectFieldID)},
-					Direction: database.OrderAsc,
-				},
-				Cursor: cursor,
-			},
-		})
-		if err != nil {
-			return nil, domain.ErrInternal(err).WithMessage("failed to list the target's projects")
+// coverMessage is the refusal of a caller who does not cover the target.
+const coverMessage = "the target holds a role the caller does not: the caller must hold, on every project, at least each role the target holds there"
+
+// coverRefusedBeyondLimit refuses a target the check does not decide: one
+// who holds roles on more than coverLimit projects. An operator covers every
+// target without the walk, so only an operator acts on such a target.
+func coverRefusedBeyondLimit(res resourceAccess) error {
+	return coverRefused(res, domain.AuthzRefusalOperatorsOnly,
+		"the target holds roles on more than "+strconv.Itoa(coverLimit)+" projects: only a platform operator makes this change")
+}
+
+// requireCoversUser walks the target's projects coverChunk at a time and
+// refuses at the first one the caller does not cover. Each chunk asks the
+// caller first, strongest role down, and the target only on the projects the
+// caller holds less on: a caller who administers them all costs one
+// statement a chunk, any other at most six. A project the target is listed on
+// but holds no role on now (a deactivated user keeps their direct grants)
+// counts as admin: the write would outlast the user's next reactivation.
+func requireCoversUser(ctx context.Context, r *resolver.Resolver, stmts service.AllStatements, scope ScopeContext, res resourceAccess, target resolver.Request, ids []string) error {
+	for chunk := range slices.Chunk(ids, coverChunk) {
+		rest := chunk
+		for _, role := range slices.Backward(domain.ProjectRoles) {
+			caller := projectCheckRequest(scope, rest[0], opRead, nil)
+			caller.Relation = role
+			decisions, _, err := r.CheckProjects(ctx, stmts, caller, rest)
+			if err != nil {
+				return domain.ErrInternal(err).WithMessage("authz permission check failed")
+			}
+			var below []string
+			for i, id := range rest {
+				if decisions[i] != resolver.DecisionAllow {
+					below = append(below, id)
+				}
+			}
+			if len(below) == 0 {
+				rest = nil
+				break
+			}
+			target.Relation = role
+			held, _, err := r.CheckProjects(ctx, stmts, target, below)
+			if err != nil {
+				return domain.ErrInternal(err).WithMessage("authz permission check failed")
+			}
+			if slices.Contains(held, resolver.DecisionAllow) {
+				return coverRefused(res, domain.AuthzRefusalTargetHoldsMore, coverMessage)
+			}
+			rest = below
 		}
-		for _, project := range page.Items {
-			ids = append(ids, project.ID)
+		if len(rest) > 0 {
+			return coverRefused(res, domain.AuthzRefusalTargetHoldsMore, coverMessage)
 		}
-		if len(page.NextCursor) == 0 {
-			return ids, nil
-		}
-		cursor = page.NextCursor
 	}
+	return nil
+}
+
+// authorizedProjectIDs lists the projects the user is listed on, in one
+// statement of at most coverLimit+1: more than coverLimit is all the check
+// needs to know of a longer list.
+func authorizedProjectIDs(ctx context.Context, stmts service.AllStatements, homeProjectID, userID string) ([]string, error) {
+	page, err := stmts.ListAuthorizedProjects(ctx, homeProjectID, userID, &database.ListOptions[domain.ProjectField]{
+		Pagination: database.Page[domain.ProjectField]{
+			Limit: coverLimit + 1,
+			OrderBy: database.OrderBy[domain.ProjectField]{
+				Columns:   []database.Column[domain.ProjectField]{database.Col(domain.ProjectFieldID)},
+				Direction: database.OrderAsc,
+			},
+		},
+	})
+	if err != nil {
+		return nil, domain.ErrInternal(err).WithMessage("failed to list the target's projects")
+	}
+	ids := make([]string, 0, len(page.Items))
+	for _, project := range page.Items {
+		ids = append(ids, project.ID)
+	}
+	return ids, nil
 }
 
 // teamHoldings are the roles a membership in the team confers (ADR 094 §7):
@@ -217,20 +242,14 @@ func teamHoldings(ctx context.Context, stmts service.AllStatements, teamID strin
 }
 
 // requireCovers refuses a caller who does not hold every role in held, each
-// on its project, or held's platform operator: one CheckProjects for each
-// role held anywhere, and the operator question only when it matters.
-func (h *Handler) requireCovers(ctx context.Context, r *resolver.Resolver, stmts service.AllStatements, scope ScopeContext, res resourceAccess, held heldRoles) error {
-	const message = "the target holds a role the caller does not: the caller must hold, on every project, at least each role the target holds there"
-	if held.operator {
-		operator, err := h.platformOperatorWith(ctx, r, scope)
-		if err != nil {
-			return err
-		}
-		if !operator {
-			return coverRefused(res, domain.AuthzRefusalTargetHoldsMore, message)
-		}
+// on its project: for each role, coverChunk projects a statement, stopping at
+// the first the caller lacks it on. A team that holds roles on more than
+// coverLimit projects is refused; an operator, who covers it without asking,
+// does not reach here.
+func requireCovers(ctx context.Context, r *resolver.Resolver, stmts service.AllStatements, scope ScopeContext, res resourceAccess, held heldRoles) error {
+	if len(held.byProject) > coverLimit {
+		return coverRefusedBeyondLimit(res)
 	}
-	marked := false
 	for _, role := range domain.ProjectRoles {
 		var ids []string
 		for id, held := range held.byProject {
@@ -238,23 +257,16 @@ func (h *Handler) requireCovers(ctx context.Context, r *resolver.Resolver, stmts
 				ids = append(ids, id)
 			}
 		}
-		if len(ids) == 0 {
-			continue
-		}
 		slices.Sort(ids)
-		req := projectCheckRequest(scope, ids[0], opRead, nil)
-		req.Relation = role
-		decisions, paths, err := r.CheckProjects(ctx, stmts, req, ids)
-		if err != nil {
-			return domain.ErrInternal(err).WithMessage("authz permission check failed")
-		}
-		for i, decision := range decisions {
-			if decision != resolver.DecisionAllow {
-				return coverRefused(res, domain.AuthzRefusalTargetHoldsMore, message)
+		for chunk := range slices.Chunk(ids, coverChunk) {
+			req := projectCheckRequest(scope, chunk[0], opRead, nil)
+			req.Relation = role
+			decisions, _, err := r.CheckProjects(ctx, stmts, req, chunk)
+			if err != nil {
+				return domain.ErrInternal(err).WithMessage("authz permission check failed")
 			}
-			if paths[i] == resolver.PathPlatformOperator && !marked {
-				markPlatformOperator(ctx, scope)
-				marked = true
+			if slices.ContainsFunc(decisions, func(d resolver.Decision) bool { return d != resolver.DecisionAllow }) {
+				return coverRefused(res, domain.AuthzRefusalTargetHoldsMore, coverMessage)
 			}
 		}
 	}
@@ -295,11 +307,12 @@ func (h *Handler) requireTeamDeactivation(ctx context.Context, teamProjectID, te
 	return h.requireTeamHeld(ctx, teamAccess, teamProjectID, teamID, held, false)
 }
 
-// requireTeamHeld is requireTeamCover with the team's holdings read. On a
-// team that owns a project the gate is membership: only an active member of
-// the team, who already holds what it confers, or an operator, may act, and
-// an admin of the team's own project may not (ADR 054 §8's recovery path for
-// a team without an active member is #1261's, not built).
+// requireTeamHeld is requireTeamCover with the team's holdings read. An
+// active member of the team already holds what it confers, and an operator
+// covers every team, so neither needs the walk. On a team that owns a
+// project nobody else may act, an admin of the team's own project included
+// (ADR 054 §8's recovery path for a team without an active member is
+// #1261's, not built).
 func (h *Handler) requireTeamHeld(ctx context.Context, res resourceAccess, teamProjectID, teamID string, held heldRoles, owns bool) error {
 	scope, ok := GetScopeContext(ctx)
 	if !ok || scope.PrincipalType == "" || scope.PrincipalID == "" {
@@ -307,38 +320,44 @@ func (h *Handler) requireTeamHeld(ctx context.Context, res resourceAccess, teamP
 	}
 	stmts := h.pool.Statements()
 	r := resolver.New()
-	if owns {
-		member, err := h.activeTeamMember(ctx, r, stmts, scope, teamProjectID, teamID)
-		if err != nil {
-			return err
-		}
-		if !member {
-			return coverRefused(res, domain.AuthzRefusalOwningTeamMembersOnly,
-				"the team owns a project: only one of its active members or an operator adds a member or deactivates it")
-		}
+	member, err := teamMember(ctx, stmts, scope, teamProjectID, teamID)
+	if err != nil || member {
+		return err
 	}
-	return h.requireCovers(ctx, r, stmts, scope, res, held)
+	operator, err := h.platformOperatorWith(ctx, r, scope)
+	if err != nil {
+		return err
+	}
+	if operator {
+		markPlatformOperator(ctx, scope)
+		return nil
+	}
+	if owns {
+		return coverRefused(res, domain.AuthzRefusalOwningTeamMembersOnly,
+			"the team owns a project: only one of its active members or an operator adds a member or deactivates it")
+	}
+	return requireCovers(ctx, r, stmts, scope, res, held)
 }
 
-// activeTeamMember reports whether the caller is an active member of the
-// team, read from the membership edge the resolver expands grants through
-// (deactivating the user or ending the membership removes it), or a platform
-// operator, who may always add one (ADR 094 §7).
-func (h *Handler) activeTeamMember(ctx context.Context, r *resolver.Resolver, stmts service.AllStatements, scope ScopeContext, teamProjectID, teamID string) (bool, error) {
-	if scope.PrincipalType == domain.AuthzPrincipalTypeUser && scope.ProjectID == teamProjectID {
-		_, err := stmts.GetAuthzMembershipEdge(ctx, domain.AuthzMembershipEdgeKey{
-			ProjectID:  teamProjectID,
-			SetType:    domain.AuthzSetTypeTeam,
-			SetID:      teamID,
-			MemberType: domain.AuthzMemberTypeUser,
-			MemberID:   scope.PrincipalID,
-		})
-		if err == nil {
-			return true, nil
-		}
-		if !errors.Is(err, new(database.NoRowFoundError)) {
-			return false, domain.ErrInternal(err).WithMessage("failed to read the caller's team membership")
-		}
+// teamMember reports whether the caller is an active member of the team,
+// read from the membership edge the resolver expands grants through:
+// deactivating the user or ending the membership removes it.
+func teamMember(ctx context.Context, stmts service.AllStatements, scope ScopeContext, teamProjectID, teamID string) (bool, error) {
+	if scope.PrincipalType != domain.AuthzPrincipalTypeUser || scope.ProjectID != teamProjectID {
+		return false, nil
 	}
-	return h.platformOperatorWith(ctx, r, scope)
+	_, err := stmts.GetAuthzMembershipEdge(ctx, domain.AuthzMembershipEdgeKey{
+		ProjectID:  teamProjectID,
+		SetType:    domain.AuthzSetTypeTeam,
+		SetID:      teamID,
+		MemberType: domain.AuthzMemberTypeUser,
+		MemberID:   scope.PrincipalID,
+	})
+	if err == nil {
+		return true, nil
+	}
+	if errors.Is(err, new(database.NoRowFoundError)) {
+		return false, nil
+	}
+	return false, domain.ErrInternal(err).WithMessage("failed to read the caller's team membership")
 }
