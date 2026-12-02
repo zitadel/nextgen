@@ -449,6 +449,11 @@ func (c *catalog) inputSchema(op operation) (map[string]any, error) {
 			return nil, fmt.Errorf("%s, body: %w", op.id, err)
 		}
 		properties[bodyArgument] = property
+		// A client that checks a call against the schema asks for the body
+		// the API cannot answer without, rather than sending none.
+		if op.body.required {
+			required = append(required, bodyArgument)
+		}
 	}
 	if op.takesFields() {
 		// Bare, without a description: the server's instructions say what

@@ -436,7 +436,12 @@ func invalidRequestFields(err error) []string {
 	if errors.As(err, &param) && param.Name != "" {
 		return []string{param.Name}
 	}
-	return bodyFieldPaths(err)
+	var operation interface{ OperationID() string }
+	operationID := ""
+	if errors.As(err, &operation) {
+		operationID = operation.OperationID()
+	}
+	return bodyFieldPaths(operationID, err)
 }
 
 // bodyFieldPaths returns the dotted paths of the fields a body that would not
@@ -448,13 +453,17 @@ func invalidRequestFields(err error) []string {
 // path there, an unexpected field is named by its key, and a validation
 // failure under it (a field missing, a value outside its enum or pattern)
 // names its own fields below the path; validation after decoding has no path
-// above it. An agent that sent a body without reading its schema learns which
-// field to fix whichever of these it got wrong.
+// above it. An object whose oneOf could not pick its variant names its
+// discriminator below the path, the property the operation's document has it
+// read (bodyDiscriminators): ogen's text names none. An agent that sent a body
+// without reading its schema learns which field to fix whichever of these it
+// got wrong.
 //
 // Only names are returned, never a layer's text past them: a leaf error can
 // quote the rejected value.
-func bodyFieldPaths(err error) []string {
+func bodyFieldPaths(operationID string, err error) []string {
 	var path []string
+	variant := false
 	layer := err
 	for range maxDecodeLayers {
 		if layer == nil {
@@ -468,14 +477,31 @@ func bodyFieldPaths(err error) []string {
 			path = append(path, name)
 		} else if key, ok := unexpectedFieldName(own); ok && next == nil {
 			path = append(path, key)
+		} else if own == sumTypeCapture || (own == sumTypeUndetected && next == nil) {
+			// Reading the discriminator failed, or the object has none.
+			variant = true
+			break
 		}
 		layer = next
+	}
+	if variant {
+		if property, ok := bodyDiscriminators()[operationID][strings.Join(path, ".")]; ok {
+			path = append(path, property)
+		}
 	}
 	if len(path) == 0 {
 		return nil
 	}
 	return []string{strings.Join(path, ".")}
 }
+
+// What ogen's generated decoder says of a oneOf that could not pick its
+// variant: the discriminator's value was no string or named no variant
+// (inside the capture that reads it), or the object had no discriminator.
+const (
+	sumTypeCapture    = "capture"
+	sumTypeUndetected = "unable to detect sum type variant"
+)
 
 // maxDecodeLayers bounds the error chain bodyFieldPaths reads: deeper than
 // any body the spec declares nests, and short of a chain that never ends.

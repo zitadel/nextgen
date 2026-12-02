@@ -459,8 +459,8 @@ func TestBodyFieldPathsOfAValidationFailure(t *testing.T) {
 	}}
 	wrapped := &ogenerrors.DecodeRequestError{Err: fmt.Errorf("validate: %w", nested)}
 
-	require.Equal(t, []string{"idp.slug", "idp.oidc.client_secret"}, bodyFieldPaths(wrapped))
-	require.Nil(t, bodyFieldPaths(&ogenerrors.DecodeRequestError{Err: errors.New("unexpected end of JSON input")}))
+	require.Equal(t, []string{"idp.slug", "idp.oidc.client_secret"}, bodyFieldPaths("", wrapped))
+	require.Nil(t, bodyFieldPaths("", &ogenerrors.DecodeRequestError{Err: errors.New("unexpected end of JSON input")}))
 }
 
 // asOgenDecodes fails a body as ogen's request decoder does: decoding wrapped
@@ -507,34 +507,79 @@ func TestBodyFieldPathsNameWhatABodyGotWrong(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			require.Equal(t, tt.want, bodyFieldPaths(asOgenDecodes(t, tt.body, application())))
+			require.Equal(t, tt.want, bodyFieldPaths("", asOgenDecodes(t, tt.body, application())))
 		})
 	}
 
 	t.Run("a value of the wrong type at the top", func(t *testing.T) {
 		t.Parallel()
-		require.Equal(t, []string{"limit"}, bodyFieldPaths(asOgenDecodes(t, `{"limit":"ten"}`, &api.QueryUsersRequest{})))
+		require.Equal(t, []string{"limit"}, bodyFieldPaths("", asOgenDecodes(t, `{"limit":"ten"}`, &api.QueryUsersRequest{})))
 	})
 	t.Run("a value validation refuses after decoding", func(t *testing.T) {
 		t.Parallel()
-		require.Equal(t, []string{"limit"}, bodyFieldPaths(asOgenDecodes(t, `{"limit":1000}`, &api.QueryUsersRequest{})))
+		require.Equal(t, []string{"limit"}, bodyFieldPaths("", asOgenDecodes(t, `{"limit":1000}`, &api.QueryUsersRequest{})))
 	})
 	t.Run("nothing, for a body that is no JSON", func(t *testing.T) {
 		t.Parallel()
-		require.Nil(t, bodyFieldPaths(asOgenDecodes(t, `{"application":`, application())))
+		require.Nil(t, bodyFieldPaths("", asOgenDecodes(t, `{"application":`, application())))
 	})
 	t.Run("a name and never a value", func(t *testing.T) {
 		t.Parallel()
 		err := asOgenDecodes(t, `{"application":{"slug":"shop","name":["s3cr3t-value-xyz"],"clients":[]}}`, application())
 		require.Contains(t, err.Error(), "decode field", "ogen's own text says where it failed")
-		require.Equal(t, []string{"application.name"}, bodyFieldPaths(err))
+		require.Equal(t, []string{"application.name"}, bodyFieldPaths("", err))
 	})
 	t.Run("not a key too long to be a name", func(t *testing.T) {
 		t.Parallel()
 		key := strings.Repeat("k", maxFieldName+1)
 		err := asOgenDecodes(t, `{"application":{"slug":"shop","name":"Shop","clients":[],"`+key+`":1}}`, application())
-		require.Equal(t, []string{"application"}, bodyFieldPaths(err))
+		require.Equal(t, []string{"application"}, bodyFieldPaths("", err))
 	})
+}
+
+// A body whose oneOf could not pick its variant is refused naming the
+// discriminator the operation's document reads, at the top of the body or
+// below it, wherever its value was missing, no string or no variant's.
+func TestInvalidRequestFieldsNameTheDiscriminator(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		name      string
+		operation string
+		body      string
+		into      interface {
+			Decode(*jx.Decoder) error
+			Validate() error
+		}
+		want []string
+	}{
+		{name: "an empty body", operation: "evaluatePolicy", body: `{}`, into: &api.EvaluatePolicyRequest{}, want: []string{"operation"}},
+		{name: "no variant's value", operation: "evaluatePolicy", body: `{"operation":"s3cr3t-value-xyz"}`, into: &api.EvaluatePolicyRequest{}, want: []string{"operation"}},
+		{name: "a value that is no string", operation: "evaluatePolicy", body: `{"operation":5}`, into: &api.EvaluatePolicyRequest{}, want: []string{"operation"}},
+		{name: "another operation's discriminator", operation: "createInvitation", body: `{}`, into: &api.CreateInvitationRequest{}, want: []string{"type"}},
+		{name: "a discriminator below the top, in a list", operation: "buildRelease", body: `{"bundle":{"schemas":[{"title":"x"}]}}`, into: &api.BuildReleaseRequest{}, want: []string{"bundle.schemas.kind"}},
+		{name: "nothing invented for an operation whose document names none", operation: "", body: `{}`, into: &api.EvaluatePolicyRequest{}, want: nil},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			err := asOgenDecodes(t, tt.body, tt.into)
+			var decode *ogenerrors.DecodeRequestError
+			require.ErrorAs(t, err, &decode)
+			decode.OperationContext.ID = tt.operation
+			require.Equal(t, tt.want, invalidRequestFields(err))
+		})
+	}
+}
+
+// The document names every discriminator a request body declares, at the
+// path bodyFieldPaths spells it with.
+func TestBodyDiscriminatorsReadTheDocument(t *testing.T) {
+	t.Parallel()
+	found := bodyDiscriminators()
+	require.Equal(t, map[string]string{"": "operation"}, found["evaluatePolicy"])
+	require.Equal(t, map[string]string{"": "operation"}, found["publishPolicy"])
+	require.Equal(t, map[string]string{"": "kind"}, found["publishSchema"])
+	require.Equal(t, map[string]string{"": "type"}, found["createInvitation"])
+	require.Equal(t, map[string]string{"bundle.schemas": "kind", "bundle.policies": "operation"}, found["buildRelease"])
 }
 
 // unmappedClientCodes are the codes errorResponse answers with 500 only because
