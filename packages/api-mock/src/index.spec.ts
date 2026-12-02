@@ -1366,7 +1366,9 @@ describe("a seeded session", () => {
 
     const held = fetch("http://localhost/api/v1/sessions/me");
     const settled = await Promise.race([held.then(() => "answered"), Promise.resolve("waiting")]);
-    releases.forEach((release) => release());
+    releases.forEach((release) => {
+      release();
+    });
 
     expect(settled).toBe("waiting");
     expect((await held).status).toBe(200);

@@ -669,7 +669,7 @@ export function setupMockHandlers(
         returnTarget = acceptedTarget;
       }
       const fields = (body.fields ?? {}) as Record<string, string>;
-      const declared = (await currentResponse()).step.fields ?? [];
+      const declared = (await renderCurrentStep()).step.fields ?? [];
       const missing = declared.some(
         (field) => field.required === true && (fields[field.name] ?? "") === "",
       );

@@ -134,7 +134,9 @@ describe("sessionStore()", () => {
     clearSession();
     const second = store.refresh();
     await second;
-    releases.forEach((release) => release());
+    releases.forEach((release) => {
+      release();
+    });
 
     await expect(first).resolves.toMatchObject({ status: "unauthenticated" });
     expect(store.getSnapshot().status).toBe("unauthenticated");
