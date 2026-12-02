@@ -5,6 +5,7 @@
     "local-runtime",
     "deploy",
     "investigate-with-events",
+    "connect-an-agent",
     "troubleshooting",
     "---Sign-in---",
     "edit-login-flow",

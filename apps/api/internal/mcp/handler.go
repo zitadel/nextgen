@@ -21,6 +21,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -307,9 +308,21 @@ func (s *server) buildTools() (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
+	skillsFS, err := fs.Sub(embeddedSkills, "skills")
+	if err != nil {
+		return nil, err
+	}
+	skills, err := readSkills(skillsFS)
+	if err != nil {
+		return nil, err
+	}
+	// The library's own default is the logging capability alone, which a
+	// server that declares capabilities of its own keeps by saying so.
+	capabilities := &sdk.ServerCapabilities{Logging: &sdk.LoggingCapabilities{}}
+	capabilities.AddExtension(skillsExtension, nil)
 	mcpServer := sdk.NewServer(
 		&sdk.Implementation{Name: "zitadel", Version: s.cfg.Version},
-		&sdk.ServerOptions{Instructions: instructions, SetCacheable: cacheHint},
+		&sdk.ServerOptions{Instructions: instructions, SetCacheable: cacheHint, Capabilities: capabilities},
 	)
 	offerings, err := c.tools()
 	if err != nil {
@@ -325,6 +338,9 @@ func (s *server) buildTools() (http.Handler, error) {
 		case !slices.Contains(s.sets, offering.set):
 			s.sets = append(s.sets, offering.set)
 		}
+	}
+	if err := serveSkills(mcpServer, skills); err != nil {
+		return nil, err
 	}
 	slices.Sort(s.sets)
 	slices.Sort(s.heavy)
@@ -422,11 +438,18 @@ const toolListTTL = 5 * time.Minute
 // cacheHint says who may keep a result and for how long. The list of tools
 // is the caller's own, since its credential's scopes decide it: the client
 // that asked may keep it, and nothing between it and the server may hand it
-// to another caller, which the protocol's default would allow.
+// to another caller, which the protocol's default would allow. The resources
+// are the skills' files, which the binary holds and every caller is served
+// alike.
 func cacheHint(_ context.Context, req sdk.Request, hint *sdk.Cacheable) {
-	if _, ok := req.GetParams().(*sdk.ListToolsParams); ok {
+	switch req.GetParams().(type) {
+	case *sdk.ListToolsParams:
 		hint.CacheScope = "private"
 		hint.TTLMs = int(toolListTTL / time.Millisecond)
+	case *sdk.ListResourcesParams, *sdk.ReadResourceParams:
+		// The resources are the skills' files, the same for every caller.
+		hint.CacheScope = "public"
+		hint.TTLMs = int(skillTTL / time.Millisecond)
 	}
 }
 
@@ -538,6 +561,7 @@ func (s *server) verify(ctx context.Context, token string, _ *http.Request) (*au
 // instructions is what the server tells every client about its tools.
 const instructions = "Each tool is one operation of the Zitadel API, called with the credential this connection carries. " +
 	"A project_id you leave out means the credential's own project: a project secret's project, or the home project of the person signed in, which holds their account and not necessarily their work; search reads further, as its description says. " +
+	"Signed in as a person, start with getMyUser, which says who they are, then listMyProjects, the projects they can act on, to learn where their work is. " +
 	"A tool's name is the operation's operationId, as the API reference names it. " +
 	"You are shown the tools this credential's scopes allow. " +
 	"Confirm with the user before calling a tool that creates, changes or deletes. A tool that deletes, revokes, rolls back, deploys or replaces a password asks the user itself where its description says so, and is then refused when it cannot; one that creates a credential asks where it can. " +

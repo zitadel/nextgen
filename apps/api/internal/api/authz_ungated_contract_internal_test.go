@@ -65,8 +65,10 @@ var runtimePlaneOperations = []runtimeRow{
 }
 
 // selfServiceOperations are the session cookie acting on itself or its own
-// user (requireSelf), with no grant asked. Each takes project_id, and a
-// session of another project is refused before anything is looked up.
+// user (requireSelf), with no grant asked. A person's own reads
+// (personOwnOperations) take a token issued for the person as well. Each takes
+// project_id, and a session or a token of another project is refused before
+// anything is looked up.
 //
 // Open decision, without a test: after DeactivateUser, the user's session
 // still answers 200 on GET and PATCH /users/me, GET /sessions/me and
@@ -225,7 +227,8 @@ func TestRuntimePlaneStaysInTheSecretsProject(t *testing.T) {
 
 // TestSelfServiceHoldsTheSessionToItsProject: a self-service operation that
 // names a project refuses a session of another one (requireSelf,
-// holdSessionToProject) before it asks anything.
+// holdSessionToProject) before it asks anything, and a person's own read
+// refuses a token issued in such a session the same way.
 func TestSelfServiceHoldsTheSessionToItsProject(t *testing.T) {
 	t.Parallel()
 	ops := bundledOperations(t)
@@ -240,22 +243,56 @@ func TestSelfServiceHoldsTheSessionToItsProject(t *testing.T) {
 	for _, op := range selfServiceOperations {
 		spec, ok := ops[op]
 		require.True(t, ok, "%s is not in the spec", op)
-		assert.Equal(t, map[string]bool{"sessionCookie": true}, spec.schemes, "%s: self-service takes the session cookie only", op)
+		callers := []gatePrincipal{sessionPrincipal}
+		if personOwnOperations[api.OperationName(op)] {
+			assert.Equal(t, map[string]bool{"sessionCookie": true, "oauth2": true}, spec.schemes, "%s: a person's own read takes the session cookie or a person's token", op)
+			assert.True(t, userBoundSessionOperations[api.OperationName(op)], "%s: a person's token is taken on it", op)
+			person := sessionPrincipal
+			person.name, person.scheme = "person's token", "oauth2"
+			person.scope.Ceiling, person.scope.Limited = spec.scopes, true
+			callers = append(callers, person)
+		} else {
+			assert.Equal(t, map[string]bool{"sessionCookie": true}, spec.schemes, "%s: self-service takes the session cookie only", op)
+		}
 
-		t.Run(op, func(t *testing.T) {
-			t.Parallel()
-			f := newGateFixture(t, false)
-			args := buildOpArgs(t, op, "", gateCall{project: contractTarget})
-			require.True(t, args.namedProject, "%s takes no project_id: nothing holds its session to a project", op)
+		for _, caller := range callers {
+			t.Run(op+"/"+caller.name, func(t *testing.T) {
+				t.Parallel()
+				f := newGateFixture(t, false)
+				args := buildOpArgs(t, op, "", gateCall{project: contractTarget})
+				require.True(t, args.namedProject, "%s takes no project_id: nothing holds its session to a project", op)
 
-			err := callOperation(t, f.handler, op, args, sessionPrincipal.scope, token)
+				err := callOperation(t, f.handler, op, args, caller.scope, token)
 
-			assertDomainCode(t, err, domain.ErrSessionProjectMismatch().Code)
-			assert.Empty(t, f.stmts.recordedChecks(), "self-service asks no Check")
-			assert.Empty(t, f.stmts.operators, "a refused session is not asked the operator question")
-			f.assertNoFakeReached(t)
-		})
+				assertDomainCode(t, err, domain.ErrSessionProjectMismatch().Code)
+				assert.Empty(t, f.stmts.recordedChecks(), "self-service asks no Check")
+				assert.Empty(t, f.stmts.operators, "a refused session is not asked the operator question")
+				f.assertNoFakeReached(t)
+			})
+		}
 	}
+}
+
+// The spec marks a person's own operations x-zitadel-self, which the CLI and
+// the docs read: the self-service class is exactly those, and the ones of them
+// a bearer may call are exactly a person's own reads, which a project secret
+// is never taken on. The ones that act on the browser's session, and the
+// updates, stay with the cookie.
+func TestPersonOwnOperationsAreSelfService(t *testing.T) {
+	t.Parallel()
+	var marked []string
+	bearer := map[api.OperationName]bool{}
+	for name, spec := range bundledOperations(t) {
+		if !spec.self {
+			continue
+		}
+		marked = append(marked, name)
+		if spec.schemes["oauth2"] {
+			bearer[api.OperationName(name)] = true
+		}
+	}
+	assert.ElementsMatch(t, selfServiceOperations, marked, "the self-service class is the operations the spec marks x-zitadel-self")
+	assert.Equal(t, bearer, personOwnOperations, "a bearer reaches a marked operation only as a person's token")
 }
 
 // TestPublicOperationsAskForNoCredential: an operation classed public has no

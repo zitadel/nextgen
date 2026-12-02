@@ -161,6 +161,14 @@ oauth:
   #   - claude.ai
   #   - chatgpt.com
   client_document_hosts: []
+  # The clients the platform project's issuer asks no consent, by client ID:
+  # the deployment's own, such as the Console's and the CLI's. On that issuer
+  # an application's first_party flag decides nothing, since an admin of the
+  # platform project may publish one; every other project's issuer keeps the
+  # flag. Empty asks every client of the platform issuer for consent. A client
+  # with a metadata document is always asked, so none may be listed.
+  # Env: NEXTGEN_OAUTH_FIRST_PARTY_CLIENTS (separated by commas).
+  first_party_clients: []
 
 # Personal access tokens (ADR 095): a person of the platform project creates
 # one for a CI job or an agent, a bearer that acts as them with the scopes it

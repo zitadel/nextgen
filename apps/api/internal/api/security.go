@@ -90,6 +90,13 @@ func (s SecurityHandler) HandleOAuth2(ctx context.Context, operationName api.Ope
 	if isAccessToken(t.Token) {
 		return s.handleAccessToken(ctx, operationName, t)
 	}
+	// A secret is no person, so it is not the credential of a person's own
+	// read: the request is answered as one that sent no bearer, which is how
+	// it was answered before such a read took one. A session cookie beside it
+	// may still be.
+	if personOwnOperations[operationName] {
+		return nil, ogenerrors.ErrSkipServerSecurity
+	}
 
 	payload, err := s.tokenService.IntrospectToken(ctx, t.Token)
 	if err != nil {
@@ -359,7 +366,10 @@ type BearerCredential struct {
 // operationID is the operation's ID as the spec spells it.
 func (c BearerCredential) Covers(operationID string, scopes []string) bool {
 	if !c.person {
-		if personalAccessTokenOperations[operationName(operationID)] {
+		// A secret is no person: it is never the credential of a person's own
+		// read (HandleOAuth2) or of their personal access tokens, so it would
+		// be shown a tool that only refuses.
+		if personOwnOperations[operationName(operationID)] || personalAccessTokenOperations[operationName(operationID)] {
 			return false
 		}
 		return !slices.ContainsFunc(scopes, func(scope string) bool { return !scopeGranted(c.granted, scope) })
@@ -380,8 +390,8 @@ var personalAccessTokenOperations = map[api.OperationName]bool{
 	api.RevokeMyPersonalAccessTokenOperation: true,
 }
 
-// operationName is the generated server's name for operationID: the ID,
-// capitalized.
+// operationName is the generated server's name of the operation with
+// operationID: the ID, capitalized.
 func operationName(operationID string) api.OperationName {
 	if operationID == "" {
 		return ""
@@ -393,7 +403,7 @@ func operationName(operationID string) api.OperationName {
 // person's token on it: one a Console session may call.
 func personOperation(operationID string) (api.OperationName, bool) {
 	operation := operationName(operationID)
-	return operation, operation != "" && userBoundSessionOperations[operation]
+	return operation, userBoundSessionOperations[operation]
 }
 
 // CredentialOfBearer says what a bearer is. ok is false for a credential
@@ -457,8 +467,25 @@ func introspectionFailure(err error) error {
 	return domain.ErrInternal(err)
 }
 
+// personOwnOperations read the person the request is made for (requireSelf):
+// a session cookie or a token issued for a person reaches them, each held to
+// the project it belongs to, and no secret does (ADR 094 §6). The updates and
+// the reads of the browser's own session stay with the cookie.
+var personOwnOperations = map[api.OperationName]bool{
+	api.GetMyUserOperation:           true,
+	api.ListMyProjectsOperation:      true,
+	api.ListMyTeamsOperation:         true,
+	api.GetMyUserSchemaOperation:     true,
+	api.ListMyPasskeysOperation:      true,
+	api.ListMyIdentityLinksOperation: true,
+	api.GetMyPasswordStateOperation:  true,
+}
+
 // sessionCookieOperations is the session-only 401 rewrite allowlist.
-// Dual-scheme ops stay off it so a bad Bearer is not a missing-session message.
+// Dual-scheme ops stay off it so a bad Bearer is not a missing-session message,
+// except a person's own reads (personOwnOperations): a refused bearer there
+// answers as a refused or missing cookie does, byte for byte, so no answer
+// tells a deactivated user from an anonymous session.
 var sessionCookieOperations = map[api.OperationName]bool{
 	api.GetMySessionOperation:          true,
 	api.GetMySessionCsrfTokenOperation: true,
@@ -490,6 +517,7 @@ var userBoundSessionOperations = map[api.OperationName]bool{
 	api.QueryTeamsOperation:          true,
 	api.SearchOperation:              true,
 	api.GetTeamOperation:             true,
+	api.GetMyUserOperation:           true,
 	api.ListMyProjectsOperation:      true,
 	api.GetMyUserSchemaOperation:     true,
 	api.ListMyTeamsOperation:         true,

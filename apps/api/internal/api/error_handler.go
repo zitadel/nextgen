@@ -425,32 +425,130 @@ func securityError(err error) domain.Error {
 
 // invalidRequestFields names what a request that would not decode got wrong:
 // the parameter (path, query, header or cookie) by its name in the spec, or
-// the body's fields by validationFieldPaths. Without it the req.invalid
-// message would point at details that are not there.
+// the body's fields by bodyFieldPaths. Without it the req.invalid message
+// would point at details that are not there.
 func invalidRequestFields(err error) []string {
 	var param *ogenerrors.DecodeParamError
 	if errors.As(err, &param) && param.Name != "" {
 		return []string{param.Name}
 	}
-	return validationFieldPaths(err)
+	return bodyFieldPaths(err)
 }
 
-// validationFieldPaths returns the dotted paths of the fields ogen's request
-// validation rejected, or nil when decoding failed for another reason, such as
-// malformed JSON. Only the names are returned: a leaf error can quote the
-// rejected value. For map-typed fields (for example claim_mapping,
+// bodyFieldPaths returns the dotted paths of the fields a body that would not
+// decode got wrong, or nil when nothing names one, as for malformed JSON.
+//
+// ogen's decoder wraps a failure inside a field's value in a layer that names
+// the field (`decode field "name"`), from the body's top down, so the names
+// on the way to the failure are its path. A value of the wrong type ends the
+// path there, an unexpected field is named by its key, and a validation
+// failure under it (a field missing, a value outside its enum or pattern)
+// names its own fields below the path; validation after decoding has no path
+// above it. An agent that sent a body without reading its schema learns which
+// field to fix whichever of these it got wrong.
+//
+// Only names are returned, never a layer's text past them: a leaf error can
+// quote the rejected value.
+func bodyFieldPaths(err error) []string {
+	var path []string
+	layer := err
+	for range maxDecodeLayers {
+		if layer == nil {
+			break
+		}
+		if verr, ok := layer.(*validate.Error); ok {
+			return appendFieldPaths(nil, strings.Join(path, "."), verr)
+		}
+		own, next := layerMessage(layer)
+		if name, ok := decodedFieldName(own); ok {
+			path = append(path, name)
+		} else if key, ok := unexpectedFieldName(own); ok && next == nil {
+			path = append(path, key)
+		}
+		layer = next
+	}
+	if len(path) == 0 {
+		return nil
+	}
+	return []string{strings.Join(path, ".")}
+}
+
+// maxDecodeLayers bounds the error chain bodyFieldPaths reads: deeper than
+// any body the spec declares nests, and short of a chain that never ends.
+const maxDecodeLayers = 256
+
+// maxFieldName is the longest name bodyFieldPaths repeats. An unexpected
+// field's key is the client's own, and a longer one names nothing a client
+// needs to be told.
+const maxFieldName = 128
+
+// layerMessage is what one layer of an error chain says itself, without the
+// layers below it, and the layer below.
+func layerMessage(layer error) (string, error) {
+	// ogen joins a request's decode error with its closers' errors, which
+	// are nil unless closing failed: the decode error comes first.
+	if joined, ok := layer.(interface{ Unwrap() []error }); ok {
+		for _, next := range joined.Unwrap() {
+			if next != nil {
+				return "", next
+			}
+		}
+		return "", nil
+	}
+	if formatter, ok := layer.(errors.Formatter); ok {
+		var own layerPrinter
+		next := formatter.FormatError(&own)
+		return own.text.String(), next
+	}
+	next := errors.Unwrap(layer)
+	if next == nil {
+		return layer.Error(), nil
+	}
+	return strings.TrimSuffix(layer.Error(), ": "+next.Error()), next
+}
+
+// layerPrinter takes what one layer of an error chain prints of itself, and
+// asks for no detail, so a layer that holds the body does not print it.
+type layerPrinter struct{ text strings.Builder }
+
+func (p *layerPrinter) Print(args ...any)                 { fmt.Fprint(&p.text, args...) }
+func (p *layerPrinter) Printf(format string, args ...any) { fmt.Fprintf(&p.text, format, args...) }
+func (p *layerPrinter) Detail() bool                      { return false }
+
+// decodedFieldName reads the field a decode layer names: ogen's generated
+// decoder wraps a field's failure as `decode field "name"`.
+func decodedFieldName(message string) (string, bool) {
+	quoted, ok := strings.CutPrefix(message, "decode field ")
+	if !ok {
+		return "", false
+	}
+	return fieldName(quoted)
+}
+
+// unexpectedFieldName reads the key of a field a body declares no property
+// for: ogen refuses one as `unexpected field "key"`.
+func unexpectedFieldName(message string) (string, bool) {
+	quoted, ok := strings.CutPrefix(message, "unexpected field ")
+	if !ok {
+		return "", false
+	}
+	return fieldName(quoted)
+}
+
+func fieldName(quoted string) (string, bool) {
+	name, err := strconv.Unquote(quoted)
+	if err != nil || name == "" || len(name) > maxFieldName {
+		return "", false
+	}
+	return name, true
+}
+
+// appendFieldPaths appends the dotted paths of the fields ogen's validation
+// rejected, under prefix. For map-typed fields (for example claim_mapping,
 // verified_claims, static_authorize_parameters) the generated validator names
 // an entry by the client's own key, so a path like idp.claim_mapping.<key>
 // echoes client input as a name, never a value or decoder text, which ADR 030
 // allows.
-func validationFieldPaths(err error) []string {
-	var verr *validate.Error
-	if !errors.As(err, &verr) {
-		return nil
-	}
-	return appendFieldPaths(nil, "", verr)
-}
-
 func appendFieldPaths(paths []string, prefix string, verr *validate.Error) []string {
 	for _, field := range verr.Fields {
 		path := field.Name

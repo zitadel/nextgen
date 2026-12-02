@@ -45,8 +45,9 @@
   only, enforced at the call (amendment of 2026-12-02, Proposed, §3).
 - The MCP servers **customers build** are the other half: Zitadel protects
   them as their authorization server (ADR 082 §10), on the same OAuth pieces.
-- **Agent Skills** over MCP's Skills extension are wanted on the same
-  endpoint, and not built yet (§10).
+- **Agent Skills** over MCP's Skills extension are served on the same
+  endpoint: one skill, built into the binary, for an agent that holds only
+  the endpoint's tools (§10, amended 2026-12-02).
 
 ## Context
 
@@ -200,8 +201,9 @@ its tools may change, and on by default.
   all its servers: VS Code at 128 tools per request, Windsurf reportedly at
   100. Every tool lists its whole input schema, with every parameter's
   description cut to its first sentence and every example dropped. A
-  credential that carries every scope is shown 79 tools, about 141,500 bytes
-  of JSON; the whole descriptions would add about 40,000. The `fields`
+  credential that carries every scope is shown 86 tools, about 146,700 bytes
+  of JSON, seven of them a person's own reads, which no secret is shown; the
+  whole descriptions would add about 40,000. The `fields`
   argument (§2) is about 3,400 of the total, declared bare on the 66 tools
   that take it and explained once in the server's instructions.
 - **A person narrows the list by URL** (amendment of 2026-12-02, Proposed),
@@ -249,11 +251,11 @@ its tools may change, and on by default.
     `publishBranding`, at 13,724.
   - the list a default consent yields may weigh 80,000 bytes: the consent
     screen starts with every scope that reads ticked, and a credential with
-    every `.read` scope is listed 43 tools, 61,226 bytes. The budget leaves
-    about 30% for what comes, such as a person's own reads.
+    every `.read` scope is listed 50 tools, 66,412 bytes, a person's own
+    seven reads among them. The budget leaves about 17% for what comes.
   - a plain URL may list at most 100 tools to a credential with every scope:
-    79 today, about 91 once a person's own reads, personal access tokens and
-    a client secret's rotation land. 100 is the lowest count a client was
+    86 today, about 91 once personal access tokens and a client secret's
+    rotation land. 100 is the lowest count a client was
     reported to refuse at (Windsurf; VS Code refuses at 128), and both count
     every server's tools, so a person who connects more servers narrows by
     URL. ADR 094 step 5 makes six operations tools that are none today
@@ -302,6 +304,19 @@ An operation is a tool only when a project secret authenticates it: one only
 a session cookie authenticates, one that reads the flow's cookie, and one that
 needs no credential are not.
 
+**Amended 2026-12-02: a bearer, not a project secret.** An operation is a tool
+when its security names the bearer scheme, which a project secret and a
+person's token are both sent under; the credential decides who is shown it.
+A person's own reads (`getMyUser`, `listMyProjects`, `listMyTeams`,
+`getMyUserSchema`, `listMyPasskeys`, `listMyIdentityLinks`,
+`getMyPasswordState`) take a person's token
+([ADR 094 §6](094-project-permission-model.md#6-a-persons-own-reads-take-their-token))
+and are shown to no secret: a secret is no person, and the API answers it on
+them as a request without a credential. Their `project_id`, which holds a
+browser's session to the project of the app that sends the cookie, is no
+argument of their tools: a bearer belongs to one project, so it could only
+refuse the call, and an agent would read it as the project to act on.
+
 **Amended 2026-12-02: an operation that answers with a credential is a
 tool.** Until then it never was one, so that no credential entered a model's
 context, and an agent could not register an application, invite a person or
@@ -310,9 +325,9 @@ that manages a project goes through the endpoint, and what decides is the
 caller's credential, a person's token by their consent, a personal access
 token or a machine's own, with its scopes (§5).
 
-- `publishApplication`, `createInvitation` and `createProjectClaim` are
-  tools. The three such operations an application calls while a user signs in
-  stay out by their plane.
+- `publishApplication`, `createInvitation`, `createProjectClaim` and
+  `rotateApplicationClientSecret` are tools. The three such operations an
+  application calls while a user signs in stay out by their plane.
 - The marker now words the tool: its description says the answer holds a
   credential, to pass to the user or store where they keep secrets, and to
   write nowhere else.
@@ -461,6 +476,14 @@ takes an access token the platform project's issuer signed for a person
   well. A replace deletes the original, so it takes `grant.delete` beside
   `grant.create`, and `grant.read` when it carries the original's metadata
   over.
+- **A person reads their own.** `getMyUser`, `listMyProjects`, `listMyTeams`,
+  `getMyUserSchema`, `listMyPasskeys`, `listMyIdentityLinks` and
+  `getMyPasswordState` take the token under the scope of what each reads
+  ([ADR 094 §6](094-project-permission-model.md#6-a-persons-own-reads-take-their-token)),
+  so an agent can ask who it acts for and which projects that person can act
+  on. The endpoint's instructions tell an agent signed in as a person to start
+  with `getMyUser`, then `listMyProjects`: the home project a `project_id` left
+  out means holds the person's account, not necessarily their work.
 - **The token ends with its session.** It names the session it was issued in,
   and the API checks that session on every call. Signing out ends what an
   agent may do.
@@ -639,28 +662,57 @@ lane. This closes #375.
 
 ### 10. Skills on the same endpoint
 
-The endpoint will also serve [Agent Skills](https://agentskills.io/specification)
+The endpoint serves [Agent Skills](https://agentskills.io/specification)
 through MCP's
 [Skills extension](https://modelcontextprotocol.io/extensions/skills/overview)
-(`io.modelcontextprotocol/skills`, SEP-2640). A client that connects then
-learns how to work with Zitadel from the server it talks to, at the version it
-talks to, without a separate install. It is wanted and not built.
+(`io.modelcontextprotocol/skills`, SEP-2640). A client that connects learns
+how to work with Zitadel from the server it talks to, at the version it talks
+to, without a separate install.
 
-- **What it takes.** The server declares the `resources` capability and the
-  extension in `server/discover`, answers `skills/list` and `skills/get`, and
-  serves each skill's `SKILL.md` and supporting files through
-  `resources/read`, under the `skill://` scheme.
+**Built 2026-12-02**, against the extension's beta specification
+(`specification/beta/skills.mdx` in `modelcontextprotocol/ext-skills`, tagged
+`v0.1.0` on 2026-11-20):
+
+- **What the endpoint declares and answers.** The capabilities name the
+  extension with no optional feature (`{}`, so no
+  `resources/directory/read`) beside `resources`, in `server/discover` and in
+  `initialize` alike. `skills/list` answers every skill on one page and
+  `skills/get` the skill whose `SKILL.md` a URI names; both say
+  `resultType: "complete"`. A URI that names no skill, and a cursor, which
+  the endpoint never gives out, are `-32602`.
+- **A skill's files are resources** under `skill://<name>/<path>`, read with
+  `resources/read`; `SKILL.md` is `text/markdown` and carries the skill's
+  name and description. A skill's entry lists every file with the SHA-256
+  digest and size of the bytes a read answers, and its frontmatter as
+  written, so a host verifies what it loads.
+- **Anyone may keep them.** A skill changes only with the server's version,
+  and every caller is served the same, so the listing, the entries and the
+  files say `cacheScope: public` and a `ttlMs` of five minutes. The list of
+  tools stays `private` (§3).
 - **A skill ships in the binary.** A host follows a skill, and must follow
-  nothing a project stores (§7). So no skill is read from a project's data,
-  and a project cannot add one.
-- **The repository already has the skills**: the CLI's (`zitadel-cli`) and one
-  per SDK. Which of them a server serves is open question 8.
-- **The library has the parts, not the extension.** The Go SDK at v1.9.0 does
-  not implement it, and the extension's own page says SDK and host support is
-  still being implemented. The SDK does register custom methods
-  (`AddReceivingCustomMethod`), declare an extension among the capabilities
-  (`ServerCapabilities.AddExtension`) and serve resources, which is what the
-  extension is made of. So it can be built now, without waiting.
+  nothing a project stores (§7). The skills are embedded from
+  [`internal/mcp/skills`](../../apps/api/internal/mcp/skills); serving one
+  asks the API nothing, a test holds that every credential is served the
+  binary's skills, and a project cannot add one.
+- **One skill, for an agent without a shell** (open question 8, decided as
+  recommended): `zitadel-project` says how to find out which project and
+  person a connection acts as, find out why a user could not sign in from the
+  events, change and publish configuration as a release, invite a person,
+  register an application, and where the login UI of an app is built. A test
+  holds that every operation it names is one the API has. The CLI's skill and
+  the SDKs' assume a shell and a project directory, so the endpoint serves
+  none of them; `zitadel skills add` installs those for an agent that has
+  both.
+- **The library.** The Go SDK at v1.9.0 does not implement the extension.
+  It registers the two methods (`AddReceivingCustomMethod`), declares the
+  extension (`ServerCapabilities.AddExtension`) and serves the files as
+  resources. The SDK's own `extensions/skills` package, merged after v1.9.0
+  and not released yet, replaces this code once a release carries it; its
+  client lists, gets and verifies the endpoint's skill.
+- **Hosts.** Claude Code reads skills from a server on revision `2026-07-28`
+  from v2.1.331, as a public beta that a sign-in with an API key does not
+  have yet, and VS Code from 1.147. A client without the extension sees the
+  files as ordinary resources.
 
 ## Sequence
 
@@ -671,8 +723,7 @@ talks to, without a separate install. It is wanted and not built.
    documents and the policy that names their hosts, then the cloud (built),
    remembered consent.
 4. Customers' MCP servers.
-5. Skills on the endpoint (§10). It depends on none of 2 to 4, and can move
-   ahead of them.
+5. Skills on the endpoint (§10, built).
 
 ## Consequences
 
@@ -709,10 +760,19 @@ talks to, without a separate install. It is wanted and not built.
   - An invitation link lasts 72 hours and is ended with `cancelInvitation`,
     which the endpoint sends without its question (§6), so every client can
     end one.
-  - A client secret cannot be replaced through a tool. Only a retry of the
-    same request with its `Idempotency-Key` replaces it, and a tool sends no
-    header. A secret that leaked needs the API or the CLI until a tool can
-    replace one (open question 9).
+  - A client secret is replaced with `rotateApplicationClientSecret`
+    (amended 2026-12-02, open question 9), which the endpoint asks the
+    person about first, as a destructive call. `previous_secrets: revoke`
+    ends the secrets the client held at once, for one that leaked; every
+    app that still sends one fails to authenticate until it has the new
+    secret. `keep_one_day` keeps them working for 24 hours beside the new
+    one, so a planned change signs nobody out: a secret stops working a day
+    after a newer one was issued, which needs no job and no column. Every
+    other write leaves a client one secret, so the rule ends only secrets a
+    rotation kept; a test pins the writes that store one. The day is read
+    from the stored secret's `created_at`: the database's clock, the
+    server's on SQLite. The event names the credential that replaced the
+    secret.
 
   An agent builds a release from a bundle in one call only where the URL
   names `build_release` (§3).
@@ -734,7 +794,17 @@ talks to, without a separate install. It is wanted and not built.
 
 ## Open questions
 
-1. Does `setup` write the client's configuration?
+1. Decided on 2026-12-02: `setup` writes the client's configuration, a root
+   `.mcp.json`, which Claude Code and the Copilot agent in VS Code read. It
+   names the endpoint as the server `zitadel` and holds no secret, since the
+   file is committed: its `headersHelper`, which Claude Code runs in the
+   project's directory once the person trusts the folder, reads the project
+   secret from the git-ignored `.zitadel/secret`, and its `headers` name
+   `${ZITADEL_PROJECT_SECRET}` for a client that fills it from its
+   environment. A file that already names `zitadel`, or that is not a JSON
+   object, is left as it is. Open: Cursor and Codex read files of their own
+   (`.cursor/mcp.json`, `.codex/config.toml`); the guide shows them, and
+   setup writes neither yet.
 2. Does a `PATCH` whose `null` removes ask, on `zitadel api` and here?
 3. A lint that makes every operation a project secret authenticates declare
    its plane, and that fails on a response field holding a credential whose
@@ -768,17 +838,22 @@ talks to, without a separate install. It is wanted and not built.
    nothing in the server counts them (ADR 078).
 7. Is the confirmation's state keyed by the credential once the credential
    is a person's token, or by a key of the server's?
-8. Which skills does the server serve (§10): the CLI's and the SDKs' as they
-   are, which assume a shell and a project directory, or ones written for an
-   agent that holds only the endpoint's tools?
+8. Decided on 2026-12-02: the server serves one skill written for an agent
+   that holds only the endpoint's tools, `zitadel-project` (§10). Open:
+   whether the CLI's and the SDKs' skills follow, rewritten for an agent
+   without a shell.
 9. Decided in review: `createProjectClaim` is marked
    `x-zitadel-returns-secret` as an invitation is, since its `claim_url`
    gives the project to the team of whoever opens it and signs in. Amended
    2026-12-02: the marker words the tool and no longer hides it (§4, Risks).
    Decided on 2026-12-02: a client secret is replaced through an operation
-   of its own, which follows in its own change. Open: should the endpoint
-   ask before such a call where a client can answer, and how does a tool
-   hand a credential to a person without passing it through the model?
+   of its own, `rotateApplicationClientSecret`, built the same day. It is
+   marked destructive, so the endpoint asks before it where a client can
+   answer; a client on an earlier revision cannot rotate a secret through a
+   tool and uses the API, the CLI's `api` command or the console. The
+   caller chooses whether the previous secrets end at once or after a day
+   (Risks). Open: how does a tool hand a credential to a person without
+   passing it through the model?
 10. Which scopes does the endpoint's metadata list? A client that asks for
     all of them asks for every scope a person's token can use, deletes among
     them. The consent step now lets the person narrow that, with reading
@@ -886,4 +961,5 @@ talks to, without a separate install. It is wanted and not built.
   [`nextgen.example.yaml`](../operations/nextgen.example.yaml): `mcp.enabled`.
 - [`api/openapi/AGENTS.md`](../../apps/api/api/openapi/AGENTS.md): the three
   markers.
-- Not yet written: a guide in the docs site on connecting an MCP client.
+- [Connect an AI agent](../../apps/docs/content/docs/guides/connect-an-agent.mdx):
+  connecting an MCP client, and the `.mcp.json` `setup` writes.

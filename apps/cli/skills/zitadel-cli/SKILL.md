@@ -294,7 +294,9 @@ nothing; `data.skills` and `data.directories` say what it added where.
   takes the whole body, under the `-F` fields. `--paginate` follows
   `next_page_token` to the last page. `--dry-run` sends nothing and returns
   the request. An operation only an end user's session or the login flow's
-  cookie authenticates is refused with `E_VALIDATION`. Prefer a resource
+  cookie authenticates is refused with `E_VALIDATION`, and so is one that reads
+  the person who calls it (`auth` `person` in `api ls`, such as `getMyUser`): a
+  project secret is no person. Prefer a resource
   command where one exists: `api ls --json` names it in each operation's
   `command`.
 - **Never put secrets on the command line.** A property whose name reads as a
@@ -868,6 +870,20 @@ already there do, so every file that holds a secret is ignored and
 is not ignored, and warns when `.env.example` is, as an older setup left
 SvelteKit, Nuxt and SolidStart apps; `doctor --fix` appends `!.env.example`
 while the file names variables without values.
+
+`setup` also writes `.mcp.json` at the app's root, the file Claude Code and
+the Copilot agent in VS Code read: the server `zitadel` at the server's MCP
+endpoint, `<server>/api/v1/mcp`, whose tools are the API's operations. The
+file is committed and holds no secret: its `headersHelper` reads the project
+secret from `.zitadel/secret` for Claude Code, and its `headers` name
+`${ZITADEL_PROJECT_SECRET}` for a client that fills it from its environment.
+Setup adds its server to a `.mcp.json` that names others, keeping their entries,
+and leaves alone one that already names `zitadel` or is not a JSON object, so
+`data.files_written` lists the file only when setup changed it. It writes
+none for `--server mock`. A session the developer starts in the app later
+sees the endpoint's tools once they approve the server. You have a shell, so
+keep using the CLI: `api <operationId>` calls the same operations and its
+output costs your context less.
 
 In an app that already exists, `setup` adds the sign-in, sign-up and profile
 pages and the protection for the pages it guards, and leaves the app's own
