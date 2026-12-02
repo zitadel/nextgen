@@ -78,13 +78,15 @@ put:
     - `409 rel.revoked`: the release that serves the origin is revoked.
 
     Who may call it ([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §4):
-    an admin of the user's project who also holds, on every other project, at
-    least each role the user holds there, and is a platform operator when the
-    user is one. A caller who does not answers `403 user.permission_denied` with
+    an admin of the user's project. For a user of the deployment's platform
+    project, the caller must also hold, on every other project, at least each
+    role the user holds there, and be a platform operator when the user is one;
+    a caller who does not answers `403 user.permission_denied` with
     `details.details.reason` `target_holds_more`, without saying what the user
-    holds. On the deployment's platform project another user is a customer
-    account, so only an operator may call it there (reason `operators_only`).
-    A user's own account is theirs.
+    holds. On the reserved platform project another user is a customer account,
+    so only an operator may call it there (reason `operators_only`). A user of
+    any other project is that project's to manage, whatever it holds elsewhere,
+    and a user's own account is theirs.
   tags:
     - Users
   parameters:

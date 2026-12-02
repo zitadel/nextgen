@@ -163,17 +163,18 @@ func TestCoverCheck(t *testing.T) {
 }
 
 // TestCredentialTierCoversTheTarget closes escalation path 2 for a project
-// secret, the one credential the credential tier takes today: it sets the
-// password of a user who holds nothing elsewhere, and not of one who holds a
-// role on a project the secret does not administer.
+// secret of the platform project, where a deployment pins a project that
+// mints one: it sets the password of a platform user who holds nothing
+// elsewhere, and not of one who holds a role on a project the secret does not
+// administer. A user of any other project is its own project's
+// (TestCoverCheckLeavesAProjectItsOwnUsers).
 func TestCredentialTierCoversTheTarget(t *testing.T) {
 	t.Parallel()
 
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
-	require.NoError(t, err)
+	platform := harness.EnsurePlatformProject(t)
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 	require.NoError(t, err)
-	harness.SetProjectSecretOnApiClient(t, client, project)
+	harness.SetProjectSecretOnApiClient(t, client, platform)
 	elsewhere, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
 	require.NoError(t, err)
 
@@ -185,17 +186,15 @@ func TestCredentialTierCoversTheTarget(t *testing.T) {
 		return resp
 	}
 
-	// The project has no deployment, so the password policy the write reads
-	// next is not found: what this pins is that the cover check let it by.
-	plain := harness.CreateUserWithTeam(t, project.ID)
-	resp := setPassword(t, plain)
-	answered, ok := resp.(*api.SetUserPasswordErrorResponseStatusCode)
-	require.True(t, ok, helpers.MustMarshal(t, resp))
-	assert.NotEqual(t, http.StatusForbidden, answered.StatusCode, helpers.MustMarshal(t, resp))
+	// What this pins for the plain user is that the cover check let the
+	// write by, whatever the password policy then answers.
+	if answered, ok := setPassword(t, platformUser(t)).(*api.SetUserPasswordErrorResponseStatusCode); ok {
+		assert.NotEqual(t, http.StatusForbidden, answered.StatusCode, helpers.MustMarshal(t, answered))
+	}
 
-	grantee := harness.CreateUserWithTeam(t, project.ID)
+	grantee := platformUser(t)
 	harness.SeedProjectViewer(t, elsewhere.ID, grantee)
-	resp = setPassword(t, grantee)
+	resp := setPassword(t, grantee)
 	denied, ok := resp.(*api.SetUserPasswordErrorResponseStatusCode)
 	require.True(t, ok, helpers.MustMarshal(t, resp))
 	code, reason := coverRefusal(t, denied.StatusCode, string(helpers.MustMarshal(t, denied.Response)))

@@ -275,8 +275,9 @@ nothing; `data.skills` and `data.directories` say what it added where.
   Setting a user's password, changing the attribute a sign-in identifies them by
   (the schema's `x-identifier`, such as `email`) and `user delete` are refused
   with `user.permission_denied` and `details.details.reason`
-  `target_holds_more` when the user holds a role on another project that the
-  project secret does not administer. Retrying with the same secret will not
+  `target_holds_more` when the user belongs to the deployment's platform
+  project and holds a role on another project that the project secret does
+  not administer; a user of any other project is its own project's. Retrying with the same secret will not
   help: the refusal does not say which project, and the change has to come
   from someone who holds at least what the user holds, such as a platform
   operator.

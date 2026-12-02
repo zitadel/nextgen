@@ -17,12 +17,14 @@ post:
     reactivate the user first.
 
     A membership confers the team's roles
-    ([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §7):
-    the caller must hold, on every project the team owns or holds a grant on, at
-    least the role it gives (owning a project gives admin), or the call answers
-    `403` with `details.details.reason` `target_holds_more`. To a team that owns a
-    project, only one of its active members or an operator adds a member, not an
-    admin of the team's own project (reason `owning_team_members_only`).
+    ([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §7).
+    For a team of the deployment's platform project, the caller must hold, on
+    every project the team owns or holds a grant on, at least the role it gives
+    (owning a project gives admin), or the call answers `403` with
+    `details.details.reason` `target_holds_more`; to a team that owns a
+    project, only one of its active members or an operator adds a member, not
+    an admin of the team's own project (reason `owning_team_members_only`). A
+    team of any other project is that project's to manage.
   tags:
     - Teams
   parameters:

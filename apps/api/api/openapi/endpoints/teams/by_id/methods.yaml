@@ -57,8 +57,9 @@ delete:
 
     Deactivating a team ends the roles its members hold through it
     ([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §7):
-    the caller must hold, on every project the team holds a grant on, at least
-    the role it gives, or the call answers `403 team.permission_denied` with
+    for a team of the deployment's platform project, the caller must hold, on
+    every project the team holds a grant on, at least the role it gives, or
+    the call answers `403 team.permission_denied` with
     `details.details.reason` `target_holds_more`.
   tags:
     - Teams
