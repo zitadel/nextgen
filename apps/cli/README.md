@@ -1279,7 +1279,7 @@ FLAGS
       --input=<value>    The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
                          positional arguments go under "args". Only the global flags may stand beside it.
       --project=<value>  Bind this existing project instead of creating one. Its secrets come from
-                         ZITADEL_PROJECT_SECRET and ZITADEL_PREVIEW_TOKEN in the process environment.
+                         ZITADEL_PROJECT_SECRET and ZITADEL_PUBLISHABLE_KEY in the process environment.
       --[no-]telemetry   Send anonymous usage analytics. Disable with --no-telemetry.
 
 GLOBAL FLAGS

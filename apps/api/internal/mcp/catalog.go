@@ -56,6 +56,9 @@ type operation struct {
 	unasked       bool
 	returnsSecret bool
 	appPlane      bool
+	// tags are the spec's tags of the operation, which name the tool set it
+	// is in.
+	tags []string
 }
 
 // asks reports whether the endpoint asks the person at the client before it
@@ -148,6 +151,7 @@ type documentOperation struct {
 	ReturnsSecret bool                        `json:"x-zitadel-returns-secret"`
 	Plane         string                      `json:"x-zitadel-plane"`
 	AgentNote     string                      `json:"x-zitadel-agent-note"`
+	Tags          []string                    `json:"tags"`
 }
 
 // methods are the HTTP methods an operation is declared under, in the order
@@ -224,6 +228,7 @@ func newOperation(method, path string, declared documentOperation, shared []docu
 		unasked:       declared.Unasked,
 		returnsSecret: declared.ReturnsSecret,
 		appPlane:      declared.Plane == "app",
+		tags:          declared.Tags,
 	}
 	if op.id == "" {
 		return operation{}, fmt.Errorf("%s %s has no operationId", method, path)
