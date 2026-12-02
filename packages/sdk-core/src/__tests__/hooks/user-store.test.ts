@@ -2,6 +2,7 @@ import { applySession } from "@zitadel/api-mock";
 import { it } from "@zitadel/api-mock/vitest-browser";
 import { afterEach, describe, expect, vi } from "vitest";
 
+import { configureZitadel } from "../../config.js";
 import { sessionStore, userStore } from "../../session.js";
 
 afterEach(() => {
@@ -194,6 +195,35 @@ describe("userStore()", () => {
   });
 });
 
+describe("userStore() retention", () => {
+  it("keeps the session for one window after its last consumer leaves, not from the user store's release", async () => {
+    applySession({
+      project_id: "us12",
+      user_id: "user-1",
+      user: { user_id: "user-1", display: "Bob" },
+    });
+    const user = userStore({ projectId: "us12" });
+    const unsubscribeUser = user.subscribe(() => {});
+    await user.settled();
+    const session = sessionStore({ projectId: "us12" });
+    const unsubscribeSession = session.subscribe(() => {});
+    await session.settled();
+    vi.useFakeTimers();
+
+    unsubscribeUser();
+    await vi.advanceTimersByTimeAsync(900);
+    unsubscribeSession();
+    await vi.advanceTimersByTimeAsync(200);
+    const retained = session.getSnapshot().status;
+    await vi.advanceTimersByTimeAsync(800);
+
+    expect({ retained, after: session.getSnapshot().status }).toEqual({
+      retained: "authenticated",
+      after: "loading",
+    });
+  });
+});
+
 describe("userStore() snapshots", () => {
   it("are frozen, and their user cannot be changed", async () => {
     applySession({
@@ -211,5 +241,25 @@ describe("userStore() snapshots", () => {
     expect(() => {
       (snapshot as { status: string }).status = "error";
     }).toThrow(TypeError);
+  });
+});
+
+describe("userStore() on a session answer that may not be kept", () => {
+  it("reads again on a first wait when the session it bound before configuration holds no project", async () => {
+    const user = userStore({});
+    user.getSnapshot();
+    const unsubscribe = sessionStore({}).subscribe(() => {});
+    await sessionStore({}).settled();
+
+    configureZitadel({ projectId: "us-late" });
+    applySession({
+      project_id: "us-late",
+      user_id: "user-1",
+      user: { user_id: "user-1", display: "Bob" },
+    });
+    const snapshot = await user.settled();
+
+    expect(snapshot).toMatchObject({ status: "authenticated" });
+    unsubscribe();
   });
 });

@@ -2,7 +2,6 @@ import type { ZitadelClientSession } from "../middleware.js";
 import {
   createKeyedResource,
   createResourceStore,
-  expireIfUnheld,
   type ResourceStore,
   whenForgotten,
   type ZitadelResourceOptions,
@@ -173,8 +172,10 @@ function createUserStore(options: ZitadelResourceOptions): ZitadelUserStore {
       if (cause === "refresh") {
         return session().refresh().then(view);
       }
+      // A cached answer that the session may not keep, such as a read that found no project before
+      // configureZitadel() ran, is read again through settled(), as a first subscriber would get it.
       const current = session().getSnapshot();
-      if (current.status !== "loading") {
+      if (current.status !== "loading" && retainsSessionAnswer(current)) {
         return view(current);
       }
       return session().settled().then(view);
@@ -184,10 +185,7 @@ function createUserStore(options: ZitadelResourceOptions): ZitadelUserStore {
       const unsubscribe = followed.subscribe(() => {
         publish(view(followed.getSnapshot()));
       });
-      return () => {
-        unsubscribe();
-        expireIfUnheld(followed);
-      };
+      return unsubscribe;
     },
   });
   const ownSnapshot = store.getSnapshot;
