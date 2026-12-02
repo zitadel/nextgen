@@ -159,6 +159,8 @@ func TestParsePersonalAccessTokenRefuses(t *testing.T) {
 func TestPersonalAccessTokenCreateScopeIsNeverPreselected(t *testing.T) {
 	t.Parallel()
 	assert.False(t, ConsentPreselected(ScopePersonalAccessTokenCreate))
+	assert.True(t, ConsentRequired(ScopePersonalAccessTokenCreate), "asked even of a first-party client")
+	assert.False(t, ConsentRequired("user.read"))
 	assert.Equal(t, "personal_access_token", ScopeGroup(ScopePersonalAccessTokenCreate))
 }
 

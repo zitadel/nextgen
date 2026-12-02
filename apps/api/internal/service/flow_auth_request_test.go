@@ -136,6 +136,21 @@ func TestFlowAuthRequests_Consent(t *testing.T) {
 		assert.Nil(t, consent)
 	})
 
+	// A credential that outlives the client's grant is the person's to give,
+	// so its scope is asked for even of a first-party client (ADR 095 §5).
+	t.Run("a first-party client is asked for the scope that creates a PAT", func(t *testing.T) {
+		t.Parallel()
+		w := newFlowAuthRequestWorld(t)
+		stored := storedFlowAuthRequest()
+		stored.Scopes = []string{"user.read", domain.ScopePersonalAccessTokenCreate}
+		w.stmts.EXPECT().GetAuthRequest(gomock.Any(), "proj_1", "authreq_1").Return(stored, nil)
+		w.client(domain.ApplicationClientDocument{IsFirstParty: true})
+		consent, err := w.sut.Consent(t.Context(), flowAuthRequestInput)
+		require.NoError(t, err)
+		require.NotNil(t, consent)
+		assert.Equal(t, []string{"user.read", domain.ScopePersonalAccessTokenCreate}, consent.Scopes)
+	})
+
 	t.Run("any other client is asked for, with what the request asks", func(t *testing.T) {
 		t.Parallel()
 		w := newFlowAuthRequestWorld(t)
