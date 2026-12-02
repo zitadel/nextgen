@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -291,4 +292,24 @@ func TestCoverWalkIsChunkedAndStopsEarly(t *testing.T) {
 		assert.NotContains(t, ids, "proj_30", "the walk stopped at the chunk the caller does not cover")
 	}
 	assert.Equal(t, 3, targetAsked, "the target is asked only about proj_23, the one project the caller holds less than admin on: at viewer, admin and editor")
+}
+
+// TestCoverBoundSaysHowToNameAnOperator holds the bound's refusal where the
+// deployment names no operator: only an operator acts on a target beyond the
+// bound, so the refusal says how to name one, the configuration's to do.
+func TestCoverBoundSaysHowToNameAnOperator(t *testing.T) {
+	t.Parallel()
+	var held heldRoles
+	for i := range coverLimit + 1 {
+		held.hold(fmt.Sprintf("proj_%03d", i), viewer)
+	}
+	for named, says := range map[bool]bool{true: false, false: true} {
+		f := newGateFixture(t, true)
+		f.handler.WithPlatformOperatorsNamed(named)
+		err := f.handler.requireCovers(t.Context(), nil, nil, ScopeContext{}, teamAccess, held)
+		assertCoverRefused(t, err, teamCodes.denied, domain.AuthzRefusalOperatorsOnly)
+		var de domain.Error
+		require.True(t, errors.As(err, &de))
+		assert.Equal(t, says, strings.Contains(de.Message, "platform.operators"), "operators named: %v", named)
+	}
 }

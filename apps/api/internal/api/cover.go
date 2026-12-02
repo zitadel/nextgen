@@ -137,7 +137,7 @@ func (h *Handler) requireUserCover(ctx context.Context, res resourceAccess, targ
 		return err
 	}
 	if len(ids) > coverLimit {
-		return coverRefusedBeyondLimit(res)
+		return h.coverRefusedBeyondLimit(res)
 	}
 	return requireCoversUser(ctx, r, stmts, scope, res, target, ids)
 }
@@ -147,10 +147,15 @@ const coverMessage = "the target holds a role the caller does not: the caller mu
 
 // coverRefusedBeyondLimit refuses a target the check does not decide: one
 // who holds roles on more than coverLimit projects. An operator covers every
-// target without the walk, so only an operator acts on such a target.
-func coverRefusedBeyondLimit(res resourceAccess) error {
-	return coverRefused(res, domain.AuthzRefusalOperatorsOnly,
-		"the target holds roles on more than "+strconv.Itoa(coverLimit)+" projects: only a platform operator makes this change")
+// target without the walk, so only an operator acts on such a target; where
+// the deployment names none, the refusal says how to name one, the only way
+// such a target can be changed there.
+func (h *Handler) coverRefusedBeyondLimit(res resourceAccess) error {
+	message := "the target holds roles on more than " + strconv.Itoa(coverLimit) + " projects: only a platform operator makes this change"
+	if !h.operatorNamed() {
+		message += ", and this deployment names none: list one in platform.operators"
+	}
+	return coverRefused(res, domain.AuthzRefusalOperatorsOnly, message)
 }
 
 // requireCoversUser walks the target's projects coverChunk at a time and
@@ -302,9 +307,9 @@ func teamHoldings(ctx context.Context, stmts service.AllStatements, teamID strin
 // the first the caller lacks it on. A team that holds roles on more than
 // coverLimit projects is refused; an operator, who covers it without asking,
 // does not reach here.
-func requireCovers(ctx context.Context, r *resolver.Resolver, stmts service.AllStatements, scope ScopeContext, res resourceAccess, held heldRoles) error {
+func (h *Handler) requireCovers(ctx context.Context, r *resolver.Resolver, stmts service.AllStatements, scope ScopeContext, res resourceAccess, held heldRoles) error {
 	if len(held.byProject) > coverLimit {
-		return coverRefusedBeyondLimit(res)
+		return h.coverRefusedBeyondLimit(res)
 	}
 	for _, role := range domain.ProjectRoles {
 		var ids []string
@@ -455,7 +460,7 @@ func (h *Handler) requireTeamHeld(ctx context.Context, res resourceAccess, teamP
 			delete(held.byProject, id)
 		}
 	}
-	if err := requireCovers(ctx, r, stmts, scope, res, held); err != nil {
+	if err := h.requireCovers(ctx, r, stmts, scope, res, held); err != nil {
 		return err
 	}
 	if recovery {
