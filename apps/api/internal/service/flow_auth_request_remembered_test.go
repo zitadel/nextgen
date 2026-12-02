@@ -36,16 +36,39 @@ func rememberingRequest(redirect string) *domain.AuthRequest {
 // returns the consent it stored: what the next request is checked against.
 func remembers(t *testing.T, doc domain.ApplicationClientDocument, request *domain.AuthRequest, granted ...string) *domain.Consent {
 	t.Helper()
+	shown := asks(t, doc, request, nil)
+	w := answers(t, doc, request, shown.Digest, granted...)
+	require.NotNil(t, w.put, "an answer of the step is remembered")
+	return w.put
+}
+
+// answers runs an answer of a consent step that showed the client by
+// shownDigest, and returns the world it ran in.
+func answers(t *testing.T, doc domain.ApplicationClientDocument, request *domain.AuthRequest, shownDigest string, granted ...string) *flowAuthRequestWorld {
+	t.Helper()
 	w := newFlowAuthRequestWorld(t)
 	w.stmts.EXPECT().GetAuthRequest(gomock.Any(), "proj_1", "authreq_1").Return(request, nil)
 	w.client(doc)
 	w.requests.issues("dep_1.the-code", nil)
 	in := flowAuthRequestInput
-	in.Scopes, in.Answered = granted, true
+	in.Scopes, in.Answered, in.ShownDigest = granted, true, shownDigest
 	_, err := w.sut.Answer(t.Context(), in)
 	require.NoError(t, err)
-	require.NotNil(t, w.put, "an answer of the step is remembered")
-	return w.put
+	return w
+}
+
+// A client that changed while the step showed is answered, but the answer is
+// not remembered: the person saw another client, and a later request of the
+// changed one must not skip the step on their answer.
+func TestFlowAuthRequests_AnAnswerForAClientThatChangedIsNotRemembered(t *testing.T) {
+	t.Parallel()
+	request := withoutSecretScopes(rememberingRequest("https://client.example.test/callback"))
+	shown := asks(t, webClient, request, nil)
+	require.NotEmpty(t, shown.Digest, "the step names the client it shows")
+
+	w := answers(t, webClient, request, shown.Digest+"-before-the-change", "user.read")
+	assert.Nil(t, w.put, "nothing is remembered for a client the person did not see")
+	assert.Equal(t, 1, w.requests.calls, "the request is still answered")
 }
 
 // asks runs Consent for request with remembered stored.
@@ -92,7 +115,7 @@ func TestFlowAuthRequests_AnswerKeepsWhatTheStepDidNotOffer(t *testing.T) {
 	w.client(loopbackClient)
 	w.requests.issues("dep_1.the-code", nil)
 	in := flowAuthRequestInput
-	in.Scopes, in.Answered = []string{"user.write"}, true
+	in.Scopes, in.Answered, in.ShownDigest = []string{"user.write"}, true, first.ClientDigest
 	_, err := w.sut.Answer(t.Context(), in)
 	require.NoError(t, err)
 
@@ -262,9 +285,10 @@ func TestFlowAuthRequests_AChangedClientInheritsNoAnswer(t *testing.T) {
 	w.client(changed)
 	w.requests.issues("dep_1.the-code", nil)
 	in := flowAuthRequestInput
-	in.Scopes, in.Answered = []string{"user.read"}, true
+	in.Scopes, in.Answered, in.ShownDigest = []string{"user.read"}, true, consent.Digest
 	_, err := w.sut.Answer(t.Context(), in)
 	require.NoError(t, err)
+	require.NotNil(t, w.put, "the answer for the client the step showed is remembered")
 	assert.Equal(t, []string{"user.read"}, w.put.Scopes, "team.write and user.delete were the old client's")
 	assert.NotEqual(t, before.ClientDigest, w.put.ClientDigest)
 }

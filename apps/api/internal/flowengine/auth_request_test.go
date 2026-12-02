@@ -435,3 +435,28 @@ func TestAuthRequestFlow_TheStepStartsAsThePersonLastAnswered(t *testing.T) {
 	}
 	assert.Equal(t, []string{"user.write", "offline_access"}, ticked, "user.read and project.read were declined")
 }
+
+// The flow keeps the client the consent step showed, by its digest, and
+// hands it back with the answer: the answer is remembered only for that
+// client (ADR 082, amendment of 2026-12-02).
+func TestAuthRequestFlow_TheAnswerNamesTheClientTheStepShowed(t *testing.T) {
+	t.Parallel()
+	w := newAuthRequestWorld(t)
+	w.completed(true).AnyTimes()
+	shown := &flowengine.Consent{Client: thirdPartyConsent().Client, Scopes: []string{"offline_access"}, Digest: "digest_shown"}
+	w.requests.EXPECT().Consent(gomock.Any(), gomock.Any()).Return(shown, nil).AnyTimes()
+	asked, err := w.signIn(t)
+	require.NoError(t, err)
+	require.Equal(t, domain.FlowStepNameConsent, asked.Step.Name)
+	assert.Equal(t, "digest_shown", asked.State.ConsentDigest)
+
+	gomock.InOrder(
+		w.handsOff(),
+		w.requests.EXPECT().Answer(gomock.Any(), gomock.Cond(func(in flowengine.AuthRequestInput) bool {
+			return assert.True(t, in.Answered) && assert.Equal(t, "digest_shown", in.ShownDigest)
+		})).Return(authRequestAnswer, nil),
+	)
+	result, err := w.sm.Process(t.Context(), served(w.def), asked.State, flowengine.SubmitInput{Action: flowengine.ConsentActionAccept})
+	require.NoError(t, err)
+	requireRedirect(t, result, authRequestAnswer)
+}
