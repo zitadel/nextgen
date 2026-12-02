@@ -432,6 +432,15 @@ anyone an admin of a customer's project.
   member to a team needs, on every project the team holds a role on (as
   owner or through a team grant), at least that role. Both operations ask
   it.
+- **The ways to a membership.** `createTeamMembership` and `createUser` with
+  `team_id`; an invitation grants the user who redeems it `viewer`, `editor`
+  or `admin` on the inviting project and joins no team. A membership's team
+  is one of the user's own project, a foreign key in every dialect, and
+  `createUser` answers `user.invalid` for any other `team_id`. So the rule
+  holds the teams of the platform project (§4): a team of another project
+  that the platform project granted a role has its members chosen by its
+  own project, as the granting admins accepted, and they end it with
+  `deleteGrant`. Checked on 2026-12-02, after the second review of step 4.
 - **Removing a member is held to the same rule.** It ends the roles the
   team gave them, a lockout as deleting the user is. Decided on 2026-12-02,
   after the review of step 4.

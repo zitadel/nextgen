@@ -293,6 +293,15 @@ func (s *userService) CreateUser(ctx context.Context, input CreateUserInput) (_ 
 
 	action := NewCreateUserAction(input, s.schemaStore)
 	if err := s.ApplyActions(ctx, action); err != nil {
+		// The project's access check ran first, so the one reference a
+		// create can miss is the team: a membership's team is one of the
+		// user's own project, which the cover check relies on (ADR 094 §7).
+		// Spanner can report it at commit, so it is read here, not at the
+		// insert.
+		if _, ok := errors.AsType[*database.ForeignKeyError](err); ok && input.TeamID != nil {
+			return nil, domain.ErrUserInvalid().WithParent(err).
+				WithMessage("team_id names no team of this project. Use the id of a team of the project the user is created in.")
+		}
 		unique, ok := errors.AsType[*database.UniqueError](err)
 		if !ok {
 			return nil, err
