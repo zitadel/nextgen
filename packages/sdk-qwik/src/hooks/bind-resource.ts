@@ -1,4 +1,11 @@
-import { $, useSignal, useStore, useVisibleTask$ } from "@qwik.dev/core";
+import {
+  $,
+  type NoSerialize,
+  noSerialize,
+  useSignal,
+  useStore,
+  useVisibleTask$,
+} from "@qwik.dev/core";
 import {
   type BindableStore,
   type ZitadelResourceOptions,
@@ -69,7 +76,13 @@ export function useBindResource<K extends keyof BoundResources>(
   requireHookContext(hook, insideComponent());
   const store = RESOURCES[kind](options);
   const initial = store.getServerSnapshot();
-  const refresh = $(() => RESOURCES[kind](options).refresh()) as BoundResources[K]["refresh"];
+  // The store that the browser-only task subscribed to. It is kept out of serialization, so only the
+  // browser holds it, and `refresh` reads that same store, which the component shows.
+  const subscribed = useSignal<NoSerialize<Pick<BindableStore<object>, "refresh">>>();
+  const refresh = $(() => {
+    const current = subscribed.value as Pick<BindableStore<object>, "refresh"> | undefined;
+    return (current ?? RESOURCES[kind](options)).refresh();
+  }) as BoundResources[K]["refresh"];
   const state = useStore<BoundResources[K]>(
     { ...(initial as BoundResources[K]), refresh },
     { deep: false },
@@ -78,6 +91,7 @@ export function useBindResource<K extends keyof BoundResources>(
   useVisibleTask$(
     ({ cleanup }) => {
       const store = RESOURCES[kind](options);
+      subscribed.value = noSerialize(store);
       const update = (): void => {
         Object.assign(state, store.getSnapshot());
       };

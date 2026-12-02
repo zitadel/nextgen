@@ -101,4 +101,60 @@ describe("useBindResource()", () => {
     expect(view.status()).toBe("loading");
     view.unmount();
   });
+
+  it("delivers the loading snapshot first even with a warm cache, so hydration matches the server", async () => {
+    applySession({
+      project_id: "t12-0",
+      user_id: "user-1",
+      user: { user_id: "user-1", identifier: "bob@example.com", display: "Bob" },
+    });
+    const warm = sessionStore({ projectId: "t12-0" });
+    const unwarm = warm.subscribe(() => {});
+    await warm.settled();
+    const store = bindResource("useThing", sessionStore, { projectId: "t12-0" });
+    const seen: string[] = [];
+
+    const unsubscribe = store.subscribe((value) => {
+      seen.push(value.status);
+    });
+
+    expect(seen).toEqual(["loading"]);
+    await vi.waitFor(() => {
+      expect(seen).toContain("authenticated");
+    });
+    unsubscribe();
+    unwarm();
+  });
+
+  it("reads the store the project shares after its subscription was forgotten and restarted", async () => {
+    applySession(null);
+    const store = bindResource("useThing", sessionStore, { projectId: "t13-0" });
+    const seen: string[] = [];
+    const first = store.subscribe((value) => {
+      seen.push(value.status);
+    });
+    await vi.waitFor(() => {
+      expect(seen).toContain("unauthenticated");
+    });
+    vi.useFakeTimers();
+    first();
+    await vi.advanceTimersByTimeAsync(1000);
+    vi.useRealTimers();
+
+    const after: string[] = [];
+    const second = store.subscribe((value) => {
+      after.push(value.status);
+    });
+    applySession({
+      project_id: "t13-0",
+      user_id: "user-1",
+      user: { user_id: "user-1", identifier: "bob@example.com", display: "Bob" },
+    });
+    await sessionStore({ projectId: "t13-0" }).refresh();
+
+    await vi.waitFor(() => {
+      expect(after).toContain("authenticated");
+    });
+    second();
+  });
 });
