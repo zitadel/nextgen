@@ -660,3 +660,23 @@ code, bound to that session, and no handoff. Otherwise:
   `login_required`, or `consent_required` when the client needs consent
   (OpenID Connect Core §3.1.2.6). The request stays open: the client has
   its answer, and a later flow for it asks the same question again.
+
+## Amendment (2026-12-02): §8.6, the client on every response
+
+The flow carries the requesting client, not an app: a client that presents
+its metadata document belongs to no application of the project. `POST /flows`
+reads the client when it admits the request, and the flow state keeps it as
+it stood then, so every response, `client`, names the same one: its
+`client_id`, its `application_id` when it has one, its name, the host of its
+redirect URI, the host of its document for one nobody registered, and
+`first_party`. A client that is gone by then refuses the request as an
+unknown one would.
+
+The request's application replaces the page's `hint.app_id` when the
+definition is resolved, and a client of no application hints none. Not yet:
+
+- A logo: an application document has none to carry.
+- The app's branding: branding is the release's, with no app or team level
+  to resolve.
+- The widget's template context and `zitadel-flow-step`: a change to the
+  SDKs' event contract, made on its own.

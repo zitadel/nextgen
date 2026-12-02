@@ -34850,6 +34850,88 @@ func (s *FlowAuthRequestInvalidDetails) init() FlowAuthRequestInvalidDetails {
 	return m
 }
 
+// The OAuth client whose authorization request the flow answers (`auth_request_id`), as it stood when
+// the flow started. A page shows it so the user knows what they sign in to. The name is the client's
+// own text: show it as text, never as markup.
+// Ref: #
+type FlowClient struct {
+	// The client's `client_id`.
+	ClientID string `json:"client_id"`
+	// The project's application the client belongs to, which also picks the flow definition by its
+	// `audience.app_ids`. Absent for a client that identifies itself by the URL of its metadata document.
+	ApplicationID OptString `json:"application_id"`
+	// The client's name, or its application's.
+	Name string `json:"name"`
+	// Host, and port when it has one, of the redirect URI the answer goes to.
+	RedirectHost string `json:"redirect_host"`
+	// Host, and port when it has one, that serves the client's metadata document: the one party that
+	// vouches for `name`. Present only for a client that nobody registered with the project.
+	DocumentHost OptString `json:"document_host"`
+	// `true` for the project's own client, which is asked no consent unless its request says
+	// `prompt=consent`.
+	FirstParty bool `json:"first_party"`
+}
+
+// GetClientID returns the value of ClientID.
+func (s *FlowClient) GetClientID() string {
+	return s.ClientID
+}
+
+// GetApplicationID returns the value of ApplicationID.
+func (s *FlowClient) GetApplicationID() OptString {
+	return s.ApplicationID
+}
+
+// GetName returns the value of Name.
+func (s *FlowClient) GetName() string {
+	return s.Name
+}
+
+// GetRedirectHost returns the value of RedirectHost.
+func (s *FlowClient) GetRedirectHost() string {
+	return s.RedirectHost
+}
+
+// GetDocumentHost returns the value of DocumentHost.
+func (s *FlowClient) GetDocumentHost() OptString {
+	return s.DocumentHost
+}
+
+// GetFirstParty returns the value of FirstParty.
+func (s *FlowClient) GetFirstParty() bool {
+	return s.FirstParty
+}
+
+// SetClientID sets the value of ClientID.
+func (s *FlowClient) SetClientID(val string) {
+	s.ClientID = val
+}
+
+// SetApplicationID sets the value of ApplicationID.
+func (s *FlowClient) SetApplicationID(val OptString) {
+	s.ApplicationID = val
+}
+
+// SetName sets the value of Name.
+func (s *FlowClient) SetName(val string) {
+	s.Name = val
+}
+
+// SetRedirectHost sets the value of RedirectHost.
+func (s *FlowClient) SetRedirectHost(val string) {
+	s.RedirectHost = val
+}
+
+// SetDocumentHost sets the value of DocumentHost.
+func (s *FlowClient) SetDocumentHost(val OptString) {
+	s.DocumentHost = val
+}
+
+// SetFirstParty sets the value of FirstParty.
+func (s *FlowClient) SetFirstParty(val bool) {
+	s.FirstParty = val
+}
+
 // Merged schema.
 // Ref: #
 type FlowCompleted struct {
@@ -35809,7 +35891,8 @@ type FlowHint struct {
 	TeamID OptString `json:"team_id"`
 	// Scopes to a specific user type, the `objectType` of a user schema.
 	UserSchemaID OptString `json:"user_schema_id"`
-	// Scopes to a specific application.
+	// Scopes to a specific application. A flow for an authorization request (`auth_request_id`) is scoped
+	// to the request's application instead, and to none for a client of no application.
 	AppID OptString `json:"app_id"`
 }
 
@@ -36186,6 +36269,9 @@ type FlowResponse struct {
 	// Resolved branding inherited from the app → team → project hierarchy. Determined at flow creation
 	// based on audience context. Does not change between steps.
 	Branding OptBranding `json:"branding"`
+	// The client whose authorization request the flow answers. Present on every response of a flow started
+	// with `auth_request_id`, absent on any other.
+	Client OptFlowClient `json:"client"`
 	// Present when `step.complete` is `redirect`.
 	RedirectURI OptURI `json:"redirect_uri"`
 	// Short-lived, audience-bound token produced on flow completion. Exchange it for a session via
@@ -36218,6 +36304,11 @@ func (s *FlowResponse) GetStep() FlowStep {
 // GetBranding returns the value of Branding.
 func (s *FlowResponse) GetBranding() OptBranding {
 	return s.Branding
+}
+
+// GetClient returns the value of Client.
+func (s *FlowResponse) GetClient() OptFlowClient {
+	return s.Client
 }
 
 // GetRedirectURI returns the value of RedirectURI.
@@ -36258,6 +36349,11 @@ func (s *FlowResponse) SetStep(val FlowStep) {
 // SetBranding sets the value of Branding.
 func (s *FlowResponse) SetBranding(val OptBranding) {
 	s.Branding = val
+}
+
+// SetClient sets the value of Client.
+func (s *FlowResponse) SetClient(val OptFlowClient) {
+	s.Client = val
 }
 
 // SetRedirectURI sets the value of RedirectURI.
@@ -71042,6 +71138,52 @@ func (o OptFlowAuthRequestInvalidDetails) Get() (v FlowAuthRequestInvalidDetails
 
 // Or returns value if set, or given parameter if does not.
 func (o OptFlowAuthRequestInvalidDetails) Or(d FlowAuthRequestInvalidDetails) FlowAuthRequestInvalidDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptFlowClient returns new OptFlowClient with value set to v.
+func NewOptFlowClient(v FlowClient) OptFlowClient {
+	return OptFlowClient{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptFlowClient is optional FlowClient.
+type OptFlowClient struct {
+	Value FlowClient
+	Set   bool
+}
+
+// IsSet returns true if OptFlowClient was set.
+func (o OptFlowClient) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptFlowClient) Reset() {
+	var v FlowClient
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptFlowClient) SetTo(v FlowClient) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptFlowClient) Get() (v FlowClient, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptFlowClient) Or(d FlowClient) FlowClient {
 	if v, ok := o.Get(); ok {
 		return v
 	}

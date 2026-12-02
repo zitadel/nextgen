@@ -51,6 +51,9 @@ func (p PlatformClientDocuments) AdmitsClientDocuments(_ context.Context, projec
 // RequestClient is what the sign-in shows of the client of an authorization
 // request.
 type RequestClient struct {
+	// ApplicationID is the application the client belongs to, empty for a
+	// client that presents a metadata document.
+	ApplicationID string
 	// Name is the client's name, or its application's.
 	Name string
 	// FirstParty is whether the client is the project's own, which is asked
@@ -148,9 +151,10 @@ func (d *ClientDirectory) RequestClient(ctx context.Context, projectID, deployme
 		return nil, domain.ErrInternal(err).WithMessage("failed to parse stored application")
 	}
 	return &RequestClient{
-		Name:       cmp.Or(served.Document.Name, application.Name),
-		FirstParty: served.Document.IsFirstParty,
-		Public:     served.Document.IsPublic(),
+		ApplicationID: served.Application.ID,
+		Name:          cmp.Or(served.Document.Name, application.Name),
+		FirstParty:    served.Document.IsFirstParty,
+		Public:        served.Document.IsPublic(),
 	}, nil
 }
 

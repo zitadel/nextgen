@@ -39,7 +39,7 @@ POST /flows
 |---|---|
 | `project_id` | Required — which project's flow definitions to resolve against |
 | `purpose` | What the flow achieves: `login`, `register`, `recovery`, `profiling`, `reauth`, `link_account` |
-| `auth_request_id` | The OAuth authorization request the flow answers, admitted only from the browser it is bound to ([ADR 081 §8](../../adrs/081-customer-hosted-login-and-oidc-provider.md)); its `prompt=create` starts at registration and its `login_hint` replaces `hint.login_name` |
+| `auth_request_id` | The OAuth authorization request the flow answers, admitted only from the browser it is bound to ([ADR 081 §8](../../adrs/081-customer-hosted-login-and-oidc-provider.md)); its `prompt=create` starts at registration, its `login_hint` replaces `hint.login_name`, its application replaces `hint.app_id`, and every response names its client in `client` |
 | `redirect_uri` | Where to send the user on completion (from the auth request or explicit) |
 | `hint.login_name` | Pre-fills the identifier field, never submitted for the user |
 | `hint.team_id` | Scopes flow resolution to a team |

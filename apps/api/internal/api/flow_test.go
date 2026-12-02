@@ -40,7 +40,7 @@ type fakeFlowSvc struct {
 	submitErr    error
 	getResult    flowengine.StepResult
 	getErr       error
-	admitResult  *domain.AuthRequest
+	admitResult  *service.AdmittedAuthRequest
 	admitErr     error
 	// resolveDefs answers Resolve by purpose when set, else def does.
 	resolveDefs map[domain.FlowDefinitionPurpose]*domain.FlowDefinition
@@ -63,7 +63,7 @@ func (f *fakeFlowSvc) Resolve(_ context.Context, req service.ResolveFlowRequest)
 	return f.def, f.resolveErr
 }
 
-func (f *fakeFlowSvc) AdmitAuthRequest(_ context.Context, in service.AdmitAuthRequestInput) (*domain.AuthRequest, error) {
+func (f *fakeFlowSvc) AdmitAuthRequest(_ context.Context, in service.AdmitAuthRequestInput) (*service.AdmittedAuthRequest, error) {
 	f.gotAdmit = in
 	return f.admitResult, f.admitErr
 }
@@ -503,7 +503,7 @@ func TestCreateFlow_HandsTheBrowsersSessionToTheRequest(t *testing.T) {
 				ts.tokens.EXPECT().IntrospectToken(gomock.Any(), tt.cookie).Return(tt.token, tt.tokenErr)
 			}
 			ts.fake.def = login
-			ts.fake.admitResult = &domain.AuthRequest{ID: "authreq_1"}
+			ts.fake.admitResult = &service.AdmittedAuthRequest{AuthRequest: &domain.AuthRequest{ID: "authreq_1"}}
 			answer := "https://client.example.test/callback?code=c&state=s&iss=i"
 			redirect := domain.FlowStepCompleteRedirect
 			ts.fake.startResult = flowengine.StepResult{
@@ -585,7 +585,9 @@ func TestCreateFlow_StartsAsTheAuthorizationRequestAsks(t *testing.T) {
 			ts := newTestServer(t)
 			ts.fake.def = login
 			ts.fake.resolveDefs = tt.defs
-			ts.fake.admitResult = tt.request
+			if tt.request != nil {
+				ts.fake.admitResult = &service.AdmittedAuthRequest{AuthRequest: tt.request}
+			}
 			ts.fake.startResult = flowengine.StepResult{
 				State: &flowengine.State{ID: "flow_1", ProjectID: "proj_1", SessionID: "sess_1", IssuedAt: time.Now()},
 				Step:  &flowengine.Step{Name: "identify"},
@@ -604,7 +606,7 @@ func TestCreateFlow_StartsAsTheAuthorizationRequestAsks(t *testing.T) {
 			if tt.request != nil {
 				assert.Equal(t, service.AdmitAuthRequestInput{ProjectID: "proj_1", ID: tt.request.ID, Origin: "https://app.test"}, ts.fake.gotAdmit)
 			}
-			assert.Same(t, tt.request, ts.fake.gotStartReq.AuthRequest)
+			assert.Same(t, ts.fake.admitResult, ts.fake.gotStartReq.AuthRequest)
 			assert.Same(t, tt.wantDef, ts.fake.gotStartReq.Definition)
 			assert.Equal(t, tt.wantPurpose, ts.fake.gotStartReq.Purpose)
 			assert.Equal(t, tt.wantLoginHint, ts.fake.gotStartReq.LoginHint)
@@ -624,6 +626,76 @@ func TestCreateFlow_StartsAsTheAuthorizationRequestAsks(t *testing.T) {
 		assert.Contains(t, string(respBody), domain.ErrFlowAuthRequestInvalid().Code)
 		assert.Empty(t, ts.fake.gotResolves, "no definition is resolved")
 		assert.Nil(t, ts.fake.gotStartReq.Definition, "no flow is started")
+	})
+}
+
+// A flow for an authorization request is the sign-in to the request's
+// application (ADR 081 §8.6): that application, not the one the page hints,
+// picks the definition by its audience, and every response names the client
+// that asks. A client of no application picks none.
+func TestCreateFlow_NamesTheClientThatAsks(t *testing.T) {
+	login := &domain.FlowDefinition{ProjectID: "proj_1", ID: "def_login", Purposes: map[domain.FlowDefinitionPurpose]string{domain.FlowDefinitionPurposeLogin: "identify"}}
+	tests := []struct {
+		name      string
+		client    flowengine.RequestingClient
+		wantAppID *string
+		want      gen.FlowClient
+	}{
+		{
+			name:      "a client of an application",
+			client:    flowengine.RequestingClient{ID: "client_1", ApplicationID: "app_reports", Name: "Acme Reports", RedirectHost: "reports.acme.example", FirstParty: true},
+			wantAppID: new("app_reports"),
+			want:      gen.FlowClient{ClientID: "client_1", ApplicationID: gen.NewOptString("app_reports"), Name: "Acme Reports", RedirectHost: "reports.acme.example", FirstParty: true},
+		},
+		{
+			name:   "a client that presents its metadata document",
+			client: flowengine.RequestingClient{ID: "https://claude.ai/oauth/client.json", Name: "Claude", RedirectHost: "claude.ai", DocumentHost: "claude.ai"},
+			want:   gen.FlowClient{ClientID: "https://claude.ai/oauth/client.json", Name: "Claude", RedirectHost: "claude.ai", DocumentHost: gen.NewOptString("claude.ai")},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ts := newTestServer(t)
+			ts.fake.def = login
+			ts.fake.admitResult = &service.AdmittedAuthRequest{AuthRequest: &domain.AuthRequest{ID: "authreq_1"}, Client: tt.client}
+			client := tt.client
+			ts.fake.startResult = flowengine.StepResult{
+				State: &flowengine.State{ID: "flow_1", ProjectID: "proj_1", SessionID: "sess_1", IssuedAt: time.Now(), RequestingClient: &client},
+				Step:  &flowengine.Step{Name: "identify"},
+			}
+
+			resp, respBody := doRequestWithOrigin(t, http.MethodPost, ts.srv.URL+"/flows", map[string]any{
+				"project_id": "proj_1", "purpose": "login", "auth_request_id": "authreq_1",
+				"hint": map[string]any{"app_id": "app_the_page_hints"},
+			}, "", "https://app.test")
+
+			require.Equal(t, http.StatusCreated, resp.StatusCode, string(respBody))
+			require.Len(t, ts.fake.gotResolves, 1)
+			assert.Equal(t, tt.wantAppID, ts.fake.gotResolves[0].Hint.AppID)
+			assert.Equal(t, tt.client, ts.fake.gotStartReq.AuthRequest.Client)
+			var fr gen.FlowResponse
+			require.NoError(t, json.Unmarshal(respBody, &fr))
+			assert.Equal(t, gen.NewOptFlowClient(tt.want), fr.Client)
+		})
+	}
+
+	t.Run("a flow of its own names no client", func(t *testing.T) {
+		ts := newTestServer(t)
+		ts.fake.def = login
+		ts.fake.startResult = flowengine.StepResult{
+			State: &flowengine.State{ID: "flow_1", ProjectID: "proj_1", SessionID: "sess_1", IssuedAt: time.Now()},
+			Step:  &flowengine.Step{Name: "identify"},
+		}
+
+		resp, respBody := doRequestWithOrigin(t, http.MethodPost, ts.srv.URL+"/flows", map[string]any{
+			"project_id": "proj_1", "purpose": "login", "hint": map[string]any{"app_id": "app_the_page_hints"},
+		}, "", "https://app.test")
+
+		require.Equal(t, http.StatusCreated, resp.StatusCode, string(respBody))
+		assert.Equal(t, new("app_the_page_hints"), ts.fake.gotResolves[0].Hint.AppID)
+		var fr gen.FlowResponse
+		require.NoError(t, json.Unmarshal(respBody, &fr))
+		assert.False(t, fr.Client.IsSet())
 	})
 }
 

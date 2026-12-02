@@ -65,6 +65,24 @@ type Consent struct {
 	Scopes []string
 }
 
+// RequestingClient is the OAuth client whose authorization request a flow
+// answers, as a page shows who the person signs in to.
+type RequestingClient struct {
+	ID string
+	// ApplicationID is the project's application the client belongs to.
+	// Empty for a client that identifies itself by its metadata document.
+	ApplicationID string `json:",omitempty"`
+	// Name is the client's name, or its application's.
+	Name string
+	// RedirectHost is the host the answer goes to.
+	RedirectHost string
+	// DocumentHost is the host that serves the client's metadata document.
+	// Empty for a client of an application.
+	DocumentHost string `json:",omitempty"`
+	// FirstParty is whether the client is the project's own (ADR 082 §3).
+	FirstParty bool `json:",omitempty"`
+}
+
 // ConsentClient is the client that asks.
 type ConsentClient struct {
 	ID string

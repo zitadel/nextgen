@@ -91,6 +91,14 @@ func (h *Handler) CreateFlow(ctx context.Context, req *api.CreateFlowRequest, pa
 		Purpose:   purpose,
 		Hint:      buildResolveHint(req.Hint),
 	}
+	// The person signs in to the request's application, whichever the page
+	// hints (ADR 081 §8.6). A client of no application hints none.
+	if startReq.AuthRequest != nil {
+		resolveReq.Hint.AppID = nil
+		if id := startReq.AuthRequest.Client.ApplicationID; id != "" {
+			resolveReq.Hint.AppID = &id
+		}
+	}
 	if name, ok := req.FlowDefinitionName.Get(); ok {
 		resolveReq.Name = &name
 	}
@@ -487,6 +495,16 @@ func (h *Handler) buildFlowResponse(ctx context.Context, result flowengine.StepR
 	if terminal && result.HandoffToken != "" {
 		resp.HandoffToken = api.NewOptString(result.HandoffToken)
 		resp.HandoffTokenExpiresAt = api.NewOptDateTime(result.HandoffTokenExpiresAt)
+	}
+	if c := result.State.RequestingClient; c != nil {
+		client := api.FlowClient{ClientID: c.ID, Name: c.Name, RedirectHost: c.RedirectHost, FirstParty: c.FirstParty}
+		if c.ApplicationID != "" {
+			client.ApplicationID = api.NewOptString(c.ApplicationID)
+		}
+		if c.DocumentHost != "" {
+			client.DocumentHost = api.NewOptString(c.DocumentHost)
+		}
+		resp.Client = api.NewOptFlowClient(client)
 	}
 	return resp
 }

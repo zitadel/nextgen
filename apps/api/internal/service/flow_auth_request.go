@@ -51,19 +51,7 @@ func (a *FlowAuthRequests) Consent(ctx context.Context, in flowengine.AuthReques
 	if request.CodeHash != "" {
 		return nil, domain.ErrFlowAuthRequestInvalid()
 	}
-	client, err := a.clients.RequestClient(ctx, in.ProjectID, request.DeploymentID, request.ClientID)
-	// The client, the release that declared it or the document that
-	// describes it went away while the person signed in, or the project's
-	// policy stopped admitting it: nothing is left to answer.
-	if errors.Is(err, domain.ErrApplicationClientNotFound()) || errors.Is(err, domain.ErrReleaseRevoked()) ||
-		errors.Is(err, domain.ErrClientDocumentInvalid("")) || errors.Is(err, domain.ErrClientDocumentNotAdmitted()) {
-		return nil, domain.ErrFlowAuthRequestInvalid()
-	}
-	// The document's host does not answer, and the server kept no copy:
-	// the person may try again.
-	if errors.Is(err, domain.ErrClientDocumentUnavailable("")) {
-		return nil, domain.ErrUnavailable().WithParent(err)
-	}
+	client, err := requestingClient(ctx, a.clients, request)
 	if err != nil {
 		return nil, err
 	}
@@ -138,6 +126,24 @@ func (a *FlowAuthRequests) Refuse(ctx context.Context, in flowengine.AuthRequest
 	query := target.Query()
 	query.Set("error", refusal)
 	return answerTo(target, query, request), nil
+}
+
+// requestingClient finds the client that sent request. A client gone since
+// is [domain.ErrFlowAuthRequestInvalid]: nothing is left to answer.
+func requestingClient(ctx context.Context, clients RequestClients, request *domain.AuthRequest) (*RequestClient, error) {
+	client, err := clients.RequestClient(ctx, request.ProjectID, request.DeploymentID, request.ClientID)
+	// The client, the release that declared it or the document that
+	// describes it went away, or the project's policy stopped admitting it.
+	if errors.Is(err, domain.ErrApplicationClientNotFound()) || errors.Is(err, domain.ErrReleaseRevoked()) ||
+		errors.Is(err, domain.ErrClientDocumentInvalid("")) || errors.Is(err, domain.ErrClientDocumentNotAdmitted()) {
+		return nil, domain.ErrFlowAuthRequestInvalid()
+	}
+	// The document's host does not answer, and the server kept no copy:
+	// the person may try again.
+	if errors.Is(err, domain.ErrClientDocumentUnavailable("")) {
+		return nil, domain.ErrUnavailable().WithParent(err)
+	}
+	return client, err
 }
 
 // request reads the request and the redirect URI its answer goes to: the one

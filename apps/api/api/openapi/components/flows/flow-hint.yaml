@@ -15,4 +15,7 @@ properties:
     description: Scopes to a specific user type, the `objectType` of a user schema.
   app_id:
     type: string
-    description: Scopes to a specific application.
+    description: |
+      Scopes to a specific application. A flow for an authorization
+      request (`auth_request_id`) is scoped to the request's application
+      instead, and to none for a client of no application.

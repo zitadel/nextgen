@@ -333,6 +333,8 @@ type SessionRef struct {
 type AuthRequestRef struct {
 	ID           string
 	RequestedACR *string
+	// Client is the client that sent the request.
+	Client RequestingClient
 	// None is whether the request says `prompt=none`: it is answered without
 	// a page or refused.
 	None bool
@@ -435,6 +437,8 @@ func (r *Runtime) Start(ctx context.Context, in StartInput) (StepResult, error) 
 	}
 	if in.AuthRequest != nil {
 		state.AuthRequestID = &in.AuthRequest.ID
+		client := in.AuthRequest.Client
+		state.RequestingClient = &client
 		state.RequestedACR = in.AuthRequest.RequestedACR
 	}
 	if in.RedirectURI != nil {

@@ -49,10 +49,12 @@ type signInFixture struct {
 	// client holds the project's secret, as the app's backend does.
 	client *helpers.ApiClient
 	// secrets are the registered clients' secrets, by client_id.
-	secrets  map[string]string
-	userID   string
-	email    string
-	password string
+	secrets map[string]string
+	// applicationID is the application of the registered clients.
+	applicationID string
+	userID        string
+	email         string
+	password      string
 }
 
 func newSignInFixture(t *testing.T) signInFixture {
@@ -106,6 +108,7 @@ func newSignInFixture(t *testing.T) signInFixture {
 	require.NoError(t, err)
 	require.IsType(t, &api.PublishApplicationCreated{}, application, helpers.MustMarshal(t, application))
 	f.secrets = map[string]string{}
+	f.applicationID = application.(*api.PublishApplicationCreated).ID
 	for _, secret := range application.(*api.PublishApplicationCreated).ClientSecrets {
 		f.secrets[secret.ClientID] = secret.Secret
 	}
@@ -178,8 +181,31 @@ type flowAnswer struct {
 			} `json:"scopes"`
 		} `json:"consent"`
 	} `json:"step"`
-	RedirectURI  string `json:"redirect_uri"`
-	HandoffToken string `json:"handoff_token"`
+	Client       *flowClient `json:"client"`
+	RedirectURI  string      `json:"redirect_uri"`
+	HandoffToken string      `json:"handoff_token"`
+}
+
+// flowClient is the client a flow answers, as every response names it.
+type flowClient struct {
+	ClientID      string `json:"client_id"`
+	ApplicationID string `json:"application_id"`
+	Name          string `json:"name"`
+	RedirectHost  string `json:"redirect_host"`
+	DocumentHost  string `json:"document_host"`
+	FirstParty    bool   `json:"first_party"`
+}
+
+// clientOf is how every response of a flow for a request of the fixture's
+// clientID names it.
+func (f signInFixture) clientOf(clientID string) *flowClient {
+	return &flowClient{
+		ClientID:      clientID,
+		ApplicationID: f.applicationID,
+		Name:          "Acme Reports",
+		RedirectHost:  clientID + ".example.com",
+		FirstParty:    clientID == signInOwnClient,
+	}
 }
 
 // redirectOf is where a registered client of the fixture is sent back to.
@@ -256,10 +282,15 @@ func signIn(t *testing.T, f signInFixture, request *domain.AuthRequest, cookie *
 	flow := signedIn{cookie: flowCookieFrom(t, resp)}
 	require.NoError(t, json.Unmarshal(opened, &flow.flowAnswer))
 	require.Equal(t, "identifier", flow.Step.Name)
+	// Every response names the client the person signs in to (ADR 081 §8.6).
+	assert.Equal(t, f.clientOf(request.ClientID), flow.Client)
 
 	flow = flow.next(t, "submit", map[string]any{"email": f.email})
 	require.Equal(t, "password", flow.Step.Name)
-	return flow.next(t, "submit", map[string]any{"x-auth-methods#password": f.password})
+	assert.Equal(t, f.clientOf(request.ClientID), flow.Client)
+	done := flow.next(t, "submit", map[string]any{"x-auth-methods#password": f.password})
+	assert.Equal(t, f.clientOf(request.ClientID), done.Client)
+	return done
 }
 
 // redirected checks the flow ended in a redirect to the request's client,
@@ -816,6 +847,7 @@ func TestOAuthSignInFromALiveSession(t *testing.T) {
 	answered := func(t *testing.T, resp *http.Response, flow flowAnswer, clientID string) url.Values {
 		t.Helper()
 		assert.Equal(t, "redirect", flow.Step.Complete)
+		assert.Equal(t, f.clientOf(clientID), flow.Client)
 		assert.Empty(t, flow.HandoffToken, "the browser already holds the session")
 		assert.Empty(t, resp.Cookies(), "no flow is left to continue")
 		target, err := url.Parse(flow.RedirectURI)

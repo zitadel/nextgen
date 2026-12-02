@@ -15383,7 +15383,7 @@
           },
           "app_id": {
             "type": "string",
-            "description": "Scopes to a specific application."
+            "description": "Scopes to a specific application. A flow for an authorization\nrequest (`auth_request_id`) is scoped to the request's application\ninstead, and to none for a client of no application.\n"
           }
         }
       },
@@ -16654,6 +16654,47 @@
           }
         }
       },
+      "flow-client": {
+        "type": "object",
+        "required": [
+          "client_id",
+          "name",
+          "redirect_host",
+          "first_party"
+        ],
+        "description": "The OAuth client whose authorization request the flow answers\n(`auth_request_id`), as it stood when the flow started. A page shows it so\nthe user knows what they sign in to. The name is the client's own text:\nshow it as text, never as markup.\n",
+        "properties": {
+          "client_id": {
+            "type": "string",
+            "description": "The client's `client_id`.",
+            "example": "client_01JZ8C6Q2B4Y8F2K7N9T5W3X1D"
+          },
+          "application_id": {
+            "type": "string",
+            "description": "The project's application the client belongs to, which also picks\nthe flow definition by its `audience.app_ids`. Absent for a client\nthat identifies itself by the URL of its metadata document.\n",
+            "example": "app_01JZ8C6Q2B4Y8F2K7N9T5W3X1D"
+          },
+          "name": {
+            "type": "string",
+            "description": "The client's name, or its application's.",
+            "example": "Acme Reports"
+          },
+          "redirect_host": {
+            "type": "string",
+            "description": "Host, and port when it has one, of the redirect URI the answer goes\nto.\n",
+            "example": "reports.acme.example"
+          },
+          "document_host": {
+            "type": "string",
+            "description": "Host, and port when it has one, that serves the client's metadata\ndocument: the one party that vouches for `name`. Present only for a\nclient that nobody registered with the project.\n",
+            "example": "claude.ai"
+          },
+          "first_party": {
+            "type": "boolean",
+            "description": "`true` for the project's own client, which is asked no consent unless\nits request says `prompt=consent`.\n"
+          }
+        }
+      },
       "flow-response": {
         "type": "object",
         "description": "The state of a flow, with its handle, its session and the step to render.",
@@ -16682,6 +16723,10 @@
           "branding": {
             "$ref": "#/components/schemas/branding",
             "description": "Resolved branding inherited from the app → team → project hierarchy.\nDetermined at flow creation based on audience context. Does not change between steps.\n"
+          },
+          "client": {
+            "$ref": "#/components/schemas/flow-client",
+            "description": "The client whose authorization request the flow answers. Present on\nevery response of a flow started with `auth_request_id`, absent on\nany other.\n"
           },
           "redirect_uri": {
             "type": "string",

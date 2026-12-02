@@ -478,3 +478,28 @@ func TestFlowStateMachine_AnswersWithoutASignIn(t *testing.T) {
 		})
 	}
 }
+
+// The state keeps the client the flow answers, so every response of the flow
+// can name it (ADR 081 §8.6).
+func TestFlowStateMachine_KeepsTheRequestingClient(t *testing.T) {
+	t.Parallel()
+	w := newAuthRequestWorld(t)
+	client := flowengine.RequestingClient{ID: "client_1", ApplicationID: "app_1", Name: "Acme Reports", RedirectHost: "client.example.test", FirstParty: true}
+
+	start, err := w.sm.Start(t.Context(), flowengine.StartInput{
+		Definition:    w.def,
+		Purpose:       domain.FlowDefinitionPurposeLogin,
+		Session:       flowengine.SessionRef{ID: authRequestSession, Version: 1},
+		AuthRequest:   &flowengine.AuthRequestRef{ID: authRequestID, Client: client},
+		UserSchemaURL: defaultSchemaURL,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, &client, start.State.RequestingClient)
+
+	next, err := w.sm.Process(t.Context(), served(w.def), start.State, flowengine.SubmitInput{
+		Action: flowengine.ActionSubmit,
+		Fields: map[string]any{"email": "alice@example.com"},
+	})
+	require.NoError(t, err)
+	assert.Equal(t, &client, next.State.RequestingClient)
+}

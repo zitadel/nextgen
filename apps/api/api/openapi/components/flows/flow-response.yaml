@@ -22,6 +22,12 @@ properties:
     description: |
       Resolved branding inherited from the app → team → project hierarchy.
       Determined at flow creation based on audience context. Does not change between steps.
+  client:
+    $ref: flow-client.yaml
+    description: |
+      The client whose authorization request the flow answers. Present on
+      every response of a flow started with `auth_request_id`, absent on
+      any other.
   redirect_uri:
     type: string
     format: uri

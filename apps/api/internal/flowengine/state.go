@@ -78,6 +78,11 @@ type State struct {
 	// context (e.g. standalone registration or recovery).
 	AuthRequestID *string
 
+	// RequestingClient is the client that sent AuthRequestID, as it stood
+	// when the flow started: every response of the flow names it (ADR 081
+	// §8.6). Nil when AuthRequestID is.
+	RequestingClient *RequestingClient `json:",omitempty"`
+
 	// Consent is where the flow stands with the consent step the engine
 	// inserts before it answers AuthRequestID (ADR 081 §11). While it is
 	// [ConsentShown] the flow stands on its terminal step and shows the
