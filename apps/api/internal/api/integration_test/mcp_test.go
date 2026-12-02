@@ -178,6 +178,37 @@ func TestMCPEndpoint(t *testing.T) {
 		assert.NotEmpty(t, published.ClientSecrets[0].Secret)
 	})
 
+	t.Run("a project's claim is started through its tool, which answers with the link", func(t *testing.T) {
+		result, err := session.CallTool(t.Context(), &sdk.CallToolParams{Name: "createProjectClaim"})
+		require.NoError(t, err)
+		require.False(t, result.IsError, mcpText(t, result))
+		var claim struct {
+			ClaimURL string `json:"claim_url"`
+		}
+		require.NoError(t, json.Unmarshal([]byte(mcpText(t, result)), &claim))
+		assert.NotEmpty(t, claim.ClaimURL)
+	})
+
+	t.Run("an invitation is created through its tool, which answers with the link", func(t *testing.T) {
+		claimed, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		require.NoError(t, err)
+		claimProject(t, claimed.ID)
+		result, err := connectMCP(t, server, claimed).CallTool(t.Context(), &sdk.CallToolParams{
+			Name: "createInvitation",
+			Arguments: map[string]any{"body": map[string]any{
+				"type":           "project_member",
+				"project_member": map[string]any{"relation": "viewer"},
+			}},
+		})
+		require.NoError(t, err)
+		require.False(t, result.IsError, mcpText(t, result))
+		var invitation struct {
+			Link string `json:"link"`
+		}
+		require.NoError(t, json.Unmarshal([]byte(mcpText(t, result)), &invitation))
+		assert.NotEmpty(t, invitation.Link)
+	})
+
 	t.Run("a write is the operation's own request, and the API records it", func(t *testing.T) {
 		name := helpers.TeamName()
 		result, err := session.CallTool(t.Context(), &sdk.CallToolParams{
