@@ -10464,6 +10464,10 @@ type AuthTokenIssuedPayload struct {
 	// The client the token was issued to, for a token an authorization code or a refresh token was
 	// exchanged for. No other token has it.
 	ClientID OptString `json:"client_id"`
+	// The kind of token, for a personal access token. No other token has it.
+	Type OptAuthTokenIssuedPayloadType `json:"type"`
+	// When a personal access token stops working. No other token has it.
+	ExpiresAt OptDateTime `json:"expires_at"`
 }
 
 // GetScopes returns the value of Scopes.
@@ -10476,6 +10480,16 @@ func (s *AuthTokenIssuedPayload) GetClientID() OptString {
 	return s.ClientID
 }
 
+// GetType returns the value of Type.
+func (s *AuthTokenIssuedPayload) GetType() OptAuthTokenIssuedPayloadType {
+	return s.Type
+}
+
+// GetExpiresAt returns the value of ExpiresAt.
+func (s *AuthTokenIssuedPayload) GetExpiresAt() OptDateTime {
+	return s.ExpiresAt
+}
+
 // SetScopes sets the value of Scopes.
 func (s *AuthTokenIssuedPayload) SetScopes(val []string) {
 	s.Scopes = val
@@ -10484,6 +10498,51 @@ func (s *AuthTokenIssuedPayload) SetScopes(val []string) {
 // SetClientID sets the value of ClientID.
 func (s *AuthTokenIssuedPayload) SetClientID(val OptString) {
 	s.ClientID = val
+}
+
+// SetType sets the value of Type.
+func (s *AuthTokenIssuedPayload) SetType(val OptAuthTokenIssuedPayloadType) {
+	s.Type = val
+}
+
+// SetExpiresAt sets the value of ExpiresAt.
+func (s *AuthTokenIssuedPayload) SetExpiresAt(val OptDateTime) {
+	s.ExpiresAt = val
+}
+
+// The kind of token, for a personal access token. No other token has it.
+type AuthTokenIssuedPayloadType string
+
+const (
+	AuthTokenIssuedPayloadTypePersonalAccessToken AuthTokenIssuedPayloadType = "personal_access_token"
+)
+
+// AllValues returns all AuthTokenIssuedPayloadType values.
+func (AuthTokenIssuedPayloadType) AllValues() []AuthTokenIssuedPayloadType {
+	return []AuthTokenIssuedPayloadType{
+		AuthTokenIssuedPayloadTypePersonalAccessToken,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AuthTokenIssuedPayloadType) MarshalText() ([]byte, error) {
+	switch s {
+	case AuthTokenIssuedPayloadTypePersonalAccessToken:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AuthTokenIssuedPayloadType) UnmarshalText(data []byte) error {
+	switch AuthTokenIssuedPayloadType(data) {
+	case AuthTokenIssuedPayloadTypePersonalAccessToken:
+		*s = AuthTokenIssuedPayloadTypePersonalAccessToken
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // Merged schema.
@@ -23306,6 +23365,559 @@ func (s *CreateInvitationTeamMemberResponseType) UnmarshalText(data []byte) erro
 type CreateInvitationUnauthorized ErrorDetails
 
 func (*CreateInvitationUnauthorized) createInvitationRes() {}
+
+type CreateMyPersonalAccessTokenBadRequest ErrorDetails
+
+func (*CreateMyPersonalAccessTokenBadRequest) createMyPersonalAccessTokenRes() {}
+
+// CreateMyPersonalAccessTokenErrorResponse represents sum type.
+type CreateMyPersonalAccessTokenErrorResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                   CreateMyPersonalAccessTokenErrorResponseType
+	AuthCsrfInvalid        AuthCsrfInvalid
+	AuthScopeInsufficient  AuthScopeInsufficient
+	AuthUnauthorized       AuthUnauthorized
+	EvtInvalid             EvtInvalid
+	Internal               Internal
+	TknInvalidTknid        TknInvalidTknid
+	NotImplemented         NotImplemented
+	TknPatInvalid          TknPatInvalid
+	TknPatOwnerNotPlatform TknPatOwnerNotPlatform
+	ReqInvalid             ReqInvalid
+	SessProjectMismatch    SessProjectMismatch
+	Unavailable            Unavailable
+}
+
+// CreateMyPersonalAccessTokenErrorResponseType is oneOf type of CreateMyPersonalAccessTokenErrorResponse.
+type CreateMyPersonalAccessTokenErrorResponseType string
+
+// Possible values for CreateMyPersonalAccessTokenErrorResponseType.
+const (
+	AuthCsrfInvalidCreateMyPersonalAccessTokenErrorResponse        CreateMyPersonalAccessTokenErrorResponseType = "auth.csrf_invalid"
+	AuthScopeInsufficientCreateMyPersonalAccessTokenErrorResponse  CreateMyPersonalAccessTokenErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedCreateMyPersonalAccessTokenErrorResponse       CreateMyPersonalAccessTokenErrorResponseType = "auth.unauthorized"
+	EvtInvalidCreateMyPersonalAccessTokenErrorResponse             CreateMyPersonalAccessTokenErrorResponseType = "evt.invalid"
+	InternalCreateMyPersonalAccessTokenErrorResponse               CreateMyPersonalAccessTokenErrorResponseType = "internal"
+	TknInvalidTknidCreateMyPersonalAccessTokenErrorResponse        CreateMyPersonalAccessTokenErrorResponseType = "tkn.invalid_tknid"
+	NotImplementedCreateMyPersonalAccessTokenErrorResponse         CreateMyPersonalAccessTokenErrorResponseType = "not_implemented"
+	TknPatInvalidCreateMyPersonalAccessTokenErrorResponse          CreateMyPersonalAccessTokenErrorResponseType = "tkn.pat_invalid"
+	TknPatOwnerNotPlatformCreateMyPersonalAccessTokenErrorResponse CreateMyPersonalAccessTokenErrorResponseType = "tkn.pat_owner_not_platform"
+	ReqInvalidCreateMyPersonalAccessTokenErrorResponse             CreateMyPersonalAccessTokenErrorResponseType = "req.invalid"
+	SessProjectMismatchCreateMyPersonalAccessTokenErrorResponse    CreateMyPersonalAccessTokenErrorResponseType = "sess.project_mismatch"
+	UnavailableCreateMyPersonalAccessTokenErrorResponse            CreateMyPersonalAccessTokenErrorResponseType = "unavailable"
+)
+
+// IsAuthCsrfInvalid reports whether CreateMyPersonalAccessTokenErrorResponse is AuthCsrfInvalid.
+func (s CreateMyPersonalAccessTokenErrorResponse) IsAuthCsrfInvalid() bool {
+	return s.Type == AuthCsrfInvalidCreateMyPersonalAccessTokenErrorResponse
+}
+
+// IsAuthScopeInsufficient reports whether CreateMyPersonalAccessTokenErrorResponse is AuthScopeInsufficient.
+func (s CreateMyPersonalAccessTokenErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientCreateMyPersonalAccessTokenErrorResponse
+}
+
+// IsAuthUnauthorized reports whether CreateMyPersonalAccessTokenErrorResponse is AuthUnauthorized.
+func (s CreateMyPersonalAccessTokenErrorResponse) IsAuthUnauthorized() bool {
+	return s.Type == AuthUnauthorizedCreateMyPersonalAccessTokenErrorResponse
+}
+
+// IsEvtInvalid reports whether CreateMyPersonalAccessTokenErrorResponse is EvtInvalid.
+func (s CreateMyPersonalAccessTokenErrorResponse) IsEvtInvalid() bool {
+	return s.Type == EvtInvalidCreateMyPersonalAccessTokenErrorResponse
+}
+
+// IsInternal reports whether CreateMyPersonalAccessTokenErrorResponse is Internal.
+func (s CreateMyPersonalAccessTokenErrorResponse) IsInternal() bool {
+	return s.Type == InternalCreateMyPersonalAccessTokenErrorResponse
+}
+
+// IsTknInvalidTknid reports whether CreateMyPersonalAccessTokenErrorResponse is TknInvalidTknid.
+func (s CreateMyPersonalAccessTokenErrorResponse) IsTknInvalidTknid() bool {
+	return s.Type == TknInvalidTknidCreateMyPersonalAccessTokenErrorResponse
+}
+
+// IsNotImplemented reports whether CreateMyPersonalAccessTokenErrorResponse is NotImplemented.
+func (s CreateMyPersonalAccessTokenErrorResponse) IsNotImplemented() bool {
+	return s.Type == NotImplementedCreateMyPersonalAccessTokenErrorResponse
+}
+
+// IsTknPatInvalid reports whether CreateMyPersonalAccessTokenErrorResponse is TknPatInvalid.
+func (s CreateMyPersonalAccessTokenErrorResponse) IsTknPatInvalid() bool {
+	return s.Type == TknPatInvalidCreateMyPersonalAccessTokenErrorResponse
+}
+
+// IsTknPatOwnerNotPlatform reports whether CreateMyPersonalAccessTokenErrorResponse is TknPatOwnerNotPlatform.
+func (s CreateMyPersonalAccessTokenErrorResponse) IsTknPatOwnerNotPlatform() bool {
+	return s.Type == TknPatOwnerNotPlatformCreateMyPersonalAccessTokenErrorResponse
+}
+
+// IsReqInvalid reports whether CreateMyPersonalAccessTokenErrorResponse is ReqInvalid.
+func (s CreateMyPersonalAccessTokenErrorResponse) IsReqInvalid() bool {
+	return s.Type == ReqInvalidCreateMyPersonalAccessTokenErrorResponse
+}
+
+// IsSessProjectMismatch reports whether CreateMyPersonalAccessTokenErrorResponse is SessProjectMismatch.
+func (s CreateMyPersonalAccessTokenErrorResponse) IsSessProjectMismatch() bool {
+	return s.Type == SessProjectMismatchCreateMyPersonalAccessTokenErrorResponse
+}
+
+// IsUnavailable reports whether CreateMyPersonalAccessTokenErrorResponse is Unavailable.
+func (s CreateMyPersonalAccessTokenErrorResponse) IsUnavailable() bool {
+	return s.Type == UnavailableCreateMyPersonalAccessTokenErrorResponse
+}
+
+// SetAuthCsrfInvalid sets CreateMyPersonalAccessTokenErrorResponse to AuthCsrfInvalid.
+func (s *CreateMyPersonalAccessTokenErrorResponse) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
+	s.Type = AuthCsrfInvalidCreateMyPersonalAccessTokenErrorResponse
+	s.AuthCsrfInvalid = v
+}
+
+// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if CreateMyPersonalAccessTokenErrorResponse is AuthCsrfInvalid.
+func (s CreateMyPersonalAccessTokenErrorResponse) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
+	if !s.IsAuthCsrfInvalid() {
+		return v, false
+	}
+	return s.AuthCsrfInvalid, true
+}
+
+// NewAuthCsrfInvalidCreateMyPersonalAccessTokenErrorResponse returns new CreateMyPersonalAccessTokenErrorResponse from AuthCsrfInvalid.
+func NewAuthCsrfInvalidCreateMyPersonalAccessTokenErrorResponse(v AuthCsrfInvalid) CreateMyPersonalAccessTokenErrorResponse {
+	var s CreateMyPersonalAccessTokenErrorResponse
+	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthScopeInsufficient sets CreateMyPersonalAccessTokenErrorResponse to AuthScopeInsufficient.
+func (s *CreateMyPersonalAccessTokenErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientCreateMyPersonalAccessTokenErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if CreateMyPersonalAccessTokenErrorResponse is AuthScopeInsufficient.
+func (s CreateMyPersonalAccessTokenErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientCreateMyPersonalAccessTokenErrorResponse returns new CreateMyPersonalAccessTokenErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientCreateMyPersonalAccessTokenErrorResponse(v AuthScopeInsufficient) CreateMyPersonalAccessTokenErrorResponse {
+	var s CreateMyPersonalAccessTokenErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetAuthUnauthorized sets CreateMyPersonalAccessTokenErrorResponse to AuthUnauthorized.
+func (s *CreateMyPersonalAccessTokenErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
+	s.Type = AuthUnauthorizedCreateMyPersonalAccessTokenErrorResponse
+	s.AuthUnauthorized = v
+}
+
+// GetAuthUnauthorized returns AuthUnauthorized and true boolean if CreateMyPersonalAccessTokenErrorResponse is AuthUnauthorized.
+func (s CreateMyPersonalAccessTokenErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
+	if !s.IsAuthUnauthorized() {
+		return v, false
+	}
+	return s.AuthUnauthorized, true
+}
+
+// NewAuthUnauthorizedCreateMyPersonalAccessTokenErrorResponse returns new CreateMyPersonalAccessTokenErrorResponse from AuthUnauthorized.
+func NewAuthUnauthorizedCreateMyPersonalAccessTokenErrorResponse(v AuthUnauthorized) CreateMyPersonalAccessTokenErrorResponse {
+	var s CreateMyPersonalAccessTokenErrorResponse
+	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetEvtInvalid sets CreateMyPersonalAccessTokenErrorResponse to EvtInvalid.
+func (s *CreateMyPersonalAccessTokenErrorResponse) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidCreateMyPersonalAccessTokenErrorResponse
+	s.EvtInvalid = v
+}
+
+// GetEvtInvalid returns EvtInvalid and true boolean if CreateMyPersonalAccessTokenErrorResponse is EvtInvalid.
+func (s CreateMyPersonalAccessTokenErrorResponse) GetEvtInvalid() (v EvtInvalid, ok bool) {
+	if !s.IsEvtInvalid() {
+		return v, false
+	}
+	return s.EvtInvalid, true
+}
+
+// NewEvtInvalidCreateMyPersonalAccessTokenErrorResponse returns new CreateMyPersonalAccessTokenErrorResponse from EvtInvalid.
+func NewEvtInvalidCreateMyPersonalAccessTokenErrorResponse(v EvtInvalid) CreateMyPersonalAccessTokenErrorResponse {
+	var s CreateMyPersonalAccessTokenErrorResponse
+	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetInternal sets CreateMyPersonalAccessTokenErrorResponse to Internal.
+func (s *CreateMyPersonalAccessTokenErrorResponse) SetInternal(v Internal) {
+	s.Type = InternalCreateMyPersonalAccessTokenErrorResponse
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if CreateMyPersonalAccessTokenErrorResponse is Internal.
+func (s CreateMyPersonalAccessTokenErrorResponse) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalCreateMyPersonalAccessTokenErrorResponse returns new CreateMyPersonalAccessTokenErrorResponse from Internal.
+func NewInternalCreateMyPersonalAccessTokenErrorResponse(v Internal) CreateMyPersonalAccessTokenErrorResponse {
+	var s CreateMyPersonalAccessTokenErrorResponse
+	s.SetInternal(v)
+	return s
+}
+
+// SetTknInvalidTknid sets CreateMyPersonalAccessTokenErrorResponse to TknInvalidTknid.
+func (s *CreateMyPersonalAccessTokenErrorResponse) SetTknInvalidTknid(v TknInvalidTknid) {
+	s.Type = TknInvalidTknidCreateMyPersonalAccessTokenErrorResponse
+	s.TknInvalidTknid = v
+}
+
+// GetTknInvalidTknid returns TknInvalidTknid and true boolean if CreateMyPersonalAccessTokenErrorResponse is TknInvalidTknid.
+func (s CreateMyPersonalAccessTokenErrorResponse) GetTknInvalidTknid() (v TknInvalidTknid, ok bool) {
+	if !s.IsTknInvalidTknid() {
+		return v, false
+	}
+	return s.TknInvalidTknid, true
+}
+
+// NewTknInvalidTknidCreateMyPersonalAccessTokenErrorResponse returns new CreateMyPersonalAccessTokenErrorResponse from TknInvalidTknid.
+func NewTknInvalidTknidCreateMyPersonalAccessTokenErrorResponse(v TknInvalidTknid) CreateMyPersonalAccessTokenErrorResponse {
+	var s CreateMyPersonalAccessTokenErrorResponse
+	s.SetTknInvalidTknid(v)
+	return s
+}
+
+// SetNotImplemented sets CreateMyPersonalAccessTokenErrorResponse to NotImplemented.
+func (s *CreateMyPersonalAccessTokenErrorResponse) SetNotImplemented(v NotImplemented) {
+	s.Type = NotImplementedCreateMyPersonalAccessTokenErrorResponse
+	s.NotImplemented = v
+}
+
+// GetNotImplemented returns NotImplemented and true boolean if CreateMyPersonalAccessTokenErrorResponse is NotImplemented.
+func (s CreateMyPersonalAccessTokenErrorResponse) GetNotImplemented() (v NotImplemented, ok bool) {
+	if !s.IsNotImplemented() {
+		return v, false
+	}
+	return s.NotImplemented, true
+}
+
+// NewNotImplementedCreateMyPersonalAccessTokenErrorResponse returns new CreateMyPersonalAccessTokenErrorResponse from NotImplemented.
+func NewNotImplementedCreateMyPersonalAccessTokenErrorResponse(v NotImplemented) CreateMyPersonalAccessTokenErrorResponse {
+	var s CreateMyPersonalAccessTokenErrorResponse
+	s.SetNotImplemented(v)
+	return s
+}
+
+// SetTknPatInvalid sets CreateMyPersonalAccessTokenErrorResponse to TknPatInvalid.
+func (s *CreateMyPersonalAccessTokenErrorResponse) SetTknPatInvalid(v TknPatInvalid) {
+	s.Type = TknPatInvalidCreateMyPersonalAccessTokenErrorResponse
+	s.TknPatInvalid = v
+}
+
+// GetTknPatInvalid returns TknPatInvalid and true boolean if CreateMyPersonalAccessTokenErrorResponse is TknPatInvalid.
+func (s CreateMyPersonalAccessTokenErrorResponse) GetTknPatInvalid() (v TknPatInvalid, ok bool) {
+	if !s.IsTknPatInvalid() {
+		return v, false
+	}
+	return s.TknPatInvalid, true
+}
+
+// NewTknPatInvalidCreateMyPersonalAccessTokenErrorResponse returns new CreateMyPersonalAccessTokenErrorResponse from TknPatInvalid.
+func NewTknPatInvalidCreateMyPersonalAccessTokenErrorResponse(v TknPatInvalid) CreateMyPersonalAccessTokenErrorResponse {
+	var s CreateMyPersonalAccessTokenErrorResponse
+	s.SetTknPatInvalid(v)
+	return s
+}
+
+// SetTknPatOwnerNotPlatform sets CreateMyPersonalAccessTokenErrorResponse to TknPatOwnerNotPlatform.
+func (s *CreateMyPersonalAccessTokenErrorResponse) SetTknPatOwnerNotPlatform(v TknPatOwnerNotPlatform) {
+	s.Type = TknPatOwnerNotPlatformCreateMyPersonalAccessTokenErrorResponse
+	s.TknPatOwnerNotPlatform = v
+}
+
+// GetTknPatOwnerNotPlatform returns TknPatOwnerNotPlatform and true boolean if CreateMyPersonalAccessTokenErrorResponse is TknPatOwnerNotPlatform.
+func (s CreateMyPersonalAccessTokenErrorResponse) GetTknPatOwnerNotPlatform() (v TknPatOwnerNotPlatform, ok bool) {
+	if !s.IsTknPatOwnerNotPlatform() {
+		return v, false
+	}
+	return s.TknPatOwnerNotPlatform, true
+}
+
+// NewTknPatOwnerNotPlatformCreateMyPersonalAccessTokenErrorResponse returns new CreateMyPersonalAccessTokenErrorResponse from TknPatOwnerNotPlatform.
+func NewTknPatOwnerNotPlatformCreateMyPersonalAccessTokenErrorResponse(v TknPatOwnerNotPlatform) CreateMyPersonalAccessTokenErrorResponse {
+	var s CreateMyPersonalAccessTokenErrorResponse
+	s.SetTknPatOwnerNotPlatform(v)
+	return s
+}
+
+// SetReqInvalid sets CreateMyPersonalAccessTokenErrorResponse to ReqInvalid.
+func (s *CreateMyPersonalAccessTokenErrorResponse) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidCreateMyPersonalAccessTokenErrorResponse
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if CreateMyPersonalAccessTokenErrorResponse is ReqInvalid.
+func (s CreateMyPersonalAccessTokenErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidCreateMyPersonalAccessTokenErrorResponse returns new CreateMyPersonalAccessTokenErrorResponse from ReqInvalid.
+func NewReqInvalidCreateMyPersonalAccessTokenErrorResponse(v ReqInvalid) CreateMyPersonalAccessTokenErrorResponse {
+	var s CreateMyPersonalAccessTokenErrorResponse
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetSessProjectMismatch sets CreateMyPersonalAccessTokenErrorResponse to SessProjectMismatch.
+func (s *CreateMyPersonalAccessTokenErrorResponse) SetSessProjectMismatch(v SessProjectMismatch) {
+	s.Type = SessProjectMismatchCreateMyPersonalAccessTokenErrorResponse
+	s.SessProjectMismatch = v
+}
+
+// GetSessProjectMismatch returns SessProjectMismatch and true boolean if CreateMyPersonalAccessTokenErrorResponse is SessProjectMismatch.
+func (s CreateMyPersonalAccessTokenErrorResponse) GetSessProjectMismatch() (v SessProjectMismatch, ok bool) {
+	if !s.IsSessProjectMismatch() {
+		return v, false
+	}
+	return s.SessProjectMismatch, true
+}
+
+// NewSessProjectMismatchCreateMyPersonalAccessTokenErrorResponse returns new CreateMyPersonalAccessTokenErrorResponse from SessProjectMismatch.
+func NewSessProjectMismatchCreateMyPersonalAccessTokenErrorResponse(v SessProjectMismatch) CreateMyPersonalAccessTokenErrorResponse {
+	var s CreateMyPersonalAccessTokenErrorResponse
+	s.SetSessProjectMismatch(v)
+	return s
+}
+
+// SetUnavailable sets CreateMyPersonalAccessTokenErrorResponse to Unavailable.
+func (s *CreateMyPersonalAccessTokenErrorResponse) SetUnavailable(v Unavailable) {
+	s.Type = UnavailableCreateMyPersonalAccessTokenErrorResponse
+	s.Unavailable = v
+}
+
+// GetUnavailable returns Unavailable and true boolean if CreateMyPersonalAccessTokenErrorResponse is Unavailable.
+func (s CreateMyPersonalAccessTokenErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
+	if !s.IsUnavailable() {
+		return v, false
+	}
+	return s.Unavailable, true
+}
+
+// NewUnavailableCreateMyPersonalAccessTokenErrorResponse returns new CreateMyPersonalAccessTokenErrorResponse from Unavailable.
+func NewUnavailableCreateMyPersonalAccessTokenErrorResponse(v Unavailable) CreateMyPersonalAccessTokenErrorResponse {
+	var s CreateMyPersonalAccessTokenErrorResponse
+	s.SetUnavailable(v)
+	return s
+}
+
+// CreateMyPersonalAccessTokenErrorResponseStatusCode wraps CreateMyPersonalAccessTokenErrorResponse with StatusCode.
+type CreateMyPersonalAccessTokenErrorResponseStatusCode struct {
+	StatusCode int
+	Response   CreateMyPersonalAccessTokenErrorResponse
+}
+
+// GetStatusCode returns the value of StatusCode.
+func (s *CreateMyPersonalAccessTokenErrorResponseStatusCode) GetStatusCode() int {
+	return s.StatusCode
+}
+
+// GetResponse returns the value of Response.
+func (s *CreateMyPersonalAccessTokenErrorResponseStatusCode) GetResponse() CreateMyPersonalAccessTokenErrorResponse {
+	return s.Response
+}
+
+// SetStatusCode sets the value of StatusCode.
+func (s *CreateMyPersonalAccessTokenErrorResponseStatusCode) SetStatusCode(val int) {
+	s.StatusCode = val
+}
+
+// SetResponse sets the value of Response.
+func (s *CreateMyPersonalAccessTokenErrorResponseStatusCode) SetResponse(val CreateMyPersonalAccessTokenErrorResponse) {
+	s.Response = val
+}
+
+func (*CreateMyPersonalAccessTokenErrorResponseStatusCode) createMyPersonalAccessTokenRes() {}
+
+type CreateMyPersonalAccessTokenForbidden ErrorDetails
+
+func (*CreateMyPersonalAccessTokenForbidden) createMyPersonalAccessTokenRes() {}
+
+type CreateMyPersonalAccessTokenUnauthorized ErrorDetails
+
+func (*CreateMyPersonalAccessTokenUnauthorized) createMyPersonalAccessTokenRes() {}
+
+// Ref: #
+type CreatePersonalAccessTokenRequest struct {
+	// A name that tells this token from your others, 1–200 characters.
+	Name string `json:"name"`
+	// The scopes the token may be used with, one or more. Each must be a scope an access token issued for
+	// a person can be used with: the ones the MCP endpoint's metadata lists in `scopes_supported`, except
+	// `personal_access_token.create`. Created with an access token, it holds no scope that token was not
+	// issued with.
+	Scopes []string `json:"scopes"`
+	// When the token stops working: in the future, and at most 90 days from now. It cannot be extended
+	// later.
+	ExpiresAt time.Time `json:"expires_at"`
+}
+
+// GetName returns the value of Name.
+func (s *CreatePersonalAccessTokenRequest) GetName() string {
+	return s.Name
+}
+
+// GetScopes returns the value of Scopes.
+func (s *CreatePersonalAccessTokenRequest) GetScopes() []string {
+	return s.Scopes
+}
+
+// GetExpiresAt returns the value of ExpiresAt.
+func (s *CreatePersonalAccessTokenRequest) GetExpiresAt() time.Time {
+	return s.ExpiresAt
+}
+
+// SetName sets the value of Name.
+func (s *CreatePersonalAccessTokenRequest) SetName(val string) {
+	s.Name = val
+}
+
+// SetScopes sets the value of Scopes.
+func (s *CreatePersonalAccessTokenRequest) SetScopes(val []string) {
+	s.Scopes = val
+}
+
+// SetExpiresAt sets the value of ExpiresAt.
+func (s *CreatePersonalAccessTokenRequest) SetExpiresAt(val time.Time) {
+	s.ExpiresAt = val
+}
+
+// Merged schema.
+// Ref: #
+type CreatePersonalAccessTokenResponse struct {
+	ID PersonalAccessTokenID `json:"id"`
+	// The name its owner gave it, to tell it from their others.
+	Name string `json:"name"`
+	// The scopes it may be used with. They cap what its owner's grants allow and never grant anything
+	// themselves.
+	Scopes []string `json:"scopes"`
+	// When it was created.
+	CreatedAt time.Time `json:"created_at"`
+	// When it stops working. A token past this time is refused.
+	ExpiresAt time.Time `json:"expires_at"`
+	// The OAuth client of the access token it was created with, such as the CLI or an MCP client. Null
+	// when it was created from a console session.
+	ClientID OptNilString `json:"client_id"`
+	// The token: `zpat_`, its `id` without `tkn_`, `_`, then a random secret and a checksum. Send it as
+	// `Authorization: Bearer <token>`. Store it now: the server keeps only a hash of it, and no response
+	// returns it again.
+	Token string `json:"token"`
+}
+
+// GetID returns the value of ID.
+func (s *CreatePersonalAccessTokenResponse) GetID() PersonalAccessTokenID {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *CreatePersonalAccessTokenResponse) GetName() string {
+	return s.Name
+}
+
+// GetScopes returns the value of Scopes.
+func (s *CreatePersonalAccessTokenResponse) GetScopes() []string {
+	return s.Scopes
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *CreatePersonalAccessTokenResponse) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetExpiresAt returns the value of ExpiresAt.
+func (s *CreatePersonalAccessTokenResponse) GetExpiresAt() time.Time {
+	return s.ExpiresAt
+}
+
+// GetClientID returns the value of ClientID.
+func (s *CreatePersonalAccessTokenResponse) GetClientID() OptNilString {
+	return s.ClientID
+}
+
+// GetToken returns the value of Token.
+func (s *CreatePersonalAccessTokenResponse) GetToken() string {
+	return s.Token
+}
+
+// SetID sets the value of ID.
+func (s *CreatePersonalAccessTokenResponse) SetID(val PersonalAccessTokenID) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *CreatePersonalAccessTokenResponse) SetName(val string) {
+	s.Name = val
+}
+
+// SetScopes sets the value of Scopes.
+func (s *CreatePersonalAccessTokenResponse) SetScopes(val []string) {
+	s.Scopes = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *CreatePersonalAccessTokenResponse) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetExpiresAt sets the value of ExpiresAt.
+func (s *CreatePersonalAccessTokenResponse) SetExpiresAt(val time.Time) {
+	s.ExpiresAt = val
+}
+
+// SetClientID sets the value of ClientID.
+func (s *CreatePersonalAccessTokenResponse) SetClientID(val OptNilString) {
+	s.ClientID = val
+}
+
+// SetToken sets the value of Token.
+func (s *CreatePersonalAccessTokenResponse) SetToken(val string) {
+	s.Token = val
+}
+
+// CreatePersonalAccessTokenResponseHeaders wraps CreatePersonalAccessTokenResponse with response headers.
+type CreatePersonalAccessTokenResponseHeaders struct {
+	CacheControl OptString
+	Response     CreatePersonalAccessTokenResponse
+}
+
+// GetCacheControl returns the value of CacheControl.
+func (s *CreatePersonalAccessTokenResponseHeaders) GetCacheControl() OptString {
+	return s.CacheControl
+}
+
+// GetResponse returns the value of Response.
+func (s *CreatePersonalAccessTokenResponseHeaders) GetResponse() CreatePersonalAccessTokenResponse {
+	return s.Response
+}
+
+// SetCacheControl sets the value of CacheControl.
+func (s *CreatePersonalAccessTokenResponseHeaders) SetCacheControl(val OptString) {
+	s.CacheControl = val
+}
+
+// SetResponse sets the value of Response.
+func (s *CreatePersonalAccessTokenResponseHeaders) SetResponse(val CreatePersonalAccessTokenResponse) {
+	s.Response = val
+}
+
+func (*CreatePersonalAccessTokenResponseHeaders) createMyPersonalAccessTokenRes() {}
 
 // CreateProjectClaimErrorResponse represents sum type.
 type CreateProjectClaimErrorResponse struct {
@@ -61468,6 +62080,283 @@ type ListMyPasskeysForbidden ErrorDetails
 
 func (*ListMyPasskeysForbidden) listMyPasskeysRes() {}
 
+type ListMyPersonalAccessTokensBadRequest ErrorDetails
+
+func (*ListMyPersonalAccessTokensBadRequest) listMyPersonalAccessTokensRes() {}
+
+// ListMyPersonalAccessTokensErrorResponse represents sum type.
+type ListMyPersonalAccessTokensErrorResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                   ListMyPersonalAccessTokensErrorResponseType
+	AuthScopeInsufficient  AuthScopeInsufficient
+	AuthUnauthorized       AuthUnauthorized
+	Internal               Internal
+	NotImplemented         NotImplemented
+	TknPatOwnerNotPlatform TknPatOwnerNotPlatform
+	ReqInvalid             ReqInvalid
+	SessProjectMismatch    SessProjectMismatch
+	Unavailable            Unavailable
+}
+
+// ListMyPersonalAccessTokensErrorResponseType is oneOf type of ListMyPersonalAccessTokensErrorResponse.
+type ListMyPersonalAccessTokensErrorResponseType string
+
+// Possible values for ListMyPersonalAccessTokensErrorResponseType.
+const (
+	AuthScopeInsufficientListMyPersonalAccessTokensErrorResponse  ListMyPersonalAccessTokensErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedListMyPersonalAccessTokensErrorResponse       ListMyPersonalAccessTokensErrorResponseType = "auth.unauthorized"
+	InternalListMyPersonalAccessTokensErrorResponse               ListMyPersonalAccessTokensErrorResponseType = "internal"
+	NotImplementedListMyPersonalAccessTokensErrorResponse         ListMyPersonalAccessTokensErrorResponseType = "not_implemented"
+	TknPatOwnerNotPlatformListMyPersonalAccessTokensErrorResponse ListMyPersonalAccessTokensErrorResponseType = "tkn.pat_owner_not_platform"
+	ReqInvalidListMyPersonalAccessTokensErrorResponse             ListMyPersonalAccessTokensErrorResponseType = "req.invalid"
+	SessProjectMismatchListMyPersonalAccessTokensErrorResponse    ListMyPersonalAccessTokensErrorResponseType = "sess.project_mismatch"
+	UnavailableListMyPersonalAccessTokensErrorResponse            ListMyPersonalAccessTokensErrorResponseType = "unavailable"
+)
+
+// IsAuthScopeInsufficient reports whether ListMyPersonalAccessTokensErrorResponse is AuthScopeInsufficient.
+func (s ListMyPersonalAccessTokensErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientListMyPersonalAccessTokensErrorResponse
+}
+
+// IsAuthUnauthorized reports whether ListMyPersonalAccessTokensErrorResponse is AuthUnauthorized.
+func (s ListMyPersonalAccessTokensErrorResponse) IsAuthUnauthorized() bool {
+	return s.Type == AuthUnauthorizedListMyPersonalAccessTokensErrorResponse
+}
+
+// IsInternal reports whether ListMyPersonalAccessTokensErrorResponse is Internal.
+func (s ListMyPersonalAccessTokensErrorResponse) IsInternal() bool {
+	return s.Type == InternalListMyPersonalAccessTokensErrorResponse
+}
+
+// IsNotImplemented reports whether ListMyPersonalAccessTokensErrorResponse is NotImplemented.
+func (s ListMyPersonalAccessTokensErrorResponse) IsNotImplemented() bool {
+	return s.Type == NotImplementedListMyPersonalAccessTokensErrorResponse
+}
+
+// IsTknPatOwnerNotPlatform reports whether ListMyPersonalAccessTokensErrorResponse is TknPatOwnerNotPlatform.
+func (s ListMyPersonalAccessTokensErrorResponse) IsTknPatOwnerNotPlatform() bool {
+	return s.Type == TknPatOwnerNotPlatformListMyPersonalAccessTokensErrorResponse
+}
+
+// IsReqInvalid reports whether ListMyPersonalAccessTokensErrorResponse is ReqInvalid.
+func (s ListMyPersonalAccessTokensErrorResponse) IsReqInvalid() bool {
+	return s.Type == ReqInvalidListMyPersonalAccessTokensErrorResponse
+}
+
+// IsSessProjectMismatch reports whether ListMyPersonalAccessTokensErrorResponse is SessProjectMismatch.
+func (s ListMyPersonalAccessTokensErrorResponse) IsSessProjectMismatch() bool {
+	return s.Type == SessProjectMismatchListMyPersonalAccessTokensErrorResponse
+}
+
+// IsUnavailable reports whether ListMyPersonalAccessTokensErrorResponse is Unavailable.
+func (s ListMyPersonalAccessTokensErrorResponse) IsUnavailable() bool {
+	return s.Type == UnavailableListMyPersonalAccessTokensErrorResponse
+}
+
+// SetAuthScopeInsufficient sets ListMyPersonalAccessTokensErrorResponse to AuthScopeInsufficient.
+func (s *ListMyPersonalAccessTokensErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientListMyPersonalAccessTokensErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if ListMyPersonalAccessTokensErrorResponse is AuthScopeInsufficient.
+func (s ListMyPersonalAccessTokensErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientListMyPersonalAccessTokensErrorResponse returns new ListMyPersonalAccessTokensErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientListMyPersonalAccessTokensErrorResponse(v AuthScopeInsufficient) ListMyPersonalAccessTokensErrorResponse {
+	var s ListMyPersonalAccessTokensErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetAuthUnauthorized sets ListMyPersonalAccessTokensErrorResponse to AuthUnauthorized.
+func (s *ListMyPersonalAccessTokensErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
+	s.Type = AuthUnauthorizedListMyPersonalAccessTokensErrorResponse
+	s.AuthUnauthorized = v
+}
+
+// GetAuthUnauthorized returns AuthUnauthorized and true boolean if ListMyPersonalAccessTokensErrorResponse is AuthUnauthorized.
+func (s ListMyPersonalAccessTokensErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
+	if !s.IsAuthUnauthorized() {
+		return v, false
+	}
+	return s.AuthUnauthorized, true
+}
+
+// NewAuthUnauthorizedListMyPersonalAccessTokensErrorResponse returns new ListMyPersonalAccessTokensErrorResponse from AuthUnauthorized.
+func NewAuthUnauthorizedListMyPersonalAccessTokensErrorResponse(v AuthUnauthorized) ListMyPersonalAccessTokensErrorResponse {
+	var s ListMyPersonalAccessTokensErrorResponse
+	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetInternal sets ListMyPersonalAccessTokensErrorResponse to Internal.
+func (s *ListMyPersonalAccessTokensErrorResponse) SetInternal(v Internal) {
+	s.Type = InternalListMyPersonalAccessTokensErrorResponse
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if ListMyPersonalAccessTokensErrorResponse is Internal.
+func (s ListMyPersonalAccessTokensErrorResponse) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalListMyPersonalAccessTokensErrorResponse returns new ListMyPersonalAccessTokensErrorResponse from Internal.
+func NewInternalListMyPersonalAccessTokensErrorResponse(v Internal) ListMyPersonalAccessTokensErrorResponse {
+	var s ListMyPersonalAccessTokensErrorResponse
+	s.SetInternal(v)
+	return s
+}
+
+// SetNotImplemented sets ListMyPersonalAccessTokensErrorResponse to NotImplemented.
+func (s *ListMyPersonalAccessTokensErrorResponse) SetNotImplemented(v NotImplemented) {
+	s.Type = NotImplementedListMyPersonalAccessTokensErrorResponse
+	s.NotImplemented = v
+}
+
+// GetNotImplemented returns NotImplemented and true boolean if ListMyPersonalAccessTokensErrorResponse is NotImplemented.
+func (s ListMyPersonalAccessTokensErrorResponse) GetNotImplemented() (v NotImplemented, ok bool) {
+	if !s.IsNotImplemented() {
+		return v, false
+	}
+	return s.NotImplemented, true
+}
+
+// NewNotImplementedListMyPersonalAccessTokensErrorResponse returns new ListMyPersonalAccessTokensErrorResponse from NotImplemented.
+func NewNotImplementedListMyPersonalAccessTokensErrorResponse(v NotImplemented) ListMyPersonalAccessTokensErrorResponse {
+	var s ListMyPersonalAccessTokensErrorResponse
+	s.SetNotImplemented(v)
+	return s
+}
+
+// SetTknPatOwnerNotPlatform sets ListMyPersonalAccessTokensErrorResponse to TknPatOwnerNotPlatform.
+func (s *ListMyPersonalAccessTokensErrorResponse) SetTknPatOwnerNotPlatform(v TknPatOwnerNotPlatform) {
+	s.Type = TknPatOwnerNotPlatformListMyPersonalAccessTokensErrorResponse
+	s.TknPatOwnerNotPlatform = v
+}
+
+// GetTknPatOwnerNotPlatform returns TknPatOwnerNotPlatform and true boolean if ListMyPersonalAccessTokensErrorResponse is TknPatOwnerNotPlatform.
+func (s ListMyPersonalAccessTokensErrorResponse) GetTknPatOwnerNotPlatform() (v TknPatOwnerNotPlatform, ok bool) {
+	if !s.IsTknPatOwnerNotPlatform() {
+		return v, false
+	}
+	return s.TknPatOwnerNotPlatform, true
+}
+
+// NewTknPatOwnerNotPlatformListMyPersonalAccessTokensErrorResponse returns new ListMyPersonalAccessTokensErrorResponse from TknPatOwnerNotPlatform.
+func NewTknPatOwnerNotPlatformListMyPersonalAccessTokensErrorResponse(v TknPatOwnerNotPlatform) ListMyPersonalAccessTokensErrorResponse {
+	var s ListMyPersonalAccessTokensErrorResponse
+	s.SetTknPatOwnerNotPlatform(v)
+	return s
+}
+
+// SetReqInvalid sets ListMyPersonalAccessTokensErrorResponse to ReqInvalid.
+func (s *ListMyPersonalAccessTokensErrorResponse) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidListMyPersonalAccessTokensErrorResponse
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if ListMyPersonalAccessTokensErrorResponse is ReqInvalid.
+func (s ListMyPersonalAccessTokensErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidListMyPersonalAccessTokensErrorResponse returns new ListMyPersonalAccessTokensErrorResponse from ReqInvalid.
+func NewReqInvalidListMyPersonalAccessTokensErrorResponse(v ReqInvalid) ListMyPersonalAccessTokensErrorResponse {
+	var s ListMyPersonalAccessTokensErrorResponse
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetSessProjectMismatch sets ListMyPersonalAccessTokensErrorResponse to SessProjectMismatch.
+func (s *ListMyPersonalAccessTokensErrorResponse) SetSessProjectMismatch(v SessProjectMismatch) {
+	s.Type = SessProjectMismatchListMyPersonalAccessTokensErrorResponse
+	s.SessProjectMismatch = v
+}
+
+// GetSessProjectMismatch returns SessProjectMismatch and true boolean if ListMyPersonalAccessTokensErrorResponse is SessProjectMismatch.
+func (s ListMyPersonalAccessTokensErrorResponse) GetSessProjectMismatch() (v SessProjectMismatch, ok bool) {
+	if !s.IsSessProjectMismatch() {
+		return v, false
+	}
+	return s.SessProjectMismatch, true
+}
+
+// NewSessProjectMismatchListMyPersonalAccessTokensErrorResponse returns new ListMyPersonalAccessTokensErrorResponse from SessProjectMismatch.
+func NewSessProjectMismatchListMyPersonalAccessTokensErrorResponse(v SessProjectMismatch) ListMyPersonalAccessTokensErrorResponse {
+	var s ListMyPersonalAccessTokensErrorResponse
+	s.SetSessProjectMismatch(v)
+	return s
+}
+
+// SetUnavailable sets ListMyPersonalAccessTokensErrorResponse to Unavailable.
+func (s *ListMyPersonalAccessTokensErrorResponse) SetUnavailable(v Unavailable) {
+	s.Type = UnavailableListMyPersonalAccessTokensErrorResponse
+	s.Unavailable = v
+}
+
+// GetUnavailable returns Unavailable and true boolean if ListMyPersonalAccessTokensErrorResponse is Unavailable.
+func (s ListMyPersonalAccessTokensErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
+	if !s.IsUnavailable() {
+		return v, false
+	}
+	return s.Unavailable, true
+}
+
+// NewUnavailableListMyPersonalAccessTokensErrorResponse returns new ListMyPersonalAccessTokensErrorResponse from Unavailable.
+func NewUnavailableListMyPersonalAccessTokensErrorResponse(v Unavailable) ListMyPersonalAccessTokensErrorResponse {
+	var s ListMyPersonalAccessTokensErrorResponse
+	s.SetUnavailable(v)
+	return s
+}
+
+// ListMyPersonalAccessTokensErrorResponseStatusCode wraps ListMyPersonalAccessTokensErrorResponse with StatusCode.
+type ListMyPersonalAccessTokensErrorResponseStatusCode struct {
+	StatusCode int
+	Response   ListMyPersonalAccessTokensErrorResponse
+}
+
+// GetStatusCode returns the value of StatusCode.
+func (s *ListMyPersonalAccessTokensErrorResponseStatusCode) GetStatusCode() int {
+	return s.StatusCode
+}
+
+// GetResponse returns the value of Response.
+func (s *ListMyPersonalAccessTokensErrorResponseStatusCode) GetResponse() ListMyPersonalAccessTokensErrorResponse {
+	return s.Response
+}
+
+// SetStatusCode sets the value of StatusCode.
+func (s *ListMyPersonalAccessTokensErrorResponseStatusCode) SetStatusCode(val int) {
+	s.StatusCode = val
+}
+
+// SetResponse sets the value of Response.
+func (s *ListMyPersonalAccessTokensErrorResponseStatusCode) SetResponse(val ListMyPersonalAccessTokensErrorResponse) {
+	s.Response = val
+}
+
+func (*ListMyPersonalAccessTokensErrorResponseStatusCode) listMyPersonalAccessTokensRes() {}
+
+type ListMyPersonalAccessTokensForbidden ErrorDetails
+
+func (*ListMyPersonalAccessTokensForbidden) listMyPersonalAccessTokensRes() {}
+
+type ListMyPersonalAccessTokensUnauthorized ErrorDetails
+
+func (*ListMyPersonalAccessTokensUnauthorized) listMyPersonalAccessTokensRes() {}
+
 type ListMyProjectsBadRequest ErrorDetails
 
 func (*ListMyProjectsBadRequest) listMyProjectsRes() {}
@@ -62319,6 +63208,63 @@ func (*ListMyTeamsErrorResponseStatusCode) listMyTeamsRes() {}
 type ListMyTeamsForbidden ErrorDetails
 
 func (*ListMyTeamsForbidden) listMyTeamsRes() {}
+
+// A page of the caller's personal access tokens, newest first, expired ones included.
+// Ref: #
+type ListPersonalAccessTokensResponse struct {
+	PersonalAccessTokens []PersonalAccessToken `json:"personal_access_tokens"`
+	// Token to pass as `page_token` in the next request to fetch the following page. Present when the page
+	// was full. A following request may return an empty page and no token, which ends the listing.
+	NextPageToken OptNilPageToken `json:"next_page_token"`
+}
+
+// GetPersonalAccessTokens returns the value of PersonalAccessTokens.
+func (s *ListPersonalAccessTokensResponse) GetPersonalAccessTokens() []PersonalAccessToken {
+	return s.PersonalAccessTokens
+}
+
+// GetNextPageToken returns the value of NextPageToken.
+func (s *ListPersonalAccessTokensResponse) GetNextPageToken() OptNilPageToken {
+	return s.NextPageToken
+}
+
+// SetPersonalAccessTokens sets the value of PersonalAccessTokens.
+func (s *ListPersonalAccessTokensResponse) SetPersonalAccessTokens(val []PersonalAccessToken) {
+	s.PersonalAccessTokens = val
+}
+
+// SetNextPageToken sets the value of NextPageToken.
+func (s *ListPersonalAccessTokensResponse) SetNextPageToken(val OptNilPageToken) {
+	s.NextPageToken = val
+}
+
+// ListPersonalAccessTokensResponseHeaders wraps ListPersonalAccessTokensResponse with response headers.
+type ListPersonalAccessTokensResponseHeaders struct {
+	CacheControl OptString
+	Response     ListPersonalAccessTokensResponse
+}
+
+// GetCacheControl returns the value of CacheControl.
+func (s *ListPersonalAccessTokensResponseHeaders) GetCacheControl() OptString {
+	return s.CacheControl
+}
+
+// GetResponse returns the value of Response.
+func (s *ListPersonalAccessTokensResponseHeaders) GetResponse() ListPersonalAccessTokensResponse {
+	return s.Response
+}
+
+// SetCacheControl sets the value of CacheControl.
+func (s *ListPersonalAccessTokensResponseHeaders) SetCacheControl(val OptString) {
+	s.CacheControl = val
+}
+
+// SetResponse sets the value of Response.
+func (s *ListPersonalAccessTokensResponseHeaders) SetResponse(val ListPersonalAccessTokensResponse) {
+	s.Response = val
+}
+
+func (*ListPersonalAccessTokensResponseHeaders) listMyPersonalAccessTokensRes() {}
 
 // ListPoliciesErrorResponse represents sum type.
 type ListPoliciesErrorResponse struct {
@@ -68375,6 +69321,52 @@ func (o OptAuthTokenIssuedEventDelegationType) Get() (v AuthTokenIssuedEventDele
 
 // Or returns value if set, or given parameter if does not.
 func (o OptAuthTokenIssuedEventDelegationType) Or(d AuthTokenIssuedEventDelegationType) AuthTokenIssuedEventDelegationType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptAuthTokenIssuedPayloadType returns new OptAuthTokenIssuedPayloadType with value set to v.
+func NewOptAuthTokenIssuedPayloadType(v AuthTokenIssuedPayloadType) OptAuthTokenIssuedPayloadType {
+	return OptAuthTokenIssuedPayloadType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptAuthTokenIssuedPayloadType is optional AuthTokenIssuedPayloadType.
+type OptAuthTokenIssuedPayloadType struct {
+	Value AuthTokenIssuedPayloadType
+	Set   bool
+}
+
+// IsSet returns true if OptAuthTokenIssuedPayloadType was set.
+func (o OptAuthTokenIssuedPayloadType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptAuthTokenIssuedPayloadType) Reset() {
+	var v AuthTokenIssuedPayloadType
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptAuthTokenIssuedPayloadType) SetTo(v AuthTokenIssuedPayloadType) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptAuthTokenIssuedPayloadType) Get() (v AuthTokenIssuedPayloadType, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptAuthTokenIssuedPayloadType) Or(d AuthTokenIssuedPayloadType) AuthTokenIssuedPayloadType {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -87111,6 +88103,144 @@ func (o OptTknInvalidTknidDetails) Or(d TknInvalidTknidDetails) TknInvalidTknidD
 	return d
 }
 
+// NewOptTknPatInvalidDetails returns new OptTknPatInvalidDetails with value set to v.
+func NewOptTknPatInvalidDetails(v TknPatInvalidDetails) OptTknPatInvalidDetails {
+	return OptTknPatInvalidDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptTknPatInvalidDetails is optional TknPatInvalidDetails.
+type OptTknPatInvalidDetails struct {
+	Value TknPatInvalidDetails
+	Set   bool
+}
+
+// IsSet returns true if OptTknPatInvalidDetails was set.
+func (o OptTknPatInvalidDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptTknPatInvalidDetails) Reset() {
+	var v TknPatInvalidDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptTknPatInvalidDetails) SetTo(v TknPatInvalidDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptTknPatInvalidDetails) Get() (v TknPatInvalidDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptTknPatInvalidDetails) Or(d TknPatInvalidDetails) TknPatInvalidDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptTknPatNotFoundDetails returns new OptTknPatNotFoundDetails with value set to v.
+func NewOptTknPatNotFoundDetails(v TknPatNotFoundDetails) OptTknPatNotFoundDetails {
+	return OptTknPatNotFoundDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptTknPatNotFoundDetails is optional TknPatNotFoundDetails.
+type OptTknPatNotFoundDetails struct {
+	Value TknPatNotFoundDetails
+	Set   bool
+}
+
+// IsSet returns true if OptTknPatNotFoundDetails was set.
+func (o OptTknPatNotFoundDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptTknPatNotFoundDetails) Reset() {
+	var v TknPatNotFoundDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptTknPatNotFoundDetails) SetTo(v TknPatNotFoundDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptTknPatNotFoundDetails) Get() (v TknPatNotFoundDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptTknPatNotFoundDetails) Or(d TknPatNotFoundDetails) TknPatNotFoundDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptTknPatOwnerNotPlatformDetails returns new OptTknPatOwnerNotPlatformDetails with value set to v.
+func NewOptTknPatOwnerNotPlatformDetails(v TknPatOwnerNotPlatformDetails) OptTknPatOwnerNotPlatformDetails {
+	return OptTknPatOwnerNotPlatformDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptTknPatOwnerNotPlatformDetails is optional TknPatOwnerNotPlatformDetails.
+type OptTknPatOwnerNotPlatformDetails struct {
+	Value TknPatOwnerNotPlatformDetails
+	Set   bool
+}
+
+// IsSet returns true if OptTknPatOwnerNotPlatformDetails was set.
+func (o OptTknPatOwnerNotPlatformDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptTknPatOwnerNotPlatformDetails) Reset() {
+	var v TknPatOwnerNotPlatformDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptTknPatOwnerNotPlatformDetails) SetTo(v TknPatOwnerNotPlatformDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptTknPatOwnerNotPlatformDetails) Get() (v TknPatOwnerNotPlatformDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptTknPatOwnerNotPlatformDetails) Or(d TknPatOwnerNotPlatformDetails) TknPatOwnerNotPlatformDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptURI returns new OptURI with value set to v.
 func NewOptURI(v url.URL) OptURI {
 	return OptURI{
@@ -91434,6 +92564,87 @@ func (s *PatchUserRequestAttributes) init() PatchUserRequestAttributes {
 	}
 	return m
 }
+
+// A personal access token's record: what it is called, what it may be used for and until when. It
+// never holds the token itself.
+// Ref: #
+type PersonalAccessToken struct {
+	ID PersonalAccessTokenID `json:"id"`
+	// The name its owner gave it, to tell it from their others.
+	Name string `json:"name"`
+	// The scopes it may be used with. They cap what its owner's grants allow and never grant anything
+	// themselves.
+	Scopes []string `json:"scopes"`
+	// When it was created.
+	CreatedAt time.Time `json:"created_at"`
+	// When it stops working. A token past this time is refused.
+	ExpiresAt time.Time `json:"expires_at"`
+	// The OAuth client of the access token it was created with, such as the CLI or an MCP client. Null
+	// when it was created from a console session.
+	ClientID OptNilString `json:"client_id"`
+}
+
+// GetID returns the value of ID.
+func (s *PersonalAccessToken) GetID() PersonalAccessTokenID {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *PersonalAccessToken) GetName() string {
+	return s.Name
+}
+
+// GetScopes returns the value of Scopes.
+func (s *PersonalAccessToken) GetScopes() []string {
+	return s.Scopes
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *PersonalAccessToken) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetExpiresAt returns the value of ExpiresAt.
+func (s *PersonalAccessToken) GetExpiresAt() time.Time {
+	return s.ExpiresAt
+}
+
+// GetClientID returns the value of ClientID.
+func (s *PersonalAccessToken) GetClientID() OptNilString {
+	return s.ClientID
+}
+
+// SetID sets the value of ID.
+func (s *PersonalAccessToken) SetID(val PersonalAccessTokenID) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *PersonalAccessToken) SetName(val string) {
+	s.Name = val
+}
+
+// SetScopes sets the value of Scopes.
+func (s *PersonalAccessToken) SetScopes(val []string) {
+	s.Scopes = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *PersonalAccessToken) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetExpiresAt sets the value of ExpiresAt.
+func (s *PersonalAccessToken) SetExpiresAt(val time.Time) {
+	s.ExpiresAt = val
+}
+
+// SetClientID sets the value of ClientID.
+func (s *PersonalAccessToken) SetClientID(val OptNilString) {
+	s.ClientID = val
+}
+
+type PersonalAccessTokenID string
 
 // Merged schema.
 // Ref: #
@@ -106826,6 +108037,372 @@ func (s *RequestAPIPayloadMethod) UnmarshalText(data []byte) error {
 	}
 }
 
+// RevokeMyPersonalAccessTokenErrorResponse represents sum type.
+type RevokeMyPersonalAccessTokenErrorResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                   RevokeMyPersonalAccessTokenErrorResponseType
+	AuthCsrfInvalid        AuthCsrfInvalid
+	AuthScopeInsufficient  AuthScopeInsufficient
+	AuthUnauthorized       AuthUnauthorized
+	EvtInvalid             EvtInvalid
+	Internal               Internal
+	NotImplemented         NotImplemented
+	TknPatNotFound         TknPatNotFound
+	TknPatOwnerNotPlatform TknPatOwnerNotPlatform
+	ReqInvalid             ReqInvalid
+	SessProjectMismatch    SessProjectMismatch
+	Unavailable            Unavailable
+}
+
+// RevokeMyPersonalAccessTokenErrorResponseType is oneOf type of RevokeMyPersonalAccessTokenErrorResponse.
+type RevokeMyPersonalAccessTokenErrorResponseType string
+
+// Possible values for RevokeMyPersonalAccessTokenErrorResponseType.
+const (
+	AuthCsrfInvalidRevokeMyPersonalAccessTokenErrorResponse        RevokeMyPersonalAccessTokenErrorResponseType = "auth.csrf_invalid"
+	AuthScopeInsufficientRevokeMyPersonalAccessTokenErrorResponse  RevokeMyPersonalAccessTokenErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedRevokeMyPersonalAccessTokenErrorResponse       RevokeMyPersonalAccessTokenErrorResponseType = "auth.unauthorized"
+	EvtInvalidRevokeMyPersonalAccessTokenErrorResponse             RevokeMyPersonalAccessTokenErrorResponseType = "evt.invalid"
+	InternalRevokeMyPersonalAccessTokenErrorResponse               RevokeMyPersonalAccessTokenErrorResponseType = "internal"
+	NotImplementedRevokeMyPersonalAccessTokenErrorResponse         RevokeMyPersonalAccessTokenErrorResponseType = "not_implemented"
+	TknPatNotFoundRevokeMyPersonalAccessTokenErrorResponse         RevokeMyPersonalAccessTokenErrorResponseType = "tkn.pat_not_found"
+	TknPatOwnerNotPlatformRevokeMyPersonalAccessTokenErrorResponse RevokeMyPersonalAccessTokenErrorResponseType = "tkn.pat_owner_not_platform"
+	ReqInvalidRevokeMyPersonalAccessTokenErrorResponse             RevokeMyPersonalAccessTokenErrorResponseType = "req.invalid"
+	SessProjectMismatchRevokeMyPersonalAccessTokenErrorResponse    RevokeMyPersonalAccessTokenErrorResponseType = "sess.project_mismatch"
+	UnavailableRevokeMyPersonalAccessTokenErrorResponse            RevokeMyPersonalAccessTokenErrorResponseType = "unavailable"
+)
+
+// IsAuthCsrfInvalid reports whether RevokeMyPersonalAccessTokenErrorResponse is AuthCsrfInvalid.
+func (s RevokeMyPersonalAccessTokenErrorResponse) IsAuthCsrfInvalid() bool {
+	return s.Type == AuthCsrfInvalidRevokeMyPersonalAccessTokenErrorResponse
+}
+
+// IsAuthScopeInsufficient reports whether RevokeMyPersonalAccessTokenErrorResponse is AuthScopeInsufficient.
+func (s RevokeMyPersonalAccessTokenErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientRevokeMyPersonalAccessTokenErrorResponse
+}
+
+// IsAuthUnauthorized reports whether RevokeMyPersonalAccessTokenErrorResponse is AuthUnauthorized.
+func (s RevokeMyPersonalAccessTokenErrorResponse) IsAuthUnauthorized() bool {
+	return s.Type == AuthUnauthorizedRevokeMyPersonalAccessTokenErrorResponse
+}
+
+// IsEvtInvalid reports whether RevokeMyPersonalAccessTokenErrorResponse is EvtInvalid.
+func (s RevokeMyPersonalAccessTokenErrorResponse) IsEvtInvalid() bool {
+	return s.Type == EvtInvalidRevokeMyPersonalAccessTokenErrorResponse
+}
+
+// IsInternal reports whether RevokeMyPersonalAccessTokenErrorResponse is Internal.
+func (s RevokeMyPersonalAccessTokenErrorResponse) IsInternal() bool {
+	return s.Type == InternalRevokeMyPersonalAccessTokenErrorResponse
+}
+
+// IsNotImplemented reports whether RevokeMyPersonalAccessTokenErrorResponse is NotImplemented.
+func (s RevokeMyPersonalAccessTokenErrorResponse) IsNotImplemented() bool {
+	return s.Type == NotImplementedRevokeMyPersonalAccessTokenErrorResponse
+}
+
+// IsTknPatNotFound reports whether RevokeMyPersonalAccessTokenErrorResponse is TknPatNotFound.
+func (s RevokeMyPersonalAccessTokenErrorResponse) IsTknPatNotFound() bool {
+	return s.Type == TknPatNotFoundRevokeMyPersonalAccessTokenErrorResponse
+}
+
+// IsTknPatOwnerNotPlatform reports whether RevokeMyPersonalAccessTokenErrorResponse is TknPatOwnerNotPlatform.
+func (s RevokeMyPersonalAccessTokenErrorResponse) IsTknPatOwnerNotPlatform() bool {
+	return s.Type == TknPatOwnerNotPlatformRevokeMyPersonalAccessTokenErrorResponse
+}
+
+// IsReqInvalid reports whether RevokeMyPersonalAccessTokenErrorResponse is ReqInvalid.
+func (s RevokeMyPersonalAccessTokenErrorResponse) IsReqInvalid() bool {
+	return s.Type == ReqInvalidRevokeMyPersonalAccessTokenErrorResponse
+}
+
+// IsSessProjectMismatch reports whether RevokeMyPersonalAccessTokenErrorResponse is SessProjectMismatch.
+func (s RevokeMyPersonalAccessTokenErrorResponse) IsSessProjectMismatch() bool {
+	return s.Type == SessProjectMismatchRevokeMyPersonalAccessTokenErrorResponse
+}
+
+// IsUnavailable reports whether RevokeMyPersonalAccessTokenErrorResponse is Unavailable.
+func (s RevokeMyPersonalAccessTokenErrorResponse) IsUnavailable() bool {
+	return s.Type == UnavailableRevokeMyPersonalAccessTokenErrorResponse
+}
+
+// SetAuthCsrfInvalid sets RevokeMyPersonalAccessTokenErrorResponse to AuthCsrfInvalid.
+func (s *RevokeMyPersonalAccessTokenErrorResponse) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
+	s.Type = AuthCsrfInvalidRevokeMyPersonalAccessTokenErrorResponse
+	s.AuthCsrfInvalid = v
+}
+
+// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if RevokeMyPersonalAccessTokenErrorResponse is AuthCsrfInvalid.
+func (s RevokeMyPersonalAccessTokenErrorResponse) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
+	if !s.IsAuthCsrfInvalid() {
+		return v, false
+	}
+	return s.AuthCsrfInvalid, true
+}
+
+// NewAuthCsrfInvalidRevokeMyPersonalAccessTokenErrorResponse returns new RevokeMyPersonalAccessTokenErrorResponse from AuthCsrfInvalid.
+func NewAuthCsrfInvalidRevokeMyPersonalAccessTokenErrorResponse(v AuthCsrfInvalid) RevokeMyPersonalAccessTokenErrorResponse {
+	var s RevokeMyPersonalAccessTokenErrorResponse
+	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthScopeInsufficient sets RevokeMyPersonalAccessTokenErrorResponse to AuthScopeInsufficient.
+func (s *RevokeMyPersonalAccessTokenErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientRevokeMyPersonalAccessTokenErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if RevokeMyPersonalAccessTokenErrorResponse is AuthScopeInsufficient.
+func (s RevokeMyPersonalAccessTokenErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientRevokeMyPersonalAccessTokenErrorResponse returns new RevokeMyPersonalAccessTokenErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientRevokeMyPersonalAccessTokenErrorResponse(v AuthScopeInsufficient) RevokeMyPersonalAccessTokenErrorResponse {
+	var s RevokeMyPersonalAccessTokenErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetAuthUnauthorized sets RevokeMyPersonalAccessTokenErrorResponse to AuthUnauthorized.
+func (s *RevokeMyPersonalAccessTokenErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
+	s.Type = AuthUnauthorizedRevokeMyPersonalAccessTokenErrorResponse
+	s.AuthUnauthorized = v
+}
+
+// GetAuthUnauthorized returns AuthUnauthorized and true boolean if RevokeMyPersonalAccessTokenErrorResponse is AuthUnauthorized.
+func (s RevokeMyPersonalAccessTokenErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
+	if !s.IsAuthUnauthorized() {
+		return v, false
+	}
+	return s.AuthUnauthorized, true
+}
+
+// NewAuthUnauthorizedRevokeMyPersonalAccessTokenErrorResponse returns new RevokeMyPersonalAccessTokenErrorResponse from AuthUnauthorized.
+func NewAuthUnauthorizedRevokeMyPersonalAccessTokenErrorResponse(v AuthUnauthorized) RevokeMyPersonalAccessTokenErrorResponse {
+	var s RevokeMyPersonalAccessTokenErrorResponse
+	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetEvtInvalid sets RevokeMyPersonalAccessTokenErrorResponse to EvtInvalid.
+func (s *RevokeMyPersonalAccessTokenErrorResponse) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidRevokeMyPersonalAccessTokenErrorResponse
+	s.EvtInvalid = v
+}
+
+// GetEvtInvalid returns EvtInvalid and true boolean if RevokeMyPersonalAccessTokenErrorResponse is EvtInvalid.
+func (s RevokeMyPersonalAccessTokenErrorResponse) GetEvtInvalid() (v EvtInvalid, ok bool) {
+	if !s.IsEvtInvalid() {
+		return v, false
+	}
+	return s.EvtInvalid, true
+}
+
+// NewEvtInvalidRevokeMyPersonalAccessTokenErrorResponse returns new RevokeMyPersonalAccessTokenErrorResponse from EvtInvalid.
+func NewEvtInvalidRevokeMyPersonalAccessTokenErrorResponse(v EvtInvalid) RevokeMyPersonalAccessTokenErrorResponse {
+	var s RevokeMyPersonalAccessTokenErrorResponse
+	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetInternal sets RevokeMyPersonalAccessTokenErrorResponse to Internal.
+func (s *RevokeMyPersonalAccessTokenErrorResponse) SetInternal(v Internal) {
+	s.Type = InternalRevokeMyPersonalAccessTokenErrorResponse
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if RevokeMyPersonalAccessTokenErrorResponse is Internal.
+func (s RevokeMyPersonalAccessTokenErrorResponse) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalRevokeMyPersonalAccessTokenErrorResponse returns new RevokeMyPersonalAccessTokenErrorResponse from Internal.
+func NewInternalRevokeMyPersonalAccessTokenErrorResponse(v Internal) RevokeMyPersonalAccessTokenErrorResponse {
+	var s RevokeMyPersonalAccessTokenErrorResponse
+	s.SetInternal(v)
+	return s
+}
+
+// SetNotImplemented sets RevokeMyPersonalAccessTokenErrorResponse to NotImplemented.
+func (s *RevokeMyPersonalAccessTokenErrorResponse) SetNotImplemented(v NotImplemented) {
+	s.Type = NotImplementedRevokeMyPersonalAccessTokenErrorResponse
+	s.NotImplemented = v
+}
+
+// GetNotImplemented returns NotImplemented and true boolean if RevokeMyPersonalAccessTokenErrorResponse is NotImplemented.
+func (s RevokeMyPersonalAccessTokenErrorResponse) GetNotImplemented() (v NotImplemented, ok bool) {
+	if !s.IsNotImplemented() {
+		return v, false
+	}
+	return s.NotImplemented, true
+}
+
+// NewNotImplementedRevokeMyPersonalAccessTokenErrorResponse returns new RevokeMyPersonalAccessTokenErrorResponse from NotImplemented.
+func NewNotImplementedRevokeMyPersonalAccessTokenErrorResponse(v NotImplemented) RevokeMyPersonalAccessTokenErrorResponse {
+	var s RevokeMyPersonalAccessTokenErrorResponse
+	s.SetNotImplemented(v)
+	return s
+}
+
+// SetTknPatNotFound sets RevokeMyPersonalAccessTokenErrorResponse to TknPatNotFound.
+func (s *RevokeMyPersonalAccessTokenErrorResponse) SetTknPatNotFound(v TknPatNotFound) {
+	s.Type = TknPatNotFoundRevokeMyPersonalAccessTokenErrorResponse
+	s.TknPatNotFound = v
+}
+
+// GetTknPatNotFound returns TknPatNotFound and true boolean if RevokeMyPersonalAccessTokenErrorResponse is TknPatNotFound.
+func (s RevokeMyPersonalAccessTokenErrorResponse) GetTknPatNotFound() (v TknPatNotFound, ok bool) {
+	if !s.IsTknPatNotFound() {
+		return v, false
+	}
+	return s.TknPatNotFound, true
+}
+
+// NewTknPatNotFoundRevokeMyPersonalAccessTokenErrorResponse returns new RevokeMyPersonalAccessTokenErrorResponse from TknPatNotFound.
+func NewTknPatNotFoundRevokeMyPersonalAccessTokenErrorResponse(v TknPatNotFound) RevokeMyPersonalAccessTokenErrorResponse {
+	var s RevokeMyPersonalAccessTokenErrorResponse
+	s.SetTknPatNotFound(v)
+	return s
+}
+
+// SetTknPatOwnerNotPlatform sets RevokeMyPersonalAccessTokenErrorResponse to TknPatOwnerNotPlatform.
+func (s *RevokeMyPersonalAccessTokenErrorResponse) SetTknPatOwnerNotPlatform(v TknPatOwnerNotPlatform) {
+	s.Type = TknPatOwnerNotPlatformRevokeMyPersonalAccessTokenErrorResponse
+	s.TknPatOwnerNotPlatform = v
+}
+
+// GetTknPatOwnerNotPlatform returns TknPatOwnerNotPlatform and true boolean if RevokeMyPersonalAccessTokenErrorResponse is TknPatOwnerNotPlatform.
+func (s RevokeMyPersonalAccessTokenErrorResponse) GetTknPatOwnerNotPlatform() (v TknPatOwnerNotPlatform, ok bool) {
+	if !s.IsTknPatOwnerNotPlatform() {
+		return v, false
+	}
+	return s.TknPatOwnerNotPlatform, true
+}
+
+// NewTknPatOwnerNotPlatformRevokeMyPersonalAccessTokenErrorResponse returns new RevokeMyPersonalAccessTokenErrorResponse from TknPatOwnerNotPlatform.
+func NewTknPatOwnerNotPlatformRevokeMyPersonalAccessTokenErrorResponse(v TknPatOwnerNotPlatform) RevokeMyPersonalAccessTokenErrorResponse {
+	var s RevokeMyPersonalAccessTokenErrorResponse
+	s.SetTknPatOwnerNotPlatform(v)
+	return s
+}
+
+// SetReqInvalid sets RevokeMyPersonalAccessTokenErrorResponse to ReqInvalid.
+func (s *RevokeMyPersonalAccessTokenErrorResponse) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidRevokeMyPersonalAccessTokenErrorResponse
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if RevokeMyPersonalAccessTokenErrorResponse is ReqInvalid.
+func (s RevokeMyPersonalAccessTokenErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidRevokeMyPersonalAccessTokenErrorResponse returns new RevokeMyPersonalAccessTokenErrorResponse from ReqInvalid.
+func NewReqInvalidRevokeMyPersonalAccessTokenErrorResponse(v ReqInvalid) RevokeMyPersonalAccessTokenErrorResponse {
+	var s RevokeMyPersonalAccessTokenErrorResponse
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetSessProjectMismatch sets RevokeMyPersonalAccessTokenErrorResponse to SessProjectMismatch.
+func (s *RevokeMyPersonalAccessTokenErrorResponse) SetSessProjectMismatch(v SessProjectMismatch) {
+	s.Type = SessProjectMismatchRevokeMyPersonalAccessTokenErrorResponse
+	s.SessProjectMismatch = v
+}
+
+// GetSessProjectMismatch returns SessProjectMismatch and true boolean if RevokeMyPersonalAccessTokenErrorResponse is SessProjectMismatch.
+func (s RevokeMyPersonalAccessTokenErrorResponse) GetSessProjectMismatch() (v SessProjectMismatch, ok bool) {
+	if !s.IsSessProjectMismatch() {
+		return v, false
+	}
+	return s.SessProjectMismatch, true
+}
+
+// NewSessProjectMismatchRevokeMyPersonalAccessTokenErrorResponse returns new RevokeMyPersonalAccessTokenErrorResponse from SessProjectMismatch.
+func NewSessProjectMismatchRevokeMyPersonalAccessTokenErrorResponse(v SessProjectMismatch) RevokeMyPersonalAccessTokenErrorResponse {
+	var s RevokeMyPersonalAccessTokenErrorResponse
+	s.SetSessProjectMismatch(v)
+	return s
+}
+
+// SetUnavailable sets RevokeMyPersonalAccessTokenErrorResponse to Unavailable.
+func (s *RevokeMyPersonalAccessTokenErrorResponse) SetUnavailable(v Unavailable) {
+	s.Type = UnavailableRevokeMyPersonalAccessTokenErrorResponse
+	s.Unavailable = v
+}
+
+// GetUnavailable returns Unavailable and true boolean if RevokeMyPersonalAccessTokenErrorResponse is Unavailable.
+func (s RevokeMyPersonalAccessTokenErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
+	if !s.IsUnavailable() {
+		return v, false
+	}
+	return s.Unavailable, true
+}
+
+// NewUnavailableRevokeMyPersonalAccessTokenErrorResponse returns new RevokeMyPersonalAccessTokenErrorResponse from Unavailable.
+func NewUnavailableRevokeMyPersonalAccessTokenErrorResponse(v Unavailable) RevokeMyPersonalAccessTokenErrorResponse {
+	var s RevokeMyPersonalAccessTokenErrorResponse
+	s.SetUnavailable(v)
+	return s
+}
+
+// RevokeMyPersonalAccessTokenErrorResponseStatusCode wraps RevokeMyPersonalAccessTokenErrorResponse with StatusCode.
+type RevokeMyPersonalAccessTokenErrorResponseStatusCode struct {
+	StatusCode int
+	Response   RevokeMyPersonalAccessTokenErrorResponse
+}
+
+// GetStatusCode returns the value of StatusCode.
+func (s *RevokeMyPersonalAccessTokenErrorResponseStatusCode) GetStatusCode() int {
+	return s.StatusCode
+}
+
+// GetResponse returns the value of Response.
+func (s *RevokeMyPersonalAccessTokenErrorResponseStatusCode) GetResponse() RevokeMyPersonalAccessTokenErrorResponse {
+	return s.Response
+}
+
+// SetStatusCode sets the value of StatusCode.
+func (s *RevokeMyPersonalAccessTokenErrorResponseStatusCode) SetStatusCode(val int) {
+	s.StatusCode = val
+}
+
+// SetResponse sets the value of Response.
+func (s *RevokeMyPersonalAccessTokenErrorResponseStatusCode) SetResponse(val RevokeMyPersonalAccessTokenErrorResponse) {
+	s.Response = val
+}
+
+func (*RevokeMyPersonalAccessTokenErrorResponseStatusCode) revokeMyPersonalAccessTokenRes() {}
+
+type RevokeMyPersonalAccessTokenForbidden ErrorDetails
+
+func (*RevokeMyPersonalAccessTokenForbidden) revokeMyPersonalAccessTokenRes() {}
+
+// RevokeMyPersonalAccessTokenNoContent is response for RevokeMyPersonalAccessToken operation.
+type RevokeMyPersonalAccessTokenNoContent struct{}
+
+func (*RevokeMyPersonalAccessTokenNoContent) revokeMyPersonalAccessTokenRes() {}
+
+type RevokeMyPersonalAccessTokenNotFound ErrorDetails
+
+func (*RevokeMyPersonalAccessTokenNotFound) revokeMyPersonalAccessTokenRes() {}
+
+type RevokeMyPersonalAccessTokenUnauthorized ErrorDetails
+
+func (*RevokeMyPersonalAccessTokenUnauthorized) revokeMyPersonalAccessTokenRes() {}
+
 // RevokeMySessionErrorResponse represents sum type.
 type RevokeMySessionErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
@@ -119049,6 +120626,165 @@ func (s *TknInvalidTknid) SetDetails(val OptTknInvalidTknidDetails) {
 type TknInvalidTknidDetails map[string]jx.Raw
 
 func (s *TknInvalidTknidDetails) init() TknInvalidTknidDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type TknPatInvalid struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptTknPatInvalidDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *TknPatInvalid) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *TknPatInvalid) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *TknPatInvalid) GetDetails() OptTknPatInvalidDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *TknPatInvalid) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *TknPatInvalid) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *TknPatInvalid) SetDetails(val OptTknPatInvalidDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type TknPatInvalidDetails map[string]jx.Raw
+
+func (s *TknPatInvalidDetails) init() TknPatInvalidDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type TknPatNotFound struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptTknPatNotFoundDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *TknPatNotFound) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *TknPatNotFound) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *TknPatNotFound) GetDetails() OptTknPatNotFoundDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *TknPatNotFound) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *TknPatNotFound) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *TknPatNotFound) SetDetails(val OptTknPatNotFoundDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type TknPatNotFoundDetails map[string]jx.Raw
+
+func (s *TknPatNotFoundDetails) init() TknPatNotFoundDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type TknPatOwnerNotPlatform struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptTknPatOwnerNotPlatformDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *TknPatOwnerNotPlatform) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *TknPatOwnerNotPlatform) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *TknPatOwnerNotPlatform) GetDetails() OptTknPatOwnerNotPlatformDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *TknPatOwnerNotPlatform) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *TknPatOwnerNotPlatform) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *TknPatOwnerNotPlatform) SetDetails(val OptTknPatOwnerNotPlatformDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type TknPatOwnerNotPlatformDetails map[string]jx.Raw
+
+func (s *TknPatOwnerNotPlatformDetails) init() TknPatOwnerNotPlatformDetails {
 	m := *s
 	if m == nil {
 		m = map[string]jx.Raw{}

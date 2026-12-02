@@ -1,0 +1,148 @@
+post:
+  operationId: createMyPersonalAccessToken
+  x-zitadel-self: true
+  x-zitadel-asks: true
+  x-zitadel-returns-secret: true
+  x-zitadel-agent-note: Creates a credential in the person's name that outlives this session, for an unattended job; the token is in this answer only.
+  summary: Create a personal access token
+  description: |
+    Creates a personal access token for the signed-in person and returns it
+    once, with its record.
+
+    A personal access token (PAT) acts as the person who created it, capped by
+    its `scopes`: send it as `Authorization: Bearer <token>` to the API or the
+    MCP endpoint, from a CI job or an agent with no person at the keyboard. It
+    reaches the operations an access token issued for a person reaches. On
+    each call the person's grants at that moment decide, and an operation that
+    names a scope the token was not created with is refused with
+    `auth.scope_insufficient`, naming the scope.
+
+    `expires_at` is required and at most 90 days away; a token cannot be
+    extended. It also stops working when it is revoked with
+    `revokeMyPersonalAccessToken`, while its owner is not active, and when its
+    owner is deleted.
+
+    Authenticate with a console session cookie, or an access token issued for
+    the person with the scope `personal_access_token.create`, which consent
+    never preselects. Created with an access token, the PAT holds no scope
+    that token lacks, and its record names the token's client. A personal
+    access token never creates another. The person must be homed in the
+    platform project. Cookie requests follow that scheme's CSRF rules. The
+    `token` is in this response only; the server keeps a hash of its secret.
+    Records an `auth.token.issued` event.
+  tags:
+    - Users
+  security:
+    - oauth2:
+        - personal_access_token.create
+    - sessionCookie: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: create-personal-access-token-request.yaml
+        examples:
+          ci:
+            summary: A token for a CI job that reads deployments
+            value:
+              name: Deploy from CI
+              scopes:
+                - project.read
+                - deployment.read
+              expires_at: '2027-03-02T10:00:00Z'
+  responses:
+    '201':
+      description: The token was created. Its `token` is shown only here.
+      headers:
+        Cache-Control:
+          $ref: ../../../../components/headers/cache-control-private-no-store.yaml
+      content:
+        application/json:
+          schema:
+            $ref: create-personal-access-token-response.yaml
+    '400':
+      description: |
+        The name, a scope or `expires_at` was not acceptable: a scope no
+        access token for a person can use, one the creating token lacks, or
+        an expiry in the past or more than 90 days away.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/error-details.yaml
+    '401':
+      description: |
+        Missing or invalid credentials, or a personal access token, which
+        never creates another.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/error-details.yaml
+    '403':
+      description: |
+        `auth.scope_insufficient`: the token was not issued with
+        `personal_access_token.create`. `auth.csrf_invalid`: the request did
+        not carry the session's CSRF token. `tkn.pat_owner_not_platform`: the
+        person is not homed in the platform project, so cannot hold a
+        personal access token.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/error-details.yaml
+    default:
+      $ref: createMyPersonalAccessToken-error-response.yaml
+
+get:
+  operationId: listMyPersonalAccessTokens
+  x-zitadel-self: true
+  x-zitadel-agent-note: Lists the records of the caller's own personal access tokens; it never returns a token.
+  summary: List my personal access tokens
+  description: |
+    Lists the personal access tokens of the person the credential belongs
+    to, newest first, expired ones included, paginated with `limit` and
+    `page_token`. A record never holds the token.
+
+    Authenticate with a console session cookie, an access token issued for
+    the person, or one of their personal access tokens; a token needs the
+    scope `personal_access_token.read`.
+  tags:
+    - Users
+  security:
+    - oauth2:
+        - personal_access_token.read
+    - sessionCookie: []
+  parameters:
+    - $ref: ../../../../components/parameters/limit.yaml
+    - $ref: ../../../../components/parameters/page-token.yaml
+  responses:
+    '200':
+      description: A page of the caller's personal access tokens.
+      headers:
+        Cache-Control:
+          $ref: ../../../../components/headers/cache-control-private-no-store.yaml
+      content:
+        application/json:
+          schema:
+            $ref: list-personal-access-tokens-response.yaml
+    '400':
+      description: The page token or limit was not valid.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/error-details.yaml
+    '401':
+      description: Missing or invalid credentials.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/error-details.yaml
+    '403':
+      description: |
+        The token was not issued with `personal_access_token.read`, or the
+        credential belongs to no person who can hold one.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/error-details.yaml
+    default:
+      $ref: listMyPersonalAccessTokens-error-response.yaml

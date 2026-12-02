@@ -157,6 +157,12 @@ func errorResponse(err error) *api.ErrorDetailsStatusCode {
 		return invitationErrorResponse(e)
 	case strings.HasPrefix(e.Code, domain.PrefixProject.ErrorCodePrefix("")):
 		return projectErrorResponse(e)
+	case e.Code == domain.ErrPersonalAccessTokenInvalid().Code:
+		return errorResponseWithStatusCode(http.StatusBadRequest, e)
+	case e.Code == domain.ErrPersonalAccessTokenOwnerNotPlatform().Code:
+		return errorResponseWithStatusCode(http.StatusForbidden, e)
+	case e.Code == domain.ErrPersonalAccessTokenNotFound().Code:
+		return errorResponseWithStatusCode(http.StatusNotFound, e)
 	case strings.HasPrefix(e.Code, domain.PrefixClaimChallenge.ErrorCodePrefix("")),
 		strings.HasPrefix(e.Code, domain.PrefixClaim.ErrorCodePrefix("")):
 		return claimErrorResponse(e)

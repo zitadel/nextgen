@@ -69,6 +69,17 @@ with `=`: `--seed false` is refused.
 | `oauth.first_party_clients` | `NEXTGEN_OAUTH_FIRST_PARTY_CLIENTS` | empty | The clients the platform project's issuer asks no consent, by client ID, as a list in YAML and separated by commas in the environment: the deployment's own, such as the Console's and the CLI's. On that issuer an application's `first_party` flag decides nothing, since an admin of the platform project may publish an application; every other project's issuer keeps the flag. Empty asks every client of the platform issuer for consent. A client with a metadata document is always asked for consent, so a URL here stops the start, as does a client named twice. |
 | `oauth.client_documents` | `NEXTGEN_OAUTH_CLIENT_DOCUMENTS` | `true` | With `oauth.enabled`, the platform project's issuer serves a client nobody registered: one that presents the URL of its [client ID metadata document](https://datatracker.ietf.org/doc/draft-ietf-oauth-client-id-metadata-document/) as its `client_id`, as Claude, ChatGPT, Codex, VS Code and Zed do when they connect to the MCP endpoint. Such a client holds no secret, and the person is asked for consent on every sign-in. Set it to `false` and only the clients of the project's applications sign people in; the issuer's metadata then no longer lists `client_id_metadata_document_supported`. A customer project's issuer serves no such client either way. |
 
+## Personal access tokens
+
+A person of the platform project creates a personal access token for a CI
+job or an agent with no person at hand: a bearer that acts as them, held to
+the scopes it was given, for at most 90 days
+([ADR 095](../adrs/095-personal-access-tokens.md)).
+
+| YAML key                         | Environment                              | Default | Description |
+| -------------------------------- | ---------------------------------------- | ------- | ----------- |
+| `personal_access_tokens.enabled` | `NEXTGEN_PERSONAL_ACCESS_TOKENS_ENABLED` | `false` | Lets a person create, list and revoke their personal access tokens (`/api/v1/users/me/personal_access_tokens`), and the API and the MCP endpoint take one as `Authorization: Bearer`. Off, those operations answer `501` `not_implemented`, and a `zpat_…` bearer is refused as an unknown one. A server without a platform project serves none either way. |
+
 ## MCP
 
 Experimental: its tools may change. The endpoint serves the API's operations

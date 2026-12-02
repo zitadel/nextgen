@@ -201,9 +201,9 @@ its tools may change, and on by default.
   all its servers: VS Code at 128 tools per request, Windsurf reportedly at
   100. Every tool lists its whole input schema, with every parameter's
   description cut to its first sentence and every example dropped. A
-  credential that carries every scope is shown 88 tools, about 149,300 bytes
-  of JSON, eight of them a person's own reads, which no secret is shown; the
-  whole descriptions would add about 40,000. The `fields`
+  credential that carries every scope is shown 91 tools, about 153,100 bytes
+  of JSON, eleven of them a person's own reads and personal access tokens,
+  which no secret is shown; the whole descriptions would add about 40,000. The `fields`
   argument (§2) is about 3,400 of the total, declared bare on the 66 tools
   that take it and explained once in the server's instructions.
 - **A person narrows the list by URL** (amendment of 2026-12-02, Proposed),
@@ -251,11 +251,11 @@ its tools may change, and on by default.
     `publishBranding`, at 13,724.
   - the list a default consent yields may weigh 80,000 bytes: the consent
     screen starts with every scope that reads ticked, and a credential with
-    every `.read` scope is listed 51 tools, 67,266 bytes, a person's own
-    eight reads among them. The budget leaves about 16% for what comes.
+    every `.read` scope is listed 52 tools, 68,271 bytes, a person's own
+    eight reads and the list of their personal access tokens among them. The
+    budget leaves about 15% for what comes.
   - a plain URL may list at most 100 tools to a credential with every scope:
-    88 today, about 91 once personal access tokens land. 100 is the lowest count a client was
-    reported to refuse at (Windsurf; VS Code refuses at 128), and both count
+    91 today. 100 is the lowest count a client was reported to refuse at (Windsurf; VS Code refuses at 128), and both count
     every server's tools, so a person who connects more servers narrows by
     URL. ADR 094 step 5 makes six operations tools that are none today
     (`createProject`, `updateMyUser`, `completeProjectClaim`,

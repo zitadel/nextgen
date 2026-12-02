@@ -1,0 +1,50 @@
+delete:
+  operationId: revokeMyPersonalAccessToken
+  x-zitadel-self: true
+  x-zitadel-destructive: true
+  x-zitadel-agent-note: Revokes one of the caller's own personal access tokens; a token may revoke itself, after which it is refused.
+  summary: Revoke my personal access token
+  description: |
+    Revokes one of the caller's personal access tokens by deleting its
+    record, so the token is refused from the next call on.
+
+    Authenticate with a console session cookie, an access token issued for
+    the person, or one of their personal access tokens, the one revoked
+    included; a token needs the scope `personal_access_token.delete`. A token
+    that is not the caller's answers `404`, as one that does not exist.
+    Records an `auth.token.revoked` event. Cookie requests follow that
+    scheme's CSRF rules.
+  tags:
+    - Users
+  security:
+    - oauth2:
+        - personal_access_token.delete
+    - sessionCookie: []
+  parameters:
+    - $ref: ../../../../../components/parameters/personal-access-token-id.yaml
+  responses:
+    '204':
+      description: The token was revoked.
+    '401':
+      description: Missing or invalid credentials.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../../components/error-details.yaml
+    '403':
+      description: |
+        The token was not issued with `personal_access_token.delete`, the
+        request did not carry the session's CSRF token, or the credential
+        belongs to no person who can hold one.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../../components/error-details.yaml
+    '404':
+      description: The caller has no personal access token with this ID.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../../components/error-details.yaml
+    default:
+      $ref: revokeMyPersonalAccessToken-error-response.yaml

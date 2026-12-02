@@ -768,6 +768,16 @@ type ListMyPasskeysParams struct {
 	ProjectID OptProjectID `json:",omitempty,omitzero"`
 }
 
+// ListMyPersonalAccessTokensParams is parameters of listMyPersonalAccessTokens operation.
+type ListMyPersonalAccessTokensParams struct {
+	// Maximum number of items to return.
+	Limit OptLimit `json:",omitempty,omitzero"`
+	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
+	// previous response. Omit to start from the beginning. Its format is opaque and may change between
+	// releases.
+	PageToken OptPageToken `json:",omitempty,omitzero"`
+}
+
 // ListMyProjectsParams is parameters of listMyProjects operation.
 type ListMyProjectsParams struct {
 	// Maximum number of items to return.
@@ -1112,6 +1122,13 @@ type RemoveProjectPreviewParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
 	// prints as `project_id`.
 	ProjectID ProjectID
+}
+
+// RevokeMyPersonalAccessTokenParams is parameters of revokeMyPersonalAccessToken operation.
+type RevokeMyPersonalAccessTokenParams struct {
+	// The personal access token's ID (`tkn_<opaque>`): the `id` that `createMyPersonalAccessToken`
+	// (`POST /users/me/personal_access_tokens`) returns or `listMyPersonalAccessTokens` lists.
+	PersonalAccessTokenID PersonalAccessTokenID
 }
 
 // RevokeMySessionParams is parameters of revokeMySession operation.

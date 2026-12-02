@@ -55,9 +55,15 @@ type operation struct {
 	// the person first (x-zitadel-unasked): it ends something that gives
 	// access, and a client that cannot ask its user must still be able to
 	// end it.
-	unasked       bool
-	returnsSecret bool
-	appPlane      bool
+	unasked bool
+	// asksWhereItCan says the endpoint asks the person before this call
+	// where the client can answer, and sends it unasked where it cannot
+	// (x-zitadel-asks): a call that is not destructive but hands out a
+	// credential under a scope of its own, which the person ticked on
+	// purpose (ADR 094 §5, ADR 095 §5).
+	asksWhereItCan bool
+	returnsSecret  bool
+	appPlane       bool
 	// tags are the spec's tags of the operation, which name the tool set it
 	// is in.
 	tags []string
@@ -66,7 +72,7 @@ type operation struct {
 // asks reports whether the endpoint asks the person at the client before it
 // sends the operation's call (ADR 092 §6).
 func (op operation) asks() bool {
-	return op.destructive && !op.unasked
+	return (op.destructive && !op.unasked) || op.asksWhereItCan
 }
 
 type parameter struct {
@@ -150,6 +156,7 @@ type documentOperation struct {
 	ReadOnly      bool                        `json:"x-zitadel-read-only"`
 	Destructive   bool                        `json:"x-zitadel-destructive"`
 	Unasked       bool                        `json:"x-zitadel-unasked"`
+	Asks          bool                        `json:"x-zitadel-asks"`
 	ReturnsSecret bool                        `json:"x-zitadel-returns-secret"`
 	Plane         string                      `json:"x-zitadel-plane"`
 	AgentNote     string                      `json:"x-zitadel-agent-note"`
@@ -219,18 +226,19 @@ func readCatalog(r io.Reader) (*catalog, error) {
 
 func newOperation(method, path string, declared documentOperation, shared []documentParam, components map[string]documentParam) (operation, error) {
 	op := operation{
-		id:            declared.OperationID,
-		method:        method,
-		path:          path,
-		summary:       declared.Summary,
-		description:   firstSentence(declared.Description),
-		agentNote:     strings.Join(strings.Fields(declared.AgentNote), " "),
-		readOnly:      method == http.MethodGet || declared.ReadOnly,
-		destructive:   method == http.MethodDelete || declared.Destructive,
-		unasked:       declared.Unasked,
-		returnsSecret: declared.ReturnsSecret,
-		appPlane:      declared.Plane == "app",
-		tags:          declared.Tags,
+		id:             declared.OperationID,
+		method:         method,
+		path:           path,
+		summary:        declared.Summary,
+		description:    firstSentence(declared.Description),
+		agentNote:      strings.Join(strings.Fields(declared.AgentNote), " "),
+		readOnly:       method == http.MethodGet || declared.ReadOnly,
+		destructive:    method == http.MethodDelete || declared.Destructive,
+		unasked:        declared.Unasked,
+		asksWhereItCan: declared.Asks,
+		returnsSecret:  declared.ReturnsSecret,
+		appPlane:       declared.Plane == "app",
+		tags:           declared.Tags,
 	}
 	if op.id == "" {
 		return operation{}, fmt.Errorf("%s %s has no operationId", method, path)

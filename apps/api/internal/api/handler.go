@@ -36,8 +36,12 @@ type Handler struct {
 	grantService          *service.GrantService
 	invitationService     *service.InvitationService
 	variableService       service.VariableService
-	runtime               *service.RuntimeResolver
-	pool                  *service.DB
+	// personalAccessTokens serves the /users/me/personal_access_tokens
+	// operations (see WithPersonalAccessTokenService); nil answers them as on
+	// a server without a platform project.
+	personalAccessTokens service.PersonalAccessTokenService
+	runtime              *service.RuntimeResolver
+	pool                 *service.DB
 
 	// platformProjectID is the configured platform.project_id pin (ADR 046 §2).
 	// Empty means the platform project is unresolved, so claim/complete rejects

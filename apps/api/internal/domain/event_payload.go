@@ -109,6 +109,12 @@ type AuthTokenIssuedPayload struct {
 	// ClientID is the client an authorization code or a refresh token was
 	// exchanged by; empty for every other token.
 	ClientID string `json:"client_id,omitempty"`
+	// Type is the kind of token, for a personal access token only
+	// ("personal_access_token", ADR 095 §6).
+	Type string `json:"type,omitempty"`
+	// ExpiresAt is when a personal access token stops working; empty for
+	// every other token.
+	ExpiresAt *time.Time `json:"expires_at,omitempty"`
 }
 
 type AuthTokenRevokedPayload struct{}

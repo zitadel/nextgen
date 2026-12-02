@@ -1699,6 +1699,247 @@
         }
       }
     },
+    "/users/me/personal_access_tokens": {
+      "post": {
+        "operationId": "createMyPersonalAccessToken",
+        "x-zitadel-self": true,
+        "x-zitadel-asks": true,
+        "x-zitadel-returns-secret": true,
+        "x-zitadel-agent-note": "Creates a credential in the person's name that outlives this session, for an unattended job; the token is in this answer only.",
+        "summary": "Create a personal access token",
+        "description": "Creates a personal access token for the signed-in person and returns it\nonce, with its record.\n\nA personal access token (PAT) acts as the person who created it, capped by\nits `scopes`: send it as `Authorization: Bearer <token>` to the API or the\nMCP endpoint, from a CI job or an agent with no person at the keyboard. It\nreaches the operations an access token issued for a person reaches. On\neach call the person's grants at that moment decide, and an operation that\nnames a scope the token was not created with is refused with\n`auth.scope_insufficient`, naming the scope.\n\n`expires_at` is required and at most 90 days away; a token cannot be\nextended. It also stops working when it is revoked with\n`revokeMyPersonalAccessToken`, while its owner is not active, and when its\nowner is deleted.\n\nAuthenticate with a console session cookie, or an access token issued for\nthe person with the scope `personal_access_token.create`, which consent\nnever preselects. Created with an access token, the PAT holds no scope\nthat token lacks, and its record names the token's client. A personal\naccess token never creates another. The person must be homed in the\nplatform project. Cookie requests follow that scheme's CSRF rules. The\n`token` is in this response only; the server keeps a hash of its secret.\nRecords an `auth.token.issued` event.\n",
+        "tags": [
+          "Users"
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "personal_access_token.create"
+            ]
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/create-personal-access-token-request"
+              },
+              "examples": {
+                "ci": {
+                  "summary": "A token for a CI job that reads deployments",
+                  "value": {
+                    "name": "Deploy from CI",
+                    "scopes": [
+                      "project.read",
+                      "deployment.read"
+                    ],
+                    "expires_at": "2027-03-02T10:00:00Z"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The token was created. Its `token` is shown only here.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/cache-control-private-no-store"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/create-personal-access-token-response"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The name, a scope or `expires_at` was not acceptable: a scope no\naccess token for a person can use, one the creating token lacks, or\nan expiry in the past or more than 90 days away.\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials, or a personal access token, which\nnever creates another.\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`auth.scope_insufficient`: the token was not issued with\n`personal_access_token.create`. `auth.csrf_invalid`: the request did\nnot carry the session's CSRF token. `tkn.pat_owner_not_platform`: the\nperson is not homed in the platform project, so cannot hold a\npersonal access token.\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/createMyPersonalAccessToken-error-response"
+          }
+        }
+      },
+      "get": {
+        "operationId": "listMyPersonalAccessTokens",
+        "x-zitadel-self": true,
+        "x-zitadel-agent-note": "Lists the records of the caller's own personal access tokens; it never returns a token.",
+        "summary": "List my personal access tokens",
+        "description": "Lists the personal access tokens of the person the credential belongs\nto, newest first, expired ones included, paginated with `limit` and\n`page_token`. A record never holds the token.\n\nAuthenticate with a console session cookie, an access token issued for\nthe person, or one of their personal access tokens; a token needs the\nscope `personal_access_token.read`.\n",
+        "tags": [
+          "Users"
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "personal_access_token.read"
+            ]
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/limit"
+          },
+          {
+            "$ref": "#/components/parameters/page-token"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of the caller's personal access tokens.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/cache-control-private-no-store"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/list-personal-access-tokens-response"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The page token or limit was not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token was not issued with `personal_access_token.read`, or the\ncredential belongs to no person who can hold one.\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/listMyPersonalAccessTokens-error-response"
+          }
+        }
+      }
+    },
+    "/users/me/personal_access_tokens/{personal_access_token_id}": {
+      "delete": {
+        "operationId": "revokeMyPersonalAccessToken",
+        "x-zitadel-self": true,
+        "x-zitadel-destructive": true,
+        "x-zitadel-agent-note": "Revokes one of the caller's own personal access tokens; a token may revoke itself, after which it is refused.",
+        "summary": "Revoke my personal access token",
+        "description": "Revokes one of the caller's personal access tokens by deleting its\nrecord, so the token is refused from the next call on.\n\nAuthenticate with a console session cookie, an access token issued for\nthe person, or one of their personal access tokens, the one revoked\nincluded; a token needs the scope `personal_access_token.delete`. A token\nthat is not the caller's answers `404`, as one that does not exist.\nRecords an `auth.token.revoked` event. Cookie requests follow that\nscheme's CSRF rules.\n",
+        "tags": [
+          "Users"
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "personal_access_token.delete"
+            ]
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/personal-access-token-id"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The token was revoked."
+          },
+          "401": {
+            "description": "Missing or invalid credentials.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token was not issued with `personal_access_token.delete`, the\nrequest did not carry the session's CSRF token, or the credential\nbelongs to no person who can hold one.\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The caller has no personal access token with this ID.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/revokeMyPersonalAccessToken-error-response"
+          }
+        }
+      }
+    },
     "/users/me/projects": {
       "get": {
         "operationId": "listMyProjects",
@@ -13690,6 +13931,9 @@
               "session.read": "Permission to read sessions",
               "session.write": "Permission to create and manage sessions",
               "session.delete": "Permission to revoke sessions",
+              "personal_access_token.create": "Permission to create personal access tokens in your name, each holding no scope this token lacks",
+              "personal_access_token.read": "Permission to list your own personal access tokens (never the tokens themselves)",
+              "personal_access_token.delete": "Permission to revoke your own personal access tokens",
               "auth_attempt.read": "Permission to read authentication attempts",
               "auth_attempt.write": "Permission to create and manage authentication attempts"
             }
@@ -13751,6 +13995,9 @@
               "session.read": "Permission to read sessions",
               "session.write": "Permission to create and manage sessions",
               "session.delete": "Permission to revoke sessions",
+              "personal_access_token.create": "Permission to create personal access tokens in your name, each holding no scope this token lacks",
+              "personal_access_token.read": "Permission to list your own personal access tokens (never the tokens themselves)",
+              "personal_access_token.delete": "Permission to revoke your own personal access tokens",
               "auth_attempt.read": "Permission to read authentication attempts",
               "auth_attempt.write": "Permission to create and manage authentication attempts"
             }
@@ -15176,6 +15423,239 @@
           }
         }
       },
+      "tkn-pat_owner_not_platform": {
+        "description": "Only a person homed in the platform project can hold a personal access token\n\nError code: tkn.pat_owner_not_platform\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "tkn.pat_owner_not_platform"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "personal-access-token-id": {
+        "type": "string",
+        "pattern": "^tkn_[a-zA-Z0-9_-]+$",
+        "x-zitadel-pattern-message": "must be a token ID: tkn_ followed by letters, digits, _ or -",
+        "description": "The personal access token's ID (`tkn_<opaque>`): the `id` that\n`createMyPersonalAccessToken` (`POST /users/me/personal_access_tokens`)\nreturns or `listMyPersonalAccessTokens` lists. It is not the token.\n",
+        "example": "tkn_01JD3B7K2M9P4R6T8V0X2Z4C6E"
+      },
+      "personal-access-token": {
+        "title": "PersonalAccessToken",
+        "description": "A personal access token's record: what it is called, what it may be used\nfor and until when. It never holds the token itself.\n",
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "scopes",
+          "created_at",
+          "expires_at"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/personal-access-token-id"
+          },
+          "name": {
+            "type": "string",
+            "description": "The name its owner gave it, to tell it from their others.",
+            "example": "Deploy from CI"
+          },
+          "scopes": {
+            "type": "array",
+            "description": "The scopes it may be used with. They cap what its owner's grants allow\nand never grant anything themselves.\n",
+            "items": {
+              "type": "string"
+            },
+            "example": [
+              "project.read",
+              "deployment.read"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it was created.",
+            "example": "2026-12-02T10:00:00Z"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it stops working. A token past this time is refused.",
+            "example": "2027-03-02T10:00:00Z"
+          },
+          "client_id": {
+            "description": "The OAuth client of the access token it was created with, such as the\nCLI or an MCP client. Null when it was created from a console session.\n",
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "example": "https://claude.ai/oauth/mcp-client-metadata"
+          }
+        }
+      },
+      "list-personal-access-tokens-response": {
+        "type": "object",
+        "description": "A page of the caller's personal access tokens, newest first, expired ones\nincluded.\n",
+        "required": [
+          "personal_access_tokens"
+        ],
+        "properties": {
+          "personal_access_tokens": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/personal-access-token"
+            }
+          },
+          "next_page_token": {
+            "description": "Token to pass as `page_token` in the next request to fetch the following page.\nPresent when the page was full. A following request may return an empty page\nand no token, which ends the listing.\n",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/page-token"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "create-personal-access-token-request": {
+        "title": "CreatePersonalAccessTokenRequest",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "scopes",
+          "expires_at"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "A name that tells this token from your others, 1–200 characters.",
+            "example": "Deploy from CI"
+          },
+          "scopes": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "uniqueItems": true,
+            "description": "The scopes the token may be used with, one or more. Each must be a\nscope an access token issued for a person can be used with: the ones\nthe MCP endpoint's metadata lists in `scopes_supported`, except\n`personal_access_token.create`. Created with an access token, it holds\nno scope that token was not issued with.\n",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "example": [
+              "project.read",
+              "deployment.read"
+            ]
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the token stops working: in the future, and at most 90 days from\nnow. It cannot be extended later.\n",
+            "example": "2027-03-02T10:00:00Z"
+          }
+        }
+      },
+      "tkn-invalid_tknid": {
+        "description": "Token identifiers do not match token type\n\nError code: tkn.invalid_tknid\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "tkn.invalid_tknid"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "tkn-pat_invalid": {
+        "description": "The personal access token request is invalid\n\nError code: tkn.pat_invalid\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "tkn.pat_invalid"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "create-personal-access-token-response": {
+        "title": "CreatePersonalAccessTokenResponse",
+        "description": "The new token's record, and the token, which no other response returns.",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/personal-access-token"
+          },
+          {
+            "type": "object",
+            "required": [
+              "token"
+            ],
+            "properties": {
+              "token": {
+                "type": "string",
+                "description": "The token: `zpat_`, its `id` without `tkn_`, `_`, then a random\nsecret and a checksum. Send it as `Authorization: Bearer <token>`.\nStore it now: the server keeps only a hash of it, and no response\nreturns it again.\n",
+                "example": "zpat_01JD3B7K2M9P4R6T8V0X2Z4C6E_HJLUCeGiemasUd5AEkBcszevcyRgH7XfVjZncj3xyem0IDZ5N"
+              }
+            }
+          }
+        ]
+      },
+      "tkn-pat_not_found": {
+        "description": "Personal access token not found\n\nError code: tkn.pat_not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "tkn.pat_not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "project-origin": {
         "title": "ProjectOrigin",
         "type": "object",
@@ -16220,26 +16700,6 @@
               "code": {
                 "type": "string",
                 "const": "tkn.invalid"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "tkn-invalid_tknid": {
-        "description": "Token identifiers do not match token type\n\nError code: tkn.invalid_tknid\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "tkn.invalid_tknid"
               }
             },
             "required": [
@@ -25562,6 +26022,18 @@
           "client_id": {
             "type": "string",
             "description": "The client the token was issued to, for a token an authorization code or a refresh token was exchanged for. No other token has it."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "personal_access_token"
+            ],
+            "description": "The kind of token, for a personal access token. No other token has it."
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When a personal access token stops working. No other token has it."
           }
         }
       },
@@ -28860,6 +29332,34 @@
           "message": "The session belongs to a different project."
         }
       },
+      "tkn-pat_owner_not_platform": {
+        "summary": "tkn.pat_owner_not_platform",
+        "value": {
+          "code": "tkn.pat_owner_not_platform",
+          "message": "only a person homed in the platform project can hold a personal access token"
+        }
+      },
+      "tkn-invalid_tknid": {
+        "summary": "tkn.invalid_tknid",
+        "value": {
+          "code": "tkn.invalid_tknid",
+          "message": "token identifiers do not match token type"
+        }
+      },
+      "tkn-pat_invalid": {
+        "summary": "tkn.pat_invalid",
+        "value": {
+          "code": "tkn.pat_invalid",
+          "message": "the personal access token request is invalid"
+        }
+      },
+      "tkn-pat_not_found": {
+        "summary": "tkn.pat_not_found",
+        "value": {
+          "code": "tkn.pat_not_found",
+          "message": "personal access token not found"
+        }
+      },
       "proj-missing_id": {
         "summary": "proj.missing_id",
         "value": {
@@ -28928,13 +29428,6 @@
         "value": {
           "code": "tkn.invalid",
           "message": "the token is not valid"
-        }
-      },
-      "tkn-invalid_tknid": {
-        "summary": "tkn.invalid_tknid",
-        "value": {
-          "code": "tkn.invalid_tknid",
-          "message": "token identifiers do not match token type"
         }
       },
       "enc_key-unknown_alg": {
@@ -31502,6 +31995,277 @@
               },
               "user.not_found": {
                 "$ref": "#/components/examples/user-not_found"
+              }
+            }
+          }
+        }
+      },
+      "listMyPersonalAccessTokens-error-response": {
+        "description": "Error response",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/not_implemented"
+                },
+                {
+                  "$ref": "#/components/schemas/tkn-pat_owner_not_platform"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-project_mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/unavailable"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "internal": "#/components/schemas/internal",
+                  "not_implemented": "#/components/schemas/not_implemented",
+                  "tkn.pat_owner_not_platform": "#/components/schemas/tkn-pat_owner_not_platform",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "sess.project_mismatch": "#/components/schemas/sess-project_mismatch",
+                  "unavailable": "#/components/schemas/unavailable"
+                }
+              }
+            },
+            "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "auth.unauthorized": {
+                "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "internal": {
+                "$ref": "#/components/examples/internal"
+              },
+              "not_implemented": {
+                "$ref": "#/components/examples/not_implemented"
+              },
+              "tkn.pat_owner_not_platform": {
+                "$ref": "#/components/examples/tkn-pat_owner_not_platform"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              },
+              "sess.project_mismatch": {
+                "$ref": "#/components/examples/sess-project_mismatch"
+              },
+              "unavailable": {
+                "$ref": "#/components/examples/unavailable"
+              }
+            }
+          }
+        }
+      },
+      "createMyPersonalAccessToken-error-response": {
+        "description": "Error response",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-csrf_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/tkn-invalid_tknid"
+                },
+                {
+                  "$ref": "#/components/schemas/not_implemented"
+                },
+                {
+                  "$ref": "#/components/schemas/tkn-pat_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/tkn-pat_owner_not_platform"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-project_mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/unavailable"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "internal": "#/components/schemas/internal",
+                  "tkn.invalid_tknid": "#/components/schemas/tkn-invalid_tknid",
+                  "not_implemented": "#/components/schemas/not_implemented",
+                  "tkn.pat_invalid": "#/components/schemas/tkn-pat_invalid",
+                  "tkn.pat_owner_not_platform": "#/components/schemas/tkn-pat_owner_not_platform",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "sess.project_mismatch": "#/components/schemas/sess-project_mismatch",
+                  "unavailable": "#/components/schemas/unavailable"
+                }
+              }
+            },
+            "examples": {
+              "auth.csrf_invalid": {
+                "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "auth.unauthorized": {
+                "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "internal": {
+                "$ref": "#/components/examples/internal"
+              },
+              "tkn.invalid_tknid": {
+                "$ref": "#/components/examples/tkn-invalid_tknid"
+              },
+              "not_implemented": {
+                "$ref": "#/components/examples/not_implemented"
+              },
+              "tkn.pat_invalid": {
+                "$ref": "#/components/examples/tkn-pat_invalid"
+              },
+              "tkn.pat_owner_not_platform": {
+                "$ref": "#/components/examples/tkn-pat_owner_not_platform"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              },
+              "sess.project_mismatch": {
+                "$ref": "#/components/examples/sess-project_mismatch"
+              },
+              "unavailable": {
+                "$ref": "#/components/examples/unavailable"
+              }
+            }
+          }
+        }
+      },
+      "revokeMyPersonalAccessToken-error-response": {
+        "description": "Error response",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-csrf_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/not_implemented"
+                },
+                {
+                  "$ref": "#/components/schemas/tkn-pat_not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/tkn-pat_owner_not_platform"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-project_mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/unavailable"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "internal": "#/components/schemas/internal",
+                  "not_implemented": "#/components/schemas/not_implemented",
+                  "tkn.pat_not_found": "#/components/schemas/tkn-pat_not_found",
+                  "tkn.pat_owner_not_platform": "#/components/schemas/tkn-pat_owner_not_platform",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "sess.project_mismatch": "#/components/schemas/sess-project_mismatch",
+                  "unavailable": "#/components/schemas/unavailable"
+                }
+              }
+            },
+            "examples": {
+              "auth.csrf_invalid": {
+                "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "auth.unauthorized": {
+                "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "internal": {
+                "$ref": "#/components/examples/internal"
+              },
+              "not_implemented": {
+                "$ref": "#/components/examples/not_implemented"
+              },
+              "tkn.pat_not_found": {
+                "$ref": "#/components/examples/tkn-pat_not_found"
+              },
+              "tkn.pat_owner_not_platform": {
+                "$ref": "#/components/examples/tkn-pat_owner_not_platform"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              },
+              "sess.project_mismatch": {
+                "$ref": "#/components/examples/sess-project_mismatch"
+              },
+              "unavailable": {
+                "$ref": "#/components/examples/unavailable"
               }
             }
           }
@@ -40855,6 +41619,16 @@
           "$ref": "#/components/schemas/project-id"
         },
         "example": "proj_01KWH1P4MYS7F0N9WD3P2E4YM5"
+      },
+      "personal-access-token-id": {
+        "name": "personal_access_token_id",
+        "in": "path",
+        "required": true,
+        "description": "The personal access token's ID (`tkn_<opaque>`): the `id` that\n`createMyPersonalAccessToken` (`POST /users/me/personal_access_tokens`)\nreturns or `listMyPersonalAccessTokens` lists.\n",
+        "schema": {
+          "$ref": "#/components/schemas/personal-access-token-id"
+        },
+        "example": "tkn_01JD3B7K2M9P4R6T8V0X2Z4C6E"
       },
       "flow-id": {
         "name": "flow_id",

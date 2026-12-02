@@ -226,7 +226,8 @@ func (h *Harness) EnsureHandler(t testing.TB) *api.Handler {
 			WithPolicyService(h.EnsurePolicyService(t)).
 			WithOAuthSettingsService(h.EnsureOAuthSettingsService(t)).
 			WithInvitationService(h.EnsureInvitationService(t)).
-			WithPlatformOperatorsNamed(!h.NoOperatorsNamed)
+			WithPlatformOperatorsNamed(!h.NoOperatorsNamed).
+			WithPersonalAccessTokenService(h.PersonalAccessTokenService(t))
 	}
 	return h.handler.value
 }
@@ -242,7 +243,7 @@ func (h *Harness) EnsureSecurityHandler(t testing.TB) *api.SecurityHandler {
 			h.EnsureTokenService(t),
 		).WithPlatformProject(platformID).WithAccessTokens(
 			service.NewAccessTokenVerifier(h.EnsureKeyService(t), h.EnsureServiceDB(t), platformID, AccessTokenIssuer),
-			APIAudience, EndpointAudience)
+			APIAudience, EndpointAudience).WithPersonalAccessTokens(h.PersonalAccessTokenService(t))
 	}
 	return h.securityHandler.value
 }

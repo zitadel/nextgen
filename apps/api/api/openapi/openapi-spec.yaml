@@ -199,6 +199,10 @@ paths:
     $ref: endpoints/users/me/passkeys/methods.yaml
   /users/me/password:
     $ref: endpoints/users/me/password/methods.yaml
+  /users/me/personal_access_tokens:
+    $ref: endpoints/users/me/personal_access_tokens/methods.yaml
+  /users/me/personal_access_tokens/{personal_access_token_id}:
+    $ref: endpoints/users/me/personal_access_tokens/by_id/methods.yaml
   /users/me/projects:
     $ref: endpoints/users/me/projects/methods.yaml
   /users/me/schema:
