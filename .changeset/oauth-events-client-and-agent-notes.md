@@ -1,0 +1,5 @@
+---
+"@zitadel/server": patch
+---
+
+The events the OAuth endpoints write name their client in `client_id`, as every other event does, so `GET /events?client_id=…` finds the tokens a client was issued beside the requests it made with them: `auth.request.created` names the client the authorization request names, `auth.request.exchange.failed` the client that presented the code, and the `auth.token.issued` and `auth.token.revoked` of a code or refresh grant the grant's client. They left `client_id` empty before and named the client only in the payload, which they still do. The MCP endpoint's tools `listEvents`, `search` and `listProjectMembers` now tell an agent what their first sentence leaves out: how to read one sign-in and which events carry the caller's IP, that a person's search without `project_id` reads only the 10 newest projects they can act on, and that platform operators are not listed as members. Its instructions say that a `project_id` left out on a person's token means their home project.

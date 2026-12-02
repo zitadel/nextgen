@@ -21,6 +21,11 @@ type operation struct {
 	// the spec writes to stand alone (api/openapi/AGENTS.md): what the
 	// operation does and to what, where the summary only names it.
 	description string
+	// agentNote is what an agent needs beyond that sentence and would get
+	// wrong without, as the spec says it in x-zitadel-agent-note: the rest of
+	// the description stays on the operation's page, out of the list's
+	// budget (ADR 092 §3).
+	agentNote string
 	// path and query are the parameters a call names; header and cookie
 	// parameters are not arguments.
 	pathParams  []parameter
@@ -93,6 +98,7 @@ type documentOperation struct {
 	Destructive   bool   `json:"x-zitadel-destructive"`
 	ReturnsSecret bool   `json:"x-zitadel-returns-secret"`
 	Plane         string `json:"x-zitadel-plane"`
+	AgentNote     string `json:"x-zitadel-agent-note"`
 }
 
 // methods are the HTTP methods an operation is declared under, in the order
@@ -161,6 +167,7 @@ func newOperation(method, path string, declared documentOperation, shared []docu
 		path:          path,
 		summary:       declared.Summary,
 		description:   firstSentence(declared.Description),
+		agentNote:     strings.Join(strings.Fields(declared.AgentNote), " "),
 		readOnly:      method == http.MethodGet || declared.ReadOnly,
 		destructive:   method == http.MethodDelete || declared.Destructive,
 		returnsSecret: declared.ReturnsSecret,

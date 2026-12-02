@@ -16,8 +16,8 @@ import (
 // listBudget is the most the whole tool list may weigh, in bytes of JSON, as
 // a client whose credential carries every scope is shown it. Every session
 // carries the list in the agent's context, so growth is a cost someone has to
-// decide on (ADR 092 §3).
-const listBudget = 130_000
+// decide on (ADR 092 §3). It was raised from 130,000 for the agent notes.
+const listBudget = 132_000
 
 func embeddedCatalog(t *testing.T) *catalog {
 	t.Helper()
@@ -312,6 +312,33 @@ func TestOnlyTheseOperationsOutweighATool(t *testing.T) {
 	// input repeats the schema of every kind of config. An agent publishes
 	// each kind with its own tool and then calls createRelease.
 	assert.Equal(t, []string{"buildRelease"}, outweighing)
+}
+
+// A note goes into the tool's description after the operation's first
+// sentence, on one line, so an agent reads what it would otherwise get wrong.
+func TestToolDescriptionCarriesTheAgentNote(t *testing.T) {
+	t.Parallel()
+	op := operationNamed(t, embeddedCatalog(t), "search")
+	require.NotEmpty(t, op.agentNote)
+	assert.NotContains(t, op.agentNote, "\n")
+	description := tool(op, nil).Description
+	assert.True(t, strings.HasPrefix(description, op.does()+" API: POST /search. "+op.agentNote), description)
+}
+
+// noteBudget is the most one agent note may weigh: a sentence or two, since
+// every session pays for it in the list (ADR 092 §3).
+const noteBudget = 400
+
+func TestAgentNotesStayShort(t *testing.T) {
+	t.Parallel()
+	for _, op := range embeddedCatalog(t).operations {
+		if op.agentNote == "" {
+			continue
+		}
+		assert.LessOrEqual(t, len(op.agentNote), noteBudget, op.id)
+		assert.True(t, strings.HasSuffix(op.agentNote, "."), "%s: a note ends a sentence", op.id)
+		assert.True(t, op.offered(), "%s: a note on an operation no client is offered reaches nobody", op.id)
+	}
 }
 
 func TestFirstSentence(t *testing.T) {
