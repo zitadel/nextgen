@@ -1,4 +1,5 @@
 import { DEFAULT_PROXY_PATH } from "@zitadel/api/config";
+import { apiBaseUrl } from "@zitadel/api/runtime/base-url";
 import { atom } from "nanostores";
 
 import { getZitadelConfig, type ZitadelProject } from "../config.js";
@@ -28,7 +29,8 @@ export interface FailableSnapshot<E> extends ResourceSnapshot {
 
 /**
  * Why a store reads: `first` for the read that a subscriber or a wait starts on a store without an
- * answer, and `refresh` for every read that `refresh` starts.
+ * answer, and `refresh` for every other read: the one `refresh` starts, and the one a subscriber or
+ * a wait starts again when the store's answer may not be kept.
  */
 export type ResourceReadCause = "first" | "refresh";
 
@@ -701,7 +703,7 @@ export function createKeyedResource<H extends object>(
     const { proxyPath } = resolveResourceProject(resourceOptions);
     const shared = handles.get(key);
     if (shared) {
-      if (shared.proxyPath !== proxyPath) {
+      if (apiBaseUrl(shared.proxyPath) !== apiBaseUrl(proxyPath)) {
         throw new Error(
           `The shared store for this project reads through "${shared.proxyPath}", not "${proxyPath}". Pass the same proxy path everywhere, or set it once with configureZitadel().`,
         );
