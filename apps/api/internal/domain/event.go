@@ -19,6 +19,7 @@ const (
 	EventCategoryAdmin   EventCategory = "admin"
 	EventCategoryEntity  EventCategory = "entity"
 	EventCategorySignal  EventCategory = "signal"
+	EventCategoryPolicy  EventCategory = "policy"
 )
 
 // EventCategories lists every category an event is stored under. A read that
@@ -32,6 +33,7 @@ func EventCategories() []EventCategory {
 		EventCategoryAdmin,
 		EventCategoryEntity,
 		EventCategorySignal,
+		EventCategoryPolicy,
 	}
 }
 
@@ -145,6 +147,9 @@ const (
 	EventTypePolicyCreated EventType = "policy.created"
 	EventTypePolicyUpdated EventType = "policy.updated"
 
+	EventTypePolicyEvaluateDenied  EventType = "policy.evaluate.denied"
+	EventTypePolicyEvaluateAllowed EventType = "policy.evaluate.allowed"
+
 	EventTypeReleaseCreated EventType = "release.created"
 	EventTypeReleaseRevoked EventType = "release.revoked"
 
@@ -253,8 +258,12 @@ type EventMetadata struct {
 	// the operator's backend. Observed context, as Client is, and no
 	// correlation: with instrumentation.trace.trust_remote_spans the caller
 	// chooses it (ADR 080).
-	TraceID       string                      `json:"trace_id,omitempty"`
-	Client        *EventClientMetadata        `json:"client,omitempty"`
+	TraceID string               `json:"trace_id,omitempty"`
+	Client  *EventClientMetadata `json:"client,omitempty"`
+	// InvokedBy names what made a request.api event's request for its
+	// caller, when it was no client's own HTTP request: "mcp" for a call the
+	// MCP endpoint made (ADR 092 §2). Set by the server, never by a header.
+	InvokedBy     string                      `json:"invoked_by,omitempty"`
 	Authorization *EventAuthorizationMetadata `json:"authorization,omitempty"`
 }
 

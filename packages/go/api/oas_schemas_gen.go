@@ -2225,6 +2225,7 @@ const (
 	ApplicationClientSecretRotatedEventCategoryAdmin   ApplicationClientSecretRotatedEventCategory = "admin"
 	ApplicationClientSecretRotatedEventCategoryEntity  ApplicationClientSecretRotatedEventCategory = "entity"
 	ApplicationClientSecretRotatedEventCategorySignal  ApplicationClientSecretRotatedEventCategory = "signal"
+	ApplicationClientSecretRotatedEventCategoryPolicy  ApplicationClientSecretRotatedEventCategory = "policy"
 )
 
 // AllValues returns all ApplicationClientSecretRotatedEventCategory values.
@@ -2236,6 +2237,7 @@ func (ApplicationClientSecretRotatedEventCategory) AllValues() []ApplicationClie
 		ApplicationClientSecretRotatedEventCategoryAdmin,
 		ApplicationClientSecretRotatedEventCategoryEntity,
 		ApplicationClientSecretRotatedEventCategorySignal,
+		ApplicationClientSecretRotatedEventCategoryPolicy,
 	}
 }
 
@@ -2253,6 +2255,8 @@ func (s ApplicationClientSecretRotatedEventCategory) MarshalText() ([]byte, erro
 	case ApplicationClientSecretRotatedEventCategoryEntity:
 		return []byte(s), nil
 	case ApplicationClientSecretRotatedEventCategorySignal:
+		return []byte(s), nil
+	case ApplicationClientSecretRotatedEventCategoryPolicy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -2279,6 +2283,9 @@ func (s *ApplicationClientSecretRotatedEventCategory) UnmarshalText(data []byte)
 		return nil
 	case ApplicationClientSecretRotatedEventCategorySignal:
 		*s = ApplicationClientSecretRotatedEventCategorySignal
+		return nil
+	case ApplicationClientSecretRotatedEventCategoryPolicy:
+		*s = ApplicationClientSecretRotatedEventCategoryPolicy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -2739,6 +2746,7 @@ const (
 	ApplicationCreatedEventCategoryAdmin   ApplicationCreatedEventCategory = "admin"
 	ApplicationCreatedEventCategoryEntity  ApplicationCreatedEventCategory = "entity"
 	ApplicationCreatedEventCategorySignal  ApplicationCreatedEventCategory = "signal"
+	ApplicationCreatedEventCategoryPolicy  ApplicationCreatedEventCategory = "policy"
 )
 
 // AllValues returns all ApplicationCreatedEventCategory values.
@@ -2750,6 +2758,7 @@ func (ApplicationCreatedEventCategory) AllValues() []ApplicationCreatedEventCate
 		ApplicationCreatedEventCategoryAdmin,
 		ApplicationCreatedEventCategoryEntity,
 		ApplicationCreatedEventCategorySignal,
+		ApplicationCreatedEventCategoryPolicy,
 	}
 }
 
@@ -2767,6 +2776,8 @@ func (s ApplicationCreatedEventCategory) MarshalText() ([]byte, error) {
 	case ApplicationCreatedEventCategoryEntity:
 		return []byte(s), nil
 	case ApplicationCreatedEventCategorySignal:
+		return []byte(s), nil
+	case ApplicationCreatedEventCategoryPolicy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -2793,6 +2804,9 @@ func (s *ApplicationCreatedEventCategory) UnmarshalText(data []byte) error {
 		return nil
 	case ApplicationCreatedEventCategorySignal:
 		*s = ApplicationCreatedEventCategorySignal
+		return nil
+	case ApplicationCreatedEventCategoryPolicy:
+		*s = ApplicationCreatedEventCategoryPolicy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -3463,6 +3477,7 @@ const (
 	ApplicationUpdatedEventCategoryAdmin   ApplicationUpdatedEventCategory = "admin"
 	ApplicationUpdatedEventCategoryEntity  ApplicationUpdatedEventCategory = "entity"
 	ApplicationUpdatedEventCategorySignal  ApplicationUpdatedEventCategory = "signal"
+	ApplicationUpdatedEventCategoryPolicy  ApplicationUpdatedEventCategory = "policy"
 )
 
 // AllValues returns all ApplicationUpdatedEventCategory values.
@@ -3474,6 +3489,7 @@ func (ApplicationUpdatedEventCategory) AllValues() []ApplicationUpdatedEventCate
 		ApplicationUpdatedEventCategoryAdmin,
 		ApplicationUpdatedEventCategoryEntity,
 		ApplicationUpdatedEventCategorySignal,
+		ApplicationUpdatedEventCategoryPolicy,
 	}
 }
 
@@ -3491,6 +3507,8 @@ func (s ApplicationUpdatedEventCategory) MarshalText() ([]byte, error) {
 	case ApplicationUpdatedEventCategoryEntity:
 		return []byte(s), nil
 	case ApplicationUpdatedEventCategorySignal:
+		return []byte(s), nil
+	case ApplicationUpdatedEventCategoryPolicy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -3517,6 +3535,9 @@ func (s *ApplicationUpdatedEventCategory) UnmarshalText(data []byte) error {
 		return nil
 	case ApplicationUpdatedEventCategorySignal:
 		*s = ApplicationUpdatedEventCategorySignal
+		return nil
+	case ApplicationUpdatedEventCategoryPolicy:
+		*s = ApplicationUpdatedEventCategoryPolicy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -4366,6 +4387,7 @@ const (
 	AuthAttemptCreatedEventCategoryAdmin   AuthAttemptCreatedEventCategory = "admin"
 	AuthAttemptCreatedEventCategoryEntity  AuthAttemptCreatedEventCategory = "entity"
 	AuthAttemptCreatedEventCategorySignal  AuthAttemptCreatedEventCategory = "signal"
+	AuthAttemptCreatedEventCategoryPolicy  AuthAttemptCreatedEventCategory = "policy"
 )
 
 // AllValues returns all AuthAttemptCreatedEventCategory values.
@@ -4377,6 +4399,7 @@ func (AuthAttemptCreatedEventCategory) AllValues() []AuthAttemptCreatedEventCate
 		AuthAttemptCreatedEventCategoryAdmin,
 		AuthAttemptCreatedEventCategoryEntity,
 		AuthAttemptCreatedEventCategorySignal,
+		AuthAttemptCreatedEventCategoryPolicy,
 	}
 }
 
@@ -4394,6 +4417,8 @@ func (s AuthAttemptCreatedEventCategory) MarshalText() ([]byte, error) {
 	case AuthAttemptCreatedEventCategoryEntity:
 		return []byte(s), nil
 	case AuthAttemptCreatedEventCategorySignal:
+		return []byte(s), nil
+	case AuthAttemptCreatedEventCategoryPolicy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -4420,6 +4445,9 @@ func (s *AuthAttemptCreatedEventCategory) UnmarshalText(data []byte) error {
 		return nil
 	case AuthAttemptCreatedEventCategorySignal:
 		*s = AuthAttemptCreatedEventCategorySignal
+		return nil
+	case AuthAttemptCreatedEventCategoryPolicy:
+		*s = AuthAttemptCreatedEventCategoryPolicy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -4843,6 +4871,7 @@ const (
 	AuthAttemptHandedOffEventCategoryAdmin   AuthAttemptHandedOffEventCategory = "admin"
 	AuthAttemptHandedOffEventCategoryEntity  AuthAttemptHandedOffEventCategory = "entity"
 	AuthAttemptHandedOffEventCategorySignal  AuthAttemptHandedOffEventCategory = "signal"
+	AuthAttemptHandedOffEventCategoryPolicy  AuthAttemptHandedOffEventCategory = "policy"
 )
 
 // AllValues returns all AuthAttemptHandedOffEventCategory values.
@@ -4854,6 +4883,7 @@ func (AuthAttemptHandedOffEventCategory) AllValues() []AuthAttemptHandedOffEvent
 		AuthAttemptHandedOffEventCategoryAdmin,
 		AuthAttemptHandedOffEventCategoryEntity,
 		AuthAttemptHandedOffEventCategorySignal,
+		AuthAttemptHandedOffEventCategoryPolicy,
 	}
 }
 
@@ -4871,6 +4901,8 @@ func (s AuthAttemptHandedOffEventCategory) MarshalText() ([]byte, error) {
 	case AuthAttemptHandedOffEventCategoryEntity:
 		return []byte(s), nil
 	case AuthAttemptHandedOffEventCategorySignal:
+		return []byte(s), nil
+	case AuthAttemptHandedOffEventCategoryPolicy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -4897,6 +4929,9 @@ func (s *AuthAttemptHandedOffEventCategory) UnmarshalText(data []byte) error {
 		return nil
 	case AuthAttemptHandedOffEventCategorySignal:
 		*s = AuthAttemptHandedOffEventCategorySignal
+		return nil
+	case AuthAttemptHandedOffEventCategoryPolicy:
+		*s = AuthAttemptHandedOffEventCategoryPolicy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -5534,6 +5569,7 @@ const (
 	AuthCheckFailedEventCategoryAdmin   AuthCheckFailedEventCategory = "admin"
 	AuthCheckFailedEventCategoryEntity  AuthCheckFailedEventCategory = "entity"
 	AuthCheckFailedEventCategorySignal  AuthCheckFailedEventCategory = "signal"
+	AuthCheckFailedEventCategoryPolicy  AuthCheckFailedEventCategory = "policy"
 )
 
 // AllValues returns all AuthCheckFailedEventCategory values.
@@ -5545,6 +5581,7 @@ func (AuthCheckFailedEventCategory) AllValues() []AuthCheckFailedEventCategory {
 		AuthCheckFailedEventCategoryAdmin,
 		AuthCheckFailedEventCategoryEntity,
 		AuthCheckFailedEventCategorySignal,
+		AuthCheckFailedEventCategoryPolicy,
 	}
 }
 
@@ -5562,6 +5599,8 @@ func (s AuthCheckFailedEventCategory) MarshalText() ([]byte, error) {
 	case AuthCheckFailedEventCategoryEntity:
 		return []byte(s), nil
 	case AuthCheckFailedEventCategorySignal:
+		return []byte(s), nil
+	case AuthCheckFailedEventCategoryPolicy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -5588,6 +5627,9 @@ func (s *AuthCheckFailedEventCategory) UnmarshalText(data []byte) error {
 		return nil
 	case AuthCheckFailedEventCategorySignal:
 		*s = AuthCheckFailedEventCategorySignal
+		return nil
+	case AuthCheckFailedEventCategoryPolicy:
+		*s = AuthCheckFailedEventCategoryPolicy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -6051,6 +6093,7 @@ const (
 	AuthCheckSucceededEventCategoryAdmin   AuthCheckSucceededEventCategory = "admin"
 	AuthCheckSucceededEventCategoryEntity  AuthCheckSucceededEventCategory = "entity"
 	AuthCheckSucceededEventCategorySignal  AuthCheckSucceededEventCategory = "signal"
+	AuthCheckSucceededEventCategoryPolicy  AuthCheckSucceededEventCategory = "policy"
 )
 
 // AllValues returns all AuthCheckSucceededEventCategory values.
@@ -6062,6 +6105,7 @@ func (AuthCheckSucceededEventCategory) AllValues() []AuthCheckSucceededEventCate
 		AuthCheckSucceededEventCategoryAdmin,
 		AuthCheckSucceededEventCategoryEntity,
 		AuthCheckSucceededEventCategorySignal,
+		AuthCheckSucceededEventCategoryPolicy,
 	}
 }
 
@@ -6079,6 +6123,8 @@ func (s AuthCheckSucceededEventCategory) MarshalText() ([]byte, error) {
 	case AuthCheckSucceededEventCategoryEntity:
 		return []byte(s), nil
 	case AuthCheckSucceededEventCategorySignal:
+		return []byte(s), nil
+	case AuthCheckSucceededEventCategoryPolicy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -6105,6 +6151,9 @@ func (s *AuthCheckSucceededEventCategory) UnmarshalText(data []byte) error {
 		return nil
 	case AuthCheckSucceededEventCategorySignal:
 		*s = AuthCheckSucceededEventCategorySignal
+		return nil
+	case AuthCheckSucceededEventCategoryPolicy:
+		*s = AuthCheckSucceededEventCategoryPolicy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -6581,6 +6630,7 @@ const (
 	AuthFactorPasskeyEnrolledEventCategoryAdmin   AuthFactorPasskeyEnrolledEventCategory = "admin"
 	AuthFactorPasskeyEnrolledEventCategoryEntity  AuthFactorPasskeyEnrolledEventCategory = "entity"
 	AuthFactorPasskeyEnrolledEventCategorySignal  AuthFactorPasskeyEnrolledEventCategory = "signal"
+	AuthFactorPasskeyEnrolledEventCategoryPolicy  AuthFactorPasskeyEnrolledEventCategory = "policy"
 )
 
 // AllValues returns all AuthFactorPasskeyEnrolledEventCategory values.
@@ -6592,6 +6642,7 @@ func (AuthFactorPasskeyEnrolledEventCategory) AllValues() []AuthFactorPasskeyEnr
 		AuthFactorPasskeyEnrolledEventCategoryAdmin,
 		AuthFactorPasskeyEnrolledEventCategoryEntity,
 		AuthFactorPasskeyEnrolledEventCategorySignal,
+		AuthFactorPasskeyEnrolledEventCategoryPolicy,
 	}
 }
 
@@ -6609,6 +6660,8 @@ func (s AuthFactorPasskeyEnrolledEventCategory) MarshalText() ([]byte, error) {
 	case AuthFactorPasskeyEnrolledEventCategoryEntity:
 		return []byte(s), nil
 	case AuthFactorPasskeyEnrolledEventCategorySignal:
+		return []byte(s), nil
+	case AuthFactorPasskeyEnrolledEventCategoryPolicy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -6635,6 +6688,9 @@ func (s *AuthFactorPasskeyEnrolledEventCategory) UnmarshalText(data []byte) erro
 		return nil
 	case AuthFactorPasskeyEnrolledEventCategorySignal:
 		*s = AuthFactorPasskeyEnrolledEventCategorySignal
+		return nil
+	case AuthFactorPasskeyEnrolledEventCategoryPolicy:
+		*s = AuthFactorPasskeyEnrolledEventCategoryPolicy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -7058,6 +7114,7 @@ const (
 	AuthFactorPasswordSetEventCategoryAdmin   AuthFactorPasswordSetEventCategory = "admin"
 	AuthFactorPasswordSetEventCategoryEntity  AuthFactorPasswordSetEventCategory = "entity"
 	AuthFactorPasswordSetEventCategorySignal  AuthFactorPasswordSetEventCategory = "signal"
+	AuthFactorPasswordSetEventCategoryPolicy  AuthFactorPasswordSetEventCategory = "policy"
 )
 
 // AllValues returns all AuthFactorPasswordSetEventCategory values.
@@ -7069,6 +7126,7 @@ func (AuthFactorPasswordSetEventCategory) AllValues() []AuthFactorPasswordSetEve
 		AuthFactorPasswordSetEventCategoryAdmin,
 		AuthFactorPasswordSetEventCategoryEntity,
 		AuthFactorPasswordSetEventCategorySignal,
+		AuthFactorPasswordSetEventCategoryPolicy,
 	}
 }
 
@@ -7086,6 +7144,8 @@ func (s AuthFactorPasswordSetEventCategory) MarshalText() ([]byte, error) {
 	case AuthFactorPasswordSetEventCategoryEntity:
 		return []byte(s), nil
 	case AuthFactorPasswordSetEventCategorySignal:
+		return []byte(s), nil
+	case AuthFactorPasswordSetEventCategoryPolicy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -7112,6 +7172,9 @@ func (s *AuthFactorPasswordSetEventCategory) UnmarshalText(data []byte) error {
 		return nil
 	case AuthFactorPasswordSetEventCategorySignal:
 		*s = AuthFactorPasswordSetEventCategorySignal
+		return nil
+	case AuthFactorPasswordSetEventCategoryPolicy:
+		*s = AuthFactorPasswordSetEventCategoryPolicy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -7639,6 +7702,7 @@ const (
 	AuthRequestCreatedEventCategoryAdmin   AuthRequestCreatedEventCategory = "admin"
 	AuthRequestCreatedEventCategoryEntity  AuthRequestCreatedEventCategory = "entity"
 	AuthRequestCreatedEventCategorySignal  AuthRequestCreatedEventCategory = "signal"
+	AuthRequestCreatedEventCategoryPolicy  AuthRequestCreatedEventCategory = "policy"
 )
 
 // AllValues returns all AuthRequestCreatedEventCategory values.
@@ -7650,6 +7714,7 @@ func (AuthRequestCreatedEventCategory) AllValues() []AuthRequestCreatedEventCate
 		AuthRequestCreatedEventCategoryAdmin,
 		AuthRequestCreatedEventCategoryEntity,
 		AuthRequestCreatedEventCategorySignal,
+		AuthRequestCreatedEventCategoryPolicy,
 	}
 }
 
@@ -7667,6 +7732,8 @@ func (s AuthRequestCreatedEventCategory) MarshalText() ([]byte, error) {
 	case AuthRequestCreatedEventCategoryEntity:
 		return []byte(s), nil
 	case AuthRequestCreatedEventCategorySignal:
+		return []byte(s), nil
+	case AuthRequestCreatedEventCategoryPolicy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -7693,6 +7760,9 @@ func (s *AuthRequestCreatedEventCategory) UnmarshalText(data []byte) error {
 		return nil
 	case AuthRequestCreatedEventCategorySignal:
 		*s = AuthRequestCreatedEventCategorySignal
+		return nil
+	case AuthRequestCreatedEventCategoryPolicy:
+		*s = AuthRequestCreatedEventCategoryPolicy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -8132,6 +8202,7 @@ const (
 	AuthRequestExchangeFailedEventCategoryAdmin   AuthRequestExchangeFailedEventCategory = "admin"
 	AuthRequestExchangeFailedEventCategoryEntity  AuthRequestExchangeFailedEventCategory = "entity"
 	AuthRequestExchangeFailedEventCategorySignal  AuthRequestExchangeFailedEventCategory = "signal"
+	AuthRequestExchangeFailedEventCategoryPolicy  AuthRequestExchangeFailedEventCategory = "policy"
 )
 
 // AllValues returns all AuthRequestExchangeFailedEventCategory values.
@@ -8143,6 +8214,7 @@ func (AuthRequestExchangeFailedEventCategory) AllValues() []AuthRequestExchangeF
 		AuthRequestExchangeFailedEventCategoryAdmin,
 		AuthRequestExchangeFailedEventCategoryEntity,
 		AuthRequestExchangeFailedEventCategorySignal,
+		AuthRequestExchangeFailedEventCategoryPolicy,
 	}
 }
 
@@ -8160,6 +8232,8 @@ func (s AuthRequestExchangeFailedEventCategory) MarshalText() ([]byte, error) {
 	case AuthRequestExchangeFailedEventCategoryEntity:
 		return []byte(s), nil
 	case AuthRequestExchangeFailedEventCategorySignal:
+		return []byte(s), nil
+	case AuthRequestExchangeFailedEventCategoryPolicy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -8186,6 +8260,9 @@ func (s *AuthRequestExchangeFailedEventCategory) UnmarshalText(data []byte) erro
 		return nil
 	case AuthRequestExchangeFailedEventCategorySignal:
 		*s = AuthRequestExchangeFailedEventCategorySignal
+		return nil
+	case AuthRequestExchangeFailedEventCategoryPolicy:
+		*s = AuthRequestExchangeFailedEventCategoryPolicy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -8737,6 +8814,7 @@ const (
 	AuthSSOAuthorizationFailedEventCategoryAdmin   AuthSSOAuthorizationFailedEventCategory = "admin"
 	AuthSSOAuthorizationFailedEventCategoryEntity  AuthSSOAuthorizationFailedEventCategory = "entity"
 	AuthSSOAuthorizationFailedEventCategorySignal  AuthSSOAuthorizationFailedEventCategory = "signal"
+	AuthSSOAuthorizationFailedEventCategoryPolicy  AuthSSOAuthorizationFailedEventCategory = "policy"
 )
 
 // AllValues returns all AuthSSOAuthorizationFailedEventCategory values.
@@ -8748,6 +8826,7 @@ func (AuthSSOAuthorizationFailedEventCategory) AllValues() []AuthSSOAuthorizatio
 		AuthSSOAuthorizationFailedEventCategoryAdmin,
 		AuthSSOAuthorizationFailedEventCategoryEntity,
 		AuthSSOAuthorizationFailedEventCategorySignal,
+		AuthSSOAuthorizationFailedEventCategoryPolicy,
 	}
 }
 
@@ -8765,6 +8844,8 @@ func (s AuthSSOAuthorizationFailedEventCategory) MarshalText() ([]byte, error) {
 	case AuthSSOAuthorizationFailedEventCategoryEntity:
 		return []byte(s), nil
 	case AuthSSOAuthorizationFailedEventCategorySignal:
+		return []byte(s), nil
+	case AuthSSOAuthorizationFailedEventCategoryPolicy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -8791,6 +8872,9 @@ func (s *AuthSSOAuthorizationFailedEventCategory) UnmarshalText(data []byte) err
 		return nil
 	case AuthSSOAuthorizationFailedEventCategorySignal:
 		*s = AuthSSOAuthorizationFailedEventCategorySignal
+		return nil
+	case AuthSSOAuthorizationFailedEventCategoryPolicy:
+		*s = AuthSSOAuthorizationFailedEventCategoryPolicy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -9214,6 +9298,7 @@ const (
 	AuthSSOExchangeFailedEventCategoryAdmin   AuthSSOExchangeFailedEventCategory = "admin"
 	AuthSSOExchangeFailedEventCategoryEntity  AuthSSOExchangeFailedEventCategory = "entity"
 	AuthSSOExchangeFailedEventCategorySignal  AuthSSOExchangeFailedEventCategory = "signal"
+	AuthSSOExchangeFailedEventCategoryPolicy  AuthSSOExchangeFailedEventCategory = "policy"
 )
 
 // AllValues returns all AuthSSOExchangeFailedEventCategory values.
@@ -9225,6 +9310,7 @@ func (AuthSSOExchangeFailedEventCategory) AllValues() []AuthSSOExchangeFailedEve
 		AuthSSOExchangeFailedEventCategoryAdmin,
 		AuthSSOExchangeFailedEventCategoryEntity,
 		AuthSSOExchangeFailedEventCategorySignal,
+		AuthSSOExchangeFailedEventCategoryPolicy,
 	}
 }
 
@@ -9242,6 +9328,8 @@ func (s AuthSSOExchangeFailedEventCategory) MarshalText() ([]byte, error) {
 	case AuthSSOExchangeFailedEventCategoryEntity:
 		return []byte(s), nil
 	case AuthSSOExchangeFailedEventCategorySignal:
+		return []byte(s), nil
+	case AuthSSOExchangeFailedEventCategoryPolicy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -9268,6 +9356,9 @@ func (s *AuthSSOExchangeFailedEventCategory) UnmarshalText(data []byte) error {
 		return nil
 	case AuthSSOExchangeFailedEventCategorySignal:
 		*s = AuthSSOExchangeFailedEventCategorySignal
+		return nil
+	case AuthSSOExchangeFailedEventCategoryPolicy:
+		*s = AuthSSOExchangeFailedEventCategoryPolicy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -9691,6 +9782,7 @@ const (
 	AuthSSOExchangeSucceededEventCategoryAdmin   AuthSSOExchangeSucceededEventCategory = "admin"
 	AuthSSOExchangeSucceededEventCategoryEntity  AuthSSOExchangeSucceededEventCategory = "entity"
 	AuthSSOExchangeSucceededEventCategorySignal  AuthSSOExchangeSucceededEventCategory = "signal"
+	AuthSSOExchangeSucceededEventCategoryPolicy  AuthSSOExchangeSucceededEventCategory = "policy"
 )
 
 // AllValues returns all AuthSSOExchangeSucceededEventCategory values.
@@ -9702,6 +9794,7 @@ func (AuthSSOExchangeSucceededEventCategory) AllValues() []AuthSSOExchangeSuccee
 		AuthSSOExchangeSucceededEventCategoryAdmin,
 		AuthSSOExchangeSucceededEventCategoryEntity,
 		AuthSSOExchangeSucceededEventCategorySignal,
+		AuthSSOExchangeSucceededEventCategoryPolicy,
 	}
 }
 
@@ -9719,6 +9812,8 @@ func (s AuthSSOExchangeSucceededEventCategory) MarshalText() ([]byte, error) {
 	case AuthSSOExchangeSucceededEventCategoryEntity:
 		return []byte(s), nil
 	case AuthSSOExchangeSucceededEventCategorySignal:
+		return []byte(s), nil
+	case AuthSSOExchangeSucceededEventCategoryPolicy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -9745,6 +9840,9 @@ func (s *AuthSSOExchangeSucceededEventCategory) UnmarshalText(data []byte) error
 		return nil
 	case AuthSSOExchangeSucceededEventCategorySignal:
 		*s = AuthSSOExchangeSucceededEventCategorySignal
+		return nil
+	case AuthSSOExchangeSucceededEventCategoryPolicy:
+		*s = AuthSSOExchangeSucceededEventCategoryPolicy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -10221,6 +10319,7 @@ const (
 	AuthTokenIssuedEventCategoryAdmin   AuthTokenIssuedEventCategory = "admin"
 	AuthTokenIssuedEventCategoryEntity  AuthTokenIssuedEventCategory = "entity"
 	AuthTokenIssuedEventCategorySignal  AuthTokenIssuedEventCategory = "signal"
+	AuthTokenIssuedEventCategoryPolicy  AuthTokenIssuedEventCategory = "policy"
 )
 
 // AllValues returns all AuthTokenIssuedEventCategory values.
@@ -10232,6 +10331,7 @@ func (AuthTokenIssuedEventCategory) AllValues() []AuthTokenIssuedEventCategory {
 		AuthTokenIssuedEventCategoryAdmin,
 		AuthTokenIssuedEventCategoryEntity,
 		AuthTokenIssuedEventCategorySignal,
+		AuthTokenIssuedEventCategoryPolicy,
 	}
 }
 
@@ -10249,6 +10349,8 @@ func (s AuthTokenIssuedEventCategory) MarshalText() ([]byte, error) {
 	case AuthTokenIssuedEventCategoryEntity:
 		return []byte(s), nil
 	case AuthTokenIssuedEventCategorySignal:
+		return []byte(s), nil
+	case AuthTokenIssuedEventCategoryPolicy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -10275,6 +10377,9 @@ func (s *AuthTokenIssuedEventCategory) UnmarshalText(data []byte) error {
 		return nil
 	case AuthTokenIssuedEventCategorySignal:
 		*s = AuthTokenIssuedEventCategorySignal
+		return nil
+	case AuthTokenIssuedEventCategoryPolicy:
+		*s = AuthTokenIssuedEventCategoryPolicy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -10727,6 +10832,7 @@ const (
 	AuthTokenRevokedEventCategoryAdmin   AuthTokenRevokedEventCategory = "admin"
 	AuthTokenRevokedEventCategoryEntity  AuthTokenRevokedEventCategory = "entity"
 	AuthTokenRevokedEventCategorySignal  AuthTokenRevokedEventCategory = "signal"
+	AuthTokenRevokedEventCategoryPolicy  AuthTokenRevokedEventCategory = "policy"
 )
 
 // AllValues returns all AuthTokenRevokedEventCategory values.
@@ -10738,6 +10844,7 @@ func (AuthTokenRevokedEventCategory) AllValues() []AuthTokenRevokedEventCategory
 		AuthTokenRevokedEventCategoryAdmin,
 		AuthTokenRevokedEventCategoryEntity,
 		AuthTokenRevokedEventCategorySignal,
+		AuthTokenRevokedEventCategoryPolicy,
 	}
 }
 
@@ -10755,6 +10862,8 @@ func (s AuthTokenRevokedEventCategory) MarshalText() ([]byte, error) {
 	case AuthTokenRevokedEventCategoryEntity:
 		return []byte(s), nil
 	case AuthTokenRevokedEventCategorySignal:
+		return []byte(s), nil
+	case AuthTokenRevokedEventCategoryPolicy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -10781,6 +10890,9 @@ func (s *AuthTokenRevokedEventCategory) UnmarshalText(data []byte) error {
 		return nil
 	case AuthTokenRevokedEventCategorySignal:
 		*s = AuthTokenRevokedEventCategorySignal
+		return nil
+	case AuthTokenRevokedEventCategoryPolicy:
+		*s = AuthTokenRevokedEventCategoryPolicy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -11348,6 +11460,7 @@ const (
 	AuthzGrantedEventCategoryAdmin   AuthzGrantedEventCategory = "admin"
 	AuthzGrantedEventCategoryEntity  AuthzGrantedEventCategory = "entity"
 	AuthzGrantedEventCategorySignal  AuthzGrantedEventCategory = "signal"
+	AuthzGrantedEventCategoryPolicy  AuthzGrantedEventCategory = "policy"
 )
 
 // AllValues returns all AuthzGrantedEventCategory values.
@@ -11359,6 +11472,7 @@ func (AuthzGrantedEventCategory) AllValues() []AuthzGrantedEventCategory {
 		AuthzGrantedEventCategoryAdmin,
 		AuthzGrantedEventCategoryEntity,
 		AuthzGrantedEventCategorySignal,
+		AuthzGrantedEventCategoryPolicy,
 	}
 }
 
@@ -11376,6 +11490,8 @@ func (s AuthzGrantedEventCategory) MarshalText() ([]byte, error) {
 	case AuthzGrantedEventCategoryEntity:
 		return []byte(s), nil
 	case AuthzGrantedEventCategorySignal:
+		return []byte(s), nil
+	case AuthzGrantedEventCategoryPolicy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -11402,6 +11518,9 @@ func (s *AuthzGrantedEventCategory) UnmarshalText(data []byte) error {
 		return nil
 	case AuthzGrantedEventCategorySignal:
 		*s = AuthzGrantedEventCategorySignal
+		return nil
+	case AuthzGrantedEventCategoryPolicy:
+		*s = AuthzGrantedEventCategoryPolicy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -11863,6 +11982,7 @@ const (
 	AuthzRevokedEventCategoryAdmin   AuthzRevokedEventCategory = "admin"
 	AuthzRevokedEventCategoryEntity  AuthzRevokedEventCategory = "entity"
 	AuthzRevokedEventCategorySignal  AuthzRevokedEventCategory = "signal"
+	AuthzRevokedEventCategoryPolicy  AuthzRevokedEventCategory = "policy"
 )
 
 // AllValues returns all AuthzRevokedEventCategory values.
@@ -11874,6 +11994,7 @@ func (AuthzRevokedEventCategory) AllValues() []AuthzRevokedEventCategory {
 		AuthzRevokedEventCategoryAdmin,
 		AuthzRevokedEventCategoryEntity,
 		AuthzRevokedEventCategorySignal,
+		AuthzRevokedEventCategoryPolicy,
 	}
 }
 
@@ -11891,6 +12012,8 @@ func (s AuthzRevokedEventCategory) MarshalText() ([]byte, error) {
 	case AuthzRevokedEventCategoryEntity:
 		return []byte(s), nil
 	case AuthzRevokedEventCategorySignal:
+		return []byte(s), nil
+	case AuthzRevokedEventCategoryPolicy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -11917,6 +12040,9 @@ func (s *AuthzRevokedEventCategory) UnmarshalText(data []byte) error {
 		return nil
 	case AuthzRevokedEventCategorySignal:
 		*s = AuthzRevokedEventCategorySignal
+		return nil
+	case AuthzRevokedEventCategoryPolicy:
+		*s = AuthzRevokedEventCategoryPolicy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -12560,6 +12686,7 @@ const (
 	BrandingCreatedEventCategoryAdmin   BrandingCreatedEventCategory = "admin"
 	BrandingCreatedEventCategoryEntity  BrandingCreatedEventCategory = "entity"
 	BrandingCreatedEventCategorySignal  BrandingCreatedEventCategory = "signal"
+	BrandingCreatedEventCategoryPolicy  BrandingCreatedEventCategory = "policy"
 )
 
 // AllValues returns all BrandingCreatedEventCategory values.
@@ -12571,6 +12698,7 @@ func (BrandingCreatedEventCategory) AllValues() []BrandingCreatedEventCategory {
 		BrandingCreatedEventCategoryAdmin,
 		BrandingCreatedEventCategoryEntity,
 		BrandingCreatedEventCategorySignal,
+		BrandingCreatedEventCategoryPolicy,
 	}
 }
 
@@ -12588,6 +12716,8 @@ func (s BrandingCreatedEventCategory) MarshalText() ([]byte, error) {
 	case BrandingCreatedEventCategoryEntity:
 		return []byte(s), nil
 	case BrandingCreatedEventCategorySignal:
+		return []byte(s), nil
+	case BrandingCreatedEventCategoryPolicy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -12614,6 +12744,9 @@ func (s *BrandingCreatedEventCategory) UnmarshalText(data []byte) error {
 		return nil
 	case BrandingCreatedEventCategorySignal:
 		*s = BrandingCreatedEventCategorySignal
+		return nil
+	case BrandingCreatedEventCategoryPolicy:
+		*s = BrandingCreatedEventCategoryPolicy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -29426,6 +29559,7 @@ const (
 	DeploymentCreatedEventCategoryAdmin   DeploymentCreatedEventCategory = "admin"
 	DeploymentCreatedEventCategoryEntity  DeploymentCreatedEventCategory = "entity"
 	DeploymentCreatedEventCategorySignal  DeploymentCreatedEventCategory = "signal"
+	DeploymentCreatedEventCategoryPolicy  DeploymentCreatedEventCategory = "policy"
 )
 
 // AllValues returns all DeploymentCreatedEventCategory values.
@@ -29437,6 +29571,7 @@ func (DeploymentCreatedEventCategory) AllValues() []DeploymentCreatedEventCatego
 		DeploymentCreatedEventCategoryAdmin,
 		DeploymentCreatedEventCategoryEntity,
 		DeploymentCreatedEventCategorySignal,
+		DeploymentCreatedEventCategoryPolicy,
 	}
 }
 
@@ -29454,6 +29589,8 @@ func (s DeploymentCreatedEventCategory) MarshalText() ([]byte, error) {
 	case DeploymentCreatedEventCategoryEntity:
 		return []byte(s), nil
 	case DeploymentCreatedEventCategorySignal:
+		return []byte(s), nil
+	case DeploymentCreatedEventCategoryPolicy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -29480,6 +29617,9 @@ func (s *DeploymentCreatedEventCategory) UnmarshalText(data []byte) error {
 		return nil
 	case DeploymentCreatedEventCategorySignal:
 		*s = DeploymentCreatedEventCategorySignal
+		return nil
+	case DeploymentCreatedEventCategoryPolicy:
+		*s = DeploymentCreatedEventCategoryPolicy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -31121,6 +31261,8 @@ type Event struct {
 	OriginAddedEvent                    OriginAddedEvent
 	OriginRemovedEvent                  OriginRemovedEvent
 	PolicyCreatedEvent                  PolicyCreatedEvent
+	PolicyEvaluateAllowedEvent          PolicyEvaluateAllowedEvent
+	PolicyEvaluateDeniedEvent           PolicyEvaluateDeniedEvent
 	PolicyUpdatedEvent                  PolicyUpdatedEvent
 	PreviewRemovedEvent                 PreviewRemovedEvent
 	ProjectCreatedEvent                 ProjectCreatedEvent
@@ -31185,6 +31327,8 @@ const (
 	OriginAddedEventEvent                    EventType = "origin.added"
 	OriginRemovedEventEvent                  EventType = "origin.removed"
 	PolicyCreatedEventEvent                  EventType = "policy.created"
+	PolicyEvaluateAllowedEventEvent          EventType = "policy.evaluate.allowed"
+	PolicyEvaluateDeniedEventEvent           EventType = "policy.evaluate.denied"
 	PolicyUpdatedEventEvent                  EventType = "policy.updated"
 	PreviewRemovedEventEvent                 EventType = "preview.removed"
 	ProjectCreatedEventEvent                 EventType = "project.created"
@@ -31331,6 +31475,12 @@ func (s Event) IsOriginRemovedEvent() bool { return s.Type == OriginRemovedEvent
 
 // IsPolicyCreatedEvent reports whether Event is PolicyCreatedEvent.
 func (s Event) IsPolicyCreatedEvent() bool { return s.Type == PolicyCreatedEventEvent }
+
+// IsPolicyEvaluateAllowedEvent reports whether Event is PolicyEvaluateAllowedEvent.
+func (s Event) IsPolicyEvaluateAllowedEvent() bool { return s.Type == PolicyEvaluateAllowedEventEvent }
+
+// IsPolicyEvaluateDeniedEvent reports whether Event is PolicyEvaluateDeniedEvent.
+func (s Event) IsPolicyEvaluateDeniedEvent() bool { return s.Type == PolicyEvaluateDeniedEventEvent }
 
 // IsPolicyUpdatedEvent reports whether Event is PolicyUpdatedEvent.
 func (s Event) IsPolicyUpdatedEvent() bool { return s.Type == PolicyUpdatedEventEvent }
@@ -32151,6 +32301,48 @@ func NewPolicyCreatedEventEvent(v PolicyCreatedEvent) Event {
 	return s
 }
 
+// SetPolicyEvaluateAllowedEvent sets Event to PolicyEvaluateAllowedEvent.
+func (s *Event) SetPolicyEvaluateAllowedEvent(v PolicyEvaluateAllowedEvent) {
+	s.Type = PolicyEvaluateAllowedEventEvent
+	s.PolicyEvaluateAllowedEvent = v
+}
+
+// GetPolicyEvaluateAllowedEvent returns PolicyEvaluateAllowedEvent and true boolean if Event is PolicyEvaluateAllowedEvent.
+func (s Event) GetPolicyEvaluateAllowedEvent() (v PolicyEvaluateAllowedEvent, ok bool) {
+	if !s.IsPolicyEvaluateAllowedEvent() {
+		return v, false
+	}
+	return s.PolicyEvaluateAllowedEvent, true
+}
+
+// NewPolicyEvaluateAllowedEventEvent returns new Event from PolicyEvaluateAllowedEvent.
+func NewPolicyEvaluateAllowedEventEvent(v PolicyEvaluateAllowedEvent) Event {
+	var s Event
+	s.SetPolicyEvaluateAllowedEvent(v)
+	return s
+}
+
+// SetPolicyEvaluateDeniedEvent sets Event to PolicyEvaluateDeniedEvent.
+func (s *Event) SetPolicyEvaluateDeniedEvent(v PolicyEvaluateDeniedEvent) {
+	s.Type = PolicyEvaluateDeniedEventEvent
+	s.PolicyEvaluateDeniedEvent = v
+}
+
+// GetPolicyEvaluateDeniedEvent returns PolicyEvaluateDeniedEvent and true boolean if Event is PolicyEvaluateDeniedEvent.
+func (s Event) GetPolicyEvaluateDeniedEvent() (v PolicyEvaluateDeniedEvent, ok bool) {
+	if !s.IsPolicyEvaluateDeniedEvent() {
+		return v, false
+	}
+	return s.PolicyEvaluateDeniedEvent, true
+}
+
+// NewPolicyEvaluateDeniedEventEvent returns new Event from PolicyEvaluateDeniedEvent.
+func NewPolicyEvaluateDeniedEventEvent(v PolicyEvaluateDeniedEvent) Event {
+	var s Event
+	s.SetPolicyEvaluateDeniedEvent(v)
+	return s
+}
+
 // SetPolicyUpdatedEvent sets Event to PolicyUpdatedEvent.
 func (s *Event) SetPolicyUpdatedEvent(v PolicyUpdatedEvent) {
 	s.Type = PolicyUpdatedEventEvent
@@ -32606,6 +32798,14 @@ type EventMetadata struct {
 	// whose trace was sampled. It leads from the event to the request's trace in the operator's tracing
 	// backend. It is observed context, not a filter: `correlation_id` and `request_id` correlate events.
 	TraceID OptString `json:"trace_id"`
+	// What made the request for its caller, when the server made it and no client sent it to the API
+	// itself, set only on events from an API request (`request.api`). `mcp`: a tool call on the MCP
+	// endpoint (`/api/v1/mcp`), which the endpoint sends as the operation's own request. Absent on a
+	// request a client sent directly, so the same credential's calls through an agent and its direct calls
+	// can be told apart. The server sets it; no header does. It is not a filter. Values today: `mcp`. A
+	// later server may record another surface, so a reader keeps a value it does not know rather than
+	// refusing the event.
+	InvokedBy OptString `json:"invoked_by"`
 	// The observed HTTP requestor context, set only on events from an API request (`request.api`).
 	Client          OptEventMetadataClient `json:"client"`
 	AdditionalProps EventMetadataAdditional
@@ -32619,6 +32819,11 @@ func (s *EventMetadata) GetAuthorization() OptEventMetadataAuthorization {
 // GetTraceID returns the value of TraceID.
 func (s *EventMetadata) GetTraceID() OptString {
 	return s.TraceID
+}
+
+// GetInvokedBy returns the value of InvokedBy.
+func (s *EventMetadata) GetInvokedBy() OptString {
+	return s.InvokedBy
 }
 
 // GetClient returns the value of Client.
@@ -32639,6 +32844,11 @@ func (s *EventMetadata) SetAuthorization(val OptEventMetadataAuthorization) {
 // SetTraceID sets the value of TraceID.
 func (s *EventMetadata) SetTraceID(val OptString) {
 	s.TraceID = val
+}
+
+// SetInvokedBy sets the value of InvokedBy.
+func (s *EventMetadata) SetInvokedBy(val OptString) {
+	s.InvokedBy = val
 }
 
 // SetClient sets the value of Client.
@@ -34429,6 +34639,59 @@ func (s *FlowCompleted) SetDetails(val OptFlowCompletedDetails) {
 type FlowCompletedDetails map[string]jx.Raw
 
 func (s *FlowCompletedDetails) init() FlowCompletedDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type FlowConsentScopesInvalid struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptFlowConsentScopesInvalidDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *FlowConsentScopesInvalid) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *FlowConsentScopesInvalid) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *FlowConsentScopesInvalid) GetDetails() OptFlowConsentScopesInvalidDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *FlowConsentScopesInvalid) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *FlowConsentScopesInvalid) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *FlowConsentScopesInvalid) SetDetails(val OptFlowConsentScopesInvalidDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type FlowConsentScopesInvalidDetails map[string]jx.Raw
+
+func (s *FlowConsentScopesInvalidDetails) init() FlowConsentScopesInvalidDetails {
 	m := *s
 	if m == nil {
 		m = map[string]jx.Raw{}
@@ -36261,6 +36524,7 @@ const (
 	FlowSignupChallengeConsumedEventCategoryAdmin   FlowSignupChallengeConsumedEventCategory = "admin"
 	FlowSignupChallengeConsumedEventCategoryEntity  FlowSignupChallengeConsumedEventCategory = "entity"
 	FlowSignupChallengeConsumedEventCategorySignal  FlowSignupChallengeConsumedEventCategory = "signal"
+	FlowSignupChallengeConsumedEventCategoryPolicy  FlowSignupChallengeConsumedEventCategory = "policy"
 )
 
 // AllValues returns all FlowSignupChallengeConsumedEventCategory values.
@@ -36272,6 +36536,7 @@ func (FlowSignupChallengeConsumedEventCategory) AllValues() []FlowSignupChalleng
 		FlowSignupChallengeConsumedEventCategoryAdmin,
 		FlowSignupChallengeConsumedEventCategoryEntity,
 		FlowSignupChallengeConsumedEventCategorySignal,
+		FlowSignupChallengeConsumedEventCategoryPolicy,
 	}
 }
 
@@ -36289,6 +36554,8 @@ func (s FlowSignupChallengeConsumedEventCategory) MarshalText() ([]byte, error) 
 	case FlowSignupChallengeConsumedEventCategoryEntity:
 		return []byte(s), nil
 	case FlowSignupChallengeConsumedEventCategorySignal:
+		return []byte(s), nil
+	case FlowSignupChallengeConsumedEventCategoryPolicy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -36315,6 +36582,9 @@ func (s *FlowSignupChallengeConsumedEventCategory) UnmarshalText(data []byte) er
 		return nil
 	case FlowSignupChallengeConsumedEventCategorySignal:
 		*s = FlowSignupChallengeConsumedEventCategorySignal
+		return nil
+	case FlowSignupChallengeConsumedEventCategoryPolicy:
+		*s = FlowSignupChallengeConsumedEventCategoryPolicy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -36738,6 +37008,7 @@ const (
 	FlowSignupChallengeIssuedEventCategoryAdmin   FlowSignupChallengeIssuedEventCategory = "admin"
 	FlowSignupChallengeIssuedEventCategoryEntity  FlowSignupChallengeIssuedEventCategory = "entity"
 	FlowSignupChallengeIssuedEventCategorySignal  FlowSignupChallengeIssuedEventCategory = "signal"
+	FlowSignupChallengeIssuedEventCategoryPolicy  FlowSignupChallengeIssuedEventCategory = "policy"
 )
 
 // AllValues returns all FlowSignupChallengeIssuedEventCategory values.
@@ -36749,6 +37020,7 @@ func (FlowSignupChallengeIssuedEventCategory) AllValues() []FlowSignupChallengeI
 		FlowSignupChallengeIssuedEventCategoryAdmin,
 		FlowSignupChallengeIssuedEventCategoryEntity,
 		FlowSignupChallengeIssuedEventCategorySignal,
+		FlowSignupChallengeIssuedEventCategoryPolicy,
 	}
 }
 
@@ -36766,6 +37038,8 @@ func (s FlowSignupChallengeIssuedEventCategory) MarshalText() ([]byte, error) {
 	case FlowSignupChallengeIssuedEventCategoryEntity:
 		return []byte(s), nil
 	case FlowSignupChallengeIssuedEventCategorySignal:
+		return []byte(s), nil
+	case FlowSignupChallengeIssuedEventCategoryPolicy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -36792,6 +37066,9 @@ func (s *FlowSignupChallengeIssuedEventCategory) UnmarshalText(data []byte) erro
 		return nil
 	case FlowSignupChallengeIssuedEventCategorySignal:
 		*s = FlowSignupChallengeIssuedEventCategorySignal
+		return nil
+	case FlowSignupChallengeIssuedEventCategoryPolicy:
+		*s = FlowSignupChallengeIssuedEventCategoryPolicy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -36943,14 +37220,25 @@ type FlowStep struct {
 	// not the project's own, after the user has signed in and before the client gets its answer. No flow
 	// definition holds this step, and none can remove it.
 	//
-	// The step has no fields and two actions, both of kind `submit`: `accept` continues to the client with
-	// an authorization code, and `deny` returns to the client with `error=access_denied`. Either way the
-	// flow ends in a `redirect`.
+	// The step has two actions, both of kind `submit`: `accept` continues to the client with an
+	// authorization code, and `deny` returns to the client with `error=access_denied`. Either way the flow
+	// ends in a `redirect`.
+	//
+	// The user chooses the scopes. `accept` names the scopes the user grants in `fields.scopes`, a list of
+	// `scopes[].name`. They must be some of the requested ones and, when any requested scope is an API's
+	// (any but `offline_access`), hold at least one of those; anything else is refused with 400
+	// (`flow.consent_scopes_invalid`) and the step stays. To grant nothing, `deny`. The code is issued for
+	// the granted scopes only, and the token response's `scope` names them (RFC 6749 §3.3). An `accept`
+	// without `fields.scopes` is refused the same way when any requested scope is an API's: the user
+	// chooses those. For a request that asks for no API scope it grants the scopes marked `selected`.
 	//
 	// What the client shows. Who asks (`client.name`), who says so (`client.document_host`, for a client
 	// nobody registered), where the answer goes (`client.redirect_host`, which tells a client from another
-	// one that took its name), a warning when `client.loopback` is set, what for (`resource`), and one
-	// line per entry of `scopes`. The name is the client's own text: show it as text, never as markup.
+	// one that took its name), a warning when `client.loopback` is set, what for (`resource`), and the
+	// `scopes` as choices: grouped by their `group`, with what each lets the client do (`access`), ticked
+	// to start when `selected`, and `offline_access` as a choice of its own to stay connected. Reading
+	// starts ticked, changing and deleting take a deliberate tick. The name is the client's own text: show
+	// it as text, never as markup.
 	Consent OptFlowStepConsent `json:"consent"`
 }
 
@@ -37381,14 +37669,25 @@ func (s *FlowStepComplete) UnmarshalText(data []byte) error {
 // not the project's own, after the user has signed in and before the client gets its answer. No flow
 // definition holds this step, and none can remove it.
 //
-// The step has no fields and two actions, both of kind `submit`: `accept` continues to the client with
-// an authorization code, and `deny` returns to the client with `error=access_denied`. Either way the
-// flow ends in a `redirect`.
+// The step has two actions, both of kind `submit`: `accept` continues to the client with an
+// authorization code, and `deny` returns to the client with `error=access_denied`. Either way the flow
+// ends in a `redirect`.
+//
+// The user chooses the scopes. `accept` names the scopes the user grants in `fields.scopes`, a list of
+// `scopes[].name`. They must be some of the requested ones and, when any requested scope is an API's
+// (any but `offline_access`), hold at least one of those; anything else is refused with 400
+// (`flow.consent_scopes_invalid`) and the step stays. To grant nothing, `deny`. The code is issued for
+// the granted scopes only, and the token response's `scope` names them (RFC 6749 §3.3). An `accept`
+// without `fields.scopes` is refused the same way when any requested scope is an API's: the user
+// chooses those. For a request that asks for no API scope it grants the scopes marked `selected`.
 //
 // What the client shows. Who asks (`client.name`), who says so (`client.document_host`, for a client
 // nobody registered), where the answer goes (`client.redirect_host`, which tells a client from another
-// one that took its name), a warning when `client.loopback` is set, what for (`resource`), and one
-// line per entry of `scopes`. The name is the client's own text: show it as text, never as markup.
+// one that took its name), a warning when `client.loopback` is set, what for (`resource`), and the
+// `scopes` as choices: grouped by their `group`, with what each lets the client do (`access`), ticked
+// to start when `selected`, and `offline_access` as a choice of its own to stay connected. Reading
+// starts ticked, changing and deleting take a deliberate tick. The name is the client's own text: show
+// it as text, never as markup.
 type FlowStepConsent struct {
 	// The OAuth client that asks.
 	Client FlowStepConsentClient `json:"client"`
@@ -37500,6 +37799,18 @@ func (s *FlowStepConsentClient) SetLoopback(val OptBool) {
 type FlowStepConsentScopesItem struct {
 	// The scope, as the token will carry it.
 	Name string `json:"name"`
+	// The group the user's choice shows the scope in: the part of `name` before its verb (`user` for
+	// `user.read`). The group's name is the localization key `consent.group.<group>`, resolved client-side
+	// like `text_key`; a client with no text for it shows `group`. Absent for `offline_access`.
+	Group OptString `json:"group"`
+	// What the scope lets the client do, by its name: `read` for a name ending in `.read`, `delete` for
+	// one ending in `.delete`, `change` for any other verb (`write`, `create`, `set_password` …).
+	// `offline` is `offline_access`, which keeps the client connected with a refresh token and reaches no
+	// API on its own.
+	Access FlowStepConsentScopesItemAccess `json:"access"`
+	// Whether the choice starts ticked: `true` for `read` and `offline`, `false` for `change` and
+	// `delete`.
+	Selected bool `json:"selected"`
 	// Localization key for the scope's line, resolved client-side from a locale dictionary:
 	// `consent.scope.<name>`. A client with no text for the key shows `name`.
 	TextKey string `json:"text_key"`
@@ -37508,6 +37819,21 @@ type FlowStepConsentScopesItem struct {
 // GetName returns the value of Name.
 func (s *FlowStepConsentScopesItem) GetName() string {
 	return s.Name
+}
+
+// GetGroup returns the value of Group.
+func (s *FlowStepConsentScopesItem) GetGroup() OptString {
+	return s.Group
+}
+
+// GetAccess returns the value of Access.
+func (s *FlowStepConsentScopesItem) GetAccess() FlowStepConsentScopesItemAccess {
+	return s.Access
+}
+
+// GetSelected returns the value of Selected.
+func (s *FlowStepConsentScopesItem) GetSelected() bool {
+	return s.Selected
 }
 
 // GetTextKey returns the value of TextKey.
@@ -37520,9 +37846,83 @@ func (s *FlowStepConsentScopesItem) SetName(val string) {
 	s.Name = val
 }
 
+// SetGroup sets the value of Group.
+func (s *FlowStepConsentScopesItem) SetGroup(val OptString) {
+	s.Group = val
+}
+
+// SetAccess sets the value of Access.
+func (s *FlowStepConsentScopesItem) SetAccess(val FlowStepConsentScopesItemAccess) {
+	s.Access = val
+}
+
+// SetSelected sets the value of Selected.
+func (s *FlowStepConsentScopesItem) SetSelected(val bool) {
+	s.Selected = val
+}
+
 // SetTextKey sets the value of TextKey.
 func (s *FlowStepConsentScopesItem) SetTextKey(val string) {
 	s.TextKey = val
+}
+
+// What the scope lets the client do, by its name: `read` for a name ending in `.read`, `delete` for
+// one ending in `.delete`, `change` for any other verb (`write`, `create`, `set_password` …).
+// `offline` is `offline_access`, which keeps the client connected with a refresh token and reaches no
+// API on its own.
+type FlowStepConsentScopesItemAccess string
+
+const (
+	FlowStepConsentScopesItemAccessRead    FlowStepConsentScopesItemAccess = "read"
+	FlowStepConsentScopesItemAccessChange  FlowStepConsentScopesItemAccess = "change"
+	FlowStepConsentScopesItemAccessDelete  FlowStepConsentScopesItemAccess = "delete"
+	FlowStepConsentScopesItemAccessOffline FlowStepConsentScopesItemAccess = "offline"
+)
+
+// AllValues returns all FlowStepConsentScopesItemAccess values.
+func (FlowStepConsentScopesItemAccess) AllValues() []FlowStepConsentScopesItemAccess {
+	return []FlowStepConsentScopesItemAccess{
+		FlowStepConsentScopesItemAccessRead,
+		FlowStepConsentScopesItemAccessChange,
+		FlowStepConsentScopesItemAccessDelete,
+		FlowStepConsentScopesItemAccessOffline,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FlowStepConsentScopesItemAccess) MarshalText() ([]byte, error) {
+	switch s {
+	case FlowStepConsentScopesItemAccessRead:
+		return []byte(s), nil
+	case FlowStepConsentScopesItemAccessChange:
+		return []byte(s), nil
+	case FlowStepConsentScopesItemAccessDelete:
+		return []byte(s), nil
+	case FlowStepConsentScopesItemAccessOffline:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FlowStepConsentScopesItemAccess) UnmarshalText(data []byte) error {
+	switch FlowStepConsentScopesItemAccess(data) {
+	case FlowStepConsentScopesItemAccessRead:
+		*s = FlowStepConsentScopesItemAccessRead
+		return nil
+	case FlowStepConsentScopesItemAccessChange:
+		*s = FlowStepConsentScopesItemAccessChange
+		return nil
+	case FlowStepConsentScopesItemAccessDelete:
+		*s = FlowStepConsentScopesItemAccessDelete
+		return nil
+	case FlowStepConsentScopesItemAccessOffline:
+		*s = FlowStepConsentScopesItemAccessOffline
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // Security gates, the security checks that must be satisfied before the step can be submitted. The
@@ -37679,7 +38079,8 @@ type FlowSubmitRequest struct {
 	// the outcome names the server routes on its own (`user_not_found`, `user_already_exists`,
 	// `sso_user_not_found`, `sso_authenticated`), which are never actions.
 	Action string `json:"action"`
-	// User input values. Keys match field names from the step's `fields` dictionary.
+	// User input values. Keys match field names from the step's `fields` dictionary. On the `consent`
+	// step, `accept` takes `scopes`: the list of scope names the user grants (see the step's `consent`).
 	Fields OptFlowSubmitRequestFields `json:"fields"`
 	// Solutions for security gates. Keys match gate names from the step's `gates` dictionary. For sign-up,
 	// the login component solves the built-in challenge with Web Crypto and submits its JSON proof under
@@ -37828,7 +38229,8 @@ func (s *FlowSubmitRequestChallengeResponseProof) init() FlowSubmitRequestChalle
 	return m
 }
 
-// User input values. Keys match field names from the step's `fields` dictionary.
+// User input values. Keys match field names from the step's `fields` dictionary. On the `consent`
+// step, `accept` takes `scopes`: the list of scope names the user grants (see the step's `consent`).
 type FlowSubmitRequestFields map[string]jx.Raw
 
 func (s *FlowSubmitRequestFields) init() FlowSubmitRequestFields {
@@ -38269,6 +38671,7 @@ const (
 	FlowdefCreatedEventCategoryAdmin   FlowdefCreatedEventCategory = "admin"
 	FlowdefCreatedEventCategoryEntity  FlowdefCreatedEventCategory = "entity"
 	FlowdefCreatedEventCategorySignal  FlowdefCreatedEventCategory = "signal"
+	FlowdefCreatedEventCategoryPolicy  FlowdefCreatedEventCategory = "policy"
 )
 
 // AllValues returns all FlowdefCreatedEventCategory values.
@@ -38280,6 +38683,7 @@ func (FlowdefCreatedEventCategory) AllValues() []FlowdefCreatedEventCategory {
 		FlowdefCreatedEventCategoryAdmin,
 		FlowdefCreatedEventCategoryEntity,
 		FlowdefCreatedEventCategorySignal,
+		FlowdefCreatedEventCategoryPolicy,
 	}
 }
 
@@ -38297,6 +38701,8 @@ func (s FlowdefCreatedEventCategory) MarshalText() ([]byte, error) {
 	case FlowdefCreatedEventCategoryEntity:
 		return []byte(s), nil
 	case FlowdefCreatedEventCategorySignal:
+		return []byte(s), nil
+	case FlowdefCreatedEventCategoryPolicy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -38323,6 +38729,9 @@ func (s *FlowdefCreatedEventCategory) UnmarshalText(data []byte) error {
 		return nil
 	case FlowdefCreatedEventCategorySignal:
 		*s = FlowdefCreatedEventCategorySignal
+		return nil
+	case FlowdefCreatedEventCategoryPolicy:
+		*s = FlowdefCreatedEventCategoryPolicy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -38746,6 +39155,7 @@ const (
 	FlowdefDeletedEventCategoryAdmin   FlowdefDeletedEventCategory = "admin"
 	FlowdefDeletedEventCategoryEntity  FlowdefDeletedEventCategory = "entity"
 	FlowdefDeletedEventCategorySignal  FlowdefDeletedEventCategory = "signal"
+	FlowdefDeletedEventCategoryPolicy  FlowdefDeletedEventCategory = "policy"
 )
 
 // AllValues returns all FlowdefDeletedEventCategory values.
@@ -38757,6 +39167,7 @@ func (FlowdefDeletedEventCategory) AllValues() []FlowdefDeletedEventCategory {
 		FlowdefDeletedEventCategoryAdmin,
 		FlowdefDeletedEventCategoryEntity,
 		FlowdefDeletedEventCategorySignal,
+		FlowdefDeletedEventCategoryPolicy,
 	}
 }
 
@@ -38774,6 +39185,8 @@ func (s FlowdefDeletedEventCategory) MarshalText() ([]byte, error) {
 	case FlowdefDeletedEventCategoryEntity:
 		return []byte(s), nil
 	case FlowdefDeletedEventCategorySignal:
+		return []byte(s), nil
+	case FlowdefDeletedEventCategoryPolicy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -38800,6 +39213,9 @@ func (s *FlowdefDeletedEventCategory) UnmarshalText(data []byte) error {
 		return nil
 	case FlowdefDeletedEventCategorySignal:
 		*s = FlowdefDeletedEventCategorySignal
+		return nil
+	case FlowdefDeletedEventCategoryPolicy:
+		*s = FlowdefDeletedEventCategoryPolicy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -39733,6 +40149,7 @@ const (
 	FlowdefUpdatedEventCategoryAdmin   FlowdefUpdatedEventCategory = "admin"
 	FlowdefUpdatedEventCategoryEntity  FlowdefUpdatedEventCategory = "entity"
 	FlowdefUpdatedEventCategorySignal  FlowdefUpdatedEventCategory = "signal"
+	FlowdefUpdatedEventCategoryPolicy  FlowdefUpdatedEventCategory = "policy"
 )
 
 // AllValues returns all FlowdefUpdatedEventCategory values.
@@ -39744,6 +40161,7 @@ func (FlowdefUpdatedEventCategory) AllValues() []FlowdefUpdatedEventCategory {
 		FlowdefUpdatedEventCategoryAdmin,
 		FlowdefUpdatedEventCategoryEntity,
 		FlowdefUpdatedEventCategorySignal,
+		FlowdefUpdatedEventCategoryPolicy,
 	}
 }
 
@@ -39761,6 +40179,8 @@ func (s FlowdefUpdatedEventCategory) MarshalText() ([]byte, error) {
 	case FlowdefUpdatedEventCategoryEntity:
 		return []byte(s), nil
 	case FlowdefUpdatedEventCategorySignal:
+		return []byte(s), nil
+	case FlowdefUpdatedEventCategoryPolicy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -39787,6 +40207,9 @@ func (s *FlowdefUpdatedEventCategory) UnmarshalText(data []byte) error {
 		return nil
 	case FlowdefUpdatedEventCategorySignal:
 		*s = FlowdefUpdatedEventCategorySignal
+		return nil
+	case FlowdefUpdatedEventCategoryPolicy:
+		*s = FlowdefUpdatedEventCategoryPolicy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -41881,6 +42304,7 @@ type GetFlowStepErrorResponse struct {
 	EvtInvalid                  EvtInvalid
 	FlowAuthRequestInvalid      FlowAuthRequestInvalid
 	FlowCompleted               FlowCompleted
+	FlowConsentScopesInvalid    FlowConsentScopesInvalid
 	FlowCookieExpired           FlowCookieExpired
 	FlowCookieInvalid           FlowCookieInvalid
 	FlowIntegrity               FlowIntegrity
@@ -41937,6 +42361,7 @@ const (
 	EvtInvalidGetFlowStepErrorResponse                  GetFlowStepErrorResponseType = "evt.invalid"
 	FlowAuthRequestInvalidGetFlowStepErrorResponse      GetFlowStepErrorResponseType = "flow.auth_request_invalid"
 	FlowCompletedGetFlowStepErrorResponse               GetFlowStepErrorResponseType = "flow.completed"
+	FlowConsentScopesInvalidGetFlowStepErrorResponse    GetFlowStepErrorResponseType = "flow.consent_scopes_invalid"
 	FlowCookieExpiredGetFlowStepErrorResponse           GetFlowStepErrorResponseType = "flow.cookie_expired"
 	FlowCookieInvalidGetFlowStepErrorResponse           GetFlowStepErrorResponseType = "flow.cookie_invalid"
 	FlowIntegrityGetFlowStepErrorResponse               GetFlowStepErrorResponseType = "flow.integrity"
@@ -42054,6 +42479,11 @@ func (s GetFlowStepErrorResponse) IsFlowAuthRequestInvalid() bool {
 // IsFlowCompleted reports whether GetFlowStepErrorResponse is FlowCompleted.
 func (s GetFlowStepErrorResponse) IsFlowCompleted() bool {
 	return s.Type == FlowCompletedGetFlowStepErrorResponse
+}
+
+// IsFlowConsentScopesInvalid reports whether GetFlowStepErrorResponse is FlowConsentScopesInvalid.
+func (s GetFlowStepErrorResponse) IsFlowConsentScopesInvalid() bool {
+	return s.Type == FlowConsentScopesInvalidGetFlowStepErrorResponse
 }
 
 // IsFlowCookieExpired reports whether GetFlowStepErrorResponse is FlowCookieExpired.
@@ -42570,6 +43000,27 @@ func (s GetFlowStepErrorResponse) GetFlowCompleted() (v FlowCompleted, ok bool) 
 func NewFlowCompletedGetFlowStepErrorResponse(v FlowCompleted) GetFlowStepErrorResponse {
 	var s GetFlowStepErrorResponse
 	s.SetFlowCompleted(v)
+	return s
+}
+
+// SetFlowConsentScopesInvalid sets GetFlowStepErrorResponse to FlowConsentScopesInvalid.
+func (s *GetFlowStepErrorResponse) SetFlowConsentScopesInvalid(v FlowConsentScopesInvalid) {
+	s.Type = FlowConsentScopesInvalidGetFlowStepErrorResponse
+	s.FlowConsentScopesInvalid = v
+}
+
+// GetFlowConsentScopesInvalid returns FlowConsentScopesInvalid and true boolean if GetFlowStepErrorResponse is FlowConsentScopesInvalid.
+func (s GetFlowStepErrorResponse) GetFlowConsentScopesInvalid() (v FlowConsentScopesInvalid, ok bool) {
+	if !s.IsFlowConsentScopesInvalid() {
+		return v, false
+	}
+	return s.FlowConsentScopesInvalid, true
+}
+
+// NewFlowConsentScopesInvalidGetFlowStepErrorResponse returns new GetFlowStepErrorResponse from FlowConsentScopesInvalid.
+func NewFlowConsentScopesInvalidGetFlowStepErrorResponse(v FlowConsentScopesInvalid) GetFlowStepErrorResponse {
+	var s GetFlowStepErrorResponse
+	s.SetFlowConsentScopesInvalid(v)
 	return s
 }
 
@@ -51145,6 +51596,7 @@ const (
 	IdpCreatedEventCategoryAdmin   IdpCreatedEventCategory = "admin"
 	IdpCreatedEventCategoryEntity  IdpCreatedEventCategory = "entity"
 	IdpCreatedEventCategorySignal  IdpCreatedEventCategory = "signal"
+	IdpCreatedEventCategoryPolicy  IdpCreatedEventCategory = "policy"
 )
 
 // AllValues returns all IdpCreatedEventCategory values.
@@ -51156,6 +51608,7 @@ func (IdpCreatedEventCategory) AllValues() []IdpCreatedEventCategory {
 		IdpCreatedEventCategoryAdmin,
 		IdpCreatedEventCategoryEntity,
 		IdpCreatedEventCategorySignal,
+		IdpCreatedEventCategoryPolicy,
 	}
 }
 
@@ -51173,6 +51626,8 @@ func (s IdpCreatedEventCategory) MarshalText() ([]byte, error) {
 	case IdpCreatedEventCategoryEntity:
 		return []byte(s), nil
 	case IdpCreatedEventCategorySignal:
+		return []byte(s), nil
+	case IdpCreatedEventCategoryPolicy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -51199,6 +51654,9 @@ func (s *IdpCreatedEventCategory) UnmarshalText(data []byte) error {
 		return nil
 	case IdpCreatedEventCategorySignal:
 		*s = IdpCreatedEventCategorySignal
+		return nil
+	case IdpCreatedEventCategoryPolicy:
+		*s = IdpCreatedEventCategoryPolicy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -51828,6 +52286,7 @@ const (
 	IdpIdentityLinkCreatedEventCategoryAdmin   IdpIdentityLinkCreatedEventCategory = "admin"
 	IdpIdentityLinkCreatedEventCategoryEntity  IdpIdentityLinkCreatedEventCategory = "entity"
 	IdpIdentityLinkCreatedEventCategorySignal  IdpIdentityLinkCreatedEventCategory = "signal"
+	IdpIdentityLinkCreatedEventCategoryPolicy  IdpIdentityLinkCreatedEventCategory = "policy"
 )
 
 // AllValues returns all IdpIdentityLinkCreatedEventCategory values.
@@ -51839,6 +52298,7 @@ func (IdpIdentityLinkCreatedEventCategory) AllValues() []IdpIdentityLinkCreatedE
 		IdpIdentityLinkCreatedEventCategoryAdmin,
 		IdpIdentityLinkCreatedEventCategoryEntity,
 		IdpIdentityLinkCreatedEventCategorySignal,
+		IdpIdentityLinkCreatedEventCategoryPolicy,
 	}
 }
 
@@ -51856,6 +52316,8 @@ func (s IdpIdentityLinkCreatedEventCategory) MarshalText() ([]byte, error) {
 	case IdpIdentityLinkCreatedEventCategoryEntity:
 		return []byte(s), nil
 	case IdpIdentityLinkCreatedEventCategorySignal:
+		return []byte(s), nil
+	case IdpIdentityLinkCreatedEventCategoryPolicy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -51882,6 +52344,9 @@ func (s *IdpIdentityLinkCreatedEventCategory) UnmarshalText(data []byte) error {
 		return nil
 	case IdpIdentityLinkCreatedEventCategorySignal:
 		*s = IdpIdentityLinkCreatedEventCategorySignal
+		return nil
+	case IdpIdentityLinkCreatedEventCategoryPolicy:
+		*s = IdpIdentityLinkCreatedEventCategoryPolicy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -52788,6 +53253,7 @@ const (
 	IdpUpdatedEventCategoryAdmin   IdpUpdatedEventCategory = "admin"
 	IdpUpdatedEventCategoryEntity  IdpUpdatedEventCategory = "entity"
 	IdpUpdatedEventCategorySignal  IdpUpdatedEventCategory = "signal"
+	IdpUpdatedEventCategoryPolicy  IdpUpdatedEventCategory = "policy"
 )
 
 // AllValues returns all IdpUpdatedEventCategory values.
@@ -52799,6 +53265,7 @@ func (IdpUpdatedEventCategory) AllValues() []IdpUpdatedEventCategory {
 		IdpUpdatedEventCategoryAdmin,
 		IdpUpdatedEventCategoryEntity,
 		IdpUpdatedEventCategorySignal,
+		IdpUpdatedEventCategoryPolicy,
 	}
 }
 
@@ -52816,6 +53283,8 @@ func (s IdpUpdatedEventCategory) MarshalText() ([]byte, error) {
 	case IdpUpdatedEventCategoryEntity:
 		return []byte(s), nil
 	case IdpUpdatedEventCategorySignal:
+		return []byte(s), nil
+	case IdpUpdatedEventCategoryPolicy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -52842,6 +53311,9 @@ func (s *IdpUpdatedEventCategory) UnmarshalText(data []byte) error {
 		return nil
 	case IdpUpdatedEventCategorySignal:
 		*s = IdpUpdatedEventCategorySignal
+		return nil
+	case IdpUpdatedEventCategoryPolicy:
+		*s = IdpUpdatedEventCategoryPolicy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -53965,6 +54437,7 @@ const (
 	InvitationAcceptedEventCategoryAdmin   InvitationAcceptedEventCategory = "admin"
 	InvitationAcceptedEventCategoryEntity  InvitationAcceptedEventCategory = "entity"
 	InvitationAcceptedEventCategorySignal  InvitationAcceptedEventCategory = "signal"
+	InvitationAcceptedEventCategoryPolicy  InvitationAcceptedEventCategory = "policy"
 )
 
 // AllValues returns all InvitationAcceptedEventCategory values.
@@ -53976,6 +54449,7 @@ func (InvitationAcceptedEventCategory) AllValues() []InvitationAcceptedEventCate
 		InvitationAcceptedEventCategoryAdmin,
 		InvitationAcceptedEventCategoryEntity,
 		InvitationAcceptedEventCategorySignal,
+		InvitationAcceptedEventCategoryPolicy,
 	}
 }
 
@@ -53993,6 +54467,8 @@ func (s InvitationAcceptedEventCategory) MarshalText() ([]byte, error) {
 	case InvitationAcceptedEventCategoryEntity:
 		return []byte(s), nil
 	case InvitationAcceptedEventCategorySignal:
+		return []byte(s), nil
+	case InvitationAcceptedEventCategoryPolicy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -54019,6 +54495,9 @@ func (s *InvitationAcceptedEventCategory) UnmarshalText(data []byte) error {
 		return nil
 	case InvitationAcceptedEventCategorySignal:
 		*s = InvitationAcceptedEventCategorySignal
+		return nil
+	case InvitationAcceptedEventCategoryPolicy:
+		*s = InvitationAcceptedEventCategoryPolicy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -54820,6 +55299,7 @@ const (
 	InvitationCancelledEventCategoryAdmin   InvitationCancelledEventCategory = "admin"
 	InvitationCancelledEventCategoryEntity  InvitationCancelledEventCategory = "entity"
 	InvitationCancelledEventCategorySignal  InvitationCancelledEventCategory = "signal"
+	InvitationCancelledEventCategoryPolicy  InvitationCancelledEventCategory = "policy"
 )
 
 // AllValues returns all InvitationCancelledEventCategory values.
@@ -54831,6 +55311,7 @@ func (InvitationCancelledEventCategory) AllValues() []InvitationCancelledEventCa
 		InvitationCancelledEventCategoryAdmin,
 		InvitationCancelledEventCategoryEntity,
 		InvitationCancelledEventCategorySignal,
+		InvitationCancelledEventCategoryPolicy,
 	}
 }
 
@@ -54848,6 +55329,8 @@ func (s InvitationCancelledEventCategory) MarshalText() ([]byte, error) {
 	case InvitationCancelledEventCategoryEntity:
 		return []byte(s), nil
 	case InvitationCancelledEventCategorySignal:
+		return []byte(s), nil
+	case InvitationCancelledEventCategoryPolicy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -54874,6 +55357,9 @@ func (s *InvitationCancelledEventCategory) UnmarshalText(data []byte) error {
 		return nil
 	case InvitationCancelledEventCategorySignal:
 		*s = InvitationCancelledEventCategorySignal
+		return nil
+	case InvitationCancelledEventCategoryPolicy:
+		*s = InvitationCancelledEventCategoryPolicy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -55370,6 +55856,7 @@ const (
 	InvitationCreatedEventCategoryAdmin   InvitationCreatedEventCategory = "admin"
 	InvitationCreatedEventCategoryEntity  InvitationCreatedEventCategory = "entity"
 	InvitationCreatedEventCategorySignal  InvitationCreatedEventCategory = "signal"
+	InvitationCreatedEventCategoryPolicy  InvitationCreatedEventCategory = "policy"
 )
 
 // AllValues returns all InvitationCreatedEventCategory values.
@@ -55381,6 +55868,7 @@ func (InvitationCreatedEventCategory) AllValues() []InvitationCreatedEventCatego
 		InvitationCreatedEventCategoryAdmin,
 		InvitationCreatedEventCategoryEntity,
 		InvitationCreatedEventCategorySignal,
+		InvitationCreatedEventCategoryPolicy,
 	}
 }
 
@@ -55398,6 +55886,8 @@ func (s InvitationCreatedEventCategory) MarshalText() ([]byte, error) {
 	case InvitationCreatedEventCategoryEntity:
 		return []byte(s), nil
 	case InvitationCreatedEventCategorySignal:
+		return []byte(s), nil
+	case InvitationCreatedEventCategoryPolicy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -55424,6 +55914,9 @@ func (s *InvitationCreatedEventCategory) UnmarshalText(data []byte) error {
 		return nil
 	case InvitationCreatedEventCategorySignal:
 		*s = InvitationCreatedEventCategorySignal
+		return nil
+	case InvitationCreatedEventCategoryPolicy:
+		*s = InvitationCreatedEventCategoryPolicy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -57056,6 +57549,7 @@ const (
 	InvitationRejectedEventCategoryAdmin   InvitationRejectedEventCategory = "admin"
 	InvitationRejectedEventCategoryEntity  InvitationRejectedEventCategory = "entity"
 	InvitationRejectedEventCategorySignal  InvitationRejectedEventCategory = "signal"
+	InvitationRejectedEventCategoryPolicy  InvitationRejectedEventCategory = "policy"
 )
 
 // AllValues returns all InvitationRejectedEventCategory values.
@@ -57067,6 +57561,7 @@ func (InvitationRejectedEventCategory) AllValues() []InvitationRejectedEventCate
 		InvitationRejectedEventCategoryAdmin,
 		InvitationRejectedEventCategoryEntity,
 		InvitationRejectedEventCategorySignal,
+		InvitationRejectedEventCategoryPolicy,
 	}
 }
 
@@ -57084,6 +57579,8 @@ func (s InvitationRejectedEventCategory) MarshalText() ([]byte, error) {
 	case InvitationRejectedEventCategoryEntity:
 		return []byte(s), nil
 	case InvitationRejectedEventCategorySignal:
+		return []byte(s), nil
+	case InvitationRejectedEventCategoryPolicy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -57110,6 +57607,9 @@ func (s *InvitationRejectedEventCategory) UnmarshalText(data []byte) error {
 		return nil
 	case InvitationRejectedEventCategorySignal:
 		*s = InvitationRejectedEventCategorySignal
+		return nil
+	case InvitationRejectedEventCategoryPolicy:
+		*s = InvitationRejectedEventCategoryPolicy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -58627,6 +59127,7 @@ const (
 	ListEventsCategoryItemAdmin   ListEventsCategoryItem = "admin"
 	ListEventsCategoryItemEntity  ListEventsCategoryItem = "entity"
 	ListEventsCategoryItemSignal  ListEventsCategoryItem = "signal"
+	ListEventsCategoryItemPolicy  ListEventsCategoryItem = "policy"
 )
 
 // AllValues returns all ListEventsCategoryItem values.
@@ -58638,6 +59139,7 @@ func (ListEventsCategoryItem) AllValues() []ListEventsCategoryItem {
 		ListEventsCategoryItemAdmin,
 		ListEventsCategoryItemEntity,
 		ListEventsCategoryItemSignal,
+		ListEventsCategoryItemPolicy,
 	}
 }
 
@@ -58655,6 +59157,8 @@ func (s ListEventsCategoryItem) MarshalText() ([]byte, error) {
 	case ListEventsCategoryItemEntity:
 		return []byte(s), nil
 	case ListEventsCategoryItemSignal:
+		return []byte(s), nil
+	case ListEventsCategoryItemPolicy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -58681,6 +59185,9 @@ func (s *ListEventsCategoryItem) UnmarshalText(data []byte) error {
 		return nil
 	case ListEventsCategoryItemSignal:
 		*s = ListEventsCategoryItemSignal
+		return nil
+	case ListEventsCategoryItemPolicy:
+		*s = ListEventsCategoryItemPolicy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -65343,6 +65850,7 @@ const (
 	OAuthSettingsCreatedEventCategoryAdmin   OAuthSettingsCreatedEventCategory = "admin"
 	OAuthSettingsCreatedEventCategoryEntity  OAuthSettingsCreatedEventCategory = "entity"
 	OAuthSettingsCreatedEventCategorySignal  OAuthSettingsCreatedEventCategory = "signal"
+	OAuthSettingsCreatedEventCategoryPolicy  OAuthSettingsCreatedEventCategory = "policy"
 )
 
 // AllValues returns all OAuthSettingsCreatedEventCategory values.
@@ -65354,6 +65862,7 @@ func (OAuthSettingsCreatedEventCategory) AllValues() []OAuthSettingsCreatedEvent
 		OAuthSettingsCreatedEventCategoryAdmin,
 		OAuthSettingsCreatedEventCategoryEntity,
 		OAuthSettingsCreatedEventCategorySignal,
+		OAuthSettingsCreatedEventCategoryPolicy,
 	}
 }
 
@@ -65371,6 +65880,8 @@ func (s OAuthSettingsCreatedEventCategory) MarshalText() ([]byte, error) {
 	case OAuthSettingsCreatedEventCategoryEntity:
 		return []byte(s), nil
 	case OAuthSettingsCreatedEventCategorySignal:
+		return []byte(s), nil
+	case OAuthSettingsCreatedEventCategoryPolicy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -65397,6 +65908,9 @@ func (s *OAuthSettingsCreatedEventCategory) UnmarshalText(data []byte) error {
 		return nil
 	case OAuthSettingsCreatedEventCategorySignal:
 		*s = OAuthSettingsCreatedEventCategorySignal
+		return nil
+	case OAuthSettingsCreatedEventCategoryPolicy:
+		*s = OAuthSettingsCreatedEventCategoryPolicy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -70312,6 +70826,52 @@ func (o OptFlowCompletedDetails) Get() (v FlowCompletedDetails, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptFlowCompletedDetails) Or(d FlowCompletedDetails) FlowCompletedDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptFlowConsentScopesInvalidDetails returns new OptFlowConsentScopesInvalidDetails with value set to v.
+func NewOptFlowConsentScopesInvalidDetails(v FlowConsentScopesInvalidDetails) OptFlowConsentScopesInvalidDetails {
+	return OptFlowConsentScopesInvalidDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptFlowConsentScopesInvalidDetails is optional FlowConsentScopesInvalidDetails.
+type OptFlowConsentScopesInvalidDetails struct {
+	Value FlowConsentScopesInvalidDetails
+	Set   bool
+}
+
+// IsSet returns true if OptFlowConsentScopesInvalidDetails was set.
+func (o OptFlowConsentScopesInvalidDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptFlowConsentScopesInvalidDetails) Reset() {
+	var v FlowConsentScopesInvalidDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptFlowConsentScopesInvalidDetails) SetTo(v FlowConsentScopesInvalidDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptFlowConsentScopesInvalidDetails) Get() (v FlowConsentScopesInvalidDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptFlowConsentScopesInvalidDetails) Or(d FlowConsentScopesInvalidDetails) FlowConsentScopesInvalidDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -78248,6 +78808,142 @@ func (o OptNilPolicyCreatedEventActorType) Or(d PolicyCreatedEventActorType) Pol
 	return d
 }
 
+// NewOptNilPolicyEvaluateAllowedEventActorType returns new OptNilPolicyEvaluateAllowedEventActorType with value set to v.
+func NewOptNilPolicyEvaluateAllowedEventActorType(v PolicyEvaluateAllowedEventActorType) OptNilPolicyEvaluateAllowedEventActorType {
+	return OptNilPolicyEvaluateAllowedEventActorType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilPolicyEvaluateAllowedEventActorType is optional nullable PolicyEvaluateAllowedEventActorType.
+type OptNilPolicyEvaluateAllowedEventActorType struct {
+	Value PolicyEvaluateAllowedEventActorType
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilPolicyEvaluateAllowedEventActorType was set.
+func (o OptNilPolicyEvaluateAllowedEventActorType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilPolicyEvaluateAllowedEventActorType) Reset() {
+	var v PolicyEvaluateAllowedEventActorType
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilPolicyEvaluateAllowedEventActorType) SetTo(v PolicyEvaluateAllowedEventActorType) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilPolicyEvaluateAllowedEventActorType) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilPolicyEvaluateAllowedEventActorType) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v PolicyEvaluateAllowedEventActorType
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilPolicyEvaluateAllowedEventActorType) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilPolicyEvaluateAllowedEventActorType) Get() (v PolicyEvaluateAllowedEventActorType, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilPolicyEvaluateAllowedEventActorType) Or(d PolicyEvaluateAllowedEventActorType) PolicyEvaluateAllowedEventActorType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNilPolicyEvaluateDeniedEventActorType returns new OptNilPolicyEvaluateDeniedEventActorType with value set to v.
+func NewOptNilPolicyEvaluateDeniedEventActorType(v PolicyEvaluateDeniedEventActorType) OptNilPolicyEvaluateDeniedEventActorType {
+	return OptNilPolicyEvaluateDeniedEventActorType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilPolicyEvaluateDeniedEventActorType is optional nullable PolicyEvaluateDeniedEventActorType.
+type OptNilPolicyEvaluateDeniedEventActorType struct {
+	Value PolicyEvaluateDeniedEventActorType
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilPolicyEvaluateDeniedEventActorType was set.
+func (o OptNilPolicyEvaluateDeniedEventActorType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilPolicyEvaluateDeniedEventActorType) Reset() {
+	var v PolicyEvaluateDeniedEventActorType
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilPolicyEvaluateDeniedEventActorType) SetTo(v PolicyEvaluateDeniedEventActorType) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilPolicyEvaluateDeniedEventActorType) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilPolicyEvaluateDeniedEventActorType) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v PolicyEvaluateDeniedEventActorType
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilPolicyEvaluateDeniedEventActorType) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilPolicyEvaluateDeniedEventActorType) Get() (v PolicyEvaluateDeniedEventActorType, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilPolicyEvaluateDeniedEventActorType) Or(d PolicyEvaluateDeniedEventActorType) PolicyEvaluateDeniedEventActorType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptNilPolicyUpdatedEventActorType returns new OptNilPolicyUpdatedEventActorType with value set to v.
 func NewOptNilPolicyUpdatedEventActorType(v PolicyUpdatedEventActorType) OptNilPolicyUpdatedEventActorType {
 	return OptNilPolicyUpdatedEventActorType{
@@ -81454,6 +82150,144 @@ func (o OptPolicyCreatedEventDelegationType) Get() (v PolicyCreatedEventDelegati
 
 // Or returns value if set, or given parameter if does not.
 func (o OptPolicyCreatedEventDelegationType) Or(d PolicyCreatedEventDelegationType) PolicyCreatedEventDelegationType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptPolicyDecisionPayloadViolations returns new OptPolicyDecisionPayloadViolations with value set to v.
+func NewOptPolicyDecisionPayloadViolations(v PolicyDecisionPayloadViolations) OptPolicyDecisionPayloadViolations {
+	return OptPolicyDecisionPayloadViolations{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPolicyDecisionPayloadViolations is optional PolicyDecisionPayloadViolations.
+type OptPolicyDecisionPayloadViolations struct {
+	Value PolicyDecisionPayloadViolations
+	Set   bool
+}
+
+// IsSet returns true if OptPolicyDecisionPayloadViolations was set.
+func (o OptPolicyDecisionPayloadViolations) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPolicyDecisionPayloadViolations) Reset() {
+	var v PolicyDecisionPayloadViolations
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPolicyDecisionPayloadViolations) SetTo(v PolicyDecisionPayloadViolations) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPolicyDecisionPayloadViolations) Get() (v PolicyDecisionPayloadViolations, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPolicyDecisionPayloadViolations) Or(d PolicyDecisionPayloadViolations) PolicyDecisionPayloadViolations {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptPolicyEvaluateAllowedEventDelegationType returns new OptPolicyEvaluateAllowedEventDelegationType with value set to v.
+func NewOptPolicyEvaluateAllowedEventDelegationType(v PolicyEvaluateAllowedEventDelegationType) OptPolicyEvaluateAllowedEventDelegationType {
+	return OptPolicyEvaluateAllowedEventDelegationType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPolicyEvaluateAllowedEventDelegationType is optional PolicyEvaluateAllowedEventDelegationType.
+type OptPolicyEvaluateAllowedEventDelegationType struct {
+	Value PolicyEvaluateAllowedEventDelegationType
+	Set   bool
+}
+
+// IsSet returns true if OptPolicyEvaluateAllowedEventDelegationType was set.
+func (o OptPolicyEvaluateAllowedEventDelegationType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPolicyEvaluateAllowedEventDelegationType) Reset() {
+	var v PolicyEvaluateAllowedEventDelegationType
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPolicyEvaluateAllowedEventDelegationType) SetTo(v PolicyEvaluateAllowedEventDelegationType) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPolicyEvaluateAllowedEventDelegationType) Get() (v PolicyEvaluateAllowedEventDelegationType, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPolicyEvaluateAllowedEventDelegationType) Or(d PolicyEvaluateAllowedEventDelegationType) PolicyEvaluateAllowedEventDelegationType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptPolicyEvaluateDeniedEventDelegationType returns new OptPolicyEvaluateDeniedEventDelegationType with value set to v.
+func NewOptPolicyEvaluateDeniedEventDelegationType(v PolicyEvaluateDeniedEventDelegationType) OptPolicyEvaluateDeniedEventDelegationType {
+	return OptPolicyEvaluateDeniedEventDelegationType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPolicyEvaluateDeniedEventDelegationType is optional PolicyEvaluateDeniedEventDelegationType.
+type OptPolicyEvaluateDeniedEventDelegationType struct {
+	Value PolicyEvaluateDeniedEventDelegationType
+	Set   bool
+}
+
+// IsSet returns true if OptPolicyEvaluateDeniedEventDelegationType was set.
+func (o OptPolicyEvaluateDeniedEventDelegationType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPolicyEvaluateDeniedEventDelegationType) Reset() {
+	var v PolicyEvaluateDeniedEventDelegationType
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPolicyEvaluateDeniedEventDelegationType) SetTo(v PolicyEvaluateDeniedEventDelegationType) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPolicyEvaluateDeniedEventDelegationType) Get() (v PolicyEvaluateDeniedEventDelegationType, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPolicyEvaluateDeniedEventDelegationType) Or(d PolicyEvaluateDeniedEventDelegationType) PolicyEvaluateDeniedEventDelegationType {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -87849,6 +88683,7 @@ const (
 	OriginAddedEventCategoryAdmin   OriginAddedEventCategory = "admin"
 	OriginAddedEventCategoryEntity  OriginAddedEventCategory = "entity"
 	OriginAddedEventCategorySignal  OriginAddedEventCategory = "signal"
+	OriginAddedEventCategoryPolicy  OriginAddedEventCategory = "policy"
 )
 
 // AllValues returns all OriginAddedEventCategory values.
@@ -87860,6 +88695,7 @@ func (OriginAddedEventCategory) AllValues() []OriginAddedEventCategory {
 		OriginAddedEventCategoryAdmin,
 		OriginAddedEventCategoryEntity,
 		OriginAddedEventCategorySignal,
+		OriginAddedEventCategoryPolicy,
 	}
 }
 
@@ -87877,6 +88713,8 @@ func (s OriginAddedEventCategory) MarshalText() ([]byte, error) {
 	case OriginAddedEventCategoryEntity:
 		return []byte(s), nil
 	case OriginAddedEventCategorySignal:
+		return []byte(s), nil
+	case OriginAddedEventCategoryPolicy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -87903,6 +88741,9 @@ func (s *OriginAddedEventCategory) UnmarshalText(data []byte) error {
 		return nil
 	case OriginAddedEventCategorySignal:
 		*s = OriginAddedEventCategorySignal
+		return nil
+	case OriginAddedEventCategoryPolicy:
+		*s = OriginAddedEventCategoryPolicy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -88659,6 +89500,7 @@ const (
 	OriginRemovedEventCategoryAdmin   OriginRemovedEventCategory = "admin"
 	OriginRemovedEventCategoryEntity  OriginRemovedEventCategory = "entity"
 	OriginRemovedEventCategorySignal  OriginRemovedEventCategory = "signal"
+	OriginRemovedEventCategoryPolicy  OriginRemovedEventCategory = "policy"
 )
 
 // AllValues returns all OriginRemovedEventCategory values.
@@ -88670,6 +89512,7 @@ func (OriginRemovedEventCategory) AllValues() []OriginRemovedEventCategory {
 		OriginRemovedEventCategoryAdmin,
 		OriginRemovedEventCategoryEntity,
 		OriginRemovedEventCategorySignal,
+		OriginRemovedEventCategoryPolicy,
 	}
 }
 
@@ -88687,6 +89530,8 @@ func (s OriginRemovedEventCategory) MarshalText() ([]byte, error) {
 	case OriginRemovedEventCategoryEntity:
 		return []byte(s), nil
 	case OriginRemovedEventCategorySignal:
+		return []byte(s), nil
+	case OriginRemovedEventCategoryPolicy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -88713,6 +89558,9 @@ func (s *OriginRemovedEventCategory) UnmarshalText(data []byte) error {
 		return nil
 	case OriginRemovedEventCategorySignal:
 		*s = OriginRemovedEventCategorySignal
+		return nil
+	case OriginRemovedEventCategoryPolicy:
+		*s = OriginRemovedEventCategoryPolicy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -90673,6 +91521,7 @@ const (
 	PolicyCreatedEventCategoryAdmin   PolicyCreatedEventCategory = "admin"
 	PolicyCreatedEventCategoryEntity  PolicyCreatedEventCategory = "entity"
 	PolicyCreatedEventCategorySignal  PolicyCreatedEventCategory = "signal"
+	PolicyCreatedEventCategoryPolicy  PolicyCreatedEventCategory = "policy"
 )
 
 // AllValues returns all PolicyCreatedEventCategory values.
@@ -90684,6 +91533,7 @@ func (PolicyCreatedEventCategory) AllValues() []PolicyCreatedEventCategory {
 		PolicyCreatedEventCategoryAdmin,
 		PolicyCreatedEventCategoryEntity,
 		PolicyCreatedEventCategorySignal,
+		PolicyCreatedEventCategoryPolicy,
 	}
 }
 
@@ -90701,6 +91551,8 @@ func (s PolicyCreatedEventCategory) MarshalText() ([]byte, error) {
 	case PolicyCreatedEventCategoryEntity:
 		return []byte(s), nil
 	case PolicyCreatedEventCategorySignal:
+		return []byte(s), nil
+	case PolicyCreatedEventCategoryPolicy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -90727,6 +91579,9 @@ func (s *PolicyCreatedEventCategory) UnmarshalText(data []byte) error {
 		return nil
 	case PolicyCreatedEventCategorySignal:
 		*s = PolicyCreatedEventCategorySignal
+		return nil
+	case PolicyCreatedEventCategoryPolicy:
+		*s = PolicyCreatedEventCategoryPolicy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -90783,6 +91638,1030 @@ func (s *PolicyCreatedEventDelegationType) UnmarshalText(data []byte) error {
 		return nil
 	case PolicyCreatedEventDelegationTypeExchanged:
 		*s = PolicyCreatedEventDelegationTypeExchanged
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Payload for `policy.evaluate.denied` and `policy.evaluate.allowed`, the decision of a project's
+// policy on an operation. The policy ID is the event's `entity_id`.
+// Ref: #
+type PolicyDecisionPayload struct {
+	// The operation the policy guards, for example `auth.factor.password.set`.
+	Operation string `json:"operation"`
+	// The policy revision that decided.
+	RevisionID string `json:"revision_id"`
+	// On a denial, every failed rule of that revision with the value of its setting. Never a value taken
+	// from the request.
+	Violations OptPolicyDecisionPayloadViolations `json:"violations"`
+}
+
+// GetOperation returns the value of Operation.
+func (s *PolicyDecisionPayload) GetOperation() string {
+	return s.Operation
+}
+
+// GetRevisionID returns the value of RevisionID.
+func (s *PolicyDecisionPayload) GetRevisionID() string {
+	return s.RevisionID
+}
+
+// GetViolations returns the value of Violations.
+func (s *PolicyDecisionPayload) GetViolations() OptPolicyDecisionPayloadViolations {
+	return s.Violations
+}
+
+// SetOperation sets the value of Operation.
+func (s *PolicyDecisionPayload) SetOperation(val string) {
+	s.Operation = val
+}
+
+// SetRevisionID sets the value of RevisionID.
+func (s *PolicyDecisionPayload) SetRevisionID(val string) {
+	s.RevisionID = val
+}
+
+// SetViolations sets the value of Violations.
+func (s *PolicyDecisionPayload) SetViolations(val OptPolicyDecisionPayloadViolations) {
+	s.Violations = val
+}
+
+// On a denial, every failed rule of that revision with the value of its setting. Never a value taken
+// from the request.
+type PolicyDecisionPayloadViolations map[string]jx.Raw
+
+func (s *PolicyDecisionPayloadViolations) init() PolicyDecisionPayloadViolations {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type PolicyEvaluateAllowedEvent struct {
+	// The event ID, in the form `evt_<opaque>`.
+	ID        string    `json:"id"`
+	ProjectID ProjectID `json:"project_id"`
+	// The team the actor operated under when the event was emitted, if any.
+	TeamID OptNilString `json:"team_id"`
+	// Merged property.
+	EventType string `json:"event_type"`
+	// The category of the event.
+	Category PolicyEvaluateAllowedEventCategory `json:"category"`
+	// When the action happened, on the server's clock, to the millisecond.
+	OccurredAt time.Time `json:"occurred_at"`
+	// When the event was stored, on the server's clock, to the millisecond.
+	CreatedAt time.Time `json:"created_at"`
+	// The ID of the actor that triggered the event.
+	ActorID OptNilString `json:"actor_id"`
+	// The kind of actor that triggered the event.
+	ActorType OptNilPolicyEvaluateAllowedEventActorType `json:"actor_type"`
+	// The type of resource the event affected.
+	EntityType OptNilString `json:"entity_type"`
+	// The ID of the resource the event affected.
+	EntityID OptNilString `json:"entity_id"`
+	// The ID of the user the event concerns, whoever triggered it: the user a session, a token, a sign-in
+	// check or a credential belongs to, or the user a change was made to. Absent on an event that concerns
+	// no user.
+	UserID OptNilString `json:"user_id"`
+	// The application or agent that produced the event.
+	ClientID string `json:"client_id"`
+	// The ID of the token in use when the event was emitted, when there was one.
+	TokenID OptString `json:"token_id"`
+	// The kind of delegation. Absent when unset.
+	DelegationType OptPolicyEvaluateAllowedEventDelegationType `json:"delegation_type"`
+	DelegationID   OptString                                   `json:"delegation_id"`
+	Grantor        OptString                                   `json:"grantor"`
+	// A device fingerprint ID that correlates events from the same device.
+	Fingerprint OptString `json:"fingerprint"`
+	// The ID of the HTTP request that caused the event. Events of one request share it. Only the
+	// `request.api` event of a request carries `metadata.client`.
+	RequestID OptNilString `json:"request_id"`
+	// The ID of the session the event belongs to.
+	SessionID OptNilString `json:"session_id"`
+	// An ID that correlates the events of one login flow.
+	FlowID OptNilString `json:"flow_id"`
+	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
+	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
+	// flow to the session and the token it ends with. An invitation shares it with its replacements and
+	// its answer, and a project claim from its start to its completion. The server assigns it and never
+	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// correlates those.
+	CorrelationID OptNilString          `json:"correlation_id"`
+	Metadata      OptEventMetadata      `json:"metadata"`
+	Payload       PolicyDecisionPayload `json:"payload"`
+}
+
+// GetID returns the value of ID.
+func (s *PolicyEvaluateAllowedEvent) GetID() string {
+	return s.ID
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *PolicyEvaluateAllowedEvent) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *PolicyEvaluateAllowedEvent) GetTeamID() OptNilString {
+	return s.TeamID
+}
+
+// GetEventType returns the value of EventType.
+func (s *PolicyEvaluateAllowedEvent) GetEventType() string {
+	return s.EventType
+}
+
+// GetCategory returns the value of Category.
+func (s *PolicyEvaluateAllowedEvent) GetCategory() PolicyEvaluateAllowedEventCategory {
+	return s.Category
+}
+
+// GetOccurredAt returns the value of OccurredAt.
+func (s *PolicyEvaluateAllowedEvent) GetOccurredAt() time.Time {
+	return s.OccurredAt
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *PolicyEvaluateAllowedEvent) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetActorID returns the value of ActorID.
+func (s *PolicyEvaluateAllowedEvent) GetActorID() OptNilString {
+	return s.ActorID
+}
+
+// GetActorType returns the value of ActorType.
+func (s *PolicyEvaluateAllowedEvent) GetActorType() OptNilPolicyEvaluateAllowedEventActorType {
+	return s.ActorType
+}
+
+// GetEntityType returns the value of EntityType.
+func (s *PolicyEvaluateAllowedEvent) GetEntityType() OptNilString {
+	return s.EntityType
+}
+
+// GetEntityID returns the value of EntityID.
+func (s *PolicyEvaluateAllowedEvent) GetEntityID() OptNilString {
+	return s.EntityID
+}
+
+// GetUserID returns the value of UserID.
+func (s *PolicyEvaluateAllowedEvent) GetUserID() OptNilString {
+	return s.UserID
+}
+
+// GetClientID returns the value of ClientID.
+func (s *PolicyEvaluateAllowedEvent) GetClientID() string {
+	return s.ClientID
+}
+
+// GetTokenID returns the value of TokenID.
+func (s *PolicyEvaluateAllowedEvent) GetTokenID() OptString {
+	return s.TokenID
+}
+
+// GetDelegationType returns the value of DelegationType.
+func (s *PolicyEvaluateAllowedEvent) GetDelegationType() OptPolicyEvaluateAllowedEventDelegationType {
+	return s.DelegationType
+}
+
+// GetDelegationID returns the value of DelegationID.
+func (s *PolicyEvaluateAllowedEvent) GetDelegationID() OptString {
+	return s.DelegationID
+}
+
+// GetGrantor returns the value of Grantor.
+func (s *PolicyEvaluateAllowedEvent) GetGrantor() OptString {
+	return s.Grantor
+}
+
+// GetFingerprint returns the value of Fingerprint.
+func (s *PolicyEvaluateAllowedEvent) GetFingerprint() OptString {
+	return s.Fingerprint
+}
+
+// GetRequestID returns the value of RequestID.
+func (s *PolicyEvaluateAllowedEvent) GetRequestID() OptNilString {
+	return s.RequestID
+}
+
+// GetSessionID returns the value of SessionID.
+func (s *PolicyEvaluateAllowedEvent) GetSessionID() OptNilString {
+	return s.SessionID
+}
+
+// GetFlowID returns the value of FlowID.
+func (s *PolicyEvaluateAllowedEvent) GetFlowID() OptNilString {
+	return s.FlowID
+}
+
+// GetCorrelationID returns the value of CorrelationID.
+func (s *PolicyEvaluateAllowedEvent) GetCorrelationID() OptNilString {
+	return s.CorrelationID
+}
+
+// GetMetadata returns the value of Metadata.
+func (s *PolicyEvaluateAllowedEvent) GetMetadata() OptEventMetadata {
+	return s.Metadata
+}
+
+// GetPayload returns the value of Payload.
+func (s *PolicyEvaluateAllowedEvent) GetPayload() PolicyDecisionPayload {
+	return s.Payload
+}
+
+// SetID sets the value of ID.
+func (s *PolicyEvaluateAllowedEvent) SetID(val string) {
+	s.ID = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *PolicyEvaluateAllowedEvent) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *PolicyEvaluateAllowedEvent) SetTeamID(val OptNilString) {
+	s.TeamID = val
+}
+
+// SetEventType sets the value of EventType.
+func (s *PolicyEvaluateAllowedEvent) SetEventType(val string) {
+	s.EventType = val
+}
+
+// SetCategory sets the value of Category.
+func (s *PolicyEvaluateAllowedEvent) SetCategory(val PolicyEvaluateAllowedEventCategory) {
+	s.Category = val
+}
+
+// SetOccurredAt sets the value of OccurredAt.
+func (s *PolicyEvaluateAllowedEvent) SetOccurredAt(val time.Time) {
+	s.OccurredAt = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *PolicyEvaluateAllowedEvent) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetActorID sets the value of ActorID.
+func (s *PolicyEvaluateAllowedEvent) SetActorID(val OptNilString) {
+	s.ActorID = val
+}
+
+// SetActorType sets the value of ActorType.
+func (s *PolicyEvaluateAllowedEvent) SetActorType(val OptNilPolicyEvaluateAllowedEventActorType) {
+	s.ActorType = val
+}
+
+// SetEntityType sets the value of EntityType.
+func (s *PolicyEvaluateAllowedEvent) SetEntityType(val OptNilString) {
+	s.EntityType = val
+}
+
+// SetEntityID sets the value of EntityID.
+func (s *PolicyEvaluateAllowedEvent) SetEntityID(val OptNilString) {
+	s.EntityID = val
+}
+
+// SetUserID sets the value of UserID.
+func (s *PolicyEvaluateAllowedEvent) SetUserID(val OptNilString) {
+	s.UserID = val
+}
+
+// SetClientID sets the value of ClientID.
+func (s *PolicyEvaluateAllowedEvent) SetClientID(val string) {
+	s.ClientID = val
+}
+
+// SetTokenID sets the value of TokenID.
+func (s *PolicyEvaluateAllowedEvent) SetTokenID(val OptString) {
+	s.TokenID = val
+}
+
+// SetDelegationType sets the value of DelegationType.
+func (s *PolicyEvaluateAllowedEvent) SetDelegationType(val OptPolicyEvaluateAllowedEventDelegationType) {
+	s.DelegationType = val
+}
+
+// SetDelegationID sets the value of DelegationID.
+func (s *PolicyEvaluateAllowedEvent) SetDelegationID(val OptString) {
+	s.DelegationID = val
+}
+
+// SetGrantor sets the value of Grantor.
+func (s *PolicyEvaluateAllowedEvent) SetGrantor(val OptString) {
+	s.Grantor = val
+}
+
+// SetFingerprint sets the value of Fingerprint.
+func (s *PolicyEvaluateAllowedEvent) SetFingerprint(val OptString) {
+	s.Fingerprint = val
+}
+
+// SetRequestID sets the value of RequestID.
+func (s *PolicyEvaluateAllowedEvent) SetRequestID(val OptNilString) {
+	s.RequestID = val
+}
+
+// SetSessionID sets the value of SessionID.
+func (s *PolicyEvaluateAllowedEvent) SetSessionID(val OptNilString) {
+	s.SessionID = val
+}
+
+// SetFlowID sets the value of FlowID.
+func (s *PolicyEvaluateAllowedEvent) SetFlowID(val OptNilString) {
+	s.FlowID = val
+}
+
+// SetCorrelationID sets the value of CorrelationID.
+func (s *PolicyEvaluateAllowedEvent) SetCorrelationID(val OptNilString) {
+	s.CorrelationID = val
+}
+
+// SetMetadata sets the value of Metadata.
+func (s *PolicyEvaluateAllowedEvent) SetMetadata(val OptEventMetadata) {
+	s.Metadata = val
+}
+
+// SetPayload sets the value of Payload.
+func (s *PolicyEvaluateAllowedEvent) SetPayload(val PolicyDecisionPayload) {
+	s.Payload = val
+}
+
+type PolicyEvaluateAllowedEventActorType string
+
+const (
+	PolicyEvaluateAllowedEventActorTypeHuman   PolicyEvaluateAllowedEventActorType = "human"
+	PolicyEvaluateAllowedEventActorTypeService PolicyEvaluateAllowedEventActorType = "service"
+	PolicyEvaluateAllowedEventActorTypeSystem  PolicyEvaluateAllowedEventActorType = "system"
+	PolicyEvaluateAllowedEventActorTypeAgent   PolicyEvaluateAllowedEventActorType = "agent"
+)
+
+// AllValues returns all PolicyEvaluateAllowedEventActorType values.
+func (PolicyEvaluateAllowedEventActorType) AllValues() []PolicyEvaluateAllowedEventActorType {
+	return []PolicyEvaluateAllowedEventActorType{
+		PolicyEvaluateAllowedEventActorTypeHuman,
+		PolicyEvaluateAllowedEventActorTypeService,
+		PolicyEvaluateAllowedEventActorTypeSystem,
+		PolicyEvaluateAllowedEventActorTypeAgent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PolicyEvaluateAllowedEventActorType) MarshalText() ([]byte, error) {
+	switch s {
+	case PolicyEvaluateAllowedEventActorTypeHuman:
+		return []byte(s), nil
+	case PolicyEvaluateAllowedEventActorTypeService:
+		return []byte(s), nil
+	case PolicyEvaluateAllowedEventActorTypeSystem:
+		return []byte(s), nil
+	case PolicyEvaluateAllowedEventActorTypeAgent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PolicyEvaluateAllowedEventActorType) UnmarshalText(data []byte) error {
+	switch PolicyEvaluateAllowedEventActorType(data) {
+	case PolicyEvaluateAllowedEventActorTypeHuman:
+		*s = PolicyEvaluateAllowedEventActorTypeHuman
+		return nil
+	case PolicyEvaluateAllowedEventActorTypeService:
+		*s = PolicyEvaluateAllowedEventActorTypeService
+		return nil
+	case PolicyEvaluateAllowedEventActorTypeSystem:
+		*s = PolicyEvaluateAllowedEventActorTypeSystem
+		return nil
+	case PolicyEvaluateAllowedEventActorTypeAgent:
+		*s = PolicyEvaluateAllowedEventActorTypeAgent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The category of the event.
+type PolicyEvaluateAllowedEventCategory string
+
+const (
+	PolicyEvaluateAllowedEventCategoryRequest PolicyEvaluateAllowedEventCategory = "request"
+	PolicyEvaluateAllowedEventCategoryAuth    PolicyEvaluateAllowedEventCategory = "auth"
+	PolicyEvaluateAllowedEventCategorySession PolicyEvaluateAllowedEventCategory = "session"
+	PolicyEvaluateAllowedEventCategoryAdmin   PolicyEvaluateAllowedEventCategory = "admin"
+	PolicyEvaluateAllowedEventCategoryEntity  PolicyEvaluateAllowedEventCategory = "entity"
+	PolicyEvaluateAllowedEventCategorySignal  PolicyEvaluateAllowedEventCategory = "signal"
+	PolicyEvaluateAllowedEventCategoryPolicy  PolicyEvaluateAllowedEventCategory = "policy"
+)
+
+// AllValues returns all PolicyEvaluateAllowedEventCategory values.
+func (PolicyEvaluateAllowedEventCategory) AllValues() []PolicyEvaluateAllowedEventCategory {
+	return []PolicyEvaluateAllowedEventCategory{
+		PolicyEvaluateAllowedEventCategoryRequest,
+		PolicyEvaluateAllowedEventCategoryAuth,
+		PolicyEvaluateAllowedEventCategorySession,
+		PolicyEvaluateAllowedEventCategoryAdmin,
+		PolicyEvaluateAllowedEventCategoryEntity,
+		PolicyEvaluateAllowedEventCategorySignal,
+		PolicyEvaluateAllowedEventCategoryPolicy,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PolicyEvaluateAllowedEventCategory) MarshalText() ([]byte, error) {
+	switch s {
+	case PolicyEvaluateAllowedEventCategoryRequest:
+		return []byte(s), nil
+	case PolicyEvaluateAllowedEventCategoryAuth:
+		return []byte(s), nil
+	case PolicyEvaluateAllowedEventCategorySession:
+		return []byte(s), nil
+	case PolicyEvaluateAllowedEventCategoryAdmin:
+		return []byte(s), nil
+	case PolicyEvaluateAllowedEventCategoryEntity:
+		return []byte(s), nil
+	case PolicyEvaluateAllowedEventCategorySignal:
+		return []byte(s), nil
+	case PolicyEvaluateAllowedEventCategoryPolicy:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PolicyEvaluateAllowedEventCategory) UnmarshalText(data []byte) error {
+	switch PolicyEvaluateAllowedEventCategory(data) {
+	case PolicyEvaluateAllowedEventCategoryRequest:
+		*s = PolicyEvaluateAllowedEventCategoryRequest
+		return nil
+	case PolicyEvaluateAllowedEventCategoryAuth:
+		*s = PolicyEvaluateAllowedEventCategoryAuth
+		return nil
+	case PolicyEvaluateAllowedEventCategorySession:
+		*s = PolicyEvaluateAllowedEventCategorySession
+		return nil
+	case PolicyEvaluateAllowedEventCategoryAdmin:
+		*s = PolicyEvaluateAllowedEventCategoryAdmin
+		return nil
+	case PolicyEvaluateAllowedEventCategoryEntity:
+		*s = PolicyEvaluateAllowedEventCategoryEntity
+		return nil
+	case PolicyEvaluateAllowedEventCategorySignal:
+		*s = PolicyEvaluateAllowedEventCategorySignal
+		return nil
+	case PolicyEvaluateAllowedEventCategoryPolicy:
+		*s = PolicyEvaluateAllowedEventCategoryPolicy
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The kind of delegation. Absent when unset.
+type PolicyEvaluateAllowedEventDelegationType string
+
+const (
+	PolicyEvaluateAllowedEventDelegationTypeDirect    PolicyEvaluateAllowedEventDelegationType = "direct"
+	PolicyEvaluateAllowedEventDelegationTypeDelegated PolicyEvaluateAllowedEventDelegationType = "delegated"
+	PolicyEvaluateAllowedEventDelegationTypePatShared PolicyEvaluateAllowedEventDelegationType = "pat_shared"
+	PolicyEvaluateAllowedEventDelegationTypeExchanged PolicyEvaluateAllowedEventDelegationType = "exchanged"
+)
+
+// AllValues returns all PolicyEvaluateAllowedEventDelegationType values.
+func (PolicyEvaluateAllowedEventDelegationType) AllValues() []PolicyEvaluateAllowedEventDelegationType {
+	return []PolicyEvaluateAllowedEventDelegationType{
+		PolicyEvaluateAllowedEventDelegationTypeDirect,
+		PolicyEvaluateAllowedEventDelegationTypeDelegated,
+		PolicyEvaluateAllowedEventDelegationTypePatShared,
+		PolicyEvaluateAllowedEventDelegationTypeExchanged,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PolicyEvaluateAllowedEventDelegationType) MarshalText() ([]byte, error) {
+	switch s {
+	case PolicyEvaluateAllowedEventDelegationTypeDirect:
+		return []byte(s), nil
+	case PolicyEvaluateAllowedEventDelegationTypeDelegated:
+		return []byte(s), nil
+	case PolicyEvaluateAllowedEventDelegationTypePatShared:
+		return []byte(s), nil
+	case PolicyEvaluateAllowedEventDelegationTypeExchanged:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PolicyEvaluateAllowedEventDelegationType) UnmarshalText(data []byte) error {
+	switch PolicyEvaluateAllowedEventDelegationType(data) {
+	case PolicyEvaluateAllowedEventDelegationTypeDirect:
+		*s = PolicyEvaluateAllowedEventDelegationTypeDirect
+		return nil
+	case PolicyEvaluateAllowedEventDelegationTypeDelegated:
+		*s = PolicyEvaluateAllowedEventDelegationTypeDelegated
+		return nil
+	case PolicyEvaluateAllowedEventDelegationTypePatShared:
+		*s = PolicyEvaluateAllowedEventDelegationTypePatShared
+		return nil
+	case PolicyEvaluateAllowedEventDelegationTypeExchanged:
+		*s = PolicyEvaluateAllowedEventDelegationTypeExchanged
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Merged schema.
+// Ref: #
+type PolicyEvaluateDeniedEvent struct {
+	// The event ID, in the form `evt_<opaque>`.
+	ID        string    `json:"id"`
+	ProjectID ProjectID `json:"project_id"`
+	// The team the actor operated under when the event was emitted, if any.
+	TeamID OptNilString `json:"team_id"`
+	// Merged property.
+	EventType string `json:"event_type"`
+	// The category of the event.
+	Category PolicyEvaluateDeniedEventCategory `json:"category"`
+	// When the action happened, on the server's clock, to the millisecond.
+	OccurredAt time.Time `json:"occurred_at"`
+	// When the event was stored, on the server's clock, to the millisecond.
+	CreatedAt time.Time `json:"created_at"`
+	// The ID of the actor that triggered the event.
+	ActorID OptNilString `json:"actor_id"`
+	// The kind of actor that triggered the event.
+	ActorType OptNilPolicyEvaluateDeniedEventActorType `json:"actor_type"`
+	// The type of resource the event affected.
+	EntityType OptNilString `json:"entity_type"`
+	// The ID of the resource the event affected.
+	EntityID OptNilString `json:"entity_id"`
+	// The ID of the user the event concerns, whoever triggered it: the user a session, a token, a sign-in
+	// check or a credential belongs to, or the user a change was made to. Absent on an event that concerns
+	// no user.
+	UserID OptNilString `json:"user_id"`
+	// The application or agent that produced the event.
+	ClientID string `json:"client_id"`
+	// The ID of the token in use when the event was emitted, when there was one.
+	TokenID OptString `json:"token_id"`
+	// The kind of delegation. Absent when unset.
+	DelegationType OptPolicyEvaluateDeniedEventDelegationType `json:"delegation_type"`
+	DelegationID   OptString                                  `json:"delegation_id"`
+	Grantor        OptString                                  `json:"grantor"`
+	// A device fingerprint ID that correlates events from the same device.
+	Fingerprint OptString `json:"fingerprint"`
+	// The ID of the HTTP request that caused the event. Events of one request share it. Only the
+	// `request.api` event of a request carries `metadata.client`.
+	RequestID OptNilString `json:"request_id"`
+	// The ID of the session the event belongs to.
+	SessionID OptNilString `json:"session_id"`
+	// An ID that correlates the events of one login flow.
+	FlowID OptNilString `json:"flow_id"`
+	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
+	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
+	// flow to the session and the token it ends with. An invitation shares it with its replacements and
+	// its answer, and a project claim from its start to its completion. The server assigns it and never
+	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// correlates those.
+	CorrelationID OptNilString          `json:"correlation_id"`
+	Metadata      OptEventMetadata      `json:"metadata"`
+	Payload       PolicyDecisionPayload `json:"payload"`
+}
+
+// GetID returns the value of ID.
+func (s *PolicyEvaluateDeniedEvent) GetID() string {
+	return s.ID
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *PolicyEvaluateDeniedEvent) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *PolicyEvaluateDeniedEvent) GetTeamID() OptNilString {
+	return s.TeamID
+}
+
+// GetEventType returns the value of EventType.
+func (s *PolicyEvaluateDeniedEvent) GetEventType() string {
+	return s.EventType
+}
+
+// GetCategory returns the value of Category.
+func (s *PolicyEvaluateDeniedEvent) GetCategory() PolicyEvaluateDeniedEventCategory {
+	return s.Category
+}
+
+// GetOccurredAt returns the value of OccurredAt.
+func (s *PolicyEvaluateDeniedEvent) GetOccurredAt() time.Time {
+	return s.OccurredAt
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *PolicyEvaluateDeniedEvent) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetActorID returns the value of ActorID.
+func (s *PolicyEvaluateDeniedEvent) GetActorID() OptNilString {
+	return s.ActorID
+}
+
+// GetActorType returns the value of ActorType.
+func (s *PolicyEvaluateDeniedEvent) GetActorType() OptNilPolicyEvaluateDeniedEventActorType {
+	return s.ActorType
+}
+
+// GetEntityType returns the value of EntityType.
+func (s *PolicyEvaluateDeniedEvent) GetEntityType() OptNilString {
+	return s.EntityType
+}
+
+// GetEntityID returns the value of EntityID.
+func (s *PolicyEvaluateDeniedEvent) GetEntityID() OptNilString {
+	return s.EntityID
+}
+
+// GetUserID returns the value of UserID.
+func (s *PolicyEvaluateDeniedEvent) GetUserID() OptNilString {
+	return s.UserID
+}
+
+// GetClientID returns the value of ClientID.
+func (s *PolicyEvaluateDeniedEvent) GetClientID() string {
+	return s.ClientID
+}
+
+// GetTokenID returns the value of TokenID.
+func (s *PolicyEvaluateDeniedEvent) GetTokenID() OptString {
+	return s.TokenID
+}
+
+// GetDelegationType returns the value of DelegationType.
+func (s *PolicyEvaluateDeniedEvent) GetDelegationType() OptPolicyEvaluateDeniedEventDelegationType {
+	return s.DelegationType
+}
+
+// GetDelegationID returns the value of DelegationID.
+func (s *PolicyEvaluateDeniedEvent) GetDelegationID() OptString {
+	return s.DelegationID
+}
+
+// GetGrantor returns the value of Grantor.
+func (s *PolicyEvaluateDeniedEvent) GetGrantor() OptString {
+	return s.Grantor
+}
+
+// GetFingerprint returns the value of Fingerprint.
+func (s *PolicyEvaluateDeniedEvent) GetFingerprint() OptString {
+	return s.Fingerprint
+}
+
+// GetRequestID returns the value of RequestID.
+func (s *PolicyEvaluateDeniedEvent) GetRequestID() OptNilString {
+	return s.RequestID
+}
+
+// GetSessionID returns the value of SessionID.
+func (s *PolicyEvaluateDeniedEvent) GetSessionID() OptNilString {
+	return s.SessionID
+}
+
+// GetFlowID returns the value of FlowID.
+func (s *PolicyEvaluateDeniedEvent) GetFlowID() OptNilString {
+	return s.FlowID
+}
+
+// GetCorrelationID returns the value of CorrelationID.
+func (s *PolicyEvaluateDeniedEvent) GetCorrelationID() OptNilString {
+	return s.CorrelationID
+}
+
+// GetMetadata returns the value of Metadata.
+func (s *PolicyEvaluateDeniedEvent) GetMetadata() OptEventMetadata {
+	return s.Metadata
+}
+
+// GetPayload returns the value of Payload.
+func (s *PolicyEvaluateDeniedEvent) GetPayload() PolicyDecisionPayload {
+	return s.Payload
+}
+
+// SetID sets the value of ID.
+func (s *PolicyEvaluateDeniedEvent) SetID(val string) {
+	s.ID = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *PolicyEvaluateDeniedEvent) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *PolicyEvaluateDeniedEvent) SetTeamID(val OptNilString) {
+	s.TeamID = val
+}
+
+// SetEventType sets the value of EventType.
+func (s *PolicyEvaluateDeniedEvent) SetEventType(val string) {
+	s.EventType = val
+}
+
+// SetCategory sets the value of Category.
+func (s *PolicyEvaluateDeniedEvent) SetCategory(val PolicyEvaluateDeniedEventCategory) {
+	s.Category = val
+}
+
+// SetOccurredAt sets the value of OccurredAt.
+func (s *PolicyEvaluateDeniedEvent) SetOccurredAt(val time.Time) {
+	s.OccurredAt = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *PolicyEvaluateDeniedEvent) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetActorID sets the value of ActorID.
+func (s *PolicyEvaluateDeniedEvent) SetActorID(val OptNilString) {
+	s.ActorID = val
+}
+
+// SetActorType sets the value of ActorType.
+func (s *PolicyEvaluateDeniedEvent) SetActorType(val OptNilPolicyEvaluateDeniedEventActorType) {
+	s.ActorType = val
+}
+
+// SetEntityType sets the value of EntityType.
+func (s *PolicyEvaluateDeniedEvent) SetEntityType(val OptNilString) {
+	s.EntityType = val
+}
+
+// SetEntityID sets the value of EntityID.
+func (s *PolicyEvaluateDeniedEvent) SetEntityID(val OptNilString) {
+	s.EntityID = val
+}
+
+// SetUserID sets the value of UserID.
+func (s *PolicyEvaluateDeniedEvent) SetUserID(val OptNilString) {
+	s.UserID = val
+}
+
+// SetClientID sets the value of ClientID.
+func (s *PolicyEvaluateDeniedEvent) SetClientID(val string) {
+	s.ClientID = val
+}
+
+// SetTokenID sets the value of TokenID.
+func (s *PolicyEvaluateDeniedEvent) SetTokenID(val OptString) {
+	s.TokenID = val
+}
+
+// SetDelegationType sets the value of DelegationType.
+func (s *PolicyEvaluateDeniedEvent) SetDelegationType(val OptPolicyEvaluateDeniedEventDelegationType) {
+	s.DelegationType = val
+}
+
+// SetDelegationID sets the value of DelegationID.
+func (s *PolicyEvaluateDeniedEvent) SetDelegationID(val OptString) {
+	s.DelegationID = val
+}
+
+// SetGrantor sets the value of Grantor.
+func (s *PolicyEvaluateDeniedEvent) SetGrantor(val OptString) {
+	s.Grantor = val
+}
+
+// SetFingerprint sets the value of Fingerprint.
+func (s *PolicyEvaluateDeniedEvent) SetFingerprint(val OptString) {
+	s.Fingerprint = val
+}
+
+// SetRequestID sets the value of RequestID.
+func (s *PolicyEvaluateDeniedEvent) SetRequestID(val OptNilString) {
+	s.RequestID = val
+}
+
+// SetSessionID sets the value of SessionID.
+func (s *PolicyEvaluateDeniedEvent) SetSessionID(val OptNilString) {
+	s.SessionID = val
+}
+
+// SetFlowID sets the value of FlowID.
+func (s *PolicyEvaluateDeniedEvent) SetFlowID(val OptNilString) {
+	s.FlowID = val
+}
+
+// SetCorrelationID sets the value of CorrelationID.
+func (s *PolicyEvaluateDeniedEvent) SetCorrelationID(val OptNilString) {
+	s.CorrelationID = val
+}
+
+// SetMetadata sets the value of Metadata.
+func (s *PolicyEvaluateDeniedEvent) SetMetadata(val OptEventMetadata) {
+	s.Metadata = val
+}
+
+// SetPayload sets the value of Payload.
+func (s *PolicyEvaluateDeniedEvent) SetPayload(val PolicyDecisionPayload) {
+	s.Payload = val
+}
+
+type PolicyEvaluateDeniedEventActorType string
+
+const (
+	PolicyEvaluateDeniedEventActorTypeHuman   PolicyEvaluateDeniedEventActorType = "human"
+	PolicyEvaluateDeniedEventActorTypeService PolicyEvaluateDeniedEventActorType = "service"
+	PolicyEvaluateDeniedEventActorTypeSystem  PolicyEvaluateDeniedEventActorType = "system"
+	PolicyEvaluateDeniedEventActorTypeAgent   PolicyEvaluateDeniedEventActorType = "agent"
+)
+
+// AllValues returns all PolicyEvaluateDeniedEventActorType values.
+func (PolicyEvaluateDeniedEventActorType) AllValues() []PolicyEvaluateDeniedEventActorType {
+	return []PolicyEvaluateDeniedEventActorType{
+		PolicyEvaluateDeniedEventActorTypeHuman,
+		PolicyEvaluateDeniedEventActorTypeService,
+		PolicyEvaluateDeniedEventActorTypeSystem,
+		PolicyEvaluateDeniedEventActorTypeAgent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PolicyEvaluateDeniedEventActorType) MarshalText() ([]byte, error) {
+	switch s {
+	case PolicyEvaluateDeniedEventActorTypeHuman:
+		return []byte(s), nil
+	case PolicyEvaluateDeniedEventActorTypeService:
+		return []byte(s), nil
+	case PolicyEvaluateDeniedEventActorTypeSystem:
+		return []byte(s), nil
+	case PolicyEvaluateDeniedEventActorTypeAgent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PolicyEvaluateDeniedEventActorType) UnmarshalText(data []byte) error {
+	switch PolicyEvaluateDeniedEventActorType(data) {
+	case PolicyEvaluateDeniedEventActorTypeHuman:
+		*s = PolicyEvaluateDeniedEventActorTypeHuman
+		return nil
+	case PolicyEvaluateDeniedEventActorTypeService:
+		*s = PolicyEvaluateDeniedEventActorTypeService
+		return nil
+	case PolicyEvaluateDeniedEventActorTypeSystem:
+		*s = PolicyEvaluateDeniedEventActorTypeSystem
+		return nil
+	case PolicyEvaluateDeniedEventActorTypeAgent:
+		*s = PolicyEvaluateDeniedEventActorTypeAgent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The category of the event.
+type PolicyEvaluateDeniedEventCategory string
+
+const (
+	PolicyEvaluateDeniedEventCategoryRequest PolicyEvaluateDeniedEventCategory = "request"
+	PolicyEvaluateDeniedEventCategoryAuth    PolicyEvaluateDeniedEventCategory = "auth"
+	PolicyEvaluateDeniedEventCategorySession PolicyEvaluateDeniedEventCategory = "session"
+	PolicyEvaluateDeniedEventCategoryAdmin   PolicyEvaluateDeniedEventCategory = "admin"
+	PolicyEvaluateDeniedEventCategoryEntity  PolicyEvaluateDeniedEventCategory = "entity"
+	PolicyEvaluateDeniedEventCategorySignal  PolicyEvaluateDeniedEventCategory = "signal"
+	PolicyEvaluateDeniedEventCategoryPolicy  PolicyEvaluateDeniedEventCategory = "policy"
+)
+
+// AllValues returns all PolicyEvaluateDeniedEventCategory values.
+func (PolicyEvaluateDeniedEventCategory) AllValues() []PolicyEvaluateDeniedEventCategory {
+	return []PolicyEvaluateDeniedEventCategory{
+		PolicyEvaluateDeniedEventCategoryRequest,
+		PolicyEvaluateDeniedEventCategoryAuth,
+		PolicyEvaluateDeniedEventCategorySession,
+		PolicyEvaluateDeniedEventCategoryAdmin,
+		PolicyEvaluateDeniedEventCategoryEntity,
+		PolicyEvaluateDeniedEventCategorySignal,
+		PolicyEvaluateDeniedEventCategoryPolicy,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PolicyEvaluateDeniedEventCategory) MarshalText() ([]byte, error) {
+	switch s {
+	case PolicyEvaluateDeniedEventCategoryRequest:
+		return []byte(s), nil
+	case PolicyEvaluateDeniedEventCategoryAuth:
+		return []byte(s), nil
+	case PolicyEvaluateDeniedEventCategorySession:
+		return []byte(s), nil
+	case PolicyEvaluateDeniedEventCategoryAdmin:
+		return []byte(s), nil
+	case PolicyEvaluateDeniedEventCategoryEntity:
+		return []byte(s), nil
+	case PolicyEvaluateDeniedEventCategorySignal:
+		return []byte(s), nil
+	case PolicyEvaluateDeniedEventCategoryPolicy:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PolicyEvaluateDeniedEventCategory) UnmarshalText(data []byte) error {
+	switch PolicyEvaluateDeniedEventCategory(data) {
+	case PolicyEvaluateDeniedEventCategoryRequest:
+		*s = PolicyEvaluateDeniedEventCategoryRequest
+		return nil
+	case PolicyEvaluateDeniedEventCategoryAuth:
+		*s = PolicyEvaluateDeniedEventCategoryAuth
+		return nil
+	case PolicyEvaluateDeniedEventCategorySession:
+		*s = PolicyEvaluateDeniedEventCategorySession
+		return nil
+	case PolicyEvaluateDeniedEventCategoryAdmin:
+		*s = PolicyEvaluateDeniedEventCategoryAdmin
+		return nil
+	case PolicyEvaluateDeniedEventCategoryEntity:
+		*s = PolicyEvaluateDeniedEventCategoryEntity
+		return nil
+	case PolicyEvaluateDeniedEventCategorySignal:
+		*s = PolicyEvaluateDeniedEventCategorySignal
+		return nil
+	case PolicyEvaluateDeniedEventCategoryPolicy:
+		*s = PolicyEvaluateDeniedEventCategoryPolicy
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The kind of delegation. Absent when unset.
+type PolicyEvaluateDeniedEventDelegationType string
+
+const (
+	PolicyEvaluateDeniedEventDelegationTypeDirect    PolicyEvaluateDeniedEventDelegationType = "direct"
+	PolicyEvaluateDeniedEventDelegationTypeDelegated PolicyEvaluateDeniedEventDelegationType = "delegated"
+	PolicyEvaluateDeniedEventDelegationTypePatShared PolicyEvaluateDeniedEventDelegationType = "pat_shared"
+	PolicyEvaluateDeniedEventDelegationTypeExchanged PolicyEvaluateDeniedEventDelegationType = "exchanged"
+)
+
+// AllValues returns all PolicyEvaluateDeniedEventDelegationType values.
+func (PolicyEvaluateDeniedEventDelegationType) AllValues() []PolicyEvaluateDeniedEventDelegationType {
+	return []PolicyEvaluateDeniedEventDelegationType{
+		PolicyEvaluateDeniedEventDelegationTypeDirect,
+		PolicyEvaluateDeniedEventDelegationTypeDelegated,
+		PolicyEvaluateDeniedEventDelegationTypePatShared,
+		PolicyEvaluateDeniedEventDelegationTypeExchanged,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PolicyEvaluateDeniedEventDelegationType) MarshalText() ([]byte, error) {
+	switch s {
+	case PolicyEvaluateDeniedEventDelegationTypeDirect:
+		return []byte(s), nil
+	case PolicyEvaluateDeniedEventDelegationTypeDelegated:
+		return []byte(s), nil
+	case PolicyEvaluateDeniedEventDelegationTypePatShared:
+		return []byte(s), nil
+	case PolicyEvaluateDeniedEventDelegationTypeExchanged:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PolicyEvaluateDeniedEventDelegationType) UnmarshalText(data []byte) error {
+	switch PolicyEvaluateDeniedEventDelegationType(data) {
+	case PolicyEvaluateDeniedEventDelegationTypeDirect:
+		*s = PolicyEvaluateDeniedEventDelegationTypeDirect
+		return nil
+	case PolicyEvaluateDeniedEventDelegationTypeDelegated:
+		*s = PolicyEvaluateDeniedEventDelegationTypeDelegated
+		return nil
+	case PolicyEvaluateDeniedEventDelegationTypePatShared:
+		*s = PolicyEvaluateDeniedEventDelegationTypePatShared
+		return nil
+	case PolicyEvaluateDeniedEventDelegationTypeExchanged:
+		*s = PolicyEvaluateDeniedEventDelegationTypeExchanged
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -91259,6 +93138,7 @@ const (
 	PolicyUpdatedEventCategoryAdmin   PolicyUpdatedEventCategory = "admin"
 	PolicyUpdatedEventCategoryEntity  PolicyUpdatedEventCategory = "entity"
 	PolicyUpdatedEventCategorySignal  PolicyUpdatedEventCategory = "signal"
+	PolicyUpdatedEventCategoryPolicy  PolicyUpdatedEventCategory = "policy"
 )
 
 // AllValues returns all PolicyUpdatedEventCategory values.
@@ -91270,6 +93150,7 @@ func (PolicyUpdatedEventCategory) AllValues() []PolicyUpdatedEventCategory {
 		PolicyUpdatedEventCategoryAdmin,
 		PolicyUpdatedEventCategoryEntity,
 		PolicyUpdatedEventCategorySignal,
+		PolicyUpdatedEventCategoryPolicy,
 	}
 }
 
@@ -91287,6 +93168,8 @@ func (s PolicyUpdatedEventCategory) MarshalText() ([]byte, error) {
 	case PolicyUpdatedEventCategoryEntity:
 		return []byte(s), nil
 	case PolicyUpdatedEventCategorySignal:
+		return []byte(s), nil
+	case PolicyUpdatedEventCategoryPolicy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -91313,6 +93196,9 @@ func (s *PolicyUpdatedEventCategory) UnmarshalText(data []byte) error {
 		return nil
 	case PolicyUpdatedEventCategorySignal:
 		*s = PolicyUpdatedEventCategorySignal
+		return nil
+	case PolicyUpdatedEventCategoryPolicy:
+		*s = PolicyUpdatedEventCategoryPolicy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -91870,6 +93756,7 @@ const (
 	PreviewRemovedEventCategoryAdmin   PreviewRemovedEventCategory = "admin"
 	PreviewRemovedEventCategoryEntity  PreviewRemovedEventCategory = "entity"
 	PreviewRemovedEventCategorySignal  PreviewRemovedEventCategory = "signal"
+	PreviewRemovedEventCategoryPolicy  PreviewRemovedEventCategory = "policy"
 )
 
 // AllValues returns all PreviewRemovedEventCategory values.
@@ -91881,6 +93768,7 @@ func (PreviewRemovedEventCategory) AllValues() []PreviewRemovedEventCategory {
 		PreviewRemovedEventCategoryAdmin,
 		PreviewRemovedEventCategoryEntity,
 		PreviewRemovedEventCategorySignal,
+		PreviewRemovedEventCategoryPolicy,
 	}
 }
 
@@ -91898,6 +93786,8 @@ func (s PreviewRemovedEventCategory) MarshalText() ([]byte, error) {
 	case PreviewRemovedEventCategoryEntity:
 		return []byte(s), nil
 	case PreviewRemovedEventCategorySignal:
+		return []byte(s), nil
+	case PreviewRemovedEventCategoryPolicy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -91924,6 +93814,9 @@ func (s *PreviewRemovedEventCategory) UnmarshalText(data []byte) error {
 		return nil
 	case PreviewRemovedEventCategorySignal:
 		*s = PreviewRemovedEventCategorySignal
+		return nil
+	case PreviewRemovedEventCategoryPolicy:
+		*s = PreviewRemovedEventCategoryPolicy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -92991,6 +94884,7 @@ const (
 	ProjectCreatedEventCategoryAdmin   ProjectCreatedEventCategory = "admin"
 	ProjectCreatedEventCategoryEntity  ProjectCreatedEventCategory = "entity"
 	ProjectCreatedEventCategorySignal  ProjectCreatedEventCategory = "signal"
+	ProjectCreatedEventCategoryPolicy  ProjectCreatedEventCategory = "policy"
 )
 
 // AllValues returns all ProjectCreatedEventCategory values.
@@ -93002,6 +94896,7 @@ func (ProjectCreatedEventCategory) AllValues() []ProjectCreatedEventCategory {
 		ProjectCreatedEventCategoryAdmin,
 		ProjectCreatedEventCategoryEntity,
 		ProjectCreatedEventCategorySignal,
+		ProjectCreatedEventCategoryPolicy,
 	}
 }
 
@@ -93019,6 +94914,8 @@ func (s ProjectCreatedEventCategory) MarshalText() ([]byte, error) {
 	case ProjectCreatedEventCategoryEntity:
 		return []byte(s), nil
 	case ProjectCreatedEventCategorySignal:
+		return []byte(s), nil
+	case ProjectCreatedEventCategoryPolicy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -93045,6 +94942,9 @@ func (s *ProjectCreatedEventCategory) UnmarshalText(data []byte) error {
 		return nil
 	case ProjectCreatedEventCategorySignal:
 		*s = ProjectCreatedEventCategorySignal
+		return nil
+	case ProjectCreatedEventCategoryPolicy:
+		*s = ProjectCreatedEventCategoryPolicy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -93468,6 +95368,7 @@ const (
 	ProjectDeletedEventCategoryAdmin   ProjectDeletedEventCategory = "admin"
 	ProjectDeletedEventCategoryEntity  ProjectDeletedEventCategory = "entity"
 	ProjectDeletedEventCategorySignal  ProjectDeletedEventCategory = "signal"
+	ProjectDeletedEventCategoryPolicy  ProjectDeletedEventCategory = "policy"
 )
 
 // AllValues returns all ProjectDeletedEventCategory values.
@@ -93479,6 +95380,7 @@ func (ProjectDeletedEventCategory) AllValues() []ProjectDeletedEventCategory {
 		ProjectDeletedEventCategoryAdmin,
 		ProjectDeletedEventCategoryEntity,
 		ProjectDeletedEventCategorySignal,
+		ProjectDeletedEventCategoryPolicy,
 	}
 }
 
@@ -93496,6 +95398,8 @@ func (s ProjectDeletedEventCategory) MarshalText() ([]byte, error) {
 	case ProjectDeletedEventCategoryEntity:
 		return []byte(s), nil
 	case ProjectDeletedEventCategorySignal:
+		return []byte(s), nil
+	case ProjectDeletedEventCategoryPolicy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -93522,6 +95426,9 @@ func (s *ProjectDeletedEventCategory) UnmarshalText(data []byte) error {
 		return nil
 	case ProjectDeletedEventCategorySignal:
 		*s = ProjectDeletedEventCategorySignal
+		return nil
+	case ProjectDeletedEventCategoryPolicy:
+		*s = ProjectDeletedEventCategoryPolicy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -94549,6 +96456,7 @@ const (
 	ProjectUpdatedEventCategoryAdmin   ProjectUpdatedEventCategory = "admin"
 	ProjectUpdatedEventCategoryEntity  ProjectUpdatedEventCategory = "entity"
 	ProjectUpdatedEventCategorySignal  ProjectUpdatedEventCategory = "signal"
+	ProjectUpdatedEventCategoryPolicy  ProjectUpdatedEventCategory = "policy"
 )
 
 // AllValues returns all ProjectUpdatedEventCategory values.
@@ -94560,6 +96468,7 @@ func (ProjectUpdatedEventCategory) AllValues() []ProjectUpdatedEventCategory {
 		ProjectUpdatedEventCategoryAdmin,
 		ProjectUpdatedEventCategoryEntity,
 		ProjectUpdatedEventCategorySignal,
+		ProjectUpdatedEventCategoryPolicy,
 	}
 }
 
@@ -94577,6 +96486,8 @@ func (s ProjectUpdatedEventCategory) MarshalText() ([]byte, error) {
 	case ProjectUpdatedEventCategoryEntity:
 		return []byte(s), nil
 	case ProjectUpdatedEventCategorySignal:
+		return []byte(s), nil
+	case ProjectUpdatedEventCategoryPolicy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -94603,6 +96514,9 @@ func (s *ProjectUpdatedEventCategory) UnmarshalText(data []byte) error {
 		return nil
 	case ProjectUpdatedEventCategorySignal:
 		*s = ProjectUpdatedEventCategorySignal
+		return nil
+	case ProjectUpdatedEventCategoryPolicy:
+		*s = ProjectUpdatedEventCategoryPolicy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -101803,6 +103717,7 @@ const (
 	ReleaseCreatedEventCategoryAdmin   ReleaseCreatedEventCategory = "admin"
 	ReleaseCreatedEventCategoryEntity  ReleaseCreatedEventCategory = "entity"
 	ReleaseCreatedEventCategorySignal  ReleaseCreatedEventCategory = "signal"
+	ReleaseCreatedEventCategoryPolicy  ReleaseCreatedEventCategory = "policy"
 )
 
 // AllValues returns all ReleaseCreatedEventCategory values.
@@ -101814,6 +103729,7 @@ func (ReleaseCreatedEventCategory) AllValues() []ReleaseCreatedEventCategory {
 		ReleaseCreatedEventCategoryAdmin,
 		ReleaseCreatedEventCategoryEntity,
 		ReleaseCreatedEventCategorySignal,
+		ReleaseCreatedEventCategoryPolicy,
 	}
 }
 
@@ -101831,6 +103747,8 @@ func (s ReleaseCreatedEventCategory) MarshalText() ([]byte, error) {
 	case ReleaseCreatedEventCategoryEntity:
 		return []byte(s), nil
 	case ReleaseCreatedEventCategorySignal:
+		return []byte(s), nil
+	case ReleaseCreatedEventCategoryPolicy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -101857,6 +103775,9 @@ func (s *ReleaseCreatedEventCategory) UnmarshalText(data []byte) error {
 		return nil
 	case ReleaseCreatedEventCategorySignal:
 		*s = ReleaseCreatedEventCategorySignal
+		return nil
+	case ReleaseCreatedEventCategoryPolicy:
+		*s = ReleaseCreatedEventCategoryPolicy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -102693,6 +104614,7 @@ const (
 	ReleaseRevokedEventCategoryAdmin   ReleaseRevokedEventCategory = "admin"
 	ReleaseRevokedEventCategoryEntity  ReleaseRevokedEventCategory = "entity"
 	ReleaseRevokedEventCategorySignal  ReleaseRevokedEventCategory = "signal"
+	ReleaseRevokedEventCategoryPolicy  ReleaseRevokedEventCategory = "policy"
 )
 
 // AllValues returns all ReleaseRevokedEventCategory values.
@@ -102704,6 +104626,7 @@ func (ReleaseRevokedEventCategory) AllValues() []ReleaseRevokedEventCategory {
 		ReleaseRevokedEventCategoryAdmin,
 		ReleaseRevokedEventCategoryEntity,
 		ReleaseRevokedEventCategorySignal,
+		ReleaseRevokedEventCategoryPolicy,
 	}
 }
 
@@ -102721,6 +104644,8 @@ func (s ReleaseRevokedEventCategory) MarshalText() ([]byte, error) {
 	case ReleaseRevokedEventCategoryEntity:
 		return []byte(s), nil
 	case ReleaseRevokedEventCategorySignal:
+		return []byte(s), nil
+	case ReleaseRevokedEventCategoryPolicy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -102747,6 +104672,9 @@ func (s *ReleaseRevokedEventCategory) UnmarshalText(data []byte) error {
 		return nil
 	case ReleaseRevokedEventCategorySignal:
 		*s = ReleaseRevokedEventCategorySignal
+		return nil
+	case ReleaseRevokedEventCategoryPolicy:
+		*s = ReleaseRevokedEventCategoryPolicy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -104024,6 +105952,7 @@ const (
 	RequestAPIEventCategoryAdmin   RequestAPIEventCategory = "admin"
 	RequestAPIEventCategoryEntity  RequestAPIEventCategory = "entity"
 	RequestAPIEventCategorySignal  RequestAPIEventCategory = "signal"
+	RequestAPIEventCategoryPolicy  RequestAPIEventCategory = "policy"
 )
 
 // AllValues returns all RequestAPIEventCategory values.
@@ -104035,6 +105964,7 @@ func (RequestAPIEventCategory) AllValues() []RequestAPIEventCategory {
 		RequestAPIEventCategoryAdmin,
 		RequestAPIEventCategoryEntity,
 		RequestAPIEventCategorySignal,
+		RequestAPIEventCategoryPolicy,
 	}
 }
 
@@ -104052,6 +105982,8 @@ func (s RequestAPIEventCategory) MarshalText() ([]byte, error) {
 	case RequestAPIEventCategoryEntity:
 		return []byte(s), nil
 	case RequestAPIEventCategorySignal:
+		return []byte(s), nil
+	case RequestAPIEventCategoryPolicy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -104078,6 +106010,9 @@ func (s *RequestAPIEventCategory) UnmarshalText(data []byte) error {
 		return nil
 	case RequestAPIEventCategorySignal:
 		*s = RequestAPIEventCategorySignal
+		return nil
+	case RequestAPIEventCategoryPolicy:
+		*s = RequestAPIEventCategoryPolicy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -107093,6 +109028,7 @@ const (
 	SchemaCreatedEventCategoryAdmin   SchemaCreatedEventCategory = "admin"
 	SchemaCreatedEventCategoryEntity  SchemaCreatedEventCategory = "entity"
 	SchemaCreatedEventCategorySignal  SchemaCreatedEventCategory = "signal"
+	SchemaCreatedEventCategoryPolicy  SchemaCreatedEventCategory = "policy"
 )
 
 // AllValues returns all SchemaCreatedEventCategory values.
@@ -107104,6 +109040,7 @@ func (SchemaCreatedEventCategory) AllValues() []SchemaCreatedEventCategory {
 		SchemaCreatedEventCategoryAdmin,
 		SchemaCreatedEventCategoryEntity,
 		SchemaCreatedEventCategorySignal,
+		SchemaCreatedEventCategoryPolicy,
 	}
 }
 
@@ -107121,6 +109058,8 @@ func (s SchemaCreatedEventCategory) MarshalText() ([]byte, error) {
 	case SchemaCreatedEventCategoryEntity:
 		return []byte(s), nil
 	case SchemaCreatedEventCategorySignal:
+		return []byte(s), nil
+	case SchemaCreatedEventCategoryPolicy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -107147,6 +109086,9 @@ func (s *SchemaCreatedEventCategory) UnmarshalText(data []byte) error {
 		return nil
 	case SchemaCreatedEventCategorySignal:
 		*s = SchemaCreatedEventCategorySignal
+		return nil
+	case SchemaCreatedEventCategoryPolicy:
+		*s = SchemaCreatedEventCategoryPolicy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -109026,6 +110968,7 @@ const (
 	SessionDeletedEventCategoryAdmin   SessionDeletedEventCategory = "admin"
 	SessionDeletedEventCategoryEntity  SessionDeletedEventCategory = "entity"
 	SessionDeletedEventCategorySignal  SessionDeletedEventCategory = "signal"
+	SessionDeletedEventCategoryPolicy  SessionDeletedEventCategory = "policy"
 )
 
 // AllValues returns all SessionDeletedEventCategory values.
@@ -109037,6 +110980,7 @@ func (SessionDeletedEventCategory) AllValues() []SessionDeletedEventCategory {
 		SessionDeletedEventCategoryAdmin,
 		SessionDeletedEventCategoryEntity,
 		SessionDeletedEventCategorySignal,
+		SessionDeletedEventCategoryPolicy,
 	}
 }
 
@@ -109054,6 +110998,8 @@ func (s SessionDeletedEventCategory) MarshalText() ([]byte, error) {
 	case SessionDeletedEventCategoryEntity:
 		return []byte(s), nil
 	case SessionDeletedEventCategorySignal:
+		return []byte(s), nil
+	case SessionDeletedEventCategoryPolicy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -109080,6 +111026,9 @@ func (s *SessionDeletedEventCategory) UnmarshalText(data []byte) error {
 		return nil
 	case SessionDeletedEventCategorySignal:
 		*s = SessionDeletedEventCategorySignal
+		return nil
+	case SessionDeletedEventCategoryPolicy:
+		*s = SessionDeletedEventCategoryPolicy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -109519,6 +111468,7 @@ const (
 	SessionEstablishedEventCategoryAdmin   SessionEstablishedEventCategory = "admin"
 	SessionEstablishedEventCategoryEntity  SessionEstablishedEventCategory = "entity"
 	SessionEstablishedEventCategorySignal  SessionEstablishedEventCategory = "signal"
+	SessionEstablishedEventCategoryPolicy  SessionEstablishedEventCategory = "policy"
 )
 
 // AllValues returns all SessionEstablishedEventCategory values.
@@ -109530,6 +111480,7 @@ func (SessionEstablishedEventCategory) AllValues() []SessionEstablishedEventCate
 		SessionEstablishedEventCategoryAdmin,
 		SessionEstablishedEventCategoryEntity,
 		SessionEstablishedEventCategorySignal,
+		SessionEstablishedEventCategoryPolicy,
 	}
 }
 
@@ -109547,6 +111498,8 @@ func (s SessionEstablishedEventCategory) MarshalText() ([]byte, error) {
 	case SessionEstablishedEventCategoryEntity:
 		return []byte(s), nil
 	case SessionEstablishedEventCategorySignal:
+		return []byte(s), nil
+	case SessionEstablishedEventCategoryPolicy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -109573,6 +111526,9 @@ func (s *SessionEstablishedEventCategory) UnmarshalText(data []byte) error {
 		return nil
 	case SessionEstablishedEventCategorySignal:
 		*s = SessionEstablishedEventCategorySignal
+		return nil
+	case SessionEstablishedEventCategoryPolicy:
+		*s = SessionEstablishedEventCategoryPolicy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -111642,6 +113598,7 @@ type SubmitFlowStepErrorResponse struct {
 	EncKeyNotFound              EncKeyNotFound
 	EvtInvalid                  EvtInvalid
 	FlowAuthRequestInvalid      FlowAuthRequestInvalid
+	FlowConsentScopesInvalid    FlowConsentScopesInvalid
 	FlowCookieExpired           FlowCookieExpired
 	FlowCookieInvalid           FlowCookieInvalid
 	FlowIntegrity               FlowIntegrity
@@ -111701,6 +113658,7 @@ const (
 	EncKeyNotFoundSubmitFlowStepErrorResponse              SubmitFlowStepErrorResponseType = "enc_key.not_found"
 	EvtInvalidSubmitFlowStepErrorResponse                  SubmitFlowStepErrorResponseType = "evt.invalid"
 	FlowAuthRequestInvalidSubmitFlowStepErrorResponse      SubmitFlowStepErrorResponseType = "flow.auth_request_invalid"
+	FlowConsentScopesInvalidSubmitFlowStepErrorResponse    SubmitFlowStepErrorResponseType = "flow.consent_scopes_invalid"
 	FlowCookieExpiredSubmitFlowStepErrorResponse           SubmitFlowStepErrorResponseType = "flow.cookie_expired"
 	FlowCookieInvalidSubmitFlowStepErrorResponse           SubmitFlowStepErrorResponseType = "flow.cookie_invalid"
 	FlowIntegritySubmitFlowStepErrorResponse               SubmitFlowStepErrorResponseType = "flow.integrity"
@@ -111825,6 +113783,11 @@ func (s SubmitFlowStepErrorResponse) IsEvtInvalid() bool {
 // IsFlowAuthRequestInvalid reports whether SubmitFlowStepErrorResponse is FlowAuthRequestInvalid.
 func (s SubmitFlowStepErrorResponse) IsFlowAuthRequestInvalid() bool {
 	return s.Type == FlowAuthRequestInvalidSubmitFlowStepErrorResponse
+}
+
+// IsFlowConsentScopesInvalid reports whether SubmitFlowStepErrorResponse is FlowConsentScopesInvalid.
+func (s SubmitFlowStepErrorResponse) IsFlowConsentScopesInvalid() bool {
+	return s.Type == FlowConsentScopesInvalidSubmitFlowStepErrorResponse
 }
 
 // IsFlowCookieExpired reports whether SubmitFlowStepErrorResponse is FlowCookieExpired.
@@ -112372,6 +114335,27 @@ func (s SubmitFlowStepErrorResponse) GetFlowAuthRequestInvalid() (v FlowAuthRequ
 func NewFlowAuthRequestInvalidSubmitFlowStepErrorResponse(v FlowAuthRequestInvalid) SubmitFlowStepErrorResponse {
 	var s SubmitFlowStepErrorResponse
 	s.SetFlowAuthRequestInvalid(v)
+	return s
+}
+
+// SetFlowConsentScopesInvalid sets SubmitFlowStepErrorResponse to FlowConsentScopesInvalid.
+func (s *SubmitFlowStepErrorResponse) SetFlowConsentScopesInvalid(v FlowConsentScopesInvalid) {
+	s.Type = FlowConsentScopesInvalidSubmitFlowStepErrorResponse
+	s.FlowConsentScopesInvalid = v
+}
+
+// GetFlowConsentScopesInvalid returns FlowConsentScopesInvalid and true boolean if SubmitFlowStepErrorResponse is FlowConsentScopesInvalid.
+func (s SubmitFlowStepErrorResponse) GetFlowConsentScopesInvalid() (v FlowConsentScopesInvalid, ok bool) {
+	if !s.IsFlowConsentScopesInvalid() {
+		return v, false
+	}
+	return s.FlowConsentScopesInvalid, true
+}
+
+// NewFlowConsentScopesInvalidSubmitFlowStepErrorResponse returns new SubmitFlowStepErrorResponse from FlowConsentScopesInvalid.
+func NewFlowConsentScopesInvalidSubmitFlowStepErrorResponse(v FlowConsentScopesInvalid) SubmitFlowStepErrorResponse {
+	var s SubmitFlowStepErrorResponse
+	s.SetFlowConsentScopesInvalid(v)
 	return s
 }
 
@@ -113531,6 +115515,7 @@ const (
 	TeamCreatedEventCategoryAdmin   TeamCreatedEventCategory = "admin"
 	TeamCreatedEventCategoryEntity  TeamCreatedEventCategory = "entity"
 	TeamCreatedEventCategorySignal  TeamCreatedEventCategory = "signal"
+	TeamCreatedEventCategoryPolicy  TeamCreatedEventCategory = "policy"
 )
 
 // AllValues returns all TeamCreatedEventCategory values.
@@ -113542,6 +115527,7 @@ func (TeamCreatedEventCategory) AllValues() []TeamCreatedEventCategory {
 		TeamCreatedEventCategoryAdmin,
 		TeamCreatedEventCategoryEntity,
 		TeamCreatedEventCategorySignal,
+		TeamCreatedEventCategoryPolicy,
 	}
 }
 
@@ -113559,6 +115545,8 @@ func (s TeamCreatedEventCategory) MarshalText() ([]byte, error) {
 	case TeamCreatedEventCategoryEntity:
 		return []byte(s), nil
 	case TeamCreatedEventCategorySignal:
+		return []byte(s), nil
+	case TeamCreatedEventCategoryPolicy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -113585,6 +115573,9 @@ func (s *TeamCreatedEventCategory) UnmarshalText(data []byte) error {
 		return nil
 	case TeamCreatedEventCategorySignal:
 		*s = TeamCreatedEventCategorySignal
+		return nil
+	case TeamCreatedEventCategoryPolicy:
+		*s = TeamCreatedEventCategoryPolicy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -114008,6 +115999,7 @@ const (
 	TeamDeactivatedEventCategoryAdmin   TeamDeactivatedEventCategory = "admin"
 	TeamDeactivatedEventCategoryEntity  TeamDeactivatedEventCategory = "entity"
 	TeamDeactivatedEventCategorySignal  TeamDeactivatedEventCategory = "signal"
+	TeamDeactivatedEventCategoryPolicy  TeamDeactivatedEventCategory = "policy"
 )
 
 // AllValues returns all TeamDeactivatedEventCategory values.
@@ -114019,6 +116011,7 @@ func (TeamDeactivatedEventCategory) AllValues() []TeamDeactivatedEventCategory {
 		TeamDeactivatedEventCategoryAdmin,
 		TeamDeactivatedEventCategoryEntity,
 		TeamDeactivatedEventCategorySignal,
+		TeamDeactivatedEventCategoryPolicy,
 	}
 }
 
@@ -114036,6 +116029,8 @@ func (s TeamDeactivatedEventCategory) MarshalText() ([]byte, error) {
 	case TeamDeactivatedEventCategoryEntity:
 		return []byte(s), nil
 	case TeamDeactivatedEventCategorySignal:
+		return []byte(s), nil
+	case TeamDeactivatedEventCategoryPolicy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -114062,6 +116057,9 @@ func (s *TeamDeactivatedEventCategory) UnmarshalText(data []byte) error {
 		return nil
 	case TeamDeactivatedEventCategorySignal:
 		*s = TeamDeactivatedEventCategorySignal
+		return nil
+	case TeamDeactivatedEventCategoryPolicy:
+		*s = TeamDeactivatedEventCategoryPolicy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -114687,6 +116685,7 @@ const (
 	TeamMembershipUpdatedEventCategoryAdmin   TeamMembershipUpdatedEventCategory = "admin"
 	TeamMembershipUpdatedEventCategoryEntity  TeamMembershipUpdatedEventCategory = "entity"
 	TeamMembershipUpdatedEventCategorySignal  TeamMembershipUpdatedEventCategory = "signal"
+	TeamMembershipUpdatedEventCategoryPolicy  TeamMembershipUpdatedEventCategory = "policy"
 )
 
 // AllValues returns all TeamMembershipUpdatedEventCategory values.
@@ -114698,6 +116697,7 @@ func (TeamMembershipUpdatedEventCategory) AllValues() []TeamMembershipUpdatedEve
 		TeamMembershipUpdatedEventCategoryAdmin,
 		TeamMembershipUpdatedEventCategoryEntity,
 		TeamMembershipUpdatedEventCategorySignal,
+		TeamMembershipUpdatedEventCategoryPolicy,
 	}
 }
 
@@ -114715,6 +116715,8 @@ func (s TeamMembershipUpdatedEventCategory) MarshalText() ([]byte, error) {
 	case TeamMembershipUpdatedEventCategoryEntity:
 		return []byte(s), nil
 	case TeamMembershipUpdatedEventCategorySignal:
+		return []byte(s), nil
+	case TeamMembershipUpdatedEventCategoryPolicy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -114741,6 +116743,9 @@ func (s *TeamMembershipUpdatedEventCategory) UnmarshalText(data []byte) error {
 		return nil
 	case TeamMembershipUpdatedEventCategorySignal:
 		*s = TeamMembershipUpdatedEventCategorySignal
+		return nil
+	case TeamMembershipUpdatedEventCategoryPolicy:
+		*s = TeamMembershipUpdatedEventCategoryPolicy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -115686,6 +117691,7 @@ const (
 	TeamUpdatedEventCategoryAdmin   TeamUpdatedEventCategory = "admin"
 	TeamUpdatedEventCategoryEntity  TeamUpdatedEventCategory = "entity"
 	TeamUpdatedEventCategorySignal  TeamUpdatedEventCategory = "signal"
+	TeamUpdatedEventCategoryPolicy  TeamUpdatedEventCategory = "policy"
 )
 
 // AllValues returns all TeamUpdatedEventCategory values.
@@ -115697,6 +117703,7 @@ func (TeamUpdatedEventCategory) AllValues() []TeamUpdatedEventCategory {
 		TeamUpdatedEventCategoryAdmin,
 		TeamUpdatedEventCategoryEntity,
 		TeamUpdatedEventCategorySignal,
+		TeamUpdatedEventCategoryPolicy,
 	}
 }
 
@@ -115714,6 +117721,8 @@ func (s TeamUpdatedEventCategory) MarshalText() ([]byte, error) {
 	case TeamUpdatedEventCategoryEntity:
 		return []byte(s), nil
 	case TeamUpdatedEventCategorySignal:
+		return []byte(s), nil
+	case TeamUpdatedEventCategoryPolicy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -115740,6 +117749,9 @@ func (s *TeamUpdatedEventCategory) UnmarshalText(data []byte) error {
 		return nil
 	case TeamUpdatedEventCategorySignal:
 		*s = TeamUpdatedEventCategorySignal
+		return nil
+	case TeamUpdatedEventCategoryPolicy:
+		*s = TeamUpdatedEventCategoryPolicy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -118595,6 +120607,7 @@ const (
 	UserCreateFailedEventCategoryAdmin   UserCreateFailedEventCategory = "admin"
 	UserCreateFailedEventCategoryEntity  UserCreateFailedEventCategory = "entity"
 	UserCreateFailedEventCategorySignal  UserCreateFailedEventCategory = "signal"
+	UserCreateFailedEventCategoryPolicy  UserCreateFailedEventCategory = "policy"
 )
 
 // AllValues returns all UserCreateFailedEventCategory values.
@@ -118606,6 +120619,7 @@ func (UserCreateFailedEventCategory) AllValues() []UserCreateFailedEventCategory
 		UserCreateFailedEventCategoryAdmin,
 		UserCreateFailedEventCategoryEntity,
 		UserCreateFailedEventCategorySignal,
+		UserCreateFailedEventCategoryPolicy,
 	}
 }
 
@@ -118623,6 +120637,8 @@ func (s UserCreateFailedEventCategory) MarshalText() ([]byte, error) {
 	case UserCreateFailedEventCategoryEntity:
 		return []byte(s), nil
 	case UserCreateFailedEventCategorySignal:
+		return []byte(s), nil
+	case UserCreateFailedEventCategoryPolicy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -118649,6 +120665,9 @@ func (s *UserCreateFailedEventCategory) UnmarshalText(data []byte) error {
 		return nil
 	case UserCreateFailedEventCategorySignal:
 		*s = UserCreateFailedEventCategorySignal
+		return nil
+	case UserCreateFailedEventCategoryPolicy:
+		*s = UserCreateFailedEventCategoryPolicy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -119274,6 +121293,7 @@ const (
 	UserCreatedEventCategoryAdmin   UserCreatedEventCategory = "admin"
 	UserCreatedEventCategoryEntity  UserCreatedEventCategory = "entity"
 	UserCreatedEventCategorySignal  UserCreatedEventCategory = "signal"
+	UserCreatedEventCategoryPolicy  UserCreatedEventCategory = "policy"
 )
 
 // AllValues returns all UserCreatedEventCategory values.
@@ -119285,6 +121305,7 @@ func (UserCreatedEventCategory) AllValues() []UserCreatedEventCategory {
 		UserCreatedEventCategoryAdmin,
 		UserCreatedEventCategoryEntity,
 		UserCreatedEventCategorySignal,
+		UserCreatedEventCategoryPolicy,
 	}
 }
 
@@ -119302,6 +121323,8 @@ func (s UserCreatedEventCategory) MarshalText() ([]byte, error) {
 	case UserCreatedEventCategoryEntity:
 		return []byte(s), nil
 	case UserCreatedEventCategorySignal:
+		return []byte(s), nil
+	case UserCreatedEventCategoryPolicy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -119328,6 +121351,9 @@ func (s *UserCreatedEventCategory) UnmarshalText(data []byte) error {
 		return nil
 	case UserCreatedEventCategorySignal:
 		*s = UserCreatedEventCategorySignal
+		return nil
+	case UserCreatedEventCategoryPolicy:
+		*s = UserCreatedEventCategoryPolicy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -119801,6 +121827,7 @@ const (
 	UserDeletedEventCategoryAdmin   UserDeletedEventCategory = "admin"
 	UserDeletedEventCategoryEntity  UserDeletedEventCategory = "entity"
 	UserDeletedEventCategorySignal  UserDeletedEventCategory = "signal"
+	UserDeletedEventCategoryPolicy  UserDeletedEventCategory = "policy"
 )
 
 // AllValues returns all UserDeletedEventCategory values.
@@ -119812,6 +121839,7 @@ func (UserDeletedEventCategory) AllValues() []UserDeletedEventCategory {
 		UserDeletedEventCategoryAdmin,
 		UserDeletedEventCategoryEntity,
 		UserDeletedEventCategorySignal,
+		UserDeletedEventCategoryPolicy,
 	}
 }
 
@@ -119829,6 +121857,8 @@ func (s UserDeletedEventCategory) MarshalText() ([]byte, error) {
 	case UserDeletedEventCategoryEntity:
 		return []byte(s), nil
 	case UserDeletedEventCategorySignal:
+		return []byte(s), nil
+	case UserDeletedEventCategoryPolicy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -119855,6 +121885,9 @@ func (s *UserDeletedEventCategory) UnmarshalText(data []byte) error {
 		return nil
 	case UserDeletedEventCategorySignal:
 		*s = UserDeletedEventCategorySignal
+		return nil
+	case UserDeletedEventCategoryPolicy:
+		*s = UserDeletedEventCategoryPolicy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -121642,6 +123675,7 @@ const (
 	UserUpdatedEventCategoryAdmin   UserUpdatedEventCategory = "admin"
 	UserUpdatedEventCategoryEntity  UserUpdatedEventCategory = "entity"
 	UserUpdatedEventCategorySignal  UserUpdatedEventCategory = "signal"
+	UserUpdatedEventCategoryPolicy  UserUpdatedEventCategory = "policy"
 )
 
 // AllValues returns all UserUpdatedEventCategory values.
@@ -121653,6 +123687,7 @@ func (UserUpdatedEventCategory) AllValues() []UserUpdatedEventCategory {
 		UserUpdatedEventCategoryAdmin,
 		UserUpdatedEventCategoryEntity,
 		UserUpdatedEventCategorySignal,
+		UserUpdatedEventCategoryPolicy,
 	}
 }
 
@@ -121670,6 +123705,8 @@ func (s UserUpdatedEventCategory) MarshalText() ([]byte, error) {
 	case UserUpdatedEventCategoryEntity:
 		return []byte(s), nil
 	case UserUpdatedEventCategorySignal:
+		return []byte(s), nil
+	case UserUpdatedEventCategoryPolicy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -121696,6 +123733,9 @@ func (s *UserUpdatedEventCategory) UnmarshalText(data []byte) error {
 		return nil
 	case UserUpdatedEventCategorySignal:
 		*s = UserUpdatedEventCategorySignal
+		return nil
+	case UserUpdatedEventCategoryPolicy:
+		*s = UserUpdatedEventCategoryPolicy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -122839,6 +124879,7 @@ const (
 	VariableRemovedEventCategoryAdmin   VariableRemovedEventCategory = "admin"
 	VariableRemovedEventCategoryEntity  VariableRemovedEventCategory = "entity"
 	VariableRemovedEventCategorySignal  VariableRemovedEventCategory = "signal"
+	VariableRemovedEventCategoryPolicy  VariableRemovedEventCategory = "policy"
 )
 
 // AllValues returns all VariableRemovedEventCategory values.
@@ -122850,6 +124891,7 @@ func (VariableRemovedEventCategory) AllValues() []VariableRemovedEventCategory {
 		VariableRemovedEventCategoryAdmin,
 		VariableRemovedEventCategoryEntity,
 		VariableRemovedEventCategorySignal,
+		VariableRemovedEventCategoryPolicy,
 	}
 }
 
@@ -122867,6 +124909,8 @@ func (s VariableRemovedEventCategory) MarshalText() ([]byte, error) {
 	case VariableRemovedEventCategoryEntity:
 		return []byte(s), nil
 	case VariableRemovedEventCategorySignal:
+		return []byte(s), nil
+	case VariableRemovedEventCategoryPolicy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -122893,6 +124937,9 @@ func (s *VariableRemovedEventCategory) UnmarshalText(data []byte) error {
 		return nil
 	case VariableRemovedEventCategorySignal:
 		*s = VariableRemovedEventCategorySignal
+		return nil
+	case VariableRemovedEventCategoryPolicy:
+		*s = VariableRemovedEventCategoryPolicy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -123471,6 +125518,7 @@ const (
 	VariableSetEventCategoryAdmin   VariableSetEventCategory = "admin"
 	VariableSetEventCategoryEntity  VariableSetEventCategory = "entity"
 	VariableSetEventCategorySignal  VariableSetEventCategory = "signal"
+	VariableSetEventCategoryPolicy  VariableSetEventCategory = "policy"
 )
 
 // AllValues returns all VariableSetEventCategory values.
@@ -123482,6 +125530,7 @@ func (VariableSetEventCategory) AllValues() []VariableSetEventCategory {
 		VariableSetEventCategoryAdmin,
 		VariableSetEventCategoryEntity,
 		VariableSetEventCategorySignal,
+		VariableSetEventCategoryPolicy,
 	}
 }
 
@@ -123499,6 +125548,8 @@ func (s VariableSetEventCategory) MarshalText() ([]byte, error) {
 	case VariableSetEventCategoryEntity:
 		return []byte(s), nil
 	case VariableSetEventCategorySignal:
+		return []byte(s), nil
+	case VariableSetEventCategoryPolicy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -123525,6 +125576,9 @@ func (s *VariableSetEventCategory) UnmarshalText(data []byte) error {
 		return nil
 	case VariableSetEventCategorySignal:
 		*s = VariableSetEventCategorySignal
+		return nil
+	case VariableSetEventCategoryPolicy:
+		*s = VariableSetEventCategoryPolicy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -124459,6 +126513,8 @@ func (*WebhookDelivered) oauthSettingsCreatedRes()           {}
 func (*WebhookDelivered) originAddedRes()                    {}
 func (*WebhookDelivered) originRemovedRes()                  {}
 func (*WebhookDelivered) policyCreatedRes()                  {}
+func (*WebhookDelivered) policyEvaluateAllowedRes()          {}
+func (*WebhookDelivered) policyEvaluateDeniedRes()           {}
 func (*WebhookDelivered) policyUpdatedRes()                  {}
 func (*WebhookDelivered) previewRemovedRes()                 {}
 func (*WebhookDelivered) projectCreatedRes()                 {}
@@ -124532,6 +126588,8 @@ func (*WebhookNotDelivered) oauthSettingsCreatedRes()           {}
 func (*WebhookNotDelivered) originAddedRes()                    {}
 func (*WebhookNotDelivered) originRemovedRes()                  {}
 func (*WebhookNotDelivered) policyCreatedRes()                  {}
+func (*WebhookNotDelivered) policyEvaluateAllowedRes()          {}
+func (*WebhookNotDelivered) policyEvaluateDeniedRes()           {}
 func (*WebhookNotDelivered) policyUpdatedRes()                  {}
 func (*WebhookNotDelivered) previewRemovedRes()                 {}
 func (*WebhookNotDelivered) projectCreatedRes()                 {}

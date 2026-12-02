@@ -1,6 +1,7 @@
 package flowengine_test
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
@@ -70,12 +71,19 @@ func (w *authRequestWorld) signIn(t *testing.T) (flowengine.StepResult, error) {
 
 // forTheRequest matches the input every call about the request carries.
 func forTheRequest(t *testing.T) gomock.Matcher {
+	return grantingScopes(t, nil)
+}
+
+// grantingScopes matches the input of a call made after the person granted
+// scopes on the consent step.
+func grantingScopes(t *testing.T, scopes []string) gomock.Matcher {
 	return gomock.Cond(func(in flowengine.AuthRequestInput) bool {
 		return assert.Equal(t, flowengine.AuthRequestInput{
 			ProjectID: testProjectID,
 			RequestID: authRequestID,
 			UserID:    authRequestUser,
 			SessionID: authRequestSession,
+			Scopes:    scopes,
 		}, in)
 	})
 }
@@ -93,7 +101,7 @@ func thirdPartyConsent() *flowengine.Consent {
 	return &flowengine.Consent{
 		Client:   flowengine.ConsentClient{ID: "client_1", Name: "Acme Reports", RedirectHost: "client.example.test"},
 		Resource: "https://api.example.test/api/v1",
-		Scopes:   []string{"user.read", "project.read"},
+		Scopes:   []string{"user.read", "user.write", "user.delete", "project.read", "offline_access"},
 	}
 }
 
@@ -173,8 +181,11 @@ func TestAuthRequestFlow_AsksForConsentFirst(t *testing.T) {
 			Client:   thirdPartyConsent().Client,
 			Resource: "https://api.example.test/api/v1",
 			Scopes: []flowengine.ConsentScope{
-				{Name: "user.read", TextKey: "consent.scope.user.read"},
-				{Name: "project.read", TextKey: "consent.scope.project.read"},
+				{Name: "user.read", TextKey: "consent.scope.user.read", Group: "user", Access: domain.ScopeAccessRead, Selected: true},
+				{Name: "user.write", TextKey: "consent.scope.user.write", Group: "user", Access: domain.ScopeAccessChange},
+				{Name: "user.delete", TextKey: "consent.scope.user.delete", Group: "user", Access: domain.ScopeAccessDelete},
+				{Name: "project.read", TextKey: "consent.scope.project.read", Group: "project", Access: domain.ScopeAccessRead, Selected: true},
+				{Name: "offline_access", TextKey: "consent.scope.offline_access", Access: domain.ScopeAccessOffline, Selected: true},
 			},
 		}, result.Step.Consent)
 		assert.Equal(t, flowengine.ConsentShown, result.State.Consent)
@@ -197,17 +208,48 @@ func TestAuthRequestFlow_AsksForConsentFirst(t *testing.T) {
 		}
 	})
 
-	t.Run("accept answers the request", func(t *testing.T) {
+	t.Run("accept answers the request with the scopes the person chose", func(t *testing.T) {
 		state := *asked.State
+		granted := []string{"user.read", "user.write", "offline_access"}
 		gomock.InOrder(
 			w.handsOff(),
-			w.requests.EXPECT().Answer(gomock.Any(), forTheRequest(t)).Return(authRequestAnswer, nil),
+			w.requests.EXPECT().Answer(gomock.Any(), grantingScopes(t, granted)).Return(authRequestAnswer, nil),
 		)
-		result, err := w.sm.Process(t.Context(), served(w.def), &state, flowengine.SubmitInput{Action: flowengine.ConsentActionAccept})
+		result, err := w.sm.Process(t.Context(), served(w.def), &state, flowengine.SubmitInput{
+			Action: flowengine.ConsentActionAccept,
+			// As JSON decodes it, and in an order of the browser's own.
+			Fields: map[string]any{flowengine.ConsentFieldScopes: []any{"offline_access", "user.write", "user.read"}},
+		})
 		require.NoError(t, err)
 		requireRedirect(t, result, authRequestAnswer)
 		assert.Equal(t, "handoff_01TEST", result.HandoffToken)
 		assert.Equal(t, flowengine.ConsentGiven, result.State.Consent)
+		assert.Equal(t, granted, result.State.ConsentScopes, "in the request's order")
+	})
+
+	t.Run("an accept that names no scopes is refused: the person chooses them", func(t *testing.T) {
+		state := *asked.State
+		_, err := w.sm.Process(t.Context(), served(w.def), &state, flowengine.SubmitInput{Action: flowengine.ConsentActionAccept})
+		require.ErrorIs(t, err, domain.ErrFlowConsentScopesInvalid())
+		assert.Equal(t, flowengine.ConsentShown, state.Consent, "the step still shows")
+	})
+
+	t.Run("an accept is refused for scopes the request did not ask for, or for none", func(t *testing.T) {
+		for name, scopes := range map[string]any{
+			"not requested":       []any{"user.read", "team.delete"},
+			"no API scope":        []any{"offline_access"},
+			"nothing":             []any{},
+			"not a list of names": []any{"user.read", 7},
+			"not a list":          "user.read",
+		} {
+			state := *asked.State
+			_, err := w.sm.Process(t.Context(), served(w.def), &state, flowengine.SubmitInput{
+				Action: flowengine.ConsentActionAccept,
+				Fields: map[string]any{flowengine.ConsentFieldScopes: scopes},
+			})
+			require.ErrorIs(t, err, domain.ErrFlowConsentScopesInvalid(), name)
+			assert.Equal(t, flowengine.ConsentShown, state.Consent, "%s: the step still shows", name)
+		}
 	})
 
 	t.Run("deny returns the refusal and signs nobody in", func(t *testing.T) {
@@ -219,6 +261,58 @@ func TestAuthRequestFlow_AsksForConsentFirst(t *testing.T) {
 		assert.Empty(t, result.HandoffToken, "no handoff: the mock would fail an unexpected one")
 		assert.Equal(t, flowengine.ConsentDenied, result.State.Consent)
 	})
+}
+
+// A request that asks for no API scope offers nothing but staying connected:
+// an accept that names no scopes grants what starts ticked.
+func TestAuthRequestFlow_AnUnnamedAcceptOfARequestForNoAPIScope(t *testing.T) {
+	t.Parallel()
+	w := newAuthRequestWorld(t)
+	w.completed(true).AnyTimes()
+	offline := &flowengine.Consent{Client: thirdPartyConsent().Client, Scopes: []string{"offline_access"}}
+	w.requests.EXPECT().Consent(gomock.Any(), forTheRequest(t)).Return(offline, nil).AnyTimes()
+	asked, err := w.signIn(t)
+	require.NoError(t, err)
+
+	gomock.InOrder(
+		w.handsOff(),
+		w.requests.EXPECT().Answer(gomock.Any(), grantingScopes(t, []string{"offline_access"})).Return(authRequestAnswer, nil),
+	)
+	result, err := w.sm.Process(t.Context(), served(w.def), asked.State, flowengine.SubmitInput{Action: flowengine.ConsentActionAccept})
+	require.NoError(t, err)
+	requireRedirect(t, result, authRequestAnswer)
+}
+
+// A client that became first-party while the step was open needs no consent
+// any more, but the person's choice still narrows what is granted: an accept
+// that names `user.read` gets a code for that alone.
+func TestAuthRequestFlow_AChoiceOutlivesAClientBecomingFirstParty(t *testing.T) {
+	t.Parallel()
+	w := newAuthRequestWorld(t)
+	w.completed(true).AnyTimes()
+	firstParty := false
+	w.requests.EXPECT().Consent(gomock.Any(), forTheRequest(t)).DoAndReturn(
+		func(context.Context, flowengine.AuthRequestInput) (*flowengine.Consent, error) {
+			if firstParty {
+				return nil, nil
+			}
+			return thirdPartyConsent(), nil
+		}).AnyTimes()
+	asked, err := w.signIn(t)
+	require.NoError(t, err)
+	require.Equal(t, domain.FlowStepNameConsent, asked.Step.Name)
+	firstParty = true
+
+	gomock.InOrder(
+		w.handsOff(),
+		w.requests.EXPECT().Answer(gomock.Any(), grantingScopes(t, []string{"user.read"})).Return(authRequestAnswer, nil),
+	)
+	result, err := w.sm.Process(t.Context(), served(w.def), asked.State, flowengine.SubmitInput{
+		Action: flowengine.ConsentActionAccept,
+		Fields: map[string]any{flowengine.ConsentFieldScopes: []any{"user.read"}},
+	})
+	require.NoError(t, err)
+	requireRedirect(t, result, authRequestAnswer)
 }
 
 // Consent is asked of a person who proved who they are. An attempt that is

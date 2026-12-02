@@ -1,10 +1,11 @@
 import { act, render, renderHook, waitFor } from "@testing-library/react";
+import { it } from "@zitadel/api-mock/vitest-browser";
 import { _resetConfigForTesting, configureZitadel, type ZitadelProject } from "@zitadel/api/config";
 import { applySession } from "@zitadel/api-mock";
 import { _resetSessionStoresForTesting } from "@zitadel/sdk-core/session";
 import { StrictMode } from "react";
 import { renderToString } from "react-dom/server";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect } from "vitest";
 
 import { useSession } from "../index";
 

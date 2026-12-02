@@ -4450,6 +4450,8 @@ func (s *ApplicationClientSecretRotatedEventCategory) Decode(d *jx.Decoder) erro
 		*s = ApplicationClientSecretRotatedEventCategoryEntity
 	case ApplicationClientSecretRotatedEventCategorySignal:
 		*s = ApplicationClientSecretRotatedEventCategorySignal
+	case ApplicationClientSecretRotatedEventCategoryPolicy:
+		*s = ApplicationClientSecretRotatedEventCategoryPolicy
 	default:
 		*s = ApplicationClientSecretRotatedEventCategory(v)
 	}
@@ -5107,6 +5109,8 @@ func (s *ApplicationCreatedEventCategory) Decode(d *jx.Decoder) error {
 		*s = ApplicationCreatedEventCategoryEntity
 	case ApplicationCreatedEventCategorySignal:
 		*s = ApplicationCreatedEventCategorySignal
+	case ApplicationCreatedEventCategoryPolicy:
+		*s = ApplicationCreatedEventCategoryPolicy
 	default:
 		*s = ApplicationCreatedEventCategory(v)
 	}
@@ -6162,6 +6166,8 @@ func (s *ApplicationUpdatedEventCategory) Decode(d *jx.Decoder) error {
 		*s = ApplicationUpdatedEventCategoryEntity
 	case ApplicationUpdatedEventCategorySignal:
 		*s = ApplicationUpdatedEventCategorySignal
+	case ApplicationUpdatedEventCategoryPolicy:
+		*s = ApplicationUpdatedEventCategoryPolicy
 	default:
 		*s = ApplicationUpdatedEventCategory(v)
 	}
@@ -8325,6 +8331,8 @@ func (s *AuthAttemptCreatedEventCategory) Decode(d *jx.Decoder) error {
 		*s = AuthAttemptCreatedEventCategoryEntity
 	case AuthAttemptCreatedEventCategorySignal:
 		*s = AuthAttemptCreatedEventCategorySignal
+	case AuthAttemptCreatedEventCategoryPolicy:
+		*s = AuthAttemptCreatedEventCategoryPolicy
 	default:
 		*s = AuthAttemptCreatedEventCategory(v)
 	}
@@ -8944,6 +8952,8 @@ func (s *AuthAttemptHandedOffEventCategory) Decode(d *jx.Decoder) error {
 		*s = AuthAttemptHandedOffEventCategoryEntity
 	case AuthAttemptHandedOffEventCategorySignal:
 		*s = AuthAttemptHandedOffEventCategorySignal
+	case AuthAttemptHandedOffEventCategoryPolicy:
+		*s = AuthAttemptHandedOffEventCategoryPolicy
 	default:
 		*s = AuthAttemptHandedOffEventCategory(v)
 	}
@@ -9884,6 +9894,8 @@ func (s *AuthCheckFailedEventCategory) Decode(d *jx.Decoder) error {
 		*s = AuthCheckFailedEventCategoryEntity
 	case AuthCheckFailedEventCategorySignal:
 		*s = AuthCheckFailedEventCategorySignal
+	case AuthCheckFailedEventCategoryPolicy:
+		*s = AuthCheckFailedEventCategoryPolicy
 	default:
 		*s = AuthCheckFailedEventCategory(v)
 	}
@@ -10633,6 +10645,8 @@ func (s *AuthCheckSucceededEventCategory) Decode(d *jx.Decoder) error {
 		*s = AuthCheckSucceededEventCategoryEntity
 	case AuthCheckSucceededEventCategorySignal:
 		*s = AuthCheckSucceededEventCategorySignal
+	case AuthCheckSucceededEventCategoryPolicy:
+		*s = AuthCheckSucceededEventCategoryPolicy
 	default:
 		*s = AuthCheckSucceededEventCategory(v)
 	}
@@ -11440,6 +11454,8 @@ func (s *AuthFactorPasskeyEnrolledEventCategory) Decode(d *jx.Decoder) error {
 		*s = AuthFactorPasskeyEnrolledEventCategoryEntity
 	case AuthFactorPasskeyEnrolledEventCategorySignal:
 		*s = AuthFactorPasskeyEnrolledEventCategorySignal
+	case AuthFactorPasskeyEnrolledEventCategoryPolicy:
+		*s = AuthFactorPasskeyEnrolledEventCategoryPolicy
 	default:
 		*s = AuthFactorPasskeyEnrolledEventCategory(v)
 	}
@@ -12059,6 +12075,8 @@ func (s *AuthFactorPasswordSetEventCategory) Decode(d *jx.Decoder) error {
 		*s = AuthFactorPasswordSetEventCategoryEntity
 	case AuthFactorPasswordSetEventCategorySignal:
 		*s = AuthFactorPasswordSetEventCategorySignal
+	case AuthFactorPasswordSetEventCategoryPolicy:
+		*s = AuthFactorPasswordSetEventCategoryPolicy
 	default:
 		*s = AuthFactorPasswordSetEventCategory(v)
 	}
@@ -13029,6 +13047,8 @@ func (s *AuthRequestCreatedEventCategory) Decode(d *jx.Decoder) error {
 		*s = AuthRequestCreatedEventCategoryEntity
 	case AuthRequestCreatedEventCategorySignal:
 		*s = AuthRequestCreatedEventCategorySignal
+	case AuthRequestCreatedEventCategoryPolicy:
+		*s = AuthRequestCreatedEventCategoryPolicy
 	default:
 		*s = AuthRequestCreatedEventCategory(v)
 	}
@@ -13744,6 +13764,8 @@ func (s *AuthRequestExchangeFailedEventCategory) Decode(d *jx.Decoder) error {
 		*s = AuthRequestExchangeFailedEventCategoryEntity
 	case AuthRequestExchangeFailedEventCategorySignal:
 		*s = AuthRequestExchangeFailedEventCategorySignal
+	case AuthRequestExchangeFailedEventCategoryPolicy:
+		*s = AuthRequestExchangeFailedEventCategoryPolicy
 	default:
 		*s = AuthRequestExchangeFailedEventCategory(v)
 	}
@@ -14530,6 +14552,8 @@ func (s *AuthSSOAuthorizationFailedEventCategory) Decode(d *jx.Decoder) error {
 		*s = AuthSSOAuthorizationFailedEventCategoryEntity
 	case AuthSSOAuthorizationFailedEventCategorySignal:
 		*s = AuthSSOAuthorizationFailedEventCategorySignal
+	case AuthSSOAuthorizationFailedEventCategoryPolicy:
+		*s = AuthSSOAuthorizationFailedEventCategoryPolicy
 	default:
 		*s = AuthSSOAuthorizationFailedEventCategory(v)
 	}
@@ -15149,6 +15173,8 @@ func (s *AuthSSOExchangeFailedEventCategory) Decode(d *jx.Decoder) error {
 		*s = AuthSSOExchangeFailedEventCategoryEntity
 	case AuthSSOExchangeFailedEventCategorySignal:
 		*s = AuthSSOExchangeFailedEventCategorySignal
+	case AuthSSOExchangeFailedEventCategoryPolicy:
+		*s = AuthSSOExchangeFailedEventCategoryPolicy
 	default:
 		*s = AuthSSOExchangeFailedEventCategory(v)
 	}
@@ -15768,6 +15794,8 @@ func (s *AuthSSOExchangeSucceededEventCategory) Decode(d *jx.Decoder) error {
 		*s = AuthSSOExchangeSucceededEventCategoryEntity
 	case AuthSSOExchangeSucceededEventCategorySignal:
 		*s = AuthSSOExchangeSucceededEventCategorySignal
+	case AuthSSOExchangeSucceededEventCategoryPolicy:
+		*s = AuthSSOExchangeSucceededEventCategoryPolicy
 	default:
 		*s = AuthSSOExchangeSucceededEventCategory(v)
 	}
@@ -16575,6 +16603,8 @@ func (s *AuthTokenIssuedEventCategory) Decode(d *jx.Decoder) error {
 		*s = AuthTokenIssuedEventCategoryEntity
 	case AuthTokenIssuedEventCategorySignal:
 		*s = AuthTokenIssuedEventCategorySignal
+	case AuthTokenIssuedEventCategoryPolicy:
+		*s = AuthTokenIssuedEventCategoryPolicy
 	default:
 		*s = AuthTokenIssuedEventCategory(v)
 	}
@@ -17287,6 +17317,8 @@ func (s *AuthTokenRevokedEventCategory) Decode(d *jx.Decoder) error {
 		*s = AuthTokenRevokedEventCategoryEntity
 	case AuthTokenRevokedEventCategorySignal:
 		*s = AuthTokenRevokedEventCategorySignal
+	case AuthTokenRevokedEventCategoryPolicy:
+		*s = AuthTokenRevokedEventCategoryPolicy
 	default:
 		*s = AuthTokenRevokedEventCategory(v)
 	}
@@ -18282,6 +18314,8 @@ func (s *AuthzGrantedEventCategory) Decode(d *jx.Decoder) error {
 		*s = AuthzGrantedEventCategoryEntity
 	case AuthzGrantedEventCategorySignal:
 		*s = AuthzGrantedEventCategorySignal
+	case AuthzGrantedEventCategoryPolicy:
+		*s = AuthzGrantedEventCategoryPolicy
 	default:
 		*s = AuthzGrantedEventCategory(v)
 	}
@@ -18998,6 +19032,8 @@ func (s *AuthzRevokedEventCategory) Decode(d *jx.Decoder) error {
 		*s = AuthzRevokedEventCategoryEntity
 	case AuthzRevokedEventCategorySignal:
 		*s = AuthzRevokedEventCategorySignal
+	case AuthzRevokedEventCategoryPolicy:
+		*s = AuthzRevokedEventCategoryPolicy
 	default:
 		*s = AuthzRevokedEventCategory(v)
 	}
@@ -20168,6 +20204,8 @@ func (s *BrandingCreatedEventCategory) Decode(d *jx.Decoder) error {
 		*s = BrandingCreatedEventCategoryEntity
 	case BrandingCreatedEventCategorySignal:
 		*s = BrandingCreatedEventCategorySignal
+	case BrandingCreatedEventCategoryPolicy:
+		*s = BrandingCreatedEventCategoryPolicy
 	default:
 		*s = BrandingCreatedEventCategory(v)
 	}
@@ -45392,6 +45430,8 @@ func (s *DeploymentCreatedEventCategory) Decode(d *jx.Decoder) error {
 		*s = DeploymentCreatedEventCategoryEntity
 	case DeploymentCreatedEventCategorySignal:
 		*s = DeploymentCreatedEventCategorySignal
+	case DeploymentCreatedEventCategoryPolicy:
+		*s = DeploymentCreatedEventCategoryPolicy
 	default:
 		*s = DeploymentCreatedEventCategory(v)
 	}
@@ -53442,6 +53482,266 @@ func (s Event) encodeFields(e *jx.Encoder) {
 				s.Payload.Encode(e)
 			}
 		}
+	case PolicyEvaluateAllowedEventEvent:
+		e.FieldStart("event_type")
+		e.Str("policy.evaluate.allowed")
+		{
+			s := s.PolicyEvaluateAllowedEvent
+			{
+				e.FieldStart("id")
+				e.Str(s.ID)
+			}
+			{
+				e.FieldStart("project_id")
+				s.ProjectID.Encode(e)
+			}
+			{
+				if s.TeamID.Set {
+					e.FieldStart("team_id")
+					s.TeamID.Encode(e)
+				}
+			}
+			{
+				e.FieldStart("category")
+				s.Category.Encode(e)
+			}
+			{
+				e.FieldStart("occurred_at")
+				json.EncodeTimeFormat(e, s.OccurredAt, "2006-01-02T15:04:05.999Z07:00")
+			}
+			{
+				e.FieldStart("created_at")
+				json.EncodeTimeFormat(e, s.CreatedAt, "2006-01-02T15:04:05.999Z07:00")
+			}
+			{
+				if s.ActorID.Set {
+					e.FieldStart("actor_id")
+					s.ActorID.Encode(e)
+				}
+			}
+			{
+				if s.ActorType.Set {
+					e.FieldStart("actor_type")
+					s.ActorType.Encode(e)
+				}
+			}
+			{
+				if s.EntityType.Set {
+					e.FieldStart("entity_type")
+					s.EntityType.Encode(e)
+				}
+			}
+			{
+				if s.EntityID.Set {
+					e.FieldStart("entity_id")
+					s.EntityID.Encode(e)
+				}
+			}
+			{
+				if s.UserID.Set {
+					e.FieldStart("user_id")
+					s.UserID.Encode(e)
+				}
+			}
+			{
+				e.FieldStart("client_id")
+				e.Str(s.ClientID)
+			}
+			{
+				if s.TokenID.Set {
+					e.FieldStart("token_id")
+					s.TokenID.Encode(e)
+				}
+			}
+			{
+				if s.DelegationType.Set {
+					e.FieldStart("delegation_type")
+					s.DelegationType.Encode(e)
+				}
+			}
+			{
+				if s.DelegationID.Set {
+					e.FieldStart("delegation_id")
+					s.DelegationID.Encode(e)
+				}
+			}
+			{
+				if s.Grantor.Set {
+					e.FieldStart("grantor")
+					s.Grantor.Encode(e)
+				}
+			}
+			{
+				if s.Fingerprint.Set {
+					e.FieldStart("fingerprint")
+					s.Fingerprint.Encode(e)
+				}
+			}
+			{
+				if s.RequestID.Set {
+					e.FieldStart("request_id")
+					s.RequestID.Encode(e)
+				}
+			}
+			{
+				if s.SessionID.Set {
+					e.FieldStart("session_id")
+					s.SessionID.Encode(e)
+				}
+			}
+			{
+				if s.FlowID.Set {
+					e.FieldStart("flow_id")
+					s.FlowID.Encode(e)
+				}
+			}
+			{
+				if s.CorrelationID.Set {
+					e.FieldStart("correlation_id")
+					s.CorrelationID.Encode(e)
+				}
+			}
+			{
+				if s.Metadata.Set {
+					e.FieldStart("metadata")
+					s.Metadata.Encode(e)
+				}
+			}
+			{
+				e.FieldStart("payload")
+				s.Payload.Encode(e)
+			}
+		}
+	case PolicyEvaluateDeniedEventEvent:
+		e.FieldStart("event_type")
+		e.Str("policy.evaluate.denied")
+		{
+			s := s.PolicyEvaluateDeniedEvent
+			{
+				e.FieldStart("id")
+				e.Str(s.ID)
+			}
+			{
+				e.FieldStart("project_id")
+				s.ProjectID.Encode(e)
+			}
+			{
+				if s.TeamID.Set {
+					e.FieldStart("team_id")
+					s.TeamID.Encode(e)
+				}
+			}
+			{
+				e.FieldStart("category")
+				s.Category.Encode(e)
+			}
+			{
+				e.FieldStart("occurred_at")
+				json.EncodeTimeFormat(e, s.OccurredAt, "2006-01-02T15:04:05.999Z07:00")
+			}
+			{
+				e.FieldStart("created_at")
+				json.EncodeTimeFormat(e, s.CreatedAt, "2006-01-02T15:04:05.999Z07:00")
+			}
+			{
+				if s.ActorID.Set {
+					e.FieldStart("actor_id")
+					s.ActorID.Encode(e)
+				}
+			}
+			{
+				if s.ActorType.Set {
+					e.FieldStart("actor_type")
+					s.ActorType.Encode(e)
+				}
+			}
+			{
+				if s.EntityType.Set {
+					e.FieldStart("entity_type")
+					s.EntityType.Encode(e)
+				}
+			}
+			{
+				if s.EntityID.Set {
+					e.FieldStart("entity_id")
+					s.EntityID.Encode(e)
+				}
+			}
+			{
+				if s.UserID.Set {
+					e.FieldStart("user_id")
+					s.UserID.Encode(e)
+				}
+			}
+			{
+				e.FieldStart("client_id")
+				e.Str(s.ClientID)
+			}
+			{
+				if s.TokenID.Set {
+					e.FieldStart("token_id")
+					s.TokenID.Encode(e)
+				}
+			}
+			{
+				if s.DelegationType.Set {
+					e.FieldStart("delegation_type")
+					s.DelegationType.Encode(e)
+				}
+			}
+			{
+				if s.DelegationID.Set {
+					e.FieldStart("delegation_id")
+					s.DelegationID.Encode(e)
+				}
+			}
+			{
+				if s.Grantor.Set {
+					e.FieldStart("grantor")
+					s.Grantor.Encode(e)
+				}
+			}
+			{
+				if s.Fingerprint.Set {
+					e.FieldStart("fingerprint")
+					s.Fingerprint.Encode(e)
+				}
+			}
+			{
+				if s.RequestID.Set {
+					e.FieldStart("request_id")
+					s.RequestID.Encode(e)
+				}
+			}
+			{
+				if s.SessionID.Set {
+					e.FieldStart("session_id")
+					s.SessionID.Encode(e)
+				}
+			}
+			{
+				if s.FlowID.Set {
+					e.FieldStart("flow_id")
+					s.FlowID.Encode(e)
+				}
+			}
+			{
+				if s.CorrelationID.Set {
+					e.FieldStart("correlation_id")
+					s.CorrelationID.Encode(e)
+				}
+			}
+			{
+				if s.Metadata.Set {
+					e.FieldStart("metadata")
+					s.Metadata.Encode(e)
+				}
+			}
+			{
+				e.FieldStart("payload")
+				s.Payload.Encode(e)
+			}
+		}
 	case PolicyUpdatedEventEvent:
 		e.FieldStart("event_type")
 		e.Str("policy.updated")
@@ -56306,6 +56606,12 @@ func (s *Event) Decode(d *jx.Decoder) error {
 				case "policy.created":
 					s.Type = PolicyCreatedEventEvent
 					found = true
+				case "policy.evaluate.allowed":
+					s.Type = PolicyEvaluateAllowedEventEvent
+					found = true
+				case "policy.evaluate.denied":
+					s.Type = PolicyEvaluateDeniedEventEvent
+					found = true
 				case "policy.updated":
 					s.Type = PolicyUpdatedEventEvent
 					found = true
@@ -56527,6 +56833,14 @@ func (s *Event) Decode(d *jx.Decoder) error {
 		if err := s.PolicyCreatedEvent.Decode(d); err != nil {
 			return err
 		}
+	case PolicyEvaluateAllowedEventEvent:
+		if err := s.PolicyEvaluateAllowedEvent.Decode(d); err != nil {
+			return err
+		}
+	case PolicyEvaluateDeniedEventEvent:
+		if err := s.PolicyEvaluateDeniedEvent.Decode(d); err != nil {
+			return err
+		}
 	case PolicyUpdatedEventEvent:
 		if err := s.PolicyUpdatedEvent.Decode(d); err != nil {
 			return err
@@ -56652,6 +56966,12 @@ func (s *EventMetadata) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.InvokedBy.Set {
+			e.FieldStart("invoked_by")
+			s.InvokedBy.Encode(e)
+		}
+	}
+	{
 		if s.Client.Set {
 			e.FieldStart("client")
 			s.Client.Encode(e)
@@ -56666,10 +56986,11 @@ func (s *EventMetadata) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfEventMetadata = [3]string{
+var jsonFieldsNameOfEventMetadata = [4]string{
 	0: "authorization",
 	1: "trace_id",
-	2: "client",
+	2: "invoked_by",
+	3: "client",
 }
 
 // Decode decodes EventMetadata from json.
@@ -56700,6 +57021,16 @@ func (s *EventMetadata) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"trace_id\"")
+			}
+		case "invoked_by":
+			if err := func() error {
+				s.InvokedBy.Reset()
+				if err := s.InvokedBy.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"invoked_by\"")
 			}
 		case "client":
 			if err := func() error {
@@ -59808,6 +60139,194 @@ func (s FlowCompletedDetails) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *FlowCompletedDetails) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *FlowConsentScopesInvalid) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *FlowConsentScopesInvalid) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("code")
+		e.Str("flow.consent_scopes_invalid")
+	}
+	{
+		e.FieldStart("message")
+		e.Str(s.Message)
+	}
+	{
+		if s.Details.Set {
+			e.FieldStart("details")
+			s.Details.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfFlowConsentScopesInvalid = [3]string{
+	0: "code",
+	1: "message",
+	2: "details",
+}
+
+// Decode decodes FlowConsentScopesInvalid from json.
+func (s *FlowConsentScopesInvalid) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FlowConsentScopesInvalid to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "code":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Code = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"code\"")
+			}
+		case "message":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Message = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"message\"")
+			}
+		case "details":
+			if err := func() error {
+				s.Details.Reset()
+				if err := s.Details.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"details\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode FlowConsentScopesInvalid")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfFlowConsentScopesInvalid) {
+					name = jsonFieldsNameOfFlowConsentScopesInvalid[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *FlowConsentScopesInvalid) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FlowConsentScopesInvalid) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s FlowConsentScopesInvalidDetails) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields implements json.Marshaler.
+func (s FlowConsentScopesInvalidDetails) encodeFields(e *jx.Encoder) {
+	for k, elem := range s {
+		e.FieldStart(k)
+
+		if len(elem) != 0 {
+			e.Raw(elem)
+		}
+	}
+}
+
+// Decode decodes FlowConsentScopesInvalidDetails from json.
+func (s *FlowConsentScopesInvalidDetails) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FlowConsentScopesInvalidDetails to nil")
+	}
+	m := s.init()
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		var elem jx.Raw
+		if err := func() error {
+			v, err := d.RawAppend(nil)
+			elem = jx.Raw(v)
+			if err != nil {
+				return err
+			}
+			return nil
+		}(); err != nil {
+			return errors.Wrapf(err, "decode field %q", k)
+		}
+		m[string(k)] = elem
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode FlowConsentScopesInvalidDetails")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s FlowConsentScopesInvalidDetails) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FlowConsentScopesInvalidDetails) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -63758,6 +64277,8 @@ func (s *FlowSignupChallengeConsumedEventCategory) Decode(d *jx.Decoder) error {
 		*s = FlowSignupChallengeConsumedEventCategoryEntity
 	case FlowSignupChallengeConsumedEventCategorySignal:
 		*s = FlowSignupChallengeConsumedEventCategorySignal
+	case FlowSignupChallengeConsumedEventCategoryPolicy:
+		*s = FlowSignupChallengeConsumedEventCategoryPolicy
 	default:
 		*s = FlowSignupChallengeConsumedEventCategory(v)
 	}
@@ -64377,6 +64898,8 @@ func (s *FlowSignupChallengeIssuedEventCategory) Decode(d *jx.Decoder) error {
 		*s = FlowSignupChallengeIssuedEventCategoryEntity
 	case FlowSignupChallengeIssuedEventCategorySignal:
 		*s = FlowSignupChallengeIssuedEventCategorySignal
+	case FlowSignupChallengeIssuedEventCategoryPolicy:
+		*s = FlowSignupChallengeIssuedEventCategoryPolicy
 	default:
 		*s = FlowSignupChallengeIssuedEventCategory(v)
 	}
@@ -65532,14 +66055,31 @@ func (s *FlowStepConsentScopesItem) encodeFields(e *jx.Encoder) {
 		e.Str(s.Name)
 	}
 	{
+		if s.Group.Set {
+			e.FieldStart("group")
+			s.Group.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("access")
+		s.Access.Encode(e)
+	}
+	{
+		e.FieldStart("selected")
+		e.Bool(s.Selected)
+	}
+	{
 		e.FieldStart("text_key")
 		e.Str(s.TextKey)
 	}
 }
 
-var jsonFieldsNameOfFlowStepConsentScopesItem = [2]string{
+var jsonFieldsNameOfFlowStepConsentScopesItem = [5]string{
 	0: "name",
-	1: "text_key",
+	1: "group",
+	2: "access",
+	3: "selected",
+	4: "text_key",
 }
 
 // Decode decodes FlowStepConsentScopesItem from json.
@@ -65563,8 +66103,40 @@ func (s *FlowStepConsentScopesItem) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"name\"")
 			}
+		case "group":
+			if err := func() error {
+				s.Group.Reset()
+				if err := s.Group.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"group\"")
+			}
+		case "access":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				if err := s.Access.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"access\"")
+			}
+		case "selected":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Bool()
+				s.Selected = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"selected\"")
+			}
 		case "text_key":
-			requiredBitSet[0] |= 1 << 1
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				v, err := d.Str()
 				s.TextKey = string(v)
@@ -65585,7 +66157,7 @@ func (s *FlowStepConsentScopesItem) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000011,
+		0b00011101,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -65627,6 +66199,50 @@ func (s *FlowStepConsentScopesItem) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *FlowStepConsentScopesItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes FlowStepConsentScopesItemAccess as json.
+func (s FlowStepConsentScopesItemAccess) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes FlowStepConsentScopesItemAccess from json.
+func (s *FlowStepConsentScopesItemAccess) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FlowStepConsentScopesItemAccess to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch FlowStepConsentScopesItemAccess(v) {
+	case FlowStepConsentScopesItemAccessRead:
+		*s = FlowStepConsentScopesItemAccessRead
+	case FlowStepConsentScopesItemAccessChange:
+		*s = FlowStepConsentScopesItemAccessChange
+	case FlowStepConsentScopesItemAccessDelete:
+		*s = FlowStepConsentScopesItemAccessDelete
+	case FlowStepConsentScopesItemAccessOffline:
+		*s = FlowStepConsentScopesItemAccessOffline
+	default:
+		*s = FlowStepConsentScopesItemAccess(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s FlowStepConsentScopesItemAccess) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FlowStepConsentScopesItemAccess) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -67056,6 +67672,8 @@ func (s *FlowdefCreatedEventCategory) Decode(d *jx.Decoder) error {
 		*s = FlowdefCreatedEventCategoryEntity
 	case FlowdefCreatedEventCategorySignal:
 		*s = FlowdefCreatedEventCategorySignal
+	case FlowdefCreatedEventCategoryPolicy:
+		*s = FlowdefCreatedEventCategoryPolicy
 	default:
 		*s = FlowdefCreatedEventCategory(v)
 	}
@@ -67675,6 +68293,8 @@ func (s *FlowdefDeletedEventCategory) Decode(d *jx.Decoder) error {
 		*s = FlowdefDeletedEventCategoryEntity
 	case FlowdefDeletedEventCategorySignal:
 		*s = FlowdefDeletedEventCategorySignal
+	case FlowdefDeletedEventCategoryPolicy:
+		*s = FlowdefDeletedEventCategoryPolicy
 	default:
 		*s = FlowdefDeletedEventCategory(v)
 	}
@@ -70074,6 +70694,8 @@ func (s *FlowdefUpdatedEventCategory) Decode(d *jx.Decoder) error {
 		*s = FlowdefUpdatedEventCategoryEntity
 	case FlowdefUpdatedEventCategorySignal:
 		*s = FlowdefUpdatedEventCategorySignal
+	case FlowdefUpdatedEventCategoryPolicy:
+		*s = FlowdefUpdatedEventCategoryPolicy
 	default:
 		*s = FlowdefUpdatedEventCategory(v)
 	}
@@ -72810,6 +73432,22 @@ func (s GetFlowStepErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case FlowConsentScopesInvalidGetFlowStepErrorResponse:
+		e.FieldStart("code")
+		e.Str("flow.consent_scopes_invalid")
+		{
+			s := s.FlowConsentScopesInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case FlowCookieExpiredGetFlowStepErrorResponse:
 		e.FieldStart("code")
 		e.Str("flow.cookie_expired")
@@ -73399,6 +74037,9 @@ func (s *GetFlowStepErrorResponse) Decode(d *jx.Decoder) error {
 				case "flow.completed":
 					s.Type = FlowCompletedGetFlowStepErrorResponse
 					found = true
+				case "flow.consent_scopes_invalid":
+					s.Type = FlowConsentScopesInvalidGetFlowStepErrorResponse
+					found = true
 				case "flow.cookie_expired":
 					s.Type = FlowCookieExpiredGetFlowStepErrorResponse
 					found = true
@@ -73575,6 +74216,10 @@ func (s *GetFlowStepErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case FlowCompletedGetFlowStepErrorResponse:
 		if err := s.FlowCompleted.Decode(d); err != nil {
+			return err
+		}
+	case FlowConsentScopesInvalidGetFlowStepErrorResponse:
+		if err := s.FlowConsentScopesInvalid.Decode(d); err != nil {
 			return err
 		}
 	case FlowCookieExpiredGetFlowStepErrorResponse:
@@ -84407,6 +85052,8 @@ func (s *IdpCreatedEventCategory) Decode(d *jx.Decoder) error {
 		*s = IdpCreatedEventCategoryEntity
 	case IdpCreatedEventCategorySignal:
 		*s = IdpCreatedEventCategorySignal
+	case IdpCreatedEventCategoryPolicy:
+		*s = IdpCreatedEventCategoryPolicy
 	default:
 		*s = IdpCreatedEventCategory(v)
 	}
@@ -85630,6 +86277,8 @@ func (s *IdpIdentityLinkCreatedEventCategory) Decode(d *jx.Decoder) error {
 		*s = IdpIdentityLinkCreatedEventCategoryEntity
 	case IdpIdentityLinkCreatedEventCategorySignal:
 		*s = IdpIdentityLinkCreatedEventCategorySignal
+	case IdpIdentityLinkCreatedEventCategoryPolicy:
+		*s = IdpIdentityLinkCreatedEventCategoryPolicy
 	default:
 		*s = IdpIdentityLinkCreatedEventCategory(v)
 	}
@@ -87683,6 +88332,8 @@ func (s *IdpUpdatedEventCategory) Decode(d *jx.Decoder) error {
 		*s = IdpUpdatedEventCategoryEntity
 	case IdpUpdatedEventCategorySignal:
 		*s = IdpUpdatedEventCategorySignal
+	case IdpUpdatedEventCategoryPolicy:
+		*s = IdpUpdatedEventCategoryPolicy
 	default:
 		*s = IdpUpdatedEventCategory(v)
 	}
@@ -90720,6 +91371,8 @@ func (s *InvitationAcceptedEventCategory) Decode(d *jx.Decoder) error {
 		*s = InvitationAcceptedEventCategoryEntity
 	case InvitationAcceptedEventCategorySignal:
 		*s = InvitationAcceptedEventCategorySignal
+	case InvitationAcceptedEventCategoryPolicy:
+		*s = InvitationAcceptedEventCategoryPolicy
 	default:
 		*s = InvitationAcceptedEventCategory(v)
 	}
@@ -92134,6 +92787,8 @@ func (s *InvitationCancelledEventCategory) Decode(d *jx.Decoder) error {
 		*s = InvitationCancelledEventCategoryEntity
 	case InvitationCancelledEventCategorySignal:
 		*s = InvitationCancelledEventCategorySignal
+	case InvitationCancelledEventCategoryPolicy:
+		*s = InvitationCancelledEventCategoryPolicy
 	default:
 		*s = InvitationCancelledEventCategory(v)
 	}
@@ -92859,6 +93514,8 @@ func (s *InvitationCreatedEventCategory) Decode(d *jx.Decoder) error {
 		*s = InvitationCreatedEventCategoryEntity
 	case InvitationCreatedEventCategorySignal:
 		*s = InvitationCreatedEventCategorySignal
+	case InvitationCreatedEventCategoryPolicy:
+		*s = InvitationCreatedEventCategoryPolicy
 	default:
 		*s = InvitationCreatedEventCategory(v)
 	}
@@ -95609,6 +96266,8 @@ func (s *InvitationRejectedEventCategory) Decode(d *jx.Decoder) error {
 		*s = InvitationRejectedEventCategoryEntity
 	case InvitationRejectedEventCategorySignal:
 		*s = InvitationRejectedEventCategorySignal
+	case InvitationRejectedEventCategoryPolicy:
+		*s = InvitationRejectedEventCategoryPolicy
 	default:
 		*s = InvitationRejectedEventCategory(v)
 	}
@@ -106544,6 +107203,8 @@ func (s *OAuthSettingsCreatedEventCategory) Decode(d *jx.Decoder) error {
 		*s = OAuthSettingsCreatedEventCategoryEntity
 	case OAuthSettingsCreatedEventCategorySignal:
 		*s = OAuthSettingsCreatedEventCategorySignal
+	case OAuthSettingsCreatedEventCategoryPolicy:
+		*s = OAuthSettingsCreatedEventCategoryPolicy
 	default:
 		*s = OAuthSettingsCreatedEventCategory(v)
 	}
@@ -110630,6 +111291,40 @@ func (s OptFlowCompletedDetails) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptFlowCompletedDetails) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes FlowConsentScopesInvalidDetails as json.
+func (o OptFlowConsentScopesInvalidDetails) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes FlowConsentScopesInvalidDetails from json.
+func (o *OptFlowConsentScopesInvalidDetails) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptFlowConsentScopesInvalidDetails to nil")
+	}
+	o.Set = true
+	o.Value = make(FlowConsentScopesInvalidDetails)
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptFlowConsentScopesInvalidDetails) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptFlowConsentScopesInvalidDetails) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -116162,6 +116857,104 @@ func (s *OptNilPolicyCreatedEventActorType) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes PolicyEvaluateAllowedEventActorType as json.
+func (o OptNilPolicyEvaluateAllowedEventActorType) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	if o.Null {
+		e.Null()
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes PolicyEvaluateAllowedEventActorType from json.
+func (o *OptNilPolicyEvaluateAllowedEventActorType) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptNilPolicyEvaluateAllowedEventActorType to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v PolicyEvaluateAllowedEventActorType
+		o.Value = v
+		o.Set = true
+		o.Null = true
+		return nil
+	}
+	o.Set = true
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptNilPolicyEvaluateAllowedEventActorType) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptNilPolicyEvaluateAllowedEventActorType) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes PolicyEvaluateDeniedEventActorType as json.
+func (o OptNilPolicyEvaluateDeniedEventActorType) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	if o.Null {
+		e.Null()
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes PolicyEvaluateDeniedEventActorType from json.
+func (o *OptNilPolicyEvaluateDeniedEventActorType) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptNilPolicyEvaluateDeniedEventActorType to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v PolicyEvaluateDeniedEventActorType
+		o.Value = v
+		o.Set = true
+		o.Null = true
+		return nil
+	}
+	o.Set = true
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptNilPolicyEvaluateDeniedEventActorType) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptNilPolicyEvaluateDeniedEventActorType) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes PolicyUpdatedEventActorType as json.
 func (o OptNilPolicyUpdatedEventActorType) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -118452,6 +119245,106 @@ func (s OptPolicyCreatedEventDelegationType) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptPolicyCreatedEventDelegationType) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes PolicyDecisionPayloadViolations as json.
+func (o OptPolicyDecisionPayloadViolations) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes PolicyDecisionPayloadViolations from json.
+func (o *OptPolicyDecisionPayloadViolations) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptPolicyDecisionPayloadViolations to nil")
+	}
+	o.Set = true
+	o.Value = make(PolicyDecisionPayloadViolations)
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptPolicyDecisionPayloadViolations) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptPolicyDecisionPayloadViolations) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes PolicyEvaluateAllowedEventDelegationType as json.
+func (o OptPolicyEvaluateAllowedEventDelegationType) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes PolicyEvaluateAllowedEventDelegationType from json.
+func (o *OptPolicyEvaluateAllowedEventDelegationType) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptPolicyEvaluateAllowedEventDelegationType to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptPolicyEvaluateAllowedEventDelegationType) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptPolicyEvaluateAllowedEventDelegationType) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes PolicyEvaluateDeniedEventDelegationType as json.
+func (o OptPolicyEvaluateDeniedEventDelegationType) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes PolicyEvaluateDeniedEventDelegationType from json.
+func (o *OptPolicyEvaluateDeniedEventDelegationType) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptPolicyEvaluateDeniedEventDelegationType to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptPolicyEvaluateDeniedEventDelegationType) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptPolicyEvaluateDeniedEventDelegationType) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -123387,6 +124280,8 @@ func (s *OriginAddedEventCategory) Decode(d *jx.Decoder) error {
 		*s = OriginAddedEventCategoryEntity
 	case OriginAddedEventCategorySignal:
 		*s = OriginAddedEventCategorySignal
+	case OriginAddedEventCategoryPolicy:
+		*s = OriginAddedEventCategoryPolicy
 	default:
 		*s = OriginAddedEventCategory(v)
 	}
@@ -125097,6 +125992,8 @@ func (s *OriginRemovedEventCategory) Decode(d *jx.Decoder) error {
 		*s = OriginRemovedEventCategoryEntity
 	case OriginRemovedEventCategorySignal:
 		*s = OriginRemovedEventCategorySignal
+	case OriginRemovedEventCategoryPolicy:
+		*s = OriginRemovedEventCategoryPolicy
 	default:
 		*s = OriginRemovedEventCategory(v)
 	}
@@ -129515,6 +130412,8 @@ func (s *PolicyCreatedEventCategory) Decode(d *jx.Decoder) error {
 		*s = PolicyCreatedEventCategoryEntity
 	case PolicyCreatedEventCategorySignal:
 		*s = PolicyCreatedEventCategorySignal
+	case PolicyCreatedEventCategoryPolicy:
+		*s = PolicyCreatedEventCategoryPolicy
 	default:
 		*s = PolicyCreatedEventCategory(v)
 	}
@@ -129575,6 +130474,1436 @@ func (s PolicyCreatedEventDelegationType) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *PolicyCreatedEventDelegationType) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *PolicyDecisionPayload) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *PolicyDecisionPayload) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("operation")
+		e.Str(s.Operation)
+	}
+	{
+		e.FieldStart("revision_id")
+		e.Str(s.RevisionID)
+	}
+	{
+		if s.Violations.Set {
+			e.FieldStart("violations")
+			s.Violations.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfPolicyDecisionPayload = [3]string{
+	0: "operation",
+	1: "revision_id",
+	2: "violations",
+}
+
+// Decode decodes PolicyDecisionPayload from json.
+func (s *PolicyDecisionPayload) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PolicyDecisionPayload to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "operation":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Operation = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"operation\"")
+			}
+		case "revision_id":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.RevisionID = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"revision_id\"")
+			}
+		case "violations":
+			if err := func() error {
+				s.Violations.Reset()
+				if err := s.Violations.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"violations\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode PolicyDecisionPayload")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfPolicyDecisionPayload) {
+					name = jsonFieldsNameOfPolicyDecisionPayload[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *PolicyDecisionPayload) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PolicyDecisionPayload) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s PolicyDecisionPayloadViolations) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields implements json.Marshaler.
+func (s PolicyDecisionPayloadViolations) encodeFields(e *jx.Encoder) {
+	for k, elem := range s {
+		e.FieldStart(k)
+
+		if len(elem) != 0 {
+			e.Raw(elem)
+		}
+	}
+}
+
+// Decode decodes PolicyDecisionPayloadViolations from json.
+func (s *PolicyDecisionPayloadViolations) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PolicyDecisionPayloadViolations to nil")
+	}
+	m := s.init()
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		var elem jx.Raw
+		if err := func() error {
+			v, err := d.RawAppend(nil)
+			elem = jx.Raw(v)
+			if err != nil {
+				return err
+			}
+			return nil
+		}(); err != nil {
+			return errors.Wrapf(err, "decode field %q", k)
+		}
+		m[string(k)] = elem
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode PolicyDecisionPayloadViolations")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s PolicyDecisionPayloadViolations) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PolicyDecisionPayloadViolations) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *PolicyEvaluateAllowedEvent) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *PolicyEvaluateAllowedEvent) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("id")
+		e.Str(s.ID)
+	}
+	{
+		e.FieldStart("project_id")
+		s.ProjectID.Encode(e)
+	}
+	{
+		if s.TeamID.Set {
+			e.FieldStart("team_id")
+			s.TeamID.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("event_type")
+		e.Str("policy.evaluate.allowed")
+	}
+	{
+		e.FieldStart("category")
+		s.Category.Encode(e)
+	}
+	{
+		e.FieldStart("occurred_at")
+		json.EncodeTimeFormat(e, s.OccurredAt, "2006-01-02T15:04:05.999Z07:00")
+	}
+	{
+		e.FieldStart("created_at")
+		json.EncodeTimeFormat(e, s.CreatedAt, "2006-01-02T15:04:05.999Z07:00")
+	}
+	{
+		if s.ActorID.Set {
+			e.FieldStart("actor_id")
+			s.ActorID.Encode(e)
+		}
+	}
+	{
+		if s.ActorType.Set {
+			e.FieldStart("actor_type")
+			s.ActorType.Encode(e)
+		}
+	}
+	{
+		if s.EntityType.Set {
+			e.FieldStart("entity_type")
+			s.EntityType.Encode(e)
+		}
+	}
+	{
+		if s.EntityID.Set {
+			e.FieldStart("entity_id")
+			s.EntityID.Encode(e)
+		}
+	}
+	{
+		if s.UserID.Set {
+			e.FieldStart("user_id")
+			s.UserID.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("client_id")
+		e.Str(s.ClientID)
+	}
+	{
+		if s.TokenID.Set {
+			e.FieldStart("token_id")
+			s.TokenID.Encode(e)
+		}
+	}
+	{
+		if s.DelegationType.Set {
+			e.FieldStart("delegation_type")
+			s.DelegationType.Encode(e)
+		}
+	}
+	{
+		if s.DelegationID.Set {
+			e.FieldStart("delegation_id")
+			s.DelegationID.Encode(e)
+		}
+	}
+	{
+		if s.Grantor.Set {
+			e.FieldStart("grantor")
+			s.Grantor.Encode(e)
+		}
+	}
+	{
+		if s.Fingerprint.Set {
+			e.FieldStart("fingerprint")
+			s.Fingerprint.Encode(e)
+		}
+	}
+	{
+		if s.RequestID.Set {
+			e.FieldStart("request_id")
+			s.RequestID.Encode(e)
+		}
+	}
+	{
+		if s.SessionID.Set {
+			e.FieldStart("session_id")
+			s.SessionID.Encode(e)
+		}
+	}
+	{
+		if s.FlowID.Set {
+			e.FieldStart("flow_id")
+			s.FlowID.Encode(e)
+		}
+	}
+	{
+		if s.CorrelationID.Set {
+			e.FieldStart("correlation_id")
+			s.CorrelationID.Encode(e)
+		}
+	}
+	{
+		if s.Metadata.Set {
+			e.FieldStart("metadata")
+			s.Metadata.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("payload")
+		s.Payload.Encode(e)
+	}
+}
+
+var jsonFieldsNameOfPolicyEvaluateAllowedEvent = [24]string{
+	0:  "id",
+	1:  "project_id",
+	2:  "team_id",
+	3:  "event_type",
+	4:  "category",
+	5:  "occurred_at",
+	6:  "created_at",
+	7:  "actor_id",
+	8:  "actor_type",
+	9:  "entity_type",
+	10: "entity_id",
+	11: "user_id",
+	12: "client_id",
+	13: "token_id",
+	14: "delegation_type",
+	15: "delegation_id",
+	16: "grantor",
+	17: "fingerprint",
+	18: "request_id",
+	19: "session_id",
+	20: "flow_id",
+	21: "correlation_id",
+	22: "metadata",
+	23: "payload",
+}
+
+// Decode decodes PolicyEvaluateAllowedEvent from json.
+func (s *PolicyEvaluateAllowedEvent) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PolicyEvaluateAllowedEvent to nil")
+	}
+	var requiredBitSet [3]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "id":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.ID = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"id\"")
+			}
+		case "project_id":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.ProjectID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"project_id\"")
+			}
+		case "team_id":
+			if err := func() error {
+				s.TeamID.Reset()
+				if err := s.TeamID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"team_id\"")
+			}
+		case "event_type":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Str()
+				s.EventType = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"event_type\"")
+			}
+		case "category":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				if err := s.Category.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"category\"")
+			}
+		case "occurred_at":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				v, err := json.DecodeTimeFormat(d, "2006-01-02T15:04:05.999Z07:00")
+				s.OccurredAt = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"occurred_at\"")
+			}
+		case "created_at":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				v, err := json.DecodeTimeFormat(d, "2006-01-02T15:04:05.999Z07:00")
+				s.CreatedAt = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"created_at\"")
+			}
+		case "actor_id":
+			if err := func() error {
+				s.ActorID.Reset()
+				if err := s.ActorID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"actor_id\"")
+			}
+		case "actor_type":
+			if err := func() error {
+				s.ActorType.Reset()
+				if err := s.ActorType.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"actor_type\"")
+			}
+		case "entity_type":
+			if err := func() error {
+				s.EntityType.Reset()
+				if err := s.EntityType.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"entity_type\"")
+			}
+		case "entity_id":
+			if err := func() error {
+				s.EntityID.Reset()
+				if err := s.EntityID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"entity_id\"")
+			}
+		case "user_id":
+			if err := func() error {
+				s.UserID.Reset()
+				if err := s.UserID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"user_id\"")
+			}
+		case "client_id":
+			requiredBitSet[1] |= 1 << 4
+			if err := func() error {
+				v, err := d.Str()
+				s.ClientID = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"client_id\"")
+			}
+		case "token_id":
+			if err := func() error {
+				s.TokenID.Reset()
+				if err := s.TokenID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"token_id\"")
+			}
+		case "delegation_type":
+			if err := func() error {
+				s.DelegationType.Reset()
+				if err := s.DelegationType.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"delegation_type\"")
+			}
+		case "delegation_id":
+			if err := func() error {
+				s.DelegationID.Reset()
+				if err := s.DelegationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"delegation_id\"")
+			}
+		case "grantor":
+			if err := func() error {
+				s.Grantor.Reset()
+				if err := s.Grantor.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"grantor\"")
+			}
+		case "fingerprint":
+			if err := func() error {
+				s.Fingerprint.Reset()
+				if err := s.Fingerprint.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"fingerprint\"")
+			}
+		case "request_id":
+			if err := func() error {
+				s.RequestID.Reset()
+				if err := s.RequestID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"request_id\"")
+			}
+		case "session_id":
+			if err := func() error {
+				s.SessionID.Reset()
+				if err := s.SessionID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"session_id\"")
+			}
+		case "flow_id":
+			if err := func() error {
+				s.FlowID.Reset()
+				if err := s.FlowID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"flow_id\"")
+			}
+		case "correlation_id":
+			if err := func() error {
+				s.CorrelationID.Reset()
+				if err := s.CorrelationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"correlation_id\"")
+			}
+		case "metadata":
+			if err := func() error {
+				s.Metadata.Reset()
+				if err := s.Metadata.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"metadata\"")
+			}
+		case "payload":
+			requiredBitSet[2] |= 1 << 7
+			if err := func() error {
+				if err := s.Payload.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"payload\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode PolicyEvaluateAllowedEvent")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [3]uint8{
+		0b01111011,
+		0b00010000,
+		0b10000000,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfPolicyEvaluateAllowedEvent) {
+					name = jsonFieldsNameOfPolicyEvaluateAllowedEvent[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *PolicyEvaluateAllowedEvent) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PolicyEvaluateAllowedEvent) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes PolicyEvaluateAllowedEventActorType as json.
+func (s PolicyEvaluateAllowedEventActorType) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes PolicyEvaluateAllowedEventActorType from json.
+func (s *PolicyEvaluateAllowedEventActorType) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PolicyEvaluateAllowedEventActorType to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch PolicyEvaluateAllowedEventActorType(v) {
+	case PolicyEvaluateAllowedEventActorTypeHuman:
+		*s = PolicyEvaluateAllowedEventActorTypeHuman
+	case PolicyEvaluateAllowedEventActorTypeService:
+		*s = PolicyEvaluateAllowedEventActorTypeService
+	case PolicyEvaluateAllowedEventActorTypeSystem:
+		*s = PolicyEvaluateAllowedEventActorTypeSystem
+	case PolicyEvaluateAllowedEventActorTypeAgent:
+		*s = PolicyEvaluateAllowedEventActorTypeAgent
+	default:
+		*s = PolicyEvaluateAllowedEventActorType(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s PolicyEvaluateAllowedEventActorType) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PolicyEvaluateAllowedEventActorType) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes PolicyEvaluateAllowedEventCategory as json.
+func (s PolicyEvaluateAllowedEventCategory) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes PolicyEvaluateAllowedEventCategory from json.
+func (s *PolicyEvaluateAllowedEventCategory) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PolicyEvaluateAllowedEventCategory to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch PolicyEvaluateAllowedEventCategory(v) {
+	case PolicyEvaluateAllowedEventCategoryRequest:
+		*s = PolicyEvaluateAllowedEventCategoryRequest
+	case PolicyEvaluateAllowedEventCategoryAuth:
+		*s = PolicyEvaluateAllowedEventCategoryAuth
+	case PolicyEvaluateAllowedEventCategorySession:
+		*s = PolicyEvaluateAllowedEventCategorySession
+	case PolicyEvaluateAllowedEventCategoryAdmin:
+		*s = PolicyEvaluateAllowedEventCategoryAdmin
+	case PolicyEvaluateAllowedEventCategoryEntity:
+		*s = PolicyEvaluateAllowedEventCategoryEntity
+	case PolicyEvaluateAllowedEventCategorySignal:
+		*s = PolicyEvaluateAllowedEventCategorySignal
+	case PolicyEvaluateAllowedEventCategoryPolicy:
+		*s = PolicyEvaluateAllowedEventCategoryPolicy
+	default:
+		*s = PolicyEvaluateAllowedEventCategory(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s PolicyEvaluateAllowedEventCategory) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PolicyEvaluateAllowedEventCategory) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes PolicyEvaluateAllowedEventDelegationType as json.
+func (s PolicyEvaluateAllowedEventDelegationType) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes PolicyEvaluateAllowedEventDelegationType from json.
+func (s *PolicyEvaluateAllowedEventDelegationType) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PolicyEvaluateAllowedEventDelegationType to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch PolicyEvaluateAllowedEventDelegationType(v) {
+	case PolicyEvaluateAllowedEventDelegationTypeDirect:
+		*s = PolicyEvaluateAllowedEventDelegationTypeDirect
+	case PolicyEvaluateAllowedEventDelegationTypeDelegated:
+		*s = PolicyEvaluateAllowedEventDelegationTypeDelegated
+	case PolicyEvaluateAllowedEventDelegationTypePatShared:
+		*s = PolicyEvaluateAllowedEventDelegationTypePatShared
+	case PolicyEvaluateAllowedEventDelegationTypeExchanged:
+		*s = PolicyEvaluateAllowedEventDelegationTypeExchanged
+	default:
+		*s = PolicyEvaluateAllowedEventDelegationType(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s PolicyEvaluateAllowedEventDelegationType) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PolicyEvaluateAllowedEventDelegationType) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *PolicyEvaluateDeniedEvent) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *PolicyEvaluateDeniedEvent) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("id")
+		e.Str(s.ID)
+	}
+	{
+		e.FieldStart("project_id")
+		s.ProjectID.Encode(e)
+	}
+	{
+		if s.TeamID.Set {
+			e.FieldStart("team_id")
+			s.TeamID.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("event_type")
+		e.Str("policy.evaluate.denied")
+	}
+	{
+		e.FieldStart("category")
+		s.Category.Encode(e)
+	}
+	{
+		e.FieldStart("occurred_at")
+		json.EncodeTimeFormat(e, s.OccurredAt, "2006-01-02T15:04:05.999Z07:00")
+	}
+	{
+		e.FieldStart("created_at")
+		json.EncodeTimeFormat(e, s.CreatedAt, "2006-01-02T15:04:05.999Z07:00")
+	}
+	{
+		if s.ActorID.Set {
+			e.FieldStart("actor_id")
+			s.ActorID.Encode(e)
+		}
+	}
+	{
+		if s.ActorType.Set {
+			e.FieldStart("actor_type")
+			s.ActorType.Encode(e)
+		}
+	}
+	{
+		if s.EntityType.Set {
+			e.FieldStart("entity_type")
+			s.EntityType.Encode(e)
+		}
+	}
+	{
+		if s.EntityID.Set {
+			e.FieldStart("entity_id")
+			s.EntityID.Encode(e)
+		}
+	}
+	{
+		if s.UserID.Set {
+			e.FieldStart("user_id")
+			s.UserID.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("client_id")
+		e.Str(s.ClientID)
+	}
+	{
+		if s.TokenID.Set {
+			e.FieldStart("token_id")
+			s.TokenID.Encode(e)
+		}
+	}
+	{
+		if s.DelegationType.Set {
+			e.FieldStart("delegation_type")
+			s.DelegationType.Encode(e)
+		}
+	}
+	{
+		if s.DelegationID.Set {
+			e.FieldStart("delegation_id")
+			s.DelegationID.Encode(e)
+		}
+	}
+	{
+		if s.Grantor.Set {
+			e.FieldStart("grantor")
+			s.Grantor.Encode(e)
+		}
+	}
+	{
+		if s.Fingerprint.Set {
+			e.FieldStart("fingerprint")
+			s.Fingerprint.Encode(e)
+		}
+	}
+	{
+		if s.RequestID.Set {
+			e.FieldStart("request_id")
+			s.RequestID.Encode(e)
+		}
+	}
+	{
+		if s.SessionID.Set {
+			e.FieldStart("session_id")
+			s.SessionID.Encode(e)
+		}
+	}
+	{
+		if s.FlowID.Set {
+			e.FieldStart("flow_id")
+			s.FlowID.Encode(e)
+		}
+	}
+	{
+		if s.CorrelationID.Set {
+			e.FieldStart("correlation_id")
+			s.CorrelationID.Encode(e)
+		}
+	}
+	{
+		if s.Metadata.Set {
+			e.FieldStart("metadata")
+			s.Metadata.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("payload")
+		s.Payload.Encode(e)
+	}
+}
+
+var jsonFieldsNameOfPolicyEvaluateDeniedEvent = [24]string{
+	0:  "id",
+	1:  "project_id",
+	2:  "team_id",
+	3:  "event_type",
+	4:  "category",
+	5:  "occurred_at",
+	6:  "created_at",
+	7:  "actor_id",
+	8:  "actor_type",
+	9:  "entity_type",
+	10: "entity_id",
+	11: "user_id",
+	12: "client_id",
+	13: "token_id",
+	14: "delegation_type",
+	15: "delegation_id",
+	16: "grantor",
+	17: "fingerprint",
+	18: "request_id",
+	19: "session_id",
+	20: "flow_id",
+	21: "correlation_id",
+	22: "metadata",
+	23: "payload",
+}
+
+// Decode decodes PolicyEvaluateDeniedEvent from json.
+func (s *PolicyEvaluateDeniedEvent) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PolicyEvaluateDeniedEvent to nil")
+	}
+	var requiredBitSet [3]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "id":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.ID = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"id\"")
+			}
+		case "project_id":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.ProjectID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"project_id\"")
+			}
+		case "team_id":
+			if err := func() error {
+				s.TeamID.Reset()
+				if err := s.TeamID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"team_id\"")
+			}
+		case "event_type":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Str()
+				s.EventType = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"event_type\"")
+			}
+		case "category":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				if err := s.Category.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"category\"")
+			}
+		case "occurred_at":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				v, err := json.DecodeTimeFormat(d, "2006-01-02T15:04:05.999Z07:00")
+				s.OccurredAt = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"occurred_at\"")
+			}
+		case "created_at":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				v, err := json.DecodeTimeFormat(d, "2006-01-02T15:04:05.999Z07:00")
+				s.CreatedAt = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"created_at\"")
+			}
+		case "actor_id":
+			if err := func() error {
+				s.ActorID.Reset()
+				if err := s.ActorID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"actor_id\"")
+			}
+		case "actor_type":
+			if err := func() error {
+				s.ActorType.Reset()
+				if err := s.ActorType.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"actor_type\"")
+			}
+		case "entity_type":
+			if err := func() error {
+				s.EntityType.Reset()
+				if err := s.EntityType.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"entity_type\"")
+			}
+		case "entity_id":
+			if err := func() error {
+				s.EntityID.Reset()
+				if err := s.EntityID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"entity_id\"")
+			}
+		case "user_id":
+			if err := func() error {
+				s.UserID.Reset()
+				if err := s.UserID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"user_id\"")
+			}
+		case "client_id":
+			requiredBitSet[1] |= 1 << 4
+			if err := func() error {
+				v, err := d.Str()
+				s.ClientID = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"client_id\"")
+			}
+		case "token_id":
+			if err := func() error {
+				s.TokenID.Reset()
+				if err := s.TokenID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"token_id\"")
+			}
+		case "delegation_type":
+			if err := func() error {
+				s.DelegationType.Reset()
+				if err := s.DelegationType.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"delegation_type\"")
+			}
+		case "delegation_id":
+			if err := func() error {
+				s.DelegationID.Reset()
+				if err := s.DelegationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"delegation_id\"")
+			}
+		case "grantor":
+			if err := func() error {
+				s.Grantor.Reset()
+				if err := s.Grantor.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"grantor\"")
+			}
+		case "fingerprint":
+			if err := func() error {
+				s.Fingerprint.Reset()
+				if err := s.Fingerprint.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"fingerprint\"")
+			}
+		case "request_id":
+			if err := func() error {
+				s.RequestID.Reset()
+				if err := s.RequestID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"request_id\"")
+			}
+		case "session_id":
+			if err := func() error {
+				s.SessionID.Reset()
+				if err := s.SessionID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"session_id\"")
+			}
+		case "flow_id":
+			if err := func() error {
+				s.FlowID.Reset()
+				if err := s.FlowID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"flow_id\"")
+			}
+		case "correlation_id":
+			if err := func() error {
+				s.CorrelationID.Reset()
+				if err := s.CorrelationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"correlation_id\"")
+			}
+		case "metadata":
+			if err := func() error {
+				s.Metadata.Reset()
+				if err := s.Metadata.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"metadata\"")
+			}
+		case "payload":
+			requiredBitSet[2] |= 1 << 7
+			if err := func() error {
+				if err := s.Payload.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"payload\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode PolicyEvaluateDeniedEvent")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [3]uint8{
+		0b01111011,
+		0b00010000,
+		0b10000000,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfPolicyEvaluateDeniedEvent) {
+					name = jsonFieldsNameOfPolicyEvaluateDeniedEvent[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *PolicyEvaluateDeniedEvent) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PolicyEvaluateDeniedEvent) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes PolicyEvaluateDeniedEventActorType as json.
+func (s PolicyEvaluateDeniedEventActorType) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes PolicyEvaluateDeniedEventActorType from json.
+func (s *PolicyEvaluateDeniedEventActorType) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PolicyEvaluateDeniedEventActorType to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch PolicyEvaluateDeniedEventActorType(v) {
+	case PolicyEvaluateDeniedEventActorTypeHuman:
+		*s = PolicyEvaluateDeniedEventActorTypeHuman
+	case PolicyEvaluateDeniedEventActorTypeService:
+		*s = PolicyEvaluateDeniedEventActorTypeService
+	case PolicyEvaluateDeniedEventActorTypeSystem:
+		*s = PolicyEvaluateDeniedEventActorTypeSystem
+	case PolicyEvaluateDeniedEventActorTypeAgent:
+		*s = PolicyEvaluateDeniedEventActorTypeAgent
+	default:
+		*s = PolicyEvaluateDeniedEventActorType(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s PolicyEvaluateDeniedEventActorType) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PolicyEvaluateDeniedEventActorType) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes PolicyEvaluateDeniedEventCategory as json.
+func (s PolicyEvaluateDeniedEventCategory) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes PolicyEvaluateDeniedEventCategory from json.
+func (s *PolicyEvaluateDeniedEventCategory) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PolicyEvaluateDeniedEventCategory to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch PolicyEvaluateDeniedEventCategory(v) {
+	case PolicyEvaluateDeniedEventCategoryRequest:
+		*s = PolicyEvaluateDeniedEventCategoryRequest
+	case PolicyEvaluateDeniedEventCategoryAuth:
+		*s = PolicyEvaluateDeniedEventCategoryAuth
+	case PolicyEvaluateDeniedEventCategorySession:
+		*s = PolicyEvaluateDeniedEventCategorySession
+	case PolicyEvaluateDeniedEventCategoryAdmin:
+		*s = PolicyEvaluateDeniedEventCategoryAdmin
+	case PolicyEvaluateDeniedEventCategoryEntity:
+		*s = PolicyEvaluateDeniedEventCategoryEntity
+	case PolicyEvaluateDeniedEventCategorySignal:
+		*s = PolicyEvaluateDeniedEventCategorySignal
+	case PolicyEvaluateDeniedEventCategoryPolicy:
+		*s = PolicyEvaluateDeniedEventCategoryPolicy
+	default:
+		*s = PolicyEvaluateDeniedEventCategory(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s PolicyEvaluateDeniedEventCategory) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PolicyEvaluateDeniedEventCategory) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes PolicyEvaluateDeniedEventDelegationType as json.
+func (s PolicyEvaluateDeniedEventDelegationType) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes PolicyEvaluateDeniedEventDelegationType from json.
+func (s *PolicyEvaluateDeniedEventDelegationType) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PolicyEvaluateDeniedEventDelegationType to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch PolicyEvaluateDeniedEventDelegationType(v) {
+	case PolicyEvaluateDeniedEventDelegationTypeDirect:
+		*s = PolicyEvaluateDeniedEventDelegationTypeDirect
+	case PolicyEvaluateDeniedEventDelegationTypeDelegated:
+		*s = PolicyEvaluateDeniedEventDelegationTypeDelegated
+	case PolicyEvaluateDeniedEventDelegationTypePatShared:
+		*s = PolicyEvaluateDeniedEventDelegationTypePatShared
+	case PolicyEvaluateDeniedEventDelegationTypeExchanged:
+		*s = PolicyEvaluateDeniedEventDelegationTypeExchanged
+	default:
+		*s = PolicyEvaluateDeniedEventDelegationType(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s PolicyEvaluateDeniedEventDelegationType) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PolicyEvaluateDeniedEventDelegationType) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -130400,6 +132729,8 @@ func (s *PolicyUpdatedEventCategory) Decode(d *jx.Decoder) error {
 		*s = PolicyUpdatedEventCategoryEntity
 	case PolicyUpdatedEventCategorySignal:
 		*s = PolicyUpdatedEventCategorySignal
+	case PolicyUpdatedEventCategoryPolicy:
+		*s = PolicyUpdatedEventCategoryPolicy
 	default:
 		*s = PolicyUpdatedEventCategory(v)
 	}
@@ -131345,6 +133676,8 @@ func (s *PreviewRemovedEventCategory) Decode(d *jx.Decoder) error {
 		*s = PreviewRemovedEventCategoryEntity
 	case PreviewRemovedEventCategorySignal:
 		*s = PreviewRemovedEventCategorySignal
+	case PreviewRemovedEventCategoryPolicy:
+		*s = PreviewRemovedEventCategoryPolicy
 	default:
 		*s = PreviewRemovedEventCategory(v)
 	}
@@ -134260,6 +136593,8 @@ func (s *ProjectCreatedEventCategory) Decode(d *jx.Decoder) error {
 		*s = ProjectCreatedEventCategoryEntity
 	case ProjectCreatedEventCategorySignal:
 		*s = ProjectCreatedEventCategorySignal
+	case ProjectCreatedEventCategoryPolicy:
+		*s = ProjectCreatedEventCategoryPolicy
 	default:
 		*s = ProjectCreatedEventCategory(v)
 	}
@@ -134879,6 +137214,8 @@ func (s *ProjectDeletedEventCategory) Decode(d *jx.Decoder) error {
 		*s = ProjectDeletedEventCategoryEntity
 	case ProjectDeletedEventCategorySignal:
 		*s = ProjectDeletedEventCategorySignal
+	case ProjectDeletedEventCategoryPolicy:
+		*s = ProjectDeletedEventCategoryPolicy
 	default:
 		*s = ProjectDeletedEventCategory(v)
 	}
@@ -136793,6 +139130,8 @@ func (s *ProjectUpdatedEventCategory) Decode(d *jx.Decoder) error {
 		*s = ProjectUpdatedEventCategoryEntity
 	case ProjectUpdatedEventCategorySignal:
 		*s = ProjectUpdatedEventCategorySignal
+	case ProjectUpdatedEventCategoryPolicy:
+		*s = ProjectUpdatedEventCategoryPolicy
 	default:
 		*s = ProjectUpdatedEventCategory(v)
 	}
@@ -149450,6 +151789,8 @@ func (s *ReleaseCreatedEventCategory) Decode(d *jx.Decoder) error {
 		*s = ReleaseCreatedEventCategoryEntity
 	case ReleaseCreatedEventCategorySignal:
 		*s = ReleaseCreatedEventCategorySignal
+	case ReleaseCreatedEventCategoryPolicy:
+		*s = ReleaseCreatedEventCategoryPolicy
 	default:
 		*s = ReleaseCreatedEventCategory(v)
 	}
@@ -150865,6 +153206,8 @@ func (s *ReleaseRevokedEventCategory) Decode(d *jx.Decoder) error {
 		*s = ReleaseRevokedEventCategoryEntity
 	case ReleaseRevokedEventCategorySignal:
 		*s = ReleaseRevokedEventCategorySignal
+	case ReleaseRevokedEventCategoryPolicy:
+		*s = ReleaseRevokedEventCategoryPolicy
 	default:
 		*s = ReleaseRevokedEventCategory(v)
 	}
@@ -152729,6 +155072,8 @@ func (s *RequestAPIEventCategory) Decode(d *jx.Decoder) error {
 		*s = RequestAPIEventCategoryEntity
 	case RequestAPIEventCategorySignal:
 		*s = RequestAPIEventCategorySignal
+	case RequestAPIEventCategoryPolicy:
+		*s = RequestAPIEventCategoryPolicy
 	default:
 		*s = RequestAPIEventCategory(v)
 	}
@@ -158050,6 +160395,8 @@ func (s *SchemaCreatedEventCategory) Decode(d *jx.Decoder) error {
 		*s = SchemaCreatedEventCategoryEntity
 	case SchemaCreatedEventCategorySignal:
 		*s = SchemaCreatedEventCategorySignal
+	case SchemaCreatedEventCategoryPolicy:
+		*s = SchemaCreatedEventCategoryPolicy
 	default:
 		*s = SchemaCreatedEventCategory(v)
 	}
@@ -161891,6 +164238,8 @@ func (s *SessionDeletedEventCategory) Decode(d *jx.Decoder) error {
 		*s = SessionDeletedEventCategoryEntity
 	case SessionDeletedEventCategorySignal:
 		*s = SessionDeletedEventCategorySignal
+	case SessionDeletedEventCategoryPolicy:
+		*s = SessionDeletedEventCategoryPolicy
 	default:
 		*s = SessionDeletedEventCategory(v)
 	}
@@ -162573,6 +164922,8 @@ func (s *SessionEstablishedEventCategory) Decode(d *jx.Decoder) error {
 		*s = SessionEstablishedEventCategoryEntity
 	case SessionEstablishedEventCategorySignal:
 		*s = SessionEstablishedEventCategorySignal
+	case SessionEstablishedEventCategoryPolicy:
+		*s = SessionEstablishedEventCategoryPolicy
 	default:
 		*s = SessionEstablishedEventCategory(v)
 	}
@@ -165546,6 +167897,22 @@ func (s SubmitFlowStepErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case FlowConsentScopesInvalidSubmitFlowStepErrorResponse:
+		e.FieldStart("code")
+		e.Str("flow.consent_scopes_invalid")
+		{
+			s := s.FlowConsentScopesInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case FlowCookieExpiredSubmitFlowStepErrorResponse:
 		e.FieldStart("code")
 		e.Str("flow.cookie_expired")
@@ -166170,6 +168537,9 @@ func (s *SubmitFlowStepErrorResponse) Decode(d *jx.Decoder) error {
 				case "flow.auth_request_invalid":
 					s.Type = FlowAuthRequestInvalidSubmitFlowStepErrorResponse
 					found = true
+				case "flow.consent_scopes_invalid":
+					s.Type = FlowConsentScopesInvalidSubmitFlowStepErrorResponse
+					found = true
 				case "flow.cookie_expired":
 					s.Type = FlowCookieExpiredSubmitFlowStepErrorResponse
 					found = true
@@ -166356,6 +168726,10 @@ func (s *SubmitFlowStepErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case FlowAuthRequestInvalidSubmitFlowStepErrorResponse:
 		if err := s.FlowAuthRequestInvalid.Decode(d); err != nil {
+			return err
+		}
+	case FlowConsentScopesInvalidSubmitFlowStepErrorResponse:
+		if err := s.FlowConsentScopesInvalid.Decode(d); err != nil {
 			return err
 		}
 	case FlowCookieExpiredSubmitFlowStepErrorResponse:
@@ -167256,6 +169630,8 @@ func (s *TeamCreatedEventCategory) Decode(d *jx.Decoder) error {
 		*s = TeamCreatedEventCategoryEntity
 	case TeamCreatedEventCategorySignal:
 		*s = TeamCreatedEventCategorySignal
+	case TeamCreatedEventCategoryPolicy:
+		*s = TeamCreatedEventCategoryPolicy
 	default:
 		*s = TeamCreatedEventCategory(v)
 	}
@@ -167875,6 +170251,8 @@ func (s *TeamDeactivatedEventCategory) Decode(d *jx.Decoder) error {
 		*s = TeamDeactivatedEventCategoryEntity
 	case TeamDeactivatedEventCategorySignal:
 		*s = TeamDeactivatedEventCategorySignal
+	case TeamDeactivatedEventCategoryPolicy:
+		*s = TeamDeactivatedEventCategoryPolicy
 	default:
 		*s = TeamDeactivatedEventCategory(v)
 	}
@@ -168860,6 +171238,8 @@ func (s *TeamMembershipUpdatedEventCategory) Decode(d *jx.Decoder) error {
 		*s = TeamMembershipUpdatedEventCategoryEntity
 	case TeamMembershipUpdatedEventCategorySignal:
 		*s = TeamMembershipUpdatedEventCategorySignal
+	case TeamMembershipUpdatedEventCategoryPolicy:
+		*s = TeamMembershipUpdatedEventCategoryPolicy
 	default:
 		*s = TeamMembershipUpdatedEventCategory(v)
 	}
@@ -170969,6 +173349,8 @@ func (s *TeamUpdatedEventCategory) Decode(d *jx.Decoder) error {
 		*s = TeamUpdatedEventCategoryEntity
 	case TeamUpdatedEventCategorySignal:
 		*s = TeamUpdatedEventCategorySignal
+	case TeamUpdatedEventCategoryPolicy:
+		*s = TeamUpdatedEventCategoryPolicy
 	default:
 		*s = TeamUpdatedEventCategory(v)
 	}
@@ -175717,6 +178099,8 @@ func (s *UserCreateFailedEventCategory) Decode(d *jx.Decoder) error {
 		*s = UserCreateFailedEventCategoryEntity
 	case UserCreateFailedEventCategorySignal:
 		*s = UserCreateFailedEventCategorySignal
+	case UserCreateFailedEventCategoryPolicy:
+		*s = UserCreateFailedEventCategoryPolicy
 	default:
 		*s = UserCreateFailedEventCategory(v)
 	}
@@ -176772,6 +179156,8 @@ func (s *UserCreatedEventCategory) Decode(d *jx.Decoder) error {
 		*s = UserCreatedEventCategoryEntity
 	case UserCreatedEventCategorySignal:
 		*s = UserCreatedEventCategorySignal
+	case UserCreatedEventCategoryPolicy:
+		*s = UserCreatedEventCategoryPolicy
 	default:
 		*s = UserCreatedEventCategory(v)
 	}
@@ -177559,6 +179945,8 @@ func (s *UserDeletedEventCategory) Decode(d *jx.Decoder) error {
 		*s = UserDeletedEventCategoryEntity
 	case UserDeletedEventCategorySignal:
 		*s = UserDeletedEventCategorySignal
+	case UserDeletedEventCategoryPolicy:
+		*s = UserDeletedEventCategoryPolicy
 	default:
 		*s = UserDeletedEventCategory(v)
 	}
@@ -181143,6 +183531,8 @@ func (s *UserUpdatedEventCategory) Decode(d *jx.Decoder) error {
 		*s = UserUpdatedEventCategoryEntity
 	case UserUpdatedEventCategorySignal:
 		*s = UserUpdatedEventCategorySignal
+	case UserUpdatedEventCategoryPolicy:
+		*s = UserUpdatedEventCategoryPolicy
 	default:
 		*s = UserUpdatedEventCategory(v)
 	}
@@ -183608,6 +185998,8 @@ func (s *VariableRemovedEventCategory) Decode(d *jx.Decoder) error {
 		*s = VariableRemovedEventCategoryEntity
 	case VariableRemovedEventCategorySignal:
 		*s = VariableRemovedEventCategorySignal
+	case VariableRemovedEventCategoryPolicy:
+		*s = VariableRemovedEventCategoryPolicy
 	default:
 		*s = VariableRemovedEventCategory(v)
 	}
@@ -184389,6 +186781,8 @@ func (s *VariableSetEventCategory) Decode(d *jx.Decoder) error {
 		*s = VariableSetEventCategoryEntity
 	case VariableSetEventCategorySignal:
 		*s = VariableSetEventCategorySignal
+	case VariableSetEventCategoryPolicy:
+		*s = VariableSetEventCategoryPolicy
 	default:
 		*s = VariableSetEventCategory(v)
 	}

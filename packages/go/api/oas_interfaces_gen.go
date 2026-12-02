@@ -473,6 +473,14 @@ type PolicyCreatedRes interface {
 	policyCreatedRes()
 }
 
+type PolicyEvaluateAllowedRes interface {
+	policyEvaluateAllowedRes()
+}
+
+type PolicyEvaluateDeniedRes interface {
+	policyEvaluateDeniedRes()
+}
+
 type PolicyUpdatedRes interface {
 	policyUpdatedRes()
 }

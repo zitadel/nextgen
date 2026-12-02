@@ -2682,8 +2682,11 @@ func (s *Server) handleCreateGrantRequest(args [0]string, argsEscaped bool, w ht
 // without a platform project, and when the project already has 100 pending unexpired invitations.
 //
 // Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`).
-// Creation needs the same project `admin` check as `createGrant` (`POST /grants`). Cookie requests
-// follow that scheme's CSRF rules.
+// Creation needs the same project `admin` check as `createGrant` (`POST /grants`), and of a token its
+// scope, `grant.create`: an invitation ends in a grant. A replace also needs `grant.delete` of an
+// access token issued for a person, since it deletes the original, and `grant.read` when it sends no
+// `metadata`, since the answer then holds the original's. Cookie requests follow that scheme's CSRF
+// rules.
 //
 // POST /invitations
 func (s *Server) handleCreateInvitationRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -13176,6 +13179,11 @@ func (s *Server) handleListDeploymentsRequest(args [0]string, argsEscaped bool, 
 // Each item carries an `event_type` that says which type of event it is, and the matching `payload`.
 // To read one event, pass its `id` to `getEvent` (`GET /events/{event_id}`).
 //
+// One sign-in writes several events, which share a `correlation_id`: filter by it to read that
+// sign-in. It starts with `auth.request.created` or `auth.attempt.created`, a failed check is
+// `auth.check.failed`, and it ends with `session.established` or `auth.token.issued`. Only
+// `request.api` events carry the caller's IP address and user agent, in `metadata.client`.
+//
 // Filters combine. These are answered from an index and fill their pages: no filter, `category`,
 // `event_type`, `status_class`, `operation_id` with or without `status_class`, `request_id`,
 // `flow_id`, `correlation_id`, and `session_id`, `entity_id`, `user_id`, `actor_id` or `entity_type`
@@ -13909,9 +13917,10 @@ func (s *Server) handleListIdpRevisionsRequest(args [1]string, argsEscaped bool,
 //
 // Optional `status` and `type` filters narrow the page. Repeat `status` to match any of several
 // statuses, for example `status=pending&status=expired&status=rejected`. `expired` is derived on read
-// from `expires_at`. `expand=inviter` adds `inviter` to each invitation. Authenticate with a project
-// secret (`oauth2`) or a console session cookie (`sessionCookie`). Listing needs the same project
-// `admin` check as `createGrant` (`POST /grants`).
+// from `expires_at`. `expand=inviter` adds `inviter` to each invitation; an access token issued for a
+// person needs `user.read` for it. Authenticate with a project secret (`oauth2`) or a console session
+// cookie (`sessionCookie`). Listing needs the same project `admin` check as `createGrant`
+// (`POST /grants`).
 //
 // GET /invitations
 func (s *Server) handleListInvitationsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -15421,9 +15430,12 @@ func (s *Server) handleListPolicyRevisionsRequest(args [1]string, argsEscaped bo
 // Pass `relation` to list only the people whose strongest role is at least that strong:
 // `relation=admin` lists the people who can administer the project.
 //
-// The list follows the authorization check. A person who left a team, or whose team or user was
-// deactivated, is not listed through it. Expired grants are left out. Like the check, a direct user
-// grant requires an active user, so a suspended person's direct grant is not listed.
+// For those two sources the list follows the authorization check. A person who left a team, or whose
+// team or user was deactivated, is not listed through it. Expired grants are left out. Like the check,
+// a direct user grant requires an active user, so a suspended person's direct grant is not listed.
+//
+// The people who run the deployment, its platform operators, can act on every project and are not
+// listed: they hold no role on the project itself.
 //
 // Every caller who passes the project read check sees every listed person and every team name on
 // `sources`. Co-membership no longer filters the roster.

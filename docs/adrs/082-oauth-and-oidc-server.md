@@ -89,6 +89,12 @@
 > [ADR 066](066-operation-policies.md#amendment-2026-12-01-a-setting-may-hold-a-list-of-strings)
 > lets a setting hold a list. The platform project's comes from the
 > server's `oauth.client_document_hosts`.
+>
+> **Amended 2026-12-02** (§5, §8): the person chooses which of the
+> requested scopes to grant on the consent step, and only reading starts
+> ticked; an API's scope may declare its access and group, and the words for
+> its scopes come from the app that asks for consent; see
+> [the amendment](#amendment-2026-12-02-the-person-chooses-the-scopes).
 
 ## TL;DR
 
@@ -884,3 +890,81 @@ ADR 081 is amended separately. Its follow-up must change:
 ADR 037's introspection note, that introspection needs a stored token or
 token id, is amended by step 5 here: the server answers from the JWT and the
 consent and revocation state.
+
+## Amendment 2026-12-02: the person chooses the scopes
+
+§8 asked for consent to the scopes as requested, with allow and deny. An MCP
+client whose endpoint's challenge names no `scope` asks for every scope in
+the protected-resource metadata's `scopes_supported`, which for the platform
+API includes `user.delete` and `deployment.write`, and was granted all of
+them by one allow.
+
+- **The consent step is a choice.** Each requested scope is offered with
+  its group and what it lets the client do: `read`, `change`, `delete`, or
+  `offline` for `offline_access`. The consent step renders what the server
+  sends, for whichever API the request names.
+- **An API's scopes say what they are.** An API's entry in its
+  application's document (§5) declares a scope as its name, or as an
+  object that adds `access` (`read`, `change` or `delete`) and `group`.
+  What a scope leaves out comes from its name, `<group>.<verb>`: the
+  `.read` suffix reads, the `.delete` suffix deletes, any other verb
+  changes, and the group is the part before the verb. An operation's
+  markers, such as `x-zitadel-read-only`, never decide it, since one scope
+  can gate operations of both kinds. The declarations land with an
+  application's `apis`; until then the server classifies every scope by its
+  name.
+- **The Zitadel API declares nothing.** Its scopes are the ones its OpenAPI
+  spec names, a fixed list that changes only with a server release, and
+  they follow the naming rule; a server test fails a scope that does not.
+- **Reading starts ticked.** For a client that is not the project's own,
+  which is every client the step is shown to, the `read` scopes and
+  `offline_access` start ticked, sensitive reads such as users, the audit
+  log and variables too, since the closed choice names them; every change
+  and delete takes a deliberate tick. This replaces a server-side read-only default: the person, not the
+  server, narrows the grant, and a client still learns what it got from the
+  token response's `scope` (RFC 6749 §3.3). A grant of no scope at all, a
+  request for only `offline_access` with staying connected unticked, has no
+  `scope` to name, since the parameter cannot be empty; its missing refresh
+  token says what was granted.
+- **Staying connected is its own choice.** `offline_access` is shown apart
+  from the API's scopes, ticked. Unticked, the client gets no refresh token
+  and signs the person in again when its access token expires.
+- **Granting nothing is a deny.** An allow names the granted scopes in
+  `fields.scopes`. They must be some of the requested ones and, when any
+  requested scope is an API's, hold at least one of those; anything else is
+  `flow.consent_scopes_invalid` and the step stays. To grant nothing the
+  person denies, and the client gets `access_denied`.
+- **An allow must name the grant.** When the request asks for any API
+  scope, an allow without `fields.scopes` is refused like an empty one: a
+  login component that offers no choice must not grant even the reads the
+  person never saw as choices. A request for no API scope offers only
+  `offline_access`, and an allow that names nothing grants it, as it starts
+  ticked.
+- **The server's choices win.** The login component puts the step's
+  scopes, as the server sent them, into every consent summary a template
+  renders, whatever choices the template wrote: a template words and lays
+  out the choice, and never decides what is offered or what starts ticked.
+- **The choice starts closed, and names what it grants.** The summary
+  shows one line of what is granted, "Read only · Stay connected" when
+  nothing has changed; under it, the groups the grant reaches, a line per
+  access ("View: Users, Audit log", "Edit: Teams", "Delete: Users"), every
+  group however many, so the person sees which kinds of data they allow
+  without opening the choice; and a button that opens the checkboxes. These
+  lines describe the button, so a screen reader hears them before allow.
+  Allow and deny follow it in the keyboard order however many scopes are
+  asked for, so the refusal stays as near as the yes.
+- **The code carries the grant.** The engine checks the choice against the
+  request it reads, and the code is issued for the granted scopes in the
+  same write that stores it, which checks them against the stored request
+  again. A refresh that asks for more stays refused.
+- **The words come from the app.** A scope's line is
+  `consent.scope.<scope>` and its group's name `consent.group.<group>`,
+  resolved by the login component from the dictionaries the app that asks
+  for consent passes in `locales`, like every other text of a login hosted
+  in the app ([ADR 018](018-widget-owned-locale-resolution.md)). The
+  component ships no words for any API's scopes, only for its own controls
+  and `offline_access`; a scope or group without words shows itself. The
+  console brings the words for the Zitadel API's scopes, as a customer's app
+  does for its own, and a server test fails a scope a person's token can
+  carry that has no line there. This replaces §5's text keys per scope: the
+  key follows from the scope's name.

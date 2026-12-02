@@ -127,11 +127,21 @@ its tools may change, and on by default.
 - The operation's request keeps the request ID of the MCP request that
   carried it, so its log line and its event are found by the ID the client
   was answered with (`X-Request-Id`).
+- **Its event says it came through the endpoint.** The mark that lets a
+  token issued for the endpoint through (§8) is a context value
+  (`middleware.InvokedByMCP`), and the request event middleware records it as
+  `metadata.invoked_by: "mcp"` on the call's `request.api` event. A project secret
+  works on the endpoint and on the API, and the two calls are otherwise the
+  same event. Only `request.api` carries it: it is observed context, which
+  ADR 048 keeps off the domain events (amendment of 2026-12-02). No header
+  sets it, so a client calling the API directly cannot claim it.
 - The API's answer is the result: the response body on success, and for a
   refused request an error result with the status and the API's error body,
   whose code lets the agent correct the call.
 - A `project_id` a call leaves out is the credential's project. A required
-  body left out is the empty document, as on the CLI's `api` command.
+  body left out is the empty document, as on the CLI's `api` command. For a
+  person's token that is their home project, which holds their account and
+  not necessarily their work, so the server's instructions say so.
 - An argument the operation does not take, and a path value that is empty, a
   dot path or holds a control character, is refused before anything is sent.
   A slash in a path value is escaped, so a call cannot name another
@@ -148,11 +158,21 @@ its tools may change, and on by default.
   operation's description, which the spec writes to stand alone. A model
   reads the description and a person the title, so a test holds that the
   title opens with the verb the name opens with.
+- **An agent note where the first sentence misleads.** An operation whose
+  first sentence leaves an agent to guess wrong says the rest in
+  `x-zitadel-agent-note`, a sentence or two the tool's description adds after
+  its method and path: how `listEvents` reads one sign-in, that `search`
+  without `project_id` reads only the newest projects a person can act on,
+  that `listProjectMembers` leaves out platform operators. A test holds each
+  note under 400 bytes. The rest of a description stays on the operation's
+  page.
 - The list is charged to the agent's context. A credential that carries
-  every scope is shown 76 tools, about 127,000 bytes of JSON, with every
+  every scope is shown 76 tools, about 130,200 bytes of JSON, with every
   parameter's description cut to its first sentence and every example
-  dropped. A test holds the list under 130,000, so growth is a decision (open
-  question 4). A credential with fewer scopes is shown fewer.
+  dropped. A test holds the list under 132,000, raised from 130,000 for the
+  agent notes, so growth is a decision (open question 4). A credential with
+  fewer scopes is shown fewer. The whole descriptions would add about 40,000
+  bytes.
 - **The list is the caller's to keep.** Its result says `cacheScope: private`
   and a `ttlMs` of five minutes (revision `2026-07-28`): the client that
   asked may keep it, and nothing between it and the server may hand it to
@@ -295,7 +315,8 @@ takes an access token the platform project's issuer signed for a person
 
 - **The person is the principal.** They act with the grants their Console
   session has, on the operations a Console session may call, and the events
-  name them and the client that acted for them.
+  name them and the client that acted for them. A test holds the token's
+  operations to the spec's.
 - **Scopes narrow the agent and never widen it.** The token is refused on an
   operation that names a scope it was not issued with. `project.write` is one
   scope among the others, not the umbrella it is for a project secret. Where a
@@ -307,6 +328,13 @@ takes an access token the platform project's issuer signed for a person
   `project.write`, because `project.read` is the preview secret's scope until
   the credential planes split. For a person's token `project.read` covers
   them, as the catalog has it for an operator, and writes nothing.
+- **Invitations take the grant scopes.** An invitation ends in a grant, so
+  creating one takes `grant.create`, reading `grant.read` and cancelling
+  `grant.delete`. `project.write`, which renames a project, creates none. An
+  invitation's inviter is a user, so `expand=inviter` takes `user.read` as
+  well. A replace deletes the original, so it takes `grant.delete` beside
+  `grant.create`, and `grant.read` when it carries the original's metadata
+  over.
 - **The token ends with its session.** It names the session it was issued in,
   and the API checks that session on every call. Signing out ends what an
   agent may do.
@@ -337,8 +365,11 @@ takes an access token the platform project's issuer signed for a person
   session, so it buys a token only once the browser exchanged the handoff.
 - **Consent.** Before it answers a client that is not the project's own, the
   engine shows a `consent` step that no flow definition holds: the client's
-  name, the host its answer goes to, the API it asks for and the scopes.
-  Accepting continues to the code. Denying returns `error=access_denied` to
+  name, the host its answer goes to, the API it asks for and the scopes,
+  which the person chooses from: reading starts ticked, every change and
+  delete takes a deliberate tick
+  ([ADR 082 amendment](082-oauth-and-oidc-server.md#amendment-2026-12-02-the-person-chooses-the-scopes)).
+  Accepting continues to a code for the chosen scopes. Denying returns `error=access_denied` to
   the client, signs nobody in and ends the request. No definition may name a
   step `consent` or `account_choice`.
 - **The login component and the Console's page.** `<zitadel-login>` reads
@@ -410,6 +441,14 @@ takes an access token the platform project's issuer signed for a person
   platform project's policy is the server's `oauth.client_document_hosts`,
   deployed with the platform's release at start: an operator who wants
   Claude and ChatGPT and nobody else names `claude.ai` and `chatgpt.com`.
+- **The hosted cloud serves it.** `vercel.json` sends `/oauth/*`,
+  `/.well-known/oauth-authorization-server/*` and
+  `/.well-known/oauth-protected-resource/*` to the server, and the cloud's
+  launcher turns `oauth.enabled` on and names the hosts of the clients
+  above in `oauth.client_document_hosts` (`claude.ai`, `chatgpt.com`,
+  `vscode.dev`, `zed.dev`, `goose-docs.ai`, `antigravity.google`), so no
+  other host is fetched from. A client connects to the cloud's public base: the platform
+  issuer answers there only.
 
 **Not built, and what keeps a client from signing a person in today:**
 
@@ -444,9 +483,6 @@ takes an access token the platform project's issuer signed for a person
   grant longer; none can be named yet.
 - **Revoking a refresh token** (RFC 7009), and a list a person ends a
   grant from.
-- **The cloud's routes** for `/oauth/` and `/.well-known/`, and a public
-  address: Claude and ChatGPT call the token endpoint and the MCP endpoint
-  from their own servers.
 
 MCP needs none of OpenID Connect.
 
@@ -503,8 +539,8 @@ talks to, without a separate install. It is wanted and not built.
 2. A person's token on the API and the endpoint, with its scopes checked,
    and a sign-in with consent that answers the request for one (§8, built).
 3. The rest of §8: refresh tokens, clients without a secret, client
-   documents and the policy that names their hosts (built), remembered
-   consent, then the cloud.
+   documents and the policy that names their hosts, then the cloud (built),
+   remembered consent.
 4. Customers' MCP servers.
 5. Skills on the endpoint (§10). It depends on none of 2 to 4, and can move
    ahead of them.
@@ -562,11 +598,9 @@ talks to, without a separate install. It is wanted and not built.
    operation is unmarked.
 4. Above which size does the tool list move to tags chosen by the client, or
    to a few generic tools?
-5. Does an event say that its request came through the endpoint, and from
-   which client? Today it does not. A tool call is recorded as the
-   operation's own `request.api` event, with the caller, the client's address
-   and user agent, and the request ID of the MCP request that carried it
-   (§2), which is the one thing that ties it to the endpoint.
+5. Which client made a call through the endpoint? Its `request.api` event
+   says that the endpoint made it, `metadata.invoked_by: "mcp"` (§2), and carries
+   the client's user agent; nothing names the MCP client otherwise.
 6. Does the cloud's edge limit the endpoint by address? A request without an
    accepted credential costs the server one refusal, as on the API, and
    nothing in the server counts them (ADR 078).
@@ -580,8 +614,10 @@ talks to, without a separate install. It is wanted and not built.
    `x-zitadel-returns-secret` as an invitation is (§4, Risks).
 10. Which scopes does the endpoint's metadata list? A client that asks for
     all of them asks for every scope a person's token can use, deletes among
-    them. Named sets, such as one that reads, would give a consent screen
-    fewer lines to choose from.
+    them. The consent step now lets the person narrow that, with reading
+    ticked to start
+    ([ADR 082 amendment](082-oauth-and-oidc-server.md#amendment-2026-12-02-the-person-chooses-the-scopes));
+    named sets would still give it fewer lines.
 11. Are the tool names settled before clients store them in permissions and
     prompts? Most follow a written rule: `list` is a `GET` and `query` a
     `POST …/query` (ADR 031), and `delete` means the resource is gone while
