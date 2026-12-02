@@ -699,7 +699,9 @@ func (s *server) handler(op operation) sdk.ToolHandler {
 // carries the caller's credential, address and user agent, so the API sees who
 // called as it would over HTTP. A project_id the operation requires and the
 // call leaves out is the credential's project; a required body left out is
-// the empty document.
+// the empty document. The tool's schema requires that body, but nothing
+// checks a call against it before it reaches here: a client that sends none
+// gets a query's first page, or the API's refusal naming the field it lacks.
 func (op operation) request(ctx context.Context, prefix string, args map[string]json.RawMessage, from caller) (*http.Request, error) {
 	known := map[string]bool{}
 	path := op.path

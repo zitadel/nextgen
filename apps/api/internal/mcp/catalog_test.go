@@ -176,8 +176,33 @@ func TestInputSchemaNamesParametersAndBody(t *testing.T) {
 	require.True(t, ok)
 	assert.Contains(t, properties, "user_id")
 	assert.Contains(t, properties, bodyArgument)
-	assert.Equal(t, []string{"user_id"}, schema["required"])
+	assert.Equal(t, []string{"user_id", bodyArgument}, schema["required"])
 	assert.Equal(t, false, schema["additionalProperties"])
+}
+
+// A body the operation requires is required of the call: a client that
+// checks the call against the schema asks for it, where one that does not
+// would send no body and be refused by the API (ADR 092 §2).
+func TestInputSchemaRequiresTheBodyTheOperationRequires(t *testing.T) {
+	t.Parallel()
+	c := embeddedCatalog(t)
+	checked := 0
+	for _, op := range c.operations {
+		if !op.offered() || op.body == nil {
+			continue
+		}
+		schema, err := c.inputSchema(op)
+		require.NoError(t, err)
+		required, _ := schema["required"].([]string)
+		assert.Equal(t, op.body.required, slices.Contains(required, bodyArgument), op.id)
+		if op.body.required {
+			checked++
+		}
+	}
+	assert.Positive(t, checked, "some tool's operation requires its body")
+	for _, id := range []string{"search", "evaluatePolicy"} {
+		assert.True(t, operationNamed(t, c, id).body.required, id)
+	}
 }
 
 // A call may leave project_id out, since the credential names a project.
