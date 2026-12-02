@@ -33,17 +33,19 @@ project configuration from `@zitadel/sdk-core/config`.
 - **Put a new connection setting on `ZitadelProject` and `ZitadelConfig`,**
   never as a new flat shortcut option on an SDK.
 
-## Adding a resource
+## Adding a store
 
-A resource is a shared browser read with a store, like `sessionStore`.
+A store is one shared browser read, like `sessionStore`: one atom in `src/hooks/<name>-store.ts`, whose
+lifecycle is nanostores' `onMount`.
 
-- **Put the store in `src/hooks/<name>-store.ts`,** built with `createKeyedResource` and
-  `createResourceStore` from `src/hooks/resource-store.ts`; never key or time a store by hand.
+- **Hold one atom per page,** started by `onMount` on the first subscriber and cleaned up after
+  `STORE_UNMOUNT_DELAY`; never key, reference-count or time a store by hand.
+- **Take no arguments.** The project and proxy path come from `configureZitadel()` only.
 - **Export the store and its types from `src/session.ts`.**
-- **Keep the read from rejecting:** run everything that can throw inside its `try`, and build a
-  failure with `keepLastAnswer`.
-- **Test lifetime with fake timers:** give each test its own project ID, and let no clear timer
-  outlive the test.
+- **Keep the read from rejecting:** run everything that can throw inside its `try`, and publish a
+  failure through a helper that keeps the last answer.
+- **Test lifetime with fake timers,** and give each test file one configured project, since
+  `configureZitadel()` is write-once.
 
 ## The contract spec and its cache
 
