@@ -1,14 +1,39 @@
 package api
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	apigen "github.com/zitadel/nextgen/internal/api/generated"
+	"github.com/zitadel/nextgen/internal/domain"
 )
+
+// The consent step words every scope a person's token can carry, and names
+// the group each falls in (ADR 082 §8): a scope without its line shows its
+// raw name to the person asked to grant it. The words live with the login
+// component's other texts, translated with the release.
+func TestPersonScopesHaveConsentTexts(t *testing.T) {
+	t.Parallel()
+	person, err := PersonScopes()
+	require.NoError(t, err)
+	locales := filepath.Join("..", "..", "..", "..", "packages", "components", "src", "orchestrator", "locales")
+	for _, lang := range []string{"en", "de", "it"} {
+		raw, err := os.ReadFile(filepath.Join(locales, lang+".ts"))
+		require.NoError(t, err)
+		has := func(key string) bool { return strings.Contains(string(raw), strconv.Quote(key)+":") }
+		for _, scope := range person {
+			assert.True(t, has("consent.scope."+scope), "%s: no consent line for %s", lang, scope)
+			assert.True(t, has("consent.resource."+domain.ScopeResource(scope)), "%s: no group name for %s", lang, scope)
+		}
+	}
+}
 
 // The scopes a token for the API can be asked to carry are the ones its
 // operations name: a scope an operation names and the document does not

@@ -48,3 +48,81 @@
   border-inline-start: 2px solid var(--zl-warning);
   font-weight: var(--zl-font-weight-normal);
 }
+
+/* The visitor's choice of scopes: presets, then one group per resource, then
+   staying connected on its own. Native checkboxes, painted with the primary
+   colour, so agents, password managers and screen readers drive real
+   controls. */
+.zr-consent__choices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--zl-spacing-3);
+  margin-block-start: var(--zl-spacing-2);
+  font-weight: var(--zl-font-weight-normal);
+}
+.zr-consent__presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--zl-spacing-2);
+}
+.zr-consent__preset {
+  padding: var(--zl-spacing-1) var(--zl-spacing-3);
+  border: 1px solid var(--zl-input);
+  border-radius: var(--zl-radius-md);
+  background: var(--zl-background);
+  color: var(--zl-foreground);
+  font: inherit;
+  cursor: pointer;
+}
+.zr-consent__preset[aria-pressed="true"] {
+  border-color: var(--zl-primary);
+  background: var(--zl-secondary);
+  color: var(--zl-secondary-foreground);
+}
+.zr-consent__preset:focus-visible,
+.zr-consent__choice input:focus-visible {
+  outline: var(--zl-focus-width) solid var(--zl-ring);
+  outline-offset: var(--zl-focus-offset);
+}
+.zr-consent__preset:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.zr-consent__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--zl-spacing-1);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+.zr-consent__group legend {
+  padding: 0;
+  margin-block-end: var(--zl-spacing-1);
+  color: var(--zl-muted-foreground);
+}
+.zr-consent__choice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--zl-spacing-2);
+  color: var(--zl-card-foreground);
+  cursor: pointer;
+}
+.zr-consent__choice input {
+  flex: none;
+  margin: 0;
+  margin-block-start: 0.2em;
+  accent-color: var(--zl-primary);
+}
+.zr-consent__choice-text {
+  display: flex;
+  flex-direction: column;
+}
+.zr-consent__hint {
+  color: var(--zl-muted-foreground);
+}
+.zr-consent__offline {
+  padding-block-start: var(--zl-spacing-3);
+  border-block-start: 1px solid var(--zl-input);
+}

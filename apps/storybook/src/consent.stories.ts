@@ -8,9 +8,54 @@ interface ConsentArgs {
   redirectHost: string;
   resource: string;
   scopes: "several" | "one" | "none";
+  choice: boolean;
   documentHost: string;
   loopback: boolean;
 }
+
+type Choice = {
+  name: string;
+  label: string;
+  group: string;
+  group_label: string;
+  access: "read" | "change" | "delete" | "offline";
+  selected: boolean;
+};
+
+const read = (name: string, label: string, group: string, groupLabel: string): Choice => ({
+  name,
+  label,
+  group,
+  group_label: groupLabel,
+  access: "read",
+  selected: true,
+});
+
+const OFFLINE: Choice = {
+  name: "offline_access",
+  label: "Stay connected until your session ends",
+  group: "",
+  group_label: "",
+  access: "offline",
+  selected: true,
+};
+
+/** The scopes to choose from: as the server ticks them, reading starts ticked. */
+const CHOICES: Record<ConsentArgs["scopes"], readonly Choice[]> = {
+  several: [
+    read("user.read", "View users", "user", "Users"),
+    {
+      ...read("user.write", "Create and change users", "user", "Users"),
+      access: "change",
+      selected: false,
+    },
+    { ...read("user.delete", "Delete users", "user", "Users"), access: "delete", selected: false },
+    read("project.read", "View projects", "project", "Projects"),
+    OFFLINE,
+  ],
+  one: [read("user.read", "View users", "user", "Users")],
+  none: [],
+};
 
 const SCOPES: Record<ConsentArgs["scopes"], readonly string[]> = {
   several: ["Read users", "Read the project", "Change users"],
@@ -24,7 +69,8 @@ const SCOPES: Record<ConsentArgs["scopes"], readonly string[]> = {
  * beside the client's name, since a client can take any name.
  *
  * One controls-driven story: the states are the `resource` and `documentHost`
- * texts (empty leaves the row out), the `scopes` knob and the `loopback`
+ * texts (empty leaves the row out), the `scopes` knob, `choice` (the scopes
+ * as checkboxes the visitor grants, or a plain list) and the `loopback`
  * warning.
  */
 const meta: Meta<ConsentArgs> = {
@@ -35,6 +81,7 @@ const meta: Meta<ConsentArgs> = {
     redirectHost: "reports.acme.example",
     resource: "https://zitadel.example/api/v1/mcp",
     scopes: "several",
+    choice: true,
     documentHost: "",
     loopback: false,
   },
@@ -49,6 +96,11 @@ const meta: Meta<ConsentArgs> = {
       control: "inline-radio",
       options: ["several", "one", "none"],
       description: "The lines of what is asked; none says so.",
+    },
+    choice: {
+      control: "boolean",
+      description:
+        "The scopes as choices, grouped by resource, with presets and staying connected apart; off shows a plain list.",
     },
     documentHost: {
       control: "text",
@@ -68,7 +120,7 @@ export default meta;
 type Story = StoryObj<ConsentArgs>;
 
 export const Default: Story = {
-  render: ({ client, redirectHost, resource, scopes, documentHost, loopback }) => html`
+  render: ({ client, redirectHost, resource, scopes, choice, documentHost, loopback }) => html`
     <zl-consent
       client=${client}
       document-host=${documentHost || nothing}
@@ -80,6 +132,9 @@ export const Default: Story = {
       }
       resource=${resource || nothing}
       scopes=${JSON.stringify(SCOPES[scopes])}
+      name=${choice ? "scopes" : nothing}
+      choices=${choice ? JSON.stringify(CHOICES[scopes]) : nothing}
+      offline-hint="Untick it to sign in again each time access runs out."
     ></zl-consent>
   `,
 };

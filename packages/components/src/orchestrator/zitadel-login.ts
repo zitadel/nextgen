@@ -17,7 +17,7 @@ import { customElement, state } from "lit/decorators.js";
 import { property } from "../internal/property.js";
 
 import "../atoms/index.js";
-import type { ZlFieldInputDetail, ZlSubmitDetail } from "../atoms/index.js";
+import type { ZlConsent, ZlFieldInputDetail, ZlSubmitDetail } from "../atoms/index.js";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 
 import { emit } from "../internal/emit.js";
@@ -34,6 +34,7 @@ import { resolveLogoUrl } from "./branding.js";
 import type { ResolvedTheme } from "./theme-controller.js";
 import type { Branding } from "./branding.js";
 import { stampExportparts } from "./exportparts.js";
+import { CONSENT_SCOPES_FIELD } from "./consent-choices.js";
 import { createLiquidEngine, localiseFlowErrorKeys, stepNotice, stepTexts } from "./liquid.js";
 import { type Locale, Translations } from "./locales/index.js";
 import { patchMandatoryGates } from "./mandatory-gates.js";
@@ -870,12 +871,31 @@ export class ZitadelLogin extends ZitadelSurface {
   private async restoreValuesAfterRender(): Promise<void> {
     await this.updateComplete;
     const atoms = this.shadowRoot?.querySelectorAll<LitElement>(
-      "zl-field, zl-select, zl-checkbox, zl-button",
+      "zl-field, zl-select, zl-checkbox, zl-consent, zl-button",
     );
     if (atoms) {
       await Promise.all(Array.from(atoms).map((atom) => atom.updateComplete));
     }
     this.applyValuesToFields();
+    this.syncConsentAllow();
+  }
+
+  /** The consent step's choice of scopes, when the step offers one. */
+  private consentChoice(): ZlConsent | null {
+    if (!this.response?.step.consent) return null;
+    const consent = this.shadowRoot?.querySelector<ZlConsent>("zl-consent") ?? null;
+    return consent && consent.choices.length > 0 ? consent : null;
+  }
+
+  /**
+   * Granting no API scope is a deny, which has its own action: allow stays
+   * off until the visitor ticks one, and deny is never held back.
+   */
+  private syncConsentAllow(): void {
+    const consent = this.consentChoice();
+    if (!consent) return;
+    const allow = this.shadowRoot?.querySelector<HTMLElement>('zl-button[action="accept"]');
+    allow?.toggleAttribute("disabled", !consent.grantsApiScope);
   }
 
   override render() {
@@ -1615,6 +1635,12 @@ export class ZitadelLogin extends ZitadelSurface {
       if (f.type === "select" && !isAllowedSelectValue(f, value)) continue;
       fields[f.name] = f.type === "date_time" ? localDateTimeToRfc3339(value) : value;
     }
+    // The consent step has no fields: an allow names the granted scopes,
+    // as a list, under `scopes`.
+    const consent = this.consentChoice();
+    if (consent) {
+      fields[CONSENT_SCOPES_FIELD] = consent.formValue.split(" ").filter(Boolean);
+    }
     return fields;
   }
 
@@ -1672,6 +1698,9 @@ export class ZitadelLogin extends ZitadelSurface {
     const atom = event.target;
     if (atom instanceof HTMLElement && isFieldAtom(atom)) {
       this.formValues = { ...this.formValues, [name]: atom.formValue };
+    }
+    if (atom instanceof HTMLElement && atom.localName === "zl-consent") {
+      this.syncConsentAllow();
     }
     this.clearStaleErrors(name);
   };
@@ -1778,6 +1807,9 @@ export class ZitadelLogin extends ZitadelSurface {
     const submitter = event.submitter as HTMLElement | null;
     const explicit = submitter?.getAttribute?.("action") ?? null;
     const action = explicit ?? this.findPrimaryAction();
+    // Enter reaches here past a disabled allow: granting no API scope is a
+    // deny, and the server refuses it as an allow.
+    if (action === "accept" && this.consentChoice()?.grantsApiScope === false) return;
     void this.submit(action);
   };
 

@@ -53,6 +53,10 @@
       host of that document is shown as who vouches for the name; and when
       its answer goes to a program on the visitor's own device, which any
       program there could be, the visitor is told.
+      The visitor chooses the scopes to grant (`choices`, grouped by
+      resource): reading and staying connected start ticked, every change and
+      delete takes a deliberate tick. The choice is the atom's value under
+      `name`, which an allow submits as `fields.scopes`.
       The step's two actions, `accept` and `deny`, render below like any
       step's. A template that leaves the summary out gets it back before its
       first button: nobody is asked to allow a client they are not shown.
@@ -65,7 +69,12 @@
         redirect-host="{{ consent.client.redirect_host }}"
         {% if consent.client.loopback %}loopback-warning="{{ 'consent.loopback_warning' | t }}"{% endif %}
         {% if consent.resource and consent.resource != blank %}resource="{{ consent.resource }}"{% endif %}
-        scopes='{{ consent.scopes | consentScopes | json }}'
+        name="scopes"
+        choices='{{ consent.scopes | consentChoices | json }}'
+        presets-label="{{ 'consent.presets' | t }}"
+        read-only-label="{{ 'consent.preset.read_only' | t }}"
+        everything-label="{{ 'consent.preset.everything' | t }}"
+        offline-hint="{{ 'consent.offline_hint' | t }}"
         client-label="{{ 'consent.client' | t }}"
         document-label="{{ 'consent.document' | t }}"
         redirect-label="{{ 'consent.redirect' | t }}"

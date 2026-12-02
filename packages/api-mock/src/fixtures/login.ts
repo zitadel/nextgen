@@ -14,6 +14,7 @@ import type { CreateFlow201, CreateFlow201Step } from "@zitadel/api/generated/mo
 
 import { signHandoffToken, toBase64url } from "../crypto.js";
 import type { StoredCredential } from "../lib/authn/index.js";
+import { consentScopeItem } from "../consent-scope.js";
 
 /**
  * The field name every credential step uses: the schema pointer into the user
@@ -612,7 +613,7 @@ export function consentStep(input: StepFixtureInput, request: MockAuthRequest): 
           : {}),
       },
       ...(request.resource ? { resource: request.resource } : {}),
-      scopes: (request.scopes ?? []).map((name) => ({ name, text_key: `consent.scope.${name}` })),
+      scopes: (request.scopes ?? []).map(consentScopeItem),
     },
   });
 }

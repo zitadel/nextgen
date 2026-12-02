@@ -175,8 +175,19 @@ describe("the consent step", () => {
     expect(shown(summary, "zitadel-consent-client")).toBe("Acme Reports");
     expect(shown(summary, "zitadel-consent-redirect")).toBe("reports.acme.example");
     expect(shown(summary, "zitadel-consent-resource")).toBe("https://zitadel.example/api/v1");
-    // No text for these scopes' keys: the scopes themselves are the lines.
-    expect(summary.scopes).toEqual(["user.read", "project.read"]);
+    // The scopes to choose from, worded, grouped and ticked as the server
+    // says: reading starts ticked.
+    expect(
+      summary.choices.map(({ name, label, group_label, selected }) => [
+        name,
+        label,
+        group_label,
+        selected,
+      ]),
+    ).toEqual([
+      ["user.read", "View users", "Users", true],
+      ["project.read", "View projects", "Projects", true],
+    ]);
     expect(
       root().querySelector('[data-testid="zitadel-action-accept"]')?.getAttribute("label"),
     ).toBe("Allow");
@@ -239,7 +250,33 @@ describe("the consent step", () => {
     element.locales = { en: { "consent.scope.user.read": "Read users" } };
     const summary = await signIn();
 
-    expect(summary.scopes).toEqual(["Read users", "project.read"]);
+    expect(summary.choices.map((choice) => choice.label)).toEqual(["Read users", "View projects"]);
+  });
+
+  it("allows nothing until an API scope is ticked, and denying stays open", async () => {
+    mock.openAuthRequest({ ...REQUEST, scopes: ["user.write", "user.delete", "offline_access"] });
+    const summary = await signIn();
+    const allow = () => root().querySelector('[data-testid="zitadel-action-accept"]')!;
+
+    // Changing and deleting take a deliberate tick; staying connected is
+    // ticked but grants no API.
+    expect(summary.formValue).toBe("offline_access");
+    await vi.waitFor(() => expect(allow().hasAttribute("disabled")).toBe(true));
+    expect(
+      root().querySelector('[data-testid="zitadel-action-deny"]')!.hasAttribute("disabled"),
+    ).toBe(false);
+
+    // Enter submits the form past a disabled button: still nothing is sent.
+    pressPrimary();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(seen()).not.toContain("submit:accept");
+
+    const write = summary.shadowRoot!.querySelector<HTMLInputElement>(
+      '[data-testid="zitadel-consent-scope-user.write"]',
+    )!;
+    write.checked = true;
+    write.dispatchEvent(new Event("change", { bubbles: true }));
+    await vi.waitFor(() => expect(allow().hasAttribute("disabled")).toBe(false));
   });
 
   it("says so when the client asks for no scope and names no API", async () => {
@@ -357,6 +394,27 @@ describe("the answer", () => {
       "submit:accept",
       "exchangeHandoff",
     ]);
+  });
+
+  it("names the scopes the person ticked", async () => {
+    mock.openAuthRequest({ ...REQUEST, scopes: ["user.read", "user.write", "offline_access"] });
+    const summary = await signIn();
+    const offline = summary.shadowRoot!.querySelector<HTMLInputElement>(
+      '[data-testid="zitadel-consent-scope-offline_access"]',
+    )!;
+    offline.checked = false;
+    offline.dispatchEvent(new Event("change", { bubbles: true }));
+    await summary.updateComplete;
+
+    pressPrimary();
+
+    await vi.waitFor(() => expect(seen()).toContain("submit:accept"));
+    const accept = mock
+      .getCaptured()
+      .find((request) => request.kind === "submitFlowStep" && request.body.action === "accept");
+    expect(accept?.kind === "submitFlowStep" && accept.body.fields).toEqual({
+      scopes: ["user.read"],
+    });
   });
 
   it("is not followed when the exchange fails", async () => {
