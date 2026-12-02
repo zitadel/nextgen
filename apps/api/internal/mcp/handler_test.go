@@ -556,6 +556,7 @@ func TestToolCallIsTheOperationsOwnRequest(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, result.IsError)
 	assert.Equal(t, `{"id":"user_1"}`, textOf(t, result))
+	assert.JSONEq(t, `{"id":"user_1"}`, structuredOf(t, result))
 	assert.Equal(t, []sentRequest{{
 		Method:        http.MethodGet,
 		Target:        apiPrefix + "/users/user_1",
@@ -605,6 +606,52 @@ func TestToolCallAnswersARefusedRequestAsAnErrorResult(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, result.IsError)
 	assert.JSONEq(t, `{"status":404,"error":{"code":"user.not_found","message":"Gone."}}`, textOf(t, result))
+	assert.JSONEq(t, `{"status":404,"error":{"code":"user.not_found","message":"Gone."}}`, structuredOf(t, result))
+}
+
+// An answer that is a JSON object is the result's structuredContent too, so
+// a client that reads results as data need not parse the text; one that is
+// not stays text alone, as a client that predates other values expects.
+func TestToolCallAnswersAnObjectAsStructuredContent(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		name, body, structured string
+	}{
+		// The keys come back sorted, as the client re-encodes them; the
+		// number's text must come through as written, which JSONEq, comparing
+		// floats, would not show.
+		{name: "an object", body: `{"id":"user_1","count":12345678901234567890}`, structured: `{"count":12345678901234567890,"id":"user_1"}`},
+		{name: "a list", body: `[{"id":"user_1"}]`},
+		{name: "no JSON", body: `user_1`},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			api := &fakeAPI{status: http.StatusOK, body: tt.body}
+			session := newEndpoint(t, readScopes, api).connect(t, &person{})
+
+			result, err := session.CallTool(t.Context(), &sdk.CallToolParams{
+				Name:      "getUser",
+				Arguments: map[string]any{"user_id": "user_1"},
+			})
+
+			require.NoError(t, err)
+			assert.Equal(t, tt.body, textOf(t, result))
+			if tt.structured == "" {
+				assert.Nil(t, result.StructuredContent)
+				return
+			}
+			assert.Equal(t, tt.structured, structuredOf(t, result))
+		})
+	}
+}
+
+// structuredOf is a result's structuredContent as JSON.
+func structuredOf(t *testing.T, result *sdk.CallToolResult) string {
+	t.Helper()
+	require.NotNil(t, result.StructuredContent)
+	encoded, err := json.Marshal(result.StructuredContent)
+	require.NoError(t, err)
+	return string(encoded)
 }
 
 func TestToolCallRefusesArgumentsThatMakeNoRequest(t *testing.T) {
@@ -1082,6 +1129,11 @@ func TestFieldsNameAPathThatMatchedNothing(t *testing.T) {
 	note := result.Content[1].(*sdk.TextContent).Text
 	assert.Contains(t, note, "occured_at matched nothing")
 	assert.NotContains(t, note, "payload.operation_id matched")
+	assert.JSONEq(t, `{"events":[{"payload":{"operation_id":"getUser"}},{}],"next_page_token":"tok_2"}`,
+		structuredOf(t, result))
+	meta, err := json.Marshal(result.Meta["zitadel.com/fields"])
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"unmatched":[{"path":"occured_at","meant":[]}]}`, string(meta))
 }
 
 // A path that matched nothing is answered with the paths of the response it
@@ -1124,6 +1176,13 @@ func TestFieldsSuggestThePathAnUnmatchedOneMeant(t *testing.T) {
 				assert.NotContains(t, note, "Did you mean")
 			}
 			assert.Equal(t, tt.advice, strings.Contains(note, "A path names a field"), note)
+			encoded, err := json.Marshal(result.Meta["zitadel.com/fields"])
+			require.NoError(t, err)
+			var meta fieldsMeta
+			require.NoError(t, json.Unmarshal(encoded, &meta))
+			require.Len(t, meta.Unmatched, len(tt.fields))
+			assert.Equal(t, tt.fields[0], meta.Unmatched[0].Path)
+			assert.Equal(t, tt.hint != "", len(meta.Unmatched[0].Meant) > 0, string(encoded))
 		})
 	}
 }

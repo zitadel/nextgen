@@ -1033,7 +1033,7 @@ func (r *recorder) result() *sdk.CallToolResult {
 		if len(body) == 0 {
 			return text(fmt.Sprintf("No content (%d).", status))
 		}
-		return text(string(body))
+		return structured(body)
 	}
 	refusal := map[string]any{"status": status}
 	if json.Valid(body) && len(body) > 0 {
@@ -1048,13 +1048,34 @@ func text(value string) *sdk.CallToolResult {
 	return &sdk.CallToolResult{Content: []sdk.Content{&sdk.TextContent{Text: value}}}
 }
 
+// structured is an answer as a tool result: the JSON as text, and, where it is a
+// JSON object, as the result's structuredContent too, so a client that reads
+// results as data need not parse the text. The text stays for the clients
+// that read only that, as the protocol asks. No tool declares an
+// outputSchema: the response schemas would weigh on the tool list (§3 of ADR
+// 092), and an answer cut by fields would not match them.
+func structured(body []byte) *sdk.CallToolResult {
+	result := text(string(body))
+	if isObject(body) {
+		result.StructuredContent = json.RawMessage(body)
+	}
+	return result
+}
+
+// isObject reports whether body is one JSON object: what structuredContent
+// carries to a client that predates the protocol's other values.
+func isObject(body []byte) bool {
+	trimmed := bytes.TrimSpace(body)
+	return len(trimmed) > 0 && trimmed[0] == '{' && json.Valid(trimmed)
+}
+
 // failure is an error result that says, as JSON, what went wrong.
 func failure(value map[string]any) *sdk.CallToolResult {
 	encoded, err := json.Marshal(value)
 	if err != nil {
 		encoded = []byte(`{"message":"the failure could not be encoded"}`)
 	}
-	result := text(string(encoded))
+	result := structured(encoded)
 	result.IsError = true
 	return result
 }
