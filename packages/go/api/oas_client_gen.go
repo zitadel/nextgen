@@ -1120,6 +1120,20 @@ type Invoker interface {
 	//
 	// GET /invitations
 	ListInvitations(ctx context.Context, params ListInvitationsParams) (ListInvitationsRes, error)
+	// ListMyConsents invokes listMyConsents operation.
+	//
+	// Lists what the signed-in user consented to OAuth clients doing, the last answered first, paginated
+	// with a cursor. A consent is kept per client and API, with the user's answer for each scope the
+	// client was offered.
+	//
+	// A client whose answer goes to an `https` host is not asked again for scopes the user answered for;
+	// one that returns to a loopback address is asked each time, with the last answer ticked.
+	// `revokeMyConsent` (`DELETE /users/me/consents/{consent_id}`) ends one.
+	//
+	// With `project_id`, the consents are listed only when the session belongs to that project.
+	//
+	// GET /users/me/consents
+	ListMyConsents(ctx context.Context, params ListMyConsentsParams) (ListMyConsentsRes, error)
 	// ListMyIdentityLinks invokes listMyIdentityLinks operation.
 	//
 	// Lists the identity provider accounts a sign-in linked to the signed-in user, oldest first. The
@@ -1584,6 +1598,20 @@ type Invoker interface {
 	//
 	// POST /projects/{project_id}/previews/remove
 	RemoveProjectPreview(ctx context.Context, request *RemovePreviewRequest, params RemoveProjectPreviewParams) (RemoveProjectPreviewRes, error)
+	// RevokeMyConsent invokes revokeMyConsent operation.
+	//
+	// Revokes one of the signed-in user's consents, by the `id` that `listMyConsents`
+	// (`GET /users/me/consents`) lists, and ends every refresh token its client holds for the user.
+	//
+	// The client is asked for consent again at its next sign-in. An access token it already holds stays
+	// valid until it expires, within minutes. The user's sessions are not touched, and neither is a
+	// personal access token the user created through the client.
+	//
+	// With `project_id`, the consent is revoked only when the session belongs to that project. Cookie
+	// requests follow the `sessionCookie` scheme's CSRF rules.
+	//
+	// DELETE /users/me/consents/{consent_id}
+	RevokeMyConsent(ctx context.Context, params RevokeMyConsentParams) (RevokeMyConsentRes, error)
 	// RevokeMySession invokes revokeMySession operation.
 	//
 	// Revokes the caller's own session by deleting it, which signs the user out.
@@ -13390,6 +13418,191 @@ func (c *Client) sendListInvitations(ctx context.Context, params ListInvitations
 	return result, nil
 }
 
+// ListMyConsents invokes listMyConsents operation.
+//
+// Lists what the signed-in user consented to OAuth clients doing, the last answered first, paginated
+// with a cursor. A consent is kept per client and API, with the user's answer for each scope the
+// client was offered.
+//
+// A client whose answer goes to an `https` host is not asked again for scopes the user answered for;
+// one that returns to a loopback address is asked each time, with the last answer ticked.
+// `revokeMyConsent` (`DELETE /users/me/consents/{consent_id}`) ends one.
+//
+// With `project_id`, the consents are listed only when the session belongs to that project.
+//
+// GET /users/me/consents
+func (c *Client) ListMyConsents(ctx context.Context, params ListMyConsentsParams) (ListMyConsentsRes, error) {
+	res, err := c.sendListMyConsents(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendListMyConsents(ctx context.Context, params ListMyConsentsParams) (res ListMyConsentsRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("listMyConsents"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/users/me/consents"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, ListMyConsentsOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/users/me/consents"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "limit" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "limit",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Limit.Get(); ok {
+				if unwrapped := int(val); true {
+					return e.EncodeValue(conv.IntToString(unwrapped))
+				}
+				return nil
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "page_token" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "page_token",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.PageToken.Get(); ok {
+				if unwrapped := string(val); true {
+					return e.EncodeValue(conv.StringToString(unwrapped))
+				}
+				return nil
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "project_id" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "project_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.ProjectID.Get(); ok {
+				if unwrapped := string(val); true {
+					return e.EncodeValue(conv.StringToString(unwrapped))
+				}
+				return nil
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, ListMyConsentsOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeListMyConsentsResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // ListMyIdentityLinks invokes listMyIdentityLinks operation.
 //
 // Lists the identity provider accounts a sign-in linked to the signed-in user, oldest first. The
@@ -18929,6 +19142,172 @@ func (c *Client) sendRemoveProjectPreview(ctx context.Context, request *RemovePr
 
 	stage = "DecodeResponse"
 	result, err := decodeRemoveProjectPreviewResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// RevokeMyConsent invokes revokeMyConsent operation.
+//
+// Revokes one of the signed-in user's consents, by the `id` that `listMyConsents`
+// (`GET /users/me/consents`) lists, and ends every refresh token its client holds for the user.
+//
+// The client is asked for consent again at its next sign-in. An access token it already holds stays
+// valid until it expires, within minutes. The user's sessions are not touched, and neither is a
+// personal access token the user created through the client.
+//
+// With `project_id`, the consent is revoked only when the session belongs to that project. Cookie
+// requests follow the `sessionCookie` scheme's CSRF rules.
+//
+// DELETE /users/me/consents/{consent_id}
+func (c *Client) RevokeMyConsent(ctx context.Context, params RevokeMyConsentParams) (RevokeMyConsentRes, error) {
+	res, err := c.sendRevokeMyConsent(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendRevokeMyConsent(ctx context.Context, params RevokeMyConsentParams) (res RevokeMyConsentRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("revokeMyConsent"),
+		semconv.HTTPRequestMethodKey.String("DELETE"),
+		semconv.URLTemplateKey.String("/users/me/consents/{consent_id}"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, RevokeMyConsentOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [2]string
+	pathParts[0] = "/users/me/consents/"
+	{
+		// Encode "consent_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "consent_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ConsentID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "project_id" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "project_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.ProjectID.Get(); ok {
+				if unwrapped := string(val); true {
+					return e.EncodeValue(conv.StringToString(unwrapped))
+				}
+				return nil
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "DELETE", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, RevokeMyConsentOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeRevokeMyConsentResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}

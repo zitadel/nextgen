@@ -83,6 +83,8 @@ var selfServiceOperations = []string{
 	"GetMyPasswordState",
 	"ListMyIdentityLinks",
 	"ListMyPasskeys",
+	"ListMyConsents",
+	"RevokeMyConsent",
 	"ListMyTeams",
 	// Also asks the platform operator question, pinned with its exact params
 	// by TestListMyProjects_PlatformOperator; a "no" still lists the caller's

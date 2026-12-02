@@ -10999,10 +10999,12 @@ func (s *AuthUnauthorized) SetDetails(val OptAuthUnauthorizedDetails) {
 func (*AuthUnauthorized) completeProjectClaimRes() {}
 func (*AuthUnauthorized) getMyPasswordStateRes()   {}
 func (*AuthUnauthorized) getMyUserSchemaRes()      {}
+func (*AuthUnauthorized) listMyConsentsRes()       {}
 func (*AuthUnauthorized) listMyIdentityLinksRes()  {}
 func (*AuthUnauthorized) listMyPasskeysRes()       {}
 func (*AuthUnauthorized) listMyProjectsRes()       {}
 func (*AuthUnauthorized) listMyTeamsRes()          {}
+func (*AuthUnauthorized) revokeMyConsentRes()      {}
 func (*AuthUnauthorized) revokeMySessionRes()      {}
 
 // Additional error-specific context.
@@ -18077,6 +18079,168 @@ func NewSchemaURLConfigurationBundleSchemasItem(v SchemaURL) ConfigurationBundle
 	var s ConfigurationBundleSchemasItem
 	s.SetSchemaURL(v)
 	return s
+}
+
+// What the signed-in user consented to a client doing with an API: their answer for each scope the
+// client was offered, granted or declined.
+// Ref: #
+type Consent struct {
+	ID ConsentID `json:"id"`
+	// The client the user consented to: a client ID of an application, or the URL of the client's metadata
+	// document.
+	ClientID string `json:"client_id"`
+	// The API the consent is for, by the identifier the client's request named as its `resource`. Absent
+	// when the request named none.
+	Resource OptString `json:"resource"`
+	// The scopes the user granted.
+	Scopes []string `json:"scopes"`
+	// The scopes the user was offered and left unticked. A client that asks for no other scopes is
+	// answered without the consent step.
+	DeclinedScopes []string `json:"declined_scopes"`
+	// When the user first answered the client's consent step.
+	CreatedAt time.Time `json:"created_at"`
+	// When the user last answered the client's consent step.
+	UpdatedAt time.Time `json:"updated_at"`
+	// When the consent stops counting, 90 days after the user last answered the step. The client is then
+	// asked again.
+	ExpiresAt time.Time `json:"expires_at"`
+}
+
+// GetID returns the value of ID.
+func (s *Consent) GetID() ConsentID {
+	return s.ID
+}
+
+// GetClientID returns the value of ClientID.
+func (s *Consent) GetClientID() string {
+	return s.ClientID
+}
+
+// GetResource returns the value of Resource.
+func (s *Consent) GetResource() OptString {
+	return s.Resource
+}
+
+// GetScopes returns the value of Scopes.
+func (s *Consent) GetScopes() []string {
+	return s.Scopes
+}
+
+// GetDeclinedScopes returns the value of DeclinedScopes.
+func (s *Consent) GetDeclinedScopes() []string {
+	return s.DeclinedScopes
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *Consent) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetUpdatedAt returns the value of UpdatedAt.
+func (s *Consent) GetUpdatedAt() time.Time {
+	return s.UpdatedAt
+}
+
+// GetExpiresAt returns the value of ExpiresAt.
+func (s *Consent) GetExpiresAt() time.Time {
+	return s.ExpiresAt
+}
+
+// SetID sets the value of ID.
+func (s *Consent) SetID(val ConsentID) {
+	s.ID = val
+}
+
+// SetClientID sets the value of ClientID.
+func (s *Consent) SetClientID(val string) {
+	s.ClientID = val
+}
+
+// SetResource sets the value of Resource.
+func (s *Consent) SetResource(val OptString) {
+	s.Resource = val
+}
+
+// SetScopes sets the value of Scopes.
+func (s *Consent) SetScopes(val []string) {
+	s.Scopes = val
+}
+
+// SetDeclinedScopes sets the value of DeclinedScopes.
+func (s *Consent) SetDeclinedScopes(val []string) {
+	s.DeclinedScopes = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *Consent) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetUpdatedAt sets the value of UpdatedAt.
+func (s *Consent) SetUpdatedAt(val time.Time) {
+	s.UpdatedAt = val
+}
+
+// SetExpiresAt sets the value of ExpiresAt.
+func (s *Consent) SetExpiresAt(val time.Time) {
+	s.ExpiresAt = val
+}
+
+type ConsentID string
+
+// Merged schema.
+// Ref: #
+type ConsentNotFound struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptConsentNotFoundDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *ConsentNotFound) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *ConsentNotFound) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *ConsentNotFound) GetDetails() OptConsentNotFoundDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *ConsentNotFound) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *ConsentNotFound) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *ConsentNotFound) SetDetails(val OptConsentNotFoundDetails) {
+	s.Details = val
+}
+
+func (*ConsentNotFound) revokeMyConsentRes() {}
+
+// Additional error-specific context.
+type ConsentNotFoundDetails map[string]jx.Raw
+
+func (s *ConsentNotFoundDetails) init() ConsentNotFoundDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
 }
 
 // The request body for creating or revising a registered application.
@@ -30681,11 +30845,13 @@ func (*ErrorDetails) getBrandingRes()                {}
 func (*ErrorDetails) getMyUserRes()                  {}
 func (*ErrorDetails) getOAuthSettingsRes()           {}
 func (*ErrorDetails) listFlowDefinitionsRes()        {}
+func (*ErrorDetails) listMyConsentsRes()             {}
 func (*ErrorDetails) listMyIdentityLinksRes()        {}
 func (*ErrorDetails) listMyPasskeysRes()             {}
 func (*ErrorDetails) listMyTeamsRes()                {}
 func (*ErrorDetails) publishBrandingRes()            {}
 func (*ErrorDetails) publishFlowDefinitionRes()      {}
+func (*ErrorDetails) revokeMyConsentRes()            {}
 func (*ErrorDetails) revokeMySessionRes()            {}
 func (*ErrorDetails) rollbackDeploymentRes()         {}
 func (*ErrorDetails) submitFlowStepRes()             {}
@@ -60769,6 +60935,272 @@ type ListInvitationsUnauthorized ErrorDetails
 
 func (*ListInvitationsUnauthorized) listInvitationsRes() {}
 
+// ListMyConsentsErrorResponse represents sum type.
+type ListMyConsentsErrorResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                ListMyConsentsErrorResponseType
+	AuthUnauthorized    AuthUnauthorized
+	Internal            Internal
+	NotImplemented      NotImplemented
+	ReqInvalid          ReqInvalid
+	SessProjectMismatch SessProjectMismatch
+	Unavailable         Unavailable
+}
+
+// ListMyConsentsErrorResponseType is oneOf type of ListMyConsentsErrorResponse.
+type ListMyConsentsErrorResponseType string
+
+// Possible values for ListMyConsentsErrorResponseType.
+const (
+	AuthUnauthorizedListMyConsentsErrorResponse    ListMyConsentsErrorResponseType = "auth.unauthorized"
+	InternalListMyConsentsErrorResponse            ListMyConsentsErrorResponseType = "internal"
+	NotImplementedListMyConsentsErrorResponse      ListMyConsentsErrorResponseType = "not_implemented"
+	ReqInvalidListMyConsentsErrorResponse          ListMyConsentsErrorResponseType = "req.invalid"
+	SessProjectMismatchListMyConsentsErrorResponse ListMyConsentsErrorResponseType = "sess.project_mismatch"
+	UnavailableListMyConsentsErrorResponse         ListMyConsentsErrorResponseType = "unavailable"
+)
+
+// IsAuthUnauthorized reports whether ListMyConsentsErrorResponse is AuthUnauthorized.
+func (s ListMyConsentsErrorResponse) IsAuthUnauthorized() bool {
+	return s.Type == AuthUnauthorizedListMyConsentsErrorResponse
+}
+
+// IsInternal reports whether ListMyConsentsErrorResponse is Internal.
+func (s ListMyConsentsErrorResponse) IsInternal() bool {
+	return s.Type == InternalListMyConsentsErrorResponse
+}
+
+// IsNotImplemented reports whether ListMyConsentsErrorResponse is NotImplemented.
+func (s ListMyConsentsErrorResponse) IsNotImplemented() bool {
+	return s.Type == NotImplementedListMyConsentsErrorResponse
+}
+
+// IsReqInvalid reports whether ListMyConsentsErrorResponse is ReqInvalid.
+func (s ListMyConsentsErrorResponse) IsReqInvalid() bool {
+	return s.Type == ReqInvalidListMyConsentsErrorResponse
+}
+
+// IsSessProjectMismatch reports whether ListMyConsentsErrorResponse is SessProjectMismatch.
+func (s ListMyConsentsErrorResponse) IsSessProjectMismatch() bool {
+	return s.Type == SessProjectMismatchListMyConsentsErrorResponse
+}
+
+// IsUnavailable reports whether ListMyConsentsErrorResponse is Unavailable.
+func (s ListMyConsentsErrorResponse) IsUnavailable() bool {
+	return s.Type == UnavailableListMyConsentsErrorResponse
+}
+
+// SetAuthUnauthorized sets ListMyConsentsErrorResponse to AuthUnauthorized.
+func (s *ListMyConsentsErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
+	s.Type = AuthUnauthorizedListMyConsentsErrorResponse
+	s.AuthUnauthorized = v
+}
+
+// GetAuthUnauthorized returns AuthUnauthorized and true boolean if ListMyConsentsErrorResponse is AuthUnauthorized.
+func (s ListMyConsentsErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
+	if !s.IsAuthUnauthorized() {
+		return v, false
+	}
+	return s.AuthUnauthorized, true
+}
+
+// NewAuthUnauthorizedListMyConsentsErrorResponse returns new ListMyConsentsErrorResponse from AuthUnauthorized.
+func NewAuthUnauthorizedListMyConsentsErrorResponse(v AuthUnauthorized) ListMyConsentsErrorResponse {
+	var s ListMyConsentsErrorResponse
+	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetInternal sets ListMyConsentsErrorResponse to Internal.
+func (s *ListMyConsentsErrorResponse) SetInternal(v Internal) {
+	s.Type = InternalListMyConsentsErrorResponse
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if ListMyConsentsErrorResponse is Internal.
+func (s ListMyConsentsErrorResponse) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalListMyConsentsErrorResponse returns new ListMyConsentsErrorResponse from Internal.
+func NewInternalListMyConsentsErrorResponse(v Internal) ListMyConsentsErrorResponse {
+	var s ListMyConsentsErrorResponse
+	s.SetInternal(v)
+	return s
+}
+
+// SetNotImplemented sets ListMyConsentsErrorResponse to NotImplemented.
+func (s *ListMyConsentsErrorResponse) SetNotImplemented(v NotImplemented) {
+	s.Type = NotImplementedListMyConsentsErrorResponse
+	s.NotImplemented = v
+}
+
+// GetNotImplemented returns NotImplemented and true boolean if ListMyConsentsErrorResponse is NotImplemented.
+func (s ListMyConsentsErrorResponse) GetNotImplemented() (v NotImplemented, ok bool) {
+	if !s.IsNotImplemented() {
+		return v, false
+	}
+	return s.NotImplemented, true
+}
+
+// NewNotImplementedListMyConsentsErrorResponse returns new ListMyConsentsErrorResponse from NotImplemented.
+func NewNotImplementedListMyConsentsErrorResponse(v NotImplemented) ListMyConsentsErrorResponse {
+	var s ListMyConsentsErrorResponse
+	s.SetNotImplemented(v)
+	return s
+}
+
+// SetReqInvalid sets ListMyConsentsErrorResponse to ReqInvalid.
+func (s *ListMyConsentsErrorResponse) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidListMyConsentsErrorResponse
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if ListMyConsentsErrorResponse is ReqInvalid.
+func (s ListMyConsentsErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidListMyConsentsErrorResponse returns new ListMyConsentsErrorResponse from ReqInvalid.
+func NewReqInvalidListMyConsentsErrorResponse(v ReqInvalid) ListMyConsentsErrorResponse {
+	var s ListMyConsentsErrorResponse
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetSessProjectMismatch sets ListMyConsentsErrorResponse to SessProjectMismatch.
+func (s *ListMyConsentsErrorResponse) SetSessProjectMismatch(v SessProjectMismatch) {
+	s.Type = SessProjectMismatchListMyConsentsErrorResponse
+	s.SessProjectMismatch = v
+}
+
+// GetSessProjectMismatch returns SessProjectMismatch and true boolean if ListMyConsentsErrorResponse is SessProjectMismatch.
+func (s ListMyConsentsErrorResponse) GetSessProjectMismatch() (v SessProjectMismatch, ok bool) {
+	if !s.IsSessProjectMismatch() {
+		return v, false
+	}
+	return s.SessProjectMismatch, true
+}
+
+// NewSessProjectMismatchListMyConsentsErrorResponse returns new ListMyConsentsErrorResponse from SessProjectMismatch.
+func NewSessProjectMismatchListMyConsentsErrorResponse(v SessProjectMismatch) ListMyConsentsErrorResponse {
+	var s ListMyConsentsErrorResponse
+	s.SetSessProjectMismatch(v)
+	return s
+}
+
+// SetUnavailable sets ListMyConsentsErrorResponse to Unavailable.
+func (s *ListMyConsentsErrorResponse) SetUnavailable(v Unavailable) {
+	s.Type = UnavailableListMyConsentsErrorResponse
+	s.Unavailable = v
+}
+
+// GetUnavailable returns Unavailable and true boolean if ListMyConsentsErrorResponse is Unavailable.
+func (s ListMyConsentsErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
+	if !s.IsUnavailable() {
+		return v, false
+	}
+	return s.Unavailable, true
+}
+
+// NewUnavailableListMyConsentsErrorResponse returns new ListMyConsentsErrorResponse from Unavailable.
+func NewUnavailableListMyConsentsErrorResponse(v Unavailable) ListMyConsentsErrorResponse {
+	var s ListMyConsentsErrorResponse
+	s.SetUnavailable(v)
+	return s
+}
+
+// ListMyConsentsErrorResponseStatusCode wraps ListMyConsentsErrorResponse with StatusCode.
+type ListMyConsentsErrorResponseStatusCode struct {
+	StatusCode int
+	Response   ListMyConsentsErrorResponse
+}
+
+// GetStatusCode returns the value of StatusCode.
+func (s *ListMyConsentsErrorResponseStatusCode) GetStatusCode() int {
+	return s.StatusCode
+}
+
+// GetResponse returns the value of Response.
+func (s *ListMyConsentsErrorResponseStatusCode) GetResponse() ListMyConsentsErrorResponse {
+	return s.Response
+}
+
+// SetStatusCode sets the value of StatusCode.
+func (s *ListMyConsentsErrorResponseStatusCode) SetStatusCode(val int) {
+	s.StatusCode = val
+}
+
+// SetResponse sets the value of Response.
+func (s *ListMyConsentsErrorResponseStatusCode) SetResponse(val ListMyConsentsErrorResponse) {
+	s.Response = val
+}
+
+func (*ListMyConsentsErrorResponseStatusCode) listMyConsentsRes() {}
+
+// The signed-in user's consents.
+// Ref: #
+type ListMyConsentsResponse struct {
+	Consents []Consent `json:"consents"`
+	// Token to pass as `page_token` in the next request to fetch the following page. Absent when there are
+	// no more results.
+	NextPageToken OptNilPageToken `json:"next_page_token"`
+}
+
+// GetConsents returns the value of Consents.
+func (s *ListMyConsentsResponse) GetConsents() []Consent {
+	return s.Consents
+}
+
+// GetNextPageToken returns the value of NextPageToken.
+func (s *ListMyConsentsResponse) GetNextPageToken() OptNilPageToken {
+	return s.NextPageToken
+}
+
+// SetConsents sets the value of Consents.
+func (s *ListMyConsentsResponse) SetConsents(val []Consent) {
+	s.Consents = val
+}
+
+// SetNextPageToken sets the value of NextPageToken.
+func (s *ListMyConsentsResponse) SetNextPageToken(val OptNilPageToken) {
+	s.NextPageToken = val
+}
+
+// ListMyConsentsResponseHeaders wraps ListMyConsentsResponse with response headers.
+type ListMyConsentsResponseHeaders struct {
+	CacheControl OptString
+	Response     ListMyConsentsResponse
+}
+
+// GetCacheControl returns the value of CacheControl.
+func (s *ListMyConsentsResponseHeaders) GetCacheControl() OptString {
+	return s.CacheControl
+}
+
+// GetResponse returns the value of Response.
+func (s *ListMyConsentsResponseHeaders) GetResponse() ListMyConsentsResponse {
+	return s.Response
+}
+
+// SetCacheControl sets the value of CacheControl.
+func (s *ListMyConsentsResponseHeaders) SetCacheControl(val OptString) {
+	s.CacheControl = val
+}
+
+// SetResponse sets the value of Response.
+func (s *ListMyConsentsResponseHeaders) SetResponse(val ListMyConsentsResponse) {
+	s.Response = val
+}
+
+func (*ListMyConsentsResponseHeaders) listMyConsentsRes() {}
+
 // ListMyIdentityLinksErrorResponse represents sum type.
 type ListMyIdentityLinksErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
@@ -69373,6 +69805,52 @@ func (o OptCompletedFactorPayload) Get() (v CompletedFactorPayload, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptCompletedFactorPayload) Or(d CompletedFactorPayload) CompletedFactorPayload {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptConsentNotFoundDetails returns new OptConsentNotFoundDetails with value set to v.
+func NewOptConsentNotFoundDetails(v ConsentNotFoundDetails) OptConsentNotFoundDetails {
+	return OptConsentNotFoundDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptConsentNotFoundDetails is optional ConsentNotFoundDetails.
+type OptConsentNotFoundDetails struct {
+	Value ConsentNotFoundDetails
+	Set   bool
+}
+
+// IsSet returns true if OptConsentNotFoundDetails was set.
+func (o OptConsentNotFoundDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptConsentNotFoundDetails) Reset() {
+	var v ConsentNotFoundDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptConsentNotFoundDetails) SetTo(v ConsentNotFoundDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptConsentNotFoundDetails) Get() (v ConsentNotFoundDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptConsentNotFoundDetails) Or(d ConsentNotFoundDetails) ConsentNotFoundDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -106232,6 +106710,276 @@ func (s *RequestAPIPayloadMethod) UnmarshalText(data []byte) error {
 	}
 }
 
+// RevokeMyConsentErrorResponse represents sum type.
+type RevokeMyConsentErrorResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                RevokeMyConsentErrorResponseType
+	AuthCsrfInvalid     AuthCsrfInvalid
+	AuthUnauthorized    AuthUnauthorized
+	ConsentNotFound     ConsentNotFound
+	Internal            Internal
+	NotImplemented      NotImplemented
+	ReqInvalid          ReqInvalid
+	SessProjectMismatch SessProjectMismatch
+	Unavailable         Unavailable
+}
+
+// RevokeMyConsentErrorResponseType is oneOf type of RevokeMyConsentErrorResponse.
+type RevokeMyConsentErrorResponseType string
+
+// Possible values for RevokeMyConsentErrorResponseType.
+const (
+	AuthCsrfInvalidRevokeMyConsentErrorResponse     RevokeMyConsentErrorResponseType = "auth.csrf_invalid"
+	AuthUnauthorizedRevokeMyConsentErrorResponse    RevokeMyConsentErrorResponseType = "auth.unauthorized"
+	ConsentNotFoundRevokeMyConsentErrorResponse     RevokeMyConsentErrorResponseType = "consent.not_found"
+	InternalRevokeMyConsentErrorResponse            RevokeMyConsentErrorResponseType = "internal"
+	NotImplementedRevokeMyConsentErrorResponse      RevokeMyConsentErrorResponseType = "not_implemented"
+	ReqInvalidRevokeMyConsentErrorResponse          RevokeMyConsentErrorResponseType = "req.invalid"
+	SessProjectMismatchRevokeMyConsentErrorResponse RevokeMyConsentErrorResponseType = "sess.project_mismatch"
+	UnavailableRevokeMyConsentErrorResponse         RevokeMyConsentErrorResponseType = "unavailable"
+)
+
+// IsAuthCsrfInvalid reports whether RevokeMyConsentErrorResponse is AuthCsrfInvalid.
+func (s RevokeMyConsentErrorResponse) IsAuthCsrfInvalid() bool {
+	return s.Type == AuthCsrfInvalidRevokeMyConsentErrorResponse
+}
+
+// IsAuthUnauthorized reports whether RevokeMyConsentErrorResponse is AuthUnauthorized.
+func (s RevokeMyConsentErrorResponse) IsAuthUnauthorized() bool {
+	return s.Type == AuthUnauthorizedRevokeMyConsentErrorResponse
+}
+
+// IsConsentNotFound reports whether RevokeMyConsentErrorResponse is ConsentNotFound.
+func (s RevokeMyConsentErrorResponse) IsConsentNotFound() bool {
+	return s.Type == ConsentNotFoundRevokeMyConsentErrorResponse
+}
+
+// IsInternal reports whether RevokeMyConsentErrorResponse is Internal.
+func (s RevokeMyConsentErrorResponse) IsInternal() bool {
+	return s.Type == InternalRevokeMyConsentErrorResponse
+}
+
+// IsNotImplemented reports whether RevokeMyConsentErrorResponse is NotImplemented.
+func (s RevokeMyConsentErrorResponse) IsNotImplemented() bool {
+	return s.Type == NotImplementedRevokeMyConsentErrorResponse
+}
+
+// IsReqInvalid reports whether RevokeMyConsentErrorResponse is ReqInvalid.
+func (s RevokeMyConsentErrorResponse) IsReqInvalid() bool {
+	return s.Type == ReqInvalidRevokeMyConsentErrorResponse
+}
+
+// IsSessProjectMismatch reports whether RevokeMyConsentErrorResponse is SessProjectMismatch.
+func (s RevokeMyConsentErrorResponse) IsSessProjectMismatch() bool {
+	return s.Type == SessProjectMismatchRevokeMyConsentErrorResponse
+}
+
+// IsUnavailable reports whether RevokeMyConsentErrorResponse is Unavailable.
+func (s RevokeMyConsentErrorResponse) IsUnavailable() bool {
+	return s.Type == UnavailableRevokeMyConsentErrorResponse
+}
+
+// SetAuthCsrfInvalid sets RevokeMyConsentErrorResponse to AuthCsrfInvalid.
+func (s *RevokeMyConsentErrorResponse) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
+	s.Type = AuthCsrfInvalidRevokeMyConsentErrorResponse
+	s.AuthCsrfInvalid = v
+}
+
+// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if RevokeMyConsentErrorResponse is AuthCsrfInvalid.
+func (s RevokeMyConsentErrorResponse) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
+	if !s.IsAuthCsrfInvalid() {
+		return v, false
+	}
+	return s.AuthCsrfInvalid, true
+}
+
+// NewAuthCsrfInvalidRevokeMyConsentErrorResponse returns new RevokeMyConsentErrorResponse from AuthCsrfInvalid.
+func NewAuthCsrfInvalidRevokeMyConsentErrorResponse(v AuthCsrfInvalid) RevokeMyConsentErrorResponse {
+	var s RevokeMyConsentErrorResponse
+	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthUnauthorized sets RevokeMyConsentErrorResponse to AuthUnauthorized.
+func (s *RevokeMyConsentErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
+	s.Type = AuthUnauthorizedRevokeMyConsentErrorResponse
+	s.AuthUnauthorized = v
+}
+
+// GetAuthUnauthorized returns AuthUnauthorized and true boolean if RevokeMyConsentErrorResponse is AuthUnauthorized.
+func (s RevokeMyConsentErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
+	if !s.IsAuthUnauthorized() {
+		return v, false
+	}
+	return s.AuthUnauthorized, true
+}
+
+// NewAuthUnauthorizedRevokeMyConsentErrorResponse returns new RevokeMyConsentErrorResponse from AuthUnauthorized.
+func NewAuthUnauthorizedRevokeMyConsentErrorResponse(v AuthUnauthorized) RevokeMyConsentErrorResponse {
+	var s RevokeMyConsentErrorResponse
+	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetConsentNotFound sets RevokeMyConsentErrorResponse to ConsentNotFound.
+func (s *RevokeMyConsentErrorResponse) SetConsentNotFound(v ConsentNotFound) {
+	s.Type = ConsentNotFoundRevokeMyConsentErrorResponse
+	s.ConsentNotFound = v
+}
+
+// GetConsentNotFound returns ConsentNotFound and true boolean if RevokeMyConsentErrorResponse is ConsentNotFound.
+func (s RevokeMyConsentErrorResponse) GetConsentNotFound() (v ConsentNotFound, ok bool) {
+	if !s.IsConsentNotFound() {
+		return v, false
+	}
+	return s.ConsentNotFound, true
+}
+
+// NewConsentNotFoundRevokeMyConsentErrorResponse returns new RevokeMyConsentErrorResponse from ConsentNotFound.
+func NewConsentNotFoundRevokeMyConsentErrorResponse(v ConsentNotFound) RevokeMyConsentErrorResponse {
+	var s RevokeMyConsentErrorResponse
+	s.SetConsentNotFound(v)
+	return s
+}
+
+// SetInternal sets RevokeMyConsentErrorResponse to Internal.
+func (s *RevokeMyConsentErrorResponse) SetInternal(v Internal) {
+	s.Type = InternalRevokeMyConsentErrorResponse
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if RevokeMyConsentErrorResponse is Internal.
+func (s RevokeMyConsentErrorResponse) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalRevokeMyConsentErrorResponse returns new RevokeMyConsentErrorResponse from Internal.
+func NewInternalRevokeMyConsentErrorResponse(v Internal) RevokeMyConsentErrorResponse {
+	var s RevokeMyConsentErrorResponse
+	s.SetInternal(v)
+	return s
+}
+
+// SetNotImplemented sets RevokeMyConsentErrorResponse to NotImplemented.
+func (s *RevokeMyConsentErrorResponse) SetNotImplemented(v NotImplemented) {
+	s.Type = NotImplementedRevokeMyConsentErrorResponse
+	s.NotImplemented = v
+}
+
+// GetNotImplemented returns NotImplemented and true boolean if RevokeMyConsentErrorResponse is NotImplemented.
+func (s RevokeMyConsentErrorResponse) GetNotImplemented() (v NotImplemented, ok bool) {
+	if !s.IsNotImplemented() {
+		return v, false
+	}
+	return s.NotImplemented, true
+}
+
+// NewNotImplementedRevokeMyConsentErrorResponse returns new RevokeMyConsentErrorResponse from NotImplemented.
+func NewNotImplementedRevokeMyConsentErrorResponse(v NotImplemented) RevokeMyConsentErrorResponse {
+	var s RevokeMyConsentErrorResponse
+	s.SetNotImplemented(v)
+	return s
+}
+
+// SetReqInvalid sets RevokeMyConsentErrorResponse to ReqInvalid.
+func (s *RevokeMyConsentErrorResponse) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidRevokeMyConsentErrorResponse
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if RevokeMyConsentErrorResponse is ReqInvalid.
+func (s RevokeMyConsentErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidRevokeMyConsentErrorResponse returns new RevokeMyConsentErrorResponse from ReqInvalid.
+func NewReqInvalidRevokeMyConsentErrorResponse(v ReqInvalid) RevokeMyConsentErrorResponse {
+	var s RevokeMyConsentErrorResponse
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetSessProjectMismatch sets RevokeMyConsentErrorResponse to SessProjectMismatch.
+func (s *RevokeMyConsentErrorResponse) SetSessProjectMismatch(v SessProjectMismatch) {
+	s.Type = SessProjectMismatchRevokeMyConsentErrorResponse
+	s.SessProjectMismatch = v
+}
+
+// GetSessProjectMismatch returns SessProjectMismatch and true boolean if RevokeMyConsentErrorResponse is SessProjectMismatch.
+func (s RevokeMyConsentErrorResponse) GetSessProjectMismatch() (v SessProjectMismatch, ok bool) {
+	if !s.IsSessProjectMismatch() {
+		return v, false
+	}
+	return s.SessProjectMismatch, true
+}
+
+// NewSessProjectMismatchRevokeMyConsentErrorResponse returns new RevokeMyConsentErrorResponse from SessProjectMismatch.
+func NewSessProjectMismatchRevokeMyConsentErrorResponse(v SessProjectMismatch) RevokeMyConsentErrorResponse {
+	var s RevokeMyConsentErrorResponse
+	s.SetSessProjectMismatch(v)
+	return s
+}
+
+// SetUnavailable sets RevokeMyConsentErrorResponse to Unavailable.
+func (s *RevokeMyConsentErrorResponse) SetUnavailable(v Unavailable) {
+	s.Type = UnavailableRevokeMyConsentErrorResponse
+	s.Unavailable = v
+}
+
+// GetUnavailable returns Unavailable and true boolean if RevokeMyConsentErrorResponse is Unavailable.
+func (s RevokeMyConsentErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
+	if !s.IsUnavailable() {
+		return v, false
+	}
+	return s.Unavailable, true
+}
+
+// NewUnavailableRevokeMyConsentErrorResponse returns new RevokeMyConsentErrorResponse from Unavailable.
+func NewUnavailableRevokeMyConsentErrorResponse(v Unavailable) RevokeMyConsentErrorResponse {
+	var s RevokeMyConsentErrorResponse
+	s.SetUnavailable(v)
+	return s
+}
+
+// RevokeMyConsentErrorResponseStatusCode wraps RevokeMyConsentErrorResponse with StatusCode.
+type RevokeMyConsentErrorResponseStatusCode struct {
+	StatusCode int
+	Response   RevokeMyConsentErrorResponse
+}
+
+// GetStatusCode returns the value of StatusCode.
+func (s *RevokeMyConsentErrorResponseStatusCode) GetStatusCode() int {
+	return s.StatusCode
+}
+
+// GetResponse returns the value of Response.
+func (s *RevokeMyConsentErrorResponseStatusCode) GetResponse() RevokeMyConsentErrorResponse {
+	return s.Response
+}
+
+// SetStatusCode sets the value of StatusCode.
+func (s *RevokeMyConsentErrorResponseStatusCode) SetStatusCode(val int) {
+	s.StatusCode = val
+}
+
+// SetResponse sets the value of Response.
+func (s *RevokeMyConsentErrorResponseStatusCode) SetResponse(val RevokeMyConsentErrorResponse) {
+	s.Response = val
+}
+
+func (*RevokeMyConsentErrorResponseStatusCode) revokeMyConsentRes() {}
+
+// RevokeMyConsentNoContent is response for RevokeMyConsent operation.
+type RevokeMyConsentNoContent struct{}
+
+func (*RevokeMyConsentNoContent) revokeMyConsentRes() {}
+
 // RevokeMySessionErrorResponse represents sum type.
 type RevokeMySessionErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
@@ -110449,6 +111197,7 @@ func (s *SessProjectMismatch) SetDetails(val OptSessProjectMismatchDetails) {
 func (*SessProjectMismatch) getMyPasswordStateRes()  {}
 func (*SessProjectMismatch) getMyUserRes()           {}
 func (*SessProjectMismatch) getMyUserSchemaRes()     {}
+func (*SessProjectMismatch) listMyConsentsRes()      {}
 func (*SessProjectMismatch) listMyIdentityLinksRes() {}
 func (*SessProjectMismatch) listMyPasskeysRes()      {}
 func (*SessProjectMismatch) listMyProjectsRes()      {}

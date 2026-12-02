@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
+	api "go.zitadel.com/zitadel/v5/api"
 )
 
 // signIn runs a sign-in the authorization endpoint started, with change
@@ -145,4 +146,81 @@ func TestOAuthRemembersConsent(t *testing.T) {
 		require.Equal(t, "consent", asked.Step.Name)
 		assert.Equal(t, map[string]bool{"offline_access": false}, ticked(asked), "a new scope takes a deliberate tick")
 	})
+}
+
+// signedInAs exchanges the flow's handoff, as the login component does, and
+// returns an API client that holds the session it signs the browser in to.
+func (f signInFixture) signedInAs(t *testing.T, done flowAnswer) *helpers.ApiClient {
+	t.Helper()
+	require.NotEmpty(t, done.HandoffToken)
+	exchanged, err := f.client.ExchangeHandoff(t.Context(), &api.ExchangeRequest{HandoffToken: done.HandoffToken},
+		api.ExchangeHandoffParams{ProjectID: api.ProjectID(f.project.ID)})
+	require.NoError(t, err)
+	session, ok := exchanged.(*api.SessionWithTokenResponseHeaders)
+	require.True(t, ok, "the exchange was refused: %v", exchanged)
+	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
+	require.NoError(t, err)
+	client.SetSessionToken(session.Response.SessionToken)
+	return client
+}
+
+// TestOAuthRevokingAConsent is a person ending a client's access from their
+// list of consents (ADR 082, amendment of 2026-12-02): the client's refresh
+// token stops working, and its next sign-in asks again.
+func TestOAuthRevokingAConsent(t *testing.T) {
+	t.Parallel()
+	f := newSignInFixture(t)
+	harness.AdmitClientDocuments(t, f.project.ID)
+	host := harness.EnsureClientDocumentHost(t)
+	client := documentClient{
+		f: f,
+		clientID: host.Publish(t, "/"+helpers.RandString(10)+"/client-metadata.json", map[string]any{
+			"client_name":                "Example Agent",
+			"redirect_uris":              []string{"https://agent.example.com/callback"},
+			"grant_types":                []string{"authorization_code", "refresh_token"},
+			"token_endpoint_auth_method": "none",
+		}),
+		redirectURI: "https://agent.example.com/callback",
+	}
+	project := api.NewOptProjectID(api.ProjectID(f.project.ID))
+
+	asked, cookie := client.signIn(t, nil)
+	done := client.accept(t, asked, cookie, "offline_access")
+	person := f.signedInAs(t, done)
+	answer, err := url.Parse(done.RedirectURI)
+	require.NoError(t, err)
+	resp, tokens := client.token(t, url.Values{"grant_type": {"authorization_code"}, "code": {answer.Query().Get("code")}, "redirect_uri": {client.redirectURI}, "code_verifier": {client.verifier}})
+	require.Equal(t, http.StatusOK, resp.StatusCode, tokens)
+	refreshToken := refreshTokenOf(t, tokens)
+
+	listed, err := person.ListMyConsents(t.Context(), api.ListMyConsentsParams{ProjectID: project})
+	require.NoError(t, err)
+	page, ok := listed.(*api.ListMyConsentsResponseHeaders)
+	require.True(t, ok, "%v", listed)
+	require.Len(t, page.Response.Consents, 1)
+	consent := page.Response.Consents[0]
+	assert.Equal(t, client.clientID, consent.ClientID)
+	assert.False(t, consent.Resource.Set, "the request named no API")
+	assert.Equal(t, []string{"offline_access"}, consent.Scopes)
+	assert.Empty(t, consent.DeclinedScopes)
+	assert.True(t, consent.ExpiresAt.After(consent.UpdatedAt))
+
+	unknown, err := person.RevokeMyConsent(t.Context(), api.RevokeMyConsentParams{ConsentID: "consent_unknown", ProjectID: project})
+	require.NoError(t, err)
+	assert.IsType(t, &api.ConsentNotFound{}, unknown, "%+v", unknown)
+
+	revoked, err := person.RevokeMyConsent(t.Context(), api.RevokeMyConsentParams{ConsentID: consent.ID, ProjectID: project})
+	require.NoError(t, err)
+	require.IsType(t, &api.RevokeMyConsentNoContent{}, revoked)
+
+	resp, body := client.token(t, url.Values{"grant_type": {"refresh_token"}, "refresh_token": {refreshToken}})
+	requireInvalidGrant(t, resp, body)
+
+	listed, err = person.ListMyConsents(t.Context(), api.ListMyConsentsParams{ProjectID: project})
+	require.NoError(t, err)
+	assert.Empty(t, listed.(*api.ListMyConsentsResponseHeaders).Response.Consents)
+
+	asked, _ = client.signIn(t, nil)
+	require.Equal(t, "consent", asked.Step.Name, "a revoked consent asks again")
+	assert.Equal(t, map[string]bool{"offline_access": true}, ticked(asked), "as if nothing was ever answered")
 }

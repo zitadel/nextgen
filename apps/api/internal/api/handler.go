@@ -34,6 +34,7 @@ type Handler struct {
 	claimService          service.ClaimService
 	grantService          *service.GrantService
 	invitationService     *service.InvitationService
+	consentService        service.ConsentService
 	variableService       service.VariableService
 	runtime               *service.RuntimeResolver
 	pool                  *service.DB
@@ -78,6 +79,7 @@ func NewHandler(
 	platformProjectID string,
 ) *Handler {
 	return &Handler{
+		consentService:        service.NewConsentService(pool),
 		flowService:           flowService,
 		authAttemptService:    authAttemptService,
 		sessionService:        sessionService,

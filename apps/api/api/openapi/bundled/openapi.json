@@ -1462,6 +1462,143 @@
         }
       }
     },
+    "/users/me/consents": {
+      "get": {
+        "operationId": "listMyConsents",
+        "summary": "List my consents",
+        "description": "Lists what the signed-in user consented to OAuth clients doing, the last\nanswered first, paginated with a cursor. A consent is kept per client and\nAPI, with the user's answer for each scope the client was offered.\n\nA client whose answer goes to an `https` host is not asked again for\nscopes the user answered for; one that returns to a loopback address is\nasked each time, with the last answer ticked. `revokeMyConsent`\n(`DELETE /users/me/consents/{consent_id}`) ends one.\n\nWith `project_id`, the consents are listed only when the session belongs\nto that project.\n",
+        "tags": [
+          "Users"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/limit"
+          },
+          {
+            "$ref": "#/components/parameters/page-token"
+          },
+          {
+            "$ref": "#/components/parameters/session-project-id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The user's consents.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/cache-control-private-no-store"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/list-my-consents-response"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The page token or limit was not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/auth-unauthorized"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The session belongs to a different project than `project_id`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/sess-project_mismatch"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/listMyConsents-error-response"
+          }
+        }
+      }
+    },
+    "/users/me/consents/{consent_id}": {
+      "delete": {
+        "operationId": "revokeMyConsent",
+        "summary": "Revoke my consent",
+        "description": "Revokes one of the signed-in user's consents, by the `id` that\n`listMyConsents` (`GET /users/me/consents`) lists, and ends every refresh\ntoken its client holds for the user.\n\nThe client is asked for consent again at its next sign-in. An access token\nit already holds stays valid until it expires, within minutes. The user's\nsessions are not touched, and neither is a personal access token the user\ncreated through the client.\n\nWith `project_id`, the consent is revoked only when the session belongs to\nthat project. Cookie requests follow the `sessionCookie` scheme's CSRF\nrules.\n",
+        "tags": [
+          "Users"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/consent-id"
+          },
+          {
+            "$ref": "#/components/parameters/session-project-id"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The consent was revoked and its client's refresh tokens ended."
+          },
+          "401": {
+            "description": "Missing or invalid session token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/auth-unauthorized"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The session belongs to a different project than `project_id`, or the\nrequest did not carry the session's CSRF token.\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The user has no consent with this ID.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/consent-not_found"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/revokeMyConsent-error-response"
+          }
+        }
+      }
+    },
     "/users/me/identity_links": {
       "get": {
         "operationId": "listMyIdentityLinks",
@@ -14915,6 +15052,123 @@
             "description": "The changed attributes only. `null` deletes an attribute; omitted\nkeys are untouched.\n"
           }
         }
+      },
+      "consent-id": {
+        "type": "string",
+        "pattern": "^[a-zA-Z0-9_-]+$",
+        "x-zitadel-pattern-message": "must be one or more letters, digits, _ or -",
+        "description": "The consent ID (`consent_<opaque>`): the `id` that `listMyConsents`\n(`GET /users/me/consents`) lists.\n",
+        "example": "consent_01JD3B7K2M9P4R6T8V0X2Z4C6E"
+      },
+      "consent": {
+        "type": "object",
+        "description": "What the signed-in user consented to a client doing with an API: their\nanswer for each scope the client was offered, granted or declined.\n",
+        "required": [
+          "id",
+          "client_id",
+          "scopes",
+          "declined_scopes",
+          "created_at",
+          "updated_at",
+          "expires_at"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/consent-id"
+          },
+          "client_id": {
+            "type": "string",
+            "description": "The client the user consented to: a client ID of an application, or the\nURL of the client's metadata document.\n",
+            "example": "https://agent.example.com/oauth/client-metadata.json"
+          },
+          "resource": {
+            "type": "string",
+            "description": "The API the consent is for, by the identifier the client's request named\nas its `resource`. Absent when the request named none.\n",
+            "example": "https://zitadel.example.com/api/v1"
+          },
+          "scopes": {
+            "type": "array",
+            "description": "The scopes the user granted.",
+            "items": {
+              "type": "string"
+            },
+            "example": [
+              "user.read",
+              "offline_access"
+            ]
+          },
+          "declined_scopes": {
+            "type": "array",
+            "description": "The scopes the user was offered and left unticked. A client that asks\nfor no other scopes is answered without the consent step.\n",
+            "items": {
+              "type": "string"
+            },
+            "example": [
+              "user.write"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the user first answered the client's consent step."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the user last answered the client's consent step."
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the consent stops counting, 90 days after the user last answered\nthe step. The client is then asked again.\n"
+          }
+        }
+      },
+      "list-my-consents-response": {
+        "type": "object",
+        "description": "The signed-in user's consents.",
+        "required": [
+          "consents"
+        ],
+        "properties": {
+          "consents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/consent"
+            }
+          },
+          "next_page_token": {
+            "description": "Token to pass as `page_token` in the next request to fetch the following page.\nAbsent when there are no more results.\n",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/page-token"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "consent-not_found": {
+        "description": "Consent: not found\n\nError code: consent.not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "consent.not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
       },
       "project-origin": {
         "title": "ProjectOrigin",
@@ -28550,6 +28804,13 @@
           "message": "The session belongs to a different project."
         }
       },
+      "consent-not_found": {
+        "summary": "consent.not_found",
+        "value": {
+          "code": "consent.not_found",
+          "message": "consent: not found"
+        }
+      },
       "enc_key-decrypt_failed": {
         "summary": "enc_key.decrypt_failed",
         "value": {
@@ -30963,6 +31224,140 @@
               },
               "user.not_found": {
                 "$ref": "#/components/examples/user-not_found"
+              }
+            }
+          }
+        }
+      },
+      "listMyConsents-error-response": {
+        "description": "Error response",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/not_implemented"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-project_mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/unavailable"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "internal": "#/components/schemas/internal",
+                  "not_implemented": "#/components/schemas/not_implemented",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "sess.project_mismatch": "#/components/schemas/sess-project_mismatch",
+                  "unavailable": "#/components/schemas/unavailable"
+                }
+              }
+            },
+            "examples": {
+              "auth.unauthorized": {
+                "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "internal": {
+                "$ref": "#/components/examples/internal"
+              },
+              "not_implemented": {
+                "$ref": "#/components/examples/not_implemented"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              },
+              "sess.project_mismatch": {
+                "$ref": "#/components/examples/sess-project_mismatch"
+              },
+              "unavailable": {
+                "$ref": "#/components/examples/unavailable"
+              }
+            }
+          }
+        }
+      },
+      "revokeMyConsent-error-response": {
+        "description": "Error response",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-csrf_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/consent-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/not_implemented"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-project_mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/unavailable"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "consent.not_found": "#/components/schemas/consent-not_found",
+                  "internal": "#/components/schemas/internal",
+                  "not_implemented": "#/components/schemas/not_implemented",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "sess.project_mismatch": "#/components/schemas/sess-project_mismatch",
+                  "unavailable": "#/components/schemas/unavailable"
+                }
+              }
+            },
+            "examples": {
+              "auth.csrf_invalid": {
+                "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "auth.unauthorized": {
+                "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "consent.not_found": {
+                "$ref": "#/components/examples/consent-not_found"
+              },
+              "internal": {
+                "$ref": "#/components/examples/internal"
+              },
+              "not_implemented": {
+                "$ref": "#/components/examples/not_implemented"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              },
+              "sess.project_mismatch": {
+                "$ref": "#/components/examples/sess-project_mismatch"
+              },
+              "unavailable": {
+                "$ref": "#/components/examples/unavailable"
               }
             }
           }
@@ -40320,6 +40715,16 @@
           "$ref": "#/components/schemas/project-id"
         },
         "example": "proj_01KWH1P4MYS7F0N9WD3P2E4YM5"
+      },
+      "consent-id": {
+        "name": "consent_id",
+        "in": "path",
+        "required": true,
+        "description": "The consent ID (`consent_<opaque>`): the `id` that `listMyConsents`\n(`GET /users/me/consents`) lists.\n",
+        "schema": {
+          "$ref": "#/components/schemas/consent-id"
+        },
+        "example": "consent_01JD3B7K2M9P4R6T8V0X2Z4C6E"
       },
       "flow-id": {
         "name": "flow_id",

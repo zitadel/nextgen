@@ -1305,6 +1305,23 @@ func (UnimplementedHandler) ListInvitations(ctx context.Context, params ListInvi
 	return r, ht.ErrNotImplemented
 }
 
+// ListMyConsents implements listMyConsents operation.
+//
+// Lists what the signed-in user consented to OAuth clients doing, the last answered first, paginated
+// with a cursor. A consent is kept per client and API, with the user's answer for each scope the
+// client was offered.
+//
+// A client whose answer goes to an `https` host is not asked again for scopes the user answered for;
+// one that returns to a loopback address is asked each time, with the last answer ticked.
+// `revokeMyConsent` (`DELETE /users/me/consents/{consent_id}`) ends one.
+//
+// With `project_id`, the consents are listed only when the session belongs to that project.
+//
+// GET /users/me/consents
+func (UnimplementedHandler) ListMyConsents(ctx context.Context, params ListMyConsentsParams) (r ListMyConsentsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ListMyIdentityLinks implements listMyIdentityLinks operation.
 //
 // Lists the identity provider accounts a sign-in linked to the signed-in user, oldest first. The
@@ -1859,6 +1876,23 @@ func (UnimplementedHandler) RemoveProjectOrigin(ctx context.Context, req *Remove
 //
 // POST /projects/{project_id}/previews/remove
 func (UnimplementedHandler) RemoveProjectPreview(ctx context.Context, req *RemovePreviewRequest, params RemoveProjectPreviewParams) (r RemoveProjectPreviewRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// RevokeMyConsent implements revokeMyConsent operation.
+//
+// Revokes one of the signed-in user's consents, by the `id` that `listMyConsents`
+// (`GET /users/me/consents`) lists, and ends every refresh token its client holds for the user.
+//
+// The client is asked for consent again at its next sign-in. An access token it already holds stays
+// valid until it expires, within minutes. The user's sessions are not touched, and neither is a
+// personal access token the user created through the client.
+//
+// With `project_id`, the consent is revoked only when the session belongs to that project. Cookie
+// requests follow the `sessionCookie` scheme's CSRF rules.
+//
+// DELETE /users/me/consents/{consent_id}
+func (UnimplementedHandler) RevokeMyConsent(ctx context.Context, params RevokeMyConsentParams) (r RevokeMyConsentRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

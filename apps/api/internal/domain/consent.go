@@ -18,6 +18,12 @@ const (
 	ConsentTTL = 90 * 24 * time.Hour
 )
 
+// ErrConsentNotFound is a consent the person does not have: unknown, or
+// another person's.
+func ErrConsentNotFound() Error {
+	return newError(PrefixConsent.ErrorCodePrefix("not_found"), "consent: not found", nil, nil)
+}
+
 // Consent is what a person consented to a client doing with an API, kept per
 // person, client and API (ADR 082 §8, amendment of 2026-12-02).
 type Consent struct {
