@@ -5,7 +5,7 @@ import { applySession } from "@zitadel/api-mock";
 import { sessionStore } from "@zitadel/sdk-core/session";
 import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
-import { lazy, type ReactElement, Suspense } from "react";
+import { lazy, type LazyExoticComponent, type ReactElement, Suspense } from "react";
 import { afterEach, describe, expect, vi } from "vitest";
 
 import { useBindResource } from "../hooks/bind-resource";
@@ -36,6 +36,35 @@ async function mount(projectId: string): Promise<View> {
 afterEach(() => {
   applySession(null);
 });
+
+/**
+ * A component that renders the bound status, reporting each render to `onRender`.
+ */
+function Probe({ onRender }: { onRender: (status: string) => void }): ReactElement {
+  const bound = useBindResource("useThing", sessionStore, { projectId: "t25-0" });
+  onRender(bound.status);
+  return <span>{bound.status}</span>;
+}
+
+/**
+ * A component that binds the store, then suspends on `blocker`, so the render is held across an
+ * eviction and runs again when it resumes.
+ */
+function Late({
+  projectId,
+  blocker: Blocker,
+}: {
+  projectId: string;
+  blocker: LazyExoticComponent<() => ReactElement>;
+}): ReactElement {
+  const bound = useBindResource("useThing", sessionStore, { projectId });
+  return (
+    <span>
+      {bound.status}
+      <Blocker />
+    </span>
+  );
+}
 
 describe("useBindResource()", () => {
   it("returns the fields of the bound store's snapshot and refresh, nothing else", async () => {
@@ -144,18 +173,9 @@ describe("useBindResource()", () => {
       release.open = () => resolve({ default: () => <i>released</i> });
     });
     const Blocker = lazy(() => gate);
-    function Late() {
-      const bound = useBindResource("useThing", sessionStore, { projectId });
-      return (
-        <span>
-          {bound.status}
-          <Blocker />
-        </span>
-      );
-    }
     const screen = render(
       <Suspense fallback={<i>waiting</i>}>
-        <Late />
+        <Late projectId={projectId} blocker={Blocker} />
       </Suspense>,
     );
 
@@ -195,18 +215,13 @@ describe("useBindResource()", () => {
     const unwarm = warm.subscribe(() => {});
     await warm.settled();
     const rendered: string[] = [];
-    function Probe() {
-      const bound = useBindResource("useThing", sessionStore, { projectId: "t25-0" });
-      rendered.push(bound.status);
-      return <span>{bound.status}</span>;
-    }
     const host = document.createElement("div");
     document.body.appendChild(host);
-    host.innerHTML = renderToString(<Probe />);
+    host.innerHTML = renderToString(<Probe onRender={(status) => rendered.push(status)} />);
     rendered.length = 0;
 
     const recoverable: unknown[] = [];
-    const root = hydrateRoot(host, <Probe />, {
+    const root = hydrateRoot(host, <Probe onRender={(status) => rendered.push(status)} />, {
       onRecoverableError: (error) => {
         recoverable.push(error);
       },
