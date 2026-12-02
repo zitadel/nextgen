@@ -90,6 +90,12 @@
 > lets a setting hold a list. The platform project's comes from the
 > server's `oauth.client_document_hosts`.
 >
+> **Amended 2026-12-02, Proposed** (§8, §9):
+> [a consent is remembered](#amendment-2026-12-02-remembered-consent). A
+> client whose identity is assured asks once for what it was granted; one
+> that returns to the person's own device is asked each time, with the
+> person's last choice ticked.
+>
 > **Amended 2026-12-02** (§5, §8): the person chooses which of the
 > requested scopes to grant on the consent step, and only reading starts
 > ticked; an API's scope may declare its access and group, and the words for
@@ -559,8 +565,12 @@ for that user.
   scopes are not settings yet.
 - **What no policy switches off** for a client that is admitted and not
   vouched for:
-  - Consent on every request: nothing is remembered for it, and no request
-    of its is answered without a page (`prompt=none`, a live session).
+  - Consent on every request while its answer goes to a loopback address
+    or a private-use scheme: what the person consented to only ticks the
+    step's lines
+    ([amendment of 2026-12-02](#amendment-2026-12-02-remembered-consent)).
+    A client whose answer goes to an `https` host asks once for what it was
+    granted, as any client does.
   - The consent screen shows the host that serves the client's document and
     the host its answer goes to, and says so when that host is a loopback
     address: any local program can present another client's document and
@@ -968,3 +978,86 @@ them by one allow.
   does for its own, and a server test fails a scope a person's token can
   carry that has no line there. This replaces §5's text keys per scope: the
   key follows from the scope's name.
+
+## Amendment 2026-12-02: remembered consent
+
+**Status:** Proposed.
+
+§8 kept a consent per user, client and API, and §9 asked a client nobody
+vouched for on every request, because nothing stored one. A person who
+connected an agent was asked the same question each time it signed them in.
+Remembering must not turn into granting silently to a client whose identity
+nothing assures: a client that holds no secret and returns to a loopback
+address can be presented by any program on the person's device, which then
+listens on that address. RFC 8252 §8.6 says such a request is not to be
+answered without interaction unless the client's identity can be assured.
+
+- **What is remembered.** One consent per person, client and API, the API
+  named by the `resource` the request named (empty for a request that names
+  none). It holds the scopes granted, the session the person answered in,
+  when they last answered, and a digest of the client as the server read it:
+  its document, for a client that presents one, or its entry in the
+  application's document. It is written in the step that issues the code,
+  only when the person answered the consent step.
+- **The last answer wins, scope by scope.** A scope the step offered takes
+  the person's answer to it; a scope it did not offer keeps what was
+  remembered. Unticking a scope withdraws it; asking for less withdraws
+  nothing.
+- **A client whose identity is assured skips the step** when the request
+  asks for nothing beyond what is remembered for that API. Assured means the
+  client authenticates at the token endpoint with a secret or key, or its
+  answer goes to an `https` URL whose host is not a loopback address. The
+  person signs in and goes straight back to the client; once a live session
+  answers a request (ADR 092 §8), nothing is shown at all.
+- **Any other client is asked each time, with the last choice ticked.** A
+  client that holds no secret and returns to a loopback address, a
+  private-use scheme or plain `http` sees the step on every request. The
+  scopes remembered for it start ticked, and every scope it was not granted
+  starts unticked, whatever its access, so a new read is a deliberate tick
+  too. When none of the remembered scopes is an API scope the request asks
+  for, the step starts as it would with nothing remembered. The login
+  component needs no change: the server marks the lines `selected`.
+- **The step is shown again** when the request asks for a scope that is not
+  remembered (that scope unticked, the others as remembered), when the
+  client's digest changed since the person answered (the client's name,
+  hosts or redirect URIs may have changed), when the request says
+  `prompt=consent`, and when the consent is older than 90 days. Skipping the
+  step does not renew it: an assured client asks at most once in 90 days.
+  The authorization request now keeps its `prompt` for the flow to read, as
+  the TODOs of #2795 asked.
+- **Some scopes are never remembered.** A scope that an operation marked
+  `x-zitadel-returns-secret` names (ADR 094 §5) is asked for each time and
+  never starts ticked: a request for one always shows the step. The list is
+  read from the API's document, so a new operation that returns a
+  credential, such as creating a personal access token
+  (ADR 095, proposed in #3548), joins it by its mark. An API
+  of a customer's application declares no marks yet, and none of its scopes
+  is held back.
+- **A first-party client is unchanged.** It is asked nothing (§3, and the
+  platform issuer's `oauth.first_party_clients`); remembering never makes a
+  client first-party, nor gives a client a scope it was not granted.
+- **A person lists and revokes their consents.** `listMyConsents`
+  (`GET /users/me/consents`) and `revokeMyConsent`
+  (`DELETE /users/me/consents/{consent_id}`) take the person's session
+  cookie or a token issued for them, in the project they signed in to, as
+  the other me operations do. Revoking deletes the consent and ends every
+  refresh grant the client holds for that person, whichever API it named,
+  since a grant's row does not record its API. An access token already
+  issued lives out its few minutes (ADR 037). The operations take no project
+  secret, so the MCP endpoint offers neither as a tool (ADR 092 §4).
+- **What a revoke does not end:** the person's session, and a personal
+  access token created through the client (ADR 095), which is the person's
+  own credential and outlives the client's access by design. Whether
+  revoking a consent should also revoke the tokens created under it is an
+  open question for ADR 095, which notes that nothing yet records which
+  client created one.
+- **What a customer gets.** The flow and the storage are shared, so a
+  customer's third-party clients are remembered by the same rules, and its
+  users list and revoke through the same me operations. The connected-apps
+  component of §8 is not built.
+
+Not decided here: consent events (`consent.given`, `consent.revoked`) and a
+consent's `delegation_id` (§7), which wait for the delegation record; a
+setting for the 90 days; and keying a consent by API rather than by the
+identifier the request named, which matters only for an API with two
+identifiers, such as the platform's API and its MCP endpoint.
