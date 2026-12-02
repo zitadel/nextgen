@@ -144,56 +144,10 @@ func TestMCPEndpoint(t *testing.T) {
 			require.NoError(t, err)
 			names = append(names, tool.Name)
 		}
-		for _, name := range []string{"getProject", "queryUsers", "createTeam", "deleteUser", "publishApplication", "createInvitation", "createProjectClaim", "buildRelease", "getToolSchema"} {
+		for _, name := range []string{"getProject", "queryUsers", "createTeam", "deleteUser", "publishApplication", "createInvitation", "createProjectClaim"} {
 			assert.Contains(t, names, name)
 		}
 		assert.NotContains(t, names, "createSession", "an application calls it while a user signs in")
-	})
-
-	t.Run("a body too long to list is read with getToolSchema, and a wrong one is refused naming the field", func(t *testing.T) {
-		var listed *sdk.Tool
-		for tool, err := range session.Tools(t.Context(), nil) {
-			require.NoError(t, err)
-			if tool.Name == "publishBranding" {
-				listed = tool
-			}
-		}
-		require.NotNil(t, listed)
-		encoded, err := json.Marshal(listed.InputSchema)
-		require.NoError(t, err)
-		assert.Contains(t, string(encoded), "getToolSchema", "the listed body says where its schema is")
-		assert.NotContains(t, string(encoded), "branding-theme-side")
-
-		schema, err := session.CallTool(t.Context(), &sdk.CallToolParams{
-			Name:      "getToolSchema",
-			Arguments: map[string]any{"tool": "publishBranding"},
-		})
-		require.NoError(t, err)
-		require.False(t, schema.IsError, mcpText(t, schema))
-		assert.Contains(t, mcpText(t, schema), `"branding-theme-side"`)
-		assert.Contains(t, mcpText(t, schema), `"centered"`, "the layouts the body takes")
-
-		refused, err := session.CallTool(t.Context(), &sdk.CallToolParams{
-			Name:      "publishBranding",
-			Arguments: map[string]any{"body": map[string]any{"layout": "diagonal"}},
-		})
-		require.NoError(t, err)
-		require.True(t, refused.IsError)
-		var answer struct {
-			Status int `json:"status"`
-			Error  struct {
-				Code    string `json:"code"`
-				Details struct {
-					Details struct {
-						Fields []string `json:"fields"`
-					} `json:"details"`
-				} `json:"details"`
-			} `json:"error"`
-		}
-		require.NoError(t, json.Unmarshal([]byte(mcpText(t, refused)), &answer), mcpText(t, refused))
-		assert.Equal(t, http.StatusBadRequest, answer.Status)
-		assert.Equal(t, "req.invalid", answer.Error.Code)
-		assert.Equal(t, []string{"layout"}, answer.Error.Details.Details.Fields)
 	})
 
 	t.Run("an operation that answers with a credential answers the tool with it", func(t *testing.T) {

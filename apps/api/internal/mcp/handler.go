@@ -233,12 +233,11 @@ func (s *server) buildTools() (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	offered := map[string]offering{}
+	offered := map[string]operation{}
 	for _, offering := range offerings {
-		offered[offering.op.id] = offering
+		offered[offering.op.id] = offering.op
 		mcpServer.AddTool(offering.tool, s.handler(offering.op))
 	}
-	mcpServer.AddTool(schemaTool(), schemaHandler(offered))
 	mcpServer.AddReceivingMiddleware(listingByScope(offered))
 	return sdk.NewStreamableHTTPHandler(
 		func(*http.Request) *sdk.Server { return mcpServer },
@@ -274,22 +273,16 @@ func challenging(challenge string, next http.Handler) http.Handler {
 }
 
 // toolBudget is the most one tool may weigh as a client lists it, in bytes of
-// JSON. Every session carries the whole list in the agent's context. A body
-// heavier than bodyBudget is listed without its schema, so what is left is
-// the parameters and the words: an operation whose tool still outweighs this
-// stays an operation of the API and is not a tool (ADR 092 §3).
-const toolBudget = 4_000
+// JSON. Every session carries the whole list in the agent's context, so one
+// operation whose input repeats many schemas would cost every session more
+// than the tool is worth to it: such an operation stays an operation of the
+// API and is not a tool (ADR 092 §3).
+const toolBudget = 16_000
 
 // offering is an operation with the tool a client is shown for it.
 type offering struct {
 	op   operation
 	tool *sdk.Tool
-	// onDemand says the tool lists its body without the body's schema, which
-	// schemaToolName answers.
-	onDemand bool
-	// whole is the tool's input schema with every part of it, as JSON: what
-	// schemaToolName answers for it.
-	whole json.RawMessage
 }
 
 // tools are the operations a client can be shown, each as its tool, in the
@@ -301,10 +294,7 @@ func (c *catalog) tools() ([]offering, error) {
 		if !op.offered() {
 			continue
 		}
-		if op.id == schemaToolName {
-			return nil, fmt.Errorf("the operation %s takes the name of the endpoint's own tool", op.id)
-		}
-		schema, onDemand, err := c.inputSchema(op)
+		schema, err := c.inputSchema(op)
 		if err != nil {
 			return nil, err
 		}
@@ -316,74 +306,9 @@ func (c *catalog) tools() ([]offering, error) {
 		if len(encoded) > toolBudget {
 			continue
 		}
-		whole, err := c.wholeInputSchema(op)
-		if err != nil {
-			return nil, err
-		}
-		wholeEncoded, err := json.Marshal(whole)
-		if err != nil {
-			return nil, fmt.Errorf("encode the input schema of %s: %w", op.id, err)
-		}
-		offerings = append(offerings, offering{op: op, tool: built, onDemand: onDemand, whole: wholeEncoded})
+		offerings = append(offerings, offering{op: op, tool: built})
 	}
 	return offerings, nil
-}
-
-// schemaToolName is the endpoint's one tool of its own, which no operation of
-// the API may be named: it answers the whole input schema of a tool that
-// lists its body without it.
-const schemaToolName = "getToolSchema"
-
-// schemaTool is the tool that answers a tool's whole input schema. It reads
-// nothing of a project: the schemas are the API's contract, which the server
-// serves to anyone at /api/v1/openapi.json.
-func schemaTool() *sdk.Tool {
-	closedWorld := false
-	return &sdk.Tool{
-		Name:  schemaToolName,
-		Title: "Get a tool's input schema",
-		Description: "Returns the whole input schema of one of this endpoint's tools, with its body's schema. " +
-			"A tool whose body says its schema is too long to list is called after reading it here. " +
-			"Not an operation of the API: the endpoint answers it itself.",
-		InputSchema: map[string]any{
-			"type": "object",
-			"properties": map[string]any{
-				schemaToolArgument: map[string]any{"type": "string", "description": "The tool's name, such as publishBranding."},
-			},
-			"required":             []string{schemaToolArgument},
-			"additionalProperties": false,
-		},
-		Annotations: &sdk.ToolAnnotations{Title: "Get a tool's input schema", ReadOnlyHint: true, OpenWorldHint: &closedWorld},
-	}
-}
-
-// schemaToolArgument is the one argument schemaToolName takes.
-const schemaToolArgument = "tool"
-
-// schemaHandler answers schemaToolName: the named tool's whole input schema,
-// whatever the caller's credential is shown, since the schema is the API's
-// published contract and says nothing of a project.
-func schemaHandler(offered map[string]offering) sdk.ToolHandler {
-	return func(_ context.Context, req *sdk.CallToolRequest) (*sdk.CallToolResult, error) {
-		var args map[string]json.RawMessage
-		if err := json.Unmarshal(req.Params.Arguments, &args); err != nil {
-			return failure(map[string]any{"message": "the arguments are not a JSON object"}), nil
-		}
-		for name := range args {
-			if name != schemaToolArgument {
-				return failure(map[string]any{"message": fmt.Sprintf("%s takes no argument called %s", schemaToolName, name)}), nil
-			}
-		}
-		var name string
-		if err := json.Unmarshal(args[schemaToolArgument], &name); err != nil || name == "" {
-			return failure(map[string]any{"message": fmt.Sprintf("%s takes the name of a tool as %s", schemaToolName, schemaToolArgument)}), nil
-		}
-		named, ok := offered[name]
-		if !ok {
-			return failure(map[string]any{"message": fmt.Sprintf("this endpoint has no tool called %s", name)}), nil
-		}
-		return text(string(named.whole)), nil
-	}
 }
 
 // listMethod is the protocol's method for listing a server's tools.
@@ -405,15 +330,13 @@ func cacheHint(_ context.Context, req sdk.Request, hint *sdk.Cacheable) {
 	}
 }
 
-// listingByScope shows a client only the tools its credential's scopes cover,
-// and schemaToolName when one of them lists its body without the body's
-// schema.
+// listingByScope shows a client only the tools its credential's scopes cover.
 //
 // It narrows the list and decides nothing else. A call is the operation's own
 // request, which the API authorizes as it authorizes that request from the
 // network, so a tool a client calls without having been shown it is answered
 // there, by the API's own checks. This list is no substitute for them.
-func listingByScope(offered map[string]offering) sdk.Middleware {
+func listingByScope(offered map[string]operation) sdk.Middleware {
 	return func(next sdk.MethodHandler) sdk.MethodHandler {
 		return func(ctx context.Context, method string, req sdk.Request) (sdk.Result, error) {
 			result, err := next(ctx, method, req)
@@ -425,21 +348,9 @@ func listingByScope(offered map[string]offering) sdk.Middleware {
 			// The library shares its tools between requests, so the page is
 			// copied before it is narrowed.
 			shown := *listed
-			onDemand := false
 			shown.Tools = slices.DeleteFunc(slices.Clone(listed.Tools), func(tool *sdk.Tool) bool {
-				named, ok := offered[tool.Name]
-				if !ok {
-					return tool.Name != schemaToolName
-				}
-				if !from.credential.covers(named.op) {
-					return true
-				}
-				onDemand = onDemand || named.onDemand
-				return false
+				return !from.credential.covers(offered[tool.Name])
 			})
-			if !onDemand {
-				shown.Tools = slices.DeleteFunc(shown.Tools, func(tool *sdk.Tool) bool { return tool.Name == schemaToolName })
-			}
 			return &shown, nil
 		}
 	}
@@ -462,10 +373,9 @@ func (s *server) verify(ctx context.Context, token string, _ *http.Request) (*au
 }
 
 // instructions is what the server tells every client about its tools.
-const instructions = "Each tool but " + schemaToolName + " is one operation of the Zitadel API, called with the credential this connection carries. " +
+const instructions = "Each tool is one operation of the Zitadel API, called with the credential this connection carries. " +
 	"A project_id you leave out means the credential's own project: a project secret's project, or the home project of the person signed in, which holds their account and not necessarily their work; search reads further, as its description says. " +
 	"A tool's name is the operation's operationId, as the API reference names it. " +
-	"A body whose schema is too long to list says so: read the tool's whole schema with " + schemaToolName + " before you send one. " +
 	"You are shown the tools this credential's scopes allow. " +
 	"Confirm with the user before calling a tool that creates, changes or deletes. A tool that deletes, revokes, rolls back, deploys or replaces a password asks the user itself where its description says so, and is then refused when it cannot. " +
 	"A tool that returns a resource, or a page of them, and no credential, takes fields: dot-paths such as [\"occurred_at\", \"payload.operation_id\"] that each resource is cut to, nested as it was; a page keeps its next_page_token. Name them to keep a large result small. " +

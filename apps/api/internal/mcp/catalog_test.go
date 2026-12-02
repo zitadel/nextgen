@@ -2,7 +2,6 @@ package mcp
 
 import (
 	"encoding/json"
-	"net/http"
 	"slices"
 	"strings"
 	"testing"
@@ -17,9 +16,10 @@ import (
 // listBudget is the most the whole tool list may weigh, in bytes of JSON, as
 // a client whose credential carries every scope is shown it. Every session
 // carries the list in the agent's context, so growth is a cost someone has to
-// decide on (ADR 092 §3). It was 142,000 until a body heavier than
-// bodyBudget was listed without its schema.
-const listBudget = 100_000
+// decide on (ADR 092 §3). It was raised from 130,000 for the agent notes,
+// the three operations that answer with a credential, and the fields
+// argument of the tools that return a resource or a page of them.
+const listBudget = 142_000
 
 func embeddedCatalog(t *testing.T) *catalog {
 	t.Helper()
@@ -137,9 +137,8 @@ func TestCatalogMarksWhatIsSentUnasked(t *testing.T) {
 func TestInputSchemaNamesParametersAndBody(t *testing.T) {
 	t.Parallel()
 	c := embeddedCatalog(t)
-	schema, onDemand, err := c.inputSchema(operationNamed(t, c, "updateUser"))
+	schema, err := c.inputSchema(operationNamed(t, c, "updateUser"))
 	require.NoError(t, err)
-	assert.False(t, onDemand, "its body is short enough to list whole")
 
 	properties, ok := schema["properties"].(map[string]any)
 	require.True(t, ok)
@@ -153,7 +152,7 @@ func TestInputSchemaNamesParametersAndBody(t *testing.T) {
 func TestInputSchemaNeverRequiresTheProject(t *testing.T) {
 	t.Parallel()
 	c := embeddedCatalog(t)
-	schema, _, err := c.inputSchema(operationNamed(t, c, "listEvents"))
+	schema, err := c.inputSchema(operationNamed(t, c, "listEvents"))
 	require.NoError(t, err)
 
 	assert.NotContains(t, schema, "required")
@@ -172,7 +171,7 @@ func TestProjectDefaultIsSaidOnlyWhereItHolds(t *testing.T) {
 	t.Parallel()
 	c := embeddedCatalog(t)
 	describes := func(id string) any {
-		schema, _, err := c.inputSchema(operationNamed(t, c, id))
+		schema, err := c.inputSchema(operationNamed(t, c, id))
 		require.NoError(t, err)
 		properties, ok := schema["properties"].(map[string]any)
 		require.True(t, ok)
@@ -187,20 +186,8 @@ func TestProjectDefaultIsSaidOnlyWhereItHolds(t *testing.T) {
 	assert.Contains(t, search, "The project to search")
 }
 
-// bothSchemas is an operation's input schema as a client lists it and as
-// getToolSchema answers it, which are the same unless its body is too long to
-// list.
-func bothSchemas(t *testing.T, c *catalog, op operation) []map[string]any {
-	t.Helper()
-	listed, _, err := c.inputSchema(op)
-	require.NoError(t, err, op.id)
-	whole, err := c.wholeInputSchema(op)
-	require.NoError(t, err, op.id)
-	return []map[string]any{listed, whole}
-}
-
-// Every tool's schema stands alone, as listed and whole: a reference points
-// into its own $defs, and nothing a client has no use for travels with it.
+// Every tool's schema stands alone: a reference points into its own $defs,
+// and nothing a client has no use for travels with it.
 func TestInputSchemasStandAlone(t *testing.T) {
 	t.Parallel()
 	c := embeddedCatalog(t)
@@ -208,33 +195,23 @@ func TestInputSchemasStandAlone(t *testing.T) {
 		if !op.offered() {
 			continue
 		}
-		for _, schema := range bothSchemas(t, c, op) {
-			standsAlone(t, op, schema)
-		}
-	}
-}
-
-func standsAlone(t *testing.T, op operation, schema map[string]any) {
-	t.Helper()
-	defs, _ := schema["$defs"].(map[string]any)
-	walk(schema, func(keyword string, value any) {
-		if keyword == "$ref" {
-			name, ok := strings.CutPrefix(value.(string), defsRefPrefix)
-			require.Truef(t, ok, "%s refers to %v, outside its $defs", op.id, value)
-			require.Containsf(t, defs, name, "%s refers to a schema its $defs lack", op.id)
-		}
-		assert.Falsef(t, droppedKeyword(keyword), "%s carries %s", op.id, keyword)
-	})
-	// Nor does anything else in it name a component of the document, as the
-	// mapping of an OpenAPI discriminator does: a client that resolves what
-	// it reads would find nothing there.
-	encoded, err := json.Marshal(schema)
-	require.NoError(t, err, op.id)
-	assert.NotContainsf(t, string(encoded), "#/components/", "%s names a component of the document", op.id)
-	// Every component it holds is one it refers to: a body listed without
-	// its schema leaves the body's components out.
-	for name := range defs {
-		assert.Containsf(t, string(encoded), `"`+defsRefPrefix+name+`"`, "%s carries %s and refers to it nowhere", op.id, name)
+		schema, err := c.inputSchema(op)
+		require.NoError(t, err, op.id)
+		defs, _ := schema["$defs"].(map[string]any)
+		walk(schema, func(keyword string, value any) {
+			if keyword == "$ref" {
+				name, ok := strings.CutPrefix(value.(string), defsRefPrefix)
+				require.Truef(t, ok, "%s refers to %v, outside its $defs", op.id, value)
+				require.Containsf(t, defs, name, "%s refers to a schema its $defs lack", op.id)
+			}
+			assert.Falsef(t, droppedKeyword(keyword), "%s carries %s", op.id, keyword)
+		})
+		// Nor does anything else in it name a component of the document, as
+		// the mapping of an OpenAPI discriminator does: a client that
+		// resolves what it reads would find nothing there.
+		encoded, err := json.Marshal(schema)
+		require.NoError(t, err, op.id)
+		assert.NotContainsf(t, string(encoded), "#/components/", "%s names a component of the document", op.id)
 	}
 }
 
@@ -274,7 +251,7 @@ func TestInputSchemaKeepsPropertiesNamedLikeExtensions(t *testing.T) {
 		if !op.offered() {
 			continue
 		}
-		schema, err := c.wholeInputSchema(op)
+		schema, err := c.inputSchema(op)
 		require.NoError(t, err, op.id)
 		var check func(node any)
 		check = func(node any) {
@@ -302,7 +279,7 @@ func TestInputSchemaKeepsPropertiesNamedLikeExtensions(t *testing.T) {
 
 	at := slices.IndexFunc(c.operations, func(op operation) bool { return op.id == "publishSchema" })
 	require.GreaterOrEqual(t, at, 0)
-	schema, err := c.wholeInputSchema(c.operations[at])
+	schema, err := c.inputSchema(c.operations[at])
 	require.NoError(t, err)
 	encoded, err := json.Marshal(schema)
 	require.NoError(t, err)
@@ -345,27 +322,21 @@ func TestToolListStaysWithinItsBudget(t *testing.T) {
 	t.Parallel()
 	offerings, err := embeddedCatalog(t).tools()
 	require.NoError(t, err)
-	listed := []any{schemaTool()}
-	var onDemand []string
+	listed := make([]any, 0, len(offerings))
 	for _, offering := range offerings {
 		listed = append(listed, offering.tool)
-		if offering.onDemand {
-			onDemand = append(onDemand, offering.op.id)
-		}
 	}
 	encoded, err := json.Marshal(listed)
 	require.NoError(t, err)
 
-	t.Logf("%d tools weigh %d bytes; %d list their body without its schema: %v", len(listed), len(encoded), len(onDemand), onDemand)
+	t.Logf("%d tools weigh %d bytes", len(listed), len(encoded))
 	assert.Less(t, len(encoded), listBudget)
 }
 
 // One tool may not outweigh toolBudget, since every session pays for it. An
 // operation that does is left out, and this names each one, so that the next
 // operation to grow past the budget is dropped by a decision and not by
-// surprise. A body too long to list does not make one: it is listed without
-// its schema. So buildRelease, whose bundle repeats the schema of every kind
-// of config, is a tool.
+// surprise.
 func TestOnlyTheseOperationsOutweighATool(t *testing.T) {
 	t.Parallel()
 	c := embeddedCatalog(t)
@@ -382,94 +353,10 @@ func TestOnlyTheseOperationsOutweighATool(t *testing.T) {
 		}
 	}
 
-	assert.Empty(t, outweighing)
-	assert.True(t, listed["buildRelease"])
-}
-
-// A body too long to list is listed as an object that says where its schema
-// is, and getToolSchema answers that schema whole, as it answers every tool's.
-// A body short enough is listed whole, and its tool never sends an agent to
-// read it elsewhere.
-func TestABodyTooLongToListIsReadOnDemand(t *testing.T) {
-	t.Parallel()
-	c := embeddedCatalog(t)
-	offerings, err := c.tools()
-	require.NoError(t, err)
-	byName := map[string]offering{}
-	for _, offering := range offerings {
-		byName[offering.op.id] = offering
-	}
-	body := func(schema map[string]any) map[string]any {
-		properties, _ := schema["properties"].(map[string]any)
-		listed, _ := properties[bodyArgument].(map[string]any)
-		return listed
-	}
-
-	t.Run("a long one is an object with a pointer", func(t *testing.T) {
-		t.Parallel()
-		branding := byName["publishBranding"]
-		require.True(t, branding.onDemand)
-		schema, ok := branding.tool.InputSchema.(map[string]any)
-		require.True(t, ok)
-		assert.Equal(t, map[string]any{"type": "object", "description": onDemandBody}, body(schema))
-		assert.Equal(t, map[string]any{"project-id": map[string]any{"pattern": "^[a-zA-Z0-9_-]+$", "type": "string"}}, schema["$defs"],
-			"the body's components stay out of the list, and the parameter's stay in")
-	})
-	t.Run("its whole schema is what getToolSchema answers", func(t *testing.T) {
-		t.Parallel()
-		var whole map[string]any
-		require.NoError(t, json.Unmarshal(byName["publishBranding"].whole, &whole))
-		assert.Equal(t, map[string]any{"$ref": defsRefPrefix + "branding"}, body(whole))
-		assert.Contains(t, whole["$defs"], "branding-theme-side")
-		standsAlone(t, byName["publishBranding"].op, whole)
-	})
-	t.Run("a short one is listed whole", func(t *testing.T) {
-		t.Parallel()
-		team := byName["createTeam"]
-		assert.False(t, team.onDemand)
-		schema, ok := team.tool.InputSchema.(map[string]any)
-		require.True(t, ok)
-		assert.Equal(t, map[string]any{"$ref": defsRefPrefix + "create-team-request"}, body(schema))
-		assert.JSONEq(t, string(team.whole), string(must(json.Marshal(schema))))
-	})
-	t.Run("every listed body is whole and short, or says where it is", func(t *testing.T) {
-		t.Parallel()
-		for _, offering := range offerings {
-			if offering.op.body == nil {
-				assert.False(t, offering.onDemand, offering.op.id)
-				continue
-			}
-			schema, ok := offering.tool.InputSchema.(map[string]any)
-			require.True(t, ok)
-			if offering.onDemand {
-				assert.Equal(t, onDemandBody, body(schema)["description"], offering.op.id)
-				assert.Greater(t, len(offering.whole), len(must(json.Marshal(schema))), offering.op.id)
-				continue
-			}
-			assert.JSONEq(t, string(offering.whole), string(must(json.Marshal(schema))), offering.op.id)
-			assert.NotContains(t, must(json.Marshal(schema)), onDemandBody, offering.op.id)
-		}
-	})
-}
-
-func must[T any](value T, err error) T {
-	if err != nil {
-		panic(err)
-	}
-	return value
-}
-
-// getToolSchema is the endpoint's own name, which no operation may take: a
-// tool of that name would be shadowed, and the endpoint refuses to build.
-func TestNoOperationTakesTheSchemaToolsName(t *testing.T) {
-	t.Parallel()
-	for _, op := range embeddedCatalog(t).operations {
-		assert.NotEqual(t, schemaToolName, op.id)
-	}
-
-	c := &catalog{operations: []operation{{id: schemaToolName, method: http.MethodGet, path: "/x", secret: true, scopes: []string{"x.read"}}}}
-	_, err := c.tools()
-	require.Error(t, err)
+	// buildRelease takes the files of .zitadel/ as written on disk, and its
+	// input repeats the schema of every kind of config. An agent publishes
+	// each kind with its own tool and then calls createRelease.
+	assert.Equal(t, []string{"buildRelease"}, outweighing)
 }
 
 // A note goes into the tool's description after the operation's first
@@ -587,7 +474,7 @@ func TestInputSchemaTakesFieldsWhereTheAnswerIsAResource(t *testing.T) {
 		// Their answers hold a credential shown once, which a path could cut.
 		"publishApplication": false, "createInvitation": false, "createProjectClaim": false,
 	} {
-		schema, _, err := c.inputSchema(operationNamed(t, c, id))
+		schema, err := c.inputSchema(operationNamed(t, c, id))
 		require.NoError(t, err)
 		_, ok := schema["properties"].(map[string]any)[fieldsArgument]
 		assert.Equal(t, takes, ok, id)

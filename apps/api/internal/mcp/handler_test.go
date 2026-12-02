@@ -381,7 +381,7 @@ func TestEndpointListsTheToolsTheCredentialsScopesCover(t *testing.T) {
 	t.Run("a credential that carries every scope is shown every tool", func(t *testing.T) {
 		t.Parallel()
 		all := toolNames(t, e.connect(t, &person{}))
-		for _, name := range []string{"getUser", "queryUsers", "createUser", "deleteUser", "getTeam", "buildRelease", schemaToolName} {
+		for _, name := range []string{"getUser", "queryUsers", "createUser", "deleteUser", "getTeam"} {
 			assert.Contains(t, all, name)
 		}
 	})
@@ -397,7 +397,7 @@ func TestEndpointListsTheToolsTheCredentialsScopesCover(t *testing.T) {
 	t.Run("no scope makes a tool of an operation that cannot be one", func(t *testing.T) {
 		t.Parallel()
 		all := toolNames(t, e.connect(t, &person{}))
-		for _, name := range []string{"createAuthAttempt", "createSession", "getMySession"} {
+		for _, name := range []string{"createAuthAttempt", "createSession", "getMySession", "buildRelease"} {
 			assert.NotContains(t, all, name)
 		}
 	})
@@ -421,103 +421,6 @@ func TestEndpointListsTheToolsTheCredentialsScopesCover(t *testing.T) {
 		none := newEndpoint(t, func(string) bool { return false }, &fakeAPI{status: http.StatusOK})
 		assert.Empty(t, toolNames(t, none.connect(t, &person{})))
 	})
-}
-
-// A body too long to list is read with getToolSchema, which the list carries
-// whenever a tool it shows lists its body without the body's schema. The
-// endpoint answers it itself, from the document: the API is not asked.
-func TestABodyTooLongToListIsReadWithTheSchemaTool(t *testing.T) {
-	t.Parallel()
-	api := &fakeAPI{status: http.StatusOK, body: `{}`}
-	e := newEndpoint(t, everyScope, api)
-	session := e.connect(t, &person{})
-	// Run once every subtest has: none of them asked the API anything.
-	t.Cleanup(func() { assert.Empty(t, api.requests(), "the endpoint answers it from the document") })
-	call := func(t *testing.T, arguments any) *sdk.CallToolResult {
-		t.Helper()
-		result, err := session.CallTool(t.Context(), &sdk.CallToolParams{Name: schemaToolName, Arguments: arguments})
-		require.NoError(t, err)
-		return result
-	}
-
-	t.Run("it is listed beside a tool whose body is read on demand", func(t *testing.T) {
-		t.Parallel()
-		listed, err := session.ListTools(t.Context(), nil)
-		require.NoError(t, err)
-		var schemaTool, branding *sdk.Tool
-		for _, tool := range listed.Tools {
-			switch tool.Name {
-			case schemaToolName:
-				schemaTool = tool
-			case "publishBranding":
-				branding = tool
-			}
-		}
-		require.NotNil(t, schemaTool)
-		require.NotNil(t, branding)
-		assert.True(t, schemaTool.Annotations.ReadOnlyHint)
-		encoded, err := json.Marshal(branding.InputSchema)
-		require.NoError(t, err)
-		assert.Contains(t, string(encoded), onDemandBody)
-	})
-	t.Run("it is not listed where no tool shown needs it", func(t *testing.T) {
-		t.Parallel()
-		assert.NotContains(t, toolNames(t, e.connectWith(t, &person{}, personToken)), schemaToolName,
-			"getUser and createTeam list their bodies whole")
-		assert.Contains(t, toolNames(t, e.connectWith(t, &person{}, userReader)), schemaToolName,
-			"queryUsers reads its body on demand")
-	})
-	t.Run("it answers a tool's whole input schema", func(t *testing.T) {
-		t.Parallel()
-		result := call(t, map[string]any{"tool": "publishBranding"})
-		require.False(t, result.IsError, textOf(t, result))
-		var whole map[string]any
-		require.NoError(t, json.Unmarshal([]byte(textOf(t, result)), &whole))
-		assert.Equal(t, "object", whole["type"])
-		assert.Contains(t, whole["$defs"], "branding")
-		assert.Contains(t, whole["properties"], bodyArgument)
-		assert.NotContains(t, textOf(t, result), onDemandBody)
-	})
-	t.Run("it answers for a tool listed whole too", func(t *testing.T) {
-		t.Parallel()
-		result := call(t, map[string]any{"tool": "createTeam"})
-		require.False(t, result.IsError, textOf(t, result))
-		assert.Contains(t, textOf(t, result), "create-team-request")
-	})
-	t.Run("it refuses what names no tool", func(t *testing.T) {
-		t.Parallel()
-		for _, arguments := range []any{
-			map[string]any{"tool": "createSession"},
-			map[string]any{"tool": schemaToolName},
-			map[string]any{},
-			map[string]any{"tool": 7},
-			map[string]any{"tool": "createTeam", "body": map[string]any{}},
-		} {
-			result := call(t, arguments)
-			assert.True(t, result.IsError, "%v: %s", arguments, textOf(t, result))
-		}
-	})
-}
-
-// A body listed without its schema is sent as the call gives it: the listed
-// schema takes any object, and the API checks the body as it checks one sent
-// over HTTP.
-func TestABodyReadOnDemandIsSentAsGiven(t *testing.T) {
-	t.Parallel()
-	api := &fakeAPI{status: http.StatusCreated, body: `{"id":"brd_1"}`}
-	session := newEndpoint(t, everyScope, api).connect(t, &person{})
-
-	result, err := session.CallTool(t.Context(), &sdk.CallToolParams{
-		Name:      "publishBranding",
-		Arguments: map[string]any{"body": map[string]any{"layout": "split", "theme": map[string]any{"light": map[string]any{}}}},
-	})
-	require.NoError(t, err)
-	require.False(t, result.IsError, textOf(t, result))
-
-	sent := api.requests()
-	require.Len(t, sent, 1)
-	assert.Equal(t, http.MethodPost, sent[0].Method)
-	assert.JSONEq(t, `{"layout":"split","theme":{"light":{}}}`, sent[0].Body)
 }
 
 // The list is the caller's own, since its credential's scopes decide it: the
@@ -982,7 +885,7 @@ func TestUnaskedDestructiveCallIsSentFromAClientThatCannotAsk(t *testing.T) {
 
 	c := embeddedCatalog(t)
 	op := operationNamed(t, c, "cancelInvitation")
-	schema, _, err := c.inputSchema(op)
+	schema, err := c.inputSchema(op)
 	require.NoError(t, err)
 	described := tool(op, schema)
 	assert.NotContains(t, described.Description, confirmationNote)
