@@ -1207,6 +1207,23 @@ type Handler interface {
 	//
 	// GET /invitations
 	ListInvitations(ctx context.Context, params ListInvitationsParams) (ListInvitationsRes, error)
+	// ListMyConsents implements listMyConsents operation.
+	//
+	// Lists what the signed-in user consented to OAuth clients doing, the last answered first, paginated
+	// with a cursor. A consent is kept per client and API, with the user's answer for each scope the
+	// client was offered.
+	//
+	// A client whose answer goes to an `https` host is not asked again for scopes the user answered for;
+	// one that returns to a loopback address is asked each time, with the last answer ticked.
+	// `revokeMyConsent` (`DELETE /users/me/consents/{consent_id}`) ends one.
+	//
+	// With `project_id`, the consents are listed only when the session belongs to that project.
+	//
+	// A token issued for the person reads the consents too, when it carries `user.read`. A project secret
+	// is no person: it is answered `401`, as a request without a credential.
+	//
+	// GET /users/me/consents
+	ListMyConsents(ctx context.Context, params ListMyConsentsParams) (ListMyConsentsRes, error)
 	// ListMyIdentityLinks implements listMyIdentityLinks operation.
 	//
 	// Lists the identity provider accounts a sign-in linked to the signed-in user, oldest first. The
@@ -1711,6 +1728,21 @@ type Handler interface {
 	//
 	// POST /projects/{project_id}/previews/remove
 	RemoveProjectPreview(ctx context.Context, req *RemovePreviewRequest, params RemoveProjectPreviewParams) (RemoveProjectPreviewRes, error)
+	// RevokeMyConsent implements revokeMyConsent operation.
+	//
+	// Revokes one of the signed-in user's consents, by the `id` that `listMyConsents`
+	// (`GET /users/me/consents`) lists, and ends every refresh token its client holds for the user.
+	//
+	// The client is asked for consent again at its next sign-in. An access token it already holds stays
+	// valid until it expires, within minutes. The user's sessions are not touched, and neither is a
+	// personal access token the user created through the client.
+	//
+	// With `project_id`, the consent is revoked only when the session belongs to that project. Cookie
+	// requests follow the `sessionCookie` scheme's CSRF rules. Only the person's session revokes a
+	// consent: a token issued to a client does not, as it does not end a session either.
+	//
+	// DELETE /users/me/consents/{consent_id}
+	RevokeMyConsent(ctx context.Context, params RevokeMyConsentParams) (RevokeMyConsentRes, error)
 	// RevokeMyPersonalAccessToken implements revokeMyPersonalAccessToken operation.
 	//
 	// Revokes one of the caller's personal access tokens by deleting its record, so the token is refused

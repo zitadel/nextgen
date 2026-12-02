@@ -3,6 +3,9 @@ package service
 import (
 	"cmp"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"net/url"
 	"slices"
@@ -63,6 +66,10 @@ type RequestClient struct {
 	// DocumentHost is the host that serves the client's metadata document,
 	// empty for a client of an application.
 	DocumentHost string
+	// Digest is the client as the server read it: its name and document.
+	// A remembered consent asks again when it changed (ADR 082, amendment
+	// of 2026-12-02).
+	Digest string
 }
 
 // ClientDirectory finds the client of an OAuth request: a client of the
@@ -244,7 +251,12 @@ func (d *ClientDirectory) RequestClient(ctx context.Context, projectID, deployme
 			return nil, err
 		}
 		host := clientDocumentHost(clientID)
-		return &RequestClient{Name: cmp.Or(document.Name, host), Public: true, DocumentHost: host}, nil
+		name := cmp.Or(document.Name, host)
+		digest, err := clientDigest(name, document)
+		if err != nil {
+			return nil, err
+		}
+		return &RequestClient{Name: name, Public: true, DocumentHost: host, Digest: digest}, nil
 	}
 	served, err := d.applications.ServedClientOf(ctx, projectID, deploymentID, clientID)
 	if err != nil {
@@ -254,11 +266,30 @@ func (d *ClientDirectory) RequestClient(ctx context.Context, projectID, deployme
 	if err != nil {
 		return nil, domain.ErrInternal(err).WithMessage("failed to parse stored application")
 	}
+	name := cmp.Or(served.Document.Name, application.Name)
+	digest, err := clientDigest(name, served.Document)
+	if err != nil {
+		return nil, err
+	}
 	return &RequestClient{
-		Name:       cmp.Or(served.Document.Name, application.Name),
+		Name:       name,
 		FirstParty: d.firstParty(projectID, clientID, served.Document).IsFirstParty,
 		Public:     served.Document.IsPublic(),
+		Digest:     digest,
 	}, nil
+}
+
+// clientDigest is the SHA-256 of the client's name and document, as JSON.
+func clientDigest(name string, document domain.ApplicationClientDocument) (string, error) {
+	encoded, err := json.Marshal(struct {
+		Name     string                           `json:"name"`
+		Document domain.ApplicationClientDocument `json:"document"`
+	}{name, document})
+	if err != nil {
+		return "", domain.ErrInternal(err).WithMessage("failed to encode the client")
+	}
+	sum := sha256.Sum256(encoded)
+	return hex.EncodeToString(sum[:]), nil
 }
 
 // document reads the client's document, where the project admits one. The

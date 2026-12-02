@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -501,7 +502,12 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		service.NewClientDocuments(clientDocumentClient, clientDocumentCache),
 		service.PlatformClientDocuments{Admitted: cfg.OAuth.ClientDocuments}, clientAdmission, ownOrigin).
 		WithPlatformFirstPartyClients(cfg.OAuth.FirstPartyClients)
+	secretScopes, err := platformSecretScopes(cfg.Server.PublicBase)
+	if err != nil {
+		return err
+	}
 	stateMachine := service.NewFlowEngine(service.FlowEngineDeps{
+		SecretScopes:   secretScopes,
 		DB:             serviceDBPool,
 		Schemas:        storageSchemaResolver,
 		SchemaStore:    schemaStore,
@@ -1347,6 +1353,29 @@ func platformLoginPath(publicBase *url.URL, consolePath string) string {
 // (RFC 8707): the URL its operations are served under.
 func apiAudience(publicBase *url.URL) string {
 	return strings.TrimRight(publicBase.String(), "/") + client.PathPrefix
+}
+
+// platformSecretScopes names, for the platform's API by either of its
+// identifiers, the scopes a consent never remembers: those of the operations
+// that answer with a credential (ADR 082, amendment of 2026-12-02). No other
+// API declares any yet.
+func platformSecretScopes(base string) (service.SecretScopesOf, error) {
+	publicBase, err := url.Parse(base)
+	if err != nil {
+		return nil, fmt.Errorf("failed to parse server public base: %w", err)
+	}
+	origin, err := publicOrigin(base)
+	if err != nil {
+		return nil, err
+	}
+	publicBase.Scheme, publicBase.Host, _ = strings.Cut(origin, "://")
+	identifiers := []string{apiAudience(publicBase), endpointAudience(publicBase)}
+	return func(resource string) ([]string, error) {
+		if !slices.Contains(identifiers, resource) {
+			return nil, nil
+		}
+		return api.SecretScopes()
+	}, nil
 }
 
 // endpointAudience is the identifier of the MCP endpoint: its URL, which is

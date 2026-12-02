@@ -193,6 +193,10 @@ paths:
     $ref: endpoints/users/by_id/teams/methods.yaml
   /users/me:
     $ref: endpoints/users/me/methods.yaml
+  /users/me/consents:
+    $ref: endpoints/users/me/consents/methods.yaml
+  /users/me/consents/{consent_id}:
+    $ref: endpoints/users/me/consents/by_id/methods.yaml
   /users/me/identity_links:
     $ref: endpoints/users/me/identity_links/methods.yaml
   /users/me/passkeys:

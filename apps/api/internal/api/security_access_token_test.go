@@ -344,6 +344,7 @@ func TestAPersonsTokenReadsWhatIsTheirOwn(t *testing.T) {
 		api.ListMyIdentityLinksOperation: "user.read",
 		api.GetMyPasswordStateOperation:  "user.read",
 		api.ListMySessionsOperation:      "session.read",
+		api.ListMyConsentsOperation:      "user.read",
 	}
 	require.Len(t, personOwnOperations, len(want))
 	for operation, scope := range want {

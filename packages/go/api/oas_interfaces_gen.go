@@ -401,6 +401,10 @@ type ListInvitationsRes interface {
 	listInvitationsRes()
 }
 
+type ListMyConsentsRes interface {
+	listMyConsentsRes()
+}
+
 type ListMyIdentityLinksRes interface {
 	listMyIdentityLinksRes()
 }
@@ -587,6 +591,10 @@ type RemoveProjectPreviewRes interface {
 
 type RequestApiRes interface {
 	requestApiRes()
+}
+
+type RevokeMyConsentRes interface {
+	revokeMyConsentRes()
 }
 
 type RevokeMyPersonalAccessTokenRes interface {

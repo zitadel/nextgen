@@ -227,6 +227,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	ListInvitationsOperation: []string{
 		"grant.read",
 	},
+	ListMyConsentsOperation: []string{
+		"user.read",
+	},
 	ListMyIdentityLinksOperation: []string{
 		"user.read",
 	},
@@ -428,6 +431,7 @@ var operationRolesSessionCookie = map[string][]string{
 	ListEventsOperation:                  []string{},
 	ListFlowDefinitionsOperation:         []string{},
 	ListInvitationsOperation:             []string{},
+	ListMyConsentsOperation:              []string{},
 	ListMyIdentityLinksOperation:         []string{},
 	ListMyPasskeysOperation:              []string{},
 	ListMyPersonalAccessTokensOperation:  []string{},
@@ -451,6 +455,7 @@ var operationRolesSessionCookie = map[string][]string{
 	QueryUsersOperation:                  []string{},
 	RejectInvitationOperation:            []string{},
 	RemoveProjectOriginOperation:         []string{},
+	RevokeMyConsentOperation:             []string{},
 	RevokeMyPersonalAccessTokenOperation: []string{},
 	RevokeMySessionOperation:             []string{},
 	RevokeReleaseOperation:               []string{},

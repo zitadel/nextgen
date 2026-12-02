@@ -3,6 +3,7 @@ package flowengine
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/zitadel/nextgen/internal/domain"
 )
@@ -11,7 +12,8 @@ import (
 // for (ADR 081 §9, §11).
 type AuthRequestService interface {
 	// Consent returns what the person must agree to before the request is
-	// answered, or nil when the request needs no consent.
+	// answered, or nil when the request needs no consent. A consent the
+	// person already gave for every scope asked is [Consent.Remembered].
 	Consent(ctx context.Context, in AuthRequestInput) (*Consent, error)
 	// Answer gives the request its authorization code, for the person the
 	// flow signed in and the session the flow runs in, and returns where the
@@ -33,10 +35,14 @@ type AuthRequestInput struct {
 	RequestID string
 	UserID    string
 	SessionID string
-	// Scopes are the scopes the person granted on the consent step, which
-	// the code is issued for in place of the requested ones. Nil when no
-	// consent was asked: the request keeps the scopes it asked for.
+	// Scopes are the scopes the person granted on the consent step, or the
+	// ones a remembered consent grants, which the code is issued for in
+	// place of the requested ones. Nil when no consent was asked: the
+	// request keeps the scopes it asked for.
 	Scopes []string
+	// Answered is whether the person answered the consent step in this
+	// flow, which the answer remembers (ADR 082, amendment of 2026-12-02).
+	Answered bool
 }
 
 // Consent is what a client asks a person to let it do.
@@ -48,6 +54,15 @@ type Consent struct {
 	// Scopes are the scopes the request asks for, as the token will carry
 	// them.
 	Scopes []string
+	// Selected are the scopes the step starts ticked: the person's last
+	// answer. Nil starts it as with nothing remembered, reading and staying
+	// connected ticked.
+	Selected []string
+	// Remembered is whether the person already answered for every scope
+	// asked, for a client whose identity is assured: the step is skipped
+	// and the code is issued for Granted.
+	Remembered bool
+	Granted    []string
 }
 
 // ConsentClient is the client that asks.
@@ -79,6 +94,9 @@ const (
 	ConsentGiven ConsentProgress = "given"
 	// ConsentDenied: the person refused, and the request is over.
 	ConsentDenied ConsentProgress = "denied"
+	// ConsentRemembered: the person answered for every scope before, and
+	// the step was skipped.
+	ConsentRemembered ConsentProgress = "remembered"
 )
 
 // The consent step's two actions.
@@ -119,6 +137,7 @@ func (r *Runtime) authRequestInput(state *State) AuthRequestInput {
 		UserID:    state.CollectedData.UserID,
 		SessionID: state.SessionID,
 		Scopes:    state.ConsentScopes,
+		Answered:  state.Consent == ConsentGiven,
 	}
 }
 
@@ -129,8 +148,12 @@ func (r *Runtime) authRequestInput(state *State) AuthRequestInput {
 //
 // It asks only a person who has proven who they are: for an attempt that is
 // not complete it returns nil, and the handoff that follows fails closed.
+//
+// A consent the person already gave for every scope asked skips the step,
+// unless the step already shows: then it returns nil and records the
+// remembered grant in state, which the answer issues the code for.
 func (r *Runtime) askConsent(ctx context.Context, state *State) (*Step, error) {
-	if state.AuthRequestID == nil || state.Consent == ConsentGiven {
+	if state.AuthRequestID == nil || state.Consent == ConsentGiven || state.Consent == ConsentRemembered {
 		return nil, nil
 	}
 	if r.authRequests == nil {
@@ -150,6 +173,12 @@ func (r *Runtime) askConsent(ctx context.Context, state *State) (*Step, error) {
 	if consent == nil {
 		return nil, nil
 	}
+	if consent.Remembered && state.Consent != ConsentShown {
+		state.Consent = ConsentRemembered
+		// Not nil, even when empty: nil grants the request's scopes.
+		state.ConsentScopes = append(make([]string, 0, len(consent.Granted)), consent.Granted...)
+		return nil, nil
+	}
 	return consentStep(consent, state.CurrentPurpose), nil
 }
 
@@ -165,7 +194,7 @@ func consentStep(consent *Consent, purpose domain.FlowDefinitionPurpose) *Step {
 			TextKey:  name + ".scope." + scope,
 			Group:    domain.ScopeGroup(scope),
 			Access:   domain.ScopeAccessOf(scope),
-			Selected: domain.ConsentPreselected(scope),
+			Selected: selected(consent, scope),
 		})
 	}
 	return &Step{
@@ -178,6 +207,15 @@ func consentStep(consent *Consent, purpose domain.FlowDefinitionPurpose) *Step {
 		},
 		Consent: &StepConsent{Client: consent.Client, Resource: consent.Resource, Scopes: scopes},
 	}
+}
+
+// selected is whether the step starts scope ticked: as the person last
+// answered, or reading and staying connected when nothing is remembered.
+func selected(consent *Consent, scope string) bool {
+	if consent.Selected != nil {
+		return slices.Contains(consent.Selected, scope)
+	}
+	return domain.ConsentPreselected(scope)
 }
 
 // processConsent takes the person's answer to the consent step. The flow

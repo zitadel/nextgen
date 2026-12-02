@@ -35,6 +35,7 @@ type Handler struct {
 	claimService          service.ClaimService
 	grantService          *service.GrantService
 	invitationService     *service.InvitationService
+	consentService        service.ConsentService
 	variableService       service.VariableService
 	// personalAccessTokens serves the /users/me/personal_access_tokens
 	// operations (see WithPersonalAccessTokenService); nil answers them as on
@@ -88,6 +89,7 @@ func NewHandler(
 	platformProjectID string,
 ) *Handler {
 	return &Handler{
+		consentService:        service.NewConsentService(pool),
 		flowService:           flowService,
 		authAttemptService:    authAttemptService,
 		sessionService:        sessionService,

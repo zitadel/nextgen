@@ -84,6 +84,8 @@ func grantingScopes(t *testing.T, scopes []string) gomock.Matcher {
 			UserID:    authRequestUser,
 			SessionID: authRequestSession,
 			Scopes:    scopes,
+			// The person answered the step when they granted scopes on it.
+			Answered: scopes != nil,
 		}, in)
 	})
 }
@@ -364,4 +366,72 @@ func TestAuthRequestFlow_WithoutTheRequestService(t *testing.T) {
 	w.sm = flowengine.New(w.deps)
 	_, err := w.signIn(t)
 	require.ErrorIs(t, err, domain.ErrFlowIntegrity())
+}
+
+// A consent the person already gave for every scope asked skips the step:
+// the code is issued for the scopes it granted, and nothing new is
+// remembered, since the person answered nothing (ADR 082, amendment of
+// 2026-12-02).
+func TestAuthRequestFlow_ARememberedConsentSkipsTheStep(t *testing.T) {
+	t.Parallel()
+	w := newAuthRequestWorld(t)
+	w.completed(true)
+	remembered := thirdPartyConsent()
+	remembered.Remembered, remembered.Granted = true, []string{"user.read", "offline_access"}
+	w.requests.EXPECT().Consent(gomock.Any(), forTheRequest(t)).Return(remembered, nil)
+	gomock.InOrder(
+		w.handsOff(),
+		w.requests.EXPECT().Answer(gomock.Any(), gomock.Cond(func(in flowengine.AuthRequestInput) bool {
+			return assert.Equal(t, []string{"user.read", "offline_access"}, in.Scopes) &&
+				assert.False(t, in.Answered, "a skipped step is no answer to remember")
+		})).Return(authRequestAnswer, nil),
+	)
+
+	result, err := w.signIn(t)
+	require.NoError(t, err)
+	requireRedirect(t, result, authRequestAnswer)
+	assert.Equal(t, "handoff_01TEST", result.HandoffToken)
+	assert.Equal(t, flowengine.ConsentRemembered, result.State.Consent)
+}
+
+// A remembered consent that grants none of the scopes still issues the code
+// for none, never for the request's.
+func TestAuthRequestFlow_ARememberedConsentThatGrantsNothingGrantsNothing(t *testing.T) {
+	t.Parallel()
+	w := newAuthRequestWorld(t)
+	w.completed(true)
+	remembered := &flowengine.Consent{Scopes: []string{"offline_access"}, Remembered: true, Granted: []string{}}
+	w.requests.EXPECT().Consent(gomock.Any(), forTheRequest(t)).Return(remembered, nil)
+	gomock.InOrder(
+		w.handsOff(),
+		w.requests.EXPECT().Answer(gomock.Any(), gomock.Cond(func(in flowengine.AuthRequestInput) bool {
+			return assert.NotNil(t, in.Scopes) && assert.Empty(t, in.Scopes)
+		})).Return(authRequestAnswer, nil),
+	)
+
+	result, err := w.signIn(t)
+	require.NoError(t, err)
+	requireRedirect(t, result, authRequestAnswer)
+}
+
+// The step starts as the server says the person last answered, not as the
+// defaults would tick it.
+func TestAuthRequestFlow_TheStepStartsAsThePersonLastAnswered(t *testing.T) {
+	t.Parallel()
+	w := newAuthRequestWorld(t)
+	w.completed(true)
+	consent := thirdPartyConsent()
+	consent.Selected = []string{"user.write", "offline_access"}
+	w.requests.EXPECT().Consent(gomock.Any(), forTheRequest(t)).Return(consent, nil)
+
+	result, err := w.signIn(t)
+	require.NoError(t, err)
+	require.NotNil(t, result.Step.Consent)
+	ticked := []string{}
+	for _, scope := range result.Step.Consent.Scopes {
+		if scope.Selected {
+			ticked = append(ticked, scope.Name)
+		}
+	}
+	assert.Equal(t, []string{"user.write", "offline_access"}, ticked, "user.read and project.read were declined")
 }

@@ -77,7 +77,7 @@ func TestURLChoosesTheToolSets(t *testing.T) {
 			"listUserPasskeys", "getUserPasswordState", "setUserPassword", "listUserTeams", "search",
 			"getMyUser", "getMyUserSchema", "listMyTeams", "listMyPasskeys", "listMyIdentityLinks", "getMyPasswordState",
 			"createMyPersonalAccessToken", "listMyPersonalAccessTokens", "revokeMyPersonalAccessToken",
-			"listMySessions",
+			"listMySessions", "listMyConsents",
 		}, names(t, "/x/users,search"))
 	})
 	t.Run("a URL that reads only lists the tools that read", func(t *testing.T) {
@@ -86,7 +86,7 @@ func TestURLChoosesTheToolSets(t *testing.T) {
 			"queryUsers", "getUser", "listUserIdentityLinks", "listUserPasskeys", "getUserPasswordState", "listUserTeams",
 			"getMyUser", "getMyUserSchema", "listMyTeams", "listMyPasskeys", "listMyIdentityLinks", "getMyPasswordState",
 			"listMyPersonalAccessTokens",
-			"listMySessions",
+			"listMySessions", "listMyConsents",
 		}, names(t, "/x/users/readonly"))
 		reads := names(t, "/readonly")
 		assert.Contains(t, reads, "evaluatePolicy", "a POST the spec marks read-only")
@@ -104,7 +104,7 @@ func TestURLChoosesTheToolSets(t *testing.T) {
 		t.Parallel()
 		assert.ElementsMatch(t, []string{
 			"getUser", "queryUsers", "getUserPasswordState", "listUserIdentityLinks", "listUserPasskeys",
-			"getMyUser", "getMyPasswordState", "listMyIdentityLinks", "listMyPasskeys",
+			"getMyUser", "getMyPasswordState", "listMyIdentityLinks", "listMyPasskeys", "listMyConsents",
 		}, toolNames(t, e.connectTo(t, "/x/users,teams", &person{}, userReader)), "user.read covers no team's tool")
 	})
 }
