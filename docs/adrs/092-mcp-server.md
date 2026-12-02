@@ -256,9 +256,14 @@ its tools may change, and on by default.
     a client secret's rotation land. 100 is the lowest count a client was
     reported to refuse at (Windsurf; VS Code refuses at 128), and both count
     every server's tools, so a person who connects more servers narrows by
-    URL. ADR 094 step 5 opens about 25 more operations to a person's token,
-    which would pass 100: that step decides then between a smaller plain
-    list and narrowing.
+    URL. ADR 094 step 5 makes six operations tools that are none today
+    (`createProject`, `updateMyUser`, `completeProjectClaim`,
+    `lookupInvitation`, `acceptInvitation`, `rejectInvitation`), about 97
+    with the rest: under 100 by about three, so the ceiling binds at the
+    next addition after it, which decides then between a smaller plain list
+    and narrowing. The other operations that step opens to a person's token
+    are tools already: they change how many a person is shown, not the
+    list a credential with every scope is.
 
   It was one budget of 142,000 bytes on the whole list, which held 141,500.
 - **The list is the caller's to keep.** Its result says `cacheScope: private`
@@ -752,8 +757,9 @@ talks to, without a separate install. It is wanted and not built.
    [code mode](https://blog.cloudflare.com/code-mode-mcp/) serve APIs an
    order of magnitude larger and give up per-tool permissions; and no
    filter on `tools/list` is in the specification (SEP-2084, SEP-2564 are
-   open). The count ceiling is what a decision next falls on: ADR 094 step
-   5 opens about 25 more operations to a person's token.
+   open). The count ceiling is what a decision next falls on: with ADR
+   094 step 5's six new tools the list is about 97, and the addition after
+   it passes 100.
 5. Which client made a call through the endpoint? Its `request.api` event
    says that the endpoint made it, `metadata.invoked_by: "mcp"` (§2), and carries
    the client's user agent; nothing names the MCP client otherwise.
