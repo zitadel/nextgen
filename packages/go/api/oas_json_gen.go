@@ -76055,6 +76055,22 @@ func (s GetMyPasswordStateErrorResponse) Encode(e *jx.Encoder) {
 
 func (s GetMyPasswordStateErrorResponse) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthScopeInsufficientGetMyPasswordStateErrorResponse:
+		e.FieldStart("code")
+		e.Str("auth.scope_insufficient")
+		{
+			s := s.AuthScopeInsufficient
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthUnauthorizedGetMyPasswordStateErrorResponse:
 		e.FieldStart("code")
 		e.Str("auth.unauthorized")
@@ -76193,6 +76209,9 @@ func (s *GetMyPasswordStateErrorResponse) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.scope_insufficient":
+					s.Type = AuthScopeInsufficientGetMyPasswordStateErrorResponse
+					found = true
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedGetMyPasswordStateErrorResponse
 					found = true
@@ -76228,6 +76247,10 @@ func (s *GetMyPasswordStateErrorResponse) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthScopeInsufficientGetMyPasswordStateErrorResponse:
+		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
+			return err
+		}
 	case AuthUnauthorizedGetMyPasswordStateErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
 			return err
@@ -76742,6 +76765,22 @@ func (s GetMyUserErrorResponse) Encode(e *jx.Encoder) {
 
 func (s GetMyUserErrorResponse) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthScopeInsufficientGetMyUserErrorResponse:
+		e.FieldStart("code")
+		e.Str("auth.scope_insufficient")
+		{
+			s := s.AuthScopeInsufficient
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthUnauthorizedGetMyUserErrorResponse:
 		e.FieldStart("code")
 		e.Str("auth.unauthorized")
@@ -76880,6 +76919,9 @@ func (s *GetMyUserErrorResponse) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.scope_insufficient":
+					s.Type = AuthScopeInsufficientGetMyUserErrorResponse
+					found = true
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedGetMyUserErrorResponse
 					found = true
@@ -76915,6 +76957,10 @@ func (s *GetMyUserErrorResponse) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthScopeInsufficientGetMyUserErrorResponse:
+		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
+			return err
+		}
 	case AuthUnauthorizedGetMyUserErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
 			return err
@@ -76962,6 +77008,44 @@ func (s *GetMyUserErrorResponse) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes GetMyUserForbidden as json.
+func (s *GetMyUserForbidden) Encode(e *jx.Encoder) {
+	unwrapped := (*ErrorDetails)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode decodes GetMyUserForbidden from json.
+func (s *GetMyUserForbidden) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode GetMyUserForbidden to nil")
+	}
+	var unwrapped ErrorDetails
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = GetMyUserForbidden(unwrapped)
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *GetMyUserForbidden) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *GetMyUserForbidden) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes GetMyUserSchemaErrorResponse as json.
 func (s GetMyUserSchemaErrorResponse) Encode(e *jx.Encoder) {
 	e.ObjStart()
@@ -76971,6 +77055,22 @@ func (s GetMyUserSchemaErrorResponse) Encode(e *jx.Encoder) {
 
 func (s GetMyUserSchemaErrorResponse) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthScopeInsufficientGetMyUserSchemaErrorResponse:
+		e.FieldStart("code")
+		e.Str("auth.scope_insufficient")
+		{
+			s := s.AuthScopeInsufficient
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthUnauthorizedGetMyUserSchemaErrorResponse:
 		e.FieldStart("code")
 		e.Str("auth.unauthorized")
@@ -77109,6 +77209,9 @@ func (s *GetMyUserSchemaErrorResponse) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.scope_insufficient":
+					s.Type = AuthScopeInsufficientGetMyUserSchemaErrorResponse
+					found = true
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedGetMyUserSchemaErrorResponse
 					found = true
@@ -77144,6 +77247,10 @@ func (s *GetMyUserSchemaErrorResponse) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthScopeInsufficientGetMyUserSchemaErrorResponse:
+		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
+			return err
+		}
 	case AuthUnauthorizedGetMyUserSchemaErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
 			return err
@@ -77187,6 +77294,44 @@ func (s GetMyUserSchemaErrorResponse) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *GetMyUserSchemaErrorResponse) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes GetMyUserUnauthorized as json.
+func (s *GetMyUserUnauthorized) Encode(e *jx.Encoder) {
+	unwrapped := (*ErrorDetails)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode decodes GetMyUserUnauthorized from json.
+func (s *GetMyUserUnauthorized) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode GetMyUserUnauthorized to nil")
+	}
+	var unwrapped ErrorDetails
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = GetMyUserUnauthorized(unwrapped)
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *GetMyUserUnauthorized) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *GetMyUserUnauthorized) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -100299,6 +100444,44 @@ func (s *ListInvitationsUnauthorized) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes ListMyIdentityLinksBadRequest as json.
+func (s *ListMyIdentityLinksBadRequest) Encode(e *jx.Encoder) {
+	unwrapped := (*ErrorDetails)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode decodes ListMyIdentityLinksBadRequest from json.
+func (s *ListMyIdentityLinksBadRequest) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ListMyIdentityLinksBadRequest to nil")
+	}
+	var unwrapped ErrorDetails
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = ListMyIdentityLinksBadRequest(unwrapped)
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ListMyIdentityLinksBadRequest) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ListMyIdentityLinksBadRequest) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes ListMyIdentityLinksErrorResponse as json.
 func (s ListMyIdentityLinksErrorResponse) Encode(e *jx.Encoder) {
 	e.ObjStart()
@@ -100308,6 +100491,22 @@ func (s ListMyIdentityLinksErrorResponse) Encode(e *jx.Encoder) {
 
 func (s ListMyIdentityLinksErrorResponse) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthScopeInsufficientListMyIdentityLinksErrorResponse:
+		e.FieldStart("code")
+		e.Str("auth.scope_insufficient")
+		{
+			s := s.AuthScopeInsufficient
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthUnauthorizedListMyIdentityLinksErrorResponse:
 		e.FieldStart("code")
 		e.Str("auth.unauthorized")
@@ -100446,6 +100645,9 @@ func (s *ListMyIdentityLinksErrorResponse) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.scope_insufficient":
+					s.Type = AuthScopeInsufficientListMyIdentityLinksErrorResponse
+					found = true
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedListMyIdentityLinksErrorResponse
 					found = true
@@ -100481,6 +100683,10 @@ func (s *ListMyIdentityLinksErrorResponse) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthScopeInsufficientListMyIdentityLinksErrorResponse:
+		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
+			return err
+		}
 	case AuthUnauthorizedListMyIdentityLinksErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
 			return err
@@ -100528,6 +100734,82 @@ func (s *ListMyIdentityLinksErrorResponse) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes ListMyIdentityLinksForbidden as json.
+func (s *ListMyIdentityLinksForbidden) Encode(e *jx.Encoder) {
+	unwrapped := (*ErrorDetails)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode decodes ListMyIdentityLinksForbidden from json.
+func (s *ListMyIdentityLinksForbidden) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ListMyIdentityLinksForbidden to nil")
+	}
+	var unwrapped ErrorDetails
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = ListMyIdentityLinksForbidden(unwrapped)
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ListMyIdentityLinksForbidden) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ListMyIdentityLinksForbidden) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ListMyPasskeysBadRequest as json.
+func (s *ListMyPasskeysBadRequest) Encode(e *jx.Encoder) {
+	unwrapped := (*ErrorDetails)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode decodes ListMyPasskeysBadRequest from json.
+func (s *ListMyPasskeysBadRequest) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ListMyPasskeysBadRequest to nil")
+	}
+	var unwrapped ErrorDetails
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = ListMyPasskeysBadRequest(unwrapped)
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ListMyPasskeysBadRequest) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ListMyPasskeysBadRequest) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes ListMyPasskeysErrorResponse as json.
 func (s ListMyPasskeysErrorResponse) Encode(e *jx.Encoder) {
 	e.ObjStart()
@@ -100537,6 +100819,22 @@ func (s ListMyPasskeysErrorResponse) Encode(e *jx.Encoder) {
 
 func (s ListMyPasskeysErrorResponse) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthScopeInsufficientListMyPasskeysErrorResponse:
+		e.FieldStart("code")
+		e.Str("auth.scope_insufficient")
+		{
+			s := s.AuthScopeInsufficient
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthUnauthorizedListMyPasskeysErrorResponse:
 		e.FieldStart("code")
 		e.Str("auth.unauthorized")
@@ -100675,6 +100973,9 @@ func (s *ListMyPasskeysErrorResponse) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.scope_insufficient":
+					s.Type = AuthScopeInsufficientListMyPasskeysErrorResponse
+					found = true
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedListMyPasskeysErrorResponse
 					found = true
@@ -100710,6 +101011,10 @@ func (s *ListMyPasskeysErrorResponse) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthScopeInsufficientListMyPasskeysErrorResponse:
+		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
+			return err
+		}
 	case AuthUnauthorizedListMyPasskeysErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
 			return err
@@ -100753,6 +101058,44 @@ func (s ListMyPasskeysErrorResponse) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *ListMyPasskeysErrorResponse) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ListMyPasskeysForbidden as json.
+func (s *ListMyPasskeysForbidden) Encode(e *jx.Encoder) {
+	unwrapped := (*ErrorDetails)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode decodes ListMyPasskeysForbidden from json.
+func (s *ListMyPasskeysForbidden) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ListMyPasskeysForbidden to nil")
+	}
+	var unwrapped ErrorDetails
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = ListMyPasskeysForbidden(unwrapped)
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ListMyPasskeysForbidden) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ListMyPasskeysForbidden) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -100804,6 +101147,22 @@ func (s ListMyProjectsErrorResponse) Encode(e *jx.Encoder) {
 
 func (s ListMyProjectsErrorResponse) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthScopeInsufficientListMyProjectsErrorResponse:
+		e.FieldStart("code")
+		e.Str("auth.scope_insufficient")
+		{
+			s := s.AuthScopeInsufficient
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthUnauthorizedListMyProjectsErrorResponse:
 		e.FieldStart("code")
 		e.Str("auth.unauthorized")
@@ -100926,6 +101285,9 @@ func (s *ListMyProjectsErrorResponse) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.scope_insufficient":
+					s.Type = AuthScopeInsufficientListMyProjectsErrorResponse
+					found = true
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedListMyProjectsErrorResponse
 					found = true
@@ -100958,6 +101320,10 @@ func (s *ListMyProjectsErrorResponse) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthScopeInsufficientListMyProjectsErrorResponse:
+		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
+			return err
+		}
 	case AuthUnauthorizedListMyProjectsErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
 			return err
@@ -100997,6 +101363,44 @@ func (s ListMyProjectsErrorResponse) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *ListMyProjectsErrorResponse) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ListMyProjectsForbidden as json.
+func (s *ListMyProjectsForbidden) Encode(e *jx.Encoder) {
+	unwrapped := (*ErrorDetails)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode decodes ListMyProjectsForbidden from json.
+func (s *ListMyProjectsForbidden) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ListMyProjectsForbidden to nil")
+	}
+	var unwrapped ErrorDetails
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = ListMyProjectsForbidden(unwrapped)
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ListMyProjectsForbidden) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ListMyProjectsForbidden) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -101162,6 +101566,44 @@ func (s *ListMyProjectsResponse) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes ListMyTeamsBadRequest as json.
+func (s *ListMyTeamsBadRequest) Encode(e *jx.Encoder) {
+	unwrapped := (*ErrorDetails)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode decodes ListMyTeamsBadRequest from json.
+func (s *ListMyTeamsBadRequest) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ListMyTeamsBadRequest to nil")
+	}
+	var unwrapped ErrorDetails
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = ListMyTeamsBadRequest(unwrapped)
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ListMyTeamsBadRequest) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ListMyTeamsBadRequest) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes ListMyTeamsErrorResponse as json.
 func (s ListMyTeamsErrorResponse) Encode(e *jx.Encoder) {
 	e.ObjStart()
@@ -101171,6 +101613,22 @@ func (s ListMyTeamsErrorResponse) Encode(e *jx.Encoder) {
 
 func (s ListMyTeamsErrorResponse) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthScopeInsufficientListMyTeamsErrorResponse:
+		e.FieldStart("code")
+		e.Str("auth.scope_insufficient")
+		{
+			s := s.AuthScopeInsufficient
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthUnauthorizedListMyTeamsErrorResponse:
 		e.FieldStart("code")
 		e.Str("auth.unauthorized")
@@ -101309,6 +101767,9 @@ func (s *ListMyTeamsErrorResponse) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.scope_insufficient":
+					s.Type = AuthScopeInsufficientListMyTeamsErrorResponse
+					found = true
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedListMyTeamsErrorResponse
 					found = true
@@ -101344,6 +101805,10 @@ func (s *ListMyTeamsErrorResponse) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthScopeInsufficientListMyTeamsErrorResponse:
+		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
+			return err
+		}
 	case AuthUnauthorizedListMyTeamsErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
 			return err
@@ -101387,6 +101852,44 @@ func (s ListMyTeamsErrorResponse) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *ListMyTeamsErrorResponse) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ListMyTeamsForbidden as json.
+func (s *ListMyTeamsForbidden) Encode(e *jx.Encoder) {
+	unwrapped := (*ErrorDetails)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode decodes ListMyTeamsForbidden from json.
+func (s *ListMyTeamsForbidden) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ListMyTeamsForbidden to nil")
+	}
+	var unwrapped ErrorDetails
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = ListMyTeamsForbidden(unwrapped)
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ListMyTeamsForbidden) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ListMyTeamsForbidden) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }

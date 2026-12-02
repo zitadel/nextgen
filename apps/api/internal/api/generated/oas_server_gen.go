@@ -764,6 +764,9 @@ type Handler interface {
 	//
 	// With `project_id`, the state is read only when the session belongs to that project.
 	//
+	// A token issued for the person reads the state too, when it carries `user.read`. A project secret is
+	// no person: it is answered `401`, as a request without a credential.
+	//
 	// GET /users/me/password
 	GetMyPasswordState(ctx context.Context, params GetMyPasswordStateParams) (GetMyPasswordStateRes, error)
 	// GetMySession implements getMySession operation.
@@ -801,6 +804,9 @@ type Handler interface {
 	//
 	// With `project_id`, the user is returned only when the session belongs to that project.
 	//
+	// A token issued for the person reads the user too, when it carries `user.read`. A project secret is
+	// no person: it is answered `401`, as a request without a credential.
+	//
 	// GET /users/me
 	GetMyUser(ctx context.Context, params GetMyUserParams) (GetMyUserRes, error)
 	// GetMyUserSchema implements getMyUserSchema operation.
@@ -808,6 +814,9 @@ type Handler interface {
 	// Returns the schema that validates the signed-in user's own record.
 	//
 	// With `project_id`, the schema is returned only when the session belongs to that project.
+	//
+	// A token issued for the person reads the schema too, when it carries `schema.read`. A project secret
+	// is no person: it is answered `401`, as a request without a credential.
 	//
 	// GET /users/me/schema
 	GetMyUserSchema(ctx context.Context, params GetMyUserSchemaParams) (GetMyUserSchemaRes, error)
@@ -1106,6 +1115,9 @@ type Handler interface {
 	//
 	// With `project_id`, the links are listed only when the session belongs to that project.
 	//
+	// A token issued for the person reads the links too, when it carries `user.read`. A project secret is
+	// no person: it is answered `401`, as a request without a credential.
+	//
 	// GET /users/me/identity_links
 	ListMyIdentityLinks(ctx context.Context, params ListMyIdentityLinksParams) (ListMyIdentityLinksRes, error)
 	// ListMyPasskeys implements listMyPasskeys operation.
@@ -1115,6 +1127,9 @@ type Handler interface {
 	// and when it was registered, never the credential itself.
 	//
 	// With `project_id`, the passkeys are listed only when the session belongs to that project.
+	//
+	// A token issued for the person reads the passkeys too, when it carries `user.read`. A project secret
+	// is no person: it is answered `401`, as a request without a credential.
 	//
 	// GET /users/me/passkeys
 	ListMyPasskeys(ctx context.Context, params ListMyPasskeysParams) (ListMyPasskeysRes, error)
@@ -1126,8 +1141,8 @@ type Handler interface {
 	// creation time, and paged with an opaque cursor.
 	//
 	// This is not the same question as `queryProjects` (`POST /projects/query`), which answers with the
-	// one project the calling credential is bound to. Here the session is the caller and the grants are
-	// the answer, so the list spans projects.
+	// one project the calling credential is bound to. Here the person signed in is the caller and the
+	// grants are the answer, so the list spans projects.
 	//
 	// With `name_contains`, only the projects whose name contains that text are listed. The search runs on
 	// the server together with the grants, so it reaches every project the user can act on, however many
@@ -1140,6 +1155,9 @@ type Handler interface {
 	// console signs in to, which holds the console's accounts rather than an application's users. A
 	// deployment without one lists the same projects either way.
 	//
+	// A token issued for the person reads the projects too, when it carries `project.read`. A project
+	// secret is no person: it is answered `401`, as a request without a credential.
+	//
 	// GET /users/me/projects
 	ListMyProjects(ctx context.Context, params ListMyProjectsParams) (ListMyProjectsRes, error)
 	// ListMyTeams implements listMyTeams operation.
@@ -1147,6 +1165,9 @@ type Handler interface {
 	// Lists the teams the signed-in user belongs to, ordered by team name.
 	//
 	// With `project_id`, the teams are listed only when the session belongs to that project.
+	//
+	// A token issued for the person reads the teams too, when it carries `team.read`. A project secret is
+	// no person: it is answered `401`, as a request without a credential.
 	//
 	// GET /users/me/teams
 	ListMyTeams(ctx context.Context, params ListMyTeamsParams) (ListMyTeamsRes, error)

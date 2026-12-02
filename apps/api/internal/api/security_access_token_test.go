@@ -6,18 +6,21 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/ogen-go/ogen/ogenerrors"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.uber.org/mock/gomock"
 
 	api "github.com/zitadel/nextgen/internal/api/generated"
 	"github.com/zitadel/nextgen/internal/api/middleware"
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
+	"github.com/zitadel/nextgen/internal/service/mocks"
 )
 
 const (
@@ -324,6 +327,61 @@ func TestASecretsCredentialCoversByItsScopes(t *testing.T) {
 	preview := BearerCredential{granted: []string{"project.read"}}
 	assert.False(t, preview.Covers("getProject", []string{"project.write"}), "the read scope is a person's way in, not the preview secret's")
 	assert.False(t, preview.Covers("queryUsers", []string{"user.read"}))
+}
+
+// A person's own reads take a token issued for the person under the scope of
+// what each reads (ADR 094 §6): with the scope the person is the caller, as
+// with their session, and without it the token is refused naming the scope.
+func TestAPersonsTokenReadsWhatIsTheirOwn(t *testing.T) {
+	t.Parallel()
+	spec := bundledOperations(t)
+	want := map[api.OperationName]string{
+		api.GetMyUserOperation:           "user.read",
+		api.ListMyProjectsOperation:      "project.read",
+		api.ListMyTeamsOperation:         "team.read",
+		api.GetMyUserSchemaOperation:     "schema.read",
+		api.ListMyPasskeysOperation:      "user.read",
+		api.ListMyIdentityLinksOperation: "user.read",
+		api.GetMyPasswordStateOperation:  "user.read",
+	}
+	require.Len(t, personOwnOperations, len(want))
+	for operation, scope := range want {
+		require.True(t, personOwnOperations[operation], operation)
+		assert.Equal(t, []string{scope}, spec[string(operation)].scopes, "%s names the scope of what it reads", operation)
+
+		ctx, err := accessTokenHandler(&stubAccessTokens{token: personToken(testAPIAudience, scope)}).
+			HandleOAuth2(t.Context(), operation, api.OAuth2{Token: testAccessToken, Scopes: []string{scope}})
+		require.NoError(t, err, operation)
+		self, err := requireSelf(ctx, api.OptProjectID{})
+		require.NoError(t, err, operation)
+		assert.Equal(t, "user_1", self.UserID(), "%s reads the person the token was issued to", operation)
+
+		_, err = accessTokenHandler(&stubAccessTokens{token: personToken(testAPIAudience, "openid")}).
+			HandleOAuth2(t.Context(), operation, api.OAuth2{Token: testAccessToken, Scopes: []string{scope}})
+		require.ErrorIs(t, err, domain.ErrAuthScopeInsufficient(), operation)
+		assert.Contains(t, err.Error(), scope, "%s: the refusal names the scope to ask for", operation)
+	}
+}
+
+// A secret is no person, so on a person's own read it is passed over before
+// it is looked at: the request is answered as one that sent no bearer, which
+// is how it was answered before the read took one, and a session cookie
+// beside it may still authenticate it. The endpoint shows a secret none of
+// these tools, since each could only refuse it.
+func TestASecretIsNoPersonOnAPersonsOwnRead(t *testing.T) {
+	t.Parallel()
+	ctrl := gomock.NewController(t)
+	tokens := mocks.NewMockTokenService(ctrl) // no call expected: never introspected
+	handler := NewSecurityHandler(tokens)
+	full := BearerCredential{granted: []string{"project.write", "project.read"}}
+	for operation := range personOwnOperations {
+		_, err := handler.HandleOAuth2(t.Context(), operation, api.OAuth2{Token: "a.five.part.encrypted.secret"})
+		require.ErrorIs(t, err, ogenerrors.ErrSkipServerSecurity, operation)
+
+		id := strings.ToLower(string(operation)[:1]) + string(operation)[1:]
+		assert.False(t, full.Covers(id, bundledOperations(t)[string(operation)].scopes), "%s is no tool for a secret", id)
+	}
+	assert.True(t, full.Covers("getUser", []string{"user.read"}), "a secret still covers what a secret reads")
 }
 
 // The endpoint's mark is the one the request's event records, set on the

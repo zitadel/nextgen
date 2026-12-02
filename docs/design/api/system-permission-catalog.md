@@ -185,6 +185,15 @@ against) and `GET /users/me/teams` (the caller's own roster). A user changing
 their **own** password/factors is self-service (`/me`-gated), **not**
 `user.set_password`.
 
+A token issued for a person reads their own as their session does, capped by
+the scope of what each read returns: `user.read` for `GET /users/me`, its
+`passkeys`, `identity_links` and `password`; `project.read` for
+`GET /users/me/projects`; `team.read` for `/teams`; `schema.read` for
+`/schema` ([ADR 094 §6](../../adrs/094-project-permission-model.md#6-a-persons-own-reads-take-their-token)).
+The scope is a ceiling, not a permission: no Check is asked. A project secret
+is no person and reads none of them. `PATCH /users/me` and the `/sessions/me`
+operations stay with the session cookie.
+
 **Factor lifecycle** (passkey / OTP / recovery-code enroll, verify, remove) is
 **not** a `user.*` permission — factor mutations flow through `auth_attempts`
 (self-service / nonce-gated); see

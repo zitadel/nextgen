@@ -30678,12 +30678,10 @@ func (*ErrorDetails) createProjectClaimRes()         {}
 func (*ErrorDetails) createProjectRes()              {}
 func (*ErrorDetails) createSessionRes()              {}
 func (*ErrorDetails) getBrandingRes()                {}
-func (*ErrorDetails) getMyUserRes()                  {}
+func (*ErrorDetails) getMyPasswordStateRes()         {}
+func (*ErrorDetails) getMyUserSchemaRes()            {}
 func (*ErrorDetails) getOAuthSettingsRes()           {}
 func (*ErrorDetails) listFlowDefinitionsRes()        {}
-func (*ErrorDetails) listMyIdentityLinksRes()        {}
-func (*ErrorDetails) listMyPasskeysRes()             {}
-func (*ErrorDetails) listMyTeamsRes()                {}
 func (*ErrorDetails) publishBrandingRes()            {}
 func (*ErrorDetails) publishFlowDefinitionRes()      {}
 func (*ErrorDetails) revokeMySessionRes()            {}
@@ -44968,14 +44966,15 @@ func (*GetLiveOK) getLiveRes() {}
 // GetMyPasswordStateErrorResponse represents sum type.
 type GetMyPasswordStateErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                GetMyPasswordStateErrorResponseType
-	AuthUnauthorized    AuthUnauthorized
-	Internal            Internal
-	NotImplemented      NotImplemented
-	ReqInvalid          ReqInvalid
-	SessProjectMismatch SessProjectMismatch
-	Unavailable         Unavailable
-	UserNotFound        UserNotFound
+	Type                  GetMyPasswordStateErrorResponseType
+	AuthScopeInsufficient AuthScopeInsufficient
+	AuthUnauthorized      AuthUnauthorized
+	Internal              Internal
+	NotImplemented        NotImplemented
+	ReqInvalid            ReqInvalid
+	SessProjectMismatch   SessProjectMismatch
+	Unavailable           Unavailable
+	UserNotFound          UserNotFound
 }
 
 // GetMyPasswordStateErrorResponseType is oneOf type of GetMyPasswordStateErrorResponse.
@@ -44983,14 +44982,20 @@ type GetMyPasswordStateErrorResponseType string
 
 // Possible values for GetMyPasswordStateErrorResponseType.
 const (
-	AuthUnauthorizedGetMyPasswordStateErrorResponse    GetMyPasswordStateErrorResponseType = "auth.unauthorized"
-	InternalGetMyPasswordStateErrorResponse            GetMyPasswordStateErrorResponseType = "internal"
-	NotImplementedGetMyPasswordStateErrorResponse      GetMyPasswordStateErrorResponseType = "not_implemented"
-	ReqInvalidGetMyPasswordStateErrorResponse          GetMyPasswordStateErrorResponseType = "req.invalid"
-	SessProjectMismatchGetMyPasswordStateErrorResponse GetMyPasswordStateErrorResponseType = "sess.project_mismatch"
-	UnavailableGetMyPasswordStateErrorResponse         GetMyPasswordStateErrorResponseType = "unavailable"
-	UserNotFoundGetMyPasswordStateErrorResponse        GetMyPasswordStateErrorResponseType = "user.not_found"
+	AuthScopeInsufficientGetMyPasswordStateErrorResponse GetMyPasswordStateErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedGetMyPasswordStateErrorResponse      GetMyPasswordStateErrorResponseType = "auth.unauthorized"
+	InternalGetMyPasswordStateErrorResponse              GetMyPasswordStateErrorResponseType = "internal"
+	NotImplementedGetMyPasswordStateErrorResponse        GetMyPasswordStateErrorResponseType = "not_implemented"
+	ReqInvalidGetMyPasswordStateErrorResponse            GetMyPasswordStateErrorResponseType = "req.invalid"
+	SessProjectMismatchGetMyPasswordStateErrorResponse   GetMyPasswordStateErrorResponseType = "sess.project_mismatch"
+	UnavailableGetMyPasswordStateErrorResponse           GetMyPasswordStateErrorResponseType = "unavailable"
+	UserNotFoundGetMyPasswordStateErrorResponse          GetMyPasswordStateErrorResponseType = "user.not_found"
 )
+
+// IsAuthScopeInsufficient reports whether GetMyPasswordStateErrorResponse is AuthScopeInsufficient.
+func (s GetMyPasswordStateErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientGetMyPasswordStateErrorResponse
+}
 
 // IsAuthUnauthorized reports whether GetMyPasswordStateErrorResponse is AuthUnauthorized.
 func (s GetMyPasswordStateErrorResponse) IsAuthUnauthorized() bool {
@@ -45025,6 +45030,27 @@ func (s GetMyPasswordStateErrorResponse) IsUnavailable() bool {
 // IsUserNotFound reports whether GetMyPasswordStateErrorResponse is UserNotFound.
 func (s GetMyPasswordStateErrorResponse) IsUserNotFound() bool {
 	return s.Type == UserNotFoundGetMyPasswordStateErrorResponse
+}
+
+// SetAuthScopeInsufficient sets GetMyPasswordStateErrorResponse to AuthScopeInsufficient.
+func (s *GetMyPasswordStateErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientGetMyPasswordStateErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if GetMyPasswordStateErrorResponse is AuthScopeInsufficient.
+func (s GetMyPasswordStateErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientGetMyPasswordStateErrorResponse returns new GetMyPasswordStateErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientGetMyPasswordStateErrorResponse(v AuthScopeInsufficient) GetMyPasswordStateErrorResponse {
+	var s GetMyPasswordStateErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
 }
 
 // SetAuthUnauthorized sets GetMyPasswordStateErrorResponse to AuthUnauthorized.
@@ -45679,14 +45705,15 @@ func (*GetMySessionErrorResponseStatusCode) getMySessionRes() {}
 // GetMyUserErrorResponse represents sum type.
 type GetMyUserErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                GetMyUserErrorResponseType
-	AuthUnauthorized    AuthUnauthorized
-	Internal            Internal
-	NotImplemented      NotImplemented
-	ReqInvalid          ReqInvalid
-	SessProjectMismatch SessProjectMismatch
-	Unavailable         Unavailable
-	UserNotFound        UserNotFound
+	Type                  GetMyUserErrorResponseType
+	AuthScopeInsufficient AuthScopeInsufficient
+	AuthUnauthorized      AuthUnauthorized
+	Internal              Internal
+	NotImplemented        NotImplemented
+	ReqInvalid            ReqInvalid
+	SessProjectMismatch   SessProjectMismatch
+	Unavailable           Unavailable
+	UserNotFound          UserNotFound
 }
 
 // GetMyUserErrorResponseType is oneOf type of GetMyUserErrorResponse.
@@ -45694,14 +45721,20 @@ type GetMyUserErrorResponseType string
 
 // Possible values for GetMyUserErrorResponseType.
 const (
-	AuthUnauthorizedGetMyUserErrorResponse    GetMyUserErrorResponseType = "auth.unauthorized"
-	InternalGetMyUserErrorResponse            GetMyUserErrorResponseType = "internal"
-	NotImplementedGetMyUserErrorResponse      GetMyUserErrorResponseType = "not_implemented"
-	ReqInvalidGetMyUserErrorResponse          GetMyUserErrorResponseType = "req.invalid"
-	SessProjectMismatchGetMyUserErrorResponse GetMyUserErrorResponseType = "sess.project_mismatch"
-	UnavailableGetMyUserErrorResponse         GetMyUserErrorResponseType = "unavailable"
-	UserNotFoundGetMyUserErrorResponse        GetMyUserErrorResponseType = "user.not_found"
+	AuthScopeInsufficientGetMyUserErrorResponse GetMyUserErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedGetMyUserErrorResponse      GetMyUserErrorResponseType = "auth.unauthorized"
+	InternalGetMyUserErrorResponse              GetMyUserErrorResponseType = "internal"
+	NotImplementedGetMyUserErrorResponse        GetMyUserErrorResponseType = "not_implemented"
+	ReqInvalidGetMyUserErrorResponse            GetMyUserErrorResponseType = "req.invalid"
+	SessProjectMismatchGetMyUserErrorResponse   GetMyUserErrorResponseType = "sess.project_mismatch"
+	UnavailableGetMyUserErrorResponse           GetMyUserErrorResponseType = "unavailable"
+	UserNotFoundGetMyUserErrorResponse          GetMyUserErrorResponseType = "user.not_found"
 )
+
+// IsAuthScopeInsufficient reports whether GetMyUserErrorResponse is AuthScopeInsufficient.
+func (s GetMyUserErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientGetMyUserErrorResponse
+}
 
 // IsAuthUnauthorized reports whether GetMyUserErrorResponse is AuthUnauthorized.
 func (s GetMyUserErrorResponse) IsAuthUnauthorized() bool {
@@ -45734,6 +45767,27 @@ func (s GetMyUserErrorResponse) IsUnavailable() bool {
 // IsUserNotFound reports whether GetMyUserErrorResponse is UserNotFound.
 func (s GetMyUserErrorResponse) IsUserNotFound() bool {
 	return s.Type == UserNotFoundGetMyUserErrorResponse
+}
+
+// SetAuthScopeInsufficient sets GetMyUserErrorResponse to AuthScopeInsufficient.
+func (s *GetMyUserErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientGetMyUserErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if GetMyUserErrorResponse is AuthScopeInsufficient.
+func (s GetMyUserErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientGetMyUserErrorResponse returns new GetMyUserErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientGetMyUserErrorResponse(v AuthScopeInsufficient) GetMyUserErrorResponse {
+	var s GetMyUserErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
 }
 
 // SetAuthUnauthorized sets GetMyUserErrorResponse to AuthUnauthorized.
@@ -45911,17 +45965,22 @@ func (s *GetMyUserErrorResponseStatusCode) SetResponse(val GetMyUserErrorRespons
 
 func (*GetMyUserErrorResponseStatusCode) getMyUserRes() {}
 
+type GetMyUserForbidden ErrorDetails
+
+func (*GetMyUserForbidden) getMyUserRes() {}
+
 // GetMyUserSchemaErrorResponse represents sum type.
 type GetMyUserSchemaErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                GetMyUserSchemaErrorResponseType
-	AuthUnauthorized    AuthUnauthorized
-	Internal            Internal
-	NotImplemented      NotImplemented
-	ReqInvalid          ReqInvalid
-	SessProjectMismatch SessProjectMismatch
-	Unavailable         Unavailable
-	UserNotFound        UserNotFound
+	Type                  GetMyUserSchemaErrorResponseType
+	AuthScopeInsufficient AuthScopeInsufficient
+	AuthUnauthorized      AuthUnauthorized
+	Internal              Internal
+	NotImplemented        NotImplemented
+	ReqInvalid            ReqInvalid
+	SessProjectMismatch   SessProjectMismatch
+	Unavailable           Unavailable
+	UserNotFound          UserNotFound
 }
 
 // GetMyUserSchemaErrorResponseType is oneOf type of GetMyUserSchemaErrorResponse.
@@ -45929,14 +45988,20 @@ type GetMyUserSchemaErrorResponseType string
 
 // Possible values for GetMyUserSchemaErrorResponseType.
 const (
-	AuthUnauthorizedGetMyUserSchemaErrorResponse    GetMyUserSchemaErrorResponseType = "auth.unauthorized"
-	InternalGetMyUserSchemaErrorResponse            GetMyUserSchemaErrorResponseType = "internal"
-	NotImplementedGetMyUserSchemaErrorResponse      GetMyUserSchemaErrorResponseType = "not_implemented"
-	ReqInvalidGetMyUserSchemaErrorResponse          GetMyUserSchemaErrorResponseType = "req.invalid"
-	SessProjectMismatchGetMyUserSchemaErrorResponse GetMyUserSchemaErrorResponseType = "sess.project_mismatch"
-	UnavailableGetMyUserSchemaErrorResponse         GetMyUserSchemaErrorResponseType = "unavailable"
-	UserNotFoundGetMyUserSchemaErrorResponse        GetMyUserSchemaErrorResponseType = "user.not_found"
+	AuthScopeInsufficientGetMyUserSchemaErrorResponse GetMyUserSchemaErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedGetMyUserSchemaErrorResponse      GetMyUserSchemaErrorResponseType = "auth.unauthorized"
+	InternalGetMyUserSchemaErrorResponse              GetMyUserSchemaErrorResponseType = "internal"
+	NotImplementedGetMyUserSchemaErrorResponse        GetMyUserSchemaErrorResponseType = "not_implemented"
+	ReqInvalidGetMyUserSchemaErrorResponse            GetMyUserSchemaErrorResponseType = "req.invalid"
+	SessProjectMismatchGetMyUserSchemaErrorResponse   GetMyUserSchemaErrorResponseType = "sess.project_mismatch"
+	UnavailableGetMyUserSchemaErrorResponse           GetMyUserSchemaErrorResponseType = "unavailable"
+	UserNotFoundGetMyUserSchemaErrorResponse          GetMyUserSchemaErrorResponseType = "user.not_found"
 )
+
+// IsAuthScopeInsufficient reports whether GetMyUserSchemaErrorResponse is AuthScopeInsufficient.
+func (s GetMyUserSchemaErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientGetMyUserSchemaErrorResponse
+}
 
 // IsAuthUnauthorized reports whether GetMyUserSchemaErrorResponse is AuthUnauthorized.
 func (s GetMyUserSchemaErrorResponse) IsAuthUnauthorized() bool {
@@ -45971,6 +46036,27 @@ func (s GetMyUserSchemaErrorResponse) IsUnavailable() bool {
 // IsUserNotFound reports whether GetMyUserSchemaErrorResponse is UserNotFound.
 func (s GetMyUserSchemaErrorResponse) IsUserNotFound() bool {
 	return s.Type == UserNotFoundGetMyUserSchemaErrorResponse
+}
+
+// SetAuthScopeInsufficient sets GetMyUserSchemaErrorResponse to AuthScopeInsufficient.
+func (s *GetMyUserSchemaErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientGetMyUserSchemaErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if GetMyUserSchemaErrorResponse is AuthScopeInsufficient.
+func (s GetMyUserSchemaErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientGetMyUserSchemaErrorResponse returns new GetMyUserSchemaErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientGetMyUserSchemaErrorResponse(v AuthScopeInsufficient) GetMyUserSchemaErrorResponse {
+	var s GetMyUserSchemaErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
 }
 
 // SetAuthUnauthorized sets GetMyUserSchemaErrorResponse to AuthUnauthorized.
@@ -46147,6 +46233,10 @@ func (s *GetMyUserSchemaErrorResponseStatusCode) SetResponse(val GetMyUserSchema
 }
 
 func (*GetMyUserSchemaErrorResponseStatusCode) getMyUserSchemaRes() {}
+
+type GetMyUserUnauthorized ErrorDetails
+
+func (*GetMyUserUnauthorized) getMyUserRes() {}
 
 // GetOAuthSettingsErrorResponse represents sum type.
 type GetOAuthSettingsErrorResponse struct {
@@ -60752,17 +60842,22 @@ type ListInvitationsUnauthorized ErrorDetails
 
 func (*ListInvitationsUnauthorized) listInvitationsRes() {}
 
+type ListMyIdentityLinksBadRequest ErrorDetails
+
+func (*ListMyIdentityLinksBadRequest) listMyIdentityLinksRes() {}
+
 // ListMyIdentityLinksErrorResponse represents sum type.
 type ListMyIdentityLinksErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                ListMyIdentityLinksErrorResponseType
-	AuthUnauthorized    AuthUnauthorized
-	Internal            Internal
-	NotImplemented      NotImplemented
-	ReqInvalid          ReqInvalid
-	SessProjectMismatch SessProjectMismatch
-	Unavailable         Unavailable
-	UserNotFound        UserNotFound
+	Type                  ListMyIdentityLinksErrorResponseType
+	AuthScopeInsufficient AuthScopeInsufficient
+	AuthUnauthorized      AuthUnauthorized
+	Internal              Internal
+	NotImplemented        NotImplemented
+	ReqInvalid            ReqInvalid
+	SessProjectMismatch   SessProjectMismatch
+	Unavailable           Unavailable
+	UserNotFound          UserNotFound
 }
 
 // ListMyIdentityLinksErrorResponseType is oneOf type of ListMyIdentityLinksErrorResponse.
@@ -60770,14 +60865,20 @@ type ListMyIdentityLinksErrorResponseType string
 
 // Possible values for ListMyIdentityLinksErrorResponseType.
 const (
-	AuthUnauthorizedListMyIdentityLinksErrorResponse    ListMyIdentityLinksErrorResponseType = "auth.unauthorized"
-	InternalListMyIdentityLinksErrorResponse            ListMyIdentityLinksErrorResponseType = "internal"
-	NotImplementedListMyIdentityLinksErrorResponse      ListMyIdentityLinksErrorResponseType = "not_implemented"
-	ReqInvalidListMyIdentityLinksErrorResponse          ListMyIdentityLinksErrorResponseType = "req.invalid"
-	SessProjectMismatchListMyIdentityLinksErrorResponse ListMyIdentityLinksErrorResponseType = "sess.project_mismatch"
-	UnavailableListMyIdentityLinksErrorResponse         ListMyIdentityLinksErrorResponseType = "unavailable"
-	UserNotFoundListMyIdentityLinksErrorResponse        ListMyIdentityLinksErrorResponseType = "user.not_found"
+	AuthScopeInsufficientListMyIdentityLinksErrorResponse ListMyIdentityLinksErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedListMyIdentityLinksErrorResponse      ListMyIdentityLinksErrorResponseType = "auth.unauthorized"
+	InternalListMyIdentityLinksErrorResponse              ListMyIdentityLinksErrorResponseType = "internal"
+	NotImplementedListMyIdentityLinksErrorResponse        ListMyIdentityLinksErrorResponseType = "not_implemented"
+	ReqInvalidListMyIdentityLinksErrorResponse            ListMyIdentityLinksErrorResponseType = "req.invalid"
+	SessProjectMismatchListMyIdentityLinksErrorResponse   ListMyIdentityLinksErrorResponseType = "sess.project_mismatch"
+	UnavailableListMyIdentityLinksErrorResponse           ListMyIdentityLinksErrorResponseType = "unavailable"
+	UserNotFoundListMyIdentityLinksErrorResponse          ListMyIdentityLinksErrorResponseType = "user.not_found"
 )
+
+// IsAuthScopeInsufficient reports whether ListMyIdentityLinksErrorResponse is AuthScopeInsufficient.
+func (s ListMyIdentityLinksErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientListMyIdentityLinksErrorResponse
+}
 
 // IsAuthUnauthorized reports whether ListMyIdentityLinksErrorResponse is AuthUnauthorized.
 func (s ListMyIdentityLinksErrorResponse) IsAuthUnauthorized() bool {
@@ -60812,6 +60913,27 @@ func (s ListMyIdentityLinksErrorResponse) IsUnavailable() bool {
 // IsUserNotFound reports whether ListMyIdentityLinksErrorResponse is UserNotFound.
 func (s ListMyIdentityLinksErrorResponse) IsUserNotFound() bool {
 	return s.Type == UserNotFoundListMyIdentityLinksErrorResponse
+}
+
+// SetAuthScopeInsufficient sets ListMyIdentityLinksErrorResponse to AuthScopeInsufficient.
+func (s *ListMyIdentityLinksErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientListMyIdentityLinksErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if ListMyIdentityLinksErrorResponse is AuthScopeInsufficient.
+func (s ListMyIdentityLinksErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientListMyIdentityLinksErrorResponse returns new ListMyIdentityLinksErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientListMyIdentityLinksErrorResponse(v AuthScopeInsufficient) ListMyIdentityLinksErrorResponse {
+	var s ListMyIdentityLinksErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
 }
 
 // SetAuthUnauthorized sets ListMyIdentityLinksErrorResponse to AuthUnauthorized.
@@ -60989,17 +61111,26 @@ func (s *ListMyIdentityLinksErrorResponseStatusCode) SetResponse(val ListMyIdent
 
 func (*ListMyIdentityLinksErrorResponseStatusCode) listMyIdentityLinksRes() {}
 
+type ListMyIdentityLinksForbidden ErrorDetails
+
+func (*ListMyIdentityLinksForbidden) listMyIdentityLinksRes() {}
+
+type ListMyPasskeysBadRequest ErrorDetails
+
+func (*ListMyPasskeysBadRequest) listMyPasskeysRes() {}
+
 // ListMyPasskeysErrorResponse represents sum type.
 type ListMyPasskeysErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                ListMyPasskeysErrorResponseType
-	AuthUnauthorized    AuthUnauthorized
-	Internal            Internal
-	NotImplemented      NotImplemented
-	ReqInvalid          ReqInvalid
-	SessProjectMismatch SessProjectMismatch
-	Unavailable         Unavailable
-	UserNotFound        UserNotFound
+	Type                  ListMyPasskeysErrorResponseType
+	AuthScopeInsufficient AuthScopeInsufficient
+	AuthUnauthorized      AuthUnauthorized
+	Internal              Internal
+	NotImplemented        NotImplemented
+	ReqInvalid            ReqInvalid
+	SessProjectMismatch   SessProjectMismatch
+	Unavailable           Unavailable
+	UserNotFound          UserNotFound
 }
 
 // ListMyPasskeysErrorResponseType is oneOf type of ListMyPasskeysErrorResponse.
@@ -61007,14 +61138,20 @@ type ListMyPasskeysErrorResponseType string
 
 // Possible values for ListMyPasskeysErrorResponseType.
 const (
-	AuthUnauthorizedListMyPasskeysErrorResponse    ListMyPasskeysErrorResponseType = "auth.unauthorized"
-	InternalListMyPasskeysErrorResponse            ListMyPasskeysErrorResponseType = "internal"
-	NotImplementedListMyPasskeysErrorResponse      ListMyPasskeysErrorResponseType = "not_implemented"
-	ReqInvalidListMyPasskeysErrorResponse          ListMyPasskeysErrorResponseType = "req.invalid"
-	SessProjectMismatchListMyPasskeysErrorResponse ListMyPasskeysErrorResponseType = "sess.project_mismatch"
-	UnavailableListMyPasskeysErrorResponse         ListMyPasskeysErrorResponseType = "unavailable"
-	UserNotFoundListMyPasskeysErrorResponse        ListMyPasskeysErrorResponseType = "user.not_found"
+	AuthScopeInsufficientListMyPasskeysErrorResponse ListMyPasskeysErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedListMyPasskeysErrorResponse      ListMyPasskeysErrorResponseType = "auth.unauthorized"
+	InternalListMyPasskeysErrorResponse              ListMyPasskeysErrorResponseType = "internal"
+	NotImplementedListMyPasskeysErrorResponse        ListMyPasskeysErrorResponseType = "not_implemented"
+	ReqInvalidListMyPasskeysErrorResponse            ListMyPasskeysErrorResponseType = "req.invalid"
+	SessProjectMismatchListMyPasskeysErrorResponse   ListMyPasskeysErrorResponseType = "sess.project_mismatch"
+	UnavailableListMyPasskeysErrorResponse           ListMyPasskeysErrorResponseType = "unavailable"
+	UserNotFoundListMyPasskeysErrorResponse          ListMyPasskeysErrorResponseType = "user.not_found"
 )
+
+// IsAuthScopeInsufficient reports whether ListMyPasskeysErrorResponse is AuthScopeInsufficient.
+func (s ListMyPasskeysErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientListMyPasskeysErrorResponse
+}
 
 // IsAuthUnauthorized reports whether ListMyPasskeysErrorResponse is AuthUnauthorized.
 func (s ListMyPasskeysErrorResponse) IsAuthUnauthorized() bool {
@@ -61049,6 +61186,27 @@ func (s ListMyPasskeysErrorResponse) IsUnavailable() bool {
 // IsUserNotFound reports whether ListMyPasskeysErrorResponse is UserNotFound.
 func (s ListMyPasskeysErrorResponse) IsUserNotFound() bool {
 	return s.Type == UserNotFoundListMyPasskeysErrorResponse
+}
+
+// SetAuthScopeInsufficient sets ListMyPasskeysErrorResponse to AuthScopeInsufficient.
+func (s *ListMyPasskeysErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientListMyPasskeysErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if ListMyPasskeysErrorResponse is AuthScopeInsufficient.
+func (s ListMyPasskeysErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientListMyPasskeysErrorResponse returns new ListMyPasskeysErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientListMyPasskeysErrorResponse(v AuthScopeInsufficient) ListMyPasskeysErrorResponse {
+	var s ListMyPasskeysErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
 }
 
 // SetAuthUnauthorized sets ListMyPasskeysErrorResponse to AuthUnauthorized.
@@ -61226,6 +61384,10 @@ func (s *ListMyPasskeysErrorResponseStatusCode) SetResponse(val ListMyPasskeysEr
 
 func (*ListMyPasskeysErrorResponseStatusCode) listMyPasskeysRes() {}
 
+type ListMyPasskeysForbidden ErrorDetails
+
+func (*ListMyPasskeysForbidden) listMyPasskeysRes() {}
+
 type ListMyProjectsBadRequest ErrorDetails
 
 func (*ListMyProjectsBadRequest) listMyProjectsRes() {}
@@ -61233,13 +61395,14 @@ func (*ListMyProjectsBadRequest) listMyProjectsRes() {}
 // ListMyProjectsErrorResponse represents sum type.
 type ListMyProjectsErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                ListMyProjectsErrorResponseType
-	AuthUnauthorized    AuthUnauthorized
-	Internal            Internal
-	NotImplemented      NotImplemented
-	ReqInvalid          ReqInvalid
-	SessProjectMismatch SessProjectMismatch
-	Unavailable         Unavailable
+	Type                  ListMyProjectsErrorResponseType
+	AuthScopeInsufficient AuthScopeInsufficient
+	AuthUnauthorized      AuthUnauthorized
+	Internal              Internal
+	NotImplemented        NotImplemented
+	ReqInvalid            ReqInvalid
+	SessProjectMismatch   SessProjectMismatch
+	Unavailable           Unavailable
 }
 
 // ListMyProjectsErrorResponseType is oneOf type of ListMyProjectsErrorResponse.
@@ -61247,13 +61410,19 @@ type ListMyProjectsErrorResponseType string
 
 // Possible values for ListMyProjectsErrorResponseType.
 const (
-	AuthUnauthorizedListMyProjectsErrorResponse    ListMyProjectsErrorResponseType = "auth.unauthorized"
-	InternalListMyProjectsErrorResponse            ListMyProjectsErrorResponseType = "internal"
-	NotImplementedListMyProjectsErrorResponse      ListMyProjectsErrorResponseType = "not_implemented"
-	ReqInvalidListMyProjectsErrorResponse          ListMyProjectsErrorResponseType = "req.invalid"
-	SessProjectMismatchListMyProjectsErrorResponse ListMyProjectsErrorResponseType = "sess.project_mismatch"
-	UnavailableListMyProjectsErrorResponse         ListMyProjectsErrorResponseType = "unavailable"
+	AuthScopeInsufficientListMyProjectsErrorResponse ListMyProjectsErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedListMyProjectsErrorResponse      ListMyProjectsErrorResponseType = "auth.unauthorized"
+	InternalListMyProjectsErrorResponse              ListMyProjectsErrorResponseType = "internal"
+	NotImplementedListMyProjectsErrorResponse        ListMyProjectsErrorResponseType = "not_implemented"
+	ReqInvalidListMyProjectsErrorResponse            ListMyProjectsErrorResponseType = "req.invalid"
+	SessProjectMismatchListMyProjectsErrorResponse   ListMyProjectsErrorResponseType = "sess.project_mismatch"
+	UnavailableListMyProjectsErrorResponse           ListMyProjectsErrorResponseType = "unavailable"
 )
+
+// IsAuthScopeInsufficient reports whether ListMyProjectsErrorResponse is AuthScopeInsufficient.
+func (s ListMyProjectsErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientListMyProjectsErrorResponse
+}
 
 // IsAuthUnauthorized reports whether ListMyProjectsErrorResponse is AuthUnauthorized.
 func (s ListMyProjectsErrorResponse) IsAuthUnauthorized() bool {
@@ -61283,6 +61452,27 @@ func (s ListMyProjectsErrorResponse) IsSessProjectMismatch() bool {
 // IsUnavailable reports whether ListMyProjectsErrorResponse is Unavailable.
 func (s ListMyProjectsErrorResponse) IsUnavailable() bool {
 	return s.Type == UnavailableListMyProjectsErrorResponse
+}
+
+// SetAuthScopeInsufficient sets ListMyProjectsErrorResponse to AuthScopeInsufficient.
+func (s *ListMyProjectsErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientListMyProjectsErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if ListMyProjectsErrorResponse is AuthScopeInsufficient.
+func (s ListMyProjectsErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientListMyProjectsErrorResponse returns new ListMyProjectsErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientListMyProjectsErrorResponse(v AuthScopeInsufficient) ListMyProjectsErrorResponse {
+	var s ListMyProjectsErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
 }
 
 // SetAuthUnauthorized sets ListMyProjectsErrorResponse to AuthUnauthorized.
@@ -61439,6 +61629,10 @@ func (s *ListMyProjectsErrorResponseStatusCode) SetResponse(val ListMyProjectsEr
 
 func (*ListMyProjectsErrorResponseStatusCode) listMyProjectsRes() {}
 
+type ListMyProjectsForbidden ErrorDetails
+
+func (*ListMyProjectsForbidden) listMyProjectsRes() {}
+
 type ListMyProjectsInternalServerError ErrorDetails
 
 func (*ListMyProjectsInternalServerError) listMyProjectsRes() {}
@@ -61500,17 +61694,22 @@ func (s *ListMyProjectsResponseHeaders) SetResponse(val ListMyProjectsResponse) 
 
 func (*ListMyProjectsResponseHeaders) listMyProjectsRes() {}
 
+type ListMyTeamsBadRequest ErrorDetails
+
+func (*ListMyTeamsBadRequest) listMyTeamsRes() {}
+
 // ListMyTeamsErrorResponse represents sum type.
 type ListMyTeamsErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                ListMyTeamsErrorResponseType
-	AuthUnauthorized    AuthUnauthorized
-	Internal            Internal
-	NotImplemented      NotImplemented
-	ReqInvalid          ReqInvalid
-	SessProjectMismatch SessProjectMismatch
-	Unavailable         Unavailable
-	UserNotFound        UserNotFound
+	Type                  ListMyTeamsErrorResponseType
+	AuthScopeInsufficient AuthScopeInsufficient
+	AuthUnauthorized      AuthUnauthorized
+	Internal              Internal
+	NotImplemented        NotImplemented
+	ReqInvalid            ReqInvalid
+	SessProjectMismatch   SessProjectMismatch
+	Unavailable           Unavailable
+	UserNotFound          UserNotFound
 }
 
 // ListMyTeamsErrorResponseType is oneOf type of ListMyTeamsErrorResponse.
@@ -61518,14 +61717,20 @@ type ListMyTeamsErrorResponseType string
 
 // Possible values for ListMyTeamsErrorResponseType.
 const (
-	AuthUnauthorizedListMyTeamsErrorResponse    ListMyTeamsErrorResponseType = "auth.unauthorized"
-	InternalListMyTeamsErrorResponse            ListMyTeamsErrorResponseType = "internal"
-	NotImplementedListMyTeamsErrorResponse      ListMyTeamsErrorResponseType = "not_implemented"
-	ReqInvalidListMyTeamsErrorResponse          ListMyTeamsErrorResponseType = "req.invalid"
-	SessProjectMismatchListMyTeamsErrorResponse ListMyTeamsErrorResponseType = "sess.project_mismatch"
-	UnavailableListMyTeamsErrorResponse         ListMyTeamsErrorResponseType = "unavailable"
-	UserNotFoundListMyTeamsErrorResponse        ListMyTeamsErrorResponseType = "user.not_found"
+	AuthScopeInsufficientListMyTeamsErrorResponse ListMyTeamsErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedListMyTeamsErrorResponse      ListMyTeamsErrorResponseType = "auth.unauthorized"
+	InternalListMyTeamsErrorResponse              ListMyTeamsErrorResponseType = "internal"
+	NotImplementedListMyTeamsErrorResponse        ListMyTeamsErrorResponseType = "not_implemented"
+	ReqInvalidListMyTeamsErrorResponse            ListMyTeamsErrorResponseType = "req.invalid"
+	SessProjectMismatchListMyTeamsErrorResponse   ListMyTeamsErrorResponseType = "sess.project_mismatch"
+	UnavailableListMyTeamsErrorResponse           ListMyTeamsErrorResponseType = "unavailable"
+	UserNotFoundListMyTeamsErrorResponse          ListMyTeamsErrorResponseType = "user.not_found"
 )
+
+// IsAuthScopeInsufficient reports whether ListMyTeamsErrorResponse is AuthScopeInsufficient.
+func (s ListMyTeamsErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientListMyTeamsErrorResponse
+}
 
 // IsAuthUnauthorized reports whether ListMyTeamsErrorResponse is AuthUnauthorized.
 func (s ListMyTeamsErrorResponse) IsAuthUnauthorized() bool {
@@ -61560,6 +61765,27 @@ func (s ListMyTeamsErrorResponse) IsUnavailable() bool {
 // IsUserNotFound reports whether ListMyTeamsErrorResponse is UserNotFound.
 func (s ListMyTeamsErrorResponse) IsUserNotFound() bool {
 	return s.Type == UserNotFoundListMyTeamsErrorResponse
+}
+
+// SetAuthScopeInsufficient sets ListMyTeamsErrorResponse to AuthScopeInsufficient.
+func (s *ListMyTeamsErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientListMyTeamsErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if ListMyTeamsErrorResponse is AuthScopeInsufficient.
+func (s ListMyTeamsErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientListMyTeamsErrorResponse returns new ListMyTeamsErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientListMyTeamsErrorResponse(v AuthScopeInsufficient) ListMyTeamsErrorResponse {
+	var s ListMyTeamsErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
 }
 
 // SetAuthUnauthorized sets ListMyTeamsErrorResponse to AuthUnauthorized.
@@ -61736,6 +61962,10 @@ func (s *ListMyTeamsErrorResponseStatusCode) SetResponse(val ListMyTeamsErrorRes
 }
 
 func (*ListMyTeamsErrorResponseStatusCode) listMyTeamsRes() {}
+
+type ListMyTeamsForbidden ErrorDetails
+
+func (*ListMyTeamsForbidden) listMyTeamsRes() {}
 
 // ListPoliciesErrorResponse represents sum type.
 type ListPoliciesErrorResponse struct {
@@ -110428,14 +110658,6 @@ func (s *SessProjectMismatch) SetMessage(val string) {
 func (s *SessProjectMismatch) SetDetails(val OptSessProjectMismatchDetails) {
 	s.Details = val
 }
-
-func (*SessProjectMismatch) getMyPasswordStateRes()  {}
-func (*SessProjectMismatch) getMyUserRes()           {}
-func (*SessProjectMismatch) getMyUserSchemaRes()     {}
-func (*SessProjectMismatch) listMyIdentityLinksRes() {}
-func (*SessProjectMismatch) listMyPasskeysRes()      {}
-func (*SessProjectMismatch) listMyProjectsRes()      {}
-func (*SessProjectMismatch) listMyTeamsRes()         {}
 
 // Additional error-specific context.
 type SessProjectMismatchDetails map[string]jx.Raw

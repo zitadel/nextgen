@@ -785,6 +785,9 @@ type Invoker interface {
 	//
 	// With `project_id`, the state is read only when the session belongs to that project.
 	//
+	// A token issued for the person reads the state too, when it carries `user.read`. A project secret is
+	// no person: it is answered `401`, as a request without a credential.
+	//
 	// GET /users/me/password
 	GetMyPasswordState(ctx context.Context, params GetMyPasswordStateParams) (GetMyPasswordStateRes, error)
 	// GetMySession invokes getMySession operation.
@@ -822,6 +825,9 @@ type Invoker interface {
 	//
 	// With `project_id`, the user is returned only when the session belongs to that project.
 	//
+	// A token issued for the person reads the user too, when it carries `user.read`. A project secret is
+	// no person: it is answered `401`, as a request without a credential.
+	//
 	// GET /users/me
 	GetMyUser(ctx context.Context, params GetMyUserParams) (GetMyUserRes, error)
 	// GetMyUserSchema invokes getMyUserSchema operation.
@@ -829,6 +835,9 @@ type Invoker interface {
 	// Returns the schema that validates the signed-in user's own record.
 	//
 	// With `project_id`, the schema is returned only when the session belongs to that project.
+	//
+	// A token issued for the person reads the schema too, when it carries `schema.read`. A project secret
+	// is no person: it is answered `401`, as a request without a credential.
 	//
 	// GET /users/me/schema
 	GetMyUserSchema(ctx context.Context, params GetMyUserSchemaParams) (GetMyUserSchemaRes, error)
@@ -1127,6 +1136,9 @@ type Invoker interface {
 	//
 	// With `project_id`, the links are listed only when the session belongs to that project.
 	//
+	// A token issued for the person reads the links too, when it carries `user.read`. A project secret is
+	// no person: it is answered `401`, as a request without a credential.
+	//
 	// GET /users/me/identity_links
 	ListMyIdentityLinks(ctx context.Context, params ListMyIdentityLinksParams) (ListMyIdentityLinksRes, error)
 	// ListMyPasskeys invokes listMyPasskeys operation.
@@ -1136,6 +1148,9 @@ type Invoker interface {
 	// and when it was registered, never the credential itself.
 	//
 	// With `project_id`, the passkeys are listed only when the session belongs to that project.
+	//
+	// A token issued for the person reads the passkeys too, when it carries `user.read`. A project secret
+	// is no person: it is answered `401`, as a request without a credential.
 	//
 	// GET /users/me/passkeys
 	ListMyPasskeys(ctx context.Context, params ListMyPasskeysParams) (ListMyPasskeysRes, error)
@@ -1147,8 +1162,8 @@ type Invoker interface {
 	// creation time, and paged with an opaque cursor.
 	//
 	// This is not the same question as `queryProjects` (`POST /projects/query`), which answers with the
-	// one project the calling credential is bound to. Here the session is the caller and the grants are
-	// the answer, so the list spans projects.
+	// one project the calling credential is bound to. Here the person signed in is the caller and the
+	// grants are the answer, so the list spans projects.
 	//
 	// With `name_contains`, only the projects whose name contains that text are listed. The search runs on
 	// the server together with the grants, so it reaches every project the user can act on, however many
@@ -1161,6 +1176,9 @@ type Invoker interface {
 	// console signs in to, which holds the console's accounts rather than an application's users. A
 	// deployment without one lists the same projects either way.
 	//
+	// A token issued for the person reads the projects too, when it carries `project.read`. A project
+	// secret is no person: it is answered `401`, as a request without a credential.
+	//
 	// GET /users/me/projects
 	ListMyProjects(ctx context.Context, params ListMyProjectsParams) (ListMyProjectsRes, error)
 	// ListMyTeams invokes listMyTeams operation.
@@ -1168,6 +1186,9 @@ type Invoker interface {
 	// Lists the teams the signed-in user belongs to, ordered by team name.
 	//
 	// With `project_id`, the teams are listed only when the session belongs to that project.
+	//
+	// A token issued for the person reads the teams too, when it carries `team.read`. A project secret is
+	// no person: it is answered `401`, as a request without a credential.
 	//
 	// GET /users/me/teams
 	ListMyTeams(ctx context.Context, params ListMyTeamsParams) (ListMyTeamsRes, error)
@@ -8559,6 +8580,9 @@ func (c *Client) sendGetLive(ctx context.Context) (res GetLiveRes, err error) {
 //
 // With `project_id`, the state is read only when the session belongs to that project.
 //
+// A token issued for the person reads the state too, when it carries `user.read`. A project secret is
+// no person: it is answered `401`, as a request without a credential.
+//
 // GET /users/me/password
 func (c *Client) GetMyPasswordState(ctx context.Context, params GetMyPasswordStateParams) (GetMyPasswordStateRes, error) {
 	res, err := c.sendGetMyPasswordState(ctx, params)
@@ -8640,10 +8664,21 @@ func (c *Client) sendGetMyPasswordState(ctx context.Context, params GetMyPasswor
 		type bitset = [1]uint8
 		var satisfied bitset
 		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, GetMyPasswordStateOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
 			stage = "Security:SessionCookie"
 			switch err := c.securitySessionCookie(ctx, GetMyPasswordStateOperation, r); {
 			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
+				satisfied[0] |= 1 << 1
 			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
 				// Skip this security.
 			default:
@@ -8655,6 +8690,7 @@ func (c *Client) sendGetMyPasswordState(ctx context.Context, params GetMyPasswor
 		nextRequirement:
 			for _, requirement := range []bitset{
 				{0b00000001},
+				{0b00000010},
 			} {
 				for i, mask := range requirement {
 					if satisfied[i]&mask != mask {
@@ -8989,6 +9025,9 @@ func (c *Client) sendGetMySessionCsrfToken(ctx context.Context, params GetMySess
 //
 // With `project_id`, the user is returned only when the session belongs to that project.
 //
+// A token issued for the person reads the user too, when it carries `user.read`. A project secret is
+// no person: it is answered `401`, as a request without a credential.
+//
 // GET /users/me
 func (c *Client) GetMyUser(ctx context.Context, params GetMyUserParams) (GetMyUserRes, error) {
 	res, err := c.sendGetMyUser(ctx, params)
@@ -9070,10 +9109,21 @@ func (c *Client) sendGetMyUser(ctx context.Context, params GetMyUserParams) (res
 		type bitset = [1]uint8
 		var satisfied bitset
 		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, GetMyUserOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
 			stage = "Security:SessionCookie"
 			switch err := c.securitySessionCookie(ctx, GetMyUserOperation, r); {
 			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
+				satisfied[0] |= 1 << 1
 			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
 				// Skip this security.
 			default:
@@ -9085,6 +9135,7 @@ func (c *Client) sendGetMyUser(ctx context.Context, params GetMyUserParams) (res
 		nextRequirement:
 			for _, requirement := range []bitset{
 				{0b00000001},
+				{0b00000010},
 			} {
 				for i, mask := range requirement {
 					if satisfied[i]&mask != mask {
@@ -9127,6 +9178,9 @@ func (c *Client) sendGetMyUser(ctx context.Context, params GetMyUserParams) (res
 // Returns the schema that validates the signed-in user's own record.
 //
 // With `project_id`, the schema is returned only when the session belongs to that project.
+//
+// A token issued for the person reads the schema too, when it carries `schema.read`. A project secret
+// is no person: it is answered `401`, as a request without a credential.
 //
 // GET /users/me/schema
 func (c *Client) GetMyUserSchema(ctx context.Context, params GetMyUserSchemaParams) (GetMyUserSchemaRes, error) {
@@ -9209,10 +9263,21 @@ func (c *Client) sendGetMyUserSchema(ctx context.Context, params GetMyUserSchema
 		type bitset = [1]uint8
 		var satisfied bitset
 		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, GetMyUserSchemaOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
 			stage = "Security:SessionCookie"
 			switch err := c.securitySessionCookie(ctx, GetMyUserSchemaOperation, r); {
 			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
+				satisfied[0] |= 1 << 1
 			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
 				// Skip this security.
 			default:
@@ -9224,6 +9289,7 @@ func (c *Client) sendGetMyUserSchema(ctx context.Context, params GetMyUserSchema
 		nextRequirement:
 			for _, requirement := range []bitset{
 				{0b00000001},
+				{0b00000010},
 			} {
 				for i, mask := range requirement {
 					if satisfied[i]&mask != mask {
@@ -13397,6 +13463,9 @@ func (c *Client) sendListInvitations(ctx context.Context, params ListInvitations
 //
 // With `project_id`, the links are listed only when the session belongs to that project.
 //
+// A token issued for the person reads the links too, when it carries `user.read`. A project secret is
+// no person: it is answered `401`, as a request without a credential.
+//
 // GET /users/me/identity_links
 func (c *Client) ListMyIdentityLinks(ctx context.Context, params ListMyIdentityLinksParams) (ListMyIdentityLinksRes, error) {
 	res, err := c.sendListMyIdentityLinks(ctx, params)
@@ -13518,10 +13587,21 @@ func (c *Client) sendListMyIdentityLinks(ctx context.Context, params ListMyIdent
 		type bitset = [1]uint8
 		var satisfied bitset
 		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, ListMyIdentityLinksOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
 			stage = "Security:SessionCookie"
 			switch err := c.securitySessionCookie(ctx, ListMyIdentityLinksOperation, r); {
 			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
+				satisfied[0] |= 1 << 1
 			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
 				// Skip this security.
 			default:
@@ -13533,6 +13613,7 @@ func (c *Client) sendListMyIdentityLinks(ctx context.Context, params ListMyIdent
 		nextRequirement:
 			for _, requirement := range []bitset{
 				{0b00000001},
+				{0b00000010},
 			} {
 				for i, mask := range requirement {
 					if satisfied[i]&mask != mask {
@@ -13577,6 +13658,9 @@ func (c *Client) sendListMyIdentityLinks(ctx context.Context, params ListMyIdent
 // and when it was registered, never the credential itself.
 //
 // With `project_id`, the passkeys are listed only when the session belongs to that project.
+//
+// A token issued for the person reads the passkeys too, when it carries `user.read`. A project secret
+// is no person: it is answered `401`, as a request without a credential.
 //
 // GET /users/me/passkeys
 func (c *Client) ListMyPasskeys(ctx context.Context, params ListMyPasskeysParams) (ListMyPasskeysRes, error) {
@@ -13699,10 +13783,21 @@ func (c *Client) sendListMyPasskeys(ctx context.Context, params ListMyPasskeysPa
 		type bitset = [1]uint8
 		var satisfied bitset
 		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, ListMyPasskeysOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
 			stage = "Security:SessionCookie"
 			switch err := c.securitySessionCookie(ctx, ListMyPasskeysOperation, r); {
 			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
+				satisfied[0] |= 1 << 1
 			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
 				// Skip this security.
 			default:
@@ -13714,6 +13809,7 @@ func (c *Client) sendListMyPasskeys(ctx context.Context, params ListMyPasskeysPa
 		nextRequirement:
 			for _, requirement := range []bitset{
 				{0b00000001},
+				{0b00000010},
 			} {
 				for i, mask := range requirement {
 					if satisfied[i]&mask != mask {
@@ -13759,8 +13855,8 @@ func (c *Client) sendListMyPasskeys(ctx context.Context, params ListMyPasskeysPa
 // creation time, and paged with an opaque cursor.
 //
 // This is not the same question as `queryProjects` (`POST /projects/query`), which answers with the
-// one project the calling credential is bound to. Here the session is the caller and the grants are
-// the answer, so the list spans projects.
+// one project the calling credential is bound to. Here the person signed in is the caller and the
+// grants are the answer, so the list spans projects.
 //
 // With `name_contains`, only the projects whose name contains that text are listed. The search runs on
 // the server together with the grants, so it reaches every project the user can act on, however many
@@ -13772,6 +13868,9 @@ func (c *Client) sendListMyPasskeys(ctx context.Context, params ListMyPasskeysPa
 // With `exclude_platform`, the deployment's reserved platform project is left out: the project the
 // console signs in to, which holds the console's accounts rather than an application's users. A
 // deployment without one lists the same projects either way.
+//
+// A token issued for the person reads the projects too, when it carries `project.read`. A project
+// secret is no person: it is answered `401`, as a request without a credential.
 //
 // GET /users/me/projects
 func (c *Client) ListMyProjects(ctx context.Context, params ListMyProjectsParams) (ListMyProjectsRes, error) {
@@ -13945,10 +14044,21 @@ func (c *Client) sendListMyProjects(ctx context.Context, params ListMyProjectsPa
 		type bitset = [1]uint8
 		var satisfied bitset
 		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, ListMyProjectsOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
 			stage = "Security:SessionCookie"
 			switch err := c.securitySessionCookie(ctx, ListMyProjectsOperation, r); {
 			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
+				satisfied[0] |= 1 << 1
 			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
 				// Skip this security.
 			default:
@@ -13960,6 +14070,7 @@ func (c *Client) sendListMyProjects(ctx context.Context, params ListMyProjectsPa
 		nextRequirement:
 			for _, requirement := range []bitset{
 				{0b00000001},
+				{0b00000010},
 			} {
 				for i, mask := range requirement {
 					if satisfied[i]&mask != mask {
@@ -14002,6 +14113,9 @@ func (c *Client) sendListMyProjects(ctx context.Context, params ListMyProjectsPa
 // Lists the teams the signed-in user belongs to, ordered by team name.
 //
 // With `project_id`, the teams are listed only when the session belongs to that project.
+//
+// A token issued for the person reads the teams too, when it carries `team.read`. A project secret is
+// no person: it is answered `401`, as a request without a credential.
 //
 // GET /users/me/teams
 func (c *Client) ListMyTeams(ctx context.Context, params ListMyTeamsParams) (ListMyTeamsRes, error) {
@@ -14124,10 +14238,21 @@ func (c *Client) sendListMyTeams(ctx context.Context, params ListMyTeamsParams) 
 		type bitset = [1]uint8
 		var satisfied bitset
 		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, ListMyTeamsOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
 			stage = "Security:SessionCookie"
 			switch err := c.securitySessionCookie(ctx, ListMyTeamsOperation, r); {
 			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
+				satisfied[0] |= 1 << 1
 			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
 				// Skip this security.
 			default:
@@ -14139,6 +14264,7 @@ func (c *Client) sendListMyTeams(ctx context.Context, params ListMyTeamsParams) 
 		nextRequirement:
 			for _, requirement := range []bitset{
 				{0b00000001},
+				{0b00000010},
 			} {
 				for i, mask := range requirement {
 					if satisfied[i]&mask != mask {

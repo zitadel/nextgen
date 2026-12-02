@@ -18,8 +18,9 @@ import (
 // carries the list in the agent's context, so growth is a cost someone has to
 // decide on (ADR 092 §3). It was raised from 130,000 for the agent notes,
 // the three operations that answer with a credential, and the fields
-// argument of the tools that return a resource or a page of them.
-const listBudget = 142_000
+// argument of the tools that return a resource or a page of them; and from
+// 142,000 by the 5,142 bytes of a person's own seven reads (ADR 094 §6).
+const listBudget = 147_142
 
 func embeddedCatalog(t *testing.T) *catalog {
 	t.Helper()
@@ -59,6 +60,8 @@ func TestCatalogOffersWhatAnOperatorCalls(t *testing.T) {
 		{name: "an operation that returns a link whoever opens claims the project with", id: "createProjectClaim", offered: true},
 		{name: "an application's operation that returns a session token", id: "createSession"},
 		{name: "an operation only a session cookie authenticates", id: "getMySession", readOnly: true},
+		{name: "a person's own read, which a person's token authenticates too", id: "getMyUser", offered: true, readOnly: true},
+		{name: "the projects a person can act on", id: "listMyProjects", offered: true, readOnly: true},
 		{name: "an operation that needs no credential", id: "getLive", readOnly: true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -184,6 +187,27 @@ func TestProjectDefaultIsSaidOnlyWhereItHolds(t *testing.T) {
 	search := describes("search")
 	assert.NotEqual(t, projectDefault, search)
 	assert.Contains(t, search, "The project to search")
+}
+
+// A person's own reads take the parameter that holds a browser's session to
+// the project of the app that sends it. A bearer belongs to one project, so
+// the parameter could only refuse a tool's call, and its project_id would
+// read as the project to act on: no tool takes it.
+func TestNoToolTakesTheSessionsProject(t *testing.T) {
+	t.Parallel()
+	c := embeddedCatalog(t)
+	for _, id := range []string{"getMyUser", "listMyProjects", "listMyTeams"} {
+		schema, err := c.inputSchema(operationNamed(t, c, id))
+		require.NoError(t, err)
+		properties, ok := schema["properties"].(map[string]any)
+		require.True(t, ok)
+		assert.NotContains(t, properties, projectArgument, id)
+	}
+	schema, err := c.inputSchema(operationNamed(t, c, "listMyProjects"))
+	require.NoError(t, err)
+	properties, ok := schema["properties"].(map[string]any)
+	require.True(t, ok)
+	assert.Contains(t, properties, "name_contains", "the operation's own parameters stay")
 }
 
 // Every tool's schema stands alone: a reference points into its own $defs,

@@ -189,13 +189,16 @@ its tools may change, and on by default.
   that `listProjectMembers` leaves out platform operators. A test holds each
   note under 400 bytes. The rest of a description stays on the operation's
   page.
-- The list is charged to the agent's context. A credential that carries
-  every scope is shown 79 tools, about 141,600 bytes of JSON, with every
-  parameter's description cut to its first sentence and every example
-  dropped. A test holds the list under 142,000, so growth is a decision
-  (open question 4): it was 130,000, raised for the agent notes and for the
-  three operations that answer with a credential (§4), which weigh 7,800
-  bytes. A credential with fewer scopes is shown fewer. The whole
+- The list is charged to the agent's context. A project secret, which
+  carries every scope, is shown 79 tools, about 141,600 bytes of JSON, with
+  every parameter's description cut to its first sentence and every example
+  dropped; a person's token with every scope is shown 65, about 88,500. A
+  test holds every tool together, 86 of them and about 146,700 bytes, under
+  147,142, so growth is a decision (open question 4): it was 130,000, raised
+  for the agent notes and for the three operations that answer with a
+  credential (§4), which weigh 7,800 bytes, and then by the 5,142 bytes of a
+  person's own seven reads ([ADR 094 §6](094-project-permission-model.md#6-a-persons-own-reads-take-their-token)),
+  which no secret is shown. A credential with fewer scopes is shown fewer. The whole
   descriptions would add about 40,000 bytes. The `fields` argument (§2) is
   about 3,400 of the total, declared bare on the 66 tools that take it and
   explained once in the server's instructions.
@@ -235,6 +238,19 @@ Three facts are marked on the operation in the OpenAPI source, beside
 An operation is a tool only when a project secret authenticates it: one only
 a session cookie authenticates, one that reads the flow's cookie, and one that
 needs no credential are not.
+
+**Amended 2026-12-02: a bearer, not a project secret.** An operation is a tool
+when its security names the bearer scheme, which a project secret and a
+person's token are both sent under; the credential decides who is shown it.
+A person's own reads (`getMyUser`, `listMyProjects`, `listMyTeams`,
+`getMyUserSchema`, `listMyPasskeys`, `listMyIdentityLinks`,
+`getMyPasswordState`) take a person's token
+([ADR 094 §6](094-project-permission-model.md#6-a-persons-own-reads-take-their-token))
+and are shown to no secret: a secret is no person, and the API answers it on
+them as a request without a credential. Their `project_id`, which holds a
+browser's session to the project of the app that sends the cookie, is no
+argument of their tools: a bearer belongs to one project, so it could only
+refuse the call, and an agent would read it as the project to act on.
 
 **Amended 2026-12-02: an operation that answers with a credential is a
 tool.** Until then it never was one, so that no credential entered a model's
@@ -394,6 +410,14 @@ takes an access token the platform project's issuer signed for a person
   well. A replace deletes the original, so it takes `grant.delete` beside
   `grant.create`, and `grant.read` when it carries the original's metadata
   over.
+- **A person reads their own.** `getMyUser`, `listMyProjects`, `listMyTeams`,
+  `getMyUserSchema`, `listMyPasskeys`, `listMyIdentityLinks` and
+  `getMyPasswordState` take the token under the scope of what each reads
+  ([ADR 094 §6](094-project-permission-model.md#6-a-persons-own-reads-take-their-token)),
+  so an agent can ask who it acts for and which projects that person can act
+  on. The endpoint's instructions tell an agent signed in as a person to start
+  with `getMyUser`, then `listMyProjects`: the home project a `project_id` left
+  out means holds the person's account, not necessarily their work.
 - **The token ends with its session.** It names the session it was issued in,
   and the API checks that session on every call. Signing out ends what an
   agent may do.

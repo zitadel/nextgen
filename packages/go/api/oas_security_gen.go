@@ -140,6 +140,15 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	GetInvitationOperation: []string{
 		"grant.read",
 	},
+	GetMyPasswordStateOperation: []string{
+		"user.read",
+	},
+	GetMyUserOperation: []string{
+		"user.read",
+	},
+	GetMyUserSchemaOperation: []string{
+		"schema.read",
+	},
 	GetOAuthSettingsOperation: []string{
 		"oauth_settings.read",
 	},
@@ -197,6 +206,18 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	},
 	ListInvitationsOperation: []string{
 		"grant.read",
+	},
+	ListMyIdentityLinksOperation: []string{
+		"user.read",
+	},
+	ListMyPasskeysOperation: []string{
+		"user.read",
+	},
+	ListMyProjectsOperation: []string{
+		"project.read",
+	},
+	ListMyTeamsOperation: []string{
+		"team.read",
 	},
 	ListPoliciesOperation: []string{
 		"policy.read",
