@@ -1041,6 +1041,7 @@ func TestFieldsThatAreNoDotPathsAreRefusedBeforeTheCall(t *testing.T) {
 		"an empty list":    []string{},
 		"an empty path":    []string{""},
 		"an empty segment": []string{"payload..status"},
+		"a path too long":  []string{strings.Repeat("a", maxFieldPath+1)},
 		"a number":         []any{1},
 		"null":             nil,
 	} {
@@ -1099,4 +1100,29 @@ func TestFieldsLeaveAnEmptyAnswerAsItCame(t *testing.T) {
 	assert.False(t, result.IsError)
 	assert.Equal(t, "No content (202).", textOf(t, result))
 	assert.Len(t, api.requests(), 1)
+}
+
+// fields only cuts the answer, so the question before a destructive call
+// leaves it out: a long one would push what the call does out of the cut.
+func TestDestructiveCallAsksWithoutFields(t *testing.T) {
+	t.Parallel()
+	api := &fakeAPI{status: http.StatusOK, body: `{}`}
+	at := &person{answer: "decline"}
+	session := newEndpoint(t, everyScope, api).connect(t, at)
+
+	_, err := session.CallTool(t.Context(), &sdk.CallToolParams{
+		Name: "createDeployment",
+		Arguments: map[string]any{
+			"project_id":   "proj_9",
+			bodyArgument:   map[string]any{"release_id": "rel_1", "targets": []any{"https://app.example.com"}},
+			fieldsArgument: []string{strings.Repeat("x", maxFieldPath)},
+		},
+	})
+
+	require.NoError(t, err)
+	asked := at.questions()
+	require.Len(t, asked, 1)
+	assert.Contains(t, asked[0], `"project_id":"proj_9"`)
+	assert.NotContains(t, asked[0], `"fields"`)
+	assert.Empty(t, api.requests())
 }

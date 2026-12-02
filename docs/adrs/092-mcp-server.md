@@ -142,7 +142,9 @@ its tools may change, and on by default.
   lacks. The answer is not judged against the response schema, whose open
   objects (an event's `payload`) cannot say which paths exist. A refusal
   and an empty answer (`createGrant`'s 202) come back as without `fields`, and an operation that answers no resource refuses
-  `fields` as any argument it does not take. No operation may declare a
+  `fields` as any argument it does not take. A call names at most 64 paths of at
+  most 256 bytes each. The question before a destructive call (§6) does not
+  show `fields`, which only cuts the answer. No operation may declare a
   parameter of that name; a test holds it. The argument changes neither the
   request nor what it is authorized for, only how much of the answer an
   agent's context carries: twenty events with their payloads and metadata

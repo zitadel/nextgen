@@ -11,14 +11,25 @@ import (
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// maxFields bounds the paths one call may name.
-const maxFields = 64
+// maxFields bounds the paths one call may name, and maxFieldPath the bytes
+// of one, so a call's paths cost the endpoint little to apply and a note
+// that names them stays short.
+const (
+	maxFields    = 64
+	maxFieldPath = 256
+)
+
+// fieldPath is one path of the fields argument, split once per call.
+type fieldPath struct {
+	path     string
+	segments []string
+}
 
 // readFields takes the fields argument out of a call's arguments: the
 // dot-paths a resource, or each resource of a page, is cut to. A call that
 // names none gets the response whole. The argument is the endpoint's own and
 // never reaches the API, so it is gone from args once read.
-func readFields(op operation, args map[string]json.RawMessage) ([]string, error) {
+func readFields(op operation, args map[string]json.RawMessage) ([]fieldPath, error) {
 	raw, given := args[fieldsArgument]
 	if !given || op.answers.kind == answersOther {
 		// Left in args, an operation that takes no fields refuses it as any
@@ -37,12 +48,20 @@ func readFields(op operation, args map[string]json.RawMessage) ([]string, error)
 	if len(paths) > maxFields {
 		return nil, fmt.Errorf("fields names %d paths, and takes at most %d", len(paths), maxFields)
 	}
+	read := make([]fieldPath, 0, len(paths))
 	for _, path := range paths {
+		if len(path) > maxFieldPath {
+			return nil, fmt.Errorf("fields: a path is %d bytes long, and takes at most %d", len(path), maxFieldPath)
+		}
 		if path == "" || strings.HasPrefix(path, ".") || strings.HasSuffix(path, ".") || strings.Contains(path, "..") {
 			return nil, fmt.Errorf("fields: %q is no dot-path, such as payload.operation_id", path)
 		}
+		read = append(read, fieldPath{path: path, segments: strings.Split(path, ".")})
 	}
-	return paths, nil
+	// The shorter paths go first, so a path inside one kept whole (payload,
+	// then payload.operation_id) finds it there.
+	slices.SortStableFunc(read, func(a, b fieldPath) int { return len(a.segments) - len(b.segments) })
+	return read, nil
 }
 
 // cut is a success response cut to the paths the call named: the resource,
@@ -52,7 +71,7 @@ func readFields(op operation, args map[string]json.RawMessage) ([]string, error)
 // matched nothing in the whole response is named in a note beside it, so a
 // misspelt path does not read as data the project lacks. A body that is not
 // the object the document declares is answered as it came.
-func cut(op operation, body []byte, paths []string) *sdk.CallToolResult {
+func cut(op operation, body []byte, paths []fieldPath) *sdk.CallToolResult {
 	var whole map[string]any
 	decoder := json.NewDecoder(bytes.NewReader(body))
 	decoder.UseNumber()
@@ -98,8 +117,8 @@ func cut(op operation, body []byte, paths []string) *sdk.CallToolResult {
 	result := text(encoded)
 	var unmatched []string
 	for _, path := range paths {
-		if !matched[path] && !slices.Contains(unmatched, path) {
-			unmatched = append(unmatched, path)
+		if !matched[path.path] && !slices.Contains(unmatched, path.path) {
+			unmatched = append(unmatched, path.path)
 		}
 	}
 	if resources > 0 && len(unmatched) > 0 {
@@ -118,23 +137,17 @@ func subject(op operation) string {
 }
 
 // pick is the part of resource that paths name, nested as it is in resource.
-// matched records each path resource carries. The shorter paths go first, so
-// a path inside one kept whole (payload, then payload.operation_id) finds it
-// there.
-func pick(resource map[string]any, paths []string, matched map[string]bool) partial {
+// matched records each path resource carries. paths come shortest first, as
+// readFields orders them.
+func pick(resource map[string]any, paths []fieldPath, matched map[string]bool) partial {
 	kept := partial{}
-	ordered := slices.Clone(paths)
-	slices.SortStableFunc(ordered, func(a, b string) int {
-		return strings.Count(a, ".") - strings.Count(b, ".")
-	})
-	for _, path := range ordered {
-		segments := strings.Split(path, ".")
-		value, ok := lookup(resource, segments)
+	for _, path := range paths {
+		value, ok := lookup(resource, path.segments)
 		if !ok {
 			continue
 		}
-		matched[path] = true
-		place(kept, segments, value)
+		matched[path.path] = true
+		place(kept, path.segments, value)
 	}
 	return kept
 }
