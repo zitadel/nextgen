@@ -12,7 +12,6 @@
  * and a random opaque string must both resolve to signed out.
  */
 
-import { configureZitadel } from "@zitadel/api/config";
 import { generateKeyPairSync, createSign } from "node:crypto";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
