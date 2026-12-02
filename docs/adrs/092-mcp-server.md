@@ -159,7 +159,7 @@ its tools may change, and on by default.
   note under 400 bytes. The rest of a description stays on the operation's
   page.
 - The list is charged to the agent's context. A credential that carries
-  every scope is shown 76 tools, about 130,000 bytes of JSON, with every
+  every scope is shown 76 tools, about 130,200 bytes of JSON, with every
   parameter's description cut to its first sentence and every example
   dropped. A test holds the list under 132,000, raised from 130,000 for the
   agent notes, so growth is a decision (open question 4). A credential with
