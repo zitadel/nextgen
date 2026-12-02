@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createKeyedResource,
   createResourceStore,
-  expireIfUnheld,
   holdersOf,
   isBrowser,
   keepLastAnswer,
@@ -525,27 +524,30 @@ describe("createResourceStore()", () => {
     expect(store.getSnapshot()).toEqual(item("followed"));
   });
 
-  it("forgets its answer at once when nothing holds it and it is expired", async () => {
-    const store = makeStore(() => item("read"));
+  it("stops following when its last holder leaves, and follows again when a holder comes back", async () => {
+    let following = 0;
+    const store = createResourceStore<Item>({
+      initial,
+      hasAnswer: (snapshot) => snapshot.value !== null,
+      read: () => item("read"),
+      follow: () => {
+        following += 1;
+        return () => {
+          following -= 1;
+        };
+      },
+    });
     const unsubscribe = store.subscribe(() => {});
     await store.settled();
-    vi.useFakeTimers();
     unsubscribe();
+    const seen = following;
 
-    expireIfUnheld(store);
-
-    expect(store.getSnapshot()).toEqual(initial);
-    vi.useRealTimers();
-  });
-
-  it("keeps its answer when something still holds it and it is expired", async () => {
-    const store = makeStore(() => item("read"));
     store.subscribe(() => {});
-    await store.settled();
 
-    expireIfUnheld(store);
-
-    expect(store.getSnapshot()).toEqual(item("read"));
+    expect({ afterLeaving: seen, afterComingBack: following }).toEqual({
+      afterLeaving: 0,
+      afterComingBack: 1,
+    });
   });
 
   it("holds nothing after a subscribe whose follow throws", () => {
