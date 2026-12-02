@@ -291,7 +291,7 @@ and session lifecycle events.
 
 ## Webhooks
 
-The URLs a project's events are sent to ([ADR 095](../../adrs/095-project-webhooks.md)).
+The URLs a project's events are sent to ([ADR 096](../../adrs/096-project-webhooks.md)).
 The paths are flat and every operation names the project in `project_id`. A
 webhook is not registered in `resource_scope_index`: the project decides
 access. The server stores webhooks and does not deliver to them yet.

@@ -43,14 +43,13 @@ setup wrote `ng serve`.
 ## How the proxy works
 
 The SDK widgets call `/__nextgen/*` same-origin. In dev, `proxy.conf.cjs`
-forwards those to the backend and attaches the project service-key secret (read
-from `ZITADEL_PROJECT_SECRET` in `.env.local`) only to `POST /sessions/exchange`.
-It addresses the backend by its own host name (`changeOrigin`), as a remote
-https server requires, and passes the app's origin on in `X-Forwarded-Host` and
-`X-Forwarded-Proto` (`xfwd`). It keeps the app's session in a cookie named after
-its project (`ZITADEL_PROJECT_ID`), so the app and the Console of a local server
-don't sign each other out on `localhost`
-(`docs/adrs/073-session-cookie-per-project.md`,
-`docs/adrs/083-session-cookie-host-prefix.md`).
+forwards those to the backend as a plain rewrite and adds no credential: the
+browser sends the publishable key that `app.ts` passes to `configureZitadel`
+(read from `ZITADEL_PUBLISHABLE_KEY` in `.env.local`). It also forwards the
+OAuth metadata path, and `X-Forwarded-Prefix` names the proxy path, so the server
+builds the issuer under it. It addresses the backend by its own host name
+(`changeOrigin`), as a remote https server requires, and passes the app's origin
+on in `X-Forwarded-Host` and `X-Forwarded-Proto` (`xfwd`). It passes cookies
+through unchanged.
 The production story is a platform rewrite plus the publishable key from ADR 036
 (`docs/adrs/036-api-credential-planes.md`), tracked in issue #560.

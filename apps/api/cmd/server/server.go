@@ -15,6 +15,7 @@ import (
 	"reflect"
 	"regexp"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 	"unicode"
@@ -569,7 +570,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 
 	// A webhook's URL is a customer's: deliveries go through the hardened
 	// egress client (ADR 061), built apart from the schema one because it
-	// follows no redirect and has the delivery's deadline (ADR 095 §4).
+	// follows no redirect and has the delivery's deadline (ADR 096 §4).
 	webhookClient, err := audit.WebhookClientConfig(cfg.HTTPClient).NewClient()
 	if err != nil {
 		return fmt.Errorf("failed to build webhook http client: %w", err)
@@ -673,7 +674,10 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			// the scopes the API's document declares.
 			PlatformAPI: &oauth.ProtectedAPI{
 				Identifiers: []string{apiAudience(publicBase), endpointAudience(publicBase)},
-				Scopes:      api.DeclaredScopes,
+				// A URL below the MCP endpoint chooses its tool sets, and
+				// a client connected to one names it as the resource.
+				Narrowed: []string{endpointAudience(publicBase)},
+				Scopes:   api.DeclaredScopes,
 			},
 		})
 		// The API takes the access tokens the platform project's issuer
@@ -693,6 +697,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 				MetadataURL:          strings.TrimRight(publicBase.String(), "/") + mcp.MetadataPath,
 				AuthorizationServers: []string{oauth.PlatformIssuer(publicBase)},
 				Scopes:               api.PersonScopes,
+				Sets:                 mcpToolSets,
 			}
 		}
 	}
@@ -1294,7 +1299,7 @@ func buildHTTPMux(
 	// The triggers by path, each present when a scheduler outside the process
 	// runs its job: the event retention purge
 	// (events.retention.trigger_secret, ADR 049) and delivery to the
-	// projects' webhooks (events.webhooks.trigger_secret, ADR 095). They are
+	// projects' webhooks (events.webhooks.trigger_secret, ADR 096). They are
 	// the operator's, not the API's, so they take the request ID and the
 	// request line but none of the middleware a client's request passes.
 	for path, trigger := range triggers {
@@ -1348,6 +1353,13 @@ func endpointAudience(publicBase *url.URL) string {
 	return strings.TrimRight(publicBase.String(), "/") + mcp.Path
 }
 
+// mcpToolSets are the tool sets a URL below the MCP endpoint may name, read
+// from the embedded document on the first request for an endpoint's
+// metadata.
+var mcpToolSets = sync.OnceValues(func() ([]string, error) {
+	return mcp.ToolSets(openapibundled.Reader())
+})
+
 // muxMount puts one more handler on the server's mux. chain is the API's
 // whole middleware, for a handler that answers as the API does; observe is the
 // request ID, the access log and panic recovery, for one that does not.
@@ -1365,6 +1377,7 @@ func mountMCP(security *api.SecurityHandler, discovery *mcp.Discovery) muxMount 
 			Version:    build.Version(),
 			Document:   openapibundled.Reader(),
 			PathPrefix: client.PathPrefix,
+			MountPath:  mcp.Path,
 			// Marked as the endpoint's own, so a token issued for the
 			// endpoint is taken on these calls and on no other.
 			API: api.ThroughEndpoint(chain(servers.API)),
@@ -1381,12 +1394,16 @@ func mountMCP(security *api.SecurityHandler, discovery *mcp.Discovery) muxMount 
 		if err != nil {
 			return fmt.Errorf("build the MCP endpoint: %w", err)
 		}
+		// The endpoint, and the URLs below it that choose its tool sets.
 		mux.Handle(mcp.Path, observe(handler))
-		// The endpoint's metadata, at a path of its own ahead of the OAuth
-		// server's well-known subtree. Public: it is what a client reads
-		// before it has a credential.
+		mux.Handle(mcp.Path+"/", observe(handler))
+		// The endpoint's metadata, and that of each URL below it, at paths
+		// of their own ahead of the OAuth server's well-known subtree.
+		// Public: it is what a client reads before it has a credential.
 		if discovery != nil {
-			mux.Handle(mcp.MetadataPath, observe(mcp.MetadataHandler(*discovery)))
+			metadata := observe(mcp.MetadataHandler(*discovery))
+			mux.Handle(mcp.MetadataPath, metadata)
+			mux.Handle(mcp.MetadataPath+"/", metadata)
 		}
 		return nil
 	}

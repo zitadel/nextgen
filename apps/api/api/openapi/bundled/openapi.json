@@ -5950,7 +5950,7 @@
         "x-zitadel-read-only": true,
         "x-zitadel-agent-note": "Signed in as a person and without `project_id`, it reads only the 10 newest projects you can act on: `more_projects` says there are more, and `project_id` names another to search. A type in `incomplete_types` may have more matches than were returned.",
         "summary": "Search resources",
-        "description": "Finds the resources of one project, or of the projects a person can act on, that match a text, across resource types.\n\n`query` is what the person typed and `types` names the kinds of result to\nlook for; only those are searched. Each result is a reference: its `type`,\nits `id`, its `project_id`, a `title` and sometimes a `subtitle`. Read the\nresource itself with the type's own operation, for example `getUser`\n(`GET /users/{user_id}`) or `getTeam` (`GET /teams/{team_id}`), in the\nresult's project.\n\nWhat a type matches on:\n- `user`: the start of the value they carry as `identifier` or of a part\n  of their `display` name, from three characters on\n- `team`: its name\n- `schema`: the `title` and the `objectType` of a user schema\n- `flow_definition`: its name\n- `idp`: the `slug` and the `display_name` of an identity provider\n  connection\n\nA user matches from the start of a value. Every other type matches from\nthe start of a name or of a word in it, so `staff` finds \"Partner Staff\"\nand `sso` finds `partner-sso`. Matching ignores case. A `query` that is the\n`id` of a resource of a requested type finds that one. A schema and a flow\ndefinition are found at their newest revision.\n\n`project_id` names the project to search. Without it, a project secret\nsearches its own project, and a console session searches the projects the\nperson can act on: the ones `listMyProjects` (`GET /users/me/projects`)\nlists, at most the newest 10 by when each was created (`order=desc`).\n`more_projects` says the person can act on more than that; search one of\nthe others by naming it. A caller with access to part of a project finds\nonly what that access covers.\n\nAuthenticate with the project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). A preview secret is refused, as on every management\noperation.\n\nResults come best match first, at most `limit_per_type` of each type\nacross every searched project, and types can be mixed in the order.\n`incomplete_types` lists the types that have more to show: page those with\nthe type's own list, such as `queryUsers` (`POST /users/query`) or\n`queryTeams` (`POST /teams/query`).\n\nHow text is matched and ranked can change, and later versions can match\nmore of a resource. Treat the results as suggestions; to filter by an exact\nrule, use the type's own list.\n",
+        "description": "Finds the resources of one project, or of the projects a person can act on, that match a text, across resource types.\n\n`query` is what the person typed and `types` names the kinds of result to\nlook for; only those are searched. Each result is a reference: its `type`,\nits `id`, its `project_id`, a `title` and sometimes a `subtitle`. Read the\nresource itself with the type's own operation, for example `getUser`\n(`GET /users/{user_id}`) or `getTeam` (`GET /teams/{team_id}`), in the\nresult's project.\n\nWhat a type matches on:\n- `user`: the start of the value they carry as `identifier` or of a part\n  of their `display` name, from three characters on\n- `team`: its name\n- `schema`: the `title` and the `objectType` of a user schema\n- `flow_definition`: its name\n- `idp`: the `slug` and the `display_name` of an identity provider\n  connection\n\nA user matches from the start of a value. Every other type matches from\nthe start of a name or of a word in it, so `staff` finds \"Partner Staff\"\nand `sso` finds `partner-sso`. Matching ignores case. A `query` that is the\n`id` of a resource of a requested type finds that one. A schema and a flow\ndefinition are found at their newest revision.\n\n`project_id` names the project to search. Without it, a project secret\nsearches its own project, and a console session searches the projects the\nperson can act on: the ones `listMyProjects` (`GET /users/me/projects`)\nlists, at most the newest 10 by when each was created (`order=desc`).\n`more_projects` says the person can act on more than that; search one of\nthe others by naming it. A caller with access to part of a project finds\nonly what that access covers.\n\nAuthenticate with the project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). A preview secret is refused, as on every management\noperation. An access token issued for a person also needs the read scope\nof each type it names in `types`, the one that type's own list names:\n`user.read`, `team.read`, `schema.read`, `flow_definition.read` or\n`idp.read`. Without one the request answers `403`\n`auth.scope_insufficient` and names the scope.\n\nResults come best match first, at most `limit_per_type` of each type\nacross every searched project, and types can be mixed in the order.\n`incomplete_types` lists the types that have more to show: page those with\nthe type's own list, such as `queryUsers` (`POST /users/query`) or\n`queryTeams` (`POST /teams/query`).\n\nHow text is matched and ranked can change, and later versions can match\nmore of a resource. Treat the results as suggestions; to filter by an exact\nrule, use the type's own list.\n",
         "tags": [
           "Search"
         ],
@@ -10179,6 +10179,7 @@
       "delete": {
         "operationId": "cancelInvitation",
         "x-zitadel-cli": "invitation cancel",
+        "x-zitadel-unasked": true,
         "summary": "Cancel an invitation",
         "description": "Deletes a pending, expired or rejected invitation, with its metadata. A\npending invitation's link can no longer be redeemed. An accepted\ninvitation answers the same opaque `404` as a miss.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Cancelling needs the same project `admin` check as\n`createGrant` (`POST /grants`). Cookie requests follow that scheme's CSRF\nrules.\n",
         "tags": [
@@ -14747,7 +14748,7 @@
           "required": {
             "type": "boolean",
             "default": false,
-            "description": "The field MUST be present and non-empty on submit. Mirrors the\nschema's top-level `required` array.\n"
+            "description": "The field MUST be present and non-empty on submit. Mirrors the\nschema's top-level `required` array.\n\nA `checkbox` always submits a boolean, so `required` alone never\nmakes it one to tick: `validation.const` does.\n"
           },
           "value": {
             "description": "Pre-filled value, for example an identifier carried over from a pivot."
@@ -14787,6 +14788,10 @@
                   "type": "string"
                 },
                 "description": "Closed list of allowed values. Mirrors the JSON Schema `enum`\nkeyword on the underlying user property. When `type` is\n`select` the client renders these as options; for other types\nthe rule still applies as a membership check.\n"
+              },
+              "const": {
+                "description": "The only value the field accepts. Mirrors the JSON Schema `const`\nkeyword on the underlying user property. On a `checkbox`, `true`\nmeans the box must be ticked to continue, as for accepting terms:\nrender it as required and refuse an unticked submit.\n",
+                "example": true
               }
             }
           }
@@ -18355,7 +18360,7 @@
       },
       "flow-definition-expand": {
         "type": "string",
-        "description": "A related entity to embed on each returned flow definition.\n\n- `user_schema`: the user schema the flow operates on, embedded as\n  `user_schema` on each entry. It is the same object `GET /schemas/{schema_id}`\n  returns. The property is omitted when not requested. It is `null` when the\n  referenced schema no longer resolves or the caller may not read it, so\n  \"did not ask\" stays distinguishable from \"cannot resolve\". Requesting it\n  requires read access to schemas.\n",
+        "description": "A related entity to embed on each returned flow definition.\n\n- `user_schema`: the user schema the flow operates on, embedded as\n  `user_schema` on each entry. It is the same object `GET /schemas/{schema_id}`\n  returns. The property is omitted when not requested. It is `null` when the\n  referenced schema no longer resolves or the caller may not read it, so\n  \"did not ask\" stays distinguishable from \"cannot resolve\". Requesting it\n  requires read access to schemas, and of an access token issued for a\n  person the scope `schema.read`.\n",
         "enum": [
           "user_schema"
         ]
@@ -22534,7 +22539,7 @@
       },
       "grant-expand": {
         "type": "string",
-        "description": "Ask for extra fields on the bound user or team. Those extras land on\n`user` or `team` themselves; there is no sibling `principal` object.\n\n`principal` adds `schema`, `attributes`, and `metadata` on `user`, or\n`status`, `created_at`, and `updated_at` on `team`. The id (`user_id` /\n`team_id`) is always present. If the user or team cannot be loaded, the\nobject stays id-only — the same shape as not expanding.\n\nExpanding requires read on the whole of the principal's home project (the\nplatform project when the server has one), checked once per home project.\nA project secret of another project never has it, and a session has it\nonly with a grant that covers the whole of that project. A caller without\nit gets 403 `user.permission_denied`; extras\nare never omitted silently. Without `expand`, every caller who may read\nthe grants sees `user_id`, `identifier` and `display`, or the team's\n`name`.\n",
+        "description": "Ask for extra fields on the bound user or team. Those extras land on\n`user` or `team` themselves; there is no sibling `principal` object.\n\n`principal` adds `schema`, `attributes`, and `metadata` on `user`, or\n`status`, `created_at`, and `updated_at` on `team`. The id (`user_id` /\n`team_id`) is always present. If the user or team cannot be loaded, the\nobject stays id-only — the same shape as not expanding.\n\nExpanding requires read on the whole of the principal's home project (the\nplatform project when the server has one), checked once per home project.\nA project secret of another project never has it, and a session has it\nonly with a grant that covers the whole of that project. A caller without\nit gets 403 `user.permission_denied`; extras\nare never omitted silently. An access token issued for a person also needs\nthe scope `user.read`, and gets 403 `auth.scope_insufficient` without it. Without `expand`, every caller who may read\nthe grants sees `user_id`, `identifier` and `display`, or the team's\n`name`.\n",
         "enum": [
           "principal"
         ]

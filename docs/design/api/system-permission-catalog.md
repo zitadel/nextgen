@@ -681,7 +681,7 @@ enforcement. Two related consequences:
 4. **Project configuration endpoint shapes** — permission names are locked
    independently from `project.*`; exact REST operations for domains, features,
    allowed origins and signing keys still need specification. Webhooks have
-   theirs ([ADR 095](../../adrs/095-project-webhooks.md)).
+   theirs ([ADR 096](../../adrs/096-project-webhooks.md)).
 5. **`app_group` product decomposition** — flagged OPEN in resource-map.md.
    Catalog names may change if app_groups are restructured.
 6. **`schema.*` vs `user_schema.*`** — only user schemas exist today; URL is
