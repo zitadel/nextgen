@@ -132,12 +132,17 @@ export const en: Record<string, string> = {
   "consent.granted": "{granted} of {requested} permissions",
   "consent.granted.none": "No permissions",
   "consent.granted.stay_connected": "Stay connected",
+  "consent.required": "Tick at least one permission to allow, or deny.",
   "consent.offline_hint": "Untick it to sign in again each time access runs out.",
   "consent.scope.offline_access": "Stay connected until your session ends",
   "consent.action.accept": "Allow",
   "consent.action.deny": "Deny",
   // Shown when the sign-in page was opened for an OAuth request that has
   // ended or belongs to another browser (`flow.auth_request_invalid`).
+  // The server refused an allow that grants none of the API's scopes
+  // (`flow.consent_scopes_invalid`); the consent step stays.
+  "error.consent_scopes_invalid":
+    "The app needs at least one of the permissions it asks for. Choose one, or deny.",
   "error.auth_request_invalid":
     "This sign-in request has expired or was opened in another browser. Go back to the app and start again.",
 

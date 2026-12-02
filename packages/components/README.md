@@ -339,7 +339,10 @@ granted, such as "Read only · Stay connected", and a "Change" button that
 opens the checkboxes, so `accept` and `deny` follow it in the keyboard
 order. `accept` submits the ticked scopes as `fields.scopes`, and stays
 disabled until one of the API's scopes is ticked: to grant nothing, the
-visitor denies. A template that leaves the summary out, such as one written
+visitor denies. Meanwhile the choice says why (`consent.required`), and
+Enter opens it at its first scope. A grant the server refuses
+(`flow.consent_scopes_invalid`) keeps the step, with the reason as its
+error. A template that leaves the summary out, such as one written
 before the step existed, gets it back before its first button. The scopes
 offered and the ones ticked to start are always the server's: the element
 puts the step's choices into every summary a template renders, and a

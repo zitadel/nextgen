@@ -1827,8 +1827,14 @@ export class ZitadelLogin extends ZitadelSurface {
     const explicit = submitter?.getAttribute?.("action") ?? null;
     const action = explicit ?? this.findPrimaryAction();
     // Enter reaches here past a disabled allow: granting no API scope is a
-    // deny, and the server refuses it as an allow.
-    if (action === "accept" && this.consentChoice()?.allowsGrant === false) return;
+    // deny, and the server refuses it as an allow. The visitor is taken to
+    // the choice, which says why, rather than left with a key that did
+    // nothing.
+    const consent = this.consentChoice();
+    if (action === "accept" && consent?.allowsGrant === false) {
+      void consent.showChoice();
+      return;
+    }
     void this.submit(action);
   };
 
@@ -2104,6 +2110,12 @@ export class ZitadelLogin extends ZitadelSurface {
         await this.keepSignupForm(error, code, challengeResponse !== undefined);
         return;
       }
+      // The server refused the grant, which leaves its consent step standing:
+      // say why on it, and the visitor chooses again or denies.
+      if (code === "flow.consent_scopes_invalid" && this.response?.step.consent) {
+        await this.keepConsentStep(error);
+        return;
+      }
       this.handleTransportError(error);
     } finally {
       this.signupSolve = undefined;
@@ -2152,6 +2164,20 @@ export class ZitadelLogin extends ZitadelSurface {
     const step = { ...base.step, error: key };
     if (ceremony) delete step.challenge;
     await this.applyResponse({ ...base, step });
+    emit(this, "zitadel-flow-error", { message: this.resolveLocale()[key] ?? key });
+  }
+
+  /**
+   * Keep the consent step the server refused a grant on
+   * (`flow.consent_scopes_invalid`), with the reason as its error. The
+   * visitor's choice stays as it was.
+   */
+  private async keepConsentStep(error: unknown): Promise<void> {
+    const current = this.response;
+    if (!current) return;
+    console.warn("[zitadel-login] consent grant refused:", error);
+    const key = "error.consent_scopes_invalid";
+    await this.applyResponse({ ...current, step: { ...current.step, error: key } });
     emit(this, "zitadel-flow-error", { message: this.resolveLocale()[key] ?? key });
   }
 

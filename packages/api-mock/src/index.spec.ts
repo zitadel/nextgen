@@ -1371,16 +1371,19 @@ describe("a flow that answers an authorization request", () => {
     ).rejects.toMatchObject({ status: 400, body: { code: "flow.consent_scopes_invalid" } });
   });
 
-  test("an action the consent step does not have leaves it standing", async () => {
+  test("an action the consent step does not have is refused, and the step stands", async () => {
     mock.openAuthRequest(request);
     const { id, next } = await signIn(request.id);
 
-    const still = await submitFlowStep(client, id, {
-      session_token: next.session_token,
-      action: "submit",
-      fields: {},
-    });
+    await expect(
+      submitFlowStep(client, id, {
+        session_token: next.session_token,
+        action: "submit",
+        fields: {},
+      }),
+    ).rejects.toMatchObject({ status: 400, body: { code: "flow.invalid_action" } });
 
+    const still = await getFlowStep(client, id);
     expect(still.step.name).toBe("consent");
     expect(still.handoff_token).toBeUndefined();
   });

@@ -290,17 +290,56 @@ describe("the consent step", () => {
       root().querySelector('[data-testid="zitadel-action-deny"]')!.hasAttribute("disabled"),
     ).toBe(false);
 
-    // Enter submits the form past a disabled button: still nothing is sent.
+    // The choice says why allow waits, where a screen reader hears it.
+    expect(shown(summary, "zitadel-consent-required")).toBe(
+      "Tick at least one permission to allow, or deny.",
+    );
+
+    // Enter submits the form past a disabled button: still nothing is sent,
+    // and the visitor is taken to the choice instead.
     pressPrimary();
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(seen()).not.toContain("submit:accept");
-
     const write = summary.shadowRoot!.querySelector<HTMLInputElement>(
       '[data-testid="zitadel-consent-scope-user.write"]',
     )!;
+    await vi.waitFor(() => expect(summary.open).toBe(true));
+    expect(summary.shadowRoot!.activeElement).toBe(write);
+
     write.checked = true;
     write.dispatchEvent(new Event("change", { bubbles: true }));
     await vi.waitFor(() => expect(allow().hasAttribute("disabled")).toBe(false));
+    expect(shown(summary, "zitadel-consent-required")).toBe("");
+  });
+
+  // The server refuses a grant the choice would not send, such as one from a
+  // template whose allow is no submit, or from a page older than the step.
+  // Its step stands, so the visitor chooses again or denies.
+  it("keeps the step when the server refuses the grant, and says why", async () => {
+    const summary = await signIn();
+    server.use(
+      http.post(
+        "*/flows/:id/submit",
+        () =>
+          HttpResponse.json(
+            { code: "flow.consent_scopes_invalid", message: "The scopes are invalid." },
+            { status: 400 },
+          ),
+        { once: true },
+      ),
+    );
+
+    pressPrimary();
+
+    await vi.waitFor(() =>
+      expect(root().textContent).toContain(
+        "The app needs at least one of the permissions it asks for. Choose one, or deny.",
+      ),
+    );
+    expect(root().textContent).not.toContain("The scopes are invalid.");
+    expect((await consent()).formValue).toBe("user.read project.read");
+    expect(summary.formValue).toBe("user.read project.read");
+    expect(root().querySelector('[data-testid="zitadel-action-deny"]')).toBeTruthy();
   });
 
   it("says so when the client asks for no scope and names no API", async () => {

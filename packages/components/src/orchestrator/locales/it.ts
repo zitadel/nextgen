@@ -127,12 +127,17 @@ export const it: Locale = {
   "consent.granted": "{granted} di {requested} autorizzazioni",
   "consent.granted.none": "Nessuna autorizzazione",
   "consent.granted.stay_connected": "Restare connesso",
+  "consent.required": "Seleziona almeno un permesso per consentire, oppure rifiuta.",
   "consent.offline_hint": "Togli la spunta per accedere di nuovo ogni volta che l'accesso scade.",
   "consent.scope.offline_access": "Restare connesso fino al termine della sessione",
   "consent.action.accept": "Consenti",
   "consent.action.deny": "Nega",
   // Shown when the sign-in page was opened for an OAuth request that has
   // ended or belongs to another browser (`flow.auth_request_invalid`).
+  // The server refused an allow that grants none of the API's scopes
+  // (`flow.consent_scopes_invalid`); the consent step stays.
+  "error.consent_scopes_invalid":
+    "L'app ha bisogno di almeno uno dei permessi che chiede. Scegline uno oppure rifiuta.",
   "error.auth_request_invalid":
     "Questa richiesta di accesso è scaduta o è stata aperta in un altro browser. Torna all'app e ricomincia.",
 

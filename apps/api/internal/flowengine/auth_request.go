@@ -216,18 +216,25 @@ func (r *Runtime) consentGrant(pc *processCtx) ([]string, error) {
 	if err != nil {
 		return nil, fmt.Errorf("flow state machine: consent: %w", err)
 	}
-	// The client became first-party since the step was shown: there is
-	// nothing left to consent to, and the request keeps its scopes.
-	if consent == nil {
-		return nil, nil
-	}
 	raw, named := pc.in.Fields[ConsentFieldScopes]
+	var chosen []string
+	if named {
+		names, ok := scopeNames(raw)
+		if !ok {
+			return nil, domain.ErrFlowConsentScopesInvalid()
+		}
+		// Not nil, even when empty: nil grants the request's scopes.
+		chosen = append(make([]string, 0, len(names)), names...)
+	}
+	// The client became first-party since the step was shown: there is
+	// nothing left to consent to, so an accept that names no scopes keeps
+	// the request's. One that names some still grants only those, which the
+	// code's issuing checks against the request: the person narrowed it.
+	if consent == nil {
+		return chosen, nil
+	}
 	if !named {
 		return domain.ConsentGrantUnnamed(consent.Scopes)
-	}
-	chosen, ok := scopeNames(raw)
-	if !ok {
-		return nil, domain.ErrFlowConsentScopesInvalid()
 	}
 	return domain.ConsentGrant(consent.Scopes, chosen)
 }

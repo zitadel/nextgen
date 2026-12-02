@@ -1,6 +1,7 @@
 package flowengine_test
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
@@ -278,6 +279,38 @@ func TestAuthRequestFlow_AnUnnamedAcceptOfARequestForNoAPIScope(t *testing.T) {
 		w.requests.EXPECT().Answer(gomock.Any(), grantingScopes(t, []string{"offline_access"})).Return(authRequestAnswer, nil),
 	)
 	result, err := w.sm.Process(t.Context(), served(w.def), asked.State, flowengine.SubmitInput{Action: flowengine.ConsentActionAccept})
+	require.NoError(t, err)
+	requireRedirect(t, result, authRequestAnswer)
+}
+
+// A client that became first-party while the step was open needs no consent
+// any more, but the person's choice still narrows what is granted: an accept
+// that names `user.read` gets a code for that alone.
+func TestAuthRequestFlow_AChoiceOutlivesAClientBecomingFirstParty(t *testing.T) {
+	t.Parallel()
+	w := newAuthRequestWorld(t)
+	w.completed(true).AnyTimes()
+	firstParty := false
+	w.requests.EXPECT().Consent(gomock.Any(), forTheRequest(t)).DoAndReturn(
+		func(context.Context, flowengine.AuthRequestInput) (*flowengine.Consent, error) {
+			if firstParty {
+				return nil, nil
+			}
+			return thirdPartyConsent(), nil
+		}).AnyTimes()
+	asked, err := w.signIn(t)
+	require.NoError(t, err)
+	require.Equal(t, domain.FlowStepNameConsent, asked.Step.Name)
+	firstParty = true
+
+	gomock.InOrder(
+		w.handsOff(),
+		w.requests.EXPECT().Answer(gomock.Any(), grantingScopes(t, []string{"user.read"})).Return(authRequestAnswer, nil),
+	)
+	result, err := w.sm.Process(t.Context(), served(w.def), asked.State, flowengine.SubmitInput{
+		Action: flowengine.ConsentActionAccept,
+		Fields: map[string]any{flowengine.ConsentFieldScopes: []any{"user.read"}},
+	})
 	require.NoError(t, err)
 	requireRedirect(t, result, authRequestAnswer)
 }

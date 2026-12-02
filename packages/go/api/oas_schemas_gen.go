@@ -37781,15 +37781,14 @@ func (s *FlowStepConsentClient) SetLoopback(val OptBool) {
 type FlowStepConsentScopesItem struct {
 	// The scope, as the token will carry it.
 	Name string `json:"name"`
-	// The group the user's choice shows the scope in: the one the API declares for it, else the part of
-	// `name` before its verb (`user` for `user.read`). The group's name is the localization key
-	// `consent.group.<group>`, resolved client-side like `text_key`; a client with no text for it shows
-	// `group`. Absent for `offline_access`.
+	// The group the user's choice shows the scope in: the part of `name` before its verb (`user` for
+	// `user.read`). The group's name is the localization key `consent.group.<group>`, resolved client-side
+	// like `text_key`; a client with no text for it shows `group`. Absent for `offline_access`.
 	Group OptString `json:"group"`
-	// What the scope lets the client do: the access the API declares for it, else by its name: `read` for
-	// a name ending in `.read`, `delete` for one ending in `.delete`, `change` for any other verb
-	// (`write`, `create`, `set_password` …). `offline` is `offline_access`, which keeps the client
-	// connected with a refresh token and reaches no API on its own.
+	// What the scope lets the client do, by its name: `read` for a name ending in `.read`, `delete` for
+	// one ending in `.delete`, `change` for any other verb (`write`, `create`, `set_password` …).
+	// `offline` is `offline_access`, which keeps the client connected with a refresh token and reaches no
+	// API on its own.
 	Access FlowStepConsentScopesItemAccess `json:"access"`
 	// Whether the choice starts ticked: `true` for `read` and `offline`, `false` for `change` and
 	// `delete`.
@@ -37849,10 +37848,10 @@ func (s *FlowStepConsentScopesItem) SetTextKey(val string) {
 	s.TextKey = val
 }
 
-// What the scope lets the client do: the access the API declares for it, else by its name: `read` for
-// a name ending in `.read`, `delete` for one ending in `.delete`, `change` for any other verb
-// (`write`, `create`, `set_password` …). `offline` is `offline_access`, which keeps the client
-// connected with a refresh token and reaches no API on its own.
+// What the scope lets the client do, by its name: `read` for a name ending in `.read`, `delete` for
+// one ending in `.delete`, `change` for any other verb (`write`, `create`, `set_password` …).
+// `offline` is `offline_access`, which keeps the client connected with a refresh token and reaches no
+// API on its own.
 type FlowStepConsentScopesItemAccess string
 
 const (

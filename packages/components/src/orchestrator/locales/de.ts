@@ -128,6 +128,7 @@ export const de: Locale = {
   "consent.granted": "{granted} von {requested} Berechtigungen",
   "consent.granted.none": "Keine Berechtigungen",
   "consent.granted.stay_connected": "Verbunden bleiben",
+  "consent.required": "Wähle mindestens eine Berechtigung, um zu erlauben, oder lehne ab.",
   "consent.offline_hint":
     "Entferne das Häkchen, um dich jedes Mal neu anzumelden, wenn der Zugriff abläuft.",
   "consent.scope.offline_access": "Verbunden bleiben, bis deine Sitzung endet",
@@ -135,6 +136,10 @@ export const de: Locale = {
   "consent.action.deny": "Ablehnen",
   // Shown when the sign-in page was opened for an OAuth request that has
   // ended or belongs to another browser (`flow.auth_request_invalid`).
+  // The server refused an allow that grants none of the API's scopes
+  // (`flow.consent_scopes_invalid`); the consent step stays.
+  "error.consent_scopes_invalid":
+    "Die App braucht mindestens eine der Berechtigungen, um die sie bittet. Wähle eine aus oder lehne ab.",
   "error.auth_request_invalid":
     "Diese Anmeldeanfrage ist abgelaufen oder wurde in einem anderen Browser geöffnet. Geh zurück zur App und starte erneut.",
 

@@ -699,8 +699,12 @@ export function setupMockHandlers(
       }
       const before = actor.getSnapshot().value as FlowStepName | "idle";
       // Only the provider's return to the callback route leaves for the
-      // provider's result; no client action stands in for it.
-      if (before === "sso-redirect") {
+      // provider's result; no client action stands in for it. The consent
+      // step has its two answers and no other action, as the engine has it.
+      if (
+        before === "sso-redirect" ||
+        (before === "consent" && body.action !== "accept" && body.action !== "deny")
+      ) {
         return HttpResponse.json(
           { code: "flow.invalid_action", message: "action is not allowed on the current step" },
           { status: 400 },

@@ -47,6 +47,8 @@ export function consentChoiceAttributes(scopes: unknown, locale: Locale): Record
     "granted-label": locale["consent.granted"] ?? "{granted} of {requested} permissions",
     "granted-none-label": locale["consent.granted.none"] ?? "No permissions",
     "stay-connected-label": locale["consent.granted.stay_connected"] ?? "Stay connected",
+    "required-label":
+      locale["consent.required"] ?? "Tick at least one permission to allow, or deny.",
   };
 }
 

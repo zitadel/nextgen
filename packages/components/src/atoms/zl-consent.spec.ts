@@ -354,6 +354,43 @@ describe("<zl-consent>", () => {
       expect(granted()).toBe("No permissions · Stay connected");
     });
 
+    it("says why allow waits while no API scope is ticked, as a live line that describes Change", async () => {
+      const element = await chooser();
+      const required = () =>
+        element.shadowRoot!.querySelector<HTMLElement>('[data-testid="zitadel-consent-required"]')!;
+      const change = element.shadowRoot!.querySelector<HTMLButtonElement>(
+        '[data-testid="zitadel-consent-change"]',
+      )!;
+      const granted = element.shadowRoot!.querySelector<HTMLElement>(
+        '[data-testid="zitadel-consent-granted"]',
+      )!;
+
+      // A tick that changes the lines is announced.
+      expect(granted.getAttribute("role")).toBe("status");
+      expect(required().getAttribute("role")).toBe("status");
+      expect(required().textContent).toBe("");
+      expect(change.getAttribute("aria-describedby")).toBe(granted.id);
+
+      element.formValue = "offline_access";
+      await element.updateComplete;
+      expect(element.allowsGrant).toBe(false);
+      expect(required().textContent).toBe("Tick at least one permission to allow, or deny.");
+      expect(change.getAttribute("aria-describedby")).toBe(`${granted.id} ${required().id}`);
+
+      element.formValue = "user.read";
+      await element.updateComplete;
+      expect(required().textContent).toBe("");
+    });
+
+    it("opens on showChoice() and puts focus on the first scope", async () => {
+      const element = await chooser();
+      await element.showChoice();
+      expect(element.open).toBe(true);
+      expect(element.shadowRoot!.activeElement).toBe(
+        element.shadowRoot!.querySelector('[data-testid="zitadel-consent-scope-user.read"]'),
+      );
+    });
+
     it("offers no read-only preset when nothing asked for reads", async () => {
       const element = await mount(
         `<zl-consent client="Acme" redirect-host="acme.example" name="scopes" choices='[{"name":"user.write","label":"Change users","group":"user","group_label":"Users","access":"change","selected":false}]'></zl-consent>`,

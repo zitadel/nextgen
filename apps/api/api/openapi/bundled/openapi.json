@@ -16203,7 +16203,7 @@
                     },
                     "group": {
                       "type": "string",
-                      "description": "The group the user's choice shows the scope in: the one the\nAPI declares for it, else the part of `name` before its verb\n(`user` for `user.read`). The group's name is the\nlocalization key `consent.group.<group>`, resolved\nclient-side like `text_key`; a client with no text for it\nshows `group`. Absent for `offline_access`.\n",
+                      "description": "The group the user's choice shows the scope in: the part of\n`name` before its verb (`user` for `user.read`). The group's\nname is the localization key `consent.group.<group>`,\nresolved client-side like `text_key`; a client with no text\nfor it shows `group`. Absent for `offline_access`.\n",
                       "example": "user"
                     },
                     "access": {
@@ -16214,7 +16214,7 @@
                         "delete",
                         "offline"
                       ],
-                      "description": "What the scope lets the client do: the access the API\ndeclares for it, else by its name: `read` for a name ending\nin `.read`, `delete` for one ending in `.delete`, `change`\nfor any other verb (`write`, `create`, `set_password` …).\n`offline` is `offline_access`, which keeps the client\nconnected with a refresh token and reaches no API on its own.\n",
+                      "description": "What the scope lets the client do, by its name: `read` for a\nname ending in `.read`, `delete` for one ending in\n`.delete`, `change` for any other verb (`write`, `create`,\n`set_password` …).\n`offline` is `offline_access`, which keeps the client\nconnected with a refresh token and reaches no API on its own.\n",
                       "example": "read"
                     },
                     "selected": {

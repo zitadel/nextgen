@@ -910,7 +910,9 @@ them by one allow.
   `.read` suffix reads, the `.delete` suffix deletes, any other verb
   changes, and the group is the part before the verb. An operation's
   markers, such as `x-zitadel-read-only`, never decide it, since one scope
-  can gate operations of both kinds.
+  can gate operations of both kinds. The declarations land with an
+  application's `apis`; until then the server classifies every scope by its
+  name.
 - **The Zitadel API declares nothing.** Its scopes are the ones its OpenAPI
   spec names, a fixed list that changes only with a server release, and
   they follow the naming rule; a server test fails a scope that does not.
@@ -919,7 +921,10 @@ them by one allow.
   `offline_access` start ticked; every change and delete takes a deliberate
   tick. This replaces a server-side read-only default: the person, not the
   server, narrows the grant, and a client still learns what it got from the
-  token response's `scope` (RFC 6749 §3.3).
+  token response's `scope` (RFC 6749 §3.3). A grant of no scope at all, a
+  request for only `offline_access` with staying connected unticked, has no
+  `scope` to name, since the parameter cannot be empty; its missing refresh
+  token says what was granted.
 - **Staying connected is its own choice.** `offline_access` is shown apart
   from the API's scopes, ticked. Unticked, the client gets no refresh token
   and signs the person in again when its access token expires.

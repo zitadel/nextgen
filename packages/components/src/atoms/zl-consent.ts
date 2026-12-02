@@ -136,7 +136,11 @@ function parseScopes(value: string | null): readonly string[] {
  * `allowsGrant` says whether the choice can be allowed: when the step offers
  * any scope but `offline_access`, one of those must be ticked, since
  * granting none of them is a deny; a step that offers only
- * `offline_access`, or nothing, can always be allowed.
+ * `offline_access`, or nothing, can always be allowed. While it cannot, the
+ * choice says why under what is granted (`required-label`). Both lines are a
+ * live region, so a tick that changes them is announced, and they describe
+ * the "Change" button. `showChoice()` opens the choice and puts focus on its
+ * first scope, for a page whose Allow was pressed while it could not be.
  *
  * The summary takes focus when asked (`focus()`), so the page can put a
  * visitor at what is asked rather than on a button, and it draws no ring.
@@ -190,6 +194,10 @@ export class ZlConsent extends FormAtom {
   @property({ attribute: "granted-none-label" }) accessor grantedNoneLabel = "No permissions";
 
   @property({ attribute: "stay-connected-label" }) accessor stayConnectedLabel = "Stay connected";
+
+  /** Why the choice cannot be allowed yet, shown while no API scope is ticked. */
+  @property({ attribute: "required-label" })
+  accessor requiredLabel = "Tick at least one permission to allow, or deny.";
 
   private readonly panelId = nextUid("zl-consent");
 
@@ -348,11 +356,30 @@ export class ZlConsent extends FormAtom {
     this.open = !this.open;
   }
 
+  /**
+   * Opens the choice and puts focus on its first scope: where a visitor who
+   * pressed Allow before it could grant anything chooses one.
+   */
+  async showChoice(): Promise<void> {
+    this.open = true;
+    await this.updateComplete;
+    this.shadowRoot?.querySelector<HTMLInputElement>(".zr-consent__choices input")?.focus();
+  }
+
   private renderChoices() {
     const panel = `${this.panelId}-choices`;
+    const granted = `${this.panelId}-granted`;
+    const required = `${this.panelId}-required`;
+    const blocked = !this.allowsGrant;
     return html`<div class="zr-consent__choice-box" data-testid="zitadel-consent-scopes">
       <div class="zr-consent__granted-row">
-        <span class="zr-consent__granted" part="granted" data-testid="zitadel-consent-granted">
+        <span
+          id=${granted}
+          class="zr-consent__granted"
+          part="granted"
+          role="status"
+          data-testid="zitadel-consent-granted"
+        >
           ${this.grantedSummary()}
         </span>
         <button
@@ -362,12 +389,20 @@ export class ZlConsent extends FormAtom {
           data-testid="zitadel-consent-change"
           aria-expanded=${this.open ? "true" : "false"}
           aria-controls=${panel}
+          aria-describedby=${blocked ? `${granted} ${required}` : granted}
           ?disabled=${this.isDisabled}
           @click=${this.toggleOpen}
         >
           ${this.changeLabel}
         </button>
       </div>
+      <p
+        id=${required}
+        class="zr-consent__required"
+        part="required"
+        role="status"
+        data-testid="zitadel-consent-required"
+      >${blocked ? this.requiredLabel : nothing}</p>
       <div id=${panel} class="zr-consent__choices" ?hidden=${!this.open}>
         ${this.renderChoiceControls()}
       </div>
@@ -485,6 +520,7 @@ export const zlConsentManifest: AtomManifest = {
     "granted-label",
     "granted-none-label",
     "stay-connected-label",
+    "required-label",
     "client-label",
     "document-label",
     "redirect-label",
@@ -499,6 +535,7 @@ export const zlConsentManifest: AtomManifest = {
     "warning",
     "granted",
     "change",
+    "required",
     "presets",
     "preset",
     "group",

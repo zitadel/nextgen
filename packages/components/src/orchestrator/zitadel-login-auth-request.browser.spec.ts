@@ -37,6 +37,12 @@ function mount(mock: MockHandle): void {
   document.body.appendChild(login);
 }
 
+/** The actions of the flow submits the mock has seen, in order. */
+const submitted = (mock: MockHandle) =>
+  mock
+    .getCaptured()
+    .flatMap((request) => (request.kind === "submitFlowStep" ? [request.body.action] : []));
+
 const email = () => page.getByTestId("zitadel-input-email");
 const password = () => page.getByTestId("zitadel-input-password");
 
@@ -59,10 +65,12 @@ describe("<zitadel-login> consent step (chromium)", () => {
       expect(summary.shadowRoot?.activeElement).toBe(summary.shadowRoot?.querySelector("dl"));
     });
 
-    // A visitor who leans on the key sends it once more.
+    // A visitor who leans on the key sends it once more: the flow sees the
+    // email's and the password's submits, and no accept.
     await userEvent.keyboard("{Enter}");
     await userEvent.keyboard(" ");
 
+    expect(submitted(mock)).toEqual(["submit", "submit"]);
     await expect.element(page.getByTestId("zitadel-consent-client")).toBeVisible();
     await expect.element(page.getByTestId("zitadel-action-accept-button")).toBeEnabled();
   });
