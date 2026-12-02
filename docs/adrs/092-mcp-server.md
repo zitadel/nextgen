@@ -130,6 +130,23 @@ its tools may change, and on by default.
 - The API's answer is the result: the response body on success, and for a
   refused request an error result with the status and the API's error body,
   whose code lets the agent correct the call.
+- **A result can be cut to the fields the agent needs.** A tool whose
+  operation answers a resource, or a page of them (an object that declares
+  `next_page_token` and one list), takes `fields`: dot-paths, as the CLI's
+  `--fields` takes them. The endpoint asks the API as it always does and cuts
+  the answer: each resource keeps those paths, nested as they were, and a page
+  keeps `next_page_token`. A path a resource does not carry is left out of it;
+  one that matched nothing in a non-empty answer is named in a second text
+  beside the result, so a misspelt path does not read as data the project
+  lacks. The answer is not judged against the response schema, whose open
+  objects (an event's `payload`) cannot say which paths exist. A refusal
+  comes back whole, and an operation that answers no resource refuses
+  `fields` as any argument it does not take. No operation may declare a
+  parameter of that name; a test holds it. The argument changes neither the
+  request nor what it is authorized for, only how much of the answer an
+  agent's context carries: twenty events with their payloads and metadata
+  are tens of kilobytes, the two fields an investigation reads a few hundred
+  bytes.
 - A `project_id` a call leaves out is the credential's project. A required
   body left out is the empty document, as on the CLI's `api` command.
 - An argument the operation does not take, and a path value that is empty, a
@@ -149,10 +166,11 @@ its tools may change, and on by default.
   reads the description and a person the title, so a test holds that the
   title opens with the verb the name opens with.
 - The list is charged to the agent's context. A credential that carries
-  every scope is shown 76 tools, about 127,000 bytes of JSON, with every
+  every scope is shown 76 tools, about 133,000 bytes of JSON, with every
   parameter's description cut to its first sentence and every example
-  dropped. A test holds the list under 130,000, so growth is a decision (open
-  question 4). A credential with fewer scopes is shown fewer.
+  dropped. A test holds the list under 134,000, so growth is a decision (open
+  question 4). The `fields` argument (§2) is about 3,400 of it, declared bare
+  on each tool and explained once in the server's instructions. A credential with fewer scopes is shown fewer.
 - **The list is the caller's to keep.** Its result says `cacheScope: private`
   and a `ttlMs` of five minutes (revision `2026-07-28`): the client that
   asked may keep it, and nothing between it and the server may hand it to
