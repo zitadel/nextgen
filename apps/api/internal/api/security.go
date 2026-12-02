@@ -202,14 +202,14 @@ func ThroughEndpoint(next http.Handler) http.Handler {
 
 // ThroughEndpointContext is the mark of [ThroughEndpoint] on a context, for
 // the endpoint's own check of the credential it was sent. It is
-// [middleware.ViaMCP], which the request's event also records, so the call
+// [middleware.InvokedByMCP], which the request's event also records, so the call
 // is told from the same request sent to the API directly.
 func ThroughEndpointContext(ctx context.Context) context.Context {
-	return middleware.WithVia(ctx, middleware.ViaMCP)
+	return middleware.WithInvokedBy(ctx, middleware.InvokedByMCP)
 }
 
 func throughEndpoint(ctx context.Context) bool {
-	return middleware.ViaFromContext(ctx) == middleware.ViaMCP
+	return middleware.InvokedByFromContext(ctx) == middleware.InvokedByMCP
 }
 
 // HandleSessionCookie handles the sessionCookie security scheme: the

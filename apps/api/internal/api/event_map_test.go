@@ -330,9 +330,9 @@ func TestEventToAPI_TimesToTheMillisecond(t *testing.T) {
 	}
 }
 
-func TestEventToAPI_RequestAPIViaMCP(t *testing.T) {
+func TestEventToAPI_RequestAPIInvokedByMCP(t *testing.T) {
 	t.Parallel()
-	meta, err := json.Marshal(domain.EventMetadata{Via: middleware.ViaMCP})
+	meta, err := json.Marshal(domain.EventMetadata{InvokedBy: middleware.InvokedByMCP})
 	require.NoError(t, err)
 	got, err := eventToAPI(requestAPIEvent(t, meta))
 	require.NoError(t, err)
@@ -340,7 +340,7 @@ func TestEventToAPI_RequestAPIViaMCP(t *testing.T) {
 	require.True(t, ok)
 	md, ok := v.Metadata.Get()
 	require.True(t, ok)
-	via, ok := md.Via.Get()
+	invokedBy, ok := md.InvokedBy.Get()
 	require.True(t, ok)
-	assert.Equal(t, api.EventMetadataViaMcp, via)
+	assert.Equal(t, api.EventMetadataInvokedByMcp, invokedBy)
 }

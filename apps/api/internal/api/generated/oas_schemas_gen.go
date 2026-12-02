@@ -32798,12 +32798,12 @@ type EventMetadata struct {
 	// whose trace was sampled. It leads from the event to the request's trace in the operator's tracing
 	// backend. It is observed context, not a filter: `correlation_id` and `request_id` correlate events.
 	TraceID OptString `json:"trace_id"`
-	// The surface the request came through when the server made it for its caller, set only on events from
-	// an API request (`request.api`). `mcp`: a tool call on the MCP endpoint (`/api/v1/mcp`), which the
-	// endpoint sends as the operation's own request. Absent on a request a client sent the API itself, so
-	// the same credential's calls through an agent and its direct calls can be told apart. It is observed
-	// context, not a filter.
-	Via OptEventMetadataVia `json:"via"`
+	// What made the request for its caller, when the server made it and no client sent it to the API
+	// itself, set only on events from an API request (`request.api`). `mcp`: a tool call on the MCP
+	// endpoint (`/api/v1/mcp`), which the endpoint sends as the operation's own request. Absent on a
+	// request a client sent directly, so the same credential's calls through an agent and its direct calls
+	// can be told apart. The server sets it; no header does. It is not a filter.
+	InvokedBy OptEventMetadataInvokedBy `json:"invoked_by"`
 	// The observed HTTP requestor context, set only on events from an API request (`request.api`).
 	Client          OptEventMetadataClient `json:"client"`
 	AdditionalProps EventMetadataAdditional
@@ -32819,9 +32819,9 @@ func (s *EventMetadata) GetTraceID() OptString {
 	return s.TraceID
 }
 
-// GetVia returns the value of Via.
-func (s *EventMetadata) GetVia() OptEventMetadataVia {
-	return s.Via
+// GetInvokedBy returns the value of InvokedBy.
+func (s *EventMetadata) GetInvokedBy() OptEventMetadataInvokedBy {
+	return s.InvokedBy
 }
 
 // GetClient returns the value of Client.
@@ -32844,9 +32844,9 @@ func (s *EventMetadata) SetTraceID(val OptString) {
 	s.TraceID = val
 }
 
-// SetVia sets the value of Via.
-func (s *EventMetadata) SetVia(val OptEventMetadataVia) {
-	s.Via = val
+// SetInvokedBy sets the value of InvokedBy.
+func (s *EventMetadata) SetInvokedBy(val OptEventMetadataInvokedBy) {
+	s.InvokedBy = val
 }
 
 // SetClient sets the value of Client.
@@ -32974,28 +32974,28 @@ func (s *EventMetadataClient) SetOrigin(val OptString) {
 	s.Origin = val
 }
 
-// The surface the request came through when the server made it for its caller, set only on events from
-// an API request (`request.api`). `mcp`: a tool call on the MCP endpoint (`/api/v1/mcp`), which the
-// endpoint sends as the operation's own request. Absent on a request a client sent the API itself, so
-// the same credential's calls through an agent and its direct calls can be told apart. It is observed
-// context, not a filter.
-type EventMetadataVia string
+// What made the request for its caller, when the server made it and no client sent it to the API
+// itself, set only on events from an API request (`request.api`). `mcp`: a tool call on the MCP
+// endpoint (`/api/v1/mcp`), which the endpoint sends as the operation's own request. Absent on a
+// request a client sent directly, so the same credential's calls through an agent and its direct calls
+// can be told apart. The server sets it; no header does. It is not a filter.
+type EventMetadataInvokedBy string
 
 const (
-	EventMetadataViaMcp EventMetadataVia = "mcp"
+	EventMetadataInvokedByMcp EventMetadataInvokedBy = "mcp"
 )
 
-// AllValues returns all EventMetadataVia values.
-func (EventMetadataVia) AllValues() []EventMetadataVia {
-	return []EventMetadataVia{
-		EventMetadataViaMcp,
+// AllValues returns all EventMetadataInvokedBy values.
+func (EventMetadataInvokedBy) AllValues() []EventMetadataInvokedBy {
+	return []EventMetadataInvokedBy{
+		EventMetadataInvokedByMcp,
 	}
 }
 
 // MarshalText implements encoding.TextMarshaler.
-func (s EventMetadataVia) MarshalText() ([]byte, error) {
+func (s EventMetadataInvokedBy) MarshalText() ([]byte, error) {
 	switch s {
-	case EventMetadataViaMcp:
+	case EventMetadataInvokedByMcp:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -33003,10 +33003,10 @@ func (s EventMetadataVia) MarshalText() ([]byte, error) {
 }
 
 // UnmarshalText implements encoding.TextUnmarshaler.
-func (s *EventMetadataVia) UnmarshalText(data []byte) error {
-	switch EventMetadataVia(data) {
-	case EventMetadataViaMcp:
-		*s = EventMetadataViaMcp
+func (s *EventMetadataInvokedBy) UnmarshalText(data []byte) error {
+	switch EventMetadataInvokedBy(data) {
+	case EventMetadataInvokedByMcp:
+		*s = EventMetadataInvokedByMcp
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -70203,38 +70203,38 @@ func (o OptEventMetadataClient) Or(d EventMetadataClient) EventMetadataClient {
 	return d
 }
 
-// NewOptEventMetadataVia returns new OptEventMetadataVia with value set to v.
-func NewOptEventMetadataVia(v EventMetadataVia) OptEventMetadataVia {
-	return OptEventMetadataVia{
+// NewOptEventMetadataInvokedBy returns new OptEventMetadataInvokedBy with value set to v.
+func NewOptEventMetadataInvokedBy(v EventMetadataInvokedBy) OptEventMetadataInvokedBy {
+	return OptEventMetadataInvokedBy{
 		Value: v,
 		Set:   true,
 	}
 }
 
-// OptEventMetadataVia is optional EventMetadataVia.
-type OptEventMetadataVia struct {
-	Value EventMetadataVia
+// OptEventMetadataInvokedBy is optional EventMetadataInvokedBy.
+type OptEventMetadataInvokedBy struct {
+	Value EventMetadataInvokedBy
 	Set   bool
 }
 
-// IsSet returns true if OptEventMetadataVia was set.
-func (o OptEventMetadataVia) IsSet() bool { return o.Set }
+// IsSet returns true if OptEventMetadataInvokedBy was set.
+func (o OptEventMetadataInvokedBy) IsSet() bool { return o.Set }
 
 // Reset unsets value.
-func (o *OptEventMetadataVia) Reset() {
-	var v EventMetadataVia
+func (o *OptEventMetadataInvokedBy) Reset() {
+	var v EventMetadataInvokedBy
 	o.Value = v
 	o.Set = false
 }
 
 // SetTo sets value to v.
-func (o *OptEventMetadataVia) SetTo(v EventMetadataVia) {
+func (o *OptEventMetadataInvokedBy) SetTo(v EventMetadataInvokedBy) {
 	o.Set = true
 	o.Value = v
 }
 
 // Get returns value and boolean that denotes whether value was set.
-func (o OptEventMetadataVia) Get() (v EventMetadataVia, ok bool) {
+func (o OptEventMetadataInvokedBy) Get() (v EventMetadataInvokedBy, ok bool) {
 	if !o.Set {
 		return v, false
 	}
@@ -70242,7 +70242,7 @@ func (o OptEventMetadataVia) Get() (v EventMetadataVia, ok bool) {
 }
 
 // Or returns value if set, or given parameter if does not.
-func (o OptEventMetadataVia) Or(d EventMetadataVia) EventMetadataVia {
+func (o OptEventMetadataInvokedBy) Or(d EventMetadataInvokedBy) EventMetadataInvokedBy {
 	if v, ok := o.Get(); ok {
 		return v
 	}

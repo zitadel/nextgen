@@ -7743,7 +7743,7 @@ func (s *EventMetadata) Validate() error {
 		})
 	}
 	if err := func() error {
-		if value, ok := s.Via.Get(); ok {
+		if value, ok := s.InvokedBy.Get(); ok {
 			if err := func() error {
 				if err := value.Validate(); err != nil {
 					return err
@@ -7756,7 +7756,7 @@ func (s *EventMetadata) Validate() error {
 		return nil
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
-			Name:  "via",
+			Name:  "invoked_by",
 			Error: err,
 		})
 	}
@@ -7798,7 +7798,7 @@ func (s EventMetadataAuthorizationPath) Validate() error {
 	}
 }
 
-func (s EventMetadataVia) Validate() error {
+func (s EventMetadataInvokedBy) Validate() error {
 	switch s {
 	case "mcp":
 		return nil

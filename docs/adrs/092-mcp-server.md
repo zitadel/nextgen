@@ -129,8 +129,8 @@ its tools may change, and on by default.
   was answered with (`X-Request-Id`).
 - **Its event says it came through the endpoint.** The mark that lets a
   token issued for the endpoint through (§8) is a context value
-  (`middleware.ViaMCP`), and the request event middleware records it as
-  `metadata.via: "mcp"` on the call's `request.api` event. A project secret
+  (`middleware.InvokedByMCP`), and the request event middleware records it as
+  `metadata.invoked_by: "mcp"` on the call's `request.api` event. A project secret
   works on the endpoint and on the API, and the two calls are otherwise the
   same event. Only `request.api` carries it: it is observed context, which
   ADR 048 keeps off the domain events (amendment of 2026-12-02). No header
@@ -576,7 +576,7 @@ talks to, without a separate install. It is wanted and not built.
 4. Above which size does the tool list move to tags chosen by the client, or
    to a few generic tools?
 5. Which client made a call through the endpoint? Its `request.api` event
-   says that the endpoint made it, `metadata.via: "mcp"` (§2), and carries
+   says that the endpoint made it, `metadata.invoked_by: "mcp"` (§2), and carries
    the client's user agent; nothing names the MCP client otherwise.
 6. Does the cloud's edge limit the endpoint by address? A request without an
    accepted credential costs the server one refusal, as on the API, and

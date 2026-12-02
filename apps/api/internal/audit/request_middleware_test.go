@@ -181,23 +181,24 @@ func TestRequestEventMiddleware_RecordsACallThroughTheMCPEndpoint(t *testing.T) 
 	h := WithRequestEventMiddleware(buf, stampProject("proj_1"))
 	req := httptest.NewRequest(http.MethodGet, "/events", nil)
 	req.Header.Del("User-Agent")
-	h.ServeHTTP(httptest.NewRecorder(), req.WithContext(middleware.WithVia(req.Context(), middleware.ViaMCP)))
+	h.ServeHTTP(httptest.NewRecorder(), req.WithContext(middleware.WithInvokedBy(req.Context(), middleware.InvokedByMCP)))
 
 	require.Eventually(t, func() bool { return buf.Flushed() >= 1 }, 2*time.Second, 10*time.Millisecond)
 	ins.mu.Lock()
 	defer ins.mu.Unlock()
 	require.Len(t, ins.events, 1)
-	assert.JSONEq(t, `{"via":"mcp"}`, string(ins.events[0].Metadata))
+	assert.JSONEq(t, `{"invoked_by":"mcp"}`, string(ins.events[0].Metadata))
 }
 
-// A header named like the mark sets nothing: the request is the client's own.
-func TestRequestEventMiddleware_RecordsNoSurfaceAClientNames(t *testing.T) {
+// A header named like the mark sets nothing, the HTTP Via header included:
+// the request is the client's own.
+func TestRequestEventMiddleware_RecordsNoInvokerAClientNames(t *testing.T) {
 	ins, buf := startPathA(t)
 	h := WithRequestEventMiddleware(buf, stampProject("proj_1"))
 	req := httptest.NewRequest(http.MethodGet, "/events", nil)
 	req.Header.Del("User-Agent")
 	req.Header.Set("Via", "mcp")
-	req.Header.Set("X-Zitadel-Via", "mcp")
+	req.Header.Set("X-Zitadel-Invoked-By", "mcp")
 	h.ServeHTTP(httptest.NewRecorder(), req)
 
 	require.Eventually(t, func() bool { return buf.Flushed() >= 1 }, 2*time.Second, 10*time.Millisecond)

@@ -265,11 +265,11 @@ func TestWithActorContextKeepsTheMark(t *testing.T) {
 	require.NotNil(t, AuthorizationFromContext(restamped))
 }
 
-// The surface a request came through is observed context, which only its
+// What invoked a request is request context, which only its
 // request.api event records (ADR 048 §2): a domain event of the same request
 // leaves its metadata to what the domain wrote.
-func TestFromContext_LeavesTheSurfaceToTheRequestEvent(t *testing.T) {
-	ctx := middleware.WithVia(t.Context(), middleware.ViaMCP)
+func TestFromContext_LeavesTheInvokerToTheRequestEvent(t *testing.T) {
+	ctx := middleware.WithInvokedBy(t.Context(), middleware.InvokedByMCP)
 	ev := FromContext(ctx, domain.EventTypeUserCreated, domain.EventCategoryEntity)
 	assert.Equal(t, json.RawMessage("{}"), ev.Metadata)
 }

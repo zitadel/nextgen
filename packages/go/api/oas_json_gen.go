@@ -56966,9 +56966,9 @@ func (s *EventMetadata) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
-		if s.Via.Set {
-			e.FieldStart("via")
-			s.Via.Encode(e)
+		if s.InvokedBy.Set {
+			e.FieldStart("invoked_by")
+			s.InvokedBy.Encode(e)
 		}
 	}
 	{
@@ -56989,7 +56989,7 @@ func (s *EventMetadata) encodeFields(e *jx.Encoder) {
 var jsonFieldsNameOfEventMetadata = [4]string{
 	0: "authorization",
 	1: "trace_id",
-	2: "via",
+	2: "invoked_by",
 	3: "client",
 }
 
@@ -57022,15 +57022,15 @@ func (s *EventMetadata) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"trace_id\"")
 			}
-		case "via":
+		case "invoked_by":
 			if err := func() error {
-				s.Via.Reset()
-				if err := s.Via.Decode(d); err != nil {
+				s.InvokedBy.Reset()
+				if err := s.InvokedBy.Decode(d); err != nil {
 					return err
 				}
 				return nil
 			}(); err != nil {
-				return errors.Wrap(err, "decode field \"via\"")
+				return errors.Wrap(err, "decode field \"invoked_by\"")
 			}
 		case "client":
 			if err := func() error {
@@ -57381,40 +57381,40 @@ func (s *EventMetadataClient) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
-// Encode encodes EventMetadataVia as json.
-func (s EventMetadataVia) Encode(e *jx.Encoder) {
+// Encode encodes EventMetadataInvokedBy as json.
+func (s EventMetadataInvokedBy) Encode(e *jx.Encoder) {
 	e.Str(string(s))
 }
 
-// Decode decodes EventMetadataVia from json.
-func (s *EventMetadataVia) Decode(d *jx.Decoder) error {
+// Decode decodes EventMetadataInvokedBy from json.
+func (s *EventMetadataInvokedBy) Decode(d *jx.Decoder) error {
 	if s == nil {
-		return errors.New("invalid: unable to decode EventMetadataVia to nil")
+		return errors.New("invalid: unable to decode EventMetadataInvokedBy to nil")
 	}
 	v, err := d.StrBytes()
 	if err != nil {
 		return err
 	}
 	// Try to use constant string.
-	switch EventMetadataVia(v) {
-	case EventMetadataViaMcp:
-		*s = EventMetadataViaMcp
+	switch EventMetadataInvokedBy(v) {
+	case EventMetadataInvokedByMcp:
+		*s = EventMetadataInvokedByMcp
 	default:
-		*s = EventMetadataVia(v)
+		*s = EventMetadataInvokedBy(v)
 	}
 
 	return nil
 }
 
 // MarshalJSON implements stdjson.Marshaler.
-func (s EventMetadataVia) MarshalJSON() ([]byte, error) {
+func (s EventMetadataInvokedBy) MarshalJSON() ([]byte, error) {
 	e := jx.Encoder{}
 	s.Encode(&e)
 	return e.Bytes(), nil
 }
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *EventMetadataVia) UnmarshalJSON(data []byte) error {
+func (s *EventMetadataInvokedBy) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -110692,18 +110692,18 @@ func (s *OptEventMetadataClient) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
-// Encode encodes EventMetadataVia as json.
-func (o OptEventMetadataVia) Encode(e *jx.Encoder) {
+// Encode encodes EventMetadataInvokedBy as json.
+func (o OptEventMetadataInvokedBy) Encode(e *jx.Encoder) {
 	if !o.Set {
 		return
 	}
 	e.Str(string(o.Value))
 }
 
-// Decode decodes EventMetadataVia from json.
-func (o *OptEventMetadataVia) Decode(d *jx.Decoder) error {
+// Decode decodes EventMetadataInvokedBy from json.
+func (o *OptEventMetadataInvokedBy) Decode(d *jx.Decoder) error {
 	if o == nil {
-		return errors.New("invalid: unable to decode OptEventMetadataVia to nil")
+		return errors.New("invalid: unable to decode OptEventMetadataInvokedBy to nil")
 	}
 	o.Set = true
 	if err := o.Value.Decode(d); err != nil {
@@ -110713,14 +110713,14 @@ func (o *OptEventMetadataVia) Decode(d *jx.Decoder) error {
 }
 
 // MarshalJSON implements stdjson.Marshaler.
-func (s OptEventMetadataVia) MarshalJSON() ([]byte, error) {
+func (s OptEventMetadataInvokedBy) MarshalJSON() ([]byte, error) {
 	e := jx.Encoder{}
 	s.Encode(&e)
 	return e.Bytes(), nil
 }
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *OptEventMetadataVia) UnmarshalJSON(data []byte) error {
+func (s *OptEventMetadataInvokedBy) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }

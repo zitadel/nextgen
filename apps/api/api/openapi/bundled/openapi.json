@@ -24500,9 +24500,9 @@
             "type": "string",
             "description": "The OpenTelemetry trace ID of the request, set only on events from an\nAPI request (`request.api`) whose trace was sampled. It leads from the\nevent to the request's trace in the operator's tracing backend. It is\nobserved context, not a filter: `correlation_id` and `request_id`\ncorrelate events.\n"
           },
-          "via": {
+          "invoked_by": {
             "type": "string",
-            "description": "The surface the request came through when the server made it for its\ncaller, set only on events from an API request (`request.api`).\n`mcp`: a tool call on the MCP endpoint (`/api/v1/mcp`), which the\nendpoint sends as the operation's own request. Absent on a request a\nclient sent the API itself, so the same credential's calls through an\nagent and its direct calls can be told apart. It is observed context,\nnot a filter.\n",
+            "description": "What made the request for its caller, when the server made it and no\nclient sent it to the API itself, set only on events from an API\nrequest (`request.api`). `mcp`: a tool call on the MCP endpoint\n(`/api/v1/mcp`), which the endpoint sends as the operation's own\nrequest. Absent on a request a client sent directly, so the same\ncredential's calls through an agent and its direct calls can be told\napart. The server sets it; no header does. It is not a filter.\n",
             "enum": [
               "mcp"
             ]

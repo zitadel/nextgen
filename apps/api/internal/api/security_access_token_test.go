@@ -319,7 +319,7 @@ func TestThroughEndpointMarksTheCallAsTheMCPEndpoints(t *testing.T) {
 	var marked context.Context
 	ThroughEndpoint(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { marked = r.Context() })).
 		ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil))
-	assert.Equal(t, middleware.ViaMCP, middleware.ViaFromContext(marked))
-	assert.Equal(t, middleware.ViaMCP, middleware.ViaFromContext(ThroughEndpointContext(t.Context())))
-	assert.Empty(t, middleware.ViaFromContext(t.Context()))
+	assert.Equal(t, middleware.InvokedByMCP, middleware.InvokedByFromContext(marked))
+	assert.Equal(t, middleware.InvokedByMCP, middleware.InvokedByFromContext(ThroughEndpointContext(t.Context())))
+	assert.Empty(t, middleware.InvokedByFromContext(t.Context()))
 }
