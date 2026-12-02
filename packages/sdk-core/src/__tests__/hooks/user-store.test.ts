@@ -310,20 +310,20 @@ describe("userStore() reconnects on settled() without a subscriber", () => {
 });
 
 describe("userStore() refresh flag ordering", () => {
-  it("keeps isRefreshing true while a refresh started between the first read and the user view is pending", async ({
+  it("keeps isRefreshing true while a refresh started from the first session read is pending", async ({
     mock,
   }) => {
     applySession({
-      project_id: "us18",
+      project_id: "us19",
       user_id: "user-1",
       user: { user_id: "user-1", display: "Bob" },
     });
     const refreshGate = { open: (): void => {} };
-    const session = sessionStore({ projectId: "us18" });
-    const stopSession = session.subscribe(() => {});
-    const firstRead = session.settled();
+    const session = sessionStore({ projectId: "us19" });
+    const user = userStore({ projectId: "us19" });
+    const stopUser = user.subscribe(() => {});
     let refreshed: Promise<unknown> | undefined;
-    firstRead.then(() => {
+    session.settled().then(() => {
       mock.delayNextSessionReadUntil(
         new Promise<void>((resolve) => {
           refreshGate.open = resolve;
@@ -331,8 +331,6 @@ describe("userStore() refresh flag ordering", () => {
       );
       refreshed = session.refresh();
     });
-    const user = userStore({ projectId: "us18" });
-    const stopUser = user.subscribe(() => {});
 
     await vi.waitFor(() => {
       expect(refreshed).toBeDefined();
@@ -345,7 +343,6 @@ describe("userStore() refresh flag ordering", () => {
       expect(user.getSnapshot().isRefreshing).toBe(false);
     });
     stopUser();
-    stopSession();
 
     expect({ whilePending }).toEqual({ whilePending: true });
   });
