@@ -116,11 +116,11 @@ Sign-in and sign-out navigate (`postSignInUrl`, `postSignOutUrl`), and the next 
 
 ```tsx
 import { component$ } from '@qwik.dev/core';
-import { ZitadelLogin, useSession } from '@zitadel/sdk-qwik';
+import { ZitadelSession, useSession } from '@zitadel/sdk-qwik';
 
-export const SignIn = component$(() => {
+export const AccountCard = component$(() => {
   const session = useSession();
-  return <ZitadelLogin project={project} />;
+  return <ZitadelSession onSignout$={() => session.refresh()} />;
 });
 ```
 

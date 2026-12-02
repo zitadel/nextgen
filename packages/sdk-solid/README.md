@@ -100,7 +100,7 @@ export function AccountMenu() {
 
 Read the result by property access, so that `session.status` stays reactive in JSX; do not destructure it, because that reads it once.
 
-The project and proxy path come from `configureZitadel()`, and the proxy path falls back to `/__nextgen`. Without any project id the snapshot is an `error` with the code `session.no_project`, which is a misconfiguration and not a signed-out visitor. It reads the project that `configureZitadel()` set up in this browser page. The result holds the snapshot's fields and `refresh`:
+The project and proxy path come from `configureZitadel()`, and the proxy path falls back to `/__nextgen`. Without any project id the snapshot is an `error` with the code `session.no_project`, which is a misconfiguration and not a signed-out visitor. The result holds the snapshot's fields and `refresh`:
 
 | Field | Meaning |
 | --- | --- |
@@ -115,11 +115,11 @@ On a server, and during hydration, the hook reports the `loading` status and rea
 Sign-in and sign-out navigate (`postSignInUrl`, `postSignOutUrl`), and the next page load reads the session again. Sign-out can refresh the UI in place: the sign-out handler of the stock session card runs after the session cookie is cleared, so calling `refresh` there updates every component. The stock login widget sets the session cookie only when `post-sign-in-url` is set, after its flow-complete event, so a `refresh` inside the flow-complete handler reads the previous state; read the session after the next page load instead.
 
 ```tsx
-import { ZitadelLogin, createSession } from '@zitadel/sdk-solid';
+import { ZitadelSession, createSession } from '@zitadel/sdk-solid';
 
-export function SignIn() {
+export function AccountCard() {
   const session = createSession();
-  return <ZitadelLogin project={project} />;
+  return <ZitadelSession onSignout={() => session.refresh()} />;
 }
 ```
 

@@ -242,7 +242,7 @@ const { status, session } = useSession();
 
 `status`, `session`, `error` and `isRefreshing` are refs typed as read-only, so destructuring the result keeps them reactive. `refresh` is a plain function.
 
-The project and proxy path come from `configureZitadel()`, and the proxy path falls back to `/__nextgen`. Without any project id the snapshot is an `error` with the code `session.no_project`, which is a misconfiguration and not a signed-out visitor. It reads the project that `configureZitadel()` set up in this browser page. The result holds the snapshot's fields and `refresh`:
+The project and proxy path come from `configureZitadel()`, and the proxy path falls back to `/__nextgen`. Without any project id the snapshot is an `error` with the code `session.no_project`, which is a misconfiguration and not a signed-out visitor. The result holds the snapshot's fields and `refresh`:
 
 | Field | Meaning |
 | --- | --- |
@@ -258,17 +258,17 @@ Sign-in and sign-out navigate (`postSignInUrl`, `postSignOutUrl`), and the next 
 
 ```vue
 <script setup lang="ts">
-import { ZitadelLogin, useSession } from '@zitadel/sdk-nuxt/components';
+import { ZitadelSession, useSession } from '@zitadel/sdk-nuxt/components';
 
 const { refresh } = useSession();
 </script>
 
 <template>
-  <ZitadelLogin :project="project" />
+  <ZitadelSession @signout="refresh()" />
 </template>
 ```
 
-`ZitadelLogin` here is the Vue wrapper from `@zitadel/sdk-nuxt/components`, so its event is the `@flowComplete` listener; a raw `<zitadel-login>` element takes `@zitadel-flow-complete` instead.
+`ZitadelSession` here is the Vue wrapper from `@zitadel/sdk-nuxt/components`, so its sign-out event is the `@signout` listener; a raw `<zitadel-session>` element takes `@zitadel-signout` instead.
 
 Outside components, `sessionStore()` returns the same shared read: `settled()` resolves with the first answer, for a route guard or loader, and `refresh()` reads again.
 
@@ -276,7 +276,7 @@ Outside components, `sessionStore()` returns the same shared read: `settled()` r
 
 `useUser` from `@zitadel/sdk-nuxt/components` is the hook that `sdk-vue` exports, re-exported here by name.
 
-`useUser()` reads who is signed in, for an app's own UI that needs only the user. It is the user view of the session: it shares the read of `useSession()` so a page that uses both causes one request, and it never carries a token. It keeps its answer for one second after the final leave, and a mounted hook reads again only on `refresh()`, so a change of the configuration does not restart it. The result holds `status`, which is `loading`, `authenticated`, `unauthenticated` or `error`; `user`, the client-safe identity or `null`; `error`; `isRefreshing`; and `refresh()`, which reads the session again and updates every component that uses the hook. `status`, `user`, `error` and `isRefreshing` are read-only refs, so destructuring the result keeps them reactive. `loading` means unknown and `error` means no answer yet, and neither means signed out.
+`useUser()` reads who is signed in, for an app's own UI that needs only the user. It is the user view of the session: it shares the read of `useSession()` so a page that uses both causes one request, and it never carries a token. It keeps its answer for two seconds after the final leave, and a mounted hook reads again only on `refresh()`, so a change of the configuration does not restart it. The result holds `status`, which is `loading`, `authenticated`, `unauthenticated` or `error`; `user`, the client-safe identity or `null`; `error`; `isRefreshing`; and `refresh()`, which reads the session again and updates every component that uses the hook. `status`, `user`, `error` and `isRefreshing` are read-only refs, so destructuring the result keeps them reactive. `loading` means unknown and `error` means no answer yet, and neither means signed out.
 
 ```vue
 <script setup lang="ts">

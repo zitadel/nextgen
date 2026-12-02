@@ -122,7 +122,7 @@ export class AccountMenu {
 
 Call it in an injection context, such as a field initializer or the constructor of a component or service. The subscription ends when the owner is destroyed, through `DestroyRef`. `status`, `session`, `error` and `isRefreshing` are read-only signals.
 
-The project and proxy path come from `configureZitadel()`, and the proxy path falls back to `/__nextgen`. Without any project id the snapshot is an `error` with the code `session.no_project`, which is a misconfiguration and not a signed-out visitor. It reads the project that `configureZitadel()` set up in this browser page. The result holds the snapshot's fields and `refresh`:
+The project and proxy path come from `configureZitadel()`, and the proxy path falls back to `/__nextgen`. Without any project id the snapshot is an `error` with the code `session.no_project`, which is a misconfiguration and not a signed-out visitor. The result holds the snapshot's fields and `refresh`:
 
 | Field | Meaning |
 | --- | --- |
@@ -138,16 +138,19 @@ Sign-in and sign-out navigate (`postSignInUrl`, `postSignOutUrl`), and the next 
 
 ```ts
 import { Component } from '@angular/core';
-import { ZitadelLogin, injectSession } from '@zitadel/sdk-angular';
+import { ZitadelSession, injectSession } from '@zitadel/sdk-angular';
 
 @Component({
-  selector: 'app-sign-in',
+  selector: 'app-account-card',
   standalone: true,
-  imports: [ZitadelLogin],
-  template: `<zitadel-auth-login [project]="project" />`,
+  imports: [ZitadelSession],
+  template: `<zitadel-auth-session [onSignout]="signedOut" />`,
 })
-export class SignIn {
-  protected readonly session = injectSession();
+export class AccountCard {
+  private readonly session = injectSession();
+  protected signedOut = (): void => {
+    void this.session.refresh();
+  };
 }
 ```
 
@@ -155,7 +158,7 @@ Outside components, `sessionStore()` returns the same shared read: `settled()` r
 
 ## Reading the signed-in user
 
-`injectUser()` reads who is signed in, for an app's own UI that needs only the user. It is the user view of the session: it shares the read of `injectSession()` so a page that uses both causes one request, and it never carries a token. It keeps its answer for one second after the final leave, and a mounted hook reads again only on `refresh()`, so a change of the configuration does not restart it. The result holds `status`, which is `loading`, `authenticated`, `unauthenticated` or `error`; `user`, the client-safe identity or `null`; `error`; `isRefreshing`; and `refresh()`, which reads the session again and updates every component that uses the hook. Call it in an injection context; `status`, `user`, `error` and `isRefreshing` are read-only signals, read as `user.status()`. `loading` means unknown and `error` means no answer yet, and neither means signed out.
+`injectUser()` reads who is signed in, for an app's own UI that needs only the user. It is the user view of the session: it shares the read of `injectSession()` so a page that uses both causes one request, and it never carries a token. It keeps its answer for two seconds after the final leave, and a mounted hook reads again only on `refresh()`, so a change of the configuration does not restart it. The result holds `status`, which is `loading`, `authenticated`, `unauthenticated` or `error`; `user`, the client-safe identity or `null`; `error`; `isRefreshing`; and `refresh()`, which reads the session again and updates every component that uses the hook. Call it in an injection context; `status`, `user`, `error` and `isRefreshing` are read-only signals, read as `user.status()`. `loading` means unknown and `error` means no answer yet, and neither means signed out.
 
 ```ts
 import { Component } from '@angular/core';

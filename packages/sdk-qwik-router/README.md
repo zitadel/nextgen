@@ -203,11 +203,11 @@ Sign-in and sign-out navigate (`postSignInUrl`, `postSignOutUrl`), and the next 
 
 ```tsx
 import { component$ } from '@qwik.dev/core';
-import { ZitadelLogin, useSession } from '@zitadel/sdk-qwik-router/components';
+import { ZitadelSession, useSession } from '@zitadel/sdk-qwik-router/components';
 
-export const SignIn = component$(() => {
+export const AccountCard = component$(() => {
   const session = useSession();
-  return <ZitadelLogin project={project} />;
+  return <ZitadelSession onSignout$={() => session.refresh()} />;
 });
 ```
 
@@ -217,7 +217,7 @@ Outside components, `sessionStore()` returns the same shared read: `settled()` r
 
 `useUser` from `@zitadel/sdk-qwik-router/components` is the hook that `sdk-qwik` exports, re-exported here by name.
 
-`useUser()` reads who is signed in, for an app's own UI that needs only the user. It is the user view of the session: it shares the read of `useSession()` so a page that uses both causes one request, and it never carries a token. It keeps its answer for one second after the final leave, and a mounted hook reads again only on `refresh()`, so a change of the configuration does not restart it. The result holds `status`, which is `loading`, `authenticated`, `unauthenticated` or `error`; `user`, the client-safe identity or `null`; `error`; `isRefreshing`; and `refresh()`, which reads the session again and updates every component that uses the hook. The result is a Qwik store, so read its fields in the component's JSX and do not destructure it before the JSX. `loading` means unknown and `error` means no answer yet, and neither means signed out.
+`useUser()` reads who is signed in, for an app's own UI that needs only the user. It is the user view of the session: it shares the read of `useSession()` so a page that uses both causes one request, and it never carries a token. It keeps its answer for two seconds after the final leave, and a mounted hook reads again only on `refresh()`, so a change of the configuration does not restart it. The result holds `status`, which is `loading`, `authenticated`, `unauthenticated` or `error`; `user`, the client-safe identity or `null`; `error`; `isRefreshing`; and `refresh()`, which reads the session again and updates every component that uses the hook. The result is a Qwik store, so read its fields in the component's JSX and do not destructure it before the JSX. `loading` means unknown and `error` means no answer yet, and neither means signed out.
 
 ```tsx
 import { component$ } from '@qwik.dev/core';

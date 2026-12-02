@@ -101,7 +101,7 @@ const { status, session } = useSession();
 
 `status`, `session`, `error` and `isRefreshing` are refs typed as read-only, so destructuring the result keeps them reactive. `refresh` is a plain function.
 
-The project and proxy path come from `configureZitadel()`, and the proxy path falls back to `/__nextgen`. Without any project id the snapshot is an `error` with the code `session.no_project`, which is a misconfiguration and not a signed-out visitor. It reads the project that `configureZitadel()` set up in this browser page. The result holds the snapshot's fields and `refresh`:
+The project and proxy path come from `configureZitadel()`, and the proxy path falls back to `/__nextgen`. Without any project id the snapshot is an `error` with the code `session.no_project`, which is a misconfiguration and not a signed-out visitor. The result holds the snapshot's fields and `refresh`:
 
 | Field | Meaning |
 | --- | --- |
@@ -117,13 +117,13 @@ Sign-in and sign-out navigate (`postSignInUrl`, `postSignOutUrl`), and the next 
 
 ```vue
 <script setup lang="ts">
-import { ZitadelLogin, useSession } from '@zitadel/sdk-vue';
+import { ZitadelSession, useSession } from '@zitadel/sdk-vue';
 
 const { refresh } = useSession();
 </script>
 
 <template>
-  <ZitadelLogin :project="project" />
+  <ZitadelSession @signout="refresh()" />
 </template>
 ```
 

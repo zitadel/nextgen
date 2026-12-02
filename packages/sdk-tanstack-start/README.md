@@ -191,7 +191,7 @@ export function AccountMenu() {
 }
 ```
 
-The project and proxy path come from `configureZitadel()`, and the proxy path falls back to `/__nextgen`. Without any project id the snapshot is an `error` with the code `session.no_project`, which is a misconfiguration and not a signed-out visitor. It reads the project that `configureZitadel()` set up in this browser page. The result holds the snapshot's fields and `refresh`:
+The project and proxy path come from `configureZitadel()`, and the proxy path falls back to `/__nextgen`. Without any project id the snapshot is an `error` with the code `session.no_project`, which is a misconfiguration and not a signed-out visitor. The result holds the snapshot's fields and `refresh`:
 
 | Field | Meaning |
 | --- | --- |
@@ -206,11 +206,11 @@ On a server, and during hydration, the hook reports the `loading` status and rea
 Sign-in and sign-out navigate (`postSignInUrl`, `postSignOutUrl`), and the next page load reads the session again. Sign-out can refresh the UI in place: the sign-out handler of the stock session card runs after the session cookie is cleared, so calling `refresh` there updates every component. The stock login widget sets the session cookie only when `post-sign-in-url` is set, after its flow-complete event, so a `refresh` inside the flow-complete handler reads the previous state; read the session after the next page load instead.
 
 ```tsx
-import { ZitadelLogin, useSession } from '@zitadel/sdk-tanstack-start/components';
+import { ZitadelSession, useSession } from '@zitadel/sdk-tanstack-start/components';
 
-export function SignIn() {
+export function AccountCard() {
   const { refresh } = useSession();
-  return <ZitadelLogin project={project} />;
+  return <ZitadelSession onSignout={() => refresh()} />;
 }
 ```
 
@@ -220,7 +220,7 @@ Outside components, `sessionStore()` returns the same shared read: `settled()` r
 
 `useUser` from `@zitadel/sdk-tanstack-start/components` is the hook that `sdk-react` exports, re-exported here by name.
 
-`useUser()` reads who is signed in, for an app's own UI that needs only the user. It is the user view of the session: it shares the read of `useSession()` so a page that uses both causes one request, and it never carries a token. It keeps its answer for one second after the final leave, and a mounted hook reads again only on `refresh()`, so a change of the configuration does not restart it. The result holds `status`, which is `loading`, `authenticated`, `unauthenticated` or `error`; `user`, the client-safe identity or `null`; `error`; `isRefreshing`; and `refresh()`, which reads the session again and updates every component that uses the hook. Call it in a component and read `status` and `user` from the result. `loading` means unknown and `error` means no answer yet, and neither means signed out.
+`useUser()` reads who is signed in, for an app's own UI that needs only the user. It is the user view of the session: it shares the read of `useSession()` so a page that uses both causes one request, and it never carries a token. It keeps its answer for two seconds after the final leave, and a mounted hook reads again only on `refresh()`, so a change of the configuration does not restart it. The result holds `status`, which is `loading`, `authenticated`, `unauthenticated` or `error`; `user`, the client-safe identity or `null`; `error`; `isRefreshing`; and `refresh()`, which reads the session again and updates every component that uses the hook. Call it in a component and read `status` and `user` from the result. `loading` means unknown and `error` means no answer yet, and neither means signed out.
 
 ```tsx
 import { useUser } from '@zitadel/sdk-tanstack-start/components';

@@ -237,7 +237,7 @@ To test an app that uses this SDK end to end, against a real local Zitadel serve
 
 The hook returns a readable Svelte store of the result, so read it as `$session`; `refresh` is also on the store itself, as `session.refresh()`.
 
-The project and proxy path come from `configureZitadel()`, and the proxy path falls back to `/__nextgen`. Without any project id the snapshot is an `error` with the code `session.no_project`, which is a misconfiguration and not a signed-out visitor. It reads the project that `configureZitadel()` set up in this browser page. The result holds the snapshot's fields and `refresh`:
+The project and proxy path come from `configureZitadel()`, and the proxy path falls back to `/__nextgen`. Without any project id the snapshot is an `error` with the code `session.no_project`, which is a misconfiguration and not a signed-out visitor. The result holds the snapshot's fields and `refresh`:
 
 | Field | Meaning |
 | --- | --- |
@@ -253,12 +253,12 @@ Sign-in and sign-out navigate (`postSignInUrl`, `postSignOutUrl`), and the next 
 
 ```svelte
 <script lang="ts">
-  import { ZitadelLogin, zitadelSession } from '@zitadel/sdk-sveltekit/components';
+  import { ZitadelSession, zitadelSession } from '@zitadel/sdk-sveltekit/components';
 
   const session = zitadelSession();
 </script>
 
-<ZitadelLogin {project} />
+<ZitadelSession onSignout={() => session.refresh()} />
 ```
 
 Outside components, `sessionStore()` returns the same shared read: `settled()` resolves with the first answer, for a route guard or loader, and `refresh()` reads again.
@@ -267,7 +267,7 @@ Outside components, `sessionStore()` returns the same shared read: `settled()` r
 
 `zitadelUser` from `@zitadel/sdk-sveltekit/components` is the hook that `sdk-svelte` exports, re-exported here by name.
 
-`zitadelUser()` reads who is signed in, for an app's own UI that needs only the user. It is the user view of the session: it shares the read of `zitadelSession()` so a page that uses both causes one request, and it never carries a token. It keeps its answer for one second after the final leave, and a mounted hook reads again only on `refresh()`, so a change of the configuration does not restart it. The result holds `status`, which is `loading`, `authenticated`, `unauthenticated` or `error`; `user`, the client-safe identity or `null`; `error`; `isRefreshing`; and `refresh()`, which reads the session again and updates every component that uses the hook. It returns a readable Svelte store of the result, so read it as `$user`; `refresh` is also on the store itself, as `user.refresh()`. `loading` means unknown and `error` means no answer yet, and neither means signed out.
+`zitadelUser()` reads who is signed in, for an app's own UI that needs only the user. It is the user view of the session: it shares the read of `zitadelSession()` so a page that uses both causes one request, and it never carries a token. It keeps its answer for two seconds after the final leave, and a mounted hook reads again only on `refresh()`, so a change of the configuration does not restart it. The result holds `status`, which is `loading`, `authenticated`, `unauthenticated` or `error`; `user`, the client-safe identity or `null`; `error`; `isRefreshing`; and `refresh()`, which reads the session again and updates every component that uses the hook. It returns a readable Svelte store of the result, so read it as `$user`; `refresh` is also on the store itself, as `user.refresh()`. `loading` means unknown and `error` means no answer yet, and neither means signed out.
 
 ```svelte
 <script lang="ts">
