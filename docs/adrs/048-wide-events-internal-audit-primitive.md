@@ -1151,3 +1151,23 @@ makes on an operation ([ADR 093](093-policy-decision-events.md)).
 
 It is the one Path B category that is not transactional audit. Compliance
 readers hold it to Path A's bar, not to the other Path B categories'.
+
+## Amendment (2026-12-02): the surface a request came through
+
+A tool call on the MCP endpoint is the operation's own request, served
+in-process behind the API's whole chain
+([ADR 092 §2](092-mcp-server.md#2-a-tool-call-is-the-operations-own-request)).
+A project secret works there and on the API directly, and both calls were
+the same `request.api` event.
+
+- Path A records `metadata.via` on a request the server made for its
+  caller: `mcp` for a call the MCP endpoint made. A request a client sent the
+  API itself has none.
+- It is read from a context value the endpoint sets
+  (`middleware.WithVia`), the same mark that admits a token issued for the
+  endpoint. No header sets it.
+- It is observed context, as `metadata.client` and `metadata.trace_id` are:
+  on `request.api` only, not indexed, not a filter. Path B metadata stays
+  free of it (§4), so a domain event of the same call is joined to it by
+  `request_id`.
+

@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	api "github.com/zitadel/nextgen/internal/api/generated"
+	"github.com/zitadel/nextgen/internal/api/middleware"
 	"github.com/zitadel/nextgen/internal/domain"
 )
 
@@ -327,4 +328,19 @@ func TestEventToAPI_TimesToTheMillisecond(t *testing.T) {
 			assert.Equal(t, tc.wantCreated, wire.CreatedAt)
 		})
 	}
+}
+
+func TestEventToAPI_RequestAPIViaMCP(t *testing.T) {
+	t.Parallel()
+	meta, err := json.Marshal(domain.EventMetadata{Via: middleware.ViaMCP})
+	require.NoError(t, err)
+	got, err := eventToAPI(requestAPIEvent(t, meta))
+	require.NoError(t, err)
+	v, ok := got.GetRequestAPIEvent()
+	require.True(t, ok)
+	md, ok := v.Metadata.Get()
+	require.True(t, ok)
+	via, ok := md.Via.Get()
+	require.True(t, ok)
+	assert.Equal(t, api.EventMetadataViaMcp, via)
 }

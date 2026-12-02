@@ -36,6 +36,19 @@ properties:
       event to the request's trace in the operator's tracing backend. It is
       observed context, not a filter: `correlation_id` and `request_id`
       correlate events.
+  # ADR 092 §2: a tool call is the operation's own request, made in-process.
+  via:
+    type: string
+    description: |
+      The surface the request came through when the server made it for its
+      caller, set only on events from an API request (`request.api`).
+      `mcp`: a tool call on the MCP endpoint (`/api/v1/mcp`), which the
+      endpoint sends as the operation's own request. Absent on a request a
+      client sent the API itself, so the same credential's calls through an
+      agent and its direct calls can be told apart. It is observed context,
+      not a filter.
+    enum:
+      - mcp
   client:
     description: The observed HTTP requestor context, set only on events from an API request (`request.api`).
     type: object

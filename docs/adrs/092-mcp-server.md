@@ -127,6 +127,14 @@ its tools may change, and on by default.
 - The operation's request keeps the request ID of the MCP request that
   carried it, so its log line and its event are found by the ID the client
   was answered with (`X-Request-Id`).
+- **Its event says it came through the endpoint.** The mark that lets a
+  token issued for the endpoint through (§8) is a context value
+  (`middleware.ViaMCP`), and the request event middleware records it as
+  `metadata.via: "mcp"` on the call's `request.api` event. A project secret
+  works on the endpoint and on the API, and the two calls are otherwise the
+  same event. Only `request.api` carries it: it is observed context, which
+  ADR 048 keeps off the domain events (amendment of 2026-12-02). No header
+  sets it, so a client calling the API directly cannot claim it.
 - The API's answer is the result: the response body on success, and for a
   refused request an error result with the status and the API's error body,
   whose code lets the agent correct the call.
@@ -567,11 +575,9 @@ talks to, without a separate install. It is wanted and not built.
    operation is unmarked.
 4. Above which size does the tool list move to tags chosen by the client, or
    to a few generic tools?
-5. Does an event say that its request came through the endpoint, and from
-   which client? Today it does not. A tool call is recorded as the
-   operation's own `request.api` event, with the caller, the client's address
-   and user agent, and the request ID of the MCP request that carried it
-   (§2), which is the one thing that ties it to the endpoint.
+5. Which client made a call through the endpoint? Its `request.api` event
+   says that the endpoint made it, `metadata.via: "mcp"` (§2), and carries
+   the client's user agent; nothing names the MCP client otherwise.
 6. Does the cloud's edge limit the endpoint by address? A request without an
    accepted credential costs the server one refusal, as on the API, and
    nothing in the server counts them (ADR 078).

@@ -258,8 +258,12 @@ type EventMetadata struct {
 	// the operator's backend. Observed context, as Client is, and no
 	// correlation: with instrumentation.trace.trust_remote_spans the caller
 	// chooses it (ADR 080).
-	TraceID       string                      `json:"trace_id,omitempty"`
-	Client        *EventClientMetadata        `json:"client,omitempty"`
+	TraceID string               `json:"trace_id,omitempty"`
+	Client  *EventClientMetadata `json:"client,omitempty"`
+	// Via is the surface a request.api event's request came through when it
+	// was no client's own HTTP request: "mcp" for a call the MCP endpoint
+	// made (ADR 092 §2). Observed context, as Client is.
+	Via           string                      `json:"via,omitempty"`
 	Authorization *EventAuthorizationMetadata `json:"authorization,omitempty"`
 }
 

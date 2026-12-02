@@ -32798,6 +32798,12 @@ type EventMetadata struct {
 	// whose trace was sampled. It leads from the event to the request's trace in the operator's tracing
 	// backend. It is observed context, not a filter: `correlation_id` and `request_id` correlate events.
 	TraceID OptString `json:"trace_id"`
+	// The surface the request came through when the server made it for its caller, set only on events from
+	// an API request (`request.api`). `mcp`: a tool call on the MCP endpoint (`/api/v1/mcp`), which the
+	// endpoint sends as the operation's own request. Absent on a request a client sent the API itself, so
+	// the same credential's calls through an agent and its direct calls can be told apart. It is observed
+	// context, not a filter.
+	Via OptEventMetadataVia `json:"via"`
 	// The observed HTTP requestor context, set only on events from an API request (`request.api`).
 	Client          OptEventMetadataClient `json:"client"`
 	AdditionalProps EventMetadataAdditional
@@ -32811,6 +32817,11 @@ func (s *EventMetadata) GetAuthorization() OptEventMetadataAuthorization {
 // GetTraceID returns the value of TraceID.
 func (s *EventMetadata) GetTraceID() OptString {
 	return s.TraceID
+}
+
+// GetVia returns the value of Via.
+func (s *EventMetadata) GetVia() OptEventMetadataVia {
+	return s.Via
 }
 
 // GetClient returns the value of Client.
@@ -32831,6 +32842,11 @@ func (s *EventMetadata) SetAuthorization(val OptEventMetadataAuthorization) {
 // SetTraceID sets the value of TraceID.
 func (s *EventMetadata) SetTraceID(val OptString) {
 	s.TraceID = val
+}
+
+// SetVia sets the value of Via.
+func (s *EventMetadata) SetVia(val OptEventMetadataVia) {
+	s.Via = val
 }
 
 // SetClient sets the value of Client.
@@ -32956,6 +32972,45 @@ func (s *EventMetadataClient) SetUserAgent(val OptString) {
 // SetOrigin sets the value of Origin.
 func (s *EventMetadataClient) SetOrigin(val OptString) {
 	s.Origin = val
+}
+
+// The surface the request came through when the server made it for its caller, set only on events from
+// an API request (`request.api`). `mcp`: a tool call on the MCP endpoint (`/api/v1/mcp`), which the
+// endpoint sends as the operation's own request. Absent on a request a client sent the API itself, so
+// the same credential's calls through an agent and its direct calls can be told apart. It is observed
+// context, not a filter.
+type EventMetadataVia string
+
+const (
+	EventMetadataViaMcp EventMetadataVia = "mcp"
+)
+
+// AllValues returns all EventMetadataVia values.
+func (EventMetadataVia) AllValues() []EventMetadataVia {
+	return []EventMetadataVia{
+		EventMetadataViaMcp,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s EventMetadataVia) MarshalText() ([]byte, error) {
+	switch s {
+	case EventMetadataViaMcp:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *EventMetadataVia) UnmarshalText(data []byte) error {
+	switch EventMetadataVia(data) {
+	case EventMetadataViaMcp:
+		*s = EventMetadataViaMcp
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // Merged schema.
@@ -70142,6 +70197,52 @@ func (o OptEventMetadataClient) Get() (v EventMetadataClient, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptEventMetadataClient) Or(d EventMetadataClient) EventMetadataClient {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptEventMetadataVia returns new OptEventMetadataVia with value set to v.
+func NewOptEventMetadataVia(v EventMetadataVia) OptEventMetadataVia {
+	return OptEventMetadataVia{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptEventMetadataVia is optional EventMetadataVia.
+type OptEventMetadataVia struct {
+	Value EventMetadataVia
+	Set   bool
+}
+
+// IsSet returns true if OptEventMetadataVia was set.
+func (o OptEventMetadataVia) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptEventMetadataVia) Reset() {
+	var v EventMetadataVia
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptEventMetadataVia) SetTo(v EventMetadataVia) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptEventMetadataVia) Get() (v EventMetadataVia, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptEventMetadataVia) Or(d EventMetadataVia) EventMetadataVia {
 	if v, ok := o.Get(); ok {
 		return v
 	}
