@@ -594,6 +594,38 @@ describe("createResourceStore()", () => {
   });
 });
 
+describe("createResourceStore() refreshes started by a subscriber", () => {
+  it("resolves the first refresh with the newest answer when a subscriber starts a newer one", async () => {
+    const pending: ((value: Item) => void)[] = [];
+    const store = createResourceStore<Item>({
+      initial,
+      hasAnswer: (snapshot) => snapshot.value !== null,
+      read: (previous) => {
+        if (previous.value === null) {
+          return item("first");
+        }
+        return new Promise<Item>((resolve) => {
+          pending.push(resolve);
+        });
+      },
+    });
+    await store.settled();
+    let newer: Promise<Item> | undefined;
+    store.subscribe(() => {
+      if (store.getSnapshot().isRefreshing && newer === undefined) {
+        newer = store.refresh();
+      }
+    });
+
+    const older = store.refresh();
+    pending[0]?.(item("older"));
+    pending[1]?.(item("newest"));
+
+    await expect(older).resolves.toEqual(item("newest"));
+    await expect(newer).resolves.toEqual(item("newest"));
+  });
+});
+
 describe("keepLastAnswer()", () => {
   const failure: Failable = { value: null, error: "boom", isRefreshing: false };
 

@@ -1,10 +1,14 @@
 import { applySession } from "@zitadel/api-mock";
-import { serveMockFlowApi } from "@zitadel/api-mock/vitest-browser";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { it } from "@zitadel/api-mock/vitest-browser";
+import { afterEach, describe, expect, vi } from "vitest";
 
 import { sessionStore } from "../../session.js";
 
-const mock = serveMockFlowApi();
+const BOB = {
+  project_id: "proj-1",
+  user_id: "user-1",
+  user: { user_id: "user-1", display: "Bob" },
+};
 
 afterEach(() => {
   vi.useRealTimers();
@@ -12,11 +16,7 @@ afterEach(() => {
 
 describe("sessionStore()", () => {
   it("is loading before a subscriber comes, and publishes the answer the subscriber starts", async () => {
-    applySession({
-      project_id: "proj-loading",
-      user_id: "user-1",
-      user: { user_id: "user-1", display: "Bob" },
-    });
+    applySession({ ...BOB, project_id: "proj-loading" });
     const store = sessionStore({ projectId: "proj-loading" });
     const before = store.getSnapshot();
 
@@ -67,8 +67,11 @@ describe("sessionStore()", () => {
     });
   });
 
-  it("reports a failed first read as error session.read_failed", async () => {
-    mock.current.failNextSessionRead();
+  it("reports a failed first read as error session.read_failed", async ({ mock }) => {
+    mock.refuseNextSessionRead(503, {
+      code: "unavailable",
+      message: "The session read is temporarily unavailable.",
+    });
 
     const snapshot = await sessionStore({ projectId: "proj-failed-read" }).settled();
 
@@ -79,8 +82,11 @@ describe("sessionStore()", () => {
     });
   });
 
-  it("freezes the error of a failed read, so a component cannot change it", async () => {
-    mock.current.failNextSessionRead();
+  it("freezes the error of a failed read, so a component cannot change it", async ({ mock }) => {
+    mock.refuseNextSessionRead(503, {
+      code: "unavailable",
+      message: "The session read is temporarily unavailable.",
+    });
 
     const snapshot = await sessionStore({ projectId: "proj-frozen-error" }).settled();
 
@@ -88,11 +94,7 @@ describe("sessionStore()", () => {
   });
 
   it("refresh() resolves with the new snapshot and flags isRefreshing while it runs", async () => {
-    applySession({
-      project_id: "proj-refresh",
-      user_id: "user-1",
-      user: { user_id: "user-1", display: "Bob" },
-    });
+    applySession({ ...BOB, project_id: "proj-refresh" });
     const store = sessionStore({ projectId: "proj-refresh" });
     store.subscribe(() => {});
     await store.settled();
@@ -109,17 +111,18 @@ describe("sessionStore()", () => {
     });
   });
 
-  it("keeps the last answer when a refresh fails, and reports the failure beside it", async () => {
-    applySession({
-      project_id: "proj-keep-answer",
-      user_id: "user-1",
-      user: { user_id: "user-1", display: "Bob" },
-    });
+  it("keeps the last answer when a refresh fails, and reports the failure beside it", async ({
+    mock,
+  }) => {
+    applySession({ ...BOB, project_id: "proj-keep-answer" });
     const store = sessionStore({ projectId: "proj-keep-answer" });
     store.subscribe(() => {});
     await store.settled();
 
-    mock.current.failNextSessionRead();
+    mock.refuseNextSessionRead(503, {
+      code: "unavailable",
+      message: "The session read is temporarily unavailable.",
+    });
     const snapshot = await store.refresh();
 
     expect(snapshot).toMatchObject({
@@ -131,11 +134,7 @@ describe("sessionStore()", () => {
   });
 
   it("keeps the other listeners and the refresh going when one listener throws", async () => {
-    applySession({
-      project_id: "proj-listeners",
-      user_id: "user-1",
-      user: { user_id: "user-1", display: "Bob" },
-    });
+    applySession({ ...BOB, project_id: "proj-listeners" });
     const store = sessionStore({ projectId: "proj-listeners" });
     const reached: string[] = [];
     store.subscribe(() => {
@@ -151,11 +150,7 @@ describe("sessionStore()", () => {
   });
 
   it("settled() waits for the first answer without a subscriber", async () => {
-    applySession({
-      project_id: "proj-settled",
-      user_id: "user-1",
-      user: { user_id: "user-1", display: "Bob" },
-    });
+    applySession({ ...BOB, project_id: "proj-settled" });
 
     await expect(sessionStore({ projectId: "proj-settled" }).settled()).resolves.toMatchObject({
       status: "authenticated",
@@ -163,11 +158,7 @@ describe("sessionStore()", () => {
   });
 
   it("forgets the read 1000 ms after the last subscriber leaves, so a later one reads again", async () => {
-    applySession({
-      project_id: "proj-forget",
-      user_id: "user-1",
-      user: { user_id: "user-1", display: "Bob" },
-    });
+    applySession({ ...BOB, project_id: "proj-forget" });
     const store = sessionStore({ projectId: "proj-forget" });
     const unsubscribe = store.subscribe(() => {});
     await store.settled();
@@ -185,11 +176,7 @@ describe("sessionStore()", () => {
   });
 
   it("re-reads a mounted store when the page announces a sign-out", async () => {
-    applySession({
-      project_id: "proj-signout",
-      user_id: "user-1",
-      user: { user_id: "user-1", display: "Bob" },
-    });
+    applySession({ ...BOB, project_id: "proj-signout" });
     const store = sessionStore({ projectId: "proj-signout" });
     store.subscribe(() => {});
     await vi.waitFor(() => {
