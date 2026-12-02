@@ -374,13 +374,19 @@ takes an access token the platform project's issuer signed for a person
   operation that names a scope it was not issued with. `project.write` is one
   scope among the others, not the umbrella it is for a project secret. Where a
   session's grants waive a scope on an expanded read, a token still needs the
-  scope. So a tool list that follows the scopes (§5) is now a list the API
-  holds to.
+  scope: every expand names the scope of what it reads in one table, which a
+  test holds to the spec's expands. So a tool list that follows the scopes
+  (§5) is now a list the API holds to.
 - **Reading the project takes `project.read`.** Three reads a person's token
   reaches, `getProject`, `listProjectMembers` and `search`, name
   `project.write`, because `project.read` is the preview secret's scope until
   the credential planes split. For a person's token `project.read` covers
-  them, as the catalog has it for an operator, and writes nothing.
+  them, as the catalog has it for an operator, and writes nothing. `search`
+  also asks the read scope of each type it is to find, the one that type's
+  own list names: `project.read` alone finds no user. The tool list follows
+  an operation's own scope, so it shows `search` to such a token all the
+  same; a call for a type the token does not cover is refused with the scope
+  it lacks, which is what an agent needs to ask the person for it.
 - **Invitations take the grant scopes.** An invitation ends in a grant, so
   creating one takes `grant.create`, reading `grant.read` and cancelling
   `grant.delete`. `project.write`, which renames a project, creates none. An

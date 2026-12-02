@@ -100,6 +100,8 @@ bundle in [`openapi-list-conventions.test.mjs`](../../../../scripts/openapi-list
   `collection-plural` gates it.
 - Name a departure in that test's `KNOWN_VIOLATIONS` (to fix) or `EXEMPT` (by
   design), with its reason; an entry that finds nothing fails the test.
+- Declare an `expand` as a `<resource>-expand` enum and name the scope each value reads in
+  `expandScopes` ([authz.go](../../internal/api/authz.go)); `TestEveryExpandNamesTheScopeItReads` gates it.
 
 ## Identifiers on the wire
 
