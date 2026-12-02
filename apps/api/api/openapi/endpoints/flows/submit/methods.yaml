@@ -121,8 +121,8 @@ post:
           missing, does not parse or is not on the request's `Origin`;
           `flow.invalid_action` for an action the step does not offer;
           `flow.consent_scopes_invalid` for a consent `accept` whose
-          `fields.scopes` the request did not ask for, or that grants no API
-          scope;
+          `fields.scopes` the request did not ask for, that grants no API
+          scope, or that is missing while the request asks for an API scope;
           `flow.unsupported` for a submission the flow cannot take yet.
           Fix the request; the step is unchanged.
       headers:

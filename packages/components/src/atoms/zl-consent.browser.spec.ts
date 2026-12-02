@@ -62,6 +62,26 @@ describe("<zl-consent> choice (chromium)", () => {
     return consent.shadowRoot!.querySelector<HTMLElement>(`[data-testid="${testid}"]`)!;
   }
 
+  /** Opens the choice from the keyboard, as a visitor does. */
+  async function open(consent: ZlConsent): Promise<void> {
+    control(consent, "zitadel-consent-change").focus();
+    await userEvent.keyboard("{Enter}");
+    await consent.updateComplete;
+  }
+
+  it("opens from the keyboard, and only then offers its checkboxes", async () => {
+    const { consent } = await mount();
+    const box = control(consent, "zitadel-consent-scope-user.write");
+    box.focus();
+    expect(consent.shadowRoot!.activeElement).not.toBe(box);
+
+    await open(consent);
+
+    expect(control(consent, "zitadel-consent-change").getAttribute("aria-expanded")).toBe("true");
+    box.focus();
+    expect(consent.shadowRoot!.activeElement).toBe(box);
+  });
+
   it("submits the preselected grant, as OAuth writes a scope", async () => {
     const { form } = await mount();
     expect(new FormData(form).get("scopes")).toBe("user.read offline_access");
@@ -74,6 +94,7 @@ describe("<zl-consent> choice (chromium)", () => {
       changes.push((event as CustomEvent<{ value: string }>).detail.value),
     );
 
+    await open(consent);
     control(consent, "zitadel-consent-scope-user.write").focus();
     await userEvent.keyboard(" ");
     await consent.updateComplete;
@@ -84,6 +105,7 @@ describe("<zl-consent> choice (chromium)", () => {
 
   it("sets the API's scopes with a preset pressed from the keyboard", async () => {
     const { form, consent } = await mount();
+    await open(consent);
 
     control(consent, "zitadel-consent-preset-all").focus();
     await userEvent.keyboard("{Enter}");

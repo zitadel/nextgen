@@ -320,6 +320,40 @@ describe("<zl-consent>", () => {
       expect(element.allowsGrant).toBe(true);
     });
 
+    it("starts closed: one line of what is granted, and a button that opens the choice", async () => {
+      const element = await chooser();
+      const change = element.shadowRoot!.querySelector<HTMLButtonElement>(
+        '[data-testid="zitadel-consent-change"]',
+      )!;
+      const panel = element.shadowRoot!.querySelector<HTMLElement>(
+        `#${change.getAttribute("aria-controls")}`,
+      )!;
+      const granted = () =>
+        element
+          .shadowRoot!.querySelector('[data-testid="zitadel-consent-granted"]')!
+          .textContent!.trim();
+
+      expect(granted()).toBe("Read only · Stay connected");
+      expect(change.getAttribute("aria-expanded")).toBe("false");
+      expect(panel.hidden).toBe(true);
+
+      change.click();
+      await element.updateComplete;
+      expect(element.open).toBe(true);
+      expect(change.getAttribute("aria-expanded")).toBe("true");
+      expect(panel.hidden).toBe(false);
+
+      element.formValue = "user.read user.write user.delete events.read";
+      await element.updateComplete;
+      expect(granted()).toBe("Everything requested");
+      element.formValue = "user.write";
+      await element.updateComplete;
+      expect(granted()).toBe("1 of 4 permissions");
+      element.formValue = "offline_access";
+      await element.updateComplete;
+      expect(granted()).toBe("No permissions · Stay connected");
+    });
+
     it("offers no read-only preset when nothing asked for reads", async () => {
       const element = await mount(
         `<zl-consent client="Acme" redirect-host="acme.example" name="scopes" choices='[{"name":"user.write","label":"Change users","group":"user","group_label":"Users","access":"change","selected":false}]'></zl-consent>`,

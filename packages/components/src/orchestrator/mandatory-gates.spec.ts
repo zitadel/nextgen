@@ -315,12 +315,16 @@ describe("patchMandatoryGates on the consent step", () => {
     expect(JSON.parse(summary.getAttribute("choices")!)).toHaveLength(3);
   });
 
-  it("keeps the choices a template rendered", () => {
-    const html = `<zl-consent client="Acme Reports" name="scopes" choices="[]"></zl-consent><zl-button hierarchy="primary" action="accept"></zl-button>`;
+  // The scopes are the server's: a template places and words the choice, and
+  // cannot change what it offers, nor offer nothing by forgetting `| json`.
+  it("replaces the choices a template rendered with the step's, and keeps its words", () => {
+    const html = `<zl-consent client="Acme Reports" choices="[object Object]" change-label="Edit"></zl-consent><zl-button hierarchy="primary" action="accept"></zl-button>`;
     const summary = parse(patchMandatoryGates(html, consentStep, consentLocale)).querySelector(
       "zl-consent",
     )!;
-    expect(summary.getAttribute("choices")).toBe("[]");
+    expect(summary.getAttribute("name")).toBe("scopes");
+    expect(JSON.parse(summary.getAttribute("choices")!)).toHaveLength(3);
+    expect(summary.getAttribute("change-label")).toBe("Edit");
   });
 
   it("adds none to a step that asks for no consent", () => {

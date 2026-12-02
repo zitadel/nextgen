@@ -205,9 +205,9 @@ func (r *Runtime) processConsent(pc *processCtx) (StepResult, error) {
 }
 
 // consentGrant reads the scopes an accept grants and checks them against the
-// ones the request asks for now. An accept that names none grants the
-// preselected ones ([domain.ConsentDefaultGrant]): a login component that
-// shows no choice grants no write it never offered as one.
+// ones the request asks for now. An accept must name them when the request
+// asks for an API scope ([domain.ConsentGrantUnnamed]): the person chose,
+// and a screen that showed no choice grants nothing.
 func (r *Runtime) consentGrant(pc *processCtx) ([]string, error) {
 	if r.authRequests == nil || pc.state.AuthRequestID == nil {
 		return nil, fmt.Errorf("%w: no authorization request to consent to", domain.ErrFlowIntegrity())
@@ -223,7 +223,7 @@ func (r *Runtime) consentGrant(pc *processCtx) ([]string, error) {
 	}
 	raw, named := pc.in.Fields[ConsentFieldScopes]
 	if !named {
-		return domain.ConsentGrant(consent.Scopes, domain.ConsentDefaultGrant(consent.Scopes))
+		return domain.ConsentGrantUnnamed(consent.Scopes)
 	}
 	chosen, ok := scopeNames(raw)
 	if !ok {

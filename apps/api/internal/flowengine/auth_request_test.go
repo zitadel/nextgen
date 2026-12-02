@@ -226,15 +226,11 @@ func TestAuthRequestFlow_AsksForConsentFirst(t *testing.T) {
 		assert.Equal(t, granted, result.State.ConsentScopes, "in the request's order")
 	})
 
-	t.Run("an accept that names no scopes grants the preselected ones", func(t *testing.T) {
+	t.Run("an accept that names no scopes is refused: the person chooses them", func(t *testing.T) {
 		state := *asked.State
-		gomock.InOrder(
-			w.handsOff(),
-			w.requests.EXPECT().Answer(gomock.Any(), grantingScopes(t, []string{"user.read", "project.read", "offline_access"})).Return(authRequestAnswer, nil),
-		)
-		result, err := w.sm.Process(t.Context(), served(w.def), &state, flowengine.SubmitInput{Action: flowengine.ConsentActionAccept})
-		require.NoError(t, err)
-		requireRedirect(t, result, authRequestAnswer)
+		_, err := w.sm.Process(t.Context(), served(w.def), &state, flowengine.SubmitInput{Action: flowengine.ConsentActionAccept})
+		require.ErrorIs(t, err, domain.ErrFlowConsentScopesInvalid())
+		assert.Equal(t, flowengine.ConsentShown, state.Consent, "the step still shows")
 	})
 
 	t.Run("an accept is refused for scopes the request did not ask for, or for none", func(t *testing.T) {
@@ -264,6 +260,26 @@ func TestAuthRequestFlow_AsksForConsentFirst(t *testing.T) {
 		assert.Empty(t, result.HandoffToken, "no handoff: the mock would fail an unexpected one")
 		assert.Equal(t, flowengine.ConsentDenied, result.State.Consent)
 	})
+}
+
+// A request that asks for no API scope offers nothing but staying connected:
+// an accept that names no scopes grants what starts ticked.
+func TestAuthRequestFlow_AnUnnamedAcceptOfARequestForNoAPIScope(t *testing.T) {
+	t.Parallel()
+	w := newAuthRequestWorld(t)
+	w.completed(true).AnyTimes()
+	offline := &flowengine.Consent{Client: thirdPartyConsent().Client, Scopes: []string{"offline_access"}}
+	w.requests.EXPECT().Consent(gomock.Any(), forTheRequest(t)).Return(offline, nil).AnyTimes()
+	asked, err := w.signIn(t)
+	require.NoError(t, err)
+
+	gomock.InOrder(
+		w.handsOff(),
+		w.requests.EXPECT().Answer(gomock.Any(), grantingScopes(t, []string{"offline_access"})).Return(authRequestAnswer, nil),
+	)
+	result, err := w.sm.Process(t.Context(), served(w.def), asked.State, flowengine.SubmitInput{Action: flowengine.ConsentActionAccept})
+	require.NoError(t, err)
+	requireRedirect(t, result, authRequestAnswer)
 }
 
 // Consent is asked of a person who proved who they are. An attempt that is

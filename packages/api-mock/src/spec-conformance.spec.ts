@@ -4066,10 +4066,22 @@ describe("api-mock error paths — each refusal a handler names", () => {
         "flow.consent_scopes_invalid",
       );
 
+      // An allow must name what it grants when the request asks for an API
+      // scope.
+      await expectRefusal(
+        await call("POST", `/flows/${flow.id}/submit`, {
+          session_token: flow.session_token,
+          action: "accept",
+          fields: {},
+        }),
+        400,
+        "flow.consent_scopes_invalid",
+      );
+
       const answered = await call("POST", `/flows/${flow.id}/submit`, {
         session_token: flow.session_token,
         action: "accept",
-        fields: {},
+        fields: { scopes: ["user.read"] },
       });
       expect(answered.status).toBe(200);
       flow = (await answered.json()) as typeof flow;

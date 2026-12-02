@@ -84,9 +84,13 @@ func ConsentGrant(requested, chosen []string) ([]string, error) {
 	return granted, nil
 }
 
-// ConsentDefaultGrant is what the consent step grants when an accept names
-// no scopes: the preselected ones, so a login component that predates the
-// choice grants no write it never showed as one.
-func ConsentDefaultGrant(requested []string) []string {
-	return slices.DeleteFunc(slices.Clone(requested), func(scope string) bool { return !ConsentPreselected(scope) })
+// ConsentGrantUnnamed is what an accept that names no scopes grants. When
+// the request asks for an API scope it is refused: the person chooses those,
+// and a screen that offered no choice must not grant even the reads. A
+// request for no API scope grants what starts ticked, `offline_access`.
+func ConsentGrantUnnamed(requested []string) ([]string, error) {
+	if len(APIScopes(requested)) > 0 {
+		return nil, ErrFlowConsentScopesInvalid()
+	}
+	return slices.DeleteFunc(slices.Clone(requested), func(scope string) bool { return !ConsentPreselected(scope) }), nil
 }

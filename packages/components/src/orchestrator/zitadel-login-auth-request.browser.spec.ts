@@ -66,7 +66,10 @@ describe("<zitadel-login> consent step (chromium)", () => {
     await expect.element(page.getByTestId("zitadel-action-accept-button")).toBeEnabled();
   });
 
-  it("leaves both answers one Tab away, the refusal as reachable as the yes", async () => {
+  // The choice is closed: one line of what is granted, and the button that
+  // opens it. However many scopes are asked for, the answers follow it, and
+  // the refusal is as reachable as the yes.
+  it("leaves both answers right after what is granted, the refusal as reachable as the yes", async () => {
     await email().fill("alice@example.com");
     await userEvent.keyboard("{Enter}");
     await expect.element(password()).toBeVisible();
@@ -76,6 +79,12 @@ describe("<zitadel-login> consent step (chromium)", () => {
     const summary = login.shadowRoot!.querySelector<ZlConsent>("zl-consent")!;
     await vi.waitFor(() => expect(login.shadowRoot?.activeElement).toBe(summary));
 
+    await userEvent.tab();
+    await vi.waitFor(() =>
+      expect(summary.shadowRoot?.activeElement?.getAttribute("data-testid")).toBe(
+        "zitadel-consent-change",
+      ),
+    );
     await userEvent.tab();
     await vi.waitFor(() =>
       expect(login.shadowRoot?.activeElement?.getAttribute("action")).toBe("accept"),

@@ -126,3 +126,35 @@
   padding-block-start: var(--zl-spacing-3);
   border-block-start: 1px solid var(--zl-input);
 }
+
+/* Closed, the choice is one line of what is granted and the button that
+   opens it, so the step's answers stay close however many scopes are asked
+   for. */
+.zr-consent__granted-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--zl-spacing-2);
+}
+.zr-consent__change {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--zl-primary);
+  font: inherit;
+  font-weight: var(--zl-font-weight-medium);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.zr-consent__change:focus-visible {
+  outline: var(--zl-focus-width) solid var(--zl-ring);
+  outline-offset: var(--zl-focus-offset);
+}
+.zr-consent__change:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.zr-consent__choices[hidden] {
+  display: none;
+}

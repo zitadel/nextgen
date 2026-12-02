@@ -6,6 +6,7 @@ import consentStyles from "./zl-consent.css?inline";
 
 import { emit } from "../internal/emit.js";
 import { FormAtom } from "../internal/form-atom.js";
+import { nextUid } from "../internal/unique-id.js";
 import type { AtomManifest } from "../manifest.js";
 import { baseHostStyles, sharedStyles, surfaceStyles } from "../styles/index.js";
 
@@ -128,8 +129,10 @@ function parseScopes(value: string | null): readonly string[] {
  * With `choices` the atom holds the visitor's grant: its `formValue` is the
  * granted scope names separated by spaces, as OAuth's `scope` parameter
  * writes them. Reading and staying connected start ticked (`selected`);
- * every change and delete takes a deliberate tick. Two presets set the API
- * scopes at once: only the ones that read, or everything requested.
+ * every change and delete takes a deliberate tick. Closed (the default), the
+ * choice is one line of what is granted and a "Change" button that opens it
+ * (`open`). Open, two presets set the API scopes at once, only the ones that
+ * read or everything requested, above a checkbox per scope.
  * `allowsGrant` says whether the choice can be allowed: when the step offers
  * any scope but `offline_access`, one of those must be ticked, since
  * granting none of them is a deny; a step that offers only
@@ -169,6 +172,26 @@ export class ZlConsent extends FormAtom {
 
   @property({ attribute: "offline-hint" })
   accessor offlineHint = "Untick to sign in again when access runs out.";
+
+  /**
+   * Whether the choice is open. Closed, it is one line of what is granted
+   * ("Read only · Stay connected") and a button that opens it, so the step's
+   * answers stay two Tab stops from the summary however many scopes are
+   * asked for.
+   */
+  @property({ type: Boolean, reflect: true }) accessor open = false;
+
+  @property({ attribute: "change-label" }) accessor changeLabel = "Change";
+
+  /** What is granted when it is no preset: `{granted}` of `{requested}`. */
+  @property({ attribute: "granted-label" })
+  accessor grantedLabel = "{granted} of {requested} permissions";
+
+  @property({ attribute: "granted-none-label" }) accessor grantedNoneLabel = "No permissions";
+
+  @property({ attribute: "stay-connected-label" }) accessor stayConnectedLabel = "Stay connected";
+
+  private readonly panelId = nextUid("zl-consent");
 
   /** The granted scope names. Reset to the preselected ones when `choices` changes. */
   @state() private accessor granted: ReadonlySet<string> = new Set();
@@ -292,13 +315,72 @@ export class ZlConsent extends FormAtom {
     </dl>`;
   }
 
+  /** One line of what is granted: the preset it matches, or a count. */
+  private grantedSummary(): string {
+    const api = this.choices.filter((choice) => choice.access !== "offline");
+    const offline = this.choices.filter((choice) => choice.access === "offline");
+    const parts: string[] = [];
+    if (api.length > 0) {
+      const granted = api.filter((choice) => this.granted.has(choice.name));
+      const reads = api.filter((choice) => choice.access === "read");
+      const isReads =
+        reads.length > 0 &&
+        granted.length === reads.length &&
+        granted.every((choice) => choice.access === "read");
+      if (granted.length === 0) parts.push(this.grantedNoneLabel);
+      else if (isReads) parts.push(this.readOnlyLabel);
+      else if (granted.length === api.length) parts.push(this.everythingLabel);
+      else {
+        parts.push(
+          this.grantedLabel
+            .replaceAll("{granted}", String(granted.length))
+            .replaceAll("{requested}", String(api.length)),
+        );
+      }
+    }
+    if (offline.some((choice) => this.granted.has(choice.name))) {
+      parts.push(this.stayConnectedLabel);
+    }
+    return parts.length > 0 ? parts.join(" · ") : this.noScopesLabel;
+  }
+
+  private toggleOpen(): void {
+    this.open = !this.open;
+  }
+
   private renderChoices() {
+    const panel = `${this.panelId}-choices`;
+    return html`<div class="zr-consent__choice-box" data-testid="zitadel-consent-scopes">
+      <div class="zr-consent__granted-row">
+        <span class="zr-consent__granted" part="granted" data-testid="zitadel-consent-granted">
+          ${this.grantedSummary()}
+        </span>
+        <button
+          type="button"
+          class="zr-consent__change"
+          part="change"
+          data-testid="zitadel-consent-change"
+          aria-expanded=${this.open ? "true" : "false"}
+          aria-controls=${panel}
+          ?disabled=${this.isDisabled}
+          @click=${this.toggleOpen}
+        >
+          ${this.changeLabel}
+        </button>
+      </div>
+      <div id=${panel} class="zr-consent__choices" ?hidden=${!this.open}>
+        ${this.renderChoiceControls()}
+      </div>
+    </div>`;
+  }
+
+  private renderChoiceControls() {
     const groups = groupChoices(this.choices);
     const offline = this.choices.filter((choice) => choice.access === "offline");
     const readOnly = (choice: ConsentChoice) => choice.access === "read";
     const everything = () => true;
     const hasRead = this.choices.some(readOnly);
-    return html`<div class="zr-consent__choices" data-testid="zitadel-consent-scopes">
+    return html`
       ${
         groups.length > 0
           ? html`<div class="zr-consent__presets" part="presets" role="group" aria-label=${this.presetsLabel}>
@@ -332,8 +414,7 @@ export class ZlConsent extends FormAtom {
               ${offline.map((choice) => this.renderChoice(choice, this.offlineHint))}
             </div>`
           : nothing
-      }
-    </div>`;
+      }`;
   }
 
   private renderPreset(name: string, label: string, pressed: boolean, apply: () => void) {
@@ -399,6 +480,11 @@ export const zlConsentManifest: AtomManifest = {
     "read-only-label",
     "everything-label",
     "offline-hint",
+    "open",
+    "change-label",
+    "granted-label",
+    "granted-none-label",
+    "stay-connected-label",
     "client-label",
     "document-label",
     "redirect-label",
@@ -411,6 +497,8 @@ export const zlConsentManifest: AtomManifest = {
     "label",
     "value",
     "warning",
+    "granted",
+    "change",
     "presets",
     "preset",
     "group",

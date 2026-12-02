@@ -43,5 +43,12 @@ export function consentChoiceAttributes(scopes: unknown, locale: Locale): Record
     "read-only-label": locale["consent.preset.read_only"] ?? "Read only",
     "everything-label": locale["consent.preset.everything"] ?? "Everything requested",
     "offline-hint": locale["consent.offline_hint"] ?? "",
+    "change-label": locale["consent.change"] ?? "Change",
+    "granted-label": locale["consent.granted"] ?? "{granted} of {requested} permissions",
+    "granted-none-label": locale["consent.granted.none"] ?? "No permissions",
+    "stay-connected-label": locale["consent.granted.stay_connected"] ?? "Stay connected",
   };
 }
+
+/** The attributes of {@link consentChoiceAttributes} that are the step's own, not words. */
+export const CONSENT_CHOICE_DATA_ATTRIBUTES = ["name", "choices"] as const;

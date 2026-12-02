@@ -37211,7 +37211,8 @@ type FlowStep struct {
 	// (any but `offline_access`), hold at least one of those; anything else is refused with 400
 	// (`flow.consent_scopes_invalid`) and the step stays. To grant nothing, `deny`. The code is issued for
 	// the granted scopes only, and the token response's `scope` names them (RFC 6749 §3.3). An `accept`
-	// without `fields.scopes` grants the scopes marked `selected`.
+	// without `fields.scopes` is refused the same way when any requested scope is an API's: the user
+	// chooses those. For a request that asks for no API scope it grants the scopes marked `selected`.
 	//
 	// What the client shows. Who asks (`client.name`), who says so (`client.document_host`, for a client
 	// nobody registered), where the answer goes (`client.redirect_host`, which tells a client from another
@@ -37659,7 +37660,8 @@ func (s *FlowStepComplete) UnmarshalText(data []byte) error {
 // (any but `offline_access`), hold at least one of those; anything else is refused with 400
 // (`flow.consent_scopes_invalid`) and the step stays. To grant nothing, `deny`. The code is issued for
 // the granted scopes only, and the token response's `scope` names them (RFC 6749 §3.3). An `accept`
-// without `fields.scopes` grants the scopes marked `selected`.
+// without `fields.scopes` is refused the same way when any requested scope is an API's: the user
+// chooses those. For a request that asks for no API scope it grants the scopes marked `selected`.
 //
 // What the client shows. Who asks (`client.name`), who says so (`client.document_host`, for a client
 // nobody registered), where the answer goes (`client.redirect_host`, which tells a client from another

@@ -334,12 +334,16 @@ answer goes to, the API it asks for and the scopes, above the step's
 checkboxes grouped by resource, with "Read only" and "Everything requested"
 presets and staying connected (`offline_access`) as a choice of its own.
 Reading and staying connected start ticked, and every change and delete
-takes a deliberate tick. `accept` submits the ticked scopes as
-`fields.scopes`, and stays disabled until one of the API's scopes is
-ticked: to grant nothing, the visitor denies. A template that leaves the
-summary out, such as one written before the step existed, gets it back
-before its first button, and one that renders it without `choices` gets
-them. Each API defines its own scopes, so the words for them come from your
+takes a deliberate tick. The choice starts closed: one line of what is
+granted, such as "Read only · Stay connected", and a "Change" button that
+opens the checkboxes, so `accept` and `deny` follow it in the keyboard
+order. `accept` submits the ticked scopes as `fields.scopes`, and stays
+disabled until one of the API's scopes is ticked: to grant nothing, the
+visitor denies. A template that leaves the summary out, such as one written
+before the step existed, gets it back before its first button. The scopes
+offered and the ones ticked to start are always the server's: the element
+puts the step's choices into every summary a template renders, and a
+template only words and lays them out. Each API defines its own scopes, so the words for them come from your
 app, like every other text: a scope's line is `consent.scope.<scope>` in
 `locales`, and its group's name `consent.group.<group>`. Without them the
 scope and the group show themselves. The step's title names the client through

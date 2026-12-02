@@ -124,6 +124,10 @@ export const de: Locale = {
   "consent.presets": "Schnellauswahl",
   "consent.preset.read_only": "Nur lesen",
   "consent.preset.everything": "Alles Angefragte",
+  "consent.change": "Ändern",
+  "consent.granted": "{granted} von {requested} Berechtigungen",
+  "consent.granted.none": "Keine Berechtigungen",
+  "consent.granted.stay_connected": "Verbunden bleiben",
   "consent.offline_hint":
     "Entferne das Häkchen, um dich jedes Mal neu anzumelden, wenn der Zugriff abläuft.",
   "consent.scope.offline_access": "Verbunden bleiben, bis deine Sitzung endet",

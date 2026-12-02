@@ -1294,7 +1294,10 @@ describe("a flow that answers an authorization request", () => {
     mock.openAuthRequest(request);
     const { id } = await signIn(request.id);
 
-    const done = await submitFlowStep(client, id, { action: "accept", fields: {} });
+    const done = await submitFlowStep(client, id, {
+      action: "accept",
+      fields: { scopes: ["user.read"] },
+    });
 
     expect(done.step).toMatchObject({ name: "done", complete: "redirect" });
     const target = new URL(done.redirect_uri as string);
@@ -1335,18 +1338,15 @@ describe("a flow that answers an authorization request", () => {
     expect(done.step).toMatchObject({ name: "done", complete: "redirect" });
   });
 
-  // As the engine grants the preselected scopes to an allow that names none,
-  // a request that asks only to change has nothing to grant that way.
-  test("an allow that names no scopes is refused when nothing preselected reaches an API", async () => {
-    mock.openAuthRequest({ ...request, scopes: ["user.write", "offline_access"] });
+  // The person chooses the API's scopes: an allow that names none is refused,
+  // as the engine refuses it.
+  test("an allow that names no scopes is refused when the request asks for an API scope", async () => {
+    mock.openAuthRequest(request);
     const { id } = await signIn(request.id);
 
     await expect(
       submitFlowStep(client, id, { action: "accept", fields: {} }),
-    ).rejects.toMatchObject({
-      status: 400,
-      body: { code: "flow.consent_scopes_invalid" },
-    });
+    ).rejects.toMatchObject({ status: 400, body: { code: "flow.consent_scopes_invalid" } });
   });
 
   test("an action the consent step does not have leaves it standing", async () => {

@@ -9,6 +9,7 @@ interface ConsentArgs {
   resource: string;
   scopes: "several" | "one" | "none";
   choice: boolean;
+  open: boolean;
   documentHost: string;
   loopback: boolean;
 }
@@ -70,8 +71,8 @@ const SCOPES: Record<ConsentArgs["scopes"], readonly string[]> = {
  *
  * One controls-driven story: the states are the `resource` and `documentHost`
  * texts (empty leaves the row out), the `scopes` knob, `choice` (the scopes
- * as checkboxes the visitor grants, or a plain list) and the `loopback`
- * warning.
+ * as checkboxes the visitor grants, or a plain list), `open` (the choice
+ * opened, as after pressing Change) and the `loopback` warning.
  */
 const meta: Meta<ConsentArgs> = {
   title: "Atoms/Consent",
@@ -82,6 +83,7 @@ const meta: Meta<ConsentArgs> = {
     resource: "https://zitadel.example/api/v1/mcp",
     scopes: "several",
     choice: true,
+    open: false,
     documentHost: "",
     loopback: false,
   },
@@ -102,6 +104,11 @@ const meta: Meta<ConsentArgs> = {
       description:
         "The scopes as choices, grouped by resource, with presets and staying connected apart; off shows a plain list.",
     },
+    open: {
+      control: "boolean",
+      description:
+        "The choice opened, as after pressing Change; closed shows one line of what is granted.",
+    },
     documentHost: {
       control: "text",
       description:
@@ -120,7 +127,16 @@ export default meta;
 type Story = StoryObj<ConsentArgs>;
 
 export const Default: Story = {
-  render: ({ client, redirectHost, resource, scopes, choice, documentHost, loopback }) => html`
+  render: ({
+    client,
+    redirectHost,
+    resource,
+    scopes,
+    choice,
+    open,
+    documentHost,
+    loopback,
+  }) => html`
     <zl-consent
       client=${client}
       document-host=${documentHost || nothing}
@@ -134,6 +150,7 @@ export const Default: Story = {
       scopes=${JSON.stringify(SCOPES[scopes])}
       name=${choice ? "scopes" : nothing}
       choices=${choice ? JSON.stringify(CHOICES[scopes]) : nothing}
+      ?open=${open}
       offline-hint="Untick it to sign in again each time access runs out."
     ></zl-consent>
   `,

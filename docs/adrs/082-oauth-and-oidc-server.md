@@ -927,9 +927,22 @@ them by one allow.
   `fields.scopes`. They must be some of the requested ones and, when any
   requested scope is an API's, hold at least one of those; anything else is
   `flow.consent_scopes_invalid` and the step stays. To grant nothing the
-  person denies, and the client gets `access_denied`. An allow that names no
-  scopes grants the ticked-to-start ones, so a login component that shows
-  no choice grants no change it never offered as one.
+  person denies, and the client gets `access_denied`.
+- **An allow must name the grant.** When the request asks for any API
+  scope, an allow without `fields.scopes` is refused like an empty one: a
+  login component that offers no choice must not grant even the reads the
+  person never saw as choices. A request for no API scope offers only
+  `offline_access`, and an allow that names nothing grants it, as it starts
+  ticked.
+- **The server's choices win.** The login component puts the step's
+  scopes, as the server sent them, into every consent summary a template
+  renders, whatever choices the template wrote: a template words and lays
+  out the choice, and never decides what is offered or what starts ticked.
+- **The choice starts closed.** The summary shows one line of what is
+  granted, "Read only · Stay connected" when nothing has changed, and a
+  button that opens the checkboxes. Allow and deny follow it in the
+  keyboard order however many scopes are asked for, so the refusal stays as
+  near as the yes.
 - **The code carries the grant.** The engine checks the choice against the
   request it reads, and the code is issued for the granted scopes in the
   same write that stores it, which checks them against the stored request

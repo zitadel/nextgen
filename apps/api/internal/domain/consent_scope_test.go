@@ -60,10 +60,19 @@ func TestConsentGrant(t *testing.T) {
 	}
 }
 
-// Reading and staying connected start ticked; every change and delete takes
-// a deliberate one.
-func TestConsentDefaultGrant(t *testing.T) {
+// An accept that names no scopes grants nothing the person was to choose: a
+// request for an API scope is refused, and one for none gets what starts
+// ticked.
+func TestConsentGrantUnnamed(t *testing.T) {
 	t.Parallel()
-	assert.Equal(t, []string{"user.read", "events.read", "offline_access"},
-		domain.ConsentDefaultGrant([]string{"user.read", "user.write", "events.read", "deployment.write", "user.delete", "offline_access"}))
+	_, err := domain.ConsentGrantUnnamed([]string{"user.read", "offline_access"})
+	require.ErrorIs(t, err, domain.ErrFlowConsentScopesInvalid())
+
+	granted, err := domain.ConsentGrantUnnamed([]string{"offline_access"})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"offline_access"}, granted)
+
+	granted, err = domain.ConsentGrantUnnamed([]string{})
+	require.NoError(t, err)
+	assert.Empty(t, granted)
 }
