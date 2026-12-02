@@ -117,9 +117,11 @@ export type ZitadelSessionStoreOptions = ZitadelResourceOptions;
  * the project is read again per request. Sharing the handle means that a header, a menu and a
  * guard that resolve to the same project cause one request and not three.
  *
- * A handle reads again only on {@link ZitadelSessionStore.refresh}. A change of the configuration
- * that `configureZitadel` set up does not restart a mounted handle: it keeps its answer until the
- * next refresh, which reads the newly configured project.
+ * A handle that holds an answer reads again only on {@link ZitadelSessionStore.refresh}. A change of
+ * the configuration that `configureZitadel` set up does not restart a mounted handle: it keeps its
+ * answer until the next refresh, which reads the newly configured project. A handle that holds no
+ * answer the store may keep, such as `session.no_project`, is read again by the next subscriber or
+ * wait.
  */
 export interface ZitadelSessionStore extends ResourceStore<ZitadelSessionSnapshot> {
   /**
@@ -198,8 +200,8 @@ const serverStore: ZitadelSessionStore = {
 /**
  * Returns the session store for the options as passed.
  *
- * The function is pure: it reads nothing and creates no shared state until something subscribes,
- * refreshes or waits. Each call resolves the project id and the proxy path from the options and
+ * The function reads nothing. It creates a handle the first time a key is asked for, and that handle
+ * starts reading only when something subscribes, refreshes or waits. Each call resolves the project id and the proxy path from the options and
  * `configureZitadel` at that moment and keys the handle on the project id, so a framework that runs
  * it again on every render gets a stable object, and `sessionStore()` and `sessionStore({ projectId })`
  * share one handle when `projectId` is the configured one. A handle has one proxy path: a call
@@ -208,15 +210,17 @@ const serverStore: ZitadelSessionStore = {
  *
  * Each read resolves the project id and the proxy path from the options and `configureZitadel` at
  * that moment, falling back to `"/__nextgen"`. A handle created before `configureZitadel` runs
- * therefore reads the configured project once it has run. A handle reads again only on `refresh`:
- * a change of the configuration does not restart a handle that holds an answer, and the next
+ * therefore reads the configured project once it has run. A handle that holds an answer reads again
+ * only on `refresh`: a change of the configuration does not restart it, and the next
  * `refresh` reads the newly configured project. With no project known, the read reports `error`
  * with the code `session.no_project` instead of reading as signed out, and options that cannot be
  * read, such as a `proxyPath` that is not a string, report `error` with the code
  * `session.read_failed`. A read never rejects. An answer with the code `session.no_project` is
  * read again by the next subscriber instead of being kept for it.
  *
- * A sign-out in the same page does not clear the cached answers, so call `refresh` after it.
+ * A handle that something holds refreshes itself when the page announces a sign-out with the
+ * `zitadel-signout` event. A handle that nothing holds does not, and a sign-out the page does not
+ * announce is not seen, so call `refresh` after one.
  *
  * On a server it returns a store that stays `loading` and reads nothing. The real read starts in
  * the browser after hydration.
