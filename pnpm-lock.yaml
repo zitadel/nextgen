@@ -355,7 +355,7 @@ catalogs:
       version: 2.0.1
     '@vercel/queue':
       specifier: ^0.11.0
-      version: 0.11.0
+      version: 0.11.1
     '@vercel/speed-insights':
       specifier: ^2.1.0
       version: 2.1.0
@@ -976,7 +976,7 @@ importers:
     dependencies:
       '@vercel/queue':
         specifier: 'catalog:'
-        version: 0.11.0(@opentelemetry/api@1.9.1)
+        version: 0.11.1(@opentelemetry/api@1.9.1)
       '@zitadel/api':
         specifier: workspace:*
         version: link:../../packages/api
@@ -9944,8 +9944,8 @@ packages:
       '@opentelemetry/api':
         optional: true
 
-  '@vercel/queue@0.11.0':
-    resolution: {integrity: sha512-kdf7oOrVphPW2+eNk7KdwkjNnnWPR0/N/Ih4OvUG3/ocDWp7OwpraaW6uFhitVEQehpSt+iJsjOaZ2pH3DqbqQ==}
+  '@vercel/queue@0.11.1':
+    resolution: {integrity: sha512-tbHHiiOv+Pe+l5oa8WAP2+tOcM44BL1Lfh23FZrakyiLptu0rYxRySfou8EzJk0dEswISqqm1CPmlsORMkxqeg==}
     engines: {node: '>=20.0.0'}
     peerDependencies:
       '@opentelemetry/api': ^1.0.0
@@ -25629,10 +25629,10 @@ snapshots:
     optionalDependencies:
       '@opentelemetry/api': 1.9.1
 
-  '@vercel/queue@0.11.0(@opentelemetry/api@1.9.1)':
+  '@vercel/queue@0.11.1(@opentelemetry/api@1.9.1)':
     dependencies:
       '@vercel/oidc': 3.8.10
-      minimatch: 11.0.4
+      minimatch: 11.0.9
       mixpart: 0.0.6
       picocolors: 1.1.1
     optionalDependencies:
