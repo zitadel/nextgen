@@ -218,6 +218,38 @@ func TestAccessTokenThroughTheMCPEndpoint(t *testing.T) {
 	})
 }
 
+// A person's token reads a project's invitations with project.read, and the
+// people who sent them only with user.read as well: an inviter is a user, and
+// the token's scopes are a ceiling the person's grants do not lift.
+func TestAccessTokenReadsInvitationsWithinItsScopes(t *testing.T) {
+	t.Parallel()
+	project, session := personOn(t, harness.SeedProjectAdmin)
+	claimProject(t, project.ID)
+	invitations := "/invitations?project_id=" + project.ID
+
+	writer := harness.AccessToken(t, session, helpers.APIAudience, "project.write")
+	status, body := bearerCall(t, writer, http.MethodPost, invitations, `{"type":"project_member","project_member":{"relation":"viewer"}}`)
+	require.Equal(t, http.StatusCreated, status, body)
+
+	reader := harness.AccessToken(t, session, helpers.APIAudience, "project.read")
+	status, body = bearerCall(t, reader, http.MethodGet, invitations, "")
+	require.Equal(t, http.StatusOK, status, body)
+	assert.NotContains(t, body, `"inviter"`)
+
+	status, body = bearerCall(t, reader, http.MethodGet, invitations+"&expand=inviter", "")
+	require.Equal(t, http.StatusForbidden, status, body)
+	assert.Equal(t, "auth.scope_insufficient", errorCode([]byte(body)))
+
+	both := harness.AccessToken(t, session, helpers.APIAudience, "project.read", "user.read")
+	status, body = bearerCall(t, both, http.MethodGet, invitations+"&expand=inviter", "")
+	require.Equal(t, http.StatusOK, status, body)
+	assert.Contains(t, body, `"inviter"`)
+
+	status, body = bearerCall(t, reader, http.MethodPost, invitations, `{"type":"project_member","project_member":{"relation":"viewer"}}`)
+	require.Equal(t, http.StatusForbidden, status, body)
+	assert.Equal(t, "auth.scope_insufficient", errorCode([]byte(body)), "the read scope creates no invitation")
+}
+
 // The token the token endpoint signs is the token the API takes: the two
 // agree on the issuer, the audience, the scopes and the session claim. A
 // token for a request that named no API is for its client, and the API

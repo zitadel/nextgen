@@ -1105,9 +1105,10 @@ type Invoker interface {
 	//
 	// Optional `status` and `type` filters narrow the page. Repeat `status` to match any of several
 	// statuses, for example `status=pending&status=expired&status=rejected`. `expired` is derived on read
-	// from `expires_at`. `expand=inviter` adds `inviter` to each invitation. Authenticate with a project
-	// secret (`oauth2`) or a console session cookie (`sessionCookie`). Listing needs the same project
-	// `admin` check as `createGrant` (`POST /grants`).
+	// from `expires_at`. `expand=inviter` adds `inviter` to each invitation; an access token issued for a
+	// person needs `user.read` for it. Authenticate with a project secret (`oauth2`) or a console session
+	// cookie (`sessionCookie`). Listing needs the same project `admin` check as `createGrant`
+	// (`POST /grants`).
 	//
 	// GET /invitations
 	ListInvitations(ctx context.Context, params ListInvitationsParams) (ListInvitationsRes, error)
@@ -13111,9 +13112,10 @@ func (c *Client) sendListIdpRevisions(ctx context.Context, params ListIdpRevisio
 //
 // Optional `status` and `type` filters narrow the page. Repeat `status` to match any of several
 // statuses, for example `status=pending&status=expired&status=rejected`. `expired` is derived on read
-// from `expires_at`. `expand=inviter` adds `inviter` to each invitation. Authenticate with a project
-// secret (`oauth2`) or a console session cookie (`sessionCookie`). Listing needs the same project
-// `admin` check as `createGrant` (`POST /grants`).
+// from `expires_at`. `expand=inviter` adds `inviter` to each invitation; an access token issued for a
+// person needs `user.read` for it. Authenticate with a project secret (`oauth2`) or a console session
+// cookie (`sessionCookie`). Listing needs the same project `admin` check as `createGrant`
+// (`POST /grants`).
 //
 // GET /invitations
 func (c *Client) ListInvitations(ctx context.Context, params ListInvitationsParams) (ListInvitationsRes, error) {

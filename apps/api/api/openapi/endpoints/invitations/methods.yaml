@@ -128,7 +128,8 @@ get:
     match any of several statuses, for example
     `status=pending&status=expired&status=rejected`. `expired` is derived on
     read from `expires_at`. `expand=inviter` adds `inviter` to each
-    invitation. Authenticate with a project secret (`oauth2`) or
+    invitation; an access token issued for a person needs `user.read` for it.
+    Authenticate with a project secret (`oauth2`) or
     a console session cookie (`sessionCookie`). Listing needs the same project
     `admin` check as `createGrant` (`POST /grants`).
   tags:
