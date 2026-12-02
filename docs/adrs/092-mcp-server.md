@@ -151,8 +151,12 @@ its tools may change, and on by default.
   keeps `next_page_token`. A path a resource does not carry is left out of it;
   one that matched nothing in a non-empty answer is named in a second text
   beside the result, so a misspelt path does not read as data the project
-  lacks. The answer is not judged against the response schema, whose open
-  objects (an event's `payload`) cannot say which paths exist. A refusal
+  lacks. The text names the answer's paths it likely meant: those whose last
+  name, or whole path, reads the same without case, underscores, hyphens and
+  dots (`object_type` for `schema.objectType`). The answer is not judged
+  against the response schema, whose open objects (an event's `payload`)
+  cannot say which paths exist, so the hint, too, is read from the answer
+  itself. A refusal
   and an empty answer (`createGrant`'s 202) come back as without `fields`, and an operation that answers no resource refuses
   `fields` as any argument it does not take. A call names at most 64 paths of at
   most 256 bytes each. The question before a destructive call (§6) does not

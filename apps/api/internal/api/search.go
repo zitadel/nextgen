@@ -74,10 +74,17 @@ func (h *Handler) Search(ctx context.Context, req *api.SearchRequest, params api
 		return nil, err
 	}
 
+	// The projects whose gate was decided are the ones read, newest first as
+	// they were listed: an agent that finds nothing learns where it looked.
+	searched := make([]api.ProjectID, 0, len(gates))
+	for _, gate := range gates {
+		searched = append(searched, api.ProjectID(gate.projectID))
+	}
 	resp := &api.SearchResponse{
-		Results:         []api.SearchResult{},
-		IncompleteTypes: []api.SearchResultType{},
-		MoreProjects:    moreProjects,
+		Results:            []api.SearchResult{},
+		IncompleteTypes:    []api.SearchResultType{},
+		MoreProjects:       moreProjects,
+		SearchedProjectIds: searched,
 	}
 	query := domain.NormalizeSearchQuery(req.Query)
 	if query == "" {

@@ -113626,6 +113626,10 @@ type SearchResponse struct {
 	// search reads: the results come from the newest 10 of them. Search another by naming it in
 	// `project_id`. Always false when the request names a project or uses a project secret.
 	MoreProjects bool `json:"more_projects"`
+	// The projects this search read, newest first: the one `project_id` names, the credential's own with a
+	// project secret, or the newest the person can act on with a session. Empty when the person can read
+	// none. A project not listed here was not searched, so a match there is not in `results`.
+	SearchedProjectIds []ProjectID `json:"searched_project_ids"`
 }
 
 // GetResults returns the value of Results.
@@ -113643,6 +113647,11 @@ func (s *SearchResponse) GetMoreProjects() bool {
 	return s.MoreProjects
 }
 
+// GetSearchedProjectIds returns the value of SearchedProjectIds.
+func (s *SearchResponse) GetSearchedProjectIds() []ProjectID {
+	return s.SearchedProjectIds
+}
+
 // SetResults sets the value of Results.
 func (s *SearchResponse) SetResults(val []SearchResult) {
 	s.Results = val
@@ -113656,6 +113665,11 @@ func (s *SearchResponse) SetIncompleteTypes(val []SearchResultType) {
 // SetMoreProjects sets the value of MoreProjects.
 func (s *SearchResponse) SetMoreProjects(val bool) {
 	s.MoreProjects = val
+}
+
+// SetSearchedProjectIds sets the value of SearchedProjectIds.
+func (s *SearchResponse) SetSearchedProjectIds(val []ProjectID) {
+	s.SearchedProjectIds = val
 }
 
 func (*SearchResponse) searchRes() {}

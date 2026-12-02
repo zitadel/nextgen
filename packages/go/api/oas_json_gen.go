@@ -166951,12 +166951,21 @@ func (s *SearchResponse) encodeFields(e *jx.Encoder) {
 		e.FieldStart("more_projects")
 		e.Bool(s.MoreProjects)
 	}
+	{
+		e.FieldStart("searched_project_ids")
+		e.ArrStart()
+		for _, elem := range s.SearchedProjectIds {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
 }
 
-var jsonFieldsNameOfSearchResponse = [3]string{
+var jsonFieldsNameOfSearchResponse = [4]string{
 	0: "results",
 	1: "incomplete_types",
 	2: "more_projects",
+	3: "searched_project_ids",
 }
 
 // Decode decodes SearchResponse from json.
@@ -167016,6 +167025,24 @@ func (s *SearchResponse) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"more_projects\"")
 			}
+		case "searched_project_ids":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				s.SearchedProjectIds = make([]ProjectID, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem ProjectID
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.SearchedProjectIds = append(s.SearchedProjectIds, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"searched_project_ids\"")
+			}
 		default:
 			return d.Skip()
 		}
@@ -167026,7 +167053,7 @@ func (s *SearchResponse) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000111,
+		0b00001111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

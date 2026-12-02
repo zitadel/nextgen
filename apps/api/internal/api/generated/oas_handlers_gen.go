@@ -23492,8 +23492,9 @@ func (s *Server) handleRotateApplicationClientSecretRequest(args [1]string, args
 // `project_id` names the project to search. Without it, a project secret searches its own project, and
 // a console session searches the projects the person can act on: the ones `listMyProjects`
 // (`GET /users/me/projects`) lists, at most the newest 10 by when each was created (`order=desc`).
-// `more_projects` says the person can act on more than that; search one of the others by naming it. A
-// caller with access to part of a project finds only what that access covers.
+// `searched_project_ids` names the projects a search read, so an empty result says where nothing was
+// found. `more_projects` says the person can act on more than that; search one of the others by naming
+// it. A caller with access to part of a project finds only what that access covers.
 //
 // Authenticate with the project secret (`oauth2`) or a console session cookie (`sessionCookie`). A
 // preview secret is refused, as on every management operation. An access token issued for a person

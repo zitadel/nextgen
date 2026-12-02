@@ -204,6 +204,7 @@ func TestSearch_Teams(t *testing.T) {
 			assert.Equal(t, tt.wantIDs, ids)
 			assert.ElementsMatch(t, tt.wantIncomplete, got.IncompleteTypes)
 			assert.False(t, got.MoreProjects)
+			assert.Equal(t, []api.ProjectID{"proj_home"}, got.SearchedProjectIds, "a project secret searches its own project")
 		})
 	}
 }
