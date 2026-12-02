@@ -1,27 +1,9 @@
-import { get } from "svelte/store";
-import { bindResource } from "../../lib/hooks/bind-resource";
 import { applySession } from "@zitadel/api-mock";
 import { _resetSessionStoresForTesting, sessionStore } from "@zitadel/sdk-core/session";
+import { get } from "svelte/store";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-function useThing() {
-  return bindResource("useThing", sessionStore, { projectId: "proj-1" });
-}
-
-async function mount(): Promise<View> {
-  const store = useThing();
-  let latest = get(store);
-  const unsubscribe = store.subscribe((value) => {
-    latest = value;
-  });
-  return {
-    keys: () => Object.keys(latest).sort(),
-    refreshType: () => typeof latest.refresh,
-    status: () => latest.status,
-    display: () => latest.session?.display,
-    unmount: unsubscribe,
-  };
-}
+import { bindResource } from "../../lib/hooks/bind-resource";
 
 const BOB = {
   project_id: "proj-1",
@@ -41,12 +23,19 @@ interface View {
   unmount: () => void;
 }
 
-async function settle(check: () => boolean): Promise<void> {
-  await vi.waitFor(() => {
-    if (!check()) {
-      throw new Error("not yet");
-    }
+async function mount(): Promise<View> {
+  const store = bindResource("useThing", sessionStore, { projectId: "proj-1" });
+  let latest = get(store);
+  const unsubscribe = store.subscribe((value) => {
+    latest = value;
   });
+  return {
+    keys: () => Object.keys(latest).sort(),
+    refreshType: () => typeof latest.refresh,
+    status: () => latest.status,
+    display: () => latest.session?.display,
+    unmount: unsubscribe,
+  };
 }
 
 beforeEach(() => {
@@ -76,11 +65,15 @@ describe("useBindResource()", () => {
   it("shows a change of the store after a refresh", async () => {
     applySession(null);
     const view = await mount();
-    await settle(() => view.status() === "unauthenticated");
+    await vi.waitFor(() => {
+      expect(view.status()).toBe("unauthenticated");
+    });
 
     applySession(BOB);
     await sessionStore({ projectId: "proj-1" }).refresh();
-    await settle(() => view.status() === "authenticated");
+    await vi.waitFor(() => {
+      expect(view.status()).toBe("authenticated");
+    });
 
     expect(view.display()).toBe("Bob");
     view.unmount();
@@ -89,11 +82,15 @@ describe("useBindResource()", () => {
   it("keeps the answer for a remount made within one second", async () => {
     applySession(BOB);
     const first = await mount();
-    await settle(() => first.status() === "authenticated");
+    await vi.waitFor(() => {
+      expect(first.status()).toBe("authenticated");
+    });
     first.unmount();
 
     const second = await mount();
-    await settle(() => second.status() === "authenticated");
+    await vi.waitFor(() => {
+      expect(second.status()).toBe("authenticated");
+    });
     second.unmount();
   });
 

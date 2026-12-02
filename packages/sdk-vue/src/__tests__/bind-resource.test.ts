@@ -1,31 +1,9 @@
-import { effectScope } from "vue";
-import { bindResource } from "../hooks/bind-resource";
 import { applySession } from "@zitadel/api-mock";
 import { _resetSessionStoresForTesting, sessionStore } from "@zitadel/sdk-core/session";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { effectScope } from "vue";
 
-function useThing() {
-  return bindResource("useThing", sessionStore, { projectId: "proj-1" });
-}
-
-async function mount(): Promise<View> {
-  const scope = effectScope();
-  const result = scope.run(() => useThing());
-  if (!result) {
-    throw new Error("bindResource returned nothing inside the scope");
-  }
-  return {
-    keys: () => Object.keys(result).sort(),
-    refreshType: () => typeof result.refresh,
-    status: () => result.status.value,
-    display: () => result.session.value?.display,
-    unmount: () => scope.stop(),
-  };
-}
-
-function useOutside() {
-  return useThing();
-}
+import { bindResource } from "../hooks/bind-resource";
 
 const BOB = {
   project_id: "proj-1",
@@ -45,12 +23,21 @@ interface View {
   unmount: () => void;
 }
 
-async function settle(check: () => boolean): Promise<void> {
-  await vi.waitFor(() => {
-    if (!check()) {
-      throw new Error("not yet");
-    }
+async function mount(): Promise<View> {
+  const scope = effectScope();
+  const result = scope.run(() => {
+    return bindResource("useThing", sessionStore, { projectId: "proj-1" });
   });
+  if (!result) {
+    throw new Error("bindResource returned nothing inside the scope");
+  }
+  return {
+    keys: () => Object.keys(result).sort(),
+    refreshType: () => typeof result.refresh,
+    status: () => result.status.value,
+    display: () => result.session.value?.display,
+    unmount: () => scope.stop(),
+  };
 }
 
 beforeEach(() => {
@@ -80,11 +67,15 @@ describe("useBindResource()", () => {
   it("shows a change of the store after a refresh", async () => {
     applySession(null);
     const view = await mount();
-    await settle(() => view.status() === "unauthenticated");
+    await vi.waitFor(() => {
+      expect(view.status()).toBe("unauthenticated");
+    });
 
     applySession(BOB);
     await sessionStore({ projectId: "proj-1" }).refresh();
-    await settle(() => view.status() === "authenticated");
+    await vi.waitFor(() => {
+      expect(view.status()).toBe("authenticated");
+    });
 
     expect(view.display()).toBe("Bob");
     view.unmount();
@@ -93,11 +84,15 @@ describe("useBindResource()", () => {
   it("keeps the answer for a remount made within one second", async () => {
     applySession(BOB);
     const first = await mount();
-    await settle(() => first.status() === "authenticated");
+    await vi.waitFor(() => {
+      expect(first.status()).toBe("authenticated");
+    });
     first.unmount();
 
     const second = await mount();
-    await settle(() => second.status() === "authenticated");
+    await vi.waitFor(() => {
+      expect(second.status()).toBe("authenticated");
+    });
     second.unmount();
   });
 
@@ -109,6 +104,8 @@ describe("useBindResource()", () => {
   });
 
   it("throws outside a component", () => {
-    expect(() => useOutside()).toThrow(/useThing\(\)/);
+    expect(() => {
+      bindResource("useThing", sessionStore, { projectId: "proj-1" });
+    }).toThrow(/useThing\(\)/);
   });
 });
