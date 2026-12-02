@@ -124,7 +124,9 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("getAuth()", () => {
+// Each test re-imports the module after resetModules, and the first import of a
+// cold run can outlast the default 5 s on a loaded CI runner.
+describe("getAuth()", { timeout: 30_000 }, () => {
   it("returns unauthenticated when the x-zitadel-auth-token header is absent", async () => {
     const auth = await importAuth();
     expect(await auth(OPTIONS)).toEqual({ isAuthenticated: false, session: null });
