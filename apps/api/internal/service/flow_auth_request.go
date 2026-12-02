@@ -67,7 +67,9 @@ func (a *FlowAuthRequests) Consent(ctx context.Context, in flowengine.AuthReques
 	if err != nil {
 		return nil, err
 	}
-	if client.FirstParty {
+	// A first-party client is asked no consent, unless the request names a
+	// scope that is never granted without one.
+	if client.FirstParty && !slices.ContainsFunc(request.Scopes, domain.ConsentRequired) {
 		return nil, nil
 	}
 	loopback := client.Public && domain.IsLoopbackOrigin(target.Scheme+"://"+target.Host)
@@ -96,7 +98,11 @@ func (a *FlowAuthRequests) Consent(ctx context.Context, in flowengine.AuthReques
 	// Any program on that device can present a client that holds no secret
 	// and returns there (RFC 8252 §8.6), so such a client is asked each time.
 	assured := !client.Public || (target.Scheme == "https" && !domain.IsLoopbackOrigin(target.Scheme+"://"+target.Host))
-	if assured && remembered.ClientDigest == client.Digest && !promptsConsent(request.Prompt) {
+	// A scope granted only on the consent step (ADR 095 §5) shows it: a skip
+	// would leave it out, and a first-party client cannot ask with
+	// prompt=consent.
+	if assured && remembered.ClientDigest == client.Digest && !promptsConsent(request.Prompt) &&
+		!slices.ContainsFunc(request.Scopes, domain.ConsentRequired) {
 		if granted, ok := remembered.Answered(request.Scopes, never); ok {
 			consent.Remembered, consent.Granted = true, granted
 			return consent, nil
@@ -160,15 +166,17 @@ func (a *FlowAuthRequests) remembered(ctx context.Context, in flowengine.AuthReq
 }
 
 // never reports the scopes of resource a consent never remembers.
+// A scope granted only on the consent step (ADR 095 §5) is never remembered
+// either, whatever the API's document marks.
 func (a *FlowAuthRequests) never(resource string) (func(string) bool, error) {
-	if a.secrets == nil {
-		return func(string) bool { return false }, nil
+	var secrets []string
+	if a.secrets != nil {
+		var err error
+		if secrets, err = a.secrets(resource); err != nil {
+			return nil, domain.ErrInternal(err).WithMessage("failed to read the scopes that return a credential")
+		}
 	}
-	secrets, err := a.secrets(resource)
-	if err != nil {
-		return nil, domain.ErrInternal(err).WithMessage("failed to read the scopes that return a credential")
-	}
-	return func(scope string) bool { return slices.Contains(secrets, scope) }, nil
+	return func(scope string) bool { return domain.ConsentRequired(scope) || slices.Contains(secrets, scope) }, nil
 }
 
 // promptsConsent reports whether a request's prompt asks for the consent

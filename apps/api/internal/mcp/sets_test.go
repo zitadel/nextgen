@@ -76,6 +76,7 @@ func TestURLChoosesTheToolSets(t *testing.T) {
 			"createUser", "queryUsers", "getUser", "updateUser", "deleteUser", "listUserIdentityLinks",
 			"listUserPasskeys", "getUserPasswordState", "setUserPassword", "listUserTeams", "search",
 			"getMyUser", "getMyUserSchema", "listMyTeams", "listMyPasskeys", "listMyIdentityLinks", "getMyPasswordState",
+			"createMyPersonalAccessToken", "listMyPersonalAccessTokens", "revokeMyPersonalAccessToken",
 			"listMySessions", "listMyConsents",
 		}, names(t, "/x/users,search"))
 	})
@@ -84,6 +85,7 @@ func TestURLChoosesTheToolSets(t *testing.T) {
 		assert.ElementsMatch(t, []string{
 			"queryUsers", "getUser", "listUserIdentityLinks", "listUserPasskeys", "getUserPasswordState", "listUserTeams",
 			"getMyUser", "getMyUserSchema", "listMyTeams", "listMyPasskeys", "listMyIdentityLinks", "getMyPasswordState",
+			"listMyPersonalAccessTokens",
 			"listMySessions", "listMyConsents",
 		}, names(t, "/x/users/readonly"))
 		reads := names(t, "/readonly")

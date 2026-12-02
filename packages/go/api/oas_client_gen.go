@@ -354,6 +354,29 @@ type Invoker interface {
 	//
 	// POST /invitations
 	CreateInvitation(ctx context.Context, request CreateInvitationRequest, params CreateInvitationParams) (CreateInvitationRes, error)
+	// CreateMyPersonalAccessToken invokes createMyPersonalAccessToken operation.
+	//
+	// Creates a personal access token for the signed-in person and returns it once, with its record.
+	//
+	// A personal access token (PAT) acts as the person who created it, capped by its `scopes`: send it as
+	// `Authorization: Bearer <token>` to the API or the MCP endpoint, from a CI job or an agent with no
+	// person at the keyboard. It reaches the operations an access token issued for a person reaches. On
+	// each call the person's grants at that moment decide, and an operation that names a scope the token
+	// was not created with is refused with `auth.scope_insufficient`, naming the scope.
+	//
+	// `expires_at` is required and at most 90 days away; a token cannot be extended. It also stops working
+	// when it is revoked with `revokeMyPersonalAccessToken`, while its owner is not active, and when its
+	// owner is deleted.
+	//
+	// Authenticate with a console session cookie, or an access token issued for the person with the scope
+	// `personal_access_token.create`, which consent never preselects. Created with an access token, the
+	// PAT holds no scope that token lacks, and its record names the token's client. A personal access
+	// token never creates another. The person must be homed in the platform project. Cookie requests
+	// follow that scheme's CSRF rules. The `token` is in this response only; the server keeps a hash of
+	// its secret. Records an `auth.token.issued` event.
+	//
+	// POST /users/me/personal_access_tokens
+	CreateMyPersonalAccessToken(ctx context.Context, request *CreatePersonalAccessTokenRequest) (CreateMyPersonalAccessTokenRes, error)
 	// CreateProject invokes createProject operation.
 	//
 	// Creates a project and returns its project secret and preview secret, which no other endpoint
@@ -1171,6 +1194,16 @@ type Invoker interface {
 	//
 	// GET /users/me/passkeys
 	ListMyPasskeys(ctx context.Context, params ListMyPasskeysParams) (ListMyPasskeysRes, error)
+	// ListMyPersonalAccessTokens invokes listMyPersonalAccessTokens operation.
+	//
+	// Lists the personal access tokens of the person the credential belongs to, newest first, expired ones
+	// included, paginated with `limit` and `page_token`. A record never holds the token.
+	//
+	// Authenticate with a console session cookie, an access token issued for the person, or one of their
+	// personal access tokens; a token needs the scope `personal_access_token.read`.
+	//
+	// GET /users/me/personal_access_tokens
+	ListMyPersonalAccessTokens(ctx context.Context, params ListMyPersonalAccessTokensParams) (ListMyPersonalAccessTokensRes, error)
 	// ListMyProjects invokes listMyProjects operation.
 	//
 	// Lists the projects the signed-in user can act on: those they hold an active grant on, either
@@ -1654,6 +1687,18 @@ type Invoker interface {
 	//
 	// DELETE /users/me/consents/{consent_id}
 	RevokeMyConsent(ctx context.Context, params RevokeMyConsentParams) (RevokeMyConsentRes, error)
+	// RevokeMyPersonalAccessToken invokes revokeMyPersonalAccessToken operation.
+	//
+	// Revokes one of the caller's personal access tokens by deleting its record, so the token is refused
+	// from the next call on.
+	//
+	// Authenticate with a console session cookie, an access token issued for the person, or one of their
+	// personal access tokens, the one revoked included; a token needs the scope
+	// `personal_access_token.delete`. A token that is not the caller's answers `404`, as one that does not
+	// exist. Records an `auth.token.revoked` event. Cookie requests follow that scheme's CSRF rules.
+	//
+	// DELETE /users/me/personal_access_tokens/{personal_access_token_id}
+	RevokeMyPersonalAccessToken(ctx context.Context, params RevokeMyPersonalAccessTokenParams) (RevokeMyPersonalAccessTokenRes, error)
 	// RevokeMySession invokes revokeMySession operation.
 	//
 	// Revokes the caller's own session by deleting it, which signs the user out.
@@ -4192,6 +4237,160 @@ func (c *Client) sendCreateInvitation(ctx context.Context, request CreateInvitat
 
 	stage = "DecodeResponse"
 	result, err := decodeCreateInvitationResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// CreateMyPersonalAccessToken invokes createMyPersonalAccessToken operation.
+//
+// Creates a personal access token for the signed-in person and returns it once, with its record.
+//
+// A personal access token (PAT) acts as the person who created it, capped by its `scopes`: send it as
+// `Authorization: Bearer <token>` to the API or the MCP endpoint, from a CI job or an agent with no
+// person at the keyboard. It reaches the operations an access token issued for a person reaches. On
+// each call the person's grants at that moment decide, and an operation that names a scope the token
+// was not created with is refused with `auth.scope_insufficient`, naming the scope.
+//
+// `expires_at` is required and at most 90 days away; a token cannot be extended. It also stops working
+// when it is revoked with `revokeMyPersonalAccessToken`, while its owner is not active, and when its
+// owner is deleted.
+//
+// Authenticate with a console session cookie, or an access token issued for the person with the scope
+// `personal_access_token.create`, which consent never preselects. Created with an access token, the
+// PAT holds no scope that token lacks, and its record names the token's client. A personal access
+// token never creates another. The person must be homed in the platform project. Cookie requests
+// follow that scheme's CSRF rules. The `token` is in this response only; the server keeps a hash of
+// its secret. Records an `auth.token.issued` event.
+//
+// POST /users/me/personal_access_tokens
+func (c *Client) CreateMyPersonalAccessToken(ctx context.Context, request *CreatePersonalAccessTokenRequest) (CreateMyPersonalAccessTokenRes, error) {
+	res, err := c.sendCreateMyPersonalAccessToken(ctx, request)
+	return res, err
+}
+
+func (c *Client) sendCreateMyPersonalAccessToken(ctx context.Context, request *CreatePersonalAccessTokenRequest) (res CreateMyPersonalAccessTokenRes, err error) {
+	// Validate request before sending.
+	if err := func() error {
+		if err := request.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return res, errors.Wrap(err, "validate")
+	}
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("createMyPersonalAccessToken"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.URLTemplateKey.String("/users/me/personal_access_tokens"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, CreateMyPersonalAccessTokenOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/users/me/personal_access_tokens"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeCreateMyPersonalAccessTokenRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, CreateMyPersonalAccessTokenOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, CreateMyPersonalAccessTokenOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeCreateMyPersonalAccessTokenResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -14126,6 +14325,179 @@ func (c *Client) sendListMyPasskeys(ctx context.Context, params ListMyPasskeysPa
 	return result, nil
 }
 
+// ListMyPersonalAccessTokens invokes listMyPersonalAccessTokens operation.
+//
+// Lists the personal access tokens of the person the credential belongs to, newest first, expired ones
+// included, paginated with `limit` and `page_token`. A record never holds the token.
+//
+// Authenticate with a console session cookie, an access token issued for the person, or one of their
+// personal access tokens; a token needs the scope `personal_access_token.read`.
+//
+// GET /users/me/personal_access_tokens
+func (c *Client) ListMyPersonalAccessTokens(ctx context.Context, params ListMyPersonalAccessTokensParams) (ListMyPersonalAccessTokensRes, error) {
+	res, err := c.sendListMyPersonalAccessTokens(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendListMyPersonalAccessTokens(ctx context.Context, params ListMyPersonalAccessTokensParams) (res ListMyPersonalAccessTokensRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("listMyPersonalAccessTokens"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/users/me/personal_access_tokens"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, ListMyPersonalAccessTokensOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/users/me/personal_access_tokens"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "limit" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "limit",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Limit.Get(); ok {
+				if unwrapped := int(val); true {
+					return e.EncodeValue(conv.IntToString(unwrapped))
+				}
+				return nil
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "page_token" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "page_token",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.PageToken.Get(); ok {
+				if unwrapped := string(val); true {
+					return e.EncodeValue(conv.StringToString(unwrapped))
+				}
+				return nil
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, ListMyPersonalAccessTokensOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, ListMyPersonalAccessTokensOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeListMyPersonalAccessTokensResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // ListMyProjects invokes listMyProjects operation.
 //
 // Lists the projects the signed-in user can act on: those they hold an active grant on, either
@@ -19701,6 +20073,158 @@ func (c *Client) sendRevokeMyConsent(ctx context.Context, params RevokeMyConsent
 
 	stage = "DecodeResponse"
 	result, err := decodeRevokeMyConsentResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// RevokeMyPersonalAccessToken invokes revokeMyPersonalAccessToken operation.
+//
+// Revokes one of the caller's personal access tokens by deleting its record, so the token is refused
+// from the next call on.
+//
+// Authenticate with a console session cookie, an access token issued for the person, or one of their
+// personal access tokens, the one revoked included; a token needs the scope
+// `personal_access_token.delete`. A token that is not the caller's answers `404`, as one that does not
+// exist. Records an `auth.token.revoked` event. Cookie requests follow that scheme's CSRF rules.
+//
+// DELETE /users/me/personal_access_tokens/{personal_access_token_id}
+func (c *Client) RevokeMyPersonalAccessToken(ctx context.Context, params RevokeMyPersonalAccessTokenParams) (RevokeMyPersonalAccessTokenRes, error) {
+	res, err := c.sendRevokeMyPersonalAccessToken(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendRevokeMyPersonalAccessToken(ctx context.Context, params RevokeMyPersonalAccessTokenParams) (res RevokeMyPersonalAccessTokenRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("revokeMyPersonalAccessToken"),
+		semconv.HTTPRequestMethodKey.String("DELETE"),
+		semconv.URLTemplateKey.String("/users/me/personal_access_tokens/{personal_access_token_id}"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, RevokeMyPersonalAccessTokenOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [2]string
+	pathParts[0] = "/users/me/personal_access_tokens/"
+	{
+		// Encode "personal_access_token_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "personal_access_token_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.PersonalAccessTokenID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "DELETE", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, RevokeMyPersonalAccessTokenOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, RevokeMyPersonalAccessTokenOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeRevokeMyPersonalAccessTokenResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}

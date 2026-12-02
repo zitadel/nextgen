@@ -194,3 +194,20 @@ func TestFlowAuthRequests_RememberedConsentAsksAgain(t *testing.T) {
 		assert.Nil(t, consent.Selected)
 	})
 }
+
+// A scope granted only on the consent step shows the step however much else
+// the person answered for: a skip would leave it out, and a first-party
+// client, which asks for it the same way, cannot ask with prompt=consent.
+func TestFlowAuthRequests_AScopeGrantedOnlyOnTheStepShowsIt(t *testing.T) {
+	t.Parallel()
+	confidential := domain.ApplicationClientDocument{Type: "confidential"}
+	request := rememberingRequest("https://client.example.test/callback")
+	request.Scopes = []string{"user.read", domain.ScopePersonalAccessTokenCreate}
+	remembered := remembers(t, confidential, request, "user.read", domain.ScopePersonalAccessTokenCreate)
+	assert.Equal(t, []string{"user.read"}, remembered.Scopes, "never remembered")
+	assert.Empty(t, remembered.Declined)
+
+	consent := asks(t, confidential, request, remembered)
+	assert.False(t, consent.Remembered)
+	assert.Equal(t, []string{"user.read"}, consent.Selected, "and never ticked")
+}

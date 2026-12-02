@@ -1047,6 +1047,11 @@ answered without interaction unless the client's identity can be assured.
   personal access token (ADR 095, proposed in #3548), joins it by its
   mark. An API of a customer's application declares no marks yet, and none
   of its scopes is held back.
+- **A scope granted only on the consent step shows it.** Such a scope
+  (`personal_access_token.create`, ADR 095 §5) is never remembered and,
+  unlike the scopes above, a request for it always shows the step, to a
+  first-party client too: a skip would leave it out, and a first-party
+  client cannot ask with `prompt=consent`.
 - **A first-party client is unchanged.** It is asked nothing (§3, and the
   platform issuer's `oauth.first_party_clients`); remembering never makes a
   client first-party, nor gives a client a scope it was not granted.

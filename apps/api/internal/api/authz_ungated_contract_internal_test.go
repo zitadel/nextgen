@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"testing"
 
@@ -100,6 +101,7 @@ const (
 	classPublic          = "public"
 	classTokenCredential = "token credential"
 	classNotImplemented  = "not implemented"
+	classOwnCredentials  = "own credentials"
 )
 
 type reasonOnly struct{ class, reason string }
@@ -117,6 +119,10 @@ var reasonOnlyOperations = map[string]reasonOnly{
 	"LookupInvitation":     {classTokenCredential, "the invitation token is the credential"},
 	"RejectInvitation":     {classTokenCredential, "the invitation token is the credential"},
 	"CompleteProjectClaim": {classTokenCredential, "the claim challenge and the platform session are the credential (verifyClaimSession)"},
+
+	"CreateMyPersonalAccessToken": {classOwnCredentials, "a Console session creates a PAT for its own person; the session is the authorization (ADR 095 §5)"},
+	"ListMyPersonalAccessTokens":  {classOwnCredentials, "a person lists their own PATs with any credential of theirs (ADR 095 §5)"},
+	"RevokeMyPersonalAccessToken": {classOwnCredentials, "a person revokes their own PATs with any credential of theirs (ADR 095 §5)"},
 
 	"PublishApplication": {classNotImplemented, "answers 501"},
 	"GetApplication":     {classNotImplemented, "answers 501"},
@@ -289,8 +295,16 @@ func TestPersonOwnOperationsAreSelfService(t *testing.T) {
 			bearer[api.OperationName(name)] = true
 		}
 	}
-	assert.ElementsMatch(t, selfServiceOperations, marked, "the self-service class is the operations the spec marks x-zitadel-self")
-	assert.Equal(t, bearer, personOwnOperations, "a bearer reaches a marked operation only as a person's token")
+	// A person's own personal access tokens are marked too. They are a class
+	// of their own (classOwnCredentials): they name no project, since only the
+	// platform project's people hold one (ADR 095 §5).
+	own, takeABearer := slices.Clone(selfServiceOperations), maps.Clone(personOwnOperations)
+	for operation := range personalAccessTokenOperations {
+		own = append(own, string(operation))
+		takeABearer[operation] = true
+	}
+	assert.ElementsMatch(t, own, marked, "the spec marks x-zitadel-self the self-service class and a person's own personal access tokens")
+	assert.Equal(t, bearer, takeABearer, "a bearer reaches a marked operation only as a person's token")
 }
 
 // TestPublicOperationsAskForNoCredential: an operation classed public has no

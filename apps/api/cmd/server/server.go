@@ -582,6 +582,15 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	// The same platform project the handler resolves: sessions homed there
 	// can reach the platform operator path (ADR 075).
 	securityHandler := api.NewSecurityHandler(tokenService).WithPlatformProject(cfg.Platform.ResolvedProjectID())
+	// Personal access tokens belong to the people of the reserved platform
+	// project, and live there (ADR 095 §1). A deployment without it serves
+	// none, as it signs no access token for a person either, and neither
+	// does one that has not switched them on.
+	var personalAccessTokens service.PersonalAccessTokenService
+	if cfg.PersonalAccessTokens.Enabled && cfg.Platform.ResolvedProjectID() == domain.PlatformProjectID {
+		personalAccessTokens = service.NewPersonalAccessTokenService(serviceDBPool, domain.PlatformProjectID, api.PersonScopes)
+		securityHandler.WithPersonalAccessTokens(personalAccessTokens)
+	}
 	apiServers, err := api.NewServers(
 		api.NewHandler(
 			flowService,
@@ -614,6 +623,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			WithPolicyService(policyService).
 			WithOAuthSettingsService(oauthSettingsService).
 			WithInvitationService(invitationService).
+			WithPersonalAccessTokenService(personalAccessTokens).
 			WithReadinessCheck(pool),
 		securityHandler,
 		apiServerOptions(telemetry.TracerProvider(), telemetry.MeterProvider(), consoleLink(cfg.Server.ConsolePath),
@@ -1012,6 +1022,9 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	v.SetDefault("events.request.flush_wait", time.Duration(0))
 	// Off: the OAuth authorization server is not mounted (ADR 081).
 	v.SetDefault("oauth.enabled", false)
+	// Off, as oauth.enabled is: no personal access token is created or
+	// taken (ADR 095).
+	v.SetDefault("personal_access_tokens.enabled", false)
 	// ADR 039's default propagation window.
 	v.SetDefault("oauth.jwks_max_age", 5*time.Minute)
 	// On (ADR 082 §9): with oauth.enabled, the platform project's issuer

@@ -900,6 +900,48 @@ func TestUnaskedDestructiveCallIsSentFromAClientThatCannotAsk(t *testing.T) {
 	assert.True(t, *described.Annotations.DestructiveHint)
 }
 
+var createPAT = &sdk.CallToolParams{Name: "createMyPersonalAccessToken", Arguments: map[string]any{
+	"body": map[string]any{"name": "CI", "scopes": []any{"user.read"}, "expires_at": "2027-01-01T00:00:00Z"},
+}}
+
+// createMyPersonalAccessToken is marked x-zitadel-asks: the person is asked
+// where the client can ask them, since the PAT leaves the audience of the
+// token that creates it (ADR 095 §5), and a no sends nothing.
+func TestCallMarkedAsksIsAskedWhereTheClientCan(t *testing.T) {
+	t.Parallel()
+	api := &fakeAPI{status: http.StatusCreated, body: `{}`}
+	at := &person{answer: "decline"}
+
+	result, err := newEndpoint(t, everyScope, api).connect(t, at).CallTool(t.Context(), createPAT)
+
+	require.NoError(t, err)
+	assert.True(t, result.IsError)
+	assert.Len(t, at.questions(), 1)
+	assert.Empty(t, api.requests())
+}
+
+// From a client that cannot ask, the same call is sent: the scope that
+// creates a PAT, which the person ticked on purpose, is its gate
+// (ADR 094 §5). Its tool says the user is asked only where the client can.
+func TestCallMarkedAsksIsSentFromAClientThatCannotAsk(t *testing.T) {
+	t.Parallel()
+	api := &fakeAPI{status: http.StatusCreated, body: `{}`}
+	e := newEndpoint(t, everyScope, api)
+
+	res := e.post(t, testSecret, "2025-06-18", `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"createMyPersonalAccessToken","arguments":{"body":{"name":"CI","scopes":["user.read"],"expires_at":"2027-01-01T00:00:00Z"}}}}`)
+
+	body, err := io.ReadAll(res.Body)
+	require.NoError(t, err)
+	assert.NotContains(t, string(body), `"isError":true`)
+	require.Len(t, api.requests(), 1)
+
+	c := embeddedCatalog(t)
+	op := operationNamed(t, c, "createMyPersonalAccessToken")
+	schema, err := c.inputSchema(op)
+	require.NoError(t, err)
+	assert.Contains(t, tool(op, schema).Description, confirmationWhereItCanNote)
+}
+
 var testDiscovery = &Discovery{
 	Resource:             "https://zitadel.example/api/v1/mcp",
 	MetadataURL:          "https://zitadel.example/.well-known/oauth-protected-resource/api/v1/mcp",
