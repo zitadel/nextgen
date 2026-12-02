@@ -41,7 +41,7 @@ interface View {
   keys: () => string[];
   refreshType: () => string;
   status: () => string;
-  display: () => string | undefined;
+  display: () => string | null | undefined;
   unmount: () => void;
 }
 
