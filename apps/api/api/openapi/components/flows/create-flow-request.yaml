@@ -58,6 +58,12 @@ properties:
       answers `400` with `flow.auth_request_invalid`, and the client starts
       its sign-in again.
 
+      A request expires 15 minutes after the authorization endpoint
+      redirected the browser, however long its flow takes. The flow's own
+      cookie is renewed on every step, the request is not: a sign-in that
+      is still going at minute 15 fails on the step that would answer the
+      request, with the same `400`.
+
       Such a flow ends in a `redirect` to the client, whatever its terminal
       step says: `redirect_uri` is the client's registered redirect URI with
       `code`, `state` and `iss`. Exchange the `handoff_token` before

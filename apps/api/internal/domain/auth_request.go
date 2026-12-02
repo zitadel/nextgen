@@ -9,10 +9,13 @@ const (
 	// PrefixAuthRequest prefixes a stored authorization request's id, the
 	// handle the login page receives as auth_request (ADR 081 §8).
 	PrefixAuthRequest ResourcePrefix = "authreq"
-	// AuthRequestTTL is how long a request's binding cookie lives, and how
-	// far ahead its row's expires_at is set. Nothing refuses or deletes an
-	// expired row yet. It is one authentication attempt's lifetime for now; a
-	// flow that keeps moving has no fixed length.
+	// AuthRequestTTL is how long a request stays open: its binding cookie
+	// lives that long, and its row's expires_at is set that far ahead. It
+	// counts from the authorization endpoint, whatever the flow that answers
+	// the request does: the flow cookie is renewed on every step, the
+	// request is not, so a sign-in that takes longer cannot be answered and
+	// the client starts again (ADR 081, amendment of 2026-12-02). Nothing
+	// deletes an expired row yet.
 	AuthRequestTTL = AuthAttemptTTL
 	// AuthCodeTTL is how long an authorization code can be redeemed.
 	AuthCodeTTL = time.Minute

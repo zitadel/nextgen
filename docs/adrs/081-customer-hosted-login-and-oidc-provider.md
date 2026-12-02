@@ -601,3 +601,19 @@ holding at most one descriptor like `.zitadel/branding/`, which
 retired; [ADR 082 §12](082-oauth-and-oidc-server.md)) writes as a local edit:
 `zitadel deploy` ships it as the release's `oauth` resource, and a release
 without it leaves the authorization server off.
+
+## Amendment (2026-12-02): §8, a request's lifetime and a POST from another site
+
+A request stays open 15 minutes from the authorization endpoint's redirect,
+an authentication attempt's lifetime, however long its flow takes. The flow
+cookie is renewed on every step and the request is not, so a sign-in still
+going at minute 15 fails on the step that would answer the request, with
+`flow.auth_request_invalid`, and the client starts again. Sliding the request
+along with its flow would cost a write on every step; a longer fixed window
+would keep a handle open that nobody uses.
+
+A browser sends no `SameSite=Lax` cookie with another site's `POST`, so the
+bound of §8.3 could not count the bindings it holds. The authorization
+endpoint answers such a `POST`, or one whose browser does not say where it
+came from (`Sec-Fetch-Site`), with a `303` to the same request as a `GET`,
+which sends them. A `POST` from the issuer's own site goes on as it is.

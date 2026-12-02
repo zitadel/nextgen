@@ -223,6 +223,37 @@ func withIssuerInRefusals(next http.Handler) http.Handler {
 	})
 }
 
+// withCrossSitePostAsGet answers an authorization request POSTed from
+// another site, or from a browser that does not say where from, with a 303
+// to the same request as a GET. A browser sends no SameSite=Lax cookie with
+// another site's POST, so the binding cookies it holds would go uncounted
+// and none would expire: maxBindingCookies would not hold. The top-level GET
+// that follows the 303 sends them. A POST from the issuer's own site sends
+// them already, and goes on.
+func withCrossSitePostAsGet(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		issuer, ok := IssuerFromContext(r.Context())
+		site := r.Header.Get("Sec-Fetch-Site")
+		if !ok || r.Method != http.MethodPost || !strings.HasSuffix(r.URL.Path, AuthorizePath) ||
+			site == "same-origin" || site == "same-site" {
+			next.ServeHTTP(w, r)
+			return
+		}
+		// The library would parse the form again and find it empty, and
+		// answer the query alone.
+		if err := r.ParseForm(); err != nil {
+			err := oidc.ErrInvalidRequest().WithDescription("error parsing form").WithParent(err)
+			keepError(r.Context(), err)
+			op.WriteError(w, r, err, nil)
+			return
+		}
+		// Form holds the query and the body, a parameter sent in both twice,
+		// so the GET refuses it as repeatedParameter does the POST.
+		target := strings.TrimSuffix(issuer.URL.String(), "/") + AuthorizePath + "?" + r.Form.Encode()
+		http.Redirect(w, r, target, http.StatusSeeOther)
+	})
+}
+
 // refusalWriter adds the issuer to a redirect that carries an error.
 type refusalWriter struct {
 	http.ResponseWriter
