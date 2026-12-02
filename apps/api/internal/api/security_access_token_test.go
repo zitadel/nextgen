@@ -239,33 +239,17 @@ func TestCredentialOfBearerForAPersonsToken(t *testing.T) {
 	assert.False(t, credential.Covers("", nil))
 }
 
-// sessionOnlyOperations take a session cookie and a bearer, yet refuse a
-// person's token, each for the reason given.
-var sessionOnlyOperations = map[api.OperationName]string{
-	api.CreateInvitationOperation: "its answer is a link that gives a role to whoever opens it, and a person's token reaches no operation that answers with a credential",
-}
-
 // A person's token reaches what a Console session of theirs reaches: every
-// operation the spec lets both a session cookie and a bearer call takes it,
-// but those sessionOnlyOperations names. A new such operation joins
-// userBoundSessionOperations or that list, by a decision.
+// operation the spec lets both a session cookie and a bearer call takes it.
+// A new such operation joins userBoundSessionOperations.
 func TestAPersonsTokenReachesWhatASessionReaches(t *testing.T) {
 	t.Parallel()
 	for name, operation := range bundledOperations(t) {
 		if !operation.schemes["oauth2"] || !operation.schemes["sessionCookie"] {
 			continue
 		}
-		op := api.OperationName(name)
-		if _, excepted := sessionOnlyOperations[op]; excepted {
-			assert.False(t, userBoundSessionOperations[op], "%s is listed as refusing a person's token, and takes one", name)
-			continue
-		}
-		assert.True(t, userBoundSessionOperations[op], "%s takes a session cookie and a bearer, but not a person's token", name)
-	}
-	for op := range sessionOnlyOperations {
-		declared, ok := bundledOperations(t)[string(op)]
-		require.True(t, ok, "%s is not in the spec", op)
-		assert.True(t, declared.schemes["oauth2"] && declared.schemes["sessionCookie"], "%s no longer takes both, so it needs no exception", op)
+		assert.True(t, userBoundSessionOperations[api.OperationName(name)],
+			"%s takes a session cookie and a bearer, but not a person's token", name)
 	}
 }
 

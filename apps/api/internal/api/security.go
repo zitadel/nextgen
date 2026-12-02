@@ -105,11 +105,9 @@ func isAccessToken(bearer string) bool {
 // handleAccessToken takes an access token a client presents for a person. The
 // person is the principal, with the grants a Console session of theirs has,
 // and the token's scopes are a ceiling on them: the token is refused on an
-// operation whose scopes it was not issued with, on every operation a
-// Console session cannot call, and on createInvitation, whose answer is a
-// credential (userBoundSessionOperations). With operationName empty, which
-// names no operation ([SecurityHandler.CredentialOfBearer]), only the token
-// is judged.
+// operation whose scopes it was not issued with, and on every operation a
+// Console session cannot call. With operationName empty, which names no
+// operation ([SecurityHandler.CredentialOfBearer]), only the token is judged.
 func (s SecurityHandler) handleAccessToken(ctx context.Context, operationName api.OperationName, t api.OAuth2) (context.Context, error) {
 	if s.accessTokens == nil {
 		return nil, ogenerrors.ErrSecurityRequirementIsNotSatisfied
@@ -463,10 +461,9 @@ var userBoundSessionOperations = map[api.OperationName]bool{
 	api.ListEventsOperation: true,
 	api.GetEventOperation:   true,
 	// A session may call these as well, so a person's token may too: the
-	// project's invitations, read and cancelled, a revision of an application,
-	// and a policy's decision. createInvitation stays off the list: its answer
-	// is a link that gives a role to whoever opens it, and a person's token
-	// reaches no operation that answers with a credential.
+	// project's invitations, created, read and cancelled, a revision of an
+	// application, and a policy's decision.
+	api.CreateInvitationOperation:       true,
 	api.ListInvitationsOperation:        true,
 	api.GetInvitationOperation:          true,
 	api.CancelInvitationOperation:       true,
