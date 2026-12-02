@@ -31,7 +31,6 @@ export function conformanceSuite(options: ConformanceOptions = {}): void {
   test("a seeded user signs in, holds the app's session cookie, signs out and signs in again", async ({
     page,
     seed,
-    zitadel,
   }) => {
     const { protectedRoute } = options;
     if (protectedRoute) {

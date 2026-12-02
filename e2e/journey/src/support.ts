@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { type ProfileEntry, sessionCookieName } from "@zitadel/testing/playwright";
+import { browserSessionCookieName, type ProfileEntry } from "@zitadel/testing/playwright";
 
 import { frameworkForId } from "../scripts/frameworks.mjs";
 import { isLoggedOutUrl } from "../scripts/navigation.mjs";
@@ -181,20 +181,15 @@ export async function logout(page: Page): Promise<void> {
 }
 
 /**
- * The cookie the app at `url` keeps its session in: every scaffold's proxy, a
- * server SDK's or the dev proxy setup writes for an SPA, keeps it under the
- * app's project's name (ADR 073), without the `__Host-` prefix on loopback
- * http (ADR 083). setup records the project in `.zitadel/secret`.
+ * The cookie the app at `url` keeps its session in: the server's own name, which
+ * the dev proxy passes through unchanged (`__Host-zitadel_session` over https,
+ * `zitadel_session` on loopback http, ADR 083).
  */
-export async function appSessionCookieName(url: string): Promise<string> {
-  const secret = JSON.parse(
-    await readFile(join(requiredEnv("JOURNEY_APP_DIR"), ".zitadel/secret"), "utf8"),
-  ) as { project_id: string };
-  return sessionCookieName(secret.project_id, url);
+export function appSessionCookieName(url: string): string {
+  return browserSessionCookieName(url);
 }
-
 async function expectSessionCleared(page: Page): Promise<void> {
-  const name = await appSessionCookieName(page.url());
+  const name = appSessionCookieName(page.url());
   await expect
     .poll(async () => (await page.context().cookies()).some((cookie) => cookie.name === name), {
       timeout: 5000,
