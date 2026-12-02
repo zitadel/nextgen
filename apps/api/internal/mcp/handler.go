@@ -384,7 +384,7 @@ const (
 	pagingNote       = "A page ends with next_page_token when there are more; pass it back as page_token."
 	bodyPagingNote   = "A page ends with next_page_token when there are more; pass it back as page_token in the body."
 	confirmationNote = "The user is asked to confirm before it is sent."
-	secretNote       = "The answer holds a credential, a secret or a link that gives access: pass it to the user and write it nowhere else."
+	secretNote       = "The answer holds a credential, a secret or a link that gives access: pass it to the user, or store it where they keep secrets, and write it nowhere else."
 )
 
 // tool is an operation as a client lists it: named by its operationId, with

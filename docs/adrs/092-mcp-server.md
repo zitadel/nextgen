@@ -160,7 +160,7 @@ its tools may change, and on by default.
   note under 400 bytes. The rest of a description stays on the operation's
   page.
 - The list is charged to the agent's context. A credential that carries
-  every scope is shown 79 tools, about 138,100 bytes of JSON, with every
+  every scope is shown 79 tools, about 138,200 bytes of JSON, with every
   parameter's description cut to its first sentence and every example
   dropped. A test holds the list under 142,000, so growth is a decision
   (open question 4): it was 130,000, raised for the agent notes and for the
@@ -198,7 +198,7 @@ Three facts are marked on the operation in the OpenAPI source, beside
 | --- | --- | --- |
 | `x-zitadel-read-only: true` | A `POST` that changes nothing: a query, the search, a policy evaluation. Every `GET` reads without saying so | Its tool is marked read-only, which lets a client call it without asking |
 | `x-zitadel-plane: app` | An application's backend calls it while a user signs in: an auth attempt, a session's creation or exchange, a passkey registration | Never a tool |
-| `x-zitadel-returns-secret: true` | The response carries a secret shown once, a link that gives a role to whoever opens it, or a token that signs a caller in | Its tool's description says the answer holds a credential, to pass to the user and write nowhere else |
+| `x-zitadel-returns-secret: true` | The response carries a secret shown once, a link that gives a role to whoever opens it, or a token that signs a caller in | Its tool's description says the answer holds a credential, to pass to the user or store where they keep secrets, and write nowhere else |
 
 An operation is a tool only when a project secret authenticates it: one only
 a session cookie authenticates, one that reads the flow's cookie, and one that
@@ -216,7 +216,8 @@ token or a machine's own, with its scopes (§5).
   tools. The three such operations an application calls while a user signs in
   stay out by their plane.
 - The marker now words the tool: its description says the answer holds a
-  credential, to pass to the user and write nowhere else.
+  credential, to pass to the user or store where they keep secrets, and to
+  write nowhere else.
 - The endpoint does not ask before such a call (§6). Its question reaches
   only clients on the newest protocol revision and never a machine, so
   asking would keep most callers from the operation. The guards are the
