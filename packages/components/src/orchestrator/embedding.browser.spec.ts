@@ -1,4 +1,4 @@
-import { configureZitadel, _resetConfigForTesting } from "@zitadel/api/config";
+import { configureZitadel } from "@zitadel/api/config";
 import type { ZitadelProject } from "@zitadel/api/config";
 import type { CreateFlow201 } from "@zitadel/api/generated/model";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -310,7 +310,6 @@ describe("<zitadel-login> widget-first embedding (chromium)", () => {
   let resetViewport = false;
 
   beforeEach(() => {
-    _resetConfigForTesting();
     project = configureZitadel({
       proxyPath: "/__nextgen",
       projectId: "embed-test",

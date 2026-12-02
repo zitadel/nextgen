@@ -1,4 +1,4 @@
-import { _resetConfigForTesting, configureZitadel } from "@zitadel/api/config";
+import { configureZitadel } from "@zitadel/api/config";
 import { PASSWORD_FIELD } from "@zitadel/api-mock";
 import { serveMockFlowApi } from "@zitadel/api-mock/vitest-browser";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -11,7 +11,6 @@ const mock = serveMockFlowApi();
 let login: ZitadelLogin;
 
 beforeEach(() => {
-  _resetConfigForTesting();
   login = document.createElement("zitadel-login");
   login.project = configureZitadel({ proxyPath: "/__nextgen", projectId: "proj_demo" });
   document.body.appendChild(login);
