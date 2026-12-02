@@ -759,3 +759,32 @@ An evaluation by a live operation is recorded as a wide event,
 the operation's gate. [ADR 093](093-policy-decision-events.md) decides the
 events, their category and the server setting that selects them; they are the
 event type [Enforcement modes](#enforcement-modes) waits for.
+
+## Amendment (2026-12-02): a denial names its operation, and `require` is not added
+
+[Decisions](#decisions) deferred a third outcome, `require`, for an operation
+that is not yet permissible and can become so, such as a sign-in that lacks a
+second factor. It is not added. A decision stays `allow` or `deny`, and a rule
+takes no field that says what its failure causes.
+
+A rule cannot say what follows from its failure, because that depends on
+more than the rule. A sign-in that fails an `mfa` rule goes on when the user
+has a second method to complete and is refused when the user has none. The
+operation knows which, so the operation decides: it rejects, or it keeps its
+own state open and tells the caller what is missing in its own response.
+The violations of the denial are what it decides from.
+
+A caller handles every refusal by a policy in one way:
+
+- The error an operation refuses with carries the operation and the failed
+  rules in its details, as
+  `{ "operation": "auth.factor.password.set", "violations": { "min_length": 12 } }`.
+  The operation gives a rule name its meaning, and `violations` is the map
+  the decision has.
+- An operation with one error code for several rules always carries them.
+  An operation whose error code already names its only rule may leave the
+  details out, as `user.create` and `auth.client.admit` do.
+
+A field on a rule can still be added when a template has both rules its
+operation treats as final and rules it does not, and the operation should not
+tell them apart by name.

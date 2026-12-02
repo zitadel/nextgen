@@ -77,8 +77,9 @@ func violations(t *testing.T, err error) map[string]any {
 	derr, ok := errors.AsType[domain.Error](err)
 	require.True(t, ok, "want a domain error, got %v", err)
 	require.Equal(t, domain.ErrUserPasswordPolicyViolation(nil).Code, derr.Code)
-	details, ok := derr.Details.(domain.PasswordPolicyViolations)
+	details, ok := derr.Details.(domain.PolicyDenialDetails)
 	require.True(t, ok, "details are %T", derr.Details)
+	require.Equal(t, service.OperationPasswordSet, details.Operation)
 	return details.Violations
 }
 

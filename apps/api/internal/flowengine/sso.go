@@ -818,7 +818,7 @@ func (createUserWithSSOHandler) run(r *Runtime, pc *processCtx, resolved domain.
 		// The password the user chose breaks the policy: show it on the
 		// password field, as registration does, so they can pick another.
 		if derr, ok := errors.AsType[domain.Error](err); ok {
-			if details, ok := derr.Details.(domain.PasswordPolicyViolations); ok {
+			if details, ok := derr.Details.(domain.PolicyDenialDetails); ok {
 				return r.renderStepError(pc, resolved, domain.FlowStepFailed(domain.PasswordPolicyStepError(details.Violations), err))
 			}
 		}
