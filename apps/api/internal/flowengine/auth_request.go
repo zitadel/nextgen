@@ -43,6 +43,9 @@ type AuthRequestInput struct {
 	// Answered is whether the person answered the consent step in this
 	// flow, which the answer remembers (ADR 082, amendment of 2026-12-02).
 	Answered bool
+	// ShownDigest is the client the step showed, by its digest: the answer
+	// is remembered only for that client.
+	ShownDigest string
 }
 
 // Consent is what a client asks a person to let it do.
@@ -63,6 +66,10 @@ type Consent struct {
 	// and the code is issued for Granted.
 	Remembered bool
 	Granted    []string
+	// Digest is the client as the step shows it: its name and metadata
+	// document, hashed. The flow keeps it, and the answer is remembered
+	// only for the client the person saw.
+	Digest string
 }
 
 // ConsentClient is the client that asks.
@@ -138,6 +145,9 @@ func (r *Runtime) authRequestInput(state *State) AuthRequestInput {
 		SessionID: state.SessionID,
 		Scopes:    state.ConsentScopes,
 		Answered:  state.Consent == ConsentGiven,
+		// The client the step showed: a client that changed while it showed
+		// is answered, but not remembered.
+		ShownDigest: state.ConsentDigest,
 	}
 }
 
@@ -179,6 +189,14 @@ func (r *Runtime) askConsent(ctx context.Context, state *State) (*Step, error) {
 		state.ConsentScopes = append(make([]string, 0, len(consent.Granted)), consent.Granted...)
 		return nil, nil
 	}
+	// A step shown again must show the client the flow holds: the state is
+	// not sealed again on a reload, so a client that changed since would be
+	// answered under the one the person saw first. The flow starts over and
+	// shows the client as it is now.
+	if state.Consent == ConsentShown && state.ConsentDigest != consent.Digest {
+		return nil, domain.ErrFlowRestartRequired()
+	}
+	state.ConsentDigest = consent.Digest
 	return consentStep(consent, state.CurrentPurpose), nil
 }
 

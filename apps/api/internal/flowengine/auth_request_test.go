@@ -435,3 +435,55 @@ func TestAuthRequestFlow_TheStepStartsAsThePersonLastAnswered(t *testing.T) {
 	}
 	assert.Equal(t, []string{"user.write", "offline_access"}, ticked, "user.read and project.read were declined")
 }
+
+// The flow keeps the client the consent step showed, by its digest, and
+// hands it back with the answer: the answer is remembered only for that
+// client (ADR 082, amendment of 2026-12-02).
+func TestAuthRequestFlow_TheAnswerNamesTheClientTheStepShowed(t *testing.T) {
+	t.Parallel()
+	w := newAuthRequestWorld(t)
+	w.completed(true).AnyTimes()
+	shown := &flowengine.Consent{Client: thirdPartyConsent().Client, Scopes: []string{"offline_access"}, Digest: "digest_shown"}
+	w.requests.EXPECT().Consent(gomock.Any(), gomock.Any()).Return(shown, nil).AnyTimes()
+	asked, err := w.signIn(t)
+	require.NoError(t, err)
+	require.Equal(t, domain.FlowStepNameConsent, asked.Step.Name)
+	assert.Equal(t, "digest_shown", asked.State.ConsentDigest)
+
+	gomock.InOrder(
+		w.handsOff(),
+		w.requests.EXPECT().Answer(gomock.Any(), gomock.Cond(func(in flowengine.AuthRequestInput) bool {
+			return assert.True(t, in.Answered) && assert.Equal(t, "digest_shown", in.ShownDigest)
+		})).Return(authRequestAnswer, nil),
+	)
+	result, err := w.sm.Process(t.Context(), served(w.def), asked.State, flowengine.SubmitInput{Action: flowengine.ConsentActionAccept})
+	require.NoError(t, err)
+	requireRedirect(t, result, authRequestAnswer)
+}
+
+// A reload of the consent step renders it from state that is not sealed
+// again. When the client changed since the step was first shown, the flow
+// starts over rather than show one client and answer for another.
+func TestAuthRequestFlow_AReloadAfterTheClientChangedStartsOver(t *testing.T) {
+	t.Parallel()
+	w := newAuthRequestWorld(t)
+	w.completed(true).AnyTimes()
+	digest := "digest_a"
+	w.requests.EXPECT().Consent(gomock.Any(), gomock.Any()).DoAndReturn(
+		func(context.Context, flowengine.AuthRequestInput) (*flowengine.Consent, error) {
+			return &flowengine.Consent{Client: thirdPartyConsent().Client, Scopes: []string{"offline_access"}, Digest: digest}, nil
+		}).AnyTimes()
+	asked, err := w.signIn(t)
+	require.NoError(t, err)
+	require.Equal(t, "digest_a", asked.State.ConsentDigest)
+
+	same := *asked.State
+	result, err := w.sm.Render(t.Context(), served(w.def), &same)
+	require.NoError(t, err, "a reload of an unchanged client shows the step again")
+	require.Equal(t, domain.FlowStepNameConsent, result.Step.Name)
+
+	digest = "digest_b"
+	changed := *asked.State
+	_, err = w.sm.Render(t.Context(), served(w.def), &changed)
+	require.ErrorIs(t, err, domain.ErrFlowRestartRequired())
+}

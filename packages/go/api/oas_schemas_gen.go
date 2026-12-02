@@ -31643,7 +31643,6 @@ func (*ErrorDetails) getMyPasswordStateRes()         {}
 func (*ErrorDetails) getMyUserSchemaRes()            {}
 func (*ErrorDetails) getOAuthSettingsRes()           {}
 func (*ErrorDetails) listFlowDefinitionsRes()        {}
-func (*ErrorDetails) listMyConsentsRes()             {}
 func (*ErrorDetails) publishBrandingRes()            {}
 func (*ErrorDetails) publishFlowDefinitionRes()      {}
 func (*ErrorDetails) revokeMyConsentRes()            {}
@@ -61841,6 +61840,10 @@ type ListInvitationsUnauthorized ErrorDetails
 
 func (*ListInvitationsUnauthorized) listInvitationsRes() {}
 
+type ListMyConsentsBadRequest ErrorDetails
+
+func (*ListMyConsentsBadRequest) listMyConsentsRes() {}
+
 // ListMyConsentsErrorResponse represents sum type.
 type ListMyConsentsErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
@@ -62077,6 +62080,10 @@ func (s *ListMyConsentsErrorResponseStatusCode) SetResponse(val ListMyConsentsEr
 }
 
 func (*ListMyConsentsErrorResponseStatusCode) listMyConsentsRes() {}
+
+type ListMyConsentsForbidden ErrorDetails
+
+func (*ListMyConsentsForbidden) listMyConsentsRes() {}
 
 // The signed-in user's consents.
 // Ref: #
@@ -114196,8 +114203,6 @@ func (s *SessProjectMismatch) SetMessage(val string) {
 func (s *SessProjectMismatch) SetDetails(val OptSessProjectMismatchDetails) {
 	s.Details = val
 }
-
-func (*SessProjectMismatch) listMyConsentsRes() {}
 
 // Additional error-specific context.
 type SessProjectMismatchDetails map[string]jx.Raw

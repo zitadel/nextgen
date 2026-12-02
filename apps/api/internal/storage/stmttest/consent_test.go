@@ -3,6 +3,8 @@
 package stmttest
 
 import (
+	"context"
+	"sync"
 	"testing"
 	"time"
 
@@ -10,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
@@ -246,5 +249,68 @@ func TestConsentStatements_RevokeEndsTheClientsUnredeemedCodes(t *testing.T) {
 		}
 		_, err = d.stmts.GetAuthRequest(t.Context(), projectID, noCode.ID)
 		assert.NoError(t, err, "a request no code was issued for is not the client's grant yet")
+	})
+}
+
+// A revoke that meets a redemption in flight ends the grant that redemption
+// makes: the redemption holds the code, the revoke waits for it, and the
+// grant it commits is ended after the wait, not left behind.
+func TestConsentStatements_RevokeEndsTheGrantOfARedemptionInFlight(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		if d.name == "sqlite" {
+			t.Skip("sqlite runs one transaction at a time; interleaving not constructible")
+		}
+		projectID := ensureConsentUsers(t, d)
+		consent := putConsent(t, d, projectID, consentUser, "client_1", consentAPI, authRequestNow(), "user.read")
+		request := createAuthRequestIn(t, d, projectID)
+		setCode(&request, "code-in-flight")
+		request.UserID = consentUser
+		require.NoError(t, d.stmts.SetAuthRequestCode(t.Context(), &request, authRequestNow()))
+
+		var once sync.Once
+		redeemed, commit := make(chan struct{}), make(chan struct{})
+		release := sync.OnceFunc(func() { close(commit) })
+		t.Cleanup(release)
+		grant := domain.RefreshGrant{
+			ProjectID: projectID, TokenID: "tkn_in_flight", ClientID: "client_1", UserID: consentUser,
+			SessionID: "sess_1", ExpiresAt: authRequestNow().Add(time.Hour),
+		}
+		redeemErr := make(chan error, 1)
+		go func() {
+			// No require in here: it would leave the transaction open.
+			redeemErr <- d.pool.Transaction(context.Background(), func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
+				if _, err := tx.Statements().RedeemAuthRequestCode(ctx, projectID, request.CodeHash); err != nil {
+					return err
+				}
+				g := grant
+				if err := tx.Statements().CreateRefreshGrant(ctx, &g); err != nil {
+					return err
+				}
+				grant.ID = g.ID
+				// Once per attempt: spanner replays aborted attempts.
+				once.Do(func() { close(redeemed) })
+				<-commit
+				return nil
+			})
+		}()
+		select {
+		case <-redeemed:
+		case err := <-redeemErr:
+			t.Fatalf("the redemption ended before it took its code: %v", err)
+		}
+
+		revokeErr := make(chan error, 1)
+		go func() {
+			_, err := d.stmts.RevokeConsent(context.Background(), projectID, consentUser, consent.ID)
+			revokeErr <- err
+		}()
+		// Long enough for the revoke to reach the code the redemption holds.
+		time.Sleep(300 * time.Millisecond)
+		release()
+		require.NoError(t, <-redeemErr)
+		require.NoError(t, <-revokeErr)
+
+		_, err := d.stmts.GetRefreshGrant(t.Context(), projectID, grant.ID)
+		assert.ErrorIs(t, err, new(database.NoRowFoundError), "the grant the redemption made ended with the consent")
 	})
 }

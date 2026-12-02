@@ -86,6 +86,7 @@ func (a *FlowAuthRequests) Consent(ctx context.Context, in flowengine.AuthReques
 	}
 	loopback := client.Public && onDevice(target)
 	consent := &flowengine.Consent{
+		Digest: client.Digest,
 		Client: flowengine.ConsentClient{
 			ID:           request.ClientID,
 			Name:         client.Name,
@@ -230,6 +231,13 @@ func (a *FlowAuthRequests) remember(ctx context.Context, in flowengine.AuthReque
 		return err
 	}
 	if client.FirstParty {
+		return nil
+	}
+	// The client changed while the step showed: the person answered for the
+	// client they saw, and a later request of this one starts from nothing.
+	// A flow that holds no shown client, sealed before the flow kept it, is
+	// answered but not remembered either.
+	if in.ShownDigest == "" || in.ShownDigest != client.Digest {
 		return nil
 	}
 	never, err := a.never(request.Resource)

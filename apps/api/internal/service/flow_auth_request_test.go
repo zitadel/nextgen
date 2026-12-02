@@ -178,6 +178,9 @@ func TestFlowAuthRequests_Consent(t *testing.T) {
 		w.client(domain.ApplicationClientDocument{})
 		consent, err := w.sut.Consent(t.Context(), flowAuthRequestInput)
 		require.NoError(t, err)
+		require.NotNil(t, consent)
+		assert.Len(t, consent.Digest, 64, "the step names the client it shows, by its digest")
+		consent.Digest = ""
 		assert.Equal(t, &flowengine.Consent{
 			Client: flowengine.ConsentClient{
 				ID:           "client_1",
