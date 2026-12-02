@@ -117,7 +117,7 @@ var (
 // contradicts. Each stays as the handler asks it until someone decides.
 const (
 	openWriteIsNotDelete = "the catalog says write never implies delete (system-permission-catalog.md:53), but this removal asks editor"
-	openInvitationRead   = "ADR 086 asks admin for every invitation operation, reads included; the catalog folds invitations into team_membership.*, whose read the viewer bundle holds, and reading grants asks only viewer"
+	openInvitationRead   = "ADR 086 asks admin for every invitation operation, reads included; the catalog gives project invitations the grant scopes, and grant.read is in the viewer bundle: reading grants asks only viewer"
 	openCredentialTier   = "credential-tier: the catalog keeps user.set_password to admin bundles (system-permission-catalog.md:175), but this asks editor; only the bearer-only plane keeps a platform-project editor off an operator's credential"
 )
 

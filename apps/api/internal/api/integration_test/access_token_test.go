@@ -3,6 +3,7 @@
 package integration_test
 
 import (
+	"encoding/json"
 	"io"
 	"net/http"
 	"strings"
@@ -216,6 +217,74 @@ func TestAccessTokenThroughTheMCPEndpoint(t *testing.T) {
 		_, err := connect(t, "client_test_agent", "user.read")
 		require.Error(t, err)
 	})
+}
+
+// A person's token works on a project's invitations with the grant scopes,
+// since an invitation ends in a grant: project.write, which renames a
+// project, creates none. The people who sent them are read only with
+// user.read as well: an inviter is a user, and the token's scopes are a
+// ceiling the person's grants do not lift.
+func TestAccessTokenWorksOnInvitationsWithTheGrantScopes(t *testing.T) {
+	t.Parallel()
+	project, session := personOn(t, harness.SeedProjectAdmin)
+	claimProject(t, project.ID)
+	invitations := "/invitations?project_id=" + project.ID
+	const viewer = `{"type":"project_member","project_member":{"relation":"viewer"}}`
+	token := func(scopes ...string) string {
+		return harness.AccessToken(t, session, helpers.APIAudience, scopes...)
+	}
+	refused := func(t *testing.T, status int, body string) {
+		t.Helper()
+		require.Equal(t, http.StatusForbidden, status, body)
+		assert.Equal(t, "auth.scope_insufficient", errorCode([]byte(body)))
+	}
+
+	status, body := bearerCall(t, token("project.write", "project.read"), http.MethodPost, invitations, viewer)
+	refused(t, status, body)
+
+	status, body = bearerCall(t, token("grant.create"), http.MethodPost, invitations, viewer)
+	require.Equal(t, http.StatusCreated, status, body)
+	var created struct {
+		ID string `json:"id"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(body), &created))
+	one := "/invitations/" + created.ID + "?project_id=" + project.ID
+
+	status, body = bearerCall(t, token("project.read"), http.MethodGet, invitations, "")
+	refused(t, status, body)
+
+	status, body = bearerCall(t, token("grant.read"), http.MethodGet, invitations, "")
+	require.Equal(t, http.StatusOK, status, body)
+	assert.NotContains(t, body, `"inviter"`)
+	status, body = bearerCall(t, token("grant.read"), http.MethodGet, one, "")
+	require.Equal(t, http.StatusOK, status, body)
+
+	status, body = bearerCall(t, token("grant.read"), http.MethodGet, invitations+"&expand=inviter", "")
+	refused(t, status, body)
+	status, body = bearerCall(t, token("grant.read", "user.read"), http.MethodGet, invitations+"&expand=inviter", "")
+	require.Equal(t, http.StatusOK, status, body)
+	assert.Contains(t, body, `"inviter"`)
+
+	// A replace deletes the original, and one that sends no metadata answers
+	// with the original's: neither passes on grant.create alone.
+	replace := func(metadata string) string {
+		return `{"type":"project_member","project_member":{"relation":"viewer"},"replaces_invitation_id":"` + created.ID + `"` + metadata + `}`
+	}
+	status, body = bearerCall(t, token("grant.create", "grant.read"), http.MethodPost, invitations, replace(""))
+	refused(t, status, body)
+	status, body = bearerCall(t, token("grant.create", "grant.delete"), http.MethodPost, invitations, replace(""))
+	refused(t, status, body)
+	status, body = bearerCall(t, token("grant.read"), http.MethodGet, one, "")
+	require.Equal(t, http.StatusOK, status, "a refused replace leaves the original: "+body)
+	status, body = bearerCall(t, token("grant.create", "grant.delete"), http.MethodPost, invitations, replace(`,"metadata":{"name":"Ada"}`))
+	require.Equal(t, http.StatusCreated, status, body)
+	require.NoError(t, json.Unmarshal([]byte(body), &created))
+	one = "/invitations/" + created.ID + "?project_id=" + project.ID
+
+	status, body = bearerCall(t, token("grant.create", "grant.read"), http.MethodDelete, one, "")
+	refused(t, status, body)
+	status, body = bearerCall(t, token("grant.delete"), http.MethodDelete, one, "")
+	require.Equal(t, http.StatusNoContent, status, body)
 }
 
 // The token the token endpoint signs is the token the API takes: the two

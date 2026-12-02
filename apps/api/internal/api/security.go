@@ -458,6 +458,16 @@ var userBoundSessionOperations = map[api.OperationName]bool{
 	// The Logs screen lists a project's events and opens one.
 	api.ListEventsOperation: true,
 	api.GetEventOperation:   true,
+	// A session may call these as well, so a person's token may too: the
+	// project's invitations, created, read and cancelled under the grant
+	// scopes, since an invitation ends in a grant; a revision of an
+	// application; and a policy's decision.
+	api.CreateInvitationOperation:       true,
+	api.ListInvitationsOperation:        true,
+	api.GetInvitationOperation:          true,
+	api.CancelInvitationOperation:       true,
+	api.GetApplicationRevisionOperation: true,
+	api.EvaluatePolicyOperation:         true,
 }
 
 // sessionUnauthorizedMessage mirrors the 401 descriptions of the

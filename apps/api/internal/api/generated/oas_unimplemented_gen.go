@@ -366,8 +366,11 @@ func (UnimplementedHandler) CreateGrant(ctx context.Context, req *CreateGrantReq
 // without a platform project, and when the project already has 100 pending unexpired invitations.
 //
 // Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`).
-// Creation needs the same project `admin` check as `createGrant` (`POST /grants`). Cookie requests
-// follow that scheme's CSRF rules.
+// Creation needs the same project `admin` check as `createGrant` (`POST /grants`), and of a token its
+// scope, `grant.create`: an invitation ends in a grant. A replace also needs `grant.delete` of an
+// access token issued for a person, since it deletes the original, and `grant.read` when it sends no
+// `metadata`, since the answer then holds the original's. Cookie requests follow that scheme's CSRF
+// rules.
 //
 // POST /invitations
 func (UnimplementedHandler) CreateInvitation(ctx context.Context, req CreateInvitationRequest, params CreateInvitationParams) (r CreateInvitationRes, _ error) {
@@ -1292,9 +1295,10 @@ func (UnimplementedHandler) ListIdpRevisions(ctx context.Context, params ListIdp
 //
 // Optional `status` and `type` filters narrow the page. Repeat `status` to match any of several
 // statuses, for example `status=pending&status=expired&status=rejected`. `expired` is derived on read
-// from `expires_at`. `expand=inviter` adds `inviter` to each invitation. Authenticate with a project
-// secret (`oauth2`) or a console session cookie (`sessionCookie`). Listing needs the same project
-// `admin` check as `createGrant` (`POST /grants`).
+// from `expires_at`. `expand=inviter` adds `inviter` to each invitation; an access token issued for a
+// person needs `user.read` for it. Authenticate with a project secret (`oauth2`) or a console session
+// cookie (`sessionCookie`). Listing needs the same project `admin` check as `createGrant`
+// (`POST /grants`).
 //
 // GET /invitations
 func (UnimplementedHandler) ListInvitations(ctx context.Context, params ListInvitationsParams) (r ListInvitationsRes, _ error) {
