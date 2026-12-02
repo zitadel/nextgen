@@ -81,6 +81,9 @@ func (h *Handler) ListSchemas(ctx context.Context, params api.ListSchemasParams)
 			return nil, domain.ErrJSONSchemaPermissionDenied().
 				WithMessage("expanding a schema's in_use flag requires read on the whole project")
 		}
+		if err := requireExpandCeiling(ctx, "schema-expand", string(api.SchemaExpandInUse)); err != nil {
+			return nil, err
+		}
 		scopeCtx, _ := GetScopeContext(ctx)
 		if scopeCtx.PrincipalType != domain.AuthzPrincipalTypeUser {
 			if err := requireExpandScope(ctx, "user.read", domain.ErrJSONSchemaPermissionDenied,
