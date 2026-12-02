@@ -1,10 +1,8 @@
 import { applySession } from "@zitadel/api-mock";
-import { serveMockFlowApi } from "@zitadel/api-mock/vitest-browser";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { it } from "@zitadel/api-mock/vitest-browser";
+import { afterEach, describe, expect, vi } from "vitest";
 
 import { sessionStore, userStore } from "../../session.js";
-
-serveMockFlowApi();
 
 afterEach(() => {
   vi.useRealTimers();
