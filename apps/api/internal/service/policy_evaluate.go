@@ -17,6 +17,8 @@ type EvaluatePolicyInput struct {
 	PasswordSet *PasswordSetEvaluation
 	// UserCreate is the request of an [OperationUserCreate] dry run.
 	UserCreate *UserCreateEvaluation
+	// ClientAdmit is the request of an [OperationClientAdmit] dry run.
+	ClientAdmit *ClientAdmitEvaluation
 }
 
 // PasswordSetEvaluation is a password set as a dry run states it: the
@@ -33,6 +35,12 @@ type PasswordSetEvaluation struct {
 // solved, which a real sign-up proves by solving it.
 type UserCreateEvaluation struct {
 	SolvedChallenge string
+}
+
+// ClientAdmitEvaluation is a client as a dry run states it: the client ID it
+// would present, the URL of its metadata document. Nothing is fetched.
+type ClientAdmitEvaluation struct {
+	ClientID string
 }
 
 // PolicyDecision is what the operation would answer: allowed, or refused
@@ -66,9 +74,8 @@ func (s *PolicyService) Evaluate(ctx context.Context, in EvaluatePolicyInput) (_
 			return nil, domain.ErrInternal(errors.New("no password set to evaluate"))
 		}
 		gate := &PasswordPolicy{
-			engine:   s.engine,
-			resolver: instanceResolver{inst},
-			history:  statedPasswordHistory(in.PasswordSet.HistoryMatches),
+			operationGate: passwordGate(s.engine, instanceResolver{inst}, nil),
+			history:       statedPasswordHistory(in.PasswordSet.HistoryMatches),
 		}
 		_, err := gate.CheckPassword(ctx, SetPasswordInput{
 			Password:    in.PasswordSet.Password,
@@ -79,8 +86,14 @@ func (s *PolicyService) Evaluate(ctx context.Context, in EvaluatePolicyInput) (_
 		if in.UserCreate == nil {
 			return nil, domain.ErrInternal(errors.New("no sign-up to evaluate"))
 		}
-		gate := &UserCreatePolicy{engine: s.engine, resolver: instanceResolver{inst}}
+		gate := &UserCreatePolicy{userCreateGate(s.engine, instanceResolver{inst}, nil)}
 		return userCreateDecision(gate.CheckSolved(ctx, "", in.UserCreate.SolvedChallenge))
+	case OperationClientAdmit:
+		if in.ClientAdmit == nil {
+			return nil, domain.ErrInternal(errors.New("no client to evaluate"))
+		}
+		gate := &ClientAdmissionPolicy{engine: s.engine, resolver: instanceResolver{inst}}
+		return clientAdmitDecision(gate.Check(ctx, "", "", in.ClientAdmit.ClientID))
 	default:
 		// The config passed its template, so the operation exists; it only has
 		// no dry run yet. TestPolicyService_EvaluateCoversEveryTemplate fails
@@ -127,12 +140,34 @@ func userCreateDecision(err error) (*PolicyDecision, error) {
 	return nil, domain.ErrInternal(err).WithMessage("failed to evaluate the user create policy")
 }
 
+// clientAdmitDecision turns Check's answer into a decision. A client the
+// policy does not admit, and a client ID that is no document URL, are the
+// decision, with the code the OAuth server's refusal is logged with; the
+// live refusal names no rules, so neither does the decision. Anything else
+// is a server fault.
+func clientAdmitDecision(err error) (*PolicyDecision, error) {
+	if err == nil {
+		return &PolicyDecision{Allowed: true}, nil
+	}
+	if errors.Is(err, domain.ErrClientDocumentNotAdmitted()) {
+		return &PolicyDecision{Code: domain.ErrClientDocumentNotAdmitted().Code}, nil
+	}
+	if errors.Is(err, domain.ErrClientDocumentInvalid("")) {
+		return &PolicyDecision{Code: domain.ErrClientDocumentInvalid("").Code}, nil
+	}
+	return nil, domain.ErrInternal(err).WithMessage("failed to evaluate the client admission policy")
+}
+
 // instanceResolver resolves the one instance a dry run evaluates, whatever
-// the project.
+// the project or the deployment.
 type instanceResolver struct{ inst *policy.Instance }
 
-func (r instanceResolver) ResolvePolicy(context.Context, string, string) (*policy.Instance, error) {
+func (r instanceResolver) ResolveDeploymentPolicy(context.Context, string, string, string) (*policy.Instance, error) {
 	return r.inst, nil
+}
+
+func (r instanceResolver) ResolvePolicy(context.Context, string, string) (ResolvedPolicy, error) {
+	return ResolvedPolicy{Instance: r.inst}, nil
 }
 
 // statedPasswordHistory is the history a dry run states instead of reading

@@ -20,15 +20,16 @@ type EmitSpec struct {
 	UserID    string
 	Payload   any
 	SessionID *string
-	// FlowID, when set and not empty, is the event's login flow in place of
-	// the request's own. The handoff exchange sets it: a service call whose
-	// flow is the one of the attempt it consumed.
-	FlowID *string
 	// ActorID and ActorType, when set, name the event's actor in place of the
 	// request's. token_id has no override: it is always the credential the
 	// request presented.
 	ActorID   *string
 	ActorType *domain.EventActorType
+	// ClientID, when set, names the OAuth client the event belongs to in
+	// place of the request's: the client an authorization request names, or
+	// whose code or refresh token it is. The OAuth endpoints authenticate no
+	// bearer, so the request's own is empty there (ADR 048 §5).
+	ClientID string
 }
 
 // Emit builds and inserts a Path B event. Empty ProjectID skips the insert
@@ -48,14 +49,14 @@ func Emit(ctx context.Context, stmts EventInserter, spec EmitSpec) error {
 	if spec.SessionID != nil {
 		ev.SessionID = spec.SessionID
 	}
-	if spec.FlowID != nil && *spec.FlowID != "" {
-		ev.FlowID = spec.FlowID
-	}
 	if spec.ActorID != nil {
 		ev.ActorID = spec.ActorID
 	}
 	if spec.ActorType != nil {
 		ev.ActorType = spec.ActorType
+	}
+	if spec.ClientID != "" {
+		ev.ClientID = spec.ClientID
 	}
 	ev, err := WithPayload(ev, spec.Payload)
 	if err != nil {

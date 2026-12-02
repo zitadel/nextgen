@@ -3,6 +3,7 @@ package oauth
 import (
 	"net/http"
 	"net/url"
+	"time"
 
 	"github.com/rs/cors"
 	"github.com/zitadel/oidc/v3/pkg/oidc"
@@ -23,7 +24,26 @@ type Config struct {
 	Admission       Admission
 	Settings        SettingsSource
 	Clients         ClientResolver
+	// ClientDocuments says whether a project's issuer admits clients that
+	// present a client ID metadata document, which its metadata then says
+	// too. Nil, none does.
+	ClientDocuments ClientDocumentAdmission
 	AuthRequests    AuthRequestStore
+	// RefreshTokens renews grants. Nil, the refresh grant is not served.
+	RefreshTokens RefreshStore
+	SigningKeys   SigningKeys
+	// JWKSMaxAge is how long a verifier may cache a project's JWKS: the
+	// propagation window of ADR 039 §1.
+	JWKSMaxAge time.Duration
+	// PlatformLoginPath is the path of the platform project's login page on
+	// the public base's origin: the Console's sign-in. The platform issuer is
+	// never reached through an app's proxy, so no request names it. Empty,
+	// the issuer sends a browser to the default path.
+	PlatformLoginPath string
+	// PlatformAPI is the API the platform project's issuer signs tokens for:
+	// the server's own (ADR 036, amendment of 2026-11-25). Nil, no request
+	// may name a resource.
+	PlatformAPI *ProtectedAPI
 }
 
 // Handlers are the two handlers of the OAuth server. Metadata answers the
@@ -44,9 +64,15 @@ type server struct {
 // page for a browser, at every endpoint not implemented yet.
 type opServer struct {
 	op.UnimplementedServer
-	settings     SettingsSource
-	clients      ClientResolver
-	authRequests AuthRequestStore
+	platformEnabled bool
+	settings        SettingsSource
+	clients         ClientResolver
+	authRequests    AuthRequestStore
+	refreshTokens   RefreshStore
+	signingKeys     SigningKeys
+	jwksMaxAge      time.Duration
+	platformAPI     *ProtectedAPI
+	platformLogin   string
 }
 
 // New builds the handlers. Both take the same tenant prefix and the same
@@ -55,14 +81,25 @@ type opServer struct {
 func New(cfg Config) *Handlers {
 	s := &server{platformEnabled: cfg.PlatformEnabled, publicBase: cfg.PublicBase, admission: cfg.Admission}
 	metadata := op.RegisterMetadataServer(
-		metadataServer{settings: cfg.Settings, endpoints: NewEndpointFactory(cfg.PublicBase)},
+		metadataServer{settings: cfg.Settings, endpoints: NewEndpointFactory(cfg.PublicBase), platformAPI: cfg.PlatformAPI, clientDocuments: cfg.ClientDocuments},
 		op.WithTenantPrefix(Prefix),
 		op.WithHTTPMiddleware(httputil.WithForwardedNoStore, s.withIssuer),
 		op.WithServerCORSOptions(corsOptions()),
 	)
-	opHandler := op.RegisterServer(opServer{settings: cfg.Settings, clients: cfg.Clients, authRequests: cfg.AuthRequests}, opEndpoints(),
+	ops := opServer{
+		platformEnabled: cfg.PlatformEnabled,
+		settings:        cfg.Settings,
+		clients:         cfg.Clients,
+		authRequests:    cfg.AuthRequests,
+		refreshTokens:   cfg.RefreshTokens,
+		signingKeys:     cfg.SigningKeys,
+		jwksMaxAge:      cfg.JWKSMaxAge,
+		platformAPI:     cfg.PlatformAPI,
+		platformLogin:   cfg.PlatformLoginPath,
+	}
+	opHandler := op.RegisterServer(ops, opEndpoints(),
 		op.WithTenantPrefix(Prefix),
-		op.WithHTTPMiddleware(httputil.WithForwardedNoStore, withoutLoggedState, withErrorPages, s.withIssuer),
+		op.WithHTTPMiddleware(httputil.WithForwardedNoStore, withoutLoggedState, withErrorPages, s.withIssuer, withIssuerInRefusals),
 		op.WithServerCORSOptions(corsOptions()),
 	)
 	return &Handlers{Metadata: metadata, OP: opHandler}

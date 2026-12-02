@@ -1151,7 +1151,7 @@ func TestDeleteUserAction_RevokesTheUsersGrants(t *testing.T) {
 		).AnyTimes()
 		gomock.InOrder(
 			stmts.EXPECT().UserExists(gomock.Any(), "proj_platform", "user_1").Return(true, nil),
-			stmts.EXPECT().ListProjectsOwnedThroughMember(gomock.Any(), "user_1"),
+			stmts.EXPECT().ListProjectsOwnedThroughMember(gomock.Any(), "user_1", ""),
 			stmts.EXPECT().DeleteUserByID(gomock.Any(), "proj_platform", "user_1"),
 			stmts.EXPECT().RevokeAuthzAssignmentsByPrincipal(gomock.Any(), domain.AuthzPrincipalTypeUser, "user_1").
 				Return([]*domain.AuthzAssignment{

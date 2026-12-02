@@ -117,6 +117,13 @@ type CreateTeamParams struct {
 	ProjectID ProjectID
 }
 
+// CreateTeamMembershipParams is parameters of createTeamMembership operation.
+type CreateTeamMembershipParams struct {
+	// The team ID: the `id` that `createTeam` (`POST /teams`) or `queryTeams` (`POST /teams/query`)
+	// returns.
+	TeamID TeamID
+}
+
 // CreateUserParams is parameters of createUser operation.
 type CreateUserParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
@@ -159,6 +166,16 @@ type DeleteGrantParams struct {
 	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
+}
+
+// DeleteTeamMembershipParams is parameters of deleteTeamMembership operation.
+type DeleteTeamMembershipParams struct {
+	// The team ID: the `id` that `createTeam` (`POST /teams`) or `queryTeams` (`POST /teams/query`)
+	// returns.
+	TeamID TeamID
+	// The user ID: the `id` that `createUser` (`POST /users`) or `queryUsers` (`POST /users/query`)
+	// returns.
+	UserID UserID
 }
 
 // DeleteUserParams is parameters of deleteUser operation.
@@ -513,6 +530,8 @@ type GetUserParams struct {
 
 // GetUserPasswordStateParams is parameters of getUserPasswordState operation.
 type GetUserPasswordStateParams struct {
+	// The user ID: the `id` that `createUser` (`POST /users`) or `queryUsers` (`POST /users/query`)
+	// returns.
 	UserID UserID
 }
 
@@ -601,6 +620,11 @@ type ListEventsParams struct {
 	SessionID OptString `json:",omitempty,omitzero"`
 	// Only events of this login flow ID.
 	FlowID OptString `json:",omitempty,omitzero"`
+	// Only events of this chain: the requests that one sign-in, invitation or project claim took, whoever
+	// sent them. Read the ID from the `correlation_id` of an event in the chain. Events recorded by a
+	// server version before this filter existed are not matched; they leave the list as retention removes
+	// them.
+	CorrelationID OptString `json:",omitempty,omitzero"`
 	// Only events of this HTTP request ID.
 	RequestID OptString `json:",omitempty,omitzero"`
 	// Only events with this device fingerprint ID.
@@ -830,17 +854,6 @@ type ListPolicyRevisionsParams struct {
 	PageToken OptPageToken `json:",omitempty,omitzero"`
 }
 
-// ListProjectAdminsParams is parameters of listProjectAdmins operation.
-type ListProjectAdminsParams struct {
-	// Maximum number of items to return.
-	Limit OptLimit `json:",omitempty,omitzero"`
-	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
-	// previous response. Omit to start from the beginning. Its format is opaque and may change between
-	// releases.
-	PageToken OptPageToken `json:",omitempty,omitzero"`
-	ProjectID ProjectID
-}
-
 // ListProjectMembersParams is parameters of listProjectMembers operation.
 type ListProjectMembersParams struct {
 	// Maximum number of items to return.
@@ -1018,6 +1031,14 @@ type PublishSchemaParams struct {
 	// The team ID: the `id` that `createTeam` (`POST /teams`) or `queryTeams` (`POST /teams/query`)
 	// returns.
 	TeamID OptTeamID `json:",omitempty,omitzero"`
+}
+
+// QueryApplicationsParams is parameters of queryApplications operation.
+type QueryApplicationsParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
+	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// `ZITADEL_PROJECT_ID`.
+	ProjectID ProjectID
 }
 
 // QueryGrantsParams is parameters of queryGrants operation.

@@ -56,6 +56,12 @@ type SetPasswordInput struct {
 	// administrator must not learn whether a guess matches an old one. No
 	// caller sets it yet; the self-service change and reset journeys will.
 	SelfService bool
+	// NewUser is true when the set is part of creating the user, who does not
+	// exist when the password is checked.
+	NewUser bool
+	// EarlyCheck is true for a check ahead of the set itself, which checks
+	// again: its decision is not recorded.
+	EarlyCheck bool
 }
 
 type GetUserInput struct {
@@ -1553,7 +1559,7 @@ func (o *DeleteUserAction) Apply(ctx context.Context, stmts AllStatements) error
 	// so there is no owner to keep. The check runs first: DeleteUserByID
 	// drops the membership edges it reads.
 	if exists {
-		if err := ensureProjectOwnerRemains(ctx, stmts, o.UserID); err != nil {
+		if err := ensureProjectOwnerRemains(ctx, stmts, o.UserID, ""); err != nil {
 			return err
 		}
 	}

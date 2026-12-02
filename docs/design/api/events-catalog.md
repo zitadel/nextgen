@@ -89,10 +89,12 @@ same TX (shared `request_id`).
 ### SIEM join path
 
 Event **columns** carry correlation: `request_id`, `session_id`, `flow_id`,
-`client_id`, `token_id`, `actor_id`, `entity_id`, `user_id`.
+`correlation_id`, `client_id`, `token_id`, `actor_id`, `entity_id`, `user_id`.
 
 Path A `request.api` may also carry observed requestor context on metadata
-(`ip`, `user_agent`, `origin` under `client`). Join Path B mutations to that
+(`ip`, `user_agent`, `origin` under `client`), and `invoked_by: "mcp"` when
+the MCP endpoint made the request for a tool call
+([ADR 048, amendment of 2026-12-02](../../adrs/048-wide-events-internal-audit-primitive.md#amendment-2026-12-02-what-invoked-a-request)). Join Path B mutations to that
 snapshot via `request_id`. Exported events enable offline SIEM rules; they
 are not inputs to the live risk evaluator
 ([bot-detection.md](../flowengine/bot-detection.md)).
@@ -108,10 +110,37 @@ are not inputs to the live risk evaluator
   exchange's caller, the app, and its user is the payload's `user_id`.
   [events-for-people.md](events-for-people.md#4-the-actor-is-the-authenticated-caller)
   proposes one rule.
+- Clients: `client_id` is the OAuth client of the credential the request
+  presented. The OAuth endpoints authenticate no bearer, so their events name
+  the client themselves: `auth.request.created` the client the request names,
+  `auth.request.exchange.failed` the client that presented the code, and the
+  `auth.token.issued` and `auth.token.revoked` of a code or refresh grant the
+  grant's client. A filter on `client_id` then finds an application's tokens
+  beside the requests they authenticated.
 - Tokens: `token_id` is the credential the request presented, on every event,
   and never the token an event is about; that one is `entity_id`. An export
   joins the requests a token authenticates to its `auth.token.issued` by
   `token_id` ↔ `entity_id`; `GET /events` has no `token_id` filter.
+
+### The chain an event belongs to
+
+`correlation_id` joins the requests one piece of work took, whoever sent
+them, and is a filter of `GET /events` that reads its own index. No emitter
+sets it: a request inherits it from the carrier it reads or creates
+([ADR 048](../../adrs/048-wide-events-internal-audit-primitive.md#amendment-2026-11-26-a-correlation-id-that-requests-inherit)),
+and every event it writes from then on carries it, its `request.api`
+included.
+
+| Chain | Starts with | Ends with |
+|-------|-------------|-----------|
+| A sign-in | `auth.request.created` at the OAuth authorization endpoint, else the first `auth.attempt.created` of the login flow | `session.established` and `auth.token.issued` of the handoff exchange, or the `auth.token.issued` of the code's redemption |
+| An invitation | `invitation.created` | `invitation.accepted` with its `authz.granted`, `invitation.rejected`, or `invitation.cancelled`; a replacement stays in the chain |
+| A project claim | the init's `request.api` | the completion's `authz.granted` |
+
+An event of a request that reads no carrier has none: `request_id` joins the
+events of that request. A session and a token are no carriers, so what they
+authenticate afterwards is in no chain. The `journey_id` in an invitation
+event's payload equals its `correlation_id`.
 
 ### The user an event concerns
 
@@ -121,7 +150,8 @@ are not inputs to the live risk evaluator
 
 - The user as a record: `user.created`, `user.updated`, `user.deleted`.
 - A session or a token that belongs to a user: `session.established`,
-  `session.deleted`, `auth.token.issued`, `auth.token.revoked`.
+  `session.deleted`, `auth.token.issued`, `auth.token.revoked`, and a code
+  refused at redemption: `auth.request.exchange.failed`.
 - A sign-in, once its attempt has resolved a user: `auth.attempt.created`,
   `auth.attempt.handed_off`, `auth.check.succeeded`, `auth.check.failed`,
   `auth.sso.authorization.failed`, `auth.sso.exchange.failed`,
@@ -129,9 +159,13 @@ are not inputs to the live risk evaluator
 - A credential or an identity of a user: `auth.factor.password.set`,
   `auth.factor.passkey.enrolled`, `idp.identity_link.created`.
 - A grant to a user: `authz.granted`, `authz.revoked`.
+- A user's membership of a team: `team.membership.updated`.
+- A policy decision on the password of an existing user:
+  `policy.evaluate.denied`, `policy.evaluate.allowed`.
 
 An event of these types that concerns no user leaves it empty: an anonymous
-session, a check before the identifier resolved, a grant to a team or a key.
+session, a check before the identifier resolved, a grant to a team or a key,
+a policy decision at sign-up.
 `TestUserEventsSetUserID` holds the emitters to this list. The payload's
 `user_id` stays where it is.
 
@@ -185,15 +219,19 @@ tracked below.
 | `CreateTeam` | `team.created` | `admin` | `team` | `name` |
 | `UpdateTeam` | `team.updated` | `admin` | `team` | delta: `name` |
 | `DeactivateTeam` (when status changed) | `team.deactivated` | `admin` | `team` | _(empty)_ |
-| `CreateToken` / session mint / `GenerateJWE` | `auth.token.issued` | `auth` | `token` | `scopes[]` |
+| `createTeamMembership` / `deleteTeamMembership` (when the membership changed) | `team.membership.updated` | `admin` | `team` | `user_id`, `team_id`, `status` |
+| `CreateToken` / session mint / `GenerateJWE` / authorization code redemption (`RedeemCode`) / a refresh (`RefreshService.Refresh`) | `auth.token.issued` | `auth` | `token` | `scopes[]`, `client_id` (code redemption and refresh only) |
+| `RedeemCode` started a refresh grant, for a request that was granted `offline_access` (`CreateRefreshGrant`) | `auth.token.issued` | `auth` | `refresh_grant` | `scopes[]` (`offline_access` among them), `client_id`; `user_id` and `session_id` columns set. A rotation (`RotateRefreshGrant`) writes no event of its own: the refresh writes the access token's |
 | `DeleteTokenByID` / `RevokeToken` | `auth.token.revoked` | `auth` | `token` | _(empty)_ |
-| Session delete token peers (`DeleteTokensBySessionID`; token ids unavailable) | `auth.token.revoked` | `auth` | `token` | _(empty; `session_id` column set, `entity_id` empty)_ |
+| Session delete token peers (`DeleteTokensBySessionID`, `DeleteRefreshGrantsBySessionID`; ids unavailable) | `auth.token.revoked` | `auth` | `token` | _(empty; `session_id` column set, `entity_id` empty)_ |
+| A refresh ended its grant (`DeleteRefreshGrant`): a refresh token replaced longer ago than a minute was presented, the grant expired, or its session or user is no longer active | `auth.token.revoked` | `auth` | `refresh_grant` | _(empty; `user_id` and `session_id` columns set)_ |
 | `CreateSession` / `ExchangeSession` | `session.established` | `session` | `session` | `user_id` (secondary) |
 | `DeleteSessionByID` (operator/API revoke) | `session.deleted` | `session` | `session` | `reason` (`revoked`) |
 | Signup challenge issued | `flow.signup_challenge.issued` | `auth` | `challenge` | _(empty; challenge ID and flow ID on event columns)_ |
 | Signup proof consumed | `flow.signup_challenge.consumed` | `auth` | `challenge` | _(empty; challenge ID and flow ID on event columns)_ |
 | `CreateAuthAttempt` | `auth.attempt.created` | `auth` | `auth_attempt` | _(empty; `flow_id` / `session_id` columns)_ |
 | `CreateAuthRequest` (OAuth authorization endpoint) | `auth.request.created` | `auth` | `auth_request` | `client_id` |
+| `RedeemCode` refused a code it consumed (an unknown code consumes nothing and writes no event) | `auth.request.exchange.failed` | `auth` | `auth_request` | `client_id` (the client that presented the code), `reason` (`client_mismatch`, `code_expired`, `redirect_uri_mismatch`, `code_verifier_missing`, `code_verifier_invalid`, `code_verifier_unexpected`, `resource_mismatch`, `release_revoked`, `session_not_active`, `user_not_active`); `user_id` and `session_id` columns set |
 | `HandoffAuthAttempt` | `auth.attempt.handed_off` | `auth` | `auth_attempt` | _(empty; `session_id` column set)_ |
 | Challenge failed (not a sign-up's identifier that matches no account: that lookup asks whether the identifier is free, and counts only toward the challenge's failures) | `auth.check.failed` | `auth` | `check` | `check_id`, `check_type`, `auth_attempt_id` |
 | Challenge succeeded | `auth.check.succeeded` | `auth` | `check` | `check_id`, `check_type`, `auth_attempt_id` |
@@ -207,12 +245,15 @@ tracked below.
 | ReleaseService build (new OAuth settings revision) | `oauth_settings.created` | `admin` | `oauth_settings` | `enabled` |
 | PolicyService publish (first revision of an operation's policy) | `policy.created` | `admin` | `policy` | `operation`, `revision_id`, `config` |
 | PolicyService publish (later revision) | `policy.updated` | `admin` | `policy` | `operation`, `revision_id`, `config` |
+| A policy gate refuses its operation (best-effort, outside any transaction, so a decision can leave no event; ADR 093) | `policy.evaluate.denied` | `policy` | `policy` | `operation`, `revision_id`, `violations` |
+| A policy gate admits its operation, written the same way when it decides, when the server records every decision | `policy.evaluate.allowed` | `policy` | `policy` | `operation`, `revision_id` |
 | ReleaseService create | `release.created` | `admin` | `release` | `content_hash`, `message`, `git_sha`, `git_dirty`, `pointers` |
 | ReleaseService revoke | `release.revoked` | `admin` | `release` | `content_hash` |
 | IDPConnectionService create (new slug) | `idp.created` | `admin` | `idp_connection` | `slug`, `protocol`, `template`, `display_name`, `revision_id` |
 | IDPConnectionService revise (existing slug) | `idp.updated` | `admin` | `idp_connection` | `revision_id`; delta: `display_name`, `template` (when changed) |
 | ApplicationService create (new slug; a release build for a declared one) | `application.created` | `admin` | `application` | `slug`, `name`, `client_ids[]`, `revision_id` |
 | ApplicationService revise (existing slug; a release build for a declared one) | `application.updated` | `admin` | `application` | `revision_id`; delta: `name` (when changed), `client_ids[]` (the clients the revision added) |
+| ApplicationService retry of a keyed `POST /applications` (same `Idempotency-Key` and body; none when no client is rotated) | `application.client_secret.rotated` | `admin` | `application` | `client_ids[]` (the clients whose secrets were replaced), `revision_id` (the newest) |
 | `CreateIDPIdentityLink` (SSO sign-in creates the user and links the provider account, same TX) | `idp.identity_link.created` | `entity` | `idp_identity_link` | `connection_id`, `user_id` (secondary; never the provider subject or claims) |
 | DeploymentService create (deploy and rollback alike; one event per deployment, whatever the number of targets) | `deployment.created` | `admin` | `deployment` | `release_id`, `targets`, `reason`, `message`, `rollback_to` |
 | VariableService set (one event per row written; entering and replacing are the same event, since the value is the only difference and it never appears; a value written for both kinds is two rows) | `variable.set` | `entity` | `variable` | `kind` (with `entity_id`, the row key), `secret` |
@@ -221,6 +262,7 @@ tracked below.
 | GrantService create (`CreateAuthzAssignment` for user/team on project.viewer, editor, or admin) | `authz.granted` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `relation` |
 | GrantService revoke (`RevokeAuthzAssignment`) | `authz.revoked` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `relation` |
 | `DeleteUserByID` revoking the user's assignments (`RevokeAuthzAssignmentsByPrincipal`; one event per assignment, on its own project) | `authz.revoked` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `relation` |
+| `deleteTeamMembership` revoking the user's assignments limited to the team (`RevokeAuthzAssignment`; one event per assignment) | `authz.revoked` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `relation` |
 | Startup reconcile of the platform operators configuration (`CreateAuthzAssignment` / `RevokeAuthzAssignment` on the platform operator relation, [ADR 075](../../adrs/075-platform-operators.md)); actor type `system` | `authz.granted`, `authz.revoked` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `relation` |
 | InvitationService create, and the new row of a replace | `invitation.created` | `admin` | `invitation` | `type` and its object (`project_member` with `relation`), `journey_id`, `replaces_invitation_id`, `expires_at`; never the metadata or the token |
 | InvitationService cancel of a pending invitation, and the original a replace deletes | `invitation.cancelled` | `admin` | `invitation` | `journey_id`, `reason` (`cancelled` or `replaced`), `replaced_by_invitation_id` |
@@ -233,7 +275,8 @@ tracked below.
 internals without a product mutate API; signal category deferred until ADR 019
 writers exist; issuing a challenge or an sso state record (`IssueChallenge`,
 `IssueSSOState`), which mints the `check_id` the outcome event then carries;
-storing the rehash of an outdated password hash on sign-in, which rewrites the
+issuing an authorization code (`IssueCode`), whose redemption writes
+`auth.token.issued`; storing the rehash of an outdated password hash on sign-in, which rewrites the
 existing password row in place.
 
 ## Retired
@@ -265,7 +308,7 @@ Types planned but not yet emitted by a live producer. Follow-up issues:
 | `event_type` | Follow-up |
 |--------------|-----------|
 | `user.deactivated` | [#878](https://github.com/zitadel/nextgen/issues/878) per-row emit from team cascade / UserService.Deactivate — `reason` enum; no primary-id echo |
-| `team.membership.updated` | [#879](https://github.com/zitadel/nextgen/issues/879) membership + claim CompleteClaim path — join ids + status |
+| `team.membership.updated` from user creation with a team, the personal team and claim Complete | [#879](https://github.com/zitadel/nextgen/issues/879): these paths write memberships and emit nothing yet; the membership API emits it (Path B) |
 | `claim.challenge_created` / `claim.completed` | [#880](https://github.com/zitadel/nextgen/issues/880) claim lifecycle emitters |
 | `session.expired` | [#881](https://github.com/zitadel/nextgen/issues/881) session reaper |
 | `preview.expired` | [#2280](https://github.com/zitadel/nextgen/issues/2280) preview expiry sweep |

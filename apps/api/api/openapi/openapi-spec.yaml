@@ -95,7 +95,7 @@ tags:
       Applications authenticate their users via Zitadel, each through its
       OAuth clients. A registered application is written through the API as
       one revisioned document. These operations create or revise a registered
-      application and read one by ID.
+      application, query applications and read one by ID.
   - name: Policies
     description: |
       A policy holds the settings an operation is checked against, such as a
@@ -226,8 +226,6 @@ paths:
     $ref: endpoints/projects/query/methods.yaml
   /projects/{project_id}:
     $ref: endpoints/projects/by_id/methods.yaml
-  /projects/{project_id}/admins:
-    $ref: endpoints/projects/by_id/admins/methods.yaml
   /projects/{project_id}/members:
     $ref: endpoints/projects/by_id/members/methods.yaml
   /projects/{project_id}/claim/init:
@@ -272,6 +270,10 @@ paths:
     $ref: endpoints/teams/query/methods.yaml
   /teams/{team_id}:
     $ref: endpoints/teams/by_id/methods.yaml
+  /teams/{team_id}/memberships:
+    $ref: endpoints/teams/by_id/memberships/methods.yaml
+  /teams/{team_id}/memberships/{user_id}:
+    $ref: endpoints/teams/by_id/memberships/by_id/methods.yaml
   /search:
     $ref: endpoints/search/methods.yaml
   /branding:
@@ -292,6 +294,8 @@ paths:
     $ref: endpoints/idps/revisions/by_id/methods.yaml
   /applications:
     $ref: endpoints/applications/methods.yaml
+  /applications/query:
+    $ref: endpoints/applications/query/methods.yaml
   /applications/{application_id}:
     $ref: endpoints/applications/by_id/methods.yaml
   /applications/revisions/{revision_id}:
@@ -358,6 +362,8 @@ webhooks:
     $ref: endpoints/events/webhooks/application-created.yaml
   application.updated:
     $ref: endpoints/events/webhooks/application-updated.yaml
+  application.client_secret.rotated:
+    $ref: endpoints/events/webhooks/application-client_secret-rotated.yaml
   auth.attempt.created:
     $ref: endpoints/events/webhooks/auth-attempt-created.yaml
   auth.attempt.handed_off:
@@ -372,6 +378,8 @@ webhooks:
     $ref: endpoints/events/webhooks/auth-factor-password-set.yaml
   auth.request.created:
     $ref: endpoints/events/webhooks/auth-request-created.yaml
+  auth.request.exchange.failed:
+    $ref: endpoints/events/webhooks/auth-request-exchange-failed.yaml
   auth.sso.authorization.failed:
     $ref: endpoints/events/webhooks/auth-sso-authorization-failed.yaml
   auth.sso.exchange.failed:
@@ -418,6 +426,10 @@ webhooks:
     $ref: endpoints/events/webhooks/origin-removed.yaml
   policy.created:
     $ref: endpoints/events/webhooks/policy-created.yaml
+  policy.evaluate.allowed:
+    $ref: endpoints/events/webhooks/policy-evaluate-allowed.yaml
+  policy.evaluate.denied:
+    $ref: endpoints/events/webhooks/policy-evaluate-denied.yaml
   policy.updated:
     $ref: endpoints/events/webhooks/policy-updated.yaml
   preview.removed:
@@ -444,6 +456,8 @@ webhooks:
     $ref: endpoints/events/webhooks/team-created.yaml
   team.deactivated:
     $ref: endpoints/events/webhooks/team-deactivated.yaml
+  team.membership.updated:
+    $ref: endpoints/events/webhooks/team-membership-updated.yaml
   team.updated:
     $ref: endpoints/events/webhooks/team-updated.yaml
   user.create.failed:

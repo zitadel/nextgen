@@ -467,21 +467,33 @@ func TestValidationFieldPaths(t *testing.T) {
 // by client input or a caller's mistake. A service span keeps status Unset for
 // them. Map such a code to its 4xx when it reaches a handler, then drop it here.
 var unmappedClientCodes = map[string]bool{
-	"att.sso_state_invalid":       true,
-	"auth.csrf_invalid":           true,
-	"claim.session_expired":       true,
-	"claim.session_not_active":    true,
-	"claim.session_wrong_project": true,
-	"enc_key.no_replacement_key":  true,
-	"enc_key.not_found":           true,
-	"idp.endpoint_cleartext":      true,
-	"idp.endpoints_partial":       true,
-	"idp.protocol_block_missing":  true,
-	"idp.scopes_missing_openid":   true,
-	"tkn.invalid":                 true,
-	"tkn.invalid_tknid":           true,
-	"tkn.revoked":                 true,
-	"user.password_invalid":       true,
+	"att.sso_state_invalid":            true,
+	"auth.csrf_invalid":                true,
+	"authreq.code_invalid":             true,
+	"authreq.code_not_issued":          true,
+	"authreq.code_verifier_invalid":    true,
+	"authreq.code_verifier_missing":    true,
+	"authreq.code_verifier_unexpected": true,
+	"authreq.redirect_uri_mismatch":    true,
+	"authreq.resource_mismatch":        true,
+	"claim.session_expired":            true,
+	"claim.session_not_active":         true,
+	"claim.session_wrong_project":      true,
+	"clientdoc.invalid":                true,
+	"clientdoc.not_admitted":           true,
+	"clientdoc.unavailable":            true,
+	"enc_key.no_replacement_key":       true,
+	"enc_key.not_found":                true,
+	"idp.endpoint_cleartext":           true,
+	"idp.endpoints_partial":            true,
+	"idp.protocol_block_missing":       true,
+	"idp.scopes_missing_openid":        true,
+	"refresh.scope_not_granted":        true,
+	"refresh.token_invalid":            true,
+	"tkn.invalid":                      true,
+	"tkn.invalid_tknid":                true,
+	"tkn.revoked":                      true,
+	"user.password_invalid":            true,
 }
 
 // serverFaultStatus is the status each server-fault code is answered with.
@@ -1244,6 +1256,30 @@ func TestErrorResponsePasswordHashingBusyIs429(t *testing.T) {
 	require.Equal(t, http.StatusTooManyRequests, got.StatusCode)
 	require.Equal(t, api.ErrorCode("user.password_hashing_busy"), got.Response.Code)
 	require.False(t, domain.IsServerFault(domain.ErrUserPasswordHashingBusy()), "a service span must not end in error for it")
+}
+
+// A token refused for a scope it lacks is told so in the bearer challenge
+// (RFC 6750 §3.1), beside the body. No other refusal carries that challenge.
+func TestOgenErrorHandlerChallengesForAnInsufficientScope(t *testing.T) {
+	t.Parallel()
+	serve := func(err error) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		OgenErrorHandler(time.Second)(t.Context(), rec, httptest.NewRequest(http.MethodGet, "/", nil), err)
+		return rec
+	}
+
+	rec := serve(&ogenerrors.SecurityError{Err: domain.ErrAuthScopeInsufficient()})
+	require.Equal(t, http.StatusForbidden, rec.Code)
+	require.Equal(t, `Bearer error="insufficient_scope"`, rec.Header().Get("WWW-Authenticate"))
+	require.Contains(t, rec.Body.String(), `"auth.scope_insufficient"`)
+
+	for name, err := range map[string]error{
+		"a failed CSRF check": &ogenerrors.SecurityError{Err: domain.ErrAuthCSRFInvalid()},
+		"no credential":       &ogenerrors.SecurityError{Err: ogenerrors.ErrSecurityRequirementIsNotSatisfied},
+		"a missing resource":  domain.ErrUserNotFound(),
+	} {
+		require.Empty(t, serve(err).Header().Get("WWW-Authenticate"), name)
+	}
 }
 
 // Only the password-hashing busy 429 carries Retry-After: the wait in whole

@@ -100,6 +100,8 @@ bundle in [`openapi-list-conventions.test.mjs`](../../../../scripts/openapi-list
   `collection-plural` gates it.
 - Name a departure in that test's `KNOWN_VIOLATIONS` (to fix) or `EXEMPT` (by
   design), with its reason; an entry that finds nothing fails the test.
+- Declare an `expand` as a `<resource>-expand` enum and name the scope each value reads in
+  `expandScopes` ([authz.go](../../internal/api/authz.go)); `TestEveryExpandNamesTheScopeItReads` gates it.
 
 ## Identifiers on the wire
 
@@ -123,12 +125,53 @@ no command answers to.
 
 ## Destructive operations — `x-zitadel-destructive`
 
-- Every `DELETE` is destructive; a `POST` that removes, revokes or rolls back
-  says so with `x-zitadel-destructive: true` after its `x-zitadel-cli`.
+- Every `DELETE` is destructive; a `POST` that removes, revokes or rolls back,
+  or that replaces what a project serves, as a deployment does, says so with
+  `x-zitadel-destructive: true` after its `x-zitadel-cli`.
+- So does a write that replaces a user's credential, as `setUserPassword` does:
+  the one it replaces cannot be put back.
+- Mark no removal `x-zitadel-unasked` on your own: the MCP endpoint sends such a call without
+  its question, and only `cancelInvitation` is, by ADR 092 §6; `TestCatalogMarksWhatIsSentUnasked` gates it.
 - A `PATCH` is not marked, though a merge-patch `null` removes what it names:
   updates are not guarded yet, and need a follow-up of their own.
-- The CLI's client only exposes a destructive operation behind a confirmation
-  ([consent](../../../cli/src/lib/consent/consent.ts)).
+- The CLI asks before it runs an operation marked destructive: the `api` command and
+  each `Destructive` command ([consent](../../../cli/src/lib/consent/consent.ts)).
+- Name the resource's own `.delete` scope on an operation that removes (`DELETE`, `delete…`,
+  `remove…`, `revoke…`, `cancel…`); `check-openapi-rules` gates it and lists the exceptions.
+
+## Read-only operations — `x-zitadel-read-only`
+
+- Every `GET` only reads; a `POST` that searches or evaluates and changes
+  nothing says so with `x-zitadel-read-only: true` after its `x-zitadel-cli`.
+- The server's MCP endpoint marks such an operation's tool read-only, and a
+  client may then call it without asking its user
+  ([ADR 092](../../../../docs/adrs/092-mcp-server.md)).
+- The endpoint shows a client a tool only when its credential carries every
+  scope the operation names under `oauth2`, so name the scope that fits.
+
+## Application operations — `x-zitadel-plane`
+
+- An operation an application's backend calls while one of its users signs in
+  (an auth attempt, a session's creation or exchange, a passkey registration)
+  says so with `x-zitadel-plane: app`
+  ([ADR 036](../../../../docs/adrs/036-api-credential-planes.md)).
+- `app` is the only value; an operation that says nothing is an operator's.
+  The MCP endpoint offers no `app` operation.
+
+## Operations that return a credential — `x-zitadel-returns-secret`
+
+- An operation whose response carries a secret the server shows once, a link
+  that gives a role to whoever opens it, or a token that signs a caller in,
+  says so with `x-zitadel-returns-secret: true`.
+- The MCP endpoint's tool for it tells the agent that the answer holds a
+  credential ([ADR 092 §4](../../../../docs/adrs/092-mcp-server.md#4-the-spec-says-what-may-be-a-tool)).
+
+## Notes for agents — `x-zitadel-agent-note`
+
+- Where an agent would guess wrong from the first sentence, the only one the
+  MCP endpoint shows, add `x-zitadel-agent-note` beside the `x-zitadel-` keys.
+- Keep it to one or two sentences under 400 bytes; the description still says
+  it in full ([ADR 092 §3](../../../../docs/adrs/092-mcp-server.md#3-one-tool-per-operation-and-the-list-has-a-budget)).
 
 ## Descriptions — the first sentence stands alone
 

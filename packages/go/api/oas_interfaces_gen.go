@@ -9,6 +9,10 @@ type AddProjectOriginRes interface {
 	addProjectOriginRes()
 }
 
+type ApplicationClientSecretRotatedRes interface {
+	applicationClientSecretRotatedRes()
+}
+
 type ApplicationCreatedRes interface {
 	applicationCreatedRes()
 }
@@ -43,6 +47,10 @@ type AuthFactorPasswordSetRes interface {
 
 type AuthRequestCreatedRes interface {
 	authRequestCreatedRes()
+}
+
+type AuthRequestExchangeFailedRes interface {
+	authRequestExchangeFailedRes()
 }
 
 type AuthSsoAuthorizationFailedRes interface {
@@ -137,6 +145,10 @@ type CreateSessionRes interface {
 	createSessionRes()
 }
 
+type CreateTeamMembershipRes interface {
+	createTeamMembershipRes()
+}
+
 type CreateTeamRes interface {
 	createTeamRes()
 }
@@ -155,6 +167,10 @@ type DeactivateTeamRes interface {
 
 type DeleteGrantRes interface {
 	deleteGrantRes()
+}
+
+type DeleteTeamMembershipRes interface {
+	deleteTeamMembershipRes()
 }
 
 type DeleteUserRes interface {
@@ -405,10 +421,6 @@ type ListPolicyRevisionsRes interface {
 	listPolicyRevisionsRes()
 }
 
-type ListProjectAdminsRes interface {
-	listProjectAdminsRes()
-}
-
 type ListProjectMembersRes interface {
 	listProjectMembersRes()
 }
@@ -461,6 +473,14 @@ type PolicyCreatedRes interface {
 	policyCreatedRes()
 }
 
+type PolicyEvaluateAllowedRes interface {
+	policyEvaluateAllowedRes()
+}
+
+type PolicyEvaluateDeniedRes interface {
+	policyEvaluateDeniedRes()
+}
+
 type PolicyUpdatedRes interface {
 	policyUpdatedRes()
 }
@@ -503,6 +523,10 @@ type PublishPolicyRes interface {
 
 type PublishSchemaRes interface {
 	publishSchemaRes()
+}
+
+type QueryApplicationsRes interface {
+	queryApplicationsRes()
 }
 
 type QueryGrantsRes interface {
@@ -603,6 +627,10 @@ type TeamCreatedRes interface {
 
 type TeamDeactivatedRes interface {
 	teamDeactivatedRes()
+}
+
+type TeamMembershipUpdatedRes interface {
+	teamMembershipUpdatedRes()
 }
 
 type TeamUpdatedRes interface {

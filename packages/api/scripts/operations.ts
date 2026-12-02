@@ -27,6 +27,9 @@ type Operation = {
   responses?: Record<string, Media>;
   "x-zitadel-cli"?: unknown;
   "x-zitadel-destructive"?: unknown;
+  "x-zitadel-read-only"?: unknown;
+  "x-zitadel-plane"?: unknown;
+  "x-zitadel-returns-secret"?: unknown;
 };
 type PathItem = { parameters?: Parameter[] } & Partial<Record<(typeof METHODS)[number], Operation>>;
 
@@ -78,7 +81,29 @@ function operationOf(path: string, method: string, item: PathItem, operation: Op
     cli: typeof operation["x-zitadel-cli"] === "string" ? operation["x-zitadel-cli"] : null,
     // Every DELETE removes something; any other method says so itself.
     destructive: method === "delete" || operation["x-zitadel-destructive"] === true,
+    // Every GET only reads; a POST that searches or evaluates says so itself.
+    readOnly: method === "get" || operation["x-zitadel-read-only"] === true,
+    plane: plane(operation),
+    returnsSecret: operation["x-zitadel-returns-secret"] === true,
   };
+}
+
+/**
+ * The plane an operation says it belongs to (`x-zitadel-plane`). Only `app` is
+ * said: an operation that says nothing belongs to whoever its credential
+ * admits. Any other value is a typo, which fails the generation.
+ */
+function plane(operation: Operation): "app" | null {
+  const value = operation["x-zitadel-plane"];
+  if (value === undefined) {
+    return null;
+  }
+  if (value !== "app") {
+    throw new Error(
+      `${operation.operationId} sets x-zitadel-plane to ${JSON.stringify(value)}; the only value is "app"`,
+    );
+  }
+  return "app";
 }
 
 /** How an operation is authenticated, in the docs' vocabulary (apps/docs/lib/sdk-sample.ts). */
@@ -278,12 +303,28 @@ export type ApiOperation = Readonly<{
    * any other operation that sets \`x-zitadel-destructive\`.
    */
   destructive: boolean;
+  /**
+   * Whether it changes nothing: every \`GET\`, and a \`POST\` that searches or
+   * evaluates and sets \`x-zitadel-read-only\`.
+   */
+  readOnly: boolean;
+  /**
+   * \`app\` for an operation an application's backend calls while one of its
+   * users signs in (\`x-zitadel-plane\`), which an operator has no use for.
+   * \`null\` for every other operation.
+   */
+  plane: "app" | null;
+  /**
+   * Whether its response carries a credential the server shows once or that
+   * signs a caller in (\`x-zitadel-returns-secret\`).
+   */
+  returnsSecret: boolean;
 }>;
 
 /** Every operation of the API, in the order the spec declares them. */
 export const operations: readonly ApiOperation[] = ${JSON.stringify(operations, null, 2)};
 
-/** The client functions that run a destructive operation, to narrow the client by. */
+/** The client functions that run a destructive operation, as the spec marks them. */
 export const destructiveOperations = ${JSON.stringify(destructive, null, 2)} as const satisfies readonly (keyof typeof endpoints)[];
 
 /** The name of a client function that runs a destructive operation. */

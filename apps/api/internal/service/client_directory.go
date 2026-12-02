@@ -1,0 +1,216 @@
+package service
+
+import (
+	"cmp"
+	"context"
+	"net/url"
+	"strings"
+
+	"github.com/zitadel/nextgen/internal/domain"
+)
+
+// applicationClients is what [ClientDirectory] needs of the applications.
+type applicationClients interface {
+	Client(ctx context.Context, projectID, deploymentID, clientID string) (domain.ApplicationClientDocument, error)
+	AuthenticateClient(ctx context.Context, projectID, deploymentID, clientID, secret string) (*ServedApplicationClient, error)
+	ServedClientOf(ctx context.Context, projectID, deploymentID, clientID string) (*ServedApplicationClient, error)
+}
+
+// clientDocumentReader reads the document a client presents as its ID.
+type clientDocumentReader interface {
+	Get(ctx context.Context, clientID string) (domain.ApplicationClientDocument, error)
+}
+
+// ClientDocumentAdmission decides whether a project's issuer admits clients
+// that present a client ID metadata document (ADR 082 §9).
+type ClientDocumentAdmission interface {
+	AdmitsClientDocuments(ctx context.Context, projectID string) (bool, error)
+}
+
+// clientAdmission is the policy a client with a document is held to before
+// its document is fetched: [ClientAdmissionPolicy].
+type clientAdmission interface {
+	Check(ctx context.Context, projectID, deploymentID, clientID string) error
+	CheckCurrent(ctx context.Context, projectID, clientID string) error
+}
+
+// PlatformClientDocuments admits client documents on the platform project's
+// issuer and on no other: a customer project keeps them off until its OAuth
+// settings can turn them on (ADR 082 §9). The zero value admits none
+// anywhere.
+type PlatformClientDocuments struct {
+	// Admitted is the server's oauth.client_documents setting.
+	Admitted bool
+}
+
+// AdmitsClientDocuments implements [ClientDocumentAdmission].
+func (p PlatformClientDocuments) AdmitsClientDocuments(_ context.Context, projectID string) (bool, error) {
+	return p.Admitted && projectID == domain.PlatformProjectID, nil
+}
+
+// RequestClient is what the sign-in shows of the client of an authorization
+// request.
+type RequestClient struct {
+	// Name is the client's name, or its application's.
+	Name string
+	// FirstParty is whether the client is the project's own, which is asked
+	// no consent (ADR 082 §3).
+	FirstParty bool
+	// Public is whether the client holds no secret.
+	Public bool
+	// DocumentHost is the host that serves the client's metadata document,
+	// empty for a client of an application.
+	DocumentHost string
+}
+
+// ClientDirectory finds the client of an OAuth request: a client of the
+// project's applications, or one that presents a client ID metadata
+// document where the project's issuer admits those and its policy admits
+// that one. Such a client is public, never first-party, and exists nowhere
+// but in its document.
+type ClientDirectory struct {
+	applications applicationClients
+	documents    clientDocumentReader
+	admission    ClientDocumentAdmission
+	policy       clientAdmission
+	// ownOrigin is the server's public origin. No client's document is
+	// fetched from it: the server would be asking itself who a client is.
+	ownOrigin string
+}
+
+// NewClientDirectory builds the directory. admission says which issuers
+// serve clients by their document at all, and policy which of those clients
+// a project admits. ownOrigin is the server's public origin, as a browser
+// spells it.
+func NewClientDirectory(applications applicationClients, documents clientDocumentReader, admission ClientDocumentAdmission, policy clientAdmission, ownOrigin string) *ClientDirectory {
+	return &ClientDirectory{applications: applications, documents: documents, admission: admission, policy: policy, ownOrigin: ownOrigin}
+}
+
+// AdmitsClientDocuments reports whether the project's issuer serves clients
+// by their document, which its metadata says.
+func (d *ClientDirectory) AdmitsClientDocuments(ctx context.Context, projectID string) (bool, error) {
+	return d.admission.AdmitsClientDocuments(ctx, projectID)
+}
+
+// Client finds the client for the release of deploymentID: the client that
+// release serves, or for a client with a document, the one its policy
+// admits.
+//
+// A caller that cannot vouch for a deployment names none, and a client with
+// a document is then held to the policy the project serves now.
+func (d *ClientDirectory) Client(ctx context.Context, projectID, deploymentID, clientID string) (_ domain.ApplicationClientDocument, err error) {
+	if !domain.IsClientDocumentID(clientID) {
+		return d.applications.Client(ctx, projectID, deploymentID, clientID)
+	}
+	ctx, end := startSpan(ctx, "ClientDirectory.Client")
+	defer end(&err)
+
+	if deploymentID != "" {
+		return d.document(ctx, projectID, deploymentID, clientID)
+	}
+	if err := d.servesDocument(ctx, projectID, clientID); err != nil {
+		return domain.ApplicationClientDocument{}, err
+	}
+	if err := d.policy.CheckCurrent(ctx, projectID, clientID); err != nil {
+		return domain.ApplicationClientDocument{}, err
+	}
+	return d.documents.Get(ctx, clientID)
+}
+
+// AuthenticateClient finds the client when secret is its secret. A client
+// with a document has none: it is public, and proves itself with PKCE.
+func (d *ClientDirectory) AuthenticateClient(ctx context.Context, projectID, deploymentID, clientID, secret string) (*ServedApplicationClient, error) {
+	if !domain.IsClientDocumentID(clientID) {
+		return d.applications.AuthenticateClient(ctx, projectID, deploymentID, clientID, secret)
+	}
+	return nil, domain.ErrApplicationClientSecretInvalid()
+}
+
+// RequestClient finds what the sign-in shows of the client.
+func (d *ClientDirectory) RequestClient(ctx context.Context, projectID, deploymentID, clientID string) (_ *RequestClient, err error) {
+	ctx, end := startSpan(ctx, "ClientDirectory.RequestClient")
+	defer end(&err)
+
+	if domain.IsClientDocumentID(clientID) {
+		document, err := d.document(ctx, projectID, deploymentID, clientID)
+		if err != nil {
+			return nil, err
+		}
+		host := clientDocumentHost(clientID)
+		return &RequestClient{Name: cmp.Or(document.Name, host), Public: true, DocumentHost: host}, nil
+	}
+	served, err := d.applications.ServedClientOf(ctx, projectID, deploymentID, clientID)
+	if err != nil {
+		return nil, err
+	}
+	application, err := domain.ParseApplicationDocument(served.Application.Document)
+	if err != nil {
+		return nil, domain.ErrInternal(err).WithMessage("failed to parse stored application")
+	}
+	return &RequestClient{
+		Name:       cmp.Or(served.Document.Name, application.Name),
+		FirstParty: served.Document.IsFirstParty,
+		Public:     served.Document.IsPublic(),
+	}, nil
+}
+
+// document reads the client's document, where the project admits one. The
+// policy of deploymentID's release is asked before the document is fetched,
+// so a host it does not name is never contacted, and a client it stops
+// naming is refused the next time it asks, at either endpoint.
+func (d *ClientDirectory) document(ctx context.Context, projectID, deploymentID, clientID string) (domain.ApplicationClientDocument, error) {
+	if err := d.servesDocument(ctx, projectID, clientID); err != nil {
+		return domain.ApplicationClientDocument{}, err
+	}
+	if err := d.policy.Check(ctx, projectID, deploymentID, clientID); err != nil {
+		return domain.ApplicationClientDocument{}, err
+	}
+	return d.documents.Get(ctx, clientID)
+}
+
+// servesDocument is what the server asks of a client's document before any
+// policy: a project that admits none has no such client, and no client's
+// document is one the server itself serves.
+func (d *ClientDirectory) servesDocument(ctx context.Context, projectID, clientID string) error {
+	admitted, err := d.admission.AdmitsClientDocuments(ctx, projectID)
+	if err != nil {
+		return err
+	}
+	if !admitted {
+		return domain.ErrApplicationClientNotFound()
+	}
+	if d.servedHere(clientID) {
+		return domain.ErrClientDocumentInvalid("a client's document is not served by this server")
+	}
+	return nil
+}
+
+// servedHere reports whether clientID is a URL on the server's own origin,
+// however it spells the default port.
+func (d *ClientDirectory) servedHere(clientID string) bool {
+	target, err := url.Parse(clientID)
+	own, ownErr := url.Parse(d.ownOrigin)
+	if err != nil || ownErr != nil || d.ownOrigin == "" {
+		return false
+	}
+	port := func(u *url.URL) string {
+		if u.Port() != "" {
+			return u.Port()
+		}
+		if u.Scheme == "http" {
+			return "80"
+		}
+		return "443"
+	}
+	return target.Scheme == own.Scheme && strings.EqualFold(target.Hostname(), own.Hostname()) && port(target) == port(own)
+}
+
+// clientDocumentHost is the host, and port when it has one, that serves the
+// document of clientID.
+func clientDocumentHost(clientID string) string {
+	target, err := url.Parse(clientID)
+	if err != nil {
+		return ""
+	}
+	return target.Host
+}

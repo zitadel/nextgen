@@ -13,7 +13,6 @@ import (
 	"github.com/zitadel/nextgen/internal/api/integration_test/test_data"
 	"github.com/zitadel/nextgen/internal/crypto"
 	"github.com/zitadel/nextgen/internal/domain"
-	"github.com/zitadel/nextgen/internal/flowengine"
 	"github.com/zitadel/nextgen/internal/oauth"
 	"github.com/zitadel/nextgen/internal/secrets"
 	"github.com/zitadel/nextgen/internal/service"
@@ -47,6 +46,12 @@ type Harness struct {
 
 	platformProject dependency[*domain.Project]
 
+	clientDocumentHost dependency[*ClientDocumentHost]
+	clientDirectory    dependency[*service.ClientDirectory]
+	// clientDocumentProjects are the projects a test opted in to client
+	// documents (AdmitClientDocuments).
+	clientDocumentProjects sync.Map
+
 	schemaService         dependency[*service.SchemaService]
 	sessionService        dependency[service.SessionService]
 	flowService           dependency[service.FlowService]
@@ -54,7 +59,6 @@ type Harness struct {
 	projectService        dependency[service.ProjectService]
 	flowDefinitionService dependency[service.FlowDefinitionService]
 	userService           dependency[service.UserService]
-	flowStateMachine      dependency[*flowengine.FlowStateMachineRuntime]
 	teamService           dependency[*service.TeamService]
 	brandingService       dependency[*service.BrandingService]
 	oauthSettingsService  dependency[*service.OAuthSettingsService]

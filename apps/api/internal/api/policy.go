@@ -160,6 +160,9 @@ func (h *Handler) ListPolicyRevisions(ctx context.Context, params api.ListPolicy
 // request. A setting left out stays out of the map: it is off, not zero.
 func fromAPIPublishPolicy(req api.PublishPolicyRequest) (string, map[string]any, error) {
 	switch req.Type {
+	case api.ClientAdmitPolicyInputPublishPolicyRequest:
+		in := req.ClientAdmitPolicyInput
+		return string(in.Operation), fromAPIClientAdmitConfig(in.Config), nil
 	case api.PasswordSetPolicyInputPublishPolicyRequest:
 		in := req.PasswordSetPolicyInput
 		return string(in.Operation), fromAPIPasswordSetConfig(in.Config), nil
@@ -173,6 +176,13 @@ func fromAPIPublishPolicy(req api.PublishPolicyRequest) (string, map[string]any,
 
 func fromAPIEvaluatePolicy(req api.EvaluatePolicyRequest) (service.EvaluatePolicyInput, error) {
 	switch req.Type {
+	case api.ClientAdmitEvaluateRequestEvaluatePolicyRequest:
+		in := req.ClientAdmitEvaluateRequest
+		return service.EvaluatePolicyInput{
+			Operation:   string(in.Operation),
+			Config:      fromAPIClientAdmitConfig(in.Config),
+			ClientAdmit: &service.ClientAdmitEvaluation{ClientID: in.Input.ClientID},
+		}, nil
 	case api.PasswordSetEvaluateRequestEvaluatePolicyRequest:
 		in := req.PasswordSetEvaluateRequest
 		// The facts' defaults are a self-service set by a user whose kept
@@ -236,6 +246,16 @@ func fromAPIPasswordSetConfig(in api.PasswordSetConfig) map[string]any {
 	return config
 }
 
+// fromAPIClientAdmitConfig keeps an empty list apart from a list left out:
+// the first admits no client, the second switches the rule off.
+func fromAPIClientAdmitConfig(in api.ClientAdmitConfig) map[string]any {
+	config := make(map[string]any, 1)
+	if in.DocumentHosts != nil {
+		config["document_hosts"] = in.DocumentHosts
+	}
+	return config
+}
+
 func fromAPIUserCreateConfig(in api.UserCreateConfig) map[string]any {
 	config := make(map[string]any, 1)
 	if v, ok := in.Challenge.Get(); ok {
@@ -248,6 +268,21 @@ func fromAPIUserCreateConfig(in api.UserCreateConfig) map[string]any {
 // the API does not know is a server fault: publishing only accepts known ones.
 func toAPIPolicy(entity *domain.Policy) (*api.Policy, error) {
 	switch entity.Operation {
+	case string(api.ClientAdmitPolicyOperationAuthClientAdmit):
+		var config api.ClientAdmitConfig
+		if err := config.UnmarshalJSON(entity.Config); err != nil {
+			return nil, domain.ErrInternal(err).WithMessage("failed to decode stored policy config")
+		}
+		policy := api.NewClientAdmitPolicyPolicy(api.ClientAdmitPolicy{
+			ID:         api.PolicyID(entity.ID),
+			RevisionID: api.PolicyRevisionID(entity.RevisionID),
+			ProjectID:  api.ProjectID(entity.ProjectID),
+			Operation:  api.ClientAdmitPolicyOperationAuthClientAdmit,
+			Config:     config,
+			CreatedAt:  entity.CreatedAt,
+			UpdatedAt:  entity.UpdatedAt,
+		})
+		return &policy, nil
 	case string(api.PasswordSetPolicyOperationAuthFactorPasswordSet):
 		var config api.PasswordSetConfig
 		if err := config.UnmarshalJSON(entity.Config); err != nil {

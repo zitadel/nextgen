@@ -1,21 +1,14 @@
-import { serveMockFlowApi } from "@zitadel/api-mock/vitest-browser";
-import { afterEach, vi } from "vitest";
+/**
+ * The per-spec bootstrap every browser spec in this package runs.
+ *
+ * Specs get the mock Flow API from the `it` fixture of `@zitadel/api-mock/vitest-browser`, so a
+ * mounted widget talks to the same handlers the components suite and Storybook use rather than a
+ * network that is not there. It also clears the document, so a widget cannot survive into the next
+ * spec. This package mounts without a testing library, so the teardown empties the body itself
+ * instead of calling a framework's `cleanup`.
+ */
+import { afterEach } from "vitest";
 
-// Serves the mock Flow API (`@zitadel/api-mock`) to every spec, so a mounted
-// widget talks to the same handlers the components suite and Storybook use
-// instead of a network that is not there.
-serveMockFlowApi();
-
-// Clears the rendered DOM and restores stubbed globals and spies after every spec. The
-// suite runs in a real browser (one shared page), and Qwik renders through
-// `@qwik.dev/core` (not testing-library), so the DOM is reset by hand; this
-// mirrors the per-framework test bootstrap the other SDKs register via
-// `setupFiles`. It also drops the `window.__unsetProp` hook the unset-prop
-// harness installs, so a poll in one case never picks up the previous case's
-// callback.
 afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
-  delete (window as { __unsetProp?: unknown }).__unsetProp;
   document.body.innerHTML = "";
 });

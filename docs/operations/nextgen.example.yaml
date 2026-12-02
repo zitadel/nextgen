@@ -141,3 +141,30 @@ session:
 # deployed to that origin enables OAuth. Env: NEXTGEN_OAUTH_ENABLED.
 oauth:
   enabled: false
+  # How long a verifier may cache a project's JWKS (Cache-Control max-age).
+  # Env: NEXTGEN_OAUTH_JWKS_MAX_AGE.
+  jwks_max_age: 5m
+  # Whether the platform project's issuer serves a client nobody registered,
+  # which presents the URL of its client ID metadata document as its
+  # client_id, as the MCP clients of Claude, ChatGPT, Codex, VS Code and Zed
+  # do. Such a client holds no secret and is asked for consent on every
+  # sign-in. Set to false to admit only the clients of the project's
+  # applications. Env: NEXTGEN_OAUTH_CLIENT_DOCUMENTS.
+  client_documents: true
+  # The hosts whose client documents the platform project's issuer admits.
+  # Empty admits a document from any host. A host is spelled as its client
+  # IDs spell it (lower case, with :port only when they name one) and is
+  # matched whole. A document on a host not listed is never fetched. The list
+  # is deployed at start as the platform project's auth.client.admit policy.
+  # Env: NEXTGEN_OAUTH_CLIENT_DOCUMENT_HOSTS (separated by commas).
+  # client_document_hosts:
+  #   - claude.ai
+  #   - chatgpt.com
+  client_document_hosts: []
+
+# The MCP endpoint at /api/v1/mcp (experimental, ADR 092): the API's operations as
+# tools for an AI agent, called with a project secret as the bearer. On by
+# default: it gives a caller what its credential's scopes give it on the API,
+# and nothing more. Env: NEXTGEN_MCP_ENABLED.
+mcp:
+  enabled: true

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { createLiquidEngine, localiseFlowErrorKeys } from "./liquid.js";
 import { en as fullLocale } from "./locales/en.js";
-import { builtinLocales } from "./locales/index.js";
+import { builtinLocales } from "../locales.js";
 import { mandatoryGatesMarkerComment } from "./mandatory-gates.js";
 import { TEMPLATE_NAMES } from "./template-names.js";
 
@@ -28,31 +28,164 @@ const locale: Record<string, string> = {
   "submit.continue": "Continue",
 };
 
+/**
+ * The full dictionary, plus each text the given error keys put in a banner mapped to itself. The
+ * default template looks an already localized heading and body up again, so a dictionary without
+ * these entries would report the texts as missing keys.
+ */
+function withAlertTexts(errorKeys: readonly string[]): Record<string, string> {
+  const texts = errorKeys.flatMap((key) => {
+    return [fullLocale[`${key}.title`], fullLocale[`${key}.body`]].filter(
+      (text): text is string => text !== undefined,
+    );
+  });
+  return { ...fullLocale, ...Object.fromEntries(texts.map((text) => [text, text])) };
+}
+
 describe("LiquidJS engine", () => {
-  it("auto-escapes {{ }} output by default", () => {
-    const engine = createLiquidEngine({ locale });
+  it("auto-escapes {{ }} output by default", async () => {
+    const engine = await createLiquidEngine({ locale });
     const result = engine.parseAndRenderSync("<p>{{ value }}</p>", {
       value: "<img src=x onerror=alert(1)>",
     });
     expect(result).toBe("<p>&lt;img src=x onerror=alert(1)&gt;</p>");
   });
 
-  it("the | t filter resolves text_key strings", () => {
-    const engine = createLiquidEngine({ locale });
+  it("the | t filter resolves text_key strings", async () => {
+    const engine = await createLiquidEngine({ locale });
     const result = engine.parseAndRenderSync("{{ key | t }}", { key: "identifier.title" });
     expect(result).toBe("Sign in");
   });
 
-  it("the | t filter falls through to the raw key when missing", () => {
-    const engine = createLiquidEngine({ locale });
-    const result = engine.parseAndRenderSync("{{ key | t }}", { key: "unknown.key" });
-    expect(result).toBe("unknown.key");
+  it("the | t filter names the consent step's client, whatever argument the template passes", async () => {
+    const engine = await createLiquidEngine({
+      locale: { ...locale, "consent.title": "Authorize {client}", "password.title": "Hi {0}" },
+    });
+    const title = "{{ key | t: identity.display_name }}";
+    const consent = { client: { name: "Acme <Reports>" } };
+
+    // A template written before the consent step greets the visitor in every title.
+    expect(
+      engine.parseAndRenderSync(title, {
+        key: "consent.title",
+        identity: { display_name: "Alice" },
+        consent,
+      }),
+    ).toBe("Authorize Acme &lt;Reports&gt;");
+    // Every other text keeps its positional argument.
+    expect(
+      engine.parseAndRenderSync(title, {
+        key: "password.title",
+        identity: { display_name: "Alice" },
+        consent,
+      }),
+    ).toBe("Hi Alice");
+    // On a step that asks for no consent the placeholder is nobody's to fill.
+    expect(engine.parseAndRenderSync(title, { key: "consent.title", consent: null })).toBe(
+      "Authorize {client}",
+    );
+    // A client cannot name itself into another placeholder.
+    expect(
+      engine.parseAndRenderSync(title, {
+        key: "consent.title",
+        identity: { display_name: "Alice" },
+        consent: { client: { name: "{0}" } },
+      }),
+    ).toBe("Authorize {0}");
   });
 
-  it("warns once per missing key, and never for fallback-served or empty keys", () => {
+  it("consentChoices words and groups each scope, as the server ticks it", async () => {
+    const engine = await createLiquidEngine({
+      locale: {
+        ...locale,
+        "consent.scope.user.read": "Read users",
+        "consent.group.user": "People",
+      },
+    });
+    const render = (scopes: unknown) =>
+      JSON.parse(
+        engine
+          .parseAndRenderSync("{{ scopes | consentChoices | json }}", { scopes })
+          .replaceAll("&#34;", '"'),
+      ) as unknown;
+
+    expect(
+      render([
+        {
+          name: "user.read",
+          text_key: "consent.scope.user.read",
+          group: "user",
+          access: "read",
+          selected: true,
+        },
+        {
+          name: "team_membership.delete",
+          text_key: "consent.scope.team_membership.delete",
+          group: "team_membership",
+          access: "delete",
+          selected: false,
+        },
+      ]),
+    ).toEqual([
+      {
+        name: "user.read",
+        label: "Read users",
+        group: "user",
+        group_label: "People",
+        access: "read",
+        selected: true,
+      },
+      {
+        name: "team_membership.delete",
+        label: "team_membership.delete",
+        group: "team_membership",
+        group_label: "team membership",
+        access: "delete",
+        selected: false,
+      },
+    ]);
+    expect(render(undefined)).toEqual([]);
+  });
+
+  it("consentScopes words each scope, or shows the scope the locale has no line for", async () => {
+    const engine = await createLiquidEngine({
+      locale: { ...locale, "consent.scope.user.read": "Read users" },
+    });
+    const render = (scopes: unknown) =>
+      JSON.parse(
+        engine
+          .parseAndRenderSync("{{ scopes | consentScopes | json }}", { scopes })
+          .replaceAll("&#34;", '"'),
+      ) as unknown;
+
+    expect(
+      render([
+        { name: "user.read", text_key: "consent.scope.user.read" },
+        { name: "project.read", text_key: "consent.scope.project.read" },
+      ]),
+    ).toEqual(["Read users", "project.read"]);
+    expect(render(undefined)).toEqual([]);
+    expect(render([{ name: "", text_key: "" }])).toEqual([]);
+  });
+
+  it("the | t filter falls through to the raw key when missing", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     try {
-      const engine = createLiquidEngine({
+      const engine = await createLiquidEngine({ locale });
+      const result = engine.parseAndRenderSync("{{ key | t }}", { key: "unknown.key" });
+      expect(result).toBe("unknown.key");
+      expect(warn).toHaveBeenCalledWith(
+        '[zitadel-login] missing text key "unknown.key" — rendering the raw key',
+      );
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("warns once per missing key, and never for fallback-served or empty keys", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      const engine = await createLiquidEngine({
         locale: { ...locale, "action.back": "Back", "identifier.description": "Email" },
       });
       // Raw-key miss: warns on first render only.
@@ -74,42 +207,52 @@ describe("LiquidJS engine", () => {
     }
   });
 
-  it("the | t filter falls back to the generic action.back for custom step names", () => {
+  it("the | t filter falls back to the generic action.back for custom step names", async () => {
     // The engine injects `<step>.action.back` from tenant-chosen step names
     // (flow_state_machine.go buildStep) — no dictionary can enumerate them.
-    const engine = createLiquidEngine({ locale: { ...locale, "action.back": "Back" } });
+    const engine = await createLiquidEngine({ locale: { ...locale, "action.back": "Back" } });
     const result = engine.parseAndRenderSync("{{ key | t }}", {
       key: "passkey-first.action.back",
     });
     expect(result).toBe("Back");
   });
 
-  it("a step-specific action.back key wins over the generic fallback", () => {
-    const engine = createLiquidEngine({
+  it("a step-specific action.back key wins over the generic fallback", async () => {
+    const engine = await createLiquidEngine({
       locale: { ...locale, "action.back": "Back", "recover.action.back": "Back to sign in" },
     });
     const result = engine.parseAndRenderSync("{{ key | t }}", { key: "recover.action.back" });
     expect(result).toBe("Back to sign in");
   });
 
-  it("action.back keys still fall through to the raw key when no generic exists", () => {
-    const engine = createLiquidEngine({ locale });
-    const result = engine.parseAndRenderSync("{{ key | t }}", { key: "custom.action.back" });
-    expect(result).toBe("custom.action.back");
+  it("action.back keys still fall through to the raw key when no generic exists", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      const engine = await createLiquidEngine({ locale });
+      const result = engine.parseAndRenderSync("{{ key | t }}", { key: "custom.action.back" });
+      expect(result).toBe("custom.action.back");
+      expect(warn).toHaveBeenCalledWith(
+        '[zitadel-login] missing text key "custom.action.back" — rendering the raw key',
+      );
+    } finally {
+      warn.mockRestore();
+    }
   });
 
-  it("the | t filter falls back from a step's SSO description to its plain one", () => {
+  it("the | t filter falls back from a step's SSO description to its plain one", async () => {
     // The engine asks for `<step>.description.sso` once the step offers providers
     // (flow_state_machine.go buildStep); only some steps need their own wording.
-    const engine = createLiquidEngine({ locale: { ...locale, "identifier.description": "Email" } });
+    const engine = await createLiquidEngine({
+      locale: { ...locale, "identifier.description": "Email" },
+    });
     const result = engine.parseAndRenderSync("{{ key | t }}", {
       key: "identifier.description.sso",
     });
     expect(result).toBe("Email");
   });
 
-  it("a step's own SSO description wins over its plain one", () => {
-    const engine = createLiquidEngine({
+  it("a step's own SSO description wins over its plain one", async () => {
+    const engine = await createLiquidEngine({
       locale: {
         ...locale,
         "password.description": "Password",
@@ -120,10 +263,18 @@ describe("LiquidJS engine", () => {
     expect(result).toBe("Password or provider");
   });
 
-  it("an SSO description with no plain one shows the plain key, which is the one to add", () => {
-    const engine = createLiquidEngine({ locale });
-    const result = engine.parseAndRenderSync("{{ key | t }}", { key: "custom.description.sso" });
-    expect(result).toBe("custom.description");
+  it("an SSO description with no plain one shows the plain key, which is the one to add", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      const engine = await createLiquidEngine({ locale });
+      const result = engine.parseAndRenderSync("{{ key | t }}", { key: "custom.description.sso" });
+      expect(result).toBe("custom.description");
+      expect(warn).toHaveBeenCalledWith(
+        '[zitadel-login] missing text key "custom.description" — rendering the raw key',
+      );
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   it.each(Object.entries(builtinLocales))(
@@ -137,11 +288,11 @@ describe("LiquidJS engine", () => {
     expect(fullLocale["action.back"]).toBe("Back");
   });
 
-  it("the | t filter humanises uncatalogued field-label keys", () => {
+  it("the | t filter humanises uncatalogued field-label keys", async () => {
     // Custom schema properties (`department`, `dateOfBirth`) produce
     // `<step>.field.<name>` label keys no catalog can enumerate — the
     // form must not render the raw key.
-    const engine = createLiquidEngine({ locale });
+    const engine = await createLiquidEngine({ locale });
     expect(engine.parseAndRenderSync("{{ key | t }}", { key: "register.field.department" })).toBe(
       "Department",
     );
@@ -153,8 +304,8 @@ describe("LiquidJS engine", () => {
     ).toBe("Emergency contact");
   });
 
-  it("a catalogued field-label key wins over the humanised fallback", () => {
-    const engine = createLiquidEngine({
+  it("a catalogued field-label key wins over the humanised fallback", async () => {
+    const engine = await createLiquidEngine({
       locale: { ...locale, "register.field.department": "Team" },
     });
     const result = engine.parseAndRenderSync("{{ key | t }}", {
@@ -163,28 +314,36 @@ describe("LiquidJS engine", () => {
     expect(result).toBe("Team");
   });
 
-  it("splits on the last .field. for step names that contain the marker", () => {
+  it("splits on the last .field. for step names that contain the marker", async () => {
     // Step names are tenant-chosen: "signup.field.v2" is a legal step
     // name, and the property name always follows the final ".field.".
-    const engine = createLiquidEngine({ locale });
+    const engine = await createLiquidEngine({ locale });
     const result = engine.parseAndRenderSync("{{ key | t }}", {
       key: "signup.field.v2.field.department",
     });
     expect(result).toBe("Department");
   });
 
-  it("field sub-keys (placeholder/help) do not take the humanised fallback", () => {
+  it("field sub-keys (placeholder/help) do not take the humanised fallback", async () => {
     // `.placeholder`/`.help` resolve through their own filters, which stay
     // empty on a miss; `| t` keeps returning the raw key for them.
-    const engine = createLiquidEngine({ locale });
-    const result = engine.parseAndRenderSync("{{ key | t }}", {
-      key: "register.field.department.placeholder",
-    });
-    expect(result).toBe("register.field.department.placeholder");
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      const engine = await createLiquidEngine({ locale });
+      const result = engine.parseAndRenderSync("{{ key | t }}", {
+        key: "register.field.department.placeholder",
+      });
+      expect(result).toBe("register.field.department.placeholder");
+      expect(warn).toHaveBeenCalledWith(
+        '[zitadel-login] missing text key "register.field.department.placeholder" — rendering the raw key',
+      );
+    } finally {
+      warn.mockRestore();
+    }
   });
 
-  it("fieldPlaceholder resolves sibling keys", () => {
-    const engine = createLiquidEngine({ locale });
+  it("fieldPlaceholder resolves sibling keys", async () => {
+    const engine = await createLiquidEngine({ locale });
     const result = engine.parseAndRenderSync(
       `{{ "identifier.field.email" | fieldPlaceholder }}`,
       {},
@@ -192,14 +351,14 @@ describe("LiquidJS engine", () => {
     expect(result).toBe("you@company.com");
   });
 
-  it("fieldPlaceholder returns empty when undefined", () => {
-    const engine = createLiquidEngine({ locale });
+  it("fieldPlaceholder returns empty when undefined", async () => {
+    const engine = await createLiquidEngine({ locale });
     const result = engine.parseAndRenderSync(`{{ "password.title" | fieldPlaceholder }}`, {});
     expect(result).toBe("");
   });
 
-  it("the | raw filter is overridden to escape", () => {
-    const engine = createLiquidEngine({ locale });
+  it("the | raw filter is overridden to escape", async () => {
+    const engine = await createLiquidEngine({ locale });
     const result = engine.parseAndRenderSync("<p>{{ value | raw }}</p>", {
       value: "<script>alert(1)</script>",
     });
@@ -207,14 +366,14 @@ describe("LiquidJS engine", () => {
     expect(result).toContain("&lt;script&gt;");
   });
 
-  it("emits the mandatory_gates marker comment", () => {
-    const engine = createLiquidEngine({ locale });
+  it("emits the mandatory_gates marker comment", async () => {
+    const engine = await createLiquidEngine({ locale });
     const result = engine.parseAndRenderSync("{% mandatory_gates %}", {});
     expect(result).toBe(mandatoryGatesMarkerComment);
   });
 
-  it("renders the bundled default template through the auth-form partial", () => {
-    const engine = createLiquidEngine({ locale });
+  it("renders the bundled default template through the auth-form partial", async () => {
+    const engine = await createLiquidEngine({ locale });
     const f = toArray({
       identifier: { type: "email", text_key: "identifier.title", required: true },
     });
@@ -242,10 +401,10 @@ describe("LiquidJS engine", () => {
     expect(result).toContain(mandatoryGatesMarkerComment);
   });
 
-  it("normalises auth-method credential names in testids but not in name", () => {
+  it("normalises auth-method credential names in testids but not in name", async () => {
     // The real flow engine names the credential field
     // `x-auth-methods#password`; the documented hook is method-named.
-    const engine = createLiquidEngine({ locale });
+    const engine = await createLiquidEngine({ locale });
     const f = toArray({
       "x-auth-methods#password": {
         type: "password",
@@ -272,8 +431,8 @@ describe("LiquidJS engine", () => {
     expect(result).toContain('name="x-auth-methods#password"');
   });
 
-  it("renders step title from locale via default template", () => {
-    const engine = createLiquidEngine({ locale });
+  it("renders step title from locale via default template", async () => {
+    const engine = await createLiquidEngine({ locale });
     const a = toArray({ submit: { text_key: "submit.continue", primary: true } });
     const context = {
       step: { name: "password", texts: { title_key: "password.title" } },
@@ -291,8 +450,8 @@ describe("LiquidJS engine", () => {
     expect(result).toContain("Sign in");
   });
 
-  it("renders passkey upsell: card, primary + secondary CTAs", () => {
-    const engine = createLiquidEngine({ locale: fullLocale });
+  it("renders passkey upsell: card, primary + secondary CTAs", async () => {
+    const engine = await createLiquidEngine({ locale: fullLocale });
     const a = toArray({
       setup: { text_key: "passkey-upsell.action.setup", primary: true },
       skip: { text_key: "passkey-upsell.action.skip" },
@@ -318,8 +477,8 @@ describe("LiquidJS engine", () => {
     expect(result).not.toContain("<zl-field");
   });
 
-  it("renders passkey upsell setup error: form-level alert, retry allowed", () => {
-    const engine = createLiquidEngine({ locale: fullLocale });
+  it("renders passkey upsell setup error: form-level alert, retry allowed", async () => {
+    const engine = await createLiquidEngine({ locale: fullLocale });
     const a = toArray({
       setup: { text_key: "passkey-upsell.action.setup", primary: true },
       skip: { text_key: "passkey-upsell.action.skip" },
@@ -343,8 +502,8 @@ describe("LiquidJS engine", () => {
     expect(result).not.toContain("invalid");
   });
 
-  it("opens the card with a notice, as information rather than an error", () => {
-    const engine = createLiquidEngine({ locale: fullLocale });
+  it("opens the card with a notice, as information rather than an error", async () => {
+    const engine = await createLiquidEngine({ locale: fullLocale });
     const context = {
       step: { name: "register", texts: { title_key: "register.title" } },
       fields: [],
@@ -365,8 +524,8 @@ describe("LiquidJS engine", () => {
     expect(result).not.toContain("data-zl-step-error");
   });
 
-  it("renders the engine's passkey proof rejection as a localized alert", () => {
-    const engine = createLiquidEngine({ locale: fullLocale });
+  it("renders the engine's passkey proof rejection as a localized alert", async () => {
+    const engine = await createLiquidEngine({ locale: fullLocale });
     const a = toArray({
       submit: { text_key: "identifier.action.continue", primary: true },
     });
@@ -390,8 +549,8 @@ describe("LiquidJS engine", () => {
     expect(result).not.toContain("error.passkey_invalid");
   });
 
-  it("renders the engine's passkey registration rejection as a localized alert", () => {
-    const engine = createLiquidEngine({ locale: fullLocale });
+  it("renders the engine's passkey registration rejection as a localized alert", async () => {
+    const engine = await createLiquidEngine({ locale: fullLocale });
     const a = toArray({
       setup: { text_key: "passkey-upsell.action.setup", primary: true },
       skip: { text_key: "passkey-upsell.action.skip" },
@@ -416,8 +575,8 @@ describe("LiquidJS engine", () => {
     expect(result).not.toContain("error.passkey_registration_invalid");
   });
 
-  it("renders passkey registration challenges with registration ceremony", () => {
-    const engine = createLiquidEngine({ locale: fullLocale });
+  it("renders passkey registration challenges with registration ceremony", async () => {
+    const engine = await createLiquidEngine({ locale: fullLocale });
     const context = {
       step: { name: "passkey-enroll", texts: { title_key: "passkey-enroll.title" } },
       fields: [],
@@ -448,8 +607,8 @@ describe("LiquidJS engine", () => {
     expect(result).toContain('challenge-id="reg-1"');
   });
 
-  it("keeps legacy passkey registration challenges working when options.user is present", () => {
-    const engine = createLiquidEngine({ locale: fullLocale });
+  it("keeps legacy passkey registration challenges working when options.user is present", async () => {
+    const engine = await createLiquidEngine({ locale: fullLocale });
     const context = {
       step: { name: "passkey-enroll", texts: { title_key: "passkey-enroll.title" } },
       fields: [],
@@ -475,8 +634,8 @@ describe("LiquidJS engine", () => {
     expect(result).toContain('method="passkey_register"');
   });
 
-  it("renders the signed-in screen when the step is the signed-in confirmation", () => {
-    const engine = createLiquidEngine({ locale });
+  it("renders the signed-in screen when the step is the signed-in confirmation", async () => {
+    const engine = await createLiquidEngine({ locale });
     const context = {
       step: { name: "signed-in", texts: { title_key: "complete.title" } },
       fields: [],
@@ -497,8 +656,8 @@ describe("LiquidJS engine", () => {
   // email and credential across two steps. The template must still render
   // whatever field set a tenant's flow definition declares on one step,
   // including an email+password pair.
-  it("renders an email+password step on one card: autocomplete, forgot link, sign-in CTA", () => {
-    const engine = createLiquidEngine({ locale: fullLocale });
+  it("renders an email+password step on one card: autocomplete, forgot link, sign-in CTA", async () => {
+    const engine = await createLiquidEngine({ locale: fullLocale });
     const f = toArray({
       email: {
         type: "email",
@@ -545,8 +704,8 @@ describe("LiquidJS engine", () => {
     expect(passkeyButtons[0]).toContain('hierarchy="secondary"');
   });
 
-  it("renders a primary passkey action as exactly one button (passkey-first flow)", () => {
-    const engine = createLiquidEngine({ locale: fullLocale });
+  it("renders a primary passkey action as exactly one button (passkey-first flow)", async () => {
+    const engine = await createLiquidEngine({ locale: fullLocale });
     const a = toArray({
       passkey: { text_key: "identifier.action.passkey", primary: true },
       register: { text_key: "identifier.action.register.link" },
@@ -571,8 +730,8 @@ describe("LiquidJS engine", () => {
     expect(result).not.toContain('hierarchy="secondary"');
   });
 
-  it("renders sign-in wrong credentials: inline password error, no form alert", () => {
-    const engine = createLiquidEngine({ locale: fullLocale });
+  it("renders sign-in wrong credentials: inline password error, no form alert", async () => {
+    const engine = await createLiquidEngine({ locale: fullLocale });
     const f = toArray({
       email: {
         type: "email",
@@ -610,8 +769,8 @@ describe("LiquidJS engine", () => {
     expect(result).not.toContain("<zl-alert data-zl-step-error");
   });
 
-  it("renders sign-in server error: heading + body alert, fields unchanged", () => {
-    const engine = createLiquidEngine({ locale: fullLocale });
+  it("renders sign-in server error: heading + body alert, fields unchanged", async () => {
+    const engine = await createLiquidEngine({ locale: withAlertTexts(["error.sign_in_server"]) });
     const f = toArray({
       email: {
         type: "email",
@@ -650,8 +809,8 @@ describe("LiquidJS engine", () => {
     expect(result).not.toContain("Wrong password.");
   });
 
-  it("renders sign-up field annotations: autocomplete, help, inline email error", () => {
-    const engine = createLiquidEngine({ locale: fullLocale });
+  it("renders sign-up field annotations: autocomplete, help, inline email error", async () => {
+    const engine = await createLiquidEngine({ locale: fullLocale });
     const f = toArray({
       email: {
         type: "email",
@@ -702,16 +861,16 @@ describe("LiquidJS engine", () => {
     expect(result).not.toContain("compact");
   });
 
-  it("fieldRuleHint names the minimum length of a password the user chooses", () => {
-    const engine = createLiquidEngine({ locale: fullLocale });
+  it("fieldRuleHint names the minimum length of a password the user chooses", async () => {
+    const engine = await createLiquidEngine({ locale: fullLocale });
     const result = engine.parseAndRenderSync('{{ "" | fieldRuleHint: f }}', {
       f: { type: "password", validation: { min_length: 15, max_length: 64 } },
     });
     expect(result).toBe("At least 15 characters.");
   });
 
-  it("fieldRuleHint keeps the help text it is given", () => {
-    const engine = createLiquidEngine({ locale: fullLocale });
+  it("fieldRuleHint keeps the help text it is given", async () => {
+    const engine = await createLiquidEngine({ locale: fullLocale });
     const result = engine.parseAndRenderSync('{{ "Use a passphrase." | fieldRuleHint: f }}', {
       f: { type: "password", validation: { min_length: 15 } },
     });
@@ -723,17 +882,17 @@ describe("LiquidJS engine", () => {
     ["a password with a zero minimum", { type: "password", validation: { min_length: 0 } }],
     ["a field that is not a password", { type: "text", validation: { min_length: 3 } }],
     ["a field with no validation", { type: "password" }],
-  ])("fieldRuleHint says nothing for %s", (_name, f) => {
-    const engine = createLiquidEngine({ locale: fullLocale });
+  ])("fieldRuleHint says nothing for %s", async (_name, f) => {
+    const engine = await createLiquidEngine({ locale: fullLocale });
     expect(engine.parseAndRenderSync('{{ "" | fieldRuleHint: f }}', { f })).toBe("");
   });
 
   describe("a password the user chooses, on the default template", () => {
-    const renderRegisterPassword = (
+    const renderRegisterPassword = async (
       locale: Record<string, string>,
       errors: Array<Record<string, string>> = [],
     ) => {
-      const engine = createLiquidEngine({ locale });
+      const engine = await createLiquidEngine({ locale });
       const f = toArray({
         "x-auth-methods#password": {
           type: "password",
@@ -758,22 +917,22 @@ describe("LiquidJS engine", () => {
       });
     };
 
-    it("shows its minimum length under the field before anything is typed", () => {
-      expect(renderRegisterPassword(fullLocale)).toContain(
+    it("shows its minimum length under the field before anything is typed", async () => {
+      expect(await renderRegisterPassword(fullLocale)).toContain(
         '<span slot="help">At least 15 characters.</span>',
       );
     });
 
-    it("keeps the help text beside an error, for the field to show once the error clears", () => {
-      const result = renderRegisterPassword(fullLocale, [
+    it("keeps the help text beside an error, for the field to show once the error clears", async () => {
+      const result = await renderRegisterPassword(fullLocale, [
         { field: "x-auth-methods#password", message: "Password must be at least 15 characters." },
       ]);
       expect(result).toContain('error="Password must be at least 15 characters."');
       expect(result).toContain('slot="help"');
     });
 
-    it("shows the field's own help text instead, when the locale has one", () => {
-      const result = renderRegisterPassword({
+    it("shows the field's own help text instead, when the locale has one", async () => {
+      const result = await renderRegisterPassword({
         ...fullLocale,
         "register-password.field.password.help": "Use a long passphrase.",
       });
@@ -782,8 +941,8 @@ describe("LiquidJS engine", () => {
     });
   });
 
-  it("renders the default template when the API returns a terminal step (complete: show)", () => {
-    const engine = createLiquidEngine({ locale });
+  it("renders the default template when the API returns a terminal step (complete: show)", async () => {
+    const engine = await createLiquidEngine({ locale });
     const context = {
       step: { name: "done", complete: "show", texts: { title_key: "complete.title" } },
       fields: [],
@@ -813,8 +972,8 @@ describe("provider names are server data", () => {
   // apostrophes, so what keeps the attribute intact is the engine's
   // `outputEscape: "escape"` — a single global option. This pins it: flip it
   // off and the attribute closes early and the list is corrupt.
-  it("escapes an apostrophe in a provider name rather than closing the attribute", () => {
-    const engine = createLiquidEngine({ locale: fullLocale });
+  it("escapes an apostrophe in a provider name rather than closing the attribute", async () => {
+    const engine = await createLiquidEngine({ locale: fullLocale });
     const context = {
       step: { name: "identifier", type: "identifier", texts: { title_key: "identifier.title" } },
       fields: [],
@@ -854,8 +1013,10 @@ function decodeEntities(value: string): string {
 }
 
 describe("provider error renders in the alert", () => {
-  const render = (errors: unknown) => {
-    const engine = createLiquidEngine({ locale: fullLocale });
+  const render = async (errors: unknown) => {
+    const engine = await createLiquidEngine({
+      locale: withAlertTexts(["error.sso_cancelled", "error.invalid_credentials"]),
+    });
     return engine.renderFileSync(TEMPLATE_NAMES.default, {
       step: { name: "identifier", type: "identifier", texts: { title_key: "identifier.title" } },
       fields: [],
@@ -870,8 +1031,8 @@ describe("provider error renders in the alert", () => {
     });
   };
 
-  it("shows the provider description and a styled link, escaping both", () => {
-    const out = render([
+  it("shows the provider description and a styled link, escaping both", async () => {
+    const out = await render([
       {
         text_key: "error.sso_cancelled",
         code: "access_denied",
@@ -889,8 +1050,8 @@ describe("provider error renders in the alert", () => {
     expect(out).toContain("https://provider.example/e?x=1&amp;y=2");
   });
 
-  it("renders neither row when the error carries no detail or uri", () => {
-    const out = render([{ text_key: "error.invalid_credentials" }]);
+  it("renders neither row when the error carries no detail or uri", async () => {
+    const out = await render([{ text_key: "error.invalid_credentials" }]);
     expect(out).not.toContain('slot="detail"');
     expect(out).not.toContain('slot="link"');
   });

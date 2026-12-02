@@ -41,13 +41,13 @@ var errResourceGone = errors.New("authz: resource gone")
 func projectRelation(op accessOp) string {
 	switch op {
 	case opRead:
-		return "viewer"
+		return domain.ProjectRoleViewer
 	case opWrite:
-		return "editor"
+		return domain.ProjectRoleEditor
 	case opDelete:
-		return "admin"
+		return domain.ProjectRoleAdmin
 	default:
-		return "admin"
+		return domain.ProjectRoleAdmin
 	}
 }
 
@@ -487,38 +487,34 @@ func mapCeilingError(err error, res resourceAccess, op accessOp, rsi *domain.Res
 	}
 }
 
-// InviterAdminCheck is the invitation service's accept-time check that the
-// creator still holds the admin createInvitation required (ADR 086). It reads
-// through the accept's transaction, so it resolves the user's home itself.
-func InviterAdminCheck(platformProjectID string) service.InviterCheck {
-	return func(ctx context.Context, stmts service.AllStatements, projectID, userID string) (bool, error) {
+// ProjectRoleCheck is the invitation service's check of a user's strongest
+// role on a project (ADR 086): the inviter must still hold admin, and a
+// redeemer who holds any role is already a member. It asks the resolver, so
+// every path to the project counts, platform operators included. It reads
+// through the caller's transaction, so it resolves the user's home itself.
+func ProjectRoleCheck(platformProjectID string) service.ProjectRoleCheck {
+	return func(ctx context.Context, stmts service.AllStatements, projectID, userID string) (string, error) {
 		home, err := stmts.GetResourceScope(ctx, userID)
 		if err != nil {
 			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-				return false, nil
+				return "", nil
 			}
-			return false, err
+			return "", err
 		}
 		if home.ResourceKind != domain.ResourceKindUser {
-			return false, nil
+			return "", nil
 		}
-		req := resolver.Request{
-			PrincipalType: domain.AuthzPrincipalTypeUser,
-			PrincipalID:   userID,
-			ProjectID:     projectID,
-			HomeProjectID: home.ProjectID,
-			ObjectType:    "project",
-			Relation:      projectRelation(opDelete),
-		}
-		// Set only for a user homed in the platform project (ADR 075).
-		if platformProjectID != "" && home.ProjectID == platformProjectID {
-			req.PlatformProjectID = platformProjectID
-		}
-		dec, err := resolver.New().Check(ctx, stmts, req)
+		role, err := resolver.New().StrongestProjectRole(ctx, stmts, resolver.Request{
+			PrincipalType:     domain.AuthzPrincipalTypeUser,
+			PrincipalID:       userID,
+			ProjectID:         projectID,
+			HomeProjectID:     home.ProjectID,
+			PlatformProjectID: platformProjectID,
+		})
 		if err != nil {
-			return false, domain.ErrInternal(err).WithMessage("authz permission check failed")
+			return "", domain.ErrInternal(err).WithMessage("authz permission check failed")
 		}
-		return dec == resolver.DecisionAllow, nil
+		return role, nil
 	}
 }
 
@@ -638,7 +634,13 @@ func hasOperatorProjectWrite(granted []string) bool {
 
 func hasGranularOrOperator(ctx context.Context, scope string) bool {
 	sc, ok := GetScopeContext(ctx)
-	return ok && (slices.Contains(sc.Scope, scope) || hasOperatorProjectWrite(sc.Scope))
+	return ok && scopeGranted(sc.Scope, scope)
+}
+
+// scopeGranted reports whether a credential's granted scopes carry scope:
+// it is among them, or the credential is the full project secret.
+func scopeGranted(granted []string, scope string) bool {
+	return slices.Contains(granted, scope) || hasOperatorProjectWrite(granted)
 }
 
 // requireExpandScope gates an ADR 059 expand that reads a related resource.
@@ -649,6 +651,48 @@ func requireExpandScope(ctx context.Context, scope string, denied func() domain.
 		return nil
 	}
 	return denied().WithMessage(msg)
+}
+
+// expandScopes names, for each expand the API declares, the scope of the
+// resource it reads beside the operation's own, keyed by the expand's schema
+// and value. A person's grants may waive that scope for their Console
+// session; a token issued for them still needs it, since its scopes are a
+// ceiling their grants do not lift (ADR 092 §8). A test holds the keys to the
+// spec's expands, so a new expand names its scope here.
+var expandScopes = map[string]string{
+	"deployment-expand/release":          "release.read",
+	"flow-definition-expand/user_schema": "schema.read",
+	"grant-expand/principal":             "user.read",
+	"invitation-expand/inviter":          "user.read",
+	"schema-expand/in_use":               "user.read",
+	"user-expand/lifecycle_owner_team":   "team.read",
+	"user-expand/teams":                  "team_membership.read",
+}
+
+// requireExpandCeiling refuses an expand to a token issued for a person
+// without the scope of what the expand reads ([expandScopes]). It is no
+// check of what the person may read: the expand's own check still runs.
+func requireExpandCeiling(ctx context.Context, schema, value string) error {
+	scope, known := expandScopes[schema+"/"+value]
+	if !known {
+		if withinCeiling(ctx, "") {
+			return nil
+		}
+		return domain.ErrAuthScopeInsufficient().WithMessage("The token cannot use expand=" + value + ": no scope covers it yet.")
+	}
+	if withinCeiling(ctx, scope) {
+		return nil
+	}
+	return domain.ErrAuthScopeInsufficient().WithMessage("The token was not issued with the scope " + scope + ", which expand=" + value + " needs.")
+}
+
+// withinCeiling reports whether the credential may use scope at all. Only a
+// token issued for a person has a ceiling ([ScopeContext.Ceiling]): it may
+// use the scopes it was issued with and no other. Every other credential is
+// not limited here.
+func withinCeiling(ctx context.Context, scope string) bool {
+	sc, ok := GetScopeContext(ctx)
+	return !ok || !sc.Limited || slices.Contains(sc.Ceiling, scope)
 }
 
 // userReadsProject reports whether the credential is a user principal (the
@@ -687,7 +731,9 @@ func (h *Handler) requireMembershipReadIn(ctx context.Context, projectID string)
 // is a session with read on the whole project (the list check's project-wide
 // decision on POST /users/query, or requireMembershipReadIn).
 func requireMembershipReadUnless(ctx context.Context, sessionReadsProject bool) error {
-	if sessionReadsProject {
+	// The waiver is for what the person may read. A token of theirs still
+	// needs the scope: its ceiling is not lifted by their grants.
+	if sessionReadsProject && withinCeiling(ctx, "team_membership.read") {
 		return nil
 	}
 	return requireMembershipRead(ctx)
@@ -843,4 +889,16 @@ func (h *Handler) requireTeamDelete(ctx context.Context, teamID string) (project
 		return "", domain.ErrTeamPermissionDenied().WithParent(err)
 	}
 	return projectID, nil
+}
+
+// requireTeamAdmin asks project.admin (opDelete) for adding or removing a
+// team member: a membership in the team that owns the project, or in a team
+// with an admin grant, carries admin, so an editor could raise its own role.
+// An unknown team is a 404 here, not the idempotent 204 of deactivateTeam.
+func (h *Handler) requireTeamAdmin(ctx context.Context, teamID string) (projectID string, err error) {
+	projectID, err = h.requireResourceAccess(ctx, teamID, teamAccess, opDelete)
+	if errors.Is(err, errResourceGone) {
+		return "", domain.ErrTeamNotFound()
+	}
+	return projectID, err
 }

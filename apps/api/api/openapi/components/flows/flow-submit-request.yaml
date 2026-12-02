@@ -20,7 +20,9 @@ properties:
   fields:
     type: object
     description: |
-      User input values. Keys match field names from the step's `fields` dictionary.
+      User input values. Keys match field names from the step's `fields`
+      dictionary. On the `consent` step, `accept` takes `scopes`: the list of
+      scope names the user grants (see the step's `consent`).
     additionalProperties: true
     example:
       identifier: "alice@acme.com"

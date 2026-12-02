@@ -106,6 +106,9 @@ type TeamMembershipUpdatedPayload struct {
 
 type AuthTokenIssuedPayload struct {
 	Scopes []string `json:"scopes,omitempty"`
+	// ClientID is the client an authorization code or a refresh token was
+	// exchanged by; empty for every other token.
+	ClientID string `json:"client_id,omitempty"`
 }
 
 type AuthTokenRevokedPayload struct{}
@@ -130,6 +133,28 @@ type AuthAttemptHandedOffPayload struct{}
 // challenge and the redirect URI come from the request and stay out.
 type AuthRequestCreatedPayload struct {
 	ClientID string `json:"client_id"`
+}
+
+// Reasons on auth.request.exchange.failed: the check that refused the code.
+const (
+	AuthRequestExchangeReasonClientMismatch         = "client_mismatch"
+	AuthRequestExchangeReasonCodeExpired            = "code_expired"
+	AuthRequestExchangeReasonRedirectURIMismatch    = "redirect_uri_mismatch"
+	AuthRequestExchangeReasonCodeVerifierMissing    = "code_verifier_missing"
+	AuthRequestExchangeReasonCodeVerifierInvalid    = "code_verifier_invalid"
+	AuthRequestExchangeReasonCodeVerifierUnexpected = "code_verifier_unexpected"
+	AuthRequestExchangeReasonResourceMismatch       = "resource_mismatch"
+	AuthRequestExchangeReasonReleaseRevoked         = "release_revoked"
+	AuthRequestExchangeReasonSessionNotActive       = "session_not_active"
+	AuthRequestExchangeReasonUserNotActive          = "user_not_active"
+)
+
+// AuthRequestExchangeFailedPayload names the client that presented the code
+// and why it was refused. The code, its hash, the verifier and the redirect
+// URI stay out.
+type AuthRequestExchangeFailedPayload struct {
+	ClientID string `json:"client_id"`
+	Reason   string `json:"reason"`
 }
 
 type AuthCheckPayload struct {
@@ -238,6 +263,16 @@ type PolicyPayload struct {
 	Operation  string          `json:"operation"`
 	RevisionID string          `json:"revision_id"`
 	Config     json.RawMessage `json:"config"`
+}
+
+// PolicyDecisionPayload records the decision of a policy evaluation for
+// policy.evaluate.denied and policy.evaluate.allowed. The policy id is the
+// event's entity_id. Violations is each failed rule of that revision with
+// its setting, never a value derived from the input.
+type PolicyDecisionPayload struct {
+	Operation  string         `json:"operation"`
+	RevisionID string         `json:"revision_id"`
+	Violations map[string]any `json:"violations,omitempty"`
 }
 
 // ReleasePayload records what a release pinned, so the audit stream answers
@@ -481,10 +516,12 @@ func IDPConnectionPayloadDelta(previous, next *IDPConnection) (IDPConnectionPayl
 // SignupChallengePayload is empty: challenge and flow IDs live on event columns.
 type SignupChallengePayload struct{}
 
-// ApplicationPayload is shared by application.created (snapshot) and
-// application.updated (delta). ClientIDs are the clients the write created:
-// a registered application's each got a secret, a declared one's name a
-// variable. The document body and the secrets stay out.
+// ApplicationPayload is shared by application.created (snapshot),
+// application.updated (delta) and application.client_secret.rotated.
+// ClientIDs are the clients the write created: a registered application's
+// each got a secret, a declared one's name a variable. A rotation lists the
+// clients whose secrets it replaced. The document body and the secrets stay
+// out.
 type ApplicationPayload struct {
 	Slug       string   `json:"slug,omitempty"`
 	Name       string   `json:"name,omitempty"`

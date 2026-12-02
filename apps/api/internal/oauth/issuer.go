@@ -104,24 +104,16 @@ func (s *server) withIssuer(next http.Handler) http.Handler {
 	})
 }
 
-// deriveIssuer builds the issuer of a request to tenant. The empty tenant
-// is the platform project's issuer, only when a platform project is
-// configured; any other tenant must be a project ID. A project's URL is the
-// one the client fetched: the forwarded origin, normalized, the forwarded
-// prefix and Prefix, then the project ID. The platform project's own ID is
-// no tenant, because its issuer is Prefix itself.
+// deriveIssuer builds the issuer of a request to tenant, for the project
+// tenantProject finds. A project's URL is the one the client fetched: the
+// forwarded origin, normalized, the forwarded prefix and Prefix, then the
+// project ID.
 func (s *server) deriveIssuer(r *http.Request, tenant string) (Issuer, error) {
-	issuer := Issuer{ProjectID: tenant}
-	switch {
-	case tenant == "":
-		if !s.platformEnabled {
-			return Issuer{}, domain.ErrProjectNotFound()
-		}
-		issuer.ProjectID = domain.PlatformProjectID
-		issuer.Platform = true
-	case tenant == domain.PlatformProjectID, !domain.PrefixProject.Matches(tenant):
-		return Issuer{}, domain.ErrProjectNotFound()
+	projectID, platform, err := tenantProject(tenant, s.platformEnabled)
+	if err != nil {
+		return Issuer{}, err
 	}
+	issuer := Issuer{ProjectID: projectID, Platform: platform}
 	origin, err := domain.NormalizeOrigin(httputil.ForwardedOrigin(r))
 	if err != nil {
 		return Issuer{}, err
@@ -146,6 +138,24 @@ func (s *server) deriveIssuer(r *http.Request, tenant string) (Issuer, error) {
 	return issuer, nil
 }
 
+// tenantProject is the project a request to tenant is for. The empty tenant
+// is the platform project, only when a platform project is configured; any
+// other tenant must be a project ID that every dialect can store, so a
+// malformed one is refused before it reaches the database. The platform
+// project's own ID is no tenant, because its issuer is Prefix itself.
+func tenantProject(tenant string, platformEnabled bool) (projectID string, platform bool, err error) {
+	switch {
+	case tenant == "":
+		if !platformEnabled {
+			return "", false, domain.ErrProjectNotFound()
+		}
+		return domain.PlatformProjectID, true, nil
+	case tenant == domain.PlatformProjectID, !domain.PrefixProject.Matches(tenant), !storable(tenant):
+		return "", false, domain.ErrProjectNotFound()
+	}
+	return tenant, false, nil
+}
+
 // platformIssuer is the platform project's issuer: Prefix under the
 // server's public base, path included, whatever path the request took
 // after a proxy stripped that path. It is reached only directly at the
@@ -163,6 +173,14 @@ func (s *server) platformIssuer(r *http.Request, issuer Issuer, origin string) (
 	}
 	issuer.URL = &url.URL{Scheme: s.publicBase.Scheme, Host: s.publicBase.Host, Path: base + Prefix}
 	return issuer, nil
+}
+
+// PlatformIssuer is the platform project's issuer for a server whose public
+// base is publicBase, with its origin spelled as a browser does: the `iss`
+// of every token that issuer signs, which is what a verifier compares.
+func PlatformIssuer(publicBase *url.URL) string {
+	issuer := url.URL{Scheme: publicBase.Scheme, Host: publicBase.Host, Path: strings.TrimRight(publicBase.Path, "/") + Prefix}
+	return issuer.String()
 }
 
 // forwardedPrefix is the path prefix the client's request carried before a

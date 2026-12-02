@@ -38,6 +38,63 @@
 > **Amendment (2026-11-13), [identity model](../design/api/identity-model.md#one-call):**
 > the web preset fills the authorization code grant only, and refresh tokens
 > are opt-in (§3), as step 2 of the recommended sequence already says.
+>
+> **Amended 2026-11-23** (§2, §7): the token endpoint refuses a
+> `code_verifier` for a request that sent no `code_challenge`, and its
+> response has no `scope` while the server grants none. §7 lists what it
+> checks before a code becomes an access token. A replayed code revokes
+> nothing, and an access token never outlives its session. A client that
+> fails to authenticate gets `401 invalid_client`, with the Basic challenge
+> only when it sent Basic credentials. The code names the deployment that
+> served its request, so a declared client authenticates against that
+> deployment's variable (zitadel/nextgen#2796).
+>
+> **Amended 2026-11-25** (§7, §8, §11, open questions 7 and 8): every call
+> made for a user names who acts, in every project's tokens: a token issued
+> for a user on behalf of another principal carries `act`, and no token hides
+> its actor (§7). A consent is a delegation: one record per user, client and
+> API, holding a set of scopes, with a `delegation_id` that its tokens and
+> their events share. Token exchange is delegation, never impersonation.
+>
+> **Amended 2026-12-01** (§9): the platform project's issuer admits any
+> client that presents a client ID metadata document, by default, and an
+> operation policy ([ADR 066](066-operation-policies.md)) narrows which. What
+> no policy switches off is listed in §9. A customer project keeps both
+> registration paths off until its OAuth settings turn them on, and dynamic
+> client registration still needs a login-only issuer everywhere.
+>
+> **Amended 2026-12-01** (§2, §7): refresh tokens are issued, to a request
+> that was granted `offline_access`, and rotate as
+> [ADR 037](037-token-lifecycle.md#refresh-token-rotation--replay-detection)
+> has it since the same day. The token response names `scope` whenever the
+> request was granted any. A token request may name the `resource` of its
+> grant again and no other. §7 says what a refresh checks.
+>
+> **Amended 2026-12-01** (§2, §9): the first client documents are read as
+> §9 has it, with `none` as the one authentication method: a document that
+> offers only `private_key_jwt` is refused until the token endpoint reads a
+> client's key. Every answer of the authorization endpoint carries `iss`,
+> its own error redirects too, and the metadata says so.
+>
+> **Amended 2026-12-01** (§9): until an operation policy narrows which
+> client documents the platform's issuer admits, a server setting turns
+> them off as a whole: `oauth.client_documents`, on by default. A policy's
+> settings are numbers, booleans and enumerated strings
+> ([ADR 066](066-operation-policies.md)), so one that names the admitted
+> hosts needs a setting that holds a list, which that ADR does not have
+> yet.
+>
+> **Amended 2026-12-01** (§9): the policy is `auth.client.admit`, with the
+> list of admitted hosts as its first setting, since
+> [ADR 066](066-operation-policies.md#amendment-2026-12-01-a-setting-may-hold-a-list-of-strings)
+> lets a setting hold a list. The platform project's comes from the
+> server's `oauth.client_document_hosts`.
+>
+> **Amended 2026-12-02** (§5, §8): the person chooses which of the
+> requested scopes to grant on the consent step, and only reading starts
+> ticked; an API's scope may declare its access and group, and the words for
+> its scopes come from the app that asks for consent; see
+> [the amendment](#amendment-2026-12-02-the-person-chooses-the-scopes).
 
 ## TL;DR
 
@@ -121,7 +178,11 @@ writes. Each path has one writer: a declared resource is read-only outside
   and the SDK and `setup --sign-in-with` always send it. OAuth 2.1 requires
   PKCE for every client; this profile does not require it for confidential
   clients, so that an existing confidential client on the OAuth 2.0 code flow
-  connects without a change. Redirect URIs match exactly; a native
+  connects without a change. A token request that sends a `code_verifier` for
+  an authorization request without a `code_challenge` is refused, so an
+  attacker cannot strip PKCE from a request
+  ([RFC 9700 §2.1.1](https://www.rfc-editor.org/rfc/rfc9700#section-2.1.1)).
+  Redirect URIs match exactly; a native
   application's loopback redirect may use any port (RFC 8252). Responses carry
   `iss` ([RFC 9207](https://www.rfc-editor.org/rfc/rfc9207), ADR 081 §9).
 - **Refresh tokens** rotate on every use (ADR 037). A third-party client gets
@@ -145,7 +206,9 @@ only:
   ([RFC 8414](https://www.rfc-editor.org/rfc/rfc8414)) answers from step 2.
 - `openid` is not in `scopes_supported`. A standard scope the server does not
   serve yet is ignored. The token response returns the granted `scope`
-  ([RFC 6749 §3.3](https://www.rfc-editor.org/rfc/rfc6749#section-3.3)). An
+  ([RFC 6749 §3.3](https://www.rfc-editor.org/rfc/rfc6749#section-3.3)) once
+  the server grants one. Until then it grants none, and the response has no
+  `scope` member, because RFC 6749 cannot express an empty scope. An
   API's unknown scope still ends the flow with `invalid_scope` (§5, once
   protected APIs ship in step 5).
 - Step 2 signs with EdDSA only. This deviates from
@@ -341,11 +404,114 @@ an API may choose ES256. `sub` is
 the user's ID, and ID tokens carry `sid` so that back-channel logout can
 follow.
 
+An authorization code lives one minute and is redeemed once: a redemption
+that finds the code uses it up, whether it succeeds or is refused. The token
+endpoint issues an access token only when all of these hold, checked in this
+order:
+
+- the client that authenticated is the client the code was issued to;
+- the code has not expired;
+- `redirect_uri` is the authorization request's, as the same string;
+- the `code_verifier` matches the request's `code_challenge`, is present when
+  the request sent one, and is absent when it did not (§2);
+- the release the request was served from is not revoked;
+- the session the code was issued for is still active and belongs to the
+  code's user;
+- that user is active.
+
+The access token expires after five minutes or when the session expires,
+whichever is earlier, and `expires_in` says when. An authorization request
+that has expired gets no code.
+
+An authorization code is `<deployment_id>.<random>`: the ID of the
+deployment that served its authorization request, then 32 random bytes. The
+server stores the hash of the whole code, so a code with a changed prefix
+finds nothing. The prefix only names a deployment and is not a credential.
+It tells the token endpoint which deployment serves the client, because a
+token request comes from the client's backend and names no deployment
+otherwise. A registered client is checked against its stored secrets and
+ignores the prefix. A declared client is checked against the variable its
+`secret` names, as the deployment the code names froze it. A code that names
+no deployment, a deployment the project does not have, one whose release was
+revoked, or one that does not serve the client, is refused like an unknown
+client (zitadel/nextgen#2796).
+
+A client that fails to authenticate gets `401` with `invalid_client`, and
+an unknown client gets the same body as a wrong secret. The answer carries
+`WWW-Authenticate: Basic realm="oauth"` only when the request sent HTTP
+Basic credentials, as
+[RFC 6749 §5.2](https://www.rfc-editor.org/rfc/rfc6749#section-5.2) asks: a
+browser may open its own login dialog for the challenge.
+
+An unknown code, or a code sent to another project's token endpoint, is
+refused without being used up or recorded. The token endpoint does not read
+the project's OAuth settings: a code issued before OAuth was turned off stays
+redeemable for its minute, and revoking the release stops it.
+
+A refused redemption is recorded as `auth.request.exchange.failed` with the
+reason. A replayed code is refused and revokes nothing.
+[RFC 6749 §4.1.2](https://www.rfc-editor.org/rfc/rfc6749#section-4.1.2) asks
+to revoke the tokens issued for a code that is used twice, when possible.
+ADR 037 stores nothing for access tokens, and a refresh grant does not
+record the code it came from, so a replayed code does not end it yet.
+
+**Amended 2026-12-01.** A token request that names a `resource` must name
+the one its authorization request named
+([RFC 8707 §2.2](https://www.rfc-editor.org/rfc/rfc8707#section-2.2)); any
+other is `invalid_target`, and on a code it is recorded with the reason
+`resource_mismatch`.
+
+A refresh (`grant_type=refresh_token`) is answered with an access token and
+the refresh token that replaces the one presented. Before that the endpoint:
+
+- reads the issuer from the refresh token and resolves the newest
+  deployment to it (§4), which is the deployment a declared client's secret
+  is checked in. An issuer whose authorization server is off by now, or
+  whose release was revoked, serves no grant: unlike a code, which lives a
+  minute, a grant would otherwise outlive the switch;
+- authenticates the client as for a code, and a public client by its client
+  ID alone, which is why its refresh tokens rotate;
+- checks that the token is the client's, that the session the grant was
+  given in is still active and its user's, and that the user is active;
+- drops from the grant every scope its API no longer defines (ADR 081 §10).
+  A `scope` parameter narrows that answer's access token to some of the
+  granted scopes and leaves the grant as it is; a scope the grant does not
+  hold is `invalid_scope`.
+
+Every refusal of the token is `invalid_grant` with one description. The
+refresh token is sealed with the project's token key (ADR 037) and read as
+one only when that key sealed it as one, so a session token, which the same
+key seals, is none, and a refresh token is no bearer for the API.
+
+#### A token issued for a user names who acts
+
+**Amended 2026-11-25.** Every call made for a user names who acts: a token
+issued for a user on behalf of another principal carries `act`, and Zitadel
+issues no token that hides its actor. This holds for every project's tokens,
+a customer's and the platform project's alike.
+
+A delegation is a user's consent to a client (§8), a token exchange (§11), or
+an operator's act-as that the user did not grant. It has one `delegation_id`,
+which the consent record, the tokens and every event share.
+
+There is no impersonation. A support or admin act-as is a delegation the user
+did not grant, named and recorded as one.
+
+What an API does with such a token is its own. The management API resolves
+and records it as
+[ADR 033 §3](033-internal-permission-management.md#3-delegation) and
+[§5](033-internal-permission-management.md#5-audit-trail-and-grant-provenance)
+say. A customer's API reads it from the token; which permission claims that
+token holds is open in
+[ADR 034](034-external-permission-management.md#open-questions).
+
 ### 8. Consent
 
 A consent records that a user let a client use some scopes. It is kept per
-user, client and scope, and is called a consent because ADR 032 uses *grant*
-for permissions. The flow engine inserts the consent step (ADR 081 §11) when
+user, client and API, as one record holding a set of scopes, and is called a
+consent because ADR 032 uses *grant* for permissions. A consent is a
+delegation (§7): it carries a `delegation_id`, which the tokens issued under
+it and their events share. The flow engine inserts the consent step (ADR 081 §11) when
 a third-party client asks for scopes the user has not consented to, and
 whenever a request says `prompt=consent`, and on every request for an
 application whose document says so (§3). The scope descriptions on the
@@ -368,9 +534,41 @@ for that user.
   are third-party.
 - **Dynamic client registration** (RFC 7591), kept for compatibility with
   clients that register no other way.
-- Both are **off by default** in each project, because open registration is an
-  abuse surface (ADR 078); a project turns them on in its OAuth settings
-  (§12).
+- In a **customer project** both are **off by default**, because open
+  registration is an abuse surface (ADR 078); the project turns them on in
+  its OAuth settings (§12). A customer decides whether third parties may ask
+  its users for anything.
+- The **platform project's issuer admits client ID metadata documents by
+  default.** Its API and its MCP endpoint (§10) are what an agent connects
+  to, and an agent a person picked connects without anyone registering it
+  first. Dynamic client registration stays off there by default.
+- **An operation policy narrows admission** (ADR 066): which document URLs
+  or hosts are admitted, whether a client that returns to a loopback address
+  is, and which scopes a client nobody vouched for may ask. Without a
+  published policy every client document is admitted. A client the policy
+  names is one the project vouches for.
+- The policy is **`auth.client.admit`**
+  ([catalog](../design/policies/catalog.md#authclientadmit)). Built is its
+  list of admitted hosts, `document_hosts`: the server asks it before it
+  fetches a document, so a host it does not name is never contacted, and
+  again at every refresh, so a client it stops naming is refused there
+  (its grant is not deleted, and is answered again if the host returns to
+  the list before the session ends). The
+  platform project's policy is the server's `oauth.client_document_hosts`,
+  deployed with the platform's release at start. Loopback clients and
+  scopes are not settings yet.
+- **What no policy switches off** for a client that is admitted and not
+  vouched for:
+  - Consent on every request: nothing is remembered for it, and no request
+    of its is answered without a page (`prompt=none`, a live session).
+  - The consent screen shows the host that serves the client's document and
+    the host its answer goes to, and says so when that host is a loopback
+    address: any local program can present another client's document and
+    listen there.
+  - Its tokens and refresh tokens end with the session they were issued in.
+  - The document is fetched from public addresses only, without following a
+    redirect, within a size and a time limit, and a failed fetch is never
+    cached.
 - A client registered either way **belongs to the issuer's project**, which
   answers #375's question of how dynamically registered clients map to
   projects. It registers at the project, since an endpoint per application
@@ -383,13 +581,23 @@ for that user.
   API is refused. Until its first request it belongs to no application,
   where [#1283](https://github.com/zitadel/nextgen/issues/1283) has every
   client belong to one.
-- Both need a **login-only issuer.** Any script on the issuer's origin acts
+- Dynamic client registration needs a **login-only issuer**, and so does
+  either path in a customer project. Any script on the issuer's origin acts
   with the user's session (ADR 081's risks), so with open registration it
   could bring its own client, accept that client's consent itself and keep a
   refresh token. The release accepts either switch only when the OAuth
   settings declare the issuer login-only; the SDK then serves the login page
   with a strict content security policy and `frame-ancestors 'none'`, and
   `doctor` warns when the application serves other pages.
+- The platform project's issuer admits client documents **without a
+  login-only host**, on these grounds: a script on that origin already holds
+  the person's session and everything it reaches, and a token or refresh
+  token issued to a client it approved ends with that same session, so
+  approving a client gains it nothing it does not have. This holds only
+  while the rule above on tokens does, which is why no policy switches it
+  off. A login-only host for the platform's issuer stays the stronger
+  design, and can replace this without a client noticing more than a new
+  issuer.
 
 ### 10. MCP
 
@@ -404,9 +612,11 @@ enterprise-managed authorization builds on token exchange and comes with it
 
 ### 11. Later
 
-- Token exchange (RFC 8693), first, since delegation, impersonation and
-  workload identity federation ride on it, and MCP's enterprise-managed
-  authorization with them (§10).
+- Token exchange (RFC 8693), first, since delegation and workload identity
+  federation ride on it, and MCP's enterprise-managed authorization with them
+  (§10). Token exchange is delegation, never impersonation: a token it issues
+  for a user names the acting client in `act`, and Zitadel issues none that
+  hides its actor (§7).
 - Device authorization (RFC 8628) for CLIs and TVs.
 - Back-channel logout for third-party clients (first-party ones share the
   session, ADR 081 §12).
@@ -432,7 +642,7 @@ schemas.
 
 | To | File | Command | SDK or element |
 |---|---|---|---|
-| Become an issuer | `.zitadel/oauth.json`, a singleton like branding: the switch (ADR 081 §7), the login-only declaration and the registration switches (§9), scope claim rules (§6) and token defaults | `zitadel settings oauth enable`, or `zitadel application create` when the issuer is off, which says so; `deploy` ships it; `doctor` checks the reserved paths and that a login-only issuer serves only the login | Nothing: the SDK already forwards the paths, and sets a login-only issuer's content security policy |
+| Become an issuer | `.zitadel/oauth/oauth.json`, a singleton like branding: the switch (ADR 081 §7), the login-only declaration and the registration switches (§9), scope claim rules (§6) and token defaults | `zitadel settings oauth enable`, or `zitadel application create` when the issuer is off, which says so; `deploy` ships it; `doctor` checks the reserved paths and that a login-only issuer serves only the login | Nothing: the SDK already forwards the paths, and sets a login-only issuer's content security policy |
 | Declare an application | `.zitadel/applications/<slug>.json` (§3) | `zitadel application create`, which writes the file and does not deploy, or `setup --sign-in-with` for a relying party (ADR 081 §12); `deploy --dry-run` and `deploy` | A relying party configures its proxy with the issuer and its client id; `auth()` and the session elements are unchanged |
 | Register an application | None | `zitadel application create --registered`, or `POST /applications` | The product's own UI calls `POST /applications` through the proxy with the admin's session |
 | Protect an API | The `apis` entry of the application's file (§5) | `zitadel application get` reads it; edit the file, then `deploy` | `protectResource({ api })` verifies bearers and serves the API's metadata |
@@ -531,6 +741,13 @@ protocol spans the server, the SDK proxy and the widget.
    `<zitadel-session>`, and its name.
 6. How a registered application moves into the release, since the release
    build refuses a file that takes its slug (§3).
+7. Whether a first-hop token, which a client obtains itself with the
+   authorization code grant, carries `act` in addition to `client_id`, or
+   `act` appears only when a different principal presents the user, through
+   token exchange or an operator's act-as (§7).
+8. Whether an access token carries the `delegation_id` as a claim, and under
+   which name, so that an API outside Zitadel can record the delegation a
+   call was made under, or only Zitadel's own records hold it (§7).
 
 ## Rejected alternatives
 
@@ -618,7 +835,7 @@ Decided on 2026-11-06 and 2026-11-09 in
   confidential clients, so none breaks.
 - `iss` on authorization responses (§2) stays required, as the review asked.
   It may ship after step 2, since adding it breaks no client.
-- `zitadel application create` writes `.zitadel/oauth.json` when the issuer
+- `zitadel application create` writes `.zitadel/oauth/oauth.json` when the issuer
   is off, and `zitadel settings oauth enable` stays for doing that alone
   (§12), under a `settings` group that later protocol switches share.
 - A request without `resource` (§5) gets an access token for the client's
@@ -673,3 +890,81 @@ ADR 081 is amended separately. Its follow-up must change:
 ADR 037's introspection note, that introspection needs a stored token or
 token id, is amended by step 5 here: the server answers from the JWT and the
 consent and revocation state.
+
+## Amendment 2026-12-02: the person chooses the scopes
+
+§8 asked for consent to the scopes as requested, with allow and deny. An MCP
+client whose endpoint's challenge names no `scope` asks for every scope in
+the protected-resource metadata's `scopes_supported`, which for the platform
+API includes `user.delete` and `deployment.write`, and was granted all of
+them by one allow.
+
+- **The consent step is a choice.** Each requested scope is offered with
+  its group and what it lets the client do: `read`, `change`, `delete`, or
+  `offline` for `offline_access`. The consent step renders what the server
+  sends, for whichever API the request names.
+- **An API's scopes say what they are.** An API's entry in its
+  application's document (§5) declares a scope as its name, or as an
+  object that adds `access` (`read`, `change` or `delete`) and `group`.
+  What a scope leaves out comes from its name, `<group>.<verb>`: the
+  `.read` suffix reads, the `.delete` suffix deletes, any other verb
+  changes, and the group is the part before the verb. An operation's
+  markers, such as `x-zitadel-read-only`, never decide it, since one scope
+  can gate operations of both kinds. The declarations land with an
+  application's `apis`; until then the server classifies every scope by its
+  name.
+- **The Zitadel API declares nothing.** Its scopes are the ones its OpenAPI
+  spec names, a fixed list that changes only with a server release, and
+  they follow the naming rule; a server test fails a scope that does not.
+- **Reading starts ticked.** For a client that is not the project's own,
+  which is every client the step is shown to, the `read` scopes and
+  `offline_access` start ticked, sensitive reads such as users, the audit
+  log and variables too, since the closed choice names them; every change
+  and delete takes a deliberate tick. This replaces a server-side read-only default: the person, not the
+  server, narrows the grant, and a client still learns what it got from the
+  token response's `scope` (RFC 6749 §3.3). A grant of no scope at all, a
+  request for only `offline_access` with staying connected unticked, has no
+  `scope` to name, since the parameter cannot be empty; its missing refresh
+  token says what was granted.
+- **Staying connected is its own choice.** `offline_access` is shown apart
+  from the API's scopes, ticked. Unticked, the client gets no refresh token
+  and signs the person in again when its access token expires.
+- **Granting nothing is a deny.** An allow names the granted scopes in
+  `fields.scopes`. They must be some of the requested ones and, when any
+  requested scope is an API's, hold at least one of those; anything else is
+  `flow.consent_scopes_invalid` and the step stays. To grant nothing the
+  person denies, and the client gets `access_denied`.
+- **An allow must name the grant.** When the request asks for any API
+  scope, an allow without `fields.scopes` is refused like an empty one: a
+  login component that offers no choice must not grant even the reads the
+  person never saw as choices. A request for no API scope offers only
+  `offline_access`, and an allow that names nothing grants it, as it starts
+  ticked.
+- **The server's choices win.** The login component puts the step's
+  scopes, as the server sent them, into every consent summary a template
+  renders, whatever choices the template wrote: a template words and lays
+  out the choice, and never decides what is offered or what starts ticked.
+- **The choice starts closed, and names what it grants.** The summary
+  shows one line of what is granted, "Read only · Stay connected" when
+  nothing has changed; under it, the groups the grant reaches, a line per
+  access ("View: Users, Audit log", "Edit: Teams", "Delete: Users"), every
+  group however many, so the person sees which kinds of data they allow
+  without opening the choice; and a button that opens the checkboxes. These
+  lines describe the button, so a screen reader hears them before allow.
+  Allow and deny follow it in the keyboard order however many scopes are
+  asked for, so the refusal stays as near as the yes.
+- **The code carries the grant.** The engine checks the choice against the
+  request it reads, and the code is issued for the granted scopes in the
+  same write that stores it, which checks them against the stored request
+  again. A refresh that asks for more stays refused.
+- **The words come from the app.** A scope's line is
+  `consent.scope.<scope>` and its group's name `consent.group.<group>`,
+  resolved by the login component from the dictionaries the app that asks
+  for consent passes in `locales`, like every other text of a login hosted
+  in the app ([ADR 018](018-widget-owned-locale-resolution.md)). The
+  component ships no words for any API's scopes, only for its own controls
+  and `offline_access`; a scope or group without words shows itself. The
+  console brings the words for the Zitadel API's scopes, as a customer's app
+  does for its own, and a server test fails a scope a person's token can
+  carry that has no line there. This replaces §5's text keys per scope: the
+  key follows from the scope's name.

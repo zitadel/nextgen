@@ -93,24 +93,32 @@ func TestEmit_NamesTheUserTheEventConcerns(t *testing.T) {
 	require.Nil(t, cap.last.UserID)
 }
 
-func TestEmit_FlowIDOverridesTheRequests(t *testing.T) {
+// No emitter passes a flow or a chain: an event carries the ones its request
+// bound, from the moment it bound them.
+func TestEmit_CarriesTheFlowAndTheChainTheRequestBound(t *testing.T) {
 	t.Parallel()
-	requestFlow := "flow_request"
-	ctx := audit.WithActorContext(t.Context(), audit.ActorContext{ProjectID: "proj_1", FlowID: &requestFlow})
-	emit := func(flowID string) *domain.Event {
+	ctx := audit.WithActorContext(t.Context(), audit.ActorContext{ProjectID: "proj_1"})
+	emit := func() *domain.Event {
 		cap := &insertEventCapture{}
 		require.NoError(t, audit.Emit(ctx, cap, audit.EmitSpec{
 			Type:      domain.EventTypeSessionEstablished,
 			Category:  domain.EventCategorySession,
 			ProjectID: "proj_1",
-			FlowID:    &flowID,
 			Payload:   domain.SessionEstablishedPayload{},
 		}))
 		return cap.last
 	}
-	require.NotNil(t, emit("flow_attempt").FlowID)
-	require.Equal(t, "flow_attempt", *emit("flow_attempt").FlowID)
-	require.Equal(t, "flow_request", *emit("").FlowID)
+	before := emit()
+	require.Nil(t, before.FlowID)
+	require.Nil(t, before.CorrelationID)
+
+	audit.BindFlow(ctx, "flow_attempt")
+	audit.JoinCorrelation(ctx, "chain_attempt")
+	after := emit()
+	require.NotNil(t, after.FlowID)
+	require.Equal(t, "flow_attempt", *after.FlowID)
+	require.NotNil(t, after.CorrelationID)
+	require.Equal(t, "chain_attempt", *after.CorrelationID)
 }
 
 func TestEmit_CopiesRequestIDFromMiddleware(t *testing.T) {
@@ -129,6 +137,33 @@ func TestEmit_CopiesRequestIDFromMiddleware(t *testing.T) {
 	require.NotNil(t, cap.last.RequestID)
 	require.Equal(t, "req_api", *cap.last.RequestID)
 	require.Equal(t, json.RawMessage("{}"), cap.last.Metadata)
+}
+
+// The OAuth endpoints authenticate no bearer, so an event they write names
+// its client itself; an emit that names none keeps the request's.
+func TestEmit_NamesTheClientTheEventBelongsTo(t *testing.T) {
+	t.Parallel()
+	ctx := audit.WithActorContext(t.Context(), audit.ActorContext{ProjectID: "proj_1", ClientID: "app_request"})
+
+	cap := &insertEventCapture{}
+	require.NoError(t, audit.Emit(ctx, cap, audit.EmitSpec{
+		Type:       domain.EventTypeAuthTokenIssued,
+		Category:   domain.EventCategoryAuth,
+		ProjectID:  "proj_1",
+		EntityType: "token",
+		EntityID:   "tok_1",
+		ClientID:   "https://client.example/client.json",
+	}))
+	require.Equal(t, "https://client.example/client.json", cap.last.ClientID)
+
+	require.NoError(t, audit.Emit(ctx, cap, audit.EmitSpec{
+		Type:       domain.EventTypeUserUpdated,
+		Category:   domain.EventCategoryEntity,
+		ProjectID:  "proj_1",
+		EntityType: "user",
+		EntityID:   "user_1",
+	}))
+	require.Equal(t, "app_request", cap.last.ClientID)
 }
 
 // TestEmit_LandsInTheChangedProject pins ADR 053 §8: a session acting on

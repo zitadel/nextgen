@@ -4,7 +4,8 @@ import { SlidersHorizontal } from "lucide-react";
 import { api } from "@/api/zitadel";
 import { DETAIL_STACK } from "@/components/detail-page";
 import { RenameCard } from "@/components/rename-card";
-import { readDeployedPasswordPolicy } from "@/features/project-settings/api";
+import { livePrimaryDeployment } from "@/features/deployments/deployment";
+import { readDeployedPasswordPolicy, readOriginIssuers } from "@/features/project-settings/api";
 import { ProjectOrigins } from "@/features/project-settings/components/project-origins";
 import {
   type PasswordPolicyRead,
@@ -28,7 +29,10 @@ export const Route = createFileRoute("/_authed/project/general")({
   loaderDeps: projectScopeDeps,
   loader: async ({ deps }) => {
     const projectId = requireProjectScope(deps.project);
-    const [variables, passwordPolicy] = await Promise.all([
+    // Read once: the password policy and the issuers both come from what the
+    // primary origins serve now.
+    const live = livePrimaryDeployment(projectId);
+    const [variables, passwordPolicy, issuers] = await Promise.all([
       // No kind: every name with its value per kind, which is what the table
       // shows side by side.
       api.listVariables({ project_id: projectId }),
@@ -36,21 +40,24 @@ export const Route = createFileRoute("/_authed/project/general")({
       // their release pins rather than the newest published revision.
       // Read-only, so a failed read costs the card its row, not the page its
       // editable sections.
-      readDeployedPasswordPolicy(projectId).then(
+      readDeployedPasswordPolicy(projectId, live).then(
         (read): PasswordPolicyRead => read ?? { deployed: false },
         (cause): PasswordPolicyRead => ({
           error: describeError(cause, "The password policy could not be read."),
         }),
       ),
+      // What each primary origin answers as an OAuth issuer. A failed read
+      // costs the origin rows their issuer, not the page.
+      readOriginIssuers(projectId, live),
     ]);
-    return { variables, passwordPolicy };
+    return { variables, passwordPolicy, issuers };
   },
   component: ProjectGeneral,
 });
 
 function ProjectGeneral() {
   const { project } = useLoaderData({ from: "/_authed/project" });
-  const { variables, passwordPolicy } = Route.useLoaderData();
+  const { variables, passwordPolicy, issuers } = Route.useLoaderData();
   const router = useRouter();
   const reload = () => void router.invalidate();
 
@@ -58,6 +65,7 @@ function ProjectGeneral() {
     <div className={DETAIL_STACK}>
       <RenameCard
         id="project-name"
+        title="Project details"
         label="Project name"
         value={project.name}
         onSave={async (name) => {
@@ -66,7 +74,12 @@ function ProjectGeneral() {
         }}
         errorFallback="Could not save the project."
       />
-      <ProjectOrigins projectId={project.id} origins={project.origins} onChanged={reload} />
+      <ProjectOrigins
+        projectId={project.id}
+        origins={project.origins}
+        issuers={issuers}
+        onChanged={reload}
+      />
       <ProjectVariables variables={variables} />
       <ProjectPolicies password={passwordPolicy} />
     </div>

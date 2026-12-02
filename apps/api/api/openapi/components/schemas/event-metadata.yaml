@@ -27,6 +27,28 @@ properties:
       actor_home_project_id:
         type: string
         description: The project the actor's user belongs to.
+  # ADR 048, amendment of 2026-11-26. The trust of an incoming trace context is ADR 080.
+  trace_id:
+    type: string
+    description: |
+      The OpenTelemetry trace ID of the request, set only on events from an
+      API request (`request.api`) whose trace was sampled. It leads from the
+      event to the request's trace in the operator's tracing backend. It is
+      observed context, not a filter: `correlation_id` and `request_id`
+      correlate events.
+  # ADR 092 §2: a tool call is the operation's own request, made in-process.
+  invoked_by:
+    type: string
+    description: |
+      What made the request for its caller, when the server made it and no
+      client sent it to the API itself, set only on events from an API
+      request (`request.api`). `mcp`: a tool call on the MCP endpoint
+      (`/api/v1/mcp`), which the endpoint sends as the operation's own
+      request. Absent on a request a client sent directly, so the same
+      credential's calls through an agent and its direct calls can be told
+      apart. The server sets it; no header does. It is not a filter. Values
+      today: `mcp`. A later server may record another surface, so a reader
+      keeps a value it does not know rather than refusing the event.
   client:
     description: The observed HTTP requestor context, set only on events from an API request (`request.api`).
     type: object

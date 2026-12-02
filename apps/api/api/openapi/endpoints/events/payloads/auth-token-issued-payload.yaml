@@ -6,3 +6,6 @@ properties:
     type: array
     items:
       type: string
+  client_id:
+    type: string
+    description: The client the token was issued to, for a token an authorization code or a refresh token was exchanged for. No other token has it.

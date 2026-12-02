@@ -1,0 +1,211 @@
+---
+title: Find out what happened with events
+description: Use the project's events to find out why a user could not sign in, follow one sign-in from start to end, and list the API requests that failed.
+---
+
+Zitadel records what happens in a project as events: each sign-in check, session, token, configuration change and API request. An event names what happened, when, the user it concerns, and who acted. This guide reads them with `zitadel event list` to answer three questions: why a user could not sign in, what one sign-in did, and which requests failed.
+
+The console's **Events** screen lists the same events. [Events](/docs/reference/api/events) is the API behind both.
+
+## Before you start
+
+- **A project from `zitadel setup`** ([Quickstart](/docs/get-started/quickstart)). Run the commands in your app's directory: they use the server, project and credentials setup wrote, like `deploy` does.
+- **The user's ID.** Find it by the user's identifier, such as their email:
+
+```sh
+npx @zitadel/cli@latest user list --filter identifier=starts_with:dana@example.com
+```
+
+```text
+  id                                identifier         status   created_at
+ ────────────────────────────────────────────────────────────────────────────────────
+  user_01M8Q08C80EYZTK4ESXXHQZT8A   dana@example.com   active   2026-11-30T19:52:36Z
+```
+
+The console shows the same ID on the user's page under **Users**.
+
+## Read the output
+
+`event list` prints the newest events first, 20 to a page. These flags shape it:
+
+- `--filter <field>=<value>` narrows the list. Repeat it to combine fields. Repeating `category`, `event_type`, `operation_id` or `status_class` widens that field instead: it matches any of the values.
+- `--fields` picks the columns, as comma-separated paths into the event, such as `payload.check_type`.
+- `--all` fetches every page. A filtered page can hold fewer events than `--limit`, or none, while more remain: pass `--all` before you conclude that nothing matched.
+- `--json` returns the events whole, under `data.items`, for a script or an agent.
+
+[`event list`](/docs/reference/cli/event/list) lists every filter. Each event carries a few IDs that link it to others:
+
+| Field | What it links |
+| --- | --- |
+| `user_id` | The user the event concerns, whoever acted: the user a session, token, sign-in check or credential belongs to, or the user a change was made to. |
+| `actor_id` | Who acted: the signed-in user who sent the request. A change made with the project secret, such as a `deploy`, has no `actor_id` and `actor_type` `service`. |
+| `correlation_id` | One piece of work across its requests: a sign-in from its first step to the session and token it ends with, an invitation and its answer, or a project claim. |
+| `request_id` | One HTTP request and everything it wrote. |
+
+Events never hold passwords, passkey challenges or token values.
+
+## Find out why a user could not sign in
+
+List the user's sign-in events with the type of each check:
+
+```sh
+npx @zitadel/cli@latest event list --filter user_id=<user-id> --filter category=auth --fields occurred_at,event_type,payload.check_type
+```
+
+For Dana, who signed up with a password and later mistyped it twice:
+
+```text
+  occurred_at                event_type                 check_type
+ ──────────────────────────────────────────────────────────────────
+  2026-11-30T19:53:02.441Z   auth.token.issued
+  2026-11-30T19:53:02.434Z   auth.attempt.handed_off
+  2026-11-30T19:53:02.434Z   auth.check.succeeded       Password
+  2026-11-30T19:53:00.414Z   auth.check.failed          Password
+  2026-11-30T19:52:54.241Z   auth.check.failed          Password
+  2026-11-30T19:52:49.372Z   auth.check.succeeded       User
+  2026-11-30T19:52:42.162Z   auth.token.revoked
+  2026-11-30T19:52:36.389Z   auth.token.issued
+  2026-11-30T19:52:36.382Z   auth.attempt.handed_off
+  2026-11-30T19:52:36.38Z    auth.check.succeeded       User
+  2026-11-30T19:52:36.38Z    auth.factor.password.set
+
+Found 11 events · project proj_01M8Q06XGXCBGQDKYVPYBMVTP7 on localhost:8080
+```
+
+Read it from the bottom up:
+
+- `auth.factor.password.set` is the password Dana chose at sign-up.
+- `auth.check.succeeded` with `User` means the login found her account by her email.
+- Each `auth.check.failed` with `Password` is a password that did not match.
+- `auth.attempt.handed_off` and `auth.token.issued` mean the sign-in finished and your app got its token. `auth.token.revoked` is a sign-out.
+
+Common patterns, and the fix for each:
+
+- **Failed `Password` checks, and no `auth.factor.password.set` at all.** The user signed up another way, such as with a passkey (`auth.factor.passkey.enrolled`), and never set a password. Ask them to sign in with their passkey, or [set a password for them](/docs/guides/sign-in-methods#set-a-new-password-for-a-user).
+- **Failed `Password` checks after a password was set.** The user forgot it. [Set a new password for them](/docs/guides/sign-in-methods#set-a-new-password-for-a-user).
+- **No events at all.** The login never found the account: the user typed another identifier, or signed up in another project. Search for them with `user list` as in [Before you start](#before-you-start).
+
+Without `--filter category=auth`, the list also holds the user's sessions and the changes made to the account, whoever made them. To see what the user did instead, filter on who acted:
+
+```sh
+npx @zitadel/cli@latest event list --filter actor_id=<user-id> --fields occurred_at,event_type,category
+```
+
+## Follow one sign-in by its correlation ID
+
+Every event of one sign-in shares a `correlation_id`, from the first step of the login flow to the session and token it ends with. Take it from any of the sign-in's events:
+
+```sh
+npx @zitadel/cli@latest event list --filter user_id=<user-id> --filter event_type=auth.check.failed --limit 1 --json
+```
+
+```json
+{
+  "event_type": "auth.check.failed",
+  "id": "evt_01M8Q093QYJRT60ST9V119MDH7",
+  "category": "auth",
+  "occurred_at": "2026-11-30T19:53:00.414Z",
+  "user_id": "user_01M8Q08C80EYZTK4ESXXHQZT8A",
+  "request_id": "req_01M8Q093PZDF1CQXZJY0GHFCV0",
+  "session_id": "sess_01M8Q08M5HK3NTABQV41VH9P9F",
+  "flow_id": "flow_01M8Q08M5J0B1MZ3HWEJ5ZVAYJ",
+  "correlation_id": "corr_b9fd10b899ba2ccd3f0fa8e837f9594d",
+  "payload": {
+    "check_id": "ch_01M8Q093PZ1EN489TV2H7VV5E9",
+    "check_type": "Password",
+    "auth_attempt_id": "att_01M8Q08M5J0B1MZ3HWEM3NH4F7"
+  }
+}
+```
+
+The output above is one item of `data.items`, cut to the fields this guide uses. List everything that sign-in wrote, oldest first:
+
+```sh
+npx @zitadel/cli@latest event list --filter correlation_id=<correlation-id> --sort occurred_at:asc --fields occurred_at,event_type,payload.check_type,payload.operation_id,payload.status
+```
+
+```text
+  occurred_at                event_type                check_type   operation_id      status
+ ────────────────────────────────────────────────────────────────────────────────────────────
+  2026-11-30T19:52:44.466Z   auth.attempt.created
+  2026-11-30T19:52:44.465Z   request.api                            createFlow        201
+  2026-11-30T19:52:49.372Z   auth.check.succeeded      User
+  2026-11-30T19:52:49.371Z   request.api                            submitFlowStep    200
+  2026-11-30T19:52:54.241Z   auth.check.failed         Password
+  2026-11-30T19:52:54.203Z   request.api                            submitFlowStep    400
+  2026-11-30T19:53:00.414Z   auth.check.failed         Password
+  2026-11-30T19:53:00.383Z   request.api                            submitFlowStep    400
+  2026-11-30T19:53:02.434Z   auth.check.succeeded      Password
+  2026-11-30T19:53:02.434Z   auth.attempt.handed_off
+  2026-11-30T19:53:02.441Z   session.established
+  2026-11-30T19:53:02.441Z   auth.token.issued
+  2026-11-30T19:53:02.398Z   request.api                            submitFlowStep    200
+  2026-11-30T19:53:02.441Z   request.api                            exchangeHandoff   200
+
+Found 14 events · project proj_01M8Q06XGXCBGQDKYVPYBMVTP7 on localhost:8080
+```
+
+Each `request.api` event is one API request of the sign-in, with its operation and HTTP status. Its `occurred_at` is when the request arrived, and it is stored when the request ends, so it can sit a row away from the events it caused. Each step of the login flow is one `submitFlowStep` request. The two that answered `400` are the wrong passwords.
+
+An event whose request was the whole of its work, such as a configuration change, has no `correlation_id`. Filter on its `request_id` instead:
+
+```sh
+npx @zitadel/cli@latest event list --filter request_id=<request-id>
+```
+
+## List the requests that failed
+
+Every API request is a `request.api` event with its HTTP status. List the ones that failed, with the client errors and the server errors together:
+
+```sh
+npx @zitadel/cli@latest event list --filter status_class=4xx --filter status_class=5xx --fields occurred_at,payload.operation_id,payload.status,correlation_id
+```
+
+```text
+  occurred_at                operation_id     status   correlation_id
+ ────────────────────────────────────────────────────────────────────────────────────────────
+  2026-11-30T19:53:00.383Z   submitFlowStep   400      corr_b9fd10b899ba2ccd3f0fa8e837f9594d
+  2026-11-30T19:52:54.203Z   submitFlowStep   400      corr_b9fd10b899ba2ccd3f0fa8e837f9594d
+```
+
+- Add `--filter operation_id=<operation>`, such as `createUser`, for one operation. The [API reference](/docs/reference/api) names each operation's ID.
+- Add `--filter created_at=greater_than_or_equal:<RFC 3339 time>`, such as `2026-11-30T08:00:00Z`, for the failures since then.
+- Follow a failure's `correlation_id` as in [Follow one sign-in](#follow-one-sign-in-by-its-correlation-id) to see the whole sign-in it belonged to.
+
+A `request.api` event also carries `metadata.client`: the caller's IP address, user agent and origin. Read it with `--json`. A request an AI agent made through the server's MCP endpoint (`/api/v1/mcp`) carries `metadata.invoked_by: "mcp"`, so an agent's calls can be told from the same credential's direct calls:
+
+```sh
+npx @zitadel/cli@latest event list --filter event_type=request.api --fields occurred_at,payload.operation_id,payload.status,metadata.invoked_by
+```
+
+On the local runtime, the server's log says why a request failed: run `npx @zitadel/cli@latest logs --follow` while you repeat it ([Run Zitadel locally](/docs/guides/local-runtime#read-the-runtimes-log)).
+
+## Find out who changed the configuration
+
+A deploy writes an event for each resource it changes, such as `policy.updated` for a policy, then `release.created` and `deployment.created`. For the password policy:
+
+```sh
+npx @zitadel/cli@latest event list --filter event_type=policy.updated --fields occurred_at,payload.operation,payload.config,request_id
+```
+
+```text
+  occurred_at                operation                  config              request_id
+ ──────────────────────────────────────────────────────────────────────────────────────────────────────────
+  2026-11-30T19:54:20.093Z   auth.factor.password.set   {"min_length":16}   req_01M8Q0BHHWZ04Y7AFMHN1E2C7G
+```
+
+A `deploy` authenticates with the project secret, so its events name no person: their `actor_type` is `service`. The release names the change instead: its message and the commit it was built from. List the deployments with why each happened:
+
+```sh
+npx @zitadel/cli@latest deployment list --fields metadata.reason,metadata.message,deployed_at
+```
+
+Then read the release a deployment made live with `release get <release-id>`: `metadata.git_sha` is the commit, and `git log` names its author. [Deploy](/docs/guides/deploy#read-the-deployment-history) shows the history and how to roll a change back.
+
+## Check it works
+
+Sign in to your app with a wrong password, then run the command from [Find out why a user could not sign in](#find-out-why-a-user-could-not-sign-in) with your own user ID. The newest rows are an `auth.check.failed` with `Password`, and its `occurred_at` is the time you tried.
+
+## Send events to your own tools
+
+On a server you run yourself, set a webhook in the server's configuration, and the server delivers each event to it as it stores it. Retention deletes events by age, 30 days by default. [Event webhooks](/docs/reference/api/event-webhooks#setting-the-webhook) shows the setting and has a page per event type, with its payload.

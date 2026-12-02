@@ -1,6 +1,6 @@
-import { type WidgetName, widgetNames, widgetTags } from "@zitadel/sdk-core/types";
+import { type ZitadelWidgetName, widgetNames, widgetTags } from "@zitadel/sdk-core/types";
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, type TestAPI } from "vitest";
 
 /** Attributes as the markup names them; `false` and `null` exercise the wrappers' coercion. */
 export type Attributes = {
@@ -19,8 +19,8 @@ export interface MountedWidget {
  * Per widget, the forwarded attributes its props do not accept as the SDK's
  * attribute type spells them: a key the props lack, or one they type otherwise.
  */
-type Unaccepted<Forwarded, Props extends Record<WidgetName, object>> = {
-  [W in WidgetName]: {
+type Unaccepted<Forwarded, Props extends Record<ZitadelWidgetName, object>> = {
+  [W in ZitadelWidgetName]: {
     [K in keyof Forwarded]-?: [Forwarded[K]] extends [
       K extends keyof Props[W] ? Props[W][K] : never,
     ]
@@ -30,19 +30,21 @@ type Unaccepted<Forwarded, Props extends Record<WidgetName, object>> = {
 };
 
 /** Per widget, the props it takes that no wrapper forwards as a standard attribute. */
-type Unforwarded<Props extends Record<WidgetName, object>> = {
-  [W in WidgetName]: Extract<"dir" | "classList" | "onClick", keyof Props[W]>;
+type Unforwarded<Props extends Record<ZitadelWidgetName, object>> = {
+  [W in ZitadelWidgetName]: Extract<"dir" | "classList" | "onClick", keyof Props[W]>;
 };
 
 /**
  * `true` when no widget has an offending key; otherwise the widgets that do,
  * each with its keys, so the SDK's type error names both.
  */
-type NoneOf<Offending extends Record<WidgetName, PropertyKey>> = [Offending[WidgetName]] extends [
-  never,
-]
+type NoneOf<Offending extends Record<ZitadelWidgetName, PropertyKey>> = [
+  Offending[ZitadelWidgetName],
+] extends [never]
   ? true
-  : { readonly [W in WidgetName as [Offending[W]] extends [never] ? never : W]: Offending[W] };
+  : {
+      readonly [W in ZitadelWidgetName as [Offending[W]] extends [never] ? never : W]: Offending[W];
+    };
 
 /**
  * `T` once the caller named the types, `never` when it left them to inference
@@ -51,9 +53,14 @@ type NoneOf<Offending extends Record<WidgetName, PropertyKey>> = [Offending[Widg
  */
 type Named<Forwarded, T> = unknown extends Forwarded ? never : T;
 
-export interface StandardAttributeGlue<Forwarded, Props extends Record<WidgetName, object>> {
+export interface StandardAttributeGlue<Forwarded, Props extends Record<ZitadelWidgetName, object>> {
+  /**
+   * The test function the cases register with. An SDK passes its fixture-extended `it`, so each case
+   * gets the mock its file sets up; omitted, the plain Vitest `it` is used.
+   */
+  readonly it?: TestAPI;
   /** Mounts a widget with `attributes`, named as the markup names them. */
-  mountWidget(widget: WidgetName, attributes: Attributes): Promise<MountedWidget>;
+  mountWidget(widget: ZitadelWidgetName, attributes: Attributes): Promise<MountedWidget>;
   /**
    * The attributes this SDK leaves on the element when their prop is removed;
    * the case checks they stay, so an SDK that fixes one must drop it here.
@@ -61,10 +68,25 @@ export interface StandardAttributeGlue<Forwarded, Props extends Record<WidgetNam
   readonly staleOnRemoval: readonly string[];
   /** `true`: type-checks only when every widget's props accept `Partial<Forwarded>`. */
   readonly accepted: Named<Forwarded, NoneOf<Unaccepted<Forwarded, Props>>>;
-  /** `true`: type-checks only when no widget's props take `dir`, `classList` or `onClick`. */
+  /**
+   * `true`: type-checks only when no widget's props take `dir`, `classList` or `onClick`.
+   *
+   * Nothing asserts it at run time, because the value is a literal the caller writes; `tsc` over
+   * the SDK's spec is what rejects a wrong props type.
+   */
   readonly rejected: Named<Forwarded, NoneOf<Unforwarded<Props>>>;
 }
 
+/**
+ * One CSS declaration as a single-entry record, for comparing a `style` attribute by value rather
+ * than by its serialized text.
+ *
+ * It takes one `property: value` pair, which is all any case needs; a second declaration or a
+ * value containing a colon would not survive the split.
+ *
+ * @param style - A single CSS declaration, such as `"color: red"`.
+ * @returns The property mapped to its value.
+ */
 export function cssProperties(style: string): Record<string, string> {
   const [property = "", value = ""] = style.split(":").map((part) => part.trim());
   return { [property]: value };
@@ -75,40 +97,41 @@ export function cssProperties(style: string): Record<string, string> {
  * the SDK's own attribute and props types named: `Forwarded` as the SDK's props
  * spell the attributes, `Props` each widget's props.
  */
-export function describeStandardAttributes<Forwarded, Props extends Record<WidgetName, object>>(
-  glue: StandardAttributeGlue<Forwarded, Props>,
-): void {
-  const { mountWidget, staleOnRemoval } = glue;
+export function describeStandardAttributes<
+  Forwarded,
+  Props extends Record<ZitadelWidgetName, object>,
+>(glue: StandardAttributeGlue<Forwarded, Props>): void {
+  const { mountWidget, staleOnRemoval, it: test = it } = glue;
 
   describe.each(widgetNames)("%s standard attributes", (widget) => {
     const tag = widgetTags[widget];
 
-    it("forwards the class to the widget element", async () => {
+    test("forwards the class to the widget element", async () => {
       const { container } = await mountWidget(widget, { class: "probe" });
       expect(container.querySelector(tag)?.classList.contains("probe")).toBe(true);
     });
 
-    it("forwards the style to the widget element", async () => {
+    test("forwards the style to the widget element", async () => {
       const { container } = await mountWidget(widget, { style: "color: red" });
       expect(container.querySelector(tag)?.style.color).toBe("red");
     });
 
-    it("forwards the id to the widget element", async () => {
+    test("forwards the id to the widget element", async () => {
       const { container } = await mountWidget(widget, { id: "probe" });
       expect(container.querySelector(tag)?.id).toBe("probe");
     });
 
-    it("forwards data attributes to the widget element", async () => {
+    test("forwards data attributes to the widget element", async () => {
       const { container } = await mountWidget(widget, { "data-testid": "probe" });
       expect(container.querySelector(tag)?.getAttribute("data-testid")).toBe("probe");
     });
 
-    it("forwards aria attributes to the widget element", async () => {
+    test("forwards aria attributes to the widget element", async () => {
       const { container } = await mountWidget(widget, { "aria-label": "probe" });
       expect(container.querySelector(tag)?.getAttribute("aria-label")).toBe("probe");
     });
 
-    it("forwards the remaining standard attributes to the widget element", async () => {
+    test("forwards the remaining standard attributes to the widget element", async () => {
       const { container } = await mountWidget(widget, {
         title: "probe",
         role: "region",
@@ -122,18 +145,18 @@ export function describeStandardAttributes<Forwarded, Props extends Record<Widge
       expect(element?.hidden).toBe(true);
     });
 
-    it("forwards the slot to the widget element", async () => {
+    test("forwards the slot to the widget element", async () => {
       const { container } = await mountWidget(widget, { slot: "probe" });
       expect(container.querySelector(tag)?.getAttribute("slot")).toBe("probe");
     });
 
-    it("renders a false aria or data attribute as the string false", async () => {
+    test("renders a false aria or data attribute as the string false", async () => {
       const { container } = await mountWidget(widget, { "aria-hidden": false, "data-open": false });
       expect(container.querySelector(tag)?.getAttribute("aria-hidden")).toBe("false");
       expect(container.querySelector(tag)?.getAttribute("data-open")).toBe("false");
     });
 
-    it("updates a forwarded attribute when the prop changes", async () => {
+    test("updates a forwarded attribute when the prop changes", async () => {
       const { container, update } = await mountWidget(widget, {
         class: "before",
         id: "before",
@@ -161,7 +184,7 @@ export function describeStandardAttributes<Forwarded, Props extends Record<Widge
       expect(element?.getAttribute("tabindex")).toBe("2");
     });
 
-    it("removes a forwarded attribute when the prop is removed", async () => {
+    test("removes a forwarded attribute when the prop is removed", async () => {
       const { container, update } = await mountWidget(widget, {
         class: "before",
         id: "before",
@@ -184,7 +207,7 @@ export function describeStandardAttributes<Forwarded, Props extends Record<Widge
       }
     });
 
-    it("does not forward props outside the standard set", async () => {
+    test("does not forward props outside the standard set", async () => {
       const { container } = await mountWidget(widget, {
         srcdoc: "probe",
         onclick: "probe",
@@ -196,20 +219,10 @@ export function describeStandardAttributes<Forwarded, Props extends Record<Widge
       }
     });
 
-    it("gives access to the widget element through a ref", async () => {
+    test("gives access to the widget element through a ref", async () => {
       const { container, ref } = await mountWidget(widget, {});
       expect(ref()).toBe(container.querySelector(tag));
       expect(ref()?.tagName.toLowerCase()).toBe(tag);
-    });
-
-    // Both are proven where the SDK calls describeStandardAttributes: its
-    // `accepted` and `rejected` type-check only when the props are right.
-    it("accepts the standard attributes in its props", () => {
-      expect(glue.accepted).toBe(true);
-    });
-
-    it("rejects the attributes it does not forward in its props", () => {
-      expect(glue.rejected).toBe(true);
     });
   });
 }
