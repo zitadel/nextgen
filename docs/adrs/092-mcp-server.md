@@ -225,28 +225,42 @@ its tools may change, and on by default.
     endpoint lacks is refused with the sets it has, never ignored.
   - The server's instructions say which sets a connection lists, which there
     are, and how the person chooses them, so an agent that misses a tool can
-    tell them.
+    tell them. They name each heavy tool (below) the credential's scopes
+    cover and the URL does not list, with the URL that lists it.
   - A plain URL lists everything the credential's scopes allow, as before,
     so a client that defers and searches can find every tool; the consent
     screen already starts a person's token at reads only.
-  - The URL narrows what a client is offered; the credential's scopes still
-    decide what the API allows. A URL below the endpoint is a resource of its
-    own: its challenge names its metadata, served below the endpoint's, whose
+  - **A URL is no boundary of the credential.** It limits what that
+    connection is offered and accepts, and nothing else: the same token is
+    taken at the plain endpoint, and at the API through any other client. A
+    URL that reads only keeps a well-behaved client from writing; it
+    guarantees nothing about the credential, whose scopes stay what the API
+    allows. An agent that should not write needs a credential that cannot.
+  - A URL below the endpoint is a resource of its own: its challenge names its metadata, served below the endpoint's, whose
     `resource` is that URL, which RFC 9728 §3.3 has a client check (the Go
     SDK requires it to be identical; the TypeScript SDK takes a parent path
     too). The platform project's issuer reads such a resource as the
     endpoint, so a token issued for one is the endpoint's (§8). A path and
     not a query, since RFC 8707 asks a resource to carry no query.
-- **The budget is three checks**, so growth is a decision (open question 4):
-  - one tool may weigh 16,000 bytes (below);
-  - the list a default consent yields, a credential with every scope that
-    reads, may weigh 80,000 bytes: 43 tools and 61,200 bytes today;
-  - a plain URL may list 100 tools to a credential with every scope: 79
-    today. 100 is the lowest count a client was reported to refuse at, and
-    both reported limits count every server's tools, so a person who
-    connects more servers narrows by URL.
+- **The budget is three checks**, so growth is a decision (open question 4).
+  Measured on 2026-12-02 with every tool's schema whole:
+  - one tool may weigh 16,000 bytes in a plain list (below). Unchanged: only
+    `buildRelease` is over it, at 37,150; the next heaviest is
+    `publishBranding`, at 13,724.
+  - the list a default consent yields may weigh 80,000 bytes: the consent
+    screen starts with every scope that reads ticked, and a credential with
+    every `.read` scope is listed 43 tools, 61,226 bytes. The budget leaves
+    about 30% for what comes, such as a person's own reads.
+  - a plain URL may list at most 100 tools to a credential with every scope:
+    79 today, about 91 once a person's own reads, personal access tokens and
+    a client secret's rotation land. 100 is the lowest count a client was
+    reported to refuse at (Windsurf; VS Code refuses at 128), and both count
+    every server's tools, so a person who connects more servers narrows by
+    URL. ADR 094 step 5 opens about 25 more operations to a person's token,
+    which would pass 100: that step decides then between a smaller plain
+    list and narrowing.
 
-  It was one budget of 142,000 bytes on the whole list.
+  It was one budget of 142,000 bytes on the whole list, which held 141,500.
 - **The list is the caller's to keep.** Its result says `cacheScope: private`
   and a `ttlMs` of five minutes (revision `2026-07-28`): the client that
   asked may keep it, and nothing between it and the server may hand it to

@@ -158,8 +158,11 @@ func setName(name string) string {
 
 // setNote is what the server's instructions add for a selection: which sets
 // a connection lists, which it does not, and how the person gets them, so an
-// agent that misses a tool can tell them.
-func setNote(chosen selection, mount string, sets, heavy []string) string {
+// agent that misses a tool can tell them. heavy are the heavy tools the
+// credential's scopes cover and the URL does not list, each named with the
+// URL that lists it beside what this one lists, so an agent learns that it
+// exists.
+func setNote(chosen selection, mount string, sets []string, heavy []offering) string {
 	var note strings.Builder
 	switch {
 	case chosen.sets == nil && !chosen.readOnly:
@@ -174,10 +177,22 @@ func setNote(chosen selection, mount string, sets, heavy []string) string {
 		note.WriteString(".")
 	}
 	fmt.Fprintf(&note, " The tool sets are %s.", strings.Join(sets, ", "))
-	if len(heavy) > 0 {
-		fmt.Fprintf(&note, " Listed only where the URL names them, as too large for every session to carry: %s.", strings.Join(heavy, ", "))
+	for _, tool := range heavy {
+		fmt.Fprintf(&note, " %s is too large for every session to carry, so it is listed only where the URL names its set, %s: %s%s.",
+			tool.op.id, tool.set, mount, chosen.widened(tool).path())
 	}
-	fmt.Fprintf(&note, " The person chooses them in the URL the client connects to: %s%s{set,...} lists those sets (%s for all), and /%s after it, or alone, lists only the tools that read.",
+	fmt.Fprintf(&note, " The person chooses sets in the URL the client connects to: %s%s{set,...} lists those sets (%s for all), and /%s after it, or alone, lists only the tools that read.",
 		mount, setsSegment, allSets, readOnlySegment)
 	return note.String()
+}
+
+// widened is the selection that lists what this one lists, and a tool's set
+// beside it.
+func (s selection) widened(o offering) selection {
+	widened := s
+	widened.sets = append(slices.Clone(s.sets), o.set)
+	if s.sets == nil {
+		widened.sets = []string{allSets, o.set}
+	}
+	return widened
 }
