@@ -636,6 +636,14 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			return err
 		}
 		publicBase.Scheme, publicBase.Host, _ = strings.Cut(origin, "://")
+		// The CLI signs in to the platform issuer as the client whose
+		// document that issuer serves, and which it answers from memory
+		// (ADR 095 §5).
+		if cfg.Platform.ResolvedProjectID() == domain.PlatformProjectID {
+			if err := clientDirectory.ServeCLIClient(oauth.CLIClientID(publicBase)); err != nil {
+				return err
+			}
+		}
 		oauthHandlers = oauth.New(oauth.Config{
 			PublicBase:      publicBase,
 			PlatformEnabled: cfg.Platform.ResolvedProjectID() == domain.PlatformProjectID,

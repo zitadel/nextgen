@@ -420,6 +420,15 @@ What this opens to a person, a PAT and a machine identity, each at its gate:
 - **The MCP endpoint's instructions** tell an agent signed in as a person to
   start with `getMyUser`, then `listMyProjects`, which answers each project
   with its access (§10).
+- **Built, 2026-12-02:** the seven reads, `listMySessions` and the
+  instructions. `listMySessions` is the session list held to the caller's
+  `user_id` in their home project, and takes the session cookie too. A project
+  secret is no person: on these reads the API answers it as a request without
+  a credential, as before they took a bearer, and the MCP endpoint shows it
+  none of their tools. Their tools take no `project_id`: the parameter holds
+  a browser's session to the project of the app that sends the cookie, and a
+  bearer belongs to one project. `listMyProjects` answers what it answered
+  before; the access of each project waits for §10.
 
 ### 7. Team membership that confers a project role
 
@@ -623,7 +632,7 @@ Each step must leave the system no less safe than the step before, on its
 own. So the checks land before the operations they bound.
 
 1. **§6:** a person's own reads take their token, and `listMySessions`. This
-   changes nobody's access to anyone else.
+   changes nobody's access to anyone else. Built (2026-12-02).
 2. **§2 and §3:** the session type in all three dialects, the resolver and
    oracle, then the session gates, each with its contract row. **Built**, with
    escalation path 6's events half: a request's `ip` and `user_agent` are
@@ -714,8 +723,10 @@ Recorded here for the roles ADR, which is not written yet:
   how a leaked invitation link is ended, and a client that cannot answer
   the endpoint's question must be able to end one (zitadel/nextgen#3542).
 - **A leaked client secret** is replaced through a dedicated rotate
-  operation, in its own change; today only a retry with the request's
-  `Idempotency-Key` replaces it, which a tool cannot send.
+  operation, `rotateApplicationClientSecret`, built in its own change. It
+  asks `application.write` of a token and the editor relation on the
+  project, as revising the application does: a retry with the request's
+  `Idempotency-Key` already replaced a secret under the same scope.
 - **`search`** asks each result type's own read scope of a person's token.
 - **The roles ADR** waits until someone builds help-desk permissions; the
   decisions above are its record until then.

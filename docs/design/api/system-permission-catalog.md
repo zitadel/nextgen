@@ -185,6 +185,16 @@ against) and `GET /users/me/teams` (the caller's own roster). A user changing
 their **own** password/factors is self-service (`/me`-gated), **not**
 `user.set_password`.
 
+A token issued for a person reads their own as their session does, capped by
+the scope of what each read returns: `user.read` for `GET /users/me`, its
+`passkeys`, `identity_links` and `password`; `project.read` for
+`GET /users/me/projects`; `team.read` for `/teams`; `schema.read` for
+`/schema`; `session.read` for `/sessions`, which lists their own sessions
+([ADR 094 §6](../../adrs/094-project-permission-model.md#6-a-persons-own-reads-take-their-token)).
+The scope is a ceiling, not a permission: no Check is asked. A project secret
+is no person and reads none of them. `PATCH /users/me` and the `/sessions/me`
+operations stay with the session cookie.
+
 **Factor lifecycle** (passkey / OTP / recovery-code enroll, verify, remove) is
 **not** a `user.*` permission — factor mutations flow through `auth_attempts`
 (self-service / nonce-gated); see
@@ -252,7 +262,7 @@ grant them via `team.write`.
 | Permission | Endpoints | Notes |
 |---|---|---|
 | `application.read` | `GET /applications/{application_id}`, `GET /applications/revisions/{revision_id}`; `POST /applications/query` (#2789) and `GET /applications/{application_id}/revisions` **not yet exposed** | Never returns a client secret. A release pins an application revision, which the revision get reads (ADR 063 §4); they carry the same scope as the get. |
-| `application.write` | `POST /applications` | Create + revise: the `slug` in the submitted document decides whether it creates a registered application or appends a revision to an existing one in the project. A new client's secret is returned once. |
+| `application.write` | `POST /applications`, `POST /applications/{application_id}/client_secret/rotate` | Create + revise: the `slug` in the submitted document decides whether it creates a registered application or appends a revision to an existing one in the project. A new client's secret is returned once. Replacing a client's secret is an update of the application, as a retry with the same `Idempotency-Key` already was: it asks the editor relation on the project, as a publish does, and returns the new secret once. Its `revoke` ends the previous secrets, a removal under `.write` for the same reason. |
 | `application.delete` | `DELETE /applications/{application_id}` | **Not yet exposed** — target shape. |
 
 ### Identity providers
@@ -340,7 +350,7 @@ not yet exposed.
 
 | Permission | Endpoints | Notes |
 |---|---|---|
-| `session.read` | `POST /sessions/query`, `GET /sessions/{id}` | List: `admin` on the project. Get: `session#reader`. |
+| `session.read` | `POST /sessions/query`, `GET /sessions/{id}`, `GET /users/me/sessions` | List: `admin` on the project. Get: `session#reader`. `GET /users/me/sessions` is self-access: a person's own sessions, the scope capping their token. |
 | `session.write` | `POST /sessions`, `POST /sessions/exchange` | App plane: optional anonymous shell; handoff exchange (create or upgrade authenticated session). |
 | `session.delete` | `DELETE /sessions/{id}` | Revoke: `session#revoker`. |
 

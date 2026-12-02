@@ -70,6 +70,13 @@ func (s SecurityHandler) HandleOAuth2(ctx context.Context, operationName api.Ope
 	if isAccessToken(t.Token) {
 		return s.handleAccessToken(ctx, operationName, t)
 	}
+	// A secret is no person, so it is not the credential of a person's own
+	// read: the request is answered as one that sent no bearer, which is how
+	// it was answered before such a read took one. A session cookie beside it
+	// may still be.
+	if personOwnOperations[operationName] {
+		return nil, ogenerrors.ErrSkipServerSecurity
+	}
 
 	payload, err := s.tokenService.IntrospectToken(ctx, t.Token)
 	if err != nil {
@@ -283,6 +290,11 @@ type BearerCredential struct {
 // operationID is the operation's ID as the spec spells it.
 func (c BearerCredential) Covers(operationID string, scopes []string) bool {
 	if !c.person {
+		// A secret is never the credential of a person's own read
+		// (HandleOAuth2), so it would be shown a tool that only refuses.
+		if personOwnOperations[operationName(operationID)] {
+			return false
+		}
 		return !slices.ContainsFunc(scopes, func(scope string) bool { return !scopeGranted(c.granted, scope) })
 	}
 	operation, ok := personOperation(operationID)
@@ -292,14 +304,19 @@ func (c BearerCredential) Covers(operationID string, scopes []string) bool {
 	return !slices.ContainsFunc(scopes, func(scope string) bool { return !personScopeCovers(c.granted, operation, scope) })
 }
 
+// operationName is the generated server's name of the operation with
+// operationID: the ID, capitalized.
+func operationName(operationID string) api.OperationName {
+	if operationID == "" {
+		return ""
+	}
+	return api.OperationName(strings.ToUpper(operationID[:1]) + operationID[1:])
+}
+
 // personOperation is the operation with operationID when the API takes a
 // person's token on it: one a Console session may call.
 func personOperation(operationID string) (api.OperationName, bool) {
-	if operationID == "" {
-		return "", false
-	}
-	// The generated server names an operation after its ID, capitalized.
-	operation := api.OperationName(strings.ToUpper(operationID[:1]) + operationID[1:])
+	operation := operationName(operationID)
 	return operation, userBoundSessionOperations[operation]
 }
 
@@ -358,8 +375,26 @@ func introspectionFailure(err error) error {
 	return domain.ErrInternal(err)
 }
 
+// personOwnOperations read the person the request is made for (requireSelf):
+// a session cookie or a token issued for a person reaches them, each held to
+// the project it belongs to, and no secret does (ADR 094 §6). The updates and
+// the reads of the browser's own session stay with the cookie.
+var personOwnOperations = map[api.OperationName]bool{
+	api.GetMyUserOperation:           true,
+	api.ListMyProjectsOperation:      true,
+	api.ListMyTeamsOperation:         true,
+	api.GetMyUserSchemaOperation:     true,
+	api.ListMyPasskeysOperation:      true,
+	api.ListMyIdentityLinksOperation: true,
+	api.GetMyPasswordStateOperation:  true,
+	api.ListMySessionsOperation:      true,
+}
+
 // sessionCookieOperations is the session-only 401 rewrite allowlist.
-// Dual-scheme ops stay off it so a bad Bearer is not a missing-session message.
+// Dual-scheme ops stay off it so a bad Bearer is not a missing-session message,
+// except a person's own reads (personOwnOperations): a refused bearer there
+// answers as a refused or missing cookie does, byte for byte, so no answer
+// tells a deactivated user from an anonymous session.
 var sessionCookieOperations = map[api.OperationName]bool{
 	api.GetMySessionOperation:          true,
 	api.GetMySessionCsrfTokenOperation: true,
@@ -373,6 +408,7 @@ var sessionCookieOperations = map[api.OperationName]bool{
 	api.ListMyPasskeysOperation:        true,
 	api.ListMyIdentityLinksOperation:   true,
 	api.GetMyPasswordStateOperation:    true,
+	api.ListMySessionsOperation:        true,
 	api.LookupInvitationOperation:      true,
 	api.AcceptInvitationOperation:      true,
 	api.RejectInvitationOperation:      true,
@@ -391,12 +427,14 @@ var userBoundSessionOperations = map[api.OperationName]bool{
 	api.QueryTeamsOperation:          true,
 	api.SearchOperation:              true,
 	api.GetTeamOperation:             true,
+	api.GetMyUserOperation:           true,
 	api.ListMyProjectsOperation:      true,
 	api.GetMyUserSchemaOperation:     true,
 	api.ListMyTeamsOperation:         true,
 	api.ListMyPasskeysOperation:      true,
 	api.ListMyIdentityLinksOperation: true,
 	api.GetMyPasswordStateOperation:  true,
+	api.ListMySessionsOperation:      true,
 	api.GetProjectOperation:          true,
 	api.UpdateProjectOperation:       true,
 	api.ListProjectMembersOperation:  true,

@@ -303,7 +303,9 @@ nothing; `data.skills` and `data.directories` say what it added where.
   takes the whole body, under the `-F` fields. `--paginate` follows
   `next_page_token` to the last page. `--dry-run` sends nothing and returns
   the request. An operation only an end user's session or the login flow's
-  cookie authenticates is refused with `E_VALIDATION`. Prefer a resource
+  cookie authenticates is refused with `E_VALIDATION`, and so is one that reads
+  the person who calls it (`auth` `person` in `api ls`, such as `getMyUser`): a
+  project secret is no person. Prefer a resource
   command where one exists: `api ls --json` names it in each operation's
   `command`.
 - **Never put secrets on the command line.** A property whose name reads as a

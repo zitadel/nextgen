@@ -409,6 +409,10 @@ type ListMyProjectsRes interface {
 	listMyProjectsRes()
 }
 
+type ListMySessionsRes interface {
+	listMySessionsRes()
+}
+
 type ListMyTeamsRes interface {
 	listMyTeamsRes()
 }
@@ -591,6 +595,10 @@ type RevokeSessionRes interface {
 
 type RollbackDeploymentRes interface {
 	rollbackDeploymentRes()
+}
+
+type RotateApplicationClientSecretRes interface {
+	rotateApplicationClientSecretRes()
 }
 
 type SchemaCreatedRes interface {
