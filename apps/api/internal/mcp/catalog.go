@@ -43,11 +43,22 @@ type operation struct {
 	cookie bool
 	// bodyPages says the body takes the page token, as a query operation's
 	// does, where a list operation takes it in the query string.
-	bodyPages     bool
-	readOnly      bool
-	destructive   bool
+	bodyPages   bool
+	readOnly    bool
+	destructive bool
+	// unasked says the endpoint sends this destructive call without asking
+	// the person first (x-zitadel-unasked): it ends something that gives
+	// access, and a client that cannot ask its user must still be able to
+	// end it.
+	unasked       bool
 	returnsSecret bool
 	appPlane      bool
+}
+
+// asks reports whether the endpoint asks the person at the client before it
+// sends the operation's call (ADR 092 §6).
+func (op operation) asks() bool {
+	return op.destructive && !op.unasked
 }
 
 type parameter struct {
@@ -100,6 +111,7 @@ type documentOperation struct {
 	} `json:"requestBody"`
 	ReadOnly      bool   `json:"x-zitadel-read-only"`
 	Destructive   bool   `json:"x-zitadel-destructive"`
+	Unasked       bool   `json:"x-zitadel-unasked"`
 	ReturnsSecret bool   `json:"x-zitadel-returns-secret"`
 	Plane         string `json:"x-zitadel-plane"`
 	AgentNote     string `json:"x-zitadel-agent-note"`
@@ -174,6 +186,7 @@ func newOperation(method, path string, declared documentOperation, shared []docu
 		agentNote:     strings.Join(strings.Fields(declared.AgentNote), " "),
 		readOnly:      method == http.MethodGet || declared.ReadOnly,
 		destructive:   method == http.MethodDelete || declared.Destructive,
+		unasked:       declared.Unasked,
 		returnsSecret: declared.ReturnsSecret,
 		appPlane:      declared.Plane == "app",
 	}
@@ -232,10 +245,12 @@ func (c *catalog) bodyHas(op operation, property string) bool {
 }
 
 // offered reports whether an operation can be a tool at all: a project secret
-// authenticates it, it needs nothing only a browser carries, an operator has a
-// use for it, and its response holds no credential (ADR 092 §4).
+// authenticates it, it needs nothing only a browser carries, and an operator
+// has a use for it (ADR 092 §4). What its answer holds does not decide: an
+// operation that answers with a credential is a tool whose description says
+// so, and the caller's credential decides who is shown it.
 func (op operation) offered() bool {
-	return op.secret && !op.cookie && !op.appPlane && !op.returnsSecret
+	return op.secret && !op.cookie && !op.appPlane
 }
 
 // bodyArgument is the argument a tool takes its JSON body under.

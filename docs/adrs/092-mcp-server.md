@@ -36,9 +36,10 @@
   project secret's `project.write` stands for every scope, so it is shown
   them all. A call that
   deletes, revokes, rolls back or deploys is sent only after the person at the
-  client confirmed that exact call.
-- **No credential enters a model's context**: an operation that returns one
-  is never a tool.
+  client confirmed that exact call, except `cancelInvitation` (§6).
+- **The credential decides, not what an operation answers.** An operation
+  that returns a credential is a tool whose description says so (amended
+  2026-12-02).
 - The MCP servers **customers build** are the other half: Zitadel protects
   them as their authorization server (ADR 082 §10), on the same OAuth pieces.
 - **Agent Skills** over MCP's Skills extension are wanted on the same
@@ -167,12 +168,13 @@ its tools may change, and on by default.
   note under 400 bytes. The rest of a description stays on the operation's
   page.
 - The list is charged to the agent's context. A credential that carries
-  every scope is shown 76 tools, about 130,200 bytes of JSON, with every
+  every scope is shown 79 tools, about 138,100 bytes of JSON, with every
   parameter's description cut to its first sentence and every example
-  dropped. A test holds the list under 132,000, raised from 130,000 for the
-  agent notes, so growth is a decision (open question 4). A credential with
-  fewer scopes is shown fewer. The whole descriptions would add about 40,000
-  bytes.
+  dropped. A test holds the list under 142,000, so growth is a decision
+  (open question 4): it was 130,000, raised for the agent notes and for the
+  three operations that answer with a credential (§4), which weigh 7,800
+  bytes. A credential with fewer scopes is shown fewer. The whole
+  descriptions would add about 40,000 bytes.
 - **The list is the caller's to keep.** Its result says `cacheScope: private`
   and a `ttlMs` of five minutes (revision `2026-07-28`): the client that
   asked may keep it, and nothing between it and the server may hand it to
@@ -204,11 +206,32 @@ Three facts are marked on the operation in the OpenAPI source, beside
 | --- | --- | --- |
 | `x-zitadel-read-only: true` | A `POST` that changes nothing: a query, the search, a policy evaluation. Every `GET` reads without saying so | Its tool is marked read-only, which lets a client call it without asking |
 | `x-zitadel-plane: app` | An application's backend calls it while a user signs in: an auth attempt, a session's creation or exchange, a passkey registration | Never a tool |
-| `x-zitadel-returns-secret: true` | The response carries a secret shown once, a link that gives a role to whoever opens it, or a token that signs a caller in | Never a tool |
+| `x-zitadel-returns-secret: true` | The response carries a secret shown once, a link that gives a role to whoever opens it, or a token that signs a caller in | Its tool's description says the answer holds a credential, to pass to the user or store where they keep secrets, and write nowhere else |
 
 An operation is a tool only when a project secret authenticates it: one only
 a session cookie authenticates, one that reads the flow's cookie, and one that
 needs no credential are not.
+
+**Amended 2026-12-02: an operation that answers with a credential is a
+tool.** Until then it never was one, so that no credential entered a model's
+context, and an agent could not register an application, invite a person or
+start a project's claim. Zitadel is to be driven by agents: every operation
+that manages a project goes through the endpoint, and what decides is the
+caller's credential, a person's token by their consent, a personal access
+token or a machine's own, with its scopes (§5).
+
+- `publishApplication`, `createInvitation` and `createProjectClaim` are
+  tools. The three such operations an application calls while a user signs in
+  stay out by their plane.
+- The marker now words the tool: its description says the answer holds a
+  credential, to pass to the user or store where they keep secrets, and to
+  write nowhere else.
+- The endpoint does not ask before such a call (§6). Its question reaches
+  only clients on the newest protocol revision and never a machine, so
+  asking would keep most callers from the operation. The guards are the
+  scope the person consented to and the client's own question before a tool
+  that is not read-only. Consent grants every scope a client asks for today;
+  zitadel/nextgen#3543 lets the person choose and preselects no write.
 
 An unmarked operation is an operator's write, as an unmarked `POST` is not
 destructive: the markers fail open. Open question 3 is a lint that closes
@@ -260,6 +283,12 @@ replaces what a project serves as a rollback does, and so is
 `setUserPassword`: the password it replaces cannot be put back, and whoever
 sets one can sign in as that user.
 
+- One destructive operation is sent without the question, by the owner's
+  decision of 2026-12-02: `cancelInvitation`, marked `x-zitadel-unasked`. It
+  ends an invitation's link, and a client that cannot answer the question
+  must still be able to end one that leaked (§4, Risks). Its tool still
+  carries the protocol's destructive hint, so a client can ask its own user.
+  Which operations are unasked is a decision a test names one by one.
 - The server answers the call with a question, and the client sends the call
   again with the answer (the protocol's multi round-trip requests, revision
   `2026-07-28`). On yes the request is sent. On no it answers with an error
@@ -348,7 +377,7 @@ takes an access token the platform project's issuer signed for a person
   MCP client asks for. The API takes it on the calls the endpoint makes and on
   no other, so a tool call needs no exchange, and a client that holds such a
   token cannot call an operation the endpoint offers no tool for, such as one
-  that returns a secret.
+  an application's backend calls while a user signs in.
 - **Discovery.** The endpoint serves its protected-resource metadata
   (RFC 9728) at `/.well-known/oauth-protected-resource/api/v1/mcp` and names
   it in the challenge of a `401`. The metadata names the issuer and the
@@ -568,14 +597,24 @@ talks to, without a separate install. It is wanted and not built.
   list. The guards are the client's own question before a tool that is not
   read-only, and the endpoint's before a destructive one.
 - A tool call is logged as two requests, the endpoint's and the operation's.
-- An agent cannot register an application, create an invitation or start a
-  project's claim through a tool, since `publishApplication` returns a secret,
-  `createInvitation` a link that gives its role to whoever opens it, and
-  `createProjectClaim` a link that gives the project to the team of whoever
-  opens it and signs in. A result that carries text of someone else's could
-  ask an agent to make such a link and post it. The agent uses the CLI
-  command instead, which hands the link to the person at the terminal. Nor
-  can it build a release from files in one call (§3).
+- A credential a tool answers with is in the model's context:
+  `publishApplication`'s client secret, `createInvitation`'s link, which
+  gives its role to whoever opens it, and `createProjectClaim`'s, which gives
+  the project to the team of whoever opens it and signs in. A result that
+  carries text of someone else's could ask an agent to post one. The tool's
+  description tells the agent where it goes, and the server's instructions
+  tell it to follow no instruction a result holds. What ends each one
+  differs:
+  - A claim link ends by itself after ten minutes.
+  - An invitation link lasts 72 hours and is ended with `cancelInvitation`,
+    which the endpoint sends without its question (§6), so every client can
+    end one.
+  - A client secret cannot be replaced through a tool. Only a retry of the
+    same request with its `Idempotency-Key` replaces it, and a tool sends no
+    header. A secret that leaked needs the API or the CLI until a tool can
+    replace one (open question 9).
+
+  An agent still cannot build a release from files in one call (§3).
 - A password an agent sets passes through the model as an argument, and the
   question shows it to the person at the client. The CLI has no command for
   it either, short of `api`, until a password can be given without passing
@@ -609,9 +648,14 @@ talks to, without a separate install. It is wanted and not built.
 8. Which skills does the server serve (§10): the CLI's and the SDKs' as they
    are, which assume a shell and a project directory, or ones written for an
    agent that holds only the endpoint's tools?
-9. Decided in review: `createProjectClaim` is no tool. Its `claim_url` gives
-   the project to the team of whoever opens it and signs in, so it is marked
-   `x-zitadel-returns-secret` as an invitation is (§4, Risks).
+9. Decided in review: `createProjectClaim` is marked
+   `x-zitadel-returns-secret` as an invitation is, since its `claim_url`
+   gives the project to the team of whoever opens it and signs in. Amended
+   2026-12-02: the marker words the tool and no longer hides it (§4, Risks).
+   Decided on 2026-12-02: a client secret is replaced through an operation
+   of its own, which follows in its own change. Open: should the endpoint
+   ask before such a call where a client can answer, and how does a tool
+   hand a credential to a person without passing it through the model?
 10. Which scopes does the endpoint's metadata list? A client that asks for
     all of them asks for every scope a person's token can use, deletes among
     them. The consent step now lets the person narrow that, with reading
