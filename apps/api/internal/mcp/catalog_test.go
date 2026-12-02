@@ -143,6 +143,29 @@ func TestInputSchemaNeverRequiresTheProject(t *testing.T) {
 	assert.Equal(t, projectDefault, project["description"])
 }
 
+// The default is said only where it holds: on a project_id the endpoint fills
+// in, and on the document's shared optional one. search declares its own,
+// which a person's credential leaves to mean the projects they can act on,
+// so its tool says what the operation says and not the default.
+func TestProjectDefaultIsSaidOnlyWhereItHolds(t *testing.T) {
+	t.Parallel()
+	c := embeddedCatalog(t)
+	describes := func(id string) any {
+		schema, err := c.inputSchema(operationNamed(t, c, id))
+		require.NoError(t, err)
+		properties, ok := schema["properties"].(map[string]any)
+		require.True(t, ok)
+		project, ok := properties[projectArgument].(map[string]any)
+		require.True(t, ok, id)
+		return project["description"]
+	}
+	assert.Equal(t, projectDefault, describes("listProjectMembers"), "a required one, which the endpoint fills in")
+	assert.Equal(t, projectDefault, describes("queryUsers"), "the document's shared optional one")
+	search := describes("search")
+	assert.NotEqual(t, projectDefault, search)
+	assert.Contains(t, search, "The project to search")
+}
+
 // Every tool's schema stands alone: a reference points into its own $defs,
 // and nothing a client has no use for travels with it.
 func TestInputSchemasStandAlone(t *testing.T) {
