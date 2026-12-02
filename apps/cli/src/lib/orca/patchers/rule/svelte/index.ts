@@ -10,6 +10,7 @@ import {
 import {
   type ViteSupport,
   buildViteProxyOp,
+  keepLegacyEntry,
   viteConfigPaths,
 } from "@/lib/orca/patchers/rule/vite-support";
 import { appTemplate } from "./templates";
@@ -54,6 +55,10 @@ export class SveltePatcher extends AbstractRulePatcher implements ViteSupport {
 
   protected override proxyWiringPaths(): ReadonlyArray<string> {
     return viteConfigPaths();
+  }
+
+  protected override keepLegacyProxy(source: string, out: string): string {
+    return keepLegacyEntry(source, out);
   }
 
   viteProxyOp(devPort: number, server: string, previousPort?: number): FileOp {

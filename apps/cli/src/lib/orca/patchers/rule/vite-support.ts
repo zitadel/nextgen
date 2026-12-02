@@ -82,9 +82,39 @@ function cutProperty(text: string, node: AstNode): string {
   const lineStart = text.lastIndexOf("\n", node.start - 1) + 1;
   const start = /^[\t ]*$/.test(text.slice(lineStart, node.start)) ? lineStart : node.start;
   const after = text.slice(node.end);
+  const commented = after.match(SEPARATOR_WITH_COMMENTS);
+  if (commented) {
+    // Only the comma goes; the whitespace and comments before it stay, so no comment is lost.
+    const kept = commented[0].slice(0, -1);
+    return text.slice(0, start) + kept + text.slice(node.end + commented[0].length);
+  }
   const separator =
     after.match(/^\s*,[\t ]*\r?\n?/)?.[0] ?? after.match(/^[\t ]*\r?\n?/)?.[0] ?? "";
   return text.slice(0, start) + text.slice(node.end + separator.length);
+}
+
+/** Whitespace and comments, then the comma that separates the entry from the next property. */
+const SEPARATOR_WITH_COMMENTS = /^(?:\s|\/\*[\s\S]*?\*\/|\/\/[^\n]*\n)*,/;
+
+/**
+ * `out`, the transform's result for `source`, with its `/__nextgen` entry as `source` holds it: an
+ * entry an earlier CLI or the developer wrote stays, and a config that had none gets none. A new
+ * entry would drop the sign-in's credential before the client sends the publishable key.
+ */
+export function keepLegacyEntry(source: string, out: string): string {
+  const written = managedEntryOf(out);
+  if (written === undefined) {
+    return out;
+  }
+  const existing = managedEntryOf(source);
+  if (existing === undefined) {
+    return cutProperty(out, written);
+  }
+  return (
+    out.slice(0, written.start) +
+    source.slice(existing.start, existing.end) +
+    out.slice(written.end)
+  );
 }
 
 /** Whether `text`, a `/__nextgen` entry's own text, is the oldest CLI's, whose bearer hook reads the secret. */

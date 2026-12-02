@@ -166,6 +166,23 @@ describe("AngularPatcher.repair", () => {
     expect(await readFile(join(dir, "proxy.conf.cjs"), "utf8")).toBe(legacyProxy);
   });
 
+  it("does not restore a deleted proxy while the root component predates the publishable key", async ({
+    dir,
+  }) => {
+    await write(dir, {
+      "package.json": '{ "name": "app", "dependencies": {} }\n',
+      "angular.json": ANGULAR_JSON,
+      "src/app/app.routes.ts": ROUTES_TS,
+      "src/app/app.ts": "export class App {}\n",
+    });
+
+    await new AngularPatcher().repair(ctx(), repairOpts(dir));
+
+    expect(
+      await readFile(join(dir, "proxy.conf.cjs"), "utf8").catch(() => undefined),
+    ).toBeUndefined();
+  });
+
   it("migrates the proxy once the root component passes the publishable key", async ({ dir }) => {
     await write(dir, {
       "src/app/app.ts": "configureZitadel({ publishableKey: ZITADEL_PUBLISHABLE_KEY });\n",

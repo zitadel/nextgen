@@ -61,6 +61,66 @@ const LOCAL_SERVER_ENV_COMMENT = [
 /** What the CLI reads, as opposed to `.env.local`, which the app reads. */
 const DEVELOPMENT_ENV_FILE = ".env.development.local";
 
+/** The reason a proxy wiring is reported as unknown rather than outdated or detached, for an app whose client predates the key. */
+export const LEGACY_CLIENT_REASON =
+  "the app's client does not pass publishableKey to configureZitadel yet, so the proxy an earlier CLI wrote stays until it does; then doctor --fix replaces it";
+
+/** The source with its comments removed, so a commented-out wiring is not read as a live one. */
+function withoutComments(source: string): string {
+  return source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
+}
+
+/** Whether a client passes `publishableKey` to `configureZitadel` in code that runs. */
+export function wiresPublishableKey(source: string): boolean {
+  return /configureZitadel\(\s*\{[^}]*\bpublishableKey\s*:/.test(withoutComments(source));
+}
+
+function candidatesOf(path: string | ReadonlyArray<string>): ReadonlyArray<string> {
+  return typeof path === "string" ? [path] : path;
+}
+
+/**
+ * The repair's ops for an app whose client predates the publishable key: each proxy wiring keeps
+ * the proxy an earlier CLI wrote, through `keep`. One whose config is missing is left out, since
+ * writing the credential-free proxy would break the sign-in it serves.
+ */
+async function keepingLegacyProxy(
+  ops: ReadonlyArray<FileOp>,
+  proxyPaths: ReadonlySet<string>,
+  cwd: string,
+  keep: (source: string, out: string) => string,
+): Promise<FileOp[]> {
+  const kept: FileOp[] = [];
+  for (const op of ops) {
+    if (op.kind !== "edit" || !candidatesOf(op.path).some((path) => proxyPaths.has(path))) {
+      kept.push(op);
+      continue;
+    }
+    const existing = await firstExisting(candidatesOf(op.path), cwd);
+    if (existing === undefined) {
+      continue;
+    }
+    const edit = op.edit;
+    kept.push({
+      ...op,
+      edit: (source) => (source === undefined ? edit(source) : keep(source, edit(source))),
+    });
+  }
+  return kept;
+}
+
+async function firstExisting(
+  candidates: ReadonlyArray<string>,
+  cwd: string,
+): Promise<string | undefined> {
+  for (const candidate of candidates) {
+    if ((await readTextIfExists(join(cwd, candidate))) !== undefined) {
+      return candidate;
+    }
+  }
+  return undefined;
+}
+
 export abstract class AbstractRulePatcher implements Patcher {
   abstract canPatch(framework: string): boolean;
 
@@ -136,9 +196,9 @@ export abstract class AbstractRulePatcher implements Patcher {
     const reclaimable = opts.missingOnly
       ? await withoutExistingTargets(reclaimableOps(plan), opts.cwd)
       : reclaimableOps(plan);
-    const keptProxy = (await this.keepsLegacyClient(opts.cwd)) ? this.proxyWiringPaths() : [];
-    const excluded = new Set([...(opts.excludePaths ?? []), ...keptProxy]);
-    const ops =
+    const legacy = await this.keepsLegacyClient(opts.cwd);
+    const excluded = new Set(opts.excludePaths ?? []);
+    const unexcluded =
       excluded.size === 0
         ? reclaimable
         : reclaimable.filter((op) => {
@@ -153,6 +213,16 @@ export abstract class AbstractRulePatcher implements Patcher {
             }
             return true;
           });
+    const ops = legacy
+      ? await keepingLegacyProxy(
+          unexcluded,
+          new Set(this.proxyWiringPaths()),
+          opts.cwd,
+          (source, out) => {
+            return this.keepLegacyProxy(source, out);
+          },
+        )
+      : unexcluded;
     const execOpts = opts.missingOnly ? { ...opts, force: false } : opts;
     return new FileWriter(execOpts).scaffold({ ops, summary: plan.summary });
   }
@@ -171,6 +241,15 @@ export abstract class AbstractRulePatcher implements Patcher {
   }
 
   /**
+   * The text a repair leaves a proxy wiring as, given the transform's `out` for `source`. An app
+   * whose client predates the publishable key keeps the proxy an earlier CLI wrote, so the default
+   * keeps `source` as it is.
+   */
+  protected keepLegacyProxy(source: string, _out: string): string {
+    return source;
+  }
+
+  /**
    * Whether the app's client predates the publishable key, or is missing: then a repair keeps the
    * proxy an earlier CLI wrote, since replacing it would leave sign-in unauthenticated. A missing
    * client counts as predating it; the next repair, with the client restored, migrates the proxy.
@@ -181,7 +260,7 @@ export abstract class AbstractRulePatcher implements Patcher {
       return false;
     }
     const source = await readIfReadable(join(cwd, client));
-    return source === undefined || !source.includes("publishableKey");
+    return source === undefined || !wiresPublishableKey(source);
   }
 
   /** See {@link Patcher.moveDevPort}. */
@@ -258,7 +337,14 @@ export abstract class AbstractRulePatcher implements Patcher {
         });
       }
     }
-    return statuses;
+    if (!(await this.keepsLegacyClient(opts.cwd))) {
+      return statuses;
+    }
+    const proxyPaths = new Set(this.proxyWiringPaths());
+    return statuses.map((status) => {
+      const guarded = proxyPaths.has(status.path) && status.state !== "applied";
+      return guarded ? { ...status, state: "unknown", reason: LEGACY_CLIENT_REASON } : status;
+    });
   }
 
   /** Shared base artifacts plus the subclass's marker-bearing route files. */

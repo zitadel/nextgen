@@ -3,6 +3,7 @@ import { describe, expect, onTestFinished } from "vitest";
 import { ZitadelError } from "@/lib/errors";
 import {
   buildViteProxyOp,
+  keepLegacyEntry,
   viteProxyEdit,
   viteProxyVerdict,
 } from "@/lib/orca/patchers/rule/vite-support";
@@ -210,11 +211,45 @@ export default defineConfig({
     expect(out).toContain('"/api"');
   });
 
+  it("removes an earlier entry followed by a comment before its comma, keeping the comment", () => {
+    const commented = EARLIER_ENTRY.replace(
+      "      },\n    },",
+      `      } /* keep me */ ,\n      "/api": "http://localhost:4000",\n    },`,
+    );
+
+    const out = edit(commented);
+
+    expect(out).toContain("/* keep me */");
+    expect(out).toContain('"/api": "http://localhost:4000"');
+    expect(viteProxyVerdict(out)).toBe("applied");
+  });
+
   it("throws E_VALIDATION when the config is missing", () => {
     const thrown = thrownBy(() => edit(undefined));
 
     expect(thrown).toBeInstanceOf(ZitadelError);
     expect(thrown).toMatchObject({ message: expect.stringMatching(/not found/) });
+  });
+});
+
+describe("keepLegacyEntry", () => {
+  it("keeps an earlier CLI's entry in place of the one the transform writes", () => {
+    const out = edit(EARLIER_ENTRY);
+
+    const kept = keepLegacyEntry(EARLIER_ENTRY, out);
+
+    expect(kept).toContain("zitadel:proxy:v4");
+    expect(kept).not.toContain("zitadel:proxy:v5");
+    expect(kept).toContain("strictPort: true");
+  });
+
+  it("writes no entry into a config that had none, but keeps its port and import", () => {
+    const out = edit(BARE_CONFIG);
+
+    const kept = keepLegacyEntry(BARE_CONFIG, out);
+
+    expect(kept).not.toContain("zitadel:proxy:v5");
+    expect(kept).toContain("strictPort: true");
   });
 });
 
