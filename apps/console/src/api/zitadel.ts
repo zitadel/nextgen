@@ -36,7 +36,15 @@ import { SessionCsrf } from "@/auth/csrf";
  * names a path or an origin. An empty var counts as unset, as it does for the
  * dev proxy (`vite.config.ts`).
  */
-export const apiBase = import.meta.env.VITE_CONSOLE_API_BASE || "";
+export const apiBase = readApiBase(import.meta.env.VITE_CONSOLE_API_BASE);
+
+/**
+ * The API base for a raw `VITE_CONSOLE_API_BASE` value: the value itself, or
+ * `""` when it is unset or empty.
+ */
+export function readApiBase(raw: string | undefined): string {
+  return raw || "";
+}
 
 /**
  * The app-wide `ZitadelProject` handle — root ADR 016: configure once,
