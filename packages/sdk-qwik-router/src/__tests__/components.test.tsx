@@ -1,8 +1,9 @@
 import { render } from "@qwik.dev/core";
+import { it } from "@zitadel/api-mock/vitest-browser";
 import * as ui from "@zitadel/sdk-qwik";
 import { configureZitadel } from "@zitadel/sdk-core/config";
 import { widgetTags } from "@zitadel/sdk-core/types";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, vi } from "vitest";
 
 import * as entry from "../components";
 import { ZitadelLogin } from "../components";

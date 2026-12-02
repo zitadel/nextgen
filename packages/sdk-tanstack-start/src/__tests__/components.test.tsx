@@ -1,9 +1,10 @@
+import { it } from "@zitadel/api-mock/vitest-browser";
 import { configureZitadel } from "@zitadel/api/config";
 import * as sdkReact from "@zitadel/sdk-react";
 import { act, createElement, createRef, type ElementType } from "react";
 import { createRoot, hydrateRoot, type Root } from "react-dom/client";
 import { renderToString } from "react-dom/server";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, vi } from "vitest";
 
 import * as tanstackReact from "../components";
 import { ZitadelLogin, ZitadelLogout, ZitadelSession } from "../components";

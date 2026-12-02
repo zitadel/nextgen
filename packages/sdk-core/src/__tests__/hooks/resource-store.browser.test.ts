@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { configureZitadel } from "../../config.js";
+
 import {
   createKeyedResource,
   createResourceStore,
@@ -108,6 +110,27 @@ describe("createKeyedResource() after the last holder leaves", () => {
   });
 });
 
+describe("createKeyedResource() on a revived handle", () => {
+  it("hands a handle that a holder registered again back to the lookup, so it stays the shared one", () => {
+    vi.useFakeTimers();
+    const keyed = createKeyedResource({ server: makeStore(), create: () => makeStore() });
+    const first = keyed({ projectId: "proj-3" });
+    first.subscribe(() => {})();
+    vi.advanceTimersByTime(1000);
+    first.subscribe(() => {});
+
+    expect(keyed({ projectId: "proj-3" })).toBe(first);
+  });
+
+  it("accepts a repeated lookup with the same proxy path that is not a string", () => {
+    const keyed = createKeyedResource({ server: makeStore(), create: () => makeStore() });
+    const proxyPath = 42 as unknown as string;
+    keyed({ projectId: "proj-4", proxyPath });
+
+    expect(() => keyed({ projectId: "proj-4", proxyPath })).not.toThrow();
+  });
+});
+
 describe("createKeyedResource() on a sign-out", () => {
   it("reads a handle that a subscriber holds again", () => {
     const reads: string[] = [];
@@ -170,5 +193,16 @@ describe("listenForSignout()", () => {
 describe("isBrowser()", () => {
   it("is true in a browser page, which defines both window and document", () => {
     expect(isBrowser()).toBe(true);
+  });
+});
+
+describe("createKeyedResource() after configureZitadel()", () => {
+  it("compares a handle's path as configured now, so a lookup after configuration shares it", () => {
+    const keyed = createKeyedResource({ server: makeStore(), create: () => makeStore() });
+    const before = keyed({ projectId: "proj-late" });
+
+    configureZitadel({ proxyPath: "/proxy", projectId: "proj-late" });
+
+    expect(keyed({ projectId: "proj-late" })).toBe(before);
   });
 });

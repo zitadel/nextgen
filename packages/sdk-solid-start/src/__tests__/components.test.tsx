@@ -1,8 +1,9 @@
 import { render, waitFor } from "@solidjs/testing-library";
+import { it } from "@zitadel/api-mock/vitest-browser";
 import * as ui from "@zitadel/sdk-solid";
 import { configureZitadel } from "@zitadel/sdk-core/config";
 import { widgetTags } from "@zitadel/sdk-core/types";
-import { describe, expect, it } from "vitest";
+import { describe, expect } from "vitest";
 
 import manifest from "../../package.json";
 import * as entry from "../components";
