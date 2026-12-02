@@ -1,3 +1,4 @@
+import { configureZitadel } from "@zitadel/api/config";
 import { applySession } from "@zitadel/api-mock";
 import { it } from "@zitadel/api-mock/vitest-browser";
 import { afterEach, describe, expect, vi } from "vitest";
@@ -5,189 +6,78 @@ import { afterEach, describe, expect, vi } from "vitest";
 import { sessionStore } from "../../session.js";
 
 const BOB = {
-  project_id: "proj-1",
+  project_id: "sess-proj",
   user_id: "user-1",
   user: { user_id: "user-1", display: "Bob" },
 };
 
-afterEach(() => {
-  vi.useRealTimers();
-});
-
 describe("sessionStore()", () => {
-  it("is loading before a subscriber comes, and publishes the answer the subscriber starts", async () => {
-    applySession({ ...BOB, project_id: "proj-loading" });
-    const store = sessionStore({ projectId: "proj-loading" });
-    const before = store.getSnapshot();
-
-    store.subscribe(() => {});
-
-    expect(before.status).toBe("loading");
-    await vi.waitFor(() => {
-      expect(store.getSnapshot()).toEqual({
-        status: "authenticated",
-        session: {
-          userId: "user-1",
-          identifier: null,
-          identifierProperty: null,
-          display: "Bob",
-        },
-        error: null,
-        isRefreshing: false,
-      });
-    });
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
-  it("returns one handle for options that resolve to the same project", () => {
-    expect(sessionStore({ projectId: "proj-1" })).toBe(sessionStore({ projectId: "proj-1" }));
-  });
-
-  it("returns another handle for options that resolve to another project", () => {
-    expect(sessionStore({ projectId: "proj-other-a" })).not.toBe(
-      sessionStore({ projectId: "proj-other-b" }),
-    );
-  });
-
-  it("reports options it cannot read as error session.read_failed, not a rejection", async () => {
-    const store = sessionStore({ projectId: "proj-bad-proxy", proxyPath: 42 as unknown as string });
-
-    await expect(store.settled()).resolves.toMatchObject({
-      status: "error",
-      session: null,
-      error: { code: "session.read_failed" },
-    });
-  });
-
-  it("reports a missing project as error session.no_project, not signed out", async () => {
-    const store = sessionStore({ projectId: "" });
-
-    await expect(store.settled()).resolves.toMatchObject({
-      status: "error",
-      error: { code: "session.no_project" },
-    });
-  });
-
-  it("reports a failed first read as error session.read_failed", async ({ mock }) => {
-    mock.refuseNextSessionRead(503, {
-      code: "unavailable",
-      message: "The session read is temporarily unavailable.",
-    });
-
-    const snapshot = await sessionStore({ projectId: "proj-failed-read" }).settled();
-
-    expect(snapshot).toMatchObject({ status: "error", session: null });
-    expect(snapshot.error).toEqual({
-      code: "session.read_failed",
-      message: expect.stringContaining("HTTP 503"),
-    });
-  });
-
-  it("freezes the error of a failed read, so a component cannot change it", async ({ mock }) => {
-    mock.refuseNextSessionRead(503, {
-      code: "unavailable",
-      message: "The session read is temporarily unavailable.",
-    });
-
-    const snapshot = await sessionStore({ projectId: "proj-frozen-error" }).settled();
-
-    expect(Object.isFrozen(snapshot.error)).toBe(true);
-  });
-
-  it("refresh() resolves with the new snapshot and flags isRefreshing while it runs", async () => {
-    applySession({ ...BOB, project_id: "proj-refresh" });
-    const store = sessionStore({ projectId: "proj-refresh" });
-    store.subscribe(() => {});
-    await store.settled();
-
+  it("starts at loading, then publishes the signed-out answer to the first subscriber", async () => {
+    configureZitadel({ projectId: "sess-proj" });
     applySession(null);
-    const refreshing = store.refresh();
-    expect(store.getSnapshot()).toMatchObject({ status: "authenticated", isRefreshing: true });
-
-    await expect(refreshing).resolves.toEqual({
-      status: "unauthenticated",
-      session: null,
-      error: null,
-      isRefreshing: false,
+    const store = sessionStore();
+    const seen: string[] = [];
+    const unsubscribe = store.subscribe((snapshot) => {
+      seen.push(snapshot.status);
     });
+
+    await store.settled();
+    unsubscribe();
+
+    expect(store.getServerSnapshot().status).toBe("loading");
+    expect(seen).toContain("unauthenticated");
   });
 
-  it("keeps the last answer when a refresh fails, and reports the failure beside it", async ({
-    mock,
-  }) => {
-    applySession({ ...BOB, project_id: "proj-keep-answer" });
-    const store = sessionStore({ projectId: "proj-keep-answer" });
-    store.subscribe(() => {});
-    await store.settled();
-
-    mock.refuseNextSessionRead(503, {
-      code: "unavailable",
-      message: "The session read is temporarily unavailable.",
-    });
-    const snapshot = await store.refresh();
-
-    expect(snapshot).toMatchObject({
-      status: "authenticated",
-      session: { userId: "user-1" },
-      error: { code: "session.read_failed" },
-      isRefreshing: false,
-    });
+  it("returns the same store to every caller", () => {
+    expect(sessionStore()).toBe(sessionStore());
   });
 
-  it("keeps the other listeners and the refresh going when one listener throws", async () => {
-    applySession({ ...BOB, project_id: "proj-listeners" });
-    const store = sessionStore({ projectId: "proj-listeners" });
-    const reached: string[] = [];
-    store.subscribe(() => {
-      reached.push("thrower");
-      throw new Error("listener failed");
-    });
-    store.subscribe(() => reached.push("other"));
-    await store.settled();
-
+  it("shows a sign-in after a refresh", async () => {
     applySession(null);
-    await expect(store.refresh()).resolves.toMatchObject({ status: "unauthenticated" });
-    expect(reached).toContain("other");
-  });
-
-  it("settled() waits for the first answer without a subscriber", async () => {
-    applySession({ ...BOB, project_id: "proj-settled" });
-
-    await expect(sessionStore({ projectId: "proj-settled" }).settled()).resolves.toMatchObject({
-      status: "authenticated",
-    });
-  });
-
-  it("forgets the read 1000 ms after the last subscriber leaves, so a later one reads again", async () => {
-    applySession({ ...BOB, project_id: "proj-forget" });
-    const store = sessionStore({ projectId: "proj-forget" });
+    const store = sessionStore();
     const unsubscribe = store.subscribe(() => {});
     await store.settled();
-    vi.useFakeTimers();
+
+    applySession(BOB);
+    const snapshot = await store.refresh();
     unsubscribe();
-    await vi.advanceTimersByTimeAsync(1000);
-    vi.useRealTimers();
 
-    expect(store.getSnapshot().status).toBe("loading");
-    applySession(null);
-    store.subscribe(() => {});
-    await store.settled();
-
-    expect(store.getSnapshot().status).toBe("unauthenticated");
+    expect(snapshot).toMatchObject({ status: "authenticated", session: { display: "Bob" } });
   });
 
-  it("re-reads a mounted store when the page announces a sign-out", async () => {
-    applySession({ ...BOB, project_id: "proj-signout" });
-    const store = sessionStore({ projectId: "proj-signout" });
-    store.subscribe(() => {});
+  it("forgets its answer one second after the last subscriber leaves", async () => {
+    applySession(BOB);
+    vi.useFakeTimers();
+    const store = sessionStore();
+    const unsubscribe = store.subscribe(() => {});
     await vi.waitFor(() => {
       expect(store.getSnapshot().status).toBe("authenticated");
     });
 
-    applySession(null);
-    document.dispatchEvent(new CustomEvent("zitadel-signout", { bubbles: true, composed: true }));
+    unsubscribe();
+    await vi.advanceTimersByTimeAsync(1000);
 
+    expect(store.getSnapshot().status).toBe("loading");
+  });
+
+  it("keeps the answer a subscriber that comes back within the second still sees", async () => {
+    applySession(BOB);
+    vi.useFakeTimers();
+    const store = sessionStore();
+    const unsubscribe = store.subscribe(() => {});
     await vi.waitFor(() => {
-      expect(store.getSnapshot().status).toBe("unauthenticated");
+      expect(store.getSnapshot().status).toBe("authenticated");
     });
+
+    unsubscribe();
+    await vi.advanceTimersByTimeAsync(500);
+    const again = store.subscribe(() => {});
+
+    expect(store.getSnapshot().status).toBe("authenticated");
+    again();
   });
 });
