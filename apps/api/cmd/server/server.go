@@ -652,7 +652,10 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			// the scopes the API's document declares.
 			PlatformAPI: &oauth.ProtectedAPI{
 				Identifiers: []string{apiAudience(publicBase), endpointAudience(publicBase)},
-				Scopes:      api.DeclaredScopes,
+				// A URL below the MCP endpoint chooses its tool sets, and
+				// a client connected to one names it as the resource.
+				Narrowed: []string{endpointAudience(publicBase)},
+				Scopes:   api.DeclaredScopes,
 			},
 		})
 		// The API takes the access tokens the platform project's issuer
