@@ -11,8 +11,8 @@ import { useBindResource } from "../hooks/bind-resource";
  *
  * @returns The status and the sorted field names.
  */
-export const BindResourceHarness = component$(() => {
-  const bound = useBindResource("useThing", "session", { projectId: "proj-1" });
+export const BindResourceHarness = component$<{ projectId: string }>(({ projectId }) => {
+  const bound = useBindResource("useThing", "session", { projectId });
   return (
     <div>
       <span data-status>{bound.status}</span>

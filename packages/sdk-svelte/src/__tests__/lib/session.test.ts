@@ -1,29 +1,13 @@
 import { applySession } from "@zitadel/api-mock";
-import { _resetConfigForTesting, configureZitadel } from "@zitadel/api/config";
-import { _resetSessionStoresForTesting } from "@zitadel/sdk-core/session";
 import { get } from "svelte/store";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { zitadelSession } from "../../lib/hooks/session";
 
-const BOB = {
-  project_id: "proj-1",
-  user_id: "user-1",
-  user: {
-    user_id: "user-1",
-    identifier: "bob@example.com",
-    display: "Bob",
-  },
-};
-
-beforeEach(() => {
-  _resetConfigForTesting();
-  _resetSessionStoresForTesting();
-});
+beforeEach(() => {});
 
 afterEach(() => {
   vi.useRealTimers();
-  _resetConfigForTesting();
 });
 
 describe("zitadelSession()", () => {
@@ -39,7 +23,7 @@ describe("zitadelSession()", () => {
   });
 
   it("holds loading in the first value, then the signed-out status the mock answers", async () => {
-    const project = configureZitadel({ projectId: "proj-1" });
+    const project = { proxyPath: "/__nextgen", projectId: "t1-0" };
     const statuses: string[] = [];
 
     const unsubscribe = zitadelSession({ project }).subscribe((value) => {
@@ -52,8 +36,16 @@ describe("zitadelSession()", () => {
   });
 
   it("holds the signed-in user the mock answers", async () => {
-    applySession(BOB);
-    const project = configureZitadel({ projectId: "proj-1" });
+    applySession({
+      project_id: "t2-0",
+      user_id: "user-1",
+      user: {
+        user_id: "user-1",
+        identifier: "bob@example.com",
+        display: "Bob",
+      },
+    });
+    const project = { proxyPath: "/__nextgen", projectId: "t2-0" };
     const store = zitadelSession({ project });
     let value = get(store);
 
@@ -68,8 +60,16 @@ describe("zitadelSession()", () => {
   });
 
   it("reads a session of another project as signed out", async () => {
-    applySession({ ...BOB, project_id: "proj-other" });
-    const project = configureZitadel({ projectId: "proj-1" });
+    applySession({
+      project_id: "t3-0",
+      user_id: "user-1",
+      user: {
+        user_id: "user-1",
+        identifier: "bob@example.com",
+        display: "Bob",
+      },
+    });
+    const project = { proxyPath: "/__nextgen", projectId: "t3-1" };
     let value = get(zitadelSession({ project }));
 
     const unsubscribe = zitadelSession({ project }).subscribe((next) => {
@@ -82,8 +82,16 @@ describe("zitadelSession()", () => {
   });
 
   it("shows the same answer in every store of the same project", async () => {
-    applySession(BOB);
-    const project = configureZitadel({ projectId: "proj-1" });
+    applySession({
+      project_id: "t4-0",
+      user_id: "user-1",
+      user: {
+        user_id: "user-1",
+        identifier: "bob@example.com",
+        display: "Bob",
+      },
+    });
+    const project = { proxyPath: "/__nextgen", projectId: "t4-0" };
     const seen: string[] = [];
     const first = zitadelSession({ project }).subscribe((value) => {
       seen.push(`first:${value.status}`);
@@ -99,7 +107,7 @@ describe("zitadelSession()", () => {
   });
 
   it("refresh() resolves with the new snapshot and updates the store", async () => {
-    const project = configureZitadel({ projectId: "proj-1" });
+    const project = { proxyPath: "/__nextgen", projectId: "t5-0" };
     const store = zitadelSession({ project });
     let value = get(store);
     const unsubscribe = store.subscribe((next) => {
@@ -107,7 +115,15 @@ describe("zitadelSession()", () => {
     });
     await expect.poll(() => value.status).toBe("unauthenticated");
 
-    applySession(BOB);
+    applySession({
+      project_id: "t5-0",
+      user_id: "user-1",
+      user: {
+        user_id: "user-1",
+        identifier: "bob@example.com",
+        display: "Bob",
+      },
+    });
     const snapshot = await value.refresh();
 
     expect(snapshot).toMatchObject({ status: "authenticated" });
@@ -117,7 +133,7 @@ describe("zitadelSession()", () => {
   });
 
   it("drops the read 1000 ms after the last subscriber leaves and reads again for the next", async () => {
-    const project = configureZitadel({ projectId: "proj-1" });
+    const project = { proxyPath: "/__nextgen", projectId: "t6-0" };
     const store = zitadelSession({ project });
     let value = get(store);
     const unsubscribe = store.subscribe((next) => {
@@ -129,7 +145,15 @@ describe("zitadelSession()", () => {
     await vi.advanceTimersByTimeAsync(1000);
     vi.useRealTimers();
 
-    applySession(BOB);
+    applySession({
+      project_id: "t6-0",
+      user_id: "user-1",
+      user: {
+        user_id: "user-1",
+        identifier: "bob@example.com",
+        display: "Bob",
+      },
+    });
     const again = store.subscribe((next) => {
       value = next;
     });

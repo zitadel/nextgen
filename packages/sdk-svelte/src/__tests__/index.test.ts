@@ -6,7 +6,6 @@ import type {
 
 import { render, waitFor } from "@testing-library/svelte";
 import { applyTerminalResume } from "@zitadel/api-mock";
-import { configureZitadel } from "@zitadel/api/config";
 import { businessLocales as componentsBusinessLocales } from "@zitadel/components";
 import {
   ZITADEL_LOGIN_EVENT_HANDLERS,

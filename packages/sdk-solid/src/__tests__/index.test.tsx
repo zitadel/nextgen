@@ -19,7 +19,6 @@ import {
   widgetTags,
 } from "@zitadel/sdk-core/types";
 import { afterEach, describe, expect, expectTypeOf, it } from "vitest";
-import { configureZitadel } from "@zitadel/api/config";
 
 import {
   businessLocales,

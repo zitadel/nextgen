@@ -1,7 +1,6 @@
 import { render, renderHook, waitFor } from "@solidjs/testing-library";
-import { _resetConfigForTesting, configureZitadel, type ZitadelProject } from "@zitadel/api/config";
+import type { ZitadelProject } from "@zitadel/api/config";
 import { applySession } from "@zitadel/api-mock";
-import { _resetSessionStoresForTesting } from "@zitadel/sdk-core/session";
 import { createEffect, createRoot } from "solid-js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -22,34 +21,19 @@ function NoProject() {
   return <span>{`${session.status}:${session.error?.code ?? ""}`}</span>;
 }
 
-const BOB = {
-  project_id: "proj-1",
-  user_id: "user-1",
-  user: {
-    user_id: "user-1",
-    identifier: "bob@example.com",
-    display: "Bob",
-  },
-};
+beforeEach(() => {});
 
-beforeEach(() => {
-  _resetConfigForTesting();
-  _resetSessionStoresForTesting();
-});
-
-afterEach(() => {
-  _resetConfigForTesting();
-});
+afterEach(() => {});
 
 describe("createSession()", () => {
   it("throws the stable code when it is called outside a root", () => {
-    expect(() => createSession({ projectId: "proj-1" })).toThrow(
+    expect(() => createSession({ projectId: "t0-0" })).toThrow(
       expect.objectContaining({ code: "E_ZITADEL_HOOK_OUTSIDE_COMPONENT" }),
     );
   });
 
   it("renders loading, then the signed-out status the mock answers", async () => {
-    const project = configureZitadel({ projectId: "proj-1" });
+    const project = { proxyPath: "/__nextgen", projectId: "t1-0" };
 
     const { container, findByText } = render(() => <Status project={project} />);
 
@@ -58,12 +42,24 @@ describe("createSession()", () => {
   });
 
   it("shows a changed identity after a refresh", async () => {
-    const project = configureZitadel({ projectId: "proj-1" });
-    applySession(BOB);
+    const project = { proxyPath: "/__nextgen", projectId: "t2-0" };
+    applySession({
+      project_id: "t2-0",
+      user_id: "user-1",
+      user: {
+        user_id: "user-1",
+        identifier: "bob@example.com",
+        display: "Bob",
+      },
+    });
     const { result } = renderHook(() => createSession({ project }));
     await waitFor(() => expect(result.session?.display).toBe("Bob"));
 
-    applySession({ ...BOB, user: { ...BOB.user, display: "Alice" } });
+    applySession({
+      project_id: "t2-0",
+      user_id: "user-1",
+      user: { user_id: "user-1", identifier: "bob@example.com", display: "Alice" },
+    });
     await result.refresh();
 
     expect(result.session?.display).toBe("Alice");
@@ -76,7 +72,7 @@ describe("createSession()", () => {
   });
 
   it("shows the same status in every component of the same project", async () => {
-    const project = configureZitadel({ projectId: "proj-1" });
+    const project = { proxyPath: "/__nextgen", projectId: "t4-0" };
 
     const { findAllByText } = render(() => (
       <>
@@ -90,8 +86,16 @@ describe("createSession()", () => {
   });
 
   it("renders loading, then the signed-in user the mock answers", async () => {
-    applySession(BOB);
-    const project = configureZitadel({ projectId: "proj-1" });
+    applySession({
+      project_id: "t5-0",
+      user_id: "user-1",
+      user: {
+        user_id: "user-1",
+        identifier: "bob@example.com",
+        display: "Bob",
+      },
+    });
+    const project = { proxyPath: "/__nextgen", projectId: "t5-0" };
 
     const { result } = renderHook(() => createSession({ project }));
 
@@ -101,8 +105,16 @@ describe("createSession()", () => {
   });
 
   it("shows the signed-in user in every component of the same project", async () => {
-    applySession(BOB);
-    const project = configureZitadel({ projectId: "proj-1" });
+    applySession({
+      project_id: "t6-0",
+      user_id: "user-1",
+      user: {
+        user_id: "user-1",
+        identifier: "bob@example.com",
+        display: "Bob",
+      },
+    });
+    const project = { proxyPath: "/__nextgen", projectId: "t6-0" };
 
     const { findAllByText } = render(() => (
       <>
@@ -116,8 +128,16 @@ describe("createSession()", () => {
   });
 
   it("reads a session of another project as signed out", async () => {
-    applySession({ ...BOB, project_id: "proj-other" });
-    const project = configureZitadel({ projectId: "proj-1" });
+    applySession({
+      project_id: "t7-0",
+      user_id: "user-1",
+      user: {
+        user_id: "user-1",
+        identifier: "bob@example.com",
+        display: "Bob",
+      },
+    });
+    const project = { proxyPath: "/__nextgen", projectId: "t7-1" };
 
     const { result } = renderHook(() => createSession({ project }));
 
@@ -126,12 +146,20 @@ describe("createSession()", () => {
   });
 
   it("refresh() updates every component and resolves with the new snapshot", async () => {
-    const project = configureZitadel({ projectId: "proj-1" });
+    const project = { proxyPath: "/__nextgen", projectId: "t8-0" };
     const first = renderHook(() => createSession({ project }));
     const second = renderHook(() => createSession({ project }));
     await waitFor(() => expect(second.result.status).toBe("unauthenticated"));
 
-    applySession(BOB);
+    applySession({
+      project_id: "t8-0",
+      user_id: "user-1",
+      user: {
+        user_id: "user-1",
+        identifier: "bob@example.com",
+        display: "Bob",
+      },
+    });
     const snapshot = await first.result.refresh();
 
     expect(snapshot).toMatchObject({ status: "authenticated" });
@@ -140,14 +168,22 @@ describe("createSession()", () => {
   });
 
   it("stops updating once its owner is disposed", async () => {
-    const project = configureZitadel({ projectId: "proj-1" });
+    const project = { proxyPath: "/__nextgen", projectId: "t9-0" };
     const first = renderHook(() => createSession({ project }));
     await waitFor(() => expect(first.result.status).toBe("unauthenticated"));
     first.cleanup();
     const second = renderHook(() => createSession({ project }));
     await waitFor(() => expect(second.result.status).toBe("unauthenticated"));
 
-    applySession(BOB);
+    applySession({
+      project_id: "t9-0",
+      user_id: "user-1",
+      user: {
+        user_id: "user-1",
+        identifier: "bob@example.com",
+        display: "Bob",
+      },
+    });
     await second.result.refresh();
 
     await waitFor(() => expect(second.result.status).toBe("authenticated"));
@@ -155,7 +191,7 @@ describe("createSession()", () => {
   });
 
   it("updates a reactive reader when the status changes", async () => {
-    const project = configureZitadel({ projectId: "proj-1" });
+    const project = { proxyPath: "/__nextgen", projectId: "t10-0" };
     const seen: string[] = [];
     const dispose = createRoot((disposeRoot) => {
       const session = createSession({ project });
