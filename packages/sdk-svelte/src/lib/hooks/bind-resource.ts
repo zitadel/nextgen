@@ -1,20 +1,12 @@
 import { derived, type Readable, readable } from "svelte/store";
 import {
   type BindableStore,
-  type ZitadelResourceOptions,
+  createResourceBinding,
   requireHookContext,
+  type ZitadelResourceOptions,
 } from "@zitadel/sdk-core/session";
 
-/**
- * What a bound resource returns: each snapshot field as a plain value of the store's value, and
- * `refresh`.
- *
- * @typeParam S - The snapshot of the resource.
- */
 type BoundResource<S> = S & {
-  /**
-   * Reads the resource again and resolves with the snapshot of the newest read.
-   */
   refresh: () => Promise<S>;
 };
 
@@ -41,39 +33,24 @@ export function bindResource<S extends object>(
   options: ZitadelResourceOptions,
 ): Readable<BoundResource<S>> & { refresh: () => Promise<S> } {
   requireHookContext(hook);
-  const initial = lookup(options).getServerSnapshot();
-  /**
-   * The store the readable subscribes to, while it has subscribers. `refresh` reads that store, so a
-   * configuration change after a subscription cannot send the refresh to a different handle.
-   */
-  let subscribed: BindableStore<S> | undefined;
-  const state = readable<S>(initial, (set) => {
-    // Look the store up when the first subscriber comes, not when the hook is called: core forgets
-    // an unheld store after its retention window, and a store looked up earlier would no longer be
-    // the one that other hooks of the same project share.
-    const store = lookup(options);
-    subscribed = store;
-    let active = true;
-    const update = (): void => {
-      set(store.getSnapshot());
-    };
-    const unsubscribe = store.subscribe(update);
+  const binding = createResourceBinding(lookup, options);
+  const state = readable<S>(binding.initial, (set) => {
+    const link = { active: true };
+    const disconnect = binding.connect(set);
     queueMicrotask(() => {
-      if (active) {
-        update();
+      if (link.active) {
+        set(binding.snapshot());
       }
     });
     return () => {
-      active = false;
-      subscribed = undefined;
-      unsubscribe();
+      link.active = false;
+      disconnect();
     };
   });
-  const refresh = (): Promise<S> => (subscribed ?? lookup(options)).refresh();
   const { subscribe } = derived<Readable<S>, BoundResource<S>>(
     state,
-    (snapshot) => ({ ...snapshot, refresh }),
-    { ...initial, refresh },
+    (snapshot) => ({ ...snapshot, refresh: binding.refresh }),
+    { ...binding.initial, refresh: binding.refresh },
   );
-  return { subscribe, refresh };
+  return { subscribe, refresh: binding.refresh };
 }

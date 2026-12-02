@@ -2,19 +2,12 @@ import { getOwner, onCleanup, onMount } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
 import {
   type BindableStore,
-  type ZitadelResourceOptions,
+  createResourceBinding,
   requireHookContext,
+  type ZitadelResourceOptions,
 } from "@zitadel/sdk-core/session";
 
-/**
- * What a bound resource returns: each snapshot field as a getter, and `refresh`.
- *
- * @typeParam S - The snapshot of the resource.
- */
 type BoundResource<S> = S & {
-  /**
-   * Reads the resource again and resolves with the snapshot of the newest read.
-   */
   refresh: () => Promise<S>;
 };
 
@@ -41,30 +34,21 @@ export function bindResource<S extends object>(
   options: ZitadelResourceOptions,
 ): BoundResource<S> {
   requireHookContext(hook, getOwner() !== null);
-  const initial = lookup(options).getServerSnapshot();
-  const [state, setState] = createStore<S>({ ...initial });
-  let unsubscribe = (): void => {};
-  /**
-   * The store this owner subscribes to, found when it mounts, so a store evicted before the mount is
-   * replaced by the one the other owners share.
-   */
-  let subscribed: BindableStore<S> | undefined;
+  const binding = createResourceBinding(lookup, options);
+  const [state, setState] = createStore<S>({ ...binding.initial });
+  const link: { disconnect?: () => void } = {};
   onMount(() => {
-    const store = lookup(options);
-    subscribed = store;
-    const update = (): void => {
-      setState(reconcile<S, S>({ ...store.getSnapshot() }));
+    const update = (snapshot: S): void => {
+      setState(reconcile<S, S>({ ...snapshot }));
     };
-    unsubscribe = store.subscribe(update);
-    update();
+    link.disconnect = binding.connect(update);
+    update(binding.snapshot());
   });
-  const refresh = (): Promise<S> => (subscribed ?? lookup(options)).refresh();
   onCleanup(() => {
-    subscribed = undefined;
-    unsubscribe();
+    link.disconnect?.();
   });
-  const result = { refresh } as BoundResource<S>;
-  for (const key of Object.keys(initial) as (keyof S)[]) {
+  const result = { refresh: binding.refresh } as BoundResource<S>;
+  for (const key of Object.keys(binding.initial) as (keyof S)[]) {
     Object.defineProperty(result, key, {
       enumerable: true,
       get: () => state[key],

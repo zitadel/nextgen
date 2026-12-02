@@ -8,10 +8,12 @@ import {
 } from "@qwik.dev/core";
 import {
   type BindableStore,
-  type ZitadelResourceOptions,
+  createResourceBinding,
+  type ResourceBinding,
   requireHookContext,
   sessionStore,
   userStore,
+  type ZitadelResourceOptions,
 } from "@zitadel/sdk-core/session";
 import type { ZitadelSessionResult, ZitadelUserResult } from "./types.js";
 
@@ -56,6 +58,20 @@ interface BoundResources {
 }
 
 /**
+ * The store lookup for a kind, typed to that kind's snapshot.
+ *
+ * @param kind - Which resource's store to look up.
+ * @returns The lookup, which takes the options and returns the kind's store.
+ */
+function storeOf<K extends keyof BoundResources>(
+  kind: K,
+): (options: ZitadelResourceOptions) => BindableStore<Omit<BoundResources[K], "refresh">> {
+  return RESOURCES[kind] as unknown as (
+    options: ZitadelResourceOptions,
+  ) => BindableStore<Omit<BoundResources[K], "refresh">>;
+}
+
+/**
  * Binds one resource store to Qwik, in the shape every hook of this SDK shares.
  *
  * Each hook is one call of it, so the hooks cannot drift apart. In order it runs the guard
@@ -77,14 +93,13 @@ export function useBindResource<K extends keyof BoundResources>(
   options: ZitadelResourceOptions,
 ): BoundResources[K] {
   requireHookContext(hook, insideComponent());
-  const store = RESOURCES[kind](options);
-  const initial = store.getServerSnapshot();
-  // The store that the browser-only task subscribed to. It is kept out of serialization, so only the
-  // browser holds it, and `refresh` reads that same store, which the component shows.
-  const subscribed = useSignal<NoSerialize<Pick<BindableStore<object>, "refresh">>>();
+  const initial = createResourceBinding(storeOf(kind), options).initial;
+  // The connected binding, kept out of serialization so only the browser holds it. A QRL cannot
+  // capture the binding itself, so `refresh` and the browser-only task each build one from the kind.
+  const subscribed = useSignal<NoSerialize<ResourceBinding<object>>>();
   const refresh = $(() => {
-    const current = subscribed.value as Pick<BindableStore<object>, "refresh"> | undefined;
-    return (current ?? RESOURCES[kind](options)).refresh();
+    const current = subscribed.value as ResourceBinding<object> | undefined;
+    return (current ?? createResourceBinding(storeOf(kind), options)).refresh();
   }) as BoundResources[K]["refresh"];
   const state = useStore<BoundResources[K]>(
     { ...(initial as BoundResources[K]), refresh },
@@ -93,14 +108,14 @@ export function useBindResource<K extends keyof BoundResources>(
   // biome-ignore lint/correctness/noQwikUseVisibleTask: the subscription must start in the browser only, so the server render stays `loading` and reads nothing.
   useVisibleTask$(
     ({ cleanup }) => {
-      const store = RESOURCES[kind](options);
-      subscribed.value = noSerialize(store);
-      const update = (): void => {
-        Object.assign(state, store.getSnapshot());
+      const binding = createResourceBinding(storeOf(kind), options);
+      subscribed.value = noSerialize(binding);
+      const update = (snapshot: object): void => {
+        Object.assign(state, snapshot);
       };
-      const unsubscribe = store.subscribe(update);
-      update();
-      cleanup(unsubscribe);
+      const disconnect = binding.connect(update);
+      update(binding.snapshot());
+      cleanup(disconnect);
     },
     { strategy: "document-ready" },
   );
