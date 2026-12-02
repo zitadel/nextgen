@@ -29,6 +29,9 @@ import type { ZitadelSessionResult } from "./types.js";
  * after its flow-complete event, so a refresh inside the flow-complete handler reads the previous
  * state; read the session after the next page load instead.
  *
+ * The project and proxy path come from `configureZitadel()`. Without a project id the snapshot is an
+ * `error` with the code `session.no_project`, which is a misconfiguration and not a signed-out visitor.
+ *
  * @example
  * ```tsx
  * import { useSession } from "@zitadel/sdk-react";
@@ -56,9 +59,6 @@ import type { ZitadelSessionResult } from "./types.js";
  *   return <ZitadelSession onSignout={() => refresh()} />;
  * }
  * ```
- *
- * The project and proxy path come from `configureZitadel()`. Without a project id the snapshot is an
- * `error` with the code `session.no_project`, which is a misconfiguration and not a signed-out visitor.
  *
  * @returns The session snapshot and {@link ZitadelSessionResult | refresh}, in the form the
  *   framework reads. The session holds `userId`, `identifier`, `identifierProperty` and `display`,
