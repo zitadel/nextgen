@@ -5,6 +5,12 @@
   // `nextgen`. Its tasks are @zitadel/server's (apps/server/turbo.json), so
   // turbo's built-in Go tasks are dropped here. What remains is the root's
   // `go-sources`, which @zitadel/server#go-sources depends on.
+  //
+  // Dropped means no run names them. A `dependsOn` that reaches one (`build`
+  // from a shape on this package, `^build` from a module that requires it)
+  // still runs turbo's own command, with no edges: `go build ./...` then
+  // compiles //go:embed all:dist while the console build writes or restores
+  // it. Nothing may depend on them (scripts/task-graph.test.mjs).
   "tasks": {
     "build": { "extends": false },
     "test": { "extends": false },
