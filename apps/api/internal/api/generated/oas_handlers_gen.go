@@ -2683,7 +2683,9 @@ func (s *Server) handleCreateGrantRequest(args [0]string, argsEscaped bool, w ht
 //
 // Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`).
 // Creation needs the same project `admin` check as `createGrant` (`POST /grants`), and of a token its
-// scope, `grant.create`: an invitation ends in a grant. Cookie requests follow that scheme's CSRF
+// scope, `grant.create`: an invitation ends in a grant. A replace also needs `grant.delete` of an
+// access token issued for a person, since it deletes the original, and `grant.read` when it sends no
+// `metadata`, since the answer then holds the original's. Cookie requests follow that scheme's CSRF
 // rules.
 //
 // POST /invitations

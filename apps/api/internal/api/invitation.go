@@ -19,6 +19,24 @@ func (h *Handler) WithInvitationService(s *service.InvitationService) *Handler {
 	return h
 }
 
+// requireReplaceScopes holds a replace to what its parts ask of a token: it
+// deletes the original, as cancelInvitation does, and one that sends no
+// metadata answers with the original's, as getInvitation does. Without this
+// a token issued with grant.create alone would cancel and read through it
+// (ADR 092 §8).
+func requireReplaceScopes(ctx context.Context, input service.CreateInvitationInput) error {
+	if input.ReplacesInvitationID == "" {
+		return nil
+	}
+	if !withinCeiling(ctx, "grant.delete") {
+		return domain.ErrAuthScopeInsufficient().WithMessage("The token was not issued with the scope grant.delete, which replaces_invitation_id needs: a replace deletes the original.")
+	}
+	if input.Metadata == nil && !withinCeiling(ctx, "grant.read") {
+		return domain.ErrAuthScopeInsufficient().WithMessage("The token was not issued with the scope grant.read, which a replace that sends no metadata needs: it answers with the original's.")
+	}
+	return nil
+}
+
 func (h *Handler) CreateInvitation(ctx context.Context, req api.CreateInvitationRequest, params api.CreateInvitationParams) (api.CreateInvitationRes, error) {
 	// Same project.admin check as createGrant (opDelete).
 	if err := h.requireProjectAccess(ctx, string(params.ProjectID), invitationAccess, opDelete); err != nil {
@@ -36,6 +54,9 @@ func (h *Handler) CreateInvitation(ctx context.Context, req api.CreateInvitation
 	}
 	if metadata, ok := body.Metadata.Get(); ok {
 		input.Metadata = &domain.InvitationMetadata{Name: metadata.Name}
+	}
+	if err := requireReplaceScopes(ctx, input); err != nil {
+		return nil, err
 	}
 	created, err := h.invitationService.Create(ctx, input)
 	if err != nil {

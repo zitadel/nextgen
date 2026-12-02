@@ -312,7 +312,9 @@ takes an access token the platform project's issuer signed for a person
   creating one takes `grant.create`, reading `grant.read` and cancelling
   `grant.delete`. `project.write`, which renames a project, creates none. An
   invitation's inviter is a user, so `expand=inviter` takes `user.read` as
-  well.
+  well. A replace deletes the original, so it takes `grant.delete` beside
+  `grant.create`, and `grant.read` when it carries the original's metadata
+  over.
 - **The token ends with its session.** It names the session it was issued in,
   and the API checks that session on every call. Signing out ends what an
   agent may do.
