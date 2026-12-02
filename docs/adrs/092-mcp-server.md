@@ -36,7 +36,7 @@
   project secret's `project.write` stands for every scope, so it is shown
   them all. A call that
   deletes, revokes, rolls back or deploys is sent only after the person at the
-  client confirmed that exact call.
+  client confirmed that exact call, except `cancelInvitation` (§6).
 - **The credential decides, not what an operation answers.** An operation
   that returns a credential is a tool whose description says so (amended
   2026-12-02).
