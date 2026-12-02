@@ -10,7 +10,7 @@ const PROXY_PATH = "http://localhost/__nextgen";
 const BOB = {
   project_id: "proj-1",
   user_id: "user-1",
-  user: { display: "Bob" },
+  user: { user_id: "user-1", display: "Bob" },
 };
 
 beforeEach(() => {

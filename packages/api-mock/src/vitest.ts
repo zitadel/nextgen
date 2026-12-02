@@ -6,8 +6,10 @@
  * ```ts
  * import { it } from "@zitadel/api-mock/vitest";
  *
- * it("shows the password step", async ({ mock }) => {
- *   mock.applySession({ project_id: "proj_mock", user_id: "user-1" });
+ * import { applySession } from "@zitadel/api-mock";
+ *
+ * it("shows the password step", async () => {
+ *   applySession({ project_id: "proj_mock", user_id: "user-1" });
  * });
  * ```
  *

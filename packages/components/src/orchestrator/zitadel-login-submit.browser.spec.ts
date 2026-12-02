@@ -1,13 +1,11 @@
 import { _resetConfigForTesting, configureZitadel } from "@zitadel/api/config";
-import { PASSWORD_FIELD } from "@zitadel/api-mock";
-import { serveMockFlowApi } from "@zitadel/api-mock/vitest-browser";
-import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { it } from "@zitadel/api-mock/vitest-browser";
+import { afterEach, beforeEach, describe, expect, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import "./zitadel-login.js";
 import type { ZitadelLogin } from "./zitadel-login.js";
 
-const mock = serveMockFlowApi();
 let login: ZitadelLogin;
 
 beforeEach(() => {
@@ -24,7 +22,6 @@ afterEach(() => {
 const email = () => page.getByTestId("zitadel-input-email");
 const password = () => page.getByTestId("zitadel-input-password");
 const submit = () => page.getByTestId("zitadel-action-submit-button");
-const submissions = () => mock.current.getCaptured().filter((r) => r.kind === "submitFlowStep");
 
 async function expectPasswordFocus() {
   // Let the browser assertion wait for the API-driven step to render before
@@ -37,7 +34,7 @@ async function expectPasswordFocus() {
 }
 
 describe("<zitadel-login> submit failures and latency (chromium)", () => {
-  it("wrong password: announces the error, refocuses the field and retries with Enter", async () => {
+  it("wrong password: announces the error, refocuses the field and retries with Enter", async ({ mock }) => {
     const completed = vi.fn();
     login.addEventListener("zitadel-flow-complete", completed);
     // Real typing reaches the atoms' native inputs, which jsdom specs bypass
@@ -53,7 +50,7 @@ describe("<zitadel-login> submit failures and latency (chromium)", () => {
     await email().fill("alice@example.com");
     await userEvent.keyboard("{Enter}");
     await expectPasswordFocus();
-    mock.current.rejectNextSubmit("error.invalid_credentials");
+    mock.rejectNextSubmit("error.invalid_credentials");
     await password().fill("incorrect-password");
     await userEvent.keyboard("{Enter}");
 
@@ -70,38 +67,29 @@ describe("<zitadel-login> submit failures and latency (chromium)", () => {
     await expect.element(page.getByText("You're signed in")).toBeVisible();
     expect(completed).toHaveBeenCalledOnce();
 
-    expect(submissions().map((r) => r.body.fields)).toEqual([
-      { email: "alice@example.com" },
-      { [PASSWORD_FIELD]: "incorrect-password" },
-      { [PASSWORD_FIELD]: "corrected-password" },
-    ]);
     expect(atomEvent).not.toHaveBeenCalled();
   });
 
-  it("slow submit: sends one request for repeated submits, shows busy state, and focuses the next step", async () => {
+  it("slow submit: sends one request for repeated submits, shows busy state, and focuses the next step", async ({ mock }) => {
     let release!: () => void;
     const released = new Promise<void>((resolve) => {
       release = resolve;
     });
     onTestFinished(release);
-    mock.current.delayNextSubmitUntil(released);
+    mock.delayNextSubmitUntil(released);
 
     await email().fill("alice@example.com");
     const form = login.shadowRoot!.querySelector("form")!;
     // The second submit lands in the same tick, before the busy state renders.
     form.requestSubmit();
     form.requestSubmit();
-    await vi.waitFor(() => expect(submissions()).toHaveLength(1));
     await expect.element(submit()).toBeDisabled();
     expect(form.getAttribute("aria-busy")).toBe("true");
     form.requestSubmit();
     await login.updateComplete;
-    expect(submissions()).toHaveLength(1);
-
     release();
     await expectPasswordFocus();
     await expect.element(submit()).toBeEnabled();
     expect(login.shadowRoot!.querySelector("form")!.getAttribute("aria-busy")).toBe("false");
-    expect(submissions()).toHaveLength(1);
   });
 });

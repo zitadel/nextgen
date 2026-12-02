@@ -1241,11 +1241,13 @@ describe("a flow that answers an authorization request", () => {
       project_id: PROJECT_ID,
       auth_request_id: authRequestId,
     });
-    await submitFlowStep(client, start.id, {
+    const typed = await submitFlowStep(client, start.id, {
+      session_token: start.session_token,
       action: "submit",
       fields: { email: "alice@example.com" },
     });
     const next = await submitFlowStep(client, start.id, {
+      session_token: typed.session_token,
       action: "submit",
       fields: { [PASSWORD_FIELD]: "correct" },
     });
@@ -1286,9 +1288,13 @@ describe("a flow that answers an authorization request", () => {
 
   test("accepting ends in the client's redirect, with the code and the handoff", async () => {
     mock.openAuthRequest(request);
-    const { id } = await signIn(request.id);
+    const { id, next } = await signIn(request.id);
 
-    const done = await submitFlowStep(client, id, { action: "accept", fields: {} });
+    const done = await submitFlowStep(client, id, {
+      session_token: next.session_token,
+      action: "accept",
+      fields: {},
+    });
 
     expect(done.step).toMatchObject({ name: "done", complete: "redirect" });
     const target = new URL(done.redirect_uri as string);
@@ -1301,9 +1307,13 @@ describe("a flow that answers an authorization request", () => {
 
   test("denying ends in the client's redirect with the refusal, and signs nobody in", async () => {
     mock.openAuthRequest(request);
-    const { id } = await signIn(request.id);
+    const { id, next } = await signIn(request.id);
 
-    const done = await submitFlowStep(client, id, { action: "deny", fields: {} });
+    const done = await submitFlowStep(client, id, {
+      session_token: next.session_token,
+      action: "deny",
+      fields: {},
+    });
 
     expect(done.step).toMatchObject({ name: "done", complete: "redirect" });
     const target = new URL(done.redirect_uri as string);
@@ -1315,9 +1325,13 @@ describe("a flow that answers an authorization request", () => {
 
   test("an action the consent step does not have leaves it standing", async () => {
     mock.openAuthRequest(request);
-    const { id } = await signIn(request.id);
+    const { id, next } = await signIn(request.id);
 
-    const still = await submitFlowStep(client, id, { action: "submit", fields: {} });
+    const still = await submitFlowStep(client, id, {
+      session_token: next.session_token,
+      action: "submit",
+      fields: {},
+    });
 
     expect(still.step.name).toBe("consent");
     expect(still.handoff_token).toBeUndefined();
@@ -1348,12 +1362,14 @@ describe("a flow that answers an authorization request", () => {
   test("a flow started without a handle ends as it always did", async () => {
     mock.openAuthRequest(request);
     const start = await createFlow(client, { purpose: "login", project_id: PROJECT_ID });
-    await submitFlowStep(client, start.id, {
+    const typed = await submitFlowStep(client, start.id, {
+      session_token: start.session_token,
       action: "submit",
       fields: { email: "alice@example.com" },
     });
 
     const done = await submitFlowStep(client, start.id, {
+      session_token: typed.session_token,
       action: "submit",
       fields: { [PASSWORD_FIELD]: "correct" },
     });
