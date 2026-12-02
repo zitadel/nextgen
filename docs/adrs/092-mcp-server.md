@@ -410,6 +410,14 @@ takes an access token the platform project's issuer signed for a person
   platform project's policy is the server's `oauth.client_document_hosts`,
   deployed with the platform's release at start: an operator who wants
   Claude and ChatGPT and nobody else names `claude.ai` and `chatgpt.com`.
+- **The hosted cloud serves it.** `vercel.json` sends `/oauth/*`,
+  `/.well-known/oauth-authorization-server/*` and
+  `/.well-known/oauth-protected-resource/*` to the server, and the cloud's
+  launcher turns `oauth.enabled` on and names the hosts of the clients
+  above in `oauth.client_document_hosts` (`claude.ai`, `chatgpt.com`,
+  `vscode.dev`, `zed.dev`, `goose-docs.ai`, `antigravity.google`), so no
+  other host is fetched from. A client connects to the cloud's public base: the platform
+  issuer answers there only.
 
 **Not built, and what keeps a client from signing a person in today:**
 
@@ -444,9 +452,6 @@ takes an access token the platform project's issuer signed for a person
   grant longer; none can be named yet.
 - **Revoking a refresh token** (RFC 7009), and a list a person ends a
   grant from.
-- **The cloud's routes** for `/oauth/` and `/.well-known/`, and a public
-  address: Claude and ChatGPT call the token endpoint and the MCP endpoint
-  from their own servers.
 
 MCP needs none of OpenID Connect.
 
@@ -503,8 +508,8 @@ talks to, without a separate install. It is wanted and not built.
 2. A person's token on the API and the endpoint, with its scopes checked,
    and a sign-in with consent that answers the request for one (§8, built).
 3. The rest of §8: refresh tokens, clients without a secret, client
-   documents and the policy that names their hosts (built), remembered
-   consent, then the cloud.
+   documents and the policy that names their hosts, then the cloud (built),
+   remembered consent.
 4. Customers' MCP servers.
 5. Skills on the endpoint (§10). It depends on none of 2 to 4, and can move
    ahead of them.
