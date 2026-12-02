@@ -18,8 +18,11 @@ import (
 // carries the list in the agent's context, so growth is a cost someone has to
 // decide on (ADR 092 §3). It was raised from 130,000 for the agent notes,
 // the three operations that answer with a credential, and the fields
-// argument of the tools that return a resource or a page of them.
-const listBudget = 142_000
+// argument of the tools that return a resource or a page of them. It is
+// raised by 3,700 bytes, exactly what the three personal access token tools
+// weigh (ADR 095), until the change that makes room in the list lands and
+// this raise is dropped.
+const listBudget = 145_700
 
 func embeddedCatalog(t *testing.T) *catalog {
 	t.Helper()
@@ -387,7 +390,7 @@ func TestToolsThatAnswerWithACredentialSaySo(t *testing.T) {
 		}
 	}
 	slices.Sort(saying)
-	assert.Equal(t, []string{"createInvitation", "createProjectClaim", "publishApplication"}, saying)
+	assert.Equal(t, []string{"createInvitation", "createMyPersonalAccessToken", "createProjectClaim", "publishApplication"}, saying)
 	for _, op := range c.operations {
 		if op.returnsSecret && op.appPlane {
 			assert.False(t, op.offered(), "%s is an application's, and no tool", op.id)

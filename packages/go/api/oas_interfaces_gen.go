@@ -129,6 +129,10 @@ type CreateInvitationRes interface {
 	createInvitationRes()
 }
 
+type CreateMyPersonalAccessTokenRes interface {
+	createMyPersonalAccessTokenRes()
+}
+
 type CreateProjectClaimRes interface {
 	createProjectClaimRes()
 }
@@ -405,6 +409,10 @@ type ListMyPasskeysRes interface {
 	listMyPasskeysRes()
 }
 
+type ListMyPersonalAccessTokensRes interface {
+	listMyPersonalAccessTokensRes()
+}
+
 type ListMyProjectsRes interface {
 	listMyProjectsRes()
 }
@@ -575,6 +583,10 @@ type RemoveProjectPreviewRes interface {
 
 type RequestApiRes interface {
 	requestApiRes()
+}
+
+type RevokeMyPersonalAccessTokenRes interface {
+	revokeMyPersonalAccessTokenRes()
 }
 
 type RevokeMySessionRes interface {

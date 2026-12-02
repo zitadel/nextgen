@@ -333,6 +333,29 @@ type Handler interface {
 	//
 	// POST /invitations
 	CreateInvitation(ctx context.Context, req CreateInvitationRequest, params CreateInvitationParams) (CreateInvitationRes, error)
+	// CreateMyPersonalAccessToken implements createMyPersonalAccessToken operation.
+	//
+	// Creates a personal access token for the signed-in person and returns it once, with its record.
+	//
+	// A personal access token (PAT) acts as the person who created it, capped by its `scopes`: send it as
+	// `Authorization: Bearer <token>` to the API or the MCP endpoint, from a CI job or an agent with no
+	// person at the keyboard. It reaches the operations an access token issued for a person reaches. On
+	// each call the person's grants at that moment decide, and an operation that names a scope the token
+	// was not created with is refused with `auth.scope_insufficient`, naming the scope.
+	//
+	// `expires_at` is required and at most 90 days away; a token cannot be extended. It also stops working
+	// when it is revoked with `revokeMyPersonalAccessToken`, while its owner is not active, and when its
+	// owner is deleted.
+	//
+	// Authenticate with a console session cookie, or an access token issued for the person with the scope
+	// `personal_access_token.create`, which consent never preselects. Created with an access token, the
+	// PAT holds no scope that token lacks, and its record names the token's client. A personal access
+	// token never creates another. The person must be homed in the platform project. Cookie requests
+	// follow that scheme's CSRF rules. The `token` is in this response only; the server keeps a hash of
+	// its secret. Records an `auth.token.issued` event.
+	//
+	// POST /users/me/personal_access_tokens
+	CreateMyPersonalAccessToken(ctx context.Context, req *CreatePersonalAccessTokenRequest) (CreateMyPersonalAccessTokenRes, error)
 	// CreateProject implements createProject operation.
 	//
 	// Creates a project and returns its project secret and preview secret, which no other endpoint
@@ -1118,6 +1141,16 @@ type Handler interface {
 	//
 	// GET /users/me/passkeys
 	ListMyPasskeys(ctx context.Context, params ListMyPasskeysParams) (ListMyPasskeysRes, error)
+	// ListMyPersonalAccessTokens implements listMyPersonalAccessTokens operation.
+	//
+	// Lists the personal access tokens of the person the credential belongs to, newest first, expired ones
+	// included, paginated with `limit` and `page_token`. A record never holds the token.
+	//
+	// Authenticate with a console session cookie, an access token issued for the person, or one of their
+	// personal access tokens; a token needs the scope `personal_access_token.read`.
+	//
+	// GET /users/me/personal_access_tokens
+	ListMyPersonalAccessTokens(ctx context.Context, params ListMyPersonalAccessTokensParams) (ListMyPersonalAccessTokensRes, error)
 	// ListMyProjects implements listMyProjects operation.
 	//
 	// Lists the projects the signed-in user can act on: those they hold an active grant on, either
@@ -1563,6 +1596,18 @@ type Handler interface {
 	//
 	// POST /projects/{project_id}/previews/remove
 	RemoveProjectPreview(ctx context.Context, req *RemovePreviewRequest, params RemoveProjectPreviewParams) (RemoveProjectPreviewRes, error)
+	// RevokeMyPersonalAccessToken implements revokeMyPersonalAccessToken operation.
+	//
+	// Revokes one of the caller's personal access tokens by deleting its record, so the token is refused
+	// from the next call on.
+	//
+	// Authenticate with a console session cookie, an access token issued for the person, or one of their
+	// personal access tokens, the one revoked included; a token needs the scope
+	// `personal_access_token.delete`. A token that is not the caller's answers `404`, as one that does not
+	// exist. Records an `auth.token.revoked` event. Cookie requests follow that scheme's CSRF rules.
+	//
+	// DELETE /users/me/personal_access_tokens/{personal_access_token_id}
+	RevokeMyPersonalAccessToken(ctx context.Context, params RevokeMyPersonalAccessTokenParams) (RevokeMyPersonalAccessTokenRes, error)
 	// RevokeMySession implements revokeMySession operation.
 	//
 	// Revokes the caller's own session by deleting it, which signs the user out.

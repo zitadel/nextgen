@@ -95,6 +95,7 @@ const (
 	classPublic          = "public"
 	classTokenCredential = "token credential"
 	classNotImplemented  = "not implemented"
+	classOwnCredentials  = "own credentials"
 )
 
 type reasonOnly struct{ class, reason string }
@@ -112,6 +113,10 @@ var reasonOnlyOperations = map[string]reasonOnly{
 	"LookupInvitation":     {classTokenCredential, "the invitation token is the credential"},
 	"RejectInvitation":     {classTokenCredential, "the invitation token is the credential"},
 	"CompleteProjectClaim": {classTokenCredential, "the claim challenge and the platform session are the credential (verifyClaimSession)"},
+
+	"CreateMyPersonalAccessToken": {classOwnCredentials, "a Console session creates a PAT for its own person; the session is the authorization (ADR 095 §5)"},
+	"ListMyPersonalAccessTokens":  {classOwnCredentials, "a person lists their own PATs with any credential of theirs (ADR 095 §5)"},
+	"RevokeMyPersonalAccessToken": {classOwnCredentials, "a person revokes their own PATs with any credential of theirs (ADR 095 §5)"},
 
 	"PublishApplication": {classNotImplemented, "answers 501"},
 	"GetApplication":     {classNotImplemented, "answers 501"},
