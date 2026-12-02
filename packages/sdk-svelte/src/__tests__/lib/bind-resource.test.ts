@@ -128,7 +128,7 @@ describe("useBindResource()", () => {
     unwarm();
   });
 
-  it("reads the store the project shares after its subscription was forgotten and restarted", async () => {
+  it("shares a refresh with a component that mounts after the store it looked up was forgotten", async () => {
     applySession(null);
     const store = bindResource("useThing", sessionStore, { projectId: "t13-0" });
     const seen: string[] = [];
@@ -159,7 +159,7 @@ describe("useBindResource()", () => {
     });
     second();
   });
-  it("refreshes the store it subscribed to after configureZitadel() runs, so the readable shows the answer", async () => {
+  it("refreshes the store it subscribed to after configureZitadel() runs", async () => {
     applySession(null);
     const store = bindResource("useThing", sessionStore, {});
     let latest: { status: string } = { status: "" };
@@ -182,5 +182,12 @@ describe("useBindResource()", () => {
       expect(latest.status).toBe("authenticated");
     });
     unsubscribe();
+  });
+  it.skip("throws outside a component", () => {
+    // Svelte stores work outside a component, so the binding has nothing to throw for.
+  });
+
+  it.skip("server markup resumes, subscribes, and a refresh after resumption updates the view", () => {
+    // This SDK's server markup is not resumed by the test harness yet.
   });
 });

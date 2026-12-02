@@ -1,5 +1,6 @@
 import { it } from "@zitadel/api-mock/vitest-browser";
 import { applySession } from "@zitadel/api-mock";
+import { configureZitadel } from "@zitadel/sdk-core/config";
 import { sessionStore } from "@zitadel/sdk-core/session";
 import { afterEach, describe, expect, vi } from "vitest";
 import { createApp, defineComponent, effectScope, h, Suspense } from "vue";
@@ -11,6 +12,7 @@ interface View {
   refreshType: () => string;
   status: () => string;
   display: () => string | null | undefined;
+  refresh: () => Promise<unknown>;
   unmount: () => void;
 }
 
@@ -27,6 +29,7 @@ async function mount(projectId: string): Promise<View> {
     refreshType: () => typeof result.refresh,
     status: () => result.status.value,
     display: () => result.session.value?.display,
+    refresh: () => result.refresh(),
     unmount: () => scope.stop(),
   };
 }
@@ -157,5 +160,28 @@ describe("useBindResource()", () => {
     });
     app.unmount();
     other.stop();
+  });
+  it("refreshes the store it subscribed to after configureZitadel() runs", async () => {
+    applySession(null);
+    const view = await mount("");
+    await vi.waitFor(() => {
+      expect(view.status()).toBe("error");
+    });
+
+    configureZitadel({ projectId: "vue-late" });
+    applySession({
+      project_id: "vue-late",
+      user_id: "user-1",
+      user: { user_id: "user-1", identifier: "bob@example.com", display: "Bob" },
+    });
+    await view.refresh();
+
+    await vi.waitFor(() => {
+      expect(view.status()).toBe("authenticated");
+    });
+    view.unmount();
+  });
+  it.skip("server markup resumes, subscribes, and a refresh after resumption updates the view", () => {
+    // This SDK's server markup is not resumed by the test harness yet.
   });
 });
