@@ -2378,6 +2378,9 @@ importers:
       '@vitest/coverage-v8':
         specifier: 'catalog:'
         version: 4.1.12(@vitest/browser@4.1.12)(vitest@4.1.12)
+      '@zitadel/api-mock':
+        specifier: workspace:*
+        version: link:../api-mock
       '@zitadel/components':
         specifier: workspace:*
         version: link:../components
