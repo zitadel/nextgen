@@ -331,18 +331,17 @@ the server puts a `consent` step before that. A template renders it like any
 step, with `<zl-consent>` for what is asked: the client's name, the host its
 answer goes to, the API it asks for and the scopes, above the step's
 `accept` and `deny`. The visitor chooses which scopes to grant: they are
-checkboxes grouped by resource, with "Read only" and "Everything requested"
-presets and staying connected (`offline_access`) as a choice of its own.
-Reading and staying connected start ticked, and every change and delete
-takes a deliberate tick. The choice starts closed: one line of what is
-granted, such as "Read only · Stay connected", the groups that grant
-reaches by access, such as "View: Users, Audit log" (every group, so the
-visitor sees what they allow without opening the choice), and a "Change"
-button that opens the checkboxes, so `accept` and `deny` follow it in the
-keyboard order. `accept` submits the ticked scopes as `fields.scopes`, and stays
+checkboxes in a section per access (what the client may view, what it may
+create and change, what it may delete), with staying connected
+(`offline_access`) as a choice of its own. Reading and staying connected
+start ticked, and every change and delete takes a deliberate tick. A section
+starts closed, as one line: a checkbox that grants or withdraws all of it,
+how many of its scopes are granted, such as "2 of 2", and a button that opens
+its scopes, so the visitor sees and decides what a client may change or
+delete without opening anything. `accept` submits the ticked scopes as `fields.scopes`, and stays
 disabled until one of the API's scopes is ticked: to grant nothing, the
 visitor denies. Meanwhile the choice says why (`consent.required`), and
-Enter opens it at its first scope. A grant the server refuses
+Enter opens the first section at its first scope. A grant the server refuses
 (`flow.consent_scopes_invalid`) keeps the step, with the reason as its
 error. A template that leaves the summary out, such as one written
 before the step existed, gets it back before its first button. The scopes
@@ -350,8 +349,8 @@ offered and the ones ticked to start are always the server's: the element
 puts the step's choices into every summary a template renders, and a
 template only words and lays them out. Each API defines its own scopes, so the words for them come from your
 app, like every other text: a scope's line is `consent.scope.<scope>` in
-`locales`, and its group's name `consent.group.<group>`. Without them the
-scope and the group show themselves. The step's title names the client through
+`locales`. Without it the scope shows itself. The sections' headings are the
+element's own texts (`consent.access.read`, `.change`, `.delete`). The step's title names the client through
 `{client}` in `consent.title`, whatever the template passes to its title. For
 a client nobody registered, which is known by the metadata document it
 publishes, the summary also shows the host that serves that document, and a

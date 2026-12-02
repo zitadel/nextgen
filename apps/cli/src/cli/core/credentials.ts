@@ -9,7 +9,7 @@ import type { EnvironmentKey } from "@/lib/environment";
  */
 export const CREDENTIALS = {
   project: "ZITADEL_PROJECT_SECRET",
-  preview: "ZITADEL_PREVIEW_TOKEN",
+  preview: "ZITADEL_PUBLISHABLE_KEY",
 } as const satisfies Record<string, EnvironmentKey>;
 
 export type CredentialKind = keyof typeof CREDENTIALS;

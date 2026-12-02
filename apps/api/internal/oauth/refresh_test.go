@@ -148,6 +148,17 @@ func TestTokenRefreshes(t *testing.T) {
 			wantInput:  service.RefreshInput{ClientID: "native", Defined: []string{"team.read", "user.read", "user.write"}},
 		},
 		{
+			// A client connected to a URL below the MCP endpoint names it
+			// again, which is read as the endpoint its grant is for.
+			name:       "below_the_mcp_endpoint",
+			path:       "/oauth/token",
+			platform:   true,
+			granted:    domain.RefreshToken{ClientID: "native", Issuer: "https://api.example.com/oauth", Resource: "https://api.example.com/api/v1/mcp", Scopes: []string{"user.read", "offline_access"}},
+			set:        map[string]string{"client_id": "native", "resource": "https://api.example.com/api/v1/mcp/x/users/readonly"},
+			wantIssuer: Issuer{ProjectID: domain.PlatformProjectID, Platform: true, URL: &url.URL{Scheme: "https", Host: "api.example.com", Path: "/oauth"}},
+			wantInput:  service.RefreshInput{ClientID: "native", Defined: []string{"team.read", "user.read", "user.write"}},
+		},
+		{
 			// RFC 6749 §6: a refresh may ask for some of the granted scopes.
 			name:       "narrowed",
 			path:       "/oauth/token",

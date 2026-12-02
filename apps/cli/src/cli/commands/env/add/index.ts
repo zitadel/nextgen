@@ -121,7 +121,7 @@ export default class EnvAdd extends Telemetered(
   static override flags = {
     project: nonBlankString({
       description:
-        "Bind this existing project instead of creating one. Its secrets come from ZITADEL_PROJECT_SECRET and ZITADEL_PREVIEW_TOKEN in the process environment.",
+        "Bind this existing project instead of creating one. Its secrets come from ZITADEL_PROJECT_SECRET and ZITADEL_PUBLISHABLE_KEY in the process environment.",
     }),
     "app-url": Flags.custom<string>({
       parse: reads(APP_URL),
@@ -183,7 +183,7 @@ export default class EnvAdd extends Telemetered(
    * run against this environment resolves the same issuer the deployed app
    * registers. Only a secret actually written to the file can be copied from
    * it: when `--project` binds an id with no ZITADEL_PROJECT_SECRET or
-   * ZITADEL_PREVIEW_TOKEN in the process environment, the file holds neither,
+   * ZITADEL_PUBLISHABLE_KEY in the process environment, the file holds neither,
    * so the platform listing points at the project's own secret instead.
    *
    * Follow-up commands act on the new environment by the file just written
@@ -264,7 +264,7 @@ export default class EnvAdd extends Telemetered(
         : {
             id: flags.project,
             project_secret: env.ZITADEL_PROJECT_SECRET,
-            preview_secret: env.ZITADEL_PREVIEW_TOKEN,
+            preview_secret: env.ZITADEL_PUBLISHABLE_KEY,
           };
     if (flags.project === undefined) {
       this.debug(`Created project ${escapeControlCharacters(project.id)}`);
@@ -276,7 +276,7 @@ export default class EnvAdd extends Telemetered(
       ZITADEL_URL: server,
       ZITADEL_PROJECT_ID: projectId,
       ...(projectSecret === undefined ? {} : { ZITADEL_PROJECT_SECRET: projectSecret }),
-      ...(previewToken === undefined ? {} : { ZITADEL_PREVIEW_TOKEN: previewToken }),
+      ...(previewToken === undefined ? {} : { ZITADEL_PUBLISHABLE_KEY: previewToken }),
       ...(issuer === undefined ? {} : { ZITADEL_ISSUER: issuer }),
       ...(publicVariable === undefined ? {} : { [publicVariable]: projectId }),
     };
@@ -345,7 +345,7 @@ export default class EnvAdd extends Telemetered(
             ]
           : []),
         {
-          name: "ZITADEL_PREVIEW_TOKEN",
+          name: "ZITADEL_PUBLISHABLE_KEY",
           secret: true,
         },
       ],
