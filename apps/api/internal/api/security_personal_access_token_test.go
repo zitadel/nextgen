@@ -235,3 +235,17 @@ func TestPersonalAccessTokenOperationsWhenTheyAreOff(t *testing.T) {
 	_, err = h.RevokeMyPersonalAccessToken(ctx, api.RevokeMyPersonalAccessTokenParams{PersonalAccessTokenID: "tkn_1"})
 	require.ErrorIs(t, err, domain.ErrNotImplemented())
 }
+
+// A personal access token is a person's own, and no project secret is anyone's
+// person: a secret, whose scopes would cover them, is shown none of the three
+// operations as a tool, while the others its scopes cover stay.
+func TestAProjectSecretIsShownNoPersonalAccessTokenOperation(t *testing.T) {
+	t.Parallel()
+	secret := BearerCredential{ProjectID: "proj_1", granted: []string{
+		"user.read", domain.ScopePersonalAccessTokenCreate, "personal_access_token.read", "personal_access_token.delete",
+	}}
+	assert.True(t, secret.Covers("queryUsers", []string{"user.read"}))
+	assert.False(t, secret.Covers("createMyPersonalAccessToken", []string{domain.ScopePersonalAccessTokenCreate}))
+	assert.False(t, secret.Covers("listMyPersonalAccessTokens", []string{"personal_access_token.read"}))
+	assert.False(t, secret.Covers("revokeMyPersonalAccessToken", []string{"personal_access_token.delete"}))
+}
