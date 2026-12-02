@@ -1051,8 +1051,9 @@ answered without interaction unless the client's identity can be assured.
 - **A person lists and revokes their consents.** `listMyConsents`
   (`GET /users/me/consents`) and `revokeMyConsent`
   (`DELETE /users/me/consents/{consent_id}`) take the person's session
-  cookie or a token issued for them, in the project they signed in to, as
-  the other me operations do. Revoking deletes the consent and ends every
+  cookie, in the project they signed in to, as the other me operations do;
+  a token issued for the person joins them when the me operations take one
+  (#3559). Revoking deletes the consent and ends every
   refresh grant the client holds for that person, whichever API it named,
   since a grant's row does not record its API. An access token already
   issued lives out its few minutes (ADR 037). The operations take no project
