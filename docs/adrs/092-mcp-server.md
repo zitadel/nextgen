@@ -660,7 +660,17 @@ talks to, without a separate install. It is wanted and not built.
 
 ## Open questions
 
-1. Does `setup` write the client's configuration?
+1. Decided on 2026-12-02: `setup` writes the client's configuration, a root
+   `.mcp.json`, which Claude Code and the Copilot agent in VS Code read. It
+   names the endpoint as the server `zitadel` and holds no secret, since the
+   file is committed: its `headersHelper`, which Claude Code runs in the
+   project's directory once the person trusts the folder, reads the project
+   secret from the git-ignored `.zitadel/secret`, and its `headers` name
+   `${ZITADEL_PROJECT_SECRET}` for a client that fills it from its
+   environment. A file that already names `zitadel`, or that is not a JSON
+   object, is left as it is. Open: Cursor and Codex read files of their own
+   (`.cursor/mcp.json`, `.codex/config.toml`); the guide shows them, and
+   setup writes neither yet.
 2. Does a `PATCH` whose `null` removes ask, on `zitadel api` and here?
 3. A lint that makes every operation a project secret authenticates declare
    its plane, and that fails on a response field holding a credential whose
@@ -777,4 +787,5 @@ talks to, without a separate install. It is wanted and not built.
   [`nextgen.example.yaml`](../operations/nextgen.example.yaml): `mcp.enabled`.
 - [`api/openapi/AGENTS.md`](../../apps/api/api/openapi/AGENTS.md): the three
   markers.
-- Not yet written: a guide in the docs site on connecting an MCP client.
+- [Connect an AI agent](../../apps/docs/content/docs/guides/connect-an-agent.mdx):
+  connecting an MCP client, and the `.mcp.json` `setup` writes.

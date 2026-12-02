@@ -44,6 +44,10 @@ With the skills installed, ask in plain words. Each ask below is one the CLI can
 
 A change to sign-in is a file under `.zitadel/`, so it reaches users only when it is deployed. Ask the agent to show you `deploy --dry-run` and to commit the change before it deploys; the diff is your review.
 
+## Connect an agent through MCP
+
+`setup` also writes `.mcp.json`, which connects Claude Code and the Copilot agent in VS Code to the server's MCP endpoint. There, each API operation is a tool, for an agent that works without a shell. [Connect an AI agent](/docs/guides/connect-an-agent) explains the file and how to connect other clients.
+
 ## Invocation contract
 
 Always pass:

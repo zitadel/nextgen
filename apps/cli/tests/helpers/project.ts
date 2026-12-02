@@ -359,6 +359,11 @@ class CommittedFiles {
     return this.read(".zitadel/branding/branding.json");
   }
 
+  /** The MCP client's configuration, as the developer commits it, as text. */
+  mcpConfig(): Promise<string> {
+    return readFile(join(this.root, ".mcp.json"), "utf8");
+  }
+
   /** Every committed configuration document as one string. */
   async asText(slug: string): Promise<string> {
     const documents = await Promise.all([
@@ -2307,6 +2312,11 @@ export class ScaffoldedApp {
   /** Whether the project has been set up, which `zitadel.json` records. */
   hasBeenConfigured(): Promise<boolean> {
     return this.hasProjectFile("zitadel.json");
+  }
+
+  /** Writes the MCP client's configuration, as a developer who configured one by hand would. */
+  writeMcpConfig(contents: string): Promise<void> {
+    return this.writeProjectFile(".mcp.json", contents);
   }
 
   /** Writes `zitadel.json`, for a spec arranging a particular configuration. */
