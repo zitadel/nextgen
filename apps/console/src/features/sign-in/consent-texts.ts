@@ -60,8 +60,7 @@ export const consentTexts = {
     "consent.scope.variable.read": "View variables, never a secret's value",
     "consent.scope.webhook.delete": "Delete webhooks",
     "consent.scope.webhook.read": "View webhooks, never a signing secret",
-    "consent.scope.webhook.write":
-      "Create and change webhooks and rotate their signing secrets",
+    "consent.scope.webhook.write": "Create and change webhooks and rotate their signing secrets",
   },
   de: {
     "consent.group.application": "Anwendungen",
