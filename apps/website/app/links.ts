@@ -8,6 +8,7 @@ export const origin = "https://preview.zitadel.com";
 export const links = {
   docs: "/docs",
   quickstart: "/docs/get-started/quickstart",
+  connectAgent: "/docs/guides/connect-your-agent",
   // The cloud's sign-up, the console's unlisted page for it
   // (docs/runbooks/cloud.md, apps/cloud-console/src/screens/sign-up.tsx).
   signUp: "/console/signup",

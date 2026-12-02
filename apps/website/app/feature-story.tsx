@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { Ask, RunsFold } from "./blocks";
-import { StartButtons } from "./cta";
+import { ConnectAgentLink, StartButtons } from "./cta";
 import { SECTION_TITLE } from "./feature-sections";
 import { pageMetadata } from "./page-metadata";
 import { type FeatureSlug, featureOf, featurePath } from "./platform";
@@ -42,7 +42,7 @@ type UpToThree<T> = readonly [T] | readonly [T, T] | readonly [T, T, T];
  * feature does (AGENTS.md).
  */
 export type FeatureStoryContent = {
-  story: Omit<Story, "link">;
+  story: Story;
   asks?: readonly [Exchange] | readonly [Exchange, Exchange];
   hood?: { line: ReactNode; artifact: ReactNode };
   next?: UpToThree<string>;
@@ -181,10 +181,12 @@ export function Closing({
   slug,
   docs,
   wide = false,
+  connectAgent = false,
 }: {
   slug?: FeatureSlug;
   docs?: FeatureStoryContent["docs"];
   wide?: boolean;
+  connectAgent?: boolean;
 }) {
   if (wide && docs) {
     return (
@@ -195,9 +197,13 @@ export function Closing({
         <div className="mx-auto max-w-6xl">
           <div className="flex flex-col gap-8 lg:flex-row lg:items-center lg:justify-between">
             <h2 id="closing-label" className={SECTION_TITLE}>
-              Try it on your app.
+              {connectAgent ? "Ask about your project." : "Try it on your app."}
             </h2>
-            <StartButtons placement="feature" start />
+            {connectAgent ? (
+              <ConnectAgentLink placement="feature" prominent />
+            ) : (
+              <StartButtons placement="feature" start />
+            )}
           </div>
           <div className="mt-10 flex flex-col gap-3 text-sm leading-6 sm:flex-row sm:items-center sm:justify-between md:mt-14">
             <p>
@@ -220,7 +226,11 @@ export function Closing({
       <div className="mx-auto flex max-w-3xl flex-col items-center gap-6 text-center">
         {docs && (
           <>
-            <StartButtons placement="feature" />
+            {connectAgent ? (
+              <ConnectAgentLink placement="feature" prominent />
+            ) : (
+              <StartButtons placement="feature" />
+            )}
             <p className="text-sm leading-6">
               <QuietLink href={docs.href}>In the docs: {docs.title}</QuietLink>
             </p>
@@ -241,12 +251,15 @@ export function FeatureFrame({
   slug,
   docs,
   wide = false,
+  connectAgent = false,
   children,
 }: {
   slug: FeatureSlug;
   docs?: FeatureStoryContent["docs"];
   /** The closing as one line, for a page of wide sections. */
   wide?: boolean;
+  /** Offer an MCP connection for an existing project instead of app setup. */
+  connectAgent?: boolean;
   children: ReactNode;
 }) {
   const feature = featureOf(slug);
@@ -263,7 +276,7 @@ export function FeatureFrame({
 
         {children}
 
-        <Closing slug={slug} docs={docs} wide={wide} />
+        <Closing slug={slug} docs={docs} wide={wide} connectAgent={connectAgent} />
       </main>
       <SiteFooter />
     </>

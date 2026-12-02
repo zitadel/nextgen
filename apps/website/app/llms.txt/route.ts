@@ -47,7 +47,7 @@ Install the Zitadel skills into a skills-compatible agent: \`${skillsCommand}\`.
 
 - Account linking: a social sign-in never links to an existing account. A user with a password account who signs in with Google lands on "You already have an account" every time.
 - Password recovery: the login has no "forgot password" step, because the server sends no email yet (the dev inbox, ADR 050, and recovery, ADR 038, are still proposals).
-- Sign-in through a project's OAuth server: the switch, its metadata and your apps' clients ship, but the login issues no authorization codes yet, so another app can't sign people in through it.
+- OpenID Connect provider for other apps: the OAuth issuer supports authorization code with PKCE and refresh tokens. It does not issue OIDC ID tokens.
 
 ## Questions
 
@@ -63,6 +63,7 @@ ${featurePages.join("\n")}
 - [Full docs](/docs/llms-full.txt): every page except the API operations, in one file
 - [Quickstart](/docs/get-started/quickstart.md): from an empty folder to working local auth
 - [Agent setup](/docs/get-started/agents.md): the CLI's JSON contract and the browser proof
+- [Connect your agent](/docs/guides/connect-your-agent.md): connect to an existing cloud project through MCP and inspect its users and events
 - [Flows and schemas](/docs/concepts/flows-and-schemas.md): how login flows, user schemas and the generated UI relate
 - [Edit the login flow](/docs/guides/edit-login-flow.md): change what the login asks for and which flow an app runs
 - [Deploy](/docs/guides/deploy.md): edit the local configuration, preview it and deploy it as a release

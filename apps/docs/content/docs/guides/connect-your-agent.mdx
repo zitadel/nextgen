@@ -1,0 +1,83 @@
+---
+title: Connect your agent
+description: Connect an agent to an existing Zitadel Cloud project through MCP, then inspect users and sign-in events.
+---
+
+Zitadel's MCP endpoint lets your agent read and operate an existing project.
+MCP, the Model Context Protocol, exposes API operations as tools the agent can call.
+This guide connects to the hosted cloud and checks the connection with a read.
+
+To add sign-in to an app with a coding agent, use [Agent setup](/docs/get-started/agents) instead.
+
+## Before you start
+
+- A Zitadel Cloud account with access to a claimed project. [Manage project access](/docs/guides/manage-project-access) explains invitations and roles.
+- Your project ID. Use the `ZITADEL_PROJECT_ID` value from your app's `.env.local`, or the `Project id` printed by setup. Copy only the ID; this connection does not need the project secret.
+- An MCP client that supports remote Streamable HTTP servers, OAuth sign-in, and client ID metadata documents.
+
+The cloud admits client documents from `claude.ai`, `chatgpt.com`, `vscode.dev`,
+`zed.dev`, `goose-docs.ai`, and `antigravity.google`. A client's document identifies it
+to Zitadel without manually registering an application.
+Clients that require dynamic client registration cannot connect through this flow yet.
+
+## Add the connection
+
+1. Open your agent's settings for remote MCP servers or custom connections.
+2. Add a server named **Zitadel**, with this URL:
+
+   ```text
+   https://preview.zitadel.com/api/v1/mcp
+   ```
+
+3. Use OAuth authentication and follow the client's sign-in flow.
+4. Sign in with the Zitadel Cloud account that has access to your project.
+5. Review the client name, destination, and requested permissions on the consent screen before allowing the connection.
+
+Use the public cloud URL above, including when reading this guide on a preview deployment.
+The endpoint at `/docs/api/mcp` searches documentation; it cannot read your project's users or events.
+
+### Choose access for the task
+
+For this guide's reads, the relevant scopes are `project.read`, `user.read`, and `events.read`.
+A scope is a permission requested by the client; your project role also limits what it can do.
+Where your client lets you choose scopes, request only these reads.
+
+Some clients request write permissions too. Check what the consent screen actually grants;
+asking an agent to read only does not make its connection read-only.
+
+## Check the connection
+
+Replace `<project-id>` with your project ID and ask:
+
+```text
+Read project <project-id> in Zitadel. Tell me its name and ID. Do not change anything.
+```
+
+The connection works when the agent returns the expected project name and ID from a tool result.
+It should not need to install the CLI, create a project, or set up sign-in again.
+
+## Investigate a sign-in
+
+Replace the project ID, email, and time range with the incident you want to inspect:
+
+```text
+In project <project-id>, investigate why <user-email> could not sign in between
+<start-time-with-timezone> and <end-time-with-timezone>.
+Find the user and read their sign-in events. Summarize what the records establish,
+cite the event IDs and times, and suggest a next step. Say what remains uncertain.
+Do not change the user, their credentials, or the project.
+```
+
+Failed password checks establish that those checks failed. A passkey enrollment establishes
+that a passkey was enrolled. Those events alone do not prove that a user never set a password.
+Ask the agent to distinguish evidence from its suggested response.
+
+The [Events API](/docs/reference/api/events) describes the records and filters available to the agent.
+
+## If the connection fails
+
+- **The client asks to register itself:** use a client that presents a client ID metadata document. Dynamic registration is not available in this flow.
+- **Zitadel refuses the client:** check that its document is served from one of the admitted hosts above.
+- **The agent sees docs tools only:** replace `/docs/api/mcp` with `/api/v1/mcp` in the connection URL.
+- **A read is refused:** check the project ID, your project role, and the scopes granted to the connection. Reconnect if the client needs to request a missing read scope.
+- **A previously working connection asks you to sign in:** authenticate again. The agent's grant ends with its sign-in session, which lasts one day by default. Consent is requested on each new authorization.

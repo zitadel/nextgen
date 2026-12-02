@@ -41,10 +41,11 @@ const OAUTH_METADATA = `{
   "jwks_uri": "<zitadel-url>/oauth/<project-id>/jwks",
   "response_types_supported": ["code"],
   "response_modes_supported": ["query"],
-  "grant_types_supported": ["authorization_code"],
+  "grant_types_supported": ["authorization_code", "refresh_token"],
   "token_endpoint_auth_methods_supported": [
     "client_secret_basic",
-    "client_secret_post"
+    "client_secret_post",
+    "none"
   ],
   "code_challenge_methods_supported": ["S256"]
 }`;
@@ -72,7 +73,7 @@ export const HOODS = {
     artifact: <CodeFile title="POST /api/v1/teams" code={CREATE_TEAM} />,
   },
   "oauth-server": {
-    line: "Each project's authorization server has your app's own address as its issuer. This is the metadata it serves once the switch is live, as the docs give it: the authorization code flow with PKCE, for apps that keep a secret on their server.",
+    line: "Selected metadata from a project issuer. Clients discover its endpoints and the grants it supports.",
     artifact: <CodeFile title="/.well-known/oauth-authorization-server" code={OAUTH_METADATA} />,
   },
   events: {

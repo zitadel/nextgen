@@ -165,7 +165,7 @@ export default function MultiTenancyPage() {
         id="team"
         bare
         title="A team is the customer's, start to finish."
-        line="From the day a customer signs up to the day it leaves."
+        line="Use a team for customers who share your app’s login and configuration. Use separate projects when users, sessions and credentials must stay apart."
         points={[
           {
             lead: "A name only it has.",
@@ -173,7 +173,7 @@ export default function MultiTenancyPage() {
           },
           {
             lead: "Its own people.",
-            line: "The people who belong to a customer, from your project's users.",
+            line: "A roster membership groups an existing user with a customer. Lifecycle ownership determines whether deactivating that team also deactivates the user.",
           },
           {
             lead: "A record that stays.",
@@ -228,12 +228,12 @@ export default function MultiTenancyPage() {
             },
             {
               lead: "An answer when a customer asks.",
-              line: "Every sign-in, change and API request is an event. Ask your agent, and it reads them and tells you why.",
+              line: "Narrow events to the affected user, then follow the checks for that sign-in.",
               more: see("events"),
             },
             {
-              lead: "Every change is a release.",
-              line: "Read each change as a diff before it ships, and roll back to the one before.",
+              lead: "Review changes to shared configuration.",
+              line: "Preview a change to the project’s login before deploying it to your customers.",
               more: see("releases"),
             },
           ]}

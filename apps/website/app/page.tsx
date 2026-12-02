@@ -6,9 +6,8 @@ import { HeroFan } from "./brand/hero-fan";
 import { NotchedCard } from "./brand/notched-card";
 import { Capabilities } from "./capabilities";
 import { CommandWords } from "./command-line";
-import { agentAskSubjects, dryRunCommand, eventListCommand, rollbackCommand } from "./commands";
-import { StartButtons } from "./cta";
-import { HeroSubject } from "./hero-subject";
+import { dryRunCommand, eventListCommand, rollbackCommand } from "./commands";
+import { ConnectAgentLink, StartButtons } from "./cta";
 import { links } from "./links";
 import { SENTENCE } from "./message";
 import { featureOf, featurePath } from "./platform";
@@ -21,10 +20,10 @@ import { StartWindow } from "./start-window";
 import { Stories } from "./stories";
 import { StructuredData } from "./structured-data";
 
-// The line under the title, from the message house's "Use the agent you
-// already have." What Zitadel Next is stays message.ts's sentence.
+// The hero covers building and operating auth. Concrete asks stay in the
+// start window; the title stays still.
 const LINE =
-  "Claude Code, Cursor or Codex set it up with the same commands you can run yourself, and every change is a release you review and can roll back.";
+  "Embed sign-in in your app, connect a customer's SSO, and investigate failed logins with the agent you already use. Self-host Zitadel or use our cloud.";
 
 // What stays yours, whatever your agent runs, in the order the section's
 // heading names them: each with its notched card's label and what is behind
@@ -37,17 +36,19 @@ const DECIDE: readonly {
 }[] = [
   {
     label: "Review",
-    point: "Every change is a diff you review before it goes live.",
+    point:
+      "See which fields, login steps and policies a deploy would change before you approve it.",
     command: dryRunCommand,
   },
   {
     label: "Audit",
-    point: "Every sign-in, change and API request is an event you can ask about.",
+    point:
+      "Follow a failed sign-in through its checks, or look up the actor behind a project change.",
     command: eventListCommand,
   },
   {
     label: "Roll back",
-    point: "You can roll back to the release before.",
+    point: "Restore the previous login configuration. People keep their accounts and profile data.",
     command: rollbackCommand,
   },
 ];
@@ -125,17 +126,16 @@ export default function Home() {
               >
                 <span className="display-title">
                   Bring your agent. <br />
-                  Ship
-                </span>{" "}
-                {/* Below a laptop the title is centered, so the word takes a
-                    line of its own and the lines above never move. */}
-                <br className="lg:hidden" />
-                <HeroSubject subjects={agentAskSubjects} />
+                </span>
+                <span className="font-heading text-brand tracking-[-0.025em]">Run your auth.</span>
               </h1>
               <p className="teaser mt-6 max-w-[34rem] text-pretty text-center text-lg text-text-secondary leading-8 lg:text-left">
                 <Unbroken text={LINE} />
               </p>
               <StartButtons placement="hero" className="teaser mt-10 lg:justify-start" />
+              <p className="teaser mt-5 text-center text-sm text-text-secondary leading-6 lg:text-left">
+                Already have a project? <ConnectAgentLink placement="hero" />
+              </p>
             </div>
             {/* The start window on the blade fan, the frameworks at its foot;
                 below a laptop the fan's first frame is a soft ground behind
@@ -152,7 +152,7 @@ export default function Home() {
         <Part
           id="how-it-works"
           title="You ask. Your agent does the work."
-          line="Zitadel is agent-native: every part is a command or a file in your repo, so your agent can set it up and change it."
+          line="Your coding agent can add a login to your app and open the configuration diff for review. A connected agent can also look up what happened in a running project."
           wide
           divider={<Divider number="01" tag="How it works" shape="slats" />}
         >
@@ -171,7 +171,7 @@ export default function Home() {
 
         <Part
           id="in-charge"
-          title="Review, audit and roll back every change."
+          title="Review what ships. Know what changed."
           wide
           divider={<Divider number="03" tag="You stay in charge" shape="rosette" />}
         >
@@ -258,12 +258,13 @@ export default function Home() {
             {/* Who it fits today, as the page on choosing a version says it
                 (choose-version/page.tsx), and the way there. */}
             <p className="mt-8 max-w-xl text-balance text-center text-sm text-text-muted leading-6">
-              A fit for an app you build now and launch in a few months. Going live now with an SLA?{" "}
+              Building a new app? Try the Next preview. If your launch requires SAML, SCIM or a
+              production SLA,{" "}
               <a
                 href={links.chooseVersion}
                 className="text-text-secondary underline decoration-border-secondary underline-offset-4 transition-colors hover:text-text-primary"
               >
-                Choose a version
+                compare Next with Zitadel v4
               </a>
               .
             </p>

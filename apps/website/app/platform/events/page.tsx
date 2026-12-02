@@ -9,7 +9,7 @@ import {
 import { FeatureFrame, featureMetadata } from "../../feature-story";
 import { HOODS } from "../../hoods";
 import { RowsStill } from "../../stills";
-import { DanaEvents } from "../../stories";
+import { DANA_FINDING, DANA_NEXT_STEP, DanaEvents } from "../../stories";
 
 export const metadata = featureMetadata("events");
 
@@ -45,6 +45,7 @@ export default function EventsPage() {
       slug="events"
       docs={{ title: "Events API", href: "/docs/reference/api/events" }}
       wide
+      connectAgent
     >
       <section
         id="answer"
@@ -59,10 +60,10 @@ export default function EventsPage() {
             Why can't Dana sign in?
           </p>
           <h2 id="answer-title" className={SECTION_TITLE}>
-            “She tried a password three times, but she signed up with a passkey and never set one.”
+            {DANA_FINDING}
           </h2>
           <p className="max-w-md text-pretty text-lg text-text-secondary leading-8">
-            You ask. Your agent reads her sign-in events and tells you why.
+            {DANA_NEXT_STEP}
           </p>
         </div>
       </section>
