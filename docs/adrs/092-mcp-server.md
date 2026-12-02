@@ -295,7 +295,10 @@ takes an access token the platform project's issuer signed for a person
 
 - **The person is the principal.** They act with the grants their Console
   session has, on the operations a Console session may call, and the events
-  name them and the client that acted for them.
+  name them and the client that acted for them. The one exception is
+  `createInvitation`: its answer is a link that gives a role, and a person's
+  token reaches no operation that answers with a credential. A test holds
+  the token's operations to the spec's.
 - **Scopes narrow the agent and never widen it.** The token is refused on an
   operation that names a scope it was not issued with. `project.write` is one
   scope among the others, not the umbrella it is for a project secret. Where a
