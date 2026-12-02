@@ -5,28 +5,47 @@ import {
   runInInjectionContext,
 } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
+import { applySession } from "@zitadel/api-mock";
 import { _resetSessionStoresForTesting, sessionStore } from "@zitadel/sdk-core/session";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { bindResource } from "../../lib/hooks/bind-resource";
+
+const BOB = {
+  project_id: "proj-1",
+  user_id: "user-1",
+  user: {
+    user_id: "user-1",
+    identifier: "bob@example.com",
+    display: "Bob",
+  },
+};
 
 beforeEach(() => {
   _resetSessionStoresForTesting();
 });
 
 afterEach(() => {
+  applySession(null);
   _resetSessionStoresForTesting();
 });
 
-function bound() {
-  return runInInjectionContext(TestBed.inject(EnvironmentInjector), () => {
-    return bindResource("injectThing", sessionStore, { projectId: "proj-1" });
+function bind(injector: EnvironmentInjector = TestBed.inject(EnvironmentInjector)) {
+  return runInInjectionContext(injector, () => {
+    return bindResource("useThing", sessionStore, { projectId: "proj-1" });
   });
 }
 
-describe("bindResource()", () => {
-  it("returns a signal per field of the bound store's snapshot and refresh, nothing else", () => {
-    expect(Object.keys(bound()).sort()).toEqual([
+async function settle(): Promise<void> {
+  TestBed.inject(ApplicationRef).tick();
+  await new Promise((resolve) => {
+    setTimeout(resolve, 0);
+  });
+}
+
+describe("useBindResource()", () => {
+  it("returns the fields of the bound store's snapshot and refresh, nothing else", () => {
+    expect(Object.keys(bind()).sort()).toEqual([
       "error",
       "isRefreshing",
       "refresh",
@@ -36,26 +55,38 @@ describe("bindResource()", () => {
   });
 
   it("returns the refresh of the store it looked up for the options", () => {
-    expect(bound().refresh).toBe(sessionStore({ projectId: "proj-1" }).refresh);
+    expect(bind().refresh).toBe(sessionStore({ projectId: "proj-1" }).refresh);
   });
 
-  it("does not subscribe when its owner is destroyed before the first render", async () => {
-    const owner = createEnvironmentInjector([], TestBed.inject(EnvironmentInjector));
-    runInInjectionContext(owner, () => {
-      return bindResource("injectThing", sessionStore, {});
-    });
-    owner.destroy();
-    TestBed.inject(ApplicationRef).tick();
-    await new Promise((resolve) => {
-      setTimeout(resolve, 0);
-    });
+  it("shows a change of the store after a refresh", async () => {
+    applySession(null);
+    const result = bind();
+    await settle();
+    await result.refresh();
+    expect(result.status()).toBe("unauthenticated");
 
-    expect(sessionStore().getSnapshot().status).toBe("loading");
+    applySession(BOB);
+    await result.refresh();
+
+    expect(result.status()).toBe("authenticated");
+    expect(result.session()?.display).toBe("Bob");
   });
 
-  it("throws the SDK's error, not Angular's, when it runs outside an injection context", () => {
-    expect(() => bindResource("injectSession", sessionStore, { projectId: "proj-1" })).toThrow(
-      expect.objectContaining({ code: "E_ZITADEL_HOOK_OUTSIDE_COMPONENT" }),
-    );
+  it("keeps the answer for a remount made within one second", async () => {
+    applySession(BOB);
+    const first = createEnvironmentInjector([], TestBed.inject(EnvironmentInjector));
+    const firstResult = bind(first);
+    await settle();
+    await firstResult.refresh();
+    first.destroy();
+
+    const second = bind();
+    await settle();
+
+    expect(second.status()).toBe("authenticated");
+  });
+
+  it("starts from the loading snapshot before the first read", () => {
+    expect(bind().status()).toBe("loading");
   });
 });

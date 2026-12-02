@@ -17,6 +17,7 @@ export const BindResourceHarness = component$(() => {
     <div>
       <span data-status>{bound.status}</span>
       <span data-keys>{Object.keys(bound).sort().join(",")}</span>
+      <span data-refresh-type>{typeof bound.refresh}</span>
     </div>
   );
 });
