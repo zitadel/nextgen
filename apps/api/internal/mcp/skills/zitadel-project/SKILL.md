@@ -79,8 +79,9 @@ it answers the same request over HTTP.
      `getFlowDefinition`.
 6. Failed API calls are `request.api` events: `listEvents` with `event_type:
    ["request.api"]` and `status_class: ["4xx", "5xx"]`. Their
-   `metadata.client` holds the caller's address and user agent, and
    `metadata.invoked_by` is `"mcp"` for a call made through this server.
+   The caller's address and user agent, in `metadata.client`, are answered
+   to an admin of the project.
 
 Report what you found to the user with the event IDs, so they can check it.
 
