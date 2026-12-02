@@ -110,7 +110,14 @@ const running: { read?: Promise<ZitadelSessionSnapshot> } = {};
  * @param snapshot - The new snapshot.
  */
 function publish(snapshot: ZitadelSessionSnapshot): void {
-  $session.set(Object.freeze(snapshot));
+  // Freeze the identity and the error too, so no subscriber can change what every other one reads.
+  $session.set(
+    Object.freeze({
+      ...snapshot,
+      session: snapshot.session ? Object.freeze({ ...snapshot.session }) : null,
+      error: snapshot.error ? Object.freeze({ ...snapshot.error }) : null,
+    }),
+  );
 }
 
 /**

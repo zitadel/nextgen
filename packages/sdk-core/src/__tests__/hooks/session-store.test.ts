@@ -80,4 +80,20 @@ describe("sessionStore()", () => {
     expect(store.getSnapshot().status).toBe("authenticated");
     again();
   });
+
+  it("refuses a subscriber's change to the identity, so every other subscriber reads the same one", async () => {
+    applySession(BOB);
+    const store = sessionStore();
+    const unsubscribe = store.subscribe(() => {});
+    await vi.waitFor(() => {
+      expect(store.getSnapshot().status).toBe("authenticated");
+    });
+
+    const identity = store.getSnapshot().session ?? {};
+    const changed = Reflect.set(identity, "display", "Mallory");
+
+    unsubscribe();
+    expect(changed).toBe(false);
+    expect(store.getSnapshot().session?.display).toBe("Bob");
+  });
 });
