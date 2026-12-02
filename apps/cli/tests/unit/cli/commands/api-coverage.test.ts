@@ -216,6 +216,10 @@ const STANDALONE: Readonly<Record<string, readonly string[]>> = {
   // An invitation is made, read and cancelled but never updated, and `create`
   // asks questions the registry's create does not (ADR 086 §8).
   invitations: ["invitation/create", "invitation/list", "invitation/get", "invitation/cancel"],
+  // A person's own personal access tokens act as the signed-in person, not as
+  // a project, so they take the sign-in `zitadel login` keeps rather than the
+  // registry's project secret (ADR 095).
+  personalAccessTokens: ["pat/create", "pat/list", "pat/revoke"],
 };
 
 /**
@@ -292,6 +296,7 @@ const standaloneCommandOperations = async (): Promise<ReadonlyMap<string, Readon
     variables: ["services/variable.ts", "services/deployment.ts", "services/origin.ts"],
     previews: ["services/preview.ts", "services/origin.ts"],
     invitations: ["services/invitation.ts"],
+    personalAccessTokens: ["services/personal-access-token.ts"],
   };
   return new Map(
     await Promise.all(
