@@ -12751,7 +12751,7 @@ func decodeListMyConsentsResponse(resp *http.Response) (res ListMyConsentsRes, _
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ErrorDetails
+			var response ListMyConsentsBadRequest
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -12821,7 +12821,7 @@ func decodeListMyConsentsResponse(resp *http.Response) (res ListMyConsentsRes, _
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response SessProjectMismatch
+			var response ListMyConsentsForbidden
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err

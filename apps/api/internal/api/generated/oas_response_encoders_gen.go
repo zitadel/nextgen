@@ -5777,7 +5777,7 @@ func encodeListMyConsentsResponse(response ListMyConsentsRes, w http.ResponseWri
 
 		return nil
 
-	case *ErrorDetails:
+	case *ListMyConsentsBadRequest:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -5801,7 +5801,7 @@ func encodeListMyConsentsResponse(response ListMyConsentsRes, w http.ResponseWri
 
 		return nil
 
-	case *SessProjectMismatch:
+	case *ListMyConsentsForbidden:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(403)
 

@@ -1536,11 +1536,11 @@
             }
           },
           "403": {
-            "description": "The session belongs to a different project than `project_id`.",
+            "description": "`sess.project_mismatch`: the session or the token belongs to a\ndifferent project than `project_id`.\n\n`auth.scope_insufficient`: the token was not issued with `user.read`.\nAsk the person for it.\n",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/sess-project_mismatch"
+                  "$ref": "#/components/schemas/error-details"
                 }
               }
             }
