@@ -1,4 +1,3 @@
-import { _resetConfigForTesting, configureZitadel } from "@zitadel/api/config";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getSession } from "../session.js";
@@ -13,17 +12,14 @@ function jsonResponse(body: unknown, status = 200): Response {
 const fetchMock = vi.fn<typeof fetch>();
 
 beforeEach(() => {
-  _resetConfigForTesting();
   fetchMock.mockReset();
   vi.stubGlobal("fetch", fetchMock);
   // The read runs only in a browser; this project runs in Node.
   vi.stubGlobal("window", {});
-  configureZitadel({ projectId: "proj-1" });
 });
 
 afterEach(() => {
   vi.unstubAllGlobals();
-  _resetConfigForTesting();
 });
 
 describe("getSession()", () => {
@@ -43,7 +39,7 @@ describe("getSession()", () => {
       }),
     );
 
-    const result = await getSession();
+    const result = await getSession({ projectId: "proj-1" });
 
     expect(fetchMock).toHaveBeenCalledWith(
       "/__nextgen/api/v1/sessions/me?project_id=proj-1",
@@ -70,7 +66,7 @@ describe("getSession()", () => {
       }),
     );
 
-    const result = await getSession();
+    const result = await getSession({ projectId: "proj-1" });
 
     expect(result).toEqual({
       isAuthenticated: true,
@@ -95,7 +91,10 @@ describe("getSession()", () => {
         }),
       );
 
-      await expect(getSession()).resolves.toEqual({ isAuthenticated: false, session: null });
+      await expect(getSession({ projectId: "proj-1" })).resolves.toEqual({
+        isAuthenticated: false,
+        session: null,
+      });
     },
   );
 
@@ -106,7 +105,10 @@ describe("getSession()", () => {
   ])("treats canonical HTTP %i / %s as definitive signed-out", async (status, code) => {
     fetchMock.mockResolvedValue(jsonResponse({ code, message: "No live session" }, status));
 
-    await expect(getSession()).resolves.toEqual({ isAuthenticated: false, session: null });
+    await expect(getSession({ projectId: "proj-1" })).resolves.toEqual({
+      isAuthenticated: false,
+      session: null,
+    });
   });
 
   it.each([
@@ -120,7 +122,7 @@ describe("getSession()", () => {
   ])("throws on non-canonical HTTP %i error body %#", async (status, body) => {
     fetchMock.mockResolvedValue(jsonResponse(body, status));
 
-    await expect(getSession()).rejects.toMatchObject({
+    await expect(getSession({ projectId: "proj-1" })).rejects.toMatchObject({
       code: "E_ZITADEL_SESSION_READ_FAILED",
       message: expect.stringContaining(`HTTP ${status}`),
     });
@@ -129,7 +131,7 @@ describe("getSession()", () => {
   it("throws on other failures instead of silently rendering signed-out", async () => {
     fetchMock.mockResolvedValue(jsonResponse({ error: "boom" }, 502));
 
-    await expect(getSession()).rejects.toMatchObject({
+    await expect(getSession({ projectId: "proj-1" })).rejects.toMatchObject({
       code: "E_ZITADEL_SESSION_READ_FAILED",
       message: expect.stringContaining("HTTP 502"),
     });
@@ -145,13 +147,13 @@ describe("getSession()", () => {
       }),
     );
 
-    await expect(getSession()).rejects.toThrow(/HTTP 404/);
+    await expect(getSession({ projectId: "proj-1" })).rejects.toThrow(/HTTP 404/);
   });
 
   it("strips trailing slashes from the proxy path before building the URL", async () => {
     fetchMock.mockResolvedValue(jsonResponse({ user_id: "u" }));
 
-    await getSession({ proxyPath: "/__nextgen/" });
+    await getSession({ projectId: "proj-1", proxyPath: "/__nextgen/" });
 
     expect(fetchMock).toHaveBeenCalledWith(
       "/__nextgen/api/v1/sessions/me?project_id=proj-1",
@@ -160,11 +162,9 @@ describe("getSession()", () => {
   });
 
   it("prefers an explicit proxyPath over the configured one", async () => {
-    _resetConfigForTesting();
-    configureZitadel({ projectId: "proj", proxyPath: "/configured" });
     fetchMock.mockResolvedValue(jsonResponse({ user_id: "u" }));
 
-    await getSession({ proxyPath: "/explicit" });
+    await getSession({ projectId: "proj", proxyPath: "/explicit" });
 
     expect(fetchMock).toHaveBeenCalledWith(
       "/explicit/api/v1/sessions/me?project_id=proj",
@@ -172,24 +172,9 @@ describe("getSession()", () => {
     );
   });
 
-  it("falls back to the configureZitadel() proxy path when set", async () => {
-    _resetConfigForTesting();
-    configureZitadel({ projectId: "proj", proxyPath: "/configured" });
-    fetchMock.mockResolvedValue(jsonResponse({ user_id: "u" }));
-
-    await getSession();
-
-    expect(fetchMock).toHaveBeenCalledWith(
-      "/configured/api/v1/sessions/me?project_id=proj",
-      expect.anything(),
-    );
-  });
-
   // A browser sends one host's cookie to every app on it, so the session it
   // holds may belong to another project on the same server.
   it("reads a session of another project as signed out", async () => {
-    _resetConfigForTesting();
-    configureZitadel({ projectId: "proj-app" });
     fetchMock.mockResolvedValue(
       jsonResponse({
         session_id: "s",
@@ -199,12 +184,13 @@ describe("getSession()", () => {
       }),
     );
 
-    await expect(getSession()).resolves.toEqual({ isAuthenticated: false, session: null });
+    await expect(getSession({ projectId: "proj-app" })).resolves.toEqual({
+      isAuthenticated: false,
+      session: null,
+    });
   });
 
   it("signs in a session of the configured project", async () => {
-    _resetConfigForTesting();
-    configureZitadel({ projectId: "proj-app" });
     fetchMock.mockResolvedValue(
       jsonResponse({
         session_id: "s",
@@ -214,12 +200,12 @@ describe("getSession()", () => {
       }),
     );
 
-    await expect(getSession()).resolves.toMatchObject({ isAuthenticated: true });
+    await expect(getSession({ projectId: "proj-app" })).resolves.toMatchObject({
+      isAuthenticated: true,
+    });
   });
 
-  it("prefers an explicit projectId over the configured one", async () => {
-    _resetConfigForTesting();
-    configureZitadel({ projectId: "proj-configured" });
+  it("prefers an explicit projectId", async () => {
     fetchMock.mockResolvedValue(jsonResponse({ project_id: "proj-explicit", user_id: "u" }));
 
     const result = await getSession({ projectId: "proj-explicit" });
@@ -234,7 +220,6 @@ describe("getSession()", () => {
   // As on the server, a session that cannot be held to a project signs no one
   // in: without a project, another project's session would read as this app's.
   it("reads as signed out, without asking the server, when no project is known", async () => {
-    _resetConfigForTesting();
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 
     await expect(getSession()).resolves.toEqual({ isAuthenticated: false, session: null });
@@ -246,7 +231,7 @@ describe("getSession()", () => {
   it("refuses to run outside a browser", async () => {
     vi.stubGlobal("window", undefined);
 
-    await expect(getSession()).rejects.toMatchObject({
+    await expect(getSession({ projectId: "proj-1" })).rejects.toMatchObject({
       name: "ZitadelRuntimeError",
       code: "E_ZITADEL_SESSION_NO_BROWSER",
     });

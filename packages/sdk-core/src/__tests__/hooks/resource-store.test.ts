@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  _resetSessionStoresForTesting,
   createKeyedResource,
   createResourceStore,
   holdersOf,
@@ -81,7 +80,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  _resetSessionStoresForTesting();
   vi.useRealTimers();
 });
 
@@ -604,16 +602,5 @@ describe("createKeyedResource()", () => {
 describe("isBrowser()", () => {
   it("is false where neither window nor document exists", () => {
     expect(isBrowser()).toBe(false);
-  });
-});
-
-describe("_resetSessionStoresForTesting()", () => {
-  it("cancels every pending clear timer", () => {
-    const store = makeStore(readingFrom([item("a")]));
-    store.subscribe(() => {})();
-
-    _resetSessionStoresForTesting();
-
-    expect(vi.getTimerCount()).toBe(0);
   });
 });
