@@ -6,20 +6,10 @@ import {
 } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { applySession } from "@zitadel/api-mock";
-import { _resetSessionStoresForTesting, sessionStore } from "@zitadel/sdk-core/session";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { sessionStore } from "@zitadel/sdk-core/session";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { bindResource } from "../../lib/hooks/bind-resource";
-
-const BOB = {
-  project_id: "proj-1",
-  user_id: "user-1",
-  user: {
-    user_id: "user-1",
-    identifier: "bob@example.com",
-    display: "Bob",
-  },
-};
 
 interface View {
   keys: () => string[];
@@ -29,10 +19,10 @@ interface View {
   unmount: () => void;
 }
 
-async function mount(): Promise<View> {
+async function mount(projectId: string): Promise<View> {
   const injector = createEnvironmentInjector([], TestBed.inject(EnvironmentInjector));
   const result = runInInjectionContext(injector, () => {
-    return bindResource("useThing", sessionStore, { projectId: "proj-1" });
+    return bindResource("useThing", sessionStore, { projectId });
   });
   return {
     keys: () => {
@@ -52,25 +42,20 @@ async function mount(): Promise<View> {
   };
 }
 
-beforeEach(() => {
-  _resetSessionStoresForTesting();
-});
-
 afterEach(() => {
   applySession(null);
-  _resetSessionStoresForTesting();
 });
 
 describe("useBindResource()", () => {
   it("returns the fields of the bound store's snapshot and refresh, nothing else", async () => {
-    const view = await mount();
+    const view = await mount("t0-0");
 
     expect(view.keys()).toEqual(["error", "isRefreshing", "refresh", "session", "status"]);
     view.unmount();
   });
 
   it("returns the refresh of the store it looked up for the options", async () => {
-    const view = await mount();
+    const view = await mount("t1-0");
 
     expect(view.refreshType()).toBe("function");
     view.unmount();
@@ -78,13 +63,21 @@ describe("useBindResource()", () => {
 
   it("shows a change of the store after a refresh", async () => {
     applySession(null);
-    const view = await mount();
+    const view = await mount("t2-0");
     await vi.waitFor(() => {
       expect(view.status()).toBe("unauthenticated");
     });
 
-    applySession(BOB);
-    await sessionStore({ projectId: "proj-1" }).refresh();
+    applySession({
+      project_id: "t2-0",
+      user_id: "user-1",
+      user: {
+        user_id: "user-1",
+        identifier: "bob@example.com",
+        display: "Bob",
+      },
+    });
+    await sessionStore({ projectId: "t2-0" }).refresh();
     await vi.waitFor(() => {
       expect(view.status()).toBe("authenticated");
     });
@@ -94,14 +87,22 @@ describe("useBindResource()", () => {
   });
 
   it("keeps the answer for a remount made within one second", async () => {
-    applySession(BOB);
-    const first = await mount();
+    applySession({
+      project_id: "t3-0",
+      user_id: "user-1",
+      user: {
+        user_id: "user-1",
+        identifier: "bob@example.com",
+        display: "Bob",
+      },
+    });
+    const first = await mount("t3-0");
     await vi.waitFor(() => {
       expect(first.status()).toBe("authenticated");
     });
     first.unmount();
 
-    const second = await mount();
+    const second = await mount("t3-0");
     await vi.waitFor(() => {
       expect(second.status()).toBe("authenticated");
     });
@@ -109,7 +110,7 @@ describe("useBindResource()", () => {
   });
 
   it("starts from the loading snapshot before the first read", async () => {
-    const view = await mount();
+    const view = await mount("t4-0");
 
     expect(view.status()).toBe("loading");
     view.unmount();
@@ -117,7 +118,7 @@ describe("useBindResource()", () => {
 
   it("throws outside a component", () => {
     expect(() => {
-      bindResource("useThing", sessionStore, { projectId: "proj-1" });
+      bindResource("useThing", sessionStore, { projectId: "t5-0" });
     }).toThrow(/useThing\(\)/);
   });
 });

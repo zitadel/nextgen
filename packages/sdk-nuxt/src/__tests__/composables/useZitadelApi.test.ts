@@ -1,4 +1,3 @@
-import { getApi } from "@zitadel/api/config";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { useZitadelApi } from "../../runtime/composables/useZitadelApi";

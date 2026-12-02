@@ -1,16 +1,13 @@
 import { createSession } from "../index";
-import { _resetConfigForTesting, configureZitadel } from "@zitadel/api/config";
 import { renderToString } from "solid-js/web";
 import { beforeEach, describe, expect, it } from "vitest";
 
 function Status() {
-  const session = createSession({ project: configureZitadel({ projectId: "proj-1" }) });
+  const session = createSession({ project: { proxyPath: "/__nextgen", projectId: "proj-1" } });
   return <span>{session.status}</span>;
 }
 
-beforeEach(() => {
-  _resetConfigForTesting();
-});
+beforeEach(() => {});
 
 describe("createSession() on the server", () => {
   it("renders the loading status", () => {

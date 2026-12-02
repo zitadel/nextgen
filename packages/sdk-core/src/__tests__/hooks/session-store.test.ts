@@ -6,19 +6,17 @@ import { sessionStore } from "../../session.js";
 
 const mock = serveMockFlowApi();
 
-const BOB = {
-  project_id: "proj-1",
-  user_id: "user-1",
-  user: { user_id: "user-1", display: "Bob" },
-};
-
 afterEach(() => {
   vi.useRealTimers();
 });
 
 describe("sessionStore()", () => {
   it("is loading before a subscriber comes, and publishes the answer the subscriber starts", async () => {
-    applySession({ ...BOB, project_id: "proj-loading" });
+    applySession({
+      project_id: "proj-loading",
+      user_id: "user-1",
+      user: { user_id: "user-1", display: "Bob" },
+    });
     const store = sessionStore({ projectId: "proj-loading" });
     const before = store.getSnapshot();
 
@@ -90,7 +88,11 @@ describe("sessionStore()", () => {
   });
 
   it("refresh() resolves with the new snapshot and flags isRefreshing while it runs", async () => {
-    applySession({ ...BOB, project_id: "proj-refresh" });
+    applySession({
+      project_id: "proj-refresh",
+      user_id: "user-1",
+      user: { user_id: "user-1", display: "Bob" },
+    });
     const store = sessionStore({ projectId: "proj-refresh" });
     store.subscribe(() => {});
     await store.settled();
@@ -108,7 +110,11 @@ describe("sessionStore()", () => {
   });
 
   it("keeps the last answer when a refresh fails, and reports the failure beside it", async () => {
-    applySession({ ...BOB, project_id: "proj-keep-answer" });
+    applySession({
+      project_id: "proj-keep-answer",
+      user_id: "user-1",
+      user: { user_id: "user-1", display: "Bob" },
+    });
     const store = sessionStore({ projectId: "proj-keep-answer" });
     store.subscribe(() => {});
     await store.settled();
@@ -125,7 +131,11 @@ describe("sessionStore()", () => {
   });
 
   it("keeps the other listeners and the refresh going when one listener throws", async () => {
-    applySession({ ...BOB, project_id: "proj-listeners" });
+    applySession({
+      project_id: "proj-listeners",
+      user_id: "user-1",
+      user: { user_id: "user-1", display: "Bob" },
+    });
     const store = sessionStore({ projectId: "proj-listeners" });
     const reached: string[] = [];
     store.subscribe(() => {
@@ -141,7 +151,11 @@ describe("sessionStore()", () => {
   });
 
   it("settled() waits for the first answer without a subscriber", async () => {
-    applySession({ ...BOB, project_id: "proj-settled" });
+    applySession({
+      project_id: "proj-settled",
+      user_id: "user-1",
+      user: { user_id: "user-1", display: "Bob" },
+    });
 
     await expect(sessionStore({ projectId: "proj-settled" }).settled()).resolves.toMatchObject({
       status: "authenticated",
@@ -149,7 +163,11 @@ describe("sessionStore()", () => {
   });
 
   it("forgets the read 1000 ms after the last subscriber leaves, so a later one reads again", async () => {
-    applySession({ ...BOB, project_id: "proj-forget" });
+    applySession({
+      project_id: "proj-forget",
+      user_id: "user-1",
+      user: { user_id: "user-1", display: "Bob" },
+    });
     const store = sessionStore({ projectId: "proj-forget" });
     const unsubscribe = store.subscribe(() => {});
     await store.settled();
@@ -167,7 +185,11 @@ describe("sessionStore()", () => {
   });
 
   it("re-reads a mounted store when the page announces a sign-out", async () => {
-    applySession({ ...BOB, project_id: "proj-signout" });
+    applySession({
+      project_id: "proj-signout",
+      user_id: "user-1",
+      user: { user_id: "user-1", display: "Bob" },
+    });
     const store = sessionStore({ projectId: "proj-signout" });
     store.subscribe(() => {});
     await vi.waitFor(() => {

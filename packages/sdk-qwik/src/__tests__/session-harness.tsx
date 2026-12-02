@@ -3,8 +3,6 @@ import type { ZitadelSessionSnapshot } from "@zitadel/sdk-core/session";
 
 import { useSession } from "../index";
 
-const project = { projectId: "proj-1", proxyPath: "/__nextgen" };
-
 /**
  * Renders the status and the display name that {@link useSession} reports, and refreshes the
  * session whenever the `refreshes` counter the spec owns goes up.
@@ -17,10 +15,11 @@ const project = { projectId: "proj-1", proxyPath: "/__nextgen" };
  * @returns The status, the display name and the refresh button.
  */
 export const SessionHarness = component$<{
+  projectId: string;
   refreshes?: Signal<number>;
   refreshed?: Signal<ZitadelSessionSnapshot | undefined>;
 }>((props) => {
-  const session = useSession({ project });
+  const session = useSession({ project: { projectId: props.projectId, proxyPath: "/__nextgen" } });
   useTask$(async ({ track }) => {
     const count = track(() => props.refreshes?.value ?? 0);
     if (count > 0 && props.refreshed) {

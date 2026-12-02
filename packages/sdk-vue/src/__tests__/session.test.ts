@@ -1,7 +1,7 @@
 import { render, waitFor } from "@testing-library/vue";
-import { _resetConfigForTesting, configureZitadel, type ZitadelProject } from "@zitadel/api/config";
+import type { ZitadelProject } from "@zitadel/api/config";
 import { applySession } from "@zitadel/api-mock";
-import { _resetSessionStoresForTesting, sessionStore } from "@zitadel/sdk-core/session";
+import { sessionStore } from "@zitadel/sdk-core/session";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createSSRApp, defineComponent, effectScope, h } from "vue";
 import { renderToString } from "vue/server-renderer";
@@ -31,28 +31,13 @@ const NoProject = defineComponent({
   },
 });
 
-const BOB = {
-  project_id: "proj-1",
-  user_id: "user-1",
-  user: {
-    user_id: "user-1",
-    identifier: "bob@example.com",
-    display: "Bob",
-  },
-};
+beforeEach(() => {});
 
-beforeEach(() => {
-  _resetConfigForTesting();
-  _resetSessionStoresForTesting();
-});
-
-afterEach(() => {
-  _resetConfigForTesting();
-});
+afterEach(() => {});
 
 describe("useSession()", () => {
   it("renders loading, then the signed-out status the mock answers", async () => {
-    const project = configureZitadel({ projectId: "proj-1" });
+    const project = { proxyPath: "/__nextgen", projectId: "t0-0" };
 
     const { container, findByText } = render(Status, { props: { project } });
 
@@ -61,8 +46,16 @@ describe("useSession()", () => {
   });
 
   it("renders loading, then the signed-in user the mock answers", async () => {
-    applySession(BOB);
-    const project = configureZitadel({ projectId: "proj-1" });
+    applySession({
+      project_id: "t1-0",
+      user_id: "user-1",
+      user: {
+        user_id: "user-1",
+        identifier: "bob@example.com",
+        display: "Bob",
+      },
+    });
+    const project = { proxyPath: "/__nextgen", projectId: "t1-0" };
 
     const { container, findByText } = render(Name, { props: { project } });
 
@@ -71,8 +64,16 @@ describe("useSession()", () => {
   });
 
   it("keeps destructured refs reactive", async () => {
-    applySession(BOB);
-    const project = configureZitadel({ projectId: "proj-1" });
+    applySession({
+      project_id: "t2-0",
+      user_id: "user-1",
+      user: {
+        user_id: "user-1",
+        identifier: "bob@example.com",
+        display: "Bob",
+      },
+    });
+    const project = { proxyPath: "/__nextgen", projectId: "t2-0" };
     const scope = effectScope();
     const { status, session, error, isRefreshing } = scope.run(() => useSession({ project }))!;
 
@@ -92,7 +93,7 @@ describe("useSession()", () => {
   });
 
   it("shows the same status in every component of the same project", async () => {
-    const project = configureZitadel({ projectId: "proj-1" });
+    const project = { proxyPath: "/__nextgen", projectId: "t4-0" };
     const App = defineComponent({
       setup: () => () => [1, 2, 3].map(() => h(Status, { project })),
     });
@@ -103,12 +104,20 @@ describe("useSession()", () => {
   });
 
   it("refresh() resolves with the new snapshot and updates the refs", async () => {
-    const project = configureZitadel({ projectId: "proj-1" });
+    const project = { proxyPath: "/__nextgen", projectId: "t5-0" };
     const scope = effectScope();
     const { status, refresh } = scope.run(() => useSession({ project }))!;
     await waitFor(() => expect(status.value).toBe("unauthenticated"));
 
-    applySession(BOB);
+    applySession({
+      project_id: "t5-0",
+      user_id: "user-1",
+      user: {
+        user_id: "user-1",
+        identifier: "bob@example.com",
+        display: "Bob",
+      },
+    });
     const snapshot = await refresh();
 
     expect(snapshot).toMatchObject({ status: "authenticated" });
@@ -117,8 +126,16 @@ describe("useSession()", () => {
   });
 
   it("reads a session of another project as signed out", async () => {
-    applySession({ ...BOB, project_id: "proj-other" });
-    const project = configureZitadel({ projectId: "proj-1" });
+    applySession({
+      project_id: "t6-0",
+      user_id: "user-1",
+      user: {
+        user_id: "user-1",
+        identifier: "bob@example.com",
+        display: "Bob",
+      },
+    });
+    const project = { proxyPath: "/__nextgen", projectId: "t6-1" };
     const scope = effectScope();
     const { status, session } = scope.run(() => useSession({ project }))!;
 
@@ -129,20 +146,28 @@ describe("useSession()", () => {
   });
 
   it("stops updating once its scope is destroyed", async () => {
-    const project = configureZitadel({ projectId: "proj-1" });
+    const project = { proxyPath: "/__nextgen", projectId: "t7-0" };
     const scope = effectScope();
     const { status } = scope.run(() => useSession({ project }))!;
     await waitFor(() => expect(status.value).toBe("unauthenticated"));
 
     scope.stop();
-    applySession(BOB);
+    applySession({
+      project_id: "t7-0",
+      user_id: "user-1",
+      user: {
+        user_id: "user-1",
+        identifier: "bob@example.com",
+        display: "Bob",
+      },
+    });
     await sessionStore({ project }).refresh();
 
     expect(status.value).toBe("unauthenticated");
   });
 
   it("renders the loading status on the server", async () => {
-    const project = configureZitadel({ projectId: "proj-1" });
+    const project = { proxyPath: "/__nextgen", projectId: "t8-0" };
 
     const html = await renderToString(createSSRApp(Status, { project }));
 
@@ -152,13 +177,13 @@ describe("useSession()", () => {
 
 describe("useSession() outside a component", () => {
   it("throws, because its subscription could never be removed", () => {
-    const project = configureZitadel({ projectId: "proj-1" });
+    const project = { proxyPath: "/__nextgen", projectId: "t9-0" };
 
     expect(() => useSession({ project })).toThrow(/in an effect scope/);
   });
 
   it("works inside an effect scope", () => {
-    const project = configureZitadel({ projectId: "proj-1" });
+    const project = { proxyPath: "/__nextgen", projectId: "t10-0" };
     const scope = effectScope();
 
     expect(() => scope.run(() => useSession({ project }))).not.toThrow();
