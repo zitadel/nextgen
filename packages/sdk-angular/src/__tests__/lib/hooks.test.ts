@@ -1,3 +1,4 @@
+import { it } from "@zitadel/api-mock/vitest-browser";
 import { Component, type Type } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { render } from "@testing-library/angular";
@@ -80,4 +81,4 @@ const glue: HookGlue = {
   },
 };
 
-describeHookCases(glue);
+describeHookCases(glue, it);

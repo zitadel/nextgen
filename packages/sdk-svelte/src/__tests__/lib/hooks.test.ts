@@ -1,3 +1,4 @@
+import { it } from "@zitadel/api-mock/vitest-browser";
 import { applySession } from "@zitadel/api-mock";
 import type { ZitadelProject } from "@zitadel/api/config";
 import {
@@ -67,4 +68,4 @@ const glue: HookGlue = {
   },
 };
 
-describeHookCases(glue);
+describeHookCases(glue, it);

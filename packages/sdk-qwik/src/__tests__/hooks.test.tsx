@@ -1,3 +1,4 @@
+import { it } from "@zitadel/api-mock/vitest-browser";
 import { render } from "@qwik.dev/core";
 import { applySession } from "@zitadel/api-mock";
 import {
@@ -55,4 +56,4 @@ const glue: HookGlue = {
   },
 };
 
-describeHookCases(glue);
+describeHookCases(glue, it);

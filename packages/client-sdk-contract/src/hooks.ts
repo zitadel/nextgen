@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it as vitestIt, type TestAPI, vi } from "vitest";
 
 import table from "./hooks.json" with { type: "json" };
 
@@ -58,12 +58,12 @@ export interface HookGlue {
   mount(kind: HookKind, options: { withoutProject?: boolean }): Promise<HookView>;
 }
 
-export function describeHookCases(glue: HookGlue): void {
-  it("mounts the hook of every resource in the table", () => {
+export function describeHookCases(glue: HookGlue, test: TestAPI = vitestIt): void {
+  test("mounts the hook of every resource in the table", () => {
     expect([...glue.kinds].sort()).toEqual(HOOKS.map((row) => row.kind).sort());
   });
 
-  it("refuses to mount the hook of a kind that is not in the table", async () => {
+  test("refuses to mount the hook of a kind that is not in the table", async () => {
     await expect(glue.mount("unknown", {})).rejects.toThrow('"unknown"');
   });
 
@@ -76,7 +76,7 @@ export function describeHookCases(glue: HookGlue): void {
       glue.reset();
     });
 
-    it("reports unauthenticated when nobody is signed in", async () => {
+    test("reports unauthenticated when nobody is signed in", async () => {
       const view = await glue.mount(kind, {});
 
       await vi.waitFor(() => {
@@ -84,7 +84,7 @@ export function describeHookCases(glue: HookGlue): void {
       });
     });
 
-    it("reports the signed-in identity", async () => {
+    test("reports the signed-in identity", async () => {
       glue.signIn();
       const view = await glue.mount(kind, {});
 
@@ -94,7 +94,7 @@ export function describeHookCases(glue: HookGlue): void {
       });
     });
 
-    it("reports a missing project as an error", async () => {
+    test("reports a missing project as an error", async () => {
       const view = await glue.mount(kind, { withoutProject: true });
 
       await vi.waitFor(() => {
@@ -102,7 +102,7 @@ export function describeHookCases(glue: HookGlue): void {
       });
     });
 
-    it("shows the current sign-in state to a copy mounted after an earlier copy unmounted", async () => {
+    test("shows the current sign-in state to a copy mounted after an earlier copy unmounted", async () => {
       vi.useFakeTimers();
       try {
         const earlier = await glue.mount(kind, {});
