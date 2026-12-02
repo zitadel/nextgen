@@ -1160,6 +1160,23 @@ type Handler interface {
 	//
 	// GET /users/me/projects
 	ListMyProjects(ctx context.Context, params ListMyProjectsParams) (ListMyProjectsRes, error)
+	// ListMySessions implements listMySessions operation.
+	//
+	// Lists the signed-in user's own sessions in the project they signed in to, newest first, each with
+	// the IP address and user agent it began with.
+	//
+	// Sessions of every lifecycle state are listed, each with its `state`, so a person can see where they
+	// signed in and which of those sessions are still active. Revoking one of them is an administrator's
+	// `revokeSession` (`DELETE /sessions/{session_id}`), or the browser's own `revokeMySession`
+	// (`DELETE /sessions/me`) for the session it holds. A session never carries its token here.
+	//
+	// With `project_id`, the sessions are listed only when the session belongs to that project.
+	//
+	// A token issued for the person reads the sessions too, when it carries `session.read`. A project
+	// secret is no person: it is answered `401`, as a request without a credential.
+	//
+	// GET /users/me/sessions
+	ListMySessions(ctx context.Context, params ListMySessionsParams) (ListMySessionsRes, error)
 	// ListMyTeams implements listMyTeams operation.
 	//
 	// Lists the teams the signed-in user belongs to, ordered by team name.
