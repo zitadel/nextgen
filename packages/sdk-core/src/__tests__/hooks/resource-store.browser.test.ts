@@ -196,6 +196,20 @@ describe("isBrowser()", () => {
   });
 });
 
+describe("createKeyedResource() with options the caller changes later", () => {
+  it("detects a conflicting path that the caller set on the options it passed earlier", () => {
+    const keyed = createKeyedResource({ server: makeStore(), create: () => makeStore() });
+    const options = { projectId: "proj-5", proxyPath: "/a" };
+    keyed(options);
+
+    options.proxyPath = "/b";
+
+    expect(() => keyed({ projectId: "proj-5", proxyPath: "/b" })).toThrow(
+      'reads through "/a", not "/b"',
+    );
+  });
+});
+
 describe("createKeyedResource() after configureZitadel()", () => {
   it("compares a handle's path as configured now, so a lookup after configuration shares it", () => {
     const keyed = createKeyedResource({ server: makeStore(), create: () => makeStore() });

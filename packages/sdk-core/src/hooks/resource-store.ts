@@ -308,8 +308,14 @@ export function createResourceStore<S extends ResourceSnapshot>(
     }
     if (!(result instanceof Promise)) {
       reading = false;
+      // Record the answer before publishing, so a subscriber that starts a newer read during the
+      // publish keeps its read as the latest one.
+      const recorded = Promise.resolve(result);
+      latest = recorded;
       publish(result);
-      latest = Promise.resolve($snapshot.value);
+      if (latest === recorded) {
+        latest = Promise.resolve($snapshot.value);
+      }
       return latest;
     }
     reading = true;
@@ -318,7 +324,10 @@ export function createResourceStore<S extends ResourceSnapshot>(
         if (started === generation) {
           reading = false;
           publish(snapshot);
-          return snapshot;
+          // A subscriber that the publish runs may have started a newer read: wait for that one.
+          if (started === generation) {
+            return snapshot;
+          }
         }
         return latest === answer ? $snapshot.value : latest;
       },
@@ -328,7 +337,9 @@ export function createResourceStore<S extends ResourceSnapshot>(
           reading = false;
           const current = $snapshot.value;
           publish(current.isRefreshing ? { ...current, isRefreshing: false } : current);
-          return $snapshot.value;
+          if (started === generation) {
+            return $snapshot.value;
+          }
         }
         return latest === answer ? $snapshot.value : latest;
       },
@@ -820,7 +831,8 @@ export function createKeyedResource<H extends object>(
       projectId: resourceOptions.projectId,
       proxyPath: resourceOptions.proxyPath,
     });
-    const created = { handle, options: resourceOptions };
+    // A copy, so a caller that later changes its own object cannot change the options this handle reads.
+    const created = { handle, options: { ...resourceOptions } };
     handles.set(key, created);
     live.add(handle);
     whenForgotten(handle, () => {
