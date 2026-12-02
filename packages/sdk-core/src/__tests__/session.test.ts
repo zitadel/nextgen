@@ -85,7 +85,7 @@ describe("getSession()", () => {
       fetchMock.mockResolvedValue(
         jsonResponse({
           session_id: "s",
-          project_id: "p",
+          project_id: "proj-1",
           state: "building",
           user_id: userId,
         }),
