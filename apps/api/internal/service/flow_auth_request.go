@@ -38,12 +38,23 @@ type FlowAuthRequests struct {
 	db       StatementPool
 	secrets  SecretScopesOf
 	now      func() time.Time
+	// noSkip asks every client for consent, with the person's last answer
+	// ticked: no remembered answer skips the step.
+	noSkip bool
 }
 
 // NewFlowAuthRequests builds the engine's view of the authorization requests.
 // secrets may be nil: every scope can then be remembered.
 func NewFlowAuthRequests(requests authCodeIssuer, clients RequestClients, db StatementPool, secrets SecretScopesOf) *FlowAuthRequests {
 	return &FlowAuthRequests{requests: requests, clients: clients, db: db, secrets: secrets, now: time.Now}
+}
+
+// WithoutConsentSkip asks every client for consent, a remembered answer only
+// ticking the step: a deployment whose people cannot reach revoking a consent
+// skips none (ADR 082, amendment of 2026-12-02).
+func (a *FlowAuthRequests) WithoutConsentSkip() *FlowAuthRequests {
+	a.noSkip = true
+	return a
 }
 
 // Consent implements [flowengine.AuthRequestService]. A first-party client
@@ -102,7 +113,7 @@ func (a *FlowAuthRequests) Consent(ctx context.Context, in flowengine.AuthReques
 	// A scope that is never remembered, one that returns a credential or is
 	// granted only on the step (ADR 095 §5), shows the step: a skip never
 	// leaves out a scope the request names.
-	if assured && !promptsConsent(request.Prompt) && !slices.ContainsFunc(request.Scopes, never) {
+	if !a.noSkip && assured && !promptsConsent(request.Prompt) && !slices.ContainsFunc(request.Scopes, never) {
 		if granted, ok := remembered.Answered(request.Scopes, never); ok {
 			consent.Remembered, consent.Granted = true, granted
 			return consent, nil

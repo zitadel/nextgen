@@ -92,6 +92,12 @@ type OAuthConfig struct {
 	// from any host. The list becomes the platform project's
 	// `auth.client.admit` policy, deployed with its release at start.
 	ClientDocumentHosts []string `mapstructure:"client_document_hosts"`
+	// ConsentSkip lets a remembered consent skip the consent step for a
+	// client whose identity is assured (ADR 082, amendment of 2026-12-02).
+	// Off, every client is asked, with the person's last answer ticked: a
+	// deployment turns it off while its people cannot reach revoking a
+	// consent.
+	ConsentSkip bool `mapstructure:"consent_skip"`
 	// FirstPartyClients are the clients the platform project's issuer asks
 	// no consent: the deployment's own, such as the Console and the CLI, by
 	// client ID (ADR 094 §8). On that issuer, an application's first_party
