@@ -306,7 +306,9 @@ client created before OpenID Connect ships needs no migration.
 
 The party is a field of each client. A declared application's clients are
 **first-party** unless the file says otherwise, and skip consent unless the
-request asks for it. A registered application's clients are **third-party**
+request asks for it. On the platform project's issuer the deployment's
+configuration names the clients that skip consent instead
+(`oauth.first_party_clients`, [ADR 094](094-project-permission-model.md) §8). A registered application's clients are **third-party**
 unless the role that registers them says otherwise. A client that registers
 itself (§9) is always third-party, whatever application it references, and
 always gets consent. Consent shows the requesting client's name and its
