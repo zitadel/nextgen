@@ -89,6 +89,10 @@
 > [ADR 066](066-operation-policies.md#amendment-2026-12-01-a-setting-may-hold-a-list-of-strings)
 > lets a setting hold a list. The platform project's comes from the
 > server's `oauth.client_document_hosts`.
+>
+> **Amended 2026-12-02** (§8): the person chooses which of the requested
+> scopes to grant on the consent step, and only reading starts ticked; see
+> [the amendment](#amendment-2026-12-02-the-person-chooses-the-scopes).
 
 ## TL;DR
 
@@ -884,3 +888,45 @@ ADR 081 is amended separately. Its follow-up must change:
 ADR 037's introspection note, that introspection needs a stored token or
 token id, is amended by step 5 here: the server answers from the JWT and the
 consent and revocation state.
+
+## Amendment 2026-12-02: the person chooses the scopes
+
+§8 asked for consent to the scopes as requested, with allow and deny. An MCP
+client whose endpoint's challenge names no `scope` asks for every scope in
+the protected-resource metadata's `scopes_supported`, which for the platform
+API includes `user.delete` and `deployment.write`, and was granted all of
+them by one allow.
+
+- **The consent step is a choice.** Each requested scope is offered with
+  the resource it is about (the name before its verb) and what it lets the
+  client do: `read` for a name ending in `.read`, `delete` for one ending in
+  `.delete`, `change` for any other verb, and `offline` for
+  `offline_access`. The name is the one rule: `x-zitadel-read-only` marks
+  operations, and an operation's scope can gate both kinds.
+- **Reading starts ticked.** For a client that is not the project's own,
+  which is every client the step is shown to, the `read` scopes and
+  `offline_access` start ticked; every change and delete takes a deliberate
+  tick. This replaces a server-side read-only default: the person, not the
+  server, narrows the grant, and a client still learns what it got from the
+  token response's `scope` (RFC 6749 §3.3).
+- **Staying connected is its own choice.** `offline_access` is shown apart
+  from the API's scopes, ticked. Unticked, the client gets no refresh token
+  and signs the person in again when its access token expires.
+- **Granting nothing is a deny.** An allow names the granted scopes in
+  `fields.scopes`. They must be some of the requested ones and, when any
+  requested scope is an API's, hold at least one of those; anything else is
+  `flow.consent_scopes_invalid` and the step stays. To grant nothing the
+  person denies, and the client gets `access_denied`. An allow that names no
+  scopes grants the ticked-to-start ones, so a login component that shows
+  no choice grants no change it never offered as one.
+- **The code carries the grant.** The engine checks the choice against the
+  request it reads, and the code is issued for the granted scopes in the
+  same write that stores it, which checks them against the stored request
+  again. A refresh that asks for more stays refused.
+- **The texts.** The platform API's scope lines and the names of their
+  groups are `consent.scope.<scope>` and `consent.resource.<resource>` in the
+  login component's dictionaries, translated with the release; a server
+  test fails a scope a person's token can carry that has no line. An API a
+  customer declares defines its own keys (§5), and a key without a text
+  shows the scope.
+

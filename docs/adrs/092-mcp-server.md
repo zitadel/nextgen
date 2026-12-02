@@ -337,8 +337,11 @@ takes an access token the platform project's issuer signed for a person
   session, so it buys a token only once the browser exchanged the handoff.
 - **Consent.** Before it answers a client that is not the project's own, the
   engine shows a `consent` step that no flow definition holds: the client's
-  name, the host its answer goes to, the API it asks for and the scopes.
-  Accepting continues to the code. Denying returns `error=access_denied` to
+  name, the host its answer goes to, the API it asks for and the scopes,
+  which the person chooses from: reading starts ticked, every change and
+  delete takes a deliberate tick
+  ([ADR 082 amendment](082-oauth-and-oidc-server.md#amendment-2026-12-02-the-person-chooses-the-scopes)).
+  Accepting continues to a code for the chosen scopes. Denying returns `error=access_denied` to
   the client, signs nobody in and ends the request. No definition may name a
   step `consent` or `account_choice`.
 - **The login component and the Console's page.** `<zitadel-login>` reads
@@ -585,8 +588,10 @@ talks to, without a separate install. It is wanted and not built.
    `x-zitadel-returns-secret` as an invitation is (§4, Risks).
 10. Which scopes does the endpoint's metadata list? A client that asks for
     all of them asks for every scope a person's token can use, deletes among
-    them. Named sets, such as one that reads, would give a consent screen
-    fewer lines to choose from.
+    them. The consent step now lets the person narrow that, with reading
+    ticked to start
+    ([ADR 082 amendment](082-oauth-and-oidc-server.md#amendment-2026-12-02-the-person-chooses-the-scopes));
+    named sets would still give it fewer lines.
 11. Are the tool names settled before clients store them in permissions and
     prompts? Most follow a written rule: `list` is a `GET` and `query` a
     `POST …/query` (ADR 031), and `delete` means the resource is gone while

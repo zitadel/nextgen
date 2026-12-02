@@ -84,7 +84,7 @@ A runtime action's `kind` is one of `submit`, `passkey`, `passkey_register`, `na
 | `captcha` gate | *not built* | Bot-protection block. Should fit into forms without looking like a normal user-data field. |
 | `challenge` (passkey) | `zl-passkey` | Runs the WebAuthn ceremony for a pending challenge. Passkeys are modelled as a challenge on the step, not as a gate. |
 | `sso_providers` | `zl-sso-providers` | Provider button group or list. Supports SSO-first or SSO-secondary layouts. |
-| `consent` | `zl-consent` | What an OAuth client asks the visitor to allow, on the step the server inserts before it answers a client that is not the project's own: who asks, the host the answer goes to, the API and the scopes; for a client nobody registered, the host that vouches for its name, and a warning when the answer goes to the visitor's own device. The safety net puts it back when a template leaves it out. |
+| `consent` | `zl-consent` | What an OAuth client asks the visitor to allow, on the step the server inserts before it answers a client that is not the project's own: who asks, the host the answer goes to, the API, and the scopes as choices grouped by resource, with read-only and everything presets and staying connected apart (reading starts ticked); for a client nobody registered, the host that vouches for its name, and a warning when the answer goes to the visitor's own device. The safety net puts it back when a template leaves it out, and gives the choices to one rendered without them. |
 | `messages` | *not built* | Informational or warning notices. The component passes an empty list today. |
 | `errors` | `zl-alert` for step-level errors; the field atom's `error` attribute for field-level ones | Step-level or form-level errors. |
 | `texts.title_key` | Template heading | Screen title, rendered by the Liquid template into the card's `header` slot. |
@@ -102,7 +102,7 @@ The shipped atoms (`packages/components/src/manifests.ts`):
 | `zl-button` | Primary and secondary actions. |
 | `zl-passkey` | The passkey ceremony. |
 | `zl-sso-providers` | The SSO provider buttons. |
-| `zl-consent` | The consent step's summary of what is asked. |
+| `zl-consent` | The consent step's summary of what is asked, and the scopes the visitor grants. |
 | `zl-alert` | Errors. |
 | `zl-card`, `zl-page-shell` | The card and the shell around it. |
 | `zl-icon`, `zl-pill` | Glyphs and status pills. |
