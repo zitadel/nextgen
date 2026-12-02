@@ -272,6 +272,15 @@ nothing; `data.skills` and `data.directories` say what it added where.
   (a user attribute, a project's own password hash), so it asks first on a
   terminal and needs `--force` when non-interactive, as a deletion does.
   `user create` and `user update` refuse an attribute that fails its schema's `format` (`email`, `uri`, `uuid`, `date`, `date-time` and the other standard names). `user update` validates the whole merged user, so a stored value that fails must be corrected in the same request.
+  Setting a user's password, changing the attribute a sign-in identifies them by
+  (the schema's `x-identifier`, such as `email`) and `user delete` are refused
+  with `user.permission_denied` and `details.details.reason`
+  `target_holds_more` when the user belongs to the deployment's platform
+  project and holds a role on another project that the project secret does
+  not administer; a user of any other project is its own project's. Retrying with the same secret will not
+  help: the refusal does not say which project, and the change has to come
+  from someone who holds at least what the user holds, such as a platform
+  operator.
 - **Calling an operation no command covers.** `zitadel api <operation>` calls
   any operation of the API with the server, project and project secret every
   project command resolves (`--server`, `--env`, `--env-file`, the `.env`
@@ -1344,6 +1353,47 @@ To get a person to the console of a project on a hosted or self-hosted server,
 run `console --no-open --json`: with no local server started in the directory it
 returns `data.console_url` instead of a local sign-in link, and the person signs
 in there themselves.
+
+## Signing in as a person, and personal access tokens
+
+`zitadel login` signs a person in to a server as themselves, in their browser,
+through the server's own login and consent page. It is the person's step, and
+their browser must be on the machine the CLI runs on: the server returns to a
+loopback port there. Run it without `--json`, in the background if you need
+to keep working: it prints the link to open on stdout, opens a browser unless
+`--no-open`, and waits up to `--timeout` seconds (default 300) before failing
+with `E_AUTH`. Hand the person the link verbatim if no browser opened. With
+`--json` it prints no link, so use it only when the person is at this
+machine's browser. On success `data` names `user_id`, `scopes`, `issuer`,
+`client_id`, `access_token_expires_at` and `stored_at`, the file in the CLI's
+config directory (never a project) where the sign-in is kept, readable by its
+owner alone; no token is ever printed. The consent page ticks only reads: the
+person ticks each change, and `personal_access_token.create` to let the CLI
+create tokens.
+
+The `pat` commands act as the signed-in person, take no project, and refuse
+with `E_CREDENTIAL_MISSING` and `next_commands` naming `login` when nobody
+signed in at `--server`, or `E_AUTH` when the sign-in ended:
+
+- `personal-access-token create --name <name> --scope <scope> [--scope …] [--expires-in <days>]`
+  creates a personal access token for a CI job or an agent with no person at
+  hand. It lives 30 days unless `--expires-in` says 1 to 90, and cannot be
+  extended. It holds no scope the sign-in lacks (refused with `E_VALIDATION`,
+  naming the scopes held) and never `personal_access_token.create`. `--json`
+  returns the token once as `data.token` (`zpat_…`); no later command returns
+  it. Treat it as a secret: put it straight into the CI's or the agent's
+  secret store, never into a file in the project, a commit or a log, and send
+  it as `Authorization: Bearer <token>` to the API or the MCP endpoint.
+- `personal-access-token list` shows the person's tokens, newest first, with their scopes,
+  expiry and the client that created each, never a token.
+- `personal-access-token revoke <tkn_…>` stops a token at once. It is destructive: ask the
+  person before you add `--force`.
+
+`zitadel logout` forgets the sign-in on this machine. The server cannot end
+the grant yet, so `data.revoked` is `false` and the refresh token lives until
+it expires. Personal access tokens are untouched: revoke them with
+`personal-access-token revoke`. An agent with no person to sign in uses a token the person
+created for it.
 
 ## Reference files
 

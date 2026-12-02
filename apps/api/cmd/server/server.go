@@ -617,6 +617,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			WithPolicyService(policyService).
 			WithOAuthSettingsService(oauthSettingsService).
 			WithInvitationService(invitationService).
+			WithPlatformOperatorsNamed(len(cfg.Platform.Operators) > 0).
 			WithPersonalAccessTokenService(personalAccessTokens).
 			WithReadinessCheck(pool),
 		securityHandler,

@@ -5541,6 +5541,45 @@ func (c *MockAllStatementsHasActiveOwningTeamGrantCall) DoAndReturn(f func(conte
 	return c
 }
 
+// HasActiveTeamMember mocks base method.
+func (m *MockAllStatements) HasActiveTeamMember(ctx context.Context, projectID, teamID string) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "HasActiveTeamMember", ctx, projectID, teamID)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// HasActiveTeamMember indicates an expected call of HasActiveTeamMember.
+func (mr *MockAllStatementsMockRecorder) HasActiveTeamMember(ctx, projectID, teamID any) *MockAllStatementsHasActiveTeamMemberCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "HasActiveTeamMember", reflect.TypeOf((*MockAllStatements)(nil).HasActiveTeamMember), ctx, projectID, teamID)
+	return &MockAllStatementsHasActiveTeamMemberCall{Call: call}
+}
+
+// MockAllStatementsHasActiveTeamMemberCall wrap *gomock.Call
+type MockAllStatementsHasActiveTeamMemberCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsHasActiveTeamMemberCall) Return(arg0 bool, arg1 error) *MockAllStatementsHasActiveTeamMemberCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsHasActiveTeamMemberCall) Do(f func(context.Context, string, string) (bool, error)) *MockAllStatementsHasActiveTeamMemberCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsHasActiveTeamMemberCall) DoAndReturn(f func(context.Context, string, string) (bool, error)) *MockAllStatementsHasActiveTeamMemberCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // HasAuthzProjectFoothold mocks base method.
 func (m *MockAllStatements) HasAuthzProjectFoothold(ctx context.Context, projectID, homeProjectID string, principalType domain.AuthzPrincipalType, principalID string) (bool, error) {
 	m.ctrl.T.Helper()
@@ -5803,6 +5842,45 @@ func (c *MockAllStatementsLinkDeploymentVariableSetCall) Do(f func(context.Conte
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockAllStatementsLinkDeploymentVariableSetCall) DoAndReturn(f func(context.Context, string, string, string) error) *MockAllStatementsLinkDeploymentVariableSetCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// ListActiveAuthzAssignmentsByPrincipal mocks base method.
+func (m *MockAllStatements) ListActiveAuthzAssignmentsByPrincipal(ctx context.Context, principalType domain.AuthzPrincipalType, principalID string) ([]*domain.AuthzAssignment, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListActiveAuthzAssignmentsByPrincipal", ctx, principalType, principalID)
+	ret0, _ := ret[0].([]*domain.AuthzAssignment)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListActiveAuthzAssignmentsByPrincipal indicates an expected call of ListActiveAuthzAssignmentsByPrincipal.
+func (mr *MockAllStatementsMockRecorder) ListActiveAuthzAssignmentsByPrincipal(ctx, principalType, principalID any) *MockAllStatementsListActiveAuthzAssignmentsByPrincipalCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListActiveAuthzAssignmentsByPrincipal", reflect.TypeOf((*MockAllStatements)(nil).ListActiveAuthzAssignmentsByPrincipal), ctx, principalType, principalID)
+	return &MockAllStatementsListActiveAuthzAssignmentsByPrincipalCall{Call: call}
+}
+
+// MockAllStatementsListActiveAuthzAssignmentsByPrincipalCall wrap *gomock.Call
+type MockAllStatementsListActiveAuthzAssignmentsByPrincipalCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsListActiveAuthzAssignmentsByPrincipalCall) Return(arg0 []*domain.AuthzAssignment, arg1 error) *MockAllStatementsListActiveAuthzAssignmentsByPrincipalCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsListActiveAuthzAssignmentsByPrincipalCall) Do(f func(context.Context, domain.AuthzPrincipalType, string) ([]*domain.AuthzAssignment, error)) *MockAllStatementsListActiveAuthzAssignmentsByPrincipalCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsListActiveAuthzAssignmentsByPrincipalCall) DoAndReturn(f func(context.Context, domain.AuthzPrincipalType, string) ([]*domain.AuthzAssignment, error)) *MockAllStatementsListActiveAuthzAssignmentsByPrincipalCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -14974,6 +15052,45 @@ func (c *MockAuthzAssignmentStatementsIsStatementsCall) DoAndReturn(f func()) *M
 	return c
 }
 
+// ListActiveAuthzAssignmentsByPrincipal mocks base method.
+func (m *MockAuthzAssignmentStatements) ListActiveAuthzAssignmentsByPrincipal(ctx context.Context, principalType domain.AuthzPrincipalType, principalID string) ([]*domain.AuthzAssignment, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListActiveAuthzAssignmentsByPrincipal", ctx, principalType, principalID)
+	ret0, _ := ret[0].([]*domain.AuthzAssignment)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListActiveAuthzAssignmentsByPrincipal indicates an expected call of ListActiveAuthzAssignmentsByPrincipal.
+func (mr *MockAuthzAssignmentStatementsMockRecorder) ListActiveAuthzAssignmentsByPrincipal(ctx, principalType, principalID any) *MockAuthzAssignmentStatementsListActiveAuthzAssignmentsByPrincipalCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListActiveAuthzAssignmentsByPrincipal", reflect.TypeOf((*MockAuthzAssignmentStatements)(nil).ListActiveAuthzAssignmentsByPrincipal), ctx, principalType, principalID)
+	return &MockAuthzAssignmentStatementsListActiveAuthzAssignmentsByPrincipalCall{Call: call}
+}
+
+// MockAuthzAssignmentStatementsListActiveAuthzAssignmentsByPrincipalCall wrap *gomock.Call
+type MockAuthzAssignmentStatementsListActiveAuthzAssignmentsByPrincipalCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAuthzAssignmentStatementsListActiveAuthzAssignmentsByPrincipalCall) Return(arg0 []*domain.AuthzAssignment, arg1 error) *MockAuthzAssignmentStatementsListActiveAuthzAssignmentsByPrincipalCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAuthzAssignmentStatementsListActiveAuthzAssignmentsByPrincipalCall) Do(f func(context.Context, domain.AuthzPrincipalType, string) ([]*domain.AuthzAssignment, error)) *MockAuthzAssignmentStatementsListActiveAuthzAssignmentsByPrincipalCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAuthzAssignmentStatementsListActiveAuthzAssignmentsByPrincipalCall) DoAndReturn(f func(context.Context, domain.AuthzPrincipalType, string) ([]*domain.AuthzAssignment, error)) *MockAuthzAssignmentStatementsListActiveAuthzAssignmentsByPrincipalCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // ListActiveAuthzAssignmentsByRelation mocks base method.
 func (m *MockAuthzAssignmentStatements) ListActiveAuthzAssignmentsByRelation(ctx context.Context, projectID, objectType, relation string) ([]*domain.AuthzAssignment, error) {
 	m.ctrl.T.Helper()
@@ -15459,6 +15576,45 @@ func (c *MockAuthzMembershipEdgeStatementsGetAuthzMembershipEdgeCall) Do(f func(
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockAuthzMembershipEdgeStatementsGetAuthzMembershipEdgeCall) DoAndReturn(f func(context.Context, domain.AuthzMembershipEdgeKey) (*domain.AuthzMembershipEdge, error)) *MockAuthzMembershipEdgeStatementsGetAuthzMembershipEdgeCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// HasActiveTeamMember mocks base method.
+func (m *MockAuthzMembershipEdgeStatements) HasActiveTeamMember(ctx context.Context, projectID, teamID string) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "HasActiveTeamMember", ctx, projectID, teamID)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// HasActiveTeamMember indicates an expected call of HasActiveTeamMember.
+func (mr *MockAuthzMembershipEdgeStatementsMockRecorder) HasActiveTeamMember(ctx, projectID, teamID any) *MockAuthzMembershipEdgeStatementsHasActiveTeamMemberCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "HasActiveTeamMember", reflect.TypeOf((*MockAuthzMembershipEdgeStatements)(nil).HasActiveTeamMember), ctx, projectID, teamID)
+	return &MockAuthzMembershipEdgeStatementsHasActiveTeamMemberCall{Call: call}
+}
+
+// MockAuthzMembershipEdgeStatementsHasActiveTeamMemberCall wrap *gomock.Call
+type MockAuthzMembershipEdgeStatementsHasActiveTeamMemberCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAuthzMembershipEdgeStatementsHasActiveTeamMemberCall) Return(arg0 bool, arg1 error) *MockAuthzMembershipEdgeStatementsHasActiveTeamMemberCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAuthzMembershipEdgeStatementsHasActiveTeamMemberCall) Do(f func(context.Context, string, string) (bool, error)) *MockAuthzMembershipEdgeStatementsHasActiveTeamMemberCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAuthzMembershipEdgeStatementsHasActiveTeamMemberCall) DoAndReturn(f func(context.Context, string, string) (bool, error)) *MockAuthzMembershipEdgeStatementsHasActiveTeamMemberCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }

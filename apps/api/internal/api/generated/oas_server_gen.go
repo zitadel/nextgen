@@ -118,6 +118,17 @@ type Handler interface {
 	// `att.stale_challenge`: begin a new registration. An unknown or already-consumed registration ID
 	// answers `att.not_found`.
 	//
+	// Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
+	// platform project, the caller must also hold, on every other project, at least each role the user
+	// holds there, and be a platform operator when the user is one; a caller who does not answers
+	// `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
+	// the user holds. On the reserved platform project another user is a customer account, so only an
+	// operator may call it there (reason `operators_only`); on a deployment that names no operator, its
+	// admins may, under the same check. A user of any other project is that project's to manage, whatever
+	// it holds elsewhere, and a user's own account is theirs.
+	//
+	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
+	//
 	// POST /users/{user_id}/passkeys/registrations/{registration_id}
 	CompleteUserPasskeyRegistration(ctx context.Context, req *FinishUserPasskeyRegistrationRequest, params CompleteUserPasskeyRegistrationParams) (CompleteUserPasskeyRegistrationRes, error)
 	// CreateAuthAttempt implements createAuthAttempt operation.
@@ -474,6 +485,19 @@ type Handler interface {
 	// The team must be active: a deactivated team answers `404 team.team_not_found`. A user who is not
 	// active is refused with `409 team.user_not_active`: reactivate the user first.
 	//
+	// A membership confers the team's roles ([ADR 094] §7). For a team of the deployment's platform
+	// project, the caller must hold, on every project the team owns or holds a grant on, at least the role
+	// it gives (owning a project gives admin), or the call answers `403` with `details.details.reason`
+	// `target_holds_more`; to a team that owns a project, only one of its active members or an operator
+	// adds a member, not an admin of the team's own project (reason `owning_team_members_only`). The one
+	// exception: on a deployment that names no operator, an admin of the platform project adds a member to
+	// such a team that has no active member ([ADR 054] §8), and the request's events carry
+	// `metadata.authorization.path` `owning_team_recovery`. A team of any other project is that project's
+	// to manage.
+	//
+	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
+	// [ADR 054]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/054-customer-collaboration-grants.md
+	//
 	// POST /teams/{team_id}/memberships
 	CreateTeamMembership(ctx context.Context, req *CreateTeamMembershipRequest, params CreateTeamMembershipParams) (CreateTeamMembershipRes, error)
 	// CreateUser implements createUser operation.
@@ -484,6 +508,10 @@ type Handler interface {
 	// `publishSchema` (`POST /schemas`) returns it or `listSchemas` (`GET /schemas`) lists it. With
 	// `team_id`, the user also becomes an active member of that team. A value the schema marks unique that
 	// another user already holds is refused with `409`; send a different value.
+	//
+	// With `team_id`, the new user joins that team, which confers its roles: the team rule of
+	// `createTeamMembership` applies, answering `403 user.permission_denied` when the caller does not pass
+	// it.
 	//
 	// POST /users
 	CreateUser(ctx context.Context, req *CreateUserRequest, params CreateUserParams) (CreateUserRes, error)
@@ -497,6 +525,17 @@ type Handler interface {
 	// Complete the ceremony with `POST /users/{user_id}/passkeys/registrations/{registration_id}` within
 	// five minutes, using the `registration_id` this response returns. Credentials already registered for
 	// the user are excluded automatically.
+	//
+	// Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
+	// platform project, the caller must also hold, on every other project, at least each role the user
+	// holds there, and be a platform operator when the user is one; a caller who does not answers
+	// `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
+	// the user holds. On the reserved platform project another user is a customer account, so only an
+	// operator may call it there (reason `operators_only`); on a deployment that names no operator, its
+	// admins may, under the same check. A user of any other project is that project's to manage, whatever
+	// it holds elsewhere, and a user's own account is theirs.
+	//
+	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 	//
 	// POST /users/{user_id}/passkeys/registrations
 	CreateUserPasskeyRegistration(ctx context.Context, req *BeginUserPasskeyRegistrationRequest, params CreateUserPasskeyRegistrationParams) (CreateUserPasskeyRegistrationRes, error)
@@ -512,7 +551,18 @@ type Handler interface {
 	//
 	// A team that still owns a project is refused with `409 team.owns_project`. Deactivating it would
 	// leave the project owned by a deactivated team and so unmanageable. No endpoint ends a team's
-	// ownership of a project yet, so for now such a team cannot be deactivated through the API.
+	// ownership of a project yet, so for now such a team cannot be deactivated through the API. A team
+	// whose deactivation would deactivate the last active member of a team that owns a project is refused
+	// with `409 proj.last_owner`, which names those projects: add another member to that team first. On
+	// the deployment's platform project, a team that owns the lifecycle of an active account is
+	// deactivated only by an operator (`403 team.permission_denied`, reason `operators_only`).
+	//
+	// Deactivating a team ends the roles its members hold through it ([ADR 094] §7): for a team of the
+	// deployment's platform project, the caller must hold, on every project the team holds a grant on, at
+	// least the role it gives, or the call answers `403 team.permission_denied` with
+	// `details.details.reason` `target_holds_more`.
+	//
+	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 	//
 	// DELETE /teams/{team_id}
 	DeactivateTeam(ctx context.Context, params DeactivateTeamParams) (DeactivateTeamRes, error)
@@ -544,6 +594,15 @@ type Handler interface {
 	// which names those projects: add another member to the team with `createTeamMembership`
 	// (`POST /teams/{team_id}/memberships`), then try again.
 	//
+	// Removing a member ends the roles the team gave them, so it is held to the rule of
+	// `createTeamMembership` ([ADR 094] §7): for a team of the deployment's platform project, the caller
+	// must hold, on every project the team owns or holds a grant on, at least the role it gives (reason
+	// `target_holds_more`), and from a team that owns a project only one of its active members or an
+	// operator removes a member (reason `owning_team_members_only`), both answering
+	// `403 team.permission_denied`.
+	//
+	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
+	//
 	// DELETE /teams/{team_id}/memberships/{user_id}
 	DeleteTeamMembership(ctx context.Context, params DeleteTeamMembershipParams) (DeleteTeamMembershipRes, error)
 	// DeleteUser implements deleteUser operation.
@@ -555,6 +614,17 @@ type Handler interface {
 	// for each grant on that grant's project. With a project secret the request is idempotent: deleting a
 	// user that exists in no project succeeds without changing anything. Deleting the last active member
 	// of a project's owning team returns 409 `proj.last_owner` and changes nothing.
+	//
+	// Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
+	// platform project, the caller must also hold, on every other project, at least each role the user
+	// holds there, and be a platform operator when the user is one; a caller who does not answers
+	// `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
+	// the user holds. On the reserved platform project another user is a customer account, so only an
+	// operator may call it there (reason `operators_only`); on a deployment that names no operator, its
+	// admins may, under the same check. A user of any other project is that project's to manage, whatever
+	// it holds elsewhere, and a user's own account is theirs.
+	//
+	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 	//
 	// DELETE /users/{user_id}
 	DeleteUser(ctx context.Context, params DeleteUserParams) (DeleteUserRes, error)
@@ -980,6 +1050,9 @@ type Handler interface {
 	// satisfy. `assurance_levels[]` may shrink over time as factor freshness windows expire, without the
 	// session itself expiring. To restore a dropped level, use step-up authentication: create an
 	// authentication attempt with the same `session_id`.
+	//
+	// A session is read by its own user, by an admin of its project and by the deployment's operators. A
+	// viewer or an editor of the project is refused.
 	//
 	// GET /sessions/{session_id}
 	GetSession(ctx context.Context, params GetSessionParams) (GetSessionRes, error)
@@ -1567,7 +1640,8 @@ type Handler interface {
 	// Returns a page of a project's sessions.
 	//
 	// Sessions of every lifecycle state are returned; each carries its `state`. Requires the
-	// `session.read` scope.
+	// `session.read` scope and the admin role on the project: each session records the IP and user agent
+	// its user signed in from, so a viewer or an editor is refused.
 	//
 	// POST /sessions/query
 	QuerySessions(ctx context.Context, req *QuerySessionsRequest, params QuerySessionsParams) (QuerySessionsRes, error)
@@ -1690,9 +1764,9 @@ type Handler interface {
 	// Revokes a session by deleting it, immediately and for good. A later `getSession`
 	// (`GET /sessions/{session_id}`) for it answers `404`.
 	//
-	// This is the operator revoke path. It requires the `session.delete` scope on a project-bound
-	// credential. End-user sign-out with the session cookie is `DELETE /sessions/me` (`sessionCookie`
-	// scheme).
+	// It requires the `session.delete` scope, and is allowed to the session's own user, to an admin of its
+	// project and to the deployment's operators. End-user sign-out with the session cookie is
+	// `DELETE /sessions/me` (`sessionCookie` scheme).
 	//
 	// Idempotent: revoking a session that does not exist, or was already revoked, still returns `204`.
 	// After revocation, any tokens derived from the session are invalidated.
@@ -1838,6 +1912,17 @@ type Handler interface {
 	//    `zitadel deploy`.
 	//  - `409 rel.revoked`: the release that serves the origin is revoked.
 	//
+	// Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
+	// platform project, the caller must also hold, on every other project, at least each role the user
+	// holds there, and be a platform operator when the user is one; a caller who does not answers
+	// `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
+	// the user holds. On the reserved platform project another user is a customer account, so only an
+	// operator may call it there (reason `operators_only`); on a deployment that names no operator, its
+	// admins may, under the same check. A user of any other project is that project's to manage, whatever
+	// it holds elsewhere, and a user's own account is theirs.
+	//
+	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
+	//
 	// PUT /users/{user_id}/password
 	SetUserPassword(ctx context.Context, req *SetUserPasswordRequest, params SetUserPasswordParams) (SetUserPasswordRes, error)
 	// SetVariables implements setVariables operation.
@@ -1971,6 +2056,18 @@ type Handler interface {
 	//
 	// `dry_run` is a body field so that a server from before it refuses the request as malformed
 	// (`400 req.invalid`) instead of applying the patch.
+	//
+	// A change to the attribute a sign-in identifies the user by (the one the schema designates with
+	// `x-identifier`, such as `email`), or a move to a schema that designates another, asks more than the
+	// editor role ([ADR 094] §4): an admin of the user's project. For a user of the deployment's platform
+	// project, the caller must also hold, on every other project, at least each role the user holds there,
+	// and be a platform operator when the user is one. A caller who does not answers
+	// `403 user.permission_denied`, with `details.details.reason` `target_holds_more` when the user holds
+	// more. On the reserved platform project only an operator changes another user's identifier (reason
+	// `operators_only`), or, on a deployment that names no operator, its admins under the same check. A
+	// dry run answers the same.
+	//
+	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 	//
 	// PATCH /users/{user_id}
 	UpdateUser(ctx context.Context, req *PatchUserRequest, params UpdateUserParams) (UpdateUserRes, error)
