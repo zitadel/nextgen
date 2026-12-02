@@ -177,12 +177,16 @@
   display: flex;
   flex-direction: column;
 }
+/* Balanced, so the last line is not a word or two on its own. */
 .zr-consent__hint {
   color: var(--zl-muted-foreground);
+  text-wrap: balance;
 }
-/* In line with the sections' checkboxes, which sit inside a border. */
+/* In line with the sections' checkboxes, which sit inside a border, and
+   set off from them: it is no section, and it is not about the API. */
 .zr-consent__offline {
   padding-inline: calc(var(--zl-spacing-3) + 1px);
+  padding-block-start: var(--zl-spacing-2);
 }
 
 /* Why Allow waits: shown while no API scope is ticked. The element stays
