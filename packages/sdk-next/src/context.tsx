@@ -22,7 +22,8 @@ const ZitadelAuthContext = createContext<ZitadelClientAuthResult>(defaultValue);
  * client wrappers where the strip would come too late.
  *
  * Render this component directly only from client code that already holds a client-safe value,
- * for example a state seeded from a `useSession` read in an effect.
+ * for example a state seeded from a server read. A `useSession` snapshot has a `status` rather than an
+ * `isAuthenticated` flag, so map it to this shape before passing it in.
  * The `value` prop is typed as {@link ZitadelClientAuthResult}, which has no `token` field. The type
  * does not stop the token: the token-bearing result of {@link server!getAuth | getAuth} still compiles,
  * because TypeScript allows an extra property on a value that is not an object literal, and the
