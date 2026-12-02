@@ -139,6 +139,14 @@ no command answers to.
 - Name the resource's own `.delete` scope on an operation that removes (`DELETE`, `delete…`,
   `remove…`, `revoke…`, `cancel…`); `check-openapi-rules` gates it and lists the exceptions.
 
+## Calls asked about where the client can — `x-zitadel-asks`
+
+- A write that destroys nothing but hands out a credential under a scope of its own says so with
+  `x-zitadel-asks: true`: the MCP endpoint asks the person where the client can ask them, and
+  sends the call where it cannot, the scope being its gate (ADR 094 §5).
+- Mark none on your own: only `createMyPersonalAccessToken` is (ADR 095 §5);
+  `TestCatalogMarksWhatIsAskedWhereTheClientCan` gates it.
+
 ## Read-only operations — `x-zitadel-read-only`
 
 - Every `GET` only reads; a `POST` that searches or evaluates and changes

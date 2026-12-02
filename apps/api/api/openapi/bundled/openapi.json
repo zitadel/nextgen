@@ -1677,6 +1677,7 @@
     "/users/me/personal_access_tokens": {
       "post": {
         "operationId": "createMyPersonalAccessToken",
+        "x-zitadel-asks": true,
         "x-zitadel-returns-secret": true,
         "x-zitadel-agent-note": "Creates a credential in the person's name that outlives this session, for an unattended job; the token is in this answer only.",
         "summary": "Create a personal access token",
