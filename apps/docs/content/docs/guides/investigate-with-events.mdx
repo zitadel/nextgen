@@ -176,7 +176,9 @@ A `request.api` event also carries `metadata.client`: the caller's IP address, u
 
 ```sh
 npx @zitadel/cli@latest event list --filter event_type=request.api --fields occurred_at,payload.operation_id,payload.status,metadata.invoked_by
-``` On the local runtime, the server's log says why a request failed: run `npx @zitadel/cli@latest logs --follow` while you repeat it ([Run Zitadel locally](/docs/guides/local-runtime#read-the-runtimes-log)).
+```
+
+On the local runtime, the server's log says why a request failed: run `npx @zitadel/cli@latest logs --follow` while you repeat it ([Run Zitadel locally](/docs/guides/local-runtime#read-the-runtimes-log)).
 
 ## Find out who changed the configuration
 
