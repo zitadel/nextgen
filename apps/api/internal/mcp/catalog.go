@@ -43,11 +43,22 @@ type operation struct {
 	cookie bool
 	// bodyPages says the body takes the page token, as a query operation's
 	// does, where a list operation takes it in the query string.
-	bodyPages     bool
-	readOnly      bool
-	destructive   bool
+	bodyPages   bool
+	readOnly    bool
+	destructive bool
+	// unasked says the endpoint sends this destructive call without asking
+	// the person first (x-zitadel-unasked): it ends something that gives
+	// access, and a client that cannot ask its user must still be able to
+	// end it.
+	unasked       bool
 	returnsSecret bool
 	appPlane      bool
+}
+
+// asks reports whether the endpoint asks the person at the client before it
+// sends the operation's call (ADR 092 §6).
+func (op operation) asks() bool {
+	return op.destructive && !op.unasked
 }
 
 type parameter struct {
@@ -100,6 +111,7 @@ type documentOperation struct {
 	} `json:"requestBody"`
 	ReadOnly      bool   `json:"x-zitadel-read-only"`
 	Destructive   bool   `json:"x-zitadel-destructive"`
+	Unasked       bool   `json:"x-zitadel-unasked"`
 	ReturnsSecret bool   `json:"x-zitadel-returns-secret"`
 	Plane         string `json:"x-zitadel-plane"`
 	AgentNote     string `json:"x-zitadel-agent-note"`
@@ -174,6 +186,7 @@ func newOperation(method, path string, declared documentOperation, shared []docu
 		agentNote:     strings.Join(strings.Fields(declared.AgentNote), " "),
 		readOnly:      method == http.MethodGet || declared.ReadOnly,
 		destructive:   method == http.MethodDelete || declared.Destructive,
+		unasked:       declared.Unasked,
 		returnsSecret: declared.ReturnsSecret,
 		appPlane:      declared.Plane == "app",
 	}

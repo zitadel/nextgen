@@ -160,7 +160,7 @@ its tools may change, and on by default.
   note under 400 bytes. The rest of a description stays on the operation's
   page.
 - The list is charged to the agent's context. A credential that carries
-  every scope is shown 79 tools, about 138,200 bytes of JSON, with every
+  every scope is shown 79 tools, about 138,100 bytes of JSON, with every
   parameter's description cut to its first sentence and every example
   dropped. A test holds the list under 142,000, so growth is a decision
   (open question 4): it was 130,000, raised for the agent notes and for the
@@ -275,6 +275,12 @@ replaces what a project serves as a rollback does, and so is
 `setUserPassword`: the password it replaces cannot be put back, and whoever
 sets one can sign in as that user.
 
+- One destructive operation is sent without the question, by the owner's
+  decision of 2026-12-02: `cancelInvitation`, marked `x-zitadel-unasked`. It
+  ends an invitation's link, and a client that cannot answer the question
+  must still be able to end one that leaked (§4, Risks). Its tool still
+  carries the protocol's destructive hint, so a client can ask its own user.
+  Which operations are unasked is a decision a test names one by one.
 - The server answers the call with a question, and the client sends the call
   again with the answer (the protocol's multi round-trip requests, revision
   `2026-07-28`). On yes the request is sent. On no it answers with an error
@@ -582,10 +588,12 @@ talks to, without a separate install. It is wanted and not built.
   differs:
   - A claim link ends by itself after ten minutes.
   - An invitation link lasts 72 hours and is ended with `cancelInvitation`,
-    which asks first (§6), so a client that cannot answer cannot end one.
+    which the endpoint sends without its question (§6), so every client can
+    end one.
   - A client secret cannot be replaced through a tool. Only a retry of the
     same request with its `Idempotency-Key` replaces it, and a tool sends no
-    header. A secret that leaked needs the API or the CLI (open question 9).
+    header. A secret that leaked needs the API or the CLI until a tool can
+    replace one (open question 9).
 
   An agent still cannot build a release from files in one call (§3).
 - A password an agent sets passes through the model as an argument, and the
@@ -627,9 +635,10 @@ talks to, without a separate install. It is wanted and not built.
    `x-zitadel-returns-secret` as an invitation is, since its `claim_url`
    gives the project to the team of whoever opens it and signs in. Amended
    2026-12-02: the marker words the tool and no longer hides it (§4, Risks).
-   Open: should the endpoint ask before such a call where a client can
-   answer, how does a tool hand a credential to a person without passing it
-   through the model, and how is a client secret replaced through a tool?
+   Decided on 2026-12-02: a client secret is replaced through an operation
+   of its own, which follows in its own change. Open: should the endpoint
+   ask before such a call where a client can answer, and how does a tool
+   hand a credential to a person without passing it through the model?
 10. Which scopes does the endpoint's metadata list? A client that asks for
     all of them asks for every scope a person's token can use, deletes among
     them. Named sets, such as one that reads, would give a consent screen
