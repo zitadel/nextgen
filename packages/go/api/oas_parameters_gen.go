@@ -539,6 +539,8 @@ type GetUserParams struct {
 
 // GetUserPasswordStateParams is parameters of getUserPasswordState operation.
 type GetUserPasswordStateParams struct {
+	// The user ID: the `id` that `createUser` (`POST /users`) or `queryUsers` (`POST /users/query`)
+	// returns.
 	UserID UserID
 }
 

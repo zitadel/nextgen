@@ -44,6 +44,56 @@
       ></zl-account>
     {% endif %}
 
+    {% comment %}
+      What an OAuth client asks the visitor to allow (`consent`, on the step
+      the server inserts before it answers a client that is not the project's
+      own). `<zl-consent>` shows the host the answer goes to beside the name:
+      a client can take any name, and cannot take another's redirect host. A
+      client nobody registered is known by the document it publishes, so the
+      host of that document is shown as who vouches for the name; and when
+      its answer goes to a program on the visitor's own device, which any
+      program there could be, the visitor is told.
+      The visitor chooses the scopes to grant (`choices`, grouped by
+      resource): reading and staying connected start ticked, every change and
+      delete takes a deliberate tick. Closed, the choice is one line of what
+      is granted and a "Change" button that opens it. The choice is the atom's
+      value under `name`, which an allow submits as `fields.scopes`; the
+      server's choices replace whatever a template puts in `choices`.
+      The step's two actions, `accept` and `deny`, render below like any
+      step's. A template that leaves the summary out gets it back before its
+      first button: nobody is asked to allow a client they are not shown.
+    {% endcomment %}
+    {% if consent %}
+      <zl-consent
+        data-testid="zitadel-consent"
+        client="{{ consent.client.name }}"
+        {% if consent.client.document_host and consent.client.document_host != blank %}document-host="{{ consent.client.document_host }}"{% endif %}
+        redirect-host="{{ consent.client.redirect_host }}"
+        {% if consent.client.loopback %}loopback-warning="{{ 'consent.loopback_warning' | t }}"{% endif %}
+        {% if consent.resource and consent.resource != blank %}resource="{{ consent.resource }}"{% endif %}
+        name="scopes"
+        choices='{{ consent.scopes | consentChoices | json }}'
+        presets-label="{{ 'consent.presets' | t }}"
+        read-only-label="{{ 'consent.preset.read_only' | t }}"
+        everything-label="{{ 'consent.preset.everything' | t }}"
+        offline-hint="{{ 'consent.offline_hint' | t }}"
+        change-label="{{ 'consent.change' | t }}"
+        granted-label="{{ 'consent.granted' | t }}"
+        granted-none-label="{{ 'consent.granted.none' | t }}"
+        stay-connected-label="{{ 'consent.granted.stay_connected' | t }}"
+        granted-view-label="{{ 'consent.granted.view' | t }}"
+        granted-edit-label="{{ 'consent.granted.edit' | t }}"
+        granted-delete-label="{{ 'consent.granted.delete' | t }}"
+        required-label="{{ 'consent.required' | t }}"
+        client-label="{{ 'consent.client' | t }}"
+        document-label="{{ 'consent.document' | t }}"
+        redirect-label="{{ 'consent.redirect' | t }}"
+        resource-label="{{ 'consent.resource' | t }}"
+        scopes-label="{{ 'consent.scopes' | t }}"
+        no-scopes-label="{{ 'consent.no_scopes' | t }}"
+      ></zl-consent>
+    {% endif %}
+
     <div class="zl-field-group">
     {% for f in fields %}
       {% assign field_placeholder = f.text_key | fieldPlaceholder %}
@@ -57,6 +107,7 @@
           label="{{ f.text_key | t }}"
           value="true"
           {% if f.value %}checked{% endif %}
+          {% if f.validation.const == true %}required{% endif %}
           {% if field_err != "" %}invalid error="{{ field_err }}"{% endif %}
         ></zl-checkbox>
       {% when 'select' %}

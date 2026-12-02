@@ -27,7 +27,7 @@ import type {
   ExchangeHandoffBody,
   SubmitFlowStepBody,
 } from "@zitadel/api/generated/model";
-import { http, HttpResponse, type RequestHandler } from "msw";
+import { http, HttpResponse, type JsonBodyType, type RequestHandler } from "msw";
 
 import { withBranding } from "./branding.js";
 import { withPasskey } from "./passkey.js";
@@ -38,6 +38,8 @@ import {
 } from "./redirect-target.js";
 import { withSsoProviders } from "./sso-providers.js";
 import {
+  answeredStep,
+  consentStep,
   doneStep,
   identifierStep,
   passkeyLoginStep,
@@ -51,6 +53,7 @@ import {
   registerSsoStep,
   ssoConflictStep,
   ssoRedirectStep,
+  type MockAuthRequest,
 } from "./fixtures/login.js";
 import {
   startFlowActor,
@@ -62,6 +65,7 @@ import { SsoIdentityStore } from "./lib/sso-identities.js";
 import { AuthnStore, type PasskeyProof } from "./lib/authn/index.js";
 import { clearSession, currentSession } from "./session.js";
 import { clearTerminalResume, resumesTerminal } from "./resumed-flow.js";
+import { consentGrantAccepted } from "./consent-scope.js";
 
 export type CapturedRequest =
   | { kind: "createFlow"; body: CreateFlowBody; release?: string }
@@ -79,6 +83,34 @@ export type MockHandle = {
   rejectNextSubmit: (errorKey: string) => void;
   /** Hold one captured submit until the test releases it; callers must settle the promise. */
   delayNextSubmitUntil: (released: Promise<void>) => void;
+  /**
+   * Refuse one session read with the given status and body, then answer as usual again.
+   *
+   * Only the `GET /sessions/me` read is affected. The refusal is used once: the read after it answers
+   * the seeded session, or the contract's 401 when none is seeded. A string body is sent as
+   * `text/html`, as a framework's own error page would be; any other body is sent as JSON.
+   *
+   * @param status - The HTTP status to answer with.
+   * @param body - The response body, such as a canonical error envelope or an HTML page.
+   */
+  refuseNextSessionRead: (status: number, body: unknown) => void;
+  /**
+   * Hold one session read until the test releases it, then answer as usual.
+   *
+   * Only the `GET /sessions/me` read is affected, and only the next one. Callers must settle the
+   * promise, or that read never answers.
+   *
+   * @param released - Resolves when the held read may answer.
+   */
+  delayNextSessionReadUntil: (released: Promise<void>) => void;
+  /**
+   * Make one session read fail as a network error, then answer as usual again.
+   *
+   * Only the `GET /sessions/me` read is affected, and only the next one. The request gets no
+   * response at all, so the caller's `fetch` rejects with a `TypeError`, as it does when the
+   * backend is unreachable.
+   */
+  failNextSessionReadWithNetworkError: () => void;
   /** Fail one exchange with a 503 error envelope. */
   failNextExchange: () => void;
   /**
@@ -119,6 +151,16 @@ export type MockHandle = {
     purpose?: CreateFlowBodyPurpose;
     error?: string;
   }) => string;
+  /**
+   * Open an OAuth authorization request, as the authorization endpoint does
+   * before it sends the browser to the login page. A flow started with the
+   * request's `id` as `auth_request_id` answers it: after the sign-in it shows
+   * the `consent` step, unless the client is the project's own, and ends in a
+   * redirect to the client. A handle nobody opened is refused with
+   * `flow.auth_request_invalid`, as the engine refuses one that has ended or
+   * belongs to another browser. Open requests last until `reset()`.
+   */
+  openAuthRequest: (request: MockAuthRequest) => void;
 };
 
 const FLOW_ID = "flow_mock";
@@ -304,6 +346,9 @@ export function setupMockHandlers(
   let pinsIgnored = false;
   // The release that serves the flow, named on every step's response.
   let servedRelease = NEWEST_RELEASE_ID;
+  let sessionReadRefusal: { status: number; body: unknown } | undefined;
+  let sessionReadDelay: Promise<void> | undefined;
+  let sessionReadNetworkError = false;
   // Typed emails and the provider's return ask the same store, so an account
   // is one whichever way the visitor arrives.
   const authn = new AuthnStore(options.accounts);
@@ -316,6 +361,10 @@ export function setupMockHandlers(
   // flow waits in `sso-redirect`, which every HTTP path enters through that
   // submission, so it is never stale when read.
   let returnTarget: string | null = null;
+  // The authorization requests a test opened, by handle, and the one the
+  // current flow answers.
+  const authRequests = new Map<string, MockAuthRequest>();
+  let answering: MockAuthRequest | null = null;
   // A failed provider return parks its key here, and the next render of the
   // originating step shows it once, as the engine's replay guard does.
   let pendingStepError: string | null = null;
@@ -365,20 +414,34 @@ export function setupMockHandlers(
     exchangeFails = false;
     pinsIgnored = false;
     servedRelease = NEWEST_RELEASE_ID;
+    sessionReadRefusal = undefined;
+    sessionReadDelay = undefined;
+    sessionReadNetworkError = false;
     authn.clear();
     // Links too: a caller asking for a clean mock must not inherit an email
     // that a previous test signed up through a provider, which would turn the
     // next first-time sign-in into a straight sign-in.
     ssoIdentities.clear();
+    authRequests.clear();
+    answering = null;
     clearSession();
     clearTerminalResume();
   }
 
-  /** A new walk; a step error parked on the previous one does not carry over. */
-  function startFlow(purpose: CreateFlowBodyPurpose): void {
+  /**
+   * A new walk; a step error parked on the previous one does not carry over.
+   * `request` is the authorization request the walk answers, whose client is
+   * asked for consent unless it is the project's own.
+   */
+  function startFlow(purpose: CreateFlowBodyPurpose, request: MockAuthRequest | null = null): void {
     actor = startFlowActor();
     pendingStepError = null;
-    actor.send({ type: "START", purpose });
+    answering = request;
+    actor.send({
+      type: "START",
+      purpose,
+      consent: request !== null && !request.client.first_party,
+    });
   }
 
   function registerCredential(userHandle: string, credentialId: string): void {
@@ -577,8 +640,15 @@ export function setupMockHandlers(
         return withBranding(registerSsoStep(input));
       case "sso-conflict":
         return withBranding(ssoConflictStep(input));
+      case "consent":
+        // The machine enters it only for a flow that answers a request.
+        return withBranding(answering ? consentStep(input, answering) : await doneStep(input));
       case "done":
-        return withBranding(await doneStep(input));
+        return withBranding(
+          answering
+            ? await answeredStep(input, answering, snapshot.context.consent === "denied")
+            : await doneStep(input),
+        );
       default:
         return withBranding(identifierStep(input));
     }
@@ -595,10 +665,21 @@ export function setupMockHandlers(
       if (refusal !== null) {
         return HttpResponse.json({ code: "req.invalid", message: refusal }, { status: 400 });
       }
+      // As on the engine: a handle that names no open request starts nothing.
+      const answered = body.auth_request_id ? authRequests.get(body.auth_request_id) : null;
+      if (answered === undefined) {
+        return HttpResponse.json(
+          {
+            code: "flow.auth_request_invalid",
+            message: "The authorization request has ended or was opened in another browser.",
+          },
+          { status: 400 },
+        );
+      }
       // A pin is never refused: one the mock does not serve gets the newest release.
       servedRelease =
         pin !== undefined && !pinsIgnored && RELEASE_ID.test(pin) ? pin : NEWEST_RELEASE_ID;
-      startFlow(body.purpose);
+      startFlow(body.purpose, answered);
       return HttpResponse.json(await currentResponse(), {
         status: 201,
         headers: { "X-Zitadel-Release": servedRelease },
@@ -645,10 +726,31 @@ export function setupMockHandlers(
       }
       const before = actor.getSnapshot().value as FlowStepName | "idle";
       // Only the provider's return to the callback route leaves for the
-      // provider's result; no client action stands in for it.
-      if (before === "sso-redirect") {
+      // provider's result; no client action stands in for it. The consent
+      // step has its two answers and no other action, as the engine has it.
+      if (
+        before === "sso-redirect" ||
+        (before === "consent" && body.action !== "accept" && body.action !== "deny")
+      ) {
         return HttpResponse.json(
           { code: "flow.invalid_action", message: "action is not allowed on the current step" },
+          { status: 400 },
+        );
+      }
+      // The engine refuses an allow that grants a scope the request did not
+      // ask for, or no API scope of one that asked for some.
+      if (
+        before === "consent" &&
+        body.action === "accept" &&
+        answering !== null &&
+        !consentGrantAccepted(answering.scopes ?? [], (body.fields ?? {}).scopes)
+      ) {
+        return HttpResponse.json(
+          {
+            code: "flow.consent_scopes_invalid",
+            message:
+              "the granted scopes must be some of the requested ones, with at least one API scope",
+          },
           { status: 400 },
         );
       }
@@ -656,6 +758,17 @@ export function setupMockHandlers(
         returnTarget = acceptedTarget;
       }
       const fields = (body.fields ?? {}) as Record<string, string>;
+      const declared = (await renderCurrentStep()).step.fields ?? [];
+      const missing = declared
+        .filter((field) => field.required === true && (fields[field.name] ?? "") === "")
+        .map((field) => `error.${field.name}_required`);
+      if (body.action === "submit" && missing.length > 0) {
+        const response = withOverlays(await renderCurrentStep());
+        return HttpResponse.json(
+          { ...response, step: { ...response.step, error: missing.join("; ") } },
+          { status: 400 },
+        );
+      }
       const email = fields.email;
       const snapshot = actor.getSnapshot();
       const fixtureInput = {
@@ -829,9 +942,30 @@ export function setupMockHandlers(
     // mount and on sign-out. In-process there is no session cookie to present, so
     // `GET /sessions/me` answers the session `applySession` seeded, or the contract's
     // 401 without one; the CSRF read and the sign-out always answer 401.
-    http.get("*/sessions/me", ({ request }) => {
+    http.get("*/sessions/me", async ({ request }) => {
+      const delayed = sessionReadDelay;
+      const refusal = sessionReadRefusal;
+      const networkError = sessionReadNetworkError;
+      sessionReadDelay = undefined;
+      sessionReadRefusal = undefined;
+      sessionReadNetworkError = false;
+      if (delayed) {
+        await delayed;
+      }
+      if (networkError) {
+        return HttpResponse.error();
+      }
       const session = currentSession();
       const headers = { "Cache-Control": "private, no-store" };
+      if (refusal) {
+        if (typeof refusal.body === "string") {
+          return new HttpResponse(refusal.body, {
+            status: refusal.status,
+            headers: { ...headers, "Content-Type": "text/html" },
+          });
+        }
+        return HttpResponse.json(refusal.body as JsonBodyType, { status: refusal.status, headers });
+      }
       // A session the server would not hold a user to reads like no session at all: the contract
       // answers both with the same 401.
       if (session?.state !== "active") {
@@ -877,11 +1011,23 @@ export function setupMockHandlers(
     getCaptured,
     registerCredential,
     returnFromProvider,
+    openAuthRequest: (request) => {
+      authRequests.set(request.id, request);
+    },
     rejectNextSubmit: (errorKey) => {
       submitError = errorKey;
     },
     delayNextSubmitUntil: (released) => {
       submitDelay = released;
+    },
+    refuseNextSessionRead: (status, body) => {
+      sessionReadRefusal = { status, body };
+    },
+    delayNextSessionReadUntil: (released) => {
+      sessionReadDelay = released;
+    },
+    failNextSessionReadWithNetworkError: () => {
+      sessionReadNetworkError = true;
     },
     failNextExchange: () => {
       exchangeFails = true;

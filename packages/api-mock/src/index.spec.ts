@@ -21,6 +21,7 @@ import {
   clearSession,
   clearSsoProviders,
   clearTerminalResume,
+  MOCK_AUTHORIZATION_CODE,
   PASSWORD_FIELD,
   setupMockHandlers,
 } from "./index.js";
@@ -81,12 +82,14 @@ describe("setupMockHandlers", () => {
   test("a one-shot submit refusal preserves the current step for retry", async () => {
     const start = await createFlow(client, { purpose: "login", project_id: PROJECT_ID });
     const password = await submitFlowStep(client, start.id, {
+      session_token: start.session_token,
       action: "submit",
       fields: { email: "alice@example.com" },
     });
     mock.rejectNextSubmit("error.invalid_credentials");
     await expect(
       submitFlowStep(client, start.id, {
+        session_token: password.session_token,
         action: "submit",
         fields: { [PASSWORD_FIELD]: "incorrect" },
       }),
@@ -96,6 +99,7 @@ describe("setupMockHandlers", () => {
     });
     expect((await getFlowStep(client, start.id)).step.name).toBe(password.step.name);
     const done = await submitFlowStep(client, start.id, {
+      session_token: password.session_token,
       action: "submit",
       fields: { [PASSWORD_FIELD]: "corrected" },
     });
@@ -112,6 +116,7 @@ describe("setupMockHandlers", () => {
       }),
     );
     const pending = submitFlowStep(client, start.id, {
+      session_token: start.session_token,
       action: "submit",
       fields: { email: "alice@example.com" },
     });
@@ -132,6 +137,7 @@ describe("setupMockHandlers", () => {
     expect(
       (
         await submitFlowStep(client, fresh.id, {
+          session_token: fresh.session_token,
           action: "submit",
           fields: { email: "alice@example.com" },
         })
@@ -462,6 +468,7 @@ describe("setupMockHandlers", () => {
     mock.rejectNextSubmit("error.password_policy");
     await expect(
       submitFlowStep(client, passwordStep.id, {
+        session_token: passwordStep.session_token,
         action: "submit",
         gate_proofs: { signup_pow: signupProof(prepared.session_token) },
         fields: { [PASSWORD_FIELD]: "short" },
@@ -1217,6 +1224,212 @@ describe("passkey overlay", () => {
   });
 });
 
+describe("a flow that answers an authorization request", () => {
+  const request = {
+    id: "authreq_reports",
+    client: { client_id: "client_reports", name: "Acme Reports" },
+    redirect_uri: "https://reports.acme.example/callback",
+    state: "state-1",
+    resource: "https://zitadel.example/api/v1/mcp",
+    scopes: ["user.read", "project.read"],
+  };
+
+  /** Signs in as far as the step after the password. */
+  async function signIn(authRequestId: string) {
+    const start = await createFlow(client, {
+      purpose: "login",
+      project_id: PROJECT_ID,
+      auth_request_id: authRequestId,
+    });
+    const typed = await submitFlowStep(client, start.id, {
+      session_token: start.session_token,
+      action: "submit",
+      fields: { email: "alice@example.com" },
+    });
+    const next = await submitFlowStep(client, start.id, {
+      session_token: typed.session_token,
+      action: "submit",
+      fields: { [PASSWORD_FIELD]: "correct" },
+    });
+    return { id: start.id, next };
+  }
+
+  test("asks for consent where the sign-in would end, as the engine renders the step", async () => {
+    mock.openAuthRequest(request);
+
+    const { next } = await signIn(request.id);
+
+    expect(next.step).toMatchObject({
+      name: "consent",
+      texts: { title_key: "consent.title", description_key: "consent.description" },
+      fields: [],
+      actions: [
+        { name: "accept", kind: "submit", text_key: "consent.action.accept", primary: true },
+        { name: "deny", kind: "submit", text_key: "consent.action.deny" },
+      ],
+      consent: {
+        client: {
+          client_id: "client_reports",
+          name: "Acme Reports",
+          redirect_host: "reports.acme.example",
+        },
+        resource: "https://zitadel.example/api/v1/mcp",
+        scopes: [
+          {
+            name: "user.read",
+            text_key: "consent.scope.user.read",
+            group: "user",
+            access: "read",
+            selected: true,
+          },
+          {
+            name: "project.read",
+            text_key: "consent.scope.project.read",
+            group: "project",
+            access: "read",
+            selected: true,
+          },
+        ],
+      },
+    });
+    // Nobody is signed in, and no client is answered, before the visitor says so.
+    expect(next.step.complete).toBeUndefined();
+    expect(next.handoff_token).toBeUndefined();
+    expect(next.redirect_uri).toBeUndefined();
+  });
+
+  test("accepting ends in the client's redirect, with the code and the handoff", async () => {
+    mock.openAuthRequest(request);
+    const { id, next } = await signIn(request.id);
+
+    const done = await submitFlowStep(client, id, {
+      session_token: next.session_token,
+      action: "accept",
+      fields: { scopes: ["user.read"] },
+    });
+
+    expect(done.step).toMatchObject({ name: "done", complete: "redirect" });
+    const target = new URL(done.redirect_uri as string);
+    expect(target.origin + target.pathname).toBe("https://reports.acme.example/callback");
+    expect(target.searchParams.get("code")).toBe(MOCK_AUTHORIZATION_CODE);
+    expect(target.searchParams.get("state")).toBe("state-1");
+    expect(target.searchParams.get("iss")).toBe("http://localhost:8080");
+    expect(decodeJwtPayload(done.handoff_token as string).sub).toBe("alice@example.com");
+  });
+
+  test("denying ends in the client's redirect with the refusal, and signs nobody in", async () => {
+    mock.openAuthRequest(request);
+    const { id, next } = await signIn(request.id);
+
+    const done = await submitFlowStep(client, id, {
+      session_token: next.session_token,
+      action: "deny",
+      fields: {},
+    });
+
+    expect(done.step).toMatchObject({ name: "done", complete: "redirect" });
+    const target = new URL(done.redirect_uri as string);
+    expect(target.searchParams.get("error")).toBe("access_denied");
+    expect(target.searchParams.get("code")).toBeNull();
+    expect(target.searchParams.get("state")).toBe("state-1");
+    expect(done.handoff_token).toBeUndefined();
+  });
+
+  test("an allow that grants a scope nobody asked for, or no API scope, is refused", async () => {
+    mock.openAuthRequest({ ...request, scopes: ["user.read", "offline_access"] });
+    const { id, next } = await signIn(request.id);
+
+    for (const scopes of [["user.read", "user.delete"], ["offline_access"], []]) {
+      await expect(
+        submitFlowStep(client, id, {
+          session_token: next.session_token,
+          action: "accept",
+          fields: { scopes },
+        }),
+      ).rejects.toMatchObject({ status: 400, body: { code: "flow.consent_scopes_invalid" } });
+    }
+    const done = await submitFlowStep(client, id, {
+      session_token: next.session_token,
+      action: "accept",
+      fields: { scopes: ["user.read"] },
+    });
+    expect(done.step).toMatchObject({ name: "done", complete: "redirect" });
+  });
+
+  // The person chooses the API's scopes: an allow that names none is refused,
+  // as the engine refuses it.
+  test("an allow that names no scopes is refused when the request asks for an API scope", async () => {
+    mock.openAuthRequest(request);
+    const { id, next } = await signIn(request.id);
+
+    await expect(
+      submitFlowStep(client, id, {
+        session_token: next.session_token,
+        action: "accept",
+        fields: {},
+      }),
+    ).rejects.toMatchObject({ status: 400, body: { code: "flow.consent_scopes_invalid" } });
+  });
+
+  test("an action the consent step does not have is refused, and the step stands", async () => {
+    mock.openAuthRequest(request);
+    const { id, next } = await signIn(request.id);
+
+    await expect(
+      submitFlowStep(client, id, {
+        session_token: next.session_token,
+        action: "submit",
+        fields: {},
+      }),
+    ).rejects.toMatchObject({ status: 400, body: { code: "flow.invalid_action" } });
+
+    const still = await getFlowStep(client, id);
+    expect(still.step.name).toBe("consent");
+    expect(still.handoff_token).toBeUndefined();
+  });
+
+  test("the project's own client is asked no consent", async () => {
+    mock.openAuthRequest({ ...request, client: { ...request.client, first_party: true } });
+
+    const { next } = await signIn(request.id);
+
+    expect(next.step).toMatchObject({ name: "done", complete: "redirect" });
+    expect(new URL(next.redirect_uri as string).searchParams.get("code")).toBe(
+      MOCK_AUTHORIZATION_CODE,
+    );
+    expect(next.handoff_token).toBeTruthy();
+  });
+
+  test("a handle nobody opened starts nothing", async () => {
+    await expect(
+      createFlow(client, {
+        purpose: "login",
+        project_id: PROJECT_ID,
+        auth_request_id: "authreq_of_nobody",
+      }),
+    ).rejects.toMatchObject({ status: 400, body: { code: "flow.auth_request_invalid" } });
+  });
+
+  test("a flow started without a handle ends as it always did", async () => {
+    mock.openAuthRequest(request);
+    const start = await createFlow(client, { purpose: "login", project_id: PROJECT_ID });
+    const typed = await submitFlowStep(client, start.id, {
+      session_token: start.session_token,
+      action: "submit",
+      fields: { email: "alice@example.com" },
+    });
+
+    const done = await submitFlowStep(client, start.id, {
+      session_token: typed.session_token,
+      action: "submit",
+      fields: { [PASSWORD_FIELD]: "correct" },
+    });
+
+    expect(done.step).toMatchObject({ name: "done", complete: "show" });
+    expect(done.redirect_uri).toBeUndefined();
+  });
+});
+
 describe("a flow read that answers with its terminal step", () => {
   test("carries the branding every other response carries", async () => {
     applyBranding({ layout: "split", logo_url: "https://logo.example/img.svg" });
@@ -1235,6 +1448,7 @@ describe("a flow read that answers with its terminal step", () => {
   test("hands off the user the flow captured, not a placeholder", async () => {
     const start = await createFlow(client, { purpose: "login", project_id: PROJECT_ID });
     await submitFlowStep(client, start.id, {
+      session_token: start.session_token,
       action: "submit",
       fields: { email: "alice@example.com" },
     });
@@ -1334,6 +1548,61 @@ describe("a seeded session", () => {
     const response = await fetch("http://localhost/api/v1/sessions/me");
 
     expect(response.status).toBe(401);
+  });
+
+  test("refuses one read with the given status and body, then answers the session again", async () => {
+    applySession({ project_id: PROJECT_ID, user_id: "user-1" });
+    mock.refuseNextSessionRead(502, { error: "boom" });
+
+    const refused = await fetch("http://localhost/api/v1/sessions/me");
+    const resumed = await fetch("http://localhost/api/v1/sessions/me");
+
+    expect(refused.status).toBe(502);
+    await expect(refused.json()).resolves.toEqual({ error: "boom" });
+    expect(resumed.status).toBe(200);
+  });
+
+  test("holds one read until released, then answers the session", async () => {
+    applySession({ project_id: PROJECT_ID, user_id: "user-1" });
+    const releases: Array<() => void> = [];
+    mock.delayNextSessionReadUntil(
+      new Promise<void>((resolve) => {
+        releases.push(resolve);
+      }),
+    );
+
+    const held = fetch("http://localhost/api/v1/sessions/me");
+    const settled = await Promise.race([held.then(() => "answered"), Promise.resolve("waiting")]);
+    releases.forEach((release) => {
+      release();
+    });
+
+    expect(settled).toBe("waiting");
+    expect((await held).status).toBe(200);
+  });
+
+  test("fails one read as a network error, then answers the session again", async () => {
+    applySession({ project_id: PROJECT_ID, user_id: "user-1" });
+    mock.failNextSessionReadWithNetworkError();
+
+    const failed = fetch("http://localhost/api/v1/sessions/me");
+    const resumed = await fetch("http://localhost/api/v1/sessions/me");
+
+    await expect(failed).rejects.toBeInstanceOf(TypeError);
+    expect(resumed.status).toBe(200);
+  });
+
+  test("reset clears a pending refusal, a pending delay and a pending network error", async () => {
+    applySession({ project_id: PROJECT_ID, user_id: "user-1" });
+    mock.refuseNextSessionRead(502, { error: "boom" });
+    mock.failNextSessionReadWithNetworkError();
+    mock.delayNextSessionReadUntil(new Promise<void>(() => {}));
+    mock.reset();
+    applySession({ project_id: PROJECT_ID, user_id: "user-1" });
+
+    const response = await fetch("http://localhost/api/v1/sessions/me");
+
+    expect(response.status).toBe(200);
   });
 });
 

@@ -35,7 +35,10 @@ func NewPolicyService(v2Pool *DB, engine *policy.Engine) *PolicyService {
 	return &PolicyService{v2Pool: v2Pool, engine: engine}
 }
 
-var _ PolicyResolver = (*PolicyService)(nil)
+var (
+	_ PolicyResolver           = (*PolicyService)(nil)
+	_ DeploymentPolicyResolver = (*PolicyService)(nil)
+)
 
 // Publish validates the instance against the operation's template and
 // appends it as the operation's newest revision, creating the policy on the
@@ -363,30 +366,61 @@ func (s *PolicyService) GetRevision(ctx context.Context, projectID, revisionID s
 }
 
 // ResolvePolicy implements [PolicyResolver]: the revision the request's release
-// pins for the operation, or nil when it pins none (ADR 066).
+// pins for the operation, or no policy when it pins none (ADR 066).
 //
 // It reads through the pool, outside any transaction: the password gate runs
 // in Prepare, before the write transaction begins.
-func (s *PolicyService) ResolvePolicy(ctx context.Context, projectID, operation string) (_ *policy.Instance, err error) {
+func (s *PolicyService) ResolvePolicy(ctx context.Context, projectID, operation string) (_ ResolvedPolicy, err error) {
 	ctx, end := startSpan(ctx, "PolicyService.ResolvePolicy")
 	defer end(&err)
 
 	pins, err := runtimePins(ctx, domain.ReleasePointerKindPolicy)
 	if err != nil {
-		return nil, err
+		return ResolvedPolicy{}, err
 	}
 	pin, ok := pins[operation]
 	if !ok {
-		return nil, nil
+		return ResolvedPolicy{}, nil
 	}
 	entity, err := s.v2Pool.Statements().GetPolicyRevision(ctx, projectID, pin.RevisionID)
 	if isNoRowFound(err) {
-		return nil, domain.ErrInternal(err).WithMessage(fmt.Sprintf("release pins a missing policy revision for %q", operation))
+		return ResolvedPolicy{}, domain.ErrInternal(err).WithMessage(fmt.Sprintf("release pins a missing policy revision for %q", operation))
 	}
+	if err != nil {
+		return ResolvedPolicy{}, err
+	}
+	inst, err := policyInstance(entity.Operation, entity.Config)
+	if err != nil {
+		return ResolvedPolicy{}, err
+	}
+	return ResolvedPolicy{Instance: inst, PolicyID: entity.ID, RevisionID: entity.RevisionID}, nil
+}
+
+// ResolveDeploymentPolicy implements [DeploymentPolicyResolver]: the revision
+// the release of deploymentID pins for the operation, or nil when it pins
+// none. A revoked release serves no policy, as it serves no client.
+//
+// The deployment named wins over one the request resolved: the caller names
+// the deployment its authorization request or its code belongs to. A flow
+// only continues a request of its own deployment, so the two differ in no
+// request the server serves today.
+func (s *PolicyService) ResolveDeploymentPolicy(ctx context.Context, projectID, deploymentID, operation string) (_ *policy.Instance, err error) {
+	ctx, end := startSpan(ctx, "PolicyService.ResolveDeploymentPolicy")
+	defer end(&err)
+
+	if deploymentID != "" {
+		if ctx, err = withDeploymentRelease(ctx, s.v2Pool.Statements(), projectID, deploymentID); err != nil {
+			return nil, err
+		}
+	}
+	if served := RuntimeResolutionFromContext(ctx); served != nil && served.Release != nil && served.Release.Revoked() {
+		return nil, domain.ErrReleaseRevoked()
+	}
+	resolved, err := s.ResolvePolicy(ctx, projectID, operation)
 	if err != nil {
 		return nil, err
 	}
-	return policyInstance(entity.Operation, entity.Config)
+	return resolved.Instance, nil
 }
 
 // policyInstance decodes a stored or canonical config into the instance the

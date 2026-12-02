@@ -117,7 +117,7 @@ var (
 // contradicts. Each stays as the handler asks it until someone decides.
 const (
 	openWriteIsNotDelete = "the catalog says write never implies delete (system-permission-catalog.md:53), but this removal asks editor"
-	openInvitationRead   = "ADR 086 asks admin for every invitation operation, reads included; the catalog folds invitations into team_membership.*, whose read the viewer bundle holds, and reading grants asks only viewer"
+	openInvitationRead   = "ADR 086 asks admin for every invitation operation, reads included; the catalog gives project invitations the grant scopes, and grant.read is in the viewer bundle: reading grants asks only viewer"
 	openCredentialTier   = "credential-tier: the catalog keeps user.set_password to admin bundles (system-permission-catalog.md:175), but this asks editor; only the bearer-only plane keeps a platform-project editor off an operator's credential"
 )
 
@@ -896,6 +896,11 @@ type specOperation struct {
 	// schemes are the security schemes any of its requirements names; none
 	// for a public operation.
 	schemes map[string]bool
+	// scopes are the scopes its oauth2 requirement names.
+	scopes []string
+	// readOnly says the operation changes nothing: a GET, or a POST the spec
+	// marks x-zitadel-read-only.
+	readOnly bool
 }
 
 var bundledOperationsOnce = sync.OnceValues(func() (map[string]specOperation, error) {
@@ -916,6 +921,7 @@ var bundledOperationsOnce = sync.OnceValues(func() (map[string]specOperation, er
 			var op struct {
 				OperationID string                `json:"operationId"`
 				Security    []map[string][]string `json:"security"`
+				ReadOnly    bool                  `json:"x-zitadel-read-only"`
 			}
 			if err := json.Unmarshal(raw, &op); err != nil {
 				return nil, fmt.Errorf("%s %s: %w", method, path, err)
@@ -929,12 +935,19 @@ var bundledOperationsOnce = sync.OnceValues(func() (map[string]specOperation, er
 				return nil, fmt.Errorf("operation %s appears twice", name)
 			}
 			schemes := map[string]bool{}
+			var scopes []string
 			for _, requirement := range op.Security {
-				for scheme := range requirement {
+				for scheme, named := range requirement {
 					schemes[scheme] = true
+					if scheme == "oauth2" {
+						scopes = named
+					}
 				}
 			}
-			ops[name] = specOperation{method: strings.ToUpper(method), path: path, schemes: schemes}
+			ops[name] = specOperation{
+				method: strings.ToUpper(method), path: path, schemes: schemes, scopes: scopes,
+				readOnly: method == "get" || op.ReadOnly,
+			}
 		}
 	}
 	return ops, nil

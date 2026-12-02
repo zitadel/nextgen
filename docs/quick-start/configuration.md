@@ -65,6 +65,47 @@ with `=`: `--seed false` is refused.
 | -------------------- | ---------------------------- | ------- | ----------- |
 | `oauth.enabled`      | `NEXTGEN_OAUTH_ENABLED`      | `false` | Serves the OAuth 2.0 authorization server: a project's [RFC 8414](https://www.rfc-editor.org/rfc/rfc8414) metadata at `/.well-known/oauth-authorization-server/oauth/<project_id>` and its endpoints under `/oauth/<project_id>`. A project's issuer answers only once the release deployed to that origin carries `oauth: { "enabled": true }`, except the JWKS at `/oauth/<project_id>/jwks`, which every existing project serves so tokens stay verifiable after a release turns OAuth off; with the switch off, those paths answer like any other path nothing serves. |
 | `oauth.jwks_max_age` | `NEXTGEN_OAUTH_JWKS_MAX_AGE` | `5m`    | How long a verifier may cache a project's JWKS at `/oauth/<project_id>/jwks`, sent as its `Cache-Control` max-age in whole seconds. Must be `0` or at least `1s`; a number needs a unit, such as `300s`. |
+| `oauth.client_document_hosts` | `NEXTGEN_OAUTH_CLIENT_DOCUMENT_HOSTS` | empty | With `oauth.client_documents`, the hosts whose client documents the platform project's issuer admits, as a list in YAML and separated by commas in the environment: `claude.ai,chatgpt.com`. A host is spelled as its client IDs spell it, in lower case and with `:port` only when they name one, and is matched whole: `claude.ai` does not admit `sub.claude.ai`. At most 64 hosts of at most 64 characters. Empty admits a document from any host. A document on a host not listed is never fetched, and a client whose host leaves the list is refused its next refresh. The list is deployed at start as the platform project's `auth.client.admit` [policy](../design/policies/catalog.md#authclientadmit); a list no policy takes stops the start. |
+| `oauth.client_documents` | `NEXTGEN_OAUTH_CLIENT_DOCUMENTS` | `true` | With `oauth.enabled`, the platform project's issuer serves a client nobody registered: one that presents the URL of its [client ID metadata document](https://datatracker.ietf.org/doc/draft-ietf-oauth-client-id-metadata-document/) as its `client_id`, as Claude, ChatGPT, Codex, VS Code and Zed do when they connect to the MCP endpoint. Such a client holds no secret, and the person is asked for consent on every sign-in. Set it to `false` and only the clients of the project's applications sign people in; the issuer's metadata then no longer lists `client_id_metadata_document_supported`. A customer project's issuer serves no such client either way. |
+
+## MCP
+
+Experimental: its tools may change. The endpoint serves the API's operations
+to an AI agent as [Model Context Protocol](https://modelcontextprotocol.io)
+tools, one tool per operation ([ADR 092](../adrs/092-mcp-server.md)).
+
+| YAML key           | Environment                | Default | Description |
+| ------------------ | -------------------------- | ------- | ----------- |
+| `mcp.enabled`      | `NEXTGEN_MCP_ENABLED`      | `true`  | Serves the MCP endpoint at `/api/v1/mcp`, over streamable HTTP without sessions. A client sends a project secret as `Authorization: Bearer`, the credential the API takes, and each tool call is that operation's own request with it, so the endpoint gives a caller nothing the API does not. Set it to `false` to answer the path as any unknown path of the API. |
+
+- A client is shown the tools its credential's scopes cover: each operation
+  names the scopes it needs in the API's OpenAPI document. No setting of the
+  server adds or hides a tool. A project secret covers every scope, so a
+  client that holds one is shown the tools that create, change and delete as
+  well.
+- An operation an application's backend calls while a user signs in is never
+  a tool. One whose response carries a credential is a tool whose description
+  says so: `publishApplication`, `createInvitation` and `createProjectClaim`.
+  `buildRelease` is no tool either: its input alone, the files of
+  `.zitadel/`, outweighs what a tool may cost every session. An agent
+  publishes each kind of config with its own tool and calls `createRelease`.
+- A tool that deletes, revokes, rolls back or deploys asks the person at the
+  client to confirm first. A client that speaks a protocol revision before
+  `2026-07-28` cannot be asked, and gets an error result that says nothing was
+  sent. `cancelInvitation` is the exception: it is sent without the question,
+  so that any client can end an invitation's link.
+- The tools are built on the first request that carries a credential the
+  server accepts, so a server no agent connects to pays nothing for them.
+- With `oauth.enabled` on a server with a platform project, the endpoint
+  also takes an access token that project's issuer signed for a person, held
+  to the scopes it was issued with, and names its metadata
+  (`/.well-known/oauth-protected-resource/api/v1/mcp`) in the challenge of a
+  `401`. The issuer sends a person to the Console's sign-in page, which asks
+  for their consent when the client is not the platform project's own. What a
+  client still needs to get that far is in
+  [ADR 092 §8](../adrs/092-mcp-server.md#8-a-persons-token-on-the-same-endpoint).
+- Connect a client that sends a header, for example
+  `claude mcp add --transport http zitadel http://localhost:8080/api/v1/mcp --header "Authorization: Bearer $ZITADEL_PROJECT_SECRET"`.
 
 ## Database
 
@@ -150,6 +191,19 @@ such as a Vercel function, may not get to that write before it is paused. Set
 `flush_wait`, to `2s` for example, and a request ends once its event is
 written, or after that long when the database does not answer. Requests in
 flight together still share a write.
+
+## Policy decision events
+
+| YAML key                  | Environment                       | Default | Description                                  |
+| ------------------------- | --------------------------------- | ------- | -------------------------------------------- |
+| `events.policy.decisions` | `NEXTGEN_EVENTS_POLICY_DECISIONS` | `deny`  | Which policy decisions are written as events |
+
+A project's policy decides on an operation such as setting a password. `deny`
+writes a `policy.evaluate.denied` event for each refusal, `all` also writes
+`policy.evaluate.allowed` for each operation the policy admits, and `none`
+writes neither. An event is written when the policy decides, separately from
+the operation, so it can be missing when the database does not answer, and an
+admitted operation can still fail afterwards.
 
 ## Audit event retention
 

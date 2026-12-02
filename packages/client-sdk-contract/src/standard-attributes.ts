@@ -1,6 +1,6 @@
 import { type ZitadelWidgetName, widgetNames, widgetTags } from "@zitadel/sdk-core/types";
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, type TestAPI } from "vitest";
 
 /** Attributes as the markup names them; `false` and `null` exercise the wrappers' coercion. */
 export type Attributes = {
@@ -54,6 +54,11 @@ type NoneOf<Offending extends Record<ZitadelWidgetName, PropertyKey>> = [
 type Named<Forwarded, T> = unknown extends Forwarded ? never : T;
 
 export interface StandardAttributeGlue<Forwarded, Props extends Record<ZitadelWidgetName, object>> {
+  /**
+   * The test function the cases register with. An SDK passes its fixture-extended `it`, so each case
+   * gets the mock its file sets up; omitted, the plain Vitest `it` is used.
+   */
+  readonly it?: TestAPI;
   /** Mounts a widget with `attributes`, named as the markup names them. */
   mountWidget(widget: ZitadelWidgetName, attributes: Attributes): Promise<MountedWidget>;
   /**
@@ -96,37 +101,37 @@ export function describeStandardAttributes<
   Forwarded,
   Props extends Record<ZitadelWidgetName, object>,
 >(glue: StandardAttributeGlue<Forwarded, Props>): void {
-  const { mountWidget, staleOnRemoval } = glue;
+  const { mountWidget, staleOnRemoval, it: test = it } = glue;
 
   describe.each(widgetNames)("%s standard attributes", (widget) => {
     const tag = widgetTags[widget];
 
-    it("forwards the class to the widget element", async () => {
+    test("forwards the class to the widget element", async () => {
       const { container } = await mountWidget(widget, { class: "probe" });
       expect(container.querySelector(tag)?.classList.contains("probe")).toBe(true);
     });
 
-    it("forwards the style to the widget element", async () => {
+    test("forwards the style to the widget element", async () => {
       const { container } = await mountWidget(widget, { style: "color: red" });
       expect(container.querySelector(tag)?.style.color).toBe("red");
     });
 
-    it("forwards the id to the widget element", async () => {
+    test("forwards the id to the widget element", async () => {
       const { container } = await mountWidget(widget, { id: "probe" });
       expect(container.querySelector(tag)?.id).toBe("probe");
     });
 
-    it("forwards data attributes to the widget element", async () => {
+    test("forwards data attributes to the widget element", async () => {
       const { container } = await mountWidget(widget, { "data-testid": "probe" });
       expect(container.querySelector(tag)?.getAttribute("data-testid")).toBe("probe");
     });
 
-    it("forwards aria attributes to the widget element", async () => {
+    test("forwards aria attributes to the widget element", async () => {
       const { container } = await mountWidget(widget, { "aria-label": "probe" });
       expect(container.querySelector(tag)?.getAttribute("aria-label")).toBe("probe");
     });
 
-    it("forwards the remaining standard attributes to the widget element", async () => {
+    test("forwards the remaining standard attributes to the widget element", async () => {
       const { container } = await mountWidget(widget, {
         title: "probe",
         role: "region",
@@ -140,18 +145,18 @@ export function describeStandardAttributes<
       expect(element?.hidden).toBe(true);
     });
 
-    it("forwards the slot to the widget element", async () => {
+    test("forwards the slot to the widget element", async () => {
       const { container } = await mountWidget(widget, { slot: "probe" });
       expect(container.querySelector(tag)?.getAttribute("slot")).toBe("probe");
     });
 
-    it("renders a false aria or data attribute as the string false", async () => {
+    test("renders a false aria or data attribute as the string false", async () => {
       const { container } = await mountWidget(widget, { "aria-hidden": false, "data-open": false });
       expect(container.querySelector(tag)?.getAttribute("aria-hidden")).toBe("false");
       expect(container.querySelector(tag)?.getAttribute("data-open")).toBe("false");
     });
 
-    it("updates a forwarded attribute when the prop changes", async () => {
+    test("updates a forwarded attribute when the prop changes", async () => {
       const { container, update } = await mountWidget(widget, {
         class: "before",
         id: "before",
@@ -179,7 +184,7 @@ export function describeStandardAttributes<
       expect(element?.getAttribute("tabindex")).toBe("2");
     });
 
-    it("removes a forwarded attribute when the prop is removed", async () => {
+    test("removes a forwarded attribute when the prop is removed", async () => {
       const { container, update } = await mountWidget(widget, {
         class: "before",
         id: "before",
@@ -202,7 +207,7 @@ export function describeStandardAttributes<
       }
     });
 
-    it("does not forward props outside the standard set", async () => {
+    test("does not forward props outside the standard set", async () => {
       const { container } = await mountWidget(widget, {
         srcdoc: "probe",
         onclick: "probe",
@@ -214,7 +219,7 @@ export function describeStandardAttributes<
       }
     });
 
-    it("gives access to the widget element through a ref", async () => {
+    test("gives access to the widget element through a ref", async () => {
       const { container, ref } = await mountWidget(widget, {});
       expect(ref()).toBe(container.querySelector(tag));
       expect(ref()?.tagName.toLowerCase()).toBe(tag);

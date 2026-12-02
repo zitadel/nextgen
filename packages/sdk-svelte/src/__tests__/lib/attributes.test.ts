@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { it } from "@zitadel/api-mock/vitest-browser";
+import { afterEach, describe, expect, vi } from "vitest";
 
 import { onClient, proxyPathAttr } from "../../lib/attributes";
 

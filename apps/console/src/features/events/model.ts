@@ -111,7 +111,7 @@ export const VIEW_DESCRIPTION: Record<EventView, string> = {
  * (`category`). `signal` is an audit category too, and the audit view reads
  * it, but nothing writes one yet, so it is not offered to narrow to.
  */
-export const AUDIT_CATEGORIES = ["auth", "session", "admin", "entity"] as const;
+export const AUDIT_CATEGORIES = ["auth", "session", "admin", "entity", "policy"] as const;
 export type AuditCategory = (typeof AUDIT_CATEGORIES)[number];
 
 /** Every category the audit view reads: all but `request`. */
@@ -217,6 +217,8 @@ export const EVENT_TYPES = [
   "origin.added",
   "origin.removed",
   "policy.created",
+  "policy.evaluate.allowed",
+  "policy.evaluate.denied",
   "policy.updated",
   "preview.removed",
   "project.created",
@@ -251,11 +253,11 @@ void EVERY_EVENT_TYPE;
 /**
  * The types that record something failing: a sign-in check or a single
  * sign-on step that did not pass, an authorization code that was refused, a
- * user that could not be created. Each is one range of the type index, so the
- * preset fills its pages.
+ * user that could not be created, an operation a policy refused. Each is one
+ * range of the type index, so the preset fills its pages.
  */
-export const FAILURE_TYPES: readonly string[] = EVENT_TYPES.filter((type) =>
-  /\.failed$/.test(type),
+export const FAILURE_TYPES: readonly string[] = EVENT_TYPES.filter(
+  (type) => /\.failed$/.test(type) || type === "policy.evaluate.denied",
 );
 
 /** Whether an event records a failure: a failure type, or a request the server answered with 5xx. */
