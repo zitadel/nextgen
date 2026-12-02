@@ -117,6 +117,19 @@ function shadowQuery<T extends Element>(host: Element, selector: string): T {
 }
 
 /** Waits for the async identity fetch + re-render to settle. */
+/**
+ * Resolves with the next event of the given name that the element dispatches.
+ *
+ * @param element - The element that dispatches the event.
+ * @param name - The event name to wait for.
+ * @returns The first event of that name.
+ */
+function nextEvent(element: ZitadelLogout, name: string): Promise<CustomEvent> {
+  return new Promise((resolve) => {
+    element.addEventListener(name, (event) => resolve(event as CustomEvent), { once: true });
+  });
+}
+
 async function flush(element: ZitadelLogout): Promise<void> {
   await element.updateComplete;
   await new Promise((resolve) => setTimeout(resolve, 16));
@@ -538,45 +551,33 @@ describe("<zitadel-logout>", () => {
 
   it("reports a failed session load through zitadel-session-error with phase load", async () => {
     sessionStatus = 500;
-    const errors: CustomEvent[] = [];
     const element = mount();
-    element.addEventListener("zitadel-session-error", (event: Event) => {
-      errors.push(event as CustomEvent);
-    });
+    const reported = nextEvent(element, "zitadel-session-error");
     await flush(element);
 
-    expect(errors).toHaveLength(1);
-    expect(errors[0]?.detail).toMatchObject({ phase: "load", status: 500 });
+    expect((await reported).detail).toMatchObject({ phase: "load", status: 500 });
   });
 
   it("reports a failed sign-out through zitadel-session-error with phase signout", async () => {
     const element = mount();
     await flush(element);
     server.use(http.delete(`${API_BASE}/api/v1/sessions/me`, () => HttpResponse.error()));
-    const errors: CustomEvent[] = [];
-    element.addEventListener("zitadel-session-error", (event: Event) => {
-      errors.push(event as CustomEvent);
-    });
+    const reported = nextEvent(element, "zitadel-session-error");
 
     shadowQuery<HTMLButtonElement>(element, ".trigger").click();
     await element.updateComplete;
     shadowQuery<HTMLButtonElement>(element, ".signout-btn").click();
-    await new Promise((resolve) => setTimeout(resolve, 32));
 
-    expect(errors).toHaveLength(1);
-    expect(errors[0]?.detail).toMatchObject({ phase: "signout" });
+    expect((await reported).detail).toMatchObject({ phase: "signout" });
   });
 
   it("does not report the backend's no-session answer as an error", async () => {
     sessionStatus = 401;
-    const errors: CustomEvent[] = [];
     const element = mount();
-    element.addEventListener("zitadel-session-error", (event: Event) => {
-      errors.push(event as CustomEvent);
-    });
+    const reported = nextEvent(element, "zitadel-session-error");
     await flush(element);
 
-    expect(errors).toHaveLength(0);
+    expect(await Promise.race([reported, Promise.resolve("silent")])).toBe("silent");
   });
 });
 

@@ -378,8 +378,8 @@ same token adoption as `<zitadel-login>` (`applyBaseTokens`).
 
 When loading the session or signing out fails with anything other than the
 backend's no-session answer, it fires `zitadel-session-error` with `{ status?,
-code?, message, phase }`, where `phase` is `"load"` or `"signout"`. The widget
-keeps its surface and shows the error.
+code?, message, phase }`, where `phase` is `"load"` or `"signout"`. The session
+card keeps its surface and shows the error; the avatar menu stays hidden.
 
 | Property | Type | Notes |
 | --- | --- | --- |
