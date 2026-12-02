@@ -155,8 +155,23 @@ export function declaredApplicationIssues(document: unknown): DeclaredApplicatio
 }
 
 // The generated publish body's branches, in the spec's order.
-const [clientAdmitPolicyBody, passwordSetPolicyBody, userCreatePolicyBody] =
-  PublishPolicyBody.options;
+const [
+  attemptHandOffPolicyBody,
+  clientAdmitPolicyBody,
+  factorEnrollPolicyBody,
+  passwordSetPolicyBody,
+  userCreatePolicyBody,
+] = PublishPolicyBody.options;
+
+/**
+ * A `.zitadel/policies/auth.attempt.hand_off.json` file, the hand-off policy:
+ * what a sign-in must prove before the user reaches the application.
+ */
+export const attemptHandOffPolicyFileSchema = z.strictObject({
+  $schema: z.string().optional(),
+  operation: attemptHandOffPolicyBody.shape.operation,
+  config: z.strictObject(attemptHandOffPolicyBody.shape.config.shape),
+});
 
 /**
  * A `.zitadel/policies/auth.client.admit.json` file, the client admission
@@ -172,6 +187,16 @@ export const clientAdmitPolicyFileSchema = z.strictObject({
       (config) => new Set(config.document_hosts).size === (config.document_hosts?.length ?? 0),
       { path: ["document_hosts"], message: "must not list a host twice" },
     ),
+});
+
+/**
+ * A `.zitadel/policies/auth.factor.enroll.json` file, the enrollment policy:
+ * how a user enrolls a factor that a sign-in requires.
+ */
+export const factorEnrollPolicyFileSchema = z.strictObject({
+  $schema: z.string().optional(),
+  operation: factorEnrollPolicyBody.shape.operation,
+  config: z.strictObject(factorEnrollPolicyBody.shape.config.shape),
 });
 
 /** A `.zitadel/policies/auth.factor.password.set.json` file, the password policy. */
@@ -197,7 +222,9 @@ export const userCreatePolicyFileSchema = z.strictObject({
  * matching `PublishPolicyBody` and the policy tests fail.
  */
 export const policyConfigSchema = z.discriminatedUnion("operation", [
+  attemptHandOffPolicyFileSchema,
   clientAdmitPolicyFileSchema,
+  factorEnrollPolicyFileSchema,
   passwordSetPolicyFileSchema,
   userCreatePolicyFileSchema,
 ]);

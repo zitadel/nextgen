@@ -552,6 +552,13 @@ describe("policyConfigSchema", () => {
     );
     expect(parses({ operation: "user.create", config: { challenge: "zitadel_pow" } })).toBe(true);
     expect(parses({ operation: "user.create", config: {} })).toBe(true);
+    expect(parses({ operation: "auth.attempt.hand_off", config: { mfa: true } })).toBe(true);
+    expect(
+      parses({
+        operation: "auth.factor.enroll",
+        config: { first_enrollment: "none", factor_enrollment_link_seconds: 86400 },
+      }),
+    ).toBe(true);
     expect(
       parses({
         operation: "auth.client.admit",
@@ -570,6 +577,14 @@ describe("policyConfigSchema", () => {
       { operation: "user.create", config: { challenge: "turnstile" } },
     ],
     ["an unknown operation", { operation: "auth.check", config: {} }],
+    [
+      "a hand-off setting the template lacks",
+      { operation: "auth.attempt.hand_off", config: { phishing_resistant: true } },
+    ],
+    [
+      "an enrollment setting the template lacks",
+      { operation: "auth.factor.enroll", config: { max_age_seconds: 60 } },
+    ],
     [
       "a URL where a host is listed",
       {

@@ -21838,7 +21838,9 @@
         "type": "string",
         "description": "An operation a policy can guard; the policy catalog lists them.",
         "enum": [
+          "auth.attempt.hand_off",
           "auth.client.admit",
+          "auth.factor.enroll",
           "auth.factor.password.set",
           "user.create"
         ]
@@ -21896,6 +21898,71 @@
         "pattern": "^polrev_[a-zA-Z0-9_-]+$",
         "x-zitadel-pattern-message": "must be a policy revision ID: polrev_ followed by letters, digits, _ or -",
         "example": "polrev_01KXA4F3Q8R7F0N9WD3P2E4YM6"
+      },
+      "attempt-hand-off-config": {
+        "title": "AttemptHandOffPolicyConfig",
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The settings of an `auth.attempt.hand_off` policy: what a sign-in must\nprove before Zitadel hands the user to the application. Every setting is\noptional; a setting left out switches its rule off, and `{}` switches every\nrule off. There are no defaults. Sign-in does not read the policy yet, so a\npublished policy changes no sign-in.\n",
+        "properties": {
+          "mfa": {
+            "type": "boolean",
+            "description": "Whether a sign-in must prove two different factor types. Only a passkey\nmeets it so far. It has no effect yet.\n"
+          }
+        }
+      },
+      "attempt-hand-off-policy": {
+        "title": "AttemptHandOffPolicy",
+        "type": "object",
+        "description": "One revision of a project's `auth.attempt.hand_off` policy. `id` is shared\nby every revision of the operation's policy; `revision_id` names this\nrevision.\n",
+        "required": [
+          "id",
+          "revision_id",
+          "project_id",
+          "operation",
+          "config",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "id": {
+            "readOnly": true,
+            "$ref": "#/components/schemas/policy-id"
+          },
+          "revision_id": {
+            "readOnly": true,
+            "$ref": "#/components/schemas/policy-revision-id"
+          },
+          "project_id": {
+            "readOnly": true,
+            "description": "The project the policy belongs to.",
+            "$ref": "#/components/schemas/project-id"
+          },
+          "operation": {
+            "type": "string",
+            "enum": [
+              "auth.attempt.hand_off"
+            ],
+            "readOnly": true,
+            "description": "The operation the policy guards."
+          },
+          "config": {
+            "readOnly": true,
+            "$ref": "#/components/schemas/attempt-hand-off-config"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "readOnly": true,
+            "description": "When the operation's policy was first published."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "readOnly": true,
+            "description": "When this revision was published."
+          }
+        }
       },
       "client-admit-config": {
         "title": "ClientAdmitPolicyConfig",
@@ -21956,6 +22023,80 @@
           "config": {
             "readOnly": true,
             "$ref": "#/components/schemas/client-admit-config"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "readOnly": true,
+            "description": "When the operation's policy was first published."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "readOnly": true,
+            "description": "When this revision was published."
+          }
+        }
+      },
+      "factor-enroll-config": {
+        "title": "FactorEnrollPolicyConfig",
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The settings of an `auth.factor.enroll` policy: how a user enrolls a\nfactor that a sign-in requires. Every setting is optional; a setting left\nout switches its rule off, and `{}` switches every rule off. There are no\ndefaults. Enrollment does not read the policy yet, so a published policy\nchanges no enrollment.\n",
+        "properties": {
+          "first_enrollment": {
+            "type": "string",
+            "enum": [
+              "none"
+            ],
+            "description": "How a user without a passkey enrolls the first one. `none`: the user\nenrolls it after signing in with an existing method. It has no effect\nyet.\n"
+          },
+          "factor_enrollment_link_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647,
+            "description": "How many seconds a passkey enrollment link that an administrator issues\nstays valid. It has no effect yet.\n"
+          }
+        }
+      },
+      "factor-enroll-policy": {
+        "title": "FactorEnrollPolicy",
+        "type": "object",
+        "description": "One revision of a project's `auth.factor.enroll` policy. `id` is shared by\nevery revision of the operation's policy; `revision_id` names this\nrevision.\n",
+        "required": [
+          "id",
+          "revision_id",
+          "project_id",
+          "operation",
+          "config",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "id": {
+            "readOnly": true,
+            "$ref": "#/components/schemas/policy-id"
+          },
+          "revision_id": {
+            "readOnly": true,
+            "$ref": "#/components/schemas/policy-revision-id"
+          },
+          "project_id": {
+            "readOnly": true,
+            "description": "The project the policy belongs to.",
+            "$ref": "#/components/schemas/project-id"
+          },
+          "operation": {
+            "type": "string",
+            "enum": [
+              "auth.factor.enroll"
+            ],
+            "readOnly": true,
+            "description": "The operation the policy guards."
+          },
+          "config": {
+            "readOnly": true,
+            "$ref": "#/components/schemas/factor-enroll-config"
           },
           "created_at": {
             "type": "string",
@@ -22123,7 +22264,13 @@
         "description": "One revision of a project's policy for an operation, typed by `operation`.\n`id` is shared by every revision of the operation's policy; `revision_id`\nnames this revision.\n",
         "oneOf": [
           {
+            "$ref": "#/components/schemas/attempt-hand-off-policy"
+          },
+          {
             "$ref": "#/components/schemas/client-admit-policy"
+          },
+          {
+            "$ref": "#/components/schemas/factor-enroll-policy"
           },
           {
             "$ref": "#/components/schemas/password-set-policy"
@@ -22135,7 +22282,9 @@
         "discriminator": {
           "propertyName": "operation",
           "mapping": {
+            "auth.attempt.hand_off": "#/components/schemas/attempt-hand-off-policy",
             "auth.client.admit": "#/components/schemas/client-admit-policy",
+            "auth.factor.enroll": "#/components/schemas/factor-enroll-policy",
             "auth.factor.password.set": "#/components/schemas/password-set-policy",
             "user.create": "#/components/schemas/user-create-policy"
           }
@@ -22167,6 +22316,27 @@
           }
         }
       },
+      "attempt-hand-off-policy-input": {
+        "title": "AttemptHandOffPolicyInput",
+        "type": "object",
+        "description": "A publish of the hand-off policy: what a sign-in must prove before Zitadel\nhands the user to the application. Sign-in does not read it yet.\n",
+        "required": [
+          "operation",
+          "config"
+        ],
+        "properties": {
+          "operation": {
+            "type": "string",
+            "enum": [
+              "auth.attempt.hand_off"
+            ],
+            "description": "The operation the policy guards."
+          },
+          "config": {
+            "$ref": "#/components/schemas/attempt-hand-off-config"
+          }
+        }
+      },
       "client-admit-policy-input": {
         "title": "ClientAdmitPolicyInput",
         "type": "object",
@@ -22185,6 +22355,27 @@
           },
           "config": {
             "$ref": "#/components/schemas/client-admit-config"
+          }
+        }
+      },
+      "factor-enroll-policy-input": {
+        "title": "FactorEnrollPolicyInput",
+        "type": "object",
+        "description": "A publish of the enrollment policy: how a user enrolls a factor that a\nsign-in requires. Enrollment does not read it yet.\n",
+        "required": [
+          "operation",
+          "config"
+        ],
+        "properties": {
+          "operation": {
+            "type": "string",
+            "enum": [
+              "auth.factor.enroll"
+            ],
+            "description": "The operation the policy guards."
+          },
+          "config": {
+            "$ref": "#/components/schemas/factor-enroll-config"
           }
         }
       },
@@ -22235,7 +22426,13 @@
         "description": "One publish of the project's policy for an operation. `operation` selects\nthe operation's template, and `config` sets that template's settings. A\nsetting left out is off, and `{}` switches every rule off. The policy catalog\nlists the settings each operation accepts.\n",
         "oneOf": [
           {
+            "$ref": "#/components/schemas/attempt-hand-off-policy-input"
+          },
+          {
             "$ref": "#/components/schemas/client-admit-policy-input"
+          },
+          {
+            "$ref": "#/components/schemas/factor-enroll-policy-input"
           },
           {
             "$ref": "#/components/schemas/password-set-policy-input"
@@ -22247,7 +22444,9 @@
         "discriminator": {
           "propertyName": "operation",
           "mapping": {
+            "auth.attempt.hand_off": "#/components/schemas/attempt-hand-off-policy-input",
             "auth.client.admit": "#/components/schemas/client-admit-policy-input",
+            "auth.factor.enroll": "#/components/schemas/factor-enroll-policy-input",
             "auth.factor.password.set": "#/components/schemas/password-set-policy-input",
             "user.create": "#/components/schemas/user-create-policy-input"
           }

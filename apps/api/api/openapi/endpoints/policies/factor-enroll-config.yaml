@@ -1,0 +1,25 @@
+title: FactorEnrollPolicyConfig
+type: object
+additionalProperties: false
+description: |
+  The settings of an `auth.factor.enroll` policy: how a user enrolls a
+  factor that a sign-in requires. Every setting is optional; a setting left
+  out switches its rule off, and `{}` switches every rule off. There are no
+  defaults. Enrollment does not read the policy yet, so a published policy
+  changes no enrollment.
+properties:
+  first_enrollment:
+    type: string
+    enum:
+      - none
+    description: |
+      How a user without a passkey enrolls the first one. `none`: the user
+      enrolls it after signing in with an existing method. It has no effect
+      yet.
+  factor_enrollment_link_seconds:
+    type: integer
+    minimum: 1
+    maximum: 2147483647
+    description: |
+      How many seconds a passkey enrollment link that an administrator issues
+      stays valid. It has no effect yet.

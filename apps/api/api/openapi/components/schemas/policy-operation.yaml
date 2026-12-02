@@ -2,6 +2,8 @@ title: PolicyOperation
 type: string
 description: An operation a policy can guard; the policy catalog lists them.
 enum:
+  - auth.attempt.hand_off
   - auth.client.admit
+  - auth.factor.enroll
   - auth.factor.password.set
   - user.create

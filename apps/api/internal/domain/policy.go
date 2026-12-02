@@ -10,6 +10,13 @@ const PrefixPolicy ResourcePrefix = "pol"
 // id of one immutable revision.
 const PrefixPolicyRevision ResourcePrefix = "polrev"
 
+// The operations of the authentication requirements. Sign-in and enrollment
+// do not read either policy yet.
+const (
+	PolicyOperationAttemptHandOff = "auth.attempt.hand_off"
+	PolicyOperationFactorEnroll   = "auth.factor.enroll"
+)
+
 func ErrPolicyNotFound() Error {
 	return newError(PrefixPolicy.ErrorCodePrefix("not_found"), "policy: not found", nil, nil)
 }

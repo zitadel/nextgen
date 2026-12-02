@@ -160,9 +160,15 @@ func (h *Handler) ListPolicyRevisions(ctx context.Context, params api.ListPolicy
 // request. A setting left out stays out of the map: it is off, not zero.
 func fromAPIPublishPolicy(req api.PublishPolicyRequest) (string, map[string]any, error) {
 	switch req.Type {
+	case api.AttemptHandOffPolicyInputPublishPolicyRequest:
+		in := req.AttemptHandOffPolicyInput
+		return string(in.Operation), fromAPIAttemptHandOffConfig(in.Config), nil
 	case api.ClientAdmitPolicyInputPublishPolicyRequest:
 		in := req.ClientAdmitPolicyInput
 		return string(in.Operation), fromAPIClientAdmitConfig(in.Config), nil
+	case api.FactorEnrollPolicyInputPublishPolicyRequest:
+		in := req.FactorEnrollPolicyInput
+		return string(in.Operation), fromAPIFactorEnrollConfig(in.Config), nil
 	case api.PasswordSetPolicyInputPublishPolicyRequest:
 		in := req.PasswordSetPolicyInput
 		return string(in.Operation), fromAPIPasswordSetConfig(in.Config), nil
@@ -264,10 +270,59 @@ func fromAPIUserCreateConfig(in api.UserCreateConfig) map[string]any {
 	return config
 }
 
+func fromAPIAttemptHandOffConfig(in api.AttemptHandOffConfig) map[string]any {
+	config := make(map[string]any, 1)
+	if v, ok := in.Mfa.Get(); ok {
+		config["mfa"] = v
+	}
+	return config
+}
+
+func fromAPIFactorEnrollConfig(in api.FactorEnrollConfig) map[string]any {
+	config := make(map[string]any, 2)
+	if v, ok := in.FirstEnrollment.Get(); ok {
+		config["first_enrollment"] = string(v)
+	}
+	if v, ok := in.FactorEnrollmentLinkSeconds.Get(); ok {
+		config["factor_enrollment_link_seconds"] = int64(v)
+	}
+	return config
+}
+
 // toAPIPolicy types a stored revision by its operation. A stored operation
 // the API does not know is a server fault: publishing only accepts known ones.
 func toAPIPolicy(entity *domain.Policy) (*api.Policy, error) {
 	switch entity.Operation {
+	case string(api.AttemptHandOffPolicyOperationAuthAttemptHandOff):
+		var config api.AttemptHandOffConfig
+		if err := config.UnmarshalJSON(entity.Config); err != nil {
+			return nil, domain.ErrInternal(err).WithMessage("failed to decode stored policy config")
+		}
+		policy := api.NewAttemptHandOffPolicyPolicy(api.AttemptHandOffPolicy{
+			ID:         api.PolicyID(entity.ID),
+			RevisionID: api.PolicyRevisionID(entity.RevisionID),
+			ProjectID:  api.ProjectID(entity.ProjectID),
+			Operation:  api.AttemptHandOffPolicyOperationAuthAttemptHandOff,
+			Config:     config,
+			CreatedAt:  entity.CreatedAt,
+			UpdatedAt:  entity.UpdatedAt,
+		})
+		return &policy, nil
+	case string(api.FactorEnrollPolicyOperationAuthFactorEnroll):
+		var config api.FactorEnrollConfig
+		if err := config.UnmarshalJSON(entity.Config); err != nil {
+			return nil, domain.ErrInternal(err).WithMessage("failed to decode stored policy config")
+		}
+		policy := api.NewFactorEnrollPolicyPolicy(api.FactorEnrollPolicy{
+			ID:         api.PolicyID(entity.ID),
+			RevisionID: api.PolicyRevisionID(entity.RevisionID),
+			ProjectID:  api.ProjectID(entity.ProjectID),
+			Operation:  api.FactorEnrollPolicyOperationAuthFactorEnroll,
+			Config:     config,
+			CreatedAt:  entity.CreatedAt,
+			UpdatedAt:  entity.UpdatedAt,
+		})
+		return &policy, nil
 	case string(api.ClientAdmitPolicyOperationAuthClientAdmit):
 		var config api.ClientAdmitConfig
 		if err := config.UnmarshalJSON(entity.Config); err != nil {

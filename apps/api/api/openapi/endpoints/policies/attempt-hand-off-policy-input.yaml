@@ -1,0 +1,16 @@
+title: AttemptHandOffPolicyInput
+type: object
+description: |
+  A publish of the hand-off policy: what a sign-in must prove before Zitadel
+  hands the user to the application. Sign-in does not read it yet.
+required:
+  - operation
+  - config
+properties:
+  operation:
+    type: string
+    enum:
+      - auth.attempt.hand_off
+    description: The operation the policy guards.
+  config:
+    $ref: attempt-hand-off-config.yaml

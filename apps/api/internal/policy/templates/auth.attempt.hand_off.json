@@ -1,0 +1,5 @@
+{
+  "operation": "auth.attempt.hand_off",
+  "config": { "mfa": { "type": "boolean" } },
+  "rules": [{ "name": "mfa", "expression": "config.mfa || !config.mfa" }]
+}

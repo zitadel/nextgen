@@ -63,6 +63,45 @@ a sign-in provider are not challenged: each needs an account at the provider.
 Users your backend creates through the API are never challenged: its
 credentials already name the caller.
 
+## Authentication requirements
+
+Two policies say what a sign-in must prove and how a user enrolls what is
+missing. You add the files yourself; `zitadel setup` writes neither. Zitadel
+accepts and deploys both, but no sign-in or enrollment reads them yet, so
+their settings have no effect yet.
+
+`auth.attempt.hand_off.json` says what a sign-in must prove before it hands
+the user to your app:
+
+``` json
+{
+  "$schema": "../meta/policy.json",
+  "operation": "auth.attempt.hand_off",
+  "config": { "mfa": true }
+}
+```
+
+| Setting | What it does | Values |
+| --- | --- | --- |
+| `mfa` | The sign-in must prove two different factor types. Only a passkey meets it so far. | `true` or `false` |
+
+`auth.factor.enroll.json` says how a user enrolls a factor:
+
+``` json
+{
+  "$schema": "../meta/policy.json",
+  "operation": "auth.factor.enroll",
+  "config": { "first_enrollment": "none", "factor_enrollment_link_seconds": 86400 }
+}
+```
+
+| Setting | What it does | Values |
+| --- | --- | --- |
+| `first_enrollment` | How a user without a passkey enrolls the first one. `none`: the user enrolls it after signing in with an existing method. | `none` |
+| `factor_enrollment_link_seconds` | How many seconds a passkey enrollment link that an administrator issues stays valid. | 1 to 2147483647 |
+
+`zitadel policy test` has no cases for either policy yet.
+
 ## Publishing
 
 Edit the file, then run `zitadel deploy --dry-run` to see the change and

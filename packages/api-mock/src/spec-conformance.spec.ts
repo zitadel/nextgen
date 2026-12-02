@@ -3855,6 +3855,20 @@ describe("api-mock error paths — each refusal a handler names", () => {
     }
   });
 
+  test("the authentication requirement policies publish", async () => {
+    const { id } = await newProject("error-paths-auth-requirements");
+    for (const body of [
+      { operation: "auth.attempt.hand_off", config: { mfa: true } },
+      {
+        operation: "auth.factor.enroll",
+        config: { first_enrollment: "none", factor_enrollment_link_seconds: 86400 },
+      },
+    ]) {
+      const published = await send("POST", `/policies?project_id=${id}`, body);
+      expect(published.status, body.operation).toBe(201);
+    }
+  });
+
   test("deleting a variable the project does not hold is var.not_found", async () => {
     const { id } = await newProject("error-paths-variables");
     await expectRefusal(

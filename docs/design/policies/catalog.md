@@ -71,3 +71,39 @@ fetch, tokens that end with the session.
 | Values tied to | The entry pattern in the spec (`client-admit-config.yaml`) and in the config rule (`TestPolicySpec_ClientAdmitHostsMatchTheTemplate`) |
 | Domain guards, not policy | Whether the issuer admits client documents at all (`service.PlatformClientDocuments`, the server's `oauth.client_documents`); a document on the server's own origin; everything read from the document (`domain.ParseClientDocument`) |
 | Call site | `service.ClientDirectory`, before the document is fetched (`document`, and `Client` for a caller that names no deployment), so a host the policy does not name is never contacted. Every lookup of such a client goes through it: the authorization endpoint, the token endpoint for a code (with the project's newest primary deployment: the deployment a code names is its sender's word until the code is redeemed, and must not choose the policy) and for each refresh (with the newest deployment to the token's issuer, so a client the policy stops naming is refused at its next refresh; the grant is not deleted, and is answered again if the host returns to the list before the session ends), and the consent step. Not gated: clients of the project's applications |
+
+## `auth.attempt.hand_off`
+
+The factors a sign-in must prove before Zitadel hands the user to the
+application (the authentication requirements ADR, #3369, §2). A project can
+publish the policy and pin it in a release. Nothing evaluates it yet: sign-in
+reads it with #3478.
+
+| | |
+|---|---|
+| Template | [`auth.attempt.hand_off.json`](../../../apps/api/internal/policy/templates/auth.attempt.hand_off.json) |
+| Settings | `mfa` (boolean): the proof must hold two different factor types. Optional, omitted means off. Only a passkey meets it so far |
+| Config rules | none |
+| Rules | `mfa`, a placeholder that holds for every value, so the template has a rule named after its setting. The enforcement replaces it |
+| Context | none yet |
+| Context builder and check | none yet (#3478) |
+| Denial | none yet |
+| Call site | none yet. No dry run (`POST /policies/evaluate` refuses the operation with `req.invalid`) and no `zitadel policy test` cases |
+
+## `auth.factor.enroll`
+
+How a user enrolls a factor that a sign-in requires (the authentication
+requirements ADR, #3369, §4.3). A project can publish the policy and pin it in
+a release. Nothing evaluates it yet: enrollment reads it with #3523, and the
+enrollment link with #3485.
+
+| | |
+|---|---|
+| Template | [`auth.factor.enroll.json`](../../../apps/api/internal/policy/templates/auth.factor.enroll.json) |
+| Settings | `first_enrollment` (one of `none`): a user without a passkey enrolls one after an existing method; `factor_enrollment_link_seconds` (1 to 2147483647): how long a passkey enrollment link an administrator issues stays valid. Both optional, omitted means off |
+| Config rules | none |
+| Rules | `first_enrollment` and `factor_enrollment_link_seconds`, placeholders that hold for every value the settings accept, so the template has a rule named after each setting. The enforcement replaces them |
+| Context | none yet |
+| Context builder and check | none yet (#3523, #3485) |
+| Denial | none yet |
+| Call site | none yet. No dry run (`POST /policies/evaluate` refuses the operation with `req.invalid`) and no `zitadel policy test` cases |

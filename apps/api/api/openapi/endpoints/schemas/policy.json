@@ -13,7 +13,13 @@
   },
   "oneOf": [
     {
+      "$ref": "#/$defs/AttemptHandOffPolicyInput"
+    },
+    {
       "$ref": "#/$defs/ClientAdmitPolicyInput"
+    },
+    {
+      "$ref": "#/$defs/FactorEnrollPolicyInput"
     },
     {
       "$ref": "#/$defs/PasswordSetPolicyInput"
@@ -24,6 +30,39 @@
   ],
   "unevaluatedProperties": false,
   "$defs": {
+    "AttemptHandOffPolicyInput": {
+      "title": "AttemptHandOffPolicyInput",
+      "type": "object",
+      "description": "A publish of the hand-off policy: what a sign-in must prove before Zitadel\nhands the user to the application. Sign-in does not read it yet.\n",
+      "required": [
+        "operation",
+        "config"
+      ],
+      "properties": {
+        "operation": {
+          "type": "string",
+          "enum": [
+            "auth.attempt.hand_off"
+          ],
+          "description": "The operation the policy guards."
+        },
+        "config": {
+          "$ref": "#/$defs/AttemptHandOffConfig"
+        }
+      }
+    },
+    "AttemptHandOffConfig": {
+      "title": "AttemptHandOffPolicyConfig",
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The settings of an `auth.attempt.hand_off` policy: what a sign-in must\nprove before Zitadel hands the user to the application. Every setting is\noptional; a setting left out switches its rule off, and `{}` switches every\nrule off. There are no defaults. Sign-in does not read the policy yet, so a\npublished policy changes no sign-in.\n",
+      "properties": {
+        "mfa": {
+          "type": "boolean",
+          "description": "Whether a sign-in must prove two different factor types. Only a passkey\nmeets it so far. It has no effect yet.\n"
+        }
+      }
+    },
     "ClientAdmitPolicyInput": {
       "title": "ClientAdmitPolicyInput",
       "type": "object",
@@ -63,6 +102,48 @@
             "x-zitadel-pattern-message": "must be a host in lower case, such as client.example.com, with :port only when its client IDs name one"
           },
           "description": "The hosts whose client documents are admitted. A client is admitted\nwhen the host of its client ID is one of them, spelled as the client\nID spells it: lower case, with `:port` when the URL names one, for\nexample `claude.ai`. A host is matched whole: `claude.ai` does not\nadmit `sub.claude.ai`. An empty list admits no such client. A document\non a host not listed is never fetched.\n"
+        }
+      }
+    },
+    "FactorEnrollPolicyInput": {
+      "title": "FactorEnrollPolicyInput",
+      "type": "object",
+      "description": "A publish of the enrollment policy: how a user enrolls a factor that a\nsign-in requires. Enrollment does not read it yet.\n",
+      "required": [
+        "operation",
+        "config"
+      ],
+      "properties": {
+        "operation": {
+          "type": "string",
+          "enum": [
+            "auth.factor.enroll"
+          ],
+          "description": "The operation the policy guards."
+        },
+        "config": {
+          "$ref": "#/$defs/FactorEnrollConfig"
+        }
+      }
+    },
+    "FactorEnrollConfig": {
+      "title": "FactorEnrollPolicyConfig",
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The settings of an `auth.factor.enroll` policy: how a user enrolls a\nfactor that a sign-in requires. Every setting is optional; a setting left\nout switches its rule off, and `{}` switches every rule off. There are no\ndefaults. Enrollment does not read the policy yet, so a published policy\nchanges no enrollment.\n",
+      "properties": {
+        "first_enrollment": {
+          "type": "string",
+          "enum": [
+            "none"
+          ],
+          "description": "How a user without a passkey enrolls the first one. `none`: the user\nenrolls it after signing in with an existing method. It has no effect\nyet.\n"
+        },
+        "factor_enrollment_link_seconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647,
+          "description": "How many seconds a passkey enrollment link that an administrator issues\nstays valid. It has no effect yet.\n"
         }
       }
     },

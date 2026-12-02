@@ -339,6 +339,83 @@ func TestBuildRelease(t *testing.T) {
 		assert.Equal(t, 12, applied(t))
 	})
 
+	t.Run("pins the authentication requirement policies", func(t *testing.T) {
+		own, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		require.NoError(t, err)
+		ownClient, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
+		require.NoError(t, err)
+		harness.SetProjectSecretOnApiClient(t, ownClient, own)
+
+		// A schema with passkeys and a flow that offers them on sign-in and
+		// on sign-up, so the release checks on mfa accept the bundle.
+		var userSchema api.UserSchema
+		require.NoError(t, userSchema.UnmarshalJSON(fmt.Appendf(nil, `{
+			"$schema": "https://json-schema.org/draft/2020-12/schema",
+			"kind": "user-schema",
+			"metaSchema": "%s/user-schema.json",
+			"objectType": "mfa-user",
+			"x-auth-methods": {"password": {"enabled": true}, "passkey": {"enabled": true}},
+			"x-identifier": "email",
+			"properties": {"email": {"type": "string", "format": "email", "x-unique": "project"}}
+		}`, helpers.BuiltinSchemaBaseURL)))
+		flow := api.FlowDefinition{
+			Name:       "mfa-login",
+			UserSchema: "mfa-user",
+			Purposes:   api.FlowDefinitionPurposes{"login": "login", "register": "register"},
+			Steps: []api.FlowDefinitionStep{
+				{
+					Name:    "login",
+					Actions: []api.StepAction{{Name: "passkey", Kind: api.StepActionKindPasskey, Primary: api.NewOptBool(true)}},
+					Transitions: api.NewOptFlowDefinitionStepTransitions(api.FlowDefinitionStepTransitions{
+						"passkey": api.FlowDefinitionStepTransitionsItem{Target: api.NewOptString("done")},
+					}),
+				},
+				{
+					Name:    "register",
+					Fields:  []string{"email"},
+					Actions: []api.StepAction{{Name: "passkey_register", Kind: api.StepActionKindPasskeyRegister, Primary: api.NewOptBool(true)}},
+					Transitions: api.NewOptFlowDefinitionStepTransitions(api.FlowDefinitionStepTransitions{
+						"passkey_register": api.FlowDefinitionStepTransitionsItem{Target: api.NewOptString("done")},
+					}),
+				},
+				{Name: "done", Complete: api.NewOptFlowDefinitionStepComplete(api.FlowDefinitionStepCompleteRedirect)},
+			},
+		}
+
+		resp, err := ownClient.BuildRelease(t.Context(), &api.BuildReleaseRequest{
+			Bundle: api.ConfigurationBundle{
+				Schemas: []api.ConfigurationBundleSchemasItem{{
+					Type:       api.UserSchemaConfigurationBundleSchemasItem,
+					UserSchema: userSchema,
+				}},
+				FlowDefinitions: []api.FlowDefinition{flow},
+				Policies: []api.PublishPolicyRequest{
+					api.NewAttemptHandOffPolicyInputPublishPolicyRequest(api.AttemptHandOffPolicyInput{
+						Operation: api.AttemptHandOffPolicyInputOperationAuthAttemptHandOff,
+						Config:    api.AttemptHandOffConfig{Mfa: api.NewOptBool(true)},
+					}),
+					api.NewFactorEnrollPolicyInputPublishPolicyRequest(api.FactorEnrollPolicyInput{
+						Operation: api.FactorEnrollPolicyInputOperationAuthFactorEnroll,
+						Config: api.FactorEnrollConfig{
+							FirstEnrollment: api.NewOptFactorEnrollConfigFirstEnrollment(api.FactorEnrollConfigFirstEnrollmentNone),
+						},
+					}),
+				},
+			},
+		}, api.BuildReleaseParams{ProjectID: api.ProjectID(own.ID)})
+		require.NoError(t, err)
+		require.IsType(t, &api.BuildReleaseCreated{}, resp, helpers.MustMarshal(t, resp))
+
+		var pinned []string
+		for _, pointer := range api.Release(*resp.(*api.BuildReleaseCreated)).Pointers {
+			if pointer.Kind == api.ReleasePointerKindPolicy {
+				assert.True(t, domain.PrefixPolicyRevision.Matches(pointer.RevisionID), pointer.RevisionID)
+				pinned = append(pinned, pointer.Handle)
+			}
+		}
+		assert.ElementsMatch(t, []string{domain.PolicyOperationAttemptHandOff, domain.PolicyOperationFactorEnroll}, pinned)
+	})
+
 	t.Run("refuses a policy its template refuses, and two for one operation", func(t *testing.T) {
 		resp, err := client.BuildRelease(t.Context(), &api.BuildReleaseRequest{
 			Bundle: api.ConfigurationBundle{Policies: []api.PublishPolicyRequest{

@@ -49,6 +49,13 @@ func passwordSetPolicy(t *testing.T, resp any) api.PasswordSetPolicy {
 // the status and the error code.
 func publishRawPolicy(t *testing.T, token, projectID, body string) (int, api.ErrorCode) {
 	t.Helper()
+	status, details := publishRawPolicyError(t, token, projectID, body)
+	return status, details.Code
+}
+
+// publishRawPolicyError is publishRawPolicy with the whole error body.
+func publishRawPolicyError(t *testing.T, token, projectID, body string) (int, api.ErrorDetails) {
+	t.Helper()
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost,
 		harness.APIBaseURL(t)+"/policies?project_id="+url.QueryEscape(projectID),
 		strings.NewReader(body),
@@ -61,7 +68,7 @@ func publishRawPolicy(t *testing.T, token, projectID, body string) (int, api.Err
 	defer resp.Body.Close()
 	raw, err := io.ReadAll(resp.Body)
 	require.NoError(t, err)
-	return resp.StatusCode, helpers.MustUnmarshal[api.ErrorDetails](t, raw).Code
+	return resp.StatusCode, *helpers.MustUnmarshal[api.ErrorDetails](t, raw)
 }
 
 // TestPolicies covers publishing a policy and reading it back: by id, in the
@@ -306,6 +313,69 @@ func TestPolicies(t *testing.T) {
 		require.NoError(t, err)
 		require.IsType(t, &api.ListPoliciesResponse{}, list, helpers.MustMarshal(t, list))
 		assert.Empty(t, list.(*api.ListPoliciesResponse).Policies)
+	})
+
+	// The earlier subtests count this project's policies, so these publish
+	// last.
+	t.Run("the authentication requirement policies publish and read back", func(t *testing.T) {
+		readBack := func(t *testing.T, id api.PolicyID) *api.Policy {
+			t.Helper()
+			resp, err := client.GetPolicy(t.Context(), api.GetPolicyParams{ProjectID: api.ProjectID(project.ID), PolicyID: id})
+			require.NoError(t, err)
+			require.IsType(t, &api.Policy{}, resp, helpers.MustMarshal(t, resp))
+			return resp.(*api.Policy)
+		}
+
+		handOffConfig := api.AttemptHandOffConfig{Mfa: api.NewOptBool(true)}
+		resp, err := client.PublishPolicy(t.Context(), api.NewAttemptHandOffPolicyInputPublishPolicyRequest(api.AttemptHandOffPolicyInput{
+			Operation: api.AttemptHandOffPolicyInputOperationAuthAttemptHandOff,
+			Config:    handOffConfig,
+		}), api.PublishPolicyParams{ProjectID: api.ProjectID(project.ID)})
+		require.NoError(t, err)
+		require.IsType(t, &api.Policy{}, resp, helpers.MustMarshal(t, resp))
+		handOff, ok := resp.(*api.Policy).GetAttemptHandOffPolicy()
+		require.True(t, ok, helpers.MustMarshal(t, resp))
+		read, ok := readBack(t, handOff.ID).GetAttemptHandOffPolicy()
+		require.True(t, ok)
+		assert.Equal(t, handOffConfig, read.Config)
+
+		enrollConfig := api.FactorEnrollConfig{
+			FirstEnrollment:             api.NewOptFactorEnrollConfigFirstEnrollment(api.FactorEnrollConfigFirstEnrollmentNone),
+			FactorEnrollmentLinkSeconds: api.NewOptInt(86400),
+		}
+		resp, err = client.PublishPolicy(t.Context(), api.NewFactorEnrollPolicyInputPublishPolicyRequest(api.FactorEnrollPolicyInput{
+			Operation: api.FactorEnrollPolicyInputOperationAuthFactorEnroll,
+			Config:    enrollConfig,
+		}), api.PublishPolicyParams{ProjectID: api.ProjectID(project.ID)})
+		require.NoError(t, err)
+		require.IsType(t, &api.Policy{}, resp, helpers.MustMarshal(t, resp))
+		enroll, ok := resp.(*api.Policy).GetFactorEnrollPolicy()
+		require.True(t, ok, helpers.MustMarshal(t, resp))
+		readEnroll, ok := readBack(t, enroll.ID).GetFactorEnrollPolicy()
+		require.True(t, ok)
+		assert.Equal(t, enrollConfig, readEnroll.Config)
+	})
+
+	t.Run("an enrollment setting outside the typed request is malformed", func(t *testing.T) {
+		publish := func(t *testing.T, config string) (int, api.ErrorDetails) {
+			t.Helper()
+			return publishRawPolicyError(t, client.Token(), project.ID, `{"operation": "auth.factor.enroll", "config": `+config+`}`)
+		}
+
+		status, body := publish(t, `{"first_enrollment": "admin"}`)
+		assert.Equal(t, http.StatusBadRequest, status)
+		assert.Equal(t, api.ErrorCode("req.invalid"), body.Code)
+
+		status, body = publish(t, `{"factor_enrollment_link_seconds": 0}`)
+		assert.Equal(t, http.StatusBadRequest, status)
+		assert.Equal(t, api.ErrorCode("req.invalid"), body.Code)
+		assert.JSONEq(t, `{"fields":["config.factor_enrollment_link_seconds"]}`, string(body.Details.Value["details"]), helpers.MustMarshal(t, body))
+
+		// A string where an integer belongs fails while the body is decoded,
+		// and that error names no field, so only the code is pinned.
+		status, body = publish(t, `{"factor_enrollment_link_seconds": "60"}`)
+		assert.Equal(t, http.StatusBadRequest, status)
+		assert.Equal(t, api.ErrorCode("req.invalid"), body.Code)
 	})
 }
 

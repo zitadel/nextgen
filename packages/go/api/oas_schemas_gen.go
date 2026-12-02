@@ -4024,6 +4024,213 @@ func (s *AttStaleChallengeDetails) init() AttStaleChallengeDetails {
 	return m
 }
 
+// The settings of an `auth.attempt.hand_off` policy: what a sign-in must prove before Zitadel hands
+// the user to the application. Every setting is optional; a setting left out switches its rule off,
+// and `{}` switches every rule off. There are no defaults. Sign-in does not read the policy yet, so a
+// published policy changes no sign-in.
+// Ref: #
+type AttemptHandOffConfig struct {
+	// Whether a sign-in must prove two different factor types. Only a passkey meets it so far. It has no
+	// effect yet.
+	Mfa OptBool `json:"mfa"`
+}
+
+// GetMfa returns the value of Mfa.
+func (s *AttemptHandOffConfig) GetMfa() OptBool {
+	return s.Mfa
+}
+
+// SetMfa sets the value of Mfa.
+func (s *AttemptHandOffConfig) SetMfa(val OptBool) {
+	s.Mfa = val
+}
+
+// One revision of a project's `auth.attempt.hand_off` policy. `id` is shared by every revision of the
+// operation's policy; `revision_id` names this revision.
+// Ref: #
+type AttemptHandOffPolicy struct {
+	ID         PolicyID         `json:"id"`
+	RevisionID PolicyRevisionID `json:"revision_id"`
+	// The project the policy belongs to.
+	ProjectID ProjectID `json:"project_id"`
+	// The operation the policy guards.
+	Operation AttemptHandOffPolicyOperation `json:"operation"`
+	Config    AttemptHandOffConfig          `json:"config"`
+	// When the operation's policy was first published.
+	CreatedAt time.Time `json:"created_at"`
+	// When this revision was published.
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// GetID returns the value of ID.
+func (s *AttemptHandOffPolicy) GetID() PolicyID {
+	return s.ID
+}
+
+// GetRevisionID returns the value of RevisionID.
+func (s *AttemptHandOffPolicy) GetRevisionID() PolicyRevisionID {
+	return s.RevisionID
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *AttemptHandOffPolicy) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetOperation returns the value of Operation.
+func (s *AttemptHandOffPolicy) GetOperation() AttemptHandOffPolicyOperation {
+	return s.Operation
+}
+
+// GetConfig returns the value of Config.
+func (s *AttemptHandOffPolicy) GetConfig() AttemptHandOffConfig {
+	return s.Config
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *AttemptHandOffPolicy) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetUpdatedAt returns the value of UpdatedAt.
+func (s *AttemptHandOffPolicy) GetUpdatedAt() time.Time {
+	return s.UpdatedAt
+}
+
+// SetID sets the value of ID.
+func (s *AttemptHandOffPolicy) SetID(val PolicyID) {
+	s.ID = val
+}
+
+// SetRevisionID sets the value of RevisionID.
+func (s *AttemptHandOffPolicy) SetRevisionID(val PolicyRevisionID) {
+	s.RevisionID = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *AttemptHandOffPolicy) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetOperation sets the value of Operation.
+func (s *AttemptHandOffPolicy) SetOperation(val AttemptHandOffPolicyOperation) {
+	s.Operation = val
+}
+
+// SetConfig sets the value of Config.
+func (s *AttemptHandOffPolicy) SetConfig(val AttemptHandOffConfig) {
+	s.Config = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *AttemptHandOffPolicy) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetUpdatedAt sets the value of UpdatedAt.
+func (s *AttemptHandOffPolicy) SetUpdatedAt(val time.Time) {
+	s.UpdatedAt = val
+}
+
+// A publish of the hand-off policy: what a sign-in must prove before Zitadel hands the user to the
+// application. Sign-in does not read it yet.
+// Ref: #
+type AttemptHandOffPolicyInput struct {
+	// The operation the policy guards.
+	Operation AttemptHandOffPolicyInputOperation `json:"operation"`
+	Config    AttemptHandOffConfig               `json:"config"`
+}
+
+// GetOperation returns the value of Operation.
+func (s *AttemptHandOffPolicyInput) GetOperation() AttemptHandOffPolicyInputOperation {
+	return s.Operation
+}
+
+// GetConfig returns the value of Config.
+func (s *AttemptHandOffPolicyInput) GetConfig() AttemptHandOffConfig {
+	return s.Config
+}
+
+// SetOperation sets the value of Operation.
+func (s *AttemptHandOffPolicyInput) SetOperation(val AttemptHandOffPolicyInputOperation) {
+	s.Operation = val
+}
+
+// SetConfig sets the value of Config.
+func (s *AttemptHandOffPolicyInput) SetConfig(val AttemptHandOffConfig) {
+	s.Config = val
+}
+
+// The operation the policy guards.
+type AttemptHandOffPolicyInputOperation string
+
+const (
+	AttemptHandOffPolicyInputOperationAuthAttemptHandOff AttemptHandOffPolicyInputOperation = "auth.attempt.hand_off"
+)
+
+// AllValues returns all AttemptHandOffPolicyInputOperation values.
+func (AttemptHandOffPolicyInputOperation) AllValues() []AttemptHandOffPolicyInputOperation {
+	return []AttemptHandOffPolicyInputOperation{
+		AttemptHandOffPolicyInputOperationAuthAttemptHandOff,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AttemptHandOffPolicyInputOperation) MarshalText() ([]byte, error) {
+	switch s {
+	case AttemptHandOffPolicyInputOperationAuthAttemptHandOff:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AttemptHandOffPolicyInputOperation) UnmarshalText(data []byte) error {
+	switch AttemptHandOffPolicyInputOperation(data) {
+	case AttemptHandOffPolicyInputOperationAuthAttemptHandOff:
+		*s = AttemptHandOffPolicyInputOperationAuthAttemptHandOff
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The operation the policy guards.
+type AttemptHandOffPolicyOperation string
+
+const (
+	AttemptHandOffPolicyOperationAuthAttemptHandOff AttemptHandOffPolicyOperation = "auth.attempt.hand_off"
+)
+
+// AllValues returns all AttemptHandOffPolicyOperation values.
+func (AttemptHandOffPolicyOperation) AllValues() []AttemptHandOffPolicyOperation {
+	return []AttemptHandOffPolicyOperation{
+		AttemptHandOffPolicyOperationAuthAttemptHandOff,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AttemptHandOffPolicyOperation) MarshalText() ([]byte, error) {
+	switch s {
+	case AttemptHandOffPolicyOperationAuthAttemptHandOff:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AttemptHandOffPolicyOperation) UnmarshalText(data []byte) error {
+	switch AttemptHandOffPolicyOperation(data) {
+	case AttemptHandOffPolicyOperationAuthAttemptHandOff:
+		*s = AttemptHandOffPolicyOperationAuthAttemptHandOff
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 type AttemptID string
 
 // Merged schema.
@@ -33755,6 +33962,262 @@ func (s *ExchangeRequest) SetHandoffToken(val string) {
 // SetTTL sets the value of TTL.
 func (s *ExchangeRequest) SetTTL(val OptDuration) {
 	s.TTL = val
+}
+
+// The settings of an `auth.factor.enroll` policy: how a user enrolls a factor that a sign-in requires.
+// Every setting is optional; a setting left out switches its rule off, and `{}` switches every rule
+// off. There are no defaults. Enrollment does not read the policy yet, so a published policy changes
+// no enrollment.
+// Ref: #
+type FactorEnrollConfig struct {
+	// How a user without a passkey enrolls the first one. `none`: the user enrolls it after signing in
+	// with an existing method. It has no effect yet.
+	FirstEnrollment OptFactorEnrollConfigFirstEnrollment `json:"first_enrollment"`
+	// How many seconds a passkey enrollment link that an administrator issues stays valid. It has no
+	// effect yet.
+	FactorEnrollmentLinkSeconds OptInt `json:"factor_enrollment_link_seconds"`
+}
+
+// GetFirstEnrollment returns the value of FirstEnrollment.
+func (s *FactorEnrollConfig) GetFirstEnrollment() OptFactorEnrollConfigFirstEnrollment {
+	return s.FirstEnrollment
+}
+
+// GetFactorEnrollmentLinkSeconds returns the value of FactorEnrollmentLinkSeconds.
+func (s *FactorEnrollConfig) GetFactorEnrollmentLinkSeconds() OptInt {
+	return s.FactorEnrollmentLinkSeconds
+}
+
+// SetFirstEnrollment sets the value of FirstEnrollment.
+func (s *FactorEnrollConfig) SetFirstEnrollment(val OptFactorEnrollConfigFirstEnrollment) {
+	s.FirstEnrollment = val
+}
+
+// SetFactorEnrollmentLinkSeconds sets the value of FactorEnrollmentLinkSeconds.
+func (s *FactorEnrollConfig) SetFactorEnrollmentLinkSeconds(val OptInt) {
+	s.FactorEnrollmentLinkSeconds = val
+}
+
+// How a user without a passkey enrolls the first one. `none`: the user enrolls it after signing in
+// with an existing method. It has no effect yet.
+type FactorEnrollConfigFirstEnrollment string
+
+const (
+	FactorEnrollConfigFirstEnrollmentNone FactorEnrollConfigFirstEnrollment = "none"
+)
+
+// AllValues returns all FactorEnrollConfigFirstEnrollment values.
+func (FactorEnrollConfigFirstEnrollment) AllValues() []FactorEnrollConfigFirstEnrollment {
+	return []FactorEnrollConfigFirstEnrollment{
+		FactorEnrollConfigFirstEnrollmentNone,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FactorEnrollConfigFirstEnrollment) MarshalText() ([]byte, error) {
+	switch s {
+	case FactorEnrollConfigFirstEnrollmentNone:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FactorEnrollConfigFirstEnrollment) UnmarshalText(data []byte) error {
+	switch FactorEnrollConfigFirstEnrollment(data) {
+	case FactorEnrollConfigFirstEnrollmentNone:
+		*s = FactorEnrollConfigFirstEnrollmentNone
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// One revision of a project's `auth.factor.enroll` policy. `id` is shared by every revision of the
+// operation's policy; `revision_id` names this revision.
+// Ref: #
+type FactorEnrollPolicy struct {
+	ID         PolicyID         `json:"id"`
+	RevisionID PolicyRevisionID `json:"revision_id"`
+	// The project the policy belongs to.
+	ProjectID ProjectID `json:"project_id"`
+	// The operation the policy guards.
+	Operation FactorEnrollPolicyOperation `json:"operation"`
+	Config    FactorEnrollConfig          `json:"config"`
+	// When the operation's policy was first published.
+	CreatedAt time.Time `json:"created_at"`
+	// When this revision was published.
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// GetID returns the value of ID.
+func (s *FactorEnrollPolicy) GetID() PolicyID {
+	return s.ID
+}
+
+// GetRevisionID returns the value of RevisionID.
+func (s *FactorEnrollPolicy) GetRevisionID() PolicyRevisionID {
+	return s.RevisionID
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *FactorEnrollPolicy) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetOperation returns the value of Operation.
+func (s *FactorEnrollPolicy) GetOperation() FactorEnrollPolicyOperation {
+	return s.Operation
+}
+
+// GetConfig returns the value of Config.
+func (s *FactorEnrollPolicy) GetConfig() FactorEnrollConfig {
+	return s.Config
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *FactorEnrollPolicy) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetUpdatedAt returns the value of UpdatedAt.
+func (s *FactorEnrollPolicy) GetUpdatedAt() time.Time {
+	return s.UpdatedAt
+}
+
+// SetID sets the value of ID.
+func (s *FactorEnrollPolicy) SetID(val PolicyID) {
+	s.ID = val
+}
+
+// SetRevisionID sets the value of RevisionID.
+func (s *FactorEnrollPolicy) SetRevisionID(val PolicyRevisionID) {
+	s.RevisionID = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *FactorEnrollPolicy) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetOperation sets the value of Operation.
+func (s *FactorEnrollPolicy) SetOperation(val FactorEnrollPolicyOperation) {
+	s.Operation = val
+}
+
+// SetConfig sets the value of Config.
+func (s *FactorEnrollPolicy) SetConfig(val FactorEnrollConfig) {
+	s.Config = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *FactorEnrollPolicy) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetUpdatedAt sets the value of UpdatedAt.
+func (s *FactorEnrollPolicy) SetUpdatedAt(val time.Time) {
+	s.UpdatedAt = val
+}
+
+// A publish of the enrollment policy: how a user enrolls a factor that a sign-in requires. Enrollment
+// does not read it yet.
+// Ref: #
+type FactorEnrollPolicyInput struct {
+	// The operation the policy guards.
+	Operation FactorEnrollPolicyInputOperation `json:"operation"`
+	Config    FactorEnrollConfig               `json:"config"`
+}
+
+// GetOperation returns the value of Operation.
+func (s *FactorEnrollPolicyInput) GetOperation() FactorEnrollPolicyInputOperation {
+	return s.Operation
+}
+
+// GetConfig returns the value of Config.
+func (s *FactorEnrollPolicyInput) GetConfig() FactorEnrollConfig {
+	return s.Config
+}
+
+// SetOperation sets the value of Operation.
+func (s *FactorEnrollPolicyInput) SetOperation(val FactorEnrollPolicyInputOperation) {
+	s.Operation = val
+}
+
+// SetConfig sets the value of Config.
+func (s *FactorEnrollPolicyInput) SetConfig(val FactorEnrollConfig) {
+	s.Config = val
+}
+
+// The operation the policy guards.
+type FactorEnrollPolicyInputOperation string
+
+const (
+	FactorEnrollPolicyInputOperationAuthFactorEnroll FactorEnrollPolicyInputOperation = "auth.factor.enroll"
+)
+
+// AllValues returns all FactorEnrollPolicyInputOperation values.
+func (FactorEnrollPolicyInputOperation) AllValues() []FactorEnrollPolicyInputOperation {
+	return []FactorEnrollPolicyInputOperation{
+		FactorEnrollPolicyInputOperationAuthFactorEnroll,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FactorEnrollPolicyInputOperation) MarshalText() ([]byte, error) {
+	switch s {
+	case FactorEnrollPolicyInputOperationAuthFactorEnroll:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FactorEnrollPolicyInputOperation) UnmarshalText(data []byte) error {
+	switch FactorEnrollPolicyInputOperation(data) {
+	case FactorEnrollPolicyInputOperationAuthFactorEnroll:
+		*s = FactorEnrollPolicyInputOperationAuthFactorEnroll
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The operation the policy guards.
+type FactorEnrollPolicyOperation string
+
+const (
+	FactorEnrollPolicyOperationAuthFactorEnroll FactorEnrollPolicyOperation = "auth.factor.enroll"
+)
+
+// AllValues returns all FactorEnrollPolicyOperation values.
+func (FactorEnrollPolicyOperation) AllValues() []FactorEnrollPolicyOperation {
+	return []FactorEnrollPolicyOperation{
+		FactorEnrollPolicyOperationAuthFactorEnroll,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FactorEnrollPolicyOperation) MarshalText() ([]byte, error) {
+	switch s {
+	case FactorEnrollPolicyOperationAuthFactorEnroll:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FactorEnrollPolicyOperation) UnmarshalText(data []byte) error {
+	switch FactorEnrollPolicyOperation(data) {
+	case FactorEnrollPolicyOperationAuthFactorEnroll:
+		*s = FactorEnrollPolicyOperationAuthFactorEnroll
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // An authentication factor method.
@@ -70529,6 +70992,52 @@ func (o OptEvtPermissionDeniedDetails) Or(d EvtPermissionDeniedDetails) EvtPermi
 	return d
 }
 
+// NewOptFactorEnrollConfigFirstEnrollment returns new OptFactorEnrollConfigFirstEnrollment with value set to v.
+func NewOptFactorEnrollConfigFirstEnrollment(v FactorEnrollConfigFirstEnrollment) OptFactorEnrollConfigFirstEnrollment {
+	return OptFactorEnrollConfigFirstEnrollment{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptFactorEnrollConfigFirstEnrollment is optional FactorEnrollConfigFirstEnrollment.
+type OptFactorEnrollConfigFirstEnrollment struct {
+	Value FactorEnrollConfigFirstEnrollment
+	Set   bool
+}
+
+// IsSet returns true if OptFactorEnrollConfigFirstEnrollment was set.
+func (o OptFactorEnrollConfigFirstEnrollment) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptFactorEnrollConfigFirstEnrollment) Reset() {
+	var v FactorEnrollConfigFirstEnrollment
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptFactorEnrollConfigFirstEnrollment) SetTo(v FactorEnrollConfigFirstEnrollment) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptFactorEnrollConfigFirstEnrollment) Get() (v FactorEnrollConfigFirstEnrollment, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptFactorEnrollConfigFirstEnrollment) Or(d FactorEnrollConfigFirstEnrollment) FactorEnrollConfigFirstEnrollment {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptFieldValidation returns new OptFieldValidation with value set to v.
 func NewOptFieldValidation(v FieldValidation) OptFieldValidation {
 	return OptFieldValidation{
@@ -91087,10 +91596,12 @@ func (s *PolRevisionConflictDetails) init() PolRevisionConflictDetails {
 // Policy represents sum type.
 type Policy struct {
 	// Type selects the active sum variant, switch on this field.
-	Type              PolicyType
-	ClientAdmitPolicy ClientAdmitPolicy
-	PasswordSetPolicy PasswordSetPolicy
-	UserCreatePolicy  UserCreatePolicy
+	Type                 PolicyType
+	AttemptHandOffPolicy AttemptHandOffPolicy
+	ClientAdmitPolicy    ClientAdmitPolicy
+	FactorEnrollPolicy   FactorEnrollPolicy
+	PasswordSetPolicy    PasswordSetPolicy
+	UserCreatePolicy     UserCreatePolicy
 }
 
 // PolicyType is oneOf type of Policy.
@@ -91098,19 +91609,48 @@ type PolicyType string
 
 // Possible values for PolicyType.
 const (
-	ClientAdmitPolicyPolicy PolicyType = "auth.client.admit"
-	PasswordSetPolicyPolicy PolicyType = "auth.factor.password.set"
-	UserCreatePolicyPolicy  PolicyType = "user.create"
+	AttemptHandOffPolicyPolicy PolicyType = "auth.attempt.hand_off"
+	ClientAdmitPolicyPolicy    PolicyType = "auth.client.admit"
+	FactorEnrollPolicyPolicy   PolicyType = "auth.factor.enroll"
+	PasswordSetPolicyPolicy    PolicyType = "auth.factor.password.set"
+	UserCreatePolicyPolicy     PolicyType = "user.create"
 )
+
+// IsAttemptHandOffPolicy reports whether Policy is AttemptHandOffPolicy.
+func (s Policy) IsAttemptHandOffPolicy() bool { return s.Type == AttemptHandOffPolicyPolicy }
 
 // IsClientAdmitPolicy reports whether Policy is ClientAdmitPolicy.
 func (s Policy) IsClientAdmitPolicy() bool { return s.Type == ClientAdmitPolicyPolicy }
+
+// IsFactorEnrollPolicy reports whether Policy is FactorEnrollPolicy.
+func (s Policy) IsFactorEnrollPolicy() bool { return s.Type == FactorEnrollPolicyPolicy }
 
 // IsPasswordSetPolicy reports whether Policy is PasswordSetPolicy.
 func (s Policy) IsPasswordSetPolicy() bool { return s.Type == PasswordSetPolicyPolicy }
 
 // IsUserCreatePolicy reports whether Policy is UserCreatePolicy.
 func (s Policy) IsUserCreatePolicy() bool { return s.Type == UserCreatePolicyPolicy }
+
+// SetAttemptHandOffPolicy sets Policy to AttemptHandOffPolicy.
+func (s *Policy) SetAttemptHandOffPolicy(v AttemptHandOffPolicy) {
+	s.Type = AttemptHandOffPolicyPolicy
+	s.AttemptHandOffPolicy = v
+}
+
+// GetAttemptHandOffPolicy returns AttemptHandOffPolicy and true boolean if Policy is AttemptHandOffPolicy.
+func (s Policy) GetAttemptHandOffPolicy() (v AttemptHandOffPolicy, ok bool) {
+	if !s.IsAttemptHandOffPolicy() {
+		return v, false
+	}
+	return s.AttemptHandOffPolicy, true
+}
+
+// NewAttemptHandOffPolicyPolicy returns new Policy from AttemptHandOffPolicy.
+func NewAttemptHandOffPolicyPolicy(v AttemptHandOffPolicy) Policy {
+	var s Policy
+	s.SetAttemptHandOffPolicy(v)
+	return s
+}
 
 // SetClientAdmitPolicy sets Policy to ClientAdmitPolicy.
 func (s *Policy) SetClientAdmitPolicy(v ClientAdmitPolicy) {
@@ -91130,6 +91670,27 @@ func (s Policy) GetClientAdmitPolicy() (v ClientAdmitPolicy, ok bool) {
 func NewClientAdmitPolicyPolicy(v ClientAdmitPolicy) Policy {
 	var s Policy
 	s.SetClientAdmitPolicy(v)
+	return s
+}
+
+// SetFactorEnrollPolicy sets Policy to FactorEnrollPolicy.
+func (s *Policy) SetFactorEnrollPolicy(v FactorEnrollPolicy) {
+	s.Type = FactorEnrollPolicyPolicy
+	s.FactorEnrollPolicy = v
+}
+
+// GetFactorEnrollPolicy returns FactorEnrollPolicy and true boolean if Policy is FactorEnrollPolicy.
+func (s Policy) GetFactorEnrollPolicy() (v FactorEnrollPolicy, ok bool) {
+	if !s.IsFactorEnrollPolicy() {
+		return v, false
+	}
+	return s.FactorEnrollPolicy, true
+}
+
+// NewFactorEnrollPolicyPolicy returns new Policy from FactorEnrollPolicy.
+func NewFactorEnrollPolicyPolicy(v FactorEnrollPolicy) Policy {
+	var s Policy
+	s.SetFactorEnrollPolicy(v)
 	return s
 }
 
@@ -92694,7 +93255,9 @@ type PolicyID string
 type PolicyOperation string
 
 const (
+	PolicyOperationAuthAttemptHandOff    PolicyOperation = "auth.attempt.hand_off"
 	PolicyOperationAuthClientAdmit       PolicyOperation = "auth.client.admit"
+	PolicyOperationAuthFactorEnroll      PolicyOperation = "auth.factor.enroll"
 	PolicyOperationAuthFactorPasswordSet PolicyOperation = "auth.factor.password.set"
 	PolicyOperationUserCreate            PolicyOperation = "user.create"
 )
@@ -92702,7 +93265,9 @@ const (
 // AllValues returns all PolicyOperation values.
 func (PolicyOperation) AllValues() []PolicyOperation {
 	return []PolicyOperation{
+		PolicyOperationAuthAttemptHandOff,
 		PolicyOperationAuthClientAdmit,
+		PolicyOperationAuthFactorEnroll,
 		PolicyOperationAuthFactorPasswordSet,
 		PolicyOperationUserCreate,
 	}
@@ -92711,7 +93276,11 @@ func (PolicyOperation) AllValues() []PolicyOperation {
 // MarshalText implements encoding.TextMarshaler.
 func (s PolicyOperation) MarshalText() ([]byte, error) {
 	switch s {
+	case PolicyOperationAuthAttemptHandOff:
+		return []byte(s), nil
 	case PolicyOperationAuthClientAdmit:
+		return []byte(s), nil
+	case PolicyOperationAuthFactorEnroll:
 		return []byte(s), nil
 	case PolicyOperationAuthFactorPasswordSet:
 		return []byte(s), nil
@@ -92725,8 +93294,14 @@ func (s PolicyOperation) MarshalText() ([]byte, error) {
 // UnmarshalText implements encoding.TextUnmarshaler.
 func (s *PolicyOperation) UnmarshalText(data []byte) error {
 	switch PolicyOperation(data) {
+	case PolicyOperationAuthAttemptHandOff:
+		*s = PolicyOperationAuthAttemptHandOff
+		return nil
 	case PolicyOperationAuthClientAdmit:
 		*s = PolicyOperationAuthClientAdmit
+		return nil
+	case PolicyOperationAuthFactorEnroll:
+		*s = PolicyOperationAuthFactorEnroll
 		return nil
 	case PolicyOperationAuthFactorPasswordSet:
 		*s = PolicyOperationAuthFactorPasswordSet
@@ -98460,10 +99035,12 @@ func (*PublishPolicyErrorResponseStatusCode) publishPolicyRes() {}
 // PublishPolicyRequest represents sum type.
 type PublishPolicyRequest struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                   PublishPolicyRequestType
-	ClientAdmitPolicyInput ClientAdmitPolicyInput
-	PasswordSetPolicyInput PasswordSetPolicyInput
-	UserCreatePolicyInput  UserCreatePolicyInput
+	Type                      PublishPolicyRequestType
+	AttemptHandOffPolicyInput AttemptHandOffPolicyInput
+	ClientAdmitPolicyInput    ClientAdmitPolicyInput
+	FactorEnrollPolicyInput   FactorEnrollPolicyInput
+	PasswordSetPolicyInput    PasswordSetPolicyInput
+	UserCreatePolicyInput     UserCreatePolicyInput
 }
 
 // PublishPolicyRequestType is oneOf type of PublishPolicyRequest.
@@ -98471,14 +99048,26 @@ type PublishPolicyRequestType string
 
 // Possible values for PublishPolicyRequestType.
 const (
-	ClientAdmitPolicyInputPublishPolicyRequest PublishPolicyRequestType = "auth.client.admit"
-	PasswordSetPolicyInputPublishPolicyRequest PublishPolicyRequestType = "auth.factor.password.set"
-	UserCreatePolicyInputPublishPolicyRequest  PublishPolicyRequestType = "user.create"
+	AttemptHandOffPolicyInputPublishPolicyRequest PublishPolicyRequestType = "auth.attempt.hand_off"
+	ClientAdmitPolicyInputPublishPolicyRequest    PublishPolicyRequestType = "auth.client.admit"
+	FactorEnrollPolicyInputPublishPolicyRequest   PublishPolicyRequestType = "auth.factor.enroll"
+	PasswordSetPolicyInputPublishPolicyRequest    PublishPolicyRequestType = "auth.factor.password.set"
+	UserCreatePolicyInputPublishPolicyRequest     PublishPolicyRequestType = "user.create"
 )
+
+// IsAttemptHandOffPolicyInput reports whether PublishPolicyRequest is AttemptHandOffPolicyInput.
+func (s PublishPolicyRequest) IsAttemptHandOffPolicyInput() bool {
+	return s.Type == AttemptHandOffPolicyInputPublishPolicyRequest
+}
 
 // IsClientAdmitPolicyInput reports whether PublishPolicyRequest is ClientAdmitPolicyInput.
 func (s PublishPolicyRequest) IsClientAdmitPolicyInput() bool {
 	return s.Type == ClientAdmitPolicyInputPublishPolicyRequest
+}
+
+// IsFactorEnrollPolicyInput reports whether PublishPolicyRequest is FactorEnrollPolicyInput.
+func (s PublishPolicyRequest) IsFactorEnrollPolicyInput() bool {
+	return s.Type == FactorEnrollPolicyInputPublishPolicyRequest
 }
 
 // IsPasswordSetPolicyInput reports whether PublishPolicyRequest is PasswordSetPolicyInput.
@@ -98489,6 +99078,27 @@ func (s PublishPolicyRequest) IsPasswordSetPolicyInput() bool {
 // IsUserCreatePolicyInput reports whether PublishPolicyRequest is UserCreatePolicyInput.
 func (s PublishPolicyRequest) IsUserCreatePolicyInput() bool {
 	return s.Type == UserCreatePolicyInputPublishPolicyRequest
+}
+
+// SetAttemptHandOffPolicyInput sets PublishPolicyRequest to AttemptHandOffPolicyInput.
+func (s *PublishPolicyRequest) SetAttemptHandOffPolicyInput(v AttemptHandOffPolicyInput) {
+	s.Type = AttemptHandOffPolicyInputPublishPolicyRequest
+	s.AttemptHandOffPolicyInput = v
+}
+
+// GetAttemptHandOffPolicyInput returns AttemptHandOffPolicyInput and true boolean if PublishPolicyRequest is AttemptHandOffPolicyInput.
+func (s PublishPolicyRequest) GetAttemptHandOffPolicyInput() (v AttemptHandOffPolicyInput, ok bool) {
+	if !s.IsAttemptHandOffPolicyInput() {
+		return v, false
+	}
+	return s.AttemptHandOffPolicyInput, true
+}
+
+// NewAttemptHandOffPolicyInputPublishPolicyRequest returns new PublishPolicyRequest from AttemptHandOffPolicyInput.
+func NewAttemptHandOffPolicyInputPublishPolicyRequest(v AttemptHandOffPolicyInput) PublishPolicyRequest {
+	var s PublishPolicyRequest
+	s.SetAttemptHandOffPolicyInput(v)
+	return s
 }
 
 // SetClientAdmitPolicyInput sets PublishPolicyRequest to ClientAdmitPolicyInput.
@@ -98509,6 +99119,27 @@ func (s PublishPolicyRequest) GetClientAdmitPolicyInput() (v ClientAdmitPolicyIn
 func NewClientAdmitPolicyInputPublishPolicyRequest(v ClientAdmitPolicyInput) PublishPolicyRequest {
 	var s PublishPolicyRequest
 	s.SetClientAdmitPolicyInput(v)
+	return s
+}
+
+// SetFactorEnrollPolicyInput sets PublishPolicyRequest to FactorEnrollPolicyInput.
+func (s *PublishPolicyRequest) SetFactorEnrollPolicyInput(v FactorEnrollPolicyInput) {
+	s.Type = FactorEnrollPolicyInputPublishPolicyRequest
+	s.FactorEnrollPolicyInput = v
+}
+
+// GetFactorEnrollPolicyInput returns FactorEnrollPolicyInput and true boolean if PublishPolicyRequest is FactorEnrollPolicyInput.
+func (s PublishPolicyRequest) GetFactorEnrollPolicyInput() (v FactorEnrollPolicyInput, ok bool) {
+	if !s.IsFactorEnrollPolicyInput() {
+		return v, false
+	}
+	return s.FactorEnrollPolicyInput, true
+}
+
+// NewFactorEnrollPolicyInputPublishPolicyRequest returns new PublishPolicyRequest from FactorEnrollPolicyInput.
+func NewFactorEnrollPolicyInputPublishPolicyRequest(v FactorEnrollPolicyInput) PublishPolicyRequest {
+	var s PublishPolicyRequest
+	s.SetFactorEnrollPolicyInput(v)
 	return s
 }
 

@@ -1,0 +1,15 @@
+title: AttemptHandOffPolicyConfig
+type: object
+additionalProperties: false
+description: |
+  The settings of an `auth.attempt.hand_off` policy: what a sign-in must
+  prove before Zitadel hands the user to the application. Every setting is
+  optional; a setting left out switches its rule off, and `{}` switches every
+  rule off. There are no defaults. Sign-in does not read the policy yet, so a
+  published policy changes no sign-in.
+properties:
+  mfa:
+    type: boolean
+    description: |
+      Whether a sign-in must prove two different factor types. Only a passkey
+      meets it so far. It has no effect yet.

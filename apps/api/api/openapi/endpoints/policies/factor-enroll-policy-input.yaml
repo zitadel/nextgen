@@ -1,0 +1,16 @@
+title: FactorEnrollPolicyInput
+type: object
+description: |
+  A publish of the enrollment policy: how a user enrolls a factor that a
+  sign-in requires. Enrollment does not read it yet.
+required:
+  - operation
+  - config
+properties:
+  operation:
+    type: string
+    enum:
+      - auth.factor.enroll
+    description: The operation the policy guards.
+  config:
+    $ref: factor-enroll-config.yaml
