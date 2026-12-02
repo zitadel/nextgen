@@ -10,21 +10,14 @@ import {
 } from "vue";
 import {
   type BindableStore,
-  type ZitadelResourceOptions,
+  createResourceBinding,
   requireHookContext,
+  type ZitadelResourceOptions,
 } from "@zitadel/sdk-core/session";
 
-/**
- * What a bound resource returns: each snapshot field as a read-only ref, and `refresh`.
- *
- * @typeParam S - The snapshot of the resource.
- */
 type BoundResource<S> = {
   readonly [K in keyof S]: Readonly<Ref<S[K]>>;
 } & {
-  /**
-   * Reads the resource again and resolves with the snapshot of the newest read.
-   */
   refresh: () => Promise<S>;
 };
 
@@ -51,32 +44,23 @@ export function bindResource<S extends object>(
   options: ZitadelResourceOptions,
 ): BoundResource<S> {
   requireHookContext(hook, getCurrentScope() !== undefined);
-  const initial = lookup(options).getServerSnapshot();
-  const state = shallowReactive<S>({ ...initial });
-  let unsubscribe = (): void => {};
-  /**
-   * The store this scope subscribes to, found when it subscribes, so a store evicted while the
-   * component waited to mount is replaced by the one the other components share.
-   */
-  let subscribed: BindableStore<S> | undefined;
-  const subscribe = (): void => {
-    const store = lookup(options);
-    subscribed = store;
-    const update = (): void => {
-      Object.assign(state, store.getSnapshot());
-    };
-    unsubscribe = store.subscribe(update);
-    update();
+  const binding = createResourceBinding(lookup, options);
+  const state = shallowReactive<S>({ ...binding.initial });
+  const link: { disconnect?: () => void } = {};
+  const update = (snapshot: S): void => {
+    Object.assign(state, snapshot);
+  };
+  const connect = (): void => {
+    link.disconnect = binding.connect(update);
+    update(binding.snapshot());
   };
   if (getCurrentInstance()) {
-    onMounted(subscribe);
+    onMounted(connect);
   } else {
-    subscribe();
+    connect();
   }
-  const refresh = (): Promise<S> => (subscribed ?? lookup(options)).refresh();
   onScopeDispose(() => {
-    subscribed = undefined;
-    unsubscribe();
+    link.disconnect?.();
   });
-  return { ...toRefs(shallowReadonly(state)), refresh } as BoundResource<S>;
+  return { ...toRefs(shallowReadonly(state)), refresh: binding.refresh } as BoundResource<S>;
 }

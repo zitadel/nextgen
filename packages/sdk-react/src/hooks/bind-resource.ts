@@ -1,15 +1,13 @@
-import { useId, useMemo, useSyncExternalStore } from "react";
+import { useMemo, useId, useSyncExternalStore } from "react";
 import {
   type BindableStore,
-  type ZitadelResourceOptions,
+  createResourceBinding,
   requireHookContext,
+  type ZitadelResourceOptions,
 } from "@zitadel/sdk-core/session";
 
 /**
- * Whether the code runs inside a component, which is where the framework's hooks work. The probe is a
- * hook call that throws outside a component, so a `false` names the hook in the guard's message.
- *
- * @returns `true` inside a component, `false` outside one.
+ * Whether the code runs inside a component, which is where the framework's hooks work.
  */
 function insideComponent(): boolean {
   try {
@@ -20,18 +18,6 @@ function insideComponent(): boolean {
     return false;
   }
 }
-
-/**
- * What a bound resource returns: each snapshot field as a plain value, and `refresh`.
- *
- * @typeParam S - The snapshot of the resource.
- */
-type BoundResource<S> = S & {
-  /**
-   * Reads the resource again and resolves with the snapshot of the newest read.
-   */
-  refresh: () => Promise<S>;
-};
 
 /**
  * Binds one resource store to React, in the shape every hook of this SDK shares.
@@ -55,11 +41,11 @@ export function useBindResource<S extends object>(
   hook: string,
   lookup: (options: ZitadelResourceOptions) => BindableStore<S>,
   options: ZitadelResourceOptions,
-): BoundResource<S> {
+): S & { refresh: () => Promise<S> } {
   requireHookContext(hook, insideComponent());
+  // The store is looked up on every render, as React reads the snapshot on every render too.
   const store = lookup(options);
-  const initial = store.getServerSnapshot();
-  const state = useSyncExternalStore(store.subscribe, store.getSnapshot, () => initial);
-  const refresh = store.refresh;
-  return useMemo(() => ({ ...state, refresh }), [state, refresh]);
+  const binding = useMemo(() => createResourceBinding(() => store, {}), [store]);
+  const state = useSyncExternalStore(binding.connect, binding.snapshot, () => binding.initial);
+  return useMemo(() => ({ ...state, refresh: binding.refresh }), [state, binding]);
 }

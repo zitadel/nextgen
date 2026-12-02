@@ -14,3 +14,4 @@ export type {
   BindableStore,
   ZitadelResourceOptions,
 } from "./hooks/resource-store.js";
+export { createResourceBinding, type ResourceBinding } from "./hooks/resource-binding.js";
