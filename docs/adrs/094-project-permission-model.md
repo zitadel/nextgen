@@ -6,7 +6,10 @@
 > alternative "A separate listing and a capability read for operators" (an
 > operator listing), [ADR 036](036-api-credential-planes.md) (which operations
 > take a person's credential), [ADR 054](054-customer-collaboration-grants.md)
-> §9 (the shape of effective access, with the operator path among its sources)
+> §9 (the shape of effective access, with the operator path among its sources),
+> [ADR 092](092-mcp-server.md) §4 and §6 (which operations are tools, and who
+> is asked), [ADR 082](082-oauth-and-oidc-server.md) §3 (who skips consent on
+> the platform issuer)
 > **Related:** [ADR 033](033-internal-permission-management.md),
 > [ADR 053](053-cross-project-principals.md) §9,
 > [ADR 082](082-oauth-and-oidc-server.md) §3,
@@ -242,30 +245,64 @@ holds at least that role there, and, when the target holds
 
 ### 5. Which credential an operation takes: one rule
 
-ADR 036 split the planes. This replaces the per-operation list with a rule
-the spec carries and a test holds.
+Decided by the user on 2026-12-02: "We want to have an agent-native IAM so
+all operations should be able to go through the MCP but either its a user
+through consent OR a PAT or a machine identity (or agent)." And: "MCP is for
+managing resources and debuging and building the login UI."
 
-| Class | Marked by | Project secret | Console session | Person's token | Through the MCP endpoint |
-|---|---|---|---|---|---|
-| Application sign-in | `x-zitadel-plane: app` | yes | no | no | no |
-| Read | `GET`, or `x-zitadel-read-only` | yes | yes | yes, with the scope it names | yes |
-| Write | everything else | yes | yes | yes, with the scope it names | yes, destructive ones ask first |
-| Takes a secret | `x-zitadel-takes-secret` (new) | yes | yes | yes | no |
-| Returns a credential | `x-zitadel-returns-secret` | yes | `createInvitation` only, as today | a pinned first-party client only (§8) | no |
-| Proves possession | `getProjectClaimStatus` (ADR 046 §3) | yes | no | no | no |
-| Self | `/users/me/*` | no: a secret has no self | yes | yes | yes |
-| Twin of a self read | `queryProjects` (a person uses `listMyProjects`) | yes | no | no | no |
+ADR 036 split the planes. This replaces the per-operation list
+(`userBoundSessionOperations`) with three classes the spec carries and a
+test holds.
 
-- **The gate decides, not the plane.** Within a class that admits a person,
-  their role decides through the operation's gate. An operator passes because
-  the check allows them, not because the plane names them.
-- **Scopes.** Every operation that admits a person's token names a scope
+| Class | Operations | Project secret | Console session | Person's token (consent) | PAT | Machine identity | MCP tool |
+|---|---|---|---|---|---|---|---|
+| **Management** | everything not below | yes | yes | yes | yes | yes | yes |
+| **Application sign-in** | `x-zitadel-plane: app` (six), `createSession`, `exchangeHandoff`, `createAuthAttemptHandoff` | yes | no | no | no | no | no |
+| **Public** | `createFlow`, `getFlowStep`, `submitFlowStep`, `getLive`, `getReady` | anonymous | — | — | — | — | no |
+
+- **In the management class, the credential's scopes and the principal's
+  permissions decide, and nothing else.** An operator passes because the
+  check allows them, not because the plane names them. A person's token, a
+  PAT and a machine identity are each capped by their scopes; a PAT and a
+  machine identity never hold more than their owner (identity model).
+- **Nothing is hidden for what it returns or takes.** ADR 092 §4's rule that
+  an operation answering with a credential is never a tool is withdrawn, and
+  `x-zitadel-takes-secret` hides nothing. Both marks stay, as warnings:
+  - a scope that reaches a marked operation is never preselected on the
+    consent screen;
+  - the operation's event records the mark, the principal and the
+    `client_id`;
+  - the tool's description says what the answer or the argument holds.
+- **Asking the person before a marked or destructive call (ADR 092 §6).**
+  Recommended:
+  - the gate is the scope the person consented to, which is never
+    preselected for these operations, plus the client's own prompt;
+  - the endpoint's question is sent where the client can answer it
+    (protocol revision `2026-07-28`). A client on an earlier revision is
+    served without it, rather than refused, as long as its token carries the
+    operation's own scope (`user.set_password`, `session.delete`);
+  - a machine identity is never asked: its grants are the decision.
+  This keeps today's clients and unattended identities working. It also
+  keeps the strongest operations behind a scope that a person ticked on
+  purpose.
+- **What stays with a person's own session.** `getMySession`,
+  `revokeMySession` and `getMySessionCsrfToken` describe the browser session
+  that calls them, so they stay cookie-only. The other session-cookie-only
+  operations are a person's own and take a person's token: the `/users/me`
+  reads (§6), `updateMyUser`, `completeProjectClaim`, and `lookupInvitation`,
+  `acceptInvitation`, `rejectInvitation`.
+- **Two operations take no credential today:** `createProject` and
+  `getProjectClaimWindow`. `createProject` is management. It takes a
+  person's token, a PAT or a machine identity and creates the project under
+  a team the caller may create projects for (ADR 054 §7), with no anonymous
+  create-then-claim link. Its anonymous form stays for the cloud's sign-up.
+  `getProjectClaimWindow` belongs to that anonymous flow and stays public.
+- **Scopes.** Every management operation names a scope
   (`TestEveryOperationAPersonsTokenReachesNamesAScope`). This ADR adds:
   - `session.read` and `session.delete`, which the catalog already declares;
-  - `user.set_password` for the credential tier. It is the catalog's own
-    split: the spec names `user.write` there today, which the catalog lists
-    as drift. An agent's token then takes over no account unless it was
-    issued for exactly that;
+  - `user.set_password` for the credential tier, the catalog's own split
+    (the spec names `user.write` there today, which the catalog lists as
+    drift);
   - `platform.read` for `listPlatformOperators` (§9).
 - **The tests:**
   - `TestEveryOperationTakesTheCredentialsItsClassAdmits` replaces
@@ -273,25 +310,28 @@ the spec carries and a test holds.
     what it was made for, which operations skip an anonymous building cookie.
   - zitadel/nextgen#3538's `TestAPersonsTokenReachesWhatASessionReaches`
     holds the same equality from the other side.
-  - `TestNoReadAnswersASecretUnmarked` checks every read's response schema
-    against `x-zitadel-returns-secret`.
+  - `TestNoOperationAnswersASecretUnmarked` checks every response schema
+    against `x-zitadel-returns-secret`, and every request schema against
+    `x-zitadel-takes-secret`.
 
-What this opens, beyond §3 and §6, read by role:
+What this opens to a person, a PAT and a machine identity, each at its gate:
 
-| Operation | Gate | Class |
+| Operation | Gate | Marks |
 |---|---|---|
-| `listIdpRevisions`, `listProjectPreviews`, `listDeploymentVariables` | `viewer` | Read |
-| `publishBranding`, `publishFlowDefinition`, `publishIdp`, `publishPolicy`, `publishSchema`, `createRelease`, `buildRelease` | `editor`; `admin` on the platform project (`requirePlatformConfigurationAdmin`) | Write |
-| `removeProjectPreview` | `editor` (`whyPreviewRemoval`) | Write, destructive |
-| `setVariables`, `deleteVariable` | `editor` | Takes a secret |
-| `setUserPassword` | `admin` and the cover check (§4) | Write, credential tier; takes a secret (the new password is in the request) |
-| the passkey registrations | `admin` and the cover check (§4) | Write, credential tier |
+| `querySessions`, `getSession`, `revokeSession` | §3 | `revokeSession` destructive |
+| `listIdpRevisions`, `listProjectPreviews`, `listDeploymentVariables` | `viewer` | — |
+| `publishBranding`, `publishFlowDefinition`, `publishIdp`, `publishPolicy`, `publishSchema`, `createRelease`, `buildRelease` | `editor`; `admin` on the platform project (`requirePlatformConfigurationAdmin`) | — |
+| `removeProjectPreview` | `editor` (`whyPreviewRemoval`) | destructive |
+| `setVariables`, `deleteVariable` | `editor` | takes a secret |
+| `publishApplication` | `editor`; `admin` on the platform project | returns a secret |
+| `createProjectClaim` | `editor` | returns a secret |
+| `createInvitation` | `admin` (ADR 086) | returns a secret |
+| `setUserPassword` | `admin` and the cover check (§4) | takes a secret, destructive |
+| `createUserPasskeyRegistration`, `completeUserPasskeyRegistration` | `admin` and the cover check (§4) | — |
+| `deactivateTeam` | `admin` and §7's rule | destructive |
 
-Kept where they are, with their reasons:
-
-- `deactivateTeam`, until #3470 decides who manages an owning team (§7).
-- `publishApplication`, `createProjectClaim` and `createInvitation`, whose
-  answers are credentials (§8).
+The last three rows wait for §4 and §7: none of them admits a person's
+credential before the cover check is enforced.
 
 ### 6. A person's own reads take their token
 
@@ -324,40 +364,29 @@ anyone an admin of a customer's project.
 - `deactivateTeam` takes a person's credential once this rule lands, under
   the same check, since deactivating an owning team ends its owners' access.
 
-### 8. Credentials in an answer go only to pinned first-party clients
+### 8. Who decides that a client skips consent
 
-Today no person's token reaches an operation whose answer is a credential:
-`publishApplication` (a client secret), `createProjectClaim` (a link that
-hands over a project) or `createInvitation` (a link that gives a role). An
-outside app such as Claude may hold the token, and a secret in a model's
-context can leak. The CLI signs in as a person (ADR 036, amendment of
-2026-11-25), and its claim flow calls `createProjectClaim`
-(`apps/cli/src/lib/claim/`).
+The draft kept credential-returning operations to clients the deployment
+pins as first-party. The user decided otherwise on 2026-12-02, asked whether
+only the CLI should receive secrets: "but an mcp client can already do that
+and we do not want to limit what MCP clients can be used as a saas offer,
+right?" Every management operation now takes any client the person
+consented to (§5).
 
-**Recommendation:** these take a person's token only when the token was
-issued to a client the deployment's configuration names as first-party, and
-never through the MCP endpoint.
+What remains of the finding is consent itself:
 
-- **First-party is declared by configuration, not by the client's
-  document.**
-  - A client metadata document can never claim it: `ParseClientDocument`
-    builds the client without `first_party`.
-  - A stored application can. `first_party` is a field of its client
-    document, written by `publishApplication`, which on the platform project
-    an admin of the platform project may call. An admin of the platform
-    project is not deployment-wide (ADR 053 §9), so the document's flag
-    cannot be what admits a credential.
-  - So the server reads a new `oauth.first_party_clients` list from its
-    configuration: client ids of the platform issuer, the CLI's among them.
-    The document's `first_party` keeps its one meaning, consent is skipped
-    (ADR 082 §3).
-- **The check reads the token's `client_id`.** The token records it
-  (`actor.ClientID` already names it on events). A token issued to the
-  endpoint's audience never qualifies (`issuedFor`), so an MCP client is
-  refused even when its client id is listed.
-- **Why not keep these on a project secret:** the CLI would need a project
-  secret to claim a project, which is the credential the claim flow exists
-  to avoid handing a person.
+- A client metadata document can never claim `first_party`:
+  `ParseClientDocument` builds the client without it.
+- A stored application can. `first_party` is a field of its client
+  document, written by `publishApplication`, which on the platform project
+  an admin of the platform project may call. A first-party client of the
+  platform issuer is asked no consent (ADR 082 §3), so its tokens carry
+  every scope it asks for, for every customer who signs in to it.
+- **Recommendation:** on the platform issuer, the deployment's configuration
+  names the clients that skip consent (`oauth.first_party_clients`: the
+  Console, the CLI). The document's flag still decides consent on every
+  other project's issuer, where the project's own admins are the right
+  people to decide it.
 
 ### 9. The platform as a resource
 
@@ -444,12 +473,13 @@ check, and is not that read.
 2. **§2 and §3:** the session type in all three dialects, the resolver and
    oracle, then the session gates, each with its contract row.
 3. **§4 and §7:** the cover check, the credential tier at `admin`, and #3470.
-   This must land before any credential-tier operation admits a person.
-4. **§5:** the class rule and its tests, then the reads and the CLI's writes
-   it opens, with `x-zitadel-takes-secret`.
+   This must land before any credential-tier operation, or
+   `deactivateTeam`, admits a person.
+4. **§5:** the class rule and its tests, then the operations it opens, and
+   ADR 092 §4's amendment. `createProject` for a signed-in caller follows.
 5. **§9 and §10:** the platform resource, `kind`, and effective access; the
    Console drops its probe.
-6. **§8,** once the user answers its question.
+6. **§8:** the configured consent-skipping list on the platform issuer.
 
 ## Escalation paths, and how this closes each
 
@@ -462,10 +492,10 @@ check, and is not that read.
 | 5 | An admin of the platform project adds a member to a customer's owning team | Open (#3470): `createTeamMembership` asks `admin`, `createUser` with `team_id` asks `editor` | The membership must not confer more than the caller holds (§7); ADR 054 §8 recovery is the one exception |
 | 6 | A viewer reads every session's IP, user agent and `metadata` | The catalog's viewer bundle | `session#reader` (§3) |
 | 7 | Someone grants themselves `session#reader` on another user's session | Not possible yet: no session type | `ValidateAssignment` refuses every `session` assignment (§2) |
-| 8 | A credential lands in an outside app's context | No person's token reaches one (#3538) | Pinned first-party clients only, never through the MCP endpoint (§8) |
-| 9 | An admin of the platform project marks an application `first_party` to get §8's credentials | — | First-party for credentials is configuration (`oauth.first_party_clients`), not the document's flag (§8) |
+| 8 | A credential lands in an outside app's context | No person's token reaches one (#3538 before 049c3080b) | Accepted by the user's decision (§5). Bounded by the operation's scope, never preselected on consent; its event names the principal and `client_id`; the endpoint asks where the client can answer |
+| 9 | An admin of the platform project marks an application `first_party`, so the platform issuer asks customers no consent for it | Possible today | On the platform issuer, the clients that skip consent come from configuration (§8) |
 | 10 | An agent's token publishes sign-in configuration for the whole cloud | Not possible: only a project secret publishes | `requirePlatformConfigurationAdmin` on the platform project; a release still needs a separate deployment, which asks the person first (§5) |
-| 11 | A variable's secret value, or a password being set, passes through a model's context | Both writes are project-secret-only | `x-zitadel-takes-secret` keeps `setVariables`, `deleteVariable` and `setUserPassword` out of MCP tools (§5) |
+| 11 | A variable's secret value, or a password being set, passes through a model's context | Both writes are project-secret-only | Accepted by the user's decision (§5). `x-zitadel-takes-secret` keeps the scope off the consent screen's defaults and records the mark in events |
 | 12 | A team secret (`sk_team_`) reaches sessions | — | `session.*` stays off the `sk_team_` allowlist; its Checks answer `NotFound` |
 
 ## Consequences
@@ -498,21 +528,26 @@ check, and is not that read.
 
 ## Open questions for the user
 
-1. **Credentials for the CLI (§8).** Accept "pinned first-party clients,
-   never through MCP" for `publishApplication` and `createProjectClaim`? The
-   alternative is to leave both with a project secret, which keeps the CLI's
-   claim flow on a secret.
-2. **`createInvitation` under §8.** A Console session takes it today. Should a
-   pinned first-party client's token take it too, so that `zitadel` can
-   invite, or should it stay with the Console?
+Decided on 2026-12-02 and folded in: every management operation goes
+through the MCP endpoint for a person (consent), a PAT or a machine identity
+(§5); the endpoint leaves out the application sign-in and public operations;
+`createInvitation` takes a person's token.
+
+1. **Asking before a marked or destructive call (§5).** Accept "the
+   consented scope is the gate; the endpoint asks where the client can
+   answer; a machine identity is never asked"? The alternative, refusing
+   clients that cannot answer, keeps most of today's clients and every
+   unattended identity off these operations.
+2. **Consent on the platform issuer (§8).** Accept that configuration names
+   the clients that skip consent there, rather than the application's own
+   `first_party` flag?
 3. **The cover check's reach (§4).** Apply it to every project, as proposed,
    or only where the target holds roles elsewhere, which is the platform
-   project today? Proposed: everywhere, because it costs nothing on a
-   workload project and protects any later cross-project grant (ADR 053).
-4. **Effective access shows every source (§10).** Show all of them, including
-   a viewer grant under an admin owning-team membership, or only the ones
-   that give the strongest role? Proposed: all, so an agent can explain why
-   access stays after one source is removed.
+   project today? Proposed: everywhere. It costs nothing on a workload
+   project and protects any later cross-project grant (ADR 053).
+4. **Effective access shows every source (§10).** Show every source, or only
+   the ones that give the strongest role? Proposed: all, so an agent can
+   explain why access stays after one source is removed.
 
 ## Rejected alternatives
 
@@ -558,10 +593,18 @@ is and where it lives.
 It shows every viewer the IP, user agent and `metadata` of everyone's
 sessions, and still leaves a person unable to read their own.
 
-### Trusting the application document's `first_party` for credentials
+### Keeping credential-returning operations from outside clients
 
-An admin of the platform project writes that document (§8, path 9). The flag
-keeps its one meaning, consent.
+The first draft admitted them only for clients the deployment pins, never
+through MCP. The user rejected that on 2026-12-02: an agent-native IAM offers
+every management operation to every client a person consents to, and a SaaS
+offer cannot pick which MCP clients its customers use.
+
+### Hiding operations that take or return a secret from MCP tools
+
+ADR 092 §4 did this for answers; the draft extended it to requests. It would
+leave an agent unable to register an application, claim a project, invite a
+person or set a variable. The marks now warn instead of hiding (§5).
 
 ## Documentation impact
 
@@ -570,11 +613,15 @@ keeps its one meaning, consent.
 - ADR 054 §9: the effective-access shape; §8: the cover rule for
   owning-team membership (§7).
 - ADR 036: the credential classes (§5) replace the per-operation list.
+- ADR 092 §4: an operation that returns a credential is a tool; the marks
+  warn instead (§5). §6: who is asked, and when (§5).
 - `docs/design/api/system-permission-catalog.md`: the `session` type,
   `session.read` out of `project_viewer`, `user.set_password` as the spec's
   scope, `platform.read`, and the cover check under the credential tier.
 - `apps/api/api/openapi/AGENTS.md`: `x-zitadel-takes-secret` and the class
   rule.
+- ADR 082 §3: on the platform issuer, configuration names the clients that
+  skip consent (§8).
 - `apps/api/internal/storage/AGENTS.md`: implied tuplesets are never
   assignments.
 - The API reference and the agent notes (ADR 092 §3) for the new and changed
