@@ -6,7 +6,7 @@ import {
   configureZitadel,
 } from "@zitadel/sdk-angular";
 // zitadel-ng.cjs writes this module from ZITADEL_PROJECT_ID: npm run dev, build and test run it.
-import { ZITADEL_PROJECT_ID } from "./zitadel-project";
+import { ZITADEL_PROJECT_ID, ZITADEL_PUBLISHABLE_KEY } from "./zitadel-project";
 
 @Component({
   selector: "app-root",
@@ -17,6 +17,7 @@ import { ZITADEL_PROJECT_ID } from "./zitadel-project";
 export class App implements OnInit {
   protected readonly project = configureZitadel({
     projectId: ZITADEL_PROJECT_ID,
+    publishableKey: ZITADEL_PUBLISHABLE_KEY,
     proxyPath: "/__nextgen",
   });
   protected readonly path = window.location.pathname;

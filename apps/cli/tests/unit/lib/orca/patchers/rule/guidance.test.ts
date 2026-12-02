@@ -117,6 +117,17 @@ describe("guidance content", () => {
     expect(agents).toContain("Never edit `.zitadel/state.json`");
   });
 
+  it("tells agents which MCP endpoint .mcp.json connects them to", () => {
+    expect(agentsGuidanceSection(ctx)).toContain(
+      "`.mcp.json`, as the server `zitadel`: the server's endpoint http://localhost:8080/api/v1/mcp",
+    );
+  });
+
+  it("names no MCP endpoint for a server that has none", () => {
+    const mockCtx = { ...ctx, server: "mock" } as PatchContext;
+    expect(agentsGuidanceSection(mockCtx)).not.toContain(".mcp.json");
+  });
+
   it("gives the README the human journey with pinned CLI commands", () => {
     const readme = readmeGuidanceSection(ctx);
     expect(readme).toContain("from a second terminal in this directory");
