@@ -1084,6 +1084,81 @@ func TestFieldsNameAPathThatMatchedNothing(t *testing.T) {
 	assert.NotContains(t, note, "payload.operation_id matched")
 }
 
+// A path that matched nothing is answered with the paths of the response it
+// likely meant: the same name without case, underscores and nesting, read
+// from the response itself, as `object_type` names the keyword the stored
+// schema document carries as `objectType`.
+func TestFieldsSuggestThePathAnUnmatchedOneMeant(t *testing.T) {
+	t.Parallel()
+	const page = `{"schemas":[{"id":"schema_1","schema":{"objectType":"user","title":"Staff","properties":{"email":{"type":"string"}}},"metadata":{"created_at":"2026-12-01T00:00:00Z"}}]}`
+	for _, tt := range []struct {
+		name   string
+		fields []string
+		hint   string
+		advice bool
+	}{
+		{name: "the name the list filters by, at the top", fields: []string{"object_type"}, hint: "Did you mean schema.objectType for object_type?"},
+		{name: "a name in another case", fields: []string{"CreatedAt"}, hint: "Did you mean metadata.created_at for CreatedAt?"},
+		{name: "a name written with underscores, nested", fields: []string{"schema.object_type"}, hint: "Did you mean schema.objectType for schema.object_type?"},
+		{name: "a whole path without its dots", fields: []string{"schema_title"}, hint: "Did you mean schema.title for schema_title?"},
+		{name: "a name the response does not carry at all", fields: []string{"owner"}, advice: true},
+		{name: "one with a hint and one without", fields: []string{"Title", "owner"}, hint: "Did you mean schema.title for Title?", advice: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			api := &fakeAPI{status: http.StatusOK, body: page}
+			session := newEndpoint(t, readScopes, api).connect(t, &person{})
+
+			result, err := session.CallTool(t.Context(), &sdk.CallToolParams{
+				Name:      "listSchemas",
+				Arguments: map[string]any{"fields": tt.fields},
+			})
+
+			require.NoError(t, err)
+			require.Len(t, result.Content, 2)
+			note := result.Content[1].(*sdk.TextContent).Text
+			assert.Contains(t, note, strings.Join(tt.fields, ", ")+" matched nothing")
+			if tt.hint != "" {
+				assert.Contains(t, note, tt.hint)
+			} else {
+				assert.NotContains(t, note, "Did you mean")
+			}
+			assert.Equal(t, tt.advice, strings.Contains(note, "A path names a field"), note)
+		})
+	}
+}
+
+// A hint names only a path fields could name, and the response read for it
+// is bounded, however many keys an open object holds.
+func TestFieldsHintNamesOnlyPathsFieldsCanName(t *testing.T) {
+	t.Parallel()
+	long := strings.Repeat("n", maxFieldPath)
+	resource := map[string]any{
+		"schema": map[string]any{
+			"properties": map[string]any{
+				long:    map[string]any{"type": "string"},
+				"a.b":   map[string]any{"type": "string"},
+				"":      map[string]any{"type": "string"},
+				"email": map[string]any{"type": "string"},
+			},
+		},
+	}
+	present := presentPaths([]map[string]any{resource})
+	assert.Equal(t, []string{"schema.properties.email.type"}, likelyMeant("Type", present))
+	for _, path := range present {
+		assert.LessOrEqual(t, len(path), maxFieldPath)
+		assert.NotContains(t, path, "..")
+		assert.NotContains(t, path, "a.b")
+	}
+
+	wide := map[string]any{}
+	for i := range 3 * maxInspectedKeys {
+		wide["k"+strconv.Itoa(i)] = i
+	}
+	many := []map[string]any{wide, wide, wide}
+	assert.LessOrEqual(t, len(presentPaths(many)), maxInspectedKeys, "the keys read are bounded across resources")
+}
+
 func TestFieldsOnAnEmptyPageNameNothing(t *testing.T) {
 	t.Parallel()
 	api := &fakeAPI{status: http.StatusOK, body: `{"events":[]}`}
