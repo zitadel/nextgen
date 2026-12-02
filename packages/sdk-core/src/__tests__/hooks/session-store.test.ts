@@ -11,6 +11,38 @@ const BOB = {
   user: { user_id: "user-1", display: "Bob" },
 };
 
+const realSetTimeout = globalThis.setTimeout.bind(globalThis);
+
+/**
+ * Waits in real time, which stays real while a test fakes the timers of the store's hold.
+ */
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    realSetTimeout(resolve, ms);
+  });
+}
+
+/**
+ * A promise that stays pending until `open()` is called, for holding one session read.
+ */
+function createGate(): { promise: Promise<void>; open: () => void } {
+  const control = { open: (): void => {} };
+  const promise = new Promise<void>((resolve) => {
+    control.open = resolve;
+  });
+  return { promise, open: () => control.open() };
+}
+
+/**
+ * Leaves the store forgotten, whatever the earlier tests left on it, and with no request pending.
+ */
+async function forgetStore(): Promise<void> {
+  vi.useFakeTimers();
+  sessionStore().subscribe(() => {})();
+  await vi.advanceTimersByTimeAsync(1000);
+  await sleep(150);
+}
+
 describe("sessionStore()", () => {
   afterEach(() => {
     vi.useRealTimers();
@@ -95,5 +127,88 @@ describe("sessionStore()", () => {
     unsubscribe();
     expect(changed).toBe(false);
     expect(store.getSnapshot().session?.display).toBe("Bob");
+  });
+
+  it("makes one read when a refresh is the first thing to touch the store", async ({ mock }) => {
+    await forgetStore();
+    applySession(null);
+    const gate = createGate();
+    mock.delayNextSessionReadUntil(gate.promise);
+    const store = sessionStore();
+
+    const refreshed = store.refresh();
+    await sleep(150);
+
+    expect(store.getSnapshot().status).toBe("loading");
+    gate.open();
+    await refreshed;
+    expect(store.getSnapshot().status).toBe("unauthenticated");
+    await vi.advanceTimersByTimeAsync(1000);
+  });
+
+  it("gives every refresh made while a read runs the one read that follows it", async ({
+    mock,
+  }) => {
+    await forgetStore();
+    applySession(null);
+    const gate = createGate();
+    mock.delayNextSessionReadUntil(gate.promise);
+    const store = sessionStore();
+    const unsubscribe = store.subscribe(() => {});
+
+    const first = store.refresh();
+    const second = store.refresh();
+
+    expect(second).toBe(first);
+    gate.open();
+    await first;
+    expect(store.getSnapshot().status).toBe("unauthenticated");
+    unsubscribe();
+    await vi.advanceTimersByTimeAsync(1000);
+  });
+
+  it("makes a refresh wait for the next read when it comes while the queued read runs", async ({
+    mock,
+  }) => {
+    await forgetStore();
+    applySession(null);
+    const gateA = createGate();
+    const gateB = createGate();
+    mock.delayNextSessionReadUntil(gateA.promise);
+    const store = sessionStore();
+    const unsubscribe = store.subscribe(() => {});
+    await sleep(150);
+    mock.delayNextSessionReadUntil(gateB.promise);
+    const first = store.refresh();
+    gateA.open();
+    await vi.waitFor(() => {
+      expect(store.getSnapshot().isRefreshing).toBe(true);
+    });
+
+    const second = store.refresh();
+
+    expect(second).not.toBe(first);
+    gateB.open();
+    await second;
+    unsubscribe();
+    await vi.advanceTimersByTimeAsync(1000);
+  });
+
+  it("drops the answer of a read that was still running when the store was forgotten", async ({
+    mock,
+  }) => {
+    await forgetStore();
+    applySession(BOB);
+    const gate = createGate();
+    mock.delayNextSessionReadUntil(gate.promise);
+    const store = sessionStore();
+    store.subscribe(() => {})();
+    await vi.advanceTimersByTimeAsync(1000);
+
+    gate.open();
+    await sleep(150);
+
+    expect(store.getSnapshot().status).toBe("loading");
+    await vi.advanceTimersByTimeAsync(1000);
   });
 });

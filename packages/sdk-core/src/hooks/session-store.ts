@@ -76,8 +76,8 @@ export interface ZitadelSessionStore {
    */
   subscribe: (listener: (snapshot: ZitadelSessionSnapshot) => void) => () => void;
   /**
-   * Reads the session again, or joins the read that is running, and resolves with the newest answer.
-   * It never rejects.
+   * Reads the session again, after any read that is already running, and resolves with that answer.
+   * Calls made before the next read starts share it. It never rejects.
    */
   refresh: () => Promise<ZitadelSessionSnapshot>;
   /**
@@ -100,12 +100,19 @@ const loading: ZitadelSessionSnapshot = Object.freeze({
 const $session = atom<ZitadelSessionSnapshot>(loading);
 
 /**
- * The read that is running, shared by every caller that asks while it runs.
+ * The reads in flight, and the generation they belong to.
+ *
+ * `read` is the read that is running, shared by every caller that asks while it runs. `queued` is
+ * the one read that waits for it, shared by every `refresh()` made before that read starts. `started`
+ * counts the reads begun so far. `epoch` changes when the store is forgotten, so a read begun before
+ * that never publishes its answer into the next generation.
  */
 const running: {
   read?: Promise<ZitadelSessionSnapshot>;
   queued?: Promise<ZitadelSessionSnapshot>;
-} = {};
+  started: number;
+  epoch: number;
+} = { started: 0, epoch: 0 };
 
 /**
  * Publishes a snapshot to every subscriber.
@@ -130,7 +137,7 @@ function publish(snapshot: ZitadelSessionSnapshot): void {
  * @returns The snapshot to publish.
  */
 function failed(error: ZitadelSessionError): ZitadelSessionSnapshot {
-  const previous = $session.get();
+  const previous = $session.value ?? loading;
   if (previous.status === "authenticated" || previous.status === "unauthenticated") {
     return Object.freeze({ ...previous, error, isRefreshing: false });
   }
@@ -140,63 +147,100 @@ function failed(error: ZitadelSessionError): ZitadelSessionSnapshot {
 /**
  * Runs one read of the session for the configured project, sharing it with any read that runs.
  *
+ * The read never touches the atom through `get()`, which would mount the store from inside a read.
+ * Its answer is dropped when the store was forgotten while it ran.
+ *
  * @returns The snapshot of the read. It never rejects.
  */
-function read(fresh = false): Promise<ZitadelSessionSnapshot> {
+function read(): Promise<ZitadelSessionSnapshot> {
   if (running.read) {
-    if (!fresh) {
-      return running.read;
-    }
-    // The running read may have started before the change the caller reports, so one more read runs after it.
-    // Chained behind the queued read too, so a refresh made while that read runs still starts a fresh one.
-    const next: Promise<ZitadelSessionSnapshot> = (running.queued ?? running.read)
-      .then(() => read())
-      .finally(() => {
-        if (running.queued === next) {
-          running.queued = undefined;
-        }
-      });
-    running.queued = next;
-    return next;
+    return running.read;
   }
-  const previous = $session.get();
+  const epoch = running.epoch;
+  const publishIfCurrent = (snapshot: ZitadelSessionSnapshot): void => {
+    if (epoch === running.epoch) {
+      publish(snapshot);
+    }
+  };
+  const previous = $session.value ?? loading;
   if (previous.status !== "loading") {
     publish(Object.freeze({ ...previous, isRefreshing: true }));
   }
-  running.read = (async (): Promise<ZitadelSessionSnapshot> => {
+  running.started += 1;
+  const current: Promise<ZitadelSessionSnapshot> = (async (): Promise<ZitadelSessionSnapshot> => {
     try {
       const config = getZitadelConfig();
       if (!config?.projectId) {
-        publish(
+        publishIfCurrent(
           failed({
             code: "session.no_project",
             message: "No project id is known: call configureZitadel() before reading the session.",
           }),
         );
-        return $session.get();
+        return $session.value ?? loading;
       }
       const auth = await getSession({
         projectId: config.projectId,
         proxyPath: apiBaseUrl(config.proxyPath ?? DEFAULT_PROXY_PATH),
       });
-      publish(
+      publishIfCurrent(
         auth.isAuthenticated
           ? { status: "authenticated", session: auth.session, error: null, isRefreshing: false }
           : { status: "unauthenticated", session: null, error: null, isRefreshing: false },
       );
     } catch (error) {
-      publish(
+      publishIfCurrent(
         failed({
           code: "session.read_failed",
           message: error instanceof Error ? error.message : String(error),
         }),
       );
     }
-    return $session.get();
+    return $session.value ?? loading;
   })().finally(() => {
-    running.read = undefined;
+    if (running.read === current) {
+      running.read = undefined;
+    }
   });
-  return running.read;
+  running.read = current;
+  return current;
+}
+
+/**
+ * Reads the session for a caller that reports a change: the answer reflects the server as it is after
+ * this call, never a read that began before it.
+ *
+ * With no read running it reads now. A read that this call itself started, by mounting the store,
+ * counts. Otherwise one read waits for the running read, and every call made before that read starts
+ * shares it; a call made once it runs waits for the next one.
+ *
+ * @returns The snapshot of the read. It never rejects.
+ */
+function readAfterNow(): Promise<ZitadelSessionSnapshot> {
+  const startedBefore = running.started;
+  // Mounting the store starts its first read, which began after this call and so counts.
+  $session.get();
+  if (!running.read) {
+    return read();
+  }
+  if (running.started > startedBefore) {
+    return running.read;
+  }
+  if (running.queued) {
+    return running.queued;
+  }
+  const epoch = running.epoch;
+  const queued: Promise<ZitadelSessionSnapshot> = running.read.then(() => {
+    if (epoch !== running.epoch) {
+      return $session.value ?? loading;
+    }
+    if (running.queued === queued) {
+      running.queued = undefined;
+    }
+    return read();
+  });
+  running.queued = queued;
+  return queued;
 }
 
 onMount($session, () => {
@@ -209,7 +253,11 @@ onMount($session, () => {
   return () => {
     document.removeEventListener("zitadel-signout", onEvent);
     document.removeEventListener("zitadel-flow-complete", onEvent);
-    // Forget the answer, so a later mount never shows an identity the server may have ended.
+    // Forget the answer, so a later mount never shows an identity the server may have ended. The reads
+    // begun before now are abandoned: their answers are dropped, and the next mount reads again.
+    running.epoch += 1;
+    running.read = undefined;
+    running.queued = undefined;
     $session.set(loading);
   };
 });
@@ -252,7 +300,7 @@ const browserStore: ZitadelSessionStore = {
   getSnapshot: () => $session.get(),
   getServerSnapshot: () => loading,
   subscribe: (listener) => $session.listen(listener),
-  refresh: () => read(true),
+  refresh: readAfterNow,
   settled: () => {
     const current = $session.get();
     if (current.status !== "loading" && !running.read) {
