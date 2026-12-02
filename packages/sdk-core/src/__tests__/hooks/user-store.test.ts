@@ -78,4 +78,44 @@ describe("userStore()", () => {
 
     expect(seen.at(-1)).toBe("authenticated");
   });
+  it("a user hook that remounts within the hold reads a sign-out it missed", async () => {
+    applySession(BOB);
+    const session = sessionStore().subscribe(() => {});
+    const first = userStore().subscribe(() => {});
+    await sessionStore().refresh();
+    first();
+    applySession(null);
+    await sessionStore().refresh();
+
+    const seen = userStore().getSnapshot();
+    session();
+
+    expect(seen.user).toBeNull();
+  });
+
+  it("a settled user view reflects a sign-out made after it was read", async () => {
+    applySession(BOB);
+    const store = userStore();
+    await store.settled();
+
+    applySession(null);
+    await sessionStore().refresh();
+    const snapshot = await store.settled();
+
+    expect(snapshot.user).toBeNull();
+  });
+
+  it("keeps the refreshing flag set while a session read started after the first answer is pending", async () => {
+    applySession(BOB);
+    const user = userStore();
+    const unsubscribe = user.subscribe(() => {});
+    await user.settled();
+
+    applySession(null);
+    const pending = sessionStore().refresh();
+
+    expect(user.getSnapshot().isRefreshing).toBe(true);
+    await pending;
+    unsubscribe();
+  });
 });
