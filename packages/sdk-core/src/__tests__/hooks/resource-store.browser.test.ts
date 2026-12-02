@@ -77,6 +77,13 @@ describe("createKeyedResource()", () => {
       'reads through "/a", not "/b"',
     );
   });
+
+  it("shares one handle for proxy paths that differ only by a trailing slash", () => {
+    const keyed = createKeyedResource({ server: makeStore(), create: () => makeStore() });
+    const first = keyed({ projectId: "proj-2", proxyPath: "/__nextgen" });
+
+    expect(keyed({ projectId: "proj-2", proxyPath: "/__nextgen/" })).toBe(first);
+  });
 });
 
 describe("createKeyedResource() after the last holder leaves", () => {
