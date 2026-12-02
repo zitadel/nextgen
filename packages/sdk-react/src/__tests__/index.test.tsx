@@ -571,6 +571,7 @@ afterEach(() => {
 });
 
 describeStandardAttributes<ForwardedAttributes, WidgetProps>({
+  it,
   mountWidget,
   staleOnRemoval,
   accepted: true,

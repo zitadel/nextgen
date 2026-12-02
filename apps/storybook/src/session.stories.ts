@@ -1,4 +1,4 @@
-import { applyBranding, applySession, clearBranding } from "@zitadel/api-mock";
+import { applyBranding, applySession, clearBranding, setupMockHandlers } from "@zitadel/api-mock";
 import type { Meta, StoryObj } from "@storybook/web-components-vite";
 import { html } from "lit";
 
@@ -24,7 +24,7 @@ interface SessionArgs {
 const meta: Meta<SessionArgs> = {
   title: "Orchestrator/Session",
   tags: ["no-test"],
-  parameters: { layout: "fullscreen" },
+  parameters: { layout: "fullscreen", msw: { handlers: setupMockHandlers().handlers } },
   args: { branding: "centered" },
   argTypes: {
     branding: {

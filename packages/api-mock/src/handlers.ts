@@ -705,23 +705,18 @@ export function setupMockHandlers(
           { status: 400 },
         );
       }
-      if (body.session_token !== actor.getSnapshot().context.sessionToken) {
-        return HttpResponse.json(
-          { code: "req.invalid", message: "session_token does not match the flow" },
-          { status: 400 },
-        );
-      }
       if (body.action === "sso") {
         returnTarget = acceptedTarget;
       }
       const fields = (body.fields ?? {}) as Record<string, string>;
       const declared = (await renderCurrentStep()).step.fields ?? [];
-      const missing = declared.some(
-        (field) => field.required === true && (fields[field.name] ?? "") === "",
-      );
-      if (body.action === "submit" && missing) {
+      const missing = declared
+        .filter((field) => field.required === true && (fields[field.name] ?? "") === "")
+        .map((field) => `error.${field.name}_required`);
+      if (body.action === "submit" && missing.length > 0) {
+        const response = withOverlays(await renderCurrentStep());
         return HttpResponse.json(
-          { code: "req.invalid", message: "a required field is empty" },
+          { ...response, step: { ...response.step, error: missing.join("; ") } },
           { status: 400 },
         );
       }
@@ -900,13 +895,14 @@ export function setupMockHandlers(
     http.get("*/sessions/me", async ({ request }) => {
       const delayed = sessionReadDelay;
       const refusal = sessionReadRefusal;
+      const networkError = sessionReadNetworkError;
       sessionReadDelay = undefined;
       sessionReadRefusal = undefined;
+      sessionReadNetworkError = false;
       if (delayed) {
         await delayed;
       }
-      if (sessionReadNetworkError) {
-        sessionReadNetworkError = false;
+      if (networkError) {
         return HttpResponse.error();
       }
       const session = currentSession();
