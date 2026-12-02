@@ -1,5 +1,8 @@
 get:
   operationId: listProjectMembers
+  x-zitadel-agent-note: >-
+    The people who run the deployment, its platform operators, can act on
+    every project and are not listed.
   summary: List the members of a project
   # The owning team is defined in ADR 054 §2. Team membership comes from the
   # same projection the authorization check expands.

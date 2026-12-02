@@ -144,12 +144,38 @@ func TestMCPEndpoint(t *testing.T) {
 			require.NoError(t, err)
 			names = append(names, tool.Name)
 		}
-		for _, name := range []string{"getProject", "queryUsers", "createTeam", "deleteUser"} {
+		for _, name := range []string{"getProject", "queryUsers", "createTeam", "deleteUser", "publishApplication", "createInvitation", "createProjectClaim"} {
 			assert.Contains(t, names, name)
 		}
-		for _, name := range []string{"publishApplication", "createInvitation", "createProjectClaim", "createSession"} {
-			assert.NotContains(t, names, name, "its response carries a credential")
+		assert.NotContains(t, names, "createSession", "an application calls it while a user signs in")
+	})
+
+	t.Run("an operation that answers with a credential answers the tool with it", func(t *testing.T) {
+		result, err := session.CallTool(t.Context(), &sdk.CallToolParams{
+			Name: "publishApplication",
+			Arguments: map[string]any{"body": map[string]any{"application": map[string]any{
+				"slug": "shop",
+				"name": "Shop",
+				"clients": []any{map[string]any{
+					"slug":          "web",
+					"type":          "confidential",
+					"grant_types":   []any{"authorization_code"},
+					"redirect_uris": []any{"https://web.example.com/callback"},
+				}},
+			}}},
+		})
+		require.NoError(t, err)
+		require.False(t, result.IsError, mcpText(t, result))
+		var published struct {
+			ClientSecrets []struct {
+				Client string `json:"client"`
+				Secret string `json:"secret"`
+			} `json:"client_secrets"`
 		}
+		require.NoError(t, json.Unmarshal([]byte(mcpText(t, result)), &published))
+		require.Len(t, published.ClientSecrets, 1)
+		assert.Equal(t, "web", published.ClientSecrets[0].Client)
+		assert.NotEmpty(t, published.ClientSecrets[0].Secret)
 	})
 
 	t.Run("a write is the operation's own request, and the API records it", func(t *testing.T) {

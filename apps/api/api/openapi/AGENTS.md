@@ -159,8 +159,15 @@ no command answers to.
 - An operation whose response carries a secret the server shows once, a link
   that gives a role to whoever opens it, or a token that signs a caller in,
   says so with `x-zitadel-returns-secret: true`.
-- The MCP endpoint offers no such operation, so no credential enters a model's
-  context.
+- The MCP endpoint's tool for it tells the agent that the answer holds a
+  credential ([ADR 092 §4](../../../../docs/adrs/092-mcp-server.md#4-the-spec-says-what-may-be-a-tool)).
+
+## Notes for agents — `x-zitadel-agent-note`
+
+- Where an agent would guess wrong from the first sentence, the only one the
+  MCP endpoint shows, add `x-zitadel-agent-note` beside the `x-zitadel-` keys.
+- Keep it to one or two sentences under 400 bytes; the description still says
+  it in full ([ADR 092 §3](../../../../docs/adrs/092-mcp-server.md#3-one-tool-per-operation-and-the-list-has-a-budget)).
 
 ## Descriptions — the first sentence stands alone
 
