@@ -158,47 +158,96 @@ func coverRefusedBeyondLimit(res resourceAccess) error {
 }
 
 // requireCoversUser walks the target's projects coverChunk at a time and
-// refuses at the first one the caller does not cover. Each chunk asks the
-// caller first, strongest role down, and the target only on the projects the
-// caller holds less on: a caller who administers them all costs one
-// statement a chunk, any other at most six. A project the target is listed on
-// but holds no role on now (a deactivated user keeps their direct grants)
-// counts as admin: the write would outlast the user's next reactivation.
+// refuses at the first one the caller does not cover. A project the target
+// is listed on but holds no role on now (a deactivated user keeps their
+// direct grants) counts as admin: the write would outlast the user's next
+// reactivation. Each chunk asks the caller first: a caller who administers
+// every project in it costs one statement. On the rest it asks whether the
+// target holds a role there at all and whether admin, then the caller and
+// target at editor, then the caller at viewer: at most six statements.
 func requireCoversUser(ctx context.Context, r *resolver.Resolver, stmts service.AllStatements, scope ScopeContext, res resourceAccess, target resolver.Request, ids []string) error {
+	refused := coverRefused(res, domain.AuthzRefusalTargetHoldsMore, coverMessage)
 	for chunk := range slices.Chunk(ids, coverChunk) {
-		rest := chunk
-		for _, role := range slices.Backward(domain.ProjectRoles) {
-			caller := projectCheckRequest(scope, rest[0], opRead, nil)
-			caller.Relation = role
-			decisions, _, err := r.CheckProjects(ctx, stmts, caller, rest)
-			if err != nil {
-				return domain.ErrInternal(err).WithMessage("authz permission check failed")
-			}
-			var below []string
-			for i, id := range rest {
-				if decisions[i] != resolver.DecisionAllow {
-					below = append(below, id)
-				}
-			}
-			if len(below) == 0 {
-				rest = nil
-				break
-			}
-			target.Relation = role
-			held, _, err := r.CheckProjects(ctx, stmts, target, below)
-			if err != nil {
-				return domain.ErrInternal(err).WithMessage("authz permission check failed")
-			}
-			if slices.Contains(held, resolver.DecisionAllow) {
-				return coverRefused(res, domain.AuthzRefusalTargetHoldsMore, coverMessage)
-			}
-			rest = below
+		belowAdmin, err := callerBelow(ctx, r, stmts, scope, domain.ProjectRoleAdmin, chunk)
+		if err != nil {
+			return err
 		}
-		if len(rest) > 0 {
-			return coverRefused(res, domain.AuthzRefusalTargetHoldsMore, coverMessage)
+		if len(belowAdmin) == 0 {
+			continue
+		}
+		// Where the caller holds less than admin, the target must hold a
+		// role now, and not admin.
+		holdsAny, err := targetHolds(ctx, r, stmts, target, domain.ProjectRoleViewer, belowAdmin)
+		if err != nil {
+			return err
+		}
+		if len(holdsAny) < len(belowAdmin) {
+			return refused
+		}
+		holdsAdmin, err := targetHolds(ctx, r, stmts, target, domain.ProjectRoleAdmin, belowAdmin)
+		if err != nil {
+			return err
+		}
+		if len(holdsAdmin) > 0 {
+			return refused
+		}
+		belowEditor, err := callerBelow(ctx, r, stmts, scope, domain.ProjectRoleEditor, belowAdmin)
+		if err != nil {
+			return err
+		}
+		if len(belowEditor) == 0 {
+			continue
+		}
+		holdsEditor, err := targetHolds(ctx, r, stmts, target, domain.ProjectRoleEditor, belowEditor)
+		if err != nil {
+			return err
+		}
+		if len(holdsEditor) > 0 {
+			return refused
+		}
+		// The target holds viewer on each of these, so the caller must too.
+		belowViewer, err := callerBelow(ctx, r, stmts, scope, domain.ProjectRoleViewer, belowEditor)
+		if err != nil {
+			return err
+		}
+		if len(belowViewer) > 0 {
+			return refused
 		}
 	}
 	return nil
+}
+
+// callerBelow is the projects of ids the caller holds less than role on.
+func callerBelow(ctx context.Context, r *resolver.Resolver, stmts service.AllStatements, scope ScopeContext, role string, ids []string) ([]string, error) {
+	req := projectCheckRequest(scope, ids[0], opRead, nil)
+	req.Relation = role
+	decisions, _, err := r.CheckProjects(ctx, stmts, req, ids)
+	if err != nil {
+		return nil, domain.ErrInternal(err).WithMessage("authz permission check failed")
+	}
+	var below []string
+	for i, id := range ids {
+		if decisions[i] != resolver.DecisionAllow {
+			below = append(below, id)
+		}
+	}
+	return below, nil
+}
+
+// targetHolds is the projects of ids the target holds at least role on now.
+func targetHolds(ctx context.Context, r *resolver.Resolver, stmts service.AllStatements, target resolver.Request, role string, ids []string) ([]string, error) {
+	target.Relation = role
+	decisions, _, err := r.CheckProjects(ctx, stmts, target, ids)
+	if err != nil {
+		return nil, domain.ErrInternal(err).WithMessage("authz permission check failed")
+	}
+	var held []string
+	for i, id := range ids {
+		if decisions[i] == resolver.DecisionAllow {
+			held = append(held, id)
+		}
+	}
+	return held, nil
 }
 
 // authorizedProjectIDs lists the projects the user is listed on, in one

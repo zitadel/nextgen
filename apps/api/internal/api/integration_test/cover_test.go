@@ -3,6 +3,7 @@
 package integration_test
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"testing"
@@ -214,4 +215,40 @@ func TestCredentialTierCoversTheTarget(t *testing.T) {
 	code, reason := coverRefusal(t, denied.StatusCode, string(helpers.MustMarshal(t, denied.Response)))
 	assert.Equal(t, "user.permission_denied", code)
 	assert.Equal(t, domain.AuthzRefusalTargetHoldsMore, reason)
+}
+
+// TestCoverCheckCountsAnInactiveTargetAsAdmin holds ADR 094 §4's rule for a
+// project the target is listed on but holds no role on now: a deactivated
+// user keeps their direct grants, which come back when they are reactivated,
+// so the project counts as admin, and a caller who holds less there is
+// refused.
+func TestCoverCheckCountsAnInactiveTargetAsAdmin(t *testing.T) {
+	t.Parallel()
+	platform := harness.EnsurePlatformProject(t)
+	customer, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	require.NoError(t, err)
+
+	adminID := platformUser(t)
+	harness.SeedProjectAdmin(t, platform.ID, adminID)
+	harness.SeedProjectViewer(t, customer.ID, adminID)
+	admin := platformSessionCookie(t, adminID)
+
+	inactiveID, lifecycleTeamID := harness.CreateUserOwnedByTeam(t, platform.ID)
+	t.Cleanup(func() {
+		_ = harness.EnsureServiceDB(t).Statements().DeleteUserByID(context.Background(), platform.ID, inactiveID)
+	})
+	harness.SeedProjectAdmin(t, customer.ID, inactiveID)
+	// Deactivating the team that owns the user's lifecycle deactivates the
+	// user (ADR 024); the admin grant on the customer's project stays.
+	_, err = harness.EnsureServiceDB(t).Statements().DeactivateTeam(t.Context(), platform.ID, lifecycleTeamID)
+	require.NoError(t, err)
+
+	status, body := consoleCall(t, admin, http.MethodPatch, "/users/"+inactiveID,
+		`{"attributes":{"email":"inactive-`+helpers.RandString(6)+`@example.com"}}`)
+	_, reason := coverRefusal(t, status, body)
+	assert.Equal(t, domain.AuthzRefusalTargetHoldsMore, reason, "a viewer does not re-identify a user who comes back as admin")
+
+	status, body = consoleCall(t, admin, http.MethodDelete, "/users/"+inactiveID, "")
+	_, reason = coverRefusal(t, status, body)
+	assert.Equal(t, domain.AuthzRefusalTargetHoldsMore, reason, "nor delete them")
 }
