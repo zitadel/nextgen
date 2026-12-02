@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"net/url"
+	"slices"
+	"strings"
+	"time"
 
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/flowengine"
@@ -21,21 +24,32 @@ type authCodeIssuer interface {
 	IssueCode(ctx context.Context, projectID, authRequestID, userID, sessionID string, scopes []string) (string, error)
 }
 
+// SecretScopesOf names the scopes of an API, by the identifier a request
+// names as its `resource`, that a consent never remembers: those of the
+// operations that answer with a credential (ADR 082, amendment of
+// 2026-12-02).
+type SecretScopesOf func(resource string) ([]string, error)
+
 // FlowAuthRequests answers authorization requests for the flow engine.
 type FlowAuthRequests struct {
 	requests authCodeIssuer
 	clients  RequestClients
 	db       StatementPool
+	secrets  SecretScopesOf
+	now      func() time.Time
 }
 
 // NewFlowAuthRequests builds the engine's view of the authorization requests.
-func NewFlowAuthRequests(requests authCodeIssuer, clients RequestClients, db StatementPool) *FlowAuthRequests {
-	return &FlowAuthRequests{requests: requests, clients: clients, db: db}
+// secrets may be nil: every scope can then be remembered.
+func NewFlowAuthRequests(requests authCodeIssuer, clients RequestClients, db StatementPool, secrets SecretScopesOf) *FlowAuthRequests {
+	return &FlowAuthRequests{requests: requests, clients: clients, db: db, secrets: secrets, now: time.Now}
 }
 
 // Consent implements [flowengine.AuthRequestService]. A first-party client
-// needs no consent (ADR 082 §3); every other client is asked for on every
-// request, because no consent is remembered yet (ADR 082 §8).
+// needs no consent (ADR 082 §3). Every other client is asked, with the
+// person's last answer ticked; one whose identity is assured skips the step
+// when the person already answered for every scope it asks (ADR 082,
+// amendment of 2026-12-02).
 func (a *FlowAuthRequests) Consent(ctx context.Context, in flowengine.AuthRequestInput) (_ *flowengine.Consent, err error) {
 	ctx, end := startSpan(ctx, "FlowAuthRequests.Consent")
 	defer end(&err)
@@ -49,7 +63,62 @@ func (a *FlowAuthRequests) Consent(ctx context.Context, in flowengine.AuthReques
 	if request.CodeHash != "" {
 		return nil, domain.ErrFlowAuthRequestInvalid()
 	}
-	client, err := a.clients.RequestClient(ctx, in.ProjectID, request.DeploymentID, request.ClientID)
+	client, err := a.client(ctx, in.ProjectID, request)
+	if err != nil {
+		return nil, err
+	}
+	if client.FirstParty {
+		return nil, nil
+	}
+	loopback := client.Public && domain.IsLoopbackOrigin(target.Scheme+"://"+target.Host)
+	consent := &flowengine.Consent{
+		Client: flowengine.ConsentClient{
+			ID:           request.ClientID,
+			Name:         client.Name,
+			RedirectHost: target.Host,
+			DocumentHost: client.DocumentHost,
+			Loopback:     loopback,
+		},
+		Resource: request.Resource,
+		Scopes:   request.Scopes,
+	}
+	remembered, err := a.remembered(ctx, in, request)
+	if err != nil || remembered == nil {
+		return consent, err
+	}
+	never, err := a.never(request.Resource)
+	if err != nil {
+		return nil, err
+	}
+	// A client whose identity is assured skips the step when the person
+	// answered for every scope it asks: it authenticates with a secret, or
+	// its answer goes to an https host that is not on the person's device.
+	// Any program on that device can present a client that holds no secret
+	// and returns there (RFC 8252 §8.6), so such a client is asked each time.
+	assured := !client.Public || (target.Scheme == "https" && !domain.IsLoopbackOrigin(target.Scheme+"://"+target.Host))
+	if assured && remembered.ClientDigest == client.Digest && !promptsConsent(request.Prompt) {
+		if granted, ok := remembered.Answered(request.Scopes, never); ok {
+			consent.Remembered, consent.Granted = true, granted
+			return consent, nil
+		}
+	}
+	// The step starts as the person last answered: what they granted
+	// ticked, everything else unticked. When that would tick none of the
+	// API scopes asked for, it starts as with nothing remembered, since an
+	// allow must grant one.
+	ticked := slices.DeleteFunc(slices.Clone(request.Scopes), func(scope string) bool {
+		return !slices.Contains(remembered.Scopes, scope) || never(scope)
+	})
+	if len(domain.APIScopes(request.Scopes)) == 0 || len(domain.APIScopes(ticked)) > 0 {
+		consent.Selected = ticked
+	}
+	return consent, nil
+}
+
+// client finds the request's client, and maps what makes it unanswerable to
+// the flow's errors.
+func (a *FlowAuthRequests) client(ctx context.Context, projectID string, request *domain.AuthRequest) (*RequestClient, error) {
+	client, err := a.clients.RequestClient(ctx, projectID, request.DeploymentID, request.ClientID)
 	// The client, the release that declared it or the document that
 	// describes it went away while the person signed in, or the project's
 	// policy stopped admitting it: nothing is left to answer.
@@ -65,20 +134,86 @@ func (a *FlowAuthRequests) Consent(ctx context.Context, in flowengine.AuthReques
 	if err != nil {
 		return nil, err
 	}
-	if client.FirstParty {
+	return client, nil
+}
+
+// remembered is the person's live consent for the request's client and API,
+// or nil when there is none.
+func (a *FlowAuthRequests) remembered(ctx context.Context, in flowengine.AuthRequestInput, request *domain.AuthRequest) (*domain.Consent, error) {
+	if in.UserID == "" {
 		return nil, nil
 	}
-	return &flowengine.Consent{
-		Client: flowengine.ConsentClient{
-			ID:           request.ClientID,
-			Name:         client.Name,
-			RedirectHost: target.Host,
-			DocumentHost: client.DocumentHost,
-			Loopback:     client.Public && domain.IsLoopbackOrigin(target.Scheme+"://"+target.Host),
-		},
-		Resource: request.Resource,
-		Scopes:   request.Scopes,
-	}, nil
+	consent, err := a.db.Statements().GetConsent(ctx, in.ProjectID, in.UserID, request.ClientID, request.Resource)
+	if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+		return nil, nil
+	}
+	if err != nil {
+		if mapped := mapStorageError(err); mapped != err {
+			return nil, mapped
+		}
+		return nil, domain.ErrInternal(err).WithMessage("failed to read the consent")
+	}
+	if !consent.Live(a.now()) {
+		return nil, nil
+	}
+	return consent, nil
+}
+
+// never reports the scopes of resource a consent never remembers.
+func (a *FlowAuthRequests) never(resource string) (func(string) bool, error) {
+	if a.secrets == nil {
+		return func(string) bool { return false }, nil
+	}
+	secrets, err := a.secrets(resource)
+	if err != nil {
+		return nil, domain.ErrInternal(err).WithMessage("failed to read the scopes that return a credential")
+	}
+	return func(scope string) bool { return slices.Contains(secrets, scope) }, nil
+}
+
+// promptsConsent reports whether a request's prompt asks for the consent
+// step (OpenID Connect Core §3.1.2.1).
+func promptsConsent(prompt string) bool {
+	return slices.Contains(strings.Fields(prompt), "consent")
+}
+
+// remember stores the person's answer on the consent step: per scope the
+// step offered, granted or declined, over what they answered before.
+func (a *FlowAuthRequests) remember(ctx context.Context, in flowengine.AuthRequestInput, request *domain.AuthRequest) error {
+	client, err := a.client(ctx, in.ProjectID, request)
+	if err != nil {
+		return err
+	}
+	if client.FirstParty {
+		return nil
+	}
+	never, err := a.never(request.Resource)
+	if err != nil {
+		return err
+	}
+	previous, err := a.remembered(ctx, in, request)
+	if err != nil {
+		return err
+	}
+	now := a.now().UTC()
+	consent := &domain.Consent{
+		ProjectID:    in.ProjectID,
+		UserID:       in.UserID,
+		ClientID:     request.ClientID,
+		Resource:     request.Resource,
+		ClientDigest: client.Digest,
+		SessionID:    in.SessionID,
+		UpdatedAt:    now,
+		ExpiresAt:    now.Add(domain.ConsentTTL),
+	}
+	consent.Scopes, consent.Declined = domain.RememberConsent(previous, request.Scopes, in.Scopes, never)
+	if err := a.db.Statements().PutConsent(ctx, consent); err != nil {
+		if mapped := mapStorageError(err); mapped != err {
+			return mapped
+		}
+		return domain.ErrInternal(err).WithMessage("failed to store the consent")
+	}
+	return nil
 }
 
 // Answer implements [flowengine.AuthRequestService]. A request that expired
@@ -92,6 +227,14 @@ func (a *FlowAuthRequests) Answer(ctx context.Context, in flowengine.AuthRequest
 	request, target, err := a.request(ctx, in)
 	if err != nil {
 		return "", err
+	}
+	// The answer is remembered before the code is issued: a code that a
+	// failed write left without its consent would ask the person again,
+	// which is the safe way round.
+	if in.Answered && request.CodeHash == "" {
+		if err := a.remember(ctx, in, request); err != nil {
+			return "", err
+		}
 	}
 	code, err := a.issueCode(ctx, in, in.Scopes)
 	if err != nil {

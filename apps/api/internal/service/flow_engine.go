@@ -19,7 +19,10 @@ type FlowEngineDeps struct {
 	// answers.
 	AuthRequests AuthRequestService
 	// Clients finds the client such a request names, for its consent.
-	Clients        RequestClients
+	Clients RequestClients
+	// SecretScopes names the scopes a consent never remembers; nil
+	// remembers every scope.
+	SecretScopes   SecretScopesOf
 	Users          UserService
 	IDPConnections IDPConnectionService
 	Keys           KeyService
@@ -52,6 +55,6 @@ func NewFlowEngine(deps FlowEngineDeps) *flowengine.Runtime {
 		SSOIdentities: NewFlowSSOIdentityResolver(deps.DB, deps.IDPConnections, deps.Users, deps.SchemaStore, deps.Hashers, deps.Passwords),
 		SSORedirects:  NewFlowSSORedirectIssuer(deps.IDPConnections, deps.AuthAttempts, deps.Keys, deps.Variables, deps.HTTPClient),
 		Passwords:     deps.Passwords,
-		AuthRequests:  NewFlowAuthRequests(deps.AuthRequests, deps.Clients, deps.DB),
+		AuthRequests:  NewFlowAuthRequests(deps.AuthRequests, deps.Clients, deps.DB, deps.SecretScopes),
 	})
 }

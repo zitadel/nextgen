@@ -1,0 +1,148 @@
+//go:build postgres_integration || spanner_integration || sqlite_integration
+
+package integration_test
+
+import (
+	"net/http"
+	"net/url"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
+)
+
+// signIn runs a sign-in the authorization endpoint started, with change
+// applied to the request, up to the consent step or to the end of the flow
+// when no step asks.
+func (c *documentClient) signIn(t *testing.T, change map[string]string) (flowAnswer, *http.Cookie) {
+	t.Helper()
+	c.verifier = helpers.RandString(48)
+	resp, raw := c.authorize(t, change)
+	require.Equal(t, http.StatusFound, resp.StatusCode, string(raw))
+	location, err := resp.Location()
+	require.NoError(t, err)
+	handle := location.Query().Get("auth_request")
+	require.NotEmpty(t, handle, location.String())
+	require.Len(t, resp.Cookies(), 1)
+
+	flow, cookie := c.step(t, "/flows", map[string]any{"project_id": c.f.project.ID, "purpose": "login", "auth_request_id": handle}, resp.Cookies()[0])
+	submit := "/flows/" + flow.ID + "/submit"
+	flow, cookie = c.step(t, submit, map[string]any{"action": "submit", "fields": map[string]string{"email": c.f.email}}, cookie)
+	return c.step(t, submit, map[string]any{"action": "submit", "fields": map[string]string{"x-auth-methods#password": c.f.password}}, cookie)
+}
+
+// accept answers the consent step with scopes ticked.
+func (c documentClient) accept(t *testing.T, asked flowAnswer, cookie *http.Cookie, scopes ...string) flowAnswer {
+	t.Helper()
+	require.Equal(t, "consent", asked.Step.Name)
+	done, _ := c.step(t, "/flows/"+asked.ID+"/submit", map[string]any{
+		"action": "accept",
+		"fields": map[string]any{"scopes": append([]string{}, scopes...)},
+	}, cookie)
+	require.Equal(t, "redirect", done.Step.Complete)
+	return done
+}
+
+// ticked are the scopes the consent step starts ticked.
+func ticked(asked flowAnswer) map[string]bool {
+	lines := map[string]bool{}
+	for _, scope := range asked.Step.Consent.Scopes {
+		lines[scope.Name] = scope.Selected
+	}
+	return lines
+}
+
+// TestOAuthRemembersConsent is remembered consent over HTTP from end to end
+// (ADR 082, amendment of 2026-12-02): a client on the web is asked once for
+// what it asks, a client on the person's device is asked each time with the
+// person's last answer ticked, and a scope the person never answered for
+// shows the step, unticked.
+func TestOAuthRemembersConsent(t *testing.T) {
+	t.Parallel()
+	f := newSignInFixture(t)
+	harness.AdmitClientDocuments(t, f.project.ID)
+	host := harness.EnsureClientDocumentHost(t)
+	publish := func(t *testing.T, redirectURI string) documentClient {
+		t.Helper()
+		return documentClient{
+			f: f,
+			clientID: host.Publish(t, "/"+helpers.RandString(10)+"/client-metadata.json", map[string]any{
+				"client_name":                "Example Agent",
+				"redirect_uris":              []string{redirectURI},
+				"grant_types":                []string{"authorization_code", "refresh_token"},
+				"token_endpoint_auth_method": "none",
+			}),
+			redirectURI: redirectURI,
+		}
+	}
+	const webRedirect, deviceRedirect = "https://agent.example.com/callback", "http://127.0.0.1:51004/callback"
+
+	t.Run("a client on the web is asked once", func(t *testing.T) {
+		t.Parallel()
+		client := publish(t, webRedirect)
+		asked, cookie := client.signIn(t, nil)
+		f.exchange(t, signedIn{flowAnswer: client.accept(t, asked, cookie, "offline_access")})
+
+		done, _ := client.signIn(t, nil)
+		require.Equal(t, "redirect", done.Step.Complete, "no consent step: the person answered for every scope asked")
+		answer, err := url.Parse(done.RedirectURI)
+		require.NoError(t, err)
+		assert.Equal(t, webRedirect, answer.Scheme+"://"+answer.Host+answer.Path)
+		code := answer.Query().Get("code")
+		require.NotEmpty(t, code)
+		f.exchange(t, signedIn{flowAnswer: done})
+
+		resp, tokens := client.token(t, url.Values{"grant_type": {"authorization_code"}, "code": {code}, "redirect_uri": {client.redirectURI}, "code_verifier": {client.verifier}})
+		require.Equal(t, http.StatusOK, resp.StatusCode, tokens)
+		assert.Equal(t, "offline_access", tokens["scope"], "the code is issued for what the person granted")
+		refreshTokenOf(t, tokens)
+
+		// prompt=consent shows the step again, as the person answered.
+		asked, _ = client.signIn(t, map[string]string{"prompt": "consent"})
+		require.Equal(t, "consent", asked.Step.Name)
+		assert.Equal(t, map[string]bool{"offline_access": true}, ticked(asked))
+	})
+
+	t.Run("a declined scope is not issued when the step is skipped", func(t *testing.T) {
+		t.Parallel()
+		client := publish(t, webRedirect)
+		asked, cookie := client.signIn(t, nil)
+		f.exchange(t, signedIn{flowAnswer: client.accept(t, asked, cookie)})
+
+		done, _ := client.signIn(t, nil)
+		require.Equal(t, "redirect", done.Step.Complete, "unticking staying connected was an answer")
+		answer, err := url.Parse(done.RedirectURI)
+		require.NoError(t, err)
+		f.exchange(t, signedIn{flowAnswer: done})
+		resp, tokens := client.token(t, url.Values{"grant_type": {"authorization_code"}, "code": {answer.Query().Get("code")}, "redirect_uri": {client.redirectURI}, "code_verifier": {client.verifier}})
+		require.Equal(t, http.StatusOK, resp.StatusCode, tokens)
+		assert.NotContains(t, tokens, "refresh_token", "the person declined offline_access")
+	})
+
+	t.Run("a client on the person's device is asked each time, with the last answer ticked", func(t *testing.T) {
+		t.Parallel()
+		client := publish(t, deviceRedirect)
+		asked, cookie := client.signIn(t, nil)
+		require.True(t, asked.Step.Consent.Client.Loopback)
+		assert.Equal(t, map[string]bool{"offline_access": true}, ticked(asked), "staying connected starts ticked")
+		f.exchange(t, signedIn{flowAnswer: client.accept(t, asked, cookie)})
+
+		asked, _ = client.signIn(t, nil)
+		require.Equal(t, "consent", asked.Step.Name, "any program on the device could be the one asking")
+		assert.Equal(t, map[string]bool{"offline_access": false}, ticked(asked), "as the person left it")
+	})
+
+	t.Run("a scope the person never answered for shows the step, unticked", func(t *testing.T) {
+		t.Parallel()
+		client := publish(t, webRedirect)
+		asked, cookie := client.signIn(t, map[string]string{"scope": ""})
+		require.Empty(t, asked.Step.Consent.Scopes)
+		f.exchange(t, signedIn{flowAnswer: client.accept(t, asked, cookie)})
+
+		asked, _ = client.signIn(t, nil)
+		require.Equal(t, "consent", asked.Step.Name)
+		assert.Equal(t, map[string]bool{"offline_access": false}, ticked(asked), "a new scope takes a deliberate tick")
+	})
+}

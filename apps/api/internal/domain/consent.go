@@ -12,7 +12,9 @@ const (
 	// ConsentTTL is how long a remembered consent stands after the person
 	// last answered the consent step (ADR 082, amendment of 2026-12-02).
 	// Skipping the step does not renew it, so an assured client asks again
-	// at most this often.
+	// at most this often. How long it should be, whether use should renew
+	// it, and whether it becomes a policy setting are open until the policy
+	// work decides them (the amendment's open question).
 	ConsentTTL = 90 * 24 * time.Hour
 )
 

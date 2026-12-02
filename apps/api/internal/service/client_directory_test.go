@@ -127,6 +127,8 @@ func TestClientDirectory_ClientWithADocument(t *testing.T) {
 
 			shown, err := directory.RequestClient(t.Context(), "proj_1", "dep_1", clientID)
 			require.NoError(t, err)
+			assert.Len(t, shown.Digest, 64, "the client as read, which a remembered consent compares")
+			shown.Digest = ""
 			assert.Equal(t, &service.RequestClient{Name: "Example Code", Public: true, DocumentHost: "client.example.test"}, shown)
 
 			// It holds no secret, so none authenticates it.
@@ -198,7 +200,19 @@ func TestClientDirectory_ClientOfAnApplication(t *testing.T) {
 	assert.Same(t, served, authenticated)
 	shown, err := directory.RequestClient(t.Context(), "proj_1", "dep_1", "client_1")
 	require.NoError(t, err)
+	digest := shown.Digest
+	assert.Len(t, digest, 64, "the client as read, which a remembered consent compares")
+	shown.Digest = ""
 	assert.Equal(t, &service.RequestClient{Name: "Acme Reports", FirstParty: true}, shown)
+
+	// A client whose document changed is another client to the person who
+	// consented to it: its digest changes with the document.
+	changed := *served
+	changed.Document.RedirectURIs = append(changed.Document.RedirectURIs, "https://elsewhere.example.test/callback")
+	applications.EXPECT().ServedClientOf(gomock.Any(), "proj_1", "dep_1", "client_1").Return(&changed, nil)
+	again, err := directory.RequestClient(t.Context(), "proj_1", "dep_1", "client_1")
+	require.NoError(t, err)
+	assert.NotEqual(t, digest, again.Digest)
 }
 
 // Client documents are admitted on the platform project's issuer and on no
