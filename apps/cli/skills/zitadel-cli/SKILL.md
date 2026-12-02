@@ -385,6 +385,16 @@ the session and the token it ends with. An event whose request was the whole
 of its work has no `correlation_id`; its `request_id` joins what that request
 wrote. Only events recorded by a server that has this filter carry it.
 
+To find the operations a policy refused, such as a password shorter than the
+password policy's minimum: `event list --filter
+event_type=policy.evaluate.denied --json`. Each event's `payload` names the
+`operation`, the policy's `revision_id` and the `violations`: every rule that
+failed with the policy's setting for it. `user_id` is set only when the user
+exists, so a sign-up's refusal names none and is found by its
+`correlation_id`. `--filter category=policy` returns the same events, and the
+admitted operations too (`policy.evaluate.allowed`) on a server whose operator
+set `events.policy.decisions` to `all`; one set to `none` records neither.
+
 To find the API requests that failed: `event list --filter status_class=4xx
 --filter status_class=5xx --json`, and add `--filter operation_id=<operation>`
 (such as `createUser`) for one operation. Only requests recorded by a server
