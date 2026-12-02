@@ -337,8 +337,10 @@ create and change, what it may delete), with staying connected
 start ticked, and every change and delete takes a deliberate tick. A section
 starts closed, as one line: a checkbox that grants or withdraws all of it,
 how many of its scopes are granted, such as "2 of 2", and a button that opens
-its scopes, so the visitor sees and decides what a client may change or
-delete without opening anything. `accept` submits the ticked scopes as `fields.scopes`, and stays
+its scopes, so the visitor sees and refuses what a client may change or
+delete without opening anything. Granting a whole section opens it, so every
+scope that one tick granted is seen. A scope whose access the atom does not
+know is a line of its own, which no section's checkbox grants. `accept` submits the ticked scopes as `fields.scopes`, and stays
 disabled until one of the API's scopes is ticked: to grant nothing, the
 visitor denies. Meanwhile the choice says why (`consent.required`), and
 Enter opens the first section at its first scope. A grant the server refuses

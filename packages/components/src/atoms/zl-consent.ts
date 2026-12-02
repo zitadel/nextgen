@@ -10,8 +10,12 @@ import { nextUid } from "../internal/unique-id.js";
 import type { AtomManifest } from "../manifest.js";
 import { baseHostStyles, sharedStyles, surfaceStyles } from "../styles/index.js";
 
-/** What a scope lets the client do, as the step's `scopes[].access` says. */
-export type ConsentAccess = "read" | "change" | "delete" | "offline";
+/**
+ * What a scope lets the client do, as the step's `scopes[].access` says.
+ * `other` is an access this atom does not know: a line of its own, in no
+ * section.
+ */
+export type ConsentAccess = "read" | "change" | "delete" | "offline" | "other";
 
 /**
  * One scope the visitor may grant, already worded: `label` is the scope's
@@ -39,7 +43,7 @@ function parseChoices(value: string | null): readonly ConsentChoice[] {
       if (typeof choice.name !== "string" || choice.name === "") return [];
       const access = ACCESS.includes(choice.access as ConsentAccess)
         ? (choice.access as ConsentAccess)
-        : "change";
+        : "other";
       return [
         {
           name: choice.name,
@@ -61,8 +65,8 @@ function parseChoices(value: string | null): readonly ConsentChoice[] {
   }
 }
 
-/** The accesses a section of the choice is for: every one but staying connected. */
-type ApiAccess = Exclude<ConsentAccess, "offline">;
+/** The accesses a section of the choice is for: every one the atom knows but staying connected. */
+type ApiAccess = Exclude<ConsentAccess, "offline" | "other">;
 
 const API_ACCESS: readonly ApiAccess[] = ["read", "change", "delete"];
 
@@ -110,7 +114,9 @@ function parseScopes(value: string | null): readonly string[] {
  *                   checkbox, in a section per access: what the client may
  *                   view, what it may create and change, what it may delete;
  *                   `offline_access` is a choice of its own below the
- *                   sections ("stay connected")
+ *                   sections ("stay connected"). A scope whose access
+ *                   the atom does not know is a line of its own too, so
+ *                   no section's checkbox grants it
  *   scopes          without `choices`: a JSON array of the lines to show,
  *                   already worded, for a template that offers no choice
  *
@@ -125,8 +131,9 @@ function parseScopes(value: string | null): readonly string[] {
  * a checkbox that grants or withdraws all of its scopes (mixed while only
  * some are granted), how many of them are granted, and a button that opens
  * its scopes, a checkbox each. So what a client may change or delete is
- * seen, and refused or allowed, without opening anything, and the step's
- * answers stay close however many scopes are asked for. `open` opens every
+ * seen, and refused, without opening anything, and the step's answers stay
+ * close however many scopes are asked for. Granting a whole section opens
+ * it, so every scope that one tick granted is seen. `open` opens every
  * section.
  * `allowsGrant` says whether the choice can be allowed: when the step offers
  * any scope but `offline_access`, one of those must be ticked, since
@@ -283,13 +290,18 @@ export class ZlConsent extends FormAtom {
     return this.choices.filter((choice) => choice.access === access);
   }
 
-  /** Grants or withdraws every scope of one section; the others stay as they are. */
+  /**
+   * Grants or withdraws every scope of one section; the others stay as they
+   * are. Granting opens the section, so the visitor sees each scope the one
+   * tick granted and can take any of them back.
+   */
   private setSection(access: ApiAccess, on: boolean): void {
     const next = new Set(this.granted);
     for (const choice of this.sectionChoices(access)) {
       if (on) next.add(choice.name);
       else next.delete(choice.name);
     }
+    if (on && !this.isOpen(access)) this.opened = new Set([...this.opened, access]);
     this.commit(next);
   }
 
@@ -337,13 +349,16 @@ export class ZlConsent extends FormAtom {
     const first = API_ACCESS.find((access) => this.sectionChoices(access).length > 0);
     if (first && !this.isOpen(first)) this.opened = new Set([...this.opened, first]);
     await this.updateComplete;
-    this.shadowRoot?.querySelector<HTMLInputElement>(".zr-consent__choices input")?.focus();
+    this.shadowRoot
+      ?.querySelector<HTMLInputElement>(".zr-consent__choices input, .zr-consent__apart input")
+      ?.focus();
   }
 
   private renderChoices() {
     const required = `${this.panelId}-required`;
     const blocked = !this.allowsGrant;
     const offline = this.choices.filter((choice) => choice.access === "offline");
+    const apart = this.choices.filter((choice) => choice.access === "other");
     const labels: Record<ApiAccess, string> = {
       read: this.viewLabel,
       change: this.editLabel,
@@ -353,6 +368,13 @@ export class ZlConsent extends FormAtom {
       ${API_ACCESS.map((access) =>
         this.renderSection(access, labels[access], blocked ? required : undefined),
       )}
+      ${
+        apart.length > 0
+          ? html`<div class="zr-consent__apart">
+              ${apart.map((choice) => this.renderChoice(choice))}
+            </div>`
+          : nothing
+      }
       ${
         offline.length > 0
           ? html`<div class="zr-consent__offline" part="offline">
@@ -405,7 +427,6 @@ export class ZlConsent extends FormAtom {
           id=${`${id}-count`}
           class="zr-consent__count"
           part="count"
-          role="status"
           data-granted=${granted > 0 ? "some" : "none"}
           data-testid=${`zitadel-consent-count-${access}`}
           >${count}</span

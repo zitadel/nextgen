@@ -105,13 +105,16 @@ describe("<zl-consent> choice (chromium)", () => {
     expect(changes).toEqual(["user.read user.write offline_access"]);
   });
 
-  it("grants and withdraws a section from the keyboard, without opening it", async () => {
+  it("grants and withdraws a section from the keyboard, and opens the one it grants", async () => {
     const { form, consent } = await mount();
 
     control(consent, "zitadel-consent-access-change").focus();
     await userEvent.keyboard(" ");
     await consent.updateComplete;
     expect(new FormData(form).get("scopes")).toBe("user.read user.write offline_access");
+    expect(control(consent, "zitadel-consent-toggle-change").getAttribute("aria-expanded")).toBe(
+      "true",
+    );
 
     control(consent, "zitadel-consent-access-read").focus();
     await userEvent.keyboard(" ");

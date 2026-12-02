@@ -27,7 +27,7 @@ export function consentChoices(scopes: unknown, locale: Locale): ConsentChoice[]
         label: (scope.text_key && locale[scope.text_key]) || scope.name,
         group,
         group_label: locale[`consent.group.${group}`] ?? group.replaceAll("_", " "),
-        access: scope.access ?? "change",
+        access: scope.access ?? "other",
         selected: scope.selected === true,
       },
     ];

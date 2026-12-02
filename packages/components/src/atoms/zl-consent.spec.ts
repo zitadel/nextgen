@@ -327,6 +327,25 @@ describe("<zl-consent>", () => {
       expect(section(element, "change").checked).toBe(true);
     });
 
+    it("opens a section its checkbox grants, so every scope the one tick granted is seen", async () => {
+      const element = await chooser();
+      const expanded = (access: string) =>
+        part(element, `zitadel-consent-toggle-${access}`).getAttribute("aria-expanded");
+      expect(expanded("change")).toBe("false");
+
+      tick(section(element, "change"), true);
+      await element.updateComplete;
+      expect(expanded("change")).toBe("true");
+      expect(
+        box(element, "user.write").closest(".zr-consent__choices")!.hasAttribute("hidden"),
+      ).toBe(false);
+
+      // Withdrawing grants nothing unseen, so it opens nothing.
+      tick(section(element, "read"), false);
+      await element.updateComplete;
+      expect(expanded("read")).toBe("false");
+    });
+
     it("says how much of a section is granted, and shows a part of it as mixed", async () => {
       const element = await chooser();
       expect(count(element, "read")).toBe("2 of 2");
@@ -340,10 +359,11 @@ describe("<zl-consent>", () => {
       expect(count(element, "read")).toBe("1 of 2");
       expect(section(element, "read").checked).toBe(false);
       expect(section(element, "read").indeterminate).toBe(true);
-      // The count is announced when a tick changes it, and describes the
-      // section's checkbox.
+      // The count describes the section's checkbox, which reads it with the
+      // box. It is no live region: three counts and the required line would
+      // otherwise speak over each other on one tick.
       const line = part(element, "zitadel-consent-count-read");
-      expect(line.getAttribute("role")).toBe("status");
+      expect(line.hasAttribute("role")).toBe(false);
       expect(section(element, "read").getAttribute("aria-describedby")).toBe(line.id);
     });
 
@@ -453,6 +473,29 @@ describe("<zl-consent>", () => {
           .split(" ")
           .map((id) => element.shadowRoot!.querySelector(`#${id}`)!.textContent!.trim()),
       ).toEqual(["Details anzeigen", "Ansehen"]);
+    });
+
+    it("gives a scope whose access it does not know a line of its own, which no section grants", async () => {
+      const element = await mount(
+        `<zl-consent client="Acme" redirect-host="acme.example" name="scopes" choices='[{"name":"user.write","label":"Change users","group":"user","group_label":"Users","access":"change","selected":false},{"name":"token.mint","label":"Create access tokens","group":"token","group_label":"Tokens","access":"credential","selected":false}]'></zl-consent>`,
+      );
+      expect(
+        Array.from(
+          element.shadowRoot!.querySelectorAll<HTMLInputElement>(".zr-consent__section input"),
+          (input) => input.value,
+        ),
+      ).not.toContain("token.mint");
+      const apart = element.shadowRoot!.querySelector(".zr-consent__apart")!;
+      expect(apart.textContent).toContain("Create access tokens");
+      expect(box(element, "token.mint").checked).toBe(false);
+
+      tick(section(element, "change"), true);
+      await element.updateComplete;
+      expect(element.formValue).toBe("user.write");
+
+      tick(box(element, "token.mint"), true);
+      await element.updateComplete;
+      expect(element.formValue).toBe("user.write token.mint");
     });
 
     it("leaves out a section nothing was asked for", async () => {

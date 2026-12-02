@@ -200,6 +200,15 @@
   color: var(--zl-muted-foreground);
   text-wrap: balance;
 }
+/* Scopes whose access this atom does not know: a line each, in no section,
+   so no section's checkbox grants one. In line with the sections'
+   checkboxes, as staying connected is. */
+.zr-consent__apart {
+  display: flex;
+  flex-direction: column;
+  gap: var(--zl-spacing-1);
+  padding-inline: calc(var(--zl-spacing-3) + 1px);
+}
 /* In line with the sections' checkboxes, which sit inside a border, and
    set off from them: it is no section, and it is not about the API. */
 .zr-consent__offline {
