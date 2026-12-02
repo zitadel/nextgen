@@ -40,9 +40,15 @@ afterEach(() => {
 /**
  * A component that renders the bound status, reporting each render to `onRender`.
  */
-function Probe({ onRender }: { onRender: (status: string) => void }): ReactElement {
-  const bound = useBindResource("useThing", sessionStore, { projectId: "t25-0" });
-  onRender(bound.status);
+function Probe({
+  projectId,
+  onRender,
+}: {
+  projectId: string;
+  onRender: (bound: { status: string; refresh: () => Promise<unknown> }) => void;
+}): ReactElement {
+  const bound = useBindResource("useThing", sessionStore, { projectId });
+  onRender(bound);
   return <span>{bound.status}</span>;
 }
 
@@ -162,8 +168,33 @@ describe("useBindResource()", () => {
     view.unmount();
   });
 
-  it.skip("server markup resumes, subscribes, and a refresh after resumption updates the view", () => {
-    // This SDK's server markup is not resumed by the test harness yet.
+  it("server markup resumes, subscribes, and a refresh after resumption updates the view", async () => {
+    applySession(null);
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    host.innerHTML = renderToString(<Probe projectId="t26-0" onRender={() => {}} />);
+    applySession({
+      project_id: "t26-0",
+      user_id: "user-1",
+      user: { user_id: "user-1", identifier: "bob@example.com", display: "Bob" },
+    });
+    const bounds: { refresh: () => Promise<unknown> }[] = [];
+    const root = hydrateRoot(
+      host,
+      <Probe projectId="t26-0" onRender={(bound) => bounds.push(bound)} />,
+    );
+
+    await vi.waitFor(() => {
+      expect(host.textContent).toBe("authenticated");
+    });
+    applySession(null);
+    await bounds.at(-1)?.refresh();
+
+    await vi.waitFor(() => {
+      expect(host.textContent).toBe("unauthenticated");
+    });
+    root.unmount();
+    host.remove();
   });
   it("shares a refresh with a component that mounts after the store it looked up was forgotten", async () => {
     applySession(null);
@@ -217,15 +248,21 @@ describe("useBindResource()", () => {
     const rendered: string[] = [];
     const host = document.createElement("div");
     document.body.appendChild(host);
-    host.innerHTML = renderToString(<Probe onRender={(status) => rendered.push(status)} />);
+    host.innerHTML = renderToString(
+      <Probe projectId="t25-0" onRender={(bound) => rendered.push(bound.status)} />,
+    );
     rendered.length = 0;
 
     const recoverable: unknown[] = [];
-    const root = hydrateRoot(host, <Probe onRender={(status) => rendered.push(status)} />, {
-      onRecoverableError: (error) => {
-        recoverable.push(error);
+    const root = hydrateRoot(
+      host,
+      <Probe projectId="t25-0" onRender={(bound) => rendered.push(bound.status)} />,
+      {
+        onRecoverableError: (error) => {
+          recoverable.push(error);
+        },
       },
-    });
+    );
     await vi.waitFor(() => {
       expect(rendered.length).toBeGreaterThan(0);
     });

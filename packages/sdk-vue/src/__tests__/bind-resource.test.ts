@@ -183,8 +183,40 @@ describe("useBindResource()", () => {
     view.unmount();
   });
 
-  it.skip("server markup resumes, subscribes, and a refresh after resumption updates the view", () => {
-    // This SDK's server markup is not resumed by the test harness yet.
+  it("server markup resumes, subscribes, and a refresh after resumption updates the view", async () => {
+    applySession(null);
+    const projectId = "t26-0";
+    const bounds: { refresh: () => Promise<unknown> }[] = [];
+    const Page = defineComponent({
+      setup() {
+        const bound = bindResource("useThing", sessionStore, { projectId });
+        bounds.push(bound);
+        return () => h("span", bound.status.value);
+      },
+    });
+    const html = await renderToString(createSSRApp(Page));
+    applySession({
+      project_id: projectId,
+      user_id: "user-1",
+      user: { user_id: "user-1", identifier: "bob@example.com", display: "Bob" },
+    });
+    const host = document.createElement("div");
+    host.innerHTML = html;
+    document.body.appendChild(host);
+    const app = createSSRApp(Page);
+    app.mount(host);
+
+    await vi.waitFor(() => {
+      expect(host.textContent).toBe("authenticated");
+    });
+    applySession(null);
+    await bounds.at(-1)?.refresh();
+
+    await vi.waitFor(() => {
+      expect(host.textContent).toBe("unauthenticated");
+    });
+    app.unmount();
+    host.remove();
   });
   it("delivers the loading snapshot first even with a warm cache, so hydration matches the server", async () => {
     applySession({
