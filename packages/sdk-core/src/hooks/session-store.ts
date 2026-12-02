@@ -102,7 +102,10 @@ const $session = atom<ZitadelSessionSnapshot>(loading);
 /**
  * The read that is running, shared by every caller that asks while it runs.
  */
-const running: { read?: Promise<ZitadelSessionSnapshot>; queued?: Promise<ZitadelSessionSnapshot> } = {};
+const running: {
+  read?: Promise<ZitadelSessionSnapshot>;
+  queued?: Promise<ZitadelSessionSnapshot>;
+} = {};
 
 /**
  * Publishes a snapshot to every subscriber.
