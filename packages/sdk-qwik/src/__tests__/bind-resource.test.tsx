@@ -3,6 +3,7 @@ import { applySession } from "@zitadel/api-mock";
 import { _resetSessionStoresForTesting, sessionStore } from "@zitadel/sdk-core/session";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { useBindResource } from "../hooks/bind-resource";
 import { BindResourceHarness } from "./bind-resource-harness";
 
 const BOB = {
@@ -87,5 +88,11 @@ describe("useBindResource()", () => {
     await render(host, <BindResourceHarness />);
 
     expect(host.querySelector("[data-status]")?.textContent).toBe("loading");
+  });
+
+  it("throws outside a component", () => {
+    expect(() => {
+      useBindResource("useThing", "session", { projectId: "proj-1" });
+    }).toThrow(/useThing\(\)/);
   });
 });
