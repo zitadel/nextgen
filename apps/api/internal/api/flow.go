@@ -39,9 +39,13 @@ func (h *Handler) CreateFlow(ctx context.Context, req *api.CreateFlowRequest, pa
 	if o, ok := params.Origin.Get(); ok {
 		origin = o.String()
 	}
-	ctx, err = h.resolveRuntime(ctx, string(req.ProjectID), origin, params.XZitadelRelease.Or(""))
+	pin, servable := flowPin(req, params)
+	ctx, err = h.resolveRuntime(ctx, string(req.ProjectID), origin, servable)
 	if err != nil {
 		return nil, err
+	}
+	if resolution := service.RuntimeResolutionFromContext(ctx); resolution != nil {
+		resolution.Pin = pin
 	}
 
 	resolveReq := service.ResolveFlowRequest{
@@ -140,6 +144,17 @@ func (h *Handler) CreateFlow(ctx context.Context, req *api.CreateFlowRequest, pa
 		XZitadelRelease: releaseID,
 		Response:        resp,
 	}, nil
+}
+
+// flowPin is the X-Zitadel-Release pin a flow opening sent and the part of it
+// that may be served: none for a flow answering an authorization request,
+// which stays on that request's deployment.
+func flowPin(req *api.CreateFlowRequest, params api.CreateFlowParams) (pin, servable string) {
+	pin = params.XZitadelRelease.Or("")
+	if req.AuthRequestID.IsSet() {
+		return pin, ""
+	}
+	return pin, pin
 }
 
 // bindFlowRequest stamps a flow request with what its sealed state names: the

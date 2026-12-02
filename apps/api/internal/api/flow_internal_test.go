@@ -366,3 +366,18 @@ func TestFlowDefinitionTransition_EmptyTargetRejected(t *testing.T) {
 	require.Error(t, (&apigen.FlowDefinitionStepTransitionsItem{Target: apigen.NewOptString(""), Purpose: purpose}).Validate())
 	require.NoError(t, (&apigen.FlowDefinitionStepTransitionsItem{Purpose: purpose}).Validate())
 }
+
+// A flow answering an authorization request keeps its pin for the event but
+// serves none of it.
+func TestFlowPin(t *testing.T) {
+	t.Parallel()
+
+	params := apigen.CreateFlowParams{XZitadelRelease: apigen.NewOptString("rel_1")}
+	pin, servable := flowPin(&apigen.CreateFlowRequest{}, params)
+	require.Equal(t, "rel_1", pin)
+	require.Equal(t, "rel_1", servable)
+
+	pin, servable = flowPin(&apigen.CreateFlowRequest{AuthRequestID: apigen.NewOptString("authreq_1")}, params)
+	require.Equal(t, "rel_1", pin)
+	require.Empty(t, servable)
+}
