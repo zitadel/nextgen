@@ -359,6 +359,9 @@ type BearerCredential struct {
 // operationID is the operation's ID as the spec spells it.
 func (c BearerCredential) Covers(operationID string, scopes []string) bool {
 	if !c.person {
+		if personalAccessTokenOperations[operationName(operationID)] {
+			return false
+		}
 		return !slices.ContainsFunc(scopes, func(scope string) bool { return !scopeGranted(c.granted, scope) })
 	}
 	operation, ok := personOperation(operationID)
@@ -368,15 +371,29 @@ func (c BearerCredential) Covers(operationID string, scopes []string) bool {
 	return !slices.ContainsFunc(scopes, func(scope string) bool { return !personScopeCovers(c.granted, operation, scope) })
 }
 
+// personalAccessTokenOperations are a person's own personal access tokens:
+// no project secret is anyone's person, so a secret, whose scopes would
+// cover them, is shown none of them as a tool and refused on each.
+var personalAccessTokenOperations = map[api.OperationName]bool{
+	api.CreateMyPersonalAccessTokenOperation: true,
+	api.ListMyPersonalAccessTokensOperation:  true,
+	api.RevokeMyPersonalAccessTokenOperation: true,
+}
+
+// operationName is the generated server's name for operationID: the ID,
+// capitalized.
+func operationName(operationID string) api.OperationName {
+	if operationID == "" {
+		return ""
+	}
+	return api.OperationName(strings.ToUpper(operationID[:1]) + operationID[1:])
+}
+
 // personOperation is the operation with operationID when the API takes a
 // person's token on it: one a Console session may call.
 func personOperation(operationID string) (api.OperationName, bool) {
-	if operationID == "" {
-		return "", false
-	}
-	// The generated server names an operation after its ID, capitalized.
-	operation := api.OperationName(strings.ToUpper(operationID[:1]) + operationID[1:])
-	return operation, userBoundSessionOperations[operation]
+	operation := operationName(operationID)
+	return operation, operation != "" && userBoundSessionOperations[operation]
 }
 
 // CredentialOfBearer says what a bearer is. ok is false for a credential
