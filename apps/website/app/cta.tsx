@@ -34,6 +34,30 @@ function Arrow() {
 const QUIET =
   "group inline-flex h-11 items-center gap-2 px-1 font-semibold text-sm text-text-secondary transition-colors hover:text-text-primary";
 
+/** Connect an agent to an existing project, without starting app setup. */
+export function ConnectAgentLink({
+  placement,
+  prominent = false,
+}: {
+  placement: Placement;
+  prominent?: boolean;
+}) {
+  return (
+    <a
+      href={links.connectAgent}
+      onClick={() => trackEvent("clicked_link", { target: "connect_agent", placement })}
+      className={
+        prominent
+          ? `${BUTTON} ${FILLED}`
+          : "text-text-primary underline decoration-border-secondary underline-offset-4 transition-colors hover:text-text-accent"
+      }
+    >
+      Connect your agent
+      {prominent && <Arrow />}
+    </a>
+  );
+}
+
 /**
  * Copies the prompt that has your agent set Zitadel up (commands.ts), and
  * says so in place: both words hold the button's width, so the row never

@@ -48,9 +48,9 @@ export type Placement = "header" | "hero" | "decide" | "closing" | "feature" | "
 /**
  * Where a call to action leads, as a stable name, never a URL: `quickstart`
  * is the docs' quickstart, `sign_up` the cloud's sign-up and `contact`
- * zitadel.com's contact page.
+ * zitadel.com's contact page; `connect_agent` is the MCP connection guide.
  */
-export type Target = "quickstart" | "sign_up" | "contact";
+export type Target = "quickstart" | "sign_up" | "contact" | "connect_agent";
 
 /** A tab of the front page's start window: with your agent, or in your terminal. */
 export type Tab = "with_agent" | "in_terminal";

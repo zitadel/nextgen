@@ -3,7 +3,6 @@
 import { type RefObject, useEffect, useRef, useState } from "react";
 import type { Placement } from "./analytics";
 import { CopyButton } from "./copy-button";
-import { announceAsk } from "./hero-ask";
 import { prefersReducedMotion } from "./showcase/motion";
 
 // A key a little faster than a person types, how long an ask stays, and how
@@ -36,8 +35,7 @@ function useOnScreen(ref: RefObject<Element | null>): boolean {
  * holding the line's height, so the window never changes height while one
  * types. Before the page hydrates, without script and for reduced motion,
  * the first simply stands. Its copy button copies the ask shown and reports
- * `copied_command` as `ask` (analytics.ts). In the hero it tells the page
- * which ask it types (hero-ask.ts), for the title's last word to follow.
+ * `copied_command` as `ask` (analytics.ts).
  */
 export function TypedAsk({ asks, placement }: { asks: readonly string[]; placement: Placement }) {
   const [active, setActive] = useState(0);
@@ -52,12 +50,6 @@ export function TypedAsk({ asks, placement }: { asks: readonly string[]; placeme
       setMotion(true);
     }
   }, []);
-
-  useEffect(() => {
-    if (placement === "hero") {
-      announceAsk(active);
-    }
-  }, [placement, active]);
 
   useEffect(() => {
     if (!motion || !onScreen || asks.length < 2) {

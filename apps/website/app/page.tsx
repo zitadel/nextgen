@@ -6,9 +6,8 @@ import { HeroFan } from "./brand/hero-fan";
 import { NotchedCard } from "./brand/notched-card";
 import { Capabilities } from "./capabilities";
 import { CommandWords } from "./command-line";
-import { agentAskSubjects, dryRunCommand, eventListCommand, rollbackCommand } from "./commands";
-import { StartButtons } from "./cta";
-import { HeroSubject } from "./hero-subject";
+import { dryRunCommand, eventListCommand, rollbackCommand } from "./commands";
+import { ConnectAgentLink, StartButtons } from "./cta";
 import { links } from "./links";
 import { SENTENCE } from "./message";
 import { featureOf, featurePath } from "./platform";
@@ -21,10 +20,10 @@ import { StartWindow } from "./start-window";
 import { Stories } from "./stories";
 import { StructuredData } from "./structured-data";
 
-// The line under the title, from the message house's "Use the agent you
-// already have." What Zitadel Next is stays message.ts's sentence.
+// The hero covers building and operating auth. Concrete asks stay in the
+// start window; the title stays still.
 const LINE =
-  "Claude Code, Cursor or Codex set it up with the same commands you can run yourself, and every change is a release you review and can roll back.";
+  "Add sign-in, manage users, and investigate access problems with the agent you already use. Open source, on your servers or in our cloud.";
 
 // What stays yours, whatever your agent runs, in the order the section's
 // heading names them: each with its notched card's label and what is behind
@@ -125,17 +124,16 @@ export default function Home() {
               >
                 <span className="display-title">
                   Bring your agent. <br />
-                  Ship
-                </span>{" "}
-                {/* Below a laptop the title is centered, so the word takes a
-                    line of its own and the lines above never move. */}
-                <br className="lg:hidden" />
-                <HeroSubject subjects={agentAskSubjects} />
+                </span>
+                <span className="font-heading text-brand tracking-[-0.025em]">Run your auth.</span>
               </h1>
               <p className="teaser mt-6 max-w-[34rem] text-pretty text-center text-lg text-text-secondary leading-8 lg:text-left">
                 <Unbroken text={LINE} />
               </p>
               <StartButtons placement="hero" className="teaser mt-10 lg:justify-start" />
+              <p className="teaser mt-5 text-center text-sm text-text-secondary leading-6 lg:text-left">
+                Already have a project? <ConnectAgentLink placement="hero" />
+              </p>
             </div>
             {/* The start window on the blade fan, the frameworks at its foot;
                 below a laptop the fan's first frame is a soft ground behind
@@ -152,7 +150,7 @@ export default function Home() {
         <Part
           id="how-it-works"
           title="You ask. Your agent does the work."
-          line="Zitadel is agent-native: every part is a command or a file in your repo, so your agent can set it up and change it."
+          line="Your agent works through Zitadel's CLI or MCP connection to set up sign-in, manage your project, and investigate its activity."
           wide
           divider={<Divider number="01" tag="How it works" shape="slats" />}
         >

@@ -63,6 +63,7 @@ ${featurePages.join("\n")}
 - [Full docs](/docs/llms-full.txt): every page except the API operations, in one file
 - [Quickstart](/docs/get-started/quickstart.md): from an empty folder to working local auth
 - [Agent setup](/docs/get-started/agents.md): the CLI's JSON contract and the browser proof
+- [Connect your agent](/docs/guides/connect-your-agent.md): connect to an existing cloud project through MCP and inspect its users and events
 - [Flows and schemas](/docs/concepts/flows-and-schemas.md): how login flows, user schemas and the generated UI relate
 - [Edit the login flow](/docs/guides/edit-login-flow.md): change what the login asks for and which flow an app runs
 - [Deploy](/docs/guides/deploy.md): edit the local configuration, preview it and deploy it as a release

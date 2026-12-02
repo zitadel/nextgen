@@ -101,10 +101,11 @@ properties:
       - quickstart
       - sign_up
       - contact
+      - connect_agent
     description: >-
       Where a link leads, as a stable name, never a URL: `quickstart` is the
       docs' quickstart, `sign_up` the cloud's sign-up page and `contact`
-      zitadel.com's contact page.
+      zitadel.com's contact page. `connect_agent` is the MCP connection guide.
 
   # Attribution
   utm_source:
@@ -830,7 +831,8 @@ components:
         trigger: >-
           A call to action is clicked: Start in our cloud, Run it yourself and
           Talk to us on the front page or at the foot of a feature page, or
-          the header's Get started.
+          the header's Get started, or Connect your agent on the homepage or
+          Events page.
         destinations: [vercel]
         properties: [page, target, placement]
       selected_tab:

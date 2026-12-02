@@ -245,10 +245,6 @@
       animation: caption-in 1.4s var(--ease) both;
     }
 
-    .subject-in {
-      animation: subject-in 0.5s var(--ease) both;
-    }
-
     /* The hero's line, its asks, its start window and its ways to start
        (page.tsx), soon after. */
     .teaser {
@@ -484,14 +480,6 @@
 /* The words come into focus, and the commands rise into place under them. */
 /* From a soft blur, never from nothing: a title that first paints unseen is
    never the page's largest paint, which the title is meant to be. */
-/* The hero title's last word as it changes (hero-subject.tsx). */
-@keyframes subject-in {
-  from {
-    opacity: 0;
-    transform: translateY(0.2em);
-  }
-}
-
 @keyframes caption-in {
   from {
     opacity: 0.35;

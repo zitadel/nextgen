@@ -38,7 +38,7 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
   section 02's heading) names no planned feature.
 - The front page says your agent can do the auth work and shows how, in
   this order and nothing else: the hero (on the left only "The open-source
-  auth platform", the title, one line and the ways to start; on the right the start window, your
+  auth platform", the title, one line, the ways to start and an existing-project connection link; on the right the start window, your
   agent's tab first with its ask typing through the asks, and the frameworks
   setup scaffolds at its foot, from `app/frameworks.ts`, never floating over
   the fan), How it works (three
@@ -55,12 +55,10 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
   line of what shipped last: the header's Changelog menu shows the newest
   entries on every page, and the founder found the line lost between the
   sections.
-- The hero's title ends on a word that follows the ask the start window
-  types (`app/hero-subject.tsx`, `commands.ts`' `askSubjects`): one word
-  for every ask, each something that works today.
-- Say a thing once on the front page: "the same commands you can run
-  yourself" is the hero's line, and why Zitadel is agent-native (every part
-  is a command or a file in your repo) is How it works'.
+- Keep the hero's promise static; let only the start window cycle through
+  concrete asks from `app/commands.ts`.
+- Use the hero to name outcomes; explain the CLI and MCP connection in
+  How it works, with connection instructions in the docs.
 - A front-page section opens on a bold statement (`Part`, `app/sections.tsx`),
   a step under the hero's title; the diff is the page's one picture of a
   file in your repo.
@@ -72,6 +70,8 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
   frame its feature's page. No box around the ask, no commands under it and
   no sentence retelling the picture: the founder found the tiles crowded
   and the text under them too much.
+- Lead the support picture with a finding and a suggested next step, then
+  recorded evidence; never infer missing credentials from failed checks.
 - The second moment's picture is the first's login again, whole, with the
   customer's button under its action and no ring: the founder found a
   ringed close-up of the button out of place. The three cards are one width
@@ -93,6 +93,8 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
   Copy prompt for your agent, and quiet links; never more than three buttons
   in a row. Run it yourself and the header's Get started open the docs'
   quickstart.
+- Send existing-project visitors to `links.connectAgent`; the Events page's
+  closing offers that connection instead of the app-setup prompt.
 - What Zitadel Next is lives in `app/message.ts` as `SENTENCE`: the share
   image, `/llms.txt`, the closing band and the first question's answer, not
   the hero's lines. Render it from there, never as a copy.

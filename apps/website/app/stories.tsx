@@ -23,6 +23,11 @@ const DANA_WHY = DANA_ROWS.filter(
     type === "auth.factor.passkey.enrolled",
 );
 
+// A summary of the recorded events, not a claim about all of Dana's
+// credentials. Failed password checks do not prove she never set one.
+export const DANA_FINDING = "Three password attempts failed. Dana enrolled a passkey.";
+export const DANA_NEXT_STEP = "Ask Dana to try her passkey on the device she used to sign up.";
+
 /**
  * Dana's sign-in events in a window titled with her, the site's rows of a
  * value in code type: when, then what happened and the check; the rows that
@@ -194,34 +199,37 @@ export function StoryRow({ story, lead = false }: { story: Story; lead?: boolean
   );
 }
 
-// The rows a narrow tile has room for: her three failed password checks and
-// the passkey she enrolled, without the check of its registration, which
-// says the same on three lines.
-const DANA_TILE = DANA_WHY.filter(([, , check]) => check !== "PasskeyRegistration");
+// Two supporting rows fit below the finding: the most recent password
+// failure and the passkey enrollment. The Events page keeps the full run.
+const DANA_TILE = [
+  DANA_ROWS.find(([, type, check]) => type === "auth.check.failed" && check === "Password"),
+  DANA_ROWS.find(([, type]) => type === "auth.factor.passkey.enrolled"),
+].filter((row) => row !== undefined);
 
-// Dana's rows for a narrow tile: when on a line of its own over what
-// happened and the check, every word as her run printed it. Side by side
-// with the login's card (17.25rem as the atoms draw the first screen), it
-// takes that card's height, its rows sharing the room, so the two cards
-// start and end on the same lines.
+// The support outcome first, then a suggested response and the recorded
+// evidence. Keep the event text as the CLI printed it.
 function DanaRows() {
   return (
-    <ol
-      className={`${CARD} flex flex-col divide-y divide-window-border overflow-hidden lg:h-[17.25rem]`}
-    >
-      {DANA_TILE.map(([when, type, check]) => (
-        <li
-          key={`${when} ${type}`}
-          className="flex flex-1 flex-col justify-center px-4 py-2.5 font-mono text-xs leading-5"
-        >
-          <span className="block text-text-muted">{when}</span>
-          <span className="flex flex-wrap gap-x-2 text-text-primary">
-            <span>{type}</span>
-            {check && <span className="text-text-secondary">{check}</span>}
-          </span>
-        </li>
-      ))}
-    </ol>
+    <div className={`${CARD} overflow-hidden`}>
+      <div className="space-y-3 px-4 py-4">
+        <p className="font-medium text-sm text-text-primary leading-6">{DANA_FINDING}</p>
+        <p className="text-sm text-text-secondary leading-6">{DANA_NEXT_STEP}</p>
+      </div>
+      <ol
+        aria-label="Supporting events"
+        className="divide-y divide-window-border border-window-border border-t"
+      >
+        {DANA_TILE.map(([when, type, check]) => (
+          <li key={`${when} ${type}`} className="px-4 py-2.5 font-mono text-xs leading-5">
+            <span className="block text-text-muted">{when}</span>
+            <span className="flex flex-wrap gap-x-2 text-text-primary">
+              <span>{type}</span>
+              {check && <span className="text-text-secondary">{check}</span>}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }
 
@@ -234,7 +242,8 @@ const [SIGN_IN_WITH_ACME] = loginWithAcmeSso.screens;
 // moment as the heading over its frame; in the frame the ask as you would
 // type it, plain, over what came of it, drawn from the recorded run
 // (showcase/); and under the frame the way on to the feature's page. No
-// sentence retells what the ask and the picture show. The second moment's
+// sentence retells what the ask and the picture show; the investigation's
+// picture contains its finding, suggested response and evidence. The second moment's
 // picture is the first's login again with Acme's button under its action,
 // whole and unmarked: the founder found a close-up of the button, ringed,
 // out of place beside the whole login. Nothing types or plays.
@@ -275,7 +284,7 @@ const MOMENTS: readonly {
  * hairline and one height. The pictures are one width and start on one
  * line under their asks, so the two logins read across, title to action,
  * and the second is taller by the one button it gained; the first and the
- * last card end on one line too. One under another below, each frame as
+ * last card have room for their results. One under another below, each frame as
  * tall as its picture.
  */
 export function Stories() {
