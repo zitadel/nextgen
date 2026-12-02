@@ -212,7 +212,7 @@ export async function askRedirects(ask: Questions): Promise<readonly [string, ..
   const suggestions = PRESET_PROFILES.web.redirectSuggestions;
   const first = await askSuggestedValue(ask, {
     name: "redirect URI",
-    message: "Sign-in callback URL",
+    message: "What is your app's sign-in callback URL?",
     flag: "--redirect-uri",
     suggestions,
     already: [],
@@ -233,7 +233,7 @@ export async function askRedirects(ask: Questions): Promise<readonly [string, ..
     uris.push(
       await askSuggestedValue(ask, {
         name: "redirect URI",
-        message: "Sign-in callback URL",
+        message: "What is your app's sign-in callback URL?",
         flag: "--redirect-uri",
         suggestions,
         already: uris,
