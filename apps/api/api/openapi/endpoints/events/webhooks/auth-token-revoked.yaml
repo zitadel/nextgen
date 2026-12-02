@@ -4,7 +4,10 @@ post:
   summary: auth.token.revoked
   description: |
     A token was revoked. Deleting a session revokes its tokens too. Those
-    events carry the session's `session_id` and no `entity_id`.
+    events carry the session's `session_id` and no `entity_id`. Setting a
+    person's password ends their personal access tokens: that event carries
+    the person's `user_id`, no `entity_id`, and a payload with the `reason`,
+    the `type` and the `count` of tokens that ended.
 
     The body is the event as `GET /events` returns it.
   tags:

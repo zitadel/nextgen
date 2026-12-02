@@ -25,7 +25,13 @@ const (
 ) THEN RETURN created_at`
 	deleteByIDTokenStmt        = `DELETE FROM tokens WHERE project_id = @p1 AND token_id = @p2`
 	deleteBySessionIDTokenStmt = `DELETE FROM tokens WHERE project_id = @p1 AND session_id = @p2`
-	tokenQuery                 = `SELECT project_id, token_id, user_id, token_type,
+	// FORCE_INDEX keeps the delete on the person's rows, so it does not lock
+	// the project's other tokens, as redeemAuthRequestCodeStmt does for its
+	// table.
+	deleteUnexpiredByUserIDAndTypeTokenStmt = `DELETE FROM tokens@{FORCE_INDEX=idx_tokens_user}
+	WHERE project_id = @p1 AND user_id = @p2 AND token_type = @p3
+	AND (expires_at IS NULL OR expires_at > @p4)`
+	tokenQuery = `SELECT project_id, token_id, user_id, token_type,
 	session_id, oidc_session_id, saml_session_id,
 	scope, expires_at, created_at, name, secret_hash, client_id
 FROM tokens`
@@ -110,6 +116,12 @@ func (ts tokenStatements) GetTokenByID(ctx context.Context, projectID, tokenID s
 func (ts tokenStatements) DeleteTokensBySessionID(ctx context.Context, projectID, sessionID string) error {
 	_, err := ts.db.Update(ctx, buildStatement(deleteBySessionIDTokenStmt, projectID, sessionID).statement())
 	return err
+}
+
+// DeletePersonalAccessTokensByUserID implements [service.TokenStatements].
+func (ts tokenStatements) DeletePersonalAccessTokensByUserID(ctx context.Context, projectID, userID string, now time.Time) (int64, error) {
+	return ts.db.Update(ctx, buildStatement(deleteUnexpiredByUserIDAndTypeTokenStmt,
+		projectID, userID, domain.TokenTypePersonalAccessToken.String(), now).statement())
 }
 
 // ListTokens implements [service.TokenStatements].

@@ -24,6 +24,12 @@ const PersonalAccessTokenMaxLifetime = 90 * 24 * time.Hour
 // expired: a credential that is only ever added to is one nobody reviews.
 const PersonalAccessTokenMaxLive = 50
 
+// PersonalAccessTokenSignInWindow is how long after a sign-in a Console
+// session may create a PAT (ADR 095 §5): the person proved a credential in
+// that session no longer ago than this. Like the lifetime, it is one constant
+// until it becomes a policy setting.
+const PersonalAccessTokenSignInWindow = 15 * time.Minute
+
 // ScopePersonalAccessTokenCreate is the scope a person's token needs to
 // create a PAT. A PAT never holds it, so no PAT creates another (ADR 095 §5).
 const ScopePersonalAccessTokenCreate = "personal_access_token.create"
@@ -56,6 +62,74 @@ func ErrPersonalAccessTokenOwnerNotPlatform() Error {
 // whether it does not exist or is someone else's.
 func ErrPersonalAccessTokenNotFound() Error {
 	return newError(TokenPrefix.ErrorCodePrefix("pat_not_found"), "personal access token not found", nil, nil)
+}
+
+// PersonalAccessTokenSignInSkew is how much earlier than the person's
+// password a sign-in may read and still count as made with it. The two
+// times are stamped by different clocks: a registration writes the password
+// and the first sign-in in one transaction, where Postgres stamps one at the
+// transaction's start and the other at the statement, and SQLite and Spanner
+// stamp a factor by the server's clock and a password by the database's.
+const PersonalAccessTokenSignInSkew = 5 * time.Second
+
+// ErrPersonalAccessTokenSignInRequired refuses a PAT to a credential whose
+// sign-in does not hold: a Console session whose person last proved a
+// credential longer ago than [PersonalAccessTokenSignInWindow], or any
+// credential of a session that signed in before the person's current
+// password was set. Someone else's hold on a session has no recent sign-in,
+// and does not outlive a new password. The session itself stays valid, so
+// this is no 401.
+func ErrPersonalAccessTokenSignInRequired() Error {
+	return newError(TokenPrefix.ErrorCodePrefix("pat_sign_in_required"), "Sign in again, then create the personal access token.", nil, nil)
+}
+
+// Why a sign-in does not hold, as the refusal's details name it.
+const (
+	// SignInTooOld: the session's sign-in is older than the window.
+	SignInTooOld = "sign_in_too_old"
+	// SignInBeforePassword: the session signed in before the person's
+	// current password was set.
+	SignInBeforePassword = "password_set_after_sign_in"
+)
+
+// PersonalAccessTokenSignInRequiredDetails tells a client why the sign-in
+// does not hold and, for the window, how recent it must be.
+type PersonalAccessTokenSignInRequiredDetails struct {
+	Reason        string `json:"reason"`
+	MaxAgeSeconds int    `json:"max_age_seconds,omitempty"`
+}
+
+// PersonalAccessTokenSignInRequired is [ErrPersonalAccessTokenSignInRequired]
+// as a refused request answers it, with reason and, for [SignInTooOld], the
+// window in its details.
+func PersonalAccessTokenSignInRequired(reason string) Error {
+	if reason == SignInBeforePassword {
+		return ErrPersonalAccessTokenSignInRequired().
+			WithMessage("Sign in again, then create the personal access token: your password was set after this sign-in.").
+			WithDetails(PersonalAccessTokenSignInRequiredDetails{Reason: reason})
+	}
+	return ErrPersonalAccessTokenSignInRequired().
+		WithMessage("Sign in again, then create the personal access token: a session creates one only within 15 minutes of a sign-in.").
+		WithDetails(PersonalAccessTokenSignInRequiredDetails{
+			Reason:        SignInTooOld,
+			MaxAgeSeconds: int(PersonalAccessTokenSignInWindow / time.Second),
+		})
+}
+
+// SignedInRecently reports whether the person of session proved a credential
+// in it within [PersonalAccessTokenSignInWindow] before now.
+func SignedInRecently(session *Session, now time.Time) bool {
+	at := session.AuthenticatedAt()
+	return !at.IsZero() && now.Sub(at) <= PersonalAccessTokenSignInWindow
+}
+
+// SignedInWithPassword reports whether the person of session last proved a
+// credential in it no earlier than their current password was set, give or
+// take [PersonalAccessTokenSignInSkew]: a credential from before a new
+// password creates no PAT (ADR 095 §3).
+func SignedInWithPassword(session *Session, passwordSetAt time.Time) bool {
+	at := session.AuthenticatedAt()
+	return !at.IsZero() && !at.Before(passwordSetAt.Add(-PersonalAccessTokenSignInSkew))
 }
 
 // NewPersonalAccessTokenInput is what a person asks a PAT for, and what the

@@ -223,6 +223,21 @@ type userService struct {
 	// builtinBases lets a filter on a built-in schema's `$id` match the users
 	// stored under any of its bases, the way schemaStore resolves one.
 	builtinBases domain.BuiltinSchemaBases
+	// tokenProjectID is the project whose people hold personal access
+	// tokens (ADR 095 §1). A password set there ends them; empty ends none.
+	tokenProjectID string
+}
+
+// UserServiceOption configures what NewUserService builds.
+type UserServiceOption func(*userService)
+
+// WithPersonalAccessTokenProject names the project whose people hold
+// personal access tokens, the platform project (ADR 095 §1): setting a
+// password there ends the person's tokens (§3). Without it no password set
+// ends any, and none costs the delete: on Spanner that delete has no named
+// index on a token's user to hold it to that person's rows.
+func WithPersonalAccessTokenProject(projectID string) UserServiceOption {
+	return func(s *userService) { s.tokenProjectID = projectID }
 }
 
 // NewUserService returns the interface rather than *userService, deliberately
@@ -238,8 +253,9 @@ func NewUserService(
 	passwords PasswordGate,
 	refs UserRefResolver,
 	builtinBases domain.BuiltinSchemaBases,
+	opts ...UserServiceOption,
 ) UserService {
-	return &userService{
+	s := &userService{
 		v2Pool:       v2Pool,
 		schemaStore:  schemaStore,
 		hashers:      hashers,
@@ -247,6 +263,10 @@ func NewUserService(
 		refs:         refs,
 		builtinBases: builtinBases,
 	}
+	for _, opt := range opts {
+		opt(s)
+	}
+	return s
 }
 
 func (s *userService) ApplyActions(ctx context.Context, actions ...UserAction) (err error) {
@@ -254,6 +274,11 @@ func (s *userService) ApplyActions(ctx context.Context, actions ...UserAction) (
 	defer end(&err)
 
 	for _, action := range actions {
+		// Every password set runs through here, whoever built its action, so
+		// this is where it learns whose tokens a new password ends.
+		if setPassword, ok := action.(*SetPasswordUserAction); ok {
+			setPassword.EndPersonalAccessTokensIn(s.tokenProjectID)
+		}
 		err = action.Prepare(ctx)
 		if err != nil {
 			return err
@@ -1464,6 +1489,16 @@ type SetPasswordUserAction struct {
 
 	hash  string
 	check PasswordCheck
+	// tokenProjectID is the project whose people hold personal access
+	// tokens; [userService.ApplyActions] sets it.
+	tokenProjectID string
+}
+
+// EndPersonalAccessTokensIn names the project whose people hold personal
+// access tokens: a password set for a user of that project, other than their
+// creation, ends their tokens in its transaction (ADR 095 §3).
+func (o *SetPasswordUserAction) EndPersonalAccessTokensIn(projectID string) {
+	o.tokenProjectID = projectID
 }
 
 func NewSetUserPasswordAction(input SetPasswordInput, hashers ProjectHasherResolver, gate PasswordGate) *SetPasswordUserAction {
@@ -1514,6 +1549,16 @@ func (o *SetPasswordUserAction) Apply(ctx context.Context, stmts AllStatements) 
 	}
 	if err := o.checkReplacedPassword(ctx, stmts); err != nil {
 		return err
+	}
+	// A new password is what a person, or an administrator for them, sets
+	// when they fear someone else got in. A personal access token created in
+	// the meantime must not outlive that (ADR 095 §3). A user being created
+	// holds none, and neither does anyone outside the project whose people
+	// hold them.
+	if !o.NewUser && o.tokenProjectID != "" && o.ProjectID == o.tokenProjectID {
+		if err := endPersonalAccessTokens(ctx, stmts, o.ProjectID, o.UserID, domain.AuthTokenRevokedReasonPasswordSet, time.Now().UTC()); err != nil {
+			return err
+		}
 	}
 	return audit.Emit(ctx, stmts, audit.EmitSpec{
 		Type:       domain.EventTypeAuthFactorPasswordSet,

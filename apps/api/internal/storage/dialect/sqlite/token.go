@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"time"
 
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
@@ -21,6 +22,9 @@ const (
 	deleteByIDTokenStmt = `DELETE FROM tokens WHERE project_id = ? AND token_id = ?`
 
 	deleteBySessionIDTokenStmt = `DELETE FROM tokens WHERE project_id = ? AND session_id = ?`
+
+	deleteUnexpiredByUserIDAndTypeTokenStmt = `DELETE FROM tokens WHERE project_id = ? AND user_id = ? AND token_type = ?
+	AND (expires_at IS NULL OR expires_at > ?)`
 
 	tokenQuery = `SELECT project_id, token_id, user_id, token_type,
 	session_id, oidc_session_id, saml_session_id,
@@ -89,6 +93,12 @@ func (ts tokenStatements) DeleteTokenByID(ctx context.Context, projectID, tokenI
 func (ts tokenStatements) DeleteTokensBySessionID(ctx context.Context, projectID, sessionID string) error {
 	_, err := ts.client.Exec(ctx, deleteBySessionIDTokenStmt, projectID, sessionID)
 	return wrapError(err)
+}
+
+// DeletePersonalAccessTokensByUserID implements [service.TokenStatements].
+func (ts tokenStatements) DeletePersonalAccessTokensByUserID(ctx context.Context, projectID, userID string, now time.Time) (int64, error) {
+	return execAffected(ctx, ts.client, deleteUnexpiredByUserIDAndTypeTokenStmt,
+		projectID, userID, domain.TokenTypePersonalAccessToken.String(), now.UnixNano())
 }
 
 // GetTokenByID implements [service.TokenStatements].

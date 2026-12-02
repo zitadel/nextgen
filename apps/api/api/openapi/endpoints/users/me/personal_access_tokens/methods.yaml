@@ -20,15 +20,20 @@ post:
 
     `expires_at` is required and at most 90 days away; a token cannot be
     extended. It also stops working when it is revoked with
-    `revokeMyPersonalAccessToken`, while its owner is not active, and when its
-    owner is deleted.
+    `revokeMyPersonalAccessToken`, when its owner's password is set
+    (`setUserPassword`), while its owner is not active, and when its owner is
+    deleted.
 
     Authenticate with a console session cookie, or an access token issued for
     the person with the scope `personal_access_token.create`, which consent
-    never preselects. Created with an access token, the PAT holds no scope
-    that token lacks, and its record names the token's client. A personal
-    access token never creates another. The person must be homed in the
-    platform project. Cookie requests follow that scheme's CSRF rules. The
+    never preselects. A session creates one only within 15 minutes of a
+    sign-in in that session; later it answers `403 tkn.pat_sign_in_required`,
+    and the person signs in again. Neither creates one when its session
+    signed in before the person's current password was set: after a password
+    set, the person signs in again first. Created with an access token, the
+    PAT holds no scope that token lacks, and its record names the token's
+    client. A personal access token never creates another. The person must be
+    homed in the platform project. Cookie requests follow that scheme's CSRF rules. The
     `token` is in this response only; the server keeps a hash of its secret.
     Records an `auth.token.issued` event.
   tags:
@@ -85,7 +90,12 @@ post:
         `personal_access_token.create`. `auth.csrf_invalid`: the request did
         not carry the session's CSRF token. `tkn.pat_owner_not_platform`: the
         person is not homed in the platform project, so cannot hold a
-        personal access token.
+        personal access token. `tkn.pat_sign_in_required`: sign in again,
+        then repeat the request. The `reason` in the error's details says
+        why: `sign_in_too_old`, the session's last sign-in is longer ago than
+        `max_age_seconds`; or `password_set_after_sign_in`, the session the
+        cookie or the access token belongs to signed in before the person's
+        current password was set.
       content:
         application/json:
           schema:

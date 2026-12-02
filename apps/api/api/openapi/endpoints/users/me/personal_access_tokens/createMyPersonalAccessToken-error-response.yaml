@@ -13,6 +13,7 @@ content:
         - $ref: '../../../../components/schemas/errors/not_implemented.yaml'
         - $ref: '../../../../components/schemas/errors/tkn-pat_invalid.yaml'
         - $ref: '../../../../components/schemas/errors/tkn-pat_owner_not_platform.yaml'
+        - $ref: '../../../../components/schemas/errors/tkn-pat_sign_in_required.yaml'
         - $ref: '../../../../components/schemas/errors/req-invalid.yaml'
         - $ref: '../../../../components/schemas/errors/sess-project_mismatch.yaml'
         - $ref: '../../../../components/schemas/errors/unavailable.yaml'
@@ -28,6 +29,7 @@ content:
           not_implemented: '../../../../components/schemas/errors/not_implemented.yaml'
           tkn.pat_invalid: '../../../../components/schemas/errors/tkn-pat_invalid.yaml'
           tkn.pat_owner_not_platform: '../../../../components/schemas/errors/tkn-pat_owner_not_platform.yaml'
+          tkn.pat_sign_in_required: '../../../../components/schemas/errors/tkn-pat_sign_in_required.yaml'
           req.invalid: '../../../../components/schemas/errors/req-invalid.yaml'
           sess.project_mismatch: '../../../../components/schemas/errors/sess-project_mismatch.yaml'
           unavailable: '../../../../components/schemas/errors/unavailable.yaml'
@@ -50,6 +52,8 @@ content:
         $ref: '../../../../components/examples/errors/tkn-pat_invalid.yaml'
       tkn.pat_owner_not_platform:
         $ref: '../../../../components/examples/errors/tkn-pat_owner_not_platform.yaml'
+      tkn.pat_sign_in_required:
+        $ref: '../../../../components/examples/errors/tkn-pat_sign_in_required.yaml'
       req.invalid:
         $ref: '../../../../components/examples/errors/req-invalid.yaml'
       sess.project_mismatch:
