@@ -239,6 +239,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	ListMyProjectsOperation: []string{
 		"project.read",
 	},
+	ListMySessionsOperation: []string{
+		"session.read",
+	},
 	ListMyTeamsOperation: []string{
 		"team.read",
 	},
@@ -429,6 +432,7 @@ var operationRolesSessionCookie = map[string][]string{
 	ListMyPasskeysOperation:              []string{},
 	ListMyPersonalAccessTokensOperation:  []string{},
 	ListMyProjectsOperation:              []string{},
+	ListMySessionsOperation:              []string{},
 	ListMyTeamsOperation:                 []string{},
 	ListPoliciesOperation:                []string{},
 	ListPolicyRevisionsOperation:         []string{},

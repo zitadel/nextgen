@@ -207,6 +207,8 @@ paths:
     $ref: endpoints/users/me/projects/methods.yaml
   /users/me/schema:
     $ref: endpoints/users/me/schema/methods.yaml
+  /users/me/sessions:
+    $ref: endpoints/users/me/sessions/methods.yaml
   /users/me/teams:
     $ref: endpoints/users/me/teams/methods.yaml
   /flows:

@@ -417,6 +417,10 @@ type ListMyProjectsRes interface {
 	listMyProjectsRes()
 }
 
+type ListMySessionsRes interface {
+	listMySessionsRes()
+}
+
 type ListMyTeamsRes interface {
 	listMyTeamsRes()
 }

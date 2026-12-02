@@ -78,6 +78,7 @@ const (
 	ListMyPasskeysOperation                  OperationName = "ListMyPasskeys"
 	ListMyPersonalAccessTokensOperation      OperationName = "ListMyPersonalAccessTokens"
 	ListMyProjectsOperation                  OperationName = "ListMyProjects"
+	ListMySessionsOperation                  OperationName = "ListMySessions"
 	ListMyTeamsOperation                     OperationName = "ListMyTeams"
 	ListPoliciesOperation                    OperationName = "ListPolicies"
 	ListPolicyRevisionsOperation             OperationName = "ListPolicyRevisions"

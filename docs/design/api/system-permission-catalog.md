@@ -189,7 +189,8 @@ A token issued for a person reads their own as their session does, capped by
 the scope of what each read returns: `user.read` for `GET /users/me`, its
 `passkeys`, `identity_links` and `password`; `project.read` for
 `GET /users/me/projects`; `team.read` for `/teams`; `schema.read` for
-`/schema` ([ADR 094 §6](../../adrs/094-project-permission-model.md#6-a-persons-own-reads-take-their-token)).
+`/schema`; `session.read` for `/sessions`, which lists their own sessions
+([ADR 094 §6](../../adrs/094-project-permission-model.md#6-a-persons-own-reads-take-their-token)).
 The scope is a ceiling, not a permission: no Check is asked. A project secret
 is no person and reads none of them. `PATCH /users/me` and the `/sessions/me`
 operations stay with the session cookie.
@@ -340,7 +341,7 @@ not yet exposed.
 
 | Permission | Endpoints | Notes |
 |---|---|---|
-| `session.read` | `POST /sessions/query`, `GET /sessions/{id}` | Operator list + get. |
+| `session.read` | `POST /sessions/query`, `GET /sessions/{id}`, `GET /users/me/sessions` | Operator list + get. `GET /users/me/sessions` is self-access: a person's own sessions, the scope capping their token. |
 | `session.write` | `POST /sessions`, `POST /sessions/exchange` | App plane: optional anonymous shell; handoff exchange (create or upgrade authenticated session). |
 | `session.delete` | `DELETE /sessions/{id}` | Operator revoke. |
 

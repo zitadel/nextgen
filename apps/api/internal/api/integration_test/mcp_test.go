@@ -139,7 +139,7 @@ func TestMCPEndpoint(t *testing.T) {
 		listed, err := session.ListTools(t.Context(), nil)
 		require.NoError(t, err)
 		for _, tool := range listed.Tools {
-			assert.NotContains(t, []string{"getMyUser", "listMyProjects", "listMyTeams", "getMyUserSchema", "listMyPasskeys", "listMyIdentityLinks", "getMyPasswordState"}, tool.Name)
+			assert.NotContains(t, []string{"getMyUser", "listMyProjects", "listMyTeams", "getMyUserSchema", "listMyPasskeys", "listMyIdentityLinks", "getMyPasswordState", "listMySessions"}, tool.Name)
 		}
 
 		result, err := session.CallTool(t.Context(), &sdk.CallToolParams{Name: "getMyUser"})
