@@ -3,6 +3,7 @@ package flow_definitions
 import (
 	"embed"
 	"encoding/json"
+	"errors"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -142,6 +143,50 @@ func TestPresetFlowDefinitions(t *testing.T) {
 			require.NoError(t, err)
 		})
 	}
+}
+
+// TestShippedFlowsUnderMFA deploys the shipped flows with mfa: true: the
+// passkey-first preset passes, the default login flow has no passkey action
+// under login and is refused.
+func TestShippedFlowsUnderMFA(t *testing.T) {
+	t.Parallel()
+
+	const defaults = "../../../../../../packages/config/defaults"
+	policies := []*domain.Policy{
+		{RevisionID: "polrev_1", Operation: domain.PolicyOperationAttemptHandOff, Config: []byte(`{"mfa": true}`)},
+		{RevisionID: "polrev_2", Operation: domain.PolicyOperationFactorEnroll, Config: []byte(`{"first_enrollment": "none"}`)},
+	}
+	release := func(t *testing.T, flowPath, schemaPath string) error {
+		t.Helper()
+		document, err := os.ReadFile(filepath.Join(defaults, flowPath))
+		require.NoError(t, err)
+		definition, err := fromDocument(document, "https://example.com", "proj_mfa_round_trip")
+		require.NoError(t, err)
+		definition.ID = "flowdef_1"
+		schema, err := os.ReadFile(filepath.Join(defaults, schemaPath))
+		require.NoError(t, err)
+		return domain.ValidateRelease(domain.ReleaseContent{
+			Policies:        policies,
+			Schemas:         []*domain.JSONSchema{{URL: "sch_1", ObjectType: new(definition.UserSchema), Schema: schema}},
+			FlowDefinitions: []*domain.FlowDefinition{definition},
+		})
+	}
+
+	t.Run("row 12: the passkey-first preset is accepted", func(t *testing.T) {
+		t.Parallel()
+		require.NoError(t, release(t, "presets/passkey-first/login.json", "presets/passkey-first/human-user.json"))
+	})
+	t.Run("row 13: the default login flow is refused", func(t *testing.T) {
+		t.Parallel()
+		err := release(t, "default-login.json", "default-human-user.json")
+		require.ErrorIs(t, err, domain.ErrReleaseInvalid(nil, nil))
+		domErr, ok := errors.AsType[domain.Error](err)
+		require.True(t, ok)
+		require.Equal(t, "flow_definition default-login: invalid", domErr.Message)
+		details, ok := domErr.Details.(string)
+		require.True(t, ok, "details is a sentence: %v", domErr.Details)
+		require.Contains(t, details, "kind passkey to a step the login purpose reaches")
+	})
 }
 
 // TestDefaultLoginFlowDefinition verifies the default-login flow the server

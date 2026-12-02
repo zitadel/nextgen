@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/ianlancetaylor/jsonschema"
 )
@@ -156,6 +157,61 @@ func validateReleaseMFA(content ReleaseContent, documents map[string]*jsonschema
 		if !authMethods.IsEnabled("passkey") {
 			return ErrReleaseInvalid("enable passkey in x-auth-methods, because only a passkey meets mfa: true so far", nil).
 				WithMessage(fmt.Sprintf("%s %s: invalid", ReleasePointerKindSchema, objectType))
+		}
+		for _, flow := range content.FlowDefinitions {
+			if flow.UserSchema != objectType {
+				continue
+			}
+			if err := validateReleaseMFAFlow(flow); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// mfaFlowNeeds is the passkey action each purpose needs under mfa: true, and
+// the outcomes the walk does not follow under the purpose. Some change the
+// purpose (applyOutcomeFlip in the flow engine). The engine never raises
+// user_not_found under register (dispatchChallenges).
+var mfaFlowNeeds = []struct {
+	purpose FlowDefinitionPurpose
+	kind    FlowActionKind
+	skipped []string
+}{
+	{FlowDefinitionPurposeLogin, FlowActionKindPasskey, []string{FlowImplicitOutcomeUserNotFound, FlowImplicitOutcomeSSOUserNotFound}},
+	{FlowDefinitionPurposeRegister, FlowActionKindPasskeyRegister, []string{FlowImplicitOutcomeUserAlreadyExists, FlowImplicitOutcomeUserNotFound}},
+}
+
+// validateReleaseMFAFlow requires, for each purpose in mfaFlowNeeds that the
+// flow serves, a step with the purpose's passkey action that its entry step
+// reaches without the transitions mfaFlowNeeds skips. One path is enough.
+func validateReleaseMFAFlow(flow *FlowDefinition) error {
+	for _, need := range mfaFlowNeeds {
+		entry, ok := flow.Purposes[need.purpose]
+		if !ok {
+			continue
+		}
+		adj := make(map[string][]string, len(flow.Steps))
+		for _, step := range flow.Steps {
+			for key, t := range step.Transitions {
+				// A transition with a purpose goes to that purpose's entry step:
+				// out of this purpose, or back to its start.
+				if !t.IsCurrentFlow() || t.Purpose != nil || slices.Contains(need.skipped, key) {
+					continue
+				}
+				adj[step.Name] = append(adj[step.Name], flow.TransitionTarget(t))
+			}
+		}
+		reachable := make(map[string]struct{})
+		bfsReachable(entry, adj, reachable)
+		found := slices.ContainsFunc(flow.Steps, func(step FlowDefinitionStep) bool {
+			_, ok := reachable[step.Name]
+			return ok && slices.ContainsFunc(step.Actions, func(a FlowStepAction) bool { return a.Kind == need.kind })
+		})
+		if !found {
+			return ErrReleaseInvalid(fmt.Sprintf("add an action of kind %s to a step the %s purpose reaches, because mfa: true needs it", need.kind, need.purpose), nil).
+				WithMessage(fmt.Sprintf("%s %s: invalid", ReleasePointerKindFlowDefinition, flow.Name))
 		}
 	}
 	return nil

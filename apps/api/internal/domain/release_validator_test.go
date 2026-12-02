@@ -316,3 +316,253 @@ func TestValidateReleaseMFA(t *testing.T) {
 		})
 	}
 }
+
+func TestValidateReleaseMFAFlows(t *testing.T) {
+	t.Parallel()
+
+	mfa := []*domain.Policy{
+		{RevisionID: "polrev_1", Operation: domain.PolicyOperationAttemptHandOff, Config: []byte(`{"mfa": true}`)},
+		{RevisionID: "polrev_2", Operation: domain.PolicyOperationFactorEnroll, Config: []byte(`{"first_enrollment": "none"}`)},
+	}
+	noMFA := []*domain.Policy{{RevisionID: "polrev_1", Operation: domain.PolicyOperationAttemptHandOff, Config: []byte(`{"mfa": false}`)}}
+	schema := func(authMethods string) *domain.JSONSchema {
+		return humanUser([]byte(`{
+  "type": "object",
+  "x-identifier": "email",
+  "x-auth-methods": ` + authMethods + `,
+  "properties": {"email": {"type": "string", "format": "email", "x-unique": "team"}}
+}`))
+	}
+	withPasskey := schema(`{"password": {"enabled": true}, "passkey": {"enabled": true}}`)
+
+	login, register := domain.FlowDefinitionPurposeLogin, domain.FlowDefinitionPurposeRegister
+	act := func(name string, kind domain.FlowActionKind) domain.FlowStepAction {
+		return domain.FlowStepAction{Name: name, Kind: kind}
+	}
+	to := func(target string) domain.FlowStepTransition { return domain.FlowStepTransition{Target: target} }
+	// step collects the email; every action goes to the transition of its name.
+	step := func(name string, transitions map[string]domain.FlowStepTransition, actions ...domain.FlowStepAction) domain.FlowDefinitionStep {
+		return domain.FlowDefinitionStep{Name: name, Fields: []domain.Field{"email"}, Actions: actions, Transitions: transitions}
+	}
+	flow := func(purposes map[domain.FlowDefinitionPurpose]string, steps ...domain.FlowDefinitionStep) *domain.FlowDefinition {
+		return &domain.FlowDefinition{
+			ID:         "flowdef_1",
+			Name:       "custom-login",
+			UserSchema: "human-user",
+			Purposes:   purposes,
+			Steps:      append(steps, domain.FlowDefinitionStep{Name: "done", Complete: new(domain.FlowStepCompleteRedirect)}),
+		}
+	}
+	loginAndRegister := map[domain.FlowDefinitionPurpose]string{login: "identify", register: "signup"}
+	switchFlow := domain.Switch
+
+	// A second schema with no sign-in method, and a flow of it without a
+	// passkey action.
+	serviceUser := schema(`{"otp": {"enabled": true}}`)
+	serviceUser.URL, serviceUser.ObjectType = "sch_2", new("service-user")
+	serviceLogin := loginFlow()
+	serviceLogin.ID, serviceLogin.Name, serviceLogin.UserSchema = "flowdef_2", "service-login", "service-user"
+
+	// Login steps with no passkey action, and a register step with both
+	// passkey actions that login reaches only by changing the purpose.
+	signUpWithPasskeys := step("signup",
+		map[string]domain.FlowStepTransition{"passkey_register": to("done"), "passkey": to("done")},
+		act("passkey_register", domain.FlowActionKindPasskeyRegister), act("passkey", domain.FlowActionKindPasskey))
+	signUpWithPassword := step("signup",
+		map[string]domain.FlowStepTransition{"submit": to("done")}, act("submit", domain.FlowActionKindSubmit))
+	identifyWithPasskey := step("identify",
+		map[string]domain.FlowStepTransition{"submit": to("done"), "passkey": to("done")},
+		act("submit", domain.FlowActionKindSubmit), act("passkey", domain.FlowActionKindPasskey))
+
+	const (
+		flowInvalid    = "flow_definition custom-login: invalid"
+		schemaInvalid  = "schema human-user: invalid"
+		loginNeeds     = "add an action of kind passkey to a step the login purpose reaches, because mfa: true needs it"
+		registerNeeds  = "add an action of kind passkey_register to a step the register purpose reaches, because mfa: true needs it"
+		passkeyMissing = "enable passkey in x-auth-methods"
+	)
+	tests := []struct {
+		name     string
+		policies []*domain.Policy
+		schema   *domain.JSONSchema
+		flow     *domain.FlowDefinition
+		// otherSchema and otherFlow, when set, are a second schema and its flow.
+		otherSchema *domain.JSONSchema
+		otherFlow   *domain.FlowDefinition
+		// message is empty when the release is accepted.
+		message, details string
+	}{
+		{
+			name:     "row 10: login without a passkey action",
+			policies: mfa, schema: withPasskey, flow: loginFlow(),
+			message: "flow_definition default-login: invalid", details: loginNeeds,
+		},
+		{
+			name:     "row 10: the passkey action is reached only by a transition to the register purpose",
+			policies: mfa, schema: withPasskey,
+			flow: flow(loginAndRegister,
+				step("identify",
+					map[string]domain.FlowStepTransition{"submit": to("done"), "register": {Purpose: &register}},
+					act("submit", domain.FlowActionKindSubmit), act("register", domain.FlowActionKindNavigate)),
+				signUpWithPasskeys),
+			message: flowInvalid, details: loginNeeds,
+		},
+		{
+			name:     "row 10: the passkey action is reached only through user_not_found",
+			policies: mfa, schema: withPasskey,
+			flow: flow(loginAndRegister,
+				step("identify",
+					map[string]domain.FlowStepTransition{"submit": to("done"), domain.FlowImplicitOutcomeUserNotFound: to("signup")},
+					act("submit", domain.FlowActionKindSubmit)),
+				signUpWithPasskeys),
+			message: flowInvalid, details: loginNeeds,
+		},
+		{
+			name:     "row 10: the passkey action is reached only through sso_user_not_found",
+			policies: mfa, schema: withPasskey,
+			flow: flow(loginAndRegister,
+				step("identify",
+					map[string]domain.FlowStepTransition{"submit": to("done"), domain.FlowImplicitOutcomeSSOUserNotFound: to("signup")},
+					act("submit", domain.FlowActionKindSubmit)),
+				signUpWithPasskeys),
+			message: flowInvalid, details: loginNeeds,
+		},
+		{
+			name:     "row 10: the passkey action is reached only through a transition to another flow",
+			policies: mfa, schema: withPasskey,
+			flow: flow(loginAndRegister,
+				step("identify",
+					map[string]domain.FlowStepTransition{"submit": to("done"), "other": {Action: &switchFlow, Target: "branch"}},
+					act("submit", domain.FlowActionKindSubmit), act("other", domain.FlowActionKindNavigate)),
+				step("signup",
+					map[string]domain.FlowStepTransition{"passkey_register": to("done"), "more": to("branch")},
+					act("passkey_register", domain.FlowActionKindPasskeyRegister), act("more", domain.FlowActionKindNavigate)),
+				domain.FlowDefinitionStep{
+					Name:        "branch",
+					Actions:     []domain.FlowStepAction{act("passkey", domain.FlowActionKindPasskey)},
+					Transitions: map[string]domain.FlowStepTransition{"passkey": to("done")},
+				}),
+			message: flowInvalid, details: loginNeeds,
+		},
+		{
+			name:     "row 10: a passkey action on an optional branch is enough",
+			policies: mfa, schema: withPasskey,
+			flow: flow(map[domain.FlowDefinitionPurpose]string{login: "identify"},
+				step("identify",
+					map[string]domain.FlowStepTransition{"submit": to("done"), "other": to("branch")},
+					act("submit", domain.FlowActionKindSubmit), act("other", domain.FlowActionKindNavigate)),
+				domain.FlowDefinitionStep{
+					Name:        "branch",
+					Actions:     []domain.FlowStepAction{act("passkey", domain.FlowActionKindPasskey)},
+					Transitions: map[string]domain.FlowStepTransition{"passkey": to("done")},
+				}),
+		},
+		{
+			name:     "row 11: register without a passkey_register action",
+			policies: mfa, schema: withPasskey,
+			flow:    flow(loginAndRegister, identifyWithPasskey, signUpWithPassword),
+			message: flowInvalid, details: registerNeeds,
+		},
+		{
+			name:     "row 11: the only passkey_register action sits in the login steps",
+			policies: mfa, schema: withPasskey,
+			flow: flow(loginAndRegister,
+				step("identify",
+					map[string]domain.FlowStepTransition{"passkey": to("done"), "passkey_register": to("done")},
+					act("passkey", domain.FlowActionKindPasskey), act("passkey_register", domain.FlowActionKindPasskeyRegister)),
+				signUpWithPassword),
+			message: flowInvalid, details: registerNeeds,
+		},
+		{
+			name:     "row 11: the passkey_register action is reached only through user_already_exists",
+			policies: mfa, schema: withPasskey,
+			flow: flow(loginAndRegister,
+				step("identify",
+					map[string]domain.FlowStepTransition{"passkey": to("done"), "passkey_register": to("done")},
+					act("passkey", domain.FlowActionKindPasskey), act("passkey_register", domain.FlowActionKindPasskeyRegister)),
+				step("signup",
+					map[string]domain.FlowStepTransition{"submit": to("done"), domain.FlowImplicitOutcomeUserAlreadyExists: to("identify")},
+					act("submit", domain.FlowActionKindSubmit))),
+			message: flowInvalid, details: registerNeeds,
+		},
+		{
+			name:     "row 11: the passkey_register action is reached only through user_not_found, which register never raises",
+			policies: mfa, schema: withPasskey,
+			flow: flow(loginAndRegister,
+				step("identify", map[string]domain.FlowStepTransition{"passkey": to("done")}, act("passkey", domain.FlowActionKindPasskey)),
+				step("signup",
+					map[string]domain.FlowStepTransition{"submit": to("done"), domain.FlowImplicitOutcomeUserNotFound: to("enroll")},
+					act("submit", domain.FlowActionKindSubmit)),
+				step("enroll", map[string]domain.FlowStepTransition{"passkey_register": to("done")},
+					act("passkey_register", domain.FlowActionKindPasskeyRegister))),
+			message: flowInvalid, details: registerNeeds,
+		},
+		{
+			name:     "row 12: passkey under login and passkey_register under register",
+			policies: mfa, schema: withPasskey,
+			flow: flow(loginAndRegister, identifyWithPasskey, signUpWithPasskeys),
+		},
+		{
+			name:     "row 19: passkey under login and no register purpose",
+			policies: mfa, schema: withPasskey,
+			flow: flow(map[domain.FlowDefinitionPurpose]string{login: "identify"}, identifyWithPasskey),
+		},
+		{
+			name:     "row 4: mfa false checks no flow",
+			policies: noMFA, schema: withPasskey, flow: loginFlow(),
+		},
+		{
+			name:     "row 9: a flow of a schema with no sign-in method is not checked",
+			policies: mfa, schema: schema(`{"otp": {"enabled": true}}`), flow: loginFlow(),
+		},
+		{
+			name:     "row 9: each flow is checked against its own schema",
+			policies: mfa, schema: withPasskey,
+			flow:        flow(map[domain.FlowDefinitionPurpose]string{login: "identify"}, identifyWithPasskey),
+			otherSchema: serviceUser, otherFlow: serviceLogin,
+		},
+		{
+			name:     "the schema error comes before the errors of its flows",
+			policies: mfa, schema: schema(`{"password": {"enabled": true}}`), flow: loginFlow(),
+			message: schemaInvalid, details: passkeyMissing,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			// A flow that fails the structural checks would be refused for
+			// another reason, so every flow here must pass them.
+			schemas := []*domain.JSONSchema{tt.schema}
+			flows := []*domain.FlowDefinition{tt.flow}
+			if tt.otherFlow != nil {
+				schemas = append(schemas, tt.otherSchema)
+				flows = append(flows, tt.otherFlow)
+			}
+			for i := range flows {
+				document, err := schemas[i].Document()
+				require.NoError(t, err)
+				_, err = domain.ValidateFlowDefinition(document, *flows[i])
+				require.NoError(t, err, "the flow is valid for its schema")
+			}
+
+			err := domain.ValidateRelease(domain.ReleaseContent{
+				Policies:        tt.policies,
+				Schemas:         schemas,
+				FlowDefinitions: flows,
+			})
+			if tt.message == "" {
+				assert.NoError(t, err)
+				return
+			}
+			require.Error(t, err)
+			domErr, ok := errors.AsType[domain.Error](err)
+			require.True(t, ok)
+			assert.Equal(t, domain.ErrReleaseInvalid(nil, nil).Code, domErr.Code)
+			assert.Equal(t, tt.message, domErr.Message)
+			details, ok := domErr.Details.(string)
+			require.True(t, ok, "details is a sentence: %v", domErr.Details)
+			assert.Contains(t, details, tt.details)
+		})
+	}
+}

@@ -89,7 +89,7 @@ reads it with #3478.
 | Context builder and check | none yet (#3478) |
 | Denial | none yet |
 | Call site | none yet. No dry run (`POST /policies/evaluate` refuses the operation with `req.invalid`) and no `zitadel policy test` cases |
-| Release checks | With `mfa: true`, `domain.ValidateRelease` refuses the release with `rel.invalid` when the `auth.factor.enroll` policy is missing or does not set `first_enrollment`, and when a user schema enables `password` or `sso` but not `passkey`. A schema that enables none of the three is not checked |
+| Release checks | With `mfa: true`, `domain.ValidateRelease` refuses the release with `rel.invalid` when the `auth.factor.enroll` policy is missing or does not set `first_enrollment`, and when a user schema enables `password` or `sso` but not `passkey`. A schema that enables none of the three is not checked. For each flow definition of a checked schema, the `login` purpose must reach a step with a `passkey` action and the `register` purpose a step with a `passkey_register` action. The walk follows no transition with a `purpose`, no `user_not_found` or `sso_user_not_found` under `login`, and no `user_already_exists` or `user_not_found` under `register`. Only `login` and `register` are checked, and only when the flow has them. The default login flow is refused; the `passkey-first` preset passes |
 
 ## `auth.factor.enroll`
 

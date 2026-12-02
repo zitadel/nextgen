@@ -102,14 +102,33 @@ the user to your app:
 
 `zitadel policy test` has no cases for either policy yet.
 
-With `"mfa": true`, a release is refused unless both of these hold:
+With `"mfa": true`, a release is refused unless all of these hold:
 
 - `auth.factor.enroll.json` sets `first_enrollment`.
 - Every user schema that enables `password`, `passkey` or `sso` in
   `x-auth-methods` also enables `passkey`. Only a passkey meets `mfa` so far.
   A schema that enables none of the three is not checked.
+- Every flow definition of a checked schema offers a passkey. A step its
+  `login` purpose reaches has a `kind: passkey` action, and a step its
+  `register` purpose reaches has a `kind: passkey_register` action. Only the
+  `login` and `register` purposes are checked, and only when the flow has
+  them. A step counts only when it belongs to that purpose:
+  - Under `login`, a step reached only through the `user_not_found` or
+    `sso_user_not_found` outcome does not count.
+  - Under `register`, a step reached only through the `user_already_exists`
+    or `user_not_found` outcome does not count.
+  - Under both, a step reached only through a transition with a `purpose`
+    does not count.
 
-The error names the policy or the schema to change.
+The default login flow has no passkey action, so it cannot be deployed with
+`"mfa": true`. To fix it, edit the flow file in `.zitadel/flows/`. Add a
+`passkey` action to a login step and a `passkey_register` action to a
+register step, each with a transition of the same name. The section "Offer a
+password or a passkey" in `.zitadel/flows/README.md` shows how. The
+`passkey-first` preset's flow is a complete example;
+`zitadel setup --preset passkey-first` writes it for a new app only.
+
+The error names the policy, the schema or the flow definition to change.
 
 ## Publishing
 

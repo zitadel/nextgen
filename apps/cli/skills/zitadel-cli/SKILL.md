@@ -1245,6 +1245,21 @@ With `mfa: true` the server refuses the release with `rel.invalid` when
 `policy auth.factor.enroll`), or when a user schema enables `password` or
 `sso` but not `passkey` (the message names the schema). Set the
 setting or enable `passkey` in the schema's `x-auth-methods`, then deploy again.
+It also refuses, with `rel.invalid` and a message that names the flow
+definition, a flow of such a schema whose `login` purpose reaches no step with
+a `kind: passkey` action, or whose `register` purpose reaches no step with a
+`kind: passkey_register` action; the details name the purpose and the kind.
+Only `login` and `register` are checked, and only when the flow has them.
+A step does not count when the purpose reaches it only through a transition
+with a `purpose`, through `user_not_found` or `sso_user_not_found` under
+`login`, or through `user_already_exists` or `user_not_found` under `register`.
+The default login flow has no passkey action and is refused. To recover, edit
+the flow file in `.zitadel/flows/`: add a `passkey` action to a login step and
+a `passkey_register` action to a register step, each with a transition of the
+same name ("Offer a password or a passkey" in `.zitadel/flows/README.md`),
+then deploy again. Do not run `setup --preset passkey-first` for this: `setup`
+skips an app that is already set up. The `passkey-first` preset's flow is a
+complete example to copy from.
 
 An SPA's dev proxy (`vite.config.*`, Angular's `proxy.conf.cjs`) is a plain
 rewrite of `/__nextgen` to the server at `ZITADEL_URL`. It adds no header and no
