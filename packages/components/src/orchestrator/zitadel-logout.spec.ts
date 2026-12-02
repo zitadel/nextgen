@@ -163,7 +163,11 @@ describe("<zitadel-logout>", () => {
     signIn({ display: "Alice Liddell" });
     const release = new AbortController();
     mock.delayNextSessionReadUntil(
-      new Promise((resolve) => release.signal.addEventListener("abort", resolve)),
+      new Promise<void>((resolve) =>
+        release.signal.addEventListener("abort", () => {
+          resolve();
+        }),
+      ),
     );
     const element = mount();
     await flush(element);
