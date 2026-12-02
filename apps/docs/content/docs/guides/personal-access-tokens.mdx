@@ -12,7 +12,19 @@ A PAT belongs to you, not to a project: it reaches every project your account ca
 - **An account on the platform project:** the account you sign in to the console with. A project's own users hold no PATs.
 - **Either a console session, or an access token with `personal_access_token.create`.** An agent you sign in through OAuth asks for this scope; the consent step leaves it unticked, so tick it only for a client you trust to create credentials in your name.
 
-## Create a PAT
+## Create a PAT from the CLI
+
+Sign in once with `zitadel login`. It opens your browser on the server's own sign-in and consent page; tick **create personal access tokens** there, with the scopes the job needs. The CLI keeps the sign-in in its config directory, outside every project, and refreshes it.
+
+```sh
+zitadel login --server "$ZITADEL_URL"
+zitadel pat create --server "$ZITADEL_URL" --name "Deploy from CI" \
+  --scope project.read --scope deployment.read --expires-in 30
+```
+
+`pat create` prints the token once. `zitadel pat list` shows your PATs without their tokens, `zitadel pat revoke <id>` revokes one, and `zitadel logout` forgets the sign-in on this machine; your PATs keep working until they expire or you revoke them.
+
+## Create a PAT through the API
 
 Call `createMyPersonalAccessToken` (`POST /users/me/personal_access_tokens`) with a name, the scopes, and when it expires:
 
