@@ -45,3 +45,23 @@ export const renderServerLogin: BrowserCommand<[props: ServerLoginProps]> = asyn
   }
   return html;
 };
+
+/**
+ * The HTML Qwik's server renderer sends for the bind harness, which renders `useBindResource` for a
+ * project. The browser project asks Vitest's Node side for it through this command.
+ */
+export const renderBindHarness: BrowserCommand<[projectId: string]> = async (
+  _context,
+  projectId,
+) => {
+  const { port1, port2 } = new MessageChannel();
+  (await loadedServerBuild()).postMessage({ props: { kind: "bind", projectId }, reply: port2 }, [
+    port2,
+  ]);
+  const [{ html, error }] = await once(port1, "message");
+  port1.close();
+  if (error) {
+    throw error;
+  }
+  return html;
+};

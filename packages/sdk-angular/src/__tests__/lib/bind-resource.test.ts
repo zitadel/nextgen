@@ -123,3 +123,47 @@ describe("useBindResource()", () => {
     }).toThrow(/useThing\(\)/);
   });
 });
+
+describe("useBindResource() after its handle is evicted", () => {
+  it("shares a refresh with a component that mounts after the store it looked up was forgotten", async () => {
+    applySession(null);
+    const projectId = "repro-ang-3";
+    const appRef = TestBed.inject(ApplicationRef);
+    const holder = createEnvironmentInjector([], TestBed.inject(EnvironmentInjector));
+    runInInjectionContext(holder, () => bindResource("useThing", sessionStore, { projectId }));
+    appRef.tick();
+    await vi.waitFor(() => {
+      expect(sessionStore({ projectId }).getSnapshot().status).toBe("unauthenticated");
+    });
+
+    const late = createEnvironmentInjector([], TestBed.inject(EnvironmentInjector));
+    const lateResult = runInInjectionContext(late, () =>
+      bindResource("useThing", sessionStore, { projectId }),
+    );
+    vi.useFakeTimers();
+    holder.destroy();
+    vi.advanceTimersByTime(1000);
+    vi.useRealTimers();
+
+    const other = createEnvironmentInjector([], TestBed.inject(EnvironmentInjector));
+    runInInjectionContext(other, () => bindResource("useThing", sessionStore, { projectId }));
+    appRef.tick();
+    await vi.waitFor(() => {
+      appRef.tick();
+      expect(lateResult.status()).toBe("unauthenticated");
+    });
+
+    applySession({
+      project_id: projectId,
+      user_id: "user-1",
+      user: { user_id: "user-1", identifier: "bob@example.com", display: "Bob" },
+    });
+    await sessionStore({ projectId }).refresh();
+    await vi.waitFor(() => {
+      appRef.tick();
+      expect(lateResult.status()).toBe("authenticated");
+    });
+    other.destroy();
+    late.destroy();
+  });
+});

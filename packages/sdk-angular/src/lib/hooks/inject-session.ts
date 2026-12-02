@@ -56,10 +56,11 @@ import type { ZitadelSessionResult } from "./types.js";
  * @example
  * ```ts
  * import { Component } from "@angular/core";
- * import { injectSession } from "@zitadel/sdk-angular";
+ * import { injectSession, ZitadelSession } from "@zitadel/sdk-angular";
  *
  * @Component({
  *   selector: "app-account-card",
+ *   imports: [ZitadelSession],
  *   template: `<zitadel-auth-session [onSignout]="session.refresh" />`,
  * })
  * export class AccountCard {

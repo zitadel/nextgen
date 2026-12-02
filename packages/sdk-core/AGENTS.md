@@ -62,7 +62,7 @@ Known limits of every resource hook, from
   page needs `refresh()`.
 - In frameworks other than React, the options are read when the hook is created, so a changed reactive
   project or proxy path is not followed.
-- The handle map keeps one handle per distinct options value for the page's lifetime.
+- The handle map keeps one handle per resolved project while that handle is held or still holds an answer; a forgotten handle leaves the map, and the next lookup creates a new one.
 
 ## The contract spec and its cache
 
