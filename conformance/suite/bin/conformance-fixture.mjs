@@ -28,7 +28,9 @@ const HARNESS_FILES = new Set(["playwright.config.mts", "conformance.spec.ts", "
  * framework, beyond what the app's own `.gitignore` leaves out (`appFiles`):
  * install output; the secret and the env files that hold it, whether or not
  * the app ignores them; the CLI's own state, which the app never reads
- * (`zitadel.json`, `.zitadel/`); the docs setup writes for a person; and
+ * (`zitadel.json`, `.zitadel/`); the docs setup writes for a person; the
+ * MCP client's configuration it writes for an agent (`.mcp.json`), which
+ * names the server setup ran against and not the one the lane serves; and
  * editor and package-manager settings, which pnpm and the workspace own.
  */
 const DROPPED_DIRS = ["node_modules", ".zitadel", ".vscode"];
@@ -39,6 +41,7 @@ const DROPPED_FILES = new Set([
   "zitadel.json",
   "AGENTS.md",
   "README.md",
+  ".mcp.json",
 ]);
 
 /**
