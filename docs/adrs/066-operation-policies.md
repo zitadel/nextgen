@@ -759,3 +759,90 @@ An evaluation by a live operation is recorded as a wide event,
 the operation's gate. [ADR 093](093-policy-decision-events.md) decides the
 events, their category and the server setting that selects them; they are the
 event type [Enforcement modes](#enforcement-modes) waits for.
+
+## Amendment (2026-12-02): no `require` decision
+
+[Decisions](#decisions) kept a third decision, `require`, for later. It was
+meant for an operation that cannot go ahead yet, but can after the user does
+more, such as a sign-in that needs a second factor.
+
+`require` is not added. A decision is `allow` or `deny`, and a rule has no
+field that says what happens when it fails.
+
+### Why
+
+A rule cannot know what happens after it fails. Take a sign-in under a policy
+that requires MFA, where the user has only entered a password. The `mfa` rule
+fails. What happens next depends on the user:
+
+- A user who has a passkey is asked for it, and the sign-in goes on.
+- A user who has no second method cannot go on.
+
+The rule, the settings and the decision are the same in both cases. The
+difference is in the user's methods, and the policy does not see them.
+
+### Who does what
+
+| | The policy | The operation |
+|---|---|---|
+| Knows | The settings of the instance and the context of one request | The user, the user's methods, and its own state, such as a sign-in in progress |
+| Answers | Does this request meet the rules? `allow`, or `deny` with the failed rules | What happens now? |
+| On a failed rule | Reports it in `violations`, with the value of its setting | Rejects the request, or keeps it open and asks the user for more |
+| Tells the caller | Nothing. Only the operation answers the caller | Why: the failed rules. What to do next: in its own response |
+
+The policy does not:
+
+- know or name a user's methods;
+- choose between "reject" and "ask for more";
+- add a step to a flow, or change the state of a sign-in;
+- say what the user should do next.
+
+The operation does not:
+
+- repeat a rule in its own code. It reads the decision;
+- go ahead when the decision is `deny`. It may keep the request open, and it
+  evaluates again before it goes ahead.
+
+### What a caller gets
+
+A caller needs two answers from an operation that was denied:
+
+- **Why.** The failed rules, from the decision. When the operation reports
+  the denial as an error of its own, the details of that error carry the
+  operation and the violations:
+
+  ```json
+  { "operation": "auth.factor.password.set", "violations": { "min_length": 12 } }
+  ```
+
+  `operation` says which policy the rule names belong to. An operation with
+  several rules behind one error code must send these details.
+- **What to do next.** This is the operation's own response, and the
+  operation defines it. A sign-in answers with the methods the user can
+  complete next. A password change has nothing to add: the violations
+  already say what to fix.
+
+Two operations report a denial in another way today, and that does not
+change. `user.create` reports it as `flow.proof_invalid`, a general error
+that other failures of the proof share. `auth.client.admit` hides which
+hosts the policy names, so its denial carries no rules.
+
+### What this replaces
+
+- [Decisions](#decisions): the third outcome, and `require` as a later value
+  of what a failed rule causes.
+- [The rule language: CEL](#the-rule-language-cel): "`require` is a field on
+  a rule".
+- [Status quo](#the-flow-engine-and-auth-attempt-already-assume-a-policy-engine),
+  the third capability: the policy compares the verified factors with what is
+  required. Adding the missing factor as a step is the operation's work.
+
+### What does not change
+
+- A denial is recorded as `policy.evaluate.denied`
+  ([ADR 093](093-policy-decision-events.md)), whatever the operation does
+  with it.
+- `evaluatePolicy` and `zitadel policy test` state a decision as `allowed`,
+  with the violations of a denial.
+- [Enforcement modes](#enforcement-modes) is still future work. It is a
+  setting of an instance, not a field on a rule.
