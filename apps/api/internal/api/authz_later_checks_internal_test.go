@@ -18,6 +18,9 @@ import (
 // decides what an answer holds rather than whether it is refused is pinned
 // beside its handler: listEvents and getEvent ask admin to answer a
 // request's IP and user agent (TestEventsAnswerTheRequestClientToAdminsOnly).
+// ADR 094 §4's cover check, which compares the caller's grants with the
+// target's on every project, is pinned in cover_internal_test.go and, against
+// each dialect, in integration_test/cover_test.go.
 
 // gateAnswer is how the gate's Check answers before a later check.
 type gateAnswer int

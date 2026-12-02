@@ -28,6 +28,9 @@ const (
 	// opAdminRead is a read only the project's admins make: it changes
 	// nothing, so a miss answers as a read does, and asks admin.
 	opAdminRead
+	// opAdminWrite is a write only the project's admins make, as ADR 094
+	// §4's credential tier: it asks admin, and misses as a write does.
+	opAdminWrite
 )
 
 // errResourceGone means path.id has no RSI row in the caller's project scope.
@@ -47,7 +50,7 @@ func projectRelation(op accessOp) string {
 		return domain.ProjectRoleViewer
 	case opWrite:
 		return domain.ProjectRoleEditor
-	case opDelete, opAdminRead:
+	case opDelete, opAdminRead, opAdminWrite:
 		return domain.ProjectRoleAdmin
 	default:
 		return domain.ProjectRoleAdmin
@@ -97,6 +100,9 @@ func (o *objectRelations) relation(op accessOp) (string, error) {
 
 func (res resourceAccess) miss(op accessOp) error {
 	if op == opWrite {
+		return res.writeMiss()
+	}
+	if op == opAdminWrite {
 		return res.writeMiss()
 	}
 	return res.readMiss()
@@ -935,6 +941,42 @@ func (h *Handler) requireTeamDelete(ctx context.Context, teamID string) (project
 			return "", err
 		}
 		return "", domain.ErrTeamPermissionDenied().WithParent(err)
+	}
+	return projectID, nil
+}
+
+// requireTeamMemberAdd gates adding a member to a team (ADR 094 §7, #3470).
+// On a team that owns a project, membership in the team stands in for admin
+// on the team's own project (the platform project, which holds every owning
+// team), and an operator may always add one; on any other team the gate is
+// requireTeamAdmin's. Either way the membership must not confer more than the
+// caller holds (requireTeamHeld). A caller the admin Check found no foothold
+// for is told the team does not exist, whatever it owns.
+func (h *Handler) requireTeamMemberAdd(ctx context.Context, teamID string) (projectID string, err error) {
+	projectID, gateErr := h.requireTeamAdmin(ctx, teamID)
+	if gateErr != nil && !errors.Is(gateErr, teamAccess.denied()) {
+		return "", gateErr
+	}
+	stmts := h.pool.Statements()
+	held, owns, err := teamHoldings(ctx, stmts, teamID)
+	if err != nil {
+		return "", err
+	}
+	if !owns && gateErr != nil {
+		return "", gateErr
+	}
+	if projectID == "" {
+		scope, err := lookupResourceScope(ctx, stmts, "", teamID, teamAccess)
+		if err != nil {
+			return "", domain.ErrInternal(err).WithMessage("resource scope lookup failed")
+		}
+		projectID = scope.ProjectID
+	}
+	if err := h.requireTeamHeld(ctx, teamAccess, projectID, teamID, held, owns); err != nil {
+		if gateErr != nil && errors.Is(err, teamAccess.denied()) {
+			return "", gateErr
+		}
+		return "", err
 	}
 	return projectID, nil
 }

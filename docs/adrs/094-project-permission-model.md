@@ -551,7 +551,11 @@ own. So the checks land before the operations they bound.
    skip consent. Before this, no step may let a person publish an
    application on the platform project.
 4. **§4 and §7:** the cover check, the credential tier at `admin`, the
-   operator-only rule for the platform project, and #3470.
+   operator-only rule for the platform project, and #3470. **Built**
+   (`internal/api/cover.go`): an identifier is the attribute a schema
+   designates with `x-identifier`; a team that owns a project still cannot
+   be deactivated (`team.owns_project`); the Console cookie stays off the
+   credential tier until step 5 opens it by class.
 5. **§5:** the class rule and its tests, then the operations it opens, with
    the platform project's configuration at `platform#operator`, and ADR 092
    §4's amendment. Marked and destructive calls from clients that cannot

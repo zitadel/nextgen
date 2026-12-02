@@ -54,6 +54,12 @@ delete:
     Deactivating it would leave the project owned by a deactivated team and so
     unmanageable. No endpoint ends a team's ownership of a project yet, so for
     now such a team cannot be deactivated through the API.
+
+    Deactivating a team ends the roles its members hold through it
+    ([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §7):
+    the caller must hold, on every project the team holds a grant on, at least
+    the role it gives, or the call answers `403 team.permission_denied` with
+    `details.details.reason` `target_holds_more`.
   tags:
     - Teams
   parameters:

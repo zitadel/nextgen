@@ -63,6 +63,10 @@ func (h *Handler) DeactivateTeam(ctx context.Context, params api.DeactivateTeamP
 		}
 		return nil, err
 	}
+	// Deactivating a team ends what its members hold through it (ADR 094 §7).
+	if err := h.requireTeamDeactivation(ctx, projectID, string(params.TeamID)); err != nil {
+		return nil, err
+	}
 	if err := h.teamService.Delete(ctx, projectID, string(params.TeamID)); err != nil {
 		return nil, err
 	}
@@ -70,7 +74,7 @@ func (h *Handler) DeactivateTeam(ctx context.Context, params api.DeactivateTeamP
 }
 
 func (h *Handler) CreateTeamMembership(ctx context.Context, req *api.CreateTeamMembershipRequest, params api.CreateTeamMembershipParams) (api.CreateTeamMembershipRes, error) {
-	projectID, err := h.requireTeamAdmin(ctx, string(params.TeamID))
+	projectID, err := h.requireTeamMemberAdd(ctx, string(params.TeamID))
 	if err != nil {
 		return nil, err
 	}
