@@ -20,6 +20,8 @@ const (
 	getAuthRequestStmt     = `SELECT ` + authRequestColumns + ` FROM auth_requests WHERE project_id = ? AND id = ?`
 	setAuthRequestCodeStmt = `UPDATE auth_requests SET code_hash = ?, user_id = ?, session_id = ?, code_expires_at = ?, scopes = ?` +
 		` WHERE project_id = ? AND id = ? AND code_hash IS NULL AND expires_at > ?`
+	expireAuthRequestStmt = `UPDATE auth_requests SET expires_at = ?` +
+		` WHERE project_id = ? AND id = ? AND code_hash IS NULL AND expires_at > ?`
 	redeemAuthRequestCodeStmt = `DELETE FROM auth_requests WHERE project_id = ? AND code_hash = ? RETURNING ` + authRequestColumns
 )
 
@@ -112,6 +114,18 @@ func (s authRequestStatements) SetAuthRequestCode(ctx context.Context, request *
 		request.ID,
 		now.UnixNano(),
 	)
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return database.NewNoRowFoundError(nil)
+	}
+	return nil
+}
+
+// ExpireAuthRequest implements [service.AuthRequestStatements].
+func (s authRequestStatements) ExpireAuthRequest(ctx context.Context, projectID, id string, now time.Time) error {
+	n, err := execAffected(ctx, s.client, expireAuthRequestStmt, now.UnixNano(), projectID, id, now.UnixNano())
 	if err != nil {
 		return err
 	}

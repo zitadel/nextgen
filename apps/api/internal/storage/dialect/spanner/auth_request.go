@@ -20,6 +20,8 @@ const (
 		` VALUES (@p1, @p2, @p3, @p4, @p5, @p6, @p7, @p8, @p9, @p10, @p11, @p12, @p13, @p14, @p15, @p16, @p17) THEN RETURN created_at`
 	setAuthRequestCodeStmt = `UPDATE auth_requests SET code_hash = @p3, user_id = @p4, session_id = @p5, code_expires_at = @p6, scopes = @p8` +
 		` WHERE project_id = @p1 AND id = @p2 AND code_hash IS NULL AND expires_at > @p7`
+	expireAuthRequestStmt = `UPDATE auth_requests SET expires_at = @p3` +
+		` WHERE project_id = @p1 AND id = @p2 AND code_hash IS NULL AND expires_at > @p3`
 )
 
 var authRequestColumns = []string{
@@ -96,6 +98,18 @@ func (s authRequestStatements) SetAuthRequestCode(ctx context.Context, request *
 		now,
 		scopesArg(request.Scopes),
 	).statement())
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return database.NewNoRowFoundError(nil)
+	}
+	return nil
+}
+
+// ExpireAuthRequest implements [service.AuthRequestStatements].
+func (s authRequestStatements) ExpireAuthRequest(ctx context.Context, projectID, id string, now time.Time) error {
+	n, err := s.db.Update(ctx, buildStatement(expireAuthRequestStmt, projectID, id, now).statement())
 	if err != nil {
 		return err
 	}

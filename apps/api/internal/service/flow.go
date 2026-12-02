@@ -35,7 +35,7 @@ type FlowService interface {
 	AdmitAuthRequest(ctx context.Context, in AdmitAuthRequestInput) (*AdmittedAuthRequest, error)
 	// RefuseAuthRequest returns the client's redirect URI with refusal, the
 	// request's state and the issuer, for an admitted request no flow can
-	// start for. The request stays open.
+	// start for. The request is spent: no later flow answers it.
 	RefuseAuthRequest(ctx context.Context, request *AdmittedAuthRequest, refusal string) (redirectURI string, err error)
 	// Start mints a fresh flow on the resolved definition.
 	Start(ctx context.Context, req StartFlowRequest) (flowengine.StepResult, error)
@@ -430,16 +430,10 @@ func (s *flowService) AdmitAuthRequest(ctx context.Context, in AdmitAuthRequestI
 }
 
 func (s *flowService) RefuseAuthRequest(ctx context.Context, request *AdmittedAuthRequest, refusal string) (_ string, err error) {
-	_, end := startSpan(ctx, "FlowService.RefuseAuthRequest")
+	ctx, end := startSpan(ctx, "FlowService.RefuseAuthRequest")
 	defer end(&err)
 
-	target, err := url.Parse(request.RedirectURI)
-	if err != nil {
-		return "", domain.ErrInternal(err).WithMessage("the authorization request holds a redirect URI that does not parse")
-	}
-	query := target.Query()
-	query.Set("error", refusal)
-	return answerTo(target, query, request.AuthRequest), nil
+	return refuseAuthRequest(ctx, s.v2Pool.Statements(), request.AuthRequest, refusal)
 }
 
 // authRequestOpenFor reports whether request may still be answered by a flow

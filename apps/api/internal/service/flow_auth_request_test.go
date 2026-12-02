@@ -344,12 +344,13 @@ func TestFlowAuthRequests_Deny(t *testing.T) {
 }
 
 // A request that says prompt=none and cannot be answered without a page gets
-// the refusal at its redirect URI, with its state and the issuer, and no code
-// is issued: the request stays open.
+// the refusal at its redirect URI, with its state and the issuer. No code is
+// issued, and the request expires: no later flow answers it.
 func TestFlowAuthRequests_Refuse(t *testing.T) {
 	t.Parallel()
 	w := newFlowAuthRequestWorld(t)
 	w.stored()
+	w.stmts.EXPECT().ExpireAuthRequest(gomock.Any(), "proj_1", "authreq_1", gomock.Any()).Return(nil)
 
 	redirect, err := w.sut.Refuse(t.Context(), flowengine.AuthRequestInput{ProjectID: "proj_1", RequestID: "authreq_1"}, flowengine.RefusalLoginRequired)
 	require.NoError(t, err)
@@ -374,6 +375,10 @@ func TestFlowAuthRequests_RequestThatCannotBeAnswered(t *testing.T) {
 		},
 		"deny": func(sut *service.FlowAuthRequests, t *testing.T) error {
 			_, err := sut.Deny(t.Context(), flowAuthRequestInput)
+			return err
+		},
+		"refuse": func(sut *service.FlowAuthRequests, t *testing.T) error {
+			_, err := sut.Refuse(t.Context(), flowAuthRequestInput, flowengine.RefusalLoginRequired)
 			return err
 		},
 	}
@@ -411,6 +416,8 @@ func TestFlowAuthRequests_RequestThatCannotBeAnswered(t *testing.T) {
 			w := newFlowAuthRequestWorld(t)
 			w.stored()
 			w.requests.issues("", domain.ErrAuthCodeNotIssued())
+			// The storage finds the code, or the expiry, as it spends it.
+			w.stmts.EXPECT().ExpireAuthRequest(gomock.Any(), "proj_1", "authreq_1", gomock.Any()).Return(database.NewNoRowFoundError(nil)).AnyTimes()
 			require.ErrorIs(t, call(w.sut, t), domain.ErrFlowAuthRequestInvalid())
 		})
 	}

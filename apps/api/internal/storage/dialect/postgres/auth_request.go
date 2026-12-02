@@ -21,6 +21,8 @@ const (
 	getAuthRequestStmt     = `SELECT ` + authRequestColumns + ` FROM zitadel_nextgen.auth_requests WHERE project_id = $1 AND id = $2`
 	setAuthRequestCodeStmt = `UPDATE zitadel_nextgen.auth_requests SET code_hash = $3, user_id = $4, session_id = $5, code_expires_at = $6, scopes = $8` +
 		` WHERE project_id = $1 AND id = $2 AND code_hash IS NULL AND expires_at > $7`
+	expireAuthRequestStmt = `UPDATE zitadel_nextgen.auth_requests SET expires_at = $3` +
+		` WHERE project_id = $1 AND id = $2 AND code_hash IS NULL AND expires_at > $3`
 	redeemAuthRequestCodeStmt = `DELETE FROM zitadel_nextgen.auth_requests WHERE project_id = $1 AND code_hash = $2 RETURNING ` + authRequestColumns
 )
 
@@ -89,6 +91,18 @@ func (s authRequestStatements) SetAuthRequestCode(ctx context.Context, request *
 		now,
 		scopesArg(request.Scopes),
 	)
+	if err != nil {
+		return wrapError(err)
+	}
+	if tag.RowsAffected() == 0 {
+		return database.NewNoRowFoundError(nil)
+	}
+	return nil
+}
+
+// ExpireAuthRequest implements [service.AuthRequestStatements].
+func (s authRequestStatements) ExpireAuthRequest(ctx context.Context, projectID, id string, now time.Time) error {
+	tag, err := s.client.Exec(ctx, expireAuthRequestStmt, projectID, id, now)
 	if err != nil {
 		return wrapError(err)
 	}

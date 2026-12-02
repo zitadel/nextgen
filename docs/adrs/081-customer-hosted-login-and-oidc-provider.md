@@ -670,10 +670,11 @@ skips who a sign-in admits. Otherwise:
   stand without a sign-in in front of it.
 - `prompt=none` is refused at the client's redirect URI with
   `login_required`, or `consent_required` when the client needs consent
-  (OpenID Connect Core §3.1.2.6). The request stays open: the client has
-  its answer, and a later flow for it asks the same question again. A
-  `prompt=none` request no definition resolves for gets `login_required`
-  too, rather than an error the client never sees.
+  (OpenID Connect Core §3.1.2.6). The refusal spends the request, as a
+  denial does: it expires, so a reload of the login page after the person
+  signed in elsewhere sends no code for a `state` the client heard
+  refused. A `prompt=none` request no definition resolves for gets
+  `login_required` too, rather than an error the client never sees.
 
 Not yet: the factors a definition asks for beyond its user schema. The
 engine evaluates no factor requirement or `acr_values` yet, so a session

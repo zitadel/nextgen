@@ -21289,8 +21289,9 @@ type CreateFlowRequest struct {
 	// `prompt=login`, `prompt=select_account` and `prompt=create` ask for a page all the same. A request
 	// that says `prompt=none` and cannot be answered so ends at once too, with `error=login_required`, or
 	// `error=consent_required` when the client needs consent. So does one no flow definition resolves for,
-	// with `error=login_required`. A flow that ends at once runs against no session of its own:
-	// `session_id` is the live session's, or empty for a refusal.
+	// with `error=login_required`. A refusal spends the request: a later flow for it is refused with
+	// `400`. A flow that ends at once runs against no session of its own: `session_id` is the live
+	// session's, or empty for a refusal.
 	//
 	// Such a flow ends in a `redirect` to the client, whatever its terminal step says: `redirect_uri` is
 	// the client's registered redirect URI with `code`, `state` and `iss`. Exchange the `handoff_token`

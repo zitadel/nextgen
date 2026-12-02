@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/url"
 	"slices"
+	"time"
 
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/flowengine"
@@ -112,16 +113,36 @@ func (a *FlowAuthRequests) Deny(ctx context.Context, in flowengine.AuthRequestIn
 	return answerTo(target, query, request), nil
 }
 
-// Refuse implements [flowengine.AuthRequestService]. The request keeps no
-// mark of it: the client has its answer, and a later flow for the same
-// request asks the same question again.
+// Refuse implements [flowengine.AuthRequestService].
 func (a *FlowAuthRequests) Refuse(ctx context.Context, in flowengine.AuthRequestInput, refusal string) (_ string, err error) {
 	ctx, end := startSpan(ctx, "FlowAuthRequests.Refuse")
 	defer end(&err)
 
-	request, target, err := a.request(ctx, in)
+	request, _, err := a.request(ctx, in)
 	if err != nil {
 		return "", err
+	}
+	return refuseAuthRequest(ctx, a.db.Statements(), request, refusal)
+}
+
+// refuseAuthRequest spends request and returns the redirect that tells its
+// client refusal. The request expires, as a denied one is spent, so no later
+// flow answers it: once the browser signs in, a reload of the login page
+// would otherwise send a code for the state the client heard refused.
+func refuseAuthRequest(ctx context.Context, stmts AllStatements, request *domain.AuthRequest, refusal string) (string, error) {
+	target, err := url.Parse(request.RedirectURI)
+	if err != nil {
+		return "", domain.ErrInternal(err).WithMessage("the authorization request holds a redirect URI that does not parse")
+	}
+	if err := stmts.ExpireAuthRequest(ctx, request.ProjectID, request.ID, time.Now().UTC()); err != nil {
+		// It expired, or another flow answered it a moment ago.
+		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+			return "", domain.ErrFlowAuthRequestInvalid()
+		}
+		if mapped := mapStorageError(err); mapped != err {
+			return "", mapped
+		}
+		return "", domain.ErrInternal(err).WithMessage("failed to spend the authorization request")
 	}
 	query := target.Query()
 	query.Set("error", refusal)
