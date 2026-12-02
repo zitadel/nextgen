@@ -175,8 +175,9 @@ describe("the consent step", () => {
     expect(shown(summary, "zitadel-consent-client")).toBe("Acme Reports");
     expect(shown(summary, "zitadel-consent-redirect")).toBe("reports.acme.example");
     expect(shown(summary, "zitadel-consent-resource")).toBe("https://zitadel.example/api/v1");
-    // The scopes to choose from, worded, grouped and ticked as the server
-    // says: reading starts ticked.
+    // The scopes to choose from, grouped and ticked as the server says:
+    // reading starts ticked. The component ships no words for an API's
+    // scopes, so without the host's they show themselves.
     expect(
       summary.choices.map(({ name, label, group_label, selected }) => [
         name,
@@ -185,8 +186,8 @@ describe("the consent step", () => {
         selected,
       ]),
     ).toEqual([
-      ["user.read", "View users", "Users", true],
-      ["project.read", "View projects", "Projects", true],
+      ["user.read", "user.read", "user", true],
+      ["project.read", "project.read", "project", true],
     ]);
     expect(
       root().querySelector('[data-testid="zitadel-action-accept"]')?.getAttribute("label"),
@@ -246,11 +247,16 @@ describe("the consent step", () => {
     ).toBeNull();
   });
 
-  it("words a scope with the text the host gives its key", async () => {
-    element.locales = { en: { "consent.scope.user.read": "Read users" } };
+  it("words a scope and its group with the texts the host gives their keys", async () => {
+    element.locales = {
+      en: { "consent.scope.user.read": "Read users", "consent.group.user": "People" },
+    };
     const summary = await signIn();
 
-    expect(summary.choices.map((choice) => choice.label)).toEqual(["Read users", "View projects"]);
+    expect(summary.choices.map((choice) => [choice.label, choice.group_label])).toEqual([
+      ["Read users", "People"],
+      ["project.read", "project"],
+    ]);
   });
 
   it("allows nothing until an API scope is ticked, and denying stays open", async () => {

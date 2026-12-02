@@ -66038,9 +66038,9 @@ func (s *FlowStepConsentScopesItem) encodeFields(e *jx.Encoder) {
 		e.Str(s.Name)
 	}
 	{
-		if s.Resource.Set {
-			e.FieldStart("resource")
-			s.Resource.Encode(e)
+		if s.Group.Set {
+			e.FieldStart("group")
+			s.Group.Encode(e)
 		}
 	}
 	{
@@ -66059,7 +66059,7 @@ func (s *FlowStepConsentScopesItem) encodeFields(e *jx.Encoder) {
 
 var jsonFieldsNameOfFlowStepConsentScopesItem = [5]string{
 	0: "name",
-	1: "resource",
+	1: "group",
 	2: "access",
 	3: "selected",
 	4: "text_key",
@@ -66086,15 +66086,15 @@ func (s *FlowStepConsentScopesItem) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"name\"")
 			}
-		case "resource":
+		case "group":
 			if err := func() error {
-				s.Resource.Reset()
-				if err := s.Resource.Decode(d); err != nil {
+				s.Group.Reset()
+				if err := s.Group.Decode(d); err != nil {
 					return err
 				}
 				return nil
 			}(); err != nil {
-				return errors.Wrap(err, "decode field \"resource\"")
+				return errors.Wrap(err, "decode field \"group\"")
 			}
 		case "access":
 			requiredBitSet[0] |= 1 << 2

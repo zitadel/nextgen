@@ -538,8 +538,8 @@ func toFlowStepConsent(c flowengine.StepConsent) api.FlowStepConsent {
 			Access:   api.FlowStepConsentScopesItemAccess(scope.Access),
 			Selected: scope.Selected,
 		}
-		if scope.Resource != "" {
-			item.Resource = api.NewOptString(scope.Resource)
+		if scope.Group != "" {
+			item.Group = api.NewOptString(scope.Group)
 		}
 		out.Scopes = append(out.Scopes, item)
 	}

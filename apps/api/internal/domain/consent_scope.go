@@ -12,22 +12,24 @@ import (
 type ScopeAccess string
 
 const (
-	// ScopeAccessRead reads: a scope named `<resource>.read`.
+	// ScopeAccessRead reads: a scope named `<group>.read`.
 	ScopeAccessRead ScopeAccess = "read"
 	// ScopeAccessChange creates or changes: every other verb of a resource,
 	// such as `write`, `create` or `set_password`.
 	ScopeAccessChange ScopeAccess = "change"
-	// ScopeAccessDelete removes: a scope named `<resource>.delete`.
+	// ScopeAccessDelete removes: a scope named `<group>.delete`.
 	ScopeAccessDelete ScopeAccess = "delete"
 	// ScopeAccessOffline keeps the client connected: `offline_access`, which
 	// asks for a refresh token and reaches no API on its own.
 	ScopeAccessOffline ScopeAccess = "offline"
 )
 
-// ScopeAccessOf classifies scope by its name: the `.read` suffix is read, the
-// `.delete` suffix is delete, and anything else an API defines is change.
-// The name is the one rule: an operation's own markers do not map onto the
-// scopes that gate it.
+// ScopeAccessOf classifies scope by the naming rule `<group>.<verb>`: the
+// `.read` suffix is read, the `.delete` suffix is delete, and anything else
+// an API defines is change. Only an API's own declaration of a scope's
+// access is to override it (ADR 082, amendment of 2026-12-02); an
+// operation's markers never do, since they do not map onto the scopes that
+// gate them.
 func ScopeAccessOf(scope string) ScopeAccess {
 	switch {
 	case scope == oidc.ScopeOfflineAccess:
@@ -41,9 +43,11 @@ func ScopeAccessOf(scope string) ScopeAccess {
 	}
 }
 
-// ScopeResource is the resource a scope belongs to, the part of its name
-// before the verb: `user` for `user.read`. Empty for `offline_access`.
-func ScopeResource(scope string) string {
+// ScopeGroup is the group the consent step shows a scope in, by the naming
+// rule: the part of its name before the verb, `user` for `user.read`. Empty
+// for `offline_access` and for a name without a verb. Only an API's own
+// declaration of a scope's group is to override it.
+func ScopeGroup(scope string) string {
 	if scope == oidc.ScopeOfflineAccess {
 		return ""
 	}

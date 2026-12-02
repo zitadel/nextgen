@@ -339,9 +339,10 @@ takes a deliberate tick. `accept` submits the ticked scopes as
 ticked: to grant nothing, the visitor denies. A template that leaves the
 summary out, such as one written before the step existed, gets it back
 before its first button, and one that renders it without `choices` gets
-them. A scope's line is the text of `consent.scope.<scope>` in `locales`,
-and its group's name `consent.resource.<resource>`, or the scope and the
-resource themselves when there is none. The step's title names the client through
+them. Each API defines its own scopes, so the words for them come from your
+app, like every other text: a scope's line is `consent.scope.<scope>` in
+`locales`, and its group's name `consent.group.<group>`. Without them the
+scope and the group show themselves. The step's title names the client through
 `{client}` in `consent.title`, whatever the template passes to its title. For
 a client nobody registered, which is known by the metadata document it
 publishes, the summary also shows the host that serves that document, and a

@@ -37216,10 +37216,10 @@ type FlowStep struct {
 	// What the client shows. Who asks (`client.name`), who says so (`client.document_host`, for a client
 	// nobody registered), where the answer goes (`client.redirect_host`, which tells a client from another
 	// one that took its name), a warning when `client.loopback` is set, what for (`resource`), and the
-	// `scopes` as choices: grouped by their `resource`, with what each lets the client do (`access`),
-	// ticked to start when `selected`, and `offline_access` as a choice of its own to stay connected.
-	// Reading starts ticked, changing and deleting take a deliberate tick. The name is the client's own
-	// text: show it as text, never as markup.
+	// `scopes` as choices: grouped by their `group`, with what each lets the client do (`access`), ticked
+	// to start when `selected`, and `offline_access` as a choice of its own to stay connected. Reading
+	// starts ticked, changing and deleting take a deliberate tick. The name is the client's own text: show
+	// it as text, never as markup.
 	Consent OptFlowStepConsent `json:"consent"`
 }
 
@@ -37664,10 +37664,10 @@ func (s *FlowStepComplete) UnmarshalText(data []byte) error {
 // What the client shows. Who asks (`client.name`), who says so (`client.document_host`, for a client
 // nobody registered), where the answer goes (`client.redirect_host`, which tells a client from another
 // one that took its name), a warning when `client.loopback` is set, what for (`resource`), and the
-// `scopes` as choices: grouped by their `resource`, with what each lets the client do (`access`),
-// ticked to start when `selected`, and `offline_access` as a choice of its own to stay connected.
-// Reading starts ticked, changing and deleting take a deliberate tick. The name is the client's own
-// text: show it as text, never as markup.
+// `scopes` as choices: grouped by their `group`, with what each lets the client do (`access`), ticked
+// to start when `selected`, and `offline_access` as a choice of its own to stay connected. Reading
+// starts ticked, changing and deleting take a deliberate tick. The name is the client's own text: show
+// it as text, never as markup.
 type FlowStepConsent struct {
 	// The OAuth client that asks.
 	Client FlowStepConsentClient `json:"client"`
@@ -37779,14 +37779,15 @@ func (s *FlowStepConsentClient) SetLoopback(val OptBool) {
 type FlowStepConsentScopesItem struct {
 	// The scope, as the token will carry it.
 	Name string `json:"name"`
-	// What the scope is about, the part of `name` before its verb (`user` for `user.read`), which the
-	// user's choice is grouped by. Localization key `consent.resource.<resource>`. Absent for
-	// `offline_access`.
-	Resource OptString `json:"resource"`
-	// What the scope lets the client do: `read` for a name ending in `.read`, `delete` for one ending in
-	// `.delete`, `change` for any other verb (`write`, `create`, `set_password` …), and `offline` for
-	// `offline_access`, which keeps the client connected with a refresh token and reaches no API on its
-	// own.
+	// The group the user's choice shows the scope in: the one the API declares for it, else the part of
+	// `name` before its verb (`user` for `user.read`). The group's name is the localization key
+	// `consent.group.<group>`, resolved client-side like `text_key`; a client with no text for it shows
+	// `group`. Absent for `offline_access`.
+	Group OptString `json:"group"`
+	// What the scope lets the client do: the access the API declares for it, else by its name: `read` for
+	// a name ending in `.read`, `delete` for one ending in `.delete`, `change` for any other verb
+	// (`write`, `create`, `set_password` …). `offline` is `offline_access`, which keeps the client
+	// connected with a refresh token and reaches no API on its own.
 	Access FlowStepConsentScopesItemAccess `json:"access"`
 	// Whether the choice starts ticked: `true` for `read` and `offline`, `false` for `change` and
 	// `delete`.
@@ -37801,9 +37802,9 @@ func (s *FlowStepConsentScopesItem) GetName() string {
 	return s.Name
 }
 
-// GetResource returns the value of Resource.
-func (s *FlowStepConsentScopesItem) GetResource() OptString {
-	return s.Resource
+// GetGroup returns the value of Group.
+func (s *FlowStepConsentScopesItem) GetGroup() OptString {
+	return s.Group
 }
 
 // GetAccess returns the value of Access.
@@ -37826,9 +37827,9 @@ func (s *FlowStepConsentScopesItem) SetName(val string) {
 	s.Name = val
 }
 
-// SetResource sets the value of Resource.
-func (s *FlowStepConsentScopesItem) SetResource(val OptString) {
-	s.Resource = val
+// SetGroup sets the value of Group.
+func (s *FlowStepConsentScopesItem) SetGroup(val OptString) {
+	s.Group = val
 }
 
 // SetAccess sets the value of Access.
@@ -37846,10 +37847,10 @@ func (s *FlowStepConsentScopesItem) SetTextKey(val string) {
 	s.TextKey = val
 }
 
-// What the scope lets the client do: `read` for a name ending in `.read`, `delete` for one ending in
-// `.delete`, `change` for any other verb (`write`, `create`, `set_password` …), and `offline` for
-// `offline_access`, which keeps the client connected with a refresh token and reaches no API on its
-// own.
+// What the scope lets the client do: the access the API declares for it, else by its name: `read` for
+// a name ending in `.read`, `delete` for one ending in `.delete`, `change` for any other verb
+// (`write`, `create`, `set_password` …). `offline` is `offline_access`, which keeps the client
+// connected with a refresh token and reaches no API on its own.
 type FlowStepConsentScopesItemAccess string
 
 const (

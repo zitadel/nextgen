@@ -156,7 +156,7 @@ describe("patchMandatoryGates on the consent step", () => {
     "consent.no_scopes": "Nothing beyond signing you in.",
     "consent.action.accept": "Allow",
     "consent.scope.user.read": "Read users",
-    "consent.resource.user": "Users",
+    "consent.group.user": "Users",
     "consent.preset.read_only": "Read only",
   };
 
@@ -179,21 +179,21 @@ describe("patchMandatoryGates on the consent step", () => {
         {
           name: "user.read",
           text_key: "consent.scope.user.read",
-          resource: "user",
+          group: "user",
           access: "read",
           selected: true,
         },
         {
           name: "project.read",
           text_key: "consent.scope.project.read",
-          resource: "project",
+          group: "project",
           access: "read",
           selected: true,
         },
         {
           name: "user.delete",
           text_key: "consent.scope.user.delete",
-          resource: "user",
+          group: "user",
           access: "delete",
           selected: false,
         },

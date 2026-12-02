@@ -1270,14 +1270,14 @@ describe("a flow that answers an authorization request", () => {
           {
             name: "user.read",
             text_key: "consent.scope.user.read",
-            resource: "user",
+            group: "user",
             access: "read",
             selected: true,
           },
           {
             name: "project.read",
             text_key: "consent.scope.project.read",
-            resource: "project",
+            group: "project",
             access: "read",
             selected: true,
           },

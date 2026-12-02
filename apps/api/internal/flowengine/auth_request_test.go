@@ -180,10 +180,10 @@ func TestAuthRequestFlow_AsksForConsentFirst(t *testing.T) {
 			Client:   thirdPartyConsent().Client,
 			Resource: "https://api.example.test/api/v1",
 			Scopes: []flowengine.ConsentScope{
-				{Name: "user.read", TextKey: "consent.scope.user.read", Resource: "user", Access: domain.ScopeAccessRead, Selected: true},
-				{Name: "user.write", TextKey: "consent.scope.user.write", Resource: "user", Access: domain.ScopeAccessChange},
-				{Name: "user.delete", TextKey: "consent.scope.user.delete", Resource: "user", Access: domain.ScopeAccessDelete},
-				{Name: "project.read", TextKey: "consent.scope.project.read", Resource: "project", Access: domain.ScopeAccessRead, Selected: true},
+				{Name: "user.read", TextKey: "consent.scope.user.read", Group: "user", Access: domain.ScopeAccessRead, Selected: true},
+				{Name: "user.write", TextKey: "consent.scope.user.write", Group: "user", Access: domain.ScopeAccessChange},
+				{Name: "user.delete", TextKey: "consent.scope.user.delete", Group: "user", Access: domain.ScopeAccessDelete},
+				{Name: "project.read", TextKey: "consent.scope.project.read", Group: "project", Access: domain.ScopeAccessRead, Selected: true},
 				{Name: "offline_access", TextKey: "consent.scope.offline_access", Access: domain.ScopeAccessOffline, Selected: true},
 			},
 		}, result.Step.Consent)

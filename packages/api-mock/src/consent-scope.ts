@@ -19,7 +19,7 @@ export function consentScopeItem(name: string): CreateFlow201StepConsentScopesIt
   return {
     name,
     text_key: `consent.scope.${name}`,
-    ...(access !== "offline" && dot > 0 ? { resource: name.slice(0, dot) } : {}),
+    ...(access !== "offline" && dot > 0 ? { group: name.slice(0, dot) } : {}),
     access,
     selected: access === "read" || access === "offline",
   };

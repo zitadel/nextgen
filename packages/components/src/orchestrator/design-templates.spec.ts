@@ -483,14 +483,14 @@ describe("the consent step's summary in the shipped designs", () => {
         {
           name: "user.read",
           text_key: "consent.scope.user.read",
-          resource: "user",
+          group: "user",
           access: "read",
           selected: true,
         },
         {
           name: "user.delete",
           text_key: "consent.scope.user.delete",
-          resource: "user",
+          group: "user",
           access: "delete",
           selected: false,
         },
@@ -521,7 +521,7 @@ describe("the consent step's summary in the shipped designs", () => {
         ).map(({ label, selected }) => [label, selected]),
       ).toEqual([
         ["Read users", true],
-        [en["consent.scope.user.delete"], false],
+        ["user.delete", false],
       ]);
       expect(summary.getAttribute("read-only-label")).toBe(en["consent.preset.read_only"]);
       expect(summary.getAttribute("client-label")).toBe(en["consent.client"]);

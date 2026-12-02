@@ -90,8 +90,10 @@
 > lets a setting hold a list. The platform project's comes from the
 > server's `oauth.client_document_hosts`.
 >
-> **Amended 2026-12-02** (§8): the person chooses which of the requested
-> scopes to grant on the consent step, and only reading starts ticked; see
+> **Amended 2026-12-02** (§5, §8): the person chooses which of the
+> requested scopes to grant on the consent step, and only reading starts
+> ticked; an API's scope may declare its access and group, and the words for
+> its scopes come from the app that asks for consent; see
 > [the amendment](#amendment-2026-12-02-the-person-chooses-the-scopes).
 
 ## TL;DR
@@ -898,11 +900,20 @@ API includes `user.delete` and `deployment.write`, and was granted all of
 them by one allow.
 
 - **The consent step is a choice.** Each requested scope is offered with
-  the resource it is about (the name before its verb) and what it lets the
-  client do: `read` for a name ending in `.read`, `delete` for one ending in
-  `.delete`, `change` for any other verb, and `offline` for
-  `offline_access`. The name is the one rule: `x-zitadel-read-only` marks
-  operations, and an operation's scope can gate both kinds.
+  its group and what it lets the client do: `read`, `change`, `delete`, or
+  `offline` for `offline_access`. The consent step renders what the server
+  sends, for whichever API the request names.
+- **An API's scopes say what they are.** An API's entry in its
+  application's document (§5) declares a scope as its name, or as an
+  object that adds `access` (`read`, `change` or `delete`) and `group`.
+  What a scope leaves out comes from its name, `<group>.<verb>`: the
+  `.read` suffix reads, the `.delete` suffix deletes, any other verb
+  changes, and the group is the part before the verb. An operation's
+  markers, such as `x-zitadel-read-only`, never decide it, since one scope
+  can gate operations of both kinds.
+- **The Zitadel API declares nothing.** Its scopes are the ones its OpenAPI
+  spec names, a fixed list that changes only with a server release, and
+  they follow the naming rule; a server test fails a scope that does not.
 - **Reading starts ticked.** For a client that is not the project's own,
   which is every client the step is shown to, the `read` scopes and
   `offline_access` start ticked; every change and delete takes a deliberate
@@ -923,10 +934,14 @@ them by one allow.
   request it reads, and the code is issued for the granted scopes in the
   same write that stores it, which checks them against the stored request
   again. A refresh that asks for more stays refused.
-- **The texts.** The platform API's scope lines and the names of their
-  groups are `consent.scope.<scope>` and `consent.resource.<resource>` in the
-  login component's dictionaries, translated with the release; a server
-  test fails a scope a person's token can carry that has no line. An API a
-  customer declares defines its own keys (§5), and a key without a text
-  shows the scope.
-
+- **The words come from the app.** A scope's line is
+  `consent.scope.<scope>` and its group's name `consent.group.<group>`,
+  resolved by the login component from the dictionaries the app that asks
+  for consent passes in `locales`, like every other text of a login hosted
+  in the app ([ADR 018](018-widget-owned-locale-resolution.md)). The
+  component ships no words for any API's scopes, only for its own controls
+  and `offline_access`; a scope or group without words shows itself. The
+  console brings the words for the Zitadel API's scopes, as a customer's app
+  does for its own, and a server test fails a scope a person's token can
+  carry that has no line there. This replaces §5's text keys per scope: the
+  key follows from the scope's name.

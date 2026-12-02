@@ -104,9 +104,10 @@ export const it: Locale = {
   // Step: consent (inserted by the server before it answers an OAuth client
   // that is not the project's own). `{client}` is the client's name, which the
   // page fills in whatever a template passes to the title. A scope's line
-  // is `consent.scope.<scope>`; without one the scope itself is shown. A
-  // group's name is `consent.resource.<resource>` (the scope's name before its
-  // verb); without one the resource itself is shown.
+  // is `consent.scope.<scope>`, and its group's name `consent.group.<group>`;
+  // without one the scope or the group itself is shown. Each API defines its
+  // own scopes, so their lines come from the app that asks for consent to it
+  // (its `locales`), not from here.
   // ═══════════════════════════════════════════════════════════════════════════
   "consent.title": "Autorizza {client}",
   "consent.description":
@@ -124,51 +125,6 @@ export const it: Locale = {
   "consent.preset.everything": "Tutto ciò che è richiesto",
   "consent.offline_hint": "Togli la spunta per accedere di nuovo ogni volta che l'accesso scade.",
   "consent.scope.offline_access": "Restare connesso fino al termine della sessione",
-  "consent.resource.application": "Applicazioni",
-  "consent.resource.branding": "Branding",
-  "consent.resource.deployment": "Deployment",
-  "consent.resource.events": "Registro di audit",
-  "consent.resource.flow_definition": "Flussi di accesso",
-  "consent.resource.grant": "Ruoli",
-  "consent.resource.idp": "Provider di identità",
-  "consent.resource.oauth_settings": "Impostazioni OAuth",
-  "consent.resource.origin": "Origini consentite",
-  "consent.resource.policy": "Policy",
-  "consent.resource.project": "Progetti",
-  "consent.resource.release": "Release",
-  "consent.resource.schema": "Schemi utente",
-  "consent.resource.team": "Team",
-  "consent.resource.team_membership": "Membri del team",
-  "consent.resource.user": "Utenti",
-  "consent.resource.variable": "Variabili e segreti",
-  "consent.scope.application.read": "Vedere le applicazioni",
-  "consent.scope.branding.read": "Vedere il branding",
-  "consent.scope.deployment.read": "Vedere i deployment",
-  "consent.scope.deployment.write": "Eseguire deployment, rollback e chiudere anteprime",
-  "consent.scope.events.read": "Vedere il registro di audit",
-  "consent.scope.flow_definition.read": "Vedere i flussi di accesso",
-  "consent.scope.grant.create": "Assegnare ruoli",
-  "consent.scope.grant.delete": "Revocare ruoli",
-  "consent.scope.grant.read": "Vedere chi ha quale ruolo",
-  "consent.scope.idp.read": "Vedere i provider di identità",
-  "consent.scope.oauth_settings.read": "Vedere le impostazioni OAuth",
-  "consent.scope.origin.delete": "Rimuovere origini consentite",
-  "consent.scope.origin.write": "Aggiungere origini consentite",
-  "consent.scope.policy.read": "Vedere le policy",
-  "consent.scope.project.read": "Vedere i progetti",
-  "consent.scope.project.write": "Modificare le impostazioni del progetto",
-  "consent.scope.release.read": "Vedere le release",
-  "consent.scope.release.write": "Creare e revocare release",
-  "consent.scope.schema.read": "Vedere gli schemi utente",
-  "consent.scope.team.read": "Vedere i team",
-  "consent.scope.team.write": "Modificare i team",
-  "consent.scope.team_membership.create": "Aggiungere persone ai team",
-  "consent.scope.team_membership.delete": "Rimuovere persone dai team",
-  "consent.scope.team_membership.read": "Vedere i membri del team",
-  "consent.scope.user.delete": "Eliminare utenti",
-  "consent.scope.user.read": "Vedere gli utenti",
-  "consent.scope.user.write": "Creare e modificare utenti",
-  "consent.scope.variable.read": "Vedere le variabili, mai il valore di un segreto",
   "consent.action.accept": "Consenti",
   "consent.action.deny": "Nega",
   // Shown when the sign-in page was opened for an OAuth request that has

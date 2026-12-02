@@ -3,6 +3,7 @@ package api
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -15,23 +16,38 @@ import (
 	"github.com/zitadel/nextgen/internal/domain"
 )
 
-// The consent step words every scope a person's token can carry, and names
-// the group each falls in (ADR 082 §8): a scope without its line shows its
-// raw name to the person asked to grant it. The words live with the login
-// component's other texts, translated with the release.
-func TestPersonScopesHaveConsentTexts(t *testing.T) {
+// The API's scopes follow the naming rule the consent step reads them by,
+// `<group>.<verb>` in snake_case (ADR 082, amendment of 2026-12-02): the
+// API declares no access or group of its own, so a scope that broke the rule
+// would be shown as a change in a group with no name.
+func TestDeclaredScopesFollowTheConsentNamingRule(t *testing.T) {
+	t.Parallel()
+	declared, err := DeclaredScopes()
+	require.NoError(t, err)
+	rule := regexp.MustCompile(`^[a-z][a-z_]*\.[a-z][a-z_]*$`)
+	for _, scope := range declared {
+		if scope == "openid" || scope == "profile" || scope == "email" {
+			continue
+		}
+		assert.Regexp(t, rule, scope)
+		assert.NotEmpty(t, domain.ScopeGroup(scope), scope)
+	}
+}
+
+// The console's login, the one that asks for consent to this API, words
+// every scope a person's token can carry and names its group, as a
+// customer's app does for its own API: a scope without its line shows its
+// raw name to the person asked to grant it.
+func TestPersonScopesHaveConsentTextsInTheConsole(t *testing.T) {
 	t.Parallel()
 	person, err := PersonScopes()
 	require.NoError(t, err)
-	locales := filepath.Join("..", "..", "..", "..", "packages", "components", "src", "orchestrator", "locales")
-	for _, lang := range []string{"en", "de", "it"} {
-		raw, err := os.ReadFile(filepath.Join(locales, lang+".ts"))
-		require.NoError(t, err)
-		has := func(key string) bool { return strings.Contains(string(raw), strconv.Quote(key)+":") }
-		for _, scope := range person {
-			assert.True(t, has("consent.scope."+scope), "%s: no consent line for %s", lang, scope)
-			assert.True(t, has("consent.resource."+domain.ScopeResource(scope)), "%s: no group name for %s", lang, scope)
-		}
+	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "console", "src", "features", "sign-in", "consent-texts.ts"))
+	require.NoError(t, err)
+	has := func(key string) bool { return strings.Count(string(raw), strconv.Quote(key)+":") == 3 }
+	for _, scope := range person {
+		assert.True(t, has("consent.scope."+scope), "a line for %s in en, de and it", scope)
+		assert.True(t, has("consent.group."+domain.ScopeGroup(scope)), "a group name for %s in en, de and it", scope)
 	}
 }
 

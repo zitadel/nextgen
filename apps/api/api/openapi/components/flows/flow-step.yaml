@@ -251,7 +251,7 @@ properties:
       answer goes (`client.redirect_host`, which tells a client from another
       one that took its name), a warning when `client.loopback` is set, what
       for (`resource`), and the `scopes` as choices: grouped by their
-      `resource`, with what each lets the client do (`access`), ticked to
+      `group`, with what each lets the client do (`access`), ticked to
       start when `selected`, and `offline_access` as a choice of its own to
       stay connected. Reading starts ticked, changing and deleting take a
       deliberate tick. The name is the client's own text: show it as text,
@@ -311,22 +311,25 @@ properties:
               type: string
               description: The scope, as the token will carry it.
               example: user.read
-            resource:
+            group:
               type: string
               description: |
-                What the scope is about, the part of `name` before its verb
-                (`user` for `user.read`), which the user's choice is grouped
-                by. Localization key `consent.resource.<resource>`. Absent for
-                `offline_access`.
+                The group the user's choice shows the scope in: the one the
+                API declares for it, else the part of `name` before its verb
+                (`user` for `user.read`). The group's name is the
+                localization key `consent.group.<group>`, resolved
+                client-side like `text_key`; a client with no text for it
+                shows `group`. Absent for `offline_access`.
               example: user
             access:
               type: string
               enum: [read, change, delete, offline]
               description: |
-                What the scope lets the client do: `read` for a name ending
+                What the scope lets the client do: the access the API
+                declares for it, else by its name: `read` for a name ending
                 in `.read`, `delete` for one ending in `.delete`, `change`
-                for any other verb (`write`, `create`, `set_password` …), and
-                `offline` for `offline_access`, which keeps the client
+                for any other verb (`write`, `create`, `set_password` …).
+                `offline` is `offline_access`, which keeps the client
                 connected with a refresh token and reaches no API on its own.
               example: read
             selected:

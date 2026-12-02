@@ -99,7 +99,7 @@ describe("LiquidJS engine", () => {
       locale: {
         ...locale,
         "consent.scope.user.read": "Read users",
-        "consent.resource.user": "People",
+        "consent.group.user": "People",
       },
     });
     const render = (scopes: unknown) =>
@@ -114,14 +114,14 @@ describe("LiquidJS engine", () => {
         {
           name: "user.read",
           text_key: "consent.scope.user.read",
-          resource: "user",
+          group: "user",
           access: "read",
           selected: true,
         },
         {
           name: "team_membership.delete",
           text_key: "consent.scope.team_membership.delete",
-          resource: "team_membership",
+          group: "team_membership",
           access: "delete",
           selected: false,
         },

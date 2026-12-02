@@ -24,8 +24,9 @@ func TestScopeAccessOf(t *testing.T) {
 	} {
 		assert.Equal(t, want, domain.ScopeAccessOf(scope), scope)
 	}
-	assert.Equal(t, "team_membership", domain.ScopeResource("team_membership.create"))
-	assert.Empty(t, domain.ScopeResource("offline_access"))
+	assert.Equal(t, "team_membership", domain.ScopeGroup("team_membership.create"))
+	assert.Empty(t, domain.ScopeGroup("offline_access"))
+	assert.Empty(t, domain.ScopeGroup("reader"))
 }
 
 func TestConsentGrant(t *testing.T) {

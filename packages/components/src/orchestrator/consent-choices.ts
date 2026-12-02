@@ -8,24 +8,25 @@ export const CONSENT_SCOPES_FIELD = "scopes";
 
 /**
  * The consent step's scopes as `<zl-consent>`'s `choices`, worded: a scope's
- * line is its `text_key` through the locale, and its group the resource's
- * `consent.resource.<resource>`. A scope with no line in the locale shows
- * itself, as the token will carry it; a resource with none shows its name
- * with spaces for underscores. An API defines its own scopes, so no
- * dictionary can list them all.
+ * line is its `text_key` through the locale, and its group's name
+ * `consent.group.<group>`. The words come from the app that asks for
+ * consent, through `locales`: each API defines its own scopes, so the
+ * component ships none. A scope with no line shows itself, as the token
+ * will carry it; a group with no name shows itself with spaces for
+ * underscores.
  */
 export function consentChoices(scopes: unknown, locale: Locale): ConsentChoice[] {
   if (!Array.isArray(scopes)) return [];
   return scopes.flatMap((entry: unknown): ConsentChoice[] => {
     const scope = (entry ?? {}) as Partial<CreateFlow201StepConsentScopesItem>;
     if (typeof scope.name !== "string" || scope.name === "") return [];
-    const resource = typeof scope.resource === "string" ? scope.resource : "";
+    const group = typeof scope.group === "string" ? scope.group : "";
     return [
       {
         name: scope.name,
         label: (scope.text_key && locale[scope.text_key]) || scope.name,
-        group: resource,
-        group_label: locale[`consent.resource.${resource}`] ?? resource.replaceAll("_", " "),
+        group,
+        group_label: locale[`consent.group.${group}`] ?? group.replaceAll("_", " "),
         access: scope.access ?? "change",
         selected: scope.selected === true,
       },

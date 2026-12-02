@@ -98,9 +98,9 @@ type StepConsent struct {
 type ConsentScope struct {
 	Name    string
 	TextKey string
-	// Resource is what the scope is about, which the step groups by: `user`
-	// for `user.read`. Empty for `offline_access`.
-	Resource string
+	// Group is the group the step shows the scope in: `user` for
+	// `user.read`. Empty for `offline_access`.
+	Group string
 	// Access is what the scope lets the client do with Resource.
 	Access domain.ScopeAccess
 	// Selected is whether the line starts ticked: reading and staying
@@ -163,7 +163,7 @@ func consentStep(consent *Consent, purpose domain.FlowDefinitionPurpose) *Step {
 		scopes = append(scopes, ConsentScope{
 			Name:     scope,
 			TextKey:  name + ".scope." + scope,
-			Resource: domain.ScopeResource(scope),
+			Group:    domain.ScopeGroup(scope),
 			Access:   domain.ScopeAccessOf(scope),
 			Selected: domain.ConsentPreselected(scope),
 		})
