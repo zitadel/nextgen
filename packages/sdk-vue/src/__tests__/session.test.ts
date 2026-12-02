@@ -1,8 +1,9 @@
+import { it } from "@zitadel/api-mock/vitest-browser";
 import { render, waitFor } from "@testing-library/vue";
 import type { ZitadelProject } from "@zitadel/api/config";
 import { applySession } from "@zitadel/api-mock";
 import { sessionStore } from "@zitadel/sdk-core/session";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect } from "vitest";
 import { createSSRApp, defineComponent, effectScope, h } from "vue";
 import { renderToString } from "vue/server-renderer";
 
