@@ -9,9 +9,10 @@
    identifier) is cut with an ellipsis at its end, which keeps its host, and
    shows in full on hover (`title`); a screen reader reads all of it. */
 .zr-consent {
-  display: flex;
-  flex-direction: column;
-  gap: var(--zl-spacing-2);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--zl-spacing-2) var(--zl-spacing-3);
   margin: 0;
   font-family: var(--zl-font-family-sans);
   font-size: var(--zl-text-sm-size);
@@ -22,11 +23,10 @@
 .zr-consent:focus {
   outline: none;
 }
+/* A row lays nothing out itself: its label and value are cells of the
+   summary's grid, so the labels share a column. */
 .zr-consent__row {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: baseline;
-  column-gap: var(--zl-spacing-3);
+  display: contents;
 }
 .zr-consent__row > dd {
   overflow: hidden;
@@ -34,10 +34,14 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* The permissions are a list, not a value: under their label, full width. */
-.zr-consent__row--stacked {
-  grid-template-columns: minmax(0, 1fr);
-  row-gap: var(--zl-spacing-2);
+/* The permissions are a list, not a value: under their label, full width,
+   and after everything said of who asks. */
+.zr-consent__row--stacked > dt,
+.zr-consent__row--stacked > dd {
+  grid-column: 1 / -1;
+  order: 2;
+}
+.zr-consent__row--stacked > dt {
   margin-block-start: var(--zl-spacing-2);
 }
 .zr-consent__row--stacked > dd {
@@ -59,19 +63,21 @@
   margin: 0;
   padding-inline-start: var(--zl-spacing-5);
 }
-/* Said under where the answer goes, when that is a program on the visitor's
-   own device: plain weight, so it reads as a sentence and not as a value.
+/* Said of where the answer goes, when that is a program on the visitor's
+   own device. It stays in that host's row, so a screen reader reads it with
+   the host, and is shown after the last of the rows (`order`), so the values
+   stay one block. Plain weight, so it reads as a sentence and not as a value.
    The warning colour marks it as a rule beside the text, which keeps the
    text's own contrast. */
 .zr-consent dd.zr-consent__warning {
   grid-column: 1 / -1;
+  order: 1;
   overflow: visible;
-  text-align: start;
-  white-space: normal;
-  margin-block-start: var(--zl-spacing-2);
   padding-inline-start: var(--zl-spacing-3);
   border-inline-start: 2px solid var(--zl-warning);
   font-weight: var(--zl-font-weight-normal);
+  text-align: start;
+  white-space: normal;
 }
 
 /* The visitor's choice of scopes: one section per access (view, create and
