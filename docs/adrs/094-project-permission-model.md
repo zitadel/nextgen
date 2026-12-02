@@ -229,9 +229,20 @@ holds at least that role there, and, when the target holds
 - **How it is computed.** The target's roles are what `listMyProjects` would
   answer for the target: their direct grants, their team grants and their
   owning-team memberships, with the role each gives. The caller must hold at
-  least that role on each of those projects. Each is one `CheckProjects`
-  call, which is already one statement for the grants and at most one for
-  the operator path.
+  least that role on each of those projects. Decided on 2026-12-02, after the
+  review of step 4, which measured one statement over 840 projects at 73 s on
+  Postgres:
+  - An operator covers every target, so for one the check ends at the
+    operator question. So does an active member of the team a membership is
+    added to, who already holds what it confers.
+  - Otherwise it asks about ten projects a statement, the caller first, and
+    stops at the first project the caller does not cover: one statement per
+    ten projects when the caller administers them, at most six.
+  - It decides at most 200 of a target's projects. A target who holds roles
+    on more is refused with `operators_only`: only an operator acts on them.
+  - Measured with 200 projects and the deepest walk (`TestCoverCheckIsBounded`):
+    0.35 to 0.95 s on Postgres 16 and 1.3 s on SQLite; a target on 1,200
+    projects is refused in 15 ms on Postgres.
 - **It is a later check, not a relation.** "Holds everything the target
   holds" compares two principals' whole grant sets, which no OpenFGA relation
   expresses. It runs after the gate, like `requirePlatformConfigurationAdmin`,
