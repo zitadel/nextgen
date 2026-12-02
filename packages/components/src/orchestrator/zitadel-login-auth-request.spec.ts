@@ -368,8 +368,15 @@ describe("the answer", () => {
     pressPrimary();
 
     await vi.waitFor(() => expect(failed).toHaveBeenCalled());
-    expect(seen()).toContain("exchangeHandoff");
-    expect(assign).not.toHaveBeenCalled();
+    // Diagnostic for a CI-only flake: on failure, the message shows every request
+    // the page sent, each navigation, and each error the page reported.
+    const diagnostic = JSON.stringify({
+      requests: seen(),
+      navigated: navigations.map((navigation) => navigation.target),
+      errors: failed.mock.calls.map((call) => call[0]?.detail?.message),
+    });
+    expect(seen(), diagnostic).toContain("exchangeHandoff");
+    expect(assign, diagnostic).not.toHaveBeenCalled();
   });
 
   it("of a refusal is followed at once: it carries no handoff", async () => {
