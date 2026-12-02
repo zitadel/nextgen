@@ -98,7 +98,7 @@ Zitadel remembers each answer, per user, client and API, for 90 days after the u
 - A client that holds no secret and returns to a loopback address, such as a command-line tool, sees the step every time, ticked as the user last answered. Any program on the user's device could present that client.
 - A new scope, a changed client document, or a request with `prompt=consent` shows the step again. A scope the user left unticked is not issued; the client asks for it with `prompt=consent`.
 
-A signed-in user lists their consents with `listMyConsents` (`GET /users/me/consents`) and ends one with `revokeMyConsent` (`DELETE /users/me/consents/{consent_id}`). Revoking ends the client's refresh tokens, and the client asks again at its next sign-in.
+A signed-in user lists their consents with `listMyConsents` (`GET /users/me/consents`) and ends one with `revokeMyConsent` (`DELETE /users/me/consents/{consent_id}`), from their session. A token issued for the user with `user.read` can list them too. Revoking ends the client's refresh tokens, and the client asks again at its next sign-in.
 
 ## Turn it off
 

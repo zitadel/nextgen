@@ -1052,16 +1052,16 @@ answered without interaction unless the client's identity can be assured.
   client first-party, nor gives a client a scope it was not granted.
 - **A person lists and revokes their consents.** `listMyConsents`
   (`GET /users/me/consents`) and `revokeMyConsent`
-  (`DELETE /users/me/consents/{consent_id}`) take the person's session
-  cookie, in the project they signed in to, as the other me operations do;
-  a token issued for the person joins them when the me operations take one
-  (#3559). Revoking deletes the consent and ends every
+  (`DELETE /users/me/consents/{consent_id}`) are a person's own
+  (`x-zitadel-self`), in the project they signed in to. The list also takes
+  a token issued for the person with `user.read`; revoking takes the session
+  cookie only, as ending a session does, so no client revokes another's
+  consent. Revoking deletes the consent and ends every
   refresh grant the client holds for that person, whichever API it named,
   since a grant's row does not record its API. An access token already
-  issued lives out its few minutes (ADR 037). The operations take no project
-  secret, so the MCP endpoint offers neither as a tool today (ADR 092 §4);
-  once #3559 marks a person's own operations `x-zitadel-self` and offers
-  them to a person's token, both carry the mark and become two tools.
+  issued lives out its few minutes (ADR 037). The MCP endpoint offers the
+  list as one tool to a person's token with `user.read`, and revoking as
+  none.
 - **What a revoke does not end:** the person's session, and a personal
   access token created through the client (ADR 095), which is the person's
   own credential and outlives the client's access by design. Whether
