@@ -54,6 +54,10 @@ type Harness struct {
 	// domain.PlatformProjectID, as platform.bootstrap_project creates it,
 	// instead of a project with a minted id.
 	ReservedPlatformProject bool
+	// NoOperatorsNamed makes the harness a deployment whose platform.operators
+	// is empty, as `zitadel start` makes one. By default the harness names
+	// operators, as the hosted cloud does; tests grant them.
+	NoOperatorsNamed bool
 
 	clientDocumentHost dependency[*ClientDocumentHost]
 	clientDirectory    dependency[*service.ClientDirectory]
