@@ -239,9 +239,9 @@ token or a machine's own, with its scopes (§5).
 - The endpoint does not ask before such a call (§6). Its question reaches
   only clients on the newest protocol revision and never a machine, so
   asking would keep most callers from the operation. The guards are the
-  scope the person consented to, which a consent screen never preselects
-  for a write, and the client's own question before a tool that is not
-  read-only.
+  scope the person consented to and the client's own question before a tool
+  that is not read-only. Consent grants every scope a client asks for today;
+  zitadel/nextgen#3543 lets the person choose and preselects no write.
 
 An unmarked operation is an operator's write, as an unmarked `POST` is not
 destructive: the markers fail open. Open question 3 is a lint that closes
@@ -373,7 +373,7 @@ takes an access token the platform project's issuer signed for a person
   MCP client asks for. The API takes it on the calls the endpoint makes and on
   no other, so a tool call needs no exchange, and a client that holds such a
   token cannot call an operation the endpoint offers no tool for, such as one
-  that returns a secret.
+  an application's backend calls while a user signs in.
 - **Discovery.** The endpoint serves its protected-resource metadata
   (RFC 9728) at `/.well-known/oauth-protected-resource/api/v1/mcp` and names
   it in the challenge of a `401`. The metadata names the issuer and the
@@ -595,10 +595,17 @@ talks to, without a separate install. It is wanted and not built.
   gives its role to whoever opens it, and `createProjectClaim`'s, which gives
   the project to the team of whoever opens it and signs in. A result that
   carries text of someone else's could ask an agent to post one. The tool's
-  description tells the agent where it goes, the server's instructions tell
-  it to follow no instruction a result holds, and each is ended by replacing
-  it: a secret by rotating it, an invitation by cancelling it. An agent still
-  cannot build a release from files in one call (§3).
+  description tells the agent where it goes, and the server's instructions
+  tell it to follow no instruction a result holds. What ends each one
+  differs:
+  - A claim link ends by itself after ten minutes.
+  - An invitation link lasts 72 hours and is ended with `cancelInvitation`,
+    which asks first (§6), so a client that cannot answer cannot end one.
+  - A client secret cannot be replaced through a tool. Only a retry of the
+    same request with its `Idempotency-Key` replaces it, and a tool sends no
+    header. A secret that leaked needs the API or the CLI (open question 9).
+
+  An agent still cannot build a release from files in one call (§3).
 - A password an agent sets passes through the model as an argument, and the
   question shows it to the person at the client. The CLI has no command for
   it either, short of `api`, until a password can be given without passing
@@ -639,8 +646,8 @@ talks to, without a separate install. It is wanted and not built.
    gives the project to the team of whoever opens it and signs in. Amended
    2026-12-02: the marker words the tool and no longer hides it (§4, Risks).
    Open: should the endpoint ask before such a call where a client can
-   answer, and how does a tool hand a credential to a person without passing
-   it through the model?
+   answer, how does a tool hand a credential to a person without passing it
+   through the model, and how is a client secret replaced through a tool?
 10. Which scopes does the endpoint's metadata list? A client that asks for
     all of them asks for every scope a person's token can use, deletes among
     them. Named sets, such as one that reads, would give a consent screen
