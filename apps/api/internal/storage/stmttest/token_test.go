@@ -428,3 +428,63 @@ func TestTokenStatements_PersonalAccessToken(t *testing.T) {
 		assert.Empty(t, listOwner())
 	})
 }
+
+// TestTokenStatements_DeletePersonalAccessTokensByUserID pins what a password
+// set relies on (ADR 095 §3): it ends the person's personal access tokens
+// that have not expired, says how many, and touches nothing else.
+func TestTokenStatements_DeletePersonalAccessTokensByUserID(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		projectID, schemaURL := ensureUserTestProject(t, d.stmts)
+		newUser := func(label string) string {
+			userID := "usr-pat-end-" + label + "-" + uniqueSuffix(t)
+			require.NoError(t, d.stmts.CreateUser(t.Context(), newTestUser(t, projectID, schemaURL, userID, userID+"@example.com", "PAT "+label)))
+			return userID
+		}
+		owner, other := newUser("owner"), newUser("other")
+
+		now := time.Now().UTC()
+		newPAT := func(userID string, expiresAt time.Time) *domain.Token {
+			tok := &domain.Token{
+				ProjectID:  projectID,
+				UserID:     userID,
+				Type:       domain.TokenTypePersonalAccessToken,
+				Name:       "CI",
+				Scope:      []string{"user.read"},
+				ExpiresAt:  &expiresAt,
+				SecretHash: domain.HashSecret(uniqueSuffix(t)),
+			}
+			require.NoError(t, d.stmts.CreateToken(t.Context(), tok))
+			t.Cleanup(func() { _ = d.stmts.DeleteTokenByID(context.Background(), projectID, tok.TokenID) })
+			return tok
+		}
+		live := []*domain.Token{newPAT(owner, now.Add(time.Hour)), newPAT(owner, now.Add(48*time.Hour))}
+		expired := newPAT(owner, now.Add(-time.Hour))
+		othersPAT := newPAT(other, now.Add(time.Hour))
+
+		sessionID := "sess-pat-end-" + uniqueSuffix(t)
+		sessionToken := &domain.Token{ProjectID: projectID, UserID: owner, Type: domain.TokenTypeSessionToken, SessionID: &sessionID, Scope: []string{}}
+		require.NoError(t, d.stmts.CreateToken(t.Context(), sessionToken))
+		t.Cleanup(func() { _ = d.stmts.DeleteTokenByID(context.Background(), projectID, sessionToken.TokenID) })
+
+		ended, err := d.stmts.DeletePersonalAccessTokensByUserID(t.Context(), projectID, owner, now)
+		require.NoError(t, err)
+		assert.EqualValues(t, 2, ended, "only the tokens that still worked are counted")
+
+		for _, tok := range live {
+			_, err := d.stmts.GetTokenByID(t.Context(), projectID, tok.TokenID)
+			assert.ErrorIs(t, err, new(database.NoRowFoundError), "a live PAT of the owner is gone")
+		}
+		for label, tok := range map[string]*domain.Token{
+			"an expired PAT stays for the purge": expired,
+			"another person's PAT":               othersPAT,
+			"the owner's session token":          sessionToken,
+		} {
+			_, err := d.stmts.GetTokenByID(t.Context(), projectID, tok.TokenID)
+			assert.NoError(t, err, label)
+		}
+
+		again, err := d.stmts.DeletePersonalAccessTokensByUserID(t.Context(), projectID, owner, now)
+		require.NoError(t, err)
+		assert.Zero(t, again, "ending them again ends none")
+	})
+}

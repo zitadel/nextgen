@@ -427,6 +427,15 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	if err != nil {
 		return err
 	}
+	// Personal access tokens belong to the people of the reserved platform
+	// project (ADR 095 §1), so a password set there ends them, whether or
+	// not the server still serves any: a token made while they were on must
+	// not outlive a new password either. A deployment without that project
+	// names none.
+	var tokenProjectID string
+	if cfg.Platform.ResolvedProjectID() == domain.PlatformProjectID {
+		tokenProjectID = domain.PlatformProjectID
+	}
 	userService := service.NewUserService(
 		serviceDBPool,
 		schemaStore,
@@ -434,6 +443,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		passwordPolicy,
 		userRefs,
 		builtinBases,
+		service.WithPersonalAccessTokenProject(tokenProjectID),
 	)
 
 	// The platform project's registration side effect (#527): every flow-created

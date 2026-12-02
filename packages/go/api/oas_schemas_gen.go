@@ -10596,9 +10596,9 @@ type AuthTokenRevokedEvent struct {
 	// its answer, and a project claim from its start to its completion. The server assigns it and never
 	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
-	CorrelationID OptNilString      `json:"correlation_id"`
-	Metadata      OptEventMetadata  `json:"metadata"`
-	Payload       EmptyEventPayload `json:"payload"`
+	CorrelationID OptNilString            `json:"correlation_id"`
+	Metadata      OptEventMetadata        `json:"metadata"`
+	Payload       AuthTokenRevokedPayload `json:"payload"`
 }
 
 // GetID returns the value of ID.
@@ -10717,7 +10717,7 @@ func (s *AuthTokenRevokedEvent) GetMetadata() OptEventMetadata {
 }
 
 // GetPayload returns the value of Payload.
-func (s *AuthTokenRevokedEvent) GetPayload() EmptyEventPayload {
+func (s *AuthTokenRevokedEvent) GetPayload() AuthTokenRevokedPayload {
 	return s.Payload
 }
 
@@ -10837,7 +10837,7 @@ func (s *AuthTokenRevokedEvent) SetMetadata(val OptEventMetadata) {
 }
 
 // SetPayload sets the value of Payload.
-func (s *AuthTokenRevokedEvent) SetPayload(val EmptyEventPayload) {
+func (s *AuthTokenRevokedEvent) SetPayload(val AuthTokenRevokedPayload) {
 	s.Payload = val
 }
 
@@ -11023,6 +11023,119 @@ func (s *AuthTokenRevokedEventDelegationType) UnmarshalText(data []byte) error {
 		return nil
 	case AuthTokenRevokedEventDelegationTypeExchanged:
 		*s = AuthTokenRevokedEventDelegationTypeExchanged
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Payload for `auth.token.revoked` events. Empty for one revoked token and for a session's tokens.
+// When setting a person's password ended their personal access tokens, one event stands for all of
+// them and says so.
+// Ref: #
+type AuthTokenRevokedPayload struct {
+	// Why the tokens ended, for personal access tokens a password set ended. No other event has it.
+	Reason OptAuthTokenRevokedPayloadReason `json:"reason"`
+	// The kind of token that ended, with `reason`.
+	Type OptAuthTokenRevokedPayloadType `json:"type"`
+	// How many tokens that had not expired ended, with `reason`.
+	Count OptInt64 `json:"count"`
+}
+
+// GetReason returns the value of Reason.
+func (s *AuthTokenRevokedPayload) GetReason() OptAuthTokenRevokedPayloadReason {
+	return s.Reason
+}
+
+// GetType returns the value of Type.
+func (s *AuthTokenRevokedPayload) GetType() OptAuthTokenRevokedPayloadType {
+	return s.Type
+}
+
+// GetCount returns the value of Count.
+func (s *AuthTokenRevokedPayload) GetCount() OptInt64 {
+	return s.Count
+}
+
+// SetReason sets the value of Reason.
+func (s *AuthTokenRevokedPayload) SetReason(val OptAuthTokenRevokedPayloadReason) {
+	s.Reason = val
+}
+
+// SetType sets the value of Type.
+func (s *AuthTokenRevokedPayload) SetType(val OptAuthTokenRevokedPayloadType) {
+	s.Type = val
+}
+
+// SetCount sets the value of Count.
+func (s *AuthTokenRevokedPayload) SetCount(val OptInt64) {
+	s.Count = val
+}
+
+// Why the tokens ended, for personal access tokens a password set ended. No other event has it.
+type AuthTokenRevokedPayloadReason string
+
+const (
+	AuthTokenRevokedPayloadReasonPasswordSet AuthTokenRevokedPayloadReason = "password_set"
+)
+
+// AllValues returns all AuthTokenRevokedPayloadReason values.
+func (AuthTokenRevokedPayloadReason) AllValues() []AuthTokenRevokedPayloadReason {
+	return []AuthTokenRevokedPayloadReason{
+		AuthTokenRevokedPayloadReasonPasswordSet,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AuthTokenRevokedPayloadReason) MarshalText() ([]byte, error) {
+	switch s {
+	case AuthTokenRevokedPayloadReasonPasswordSet:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AuthTokenRevokedPayloadReason) UnmarshalText(data []byte) error {
+	switch AuthTokenRevokedPayloadReason(data) {
+	case AuthTokenRevokedPayloadReasonPasswordSet:
+		*s = AuthTokenRevokedPayloadReasonPasswordSet
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The kind of token that ended, with `reason`.
+type AuthTokenRevokedPayloadType string
+
+const (
+	AuthTokenRevokedPayloadTypePersonalAccessToken AuthTokenRevokedPayloadType = "personal_access_token"
+)
+
+// AllValues returns all AuthTokenRevokedPayloadType values.
+func (AuthTokenRevokedPayloadType) AllValues() []AuthTokenRevokedPayloadType {
+	return []AuthTokenRevokedPayloadType{
+		AuthTokenRevokedPayloadTypePersonalAccessToken,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AuthTokenRevokedPayloadType) MarshalText() ([]byte, error) {
+	switch s {
+	case AuthTokenRevokedPayloadTypePersonalAccessToken:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AuthTokenRevokedPayloadType) UnmarshalText(data []byte) error {
+	switch AuthTokenRevokedPayloadType(data) {
+	case AuthTokenRevokedPayloadTypePersonalAccessToken:
+		*s = AuthTokenRevokedPayloadTypePersonalAccessToken
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -23547,6 +23660,7 @@ type CreateMyPersonalAccessTokenErrorResponse struct {
 	NotImplemented         NotImplemented
 	TknPatInvalid          TknPatInvalid
 	TknPatOwnerNotPlatform TknPatOwnerNotPlatform
+	TknPatSignInRequired   TknPatSignInRequired
 	ReqInvalid             ReqInvalid
 	SessProjectMismatch    SessProjectMismatch
 	Unavailable            Unavailable
@@ -23566,6 +23680,7 @@ const (
 	NotImplementedCreateMyPersonalAccessTokenErrorResponse         CreateMyPersonalAccessTokenErrorResponseType = "not_implemented"
 	TknPatInvalidCreateMyPersonalAccessTokenErrorResponse          CreateMyPersonalAccessTokenErrorResponseType = "tkn.pat_invalid"
 	TknPatOwnerNotPlatformCreateMyPersonalAccessTokenErrorResponse CreateMyPersonalAccessTokenErrorResponseType = "tkn.pat_owner_not_platform"
+	TknPatSignInRequiredCreateMyPersonalAccessTokenErrorResponse   CreateMyPersonalAccessTokenErrorResponseType = "tkn.pat_sign_in_required"
 	ReqInvalidCreateMyPersonalAccessTokenErrorResponse             CreateMyPersonalAccessTokenErrorResponseType = "req.invalid"
 	SessProjectMismatchCreateMyPersonalAccessTokenErrorResponse    CreateMyPersonalAccessTokenErrorResponseType = "sess.project_mismatch"
 	UnavailableCreateMyPersonalAccessTokenErrorResponse            CreateMyPersonalAccessTokenErrorResponseType = "unavailable"
@@ -23614,6 +23729,11 @@ func (s CreateMyPersonalAccessTokenErrorResponse) IsTknPatInvalid() bool {
 // IsTknPatOwnerNotPlatform reports whether CreateMyPersonalAccessTokenErrorResponse is TknPatOwnerNotPlatform.
 func (s CreateMyPersonalAccessTokenErrorResponse) IsTknPatOwnerNotPlatform() bool {
 	return s.Type == TknPatOwnerNotPlatformCreateMyPersonalAccessTokenErrorResponse
+}
+
+// IsTknPatSignInRequired reports whether CreateMyPersonalAccessTokenErrorResponse is TknPatSignInRequired.
+func (s CreateMyPersonalAccessTokenErrorResponse) IsTknPatSignInRequired() bool {
+	return s.Type == TknPatSignInRequiredCreateMyPersonalAccessTokenErrorResponse
 }
 
 // IsReqInvalid reports whether CreateMyPersonalAccessTokenErrorResponse is ReqInvalid.
@@ -23817,6 +23937,27 @@ func (s CreateMyPersonalAccessTokenErrorResponse) GetTknPatOwnerNotPlatform() (v
 func NewTknPatOwnerNotPlatformCreateMyPersonalAccessTokenErrorResponse(v TknPatOwnerNotPlatform) CreateMyPersonalAccessTokenErrorResponse {
 	var s CreateMyPersonalAccessTokenErrorResponse
 	s.SetTknPatOwnerNotPlatform(v)
+	return s
+}
+
+// SetTknPatSignInRequired sets CreateMyPersonalAccessTokenErrorResponse to TknPatSignInRequired.
+func (s *CreateMyPersonalAccessTokenErrorResponse) SetTknPatSignInRequired(v TknPatSignInRequired) {
+	s.Type = TknPatSignInRequiredCreateMyPersonalAccessTokenErrorResponse
+	s.TknPatSignInRequired = v
+}
+
+// GetTknPatSignInRequired returns TknPatSignInRequired and true boolean if CreateMyPersonalAccessTokenErrorResponse is TknPatSignInRequired.
+func (s CreateMyPersonalAccessTokenErrorResponse) GetTknPatSignInRequired() (v TknPatSignInRequired, ok bool) {
+	if !s.IsTknPatSignInRequired() {
+		return v, false
+	}
+	return s.TknPatSignInRequired, true
+}
+
+// NewTknPatSignInRequiredCreateMyPersonalAccessTokenErrorResponse returns new CreateMyPersonalAccessTokenErrorResponse from TknPatSignInRequired.
+func NewTknPatSignInRequiredCreateMyPersonalAccessTokenErrorResponse(v TknPatSignInRequired) CreateMyPersonalAccessTokenErrorResponse {
+	var s CreateMyPersonalAccessTokenErrorResponse
+	s.SetTknPatSignInRequired(v)
 	return s
 }
 
@@ -69879,6 +70020,98 @@ func (o OptAuthTokenRevokedEventDelegationType) Or(d AuthTokenRevokedEventDelega
 	return d
 }
 
+// NewOptAuthTokenRevokedPayloadReason returns new OptAuthTokenRevokedPayloadReason with value set to v.
+func NewOptAuthTokenRevokedPayloadReason(v AuthTokenRevokedPayloadReason) OptAuthTokenRevokedPayloadReason {
+	return OptAuthTokenRevokedPayloadReason{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptAuthTokenRevokedPayloadReason is optional AuthTokenRevokedPayloadReason.
+type OptAuthTokenRevokedPayloadReason struct {
+	Value AuthTokenRevokedPayloadReason
+	Set   bool
+}
+
+// IsSet returns true if OptAuthTokenRevokedPayloadReason was set.
+func (o OptAuthTokenRevokedPayloadReason) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptAuthTokenRevokedPayloadReason) Reset() {
+	var v AuthTokenRevokedPayloadReason
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptAuthTokenRevokedPayloadReason) SetTo(v AuthTokenRevokedPayloadReason) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptAuthTokenRevokedPayloadReason) Get() (v AuthTokenRevokedPayloadReason, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptAuthTokenRevokedPayloadReason) Or(d AuthTokenRevokedPayloadReason) AuthTokenRevokedPayloadReason {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptAuthTokenRevokedPayloadType returns new OptAuthTokenRevokedPayloadType with value set to v.
+func NewOptAuthTokenRevokedPayloadType(v AuthTokenRevokedPayloadType) OptAuthTokenRevokedPayloadType {
+	return OptAuthTokenRevokedPayloadType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptAuthTokenRevokedPayloadType is optional AuthTokenRevokedPayloadType.
+type OptAuthTokenRevokedPayloadType struct {
+	Value AuthTokenRevokedPayloadType
+	Set   bool
+}
+
+// IsSet returns true if OptAuthTokenRevokedPayloadType was set.
+func (o OptAuthTokenRevokedPayloadType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptAuthTokenRevokedPayloadType) Reset() {
+	var v AuthTokenRevokedPayloadType
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptAuthTokenRevokedPayloadType) SetTo(v AuthTokenRevokedPayloadType) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptAuthTokenRevokedPayloadType) Get() (v AuthTokenRevokedPayloadType, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptAuthTokenRevokedPayloadType) Or(d AuthTokenRevokedPayloadType) AuthTokenRevokedPayloadType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptAuthUnauthorizedDetails returns new OptAuthUnauthorizedDetails with value set to v.
 func NewOptAuthUnauthorizedDetails(v AuthUnauthorizedDetails) OptAuthUnauthorizedDetails {
 	return OptAuthUnauthorizedDetails{
@@ -76175,6 +76408,52 @@ func (o OptInt) Get() (v int, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptInt) Or(d int) int {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptInt64 returns new OptInt64 with value set to v.
+func NewOptInt64(v int64) OptInt64 {
+	return OptInt64{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptInt64 is optional int64.
+type OptInt64 struct {
+	Value int64
+	Set   bool
+}
+
+// IsSet returns true if OptInt64 was set.
+func (o OptInt64) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptInt64) Reset() {
+	var v int64
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptInt64) SetTo(v int64) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptInt64) Get() (v int64, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptInt64) Or(d int64) int64 {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -88741,6 +89020,52 @@ func (o OptTknPatOwnerNotPlatformDetails) Get() (v TknPatOwnerNotPlatformDetails
 
 // Or returns value if set, or given parameter if does not.
 func (o OptTknPatOwnerNotPlatformDetails) Or(d TknPatOwnerNotPlatformDetails) TknPatOwnerNotPlatformDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptTknPatSignInRequiredDetails returns new OptTknPatSignInRequiredDetails with value set to v.
+func NewOptTknPatSignInRequiredDetails(v TknPatSignInRequiredDetails) OptTknPatSignInRequiredDetails {
+	return OptTknPatSignInRequiredDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptTknPatSignInRequiredDetails is optional TknPatSignInRequiredDetails.
+type OptTknPatSignInRequiredDetails struct {
+	Value TknPatSignInRequiredDetails
+	Set   bool
+}
+
+// IsSet returns true if OptTknPatSignInRequiredDetails was set.
+func (o OptTknPatSignInRequiredDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptTknPatSignInRequiredDetails) Reset() {
+	var v TknPatSignInRequiredDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptTknPatSignInRequiredDetails) SetTo(v TknPatSignInRequiredDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptTknPatSignInRequiredDetails) Get() (v TknPatSignInRequiredDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptTknPatSignInRequiredDetails) Or(d TknPatSignInRequiredDetails) TknPatSignInRequiredDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -121563,6 +121888,59 @@ func (s *TknPatOwnerNotPlatform) SetDetails(val OptTknPatOwnerNotPlatformDetails
 type TknPatOwnerNotPlatformDetails map[string]jx.Raw
 
 func (s *TknPatOwnerNotPlatformDetails) init() TknPatOwnerNotPlatformDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type TknPatSignInRequired struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptTknPatSignInRequiredDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *TknPatSignInRequired) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *TknPatSignInRequired) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *TknPatSignInRequired) GetDetails() OptTknPatSignInRequiredDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *TknPatSignInRequired) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *TknPatSignInRequired) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *TknPatSignInRequired) SetDetails(val OptTknPatSignInRequiredDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type TknPatSignInRequiredDetails map[string]jx.Raw
+
+func (s *TknPatSignInRequiredDetails) init() TknPatSignInRequiredDetails {
 	m := *s
 	if m == nil {
 		m = map[string]jx.Raw{}

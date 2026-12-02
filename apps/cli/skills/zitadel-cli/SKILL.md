@@ -1384,6 +1384,9 @@ signed in at `--server`, or `E_AUTH` when the sign-in ended:
   it. Treat it as a secret: put it straight into the CI's or the agent's
   secret store, never into a file in the project, a commit or a log, and send
   it as `Authorization: Bearer <token>` to the API or the MCP endpoint.
+  After the person's password is set, their tokens stop working and `create`
+  is refused (`tkn.pat_sign_in_required`) until they sign in again: run
+  `zitadel login`, then create the replacement tokens.
 - `personal-access-token list` shows the person's tokens, newest first, with their scopes,
   expiry and the client that created each, never a token.
 - `personal-access-token revoke <tkn_…>` stops a token at once. It is destructive: ask the

@@ -4,6 +4,7 @@ package integration_test
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -504,4 +505,294 @@ func TestPersonalAccessTokenCap(t *testing.T) {
 	status, body = consoleCall(t, cookie, http.MethodDelete, personalAccessTokens+"/"+first.ID, "")
 	require.Equal(t, http.StatusNoContent, status, body)
 	createPAT(t, cookie, "user.read")
+}
+
+// A person's personal access tokens end when their password is set, in the
+// transaction that stores it (ADR 095 §3): a token someone created from a
+// hijacked session does not outlive the new password. One auth.token.revoked
+// names how many ended.
+func TestPersonalAccessTokensEndWithThePassword(t *testing.T) {
+	t.Parallel()
+	platform := harness.EnsurePlatformProject(t)
+	listOwn := func(t *testing.T, pat createdPAT) int {
+		t.Helper()
+		status, _ := bearerCall(t, pat.Token, http.MethodGet, personalAccessTokens, "")
+		return status
+	}
+
+	for name, selfService := range map[string]bool{
+		"set for them, as setUserPassword does":                 false,
+		"set by the person, as a change or a reset will set it": true,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			_, session := personOn(t, harness.SeedProjectAdmin)
+			cookie := sessionCookieOf(t, session)
+			first := createPAT(t, cookie, "personal_access_token.read")
+			second := createPAT(t, cookie, "personal_access_token.read", "user.read")
+			_, bystander := personOn(t, harness.SeedProjectAdmin)
+			untouched := createPAT(t, sessionCookieOf(t, bystander), "personal_access_token.read")
+			require.Equal(t, http.StatusOK, listOwn(t, first))
+			require.Equal(t, http.StatusOK, listOwn(t, second))
+
+			require.NoError(t, harness.EnsureUserService(t).SetPassword(releaseContext(t), service.SetPasswordInput{
+				ProjectID:   platform.ID,
+				UserID:      *session.UserID,
+				Password:    "A new passw0rd, after a scare!",
+				SelfService: selfService,
+			}))
+
+			assert.Equal(t, http.StatusUnauthorized, listOwn(t, first), "a PAT stops working with the old password")
+			assert.Equal(t, http.StatusUnauthorized, listOwn(t, second))
+			assert.Equal(t, http.StatusOK, listOwn(t, untouched), "another person's PAT is not theirs to end")
+
+			status, body := consoleCall(t, cookie, http.MethodGet, personalAccessTokens, "")
+			require.Equal(t, http.StatusOK, status, body)
+			assert.NotContains(t, body, first.ID)
+			assert.NotContains(t, body, second.ID)
+
+			events, err := harness.EnsureEventService(t).List(t.Context(), service.ListEventsRequest{
+				ProjectID:  platform.ID,
+				EventTypes: []string{string(domain.EventTypeAuthTokenRevoked)},
+				UserID:     *session.UserID,
+			})
+			require.NoError(t, err)
+			require.Len(t, events.Events, 1, "one event stands for every token that ended")
+			event := events.Events[0]
+			assert.Empty(t, event.EntityID)
+			assert.JSONEq(t, `{"reason":"password_set","type":"personal_access_token","count":2}`, string(event.Payload))
+
+			t.Run("a password set that ends none records none", func(t *testing.T) {
+				require.NoError(t, harness.EnsureUserService(t).SetPassword(releaseContext(t), service.SetPasswordInput{
+					ProjectID: platform.ID,
+					UserID:    *session.UserID,
+					Password:  "And an0ther one, to be sure!",
+				}))
+				events, err := harness.EnsureEventService(t).List(t.Context(), service.ListEventsRequest{
+					ProjectID:  platform.ID,
+					EventTypes: []string{string(domain.EventTypeAuthTokenRevoked)},
+					UserID:     *session.UserID,
+				})
+				require.NoError(t, err)
+				assert.Len(t, events.Events, 1)
+			})
+
+			t.Run("the person creates a new one after signing in with the new password", func(t *testing.T) {
+				again := harness.CreateActiveSession(t, platform.ID, *session.UserID)
+				replacement := createPAT(t, sessionCookieOf(t, again), "personal_access_token.read")
+				assert.Equal(t, http.StatusOK, listOwn(t, replacement))
+			})
+		})
+	}
+}
+
+// A password set also stops what could create a new token: no credential
+// from before it creates one, a Console session or a token issued in one,
+// until its person signs in again (ADR 095 §3). Without this the token the
+// set ended is replaced a moment later from the same hijacked session.
+func TestNoCredentialFromBeforeAPasswordSetCreatesAPersonalAccessToken(t *testing.T) {
+	t.Parallel()
+	platform := harness.EnsurePlatformProject(t)
+	// Signed in a minute ago: within the window, and clearly before the
+	// password set below, beyond the skew the rule allows between the clocks
+	// that stamp a sign-in and a password.
+	session := signedInAt(t, platformUser(t), time.Now().Add(-time.Minute))
+	cookie := sessionCookieOf(t, session)
+	token := harness.AccessToken(t, session, helpers.APIAudience, "user.read", "personal_access_token.create")
+	requireNewSignIn := func(t *testing.T, status int, body string) {
+		t.Helper()
+		require.Equal(t, http.StatusForbidden, status, body)
+		assert.Equal(t, "tkn.pat_sign_in_required", errorCode([]byte(body)))
+		assert.Contains(t, body, `"reason":"password_set_after_sign_in"`)
+		assert.NotContains(t, body, "max_age_seconds", "no window to wait out: only a new sign-in helps")
+	}
+
+	// Both credentials create one while the password they signed in with
+	// stands.
+	createPAT(t, cookie, "user.read")
+	status, body := bearerCall(t, token, http.MethodPost, personalAccessTokens, patBody("from a token", "user.read"))
+	require.Equal(t, http.StatusCreated, status, body)
+
+	require.NoError(t, harness.EnsureUserService(t).SetPassword(releaseContext(t), service.SetPasswordInput{
+		ProjectID: platform.ID,
+		UserID:    *session.UserID,
+		Password:  "A new passw0rd, after a scare!",
+	}))
+
+	t.Run("the session that signed in a moment before the set", func(t *testing.T) {
+		status, body := consoleCall(t, cookie, http.MethodPost, personalAccessTokens, patBody("again", "user.read"))
+		requireNewSignIn(t, status, body)
+	})
+
+	t.Run("the access token issued in that session", func(t *testing.T) {
+		status, body := bearerCall(t, token, http.MethodPost, personalAccessTokens, patBody("again", "user.read"))
+		requireNewSignIn(t, status, body)
+	})
+
+	t.Run("a new access token issued in that session", func(t *testing.T) {
+		refreshed := harness.AccessToken(t, session, helpers.APIAudience, "user.read", "personal_access_token.create")
+		status, body := bearerCall(t, refreshed, http.MethodPost, personalAccessTokens, patBody("again", "user.read"))
+		requireNewSignIn(t, status, body)
+	})
+
+	t.Run("both still do everything else", func(t *testing.T) {
+		status, body := consoleCall(t, cookie, http.MethodGet, personalAccessTokens, "")
+		require.Equal(t, http.StatusOK, status, body)
+		readOnly := harness.AccessToken(t, session, helpers.APIAudience, "personal_access_token.read")
+		status, body = bearerCall(t, readOnly, http.MethodGet, personalAccessTokens, "")
+		require.Equal(t, http.StatusOK, status, body)
+	})
+
+	t.Run("a sign-in after the set creates one again, on both paths", func(t *testing.T) {
+		again := harness.CreateActiveSession(t, platform.ID, *session.UserID)
+		createPAT(t, sessionCookieOf(t, again), "user.read")
+		fresh := harness.AccessToken(t, again, helpers.APIAudience, "user.read", "personal_access_token.create")
+		status, body := bearerCall(t, fresh, http.MethodPost, personalAccessTokens, patBody("from a new sign-in", "user.read"))
+		require.Equal(t, http.StatusCreated, status, body)
+	})
+}
+
+// A registration writes the person's password and their first sign-in in one
+// transaction, where the database may stamp the sign-in a moment before the
+// password (Postgres stamps one at the transaction's start, the other at the
+// statement). That sign-in was made with that password, so the person
+// creates a token with it.
+func TestASignInWrittenWithItsPasswordCreatesAPersonalAccessToken(t *testing.T) {
+	t.Parallel()
+	platform := harness.EnsurePlatformProject(t)
+	userID := platformUser(t)
+	pool := harness.EnsureServiceDB(t)
+	attempt := &domain.AuthAttempt{ProjectID: platform.ID}
+	require.NoError(t, pool.Statements().CreateAuthAttempt(t.Context(), attempt))
+	t.Cleanup(func() { _ = pool.Statements().DeleteAuthAttemptByID(context.Background(), platform.ID, attempt.ID) })
+
+	// As the create_user step does: the password, then the factors.
+	require.NoError(t, pool.Transaction(t.Context(), func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
+		if err := tx.Statements().SetUserPassword(ctx, &domain.SetUserPassword{ProjectID: platform.ID, UserID: userID, EncodedHash: "not-a-real-hash"}); err != nil {
+			return err
+		}
+		for _, factor := range []domain.AuthFactor{&domain.AuthFactorUser{UserID: userID}, &domain.AuthFactorPassword{}} {
+			if _, err := tx.Statements().SetAuthAttemptFactor(ctx, platform.ID, attempt.ID, factor); err != nil {
+				return err
+			}
+		}
+		return nil
+	}))
+	plain := "handoff_" + helpers.RandString(12)
+	sum := sha256.Sum256([]byte(plain))
+	attempt.HandoffToken = &domain.HandoffToken{TokenHash: sum[:]}
+	require.NoError(t, pool.Statements().HandoffAuthAttempt(t.Context(), attempt))
+	session, err := harness.EnsureSessionService(t).Exchange(t.Context(), service.ExchangeInput{ProjectID: platform.ID, HandoffToken: plain})
+	require.NoError(t, err)
+
+	createPAT(t, sessionCookieOf(t, session), "user.read")
+}
+
+// signedInAt signs userID in to the platform project as CreateActiveSession
+// does, with the password verified at `at` and not now.
+func signedInAt(t *testing.T, userID string, at time.Time) *domain.Session {
+	t.Helper()
+	return exchangeAttempt(t, &domain.AuthAttempt{
+		ProjectID: harness.EnsurePlatformProject(t).ID,
+		Checks:    []domain.AuthCheck{&domain.AuthFactorUser{UserID: userID}, domain.SetAuthFactorPassword(at)},
+	})
+}
+
+// exchangeAttempt stores a completed attempt, hands it off and exchanges it
+// for its session.
+func exchangeAttempt(t *testing.T, attempt *domain.AuthAttempt) *domain.Session {
+	t.Helper()
+	stmts := harness.EnsureServiceDB(t).Statements()
+	require.NoError(t, stmts.CreateAuthAttempt(t.Context(), attempt))
+	t.Cleanup(func() { _ = stmts.DeleteAuthAttemptByID(context.Background(), attempt.ProjectID, attempt.ID) })
+	plain := "handoff_" + helpers.RandString(12)
+	sum := sha256.Sum256([]byte(plain))
+	attempt.HandoffToken = &domain.HandoffToken{TokenHash: sum[:]}
+	require.NoError(t, stmts.HandoffAuthAttempt(t.Context(), attempt))
+	session, err := harness.EnsureSessionService(t).Exchange(t.Context(), service.ExchangeInput{ProjectID: attempt.ProjectID, HandoffToken: plain})
+	require.NoError(t, err)
+	return session
+}
+
+// A Console session creates a personal access token only within 15 minutes
+// of a sign-in in that session (ADR 095 §5): a session someone else got hold
+// of has no recent sign-in. A token issued for the person is held to its
+// create scope instead.
+func TestPersonalAccessTokenNeedsARecentSignIn(t *testing.T) {
+	t.Parallel()
+	create := func(t *testing.T, session *domain.Session) (int, string) {
+		t.Helper()
+		return consoleCall(t, sessionCookieOf(t, session), http.MethodPost, personalAccessTokens, patBody("CI "+helpers.RandString(6), "user.read"))
+	}
+	requireSignIn := func(t *testing.T, status int, body string) {
+		t.Helper()
+		require.Equal(t, http.StatusForbidden, status, body)
+		assert.Equal(t, "tkn.pat_sign_in_required", errorCode([]byte(body)))
+		assert.Contains(t, body, `"reason":"sign_in_too_old"`)
+		assert.Contains(t, body, `"max_age_seconds":900`, "the refusal names the window")
+	}
+	longAgo := func() time.Time { return time.Now().Add(-domain.PersonalAccessTokenSignInWindow - time.Minute) }
+
+	t.Run("a session that signed in longer ago is refused, and stays signed in", func(t *testing.T) {
+		t.Parallel()
+		session := signedInAt(t, platformUser(t), longAgo())
+		status, body := create(t, session)
+		requireSignIn(t, status, body)
+
+		status, body = consoleCall(t, sessionCookieOf(t, session), http.MethodGet, personalAccessTokens, "")
+		require.Equal(t, http.StatusOK, status, body)
+		assert.NotContains(t, body, `"id"`, "nothing was created")
+	})
+
+	t.Run("a session that signed in within the window creates one", func(t *testing.T) {
+		t.Parallel()
+		session := signedInAt(t, platformUser(t), time.Now().Add(-domain.PersonalAccessTokenSignInWindow+time.Minute))
+		status, body := create(t, session)
+		require.Equal(t, http.StatusCreated, status, body)
+	})
+
+	t.Run("renewing the session without a proof does not count as a sign-in", func(t *testing.T) {
+		t.Parallel()
+		session := signedInAt(t, platformUser(t), longAgo())
+		// Whoever holds the session can run a sign-in against it. Its
+		// factors complete that attempt as they are, so it exchanges into a
+		// new session token with nothing proven.
+		attempt, err := harness.EnsureAuthAttemptService(t).Create(t.Context(), service.CreateAuthAttemptInput{
+			ProjectID: session.ProjectID,
+			SessionID: &session.ID,
+		})
+		require.NoError(t, err)
+		require.True(t, attempt.IsCompleted(), "the inherited factors complete the attempt")
+		renewed := exchangeAttempt(t, &domain.AuthAttempt{ProjectID: session.ProjectID, SessionID: &session.ID, Checks: attempt.Checks})
+		require.Equal(t, session.ID, renewed.ID)
+		require.NotEqual(t, session.TokenID, renewed.TokenID)
+
+		status, body := create(t, renewed)
+		requireSignIn(t, status, body)
+	})
+
+	t.Run("proving the password again in the session does", func(t *testing.T) {
+		t.Parallel()
+		userID := platformUser(t)
+		session := signedInAt(t, userID, longAgo())
+		status, body := create(t, session)
+		requireSignIn(t, status, body)
+
+		again := exchangeAttempt(t, &domain.AuthAttempt{
+			ProjectID: session.ProjectID,
+			SessionID: &session.ID,
+			Checks:    []domain.AuthCheck{&domain.AuthFactorUser{UserID: userID}, &domain.AuthFactorPassword{}},
+		})
+		require.Equal(t, session.ID, again.ID)
+		status, body = create(t, again)
+		require.Equal(t, http.StatusCreated, status, body)
+	})
+
+	t.Run("a person's token with the create scope is not held to the window", func(t *testing.T) {
+		t.Parallel()
+		session := signedInAt(t, platformUser(t), longAgo())
+		token := harness.AccessToken(t, session, helpers.APIAudience, "user.read", "personal_access_token.create")
+		status, body := bearerCall(t, token, http.MethodPost, personalAccessTokens, patBody("from a token", "user.read"))
+		require.Equal(t, http.StatusCreated, status, body)
+	})
 }

@@ -40,6 +40,14 @@ Authority (do not duplicate payload rules or the catalog table here):
   — live catalog types must have a producer; do not list deferred types as
   live.
 
+## A replaced credential ends personal access tokens
+
+- A mutation that replaces or removes a way a person signs in (a password
+  set, removing a passkey, removing a link to an identity provider) calls
+  `endPersonalAccessTokens` in its transaction
+  ([ADR 095 §3](../../../../docs/adrs/095-personal-access-tokens.md#3-lifetime)).
+- Set a password only through `SetPasswordUserAction`, which does.
+
 ## A carrier hands on its chain
 
 An event's `correlation_id` and `flow_id` come from the request's
