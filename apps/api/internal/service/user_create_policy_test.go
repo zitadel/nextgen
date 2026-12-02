@@ -25,7 +25,7 @@ func builtinChallenge(t testing.TB) *service.UserCreatePolicy {
 
 func newUserCreateGate(t testing.TB, engine *policy.Engine, resolver service.PolicyResolver) *service.UserCreatePolicy {
 	t.Helper()
-	gate, err := service.NewUserCreatePolicy(engine, resolver, nil)
+	gate, err := service.NewUserCreatePolicy(service.NewPolicyGates(engine, resolver, nil))
 	require.NoError(t, err)
 	return gate
 }
@@ -61,7 +61,7 @@ func twoChallenges(t testing.TB) *policy.Engine {
 func TestNewUserCreatePolicy_RequiresTheOperationTemplate(t *testing.T) {
 	empty, err := policy.New(policy.WithTemplates())
 	require.NoError(t, err)
-	_, err = service.NewUserCreatePolicy(empty, service.NoPolicyResolver{}, nil)
+	_, err = service.NewUserCreatePolicy(service.NewPolicyGates(empty, service.NoPolicyResolver{}, nil))
 	require.ErrorIs(t, err, policy.ErrUnknownOperation)
 }
 

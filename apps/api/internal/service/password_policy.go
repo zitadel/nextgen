@@ -50,22 +50,18 @@ type PasswordPolicy struct {
 	history passwordHistory
 }
 
-func passwordGate(engine *policy.Engine, resolver PolicyResolver, decisions *PolicyDecisionRecorder) operationGate {
-	return operationGate{engine: engine, resolver: resolver, decisions: decisions, operation: OperationPasswordSet, label: "password"}
-}
-
 // NewPasswordPolicy builds the gate. verifier is the deployment-wide hash
 // verifier, which can check every stored hash whatever method wrote it; pool
 // reads the passwords a history check compares against. It fails when the
 // catalog has no template for [OperationPasswordSet], so a renamed event or
 // template stops the server at startup instead of failing every password set.
-// decisions records the gate's decisions as events; nil records none.
-func NewPasswordPolicy(engine *policy.Engine, resolver PolicyResolver, verifier crypto.HashVerifier, pool StatementPool, decisions *PolicyDecisionRecorder) (*PasswordPolicy, error) {
-	if _, err := engine.Template(OperationPasswordSet); err != nil {
-		return nil, fmt.Errorf("password policy: %w", err)
+func NewPasswordPolicy(gates *PolicyGates, verifier crypto.HashVerifier, pool StatementPool) (*PasswordPolicy, error) {
+	gate, err := gates.Gate(OperationPasswordSet)
+	if err != nil {
+		return nil, err
 	}
 	return &PasswordPolicy{
-		operationGate: passwordGate(engine, resolver, decisions),
+		operationGate: gate,
 		history:       storedPasswordHistory{verifier: verifier, pool: pool},
 	}, nil
 }

@@ -75,7 +75,10 @@ const (
 )
 
 func EvaluateThroughGate(ctx context.Context, engine *policy.Engine, resolver PolicyResolver, decisions *PolicyDecisionRecorder, in GateEvaluation) (policy.Decision, error) {
-	gate := operationGate{engine: engine, resolver: resolver, decisions: decisions, operation: in.Operation, label: "test"}
+	gate, err := NewPolicyGates(engine, resolver, decisions).Gate(in.Operation)
+	if err != nil {
+		return policy.Decision{}, err
+	}
 	bound, err := gate.bind(ctx, in.ProjectID)
 	if err != nil {
 		return policy.Decision{}, err

@@ -421,7 +421,8 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		}
 	}
 	policyDecisions := service.NewPolicyDecisionRecorder(cfg.Events.Policy, serviceDBPool)
-	passwordPolicy, err := service.NewPasswordPolicy(policyEngine, policyService, passwordHasher, serviceDBPool, policyDecisions)
+	policyGates := service.NewPolicyGates(policyEngine, policyService, policyDecisions)
+	passwordPolicy, err := service.NewPasswordPolicy(policyGates, passwordHasher, serviceDBPool)
 	if err != nil {
 		return err
 	}
@@ -449,7 +450,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	// ── Flow engine ──────────────────
 	// The sign-up guard asks the project's user.create policy which challenge
 	// to issue; without one, it issues its built-in proof of work.
-	userCreatePolicy, err := service.NewUserCreatePolicy(policyEngine, policyService, policyDecisions)
+	userCreatePolicy, err := service.NewUserCreatePolicy(policyGates)
 	if err != nil {
 		return err
 	}

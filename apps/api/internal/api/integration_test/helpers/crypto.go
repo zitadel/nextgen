@@ -82,7 +82,7 @@ func (h *Harness) EnsurePasswordPolicy(t testing.TB) *service.PasswordPolicy {
 	if h.passwordPolicy.value == nil {
 		engine, err := policy.New()
 		require.NoError(t, err)
-		h.passwordPolicy.value, err = service.NewPasswordPolicy(engine, policies, hasherFactory.Default(), db, policyDecisions(db))
+		h.passwordPolicy.value, err = service.NewPasswordPolicy(service.NewPolicyGates(engine, policies, policyDecisions(db)), hasherFactory.Default(), db)
 		require.NoError(t, err)
 	}
 	return h.passwordPolicy.value
@@ -100,7 +100,7 @@ func (h *Harness) EnsureUserCreatePolicy(t testing.TB) *service.UserCreatePolicy
 	if h.userCreatePolicy.value == nil {
 		engine, err := policy.New()
 		require.NoError(t, err)
-		h.userCreatePolicy.value, err = service.NewUserCreatePolicy(engine, policies, policyDecisions(h.EnsureServiceDB(t)))
+		h.userCreatePolicy.value, err = service.NewUserCreatePolicy(service.NewPolicyGates(engine, policies, policyDecisions(h.EnsureServiceDB(t))))
 		require.NoError(t, err)
 	}
 	return h.userCreatePolicy.value

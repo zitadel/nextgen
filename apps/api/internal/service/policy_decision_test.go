@@ -40,7 +40,7 @@ func newDecisionFixture(t *testing.T, resolver service.PolicyResolver) *decision
 	}).AnyTimes()
 
 	f.recorder = service.NewPolicyDecisionRecorder(service.PolicyEventsConfig{Decisions: service.PolicyDecisionsAll}, pool)
-	gate, err := service.NewPasswordPolicy(mustPolicyEngine(t), resolver, nil, pool, f.recorder)
+	gate, err := service.NewPasswordPolicy(service.NewPolicyGates(mustPolicyEngine(t), resolver, f.recorder), nil, pool)
 	require.NoError(t, err)
 	f.gate = gate
 	return f
@@ -134,7 +134,7 @@ func TestSetPasswordAction_WritesNoDecisionInItsTransaction(t *testing.T) {
 
 func TestUserCreatePolicy_RecordsItsDecision(t *testing.T) {
 	f := newDecisionFixture(t, service.NoPolicyResolver{})
-	gate, err := service.NewUserCreatePolicy(twoChallenges(t), userCreatePolicy{config: map[string]any{"challenge": "turnstile"}}, f.recorder)
+	gate, err := service.NewUserCreatePolicy(service.NewPolicyGates(twoChallenges(t), userCreatePolicy{config: map[string]any{"challenge": "turnstile"}}, f.recorder))
 	require.NoError(t, err)
 
 	require.NoError(t, gate.CheckSolved(t.Context(), "proj_1", "turnstile"))
