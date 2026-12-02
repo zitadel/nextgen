@@ -284,7 +284,8 @@ What this opens, beyond §3 and §6, read by role:
 | `publishBranding`, `publishFlowDefinition`, `publishIdp`, `publishPolicy`, `publishSchema`, `createRelease`, `buildRelease` | `editor`; `admin` on the platform project (`requirePlatformConfigurationAdmin`) | Write |
 | `removeProjectPreview` | `editor` (`whyPreviewRemoval`) | Write, destructive |
 | `setVariables`, `deleteVariable` | `editor` | Takes a secret |
-| `setUserPassword` and the passkey registrations | `admin` and the cover check (§4) | Write, credential tier |
+| `setUserPassword` | `admin` and the cover check (§4) | Write, credential tier; takes a secret (the new password is in the request) |
+| the passkey registrations | `admin` and the cover check (§4) | Write, credential tier |
 
 Kept where they are, with their reasons:
 
@@ -464,7 +465,7 @@ check, and is not that read.
 | 8 | A credential lands in an outside app's context | No person's token reaches one (#3538) | Pinned first-party clients only, never through the MCP endpoint (§8) |
 | 9 | An admin of the platform project marks an application `first_party` to get §8's credentials | — | First-party for credentials is configuration (`oauth.first_party_clients`), not the document's flag (§8) |
 | 10 | An agent's token publishes sign-in configuration for the whole cloud | Not possible: only a project secret publishes | `requirePlatformConfigurationAdmin` on the platform project; a release still needs a separate deployment, which asks the person first (§5) |
-| 11 | A variable's secret value passes through a model's context | Variable writes are project-secret-only | `x-zitadel-takes-secret` keeps them out of MCP tools (§5) |
+| 11 | A variable's secret value, or a password being set, passes through a model's context | Both writes are project-secret-only | `x-zitadel-takes-secret` keeps `setVariables`, `deleteVariable` and `setUserPassword` out of MCP tools (§5) |
 | 12 | A team secret (`sk_team_`) reaches sessions | — | `session.*` stays off the `sk_team_` allowlist; its Checks answer `NotFound` |
 
 ## Consequences
