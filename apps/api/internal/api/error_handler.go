@@ -113,6 +113,8 @@ func errorResponse(err error) *api.ErrorDetailsStatusCode {
 	switch {
 	case e.Code == domain.ErrAuthUnauthorized(nil).Code:
 		return errorResponseWithStatusCode(http.StatusUnauthorized, e)
+	case e.Code == scopeInsufficientCode:
+		return errorResponseWithStatusCode(http.StatusForbidden, e)
 	case strings.HasPrefix(e.Code, domain.PrefixAuthAttempt.ErrorCodePrefix("")):
 		return authAttemptErrorResponse(e)
 	case strings.HasPrefix(e.Code, domain.PrefixFlow.ErrorCodePrefix("")):
@@ -255,6 +257,12 @@ func OgenErrorHandler(retryAfter time.Duration) ogenerrors.ErrorHandler {
 		if logged.Code == passwordHashingBusyCode {
 			w.Header().Set("Retry-After", seconds)
 		}
+		// RFC 6750 §3.1: a token refused for a scope it lacks is answered
+		// with the bearer challenge that says so, which is where an OAuth
+		// client looks before it reads a body.
+		if status == http.StatusForbidden && logged.Code == scopeInsufficientCode {
+			w.Header().Set("WWW-Authenticate", `Bearer error="insufficient_scope"`)
+		}
 		writeErrorResponse(ctx, w, &api.ErrorDetailsStatusCode{StatusCode: status, Response: details})
 	}
 }
@@ -282,6 +290,14 @@ func apiError(err error) (status int, logged domain.Error, details api.ErrorDeta
 	// ogen's SecurityError, but the caller is signed in and was refused. That
 	// is a 403, not a 401.
 	if hasDomain && logged.Code == csrfInvalidCode {
+		return http.StatusForbidden, logged, domainErrorDetails(logged)
+	}
+
+	// A token issued for a person that lacks a scope the operation names is
+	// a good credential refused for what it may do: 403, as RFC 6750 §3.1
+	// has it, so a client does not sign in again for a token that would lack
+	// the same scope.
+	if hasDomain && logged.Code == scopeInsufficientCode {
 		return http.StatusForbidden, logged, domainErrorDetails(logged)
 	}
 
@@ -378,6 +394,9 @@ func writeErrorResponse(ctx context.Context, w http.ResponseWriter, resp *api.Er
 // csrfInvalidCode is compared on every error response, so it is read once:
 // building a domain.Error captures its origin.
 var csrfInvalidCode = domain.ErrAuthCSRFInvalid().Code
+
+// scopeInsufficientCode is the other 403 the security handler answers.
+var scopeInsufficientCode = domain.ErrAuthScopeInsufficient().Code
 
 // passwordHashingBusyCode is the one 429 that carries Retry-After.
 var passwordHashingBusyCode = domain.ErrUserPasswordHashingBusy().Code

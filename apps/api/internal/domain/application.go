@@ -32,6 +32,7 @@ const (
 	grantTypeRefreshToken      = "refresh_token"
 
 	clientTypeConfidential = "confidential"
+	clientTypePublic       = "public"
 )
 
 type ApplicationField uint8
@@ -65,7 +66,9 @@ type ApplicationDocument struct {
 }
 
 type ApplicationClientDocument struct {
-	Slug         string   `json:"slug"`
+	Slug string `json:"slug"`
+	// Name is shown to the user in place of the application's name.
+	Name         string   `json:"name"`
 	ClientID     *string  `json:"client_id"`
 	Type         string   `json:"type"`
 	GrantTypes   []string `json:"grant_types"`
@@ -78,6 +81,12 @@ type ApplicationClientDocument struct {
 
 func (c ApplicationClientDocument) IsConfidential() bool {
 	return c.Type == clientTypeConfidential
+}
+
+// IsPublic reports whether the client holds no secret and proves itself
+// with PKCE alone.
+func (c ApplicationClientDocument) IsPublic() bool {
+	return c.Type == clientTypePublic
 }
 
 func (c ApplicationClientDocument) SecretVariable() (string, bool) {

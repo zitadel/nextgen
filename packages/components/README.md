@@ -321,6 +321,42 @@ the promises its listeners pass, up to two seconds, before it navigates.
 that follows them. The framework wrappers surface it as `onFlowRedirect`, except
 Vue and Angular, which emit `flowRedirect`, and Qwik, which takes
 `onFlowRedirect$`.
+A login page the OAuth authorization endpoint sends a browser to carries the
+request's handle in its `auth_request` query parameter. The element reads it
+there and sends it with the flow it starts, so the page needs no code for it.
+Such a flow ends in a redirect to the OAuth client: the element exchanges the
+`handoff_token` first, so the visitor is signed in on the login's origin too,
+and then follows `redirect_uri`. For a client that is not the project's own,
+the server puts a `consent` step before that. A template renders it like any
+step, with `<zl-consent>` for what is asked: the client's name, the host its
+answer goes to, the API it asks for and the scopes, above the step's
+`accept` and `deny`. The visitor chooses which scopes to grant: they are
+checkboxes grouped by resource, with "Read only" and "Everything requested"
+presets and staying connected (`offline_access`) as a choice of its own.
+Reading and staying connected start ticked, and every change and delete
+takes a deliberate tick. The choice starts closed: one line of what is
+granted, such as "Read only · Stay connected", the groups that grant
+reaches by access, such as "View: Users, Audit log" (every group, so the
+visitor sees what they allow without opening the choice), and a "Change"
+button that opens the checkboxes, so `accept` and `deny` follow it in the
+keyboard order. `accept` submits the ticked scopes as `fields.scopes`, and stays
+disabled until one of the API's scopes is ticked: to grant nothing, the
+visitor denies. Meanwhile the choice says why (`consent.required`), and
+Enter opens it at its first scope. A grant the server refuses
+(`flow.consent_scopes_invalid`) keeps the step, with the reason as its
+error. A template that leaves the summary out, such as one written
+before the step existed, gets it back before its first button. The scopes
+offered and the ones ticked to start are always the server's: the element
+puts the step's choices into every summary a template renders, and a
+template only words and lays them out. Each API defines its own scopes, so the words for them come from your
+app, like every other text: a scope's line is `consent.scope.<scope>` in
+`locales`, and its group's name `consent.group.<group>`. Without them the
+scope and the group show themselves. The step's title names the client through
+`{client}` in `consent.title`, whatever the template passes to its title. For
+a client nobody registered, which is known by the metadata document it
+publishes, the summary also shows the host that serves that document, and a
+warning when the answer goes to a program on the visitor's own device.
+
 The orchestrator exposes `::part(form)` for tenant-side CSS hooks. Adopts
 design tokens and `branding.font_url` into its shadow root on each update.
 

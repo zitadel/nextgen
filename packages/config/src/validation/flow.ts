@@ -89,6 +89,13 @@ const RESERVED_ACTION_NAMES = new Map<string, string>([
   ...RESERVED_OUTCOMES.map((outcome): [string, string] => [outcome, "flow outcomes"]),
 ]);
 
+/**
+ * Step names the engine claims for the steps it inserts into a flow that
+ * answers an authorization request. Mirrors `reservedStepNames` in
+ * flow_definition.go.
+ */
+const RESERVED_STEP_NAMES = new Set(["consent", "account_choice"]);
+
 /** Mirrors `AuthMethodPrefix` in flow_definition.go. */
 const AUTH_METHOD_PREFIX = "x-auth-methods#";
 
@@ -115,6 +122,15 @@ export function validateFlowDefinition(flow: object, schema?: object): FlowValid
   for (const step of def.steps) {
     if (stepNames.has(step.name)) {
       issues.push(error("step-names", `duplicate step name ${q(step.name)}`, step.name));
+    }
+    if (RESERVED_STEP_NAMES.has(step.name)) {
+      issues.push(
+        error(
+          "step-names",
+          `step name ${q(step.name)} is reserved for a step the engine inserts`,
+          step.name,
+        ),
+      );
     }
     stepNames.add(step.name);
   }

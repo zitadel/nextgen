@@ -57,6 +57,117 @@ describe("LiquidJS engine", () => {
     expect(result).toBe("Sign in");
   });
 
+  it("the | t filter names the consent step's client, whatever argument the template passes", async () => {
+    const engine = await createLiquidEngine({
+      locale: { ...locale, "consent.title": "Authorize {client}", "password.title": "Hi {0}" },
+    });
+    const title = "{{ key | t: identity.display_name }}";
+    const consent = { client: { name: "Acme <Reports>" } };
+
+    // A template written before the consent step greets the visitor in every title.
+    expect(
+      engine.parseAndRenderSync(title, {
+        key: "consent.title",
+        identity: { display_name: "Alice" },
+        consent,
+      }),
+    ).toBe("Authorize Acme &lt;Reports&gt;");
+    // Every other text keeps its positional argument.
+    expect(
+      engine.parseAndRenderSync(title, {
+        key: "password.title",
+        identity: { display_name: "Alice" },
+        consent,
+      }),
+    ).toBe("Hi Alice");
+    // On a step that asks for no consent the placeholder is nobody's to fill.
+    expect(engine.parseAndRenderSync(title, { key: "consent.title", consent: null })).toBe(
+      "Authorize {client}",
+    );
+    // A client cannot name itself into another placeholder.
+    expect(
+      engine.parseAndRenderSync(title, {
+        key: "consent.title",
+        identity: { display_name: "Alice" },
+        consent: { client: { name: "{0}" } },
+      }),
+    ).toBe("Authorize {0}");
+  });
+
+  it("consentChoices words and groups each scope, as the server ticks it", async () => {
+    const engine = await createLiquidEngine({
+      locale: {
+        ...locale,
+        "consent.scope.user.read": "Read users",
+        "consent.group.user": "People",
+      },
+    });
+    const render = (scopes: unknown) =>
+      JSON.parse(
+        engine
+          .parseAndRenderSync("{{ scopes | consentChoices | json }}", { scopes })
+          .replaceAll("&#34;", '"'),
+      ) as unknown;
+
+    expect(
+      render([
+        {
+          name: "user.read",
+          text_key: "consent.scope.user.read",
+          group: "user",
+          access: "read",
+          selected: true,
+        },
+        {
+          name: "team_membership.delete",
+          text_key: "consent.scope.team_membership.delete",
+          group: "team_membership",
+          access: "delete",
+          selected: false,
+        },
+      ]),
+    ).toEqual([
+      {
+        name: "user.read",
+        label: "Read users",
+        group: "user",
+        group_label: "People",
+        access: "read",
+        selected: true,
+      },
+      {
+        name: "team_membership.delete",
+        label: "team_membership.delete",
+        group: "team_membership",
+        group_label: "team membership",
+        access: "delete",
+        selected: false,
+      },
+    ]);
+    expect(render(undefined)).toEqual([]);
+  });
+
+  it("consentScopes words each scope, or shows the scope the locale has no line for", async () => {
+    const engine = await createLiquidEngine({
+      locale: { ...locale, "consent.scope.user.read": "Read users" },
+    });
+    const render = (scopes: unknown) =>
+      JSON.parse(
+        engine
+          .parseAndRenderSync("{{ scopes | consentScopes | json }}", { scopes })
+          .replaceAll("&#34;", '"'),
+      ) as unknown;
+
+    expect(
+      render([
+        { name: "user.read", text_key: "consent.scope.user.read" },
+        { name: "project.read", text_key: "consent.scope.project.read" },
+      ]),
+    ).toEqual(["Read users", "project.read"]);
+    expect(render(undefined)).toEqual([]);
+    expect(render([{ name: "", text_key: "" }])).toEqual([]);
+  });
+
   it("the | t filter falls through to the raw key when missing", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     try {

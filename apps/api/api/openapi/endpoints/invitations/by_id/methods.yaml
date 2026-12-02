@@ -13,7 +13,7 @@ get:
     - Invitations
   security:
     - oauth2:
-        - project.write
+        - grant.read
     - sessionCookie: []
   parameters:
     - $ref: ../../../components/parameters/invitation-id.yaml
@@ -49,6 +49,7 @@ get:
 delete:
   operationId: cancelInvitation
   x-zitadel-cli: invitation cancel
+  x-zitadel-unasked: true
   summary: Cancel an invitation
   description: |
     Deletes a pending, expired or rejected invitation, with its metadata. A
@@ -63,7 +64,7 @@ delete:
     - Invitations
   security:
     - oauth2:
-        - project.write
+        - grant.delete
     - sessionCookie: []
   parameters:
     - $ref: ../../../components/parameters/invitation-id.yaml

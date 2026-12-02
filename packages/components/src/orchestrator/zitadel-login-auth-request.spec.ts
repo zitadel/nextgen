@@ -1,0 +1,640 @@
+import {
+  applyBranding,
+  clearBranding,
+  MOCK_AUTHORIZATION_CODE,
+  setupMockHandlers,
+  type MockAuthRequest,
+  type MockHandle,
+} from "@zitadel/api-mock";
+import { configureZitadel, _resetConfigForTesting } from "@zitadel/api/config";
+import type { CreateFlow201 } from "@zitadel/api/generated/model";
+import { http, HttpResponse } from "msw";
+import { setupServer } from "msw/node";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+import "./zitadel-login.js";
+import type { ZlConsent } from "../atoms/zl-consent.js";
+import type { ZlField } from "../atoms/zl-field.js";
+import type { ZitadelLogin } from "./zitadel-login.js";
+
+/**
+ * A sign-in that answers an OAuth authorization request: the page was opened
+ * by the authorization endpoint with `?auth_request=<handle>`, the server may
+ * put a `consent` step before its answer, and the flow ends in a redirect to
+ * the client. The mock API plays the server, with the request a test opens.
+ */
+
+const API = "https://flow.test.invalid";
+const ISSUER = "https://flow.test.invalid/oauth";
+
+const REQUEST: MockAuthRequest = {
+  id: "authreq_1",
+  client: { client_id: "client_1", name: "Acme Reports" },
+  redirect_uri: "https://reports.acme.example/callback",
+  state: "s",
+  resource: "https://zitadel.example/api/v1",
+  scopes: ["user.read", "project.read"],
+};
+
+let mock: MockHandle = setupMockHandlers({ iss: ISSUER });
+const server = setupServer(...mock.handlers);
+
+let element: ZitadelLogin;
+/** Where the page was sent, with what the server had seen by then. */
+let navigations: { target: string; seen: string[] }[];
+let assign: ReturnType<typeof vi.fn>;
+const realLocation = window.location;
+
+/** What reached the server, in order: each request's kind, and a submit's action. */
+function seen(): string[] {
+  return mock.getCaptured().map((request) => {
+    return request.kind === "submitFlowStep" ? `submit:${request.body.action}` : request.kind;
+  });
+}
+
+beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+afterAll(() => server.close());
+
+beforeEach(() => {
+  _resetConfigForTesting();
+  mock = setupMockHandlers({ iss: ISSUER });
+  server.resetHandlers(...mock.handlers);
+  clearBranding();
+  mock.openAuthRequest(REQUEST);
+  navigations = [];
+  assign = vi.fn((target: string) => navigations.push({ target, seen: seen() }));
+  element = document.createElement("zitadel-login");
+  element.project = configureZitadel({ proxyPath: API, projectId: "demo-project" });
+});
+
+afterEach(() => {
+  element.remove();
+  Object.defineProperty(window, "location", { configurable: true, value: realLocation });
+  history.replaceState(null, "", "/");
+  vi.restoreAllMocks();
+});
+
+/** Opens the login page at `path` and waits for its flow to start. */
+async function open(path: string): Promise<void> {
+  history.replaceState(null, "", path);
+  const { location } = window;
+  Object.defineProperty(window, "location", { configurable: true, value: { ...location, assign } });
+  document.body.appendChild(element);
+  await vi.waitFor(() => expect(seen()).toContain("createFlow"));
+  await element.updateComplete;
+}
+
+function root(): ShadowRoot {
+  return element.shadowRoot!;
+}
+
+/** Presses the step's primary button: the form's submit. */
+function pressPrimary(): void {
+  root()
+    .querySelector("form")!
+    .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+}
+
+/** Presses a secondary button, as `<zl-button>` reports it. */
+function press(action: string): void {
+  root().dispatchEvent(
+    new CustomEvent("zl-submit", { bubbles: true, composed: true, detail: { action } }),
+  );
+}
+
+/** Types into the step's field of `type` and submits the step. */
+async function answerField(type: string, value: string): Promise<void> {
+  const selector = `zl-field[type="${type}"]`;
+  await vi.waitFor(() => expect(root().querySelector(selector)).not.toBeNull());
+  const field = root().querySelector<ZlField>(selector)!;
+  await field.updateComplete;
+  const input = field.shadowRoot!.querySelector("input")!;
+  input.value = value;
+  input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+  pressPrimary();
+}
+
+/** The consent step's summary, once the step shows. */
+async function consent(): Promise<ZlConsent> {
+  await vi.waitFor(() => expect(root().querySelector("zl-consent")).not.toBeNull());
+  const summary = root().querySelector<ZlConsent>("zl-consent")!;
+  await summary.updateComplete;
+  return summary;
+}
+
+/** Signs in as far as the consent step. */
+async function signIn(path = "/login?auth_request=authreq_1"): Promise<ZlConsent> {
+  await open(path);
+  await answerField("email", "alice@example.com");
+  await answerField("password", "hunter2");
+  return consent();
+}
+
+/** Unticks or ticks the scope `name` in `summary`, as the visitor would. */
+async function tick(summary: ZlConsent, name: string, checked: boolean): Promise<void> {
+  const box = summary.shadowRoot!.querySelector<HTMLInputElement>(
+    `[data-testid="zitadel-consent-scope-${name}"]`,
+  )!;
+  box.checked = checked;
+  box.dispatchEvent(new Event("change", { bubbles: true }));
+  await summary.updateComplete;
+}
+
+/** The fields of the accept that reached the server. */
+function acceptedFields(): unknown {
+  const accept = mock
+    .getCaptured()
+    .find((request) => request.kind === "submitFlowStep" && request.body.action === "accept");
+  return accept?.kind === "submitFlowStep" ? accept.body.fields : undefined;
+}
+
+function shown(summary: ZlConsent, testid: string): string | undefined {
+  return summary.shadowRoot?.querySelector(`[data-testid="${testid}"]`)?.textContent?.trim();
+}
+
+describe("the request's handle", () => {
+  it("is sent with the flow the page starts", async () => {
+    await open("/login?auth_request=authreq_1&next=%2Fprojects");
+    expect(mock.getCaptured()[0]).toEqual({
+      kind: "createFlow",
+      body: { project_id: "demo-project", purpose: "login", auth_request_id: "authreq_1" },
+    });
+  });
+
+  it("is left out when the page was not opened for a request", async () => {
+    await open("/login");
+    expect(mock.getCaptured()[0]).toEqual({
+      kind: "createFlow",
+      body: { project_id: "demo-project", purpose: "login" },
+    });
+  });
+});
+
+describe("a request this browser cannot answer", () => {
+  it("says what happened and what to do, in place of the server's message", async () => {
+    const failed = vi.fn();
+    element.addEventListener("zitadel-flow-error", failed);
+    await open("/login?auth_request=authreq_gone");
+
+    const message =
+      "This sign-in request has expired or was opened in another browser. Go back to the app and start again.";
+    await vi.waitFor(() =>
+      expect(root().querySelector("zl-alert")?.textContent?.trim()).toBe(message),
+    );
+    expect(failed).toHaveBeenCalledWith(expect.objectContaining({ detail: { message } }));
+  });
+});
+
+describe("the consent step", () => {
+  it("shows who asks, where the answer goes and what for", async () => {
+    const summary = await signIn();
+
+    expect(root().querySelector(".zl-card-title")?.textContent).toBe("Authorize Acme Reports");
+    expect(shown(summary, "zitadel-consent-client")).toBe("Acme Reports");
+    expect(shown(summary, "zitadel-consent-redirect")).toBe("reports.acme.example");
+    expect(shown(summary, "zitadel-consent-resource")).toBe("https://zitadel.example/api/v1");
+    // The scopes to choose from, grouped and ticked as the server says:
+    // reading starts ticked. The component ships no words for an API's
+    // scopes, so without the host's they show themselves.
+    expect(
+      summary.choices.map(({ name, label, group_label, selected }) => [
+        name,
+        label,
+        group_label,
+        selected,
+      ]),
+    ).toEqual([
+      ["user.read", "user.read", "user", true],
+      ["project.read", "project.read", "project", true],
+    ]);
+    expect(
+      root().querySelector('[data-testid="zitadel-action-accept"]')?.getAttribute("label"),
+    ).toBe("Allow");
+    expect(root().querySelector('[data-testid="zitadel-action-deny"]')?.getAttribute("label")).toBe(
+      "Deny",
+    );
+    expect(root().querySelector('[data-testid="zitadel-action-back"]')).toBeNull();
+  });
+
+  it("shows nothing about a document or a device for a registered client", async () => {
+    const summary = await signIn();
+
+    expect(
+      summary.shadowRoot?.querySelector('[data-testid="zitadel-consent-document"]'),
+    ).toBeNull();
+    expect(
+      summary.shadowRoot?.querySelector('[data-testid="zitadel-consent-loopback"]'),
+    ).toBeNull();
+  });
+
+  it("shows who vouches for a client nobody registered, and warns of an answer to this device", async () => {
+    mock.openAuthRequest({
+      ...REQUEST,
+      client: {
+        client_id: "https://client.example/oauth/client-metadata.json",
+        name: "Example Code",
+        document_host: "client.example",
+      },
+      redirect_uri: "http://127.0.0.1:51004/callback",
+    });
+    const summary = await signIn();
+
+    expect(shown(summary, "zitadel-consent-client")).toBe("Example Code");
+    expect(shown(summary, "zitadel-consent-document")).toBe("client.example");
+    expect(shown(summary, "zitadel-consent-redirect")).toBe("127.0.0.1:51004");
+    expect(shown(summary, "zitadel-consent-loopback")).toBe(
+      "This goes to a program on your device. Any program on it can use this app's name, so allow it only if you started this sign-in yourself.",
+    );
+  });
+
+  it("warns of no device when such a client's answer goes to a host of its own", async () => {
+    mock.openAuthRequest({
+      ...REQUEST,
+      client: {
+        client_id: "https://client.example/oauth/client-metadata.json",
+        name: "Example Code",
+        document_host: "client.example",
+      },
+      redirect_uri: "https://client.example/callback",
+    });
+    const summary = await signIn();
+
+    expect(shown(summary, "zitadel-consent-document")).toBe("client.example");
+    expect(
+      summary.shadowRoot?.querySelector('[data-testid="zitadel-consent-loopback"]'),
+    ).toBeNull();
+  });
+
+  it("words a scope and its group with the texts the host gives their keys", async () => {
+    element.locales = {
+      en: { "consent.scope.user.read": "Read users", "consent.group.user": "People" },
+    };
+    const summary = await signIn();
+
+    expect(summary.choices.map((choice) => [choice.label, choice.group_label])).toEqual([
+      ["Read users", "People"],
+      ["project.read", "project"],
+    ]);
+    // Closed, the choice names what allow reaches in the app's own words.
+    expect(shown(summary, "zitadel-consent-granted-groups")).toBe("View: People, project");
+  });
+
+  it("allows nothing until an API scope is ticked, and denying stays open", async () => {
+    mock.openAuthRequest({ ...REQUEST, scopes: ["user.write", "user.delete", "offline_access"] });
+    const summary = await signIn();
+    const allow = () => root().querySelector('[data-testid="zitadel-action-accept"]')!;
+
+    // Changing and deleting take a deliberate tick; staying connected is
+    // ticked but grants no API.
+    expect(summary.formValue).toBe("offline_access");
+    await vi.waitFor(() => expect(allow().hasAttribute("disabled")).toBe(true));
+    expect(
+      root().querySelector('[data-testid="zitadel-action-deny"]')!.hasAttribute("disabled"),
+    ).toBe(false);
+
+    // The choice says why allow waits, where a screen reader hears it.
+    expect(shown(summary, "zitadel-consent-required")).toBe(
+      "Tick at least one permission to allow, or deny.",
+    );
+
+    // Enter submits the form past a disabled button: still nothing is sent,
+    // and the visitor is taken to the choice instead.
+    pressPrimary();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(seen()).not.toContain("submit:accept");
+    const write = summary.shadowRoot!.querySelector<HTMLInputElement>(
+      '[data-testid="zitadel-consent-scope-user.write"]',
+    )!;
+    await vi.waitFor(() => expect(summary.open).toBe(true));
+    expect(summary.shadowRoot!.activeElement).toBe(write);
+
+    write.checked = true;
+    write.dispatchEvent(new Event("change", { bubbles: true }));
+    await vi.waitFor(() => expect(allow().hasAttribute("disabled")).toBe(false));
+    expect(shown(summary, "zitadel-consent-required")).toBe("");
+  });
+
+  // The server refuses a grant the choice would not send, such as one from a
+  // template whose allow is no submit, or from a page older than the step.
+  // Its step stands, so the visitor chooses again or denies.
+  it("keeps the step when the server refuses the grant, and says why", async () => {
+    const summary = await signIn();
+    server.use(
+      http.post(
+        "*/flows/:id/submit",
+        () =>
+          HttpResponse.json(
+            { code: "flow.consent_scopes_invalid", message: "The scopes are invalid." },
+            { status: 400 },
+          ),
+        { once: true },
+      ),
+    );
+
+    pressPrimary();
+
+    await vi.waitFor(() =>
+      expect(root().textContent).toContain(
+        "The app needs at least one of the permissions it asks for. Choose one, or deny.",
+      ),
+    );
+    expect(root().textContent).not.toContain("The scopes are invalid.");
+    expect((await consent()).formValue).toBe("user.read project.read");
+    expect(summary.formValue).toBe("user.read project.read");
+    expect(root().querySelector('[data-testid="zitadel-action-deny"]')).toBeTruthy();
+  });
+
+  it("says so when the client asks for no scope and names no API", async () => {
+    mock.openAuthRequest({ ...REQUEST, resource: undefined, scopes: [] });
+    const summary = await signIn();
+
+    expect(shown(summary, "zitadel-consent-scopes")).toBe("Nothing beyond signing you in.");
+    expect(
+      summary.shadowRoot?.querySelector('[data-testid="zitadel-consent-resource"]'),
+    ).toBeNull();
+  });
+
+  it("shows what the client calls itself as text", async () => {
+    const name = '<img src=x onerror="window.__owned = true"><b>Trusted</b>';
+    mock.openAuthRequest({
+      ...REQUEST,
+      client: {
+        client_id: "https://client.example/oauth/client-metadata.json",
+        name,
+        document_host: "client.example",
+      },
+    });
+    const summary = await signIn();
+
+    expect(summary.shadowRoot?.querySelector("img, b")).toBeNull();
+    expect(root().querySelector(".zl-card-title img, .zl-card-title b")).toBeNull();
+    expect(shown(summary, "zitadel-consent-client")).toBe(name);
+    expect((window as unknown as { __owned?: boolean }).__owned).toBeUndefined();
+  });
+});
+
+describe("the consent step under a project's own template", () => {
+  // A template as a project wrote it before the consent step existed: it
+  // greets the visitor in every title and knows no summary.
+  const BEFORE_CONSENT = `
+    <section data-testid="tenant-template">
+      <h1 class="zl-card-title">{{ step.texts.title_key | t: identity.display_name }}</h1>
+      {% for f in fields %}
+        <zl-field name="{{ f.name }}" type="{{ f.type }}" label="{{ f.text_key | t }}"></zl-field>
+      {% endfor %}
+      <div class="tenant-actions">
+        {% for a in actions %}
+          <zl-button
+            hierarchy="{% if a.primary %}primary{% else %}secondary{% endif %}"
+            type="{% if a.primary %}submit{% else %}button{% endif %}"
+            action="{{ a.name }}"
+            data-testid="zitadel-action-{{ a.name }}"
+            label="{{ a.text_key | t }}"
+          ></zl-button>
+        {% endfor %}
+      </div>
+      {% mandatory_gates %}
+    </section>`;
+
+  it("keeps the template, and puts the summary it leaves out before its first button", async () => {
+    applyBranding({ liquid_template: BEFORE_CONSENT });
+    const summary = await signIn();
+
+    expect(root().querySelector('[data-testid="tenant-template"]')).not.toBeNull();
+    expect(root().querySelectorAll("zl-consent")).toHaveLength(1);
+    expect(shown(summary, "zitadel-consent-client")).toBe("Acme Reports");
+    expect(shown(summary, "zitadel-consent-redirect")).toBe("reports.acme.example");
+    const actions = root().querySelector(".tenant-actions")!;
+    expect(actions.firstElementChild).toBe(summary);
+    expect(summary.nextElementSibling?.getAttribute("action")).toBe("accept");
+  });
+
+  it("names the client in the title, whatever the template passes to it", async () => {
+    applyBranding({ liquid_template: BEFORE_CONSENT });
+    await signIn();
+
+    expect(root().querySelector(".zl-card-title")?.textContent).toBe("Authorize Acme Reports");
+  });
+
+  it("leaves the summary where a template places it", async () => {
+    applyBranding({
+      liquid_template: BEFORE_CONSENT.replace(
+        '<div class="tenant-actions">',
+        `{% if consent %}
+           <aside class="tenant-consent">
+             <zl-consent
+               client="{{ consent.client.name }}"
+               redirect-host="{{ consent.client.redirect_host }}"
+               scopes='{{ consent.scopes | consentScopes | json }}'
+             ></zl-consent>
+           </aside>
+         {% endif %}
+         <div class="tenant-actions">`,
+      ),
+    });
+    const summary = await signIn();
+
+    expect(root().querySelectorAll("zl-consent")).toHaveLength(1);
+    expect(summary.parentElement?.className).toBe("tenant-consent");
+    expect(shown(summary, "zitadel-consent-client")).toBe("Acme Reports");
+  });
+});
+
+describe("the consent step's choice under a project's own template", () => {
+  const consent = (attributes: string) => `
+    <zl-consent
+      client="{{ consent.client.name }}"
+      redirect-host="{{ consent.client.redirect_host }}"
+      choices='{{ consent.scopes | consentChoices | json }}'
+      ${attributes}
+    ></zl-consent>`;
+  const template = (summaries: string) => `
+    <section data-testid="tenant-template">
+      {% if consent %}${summaries}{% endif %}
+      {% for a in actions %}
+        <zl-button
+          hierarchy="{% if a.primary %}primary{% else %}secondary{% endif %}"
+          type="{% if a.primary %}submit{% else %}button{% endif %}"
+          action="{{ a.name }}"
+          data-testid="zitadel-action-{{ a.name }}"
+          label="{{ a.text_key | t }}"
+        ></zl-button>
+      {% endfor %}
+    </section>`;
+
+  it("keeps every copy of the choice showing one grant, and submits it", async () => {
+    applyBranding({
+      liquid_template: template(consent('name="scopes"') + consent('name="scopes"')),
+    });
+    mock.openAuthRequest({ ...REQUEST, scopes: ["user.read", "project.read"] });
+    await signIn();
+    const [first, second] = Array.from(root().querySelectorAll<ZlConsent>("zl-consent"));
+
+    await tick(second!, "project.read", false);
+
+    expect(first!.formValue).toBe("user.read");
+    pressPrimary();
+    await vi.waitFor(() => expect(seen()).toContain("submit:accept"));
+    expect(acceptedFields()).toEqual({ scopes: ["user.read"] });
+  });
+
+  it("keeps allow in step with a choice the template left unnamed", async () => {
+    applyBranding({ liquid_template: template(consent("")) });
+    mock.openAuthRequest({ ...REQUEST, scopes: ["user.read", "user.write"] });
+    const summary = await signIn();
+    const allow = () => root().querySelector('[data-testid="zitadel-action-accept"]')!;
+    await vi.waitFor(() => expect(allow().hasAttribute("disabled")).toBe(false));
+
+    await tick(summary, "user.read", false);
+
+    expect(allow().hasAttribute("disabled")).toBe(true);
+  });
+});
+
+describe("the answer", () => {
+  it("is followed only after the handoff bought the session its code is bound to", async () => {
+    await signIn();
+
+    pressPrimary();
+
+    await vi.waitFor(() => expect(assign).toHaveBeenCalled());
+    const answer = new URL(navigations[0]!.target);
+    expect(answer.origin + answer.pathname).toBe("https://reports.acme.example/callback");
+    expect(answer.searchParams.get("code")).toBe(MOCK_AUTHORIZATION_CODE);
+    expect(answer.searchParams.get("state")).toBe("s");
+    expect(answer.searchParams.get("iss")).toBe(ISSUER);
+    expect(navigations[0]!.seen).toEqual([
+      "createFlow",
+      "submit:submit",
+      "submit:submit",
+      "submit:accept",
+      "exchangeHandoff",
+    ]);
+  });
+
+  it("names the scopes the person ticked", async () => {
+    mock.openAuthRequest({ ...REQUEST, scopes: ["user.read", "user.write", "offline_access"] });
+    const summary = await signIn();
+    const offline = summary.shadowRoot!.querySelector<HTMLInputElement>(
+      '[data-testid="zitadel-consent-scope-offline_access"]',
+    )!;
+    offline.checked = false;
+    offline.dispatchEvent(new Event("change", { bubbles: true }));
+    await summary.updateComplete;
+
+    pressPrimary();
+
+    await vi.waitFor(() => expect(seen()).toContain("submit:accept"));
+    const accept = mock
+      .getCaptured()
+      .find((request) => request.kind === "submitFlowStep" && request.body.action === "accept");
+    expect(accept?.kind === "submitFlowStep" && accept.body.fields).toEqual({
+      scopes: ["user.read"],
+    });
+  });
+
+  // A client that names no API asks for no API scope: staying connected, or
+  // nothing, is all there is to allow.
+  it("of a request for no API scope can be allowed, with or without staying connected", async () => {
+    mock.openAuthRequest({ ...REQUEST, resource: undefined, scopes: ["offline_access"] });
+    const summary = await signIn();
+    const allow = () => root().querySelector('[data-testid="zitadel-action-accept"]')!;
+
+    await vi.waitFor(() => expect(allow().hasAttribute("disabled")).toBe(false));
+    await tick(summary, "offline_access", false);
+    expect(allow().hasAttribute("disabled")).toBe(false);
+
+    pressPrimary();
+
+    await vi.waitFor(() => expect(seen()).toContain("submit:accept"));
+    expect(acceptedFields()).toEqual({ scopes: [] });
+  });
+
+  it("is not followed when the exchange fails", async () => {
+    const failed = vi.fn();
+    element.addEventListener("zitadel-flow-error", failed);
+    await signIn();
+    mock.failNextExchange();
+
+    pressPrimary();
+
+    await vi.waitFor(() => expect(failed).toHaveBeenCalled());
+    expect(seen()).toContain("exchangeHandoff");
+    expect(assign).not.toHaveBeenCalled();
+  });
+
+  it("of a refusal is followed at once: it carries no handoff", async () => {
+    await signIn();
+
+    press("deny");
+
+    await vi.waitFor(() => expect(assign).toHaveBeenCalled());
+    const refusal = new URL(navigations[0]!.target);
+    expect(refusal.searchParams.get("error")).toBe("access_denied");
+    expect(refusal.searchParams.get("code")).toBeNull();
+    expect(navigations[0]!.seen).toEqual([
+      "createFlow",
+      "submit:submit",
+      "submit:submit",
+      "submit:deny",
+    ]);
+  });
+
+  it("of a flow for no request leaves the handoff to the host, as before", async () => {
+    // The mock ends a flow that answers no request on its `done` step, so the
+    // redirect a project's own flow may end in is served for this one start.
+    const redirected: CreateFlow201 = {
+      id: "flow_1",
+      session_id: "sess_1",
+      step: {
+        name: "done",
+        texts: { title_key: "done.title" },
+        complete: "redirect",
+        fields: [],
+        actions: [],
+        gates: {},
+      },
+      redirect_uri: "https://app.example.invalid/welcome",
+      handoff_token: "handoff_1",
+      handoff_token_expires_at: "2030-01-01T00:00:00Z",
+    };
+    let started = false;
+    server.use(
+      http.post(
+        "*/flows",
+        () => {
+          started = true;
+          return HttpResponse.json(redirected, { status: 201 });
+        },
+        { once: true },
+      ),
+    );
+    history.replaceState(null, "", "/login");
+    const { location } = window;
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { ...location, assign },
+    });
+    document.body.appendChild(element);
+
+    await vi.waitFor(() => expect(assign).toHaveBeenCalled());
+    expect(started).toBe(true);
+    expect(navigations[0]).toEqual({ target: "https://app.example.invalid/welcome", seen: [] });
+  });
+
+  it("to the project's own client needs no consent, and still waits for the handoff", async () => {
+    mock.openAuthRequest({ ...REQUEST, client: { ...REQUEST.client, first_party: true } });
+    await open("/login?auth_request=authreq_1");
+    await answerField("email", "alice@example.com");
+    await answerField("password", "hunter2");
+
+    await vi.waitFor(() => expect(assign).toHaveBeenCalled());
+    expect(root().querySelector("zl-consent")).toBeNull();
+    expect(navigations[0]!.seen).toEqual([
+      "createFlow",
+      "submit:submit",
+      "submit:submit",
+      "exchangeHandoff",
+    ]);
+  });
+});

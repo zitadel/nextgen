@@ -597,8 +597,8 @@ waits for `PATCH /grants/{grant_id}`.
 
 **Removals that stay on a `.write` scope.** An operation that removes names
 its resource's own `.delete` scope, and `check-openapi-rules` holds that.
-Four do not, each where its gate asks `editor` or its scope is undecided
-(the `open` rows of `authz_contract_internal_test.go`):
+Three do not, each where its gate asks `editor` (the `open` rows of
+`authz_contract_internal_test.go`):
 
 - `deleteVariable` stays on `variable.write`. A `null` in `setVariables`
   removes a variable under the same scope, and whoever may overwrite a value
@@ -606,9 +606,18 @@ Four do not, each where its gate asks `editor` or its scope is undecided
 - `removeProjectPreview` and `revokeRelease` stay on `deployment.write` and
   `release.write`. One ends a preview early and keeps its deployments; the
   other marks a release revoked and keeps it.
-- `cancelInvitation` stays on `project.write` with the other invitation
-  operations ([ADR 086](../../adrs/086-invitations.md)), until open question
-  8 says whether invitations get scopes of their own.
+
+**Project invitations take the grant scopes.** An invitation to a project
+([ADR 086](../../adrs/086-invitations.md)) ends in a grant, and its gate asks
+what creating a grant asks. So `createInvitation` names `grant.create`,
+`listInvitations` and `getInvitation` name `grant.read`, and
+`cancelInvitation` names `grant.delete`. They named `project.write` until a
+person's token reached them: a client allowed to change a project could
+then have created an `admin` invitation. Unlike `deleteVariable` above, the
+write does not stand in for the removal: `createInvitation` with
+`replaces_invitation_id` deletes the original, so of a person's token it
+asks `grant.delete` too, and `grant.read` when it sends no `metadata` and so
+answers with the original's. Team invitations stay open question 8.
 
 `variable`, `deployment` and `release` have no rows in this catalog yet.
 
@@ -628,11 +637,18 @@ create/list/get — `schema.write` covers create today, while update and
 | Session and auth-attempt endpoint scopes were undeclared | `session.*`, `auth_attempt.*` declared | Endpoint references and OAuth declarations now agree. Exchange remains `session.write`, not `auth_attempt.write`. |
 | Planned project configuration scopes were undeclared | `domain.*`, `feature.*`, `origin.*`, `signing_key.*`, `webhook.*` declared | Final names are requestable; endpoint implementation remains separate work. |
 
-**Declared ≠ enforced.** Naming a scope in `oauth2.yaml` and on an operation's
-`security` block records the contract; it does not by itself gate the request.
-`SecurityHandler.HandleOAuth2` (`internal/api/security.go`) verifies the bearer and
-stores the token's scopes in the request context, but ignores the generated
-per-operation requirement list (`oauth2ScopesOAuth2`). Enforcement happens only where
+**Declared ≠ enforced, for a secret.** Naming a scope in `oauth2.yaml` and on
+an operation's `security` block records the contract; for a project secret or a
+preview secret it does not by itself gate the request. A token issued for a
+person is the exception: `SecurityHandler.HandleOAuth2` refuses it with `403
+auth.scope_insufficient` on an operation that names a scope it was not issued
+with, by the generated per-operation requirement list (`oauth2ScopesOAuth2`), and
+its scopes are a ceiling on the person's grants, never a grant
+([ADR 092 §8](../../adrs/092-mcp-server.md#8-a-persons-token-on-the-same-endpoint)).
+For such a token `project.read` covers the project reads that name
+`project.write` (see "`project.read` vs preview secrets" above).
+For a secret, `SecurityHandler.HandleOAuth2` (`internal/api/security.go`) verifies the bearer and
+stores the token's scopes in the request context, but ignores that list. Enforcement happens only where
 a handler calls `requireProjectAccess` — currently schemas, flow definitions, users,
 teams, branding, and project management. Session and auth-attempt handlers do **not**
 check `session.*` / `auth_attempt.*` today, so those names are declarations awaiting
@@ -671,8 +687,10 @@ enforcement. Two related consequences:
    `/schemas`. Rename permission prefix if a second schema kind appears.
 7. **Billing** — `billing.read` / `billing.write` reserved for platform-project
    teams; endpoints not specified yet (see [Billing](#billing-platform-project--explicit-not-folded)).
-8. **Invitations** — folded into `team_membership.create` / `.delete` for MVP;
-   promote to `invitation.*` if invite-without-membership-admin is needed.
+8. **Team invitations** — folded into `team_membership.create` / `.delete` for
+   MVP; promote to `invitation.*` if invite-without-membership-admin is
+   needed. Project invitations are decided: they take the grant scopes (see
+   [Drift notes](#drift-notes)).
 9. **Project creation gating across deployments** — `POST /projects` is
    anonymous bootstrap + claim in cloud (self-service signup, `security: []`),
    but authenticated `project.create` with no claim on-prem / when an admin
