@@ -1,5 +1,6 @@
 post:
   operationId: createMyPersonalAccessToken
+  x-zitadel-cli: personal-access-token create
   x-zitadel-self: true
   x-zitadel-asks: true
   x-zitadel-returns-secret: true
@@ -104,6 +105,7 @@ post:
 
 get:
   operationId: listMyPersonalAccessTokens
+  x-zitadel-cli: personal-access-token list
   x-zitadel-self: true
   x-zitadel-agent-note: Lists the records of the caller's own personal access tokens; it never returns a token.
   summary: List my personal access tokens
