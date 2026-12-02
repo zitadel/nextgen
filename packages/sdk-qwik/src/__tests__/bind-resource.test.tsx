@@ -1,3 +1,7 @@
+import { configureZitadel } from "@zitadel/sdk-core/config";
+import { commands } from "vitest/browser";
+
+import { resume } from "./resume-server-markup";
 import { it } from "@zitadel/api-mock/vitest-browser";
 import { render } from "@qwik.dev/core";
 import { applySession } from "@zitadel/api-mock";
@@ -114,5 +118,53 @@ describe("useBindResource()", () => {
     expect(() => {
       useBindResource("useThing", "session", { projectId: "t5-0" });
     }).toThrow(/useThing\(\)/);
+  });
+});
+
+describe("useBindResource() after configureZitadel()", () => {
+  it("refreshes the store it subscribed to after configureZitadel() runs", async () => {
+    applySession(null);
+    const view = await mount("");
+    await vi.waitFor(() => {
+      expect(view.status()).toBe("error");
+    });
+
+    configureZitadel({ projectId: "qwik-late-repro" });
+    applySession({
+      project_id: "qwik-late-repro",
+      user_id: "user-1",
+      user: { user_id: "user-1", identifier: "bob@example.com", display: "Bob" },
+    });
+    document.dispatchEvent(new Event("harness-refresh"));
+
+    await vi.waitFor(() => {
+      expect(view.status()).toBe("authenticated");
+    });
+    view.unmount();
+  });
+});
+
+describe("useBindResource() on server markup", () => {
+  it("server markup resumes, subscribes, and a refresh after resumption updates the view", async () => {
+    applySession({
+      project_id: "qwik-ssr-repro",
+      user_id: "user-1",
+      user: { user_id: "user-1", identifier: "bob@example.com", display: "Bob" },
+    });
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    host.innerHTML = await commands.renderBindHarness("qwik-ssr-repro");
+    resume(host);
+
+    await vi.waitFor(() => {
+      expect(host.querySelector("[data-status]")?.textContent).toBe("authenticated");
+    });
+    applySession(null);
+    document.dispatchEvent(new Event("harness-refresh"));
+
+    await vi.waitFor(() => {
+      expect(host.querySelector("[data-status]")?.textContent).toBe("unauthenticated");
+    });
+    host.remove();
   });
 });

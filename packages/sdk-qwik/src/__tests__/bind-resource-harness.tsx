@@ -1,4 +1,4 @@
-import { component$ } from "@qwik.dev/core";
+import { component$, useVisibleTask$ } from "@qwik.dev/core";
 
 import { useBindResource } from "../hooks/bind-resource";
 
@@ -13,6 +13,19 @@ import { useBindResource } from "../hooks/bind-resource";
  */
 export const BindResourceHarness = component$<{ projectId: string }>(({ projectId }) => {
   const bound = useBindResource("useThing", "session", { projectId });
+  // biome-ignore lint/correctness/noQwikUseVisibleTask: the refresh is driven from the browser, as a page event would drive it.
+  useVisibleTask$(
+    ({ cleanup }) => {
+      const refresh = (): void => {
+        void bound.refresh();
+      };
+      document.addEventListener("harness-refresh", refresh);
+      cleanup(() => {
+        document.removeEventListener("harness-refresh", refresh);
+      });
+    },
+    { strategy: "document-ready" },
+  );
   return (
     <div>
       <span data-status>{bound.status}</span>
