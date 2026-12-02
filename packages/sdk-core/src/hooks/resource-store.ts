@@ -326,6 +326,11 @@ export function createResourceStore<S extends ResourceSnapshot>(
       (snapshot) => {
         if (started === generation) {
           reading = false;
+          // A followed store keeps its snapshot current through follow, which may already hold a newer
+          // answer than this read carries, so the read's answer must not overwrite it.
+          if (follow && following) {
+            return $snapshot.value;
+          }
           publish(snapshot);
           // A subscriber that the publish runs may have started a newer read: wait for that one.
           if (started === generation) {
@@ -339,7 +344,9 @@ export function createResourceStore<S extends ResourceSnapshot>(
         if (started === generation) {
           reading = false;
           const current = $snapshot.value;
-          publish(current.isRefreshing ? { ...current, isRefreshing: false } : current);
+          if (!(follow && following)) {
+            publish(current.isRefreshing ? { ...current, isRefreshing: false } : current);
+          }
           if (started === generation) {
             return $snapshot.value;
           }
