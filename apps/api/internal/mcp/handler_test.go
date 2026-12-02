@@ -617,7 +617,10 @@ func TestToolCallAnswersAnObjectAsStructuredContent(t *testing.T) {
 	for _, tt := range []struct {
 		name, body, structured string
 	}{
-		{name: "an object", body: `{"id":"user_1","count":12345678901234567890}`, structured: `{"id":"user_1","count":12345678901234567890}`},
+		// The keys come back sorted, as the client re-encodes them; the
+		// number's text must come through as written, which JSONEq, comparing
+		// floats, would not show.
+		{name: "an object", body: `{"id":"user_1","count":12345678901234567890}`, structured: `{"count":12345678901234567890,"id":"user_1"}`},
 		{name: "a list", body: `[{"id":"user_1"}]`},
 		{name: "no JSON", body: `user_1`},
 	} {
@@ -637,7 +640,7 @@ func TestToolCallAnswersAnObjectAsStructuredContent(t *testing.T) {
 				assert.Nil(t, result.StructuredContent)
 				return
 			}
-			assert.JSONEq(t, tt.structured, structuredOf(t, result))
+			assert.Equal(t, tt.structured, structuredOf(t, result))
 		})
 	}
 }
