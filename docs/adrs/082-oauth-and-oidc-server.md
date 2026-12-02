@@ -92,9 +92,10 @@
 >
 > **Amended 2026-12-02, Proposed** (§8, §9):
 > [a consent is remembered](#amendment-2026-12-02-remembered-consent). A
-> client whose identity is assured is asked once for the scopes it names;
-> one that returns to the person's own device is asked each time, with the
-> person's last choice ticked.
+> client whose identity is assured is asked once for the scopes it names,
+> unless it names one that returns a credential; one that returns to the
+> person's own device is asked each time, with the person's last choice
+> ticked.
 >
 > **Amended 2026-12-02** (§5, §8): the person chooses which of the
 > requested scopes to grant on the consent step, and only reading starts
@@ -572,7 +573,8 @@ for that user.
     step's lines
     ([amendment of 2026-12-02](#amendment-2026-12-02-remembered-consent)).
     A client whose answer goes to an `https` host is asked once for the
-    scopes it names, as any client is.
+    scopes it names, as any client is, unless it names one that returns a
+    credential.
   - The consent screen shows the host that serves the client's document and
     the host its answer goes to, and says so when that host is a loopback
     address: any local program can present another client's document and
@@ -1007,42 +1009,59 @@ answered without interaction unless the client's identity can be assured.
   answer remembered. Unticking a scope declines it; asking for less changes
   no answer.
 - **A client whose identity is assured skips the step** when the person has
-  answered for every scope the request names, for that API, and granted at
-  least one of its API scopes. The skip issues the scopes answered yes, and
-  neither a declined scope nor one never remembered (below). A client that
-  asks for everything the metadata lists, as MCP clients do (ADR 092 open
-  question 10), is asked once, not at every sign-in. Assured means the
+  answered for every scope the request names, for that API, granted at
+  least one of its API scopes, and the request names no scope that is
+  never remembered (below). The skip issues the scopes answered yes, and no
+  declined scope. A client that asks for everything the metadata lists, as
+  MCP clients do (ADR 092 open question 10), names scopes that are never
+  remembered, so it sees the step at every sign-in until the operations
+  that return a credential have scopes of their own that such a client
+  need not ask for. That is open. Assured means the
   client authenticates at the token endpoint with a secret or key, or its
-  answer goes to an `https` URL whose host is not a loopback address. The
+  answer goes to an `https` URL whose host is not on the person's device.
+  A loopback address, `localhost` and its subdomains, the unspecified
+  address, a host with a trailing dot, and a host whose last label is
+  numeric (which a browser reads as an IPv4 address in any form) all count
+  as the device. The
   person signs in and goes straight back to the client; once a live session
   answers a request (ADR 092 §8), nothing is shown at all.
 - **Any other client is asked each time, with the last choice ticked.** A
   client that holds no secret and returns to a loopback address, a
   private-use scheme or plain `http` sees the step on every request. The
-  scopes it was granted start ticked, and every other scope starts
-  unticked, whatever its access, so a new read is a deliberate tick too.
+  scopes it was granted start ticked, except a scope that deletes, which
+  starts unticked whatever the person answered before; every other scope
+  starts unticked, whatever its access, so a new read is a deliberate tick
+  too.
   When none of the granted scopes is an API scope the request asks for, the
   step starts as it would with nothing remembered. The login component
   needs no change: the server marks the lines `selected`.
 - **The step is shown again** when the request names a scope the person
   has not answered for (it starts unticked, the others as answered), when
   the client's digest changed since the person answered (the client's
-  name, hosts or redirect URIs may have changed), when the request says
+  name, hosts or redirect URIs may have changed: it is then another
+  client, and none of the earlier answers ticks its step or carries over
+  into the person's new answer), when the request says
   `prompt=consent`, and when the consent is older than 90 days. Skipping the
   step does not renew it: an assured client asks at most once in 90 days.
   The authorization request now keeps its `prompt` for the flow to read, as
   the TODOs of #2795 asked.
-- **A declined scope is asked for with `prompt=consent`.** A token without
-  a scope an operation needs is refused with `403`
-  `auth.scope_insufficient`, which names the scope (RFC 6750 §3.1). The
-  client then starts a new authorization request for that scope with
-  `prompt=consent`, as MCP's step-up authorization has it, and the person
-  sees the step with their earlier answers ticked as they were.
-- **Some scopes are never remembered.** A scope that an operation marked
-  `x-zitadel-returns-secret` names (ADR 094 §5) is never remembered, granted
-  or declined, and never starts ticked. It does not force the step: a skip
-  does not issue it, and the person grants it on the step, which a request
-  with `prompt=consent` shows. The list is read from the API's document,
+- **A declined scope is asked for with `prompt=consent`.** A client that
+  needs a scope the person declined starts a new authorization request
+  with `prompt=consent`, and the person sees the step with their earlier
+  answers ticked as they were. Nothing tells an MCP client to do so yet:
+  the API's `403` `auth.scope_insufficient` sends `WWW-Authenticate` with
+  `insufficient_scope` and no `scope`, and MCP's step-up authorization
+  names no `prompt`. Until both say it, a client on the web keeps the
+  scopes it was granted and gets the declined one only from a person who
+  signs in with `prompt=consent`. That is open.
+- **Some scopes are never remembered, and always show the step.** A scope
+  that an operation marked `x-zitadel-returns-secret` names (ADR 094 §5),
+  and a scope granted only on the consent step
+  (`personal_access_token.create`, ADR 095 §5), is never remembered,
+  granted or declined, and never starts ticked. A request that names one
+  shows the step, with the rest ticked as answered: a skip never leaves
+  out a scope the request named. A scope granted only on the step shows
+  it to a first-party client too. The list is read from the API's document,
   so a new operation that returns a credential, such as creating a
   personal access token (ADR 095, proposed in #3548), joins it by its
   mark. An API of a customer's application declares no marks yet, and none
@@ -1052,15 +1071,27 @@ answered without interaction unless the client's identity can be assured.
   client first-party, nor gives a client a scope it was not granted.
 - **A person lists and revokes their consents.** `listMyConsents`
   (`GET /users/me/consents`) and `revokeMyConsent`
-  (`DELETE /users/me/consents/{consent_id}`) take the person's session
-  cookie or a token issued for them, in the project they signed in to, as
-  the other me operations do. Revoking deletes the consent and ends every
+  (`DELETE /users/me/consents/{consent_id}`) are a person's own
+  (`x-zitadel-self`), in the project they signed in to. The list also takes
+  a token issued for the person with `user.read`; revoking takes the session
+  cookie only, as ending a session does, so no client revokes another's
+  consent. Revoking deletes the consent and ends every
   refresh grant the client holds for that person, whichever API it named,
-  since a grant's row does not record its API. An access token already
-  issued lives out its few minutes (ADR 037). The operations take no project
-  secret, so the MCP endpoint offers neither as a tool today (ADR 092 §4);
-  once #3559 marks a person's own operations `x-zitadel-self` and offers
-  them to a person's token, both carry the mark and become two tools.
+  since a grant's row does not record its API, and every code it was
+  issued for the person and has not redeemed, which would otherwise buy a
+  token after the revoke. An access token already
+  issued lives out its few minutes (ADR 037). The MCP endpoint offers the
+  list as one tool to a person's token with `user.read`, and revoking as
+  none.
+- **A password set for the person ends their consents.** A password that
+  someone else sets for the person (`setUserPassword`) is how they get back
+  an account they lost today, so it revokes every consent of theirs, as
+  revoking each would, in the same transaction: the clients' refresh
+  grants and unredeemed codes end, and each client is asked again. A
+  password the person sets at sign-up is not one. A recovery flow that
+  lets the person reset their own password must end their consents the
+  same way when it is built. An ended session, a deleted client and the
+  `session_id` a consent keeps end nothing yet.
 - **What a revoke does not end:** the person's session, and a personal
   access token created through the client (ADR 095), which is the person's
   own credential and outlives the client's access by design. Whether
@@ -1071,11 +1102,18 @@ answered without interaction unless the client's identity can be assured.
   customer's third-party clients are remembered by the same rules, and its
   users list and revoke through the same me operations. The connected-apps
   component of §8 is not built.
+- **Before the skip is on for the hosted cloud,** a person must reach
+  revoking from the Console; today only the API reaches it, and no Console
+  page or CLI command calls it.
 
 Open, to decide with the policy work: how long a consent lasts, whether
 using it renews it, and whether that becomes a policy setting
 ([ADR 066](066-operation-policies.md)). Until then it lasts 90 days from
-the person's last answer.
+the person's last answer. Likewise what a password set for the person
+ends (their consents and the clients' grants here, their personal access
+tokens in ADR 095) is to become a setting with that work, since projects
+will not all want the same; until then every password set for the person
+ends their consents, in every project.
 
 Not decided here: consent events (`consent.given`, `consent.revoked`) and a
 consent's `delegation_id` (§7), which wait for the delegation record; and
