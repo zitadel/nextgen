@@ -173,6 +173,41 @@ func TestRequestEventMiddleware_EmptyClientStaysEmptyObject(t *testing.T) {
 	assert.JSONEq(t, `{}`, string(ins.events[0].Metadata))
 }
 
+// A call the MCP endpoint made carries its mark on the context, never in a
+// header, and its request.api event records it, so the same credential's
+// calls through an agent and straight to the API can be told apart.
+func TestRequestEventMiddleware_RecordsACallThroughTheMCPEndpoint(t *testing.T) {
+	ins, buf := startPathA(t)
+	h := WithRequestEventMiddleware(buf, stampProject("proj_1"))
+	req := httptest.NewRequest(http.MethodGet, "/events", nil)
+	req.Header.Del("User-Agent")
+	h.ServeHTTP(httptest.NewRecorder(), req.WithContext(middleware.WithInvokedBy(req.Context(), middleware.InvokedByMCP)))
+
+	require.Eventually(t, func() bool { return buf.Flushed() >= 1 }, 2*time.Second, 10*time.Millisecond)
+	ins.mu.Lock()
+	defer ins.mu.Unlock()
+	require.Len(t, ins.events, 1)
+	assert.JSONEq(t, `{"invoked_by":"mcp"}`, string(ins.events[0].Metadata))
+}
+
+// A header named like the mark sets nothing, the HTTP Via header included:
+// the request is the client's own.
+func TestRequestEventMiddleware_RecordsNoInvokerAClientNames(t *testing.T) {
+	ins, buf := startPathA(t)
+	h := WithRequestEventMiddleware(buf, stampProject("proj_1"))
+	req := httptest.NewRequest(http.MethodGet, "/events", nil)
+	req.Header.Del("User-Agent")
+	req.Header.Set("Via", "mcp")
+	req.Header.Set("X-Zitadel-Invoked-By", "mcp")
+	h.ServeHTTP(httptest.NewRecorder(), req)
+
+	require.Eventually(t, func() bool { return buf.Flushed() >= 1 }, 2*time.Second, 10*time.Millisecond)
+	ins.mu.Lock()
+	defer ins.mu.Unlock()
+	require.Len(t, ins.events, 1)
+	assert.JSONEq(t, `{}`, string(ins.events[0].Metadata))
+}
+
 // TestRequestEventMiddleware_CarriesTheAuthorizationMark: a handler marks the
 // request (ADR 075 §5) after the actor was stamped, and the request.api event
 // carries the mark beside the client context.

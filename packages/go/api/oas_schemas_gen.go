@@ -32798,6 +32798,14 @@ type EventMetadata struct {
 	// whose trace was sampled. It leads from the event to the request's trace in the operator's tracing
 	// backend. It is observed context, not a filter: `correlation_id` and `request_id` correlate events.
 	TraceID OptString `json:"trace_id"`
+	// What made the request for its caller, when the server made it and no client sent it to the API
+	// itself, set only on events from an API request (`request.api`). `mcp`: a tool call on the MCP
+	// endpoint (`/api/v1/mcp`), which the endpoint sends as the operation's own request. Absent on a
+	// request a client sent directly, so the same credential's calls through an agent and its direct calls
+	// can be told apart. The server sets it; no header does. It is not a filter. Values today: `mcp`. A
+	// later server may record another surface, so a reader keeps a value it does not know rather than
+	// refusing the event.
+	InvokedBy OptString `json:"invoked_by"`
 	// The observed HTTP requestor context, set only on events from an API request (`request.api`).
 	Client          OptEventMetadataClient `json:"client"`
 	AdditionalProps EventMetadataAdditional
@@ -32811,6 +32819,11 @@ func (s *EventMetadata) GetAuthorization() OptEventMetadataAuthorization {
 // GetTraceID returns the value of TraceID.
 func (s *EventMetadata) GetTraceID() OptString {
 	return s.TraceID
+}
+
+// GetInvokedBy returns the value of InvokedBy.
+func (s *EventMetadata) GetInvokedBy() OptString {
+	return s.InvokedBy
 }
 
 // GetClient returns the value of Client.
@@ -32831,6 +32844,11 @@ func (s *EventMetadata) SetAuthorization(val OptEventMetadataAuthorization) {
 // SetTraceID sets the value of TraceID.
 func (s *EventMetadata) SetTraceID(val OptString) {
 	s.TraceID = val
+}
+
+// SetInvokedBy sets the value of InvokedBy.
+func (s *EventMetadata) SetInvokedBy(val OptString) {
+	s.InvokedBy = val
 }
 
 // SetClient sets the value of Client.
@@ -34621,6 +34639,59 @@ func (s *FlowCompleted) SetDetails(val OptFlowCompletedDetails) {
 type FlowCompletedDetails map[string]jx.Raw
 
 func (s *FlowCompletedDetails) init() FlowCompletedDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type FlowConsentScopesInvalid struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptFlowConsentScopesInvalidDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *FlowConsentScopesInvalid) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *FlowConsentScopesInvalid) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *FlowConsentScopesInvalid) GetDetails() OptFlowConsentScopesInvalidDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *FlowConsentScopesInvalid) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *FlowConsentScopesInvalid) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *FlowConsentScopesInvalid) SetDetails(val OptFlowConsentScopesInvalidDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type FlowConsentScopesInvalidDetails map[string]jx.Raw
+
+func (s *FlowConsentScopesInvalidDetails) init() FlowConsentScopesInvalidDetails {
 	m := *s
 	if m == nil {
 		m = map[string]jx.Raw{}
@@ -37149,14 +37220,25 @@ type FlowStep struct {
 	// not the project's own, after the user has signed in and before the client gets its answer. No flow
 	// definition holds this step, and none can remove it.
 	//
-	// The step has no fields and two actions, both of kind `submit`: `accept` continues to the client with
-	// an authorization code, and `deny` returns to the client with `error=access_denied`. Either way the
-	// flow ends in a `redirect`.
+	// The step has two actions, both of kind `submit`: `accept` continues to the client with an
+	// authorization code, and `deny` returns to the client with `error=access_denied`. Either way the flow
+	// ends in a `redirect`.
+	//
+	// The user chooses the scopes. `accept` names the scopes the user grants in `fields.scopes`, a list of
+	// `scopes[].name`. They must be some of the requested ones and, when any requested scope is an API's
+	// (any but `offline_access`), hold at least one of those; anything else is refused with 400
+	// (`flow.consent_scopes_invalid`) and the step stays. To grant nothing, `deny`. The code is issued for
+	// the granted scopes only, and the token response's `scope` names them (RFC 6749 §3.3). An `accept`
+	// without `fields.scopes` is refused the same way when any requested scope is an API's: the user
+	// chooses those. For a request that asks for no API scope it grants the scopes marked `selected`.
 	//
 	// What the client shows. Who asks (`client.name`), who says so (`client.document_host`, for a client
 	// nobody registered), where the answer goes (`client.redirect_host`, which tells a client from another
-	// one that took its name), a warning when `client.loopback` is set, what for (`resource`), and one
-	// line per entry of `scopes`. The name is the client's own text: show it as text, never as markup.
+	// one that took its name), a warning when `client.loopback` is set, what for (`resource`), and the
+	// `scopes` as choices: grouped by their `group`, with what each lets the client do (`access`), ticked
+	// to start when `selected`, and `offline_access` as a choice of its own to stay connected. Reading
+	// starts ticked, changing and deleting take a deliberate tick. The name is the client's own text: show
+	// it as text, never as markup.
 	Consent OptFlowStepConsent `json:"consent"`
 }
 
@@ -37587,14 +37669,25 @@ func (s *FlowStepComplete) UnmarshalText(data []byte) error {
 // not the project's own, after the user has signed in and before the client gets its answer. No flow
 // definition holds this step, and none can remove it.
 //
-// The step has no fields and two actions, both of kind `submit`: `accept` continues to the client with
-// an authorization code, and `deny` returns to the client with `error=access_denied`. Either way the
-// flow ends in a `redirect`.
+// The step has two actions, both of kind `submit`: `accept` continues to the client with an
+// authorization code, and `deny` returns to the client with `error=access_denied`. Either way the flow
+// ends in a `redirect`.
+//
+// The user chooses the scopes. `accept` names the scopes the user grants in `fields.scopes`, a list of
+// `scopes[].name`. They must be some of the requested ones and, when any requested scope is an API's
+// (any but `offline_access`), hold at least one of those; anything else is refused with 400
+// (`flow.consent_scopes_invalid`) and the step stays. To grant nothing, `deny`. The code is issued for
+// the granted scopes only, and the token response's `scope` names them (RFC 6749 §3.3). An `accept`
+// without `fields.scopes` is refused the same way when any requested scope is an API's: the user
+// chooses those. For a request that asks for no API scope it grants the scopes marked `selected`.
 //
 // What the client shows. Who asks (`client.name`), who says so (`client.document_host`, for a client
 // nobody registered), where the answer goes (`client.redirect_host`, which tells a client from another
-// one that took its name), a warning when `client.loopback` is set, what for (`resource`), and one
-// line per entry of `scopes`. The name is the client's own text: show it as text, never as markup.
+// one that took its name), a warning when `client.loopback` is set, what for (`resource`), and the
+// `scopes` as choices: grouped by their `group`, with what each lets the client do (`access`), ticked
+// to start when `selected`, and `offline_access` as a choice of its own to stay connected. Reading
+// starts ticked, changing and deleting take a deliberate tick. The name is the client's own text: show
+// it as text, never as markup.
 type FlowStepConsent struct {
 	// The OAuth client that asks.
 	Client FlowStepConsentClient `json:"client"`
@@ -37706,6 +37799,18 @@ func (s *FlowStepConsentClient) SetLoopback(val OptBool) {
 type FlowStepConsentScopesItem struct {
 	// The scope, as the token will carry it.
 	Name string `json:"name"`
+	// The group the user's choice shows the scope in: the part of `name` before its verb (`user` for
+	// `user.read`). The group's name is the localization key `consent.group.<group>`, resolved client-side
+	// like `text_key`; a client with no text for it shows `group`. Absent for `offline_access`.
+	Group OptString `json:"group"`
+	// What the scope lets the client do, by its name: `read` for a name ending in `.read`, `delete` for
+	// one ending in `.delete`, `change` for any other verb (`write`, `create`, `set_password` …).
+	// `offline` is `offline_access`, which keeps the client connected with a refresh token and reaches no
+	// API on its own.
+	Access FlowStepConsentScopesItemAccess `json:"access"`
+	// Whether the choice starts ticked: `true` for `read` and `offline`, `false` for `change` and
+	// `delete`.
+	Selected bool `json:"selected"`
 	// Localization key for the scope's line, resolved client-side from a locale dictionary:
 	// `consent.scope.<name>`. A client with no text for the key shows `name`.
 	TextKey string `json:"text_key"`
@@ -37714,6 +37819,21 @@ type FlowStepConsentScopesItem struct {
 // GetName returns the value of Name.
 func (s *FlowStepConsentScopesItem) GetName() string {
 	return s.Name
+}
+
+// GetGroup returns the value of Group.
+func (s *FlowStepConsentScopesItem) GetGroup() OptString {
+	return s.Group
+}
+
+// GetAccess returns the value of Access.
+func (s *FlowStepConsentScopesItem) GetAccess() FlowStepConsentScopesItemAccess {
+	return s.Access
+}
+
+// GetSelected returns the value of Selected.
+func (s *FlowStepConsentScopesItem) GetSelected() bool {
+	return s.Selected
 }
 
 // GetTextKey returns the value of TextKey.
@@ -37726,9 +37846,83 @@ func (s *FlowStepConsentScopesItem) SetName(val string) {
 	s.Name = val
 }
 
+// SetGroup sets the value of Group.
+func (s *FlowStepConsentScopesItem) SetGroup(val OptString) {
+	s.Group = val
+}
+
+// SetAccess sets the value of Access.
+func (s *FlowStepConsentScopesItem) SetAccess(val FlowStepConsentScopesItemAccess) {
+	s.Access = val
+}
+
+// SetSelected sets the value of Selected.
+func (s *FlowStepConsentScopesItem) SetSelected(val bool) {
+	s.Selected = val
+}
+
 // SetTextKey sets the value of TextKey.
 func (s *FlowStepConsentScopesItem) SetTextKey(val string) {
 	s.TextKey = val
+}
+
+// What the scope lets the client do, by its name: `read` for a name ending in `.read`, `delete` for
+// one ending in `.delete`, `change` for any other verb (`write`, `create`, `set_password` …).
+// `offline` is `offline_access`, which keeps the client connected with a refresh token and reaches no
+// API on its own.
+type FlowStepConsentScopesItemAccess string
+
+const (
+	FlowStepConsentScopesItemAccessRead    FlowStepConsentScopesItemAccess = "read"
+	FlowStepConsentScopesItemAccessChange  FlowStepConsentScopesItemAccess = "change"
+	FlowStepConsentScopesItemAccessDelete  FlowStepConsentScopesItemAccess = "delete"
+	FlowStepConsentScopesItemAccessOffline FlowStepConsentScopesItemAccess = "offline"
+)
+
+// AllValues returns all FlowStepConsentScopesItemAccess values.
+func (FlowStepConsentScopesItemAccess) AllValues() []FlowStepConsentScopesItemAccess {
+	return []FlowStepConsentScopesItemAccess{
+		FlowStepConsentScopesItemAccessRead,
+		FlowStepConsentScopesItemAccessChange,
+		FlowStepConsentScopesItemAccessDelete,
+		FlowStepConsentScopesItemAccessOffline,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FlowStepConsentScopesItemAccess) MarshalText() ([]byte, error) {
+	switch s {
+	case FlowStepConsentScopesItemAccessRead:
+		return []byte(s), nil
+	case FlowStepConsentScopesItemAccessChange:
+		return []byte(s), nil
+	case FlowStepConsentScopesItemAccessDelete:
+		return []byte(s), nil
+	case FlowStepConsentScopesItemAccessOffline:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FlowStepConsentScopesItemAccess) UnmarshalText(data []byte) error {
+	switch FlowStepConsentScopesItemAccess(data) {
+	case FlowStepConsentScopesItemAccessRead:
+		*s = FlowStepConsentScopesItemAccessRead
+		return nil
+	case FlowStepConsentScopesItemAccessChange:
+		*s = FlowStepConsentScopesItemAccessChange
+		return nil
+	case FlowStepConsentScopesItemAccessDelete:
+		*s = FlowStepConsentScopesItemAccessDelete
+		return nil
+	case FlowStepConsentScopesItemAccessOffline:
+		*s = FlowStepConsentScopesItemAccessOffline
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // Security gates, the security checks that must be satisfied before the step can be submitted. The
@@ -37885,7 +38079,8 @@ type FlowSubmitRequest struct {
 	// the outcome names the server routes on its own (`user_not_found`, `user_already_exists`,
 	// `sso_user_not_found`, `sso_authenticated`), which are never actions.
 	Action string `json:"action"`
-	// User input values. Keys match field names from the step's `fields` dictionary.
+	// User input values. Keys match field names from the step's `fields` dictionary. On the `consent`
+	// step, `accept` takes `scopes`: the list of scope names the user grants (see the step's `consent`).
 	Fields OptFlowSubmitRequestFields `json:"fields"`
 	// Solutions for security gates. Keys match gate names from the step's `gates` dictionary. For sign-up,
 	// the login component solves the built-in challenge with Web Crypto and submits its JSON proof under
@@ -38034,7 +38229,8 @@ func (s *FlowSubmitRequestChallengeResponseProof) init() FlowSubmitRequestChalle
 	return m
 }
 
-// User input values. Keys match field names from the step's `fields` dictionary.
+// User input values. Keys match field names from the step's `fields` dictionary. On the `consent`
+// step, `accept` takes `scopes`: the list of scope names the user grants (see the step's `consent`).
 type FlowSubmitRequestFields map[string]jx.Raw
 
 func (s *FlowSubmitRequestFields) init() FlowSubmitRequestFields {
@@ -42108,6 +42304,7 @@ type GetFlowStepErrorResponse struct {
 	EvtInvalid                  EvtInvalid
 	FlowAuthRequestInvalid      FlowAuthRequestInvalid
 	FlowCompleted               FlowCompleted
+	FlowConsentScopesInvalid    FlowConsentScopesInvalid
 	FlowCookieExpired           FlowCookieExpired
 	FlowCookieInvalid           FlowCookieInvalid
 	FlowIntegrity               FlowIntegrity
@@ -42164,6 +42361,7 @@ const (
 	EvtInvalidGetFlowStepErrorResponse                  GetFlowStepErrorResponseType = "evt.invalid"
 	FlowAuthRequestInvalidGetFlowStepErrorResponse      GetFlowStepErrorResponseType = "flow.auth_request_invalid"
 	FlowCompletedGetFlowStepErrorResponse               GetFlowStepErrorResponseType = "flow.completed"
+	FlowConsentScopesInvalidGetFlowStepErrorResponse    GetFlowStepErrorResponseType = "flow.consent_scopes_invalid"
 	FlowCookieExpiredGetFlowStepErrorResponse           GetFlowStepErrorResponseType = "flow.cookie_expired"
 	FlowCookieInvalidGetFlowStepErrorResponse           GetFlowStepErrorResponseType = "flow.cookie_invalid"
 	FlowIntegrityGetFlowStepErrorResponse               GetFlowStepErrorResponseType = "flow.integrity"
@@ -42281,6 +42479,11 @@ func (s GetFlowStepErrorResponse) IsFlowAuthRequestInvalid() bool {
 // IsFlowCompleted reports whether GetFlowStepErrorResponse is FlowCompleted.
 func (s GetFlowStepErrorResponse) IsFlowCompleted() bool {
 	return s.Type == FlowCompletedGetFlowStepErrorResponse
+}
+
+// IsFlowConsentScopesInvalid reports whether GetFlowStepErrorResponse is FlowConsentScopesInvalid.
+func (s GetFlowStepErrorResponse) IsFlowConsentScopesInvalid() bool {
+	return s.Type == FlowConsentScopesInvalidGetFlowStepErrorResponse
 }
 
 // IsFlowCookieExpired reports whether GetFlowStepErrorResponse is FlowCookieExpired.
@@ -42797,6 +43000,27 @@ func (s GetFlowStepErrorResponse) GetFlowCompleted() (v FlowCompleted, ok bool) 
 func NewFlowCompletedGetFlowStepErrorResponse(v FlowCompleted) GetFlowStepErrorResponse {
 	var s GetFlowStepErrorResponse
 	s.SetFlowCompleted(v)
+	return s
+}
+
+// SetFlowConsentScopesInvalid sets GetFlowStepErrorResponse to FlowConsentScopesInvalid.
+func (s *GetFlowStepErrorResponse) SetFlowConsentScopesInvalid(v FlowConsentScopesInvalid) {
+	s.Type = FlowConsentScopesInvalidGetFlowStepErrorResponse
+	s.FlowConsentScopesInvalid = v
+}
+
+// GetFlowConsentScopesInvalid returns FlowConsentScopesInvalid and true boolean if GetFlowStepErrorResponse is FlowConsentScopesInvalid.
+func (s GetFlowStepErrorResponse) GetFlowConsentScopesInvalid() (v FlowConsentScopesInvalid, ok bool) {
+	if !s.IsFlowConsentScopesInvalid() {
+		return v, false
+	}
+	return s.FlowConsentScopesInvalid, true
+}
+
+// NewFlowConsentScopesInvalidGetFlowStepErrorResponse returns new GetFlowStepErrorResponse from FlowConsentScopesInvalid.
+func NewFlowConsentScopesInvalidGetFlowStepErrorResponse(v FlowConsentScopesInvalid) GetFlowStepErrorResponse {
+	var s GetFlowStepErrorResponse
+	s.SetFlowConsentScopesInvalid(v)
 	return s
 }
 
@@ -70602,6 +70826,52 @@ func (o OptFlowCompletedDetails) Get() (v FlowCompletedDetails, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptFlowCompletedDetails) Or(d FlowCompletedDetails) FlowCompletedDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptFlowConsentScopesInvalidDetails returns new OptFlowConsentScopesInvalidDetails with value set to v.
+func NewOptFlowConsentScopesInvalidDetails(v FlowConsentScopesInvalidDetails) OptFlowConsentScopesInvalidDetails {
+	return OptFlowConsentScopesInvalidDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptFlowConsentScopesInvalidDetails is optional FlowConsentScopesInvalidDetails.
+type OptFlowConsentScopesInvalidDetails struct {
+	Value FlowConsentScopesInvalidDetails
+	Set   bool
+}
+
+// IsSet returns true if OptFlowConsentScopesInvalidDetails was set.
+func (o OptFlowConsentScopesInvalidDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptFlowConsentScopesInvalidDetails) Reset() {
+	var v FlowConsentScopesInvalidDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptFlowConsentScopesInvalidDetails) SetTo(v FlowConsentScopesInvalidDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptFlowConsentScopesInvalidDetails) Get() (v FlowConsentScopesInvalidDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptFlowConsentScopesInvalidDetails) Or(d FlowConsentScopesInvalidDetails) FlowConsentScopesInvalidDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -113328,6 +113598,7 @@ type SubmitFlowStepErrorResponse struct {
 	EncKeyNotFound              EncKeyNotFound
 	EvtInvalid                  EvtInvalid
 	FlowAuthRequestInvalid      FlowAuthRequestInvalid
+	FlowConsentScopesInvalid    FlowConsentScopesInvalid
 	FlowCookieExpired           FlowCookieExpired
 	FlowCookieInvalid           FlowCookieInvalid
 	FlowIntegrity               FlowIntegrity
@@ -113387,6 +113658,7 @@ const (
 	EncKeyNotFoundSubmitFlowStepErrorResponse              SubmitFlowStepErrorResponseType = "enc_key.not_found"
 	EvtInvalidSubmitFlowStepErrorResponse                  SubmitFlowStepErrorResponseType = "evt.invalid"
 	FlowAuthRequestInvalidSubmitFlowStepErrorResponse      SubmitFlowStepErrorResponseType = "flow.auth_request_invalid"
+	FlowConsentScopesInvalidSubmitFlowStepErrorResponse    SubmitFlowStepErrorResponseType = "flow.consent_scopes_invalid"
 	FlowCookieExpiredSubmitFlowStepErrorResponse           SubmitFlowStepErrorResponseType = "flow.cookie_expired"
 	FlowCookieInvalidSubmitFlowStepErrorResponse           SubmitFlowStepErrorResponseType = "flow.cookie_invalid"
 	FlowIntegritySubmitFlowStepErrorResponse               SubmitFlowStepErrorResponseType = "flow.integrity"
@@ -113511,6 +113783,11 @@ func (s SubmitFlowStepErrorResponse) IsEvtInvalid() bool {
 // IsFlowAuthRequestInvalid reports whether SubmitFlowStepErrorResponse is FlowAuthRequestInvalid.
 func (s SubmitFlowStepErrorResponse) IsFlowAuthRequestInvalid() bool {
 	return s.Type == FlowAuthRequestInvalidSubmitFlowStepErrorResponse
+}
+
+// IsFlowConsentScopesInvalid reports whether SubmitFlowStepErrorResponse is FlowConsentScopesInvalid.
+func (s SubmitFlowStepErrorResponse) IsFlowConsentScopesInvalid() bool {
+	return s.Type == FlowConsentScopesInvalidSubmitFlowStepErrorResponse
 }
 
 // IsFlowCookieExpired reports whether SubmitFlowStepErrorResponse is FlowCookieExpired.
@@ -114058,6 +114335,27 @@ func (s SubmitFlowStepErrorResponse) GetFlowAuthRequestInvalid() (v FlowAuthRequ
 func NewFlowAuthRequestInvalidSubmitFlowStepErrorResponse(v FlowAuthRequestInvalid) SubmitFlowStepErrorResponse {
 	var s SubmitFlowStepErrorResponse
 	s.SetFlowAuthRequestInvalid(v)
+	return s
+}
+
+// SetFlowConsentScopesInvalid sets SubmitFlowStepErrorResponse to FlowConsentScopesInvalid.
+func (s *SubmitFlowStepErrorResponse) SetFlowConsentScopesInvalid(v FlowConsentScopesInvalid) {
+	s.Type = FlowConsentScopesInvalidSubmitFlowStepErrorResponse
+	s.FlowConsentScopesInvalid = v
+}
+
+// GetFlowConsentScopesInvalid returns FlowConsentScopesInvalid and true boolean if SubmitFlowStepErrorResponse is FlowConsentScopesInvalid.
+func (s SubmitFlowStepErrorResponse) GetFlowConsentScopesInvalid() (v FlowConsentScopesInvalid, ok bool) {
+	if !s.IsFlowConsentScopesInvalid() {
+		return v, false
+	}
+	return s.FlowConsentScopesInvalid, true
+}
+
+// NewFlowConsentScopesInvalidSubmitFlowStepErrorResponse returns new SubmitFlowStepErrorResponse from FlowConsentScopesInvalid.
+func NewFlowConsentScopesInvalidSubmitFlowStepErrorResponse(v FlowConsentScopesInvalid) SubmitFlowStepErrorResponse {
+	var s SubmitFlowStepErrorResponse
+	s.SetFlowConsentScopesInvalid(v)
 	return s
 }
 
