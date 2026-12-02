@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -435,8 +436,19 @@ func TestAnAgentCreatesItsOwnPersonalAccessTokenThroughTheMCPEndpoint(t *testing
 	t.Parallel()
 	project, session := personOn(t, harness.SeedProjectAdmin)
 	server := newMCPServer(t)
+	// The person at the client says yes when the endpoint asks before the
+	// PAT is created (x-zitadel-asks), and the question is kept.
+	var asked []string
+	var mu sync.Mutex
 	connect := func(t *testing.T, bearer string) *sdk.ClientSession {
-		client := sdk.NewClient(&sdk.Implementation{Name: "test", Version: "0"}, nil)
+		client := sdk.NewClient(&sdk.Implementation{Name: "test", Version: "0"}, &sdk.ClientOptions{
+			ElicitationHandler: func(_ context.Context, req *sdk.ElicitRequest) (*sdk.ElicitResult, error) {
+				mu.Lock()
+				defer mu.Unlock()
+				asked = append(asked, req.Params.Message)
+				return &sdk.ElicitResult{Action: "accept", Content: map[string]any{"confirm": true}}, nil
+			},
+		})
 		mcpSession, err := client.Connect(t.Context(), &sdk.StreamableClientTransport{
 			Endpoint:   server.URL,
 			HTTPClient: &http.Client{Transport: projectSecret{secret: bearer}},
@@ -459,6 +471,10 @@ func TestAnAgentCreatesItsOwnPersonalAccessTokenThroughTheMCPEndpoint(t *testing
 	require.False(t, created.IsError, mcpText(t, created))
 	pat := decodePAT(t, mcpText(t, created))
 	require.NotEmpty(t, pat.Token)
+	mu.Lock()
+	require.Len(t, asked, 1, "the person is asked before the PAT is created")
+	assert.Contains(t, asked[0], "createMyPersonalAccessToken")
+	mu.Unlock()
 
 	unattended := connect(t, pat.Token)
 	read, err := unattended.CallTool(t.Context(), &sdk.CallToolParams{Name: "queryUsers", Arguments: map[string]any{"project_id": project.ID}})
