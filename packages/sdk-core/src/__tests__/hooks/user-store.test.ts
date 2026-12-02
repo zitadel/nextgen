@@ -290,3 +290,56 @@ describe("userStore() after a sign-out it did not see", () => {
     expect(snapshot).toMatchObject({ status: "unauthenticated", user: null });
   });
 });
+
+describe("userStore() reconnects on settled() without a subscriber", () => {
+  it("settled() after a sign-out it did not follow returns the signed-out answer", async () => {
+    applySession({
+      project_id: "us14",
+      user_id: "user-1",
+      user: { user_id: "user-1", display: "Bob" },
+    });
+    const user = userStore({ projectId: "us14" });
+    await user.settled();
+    applySession(null);
+    await sessionStore({ projectId: "us14" }).refresh();
+
+    const snapshot = await user.settled();
+
+    expect(snapshot).toMatchObject({ status: "unauthenticated", user: null });
+  });
+});
+
+describe("userStore() refresh flag ordering", () => {
+  it("keeps isRefreshing true while a refresh is pending, after an answer is in place", async ({
+    mock,
+  }) => {
+    applySession({
+      project_id: "us16",
+      user_id: "user-1",
+      user: { user_id: "user-1", display: "Bob" },
+    });
+    const user = userStore({ projectId: "us16" });
+    const stop = user.subscribe(() => {});
+    await user.settled();
+    const held = { open: (): void => {} };
+    mock.delayNextSessionReadUntil(
+      new Promise<void>((resolve) => {
+        held.open = resolve;
+      }),
+    );
+    const refreshed = sessionStore({ projectId: "us16" }).refresh();
+    await vi.waitFor(() => {
+      expect(user.getSnapshot().isRefreshing).toBe(true);
+    });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    const whilePending = user.getSnapshot().isRefreshing;
+    held.open();
+    await refreshed;
+    stop();
+
+    expect({ whilePending, after: user.getSnapshot().isRefreshing }).toEqual({
+      whilePending: true,
+      after: false,
+    });
+  });
+});

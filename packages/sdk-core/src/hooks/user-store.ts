@@ -164,6 +164,10 @@ function createUserStore(options: ZitadelResourceOptions): ZitadelUserStore {
     views.set(snapshot, next);
     return next;
   };
+  /**
+   * Publishes a view onto this store while it is active. Set when the store follows the session.
+   */
+  let publishFromSession: ((snapshot: ZitadelUserSnapshot) => void) | undefined;
   const store = createResourceStore<ZitadelUserSnapshot>({
     initial: loading,
     hasAnswer: hasSessionAnswer,
@@ -181,6 +185,7 @@ function createUserStore(options: ZitadelResourceOptions): ZitadelUserStore {
       return session().settled().then(view);
     },
     follow: (publish) => {
+      publishFromSession = publish;
       const followed = session();
       const unsubscribe = followed.subscribe(() => {
         publish(view(followed.getSnapshot()));
@@ -191,7 +196,17 @@ function createUserStore(options: ZitadelResourceOptions): ZitadelUserStore {
     },
   });
   const ownSnapshot = store.getSnapshot;
+  const ownSettled = store.settled;
   return Object.assign(store, {
+    settled: (): Promise<ZitadelUserSnapshot> => {
+      // A store that no longer follows the session may hold an answer that the session has changed
+      // since. Reconcile with the session's cached snapshot first; this makes no request.
+      const current = session().getSnapshot();
+      if (ownSnapshot().status !== "loading" && current.status !== "loading") {
+        publishFromSession?.(view(current));
+      }
+      return ownSettled();
+    },
     getSnapshot: (): ZitadelUserSnapshot => {
       const own = ownSnapshot();
       if (own.status !== "loading") {
