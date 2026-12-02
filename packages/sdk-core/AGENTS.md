@@ -42,8 +42,8 @@ A resource is a shared browser read with a store, like `sessionStore`.
 - **Export the store and its types from `src/session.ts`.**
 - **Keep the read from rejecting:** run everything that can throw inside its `try`, and build a
   failure with `keepLastAnswer`.
-- **Test lifetime with fake timers,** and reset with `_resetSessionStoresForTesting()` after each
-  test so no clear timer outlives it.
+- **Test lifetime with fake timers:** give each test its own project ID, and let no clear timer
+  outlive the test.
 
 ## The contract spec and its cache
 

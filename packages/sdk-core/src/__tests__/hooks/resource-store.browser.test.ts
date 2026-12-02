@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
-  _resetSessionStoresForTesting,
   createKeyedResource,
   createResourceStore,
   isBrowser,
@@ -65,7 +64,6 @@ async function unhandledDuring(run: () => void): Promise<unknown[]> {
 }
 
 afterEach(() => {
-  _resetSessionStoresForTesting();
   vi.useRealTimers();
 });
 

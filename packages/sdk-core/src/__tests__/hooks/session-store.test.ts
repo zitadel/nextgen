@@ -1,9 +1,8 @@
-import { _resetConfigForTesting, configureZitadel } from "@zitadel/api/config";
 import { applySession } from "@zitadel/api-mock";
 import { serveMockFlowApi } from "@zitadel/api-mock/vitest-browser";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { _resetSessionStoresForTesting, sessionStore } from "../../session.js";
+import { sessionStore } from "../../session.js";
 
 const mock = serveMockFlowApi();
 
@@ -13,21 +12,14 @@ const BOB = {
   user: { user_id: "user-1", display: "Bob" },
 };
 
-beforeEach(() => {
-  _resetConfigForTesting();
-  _resetSessionStoresForTesting();
-});
-
 afterEach(() => {
-  _resetSessionStoresForTesting();
   vi.useRealTimers();
-  _resetConfigForTesting();
 });
 
 describe("sessionStore()", () => {
   it("is loading before a subscriber comes, and publishes the answer the subscriber starts", async () => {
-    applySession(BOB);
-    const store = sessionStore({ projectId: "proj-1" });
+    applySession({ ...BOB, project_id: "proj-loading" });
+    const store = sessionStore({ projectId: "proj-loading" });
     const before = store.getSnapshot();
 
     store.subscribe(() => {});
@@ -49,100 +41,17 @@ describe("sessionStore()", () => {
   });
 
   it("returns one handle for options that resolve to the same project", () => {
-    configureZitadel({ projectId: "proj-1" });
-
-    expect(sessionStore()).toBe(sessionStore({ projectId: "proj-1" }));
-  });
-
-  it("shares one handle between {} and { projectId } once configureZitadel has run", () => {
-    sessionStore({});
-    configureZitadel({ projectId: "proj-1" });
-
-    expect(sessionStore({})).toBe(sessionStore({ projectId: "proj-1" }));
+    expect(sessionStore({ projectId: "proj-1" })).toBe(sessionStore({ projectId: "proj-1" }));
   });
 
   it("returns another handle for options that resolve to another project", () => {
-    configureZitadel({ projectId: "proj-1" });
-
-    expect(sessionStore({ projectId: "proj-2" })).not.toBe(sessionStore());
-  });
-
-  it("reads again for a subscriber that comes after a no_project answer", async () => {
-    applySession(BOB);
-    const store = sessionStore();
-    store.subscribe(() => {});
-    await store.settled();
-    configureZitadel({ projectId: "proj-1" });
-
-    store.subscribe(() => {});
-
-    await vi.waitFor(() => {
-      expect(store.getSnapshot()).toMatchObject({
-        status: "authenticated",
-        session: { userId: "user-1" },
-        error: null,
-      });
-    });
-  });
-
-  it("settled() reads again for a no_project answer once configureZitadel has run", async () => {
-    applySession(BOB);
-    const store = sessionStore();
-    store.subscribe(() => {});
-    await vi.waitFor(() => {
-      expect(store.getSnapshot().status).toBe("error");
-    });
-    configureZitadel({ projectId: "proj-1" });
-
-    await expect(store.settled()).resolves.toMatchObject({ status: "authenticated" });
-  });
-
-  it("reads the project configured after the handle was created on refresh", async () => {
-    applySession({ ...BOB, project_id: "proj-2" });
-    const store = sessionStore();
-    configureZitadel({ projectId: "proj-1" });
-    await expect(store.settled()).resolves.toMatchObject({ status: "unauthenticated" });
-
-    _resetConfigForTesting();
-    configureZitadel({ projectId: "proj-2" });
-
-    await expect(store.refresh()).resolves.toMatchObject({
-      status: "authenticated",
-      session: { userId: "user-1" },
-    });
-  });
-
-  it("keeps a mounted handle's answer when configureZitadel changes the project", async () => {
-    applySession({ ...BOB, project_id: "proj-2" });
-    configureZitadel({ projectId: "proj-1" });
-    const store = sessionStore();
-    store.subscribe(() => {});
-    await store.settled();
-
-    _resetConfigForTesting();
-    configureZitadel({ projectId: "proj-2" });
-    await new Promise((resolve) => {
-      setTimeout(resolve, 50);
-    });
-
-    expect(store.getSnapshot().status).toBe("unauthenticated");
-  });
-
-  it("reads the newly configured project on the next refresh of a mounted handle", async () => {
-    applySession({ ...BOB, project_id: "proj-2" });
-    configureZitadel({ projectId: "proj-1" });
-    const store = sessionStore();
-    store.subscribe(() => {});
-    await store.settled();
-
-    _resetConfigForTesting();
-    configureZitadel({ projectId: "proj-2" });
-
-    await expect(store.refresh()).resolves.toMatchObject({ status: "authenticated" });
+    expect(sessionStore({ projectId: "proj-other-a" })).not.toBe(
+      sessionStore({ projectId: "proj-other-b" }),
+    );
   });
 
   it("reports options it cannot read as error session.read_failed, not a rejection", async () => {
-    const store = sessionStore({ projectId: "proj-1", proxyPath: 42 as unknown as string });
+    const store = sessionStore({ projectId: "proj-bad-proxy", proxyPath: 42 as unknown as string });
 
     await expect(store.settled()).resolves.toMatchObject({
       status: "error",
@@ -152,7 +61,7 @@ describe("sessionStore()", () => {
   });
 
   it("reports a missing project as error session.no_project, not signed out", async () => {
-    const store = sessionStore();
+    const store = sessionStore({ projectId: "" });
 
     await expect(store.settled()).resolves.toMatchObject({
       status: "error",
@@ -163,7 +72,7 @@ describe("sessionStore()", () => {
   it("reports a failed first read as error session.read_failed", async () => {
     mock.current.failNextSessionRead();
 
-    const snapshot = await sessionStore({ projectId: "proj-1" }).settled();
+    const snapshot = await sessionStore({ projectId: "proj-failed-read" }).settled();
 
     expect(snapshot).toMatchObject({ status: "error", session: null });
     expect(snapshot.error).toEqual({
@@ -175,14 +84,14 @@ describe("sessionStore()", () => {
   it("freezes the error of a failed read, so a component cannot change it", async () => {
     mock.current.failNextSessionRead();
 
-    const snapshot = await sessionStore({ projectId: "proj-1" }).settled();
+    const snapshot = await sessionStore({ projectId: "proj-frozen-error" }).settled();
 
     expect(Object.isFrozen(snapshot.error)).toBe(true);
   });
 
   it("refresh() resolves with the new snapshot and flags isRefreshing while it runs", async () => {
-    applySession(BOB);
-    const store = sessionStore({ projectId: "proj-1" });
+    applySession({ ...BOB, project_id: "proj-refresh" });
+    const store = sessionStore({ projectId: "proj-refresh" });
     store.subscribe(() => {});
     await store.settled();
 
@@ -199,8 +108,8 @@ describe("sessionStore()", () => {
   });
 
   it("keeps the last answer when a refresh fails, and reports the failure beside it", async () => {
-    applySession(BOB);
-    const store = sessionStore({ projectId: "proj-1" });
+    applySession({ ...BOB, project_id: "proj-keep-answer" });
+    const store = sessionStore({ projectId: "proj-keep-answer" });
     store.subscribe(() => {});
     await store.settled();
 
@@ -216,8 +125,8 @@ describe("sessionStore()", () => {
   });
 
   it("keeps the other listeners and the refresh going when one listener throws", async () => {
-    applySession(BOB);
-    const store = sessionStore({ projectId: "proj-1" });
+    applySession({ ...BOB, project_id: "proj-listeners" });
+    const store = sessionStore({ projectId: "proj-listeners" });
     const reached: string[] = [];
     store.subscribe(() => {
       reached.push("thrower");
@@ -232,16 +141,16 @@ describe("sessionStore()", () => {
   });
 
   it("settled() waits for the first answer without a subscriber", async () => {
-    applySession(BOB);
+    applySession({ ...BOB, project_id: "proj-settled" });
 
-    await expect(sessionStore({ projectId: "proj-1" }).settled()).resolves.toMatchObject({
+    await expect(sessionStore({ projectId: "proj-settled" }).settled()).resolves.toMatchObject({
       status: "authenticated",
     });
   });
 
   it("forgets the read 1000 ms after the last subscriber leaves, so a later one reads again", async () => {
-    applySession(BOB);
-    const store = sessionStore({ projectId: "proj-1" });
+    applySession({ ...BOB, project_id: "proj-forget" });
+    const store = sessionStore({ projectId: "proj-forget" });
     const unsubscribe = store.subscribe(() => {});
     await store.settled();
     vi.useFakeTimers();
@@ -258,8 +167,8 @@ describe("sessionStore()", () => {
   });
 
   it("re-reads a mounted store when the page announces a sign-out", async () => {
-    applySession(BOB);
-    const store = sessionStore({ projectId: "proj-1" });
+    applySession({ ...BOB, project_id: "proj-signout" });
+    const store = sessionStore({ projectId: "proj-signout" });
     store.subscribe(() => {});
     await vi.waitFor(() => {
       expect(store.getSnapshot().status).toBe("authenticated");

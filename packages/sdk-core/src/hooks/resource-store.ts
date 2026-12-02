@@ -146,8 +146,6 @@ export interface ResourceStoreOptions<S extends ResourceSnapshot> {
 /**
  * The clear timers that are pending on this page, so that a test can cancel them.
  */
-const pendingClears = new Set<ReturnType<typeof setTimeout>>();
-
 /**
  * What the module tracks about a store that {@link createResourceStore} created.
  */
@@ -335,16 +333,12 @@ export function createResourceStore<S extends ResourceSnapshot>(
   function cancelClear(): void {
     if (timer !== undefined) {
       clearTimeout(timer);
-      pendingClears.delete(timer);
       timer = undefined;
     }
   }
 
   function clear(): void {
-    if (timer !== undefined) {
-      pendingClears.delete(timer);
-      timer = undefined;
-    }
+    timer = undefined;
     active = false;
     reading = false;
     generation++;
@@ -369,7 +363,6 @@ export function createResourceStore<S extends ResourceSnapshot>(
     if (holders === 0 && active) {
       cancelClear();
       timer = setTimeout(clear, CLEAR_DELAY_MS);
-      pendingClears.add(timer);
     }
   }
 
@@ -591,11 +584,6 @@ function keyOfOptions(options: ZitadelResourceOptions): string {
 }
 
 /**
- * The handle maps of every keyed resource, so that a test can forget them all at once.
- */
-const handleMaps = new Set<Map<string, unknown>>();
-
-/**
  * The sign-out handlers of a page, and whether the page listens for the sign-out event.
  */
 interface SignoutRegistry {
@@ -693,7 +681,6 @@ export function createKeyedResource<H extends object>(
   options: KeyedResourceOptions<H>,
 ): (resourceOptions?: ZitadelResourceOptions) => H {
   const handles = new Map<string, { readonly handle: H; readonly proxyPath: string }>();
-  handleMaps.add(handles);
   if (options.onSignout) {
     const onSignout = options.onSignout;
     signout.handlers.add(() => {
@@ -735,22 +722,4 @@ export function createKeyedResource<H extends object>(
     });
     return handle;
   };
-}
-
-/**
- * Forgets every shared handle and cancels every pending clear, so that each test starts from a
- * fresh page and leaves no timer behind.
- *
- * It is for tests only. Calling it in an app drops the reads that mounted components still use.
- *
- * @internal
- */
-export function _resetSessionStoresForTesting(): void {
-  for (const handles of handleMaps) {
-    handles.clear();
-  }
-  for (const timer of pendingClears) {
-    clearTimeout(timer);
-  }
-  pendingClears.clear();
 }
