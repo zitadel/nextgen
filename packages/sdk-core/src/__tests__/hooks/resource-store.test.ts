@@ -628,6 +628,40 @@ describe("createResourceStore() refreshes started by a subscriber", () => {
   });
 });
 
+describe("createResourceStore() when a completed answer starts a newer refresh", () => {
+  it("resolves the older refresh with the newer answer that a completion notification started", async () => {
+    const pending: ((value: Item) => void)[] = [];
+    const store = createResourceStore<Item>({
+      initial,
+      hasAnswer: (snapshot) => snapshot.value !== null,
+      read: (previous) => {
+        if (previous.value === null) {
+          return item("first");
+        }
+        return new Promise<Item>((resolve) => {
+          pending.push(resolve);
+        });
+      },
+    });
+    await store.settled();
+    let newer: Promise<Item> | undefined;
+    store.subscribe(() => {
+      if (store.getSnapshot().value === "older" && newer === undefined) {
+        newer = store.refresh();
+      }
+    });
+
+    const older = store.refresh();
+    pending[0]?.(item("older"));
+    await vi.waitFor(() => {
+      expect(newer).toBeDefined();
+    });
+    pending[1]?.(item("newest"));
+
+    await expect(older).resolves.toEqual(item("newest"));
+  });
+});
+
 describe("keepLastAnswer()", () => {
   const failure: Failable = { value: null, error: "boom", isRefreshing: false };
 
