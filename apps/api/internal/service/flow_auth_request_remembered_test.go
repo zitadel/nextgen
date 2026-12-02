@@ -71,6 +71,16 @@ func TestFlowAuthRequests_AnAnswerForAClientThatChangedIsNotRemembered(t *testin
 	assert.Equal(t, 1, w.requests.calls, "the request is still answered")
 }
 
+// A flow sealed before it kept the client its step showed holds none: its
+// answer is answered, but not remembered.
+func TestFlowAuthRequests_AnAnswerThatNamesNoShownClientIsNotRemembered(t *testing.T) {
+	t.Parallel()
+	request := withoutSecretScopes(rememberingRequest("https://client.example.test/callback"))
+	w := answers(t, webClient, request, "", "user.read")
+	assert.Nil(t, w.put, "nothing is remembered without the client the step showed")
+	assert.Equal(t, 1, w.requests.calls, "the request is still answered")
+}
+
 // asks runs Consent for request with remembered stored.
 func asks(t *testing.T, doc domain.ApplicationClientDocument, request *domain.AuthRequest, remembered *domain.Consent) *flowengine.Consent {
 	t.Helper()

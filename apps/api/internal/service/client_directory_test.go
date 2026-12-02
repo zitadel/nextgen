@@ -280,6 +280,10 @@ func TestClientDirectory_TheCLI(t *testing.T) {
 			// The consent step names the server as who vouches for it.
 			shown, err := directory.RequestClient(t.Context(), domain.PlatformProjectID, "dep_1", cliClientID)
 			require.NoError(t, err)
+			// It has a digest, as every client the step shows does: an answer
+			// is remembered for the client the step showed.
+			assert.Len(t, shown.Digest, 64)
+			shown.Digest = ""
 			assert.Equal(t, &service.RequestClient{Name: domain.CLIClientName, Public: true, DocumentHost: clientHost(t, cliClientID)}, shown)
 
 			_, err = directory.AuthenticateClient(t.Context(), domain.PlatformProjectID, "dep_1", cliClientID, "a-secret")

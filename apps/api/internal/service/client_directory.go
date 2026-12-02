@@ -243,7 +243,11 @@ func (d *ClientDirectory) RequestClient(ctx context.Context, projectID, deployme
 		if err != nil {
 			return nil, err
 		}
-		return &RequestClient{Name: document.Name, Public: true, DocumentHost: clientDocumentHost(clientID)}, nil
+		digest, err := clientDigest(document.Name, document)
+		if err != nil {
+			return nil, err
+		}
+		return &RequestClient{Name: document.Name, Public: true, DocumentHost: clientDocumentHost(clientID), Digest: digest}, nil
 	}
 	if domain.IsClientDocumentID(clientID) {
 		document, err := d.document(ctx, projectID, deploymentID, clientID)

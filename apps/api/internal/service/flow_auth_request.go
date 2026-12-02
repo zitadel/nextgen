@@ -235,7 +235,9 @@ func (a *FlowAuthRequests) remember(ctx context.Context, in flowengine.AuthReque
 	}
 	// The client changed while the step showed: the person answered for the
 	// client they saw, and a later request of this one starts from nothing.
-	if in.ShownDigest != client.Digest {
+	// A flow that holds no shown client, sealed before the flow kept it, is
+	// answered but not remembered either.
+	if in.ShownDigest == "" || in.ShownDigest != client.Digest {
 		return nil
 	}
 	never, err := a.never(request.Resource)
