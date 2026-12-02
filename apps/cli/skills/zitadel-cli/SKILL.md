@@ -1220,35 +1220,16 @@ client ID that is no such URL. No project's own issuer admits such clients
 yet, so the file changes nothing when deployed; a self-hosted server sets it
 for its own API with `oauth.client_document_hosts`.
 
-An SPA's dev proxy (`vite.config.*`, Angular's `proxy.conf.cjs`) keeps the
-app's session in a cookie of its own project, `zitadel_session_<project id>`
-on `http://localhost` and `__Host-zitadel_session_<project id>` over https.
-`doctor` fails (`managed-files`, `outdated managed config wiring`) on the
-session-cookie hooks a CLI wrote before these names: the server no longer
-reads the cookies they keep. `doctor --fix` replaces hooks that are as the CLI
-wrote them; ones changed by hand must be updated by hand, which the failure
-says. Browsers signed in before the change sign in again.
-
-A Vite app's dev proxy (React, Vue, Solid, Svelte, Qwik) reaches the server
-at `ZITADEL_URL`, read with Vite's `loadEnv`: the process environment first,
-then `.env.development.local` (which `setup` writes it to, beside
-`.env.local`), `.env.development`, `.env.local` and `.env`, then the address
-`setup` ran against, which `vite.config.*` carries as the fallback. So a test
-run points the app at its own server through the environment, and an app
-without the variable keeps working. An empty value counts as unset and hides
-the sources below it: an empty `ZITADEL_URL` in the process environment skips
-the env files and lands on the fallback. A value that is no http(s) URL stops
-the config from loading, `vite build` included, naming the variable; one with a
-path is reduced to its origin. A proxy an older CLI wrote fixes the address in
-`vite.config.*`: it still works, and `doctor` warns (`managed-files`,
-`unapplied managed config edit(s)`). `doctor --fix`, which `upgrade` runs,
-turns it into the current target with that address as the fallback, moving
-nothing between files, so with the env files as they are the app reaches the
-same server; a `ZITADEL_URL` the shell or CI exports now takes effect. It leaves the proxy alone, with a warning naming both
-addresses and the file, while the env files set `ZITADEL_URL` to another
-server, and it warns about a proxy changed by hand or a target set on purpose
-without touching either. Angular's `proxy.conf.cjs` reads the process
-environment, then `.env.local`, and stops when neither sets `ZITADEL_URL`.
+An SPA's dev proxy (`vite.config.*`, Angular's `proxy.conf.cjs`) is a plain
+rewrite of `/__nextgen` to the server at `ZITADEL_URL`. It adds no header and no
+credential: the browser sends the project's publishable key on sign-in, and the
+app passes it to the SDK. `setup` writes the key to `.env.local`, as
+`VITE_ZITADEL_PUBLISHABLE_KEY` for the Vite apps and `ZITADEL_PREVIEW_TOKEN` for
+Angular. A Vite app reads `ZITADEL_URL` with `loadEnv`, from the process
+environment, then the env files, then the address `setup` ran against. A proxy
+an earlier CLI wrote is reported as outdated, and `doctor --fix` replaces it. A
+value that is no http(s) URL stops the config from loading, naming the variable.
+Angular's `proxy.conf.cjs` reads the process environment, then `.env.local`.
 
 The `src/app/app.ts` `setup` writes into an Angular app imports its project id
 from `src/app/zitadel-project.ts`, a git-ignored module setup writes once and

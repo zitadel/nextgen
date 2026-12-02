@@ -1,5 +1,5 @@
 import type { FileOp } from "@/lib/orca/patchers/rule/file-writer/types";
-import type { DevelopmentServerUrl, PatchContext, PatchView } from "@/lib/orca/patchers/types";
+import type { PatchContext, PatchView } from "@/lib/orca/patchers/types";
 import { AbstractRulePatcher } from "@/lib/orca/patchers/rule/base";
 import { PUBLIC_PROJECT_ID_VARIABLE } from "@/lib/orca/patchers/rule/public-project-id";
 import {
@@ -7,13 +7,7 @@ import {
   type RootMount,
   viteEntry,
 } from "@/lib/orca/patchers/rule/root-component";
-import {
-  type ViteSupport,
-  buildViteApiPrefixOp,
-  buildViteProxyOp,
-  buildViteServerAddressOp,
-  buildViteSessionCookieOp,
-} from "@/lib/orca/patchers/rule/vite-support";
+import { type ViteSupport, buildViteProxyOp } from "@/lib/orca/patchers/rule/vite-support";
 import { appTemplate } from "./templates";
 
 const SDK_DEPENDENCY = "@zitadel/sdk-qwik";
@@ -51,18 +45,6 @@ export class QwikPatcher extends AbstractRulePatcher implements ViteSupport {
     return buildViteProxyOp(devPort, server, previousPort);
   }
 
-  viteSessionCookieOp(): FileOp {
-    return buildViteSessionCookieOp();
-  }
-
-  viteApiPrefixOp(): FileOp {
-    return buildViteApiPrefixOp();
-  }
-
-  viteServerAddressOp(override?: DevelopmentServerUrl): FileOp {
-    return buildViteServerAddressOp(override);
-  }
-
   protected override async preflight(_ctx: PatchContext, cwd: string): Promise<void> {
     await assertMountsRootComponent(cwd, await viteEntry(cwd), ROOT);
   }
@@ -75,9 +57,6 @@ export class QwikPatcher extends AbstractRulePatcher implements ViteSupport {
     return [
       { kind: "write", path: ROOT.path, contents: appTemplate(ctx) },
       this.viteProxyOp(ctx.framework.devPort, ctx.server),
-      this.viteSessionCookieOp(),
-      this.viteApiPrefixOp(),
-      this.viteServerAddressOp(this.developmentServerUrl(ctx)),
       // Vite only exposes VITE_-prefixed vars to client code (import.meta.env).
       {
         kind: "merge-env",
