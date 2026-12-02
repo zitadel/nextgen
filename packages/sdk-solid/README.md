@@ -85,7 +85,7 @@ import { createSession } from '@zitadel/sdk-solid';
 import { Show } from 'solid-js';
 
 export function AccountMenu() {
-  const session = createSession({ project });
+  const session = createSession();
   return (
     <Show when={session.status !== 'loading'}>
       <Show when={session.status !== 'error'} fallback={<span role="alert">Session unavailable</span>}>
@@ -100,7 +100,7 @@ export function AccountMenu() {
 
 Read the result by property access, so that `session.status` stays reactive in JSX; do not destructure it, because that reads it once.
 
-The options are `project`, `projectId` and `proxyPath`, as the widgets take them. Unset values fall back to `configureZitadel()`, and the proxy path then to `/__nextgen`. Without any project id the snapshot is an `error` with the code `session.no_project`, which is a misconfiguration and not a signed-out visitor. The zero-argument form reads the project that `configureZitadel()` set up in this browser page. The result holds the snapshot's fields and `refresh`:
+The project and proxy path come from `configureZitadel()`, and the proxy path falls back to `/__nextgen`. Without any project id the snapshot is an `error` with the code `session.no_project`, which is a misconfiguration and not a signed-out visitor. It reads the project that `configureZitadel()` set up in this browser page. The result holds the snapshot's fields and `refresh`:
 
 | Field | Meaning |
 | --- | --- |
@@ -118,12 +118,12 @@ Sign-in and sign-out navigate (`postSignInUrl`, `postSignOutUrl`), and the next 
 import { ZitadelLogin, createSession } from '@zitadel/sdk-solid';
 
 export function SignIn() {
-  const session = createSession({ project });
+  const session = createSession();
   return <ZitadelLogin project={project} />;
 }
 ```
 
-Outside components, `sessionStore({ project })` returns the same shared read: `settled()` resolves with the first answer, for a route guard or loader, and `refresh()` reads again.
+Outside components, `sessionStore()` returns the same shared read: `settled()` resolves with the first answer, for a route guard or loader, and `refresh()` reads again.
 
 ## Reading the signed-in user
 

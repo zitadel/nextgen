@@ -86,13 +86,13 @@ Logout and the signed-in session card take the same `:project` handle:
   there updates every component. The stock login widget sets the session cookie
   only when `post-sign-in-url` is set, after its flow-complete event, so a
   `refresh` inside the flow-complete handler reads the previous state; read the
-  session after the next page load instead. The zero-argument form reads the
+  session after the next page load instead. It reads the
   project that `configureZitadel()` set up in this browser page. A mounted hook reads again only on `refresh`. The README has
-  the options, the result fields and the statuses.
+  the result fields and the statuses.
 - For an app's own UI that needs only who is signed in, read the user with the
   `useUser()` composable, passing the same `project`. It is the user view of the
   session: it shares the read of `useSession`, loads the same way and never
-  carries a token. The README has the options, the result fields and the
+  carries a token. The README has the result fields and the
   statuses.
 
 ## Widget props and events

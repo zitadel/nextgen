@@ -4,7 +4,7 @@ import { configDefaults, defineConfig } from "vitest/config";
 
 import { baseTest, edgeProject, edgeSpecs } from "@zitadel/vitest-config";
 
-import { renderServerLogin } from "./src/__tests__/server-markup.node";
+import { renderBindHarness, renderServerLogin } from "./src/__tests__/server-markup.node";
 
 /**
  * Two projects in one config:
@@ -48,7 +48,10 @@ export default defineConfig({
             provider: playwright(),
             headless: true,
             instances: [{ browser: "chromium" }],
-            commands: { renderServerLogin: (_context, props) => renderServerLogin(props) },
+            commands: {
+              renderServerLogin: (_context, props) => renderServerLogin(props),
+              renderBindHarness: () => renderBindHarness(),
+            },
           },
         },
       },

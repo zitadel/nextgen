@@ -46,3 +46,23 @@ export async function renderServerLogin(props: ServerLoginProps): Promise<string
   const sdk = (await vite.ssrLoadModule("/src/index.tsx")) as typeof import("../index");
   return web.renderToString(() => solidJs.createComponent(sdk.ZitadelLogin, props));
 }
+
+/**
+ * Renders the bind harness on the server, so the hydration spec starts from the markup a server
+ * would send. The harness reads nothing on the server and stays `loading`.
+ */
+export async function renderBindHarness(): Promise<string> {
+  const vite = await serverBuild();
+  if (!("customElements" in globalThis)) {
+    Object.defineProperty(globalThis, "customElements", {
+      configurable: true,
+      value: { define: () => {} },
+    });
+  }
+  const solidJs = (await vite.ssrLoadModule("solid-js")) as typeof import("solid-js");
+  const web = (await vite.ssrLoadModule("solid-js/web")) as typeof import("solid-js/web");
+  const harness = (await vite.ssrLoadModule(
+    "/src/__tests__/bind-harness.tsx",
+  )) as typeof import("./bind-harness");
+  return web.renderToString(() => solidJs.createComponent(harness.BindHarness, {}));
+}

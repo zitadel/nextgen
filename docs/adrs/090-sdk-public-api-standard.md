@@ -246,10 +246,10 @@ matches the server markup. `error` means that no answer exists yet, with the cod
 than a session or a signed-out answer); a later failed refresh keeps the last answer and reports `error`
 beside it. The result type is `ZitadelSessionResult` in every SDK, which in `sdk-react` was
 `ZitadelUseSessionResult` before this rename. `refresh` resolves with the snapshot of the newest read and
-never rejects. Sign-out can refresh the UI in place: the sign-out handler of the stock session card runs after the session cookie is cleared, so calling `refresh` there updates every component. The stock login widget sets the session cookie only when `post-sign-in-url` is set, after its flow-complete event, so a `refresh` inside the flow-complete handler reads the previous state; read the session after the next page load instead. The zero-argument form reads the project that `configureZitadel()` set up in this browser page. In Qwik Router, pass `project` or `projectId`, because a route's `configureZitadel()` call does not run in the browser.
+never rejects. Sign-out can refresh the UI in place: the sign-out handler of the stock session card runs after the session cookie is cleared, so calling `refresh` there updates every component. The stock login widget sets the session cookie only when `post-sign-in-url` is set, after its flow-complete event, so a `refresh` inside the flow-complete handler reads the previous state; read the session after the next page load instead. It reads the project that `configureZitadel()` set up in this browser page. In Qwik Router, pass `project` or `projectId`, because a route's `configureZitadel()` call does not run in the browser.
 Unsubscribing happens when the owner is destroyed.
 
-Handles are keyed on the project the options resolve to, and the project is read per request:
+Handles are keyed on the resolved project, and the project is read per request:
 `sessionStore()` and `sessionStore({ projectId })` share one handle once `configureZitadel()` has set up that
 project, and each read resolves the project from the options and `configureZitadel()` at that moment, so a
 handle created before `configureZitadel()` runs reads the configured project once it has run. React runs its function on every render, so changed options pick another handle. The

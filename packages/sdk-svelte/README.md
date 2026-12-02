@@ -84,7 +84,7 @@ When your callback for `zitadel-flow-complete`, `zitadel-flow-redirect` or `zita
 <script lang="ts">
   import { zitadelSession } from '@zitadel/sdk-svelte';
 
-  const session = zitadelSession({ project });
+  const session = zitadelSession();
 </script>
 
 {#if $session.status === 'loading'}
@@ -100,7 +100,7 @@ When your callback for `zitadel-flow-complete`, `zitadel-flow-redirect` or `zita
 
 The hook returns a readable Svelte store of the result, so read it as `$session`; `refresh` is also on the store itself, as `session.refresh()`.
 
-The options are `project`, `projectId` and `proxyPath`, as the widgets take them. Unset values fall back to `configureZitadel()`, and the proxy path then to `/__nextgen`. Without any project id the snapshot is an `error` with the code `session.no_project`, which is a misconfiguration and not a signed-out visitor. The zero-argument form reads the project that `configureZitadel()` set up in this browser page. The result holds the snapshot's fields and `refresh`:
+The project and proxy path come from `configureZitadel()`, and the proxy path falls back to `/__nextgen`. Without any project id the snapshot is an `error` with the code `session.no_project`, which is a misconfiguration and not a signed-out visitor. It reads the project that `configureZitadel()` set up in this browser page. The result holds the snapshot's fields and `refresh`:
 
 | Field | Meaning |
 | --- | --- |
@@ -118,13 +118,13 @@ Sign-in and sign-out navigate (`postSignInUrl`, `postSignOutUrl`), and the next 
 <script lang="ts">
   import { ZitadelLogin, zitadelSession } from '@zitadel/sdk-svelte';
 
-  const session = zitadelSession({ project });
+  const session = zitadelSession();
 </script>
 
 <ZitadelLogin {project} />
 ```
 
-Outside components, `sessionStore({ project })` returns the same shared read: `settled()` resolves with the first answer, for a route guard or loader, and `refresh()` reads again.
+Outside components, `sessionStore()` returns the same shared read: `settled()` resolves with the first answer, for a route guard or loader, and `refresh()` reads again.
 
 ## Reading the signed-in user
 

@@ -51,7 +51,7 @@ as `ZitadelSession`).
 import { useSession } from '@zitadel/sdk-react';
 
 export function AccountMenu() {
-  const { status, session } = useSession({ project });
+  const { status, session } = useSession();
   if (status === 'loading') return null;
   if (status === 'error') return <span role="alert">Session unavailable</span>;
   return status === 'authenticated'
@@ -60,7 +60,7 @@ export function AccountMenu() {
 }
 ```
 
-The options are `project`, `projectId` and `proxyPath`, as the widgets take them. Unset values fall back to `configureZitadel()`, and the proxy path then to `/__nextgen`. Without any project id the snapshot is an `error` with the code `session.no_project`, which is a misconfiguration and not a signed-out visitor. The zero-argument form reads the project that `configureZitadel()` set up in this browser page. The result holds the snapshot's fields and `refresh`:
+The project and proxy path come from `configureZitadel()`, and the proxy path falls back to `/__nextgen`. Without any project id the snapshot is an `error` with the code `session.no_project`, which is a misconfiguration and not a signed-out visitor. It reads the project that `configureZitadel()` set up in this browser page. The result holds the snapshot's fields and `refresh`:
 
 | Field | Meaning |
 | --- | --- |
@@ -78,12 +78,12 @@ Sign-in and sign-out navigate (`postSignInUrl`, `postSignOutUrl`), and the next 
 import { ZitadelSession, useSession } from '@zitadel/sdk-react';
 
 export function Account() {
-  const { refresh } = useSession({ project });
+  const { refresh } = useSession();
   return <ZitadelSession project={project} postSignOutUrl="/login" onSignout={() => refresh()} />;
 }
 ```
 
-Outside components, `sessionStore({ project })` returns the same shared read: `settled()` resolves with the first answer, for a route guard or loader, and `refresh()` reads again.
+Outside components, `sessionStore()` returns the same shared read: `settled()` resolves with the first answer, for a route guard or loader, and `refresh()` reads again.
 
 ## Reading the signed-in user
 

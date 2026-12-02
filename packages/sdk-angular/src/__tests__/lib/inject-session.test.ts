@@ -1,4 +1,5 @@
 import { it } from "@zitadel/api-mock/vitest-browser";
+import { commands } from "vitest/browser";
 import { ApplicationRef, Component } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { render, screen, waitFor } from "@testing-library/angular";
@@ -126,9 +127,9 @@ describe("injectSession()", () => {
     });
   });
 
-  it("renders the loading status on the server", () => {
-    const result = TestBed.runInInjectionContext(() => injectSession());
+  it("renders the loading status on the server", async () => {
+    const html = await commands.renderServer("<bind-harness />");
 
-    expect(result.status()).toBe("loading");
+    expect(html).toContain("loading");
   });
 });

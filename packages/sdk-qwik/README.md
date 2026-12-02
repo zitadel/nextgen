@@ -89,7 +89,7 @@ import { component$ } from '@qwik.dev/core';
 import { useSession } from '@zitadel/sdk-qwik';
 
 export const AccountMenu = component$(() => {
-  const session = useSession({ project });
+  const session = useSession();
   if (session.status === 'loading') return null;
   if (session.status === 'error') return <span role="alert">Session unavailable</span>;
   return session.status === 'authenticated'
@@ -100,7 +100,7 @@ export const AccountMenu = component$(() => {
 
 The result is a Qwik store: read its fields in the component's JSX or in a `track` call, and do not destructure the result before the JSX, because a copied value no longer updates. `refresh` is a QRL, so it is serializable and callable from other QRLs and event handlers.
 
-The options are `project`, `projectId` and `proxyPath`, as the widgets take them. Unset values fall back to `configureZitadel()`, and the proxy path then to `/__nextgen`. Without any project id the snapshot is an `error` with the code `session.no_project`, which is a misconfiguration and not a signed-out visitor. The zero-argument form reads the project that `configureZitadel()` set up in this browser page; in Qwik Router, pass `project` or `projectId`, because a route's `configureZitadel()` call does not run in the browser. The result holds the snapshot's fields and `refresh`:
+The project and proxy path come from `configureZitadel()`, and the proxy path falls back to `/__nextgen`. Without any project id the snapshot is an `error` with the code `session.no_project`, which is a misconfiguration and not a signed-out visitor. It reads the project that `configureZitadel()` set up in this browser page; in Qwik Router, pass `project` or `projectId`, because a route's `configureZitadel()` call does not run in the browser. The result holds the snapshot's fields and `refresh`:
 
 | Field | Meaning |
 | --- | --- |
@@ -119,12 +119,12 @@ import { component$ } from '@qwik.dev/core';
 import { ZitadelLogin, useSession } from '@zitadel/sdk-qwik';
 
 export const SignIn = component$(() => {
-  const session = useSession({ project });
+  const session = useSession();
   return <ZitadelLogin project={project} />;
 });
 ```
 
-Outside components, `sessionStore({ project })` returns the same shared read: `settled()` resolves with the first answer, for a route guard or loader, and `refresh()` reads again.
+Outside components, `sessionStore()` returns the same shared read: `settled()` resolves with the first answer, for a route guard or loader, and `refresh()` reads again.
 
 ## Reading the signed-in user
 

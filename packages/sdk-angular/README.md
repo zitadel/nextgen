@@ -116,13 +116,13 @@ import { injectSession } from '@zitadel/sdk-angular';
   `,
 })
 export class AccountMenu {
-  protected readonly session = injectSession({ project });
+  protected readonly session = injectSession();
 }
 ```
 
 Call it in an injection context, such as a field initializer or the constructor of a component or service. The subscription ends when the owner is destroyed, through `DestroyRef`. `status`, `session`, `error` and `isRefreshing` are read-only signals.
 
-The options are `project`, `projectId` and `proxyPath`, as the widgets take them. Unset values fall back to `configureZitadel()`, and the proxy path then to `/__nextgen`. Without any project id the snapshot is an `error` with the code `session.no_project`, which is a misconfiguration and not a signed-out visitor. The zero-argument form reads the project that `configureZitadel()` set up in this browser page. The result holds the snapshot's fields and `refresh`:
+The project and proxy path come from `configureZitadel()`, and the proxy path falls back to `/__nextgen`. Without any project id the snapshot is an `error` with the code `session.no_project`, which is a misconfiguration and not a signed-out visitor. It reads the project that `configureZitadel()` set up in this browser page. The result holds the snapshot's fields and `refresh`:
 
 | Field | Meaning |
 | --- | --- |
@@ -147,11 +147,11 @@ import { ZitadelLogin, injectSession } from '@zitadel/sdk-angular';
   template: `<zitadel-auth-login [project]="project" />`,
 })
 export class SignIn {
-  protected readonly session = injectSession({ project });
+  protected readonly session = injectSession();
 }
 ```
 
-Outside components, `sessionStore({ project })` returns the same shared read: `settled()` resolves with the first answer, for a route guard or loader, and `refresh()` reads again.
+Outside components, `sessionStore()` returns the same shared read: `settled()` resolves with the first answer, for a route guard or loader, and `refresh()` reads again.
 
 ## Reading the signed-in user
 

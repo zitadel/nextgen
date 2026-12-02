@@ -227,7 +227,7 @@ To test an app that uses this SDK end to end, against a real local Zitadel serve
 <script setup lang="ts">
 import { useSession } from '@zitadel/sdk-nuxt/components';
 
-const { status, session } = useSession({ project });
+const { status, session } = useSession();
 </script>
 
 <template>
@@ -242,7 +242,7 @@ const { status, session } = useSession({ project });
 
 `status`, `session`, `error` and `isRefreshing` are refs typed as read-only, so destructuring the result keeps them reactive. `refresh` is a plain function.
 
-The options are `project`, `projectId` and `proxyPath`, as the widgets take them. Unset values fall back to `configureZitadel()`, and the proxy path then to `/__nextgen`. Without any project id the snapshot is an `error` with the code `session.no_project`, which is a misconfiguration and not a signed-out visitor. The zero-argument form reads the project that `configureZitadel()` set up in this browser page. The result holds the snapshot's fields and `refresh`:
+The project and proxy path come from `configureZitadel()`, and the proxy path falls back to `/__nextgen`. Without any project id the snapshot is an `error` with the code `session.no_project`, which is a misconfiguration and not a signed-out visitor. It reads the project that `configureZitadel()` set up in this browser page. The result holds the snapshot's fields and `refresh`:
 
 | Field | Meaning |
 | --- | --- |
@@ -260,7 +260,7 @@ Sign-in and sign-out navigate (`postSignInUrl`, `postSignOutUrl`), and the next 
 <script setup lang="ts">
 import { ZitadelLogin, useSession } from '@zitadel/sdk-nuxt/components';
 
-const { refresh } = useSession({ project });
+const { refresh } = useSession();
 </script>
 
 <template>
@@ -270,7 +270,7 @@ const { refresh } = useSession({ project });
 
 `ZitadelLogin` here is the Vue wrapper from `@zitadel/sdk-nuxt/components`, so its event is the `@flowComplete` listener; a raw `<zitadel-login>` element takes `@zitadel-flow-complete` instead.
 
-Outside components, `sessionStore({ project })` returns the same shared read: `settled()` resolves with the first answer, for a route guard or loader, and `refresh()` reads again.
+Outside components, `sessionStore()` returns the same shared read: `settled()` resolves with the first answer, for a route guard or loader, and `refresh()` reads again.
 
 ## Reading the signed-in user in components
 

@@ -42,3 +42,18 @@ export async function renderServerLogin(props: Record<string, unknown>): Promise
   };
   return render(Login, { props }).body;
 }
+
+/**
+ * Renders the bind harness on the server, so the hydration spec starts from the markup a server
+ * would send. The harness reads nothing on the server and stays `loading`.
+ */
+export async function renderBindHarness(): Promise<string> {
+  const vite = await serverBuild();
+  const { render } = (await vite.ssrLoadModule("svelte/server")) as typeof import("svelte/server");
+  const { default: Harness } = (await vite.ssrLoadModule(
+    "/src/__tests__/lib/BindHarness.svelte",
+  )) as {
+    default: unknown;
+  };
+  return render(Harness as Parameters<typeof render>[0], { props: {} }).body;
+}

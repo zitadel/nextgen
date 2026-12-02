@@ -2,6 +2,7 @@ import { Component } from "@angular/core";
 import { bootstrapApplication, provideClientHydration } from "@angular/platform-browser";
 import { provideServerRendering, renderApplication } from "@angular/platform-server";
 
+import { BindHarness, UserBindHarness } from "./lib/bind-harness.component";
 import { ZitadelLogin } from "../lib/zitadel-login.component";
 import { ZitadelLogout } from "../lib/zitadel-logout.component";
 import { ZitadelSession } from "../lib/zitadel-session.component";
@@ -24,7 +25,7 @@ export async function renderServer(
   @Component({
     selector: "app-root",
     standalone: true,
-    imports: [ZitadelLogin, ZitadelLogout, ZitadelSession],
+    imports: [BindHarness, UserBindHarness, ZitadelLogin, ZitadelLogout, ZitadelSession],
     template,
   })
   class Root {
