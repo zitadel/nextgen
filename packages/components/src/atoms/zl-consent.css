@@ -4,9 +4,10 @@
   display: block;
 }
 
-/* Label beside value: who asks and where the answer goes are short, and read
-   as one block. A value too long for its line (an API identifier) wraps under
-   its label rather than squeezing a column. */
+/* Label beside value, every row alike: who asks, where the answer goes and
+   the API read as one block. A value too long for its line (an API
+   identifier) is cut with an ellipsis at its end, which keeps its host, and
+   shows in full on hover (`title`); a screen reader reads all of it. */
 .zr-consent {
   display: flex;
   flex-direction: column;
@@ -22,18 +23,27 @@
   outline: none;
 }
 .zr-consent__row {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: baseline;
-  justify-content: space-between;
   column-gap: var(--zl-spacing-3);
+}
+.zr-consent__row > dd {
+  overflow: hidden;
+  text-align: end;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 /* The permissions are a list, not a value: under their label, full width. */
 .zr-consent__row--stacked {
-  flex-direction: column;
-  align-items: stretch;
+  grid-template-columns: minmax(0, 1fr);
   row-gap: var(--zl-spacing-2);
   margin-block-start: var(--zl-spacing-2);
+}
+.zr-consent__row--stacked > dd {
+  overflow: visible;
+  text-align: start;
+  white-space: normal;
 }
 .zr-consent dt {
   color: var(--zl-muted-foreground);
@@ -54,7 +64,10 @@
    The warning colour marks it as a rule beside the text, which keeps the
    text's own contrast. */
 .zr-consent dd.zr-consent__warning {
-  flex-basis: 100%;
+  grid-column: 1 / -1;
+  overflow: visible;
+  text-align: start;
+  white-space: normal;
   margin-block-start: var(--zl-spacing-2);
   padding-inline-start: var(--zl-spacing-3);
   border-inline-start: 2px solid var(--zl-warning);

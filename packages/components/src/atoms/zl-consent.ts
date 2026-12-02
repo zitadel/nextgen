@@ -85,10 +85,10 @@ function parseScopes(value: string | null): readonly string[] {
  *
  * Values:
  *
- *   layout      label beside value, so who asks and where the answer goes
- *               read as one short block; a value too long for its line, such
- *               as an API identifier, wraps under its label rather than
- *               squeezing a column. The permissions sit under their label
+ *   layout      label beside value, so who asks, where the answer goes and
+ *               the API read as one block; a value too long for its line,
+ *               such as an API identifier, is cut with an ellipsis and shows
+ *               in full on hover. The permissions sit under their label
  *   gap         8px between rows (`--zl-spacing-2`)
  *   font        `--zl-text-sm-*`; the label muted, the value at
  *               `--zl-font-weight-medium`
@@ -453,7 +453,7 @@ export class ZlConsent extends FormAtom {
   private row(label: string, value: string, name: string, warning?: string) {
     return html`<div class="zr-consent__row">
       <dt part="label">${label}</dt>
-      <dd part="value" data-testid=${`zitadel-consent-${name}`}>${value}</dd>
+      <dd part="value" title=${value} data-testid=${`zitadel-consent-${name}`}>${value}</dd>
       ${
         warning
           ? html`<dd class="zr-consent__warning" part="warning" data-testid="zitadel-consent-loopback">
