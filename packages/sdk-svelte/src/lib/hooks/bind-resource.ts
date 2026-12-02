@@ -42,11 +42,17 @@ export function bindResource<S extends object>(
 ): Readable<BoundResource<S>> & { refresh: () => Promise<S> } {
   requireHookContext(hook);
   const initial = lookup(options).getServerSnapshot();
+  /**
+   * The store the readable subscribes to, while it has subscribers. `refresh` reads that store, so a
+   * configuration change after a subscription cannot send the refresh to a different handle.
+   */
+  let subscribed: BindableStore<S> | undefined;
   const state = readable<S>(initial, (set) => {
     // Look the store up when the first subscriber comes, not when the hook is called: core forgets
     // an unheld store after its retention window, and a store looked up earlier would no longer be
     // the one that other hooks of the same project share.
     const store = lookup(options);
+    subscribed = store;
     let active = true;
     const update = (): void => {
       set(store.getSnapshot());
@@ -59,10 +65,11 @@ export function bindResource<S extends object>(
     });
     return () => {
       active = false;
+      subscribed = undefined;
       unsubscribe();
     };
   });
-  const refresh = (): Promise<S> => lookup(options).refresh();
+  const refresh = (): Promise<S> => (subscribed ?? lookup(options)).refresh();
   const { subscribe } = derived<Readable<S>, BoundResource<S>>(
     state,
     (snapshot) => ({ ...snapshot, refresh }),

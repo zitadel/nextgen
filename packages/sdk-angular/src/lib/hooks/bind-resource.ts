@@ -68,24 +68,31 @@ export function bindResource<S extends object>(
   options: ZitadelResourceOptions,
 ): BoundResource<S> {
   requireHookContext(hook, inInjectionContext());
-  const store = lookup(options);
-  const initial = store.getServerSnapshot();
+  const initial = lookup(options).getServerSnapshot();
   const state = signal<S>({ ...initial });
   let destroyed = false;
   let unsubscribe = (): void => {};
+  /**
+   * The store this injector subscribes to, found after the first render, so a store evicted before
+   * that render is replaced by the one the other components share.
+   */
+  let subscribed: BindableStore<S> | undefined;
   afterNextRender(() => {
     if (destroyed) {
       return;
     }
+    const store = lookup(options);
+    subscribed = store;
     const update = (): void => {
       state.set(store.getSnapshot());
     };
     unsubscribe = store.subscribe(update);
     update();
   });
-  const refresh = store.refresh;
+  const refresh = (): Promise<S> => (subscribed ?? lookup(options)).refresh();
   inject(DestroyRef).onDestroy(() => {
     destroyed = true;
+    subscribed = undefined;
     unsubscribe();
   });
   const result = { refresh } as BoundResource<S>;

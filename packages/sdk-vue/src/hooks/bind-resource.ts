@@ -51,11 +51,17 @@ export function bindResource<S extends object>(
   options: ZitadelResourceOptions,
 ): BoundResource<S> {
   requireHookContext(hook, getCurrentScope() !== undefined);
-  const store = lookup(options);
-  const initial = store.getServerSnapshot();
+  const initial = lookup(options).getServerSnapshot();
   const state = shallowReactive<S>({ ...initial });
   let unsubscribe = (): void => {};
+  /**
+   * The store this scope subscribes to, found when it subscribes, so a store evicted while the
+   * component waited to mount is replaced by the one the other components share.
+   */
+  let subscribed: BindableStore<S> | undefined;
   const subscribe = (): void => {
+    const store = lookup(options);
+    subscribed = store;
     const update = (): void => {
       Object.assign(state, store.getSnapshot());
     };
@@ -67,8 +73,9 @@ export function bindResource<S extends object>(
   } else {
     subscribe();
   }
-  const refresh = store.refresh;
+  const refresh = (): Promise<S> => (subscribed ?? lookup(options)).refresh();
   onScopeDispose(() => {
+    subscribed = undefined;
     unsubscribe();
   });
   return { ...toRefs(shallowReadonly(state)), refresh } as BoundResource<S>;
