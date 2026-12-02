@@ -653,6 +653,39 @@ func requireExpandScope(ctx context.Context, scope string, denied func() domain.
 	return denied().WithMessage(msg)
 }
 
+// expandScopes names, for each expand the API declares, the scope of the
+// resource it reads beside the operation's own, keyed by the expand's schema
+// and value. A person's grants may waive that scope for their Console
+// session; a token issued for them still needs it, since its scopes are a
+// ceiling their grants do not lift (ADR 092 §8). A test holds the keys to the
+// spec's expands, so a new expand names its scope here.
+var expandScopes = map[string]string{
+	"deployment-expand/release":          "release.read",
+	"flow-definition-expand/user_schema": "schema.read",
+	"grant-expand/principal":             "user.read",
+	"invitation-expand/inviter":          "user.read",
+	"schema-expand/in_use":               "user.read",
+	"user-expand/lifecycle_owner_team":   "team.read",
+	"user-expand/teams":                  "team_membership.read",
+}
+
+// requireExpandCeiling refuses an expand to a token issued for a person
+// without the scope of what the expand reads ([expandScopes]). It is no
+// check of what the person may read: the expand's own check still runs.
+func requireExpandCeiling(ctx context.Context, schema, value string) error {
+	scope, known := expandScopes[schema+"/"+value]
+	if !known {
+		if withinCeiling(ctx, "") {
+			return nil
+		}
+		return domain.ErrAuthScopeInsufficient().WithMessage("The token cannot use expand=" + value + ": no scope covers it yet.")
+	}
+	if withinCeiling(ctx, scope) {
+		return nil
+	}
+	return domain.ErrAuthScopeInsufficient().WithMessage("The token was not issued with the scope " + scope + ", which expand=" + value + " needs.")
+}
+
 // withinCeiling reports whether the credential may use scope at all. Only a
 // token issued for a person has a ceiling ([ScopeContext.Ceiling]): it may
 // use the scopes it was issued with and no other. Every other credential is

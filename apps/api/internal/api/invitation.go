@@ -105,8 +105,10 @@ func (h *Handler) ListInvitations(ctx context.Context, params api.ListInvitation
 	// The inviter is a user. A person's token reads one with user.read,
 	// whatever the person's own grants are: the token's scopes are a ceiling
 	// their grants do not lift (ADR 092 §8).
-	if req.ExpandInviter && !withinCeiling(ctx, "user.read") {
-		return nil, domain.ErrAuthScopeInsufficient().WithMessage("The token was not issued with the scope user.read, which expand=inviter needs.")
+	if req.ExpandInviter {
+		if err := requireExpandCeiling(ctx, "invitation-expand", string(api.InvitationExpandInviter)); err != nil {
+			return nil, err
+		}
 	}
 	listed, err := h.invitationService.List(ctx, req)
 	if err != nil {
