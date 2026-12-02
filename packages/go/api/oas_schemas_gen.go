@@ -33846,6 +33846,9 @@ type Field struct {
 	// Autofill only: it says nothing about validation, and the input's `type` still comes from `type`.
 	Autocomplete OptString `json:"autocomplete"`
 	// The field MUST be present and non-empty on submit. Mirrors the schema's top-level `required` array.
+	//
+	// A `checkbox` always submits a boolean, so `required` alone never makes it one to tick:
+	// `validation.const` does.
 	Required OptBool `json:"required"`
 	// Pre-filled value, for example an identifier carried over from a pivot.
 	Value jx.Raw `json:"value"`
@@ -34073,6 +34076,10 @@ type FieldValidation struct {
 	// property. When `type` is `select` the client renders these as options; for other types the rule
 	// still applies as a membership check.
 	Enum []string `json:"enum"`
+	// The only value the field accepts. Mirrors the JSON Schema `const` keyword on the underlying user
+	// property. On a `checkbox`, `true` means the box must be ticked to continue, as for accepting terms:
+	// render it as required and refuse an unticked submit.
+	Const jx.Raw `json:"const"`
 }
 
 // GetFormat returns the value of Format.
@@ -34095,6 +34102,11 @@ func (s *FieldValidation) GetEnum() []string {
 	return s.Enum
 }
 
+// GetConst returns the value of Const.
+func (s *FieldValidation) GetConst() jx.Raw {
+	return s.Const
+}
+
 // SetFormat sets the value of Format.
 func (s *FieldValidation) SetFormat(val OptFieldValidationFormat) {
 	s.Format = val
@@ -34113,6 +34125,11 @@ func (s *FieldValidation) SetMaxLength(val OptInt) {
 // SetEnum sets the value of Enum.
 func (s *FieldValidation) SetEnum(val []string) {
 	s.Enum = val
+}
+
+// SetConst sets the value of Const.
+func (s *FieldValidation) SetConst(val jx.Raw) {
+	s.Const = val
 }
 
 // Semantic format the value must match. Values mirror the user meta-schema. When `type` already
@@ -34923,7 +34940,7 @@ func (s *FlowDefinition) SetSteps(val []FlowDefinitionStep) {
 //     is the same object `GET /schemas/{schema_id}` returns. The property is omitted when not
 //     requested. It is `null` when the referenced schema no longer resolves or the caller may not read
 //     it, so "did not ask" stays distinguishable from "cannot resolve". Requesting it requires read
-//     access to schemas.
+//     access to schemas, and of an access token issued for a person the scope `schema.read`.
 //
 // Ref: #
 type FlowDefinitionExpand string
@@ -49899,8 +49916,10 @@ func (s *GrantAlreadyExistsDetails) init() GrantAlreadyExistsDetails {
 // Expanding requires read on the whole of the principal's home project (the platform project when the
 // server has one), checked once per home project. A project secret of another project never has it,
 // and a session has it only with a grant that covers the whole of that project. A caller without it
-// gets 403 `user.permission_denied`; extras are never omitted silently. Without `expand`, every caller
-// who may read the grants sees `user_id`, `identifier` and `display`, or the team's `name`.
+// gets 403 `user.permission_denied`; extras are never omitted silently. An access token issued for a
+// person also needs the scope `user.read`, and gets 403 `auth.scope_insufficient` without it. Without
+// `expand`, every caller who may read the grants sees `user_id`, `identifier` and `display`, or the
+// team's `name`.
 // Ref: #
 type GrantExpand string
 

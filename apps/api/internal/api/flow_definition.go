@@ -46,6 +46,11 @@ func (h Handler) ListFlowDefinitions(ctx context.Context, params api.ListFlowDef
 	if err != nil {
 		return nil, err
 	}
+	if slices.Contains(params.Expand, api.FlowDefinitionExpandUserSchema) {
+		if err := requireExpandCeiling(ctx, "flow-definition-expand", string(api.FlowDefinitionExpandUserSchema)); err != nil {
+			return nil, err
+		}
+	}
 	svcReq := mapListRequestToService(params)
 
 	listed, err := h.flowDefinitionService.List(ctx, svcReq)

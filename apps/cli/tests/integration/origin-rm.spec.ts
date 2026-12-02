@@ -128,7 +128,7 @@ describe("origin rm", () => {
         const app = await anApp();
         await app.bindEnvironment("ci", {
           ZITADEL_PROJECT_ID: "proj_ci",
-          ZITADEL_PREVIEW_TOKEN: "pk_ci",
+          ZITADEL_PUBLISHABLE_KEY: "pk_ci",
         });
 
         const result = await app.run([

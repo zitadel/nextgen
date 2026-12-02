@@ -180,6 +180,29 @@ npx @zitadel/cli@latest event list --filter event_type=request.api --fields occu
 
 On the local runtime, the server's log says why a request failed: run `npx @zitadel/cli@latest logs --follow` while you repeat it ([Run Zitadel locally](/docs/guides/local-runtime#read-the-runtimes-log)).
 
+## Find what a policy refused
+
+When a project's password policy refuses a password, or its sign-up policy refuses a sign-up, the server writes a `policy.evaluate.denied` event. List them with the operation and the rule each one broke:
+
+```sh
+npx @zitadel/cli@latest event list --filter event_type=policy.evaluate.denied --fields occurred_at,payload.operation,payload.violations,user_id,request_id
+```
+
+```text
+  occurred_at                operation                  violations          user_id                          request_id
+ ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  2026-12-01T17:17:48.904Z   auth.factor.password.set   {"min_length":15}   user_01M8S9SCJ90DC66ZHHKFX0EE73   req_01M8S9SNF7AKQBXYFTQYTND6N3
+```
+
+- The list holds the refusals of both policies. `payload.operation` says which one refused: `auth.factor.password.set` is a password the [password policy](/docs/guides/password-policy) turned down, `user.create` a sign-up. The policy that admits OAuth clients by their metadata document (`auth.client.admit`) records no decisions.
+- `payload.violations` holds each rule that failed with the policy's setting for it, never the password or its length. `payload.revision_id` names the policy revision that decided.
+- `user_id` is set when the user exists. A sign-up names none, since its user is not created yet: follow its `correlation_id` as in [Follow one sign-in](#follow-one-sign-in-by-its-correlation-id).
+- For one policy alone, such as the password policy, take its ID from `npx @zitadel/cli@latest policy list --fields id,operation` and add `--filter entity_id=<policy-id>` to the command.
+- Add `--filter user_id=<user-id>` for one user's refusals.
+- A password the login form turns away for its length never reaches the password policy, so it writes no event.
+
+The event records what the policy decided, and is written separately from the request: one can be missing when the database did not answer. On a server you run yourself, the setting `events.policy.decisions` (`NEXTGEN_EVENTS_POLICY_DECISIONS`) chooses what is recorded: `deny`, the default, records refusals; `all` also records each operation a policy admits, as `policy.evaluate.allowed`; `none` records neither.
+
 ## Find out who changed the configuration
 
 A deploy writes an event for each resource it changes, such as `policy.updated` for a policy, then `release.created` and `deployment.created`. For the password policy:
