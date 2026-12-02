@@ -1,5 +1,5 @@
 -- +goose Up
--- See the postgres peer (000061_release_pinning.sql). pin_list is JSON text.
+-- See the postgres peer (000063_release_pinning.sql). pin_list is JSON text.
 -- +goose StatementBegin
 ALTER TABLE releases ADD COLUMN pinning_keep INTEGER;
 -- +goose StatementEnd

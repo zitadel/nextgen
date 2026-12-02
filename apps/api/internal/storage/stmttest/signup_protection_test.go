@@ -46,7 +46,7 @@ func signupService(t *testing.T, d dialect) service.SignupProtection {
 	require.NoError(t, err)
 	engine, err := policy.New()
 	require.NoError(t, err)
-	builtin, err := service.NewUserCreatePolicy(engine, service.NoPolicyResolver{})
+	builtin, err := service.NewUserCreatePolicy(engine, service.NoPolicyResolver{}, nil)
 	require.NoError(t, err)
 	return service.NewSignupProtection(service.NewPool(d.pool), signupTestKeys{crypter: op.NewAES256GCMCrypto(key, id), id: id}, builtin)
 }

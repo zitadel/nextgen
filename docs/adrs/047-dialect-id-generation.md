@@ -73,6 +73,7 @@ the dialect generator is the only mint path, not that create always overwrites.
 | session | `sess` |
 | auth attempt | `att` |
 | authorization request (`auth_requests`) | `authreq` |
+| refresh grant (`refresh_grants`, storage-only) | `refresh` |
 | check / challenge | `ch` |
 | token row | `tkn` |
 | user agent | `ua` |
@@ -91,6 +92,8 @@ the dialect generator is the only mint path, not that create always overwrites.
 > Amended by [ADR 065](065-background-jobs.md): registers the `job` prefix for job rows (not an HTTP resource).
 >
 > Amended by [ADR 086](086-invitations.md): registers the `inv` prefix for invitations.
+>
+> Amended by [ADR 037](037-token-lifecycle.md) (2026-12-01): registers the `refresh` prefix for refresh grant rows (not an HTTP resource).
 
 Existing style mix (`brnd` / `flowdef` / `enc_key` / `upw`) stays until a
 dedicated rename PR. Do not add more without the selection rules below.

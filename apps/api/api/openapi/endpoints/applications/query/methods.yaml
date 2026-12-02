@@ -1,6 +1,7 @@
 post:
   operationId: queryApplications
   x-zitadel-cli: application list
+  x-zitadel-read-only: true
   summary: Query applications
   description: |
     Returns the applications of a project, paginated with a cursor. Each

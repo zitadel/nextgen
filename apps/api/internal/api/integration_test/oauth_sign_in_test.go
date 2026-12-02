@@ -1,0 +1,685 @@
+//go:build postgres_integration || spanner_integration || sqlite_integration
+
+package integration_test
+
+import (
+	"bytes"
+	"encoding/base64"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/url"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	apischemas "github.com/zitadel/nextgen/api/openapi/endpoints/schemas"
+	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
+	"github.com/zitadel/nextgen/internal/api/middleware"
+	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/service"
+	api "go.zitadel.com/zitadel/v5/api"
+)
+
+// The clients of the sign-in fixture's application: the project's own, and
+// one of a partner, which is what a registered client is unless it says
+// otherwise (ADR 082 §3).
+const (
+	signInOwnClient     = "own"
+	signInPartnerClient = "partner"
+	// signInKeeperClient is a partner's client that may refresh.
+	signInKeeperClient = "keeper"
+)
+
+// signInIssuerOrigin is the origin the requests' issuer is on, one of the
+// project's own. signInOtherOrigin is another of the project's origins: a
+// page there passes the project's origin check and is still not the page the
+// authorization endpoint sent the browser to.
+const (
+	signInIssuerOrigin = primaryOriginForTests
+	signInOtherOrigin  = "https://other.acme.test"
+)
+
+// signInFixture is a project with a password login flow deployed, one person
+// who can sign in to it, and an application with the two clients.
+type signInFixture struct {
+	project *domain.Project
+	// client holds the project's secret, as the app's backend does.
+	client *helpers.ApiClient
+	// secrets are the registered clients' secrets, by client_id.
+	secrets  map[string]string
+	userID   string
+	email    string
+	password string
+}
+
+func newSignInFixture(t *testing.T) signInFixture {
+	t.Helper()
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	require.NoError(t, err)
+	team, err := harness.EnsureTeamService(t).Create(t.Context(), service.CreateTeamInput{ProjectID: project.ID, Name: helpers.TeamName()})
+	require.NoError(t, err)
+
+	schemaURL := apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL)
+	f := signInFixture{
+		project:  project,
+		userID:   "user_" + helpers.RandString(10),
+		email:    helpers.RandString(10) + "@example.com",
+		password: "correct-horse-battery-staple",
+	}
+	email, err := domain.NewCreateAttribute("email", f.email, domain.AttributeUniquenessProject)
+	require.NoError(t, err)
+	require.NoError(t, harness.EnsureUserFixture(t).Create(t.Context(), &domain.CreateUser{
+		ProjectID:               project.ID,
+		SchemaURL:               schemaURL,
+		ID:                      f.userID,
+		InitialMembershipTeamID: &team.ID,
+		Attributes:              domain.CreateAttributes{*email},
+	}))
+	hash, err := harness.EnsureHasher(t).Hash(t.Context(), f.password)
+	require.NoError(t, err)
+	require.NoError(t, harness.EnsureUserFixture(t).SetPassword(t.Context(), &domain.SetUserPassword{
+		ProjectID: project.ID, UserID: f.userID, EncodedHash: hash,
+	}))
+
+	f.client, err = helpers.NewApiClient(harness.EnsureTestServer(t).URL)
+	require.NoError(t, err)
+	harness.SetProjectSecretOnApiClient(t, f.client, project)
+	published, err := f.client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
+		ProjectID:      api.ProjectID(project.ID),
+		FlowDefinition: passwordLoginFlowDefinition(schemaURL),
+	})
+	require.NoError(t, err)
+	require.IsType(t, &api.FlowDefinitionResponse{}, published, helpers.MustMarshal(t, published))
+
+	own := webClient(signInOwnClient, signInOwnClient)
+	own.FirstParty = api.NewOptBool(true)
+	keeper := webClient(signInKeeperClient, signInKeeperClient)
+	keeper.GrantTypes = append(keeper.GrantTypes, api.ApplicationClientGrantTypesItemRefreshToken)
+	application, err := f.client.PublishApplication(t.Context(), &api.CreateApplicationRequest{Application: api.Application{
+		Slug:    "reports",
+		Name:    "Acme Reports",
+		Clients: []api.ApplicationClient{own, webClient(signInPartnerClient, signInPartnerClient), keeper},
+	}}, api.PublishApplicationParams{ProjectID: api.ProjectID(project.ID)})
+	require.NoError(t, err)
+	require.IsType(t, &api.PublishApplicationCreated{}, application, helpers.MustMarshal(t, application))
+	f.secrets = map[string]string{}
+	for _, secret := range application.(*api.PublishApplicationCreated).ClientSecrets {
+		f.secrets[secret.ClientID] = secret.Secret
+	}
+
+	for _, origin := range []string{signInIssuerOrigin, signInOtherOrigin} {
+		_, err = harness.EnsureProjectService(t).AddOrigin(t.Context(), project.ID, domain.Origin{Pattern: origin, Kind: domain.OriginKindPrimary})
+		require.NoError(t, err)
+	}
+	deployWithOAuth(t, project.ID)
+	return f
+}
+
+// deployWithOAuth deploys what the project holds now together with OAuth
+// settings that turn its issuer on. A release build is the only writer of
+// those settings, so one is built for them, and its pointer joins the
+// project's others in the release that is deployed.
+func deployWithOAuth(t *testing.T, projectID string) {
+	t.Helper()
+	built, err := harness.EnsureReleaseService(t).Build(t.Context(), service.BuildReleaseInput{
+		ProjectID: projectID,
+		OAuth:     &service.CreateOAuthSettingsInput{ProjectID: projectID, Enabled: true},
+	})
+	require.NoError(t, err)
+	pointers, err := projectContent(t, service.WithAuthzListUnrestricted(t.Context()), projectID).Pointers()
+	require.NoError(t, err)
+	for _, pointer := range built.Release.Pointers {
+		if pointer.Kind == domain.ReleasePointerKindOauth {
+			pointers = append(pointers, pointer)
+		}
+	}
+	created, err := harness.EnsureReleaseService(t).Create(t.Context(), service.CreateReleaseInput{
+		ProjectID: projectID,
+		Pointers:  releasePointers(pointers),
+	})
+	require.NoError(t, err)
+	_, err = harness.EnsureDeploymentService(t).Deploy(t.Context(), service.DeployInput{
+		ProjectID: projectID,
+		ReleaseID: created.Release.ID,
+		To:        domain.DeployToPrimary(),
+		Reason:    domain.DeploymentReasonDeploy,
+	})
+	require.NoError(t, err)
+}
+
+// flowAnswer is what the tests read of a flow response.
+type flowAnswer struct {
+	ID   string `json:"id"`
+	Step struct {
+		Name     string `json:"name"`
+		Complete string `json:"complete"`
+		Actions  []struct {
+			Name string `json:"name"`
+			Kind string `json:"kind"`
+		} `json:"actions"`
+		Consent *struct {
+			Client struct {
+				ClientID     string `json:"client_id"`
+				Name         string `json:"name"`
+				RedirectHost string `json:"redirect_host"`
+				DocumentHost string `json:"document_host"`
+				Loopback     bool   `json:"loopback"`
+			} `json:"client"`
+			Resource string `json:"resource"`
+			Scopes   []struct {
+				Name     string `json:"name"`
+				TextKey  string `json:"text_key"`
+				Group    string `json:"group"`
+				Access   string `json:"access"`
+				Selected bool   `json:"selected"`
+			} `json:"scopes"`
+		} `json:"consent"`
+	} `json:"step"`
+	RedirectURI  string `json:"redirect_uri"`
+	HandoffToken string `json:"handoff_token"`
+}
+
+// redirectOf is where a registered client of the fixture is sent back to.
+func redirectOf(clientID string) string { return "https://" + clientID + ".example.com/callback" }
+
+// authRequestFor stores an authorization request of clientID as the
+// authorization endpoint does, and returns it with the cookie that binds it
+// to a browser. The test server is plain http on loopback, where the cookie
+// has no prefix.
+func authRequestFor(t *testing.T, f signInFixture, clientID string) (*domain.AuthRequest, *http.Cookie) {
+	t.Helper()
+	request := &domain.AuthRequest{
+		ProjectID:   f.project.ID,
+		ClientID:    clientID,
+		RedirectURI: redirectOf(clientID),
+		State:       "state-of-the-client",
+		Scopes:      []string{"user.read", "project.read"},
+		Resource:    "https://api.acme.test/api/v1",
+		Issuer:      signInIssuerOrigin + "/oauth/" + f.project.ID,
+	}
+	nonce, err := service.NewAuthRequestService(harness.EnsureServiceDB(t), harness.EnsureKeyService(t)).
+		Create(middleware.WithCorrelation(t.Context()), request)
+	require.NoError(t, err)
+	return request, &http.Cookie{Name: "_zauth_" + request.ID, Value: nonce}
+}
+
+// startSignIn opens a login flow for the request from origin, with cookie.
+func startSignIn(t *testing.T, f signInFixture, requestID, origin string, cookie *http.Cookie) (*http.Response, []byte) {
+	t.Helper()
+	body, err := json.Marshal(map[string]string{"project_id": f.project.ID, "purpose": "login", "auth_request_id": requestID})
+	require.NoError(t, err)
+	return postFlow(t, "/flows", body, origin, cookie)
+}
+
+// signedIn is a flow after its last submission: the answer, and the cookie
+// that continues it.
+type signedIn struct {
+	flowAnswer
+	cookie *http.Cookie
+}
+
+// submit sends action to the flow and returns what it answers.
+func (s signedIn) submit(t *testing.T, action string, fields map[string]any) (*http.Response, []byte) {
+	t.Helper()
+	submission := map[string]any{"action": action}
+	if fields != nil {
+		submission["fields"] = fields
+	}
+	body, err := json.Marshal(submission)
+	require.NoError(t, err)
+	return postFlow(t, "/flows/"+s.ID+"/submit", body, signInIssuerOrigin, s.cookie)
+}
+
+// next is submit for a step the flow takes.
+func (s signedIn) next(t *testing.T, action string, fields map[string]any) signedIn {
+	t.Helper()
+	resp, raw := s.submit(t, action, fields)
+	require.Equal(t, http.StatusOK, resp.StatusCode, string(raw))
+	next := signedIn{cookie: s.cookie}
+	require.NoError(t, json.Unmarshal(raw, &next.flowAnswer))
+	// A terminal step clears the cookie; any other one replaces it.
+	if next.Step.Complete == "" {
+		next.cookie = &http.Cookie{Name: "_zflow", Value: flowCookie(t, resp)}
+	}
+	return next
+}
+
+// signIn runs the password login of a new flow for the request, and returns
+// the flow after the password.
+func signIn(t *testing.T, f signInFixture, request *domain.AuthRequest, cookie *http.Cookie) signedIn {
+	t.Helper()
+	resp, opened := startSignIn(t, f, request.ID, signInIssuerOrigin, cookie)
+	require.Equal(t, http.StatusCreated, resp.StatusCode, string(opened))
+	flow := signedIn{cookie: &http.Cookie{Name: "_zflow", Value: flowCookie(t, resp)}}
+	require.NoError(t, json.Unmarshal(opened, &flow.flowAnswer))
+	require.Equal(t, "identifier", flow.Step.Name)
+
+	flow = flow.next(t, "submit", map[string]any{"email": f.email})
+	require.Equal(t, "password", flow.Step.Name)
+	return flow.next(t, "submit", map[string]any{"x-auth-methods#password": f.password})
+}
+
+// redirected checks the flow ended in a redirect to the request's client,
+// and returns what the redirect carries beside the client's state and the
+// issuer.
+func redirected(t *testing.T, done signedIn, request *domain.AuthRequest) url.Values {
+	t.Helper()
+	assert.Equal(t, "redirect", done.Step.Complete, "whatever the definition's terminal step says")
+	target, err := url.Parse(done.RedirectURI)
+	require.NoError(t, err)
+	assert.Equal(t, request.RedirectURI, target.Scheme+"://"+target.Host+target.Path)
+	query := target.Query()
+	assert.Equal(t, "state-of-the-client", query.Get("state"))
+	assert.Equal(t, request.Issuer, query.Get("iss"))
+	return query
+}
+
+func (f signInFixture) redeem(t *testing.T, request *domain.AuthRequest, code string) (string, error) {
+	t.Helper()
+	issued, err := service.NewAuthRequestService(harness.EnsureServiceDB(t), harness.EnsureKeyService(t)).
+		RedeemCode(middleware.WithCorrelation(t.Context()), service.RedeemCodeInput{
+			ProjectID:   f.project.ID,
+			ClientID:    request.ClientID,
+			Code:        code,
+			RedirectURI: request.RedirectURI,
+		})
+	return issued.AccessToken, err
+}
+
+// exchange signs the browser in with the flow's handoff, as the login
+// component does before it follows the redirect.
+func (f signInFixture) exchange(t *testing.T, done signedIn) {
+	t.Helper()
+	require.NotEmpty(t, done.HandoffToken)
+	exchanged, err := f.client.ExchangeHandoff(t.Context(), &api.ExchangeRequest{HandoffToken: done.HandoffToken},
+		api.ExchangeHandoffParams{ProjectID: api.ProjectID(f.project.ID)})
+	require.NoError(t, err)
+	require.IsType(t, &api.SessionWithTokenResponseHeaders{}, exchanged, "the exchange was refused")
+}
+
+// requireTokenFor checks token is the person's, for the API the request
+// named.
+func (f signInFixture) requireTokenFor(t *testing.T, request *domain.AuthRequest, token string) {
+	t.Helper()
+	parts := strings.Split(token, ".")
+	require.Len(t, parts, 3)
+	payload, err := base64.RawURLEncoding.DecodeString(parts[1])
+	require.NoError(t, err)
+	var claims struct {
+		Subject  string   `json:"sub"`
+		Audience []string `json:"aud"`
+		Scope    string   `json:"scope"`
+		ClientID string   `json:"client_id"`
+	}
+	require.NoError(t, json.Unmarshal(payload, &claims))
+	assert.Equal(t, f.userID, claims.Subject)
+	assert.Equal(t, []string{request.Resource}, claims.Audience)
+	assert.Equal(t, "user.read project.read", claims.Scope)
+	assert.Equal(t, request.ClientID, claims.ClientID)
+}
+
+// TestSignInAnswersAnAuthorizationRequest runs what the authorization
+// endpoint starts to its end (ADR 081 §8 and §9): the flow a browser opens
+// for the request signs the person in and ends in a redirect to the client
+// with the code, and the code buys a token once the browser exchanged the
+// flow's handoff for the session.
+func TestSignInAnswersAnAuthorizationRequest(t *testing.T) {
+	t.Parallel()
+	f := newSignInFixture(t)
+
+	t.Run("the code buys a token once the browser has its session", func(t *testing.T) {
+		t.Parallel()
+		request, cookie := authRequestFor(t, f, signInOwnClient)
+		done := signIn(t, f, request, cookie)
+		query := redirected(t, done, request)
+		require.NotEmpty(t, query.Get("code"))
+		assert.Nil(t, done.Step.Consent, "the project's own client asks nothing")
+
+		f.exchange(t, done)
+		token, err := f.redeem(t, request, query.Get("code"))
+		require.NoError(t, err)
+		f.requireTokenFor(t, request, token)
+	})
+
+	t.Run("without that exchange the code buys nothing", func(t *testing.T) {
+		t.Parallel()
+		request, cookie := authRequestFor(t, f, signInOwnClient)
+		query := redirected(t, signIn(t, f, request, cookie), request)
+		_, err := f.redeem(t, request, query.Get("code"))
+		require.ErrorIs(t, err, domain.ErrAuthCodeInvalid(), "the person is signed in nowhere yet")
+	})
+
+	t.Run("a request is answered once", func(t *testing.T) {
+		t.Parallel()
+		request, cookie := authRequestFor(t, f, signInOwnClient)
+		signIn(t, f, request, cookie)
+
+		again, body := startSignIn(t, f, request.ID, signInIssuerOrigin, cookie)
+		require.Equal(t, http.StatusBadRequest, again.StatusCode, string(body))
+		assert.Equal(t, domain.ErrFlowAuthRequestInvalid().Code, errorCode(body))
+	})
+}
+
+// TestSignInAsksForConsent covers the step the server puts before the answer
+// to a client that is not the project's own (ADR 081 §11): no definition
+// holds it, and until the person accepts it the client gets no code and the
+// browser no session.
+func TestSignInAsksForConsent(t *testing.T) {
+	t.Parallel()
+	f := newSignInFixture(t)
+
+	requireConsent := func(t *testing.T, asked flowAnswer) {
+		t.Helper()
+		assert.Equal(t, "consent", asked.Step.Name)
+		assert.Empty(t, asked.Step.Complete)
+		assert.Empty(t, asked.RedirectURI)
+		assert.Empty(t, asked.HandoffToken)
+		require.NotNil(t, asked.Step.Consent)
+		assert.Equal(t, signInPartnerClient, asked.Step.Consent.Client.ClientID)
+		assert.Equal(t, "Acme Reports", asked.Step.Consent.Client.Name)
+		assert.Equal(t, "partner.example.com", asked.Step.Consent.Client.RedirectHost)
+		assert.Equal(t, "https://api.acme.test/api/v1", asked.Step.Consent.Resource)
+		require.Len(t, asked.Step.Consent.Scopes, 2)
+		assert.Equal(t, "user.read", asked.Step.Consent.Scopes[0].Name)
+		assert.Equal(t, "consent.scope.user.read", asked.Step.Consent.Scopes[0].TextKey)
+		require.Len(t, asked.Step.Actions, 2)
+		assert.Equal(t, "accept", asked.Step.Actions[0].Name)
+		assert.Equal(t, "deny", asked.Step.Actions[1].Name)
+	}
+
+	t.Run("accepting answers the request", func(t *testing.T) {
+		t.Parallel()
+		request, cookie := authRequestFor(t, f, signInPartnerClient)
+		asked := signIn(t, f, request, cookie)
+		requireConsent(t, asked.flowAnswer)
+
+		// A reload shows the step again.
+		reload, err := http.NewRequestWithContext(t.Context(), http.MethodGet, harness.APIBaseURL(t)+"/flows/"+asked.ID, nil)
+		require.NoError(t, err)
+		reload.Header.Set("Origin", signInIssuerOrigin)
+		reload.AddCookie(asked.cookie)
+		resp, err := http.DefaultClient.Do(reload)
+		require.NoError(t, err)
+		defer resp.Body.Close()
+		raw, err := io.ReadAll(resp.Body)
+		require.NoError(t, err)
+		require.Equal(t, http.StatusOK, resp.StatusCode, string(raw))
+		var reloaded flowAnswer
+		require.NoError(t, json.Unmarshal(raw, &reloaded))
+		requireConsent(t, reloaded)
+
+		// Nothing but its two actions answers it.
+		refused, body := asked.submit(t, "submit", nil)
+		require.Equal(t, http.StatusBadRequest, refused.StatusCode, string(body))
+		assert.Equal(t, domain.ErrFlowInvalidAction().Code, errorCode(body))
+
+		// An accept that names no scopes is refused, since the request asks
+		// for an API's: the person chooses those, and the step stays.
+		unnamed, body := asked.submit(t, "accept", nil)
+		require.Equal(t, http.StatusBadRequest, unnamed.StatusCode, string(body))
+		assert.Equal(t, domain.ErrFlowConsentScopesInvalid().Code, errorCode(body))
+
+		done := asked.next(t, "accept", map[string]any{"scopes": []string{"user.read", "project.read"}})
+		query := redirected(t, done, request)
+		require.NotEmpty(t, query.Get("code"))
+		f.exchange(t, done)
+		token, err := f.redeem(t, request, query.Get("code"))
+		require.NoError(t, err)
+		f.requireTokenFor(t, request, token)
+	})
+
+	t.Run("denying returns the refusal, signs nobody in and ends the request", func(t *testing.T) {
+		t.Parallel()
+		request, cookie := authRequestFor(t, f, signInPartnerClient)
+		asked := signIn(t, f, request, cookie)
+		requireConsent(t, asked.flowAnswer)
+
+		done := asked.next(t, "deny", nil)
+		query := redirected(t, done, request)
+		assert.Equal(t, "access_denied", query.Get("error"))
+		assert.False(t, query.Has("code"))
+		assert.Empty(t, done.HandoffToken)
+
+		again, body := startSignIn(t, f, request.ID, signInIssuerOrigin, cookie)
+		require.Equal(t, http.StatusBadRequest, again.StatusCode, string(body))
+		assert.Equal(t, domain.ErrFlowAuthRequestInvalid().Code, errorCode(body))
+	})
+}
+
+// The request's handle is no capability (ADR 081 §8): a flow opens for it
+// only from the browser that holds its binding cookie, on the issuer's
+// origin. Every refusal reads the same.
+func TestSignInRefusesARequestItIsNotBoundTo(t *testing.T) {
+	t.Parallel()
+	f := newSignInFixture(t)
+	request, cookie := authRequestFor(t, f, signInOwnClient)
+
+	for name, tc := range map[string]struct {
+		requestID string
+		origin    string
+		cookie    *http.Cookie
+	}{
+		"no binding cookie":        {requestID: request.ID, origin: signInIssuerOrigin},
+		"another browser's nonce":  {requestID: request.ID, origin: signInIssuerOrigin, cookie: &http.Cookie{Name: cookie.Name, Value: "another-nonce"}},
+		"a page on another origin": {requestID: request.ID, origin: signInOtherOrigin, cookie: cookie},
+		"a request that does not exist": {
+			requestID: "authreq_" + strings.Repeat("0", 26), origin: signInIssuerOrigin, cookie: cookie,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			resp, body := startSignIn(t, f, tc.requestID, tc.origin, tc.cookie)
+			require.Equal(t, http.StatusBadRequest, resp.StatusCode, string(body))
+			assert.Equal(t, domain.ErrFlowAuthRequestInvalid().Code, errorCode(body))
+		})
+	}
+
+	// The request is still open for the browser it is bound to.
+	resp, opened := startSignIn(t, f, request.ID, signInIssuerOrigin, cookie)
+	require.Equal(t, http.StatusCreated, resp.StatusCode, string(opened))
+}
+
+// browser sends what a browser on the issuer's origin sends through the proxy
+// in front of the server: the origin it is on, as Origin and as the forwarded
+// host and scheme, and its cookies.
+func browser(t *testing.T, method, path string, body []byte, cookies ...*http.Cookie) (*http.Response, []byte) {
+	t.Helper()
+	req, err := http.NewRequestWithContext(t.Context(), method, harness.EnsureTestServer(t).URL+path, bytes.NewReader(body))
+	require.NoError(t, err)
+	for k, v := range forwarded(t, signInIssuerOrigin, "") {
+		req.Header.Set(k, v)
+	}
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Origin", signInIssuerOrigin)
+	}
+	for _, cookie := range cookies {
+		req.AddCookie(cookie)
+	}
+	//egress:allow integration-test harness talking to the server under test
+	resp, err := (&http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}).Do(req)
+	require.NoError(t, err)
+	defer resp.Body.Close()
+	raw, err := io.ReadAll(resp.Body)
+	require.NoError(t, err)
+	return resp, raw
+}
+
+// TestOAuthSignInFromTheAuthorizationEndpointToAToken is the authorization
+// code flow as a client and a browser run it, over HTTP from end to end: the
+// authorization endpoint stores the request and sends the browser to the
+// login page with its handle and the cookie that binds it; the page's flow
+// signs the person in, asks for their consent, and ends in the redirect that
+// carries the code; the browser takes its session; and the client's backend
+// buys the token at the token endpoint.
+func TestOAuthSignInFromTheAuthorizationEndpointToAToken(t *testing.T) {
+	t.Parallel()
+	f := newSignInFixture(t)
+	issuer := signInIssuerOrigin + "/oauth/" + f.project.ID
+
+	// authorize is the client sending the browser to the authorization
+	// endpoint. It returns the handle the login page gets and the cookie.
+	authorize := func(t *testing.T) (handle string, binding *http.Cookie) {
+		t.Helper()
+		query := url.Values{
+			"client_id":     {signInPartnerClient},
+			"redirect_uri":  {redirectOf(signInPartnerClient)},
+			"response_type": {"code"},
+			"state":         {"state-of-the-client"},
+		}
+		resp, raw := browser(t, http.MethodGet, "/oauth/"+f.project.ID+"/authorize?"+query.Encode(), nil)
+		require.Equal(t, http.StatusFound, resp.StatusCode, string(raw))
+		location, err := resp.Location()
+		require.NoError(t, err)
+		assert.Equal(t, signInIssuerOrigin+"/login", location.Scheme+"://"+location.Host+location.Path)
+		handle = location.Query().Get("auth_request")
+		require.NotEmpty(t, handle)
+		require.Len(t, resp.Cookies(), 1)
+		binding = resp.Cookies()[0]
+		assert.Equal(t, "__Host-_zauth_"+handle, binding.Name)
+		return handle, binding
+	}
+	// step posts to the flow API as the login page does, and returns the
+	// answer with the cookie that continues the flow.
+	step := func(t *testing.T, path string, body map[string]any, cookies ...*http.Cookie) (flowAnswer, *http.Cookie) {
+		t.Helper()
+		raw, err := json.Marshal(body)
+		require.NoError(t, err)
+		resp, answered := browser(t, http.MethodPost, "/api/v1"+path, raw, cookies...)
+		require.Contains(t, []int{http.StatusOK, http.StatusCreated}, resp.StatusCode, string(answered))
+		var answer flowAnswer
+		require.NoError(t, json.Unmarshal(answered, &answer))
+		if answer.Step.Complete != "" {
+			return answer, nil
+		}
+		return answer, &http.Cookie{Name: "_zflow", Value: flowCookie(t, resp)}
+	}
+	// consent runs the page's flow up to the consent step.
+	consent := func(t *testing.T) (flowAnswer, *http.Cookie) {
+		t.Helper()
+		handle, binding := authorize(t)
+		flow, cookie := step(t, "/flows", map[string]any{"project_id": f.project.ID, "purpose": "login", "auth_request_id": handle}, binding)
+		require.Equal(t, "identifier", flow.Step.Name)
+		submit := "/flows/" + flow.ID + "/submit"
+		flow, cookie = step(t, submit, map[string]any{"action": "submit", "fields": map[string]string{"email": f.email}}, cookie)
+		require.Equal(t, "password", flow.Step.Name)
+		flow, cookie = step(t, submit, map[string]any{"action": "submit", "fields": map[string]string{"x-auth-methods#password": f.password}}, cookie)
+		require.Equal(t, "consent", flow.Step.Name)
+		require.NotNil(t, flow.Step.Consent)
+		assert.Equal(t, signInPartnerClient, flow.Step.Consent.Client.ClientID)
+		return flow, cookie
+	}
+	// token is the client's backend at the token endpoint.
+	token := func(t *testing.T, code string) (*http.Response, map[string]any) {
+		t.Helper()
+		form := url.Values{"grant_type": {"authorization_code"}, "code": {code}, "redirect_uri": {redirectOf(signInPartnerClient)}}
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, harness.EnsureTestServer(t).URL+"/oauth/"+f.project.ID+"/token", strings.NewReader(form.Encode()))
+		require.NoError(t, err)
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.SetBasicAuth(url.QueryEscape(signInPartnerClient), url.QueryEscape(f.secrets[signInPartnerClient]))
+		//egress:allow integration-test harness talking to the server under test
+		resp, err := http.DefaultClient.Do(req)
+		require.NoError(t, err)
+		defer resp.Body.Close()
+		raw, err := io.ReadAll(resp.Body)
+		require.NoError(t, err)
+		var body map[string]any
+		require.NoError(t, json.Unmarshal(raw, &body), string(raw))
+		return resp, body
+	}
+
+	// allowed is a flow the person accepted: its last answer and the code.
+	allowed := func(t *testing.T) (flowAnswer, string) {
+		t.Helper()
+		asked, cookie := consent(t)
+		done, _ := step(t, "/flows/"+asked.ID+"/submit", map[string]any{"action": "accept"}, cookie)
+
+		require.Equal(t, "redirect", done.Step.Complete)
+		answer, err := url.Parse(done.RedirectURI)
+		require.NoError(t, err)
+		assert.Equal(t, redirectOf(signInPartnerClient), answer.Scheme+"://"+answer.Host+answer.Path)
+		assert.Equal(t, "state-of-the-client", answer.Query().Get("state"))
+		assert.Equal(t, issuer, answer.Query().Get("iss"))
+		code := answer.Query().Get("code")
+		require.NotEmpty(t, code)
+		return done, code
+	}
+
+	t.Run("the person allows it", func(t *testing.T) {
+		t.Parallel()
+		done, code := allowed(t)
+		f.exchange(t, signedIn{flowAnswer: done})
+
+		resp, body := token(t, code)
+		require.Equal(t, http.StatusOK, resp.StatusCode, body)
+		assert.Equal(t, "Bearer", body["token_type"])
+		access, ok := body["access_token"].(string)
+		require.True(t, ok, body)
+		payload, err := base64.RawURLEncoding.DecodeString(strings.Split(access, ".")[1])
+		require.NoError(t, err)
+		var claims struct {
+			Issuer   string   `json:"iss"`
+			Subject  string   `json:"sub"`
+			Audience []string `json:"aud"`
+			ClientID string   `json:"client_id"`
+		}
+		require.NoError(t, json.Unmarshal(payload, &claims))
+		assert.Equal(t, issuer, claims.Issuer)
+		assert.Equal(t, f.userID, claims.Subject)
+		assert.Equal(t, []string{signInPartnerClient}, claims.Audience)
+		assert.Equal(t, signInPartnerClient, claims.ClientID)
+
+		// A code is spent once.
+		again, body := token(t, code)
+		require.Equal(t, http.StatusBadRequest, again.StatusCode, body)
+		assert.Equal(t, "invalid_grant", body["error"])
+	})
+
+	// The login page exchanges the handoff before it sends the browser to
+	// the client, so a client never holds a code ahead of the session. A
+	// code that reaches the token endpoint ahead of it anyway buys nothing,
+	// and is spent like any code a client presents.
+	t.Run("the code buys nothing before the browser has its session", func(t *testing.T) {
+		t.Parallel()
+		done, code := allowed(t)
+
+		early, body := token(t, code)
+		require.Equal(t, http.StatusBadRequest, early.StatusCode, body)
+		assert.Equal(t, "invalid_grant", body["error"])
+
+		f.exchange(t, signedIn{flowAnswer: done})
+		late, body := token(t, code)
+		require.Equal(t, http.StatusBadRequest, late.StatusCode, body)
+	})
+
+	t.Run("the person refuses", func(t *testing.T) {
+		t.Parallel()
+		asked, cookie := consent(t)
+		done, _ := step(t, "/flows/"+asked.ID+"/submit", map[string]any{"action": "deny"}, cookie)
+
+		require.Equal(t, "redirect", done.Step.Complete)
+		answer, err := url.Parse(done.RedirectURI)
+		require.NoError(t, err)
+		assert.Equal(t, redirectOf(signInPartnerClient), answer.Scheme+"://"+answer.Host+answer.Path)
+		assert.Equal(t, "access_denied", answer.Query().Get("error"))
+		assert.Equal(t, "state-of-the-client", answer.Query().Get("state"))
+		assert.Equal(t, issuer, answer.Query().Get("iss"))
+		assert.False(t, answer.Query().Has("code"))
+		assert.Empty(t, done.HandoffToken)
+	})
+
+	t.Run("another browser cannot take the request over", func(t *testing.T) {
+		t.Parallel()
+		handle, _ := authorize(t)
+		_, other := authorize(t)
+		raw, err := json.Marshal(map[string]any{"project_id": f.project.ID, "purpose": "login", "auth_request_id": handle})
+		require.NoError(t, err)
+		// It holds a binding cookie, of its own request.
+		resp, body := browser(t, http.MethodPost, "/api/v1/flows", raw, other)
+		require.Equal(t, http.StatusBadRequest, resp.StatusCode, string(body))
+		assert.Equal(t, domain.ErrFlowAuthRequestInvalid().Code, errorCode(body))
+	})
+}

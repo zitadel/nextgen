@@ -91,6 +91,8 @@ export { NEWEST_RELEASE_ID } from "./handlers.js";
  * hard-coding a short `password` the server would reject.
  */
 export { PASSWORD_FIELD } from "./fixtures/login.js";
+export { MOCK_AUTHORIZATION_CODE } from "./fixtures/login.js";
+export type { MockAuthRequest } from "./fixtures/login.js";
 
 export type { CapturedRequest, MockHandle };
 export type { MockBranding } from "./branding.js";

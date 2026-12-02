@@ -89,7 +89,7 @@ func (h *Handler) QueryUsers(ctx context.Context, req *api.QueryUsersRequest, pa
 	}
 	// The owner team is a different resource under a different permission, so
 	// it is gated on its own rather than folded into the membership check.
-	if input.IncludeLifecycleOwnerTeam && !sessionReads {
+	if input.IncludeLifecycleOwnerTeam && (!sessionReads || !withinCeiling(ctx, "team.read")) {
 		if err := requireTeamRead(ctx); err != nil {
 			return nil, err
 		}

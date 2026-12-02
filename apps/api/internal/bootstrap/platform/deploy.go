@@ -23,10 +23,23 @@ const platformDeployPrefix = "Platform configuration built "
 // maxBuildAttempts bounds how often a start builds the platform release.
 const maxBuildAttempts = 3
 
+// OAuth is what the server's oauth settings make of the platform project's
+// release.
+type OAuth struct {
+	// Enabled is oauth.enabled: the release carries the platform issuer's
+	// OAuth settings.
+	Enabled bool
+	// ClientDocumentHosts is oauth.client_document_hosts: when it names a
+	// host, the release carries the policy that admits a client's metadata
+	// document from those hosts only (ADR 082 §9).
+	ClientDocumentHosts []string
+}
+
 // EnsureDeployed deploys the platform project the way the CLI deploys any
 // project: the configuration this server ships (the platform user schema, the
 // default login flows, the recommended password policy and the default sign-up
-// policy, and with oauthEnabled the platform issuer's OAuth settings) is built
+// policy, and with oauth.Enabled the platform issuer's OAuth settings and the
+// client admission policy the server's settings ask for) is built
 // into one release and deployed to consoleOrigin, the project's one primary origin. It
 // runs on every seeding, so an upgrade's defaults go live. A seeding that changes
 // nothing deploys nothing, and a server built before the one that made the live
@@ -36,7 +49,7 @@ func EnsureDeployed(
 	builtinBase string,
 	builtAt time.Time,
 	consoleOrigin string,
-	oauthEnabled bool,
+	oauth OAuth,
 	projects service.ProjectService,
 	releases service.ReleaseService,
 	deployments *service.DeploymentService,
@@ -51,7 +64,7 @@ func EnsureDeployed(
 		return nil
 	}
 
-	bundle, err := platformBundle(builtinBase, oauthEnabled)
+	bundle, err := platformBundle(builtinBase, oauth)
 	if err != nil {
 		return err
 	}
@@ -157,9 +170,10 @@ func ownPrimaryOrigin(ctx context.Context, projects service.ProjectService, cons
 // platformBundle is the configuration this server ships for the platform
 // project, as a release bundle: the documents a `.zitadel/` directory would
 // hold, so the build stores them under ids it mints, as for any project. The
-// OAuth settings come from oauth.enabled, so a restart keeps the platform
-// issuer as configured and no admin deploy has to drop the login flows.
-func platformBundle(builtinBase string, oauthEnabled bool) (service.BuildReleaseInput, error) {
+// OAuth settings and the client admission policy come from the server's
+// oauth settings, so a restart keeps the platform issuer as configured and
+// no admin deploy has to drop the login flows.
+func platformBundle(builtinBase string, oauth OAuth) (service.BuildReleaseInput, error) {
 	schema, err := schemas.PlatformHumanUserSchema(builtinBase)
 	if err != nil {
 		return service.BuildReleaseInput{}, fmt.Errorf("platform user schema: %w", err)
@@ -177,8 +191,16 @@ func platformBundle(builtinBase string, oauthEnabled bool) (service.BuildRelease
 		Schemas:   []service.BuildSchema{{Document: schema}},
 		Policies:  policies,
 	}
-	if oauthEnabled {
+	if oauth.Enabled {
 		bundle.OAuth = &service.CreateOAuthSettingsInput{ProjectID: domain.PlatformProjectID, Enabled: true}
+		// No host named admits a document from any: the policy is left out,
+		// not published empty, which would admit none.
+		if len(oauth.ClientDocumentHosts) > 0 {
+			bundle.Policies = append(bundle.Policies, service.BuildPolicy{
+				Operation: service.OperationClientAdmit,
+				Config:    service.ClientAdmissionConfig(oauth.ClientDocumentHosts),
+			})
+		}
 	}
 	for i, flow := range flows {
 		purposes := make(map[string]string, len(flow.Purposes))
