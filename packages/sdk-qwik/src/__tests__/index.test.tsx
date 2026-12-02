@@ -1,3 +1,4 @@
+import { it } from "@zitadel/api-mock/vitest-browser";
 import type {
   ZitadelLogin as ZitadelLoginElement,
   ZitadelLogout as ZitadelLogoutElement,
@@ -16,7 +17,7 @@ import {
   type ZitadelWidgetName,
   widgetTags,
 } from "@zitadel/sdk-core/types";
-import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
+import { afterEach, describe, expect, expectTypeOf, vi } from "vitest";
 
 import {
   LoginConfigHarness,
@@ -846,6 +847,7 @@ afterEach(() => {
 });
 
 describeStandardAttributes<ForwardedAttributes, WidgetProps>({
+  it,
   mountWidget,
   staleOnRemoval,
   accepted: true,

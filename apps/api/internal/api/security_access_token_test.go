@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	api "github.com/zitadel/nextgen/internal/api/generated"
+	"github.com/zitadel/nextgen/internal/api/middleware"
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
@@ -239,6 +240,20 @@ func TestCredentialOfBearerForAPersonsToken(t *testing.T) {
 	assert.False(t, credential.Covers("", nil))
 }
 
+// A person's token reaches what a Console session of theirs reaches: every
+// operation the spec lets both a session cookie and a bearer call takes it.
+// A new such operation joins userBoundSessionOperations.
+func TestAPersonsTokenReachesWhatASessionReaches(t *testing.T) {
+	t.Parallel()
+	for name, operation := range bundledOperations(t) {
+		if !operation.schemes["oauth2"] || !operation.schemes["sessionCookie"] {
+			continue
+		}
+		assert.True(t, userBoundSessionOperations[api.OperationName(name)],
+			"%s takes a session cookie and a bearer, but not a person's token", name)
+	}
+}
+
 // Every operation that takes a person's token names at least one scope: an
 // operation with none would let any token through, whatever it was issued
 // for.
@@ -309,4 +324,16 @@ func TestASecretsCredentialCoversByItsScopes(t *testing.T) {
 	preview := BearerCredential{granted: []string{"project.read"}}
 	assert.False(t, preview.Covers("getProject", []string{"project.write"}), "the read scope is a person's way in, not the preview secret's")
 	assert.False(t, preview.Covers("queryUsers", []string{"user.read"}))
+}
+
+// The endpoint's mark is the one the request's event records, set on the
+// calls the endpoint makes and on its own check of a credential.
+func TestThroughEndpointMarksTheCallAsTheMCPEndpoints(t *testing.T) {
+	t.Parallel()
+	var marked context.Context
+	ThroughEndpoint(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { marked = r.Context() })).
+		ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil))
+	assert.Equal(t, middleware.InvokedByMCP, middleware.InvokedByFromContext(marked))
+	assert.Equal(t, middleware.InvokedByMCP, middleware.InvokedByFromContext(ThroughEndpointContext(t.Context())))
+	assert.Empty(t, middleware.InvokedByFromContext(t.Context()))
 }

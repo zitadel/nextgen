@@ -2223,7 +2223,7 @@
             }
           },
           "400": {
-            "description": "The submission was refused, in one of two shapes:\n\n- The same step with an `error` field, when validation or proof\n  verification of the input failed. The session token and cookie are\n  still rotated. Correct the input and submit the step again.\n- An error, when the request was refused before the step could take\n  it. It sets no `Set-Cookie`, so the flow cookie stays as it was:\n  `req.invalid` for a field that\n  does not decode, or an sso submission whose `return_target` is\n  missing, does not parse or is not on the request's `Origin`;\n  `flow.invalid_action` for an action the step does not offer;\n  `flow.unsupported` for a submission the flow cannot take yet.\n  Fix the request; the step is unchanged.\n",
+            "description": "The submission was refused, in one of two shapes:\n\n- The same step with an `error` field, when validation or proof\n  verification of the input failed. The session token and cookie are\n  still rotated. Correct the input and submit the step again.\n- An error, when the request was refused before the step could take\n  it. It sets no `Set-Cookie`, so the flow cookie stays as it was:\n  `req.invalid` for a field that\n  does not decode, or an sso submission whose `return_target` is\n  missing, does not parse or is not on the request's `Origin`;\n  `flow.invalid_action` for an action the step does not offer;\n  `flow.consent_scopes_invalid` for a consent `accept` whose\n  `fields.scopes` the request did not ask for, that grants no API\n  scope, or that is missing while the request asks for an API scope;\n  `flow.unsupported` for a submission the flow cannot take yet.\n  Fix the request; the step is unchanged.\n",
             "headers": {
               "Set-Cookie": {
                 "$ref": "#/components/headers/set-cookie-flow"
@@ -2862,8 +2862,9 @@
     "/projects/{project_id}/members": {
       "get": {
         "operationId": "listProjectMembers",
+        "x-zitadel-agent-note": "The people who run the deployment, its platform operators, can act on every project and are not listed.",
         "summary": "List the members of a project",
-        "description": "Lists the people who have a role on a project, with each person's strongest\nrole and how they hold it.\n\nA person appears once, with their strongest `relation` (`viewer`, `editor`\nor `admin`; a stronger role includes the weaker ones) and one entry in\n`sources` per way they hold that role:\n\n- `owning_team`: an active member of the team that owns the project, the\n  team a claim attaches the project to. It holds `admin`. Removing a grant\n  does not remove this access. It ends only when the person leaves the\n  team or the project changes owner.\n- `grant`: an unexpired grant on the project, which is a role given to the\n  person (`grant_id` only) or to a team they are an active member of\n  (`grant_id` and `team`). Revoking that grant removes this source.\n\nGrants of a weaker role than the person's strongest are not in `sources`;\nthey still show in the project's grants (`queryGrants`,\n`POST /grants/query`).\n\nPass `relation` to list only the people whose strongest role is at least\nthat strong: `relation=admin` lists the people who can administer the\nproject.\n\nThe list follows the authorization check. A person who left a team, or\nwhose team or user was deactivated, is not listed through it. Expired\ngrants are left out. Like the check, a direct user grant requires an\nactive user, so a suspended person's direct grant is not listed.\n\nEvery caller who passes the project read check sees every listed person\nand every team name on `sources`. Co-membership no longer filters the\nroster.\n\nThe list is ordered by `user_id` and paginated with `page_token`.\nAuthenticate with a project secret (`oauth2`), or with the session cookie\n(`sessionCookie`) of a signed-in person who can read the project.\n",
+        "description": "Lists the people who have a role on a project, with each person's strongest\nrole and how they hold it.\n\nA person appears once, with their strongest `relation` (`viewer`, `editor`\nor `admin`; a stronger role includes the weaker ones) and one entry in\n`sources` per way they hold that role:\n\n- `owning_team`: an active member of the team that owns the project, the\n  team a claim attaches the project to. It holds `admin`. Removing a grant\n  does not remove this access. It ends only when the person leaves the\n  team or the project changes owner.\n- `grant`: an unexpired grant on the project, which is a role given to the\n  person (`grant_id` only) or to a team they are an active member of\n  (`grant_id` and `team`). Revoking that grant removes this source.\n\nGrants of a weaker role than the person's strongest are not in `sources`;\nthey still show in the project's grants (`queryGrants`,\n`POST /grants/query`).\n\nPass `relation` to list only the people whose strongest role is at least\nthat strong: `relation=admin` lists the people who can administer the\nproject.\n\nFor those two sources the list follows the authorization check. A person\nwho left a team, or whose team or user was deactivated, is not listed\nthrough it. Expired\ngrants are left out. Like the check, a direct user grant requires an\nactive user, so a suspended person's direct grant is not listed.\n\nThe people who run the deployment, its platform operators, can act on\nevery project and are not listed: they hold no role on the project itself.\n\nEvery caller who passes the project read check sees every listed person\nand every team name on `sources`. Co-membership no longer filters the\nroster.\n\nThe list is ordered by `user_id` and paginated with `page_token`.\nAuthenticate with a project secret (`oauth2`), or with the session cookie\n(`sessionCookie`) of a signed-in person who can read the project.\n",
         "tags": [
           "Projects"
         ],
@@ -5947,6 +5948,7 @@
       "post": {
         "operationId": "search",
         "x-zitadel-read-only": true,
+        "x-zitadel-agent-note": "Signed in as a person and without `project_id`, it reads only the 10 newest projects you can act on: `more_projects` says there are more, and `project_id` names another to search. A type in `incomplete_types` may have more matches than were returned.",
         "summary": "Search resources",
         "description": "Finds the resources of one project, or of the projects a person can act on, that match a text, across resource types.\n\n`query` is what the person typed and `types` names the kinds of result to\nlook for; only those are searched. Each result is a reference: its `type`,\nits `id`, its `project_id`, a `title` and sometimes a `subtitle`. Read the\nresource itself with the type's own operation, for example `getUser`\n(`GET /users/{user_id}`) or `getTeam` (`GET /teams/{team_id}`), in the\nresult's project.\n\nWhat a type matches on:\n- `user`: the start of the value they carry as `identifier` or of a part\n  of their `display` name, from three characters on\n- `team`: its name\n- `schema`: the `title` and the `objectType` of a user schema\n- `flow_definition`: its name\n- `idp`: the `slug` and the `display_name` of an identity provider\n  connection\n\nA user matches from the start of a value. Every other type matches from\nthe start of a name or of a word in it, so `staff` finds \"Partner Staff\"\nand `sso` finds `partner-sso`. Matching ignores case. A `query` that is the\n`id` of a resource of a requested type finds that one. A schema and a flow\ndefinition are found at their newest revision.\n\n`project_id` names the project to search. Without it, a project secret\nsearches its own project, and a console session searches the projects the\nperson can act on: the ones `listMyProjects` (`GET /users/me/projects`)\nlists, at most the newest 10 by when each was created (`order=desc`).\n`more_projects` says the person can act on more than that; search one of\nthe others by naming it. A caller with access to part of a project finds\nonly what that access covers.\n\nAuthenticate with the project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). A preview secret is refused, as on every management\noperation.\n\nResults come best match first, at most `limit_per_type` of each type\nacross every searched project, and types can be mixed in the order.\n`incomplete_types` lists the types that have more to show: page those with\nthe type's own list, such as `queryUsers` (`POST /users/query`) or\n`queryTeams` (`POST /teams/query`).\n\nHow text is matched and ranked can change, and later versions can match\nmore of a resource. Treat the results as suggestions; to filter by an exact\nrule, use the type's own list.\n",
         "tags": [
@@ -9579,14 +9581,14 @@
         "x-zitadel-cli": "invitation create",
         "x-zitadel-returns-secret": true,
         "summary": "Create an invitation",
-        "description": "Creates an invitation for a project, or replaces an existing one, and\nreturns the invitation and its one-shot link.\n\nSend `type` and the object named after it. `project_member` takes\n`relation` (`viewer`, `editor` or `admin`). `team_member` takes `team_id`\nand `role`, and answers `501` `not_implemented` until team invitations\nship. Optional `metadata.name` (1–200 characters) labels who the link is\nfor. Optional `replaces_invitation_id` replaces that invitation: the new\nrow keeps the original's `journey_id`, and the original is deleted in the\nsame transaction. An accepted original cannot be replaced: the request\nanswers `404`.\n\nThe `link` appears only in this response. Send it to the recipient\nyourself; whoever opens it and is signed in can redeem the role. It\nexpires in 72 hours.\nRefused for an unclaimed project, on a server without a platform project,\nand when the project already has 100 pending unexpired invitations.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Creation needs the same project `admin` check as\n`createGrant` (`POST /grants`). Cookie requests follow that scheme's CSRF\nrules.\n",
+        "description": "Creates an invitation for a project, or replaces an existing one, and\nreturns the invitation and its one-shot link.\n\nSend `type` and the object named after it. `project_member` takes\n`relation` (`viewer`, `editor` or `admin`). `team_member` takes `team_id`\nand `role`, and answers `501` `not_implemented` until team invitations\nship. Optional `metadata.name` (1–200 characters) labels who the link is\nfor. Optional `replaces_invitation_id` replaces that invitation: the new\nrow keeps the original's `journey_id`, and the original is deleted in the\nsame transaction. An accepted original cannot be replaced: the request\nanswers `404`.\n\nThe `link` appears only in this response. Send it to the recipient\nyourself; whoever opens it and is signed in can redeem the role. It\nexpires in 72 hours.\nRefused for an unclaimed project, on a server without a platform project,\nand when the project already has 100 pending unexpired invitations.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Creation needs the same project `admin` check as\n`createGrant` (`POST /grants`), and of a token its scope, `grant.create`:\nan invitation ends in a grant. A replace also needs `grant.delete` of an\naccess token issued for a person, since it deletes the original, and\n`grant.read` when it sends no `metadata`, since the answer then holds the\noriginal's. Cookie requests follow that scheme's CSRF rules.\n",
         "tags": [
           "Invitations"
         ],
         "security": [
           {
             "oauth2": [
-              "project.write"
+              "grant.create"
             ]
           },
           {
@@ -9725,14 +9727,14 @@
         "operationId": "listInvitations",
         "x-zitadel-cli": "invitation list",
         "summary": "List invitations",
-        "description": "Lists a project's invitations, newest first, in any status, paginated with\n`limit` and `page_token`.\n\nOptional `status` and `type` filters narrow the page. Repeat `status` to\nmatch any of several statuses, for example\n`status=pending&status=expired&status=rejected`. `expired` is derived on\nread from `expires_at`. `expand=inviter` adds `inviter` to each\ninvitation. Authenticate with a project secret (`oauth2`) or\na console session cookie (`sessionCookie`). Listing needs the same project\n`admin` check as `createGrant` (`POST /grants`).\n",
+        "description": "Lists a project's invitations, newest first, in any status, paginated with\n`limit` and `page_token`.\n\nOptional `status` and `type` filters narrow the page. Repeat `status` to\nmatch any of several statuses, for example\n`status=pending&status=expired&status=rejected`. `expired` is derived on\nread from `expires_at`. `expand=inviter` adds `inviter` to each\ninvitation; an access token issued for a person needs `user.read` for it.\nAuthenticate with a project secret (`oauth2`) or\na console session cookie (`sessionCookie`). Listing needs the same project\n`admin` check as `createGrant` (`POST /grants`).\n",
         "tags": [
           "Invitations"
         ],
         "security": [
           {
             "oauth2": [
-              "project.write"
+              "grant.read"
             ]
           },
           {
@@ -10113,7 +10115,7 @@
         "security": [
           {
             "oauth2": [
-              "project.write"
+              "grant.read"
             ]
           },
           {
@@ -10185,7 +10187,7 @@
         "security": [
           {
             "oauth2": [
-              "project.write"
+              "grant.delete"
             ]
           },
           {
@@ -10244,8 +10246,9 @@
       "get": {
         "operationId": "listEvents",
         "x-zitadel-cli": "event list",
+        "x-zitadel-agent-note": "To read one sign-in, filter by the `correlation_id` of any of its events: it starts with `auth.request.created` or `auth.attempt.created`, a failed check is `auth.check.failed`, and it ends with `session.established` or `auth.token.issued`. Only `request.api` events carry the caller's IP and user agent, in `metadata.client`.",
         "summary": "List events",
-        "description": "Lists a project's audit events, newest first. Pass `order=asc` for oldest\nfirst. Requires `events.read`.\n\nA project that is not claimed yet returns an empty list: its events are\nstored but stay invisible until the\n[claim](/docs/concepts/project-team-user#claim) succeeds. The deployment's\nplatform operators read them from the start.\n\nTeam-scoped credentials see only the events whose `team_id` matches the\ncredential's team. Team-scoped credentials are not issued today.\n\nEach item carries an `event_type` that says which type of event it is, and\nthe matching `payload`. To read one event, pass its `id` to `getEvent` (`GET /events/{event_id}`).\n\nFilters combine. These are answered from an index and fill their pages: no\nfilter, `category`, `event_type`, `status_class`, `operation_id` with or\nwithout `status_class`, `request_id`, `flow_id`, `correlation_id`, and `session_id`,\n`entity_id`, `user_id`, `actor_id` or `entity_type` with or without\n`category`, each with or without the time bounds. Any other filter or combination is\nmatched event by event, over at most a few thousand events per request.\nSuch a page can hold fewer events than `limit`, or none, and still carry\n`next_page_token`: keep passing the token until a response has none.\n",
+        "description": "Lists a project's audit events, newest first. Pass `order=asc` for oldest\nfirst. Requires `events.read`.\n\nA project that is not claimed yet returns an empty list: its events are\nstored but stay invisible until the\n[claim](/docs/concepts/project-team-user#claim) succeeds. The deployment's\nplatform operators read them from the start.\n\nTeam-scoped credentials see only the events whose `team_id` matches the\ncredential's team. Team-scoped credentials are not issued today.\n\nEach item carries an `event_type` that says which type of event it is, and\nthe matching `payload`. To read one event, pass its `id` to `getEvent` (`GET /events/{event_id}`).\n\nOne sign-in writes several events, which share a `correlation_id`: filter\nby it to read that sign-in. It starts with `auth.request.created` or\n`auth.attempt.created`, a failed check is `auth.check.failed`, and it ends\nwith `session.established` or `auth.token.issued`. Only `request.api`\nevents carry the caller's IP address and user agent, in `metadata.client`.\n\nFilters combine. These are answered from an index and fill their pages: no\nfilter, `category`, `event_type`, `status_class`, `operation_id` with or\nwithout `status_class`, `request_id`, `flow_id`, `correlation_id`, and `session_id`,\n`entity_id`, `user_id`, `actor_id` or `entity_type` with or without\n`category`, each with or without the time bounds. Any other filter or combination is\nmatched event by event, over at most a few thousand events per request.\nSuch a page can hold fewer events than `limit`, or none, and still carry\n`next_page_token`: keep passing the token until a response has none.\n",
         "tags": [
           "Events"
         ],
@@ -10279,7 +10282,8 @@
                   "session",
                   "admin",
                   "entity",
-                  "signal"
+                  "signal",
+                  "policy"
                 ]
               }
             }
@@ -15144,7 +15148,7 @@
               "client",
               "scopes"
             ],
-            "description": "What the user is asked to agree to. Present only on the `consent`\nstep, which the server inserts into a flow that answers an OAuth\nauthorization request (`auth_request_id`) from a client that is not\nthe project's own, after the user has signed in and before the client\ngets its answer. No flow definition holds this step, and none can\nremove it.\n\nThe step has no fields and two actions, both of kind `submit`:\n`accept` continues to the client with an authorization code, and\n`deny` returns to the client with `error=access_denied`. Either way\nthe flow ends in a `redirect`.\n\n**What the client shows.** Who asks (`client.name`), who says so\n(`client.document_host`, for a client nobody registered), where the\nanswer goes (`client.redirect_host`, which tells a client from another\none that took its name), a warning when `client.loopback` is set, what\nfor (`resource`), and one line per entry of `scopes`. The name is the\nclient's own text: show it as text, never as markup.\n",
+            "description": "What the user is asked to agree to. Present only on the `consent`\nstep, which the server inserts into a flow that answers an OAuth\nauthorization request (`auth_request_id`) from a client that is not\nthe project's own, after the user has signed in and before the client\ngets its answer. No flow definition holds this step, and none can\nremove it.\n\nThe step has two actions, both of kind `submit`: `accept` continues\nto the client with an authorization code, and `deny` returns to the\nclient with `error=access_denied`. Either way the flow ends in a\n`redirect`.\n\n**The user chooses the scopes.** `accept` names the scopes the user\ngrants in `fields.scopes`, a list of `scopes[].name`. They must be some\nof the requested ones and, when any requested scope is an API's (any\nbut `offline_access`), hold at least one of those; anything else is\nrefused with 400 (`flow.consent_scopes_invalid`) and the step stays.\nTo grant nothing, `deny`. The code is issued for the granted scopes\nonly, and the token response's `scope` names them (RFC 6749 §3.3). An\n`accept` without `fields.scopes` is refused the same way when any\nrequested scope is an API's: the user chooses those. For a request\nthat asks for no API scope it grants the scopes marked `selected`.\n\n**What the client shows.** Who asks (`client.name`), who says so\n(`client.document_host`, for a client nobody registered), where the\nanswer goes (`client.redirect_host`, which tells a client from another\none that took its name), a warning when `client.loopback` is set, what\nfor (`resource`), and the `scopes` as choices: grouped by their\n`group`, with what each lets the client do (`access`), ticked to\nstart when `selected`, and `offline_access` as a choice of its own to\nstay connected. Reading starts ticked, changing and deleting take a\ndeliberate tick. The name is the client's own text: show it as text,\nnever as markup.\n",
             "properties": {
               "client": {
                 "type": "object",
@@ -15193,13 +15197,36 @@
                   "type": "object",
                   "required": [
                     "name",
-                    "text_key"
+                    "text_key",
+                    "access",
+                    "selected"
                   ],
                   "properties": {
                     "name": {
                       "type": "string",
                       "description": "The scope, as the token will carry it.",
                       "example": "user.read"
+                    },
+                    "group": {
+                      "type": "string",
+                      "description": "The group the user's choice shows the scope in: the part of\n`name` before its verb (`user` for `user.read`). The group's\nname is the localization key `consent.group.<group>`,\nresolved client-side like `text_key`; a client with no text\nfor it shows `group`. Absent for `offline_access`.\n",
+                      "example": "user"
+                    },
+                    "access": {
+                      "type": "string",
+                      "enum": [
+                        "read",
+                        "change",
+                        "delete",
+                        "offline"
+                      ],
+                      "description": "What the scope lets the client do, by its name: `read` for a\nname ending in `.read`, `delete` for one ending in\n`.delete`, `change` for any other verb (`write`, `create`,\n`set_password` …).\n`offline` is `offline_access`, which keeps the client\nconnected with a refresh token and reaches no API on its own.\n",
+                      "example": "read"
+                    },
+                    "selected": {
+                      "type": "boolean",
+                      "description": "Whether the choice starts ticked: `true` for `read` and\n`offline`, `false` for `change` and `delete`.\n",
+                      "example": true
                     },
                     "text_key": {
                       "type": "string",
@@ -15674,6 +15701,26 @@
           }
         ]
       },
+      "flow-consent_scopes_invalid": {
+        "description": "The granted scopes must be some of the requested ones, with at least one API scope\n\nError code: flow.consent_scopes_invalid\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "flow.consent_scopes_invalid"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "flow-cookie_expired": {
         "description": "Flow cookie has expired\n\nError code: flow.cookie_expired\n",
         "allOf": [
@@ -15952,7 +15999,7 @@
           },
           "fields": {
             "type": "object",
-            "description": "User input values. Keys match field names from the step's `fields` dictionary.\n",
+            "description": "User input values. Keys match field names from the step's `fields`\ndictionary. On the `consent` step, `accept` takes `scopes`: the list of\nscope names the user grants (see the step's `consent`).\n",
             "additionalProperties": true,
             "example": {
               "identifier": "alice@acme.com"
@@ -23502,6 +23549,10 @@
             "type": "string",
             "description": "The OpenTelemetry trace ID of the request, set only on events from an\nAPI request (`request.api`) whose trace was sampled. It leads from the\nevent to the request's trace in the operator's tracing backend. It is\nobserved context, not a filter: `correlation_id` and `request_id`\ncorrelate events.\n"
           },
+          "invoked_by": {
+            "type": "string",
+            "description": "What made the request for its caller, when the server made it and no\nclient sent it to the API itself, set only on events from an API\nrequest (`request.api`). `mcp`: a tool call on the MCP endpoint\n(`/api/v1/mcp`), which the endpoint sends as the operation's own\nrequest. Absent on a request a client sent directly, so the same\ncredential's calls through an agent and its direct calls can be told\napart. The server sets it; no header does. It is not a filter. Values\ntoday: `mcp`. A later server may record another surface, so a reader\nkeeps a value it does not know rather than refusing the event.\n"
+          },
           "client": {
             "description": "The observed HTTP requestor context, set only on events from an API request (`request.api`).",
             "type": "object",
@@ -23568,7 +23619,8 @@
               "session",
               "admin",
               "entity",
-              "signal"
+              "signal",
+              "policy"
             ],
             "example": "entity"
           },
@@ -25225,6 +25277,80 @@
           }
         ]
       },
+      "policy-decision-payload": {
+        "title": "PolicyDecisionPayload",
+        "type": "object",
+        "description": "Payload for `policy.evaluate.denied` and `policy.evaluate.allowed`, the\ndecision of a project's policy on an operation. The policy ID is the event's\n`entity_id`.\n",
+        "required": [
+          "operation",
+          "revision_id"
+        ],
+        "properties": {
+          "operation": {
+            "type": "string",
+            "description": "The operation the policy guards, for example `auth.factor.password.set`."
+          },
+          "revision_id": {
+            "type": "string",
+            "description": "The policy revision that decided."
+          },
+          "violations": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "On a denial, every failed rule of that revision with the value of its\nsetting. Never a value taken from the request.\n"
+          }
+        }
+      },
+      "policy-evaluate-allowed-event": {
+        "title": "PolicyEvaluateAllowedEvent",
+        "description": "An event of type policy.evaluate.allowed, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "policy.evaluate.allowed"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/policy-decision-payload"
+              }
+            }
+          }
+        ]
+      },
+      "policy-evaluate-denied-event": {
+        "title": "PolicyEvaluateDeniedEvent",
+        "description": "An event of type policy.evaluate.denied, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "policy.evaluate.denied"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/policy-decision-payload"
+              }
+            }
+          }
+        ]
+      },
       "policy-updated-event": {
         "title": "PolicyUpdatedEvent",
         "description": "An event of type policy.updated, with the shared event fields and its own payload.\n",
@@ -26251,6 +26377,12 @@
             "$ref": "#/components/schemas/policy-created-event"
           },
           {
+            "$ref": "#/components/schemas/policy-evaluate-allowed-event"
+          },
+          {
+            "$ref": "#/components/schemas/policy-evaluate-denied-event"
+          },
+          {
             "$ref": "#/components/schemas/policy-updated-event"
           },
           {
@@ -26365,6 +26497,8 @@
             "origin.added": "#/components/schemas/origin-added-event",
             "origin.removed": "#/components/schemas/origin-removed-event",
             "policy.created": "#/components/schemas/policy-created-event",
+            "policy.evaluate.allowed": "#/components/schemas/policy-evaluate-allowed-event",
+            "policy.evaluate.denied": "#/components/schemas/policy-evaluate-denied-event",
             "policy.updated": "#/components/schemas/policy-updated-event",
             "preview.removed": "#/components/schemas/preview-removed-event",
             "project.created": "#/components/schemas/project-created-event",
@@ -28673,6 +28807,56 @@
             ]
           },
           {
+            "title": "policy.evaluate.allowed",
+            "description": "A project's policy admitted an operation. The event is written when\nthe policy decides: the operation can still fail afterwards, and its\nown event, joined by `request_id`, says that it happened. Sent only by\na server that records every policy decision; by default only refusals\nare recorded.\n",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/webhook-event-base"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "data"
+                ],
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "policy.evaluate.allowed"
+                  },
+                  "data": {
+                    "$ref": "#/components/schemas/policy-decision-payload"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "title": "policy.evaluate.denied",
+            "description": "A project's policy refused an operation, such as setting a password\nthat is too short. The payload names the policy revision and the rules\nthat failed. The event is written separately from the refusal and can\nbe missing for one.\n",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/webhook-event-base"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "data"
+                ],
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "policy.evaluate.denied"
+                  },
+                  "data": {
+                    "$ref": "#/components/schemas/policy-decision-payload"
+                  }
+                }
+              }
+            ]
+          },
+          {
             "title": "policy.updated",
             "description": "A project published a new revision of its policy for an operation.\n`data` holds the new revision and its settings.\n",
             "allOf": [
@@ -29666,6 +29850,13 @@
         "value": {
           "code": "flow.completed",
           "message": "flow has already completed"
+        }
+      },
+      "flow-consent_scopes_invalid": {
+        "summary": "flow.consent_scopes_invalid",
+        "value": {
+          "code": "flow.consent_scopes_invalid",
+          "message": "the granted scopes must be some of the requested ones, with at least one API scope"
         }
       },
       "flow-cookie_expired": {
@@ -32613,6 +32804,9 @@
                   "$ref": "#/components/schemas/flow-completed"
                 },
                 {
+                  "$ref": "#/components/schemas/flow-consent_scopes_invalid"
+                },
+                {
                   "$ref": "#/components/schemas/flow-cookie_expired"
                 },
                 {
@@ -32729,6 +32923,7 @@
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "flow.auth_request_invalid": "#/components/schemas/flow-auth_request_invalid",
                   "flow.completed": "#/components/schemas/flow-completed",
+                  "flow.consent_scopes_invalid": "#/components/schemas/flow-consent_scopes_invalid",
                   "flow.cookie_expired": "#/components/schemas/flow-cookie_expired",
                   "flow.cookie_invalid": "#/components/schemas/flow-cookie_invalid",
                   "flow.integrity": "#/components/schemas/flow-integrity",
@@ -32815,6 +33010,9 @@
               },
               "flow.completed": {
                 "$ref": "#/components/examples/flow-completed"
+              },
+              "flow.consent_scopes_invalid": {
+                "$ref": "#/components/examples/flow-consent_scopes_invalid"
               },
               "flow.cookie_expired": {
                 "$ref": "#/components/examples/flow-cookie_expired"
@@ -32977,6 +33175,9 @@
                   "$ref": "#/components/schemas/flow-auth_request_invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/flow-consent_scopes_invalid"
+                },
+                {
                   "$ref": "#/components/schemas/flow-cookie_expired"
                 },
                 {
@@ -33100,6 +33301,7 @@
                   "enc_key.not_found": "#/components/schemas/enc_key-not_found",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "flow.auth_request_invalid": "#/components/schemas/flow-auth_request_invalid",
+                  "flow.consent_scopes_invalid": "#/components/schemas/flow-consent_scopes_invalid",
                   "flow.cookie_expired": "#/components/schemas/flow-cookie_expired",
                   "flow.cookie_invalid": "#/components/schemas/flow-cookie_invalid",
                   "flow.integrity": "#/components/schemas/flow-integrity",
@@ -33191,6 +33393,9 @@
               },
               "flow.auth_request_invalid": {
                 "$ref": "#/components/examples/flow-auth_request_invalid"
+              },
+              "flow.consent_scopes_invalid": {
+                "$ref": "#/components/examples/flow-consent_scopes_invalid"
               },
               "flow.cookie_expired": {
                 "$ref": "#/components/examples/flow-cookie_expired"

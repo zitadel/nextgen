@@ -1,0 +1,22 @@
+title: PolicyDecisionPayload
+type: object
+description: |
+  Payload for `policy.evaluate.denied` and `policy.evaluate.allowed`, the
+  decision of a project's policy on an operation. The policy ID is the event's
+  `entity_id`.
+required:
+  - operation
+  - revision_id
+properties:
+  operation:
+    type: string
+    description: The operation the policy guards, for example `auth.factor.password.set`.
+  revision_id:
+    type: string
+    description: The policy revision that decided.
+  violations:
+    type: object
+    additionalProperties: true
+    description: |
+      On a denial, every failed rule of that revision with the value of its
+      setting. Never a value taken from the request.

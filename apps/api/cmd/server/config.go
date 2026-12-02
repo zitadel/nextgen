@@ -130,9 +130,10 @@ type MCPConfig struct {
 
 // EventsConfig configures audit event retention and deployment export sinks.
 type EventsConfig struct {
-	Request   audit.RequestConfig   `mapstructure:"request"`
-	Retention audit.RetentionConfig `mapstructure:"retention"`
-	Export    audit.ExportConfig    `mapstructure:"export"`
+	Request   audit.RequestConfig        `mapstructure:"request"`
+	Retention audit.RetentionConfig      `mapstructure:"retention"`
+	Export    audit.ExportConfig         `mapstructure:"export"`
+	Policy    service.PolicyEventsConfig `mapstructure:"policy"`
 }
 
 // PlatformConfig configures the deployment's default project resolution
@@ -223,6 +224,7 @@ func (c Config) Validate() error {
 		c.HTTPClient.Validate,
 		c.Schema.Validate,
 		c.Events.Retention.Validate,
+		c.Events.Policy.Validate,
 		c.OAuth.Validate,
 	} {
 		if err := validate(); err != nil {
