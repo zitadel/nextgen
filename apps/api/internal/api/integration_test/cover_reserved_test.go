@@ -115,8 +115,22 @@ func TestCoverCheckWithoutAnOperator(t *testing.T) {
 			`{"attributes":{"email":"renamed-`+helpers.RandString(6)+`@example.com"}}`)
 		assert.Equal(t, http.StatusOK, status, body)
 
-		status, body = reservedCall(t, h, admin, http.MethodPut, "/users/"+reservedUser(t, h)+"/password", `{"password":"a long enough password 1!"}`)
-		assert.NotEqual(t, http.StatusForbidden, status, body)
+		// The credential tier takes no session cookie yet (ADR 094 §5), so the
+		// reset is a secret's of the platform project, an admin of it like
+		// the session above.
+		secret, err := helpers.NewApiClient(h.EnsureTestServer(t).URL)
+		require.NoError(t, err)
+		h.SetProjectSecretOnApiClient(t, secret, platform)
+		reset, err := secret.SetUserPassword(t.Context(), &api.SetUserPasswordRequest{Password: "a long enough password 1!"},
+			api.SetUserPasswordParams{UserID: api.UserID(reservedUser(t, h))})
+		require.NoError(t, err)
+		// The project has no deployment, so the password policy the write
+		// reads next is not found: that answer comes from the service, past
+		// every permission check.
+		answered, ok := reset.(*api.SetUserPasswordErrorResponseStatusCode)
+		require.True(t, ok, helpers.MustMarshal(t, reset))
+		assert.Equal(t, http.StatusConflict, answered.StatusCode, helpers.MustMarshal(t, reset))
+		assert.Contains(t, string(helpers.MustMarshal(t, answered.Response)), `"code":"rel.no_default"`)
 
 		status, body = reservedCall(t, h, admin, http.MethodDelete, "/users/"+reservedUser(t, h), "")
 		assert.Equal(t, http.StatusNoContent, status, body)

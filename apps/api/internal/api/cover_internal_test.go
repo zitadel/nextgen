@@ -187,8 +187,11 @@ func TestTeamRuleHoldsWhatTheTeamConfers(t *testing.T) {
 	fixture := func(t *testing.T, callerRole string, member bool, grants ...*domain.AuthzAssignment) *gateFixture {
 		t.Helper()
 		lifecycle := lifecycle
-		f := newGateFixture(t, true)
+		// The gate's admin Check allows: the caller administers the team's project.
+		f := newGateFixture(t, true, true)
 		f.handler.platformProjectID = contractTarget
+		f.handler.WithPlatformOperatorsNamed(true)
+		f.stmts.rsi[teamID] = domain.ResourceScope{ResourceID: teamID, ResourceKind: domain.ResourceKindTeam, ProjectID: contractTarget}
 		mock := f.stmts.MockAllStatements.EXPECT()
 		mock.ListActiveAuthzAssignmentsByPrincipal(gomock.Any(), domain.AuthzPrincipalTypeTeam, teamID).Return(grants, nil).AnyTimes()
 		if lifecycle == nil {
@@ -223,6 +226,19 @@ func TestTeamRuleHoldsWhatTheTeamConfers(t *testing.T) {
 		require.NoError(t, f.handler.requireTeamCover(ctx(t), teamAccess, contractTarget, teamID))
 		require.NoError(t, f.handler.requireTeamDeactivation(ctx(t), contractTarget, teamID))
 	})
+
+	for _, adding := range []bool{true, false} {
+		change := map[bool]string{true: "adding", false: "removing"}[adding]
+		t.Run(change+" a member through the gate holds the team's grants", func(t *testing.T) {
+			t.Parallel()
+			_, err := fixture(t, viewer, false, editorGrant).handler.requireTeamMembershipChange(ctx(t), teamID, adding)
+			assertCoverRefused(t, err, teamCodes.denied, domain.AuthzRefusalTargetHoldsMore)
+
+			projectID, err := fixture(t, editor, false, editorGrant).handler.requireTeamMembershipChange(ctx(t), teamID, adding)
+			require.NoError(t, err)
+			assert.Equal(t, contractTarget, projectID)
+		})
+	}
 
 	t.Run("an active member holds what the team confers, unasked", func(t *testing.T) {
 		t.Parallel()
