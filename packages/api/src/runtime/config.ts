@@ -181,15 +181,3 @@ export function getApi(project: ZitadelProject): ZitadelApi {
 export function getZitadelConfig(): ZitadelProject | null {
   return readSlot();
 }
-
-/**
- * Reset internal state. **Test-only**, and not part of the supported
- * public API even though the `./config` subpath ships every binding in
- * this module: the leading `_` marks it as private and the behaviour
- * is free to change without notice. Lets tests call `configureZitadel()`
- * multiple times across isolated cases without the write-once guard
- * rejecting them.
- */
-export function _resetConfigForTesting(): void {
-  writeSlot(null);
-}

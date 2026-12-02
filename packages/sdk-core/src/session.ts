@@ -10,8 +10,7 @@
 export * from "./session-read.js";
 export * from "./hooks/session-store.js";
 export { requireHookContext } from "./hooks/guard.js";
-export {
-  _resetSessionStoresForTesting,
-  type BindableStore,
-  type ZitadelResourceOptions,
+export type {
+  BindableStore,
+  ZitadelResourceOptions,
 } from "./hooks/resource-store.js";
