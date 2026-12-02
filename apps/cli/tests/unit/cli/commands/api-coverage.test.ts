@@ -115,6 +115,10 @@ const NOT_CALLED: Readonly<Record<string, string>> = {
     "the session's CSRF token (ADR 053 §5), read on the session's own credential; only the local-admin claim helper, not a command, uses it",
   listMyProjects: "the projects the signed-in user can act on, read on their own credential",
   revokeMySession: "the end user's own session, on their own credential",
+  // A person's own OAuth consents (ADR 082, amendment of 2026-12-02): listed
+  // on their own credential, revoked on their session only.
+  listMyConsents: "the end user's own consents to OAuth clients, on their own credential",
+  revokeMyConsent: "the end user's own consent, revoked on their own session only",
   // A person's own personal access tokens, on their own credential. The CLI
   // holds a project secret until it can sign a person in; its sign-in and its
   // token commands are their own change.
