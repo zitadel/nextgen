@@ -136,6 +136,25 @@ func TestCoverCheck(t *testing.T) {
 		assert.Equal(t, http.StatusNoContent, status, body)
 	})
 
+	// Until #1261 brings ADR 054 §8's recovery path, an owning team left with
+	// no active member takes one from an operator alone. platform.operators
+	// names one on any deployment that has owning teams, since both need its
+	// platform project.
+	t.Run("an owning team with no active member takes a member from an operator only", func(t *testing.T) {
+		ownerless := createLastOwnerTeam(t, platform.ID)
+		cleanupPlatformTeam(t, platform.ID, ownerless.ID)
+		owned, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		require.NoError(t, err)
+		harness.SeedOwningTeam(t, owned.ID, ownerless.ID)
+
+		status, body := consoleCall(t, platformAdmin, http.MethodPost, "/teams/"+ownerless.ID+"/memberships", `{"user_id":"`+platformUser(t)+`"}`)
+		_, reason := coverRefusal(t, status, body)
+		assert.Equal(t, domain.AuthzRefusalOwningTeamMembersOnly, reason)
+
+		status, body = consoleCall(t, operator, http.MethodPost, "/teams/"+ownerless.ID+"/memberships", `{"user_id":"`+platformUser(t)+`"}`)
+		assert.Equal(t, http.StatusCreated, status, body)
+	})
+
 	t.Run("an operator's account is an operator's to touch", func(t *testing.T) {
 		status, body := consoleCall(t, platformAdmin, http.MethodDelete, "/users/"+operatorID, "")
 		_, reason := coverRefusal(t, status, body)
