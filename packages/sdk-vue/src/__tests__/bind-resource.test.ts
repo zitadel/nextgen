@@ -2,7 +2,7 @@ import { it } from "@zitadel/api-mock/vitest-browser";
 import { applySession } from "@zitadel/api-mock";
 import { sessionStore } from "@zitadel/sdk-core/session";
 import { afterEach, describe, expect, vi } from "vitest";
-import { effectScope } from "vue";
+import { createApp, defineComponent, effectScope, h, Suspense } from "vue";
 
 import { bindResource } from "../hooks/bind-resource";
 
@@ -109,5 +109,53 @@ describe("useBindResource()", () => {
     expect(() => {
       bindResource("useThing", sessionStore, { projectId: "t5-0" });
     }).toThrow(/useThing\(\)/);
+  });
+  it("shares a refresh with a component that mounts after the store it looked up was forgotten", async () => {
+    applySession(null);
+    const projectId = "t21-0";
+    let openGate: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      openGate = resolve;
+    });
+    const Late = defineComponent({
+      async setup() {
+        const bound = bindResource("useThing", sessionStore, { projectId });
+        await gate;
+        return () => h("span", bound.status.value);
+      },
+    });
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const app = createApp(() => h(Suspense, null, { default: () => h(Late) }));
+    app.mount(host);
+
+    const holder = effectScope();
+    holder.run(() => bindResource("useThing", sessionStore, { projectId }));
+    await vi.waitFor(() => {
+      expect(sessionStore({ projectId }).getSnapshot().status).toBe("unauthenticated");
+    });
+    vi.useFakeTimers();
+    holder.stop();
+    await vi.advanceTimersByTimeAsync(1000);
+    vi.useRealTimers();
+    const other = effectScope();
+    other.run(() => bindResource("useThing", sessionStore, { projectId }));
+
+    openGate();
+    await vi.waitFor(() => {
+      expect(host.textContent).toBe("unauthenticated");
+    });
+    applySession({
+      project_id: projectId,
+      user_id: "user-1",
+      user: { user_id: "user-1", identifier: "bob@example.com", display: "Bob" },
+    });
+    await sessionStore({ projectId }).refresh();
+
+    await vi.waitFor(() => {
+      expect(host.textContent).toBe("authenticated");
+    });
+    app.unmount();
+    other.stop();
   });
 });

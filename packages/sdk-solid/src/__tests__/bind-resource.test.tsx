@@ -1,7 +1,8 @@
 import { it } from "@zitadel/api-mock/vitest-browser";
 import { applySession } from "@zitadel/api-mock";
 import { sessionStore } from "@zitadel/sdk-core/session";
-import { createRoot } from "solid-js";
+import { createResource, createRoot, Suspense } from "solid-js";
+import { render, waitFor } from "@solidjs/testing-library";
 import { afterEach, describe, expect, vi } from "vitest";
 
 import { bindResource } from "../hooks/bind-resource";
@@ -107,5 +108,53 @@ describe("useBindResource()", () => {
     expect(() => {
       bindResource("useThing", sessionStore, { projectId: "t5-0" });
     }).toThrow(/useThing\(\)/);
+  });
+  it("shares a refresh with a component that mounts after the store it looked up was forgotten", async () => {
+    applySession(null);
+    const projectId = "t22-0";
+    let openGate: () => void = () => {};
+    const gate = new Promise<boolean>((resolve) => {
+      openGate = () => resolve(true);
+    });
+    function Late() {
+      const bound = bindResource("useThing", sessionStore, { projectId });
+      const [ready] = createResource(() => gate);
+      return <span>{ready() ? bound.status : ""}</span>;
+    }
+    const screen = render(() => (
+      <Suspense fallback={<i>waiting</i>}>
+        <Late />
+      </Suspense>
+    ));
+
+    const dispose = createRoot((disposeRoot) => {
+      bindResource("useThing", sessionStore, { projectId });
+      return disposeRoot;
+    });
+    await waitFor(() => {
+      expect(sessionStore({ projectId }).getSnapshot().status).toBe("unauthenticated");
+    });
+    vi.useFakeTimers();
+    dispose();
+    await vi.advanceTimersByTimeAsync(1000);
+    vi.useRealTimers();
+    createRoot(() => {
+      bindResource("useThing", sessionStore, { projectId });
+    });
+
+    openGate();
+    await waitFor(() => {
+      expect(screen.container.textContent).toBe("unauthenticated");
+    });
+    applySession({
+      project_id: projectId,
+      user_id: "user-1",
+      user: { user_id: "user-1", identifier: "bob@example.com", display: "Bob" },
+    });
+    await sessionStore({ projectId }).refresh();
+
+    await waitFor(() => {
+      expect(screen.container.textContent).toBe("authenticated");
+    });
   });
 });
