@@ -103,15 +103,26 @@ export function describeHookCases(glue: HookGlue): void {
     });
 
     it("shows the current sign-in state to a copy mounted after an earlier copy unmounted", async () => {
-      const earlier = await glue.mount(kind, {});
-      earlier.unmount();
-      glue.signIn();
-      const later = await glue.mount(kind, {});
+      vi.useFakeTimers();
+      try {
+        const earlier = await glue.mount(kind, {});
+        await vi.waitFor(() => {
+          expect(earlier.status()).toBe("unauthenticated");
+        });
+        earlier.unmount();
+        // Run every pending timer, including the one-second retention window that starts
+        // once the earlier copy's unmount has released the store.
+        await vi.runAllTimersAsync();
+        glue.signIn();
+        const later = await glue.mount(kind, {});
 
-      await vi.waitFor(() => {
-        expect(later.status()).toBe("authenticated");
-        expect(later.name()).toBe("Bob");
-      });
+        await vi.waitFor(() => {
+          expect(later.status()).toBe("authenticated");
+          expect(later.name()).toBe("Bob");
+        });
+      } finally {
+        vi.useRealTimers();
+      }
     });
   });
 }

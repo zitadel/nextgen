@@ -2,6 +2,7 @@ import type { ZitadelClientSession } from "../middleware.js";
 import {
   createKeyedResource,
   createResourceStore,
+  expireIfUnheld,
   type ResourceStore,
   whenForgotten,
   type ZitadelResourceOptions,
@@ -180,9 +181,13 @@ function createUserStore(options: ZitadelResourceOptions): ZitadelUserStore {
     },
     follow: (publish) => {
       const followed = session();
-      return followed.subscribe(() => {
+      const unsubscribe = followed.subscribe(() => {
         publish(view(followed.getSnapshot()));
       });
+      return () => {
+        unsubscribe();
+        expireIfUnheld(followed);
+      };
     },
   });
   const ownSnapshot = store.getSnapshot;

@@ -134,6 +134,23 @@ describe("userStore()", () => {
     expect(userStore({ projectId: "us7" })).not.toBe(user);
   });
 
+  it("forgets the session it follows in the same window, not one window later", async () => {
+    applySession({
+      project_id: "us11",
+      user_id: "user-1",
+      user: { user_id: "user-1", display: "Bob" },
+    });
+    const user = userStore({ projectId: "us11" });
+    const unsubscribe = user.subscribe(() => {});
+    await user.settled();
+    vi.useFakeTimers();
+
+    unsubscribe();
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(sessionStore({ projectId: "us11" }).getSnapshot().status).toBe("loading");
+  });
+
   it("follows the session store that a sign-out reads after the earlier one was forgotten", async () => {
     applySession({
       project_id: "us8",
