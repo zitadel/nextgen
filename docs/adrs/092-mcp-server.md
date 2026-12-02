@@ -177,13 +177,15 @@ its tools may change, and on by default.
   note under 400 bytes. The rest of a description stays on the operation's
   page.
 - The list is charged to the agent's context. A credential that carries
-  every scope is shown 79 tools, about 138,000 bytes of JSON, with every
+  every scope is shown 79 tools, about 141,600 bytes of JSON, with every
   parameter's description cut to its first sentence and every example
   dropped. A test holds the list under 142,000, so growth is a decision
   (open question 4): it was 130,000, raised for the agent notes and for the
   three operations that answer with a credential (§4), which weigh 7,800
   bytes. A credential with fewer scopes is shown fewer. The whole
-  descriptions would add about 40,000 bytes.
+  descriptions would add about 40,000 bytes. The `fields` argument (§2) is
+  about 3,600 of the total, declared bare on the 69 tools that take it and
+  explained once in the server's instructions.
 - **The list is the caller's to keep.** Its result says `cacheScope: private`
   and a `ttlMs` of five minutes (revision `2026-07-28`): the client that
   asked may keep it, and nothing between it and the server may hand it to
