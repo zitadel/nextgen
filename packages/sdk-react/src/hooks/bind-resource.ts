@@ -13,6 +13,7 @@ import {
  */
 function insideComponent(): boolean {
   try {
+    // biome-ignore lint/correctness/useHookAtTopLevel: the probe runs on every render, so the hook order never changes; it only detects a missing component.
     useId();
     return true;
   } catch {
