@@ -171,6 +171,17 @@ function brandingStep(app: { readonly path: string }): string {
 }
 
 /**
+ * An MCP client configuration a developer wrote before setup ran, which names
+ * the server setup would configure, pointed elsewhere.
+ */
+const HAND_WRITTEN_MCP_CONFIG = `{
+  "mcpServers": {
+    "zitadel": { "type": "http", "url": "https://zitadel.example.com/api/v1/mcp" }
+  }
+}
+`;
+
+/**
  * Every file setup writes into an app, in the order it reports them.
  */
 const FILES_WRITTEN = [
@@ -183,6 +194,7 @@ const FILES_WRITTEN = [
   ".zitadel/state.json",
   "AGENTS.md",
   "README.md",
+  ".mcp.json",
   "app/login/page.tsx",
   "app/register/page.tsx",
   "app/profile/page.tsx",
@@ -232,6 +244,7 @@ const FILES_WOULD_WRITE = [
   ".zitadel/state.json",
   "AGENTS.md",
   "README.md",
+  ".mcp.json",
   "app/login/page.tsx",
   "app/register/page.tsx",
   "app/profile/page.tsx",
@@ -270,6 +283,7 @@ const FILES = [
   { path: ".zitadel/state.json", kind: "file", action: "create" },
   { path: "AGENTS.md", kind: "file", action: "create" },
   { path: "README.md", kind: "file", action: "create" },
+  { path: ".mcp.json", kind: "file", action: "create" },
   { path: "app/login/page.tsx", kind: "file", action: "create" },
   { path: "app/register/page.tsx", kind: "file", action: "create" },
   { path: "app/profile/page.tsx", kind: "file", action: "create" },
@@ -306,6 +320,7 @@ const NEW_APP_FILES_WRITTEN = [
   ".zitadel/state.json",
   "AGENTS.md",
   "README.md",
+  ".mcp.json",
   "app/page.tsx",
   "app/login/page.tsx",
   "app/register/page.tsx",
@@ -355,6 +370,7 @@ const NEW_APP_FILES = [
   { path: ".zitadel/state.json", kind: "file", action: "create" },
   { path: "AGENTS.md", kind: "file", action: "create" },
   { path: "README.md", kind: "file", action: "create" },
+  { path: ".mcp.json", kind: "file", action: "create" },
   { path: "app/page.tsx", kind: "file", action: "update" },
   { path: "app/login/page.tsx", kind: "file", action: "create" },
   { path: "app/register/page.tsx", kind: "file", action: "create" },
@@ -667,6 +683,35 @@ describe("setup", () => {
         const data = await app.deployDryRunData();
 
         expect(data.diff?.files).toEqual([]);
+      });
+
+      describe("for an MCP client", () => {
+        it("commits the configuration that connects one", async () => {
+          const app = await anApp();
+
+          await app.setup();
+
+          expect(await app.trackedFiles()).toContain(".mcp.json");
+        });
+
+        it("keeps the project secret out of that configuration", async () => {
+          const app = await anApp();
+
+          await app.setup();
+
+          expect(await app.committed.mcpConfig()).not.toContain(
+            (await app.developmentValues()).ZITADEL_PROJECT_SECRET,
+          );
+        });
+
+        it("leaves a configuration the developer wrote as it was", async () => {
+          const app = await anApp();
+          await app.writeMcpConfig(HAND_WRITTEN_MCP_CONFIG);
+
+          await app.setup();
+
+          expect(await app.committed.mcpConfig()).toBe(HAND_WRITTEN_MCP_CONFIG);
+        });
       });
 
       it.each([SCHEMA_FILE, FLOW_FILE])("writes %s", async (file) => {
