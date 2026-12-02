@@ -238,7 +238,8 @@ dialect. None of it is built by this ADR.
   without signing in again; changing the password and signing out leave the
   PAT working; and the Console has no page that shows them yet. A hijacked
   session mints one, the owner recovers the account, and the PAT still
-  works. `zitadel pat list` and `pat revoke` let the owner see and end them.
+  works. `zitadel personal-access-token list` and `revoke` let the owner see
+  and end them.
   The options, none built yet:
   - end a person's PATs when their password is changed or reset;
   - ask for a recent sign-in before a session creates one;
