@@ -416,6 +416,68 @@ func TestBuildRelease(t *testing.T) {
 		assert.ElementsMatch(t, []string{domain.PolicyOperationAttemptHandOff, domain.PolicyOperationFactorEnroll}, pinned)
 	})
 
+	t.Run("refuses mfa for a schema without passkeys and keeps the deployment", func(t *testing.T) {
+		own, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		require.NoError(t, err)
+		ownClient, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
+		require.NoError(t, err)
+		harness.SetProjectSecretOnApiClient(t, ownClient, own)
+		deployPrimary(t, own.ID)
+		primaryRelease := func(t *testing.T) api.ReleaseID {
+			t.Helper()
+			resp, err := ownClient.ListDeployments(t.Context(), api.ListDeploymentsParams{
+				ProjectID: api.ProjectID(own.ID),
+				Origin:    api.NewOptOrigin(primaryOriginForTests),
+				Limit:     api.NewOptLimit(1),
+			})
+			require.NoError(t, err)
+			require.IsType(t, &api.ListDeploymentsResponse{}, resp, helpers.MustMarshal(t, resp))
+			deployments := resp.(*api.ListDeploymentsResponse).Deployments
+			require.Len(t, deployments, 1)
+			return deployments[0].ReleaseID
+		}
+		before := primaryRelease(t)
+
+		var userSchema api.UserSchema
+		require.NoError(t, userSchema.UnmarshalJSON(fmt.Appendf(nil, `{
+			"$schema": "https://json-schema.org/draft/2020-12/schema",
+			"kind": "user-schema",
+			"metaSchema": "%s/user-schema.json",
+			"objectType": "password-user",
+			"x-auth-methods": {"password": {"enabled": true}},
+			"x-identifier": "email",
+			"properties": {"email": {"type": "string", "format": "email", "x-unique": "project"}}
+		}`, helpers.BuiltinSchemaBaseURL)))
+		resp, err := ownClient.BuildRelease(t.Context(), &api.BuildReleaseRequest{
+			Bundle: api.ConfigurationBundle{
+				Schemas: []api.ConfigurationBundleSchemasItem{{
+					Type:       api.UserSchemaConfigurationBundleSchemasItem,
+					UserSchema: userSchema,
+				}},
+				Policies: []api.PublishPolicyRequest{
+					api.NewAttemptHandOffPolicyInputPublishPolicyRequest(api.AttemptHandOffPolicyInput{
+						Operation: api.AttemptHandOffPolicyInputOperationAuthAttemptHandOff,
+						Config:    api.AttemptHandOffConfig{Mfa: api.NewOptBool(true)},
+					}),
+					api.NewFactorEnrollPolicyInputPublishPolicyRequest(api.FactorEnrollPolicyInput{
+						Operation: api.FactorEnrollPolicyInputOperationAuthFactorEnroll,
+						Config: api.FactorEnrollConfig{
+							FirstEnrollment: api.NewOptFactorEnrollConfigFirstEnrollment(api.FactorEnrollConfigFirstEnrollmentNone),
+						},
+					}),
+				},
+			},
+		}, api.BuildReleaseParams{ProjectID: api.ProjectID(own.ID)})
+		require.NoError(t, err)
+		require.IsType(t, &api.BuildReleaseBadRequest{}, resp, helpers.MustMarshal(t, resp))
+		body := resp.(*api.BuildReleaseBadRequest)
+		assert.Equal(t, api.ErrorCode(domain.ErrReleaseInvalid(nil, nil).Code), body.Code)
+		assert.Equal(t, "schema password-user: invalid", body.Message)
+		assert.Contains(t, string(body.Details.Value.AdditionalProps["details"]), "passkey")
+
+		assert.Equal(t, before, primaryRelease(t))
+	})
+
 	t.Run("refuses a policy its template refuses, and two for one operation", func(t *testing.T) {
 		resp, err := client.BuildRelease(t.Context(), &api.BuildReleaseRequest{
 			Bundle: api.ConfigurationBundle{Policies: []api.PublishPolicyRequest{

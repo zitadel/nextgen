@@ -15,12 +15,19 @@ at most one policy per operation. `zitadel setup` writes two:
 A policy is a file in your repository, `.zitadel/policies/<operation>.json`,
 like your schemas and flows ([Configuration as code](/docs/concepts/repo-config)).
 
-A third operation has a policy that `setup` does not write: `auth.client.admit`
-names the hosts whose OAuth clients an authorization server admits without
-registration, by their client ID metadata document. No project's own issuer
-admits such clients yet, so the file changes nothing in your project. On a
-server you run yourself, its setting `oauth.client_document_hosts` writes this
-policy for the server's own API and MCP endpoint.
+Three more operations have a policy that `setup` does not write.
+`auth.client.admit` names the hosts whose OAuth clients an authorization server
+admits without registration, by their client ID metadata document. No
+project's own issuer admits such clients yet, so the file changes nothing in
+your project. On a server you run yourself, its setting
+`oauth.client_document_hosts` writes this policy for the server's own API and
+MCP endpoint.
+
+The other two say what a sign-in must prove and how a user enrolls a factor.
+`auth.attempt.hand_off` has the setting `mfa`: the sign-in must prove two
+different factor types. `auth.factor.enroll` has the settings
+`first_enrollment` (`none`) and `factor_enrollment_link_seconds`. No sign-in
+or enrollment reads either policy yet, so their settings have no effect yet.
 
 ## Defaults
 
@@ -40,6 +47,17 @@ changed file becomes a new revision of the policy when you build a release, and
 the change applies once that release is deployed.
 [Releases and deployments](/docs/concepts/releases-and-deployments) explains
 which release a request is checked against, and what a rollback brings back.
+
+With `"mfa": true` in `auth.attempt.hand_off`, Zitadel refuses a release that
+breaks one of these rules:
+
+- The `auth.factor.enroll` policy sets `first_enrollment`.
+- Every user schema that enables `password`, `passkey` or `sso` also enables
+  `passkey`. Only a passkey meets `mfa` so far. A schema that enables none of
+  the three is not checked.
+
+The error names the policy or the schema. Set `first_enrollment`, or enable
+`passkey` in the schema's `x-auth-methods`, and deploy again.
 
 ## Tests
 

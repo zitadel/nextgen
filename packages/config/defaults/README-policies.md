@@ -102,6 +102,15 @@ the user to your app:
 
 `zitadel policy test` has no cases for either policy yet.
 
+With `"mfa": true`, a release is refused unless both of these hold:
+
+- `auth.factor.enroll.json` sets `first_enrollment`.
+- Every user schema that enables `password`, `passkey` or `sso` in
+  `x-auth-methods` also enables `passkey`. Only a passkey meets `mfa` so far.
+  A schema that enables none of the three is not checked.
+
+The error names the policy or the schema to change.
+
 ## Publishing
 
 Edit the file, then run `zitadel deploy --dry-run` to see the change and
