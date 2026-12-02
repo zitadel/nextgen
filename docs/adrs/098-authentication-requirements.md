@@ -186,13 +186,13 @@ and for issued enrollment links.
 - **When the server evaluates:** At attempt creation, to find the missing
   checks, after each completed check, to update the list, and at completion, to
   enforce the requirement.
-- **Record of the evaluation:** When an attempt completes or is refused, the
-  server records the requirement in force (the policy settings and the values
-  of the request), the checks that counted toward the requirement and the
-  rules that failed, as an event
-  ([ADR 048](048-wide-events-internal-audit-primitive.md)). The server records
-  a refused token refresh and a refused session read in the same way. An
-  administrator can then see why a user was asked for a further check.
+- **Record of the evaluation:** The server records each evaluation of the
+  `auth.attempt.hand_off` policy as an event, with the policy revision and the
+  rules that failed ([ADR 093](093-policy-decision-events.md)). The server
+  makes two comparisons outside the template, so it records them in the same
+  way: a request value that is not met, and a refused token refresh or session
+  read. An administrator can then see why a user was asked for a further
+  check.
 - **Age at completion:** A check's age is measured when the attempt completes.
   Because an attempt can stay open for 15 minutes, a session check that was
   within the limit when the attempt was created may exceed it before completion
