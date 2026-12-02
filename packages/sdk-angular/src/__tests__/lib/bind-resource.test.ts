@@ -194,7 +194,7 @@ describe("useBindResource() after its handle is evicted", () => {
   });
 
   it.skip("server markup resumes, subscribes, and a refresh after resumption updates the view", () => {
-    // This SDK's server markup is not resumed by the test harness yet.
+    // No server render in this suite yet: the server markup is checked by the warm-cache case.
   });
   it("delivers the loading snapshot first even with a warm cache, so hydration matches the server", async () => {
     applySession({
