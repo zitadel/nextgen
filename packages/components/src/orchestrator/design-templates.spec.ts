@@ -480,8 +480,20 @@ describe("the consent step's summary in the shipped designs", () => {
       },
       resource: "https://zitadel.example/api/v1",
       scopes: [
-        { name: "user.read", text_key: "consent.scope.user.read" },
-        { name: "project.read", text_key: "consent.scope.project.read" },
+        {
+          name: "user.read",
+          text_key: "consent.scope.user.read",
+          group: "user",
+          access: "read",
+          selected: true,
+        },
+        {
+          name: "user.delete",
+          text_key: "consent.scope.user.delete",
+          group: "user",
+          access: "delete",
+          selected: false,
+        },
       ],
     },
   };
@@ -502,7 +514,16 @@ describe("the consent step's summary in the shipped designs", () => {
       expect(summary.getAttribute("client")).toBe("Acme Reports");
       expect(summary.getAttribute("redirect-host")).toBe("reports.acme.example");
       expect(summary.getAttribute("resource")).toBe("https://zitadel.example/api/v1");
-      expect(JSON.parse(summary.getAttribute("scopes")!)).toEqual(["Read users", "project.read"]);
+      expect(summary.getAttribute("name")).toBe("scopes");
+      expect(
+        (
+          JSON.parse(summary.getAttribute("choices")!) as { label: string; selected: boolean }[]
+        ).map(({ label, selected }) => [label, selected]),
+      ).toEqual([
+        ["Read users", true],
+        ["user.delete", false],
+      ]);
+      expect(summary.getAttribute("read-only-label")).toBe(en["consent.preset.read_only"]);
       expect(summary.getAttribute("client-label")).toBe(en["consent.client"]);
       expect(summary.getAttribute("no-scopes-label")).toBe(en["consent.no_scopes"]);
       const accept = doc.content.querySelector('zl-button[action="accept"]')!;

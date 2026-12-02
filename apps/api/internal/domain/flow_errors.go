@@ -42,6 +42,13 @@ func ErrFlowInvalidAction() Error {
 	return newError(PrefixFlow.ErrorCodePrefix("invalid_action"), "action is not allowed on the current step", nil, nil)
 }
 
+// ErrFlowConsentScopesInvalid refuses an accept of the consent step whose
+// scopes the request did not ask for, or that grants no API scope of a
+// request that asked for some: granting nothing is a deny.
+func ErrFlowConsentScopesInvalid() Error {
+	return newError(PrefixFlow.ErrorCodePrefix("consent_scopes_invalid"), "the granted scopes must be some of the requested ones, with at least one API scope", nil, nil)
+}
+
 func ErrFlowSessionConflict() Error {
 	return newError(PrefixFlow.ErrorCodePrefix("session_conflict"), "flow session version conflict", nil, nil)
 }

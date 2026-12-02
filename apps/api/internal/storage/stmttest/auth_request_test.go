@@ -143,6 +143,22 @@ func TestAuthRequestStatements_SetAndRedeemCode(t *testing.T) {
 	})
 }
 
+// The code is issued for the scopes the person granted: they replace the
+// requested ones in the write that stores the code, and the redemption reads
+// them.
+func TestAuthRequestStatements_SetCodeNarrowsScopes(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		request := createAuthRequest(t, d)
+		setCode(&request, "code_1")
+		request.Scopes = []string{}
+		require.NoError(t, d.stmts.SetAuthRequestCode(t.Context(), &request, authRequestNow()))
+
+		redeemed, err := d.stmts.RedeemAuthRequestCode(t.Context(), request.ProjectID, request.CodeHash)
+		require.NoError(t, err)
+		assert.Equal(t, []string{}, redeemed.Scopes)
+	})
+}
+
 // A request gets one code: a second one changes nothing and the first still
 // redeems.
 func TestAuthRequestStatements_SetCodeOnce(t *testing.T) {

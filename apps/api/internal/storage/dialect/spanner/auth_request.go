@@ -18,7 +18,7 @@ const (
 	createAuthRequestStmt = `INSERT INTO auth_requests` +
 		` (project_id, id, client_id, redirect_uri, state, scopes, code_challenge, issuer, deployment_id, release_id, binding_hash, expires_at, correlation_id, resource)` +
 		` VALUES (@p1, @p2, @p3, @p4, @p5, @p6, @p7, @p8, @p9, @p10, @p11, @p12, @p13, @p14) THEN RETURN created_at`
-	setAuthRequestCodeStmt = `UPDATE auth_requests SET code_hash = @p3, user_id = @p4, session_id = @p5, code_expires_at = @p6` +
+	setAuthRequestCodeStmt = `UPDATE auth_requests SET code_hash = @p3, user_id = @p4, session_id = @p5, code_expires_at = @p6, scopes = @p8` +
 		` WHERE project_id = @p1 AND id = @p2 AND code_hash IS NULL AND expires_at > @p7`
 )
 
@@ -90,6 +90,7 @@ func (s authRequestStatements) SetAuthRequestCode(ctx context.Context, request *
 		request.SessionID,
 		request.CodeExpiresAt,
 		now,
+		scopesArg(request.Scopes),
 	).statement())
 	if err != nil {
 		return err
@@ -112,6 +113,15 @@ func (s authRequestStatements) RedeemAuthRequestCode(ctx context.Context, projec
 		return nil, err
 	}
 	return request, nil
+}
+
+// scopesArg is the scopes column's value: never NULL, an empty array for
+// none.
+func scopesArg(scopes []string) []string {
+	if scopes == nil {
+		return []string{}
+	}
+	return scopes
 }
 
 func scanAuthRequest(row *spanner.Row) (*domain.AuthRequest, error) {

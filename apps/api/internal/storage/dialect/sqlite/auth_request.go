@@ -18,7 +18,7 @@ const (
 	createAuthRequestStmt    = `INSERT INTO auth_requests (` + createAuthRequestColumns + `)` +
 		` VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 	getAuthRequestStmt     = `SELECT ` + authRequestColumns + ` FROM auth_requests WHERE project_id = ? AND id = ?`
-	setAuthRequestCodeStmt = `UPDATE auth_requests SET code_hash = ?, user_id = ?, session_id = ?, code_expires_at = ?` +
+	setAuthRequestCodeStmt = `UPDATE auth_requests SET code_hash = ?, user_id = ?, session_id = ?, code_expires_at = ?, scopes = ?` +
 		` WHERE project_id = ? AND id = ? AND code_hash IS NULL AND expires_at > ?`
 	redeemAuthRequestCodeStmt = `DELETE FROM auth_requests WHERE project_id = ? AND code_hash = ? RETURNING ` + authRequestColumns
 )
@@ -78,11 +78,20 @@ func (s authRequestStatements) GetAuthRequest(ctx context.Context, projectID, id
 
 // SetAuthRequestCode implements [service.AuthRequestStatements].
 func (s authRequestStatements) SetAuthRequestCode(ctx context.Context, request *domain.AuthRequest, now time.Time) error {
+	scopes := request.Scopes
+	if scopes == nil {
+		scopes = []string{}
+	}
+	encoded, err := encodeJSON(scopes)
+	if err != nil {
+		return wrapError(err)
+	}
 	n, err := execAffected(ctx, s.client, setAuthRequestCodeStmt,
 		request.CodeHash,
 		request.UserID,
 		request.SessionID,
 		nullUnixNano(request.CodeExpiresAt),
+		encoded,
 		request.ProjectID,
 		request.ID,
 		now.UnixNano(),
