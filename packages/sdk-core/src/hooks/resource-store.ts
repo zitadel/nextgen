@@ -164,10 +164,6 @@ interface StoreTracking {
    * The functions to call when a store that forgot its answer starts reading again.
    */
   readonly revived: Set<() => void>;
-  /**
-   * Forgets the answer now, when nothing holds the store, without waiting for the retention window.
-   */
-  readonly expire: () => void;
 }
 
 /**
@@ -211,20 +207,6 @@ function whenRevived(store: object, listener: () => void): void {
 }
 
 /**
- * Forgets a store's answer at once when nothing holds the store, instead of after its retention
- * window. A store that something still holds keeps its answer.
- *
- * A store that derives its answer from another one uses this when it lets go of that other store,
- * so the two retention windows do not run one after the other.
- *
- * @param store - A store that {@link createResourceStore} created; any other object is ignored.
- * @internal
- */
-export function expireIfUnheld(store: object): void {
-  trackedStores.get(store)?.expire();
-}
-
-/**
  * Creates a store for one resource.
  *
  * The store keeps its snapshot in a nanostores atom and holds one shared read at a time.
@@ -256,6 +238,7 @@ export function createResourceStore<S extends ResourceSnapshot>(
   let holders = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let unfollow: (() => void) | undefined;
+  let following = false;
   /**
    * Counts reads, so an answer that a later read overtook, or that arrives after the store
    * forgot its read, is dropped.
@@ -339,7 +322,7 @@ export function createResourceStore<S extends ResourceSnapshot>(
     }
     const first = read(cause);
     try {
-      unfollow = follow?.(publish);
+      resume();
     } catch (error) {
       clear();
       throw error;
@@ -387,8 +370,7 @@ export function createResourceStore<S extends ResourceSnapshot>(
     active = false;
     reading = false;
     generation++;
-    unfollow?.();
-    unfollow = undefined;
+    pause();
     latest = Promise.resolve(initial);
     $snapshot.set(initial);
     if (holders === 0) {
@@ -398,15 +380,49 @@ export function createResourceStore<S extends ResourceSnapshot>(
     }
   }
 
+  /**
+   * Starts following the other source, when the store is active and not following it yet.
+   *
+   * The store follows only while something holds it, so a source that this store derives from is
+   * held for as long as this store is, and its own retention window starts when that hold ends.
+   */
+  function resume(): void {
+    if (following || !active || !follow) {
+      return;
+    }
+    unfollow = follow(publish);
+    following = true;
+  }
+
+  /**
+   * Stops following the other source, when the store is following it.
+   */
+  function pause(): void {
+    if (!following) {
+      return;
+    }
+    following = false;
+    unfollow?.();
+    unfollow = undefined;
+  }
+
   function hold(): void {
     holders++;
     cancelClear();
+    if (holders === 1 && active) {
+      try {
+        resume();
+      } catch (error) {
+        console.error(error);
+      }
+    }
   }
 
   function release(): void {
     holders--;
     if (holders === 0 && active) {
       cancelClear();
+      pause();
       timer = setTimeout(clear, CLEAR_DELAY_MS);
     }
   }
@@ -484,12 +500,6 @@ export function createResourceStore<S extends ResourceSnapshot>(
     holders: () => holders,
     forgotten,
     revived,
-    expire: () => {
-      if (holders === 0) {
-        cancelClear();
-        clear();
-      }
-    },
   });
   return store;
 }
