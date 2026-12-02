@@ -2,7 +2,7 @@ import { InvitationsPicture } from "../../feature-pictures";
 import { FeatureSection, Points, SplitSection } from "../../feature-sections";
 import { FeatureFrame, featureMetadata } from "../../feature-story";
 
-export const metadata = featureMetadata("permissions");
+export const metadata = featureMetadata("project-access");
 
 // What ships is three fixed roles, viewer, editor and admin, on a Zitadel
 // project, for the colleagues who run it
@@ -26,62 +26,77 @@ const CAN: readonly (readonly [what: string, from: number])[] = [
   ["Invite colleagues", 2],
 ];
 
-export default function PermissionsPage() {
+export default function ProjectAccessPage() {
   return (
     <FeatureFrame
-      slug="permissions"
+      slug="project-access"
       docs={{ title: "Manage project access", href: "/docs/guides/manage-project-access" }}
       wide
     >
+      <FeatureSection
+        id="roles"
+        title="Three roles, each including the one before."
+        line="You give each colleague just enough, and nothing they don't need."
+        lead
+      >
+        <ol className="grid gap-4 md:grid-cols-3">
+          {ROLES.map((role, index) => (
+            <li
+              key={role}
+              className="flex flex-col rounded-3xl border border-border-primary bg-tint/[0.025] p-7 md:p-8"
+            >
+              <p className="font-heading text-3xl text-text-primary capitalize leading-9 tracking-[-0.02em]">
+                {role}
+              </p>
+              {/* Every card lists the same four lines, so the eye reads what
+                  each role adds: a tick where it may, a quiet dash where not. */}
+              <ul className="mt-6 divide-y divide-border-primary border-border-primary border-t">
+                {CAN.map(([what, from]) => {
+                  const may = index >= from;
+                  return (
+                    <li
+                      key={what}
+                      className={`flex items-start gap-3 py-3.5 text-[0.9375rem] leading-6 ${may ? "text-text-primary" : "text-text-muted"}`}
+                    >
+                      <svg
+                        aria-hidden="true"
+                        viewBox="0 0 16 16"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.75"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className={`mt-1 size-4 shrink-0 ${may ? "text-step-end" : ""}`}
+                      >
+                        <path d={may ? "M3 8.500l3.500 3.500L13 4.500" : "M4 8h8"} />
+                      </svg>
+                      <span>
+                        {what}
+                        <span className="sr-only">{may ? ": yes" : ": no"}</span>
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </li>
+          ))}
+        </ol>
+      </FeatureSection>
+
       <SplitSection
         id="invite"
+        band
+        flip
+        bare
         title="You decide who gets in."
         line="Invite a colleague with a link. Whoever opens it gets the role you chose, and the link expires in 72 hours."
-        lead
       >
         <InvitationsPicture />
       </SplitSection>
 
-      <FeatureSection
-        id="roles"
-        title="You give each colleague just enough."
-        line="Three roles, each including the one before."
-      >
-        <table className="w-full text-left">
-          <thead>
-            <tr>
-              <th className="w-1/2 pb-5">
-                <span className="sr-only">What a colleague can do</span>
-              </th>
-              {ROLES.map((role) => (
-                <th key={role} className="pb-5 font-mono font-normal text-sm text-text-primary">
-                  {role}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {CAN.map(([what, from]) => (
-              <tr key={what} className="border-border-primary border-t">
-                <th className="py-5 pr-6 font-normal text-text-secondary leading-6">{what}</th>
-                {ROLES.map((role, index) => (
-                  <td key={role} className="py-5">
-                    <span
-                      className={`block size-2.5 rounded-full ${
-                        index >= from ? "bg-text-primary" : "border border-border-secondary"
-                      }`}
-                    />
-                    <span className="sr-only">{index >= from ? "Yes" : "No"}</span>
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </FeatureSection>
-
       <FeatureSection id="more" title="And you take it away again.">
         <Points
+          as="cards"
           items={[
             {
               lead: "Access with an end date.",

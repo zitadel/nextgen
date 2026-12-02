@@ -1,5 +1,6 @@
-import { BandSection, SplitSection } from "../../feature-sections";
+import { BandSection, FeatureSection, Points, Tile, Tiles } from "../../feature-sections";
 import { FeatureFrame, featureMetadata } from "../../feature-story";
+import { FRAMEWORKS } from "../../frameworks";
 import { COLORS } from "../../showcase/brand-tokens";
 import { SIGN_IN_EVENTS, signInScreens } from "../../showcase/login-ownership";
 import { LoginStill, RowsStill } from "../../stills";
@@ -25,51 +26,70 @@ export default function EmbeddedLoginPage() {
       docs={{ title: "Customize the login design", href: "/docs/guides/customize-design" }}
       wide
     >
-      <SplitSection
-        id="look"
-        title="You own the look."
-        line="The login takes your colour, your corners and your type from your app's stylesheet."
-        points={[
-          { lead: "A few lines of CSS.", line: "No theme to build and no component to fork." },
-          {
-            lead: "Or the whole template.",
-            line: "Eject it into your repo and change the markup itself.",
-          },
-        ]}
+      <FeatureSection
+        id="yours"
+        title="One login, made yours three ways."
+        line="The same component sits in your app each time. What changes is what you decide."
         lead
       >
-        {signIn && (
-          <LoginStill
-            screen={signIn}
-            label="The login in a brand's colour, with round corners and serif headings"
-            choice={{ color: COLORS[1].value, corners: "round", headings: "serif" }}
-          />
-        )}
-      </SplitSection>
+        <Tiles columns="1-1-1">
+          <Tile
+            lead="Your look."
+            line="Your colour, your corners and your type, from your app's stylesheet."
+            top
+            tall
+          >
+            {signIn && (
+              <LoginStill
+                screen={signIn}
+                label="The login in a brand's colour, with round corners and serif headings"
+                choice={{ color: COLORS[1].value, corners: "round", headings: "serif" }}
+              />
+            )}
+          </Tile>
+          <Tile
+            lead="Your words."
+            line="Any text on any screen, in English, German or Italian."
+            top
+            tall
+          >
+            {anmelden && <LoginStill screen={anmelden} label="The login in German" />}
+          </Tile>
+          <Tile
+            lead="Your flow."
+            line="Which step comes first and what each asks. Here, email and password on one screen."
+            top
+            tall
+          >
+            {oneScreen && (
+              <LoginStill
+                screen={oneScreen}
+                label="The login asking for email and password at once"
+              />
+            )}
+          </Tile>
+        </Tiles>
+      </FeatureSection>
 
-      <SplitSection
-        id="words"
-        title="You own the words."
-        line="Any text on any screen can be yours, in English, German or Italian."
-        flip
-      >
-        {anmelden && <LoginStill screen={anmelden} label="The login in German" />}
-      </SplitSection>
-
-      <SplitSection
-        id="flow"
-        title="You own the flow."
-        line="Which step comes first, and what each one asks for, is a file in your repo."
-        points={[
-          { lead: "Password first.", line: "The email, then the password: what setup writes." },
-          { lead: "Passkey first.", line: "A passkey to start, another way under it." },
-          { lead: "One screen.", line: "The email and the password together." },
-        ]}
-      >
-        {oneScreen && (
-          <LoginStill screen={oneScreen} label="The login asking for email and password at once" />
-        )}
-      </SplitSection>
+      <FeatureSection id="depth" title="As deep as you want to go." band>
+        <Points
+          as="rows"
+          items={[
+            {
+              lead: "In your framework.",
+              line: `Components for ${FRAMEWORKS.length} frameworks, ${FRAMEWORKS.slice(0, 3).join(", ")} among them.`,
+            },
+            {
+              lead: "A few lines of CSS, or the whole template.",
+              line: "No theme to build and no component to fork. If you want more, eject the template into your repo and change the markup itself.",
+            },
+            {
+              lead: "A flow that is a file.",
+              line: "Password first, passkey first or everything on one screen: the steps are a file in your repo.",
+            },
+          ]}
+        />
+      </FeatureSection>
 
       <BandSection
         id="security"

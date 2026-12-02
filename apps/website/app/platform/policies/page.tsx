@@ -32,10 +32,16 @@ export const metadata = featureMetadata("policies");
 // without its file. A test is evaluated by the operation's own check and
 // stores nothing. A policy is pinned by a release, and a pull request's
 // preview applies its own.
-// Not built, named once in the "Not yet" line, from the roadmap
-// (choose-version/features.ts): lockout after failed attempts and requiring
-// a second factor. A session's length is no policy: it is set per sign-in
-// (concepts/sessions-auth-attempts.mdx), and the same line says so.
+// What every policy gives you is from the catalog
+// (docs/design/policies/catalog.md): a denial carries the violated rules,
+// and a step where a person chooses a password shows the policy's bounds.
+// Not built, shown in "What policies will decide next" as the founder asked
+// ("we should showcase what policies can do", 2026-12-02), from ADR 066,
+// which is a draft: limits on failed sign-in attempts (`auth.check`), a
+// required second factor, an audit mode, rules a developer adds to
+// Zitadel's, and rules scoped to a team or an app. A session's length is no
+// policy: it is set per sign-in (concepts/sessions-auth-attempts.mdx), and
+// the closing line says so.
 
 const POLICY = JSON.parse(PASSWORD_POLICY) as { config: { min_length: number } };
 const SIGN_UP = JSON.parse(SIGN_UP_POLICY) as { config: { challenge: string } };
@@ -172,6 +178,7 @@ export default function PoliciesPage() {
 
       <FeatureSection
         id="decide"
+        band
         title="What a policy can decide today."
         line="One policy for each thing that can happen. Two ship, and a setting you leave out is off."
       >
@@ -210,8 +217,29 @@ export default function PoliciesPage() {
         </Tiles>
       </FeatureSection>
 
+      <FeatureSection id="gives" title="What every policy gives you.">
+        <Points
+          as="rows"
+          items={[
+            {
+              lead: "A refusal says why.",
+              line: "The answer names the rule that refused, so your app or your agent can tell the person what to change.",
+            },
+            {
+              lead: "The login knows your rule.",
+              line: "The password field shows your limits before anyone submits.",
+            },
+            {
+              lead: "Nothing is hidden.",
+              line: "Only what your file sets is enforced. Zitadel adds no rule of its own behind it.",
+            },
+          ]}
+        />
+      </FeatureSection>
+
       <FeatureSection
         id="test"
+        band
         title="You test a rule before it applies."
         line="Write the cases beside the rule. Zitadel's server decides each one as it would a real request, and changes nothing."
       >
@@ -240,6 +268,7 @@ export default function PoliciesPage() {
 
       <FeatureSection id="ship" title="Rules ship like everything else.">
         <Points
+          as="cards"
           items={[
             {
               lead: "A file in your repo.",
@@ -259,14 +288,43 @@ export default function PoliciesPage() {
             },
           ]}
         />
-        {/* What is not built, said once, from the roadmap. */}
+      </FeatureSection>
+
+      <FeatureSection
+        id="next"
+        title="What policies will decide next."
+        line="The same check, on more of what can happen. None of these is built yet."
+      >
+        <Points
+          as="cards"
+          items={[
+            {
+              lead: "Failed sign-in attempts.",
+              line: "How many wrong tries before an account is locked.",
+            },
+            {
+              lead: "A second factor.",
+              line: "When a sign-in needs more than one proof.",
+            },
+            {
+              lead: "A trial run for a stricter rule.",
+              line: "Record what a new rule would refuse before it refuses anything.",
+            },
+            {
+              lead: "Rules of your own.",
+              line: "Add your own conditions to Zitadel's, never in place of them.",
+            },
+            {
+              lead: "Rules for one team or app.",
+              line: "A stricter rule for one customer, never a weaker one.",
+            },
+          ]}
+        />
+        {/* What else needs saying, once. */}
         <p className="mt-12 max-w-3xl text-pretty text-[0.9375rem] text-text-secondary leading-6 md:mt-16">
-          <strong className="font-medium text-text-primary">
-            Not yet: lockout and a required second factor.
-          </strong>{" "}
-          Locking an account after failed attempts and requiring a second factor are planned. The
-          password history applies once people can change their own password. A session's length is
-          set per sign-in, not by a policy: 24 hours, or another length up to 30 days.
+          <strong className="font-medium text-text-primary">Two things work differently.</strong>{" "}
+          The password history applies once people can change their own password. A session's length
+          is set per sign-in, not by a policy: 24 hours, or another length up to 30 days.
         </p>
       </FeatureSection>
     </FeatureFrame>

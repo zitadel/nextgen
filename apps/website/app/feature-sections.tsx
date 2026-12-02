@@ -9,9 +9,18 @@ export const SECTION_TITLE =
 const SECTION_LINE = "max-w-md text-pretty text-lg text-text-secondary leading-8";
 
 /** A section's room above and below: a statement a screen; less above the page's first, `lead`. */
-function sectionSpace(lead: boolean): string {
-  return `scroll-mt-20 overflow-x-clip px-6 pb-16 md:pb-28 ${lead ? "pt-10 md:pt-16" : "pt-16 md:pt-28"}`;
+function sectionSpace(lead: boolean, band = false): string {
+  return `scroll-mt-20 overflow-x-clip px-6 pb-16 md:pb-28 ${lead ? "pt-10 md:pt-16" : "pt-16 md:pt-28"} ${band ? BAND : ""}`;
 }
+
+// A section as a band across the page: a faint surface between hairlines,
+// so a page is not one unbroken ground from title to footer.
+const BAND = "border-border-primary border-y bg-tint/[0.02]";
+
+// A picture's panel: a framed, grained surface the picture stands in the
+// middle of, so a small card does not float alone on the page's ground.
+const PANEL =
+  "brand-noise flex min-h-[20rem] items-center justify-center rounded-3xl border border-border-primary bg-tint/[0.025] px-6 py-10 sm:px-10 lg:min-h-[26rem] lg:px-12 lg:py-14";
 
 /**
  * A section of a feature page told in parts (user-management): one
@@ -27,16 +36,19 @@ export function FeatureSection({
   title,
   line,
   lead = false,
+  band = false,
   children,
 }: {
   id: string;
   title: string;
   line?: string;
   lead?: boolean;
+  /** Sets the section on a faint band across the page. */
+  band?: boolean;
   children: ReactNode;
 }) {
   return (
-    <section id={id} aria-labelledby={`${id}-title`} className={sectionSpace(lead)}>
+    <section id={id} aria-labelledby={`${id}-title`} className={sectionSpace(lead, band)}>
       <div className="mx-auto max-w-6xl">
         <header className="grid gap-x-16 gap-y-4 lg:grid-cols-2 lg:items-end">
           <h2 id={`${id}-title`} className={`max-w-xl ${SECTION_TITLE}`}>
@@ -98,6 +110,8 @@ export function SplitSection({
   more,
   flip = false,
   lead = false,
+  band = false,
+  bare = false,
   children,
 }: {
   id: string;
@@ -107,11 +121,21 @@ export function SplitSection({
   more?: More;
   flip?: boolean;
   lead?: boolean;
+  /** Sets the section on a faint band across the page. */
+  band?: boolean;
+  /** The picture free on the page's ground, with no panel: for one that is a window already. */
+  bare?: boolean;
   children: ReactNode;
 }) {
   return (
-    <section id={id} aria-labelledby={`${id}-title`} className={sectionSpace(lead)}>
-      <div className="mx-auto grid max-w-6xl items-center gap-x-20 gap-y-12 lg:grid-cols-2">
+    <section id={id} aria-labelledby={`${id}-title`} className={sectionSpace(lead, band)}>
+      <div
+        className={`mx-auto grid max-w-6xl items-center gap-x-16 gap-y-12 ${
+          flip
+            ? "lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]"
+            : "lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]"
+        }`}
+      >
         <div className={flip ? "lg:order-2" : ""}>
           <h2 id={`${id}-title`} className={`max-w-xl ${SECTION_TITLE}`}>
             {title}
@@ -136,7 +160,9 @@ export function SplitSection({
             </p>
           )}
         </div>
-        <div className="min-w-0">{children}</div>
+        <div className={`min-w-0 ${flip ? "lg:order-1" : ""} ${bare ? "" : PANEL}`}>
+          <div className="w-full min-w-0">{children}</div>
+        </div>
       </div>
     </section>
   );
@@ -147,7 +173,84 @@ export function SplitSection({
  * hairline: for what a page has to say and no picture would add to. With
  * `mono`, the leads are names in code type, such as files.
  */
-export function Points({ items, mono = false }: { items: readonly Point[]; mono?: boolean }) {
+export function Points({
+  items,
+  mono = false,
+  as = "columns",
+}: {
+  items: readonly Point[];
+  mono?: boolean;
+  /**
+   * How the points are set, so pages differ: `columns`, three across under
+   * hairlines; `rows`, each a bold lead beside its sentence across the
+   * page's width; `cards`, each in a surface of its own.
+   */
+  as?: "columns" | "rows" | "cards";
+}) {
+  const more = (item: Point) =>
+    item.more && (
+      <p className="mt-3">
+        <MoreLink {...item.more} />
+      </p>
+    );
+  if (as === "rows") {
+    return (
+      <ul className="border-border-primary border-t">
+        {items.map((item) => (
+          <li
+            key={item.lead}
+            className="grid gap-x-16 gap-y-2 border-border-primary border-b py-7 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:py-9"
+          >
+            <p
+              className={`text-balance text-text-primary ${
+                mono
+                  ? "font-mono text-base leading-7"
+                  : "font-heading text-2xl leading-8 tracking-[-0.02em] md:text-[1.75rem] md:leading-9"
+              }`}
+            >
+              {item.lead}
+            </p>
+            <div>
+              <p className="max-w-xl text-pretty text-lg text-text-secondary leading-8">
+                {item.line}
+              </p>
+              {more(item)}
+            </div>
+          </li>
+        ))}
+      </ul>
+    );
+  }
+  if (as === "cards") {
+    return (
+      <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {items.map((item) => (
+          <li
+            key={item.lead}
+            className="flex flex-col rounded-2xl border border-border-primary bg-tint/[0.025] p-6 md:p-7"
+          >
+            <p
+              className={`text-text-primary ${
+                mono
+                  ? "font-mono text-sm leading-6"
+                  : "font-heading text-xl leading-7 tracking-[-0.01em]"
+              }`}
+            >
+              {item.lead}
+            </p>
+            <p className="mt-3 text-pretty text-[0.9375rem] text-text-secondary leading-6">
+              {item.line}
+            </p>
+            {item.more && (
+              <p className="mt-auto pt-5">
+                <MoreLink {...item.more} />
+              </p>
+            )}
+          </li>
+        ))}
+      </ul>
+    );
+  }
   return (
     <ul className="grid gap-x-10 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
       {items.map((item) => (
@@ -160,11 +263,7 @@ export function Points({ items, mono = false }: { items: readonly Point[]; mono?
           <p className="mt-2 text-pretty text-[0.9375rem] text-text-secondary leading-6">
             {item.line}
           </p>
-          {item.more && (
-            <p className="mt-3">
-              <MoreLink {...item.more} />
-            </p>
-          )}
+          {more(item)}
         </li>
       ))}
     </ul>
@@ -237,6 +336,7 @@ export function Tile({
   line,
   cut = false,
   top = false,
+  tall = false,
   bare = false,
   children,
 }: {
@@ -249,6 +349,8 @@ export function Tile({
    * line and whose frames should end on one.
    */
   top?: boolean;
+  /** With `top`, a taller frame, for a row whose tallest picture needs it. */
+  tall?: boolean;
   /** The picture alone over its caption, with no frame: for one that has a frame of its own. */
   bare?: boolean;
   children: ReactNode;
@@ -270,7 +372,11 @@ export function Tile({
     <figure className="flex min-w-0 flex-col md:not-first:-ml-px">
       <div
         className={`flex overflow-hidden border border-border-primary ${
-          cut ? "h-80" : top ? "min-h-60 md:h-[25rem]" : "min-h-60 md:min-h-80"
+          cut
+            ? "h-80"
+            : top
+              ? `min-h-60 ${tall ? "md:h-[30rem]" : "md:h-[25rem]"}`
+              : "min-h-60 md:min-h-80"
         }`}
       >
         {/* The fade is the picture's, so the frame's own edge stays whole. */}

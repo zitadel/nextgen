@@ -19,8 +19,10 @@ export const metadata = featureMetadata("social-login");
 // (apps/docs/content/docs/guides/social-sign-in.mdx). The second is the
 // recorded first sign-in through the made-up Acme ID
 // (showcase/acme-mapping.ts): what it sent, the field each claim fills, and
-// the user that came of it. It names nothing planned: the roadmap's other
-// providers (choose-version/features.ts) are not on the page.
+// the user that came of it. One thing is not built and said once, in the
+// "Not yet" line: account linking (the sso-conflict step asks the person
+// to sign in as before). The roadmap's other providers
+// (choose-version/features.ts) are not on the page.
 
 // The recorded mapping as rows: the claim, what Acme ID sent for it, and the field it fills.
 const MAPPED = Object.entries(claimMapping(RECORDED.mapping)).map(([property, claim]) => ({
@@ -66,6 +68,7 @@ export default function SocialLoginPage() {
 
       <FeatureSection
         id="mapping"
+        band
         title="You decide what a provider fills in."
         line="Map what the provider sends to your own fields. A first sign-in creates the user with them."
       >
@@ -117,6 +120,12 @@ export default function SocialLoginPage() {
             </div>
           </Tile>
         </Tiles>
+        {/* What is not built, said once, and what happens today. */}
+        <p className="mt-12 max-w-3xl text-pretty text-[0.9375rem] text-text-secondary leading-6 md:mt-16">
+          <strong className="font-medium text-text-primary">Not yet: linking accounts.</strong> A
+          provider account whose email already belongs to a user isn't linked to it: the person is
+          asked to sign in the way they did before.
+        </p>
       </FeatureSection>
     </FeatureFrame>
   );

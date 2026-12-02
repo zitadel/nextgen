@@ -127,14 +127,28 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
   now. Start from the points the founder gave for the page.
 - Nothing on a feature page is to be operated: the founder found
   interactive pictures too noisy. Stills are in `app/stills.tsx`.
+- The founder found the feature pages bland and repetitive when every
+  section was a statement beside a small free picture, or three text
+  columns. So within a page no two neighbouring sections share a layout: a
+  picture stands in a panel (`SplitSection`; `bare` only for a window),
+  some sections sit on a band (`band`), and points are set as columns, rows
+  or cards (`Points`' `as`).
 - Vary the layout from page to page with `app/feature-sections.tsx`: a
   hairline grid of tiles with captions, a picture beside its statement, a
   band of the brand's light (one a page), points with no picture, a table.
 - A built feature's page names nothing planned and has no Coming next: the
   founder removed it. A caveat the page would be false without is a point
-  in its text (OAuth server's "Not yet").
-- Agent identity, mostly unbuilt, keeps `FeatureStoryPage`: one story and
-  its asks.
+  in its text.
+- The site is written for the release it goes out with: what the founder
+  says ships by then is shown without a disclaimer (sign-in through the
+  OAuth & OIDC server, webhooks for events, one-time codes). Note beside
+  the code where the claim rests on the founder's word.
+- The OAuth & OIDC server's page names both protocols, so nobody has to
+  guess that Zitadel is the OpenID Connect provider for your other apps;
+  its address keeps the slug `oauth-server`.
+- Agent identity, mostly unbuilt, keeps the Planned tag and says what works
+  today (an agent as an app with its own client), then, in the future
+  tense, what it will add: the founder asked for more than one story there.
 - Every other part is optional and shows only where it passes its test:
   - Under the hood: one artifact that proves the story's claim, such as the
     files a command writes; never an API call or a schema's description.
@@ -143,9 +157,19 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
 - Never add a list of points (What you get) or Questions to a feature page:
   the founder found them confusing. A caveat the page would be false
   without goes in the story's result or Coming next.
-- A planned feature uses `FeaturePlannedPage`: Where it stands, one window
-  of what works in its place today; Until it ships, one or two links; and
-  the related line, with no ways to start.
+- A planned feature's page (SCIM) carries the Planned tag and explains, in
+  the future tense, how the feature will work, from its design note; then
+  one line on what works in its place today. No ways to start.
+- No feature page points to Zitadel v4 or says where an older product has
+  a feature: the founder struck every such line as not forward-looking.
+  Choose a version is the one page that compares versions. Leave Google
+  Cloud Spanner out of the copy for now.
+- A customer's own provider coming into your app is Enterprise SSO, since
+  "single sign-on" alone also means Zitadel as the provider (the OAuth
+  server's page). Who of your colleagues may change the project is Project
+  access, not Permissions, which reads as roles for your app's users.
+- Self-hosting says where Zitadel runs: your machine, your servers with
+  PostgreSQL, or Zitadel Cloud.
 - Optional parts carry a small label, not a large heading.
 - Break a code window's objects and arrays, never a value, so its lines fit
   the window at 1440px (`app/hoods.tsx` says how far).

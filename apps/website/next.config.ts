@@ -81,6 +81,18 @@ const config: NextConfig = {
       { source: "/platform/teams", destination: "/platform/multi-tenancy", permanent: true },
       { source: "/solutions/b2b", destination: "/platform/multi-tenancy", permanent: true },
       { source: "/solutions/b2c", destination: "/platform/sign-in-methods", permanent: true },
+      // Two pages took clearer names: a customer's own provider is Enterprise
+      // SSO, and who may change the project is Project access.
+      {
+        source: "/platform/single-sign-on",
+        destination: "/platform/enterprise-sso",
+        permanent: true,
+      },
+      {
+        source: "/platform/permissions",
+        destination: "/platform/project-access",
+        permanent: true,
+      },
     ];
   },
   async headers() {

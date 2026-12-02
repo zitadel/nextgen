@@ -229,6 +229,7 @@ export default function SignInMethodsPage() {
 
       <FeatureSection
         id="mix"
+        band
         title="You mix them for each kind of user."
         line="Each kind of user has its own switches, so partners can sign in differently from customers."
       >

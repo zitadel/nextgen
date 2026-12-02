@@ -253,7 +253,7 @@ const MOMENTS: readonly {
   {
     title: "Your first big customer wants SSO.",
     ask: "Connect Acme's single sign-on.",
-    feature: "single-sign-on",
+    feature: "enterprise-sso",
     picture: SIGN_IN_WITH_ACME && (
       <LoginStill
         screen={SIGN_IN_WITH_ACME}

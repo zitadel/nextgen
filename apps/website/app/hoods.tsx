@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { CodeFile, RowList } from "./blocks";
+import { CodeFile } from "./blocks";
 
 // What a feature page shows under its words, or a planned one in Where it
 // stands (feature-story.tsx): one real thing from this repo or its docs,
@@ -74,30 +74,6 @@ export const HOODS = {
   "oauth-server": {
     line: "Each project's authorization server has your app's own address as its issuer. This is the metadata it serves once the switch is live, as the docs give it: the authorization code flow with PKCE, for apps that keep a secret on their server.",
     artifact: <CodeFile title="/.well-known/oauth-authorization-server" code={OAUTH_METADATA} />,
-  },
-  scim: {
-    line: "SCIM isn't built in Zitadel Next yet. This is what works in its place today, what's planned, and where it ships now.",
-    artifact: (
-      // Nothing of SCIM is in the API, the CLI or the docs. Today's sign-in
-      // creates a person at their first sign-in with a customer's provider
-      // (apps/docs/content/docs/guides/social-sign-in.mdx, register-sso);
-      // choose-version/features.ts has SCIM 2.0 provisioning on the roadmap,
-      // and available in v4.
-      <RowList
-        title="SCIM"
-        rows={[
-          {
-            term: "Today",
-            text: "Single sign-on creates each of a customer's people the first time they sign in with their work account.",
-          },
-          {
-            term: "Planned",
-            text: "Your customers' directories, such as Okta and Entra ID, add and remove their people in your app.",
-          },
-          { term: "Zitadel v4", text: "Provisions people through SCIM 2.0 today." },
-        ]}
-      />
-    ),
   },
   events: {
     line: "Every sign-in check is an event. This is a failed password check as the event list returns it, cut to the fields your agent reads first.",

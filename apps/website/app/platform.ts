@@ -18,14 +18,15 @@ export type FeatureSlug =
   | "embedded-login"
   | "user-management"
   | "multi-tenancy"
-  | "single-sign-on"
+  | "enterprise-sso"
   | "scim"
-  | "permissions"
+  | "project-access"
   | "policies"
   | "oauth-server"
   | "agent-identity"
   | "releases"
-  | "events";
+  | "events"
+  | "self-hosting";
 
 export type FeatureGroup = "Your users" | "Your customers" | "Your apps & agents" | "Your project";
 
@@ -80,7 +81,7 @@ export const FEATURES: readonly Feature[] = [
     metaTitle: "Social login with Google and any OpenID Connect provider — Zitadel",
     description:
       "Let people sign in with Google or any OpenID Connect provider, added in one change, and fill your own user fields from what the provider sends.",
-    related: ["single-sign-on", "sign-in-methods"],
+    related: ["enterprise-sso", "sign-in-methods"],
   },
   {
     slug: "embedded-login",
@@ -97,7 +98,7 @@ export const FEATURES: readonly Feature[] = [
     slug: "user-management",
     group: "Your users",
     name: "User management",
-    title: "Your user model, versioned like code.",
+    title: "You decide what a user is.",
     line: "Each kind of user is a JSON Schema in your repo: its fields, the required and unique ones, and how it signs in. Change it like code, and move existing users when you're ready.",
     metaTitle: "User management with custom user schemas — Zitadel",
     description:
@@ -114,12 +115,15 @@ export const FEATURES: readonly Feature[] = [
     metaTitle: "Multi-tenancy for B2B SaaS: customer organizations as teams — Zitadel",
     description:
       "Sell your software to companies: every customer gets its own team inside one project, with a name only it has, its own people, and a record that stays when it leaves.",
-    related: ["single-sign-on", "permissions"],
+    related: ["enterprise-sso", "project-access"],
   },
   {
-    slug: "single-sign-on",
+    slug: "enterprise-sso",
     group: "Your customers",
-    name: "Single sign-on",
+    // "Enterprise" says whose sign-in it is: a customer's own provider coming
+    // into your app. Zitadel as the provider for your other apps is the
+    // OAuth server's page, which "single sign-on" alone could also mean.
+    name: "Enterprise SSO",
     title: "Let every customer bring their own sign-in.",
     line: "Connect a customer's identity provider, and their people sign in with their work accounts.",
     metaTitle: "Single sign-on (SSO) for B2B apps — Zitadel",
@@ -133,22 +137,25 @@ export const FEATURES: readonly Feature[] = [
     name: "SCIM",
     // Nothing of it is built yet.
     status: "planned",
-    title: "Let your customers' directories keep your users current.",
-    line: "When a customer adds or removes someone in Okta or Entra ID, your app will hear about it.",
+    title: "A customer's directory keeps its team current.",
+    line: "When a customer adds or removes someone in Okta or Entra ID, that person will join or leave the customer's team in your app.",
     metaTitle: "SCIM provisioning from Okta and Entra ID, on the roadmap — Zitadel",
     description:
-      "SCIM provisioning from your customers' directories is planned for Zitadel Next. Today single sign-on creates each person at their first sign-in, and Zitadel v4 has SCIM now.",
-    related: ["single-sign-on", "multi-tenancy"],
+      "SCIM provisioning is planned for Zitadel Next: a customer's directory adds people to its team in your app and removes them again. Today enterprise SSO creates each person at their first sign-in.",
+    related: ["enterprise-sso", "multi-tenancy"],
   },
   {
     slug: "oauth-server",
     group: "Your apps & agents",
-    name: "OAuth server",
-    title: "An authorization server at your app's own address.",
-    line: "Turn it on with one switch, and declare your other apps as its clients, each in a file in your repo.",
-    metaTitle: "OAuth authorization server at your app's own domain — Zitadel",
+    // Both protocols in the name, so nobody has to guess that Zitadel is the
+    // OpenID Connect provider for your other apps too (the founder,
+    // 2026-12-02). The address keeps its first, shorter slug.
+    name: "OAuth & OIDC server",
+    title: "Your other apps sign in through yours.",
+    line: "Zitadel is an OAuth 2.1 and OpenID Connect server at your app's own address. Each app that connects is a client you declare in a file in your repo.",
+    metaTitle: "OAuth 2.1 and OpenID Connect server at your app's own domain — Zitadel",
     description:
-      "Turn on an OAuth authorization server at your app's own address with one switch, and declare your other apps as its clients, each in a file in your repo.",
+      "Zitadel is your OAuth 2.1 and OpenID Connect server: your other apps sign people in through your app's own address, and each one is a client you declare in a file in your repo.",
     related: ["embedded-login", "agent-identity"],
   },
   {
@@ -165,9 +172,11 @@ export const FEATURES: readonly Feature[] = [
     related: ["oauth-server", "events"],
   },
   {
-    slug: "permissions",
+    slug: "project-access",
     group: "Your project",
-    name: "Permissions",
+    // Not "Permissions": that reads as roles for your app's users, and this
+    // is who of your colleagues may change the project.
+    name: "Project access",
     title: "Decide who can change your project.",
     line: "Give each colleague viewer, editor or admin access to your Zitadel project, and take it away again.",
     metaTitle: "Viewer, editor and admin roles for your project — Zitadel",
@@ -179,7 +188,7 @@ export const FEATURES: readonly Feature[] = [
     slug: "policies",
     group: "Your project",
     name: "Policies",
-    title: "Set the rules. Zitadel checks them every time.",
+    title: "Set the rules. Zitadel checks them.",
     line: "A policy is a check before something happens: how long a password must be, how a sign-up is protected. You set it in your repo and test it before it applies.",
     metaTitle: "Password policy and sign-up protection, tested like code — Zitadel",
     description:
@@ -201,12 +210,23 @@ export const FEATURES: readonly Feature[] = [
     slug: "events",
     group: "Your project",
     name: "Events",
-    title: "Ask what happened.",
-    line: "Sign-ins, changes and API requests are recorded as events. Your agent reads them and tells you why.",
+    title: "See what your users do, and ask why.",
+    line: "Every sign-in, session, change and API request is a structured event. Follow one person or one customer, or ask your agent why.",
     metaTitle: "Audit log of sign-ins, changes and API requests — Zitadel",
     description:
       "Sign-ins, changes and API requests are recorded as events. Ask your agent why someone couldn't sign in, and it reads the events and tells you.",
     related: ["releases", "user-management"],
+  },
+  {
+    slug: "self-hosting",
+    group: "Your project",
+    name: "Self-hosting",
+    title: "Run it on your servers, or in our cloud.",
+    line: "One command starts Zitadel on your machine. In production it runs on your own servers with PostgreSQL, or in Zitadel Cloud.",
+    metaTitle: "Self-hosted, open-source authentication with PostgreSQL — Zitadel",
+    description:
+      "Zitadel is open source and runs where you decide: on your machine with one command, on your own servers with PostgreSQL, or in Zitadel Cloud, with the same configuration everywhere.",
+    related: ["releases", "policies"],
   },
 ];
 

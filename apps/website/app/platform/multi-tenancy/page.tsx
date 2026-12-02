@@ -163,6 +163,7 @@ export default function MultiTenancyPage() {
 
       <SplitSection
         id="team"
+        bare
         title="A team is the customer's, start to finish."
         line="From the day a customer signs up to the day it leaves."
         points={[
@@ -186,6 +187,8 @@ export default function MultiTenancyPage() {
 
       <SplitSection
         id="onboard"
+        band
+        bare
         title="You onboard a customer in one request."
         line="Your app creates the team when a customer signs up. Your agent or the CLI does it in one command."
       >
@@ -206,7 +209,7 @@ export default function MultiTenancyPage() {
             line: "Today a connection belongs to the project, so its button shows for everyone. A connection per team, SAML and SCIM are planned.",
           },
         ]}
-        more={see("single-sign-on")}
+        more={see("enterprise-sso")}
         flip
       >
         {withAcme && (
@@ -216,11 +219,12 @@ export default function MultiTenancyPage() {
 
       <FeatureSection id="your-side" title="And your own side stays in order.">
         <Points
+          as="cards"
           items={[
             {
               lead: "Roles for your colleagues.",
               line: "Viewer, editor or admin on your project. They are your team's roles, not your customers'.",
-              more: see("permissions"),
+              more: see("project-access"),
             },
             {
               lead: "An answer when a customer asks.",

@@ -1,17 +1,44 @@
-import { FeatureSection, Points, SECTION_TITLE, Tile, Tiles } from "../../feature-sections";
+import {
+  FeatureSection,
+  Points,
+  SECTION_TITLE,
+  SplitSection,
+  Tile,
+  Tiles,
+} from "../../feature-sections";
 import { FeatureFrame, featureMetadata } from "../../feature-story";
 import { HOODS } from "../../hoods";
+import { RowsStill } from "../../stills";
 import { DanaEvents } from "../../stories";
 
 export const metadata = featureMetadata("events");
 
-// The page leads with the front page's third story (stories.tsx) as an ask
-// and its answer, set large, then all of Dana's recorded events beside one
-// event as the API returns it (showcase/runs.ts, hoods.tsx): her three
-// failed password checks and the passkey she enrolled at sign-up. The
-// points are what the CLI's skill says `event list` filters by today
-// (apps/cli/skills/zitadel-cli/SKILL.md): user_id, category, actor_id,
-// correlation_id, status_class and operation_id.
+// The page is about understanding what your users do: every sign-in,
+// session, change and API request is a structured event you can follow and
+// ask about, as the founder asked it to be told (2026-12-02: "understand
+// and querying what users do", part events, part identity observability).
+// It leads with the front page's third story (stories.tsx) as an ask and its
+// answer, set large, then all of Dana's recorded events beside one event as
+// the API returns it (showcase/runs.ts, hoods.tsx): her three failed
+// password checks and the passkey she enrolled at sign-up. Then what you
+// can follow, a row per filter `event list` takes today (its `--help`:
+// user_id, flow_id, session_id, team_id, actor_id, status_class), and where
+// you ask.
+// Webhooks are shown as a feature on the founder's word (2026-12-02:
+// "webhooks will be merged once this is released"); they are draft pull
+// requests today (zitadel/nextgen#2988 to #2994: signed delivery as
+// Standard Webhooks, sent as soon as events are stored, and a console page).
+
+// What you can follow, each with the filter that follows it.
+const FOLLOW: readonly (readonly [filter: string, what: string])[] = [
+  ["user_id", "One person, across every sign-in"],
+  ["flow_id", "One sign-in, from its first step to the token"],
+  ["session_id", "One session, from start to sign-out"],
+  ["team_id", "One customer's people"],
+  ["actor_id", "Everything one person or app did"],
+  ["status_class", "Every request that failed"],
+];
+
 export default function EventsPage() {
   return (
     <FeatureFrame
@@ -42,8 +69,8 @@ export default function EventsPage() {
 
       <FeatureSection
         id="record"
-        title="Every check is on record."
-        line="Each step of a sign-in is an event: what was checked, when, and how it went."
+        title="Everything your users do is on record."
+        line="Each sign-in, session, change and API request is a structured event: what happened, when, and who did it."
       >
         <Tiles columns="2-1">
           <Tile
@@ -59,20 +86,38 @@ export default function EventsPage() {
         </Tiles>
       </FeatureSection>
 
-      <FeatureSection id="more" title="You can ask about anything that happened.">
+      <SplitSection
+        id="follow"
+        band
+        bare
+        title="You follow a person, a sign-in or a customer."
+        line="Every event carries the same handles, so one question narrows to the events that answer it."
+        points={[
+          {
+            lead: "Who acted is always named.",
+            line: "A change made by a colleague, your app or your agent says so.",
+          },
+        ]}
+        flip
+      >
+        <RowsStill title="Follow" rows={FOLLOW} />
+      </SplitSection>
+
+      <FeatureSection id="ask" title="You ask it your way, or send it on.">
         <Points
+          as="cards"
           items={[
             {
-              lead: "One sign-in, start to finish.",
-              line: "Every event from its first step to the token, joined by one ID.",
+              lead: "Your agent.",
+              line: "Ask in your own words. It reads the events and tells you what happened and why.",
             },
             {
-              lead: "Failed API requests.",
-              line: "Each request that answered 4xx or 5xx, narrowed to one operation.",
+              lead: "The console, the CLI and the API.",
+              line: "Browse and filter with no query to write, or take the same events as JSON for a script or a report.",
             },
             {
-              lead: "Changes, too.",
-              line: "Sign-ins, changes and API requests are all recorded as events.",
+              lead: "Your own systems.",
+              line: "Send events to your endpoints as signed webhooks, as soon as they happen.",
             },
           ]}
         />
