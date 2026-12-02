@@ -14,6 +14,8 @@ import { aFakeAppGeneratorPath } from "./app-generator";
 import { aFakeServerBinary, trackLocalServerDir, type ServerShape } from "./local-server";
 import { COMMANDS } from "@/index";
 import { EXIT_CODES } from "@/lib/errors";
+import { SignInStore, signInsPath } from "@/lib/sign-in/store";
+import { telemetryConfigDir } from "@/lib/telemetry/identity";
 import { parseJsonOrUndefined } from "@/lib/json";
 import type { JsonObject } from "@/lib/zitadel";
 import { toJsonObject } from "@/lib/zitadel/utils/json";
@@ -1307,6 +1309,28 @@ export class ScaffoldedApp {
     return this.envelopeOf<{ id: string }>(result).data.id;
   }
 
+  /** Creates a personal access token as the signed-in person, and answers its id. */
+  async aPersonalAccessToken(): Promise<string> {
+    const result = await this.cli([
+      "pat",
+      "create",
+      "--name",
+      "Deploy from CI",
+      "--scope",
+      "project.read",
+      "--json",
+    ]);
+    expect(result, "pat create should have succeeded").toSucceed();
+    return this.envelopeOf<{ id: string }>(result).data.id;
+  }
+
+  /** The ids of the signed-in person's tokens, newest first, as `pat list` reports them. */
+  async personalAccessTokenIds(): Promise<string[]> {
+    const result = await this.cli(["pat", "list", "--all", "--json"]);
+    expect(result, "pat list should have succeeded").toSucceed();
+    return this.envelopeOf<{ items: { id: string }[] }>(result).data.items.map((token) => token.id);
+  }
+
   /** The ids of the project's invitations in every status, newest first, as `invitation list` reports them. */
   async invitationIds(): Promise<string[]> {
     const result = await this.cli([
@@ -2396,6 +2420,50 @@ export class ScaffoldedApp {
   }
 
   private installLogPath: string | undefined;
+
+  /**
+   * The CLI's config directory for the commands that act as a person, apart
+   * from the developer's own, so no spec reads or writes a real sign-in.
+   */
+  private personalConfigHome: string | undefined;
+
+  private async personalConfig(): Promise<string> {
+    this.personalConfigHome ??= await scratchDir("zitadel-config-");
+    return this.personalConfigHome;
+  }
+
+  /**
+   * A person signed in at the mock server, as `zitadel login` leaves it: a
+   * live access token with `scopes`, which the mock takes as that person.
+   *
+   * @param scopes - What the person granted on the consent step.
+   */
+  async signedIn(
+    scopes: readonly string[] = [
+      "project.read",
+      "deployment.read",
+      "personal_access_token.create",
+      "personal_access_token.read",
+      "personal_access_token.delete",
+      "offline_access",
+    ],
+  ): Promise<void> {
+    const dir = telemetryConfigDir({ XDG_CONFIG_HOME: await this.personalConfig() }) ?? "";
+    const issuer = `${MOCK_SERVER_URL}/oauth`;
+    const now = Date.now();
+    await new SignInStore(signInsPath(dir)).write(MOCK_SERVER_URL, {
+      issuer,
+      client_id: `${issuer}/cli-client.json`,
+      resource: `${MOCK_SERVER_URL}/api/v1`,
+      token_endpoint: `${issuer}/token`,
+      access_token: `person_${createHash("sha256").update(this.path).digest("hex").slice(0, 16)}`,
+      access_token_expires_at: new Date(now + 60 * 60 * 1000).toISOString(),
+      refresh_token: "refresh_1",
+      scopes,
+      user_id: "user_1",
+      signed_in_at: new Date(now).toISOString(),
+    });
+  }
   private refreshLogPath: string | undefined;
 
   private async listed<T>(topic: string): Promise<T[]> {
@@ -2415,8 +2483,12 @@ export class ScaffoldedApp {
       this.path,
       ...(takesServer(args) ? ["--server", MOCK_SERVER_URL] : []),
     ];
+    // No browser opens from a spec: a sign-in link is only said.
+    const personal = ACTS_AS_A_PERSON.has(args[0] ?? "")
+      ? { XDG_CONFIG_HOME: await this.personalConfig(), BROWSER: "none" }
+      : {};
     const run = (): Promise<CliResult> => {
-      return runCliForTest(ran, env);
+      return runCliForTest(ran, { ...personal, ...env });
     };
     const result = args.includes("--dry-run")
       ? await holdingADryRunToNothing(args.join(" "), this.path, run)
@@ -3225,6 +3297,9 @@ export { asTerminal };
  * @param args - The words of the run, the command first.
  * @returns True when the command declares `--server`, or when no command is named.
  */
+/** The commands that act as the signed-in person, which read the CLI's config directory. */
+const ACTS_AS_A_PERSON: ReadonlySet<string> = new Set(["login", "logout", "pat", "pats"]);
+
 function takesServer(args: readonly string[]): boolean {
   const words = args.filter((arg) => {
     return !arg.startsWith("-");
