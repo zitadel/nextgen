@@ -1897,6 +1897,88 @@
         }
       }
     },
+    "/users/me/sessions": {
+      "get": {
+        "operationId": "listMySessions",
+        "x-zitadel-self": true,
+        "summary": "List my sessions",
+        "description": "Lists the signed-in user's own sessions in the project they signed in to,\nnewest first, each with the IP address and user agent it began with.\n\nSessions of every lifecycle state are listed, each with its `state`, so a\nperson can see where they signed in and which of those sessions are still\nactive. Revoking one of them is an administrator's `revokeSession`\n(`DELETE /sessions/{session_id}`), or the browser's own `revokeMySession`\n(`DELETE /sessions/me`) for the session it holds. A session never carries\nits token here.\n\nWith `project_id`, the sessions are listed only when the session belongs to\nthat project.\n\nA token issued for the person reads the sessions too, when it carries\n`session.read`. A project secret is no person: it is answered `401`, as\na request without a credential.\n",
+        "tags": [
+          "Users"
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "session.read"
+            ]
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/limit"
+          },
+          {
+            "$ref": "#/components/parameters/page-token"
+          },
+          {
+            "$ref": "#/components/parameters/session-project-id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The user's sessions.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/cache-control-private-no-store"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/query-sessions-response"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The page token or limit was not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/auth-unauthorized"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sess.project_mismatch`: the session or the token belongs to a\ndifferent project than `project_id`.\n\n`auth.scope_insufficient`: the token was not issued with `session.read`.\nAsk the person for it.\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/listMySessions-error-response"
+          }
+        }
+      }
+    },
     "/users/me/teams": {
       "get": {
         "operationId": "listMyTeams",
@@ -15404,6 +15486,336 @@
           }
         }
       },
+      "proj-missing_id": {
+        "description": "Project: missing id\n\nError code: proj.missing_id\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "proj.missing_id"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "session-id": {
+        "type": "string",
+        "pattern": "^sess_[a-zA-Z0-9_-]+$",
+        "x-zitadel-pattern-message": "must be a session ID: sess_ followed by letters, digits, _ or -",
+        "example": "sess_01J0Z9KX7Y0Q2Y7JX5M9K2YF3C",
+        "description": "The unique identifier of this session, an opaque string with a `sess_` prefix."
+      },
+      "user-ref": {
+        "type": "object",
+        "title": "UserRef",
+        "description": "A resolved reference to a user. Fields are named for their role, not for a\nschema property, so responses can mix users from different schemas.\n`identifier` and `display` are resolved independently from the user\nschema's `x-identifier` and `x-display` designations, live at read time.\nClients render `display`, falling back to `identifier`, then `user_id`.\nA missing or deleted user degrades to `user_id` only.\n",
+        "required": [
+          "user_id"
+        ],
+        "properties": {
+          "user_id": {
+            "$ref": "#/components/schemas/user-id",
+            "description": "The referenced user's ID. Always present."
+          },
+          "identifier": {
+            "type": "string",
+            "description": "The current value of the schema's designated identifier\n(`x-identifier`). Absent when the schema designates no identifier or\nthe user carries no value for it.\n",
+            "example": "ada@example.com"
+          },
+          "identifier_property": {
+            "type": "string",
+            "description": "The schema property `identifier` came from, so clients can reach the\nproperty's schema for semantics (a mailto link, a field label)\ninstead of guessing from the value. Present exactly when\n`identifier` is.\n",
+            "example": "email"
+          },
+          "display": {
+            "type": "string",
+            "description": "The `x-display` rendering: the designated properties' values joined\nin list order. It is for display only and names no source.\nAbsent when the schema designates no display properties or the user\ncarries no values for them.\n",
+            "example": "Ada Lovelace"
+          }
+        }
+      },
+      "factor-method": {
+        "type": "string",
+        "description": "An authentication factor method.",
+        "enum": [
+          "identifier",
+          "password",
+          "passkey",
+          "sso"
+        ],
+        "example": "password"
+      },
+      "identifier-factor-payload": {
+        "title": "IdentifierFactorPayload",
+        "type": "object",
+        "description": "The metadata of a verified identifier factor.",
+        "required": [
+          "method",
+          "user_id"
+        ],
+        "properties": {
+          "method": {
+            "type": "string",
+            "enum": [
+              "identifier"
+            ],
+            "description": "Always `identifier`; the discriminator of the payload union."
+          },
+          "user_id": {
+            "$ref": "#/components/schemas/user-id",
+            "description": "The ID of the identified user."
+          }
+        }
+      },
+      "password-factor-payload": {
+        "title": "PasswordFactorPayload",
+        "type": "object",
+        "description": "Password authentication carries no metadata beyond the discriminator the\n`payload` union resolves on.\n",
+        "additionalProperties": false,
+        "required": [
+          "method"
+        ],
+        "properties": {
+          "method": {
+            "type": "string",
+            "enum": [
+              "password"
+            ],
+            "description": "Always `password`; the discriminator of the payload union."
+          }
+        }
+      },
+      "passkey-factor-payload": {
+        "title": "PasskeyFactorPayload",
+        "type": "object",
+        "description": "The metadata of a verified passkey factor, including the credential and the verification details.",
+        "required": [
+          "method",
+          "credential_id",
+          "user_verified"
+        ],
+        "properties": {
+          "method": {
+            "type": "string",
+            "enum": [
+              "passkey"
+            ],
+            "description": "Always `passkey`; the discriminator of the payload union."
+          },
+          "credential_id": {
+            "type": "string",
+            "description": "The ID of the credential that was used.",
+            "example": "Y3JlZGVudGlhbDE="
+          },
+          "user_verified": {
+            "type": "boolean",
+            "description": "Whether user verification was performed, by PIN or biometric."
+          },
+          "backup_eligible": {
+            "type": "boolean",
+            "description": "Whether the credential is backup eligible, which means it can be synced."
+          },
+          "backup_state": {
+            "type": "boolean",
+            "description": "Whether the credential is currently backed up."
+          },
+          "authenticator_attachment": {
+            "type": "string",
+            "enum": [
+              "platform",
+              "cross-platform"
+            ],
+            "description": "The authenticator attachment modality."
+          }
+        }
+      },
+      "completed-factor": {
+        "type": "object",
+        "description": "An authentication factor that was verified, with its verification metadata.\nMethod-specific details are included in the `payload` field.\n",
+        "required": [
+          "method",
+          "verified_at"
+        ],
+        "properties": {
+          "method": {
+            "$ref": "#/components/schemas/factor-method",
+            "description": "The authentication method that was verified."
+          },
+          "verified_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When this factor was verified.",
+            "example": "2026-04-28T15:32:00Z"
+          },
+          "payload": {
+            "description": "Method-specific factor metadata. Structure depends on the `method` field.\n- `identifier`: includes user_id\n- `password`: no additional data\n- `passkey`: includes credential details and verification flags\n- `sso`: no additional data\n",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/identifier-factor-payload"
+              },
+              {
+                "$ref": "#/components/schemas/password-factor-payload"
+              },
+              {
+                "$ref": "#/components/schemas/passkey-factor-payload"
+              }
+            ],
+            "discriminator": {
+              "propertyName": "method",
+              "mapping": {
+                "identifier": "#/components/schemas/identifier-factor-payload",
+                "password": "#/components/schemas/password-factor-payload",
+                "passkey": "#/components/schemas/passkey-factor-payload"
+              }
+            }
+          }
+        }
+      },
+      "session-response": {
+        "type": "object",
+        "description": "The current state of a session.\n\nA session is the durable record of a user who has signed in. It accumulates verified\nauthentication factors and exposes `assurance_levels[]`, the set of assurance profiles\nits current factors satisfy. Sessions are read-only for the client: factors flow\nin through authentication attempts.\n",
+        "required": [
+          "session_id",
+          "project_id",
+          "state",
+          "factors",
+          "created_at",
+          "expires_at"
+        ],
+        "properties": {
+          "session_id": {
+            "$ref": "#/components/schemas/session-id"
+          },
+          "project_id": {
+            "$ref": "#/components/schemas/project-id"
+          },
+          "state": {
+            "type": "string",
+            "description": "Current lifecycle state of the session:\n- `building`: no verified authentication factors yet\n- `active`: has at least one verified authentication factor; `assurance_levels[]` may shrink as factors age\n- `expired`: the session's lifetime has passed\n",
+            "enum": [
+              "building",
+              "active",
+              "expired"
+            ],
+            "example": "active"
+          },
+          "user_id": {
+            "description": "The authenticated user. Null for anonymous sessions and until the `user`\nfactor has been verified through an authentication attempt.\n",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/user-id"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "user": {
+            "$ref": "#/components/schemas/user-ref",
+            "description": "The authenticated user's resolved reference, derived live from the\nuser schema's `x-identifier`/`x-display` designations.\nPresent on identity-hydrating reads (`GET /sessions/me`, session get\nand query) whenever the session has an authenticated user; absent\nfor anonymous sessions. Clients render `display`, falling back to\n`identifier`, then `user_id`.\n"
+          },
+          "factors": {
+            "type": "array",
+            "description": "Verified authentication factors accumulated by this session.\nEach key is a factor type, for example `password`, `totp` or `passkey`.\nEach value is a factor event object with at least `verified_at` and\nmethod-specific properties, for example `user_verified` and `hardware` for passkeys.\n",
+            "items": {
+              "$ref": "#/components/schemas/completed-factor"
+            }
+          },
+          "assurance_levels": {
+            "type": "array",
+            "description": "All assurance levels whose schemas the current session factors satisfy.\nThis list shrinks as factor freshness windows expire and grows when step-up\nauthentication attempts add or refresh factors.\nThe request context, not the session, decides whether any level is enough.\n",
+            "items": {
+              "type": "string"
+            },
+            "example": [
+              "urn:nist:aal:1",
+              "urn:nist:aal:2"
+            ]
+          },
+          "metadata": {
+            "description": "Arbitrary key/value metadata attached to the session.",
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": true
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "user_agent": {
+            "description": "User agent information captured at session creation.",
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "fingerprint": {
+                    "type": "string",
+                    "description": "Client-supplied device fingerprint.",
+                    "example": "fp_abc123"
+                  },
+                  "ip": {
+                    "type": "string",
+                    "description": "IP address of the client at session creation.",
+                    "example": "203.0.113.42"
+                  }
+                },
+                "additionalProperties": true
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When this session was created.",
+            "example": "2026-04-29T10:00:00Z"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When this session expires. An anonymous session lasts 10 minutes. The lifetime\nresets to the full configured session lifetime once the first authentication factor is written.\n",
+            "example": "2026-04-30T10:00:00Z"
+          }
+        }
+      },
+      "query-sessions-response": {
+        "type": "object",
+        "description": "Paginated list of sessions.",
+        "required": [
+          "sessions"
+        ],
+        "properties": {
+          "sessions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/session-response"
+            }
+          },
+          "next_page_token": {
+            "description": "Token to pass as `page_token` in the next request to fetch the following page.\nAbsent when there are no more results.\n",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/page-token"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
       "challenge-nonce": {
         "type": "string",
         "description": "Origin-bound, single-use nonce obtained from `POST /bootstrap/challenge`.\nBinds the request to the browser that initiated the flow, preventing\ncross-origin replay.\n",
@@ -17108,13 +17520,6 @@
           }
         ]
       },
-      "session-id": {
-        "type": "string",
-        "pattern": "^sess_[a-zA-Z0-9_-]+$",
-        "x-zitadel-pattern-message": "must be a session ID: sess_ followed by letters, digits, _ or -",
-        "example": "sess_01J0Z9KX7Y0Q2Y7JX5M9K2YF3C",
-        "description": "The unique identifier of this session, an opaque string with a `sess_` prefix."
-      },
       "create-auth-attempt-request": {
         "type": "object",
         "description": "Request to create an authentication attempt.",
@@ -17170,143 +17575,6 @@
         "x-zitadel-pattern-message": "must be an attempt ID: att_ followed by letters, digits, _ or -",
         "example": "att_01J0Z9KX7Y0Q2Y7JX5M9K2YF3C",
         "description": "The unique identifier of this authentication attempt, an opaque string with an `att_` prefix."
-      },
-      "factor-method": {
-        "type": "string",
-        "description": "An authentication factor method.",
-        "enum": [
-          "identifier",
-          "password",
-          "passkey",
-          "sso"
-        ],
-        "example": "password"
-      },
-      "identifier-factor-payload": {
-        "title": "IdentifierFactorPayload",
-        "type": "object",
-        "description": "The metadata of a verified identifier factor.",
-        "required": [
-          "method",
-          "user_id"
-        ],
-        "properties": {
-          "method": {
-            "type": "string",
-            "enum": [
-              "identifier"
-            ],
-            "description": "Always `identifier`; the discriminator of the payload union."
-          },
-          "user_id": {
-            "$ref": "#/components/schemas/user-id",
-            "description": "The ID of the identified user."
-          }
-        }
-      },
-      "password-factor-payload": {
-        "title": "PasswordFactorPayload",
-        "type": "object",
-        "description": "Password authentication carries no metadata beyond the discriminator the\n`payload` union resolves on.\n",
-        "additionalProperties": false,
-        "required": [
-          "method"
-        ],
-        "properties": {
-          "method": {
-            "type": "string",
-            "enum": [
-              "password"
-            ],
-            "description": "Always `password`; the discriminator of the payload union."
-          }
-        }
-      },
-      "passkey-factor-payload": {
-        "title": "PasskeyFactorPayload",
-        "type": "object",
-        "description": "The metadata of a verified passkey factor, including the credential and the verification details.",
-        "required": [
-          "method",
-          "credential_id",
-          "user_verified"
-        ],
-        "properties": {
-          "method": {
-            "type": "string",
-            "enum": [
-              "passkey"
-            ],
-            "description": "Always `passkey`; the discriminator of the payload union."
-          },
-          "credential_id": {
-            "type": "string",
-            "description": "The ID of the credential that was used.",
-            "example": "Y3JlZGVudGlhbDE="
-          },
-          "user_verified": {
-            "type": "boolean",
-            "description": "Whether user verification was performed, by PIN or biometric."
-          },
-          "backup_eligible": {
-            "type": "boolean",
-            "description": "Whether the credential is backup eligible, which means it can be synced."
-          },
-          "backup_state": {
-            "type": "boolean",
-            "description": "Whether the credential is currently backed up."
-          },
-          "authenticator_attachment": {
-            "type": "string",
-            "enum": [
-              "platform",
-              "cross-platform"
-            ],
-            "description": "The authenticator attachment modality."
-          }
-        }
-      },
-      "completed-factor": {
-        "type": "object",
-        "description": "An authentication factor that was verified, with its verification metadata.\nMethod-specific details are included in the `payload` field.\n",
-        "required": [
-          "method",
-          "verified_at"
-        ],
-        "properties": {
-          "method": {
-            "$ref": "#/components/schemas/factor-method",
-            "description": "The authentication method that was verified."
-          },
-          "verified_at": {
-            "type": "string",
-            "format": "date-time",
-            "description": "When this factor was verified.",
-            "example": "2026-04-28T15:32:00Z"
-          },
-          "payload": {
-            "description": "Method-specific factor metadata. Structure depends on the `method` field.\n- `identifier`: includes user_id\n- `password`: no additional data\n- `passkey`: includes credential details and verification flags\n- `sso`: no additional data\n",
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/identifier-factor-payload"
-              },
-              {
-                "$ref": "#/components/schemas/password-factor-payload"
-              },
-              {
-                "$ref": "#/components/schemas/passkey-factor-payload"
-              }
-            ],
-            "discriminator": {
-              "propertyName": "method",
-              "mapping": {
-                "identifier": "#/components/schemas/identifier-factor-payload",
-                "password": "#/components/schemas/password-factor-payload",
-                "passkey": "#/components/schemas/passkey-factor-payload"
-              }
-            }
-          }
-        }
       },
       "challenge-id": {
         "type": "string",
@@ -17932,26 +18200,6 @@
           }
         }
       },
-      "proj-missing_id": {
-        "description": "Project: missing id\n\nError code: proj.missing_id\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "proj.missing_id"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
       "proj-permission_denied": {
         "description": "The project management API requires the project secret\n\nError code: proj.permission_denied\n",
         "allOf": [
@@ -18071,35 +18319,6 @@
             ]
           }
         ]
-      },
-      "user-ref": {
-        "type": "object",
-        "title": "UserRef",
-        "description": "A resolved reference to a user. Fields are named for their role, not for a\nschema property, so responses can mix users from different schemas.\n`identifier` and `display` are resolved independently from the user\nschema's `x-identifier` and `x-display` designations, live at read time.\nClients render `display`, falling back to `identifier`, then `user_id`.\nA missing or deleted user degrades to `user_id` only.\n",
-        "required": [
-          "user_id"
-        ],
-        "properties": {
-          "user_id": {
-            "$ref": "#/components/schemas/user-id",
-            "description": "The referenced user's ID. Always present."
-          },
-          "identifier": {
-            "type": "string",
-            "description": "The current value of the schema's designated identifier\n(`x-identifier`). Absent when the schema designates no identifier or\nthe user carries no value for it.\n",
-            "example": "ada@example.com"
-          },
-          "identifier_property": {
-            "type": "string",
-            "description": "The schema property `identifier` came from, so clients can reach the\nproperty's schema for semantics (a mailto link, a field label)\ninstead of guessing from the value. Present exactly when\n`identifier` is.\n",
-            "example": "email"
-          },
-          "display": {
-            "type": "string",
-            "description": "The `x-display` rendering: the designated properties' values joined\nin list order. It is for display only and names no source.\nAbsent when the schema designates no display properties or the user\ncarries no values for them.\n",
-            "example": "Ada Lovelace"
-          }
-        }
       },
       "team-ref": {
         "type": "object",
@@ -18815,117 +19034,6 @@
           }
         ]
       },
-      "session-response": {
-        "type": "object",
-        "description": "The current state of a session.\n\nA session is the durable record of a user who has signed in. It accumulates verified\nauthentication factors and exposes `assurance_levels[]`, the set of assurance profiles\nits current factors satisfy. Sessions are read-only for the client: factors flow\nin through authentication attempts.\n",
-        "required": [
-          "session_id",
-          "project_id",
-          "state",
-          "factors",
-          "created_at",
-          "expires_at"
-        ],
-        "properties": {
-          "session_id": {
-            "$ref": "#/components/schemas/session-id"
-          },
-          "project_id": {
-            "$ref": "#/components/schemas/project-id"
-          },
-          "state": {
-            "type": "string",
-            "description": "Current lifecycle state of the session:\n- `building`: no verified authentication factors yet\n- `active`: has at least one verified authentication factor; `assurance_levels[]` may shrink as factors age\n- `expired`: the session's lifetime has passed\n",
-            "enum": [
-              "building",
-              "active",
-              "expired"
-            ],
-            "example": "active"
-          },
-          "user_id": {
-            "description": "The authenticated user. Null for anonymous sessions and until the `user`\nfactor has been verified through an authentication attempt.\n",
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/user-id"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "user": {
-            "$ref": "#/components/schemas/user-ref",
-            "description": "The authenticated user's resolved reference, derived live from the\nuser schema's `x-identifier`/`x-display` designations.\nPresent on identity-hydrating reads (`GET /sessions/me`, session get\nand query) whenever the session has an authenticated user; absent\nfor anonymous sessions. Clients render `display`, falling back to\n`identifier`, then `user_id`.\n"
-          },
-          "factors": {
-            "type": "array",
-            "description": "Verified authentication factors accumulated by this session.\nEach key is a factor type, for example `password`, `totp` or `passkey`.\nEach value is a factor event object with at least `verified_at` and\nmethod-specific properties, for example `user_verified` and `hardware` for passkeys.\n",
-            "items": {
-              "$ref": "#/components/schemas/completed-factor"
-            }
-          },
-          "assurance_levels": {
-            "type": "array",
-            "description": "All assurance levels whose schemas the current session factors satisfy.\nThis list shrinks as factor freshness windows expire and grows when step-up\nauthentication attempts add or refresh factors.\nThe request context, not the session, decides whether any level is enough.\n",
-            "items": {
-              "type": "string"
-            },
-            "example": [
-              "urn:nist:aal:1",
-              "urn:nist:aal:2"
-            ]
-          },
-          "metadata": {
-            "description": "Arbitrary key/value metadata attached to the session.",
-            "oneOf": [
-              {
-                "type": "object",
-                "additionalProperties": true
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "user_agent": {
-            "description": "User agent information captured at session creation.",
-            "oneOf": [
-              {
-                "type": "object",
-                "properties": {
-                  "fingerprint": {
-                    "type": "string",
-                    "description": "Client-supplied device fingerprint.",
-                    "example": "fp_abc123"
-                  },
-                  "ip": {
-                    "type": "string",
-                    "description": "IP address of the client at session creation.",
-                    "example": "203.0.113.42"
-                  }
-                },
-                "additionalProperties": true
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time",
-            "description": "When this session was created.",
-            "example": "2026-04-29T10:00:00Z"
-          },
-          "expires_at": {
-            "type": "string",
-            "format": "date-time",
-            "description": "When this session expires. An anonymous session lasts 10 minutes. The lifetime\nresets to the full configured session lifetime once the first authentication factor is written.\n",
-            "example": "2026-04-30T10:00:00Z"
-          }
-        }
-      },
       "session-with-token-response": {
         "type": "object",
         "description": "The response of session creation and handoff exchange.\nIt holds the session state and the `session_token` required to manage it.\n",
@@ -19041,32 +19149,6 @@
             ]
           }
         ]
-      },
-      "query-sessions-response": {
-        "type": "object",
-        "description": "Paginated list of sessions.",
-        "required": [
-          "sessions"
-        ],
-        "properties": {
-          "sessions": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/session-response"
-            }
-          },
-          "next_page_token": {
-            "description": "Token to pass as `page_token` in the next request to fetch the following page.\nAbsent when there are no more results.\n",
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/page-token"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        }
       },
       "exchange-request": {
         "type": "object",
@@ -28592,6 +28674,13 @@
           "message": "The session belongs to a different project."
         }
       },
+      "proj-missing_id": {
+        "summary": "proj.missing_id",
+        "value": {
+          "code": "proj.missing_id",
+          "message": "project: missing id"
+        }
+      },
       "enc_key-decrypt_failed": {
         "summary": "enc_key.decrypt_failed",
         "value": {
@@ -28870,13 +28959,6 @@
         "value": {
           "code": "proj.name_invalid",
           "message": "The project name is invalid. Expected a non-empty string."
-        }
-      },
-      "proj-missing_id": {
-        "summary": "proj.missing_id",
-        "value": {
-          "code": "proj.missing_id",
-          "message": "project: missing id"
         }
       },
       "proj-permission_denied": {
@@ -31375,6 +31457,80 @@
               },
               "user.not_found": {
                 "$ref": "#/components/examples/user-not_found"
+              }
+            }
+          }
+        }
+      },
+      "listMySessions-error-response": {
+        "description": "Error response",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/not_implemented"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-missing_id"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-project_mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/unavailable"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "internal": "#/components/schemas/internal",
+                  "not_implemented": "#/components/schemas/not_implemented",
+                  "proj.missing_id": "#/components/schemas/proj-missing_id",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "sess.project_mismatch": "#/components/schemas/sess-project_mismatch",
+                  "unavailable": "#/components/schemas/unavailable"
+                }
+              }
+            },
+            "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "auth.unauthorized": {
+                "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "internal": {
+                "$ref": "#/components/examples/internal"
+              },
+              "not_implemented": {
+                "$ref": "#/components/examples/not_implemented"
+              },
+              "proj.missing_id": {
+                "$ref": "#/components/examples/proj-missing_id"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              },
+              "sess.project_mismatch": {
+                "$ref": "#/components/examples/sess-project_mismatch"
+              },
+              "unavailable": {
+                "$ref": "#/components/examples/unavailable"
               }
             }
           }

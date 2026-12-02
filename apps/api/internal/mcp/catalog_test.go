@@ -19,8 +19,9 @@ import (
 // decide on (ADR 092 §3). It was raised from 130,000 for the agent notes,
 // the three operations that answer with a credential, and the fields
 // argument of the tools that return a resource or a page of them; and from
-// 142,000 by the 5,142 bytes of a person's own seven reads (ADR 094 §6).
-const listBudget = 147_142
+// 142,000 by the 5,142 bytes of a person's own seven reads and the 854 of
+// their sessions' list (ADR 094 §6).
+const listBudget = 147_996
 
 func embeddedCatalog(t *testing.T) *catalog {
 	t.Helper()

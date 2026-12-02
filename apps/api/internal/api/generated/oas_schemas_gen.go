@@ -11002,6 +11002,7 @@ func (*AuthUnauthorized) getMyUserSchemaRes()      {}
 func (*AuthUnauthorized) listMyIdentityLinksRes()  {}
 func (*AuthUnauthorized) listMyPasskeysRes()       {}
 func (*AuthUnauthorized) listMyProjectsRes()       {}
+func (*AuthUnauthorized) listMySessionsRes()       {}
 func (*AuthUnauthorized) listMyTeamsRes()          {}
 func (*AuthUnauthorized) revokeMySessionRes()      {}
 
@@ -61694,6 +61695,279 @@ func (s *ListMyProjectsResponseHeaders) SetResponse(val ListMyProjectsResponse) 
 
 func (*ListMyProjectsResponseHeaders) listMyProjectsRes() {}
 
+type ListMySessionsBadRequest ErrorDetails
+
+func (*ListMySessionsBadRequest) listMySessionsRes() {}
+
+// ListMySessionsErrorResponse represents sum type.
+type ListMySessionsErrorResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                  ListMySessionsErrorResponseType
+	AuthScopeInsufficient AuthScopeInsufficient
+	AuthUnauthorized      AuthUnauthorized
+	Internal              Internal
+	NotImplemented        NotImplemented
+	ProjMissingID         ProjMissingID
+	ReqInvalid            ReqInvalid
+	SessProjectMismatch   SessProjectMismatch
+	Unavailable           Unavailable
+}
+
+// ListMySessionsErrorResponseType is oneOf type of ListMySessionsErrorResponse.
+type ListMySessionsErrorResponseType string
+
+// Possible values for ListMySessionsErrorResponseType.
+const (
+	AuthScopeInsufficientListMySessionsErrorResponse ListMySessionsErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedListMySessionsErrorResponse      ListMySessionsErrorResponseType = "auth.unauthorized"
+	InternalListMySessionsErrorResponse              ListMySessionsErrorResponseType = "internal"
+	NotImplementedListMySessionsErrorResponse        ListMySessionsErrorResponseType = "not_implemented"
+	ProjMissingIDListMySessionsErrorResponse         ListMySessionsErrorResponseType = "proj.missing_id"
+	ReqInvalidListMySessionsErrorResponse            ListMySessionsErrorResponseType = "req.invalid"
+	SessProjectMismatchListMySessionsErrorResponse   ListMySessionsErrorResponseType = "sess.project_mismatch"
+	UnavailableListMySessionsErrorResponse           ListMySessionsErrorResponseType = "unavailable"
+)
+
+// IsAuthScopeInsufficient reports whether ListMySessionsErrorResponse is AuthScopeInsufficient.
+func (s ListMySessionsErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientListMySessionsErrorResponse
+}
+
+// IsAuthUnauthorized reports whether ListMySessionsErrorResponse is AuthUnauthorized.
+func (s ListMySessionsErrorResponse) IsAuthUnauthorized() bool {
+	return s.Type == AuthUnauthorizedListMySessionsErrorResponse
+}
+
+// IsInternal reports whether ListMySessionsErrorResponse is Internal.
+func (s ListMySessionsErrorResponse) IsInternal() bool {
+	return s.Type == InternalListMySessionsErrorResponse
+}
+
+// IsNotImplemented reports whether ListMySessionsErrorResponse is NotImplemented.
+func (s ListMySessionsErrorResponse) IsNotImplemented() bool {
+	return s.Type == NotImplementedListMySessionsErrorResponse
+}
+
+// IsProjMissingID reports whether ListMySessionsErrorResponse is ProjMissingID.
+func (s ListMySessionsErrorResponse) IsProjMissingID() bool {
+	return s.Type == ProjMissingIDListMySessionsErrorResponse
+}
+
+// IsReqInvalid reports whether ListMySessionsErrorResponse is ReqInvalid.
+func (s ListMySessionsErrorResponse) IsReqInvalid() bool {
+	return s.Type == ReqInvalidListMySessionsErrorResponse
+}
+
+// IsSessProjectMismatch reports whether ListMySessionsErrorResponse is SessProjectMismatch.
+func (s ListMySessionsErrorResponse) IsSessProjectMismatch() bool {
+	return s.Type == SessProjectMismatchListMySessionsErrorResponse
+}
+
+// IsUnavailable reports whether ListMySessionsErrorResponse is Unavailable.
+func (s ListMySessionsErrorResponse) IsUnavailable() bool {
+	return s.Type == UnavailableListMySessionsErrorResponse
+}
+
+// SetAuthScopeInsufficient sets ListMySessionsErrorResponse to AuthScopeInsufficient.
+func (s *ListMySessionsErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientListMySessionsErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if ListMySessionsErrorResponse is AuthScopeInsufficient.
+func (s ListMySessionsErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientListMySessionsErrorResponse returns new ListMySessionsErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientListMySessionsErrorResponse(v AuthScopeInsufficient) ListMySessionsErrorResponse {
+	var s ListMySessionsErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetAuthUnauthorized sets ListMySessionsErrorResponse to AuthUnauthorized.
+func (s *ListMySessionsErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
+	s.Type = AuthUnauthorizedListMySessionsErrorResponse
+	s.AuthUnauthorized = v
+}
+
+// GetAuthUnauthorized returns AuthUnauthorized and true boolean if ListMySessionsErrorResponse is AuthUnauthorized.
+func (s ListMySessionsErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
+	if !s.IsAuthUnauthorized() {
+		return v, false
+	}
+	return s.AuthUnauthorized, true
+}
+
+// NewAuthUnauthorizedListMySessionsErrorResponse returns new ListMySessionsErrorResponse from AuthUnauthorized.
+func NewAuthUnauthorizedListMySessionsErrorResponse(v AuthUnauthorized) ListMySessionsErrorResponse {
+	var s ListMySessionsErrorResponse
+	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetInternal sets ListMySessionsErrorResponse to Internal.
+func (s *ListMySessionsErrorResponse) SetInternal(v Internal) {
+	s.Type = InternalListMySessionsErrorResponse
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if ListMySessionsErrorResponse is Internal.
+func (s ListMySessionsErrorResponse) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalListMySessionsErrorResponse returns new ListMySessionsErrorResponse from Internal.
+func NewInternalListMySessionsErrorResponse(v Internal) ListMySessionsErrorResponse {
+	var s ListMySessionsErrorResponse
+	s.SetInternal(v)
+	return s
+}
+
+// SetNotImplemented sets ListMySessionsErrorResponse to NotImplemented.
+func (s *ListMySessionsErrorResponse) SetNotImplemented(v NotImplemented) {
+	s.Type = NotImplementedListMySessionsErrorResponse
+	s.NotImplemented = v
+}
+
+// GetNotImplemented returns NotImplemented and true boolean if ListMySessionsErrorResponse is NotImplemented.
+func (s ListMySessionsErrorResponse) GetNotImplemented() (v NotImplemented, ok bool) {
+	if !s.IsNotImplemented() {
+		return v, false
+	}
+	return s.NotImplemented, true
+}
+
+// NewNotImplementedListMySessionsErrorResponse returns new ListMySessionsErrorResponse from NotImplemented.
+func NewNotImplementedListMySessionsErrorResponse(v NotImplemented) ListMySessionsErrorResponse {
+	var s ListMySessionsErrorResponse
+	s.SetNotImplemented(v)
+	return s
+}
+
+// SetProjMissingID sets ListMySessionsErrorResponse to ProjMissingID.
+func (s *ListMySessionsErrorResponse) SetProjMissingID(v ProjMissingID) {
+	s.Type = ProjMissingIDListMySessionsErrorResponse
+	s.ProjMissingID = v
+}
+
+// GetProjMissingID returns ProjMissingID and true boolean if ListMySessionsErrorResponse is ProjMissingID.
+func (s ListMySessionsErrorResponse) GetProjMissingID() (v ProjMissingID, ok bool) {
+	if !s.IsProjMissingID() {
+		return v, false
+	}
+	return s.ProjMissingID, true
+}
+
+// NewProjMissingIDListMySessionsErrorResponse returns new ListMySessionsErrorResponse from ProjMissingID.
+func NewProjMissingIDListMySessionsErrorResponse(v ProjMissingID) ListMySessionsErrorResponse {
+	var s ListMySessionsErrorResponse
+	s.SetProjMissingID(v)
+	return s
+}
+
+// SetReqInvalid sets ListMySessionsErrorResponse to ReqInvalid.
+func (s *ListMySessionsErrorResponse) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidListMySessionsErrorResponse
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if ListMySessionsErrorResponse is ReqInvalid.
+func (s ListMySessionsErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidListMySessionsErrorResponse returns new ListMySessionsErrorResponse from ReqInvalid.
+func NewReqInvalidListMySessionsErrorResponse(v ReqInvalid) ListMySessionsErrorResponse {
+	var s ListMySessionsErrorResponse
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetSessProjectMismatch sets ListMySessionsErrorResponse to SessProjectMismatch.
+func (s *ListMySessionsErrorResponse) SetSessProjectMismatch(v SessProjectMismatch) {
+	s.Type = SessProjectMismatchListMySessionsErrorResponse
+	s.SessProjectMismatch = v
+}
+
+// GetSessProjectMismatch returns SessProjectMismatch and true boolean if ListMySessionsErrorResponse is SessProjectMismatch.
+func (s ListMySessionsErrorResponse) GetSessProjectMismatch() (v SessProjectMismatch, ok bool) {
+	if !s.IsSessProjectMismatch() {
+		return v, false
+	}
+	return s.SessProjectMismatch, true
+}
+
+// NewSessProjectMismatchListMySessionsErrorResponse returns new ListMySessionsErrorResponse from SessProjectMismatch.
+func NewSessProjectMismatchListMySessionsErrorResponse(v SessProjectMismatch) ListMySessionsErrorResponse {
+	var s ListMySessionsErrorResponse
+	s.SetSessProjectMismatch(v)
+	return s
+}
+
+// SetUnavailable sets ListMySessionsErrorResponse to Unavailable.
+func (s *ListMySessionsErrorResponse) SetUnavailable(v Unavailable) {
+	s.Type = UnavailableListMySessionsErrorResponse
+	s.Unavailable = v
+}
+
+// GetUnavailable returns Unavailable and true boolean if ListMySessionsErrorResponse is Unavailable.
+func (s ListMySessionsErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
+	if !s.IsUnavailable() {
+		return v, false
+	}
+	return s.Unavailable, true
+}
+
+// NewUnavailableListMySessionsErrorResponse returns new ListMySessionsErrorResponse from Unavailable.
+func NewUnavailableListMySessionsErrorResponse(v Unavailable) ListMySessionsErrorResponse {
+	var s ListMySessionsErrorResponse
+	s.SetUnavailable(v)
+	return s
+}
+
+// ListMySessionsErrorResponseStatusCode wraps ListMySessionsErrorResponse with StatusCode.
+type ListMySessionsErrorResponseStatusCode struct {
+	StatusCode int
+	Response   ListMySessionsErrorResponse
+}
+
+// GetStatusCode returns the value of StatusCode.
+func (s *ListMySessionsErrorResponseStatusCode) GetStatusCode() int {
+	return s.StatusCode
+}
+
+// GetResponse returns the value of Response.
+func (s *ListMySessionsErrorResponseStatusCode) GetResponse() ListMySessionsErrorResponse {
+	return s.Response
+}
+
+// SetStatusCode sets the value of StatusCode.
+func (s *ListMySessionsErrorResponseStatusCode) SetStatusCode(val int) {
+	s.StatusCode = val
+}
+
+// SetResponse sets the value of Response.
+func (s *ListMySessionsErrorResponseStatusCode) SetResponse(val ListMySessionsErrorResponse) {
+	s.Response = val
+}
+
+func (*ListMySessionsErrorResponseStatusCode) listMySessionsRes() {}
+
+type ListMySessionsForbidden ErrorDetails
+
+func (*ListMySessionsForbidden) listMySessionsRes() {}
+
 type ListMyTeamsBadRequest ErrorDetails
 
 func (*ListMyTeamsBadRequest) listMyTeamsRes() {}
@@ -101609,6 +101883,34 @@ func (s *QuerySessionsResponse) SetNextPageToken(val OptNilPageToken) {
 }
 
 func (*QuerySessionsResponse) querySessionsRes() {}
+
+// QuerySessionsResponseHeaders wraps QuerySessionsResponse with response headers.
+type QuerySessionsResponseHeaders struct {
+	CacheControl OptString
+	Response     QuerySessionsResponse
+}
+
+// GetCacheControl returns the value of CacheControl.
+func (s *QuerySessionsResponseHeaders) GetCacheControl() OptString {
+	return s.CacheControl
+}
+
+// GetResponse returns the value of Response.
+func (s *QuerySessionsResponseHeaders) GetResponse() QuerySessionsResponse {
+	return s.Response
+}
+
+// SetCacheControl sets the value of CacheControl.
+func (s *QuerySessionsResponseHeaders) SetCacheControl(val OptString) {
+	s.CacheControl = val
+}
+
+// SetResponse sets the value of Response.
+func (s *QuerySessionsResponseHeaders) SetResponse(val QuerySessionsResponse) {
+	s.Response = val
+}
+
+func (*QuerySessionsResponseHeaders) listMySessionsRes() {}
 
 type QuerySessionsUnauthorized ErrorDetails
 

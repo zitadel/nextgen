@@ -404,7 +404,9 @@ What this opens to a person, a PAT and a machine identity, each at its gate:
 - **The MCP endpoint's instructions** tell an agent signed in as a person to
   start with `getMyUser`, then `listMyProjects`, which answers each project
   with its access (§10).
-- **Built, 2026-12-02:** the seven reads and the instructions. A project
+- **Built, 2026-12-02:** the seven reads, `listMySessions` and the
+  instructions. `listMySessions` is the session list held to the caller's
+  `user_id` in their home project, and takes the session cookie too. A project
   secret is no person: on these reads the API answers it as a request without
   a credential, as before they took a bearer, and the MCP endpoint shows it
   none of their tools. Their tools take no `project_id`: the parameter holds
@@ -549,8 +551,7 @@ Each step must leave the system no less safe than the step before, on its
 own. So the checks land before the operations they bound.
 
 1. **§6:** a person's own reads take their token, and `listMySessions`. This
-   changes nobody's access to anyone else. The reads are built
-   (2026-12-02).
+   changes nobody's access to anyone else. Built (2026-12-02).
 2. **§2 and §3:** the session type in all three dialects, the resolver and
    oracle, then the session gates, each with its contract row.
 3. **§8:** on the platform issuer, configuration names the clients that
