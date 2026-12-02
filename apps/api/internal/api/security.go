@@ -191,8 +191,6 @@ func (s SecurityHandler) issuedFor(ctx context.Context, audiences []string) bool
 	return throughEndpoint(ctx) && s.endpointAudience != "" && slices.Contains(audiences, s.endpointAudience)
 }
 
-type throughEndpointKey struct{}
-
 // ThroughEndpoint marks every request next serves as one the MCP endpoint
 // made for its caller, which is what lets a token issued for the endpoint
 // through. The mark is a context value, so no header a client sends sets it.
@@ -203,14 +201,15 @@ func ThroughEndpoint(next http.Handler) http.Handler {
 }
 
 // ThroughEndpointContext is the mark of [ThroughEndpoint] on a context, for
-// the endpoint's own check of the credential it was sent.
+// the endpoint's own check of the credential it was sent. It is
+// [middleware.InvokedByMCP], which the request's event also records, so the call
+// is told from the same request sent to the API directly.
 func ThroughEndpointContext(ctx context.Context) context.Context {
-	return context.WithValue(ctx, throughEndpointKey{}, true)
+	return middleware.WithInvokedBy(ctx, middleware.InvokedByMCP)
 }
 
 func throughEndpoint(ctx context.Context) bool {
-	through, _ := ctx.Value(throughEndpointKey{}).(bool)
-	return through
+	return middleware.InvokedByFromContext(ctx) == middleware.InvokedByMCP
 }
 
 // HandleSessionCookie handles the sessionCookie security scheme: the

@@ -24503,6 +24503,10 @@
             "type": "string",
             "description": "The OpenTelemetry trace ID of the request, set only on events from an\nAPI request (`request.api`) whose trace was sampled. It leads from the\nevent to the request's trace in the operator's tracing backend. It is\nobserved context, not a filter: `correlation_id` and `request_id`\ncorrelate events.\n"
           },
+          "invoked_by": {
+            "type": "string",
+            "description": "What made the request for its caller, when the server made it and no\nclient sent it to the API itself, set only on events from an API\nrequest (`request.api`). `mcp`: a tool call on the MCP endpoint\n(`/api/v1/mcp`), which the endpoint sends as the operation's own\nrequest. Absent on a request a client sent directly, so the same\ncredential's calls through an agent and its direct calls can be told\napart. The server sets it; no header does. It is not a filter. Values\ntoday: `mcp`. A later server may record another surface, so a reader\nkeeps a value it does not know rather than refusing the event.\n"
+          },
           "client": {
             "description": "The observed HTTP requestor context, set only on events from an API request (`request.api`).",
             "type": "object",

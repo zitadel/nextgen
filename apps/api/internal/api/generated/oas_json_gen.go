@@ -56966,6 +56966,12 @@ func (s *EventMetadata) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.InvokedBy.Set {
+			e.FieldStart("invoked_by")
+			s.InvokedBy.Encode(e)
+		}
+	}
+	{
 		if s.Client.Set {
 			e.FieldStart("client")
 			s.Client.Encode(e)
@@ -56980,10 +56986,11 @@ func (s *EventMetadata) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfEventMetadata = [3]string{
+var jsonFieldsNameOfEventMetadata = [4]string{
 	0: "authorization",
 	1: "trace_id",
-	2: "client",
+	2: "invoked_by",
+	3: "client",
 }
 
 // Decode decodes EventMetadata from json.
@@ -57014,6 +57021,16 @@ func (s *EventMetadata) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"trace_id\"")
+			}
+		case "invoked_by":
+			if err := func() error {
+				s.InvokedBy.Reset()
+				if err := s.InvokedBy.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"invoked_by\"")
 			}
 		case "client":
 			if err := func() error {

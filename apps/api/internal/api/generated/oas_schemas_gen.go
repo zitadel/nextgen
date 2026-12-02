@@ -32798,6 +32798,14 @@ type EventMetadata struct {
 	// whose trace was sampled. It leads from the event to the request's trace in the operator's tracing
 	// backend. It is observed context, not a filter: `correlation_id` and `request_id` correlate events.
 	TraceID OptString `json:"trace_id"`
+	// What made the request for its caller, when the server made it and no client sent it to the API
+	// itself, set only on events from an API request (`request.api`). `mcp`: a tool call on the MCP
+	// endpoint (`/api/v1/mcp`), which the endpoint sends as the operation's own request. Absent on a
+	// request a client sent directly, so the same credential's calls through an agent and its direct calls
+	// can be told apart. The server sets it; no header does. It is not a filter. Values today: `mcp`. A
+	// later server may record another surface, so a reader keeps a value it does not know rather than
+	// refusing the event.
+	InvokedBy OptString `json:"invoked_by"`
 	// The observed HTTP requestor context, set only on events from an API request (`request.api`).
 	Client          OptEventMetadataClient `json:"client"`
 	AdditionalProps EventMetadataAdditional
@@ -32811,6 +32819,11 @@ func (s *EventMetadata) GetAuthorization() OptEventMetadataAuthorization {
 // GetTraceID returns the value of TraceID.
 func (s *EventMetadata) GetTraceID() OptString {
 	return s.TraceID
+}
+
+// GetInvokedBy returns the value of InvokedBy.
+func (s *EventMetadata) GetInvokedBy() OptString {
+	return s.InvokedBy
 }
 
 // GetClient returns the value of Client.
@@ -32831,6 +32844,11 @@ func (s *EventMetadata) SetAuthorization(val OptEventMetadataAuthorization) {
 // SetTraceID sets the value of TraceID.
 func (s *EventMetadata) SetTraceID(val OptString) {
 	s.TraceID = val
+}
+
+// SetInvokedBy sets the value of InvokedBy.
+func (s *EventMetadata) SetInvokedBy(val OptString) {
+	s.InvokedBy = val
 }
 
 // SetClient sets the value of Client.
