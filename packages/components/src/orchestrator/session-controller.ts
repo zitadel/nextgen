@@ -184,7 +184,7 @@ export class SessionController implements ReactiveController {
     } catch (error) {
       if (!isNoSession(error)) {
         const detail = sessionErrorDetail(error, "load");
-        this.errorMessage = detail.message;
+        this.errorMessage = "Could not load the session. Please try again.";
         this.host.requestUpdate();
         void emit(this.host, "zitadel-session-error", detail);
       }

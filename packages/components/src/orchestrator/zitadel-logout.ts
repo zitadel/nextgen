@@ -328,7 +328,10 @@ export class ZitadelLogout extends ZitadelConfigured {
       const navigated = this.navigateTo(this.postSignOutUrl, (url) => {
         window.location.href = url;
       });
-      if (navigated || !this.templateMode) {
+      if (navigated && leavesDocument(this.postSignOutUrl)) {
+        return;
+      }
+      if (!navigated && !this.templateMode) {
         return;
       }
     }
@@ -450,6 +453,23 @@ export class ZitadelLogout extends ZitadelConfigured {
       }
     `;
   }
+}
+
+/**
+ * Whether a sign-out target unloads the page: another origin, path or query. A target that differs
+ * only by its fragment, such as `#/login`, stays on the same document.
+ *
+ * @param target - The app-supplied URL the sign-out navigates to.
+ * @returns Whether navigating to the target leaves the current page.
+ */
+function leavesDocument(target: string): boolean {
+  const next = new URL(target, document.baseURI);
+  const current = new URL(document.baseURI);
+  return (
+    next.origin !== current.origin ||
+    next.pathname !== current.pathname ||
+    next.search !== current.search
+  );
 }
 
 /**

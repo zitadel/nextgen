@@ -174,8 +174,9 @@ describe("<zitadel-logout>", () => {
     expect(element.shadowRoot?.querySelector(".trigger")).toBeNull();
 
     release.abort();
-    await flush(element);
-    expect(shadowQuery<HTMLButtonElement>(element, ".trigger").textContent?.trim()).toBe("A");
+    await vi.waitFor(() => {
+      expect(shadowQuery<HTMLButtonElement>(element, ".trigger").textContent?.trim()).toBe("A");
+    });
   });
 
   it("renders nothing for a session of another project", async () => {
@@ -210,6 +211,25 @@ describe("<zitadel-logout>", () => {
     (element.querySelector("button[data-action='logout']") as HTMLButtonElement).click();
     await flush(element);
     expect(element.querySelector("button[data-action='logout']")).toBeNull();
+  });
+
+  it("hides the avatar after sign-out to a hash-only post-sign-out-url", async () => {
+    signIn({ display: "Alice Liddell" });
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { ...window.location, href: "" },
+      writable: true,
+    });
+    const element = mount();
+    element.postSignOutUrl = "#/login";
+    await flush(element);
+    shadowQuery<HTMLButtonElement>(element, ".trigger").click();
+    await element.updateComplete;
+    shadowQuery<HTMLButtonElement>(element, ".signout-btn").click();
+    await vi.waitFor(() => expect(window.location.href).toBe("#/login"));
+    await flush(element);
+
+    expect(element.shadowRoot?.querySelector(".trigger")).toBeNull();
   });
 
   it("removes the projected template when post-sign-out-url is refused", async () => {
