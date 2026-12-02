@@ -106,12 +106,20 @@ func TestPlatformProjectUsersAreOperatorsOnly(t *testing.T) {
 		t.Parallel()
 		f := newGateFixture(t, true)
 		f.handler.platformProjectID = domain.PlatformProjectID
-		f.stmts.MockAllStatements.EXPECT().
-			ListActiveAuthzAssignmentsByRelation(gomock.Any(), domain.PlatformProjectID, domain.AuthzObjectTypePlatform, domain.AuthzRelationOperator).
-			Return([]*domain.AuthzAssignment{domain.NewPlatformOperatorAssignment(domain.PlatformProjectID, "user_operator")}, nil)
+		f.handler.WithPlatformOperatorsNamed(true)
 		err := f.handler.requireUserCover(ctx(t, platformAdmin), userAccess, domain.PlatformProjectID, "user_customer")
 		assertCoverRefused(t, err, userCodes.denied, domain.AuthzRefusalOperatorsOnly)
 		require.Len(t, f.stmts.operators, 1, "the operator question is asked")
+	})
+
+	t.Run("where the configuration names no operator, the admin stands in under the cover check", func(t *testing.T) {
+		t.Parallel()
+		f := newGateFixture(t, true)
+		f.handler.platformProjectID = domain.PlatformProjectID
+		f.stmts.MockAllStatements.EXPECT().ListAuthorizedProjects(gomock.Any(), domain.PlatformProjectID, "user_customer", gomock.Any()).
+			Return(&database.ListResult[*domain.Project]{}, nil)
+		require.NoError(t, f.handler.requireUserCover(ctx(t, platformAdmin), userAccess, domain.PlatformProjectID, "user_customer"),
+			"a customer who holds nothing is covered by the stand-in")
 	})
 
 	t.Run("a user's own account is theirs", func(t *testing.T) {

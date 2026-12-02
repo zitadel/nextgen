@@ -457,7 +457,10 @@ anyone an admin of a customer's project.
   2026-12-02, after the review of step 4. `zitadel start`'s bootstrap admin
   holds no role on the platform project, so there nobody writes another
   user's credentials, before this ADR or after; naming the bootstrap admin an
-  operator is the user's decision.
+  operator is the user's decision. Whether one is named is the
+  configuration's answer, the root of trust, not whether an operator's grant
+  is live: an operator who is listed but not yet seeded, or whose account
+  was deleted, does not make the admins stand in (second review of step 4).
 - `deactivateTeam` takes a person's credential once this rule lands, under
   the same check, since deactivating an owning team ends its owners' access.
 - **A recovery is for a team that became ownerless without anyone's write.**

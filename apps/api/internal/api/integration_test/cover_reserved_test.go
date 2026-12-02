@@ -33,7 +33,7 @@ var (
 func reservedHarness(t *testing.T) *helpers.Harness {
 	t.Helper()
 	reservedOnce.Do(func() {
-		reserved = helpers.Harness{DB: harness.DB, ReservedPlatformProject: true}
+		reserved = helpers.Harness{DB: harness.DB, ReservedPlatformProject: true, NoOperatorsNamed: true}
 	})
 	return &reserved
 }
@@ -204,6 +204,10 @@ func TestCoverCheckWithoutAnOperator(t *testing.T) {
 	})
 
 	t.Run("once an operator is named, the platform project's admins are no operators", func(t *testing.T) {
+		// As listing one in platform.operators does: the configuration names
+		// the operator, and seeding grants them.
+		h.EnsureHandler(t).WithPlatformOperatorsNamed(true)
+		t.Cleanup(func() { h.EnsureHandler(t).WithPlatformOperatorsNamed(false) })
 		operatorID := reservedUser(t, h)
 		named := domain.NewPlatformOperatorAssignment(platform.ID, operatorID)
 		require.NoError(t, h.EnsureServiceDB(t).Statements().CreateAuthzAssignment(t.Context(), named))

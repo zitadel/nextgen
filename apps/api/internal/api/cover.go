@@ -110,13 +110,9 @@ func (h *Handler) requireUserCover(ctx context.Context, res resourceAccess, targ
 		return nil
 	}
 	if reserved := domain.ReservedPlatformProjectID(h.platformProjectID); reserved != "" && targetProjectID == reserved {
-		named, err := h.operatorNamed(ctx, stmts)
-		if err != nil {
-			return err
-		}
 		// Where none is named, the platform project's admins, whom the gate
 		// let through, stand in for the operator under the cover check.
-		if named {
+		if h.operatorNamed() {
 			return coverRefused(res, domain.AuthzRefusalOperatorsOnly,
 				"another user of the platform project is a customer account: only an operator sets their credentials, changes their identifiers or deletes them")
 		}
@@ -479,9 +475,8 @@ func (h *Handler) recoversOwnerlessTeam(ctx context.Context, stmts service.AllSt
 	if !recovers {
 		return false, nil
 	}
-	named, err := h.operatorNamed(ctx, stmts)
-	if err != nil || named {
-		return false, err
+	if h.operatorNamed() {
+		return false, nil
 	}
 	active, err := stmts.HasActiveTeamMember(ctx, teamProjectID, teamID)
 	if err != nil {
@@ -490,23 +485,12 @@ func (h *Handler) recoversOwnerlessTeam(ctx context.Context, stmts service.AllSt
 	return !active, nil
 }
 
-// operatorNamed reports whether the deployment names a platform operator: an
-// unrevoked, unexpired platform#operator assignment in the platform project,
-// which platform.operators reconciles (ADR 075 §4). Where none is named, the
+// operatorNamed reports whether the deployment's configuration names a
+// platform operator (WithPlatformOperatorsNamed). Where it names none, the
 // platform project's admins are the deployment's highest authority, and they
 // stand in where ADR 094 asks for an operator, under the cover check.
-func (h *Handler) operatorNamed(ctx context.Context, stmts service.AllStatements) (bool, error) {
-	if h.platformProjectID == "" {
-		return false, nil
-	}
-	grants, err := stmts.ListActiveAuthzAssignmentsByRelation(ctx, h.platformProjectID, domain.AuthzObjectTypePlatform, domain.AuthzRelationOperator)
-	if err != nil {
-		return false, domain.ErrInternal(err).WithMessage("failed to list the platform operators")
-	}
-	now := time.Now()
-	return slices.ContainsFunc(grants, func(a *domain.AuthzAssignment) bool {
-		return a.ExpiresAt == nil || a.ExpiresAt.After(now)
-	}), nil
+func (h *Handler) operatorNamed() bool {
+	return h.platformOperatorsNamed != nil && h.platformOperatorsNamed.Load()
 }
 
 // teamMember reports whether the caller is an active member of the team,
