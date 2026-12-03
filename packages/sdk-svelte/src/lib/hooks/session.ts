@@ -12,6 +12,23 @@ import type { ZitadelSessionResult } from "./types.js";
  * store's answer one microtask later, so the page hydrates. Outside a component it starts at the
  * store's current answer, so a one-shot `get(zitadelSession())` returns it.
  *
+ * @example
+ * ```html
+ * <script lang="ts">
+ *   import { zitadelSession } from "@zitadel/sdk-svelte";
+ *
+ *   const session = zitadelSession();
+ * </script>
+ *
+ * {#if $session.status === "error"}
+ *   <span role="alert">Session unavailable</span>
+ * {:else if $session.status === "authenticated"}
+ *   <a href="/profile">{$session.session?.display ?? $session.session?.identifier}</a>
+ * {:else if $session.status === "unauthenticated"}
+ *   <a href="/login">Sign in</a>
+ * {/if}
+ * ```
+ *
  * @returns A readable of the session, with `refresh`.
  */
 export function zitadelSession(): Readable<ZitadelSessionResult> &
