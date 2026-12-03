@@ -98,6 +98,7 @@ func newSignInFixture(t *testing.T) signInFixture {
 
 	own := webClient(signInOwnClient, signInOwnClient)
 	own.FirstParty = api.NewOptBool(true)
+	own.GrantTypes = append(own.GrantTypes, api.ApplicationClientGrantTypesItemRefreshToken)
 	keeper := webClient(signInKeeperClient, signInKeeperClient)
 	keeper.GrantTypes = append(keeper.GrantTypes, api.ApplicationClientGrantTypesItemRefreshToken)
 	application, err := f.client.PublishApplication(t.Context(), &api.CreateApplicationRequest{Application: api.Application{

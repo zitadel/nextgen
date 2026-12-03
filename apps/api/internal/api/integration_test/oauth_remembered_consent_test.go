@@ -267,10 +267,15 @@ func TestOAuthRevokingEveryApp(t *testing.T) {
 	require.Equal(t, http.StatusOK, resp.StatusCode, tokens)
 	agentToken := refreshTokenOf(t, tokens)
 
-	// The project's own client, in a sign-in of its own.
-	keeper := refreshRun{f: f, clientID: signInKeeperClient}
+	// The project's own client, in a sign-in of its own. It is asked with
+	// prompt=consent, but its answer is not remembered: its grant has no
+	// consent row, so only the agent is listed.
+	keeper := refreshRun{f: f, clientID: signInOwnClient}
 	kept, _ := keeper.grant(t, "offline_access")
 	keeperToken := refreshTokenOf(t, kept)
+	before, err := person.ListMyConsents(t.Context(), api.ListMyConsentsParams{ProjectID: project})
+	require.NoError(t, err)
+	require.Len(t, before.(*api.ListMyConsentsResponseHeaders).Response.Consents, 1, "the project's own client has no consent to list")
 
 	revoked, err := person.RevokeMyConsents(t.Context(), api.RevokeMyConsentsParams{ProjectID: project})
 	require.NoError(t, err)
@@ -321,7 +326,7 @@ func TestOAuthAPasswordResetEndsTheConsents(t *testing.T) {
 	require.Equal(t, http.StatusOK, resp.StatusCode, tokens)
 	refreshToken := refreshTokenOf(t, tokens)
 	// The project's own client ends too (ADR 082, amendment of 2026-12-03).
-	keeper := refreshRun{f: f, clientID: signInKeeperClient}
+	keeper := refreshRun{f: f, clientID: signInOwnClient}
 	kept, _ := keeper.grant(t, "offline_access")
 	keeperToken := refreshTokenOf(t, kept)
 
