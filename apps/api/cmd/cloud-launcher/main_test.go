@@ -111,6 +111,7 @@ func setLauncherEnv(t *testing.T, dataDir string) {
 		"NEXTGEN_INSTRUMENTATION_TRACE_FRACTION",
 		"NEXTGEN_INSTRUMENTATION_TRACE_TRUST_REMOTE_SPANS",
 		"NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_ENDPOINT",
+		"NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_ENDPOINT",
 		"NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_INSECURE",
 		"OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE",
 		"MASTER_KEY_PREVIOUS_ID",
@@ -845,8 +846,9 @@ func TestPrepareServerExportsToTheDatadogIntegrationsSite(t *testing.T) {
 		assert.Equal(t, "deployment.environment.name=production,deployment.environment=production", os.Getenv("OTEL_RESOURCE_ATTRIBUTES"))
 	})
 	for name, key := range map[string]string{
-		"an endpoint of its own wins":      "OTEL_EXPORTER_OTLP_ENDPOINT",
-		"a signal's own endpoint wins too": "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT",
+		"an endpoint of its own wins":             "OTEL_EXPORTER_OTLP_ENDPOINT",
+		"a signal's own endpoint wins too":        "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT",
+		"the server's exporter endpoint wins too": "NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_ENDPOINT",
 	} {
 		t.Run(name, func(t *testing.T) {
 			prepare(t, map[string]string{"DD_API_KEY": "key123", "DD_SITE": "datadoghq.eu", key: "https://otlp.example.com/otlp"})
@@ -854,6 +856,14 @@ func TestPrepareServerExportsToTheDatadogIntegrationsSite(t *testing.T) {
 			assert.NotContains(t, os.Getenv("OTEL_EXPORTER_OTLP_HEADERS"), "key123", "the key goes only to Datadog")
 		})
 	}
+	t.Run("a signal's own endpoint turns on only that signal", func(t *testing.T) {
+		prepare(t, map[string]string{"OTEL_EXPORTER_OTLP_TRACES_ENDPOINT": "https://otlp.example.com/v1/traces"})
+		assert.Equal(t, "http", os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_TYPE"))
+		assert.Equal(t, "1s", os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_BATCH_DURATION"))
+		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_TYPE"))
+		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_TYPE"))
+		assert.Equal(t, "nextgen-cloud", os.Getenv("NEXTGEN_INSTRUMENTATION_SERVICE_NAME"))
+	})
 	t.Run("no site exports nothing and still serves", func(t *testing.T) {
 		prepare(t, map[string]string{"DD_API_KEY": "key123"})
 		assert.Empty(t, os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT"))
