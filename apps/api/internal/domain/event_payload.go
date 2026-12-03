@@ -110,9 +110,29 @@ type AuthTokenIssuedPayload struct {
 	// ClientID is the client an authorization code or a refresh token was
 	// exchanged by; empty for every other token.
 	ClientID string `json:"client_id,omitempty"`
+	// Type is the kind of token, for a personal access token only
+	// ("personal_access_token", ADR 095 §6).
+	Type string `json:"type,omitempty"`
+	// ExpiresAt is when a personal access token stops working; empty for
+	// every other token.
+	ExpiresAt *time.Time `json:"expires_at,omitempty"`
 }
 
-type AuthTokenRevokedPayload struct{}
+// AuthTokenRevokedPayload is empty for one revoked token. When a password
+// set ended a person's personal access tokens (ADR 095 §3) it says so: one
+// event stands for all of them, and names how many.
+type AuthTokenRevokedPayload struct {
+	// Reason is why the tokens ended: "password_set".
+	Reason string `json:"reason,omitempty"`
+	// Type is the kind of token that ended: "personal_access_token".
+	Type string `json:"type,omitempty"`
+	// Count is how many tokens ended that had not expired.
+	Count int64 `json:"count,omitempty"`
+}
+
+// AuthTokenRevokedReasonPasswordSet is the reason of the event that ends a
+// person's personal access tokens when their password is set.
+const AuthTokenRevokedReasonPasswordSet = "password_set"
 
 type SessionEstablishedPayload struct {
 	UserID string `json:"user_id,omitempty"`
@@ -585,13 +605,14 @@ type WebhookDisabledPayload struct {
 // application.updated (delta) and application.client_secret.rotated.
 // ClientIDs are the clients the write created: a registered application's
 // each got a secret, a declared one's name a variable. A rotation lists the
-// clients whose secrets it replaced. The document body and the secrets stay
-// out.
+// clients whose secrets it replaced, and when the secrets they held before
+// stop working. The document body and the secrets stay out.
 type ApplicationPayload struct {
-	Slug       string   `json:"slug,omitempty"`
-	Name       string   `json:"name,omitempty"`
-	ClientIDs  []string `json:"client_ids,omitempty"`
-	RevisionID string   `json:"revision_id"`
+	Slug                 string     `json:"slug,omitempty"`
+	Name                 string     `json:"name,omitempty"`
+	ClientIDs            []string   `json:"client_ids,omitempty"`
+	RevisionID           string     `json:"revision_id"`
+	PreviousSecretsEndAt *time.Time `json:"previous_secrets_end_at,omitempty"`
 }
 
 // ApplicationPayloadSnapshot is the application.created payload. clients must

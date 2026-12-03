@@ -324,6 +324,12 @@ type EventAuthorizationMetadata struct {
 // relation authorized (ADR 075 §5).
 const EventAuthorizationPathPlatformOperator = "platform_operator"
 
+// EventAuthorizationPathOwningTeamRecovery marks a member an admin of the
+// platform project added to an owning team with no active member, on a
+// deployment that names no operator: ADR 054 §8's recovery path, the one
+// exception to ADR 094 §7's team rule.
+const EventAuthorizationPathOwningTeamRecovery = "owning_team_recovery"
+
 // EventField enumerates filterable/sortable Event columns.
 type EventField uint8
 

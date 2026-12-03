@@ -37,6 +37,8 @@ type Config struct {
 	OAuth OAuthConfig `mapstructure:"oauth"`
 	// MCP configures the MCP endpoint (ADR 092).
 	MCP MCPConfig `mapstructure:"mcp"`
+	// PersonalAccessTokens switches personal access tokens on (ADR 095).
+	PersonalAccessTokens PersonalAccessTokensConfig `mapstructure:"personal_access_tokens"`
 	// HTTPClient configures the hardened egress client used for every fetch
 	// of a URL a platform user can inject (see the egress-policy ADR).
 	HTTPClient httputil.ClientConfig `mapstructure:"httpclient"`
@@ -52,6 +54,16 @@ type Config struct {
 // config decode hook compiles them into *regexp.Regexp.
 type OriginsConfig struct {
 	SharedHosts map[string]*regexp.Regexp `mapstructure:"shared_hosts"`
+}
+
+// PersonalAccessTokensConfig configures the credential a person of the
+// platform project creates for a CI job or an agent (ADR 095).
+type PersonalAccessTokensConfig struct {
+	// Enabled lets a person create, list and revoke their personal access
+	// tokens, and the API and the MCP endpoint take one as a bearer. Off by
+	// default, as oauth.enabled is: off, no person's bearer reaches the API
+	// through it, and its operations answer not_implemented.
+	Enabled bool `mapstructure:"enabled"`
 }
 
 // OAuthConfig configures the OAuth 2.0 authorization server each project
@@ -80,6 +92,21 @@ type OAuthConfig struct {
 	// from any host. The list becomes the platform project's
 	// `auth.client.admit` policy, deployed with its release at start.
 	ClientDocumentHosts []string `mapstructure:"client_document_hosts"`
+	// ConsentSkip lets a remembered consent skip the consent step for a
+	// client whose identity is assured (ADR 082, amendment of 2026-12-02).
+	// Off, every client is asked, with the person's last answer ticked: a
+	// deployment turns it off while its people cannot reach revoking a
+	// consent.
+	ConsentSkip bool `mapstructure:"consent_skip"`
+	// FirstPartyClients are the clients the platform project's issuer asks
+	// no consent: the deployment's own, such as the Console and the CLI, by
+	// client ID (ADR 094 §8). On that issuer, an application's first_party
+	// flag decides nothing, since an admin of the platform project may
+	// publish one; on every other issuer the flag decides, as its project's
+	// admins are the right people to decide it. Empty, the default, asks
+	// every client of the platform issuer for consent. A client with a
+	// metadata document is asked always, so none may be listed.
+	FirstPartyClients []string `mapstructure:"first_party_clients"`
 }
 
 func (c OAuthConfig) Validate() error {
@@ -90,7 +117,28 @@ func (c OAuthConfig) Validate() error {
 	if c.JWKSMaxAge > 0 && c.JWKSMaxAge < time.Second {
 		return fmt.Errorf("oauth.jwks_max_age %s must be 0 or at least 1s; a number needs a unit, such as 300s", c.JWKSMaxAge)
 	}
+	if err := c.validateFirstPartyClients(); err != nil {
+		return err
+	}
 	return c.validateClientDocumentHosts()
+}
+
+// validateFirstPartyClients holds each entry to a client ID an application
+// of the platform project can hold.
+func (c OAuthConfig) validateFirstPartyClients() error {
+	seen := map[string]bool{}
+	for _, id := range c.FirstPartyClients {
+		switch {
+		case strings.TrimSpace(id) != id || id == "":
+			return fmt.Errorf("oauth.first_party_clients: %q is not a client ID", id)
+		case domain.IsClientDocumentID(id):
+			return fmt.Errorf("oauth.first_party_clients: %q presents a client metadata document, and such a client is always asked for consent", id)
+		case seen[id]:
+			return fmt.Errorf("oauth.first_party_clients: %q is listed twice", id)
+		}
+		seen[id] = true
+	}
+	return nil
 }
 
 // validateClientDocumentHosts holds the hosts to what the auth.client.admit

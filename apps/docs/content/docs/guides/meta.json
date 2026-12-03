@@ -20,6 +20,7 @@
     "---Users and access---",
     "manage-project-access",
     "migrate-user-schema",
+    "personal-access-tokens",
     "---Testing---",
     "test-your-app",
     "test-policies"

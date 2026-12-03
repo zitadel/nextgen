@@ -191,7 +191,7 @@ func (h *Harness) EnsureHandler(t testing.TB) *api.Handler {
 	defer h.handler.mutex.Unlock()
 
 	if h.handler.value == nil {
-		platform := h.EnsurePlatformProject(t)
+		platformID := h.platformProjectID(t)
 		db := h.EnsureServiceDB(t)
 		releaseService := h.EnsureReleaseService(t)
 		h.handler.value = api.NewHandler(
@@ -215,17 +215,19 @@ func (h *Harness) EnsureHandler(t testing.TB) *api.Handler {
 			h.EnsureEventService(t),
 			h.EnsureTokenService(t),
 			h.EnsureKeyService(t),
-			service.NewClaimService(db, ConsoleOrigin+"/ui/console", platform.ID),
+			service.NewClaimService(db, ConsoleOrigin+"/ui/console", platformID),
 			h.EnsureGrantService(t),
 			service.NewVariableService(db, h.EnsureKeyService(t)),
 			db,
-			platform.ID,
+			platformID,
 		).
 			WithBuiltinSchemaBases(BuiltinSchemaBases()).
 			WithRuntimeResolver(h.EnsureRuntimeResolver(t)).
 			WithPolicyService(h.EnsurePolicyService(t)).
 			WithOAuthSettingsService(h.EnsureOAuthSettingsService(t)).
 			WithInvitationService(h.EnsureInvitationService(t)).
+			WithPlatformOperatorsNamed(!h.NoOperatorsNamed).
+			WithPersonalAccessTokenService(h.PersonalAccessTokenService(t)).
 			WithWebhookService(service.NewWebhookService(db, h.EnsureKeyService(t), nil))
 	}
 	return h.handler.value
@@ -237,12 +239,12 @@ func (h *Harness) EnsureSecurityHandler(t testing.TB) *api.SecurityHandler {
 	defer h.securityHandler.mutex.Unlock()
 
 	if h.securityHandler.value == nil {
-		platform := h.EnsurePlatformProject(t)
+		platformID := h.platformProjectID(t)
 		h.securityHandler.value = api.NewSecurityHandler(
 			h.EnsureTokenService(t),
-		).WithPlatformProject(platform.ID).WithAccessTokens(
-			service.NewAccessTokenVerifier(h.EnsureKeyService(t), h.EnsureServiceDB(t), platform.ID, AccessTokenIssuer),
-			APIAudience, EndpointAudience)
+		).WithPlatformProject(platformID).WithAccessTokens(
+			service.NewAccessTokenVerifier(h.EnsureKeyService(t), h.EnsureServiceDB(t), platformID, AccessTokenIssuer),
+			APIAudience, EndpointAudience).WithPersonalAccessTokens(h.PersonalAccessTokenService(t))
 	}
 	return h.securityHandler.value
 }

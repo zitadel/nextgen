@@ -520,6 +520,45 @@ func (c *MockAllStatementsCheckPlatformOperatorCall) DoAndReturn(f func(context.
 	return c
 }
 
+// CheckSessionUser mocks base method.
+func (m *MockAllStatements) CheckSessionUser(ctx context.Context, params domain.AuthzSessionUserParams) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CheckSessionUser", ctx, params)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CheckSessionUser indicates an expected call of CheckSessionUser.
+func (mr *MockAllStatementsMockRecorder) CheckSessionUser(ctx, params any) *MockAllStatementsCheckSessionUserCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CheckSessionUser", reflect.TypeOf((*MockAllStatements)(nil).CheckSessionUser), ctx, params)
+	return &MockAllStatementsCheckSessionUserCall{Call: call}
+}
+
+// MockAllStatementsCheckSessionUserCall wrap *gomock.Call
+type MockAllStatementsCheckSessionUserCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsCheckSessionUserCall) Return(arg0 bool, arg1 error) *MockAllStatementsCheckSessionUserCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsCheckSessionUserCall) Do(f func(context.Context, domain.AuthzSessionUserParams) (bool, error)) *MockAllStatementsCheckSessionUserCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsCheckSessionUserCall) DoAndReturn(f func(context.Context, domain.AuthzSessionUserParams) (bool, error)) *MockAllStatementsCheckSessionUserCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // ConsumeSSOState mocks base method.
 func (m *MockAllStatements) ConsumeSSOState(ctx context.Context, projectID, stateHash, bindingNonce string) (*domain.SSOCallbackCheck, error) {
 	m.ctrl.T.Helper()
@@ -2353,6 +2392,45 @@ func (c *MockAllStatementsDeleteOriginByPatternCall) DoAndReturn(f func(context.
 	return c
 }
 
+// DeletePersonalAccessTokensByUserID mocks base method.
+func (m *MockAllStatements) DeletePersonalAccessTokensByUserID(ctx context.Context, projectID, userID string, now time.Time) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeletePersonalAccessTokensByUserID", ctx, projectID, userID, now)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// DeletePersonalAccessTokensByUserID indicates an expected call of DeletePersonalAccessTokensByUserID.
+func (mr *MockAllStatementsMockRecorder) DeletePersonalAccessTokensByUserID(ctx, projectID, userID, now any) *MockAllStatementsDeletePersonalAccessTokensByUserIDCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeletePersonalAccessTokensByUserID", reflect.TypeOf((*MockAllStatements)(nil).DeletePersonalAccessTokensByUserID), ctx, projectID, userID, now)
+	return &MockAllStatementsDeletePersonalAccessTokensByUserIDCall{Call: call}
+}
+
+// MockAllStatementsDeletePersonalAccessTokensByUserIDCall wrap *gomock.Call
+type MockAllStatementsDeletePersonalAccessTokensByUserIDCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsDeletePersonalAccessTokensByUserIDCall) Return(arg0 int64, arg1 error) *MockAllStatementsDeletePersonalAccessTokensByUserIDCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsDeletePersonalAccessTokensByUserIDCall) Do(f func(context.Context, string, string, time.Time) (int64, error)) *MockAllStatementsDeletePersonalAccessTokensByUserIDCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsDeletePersonalAccessTokensByUserIDCall) DoAndReturn(f func(context.Context, string, string, time.Time) (int64, error)) *MockAllStatementsDeletePersonalAccessTokensByUserIDCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // DeleteProjectByID mocks base method.
 func (m *MockAllStatements) DeleteProjectByID(ctx context.Context, id string) (bool, error) {
 	m.ctrl.T.Helper()
@@ -3697,6 +3775,45 @@ func (c *MockAllStatementsGetChallengeByIDCall) Do(f func(context.Context, strin
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockAllStatementsGetChallengeByIDCall) DoAndReturn(f func(context.Context, string, string) (*domain.ClaimChallenge, error)) *MockAllStatementsGetChallengeByIDCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// GetConsent mocks base method.
+func (m *MockAllStatements) GetConsent(ctx context.Context, projectID, userID, clientID, resource string) (*domain.Consent, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetConsent", ctx, projectID, userID, clientID, resource)
+	ret0, _ := ret[0].(*domain.Consent)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetConsent indicates an expected call of GetConsent.
+func (mr *MockAllStatementsMockRecorder) GetConsent(ctx, projectID, userID, clientID, resource any) *MockAllStatementsGetConsentCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetConsent", reflect.TypeOf((*MockAllStatements)(nil).GetConsent), ctx, projectID, userID, clientID, resource)
+	return &MockAllStatementsGetConsentCall{Call: call}
+}
+
+// MockAllStatementsGetConsentCall wrap *gomock.Call
+type MockAllStatementsGetConsentCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsGetConsentCall) Return(arg0 *domain.Consent, arg1 error) *MockAllStatementsGetConsentCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsGetConsentCall) Do(f func(context.Context, string, string, string, string) (*domain.Consent, error)) *MockAllStatementsGetConsentCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsGetConsentCall) DoAndReturn(f func(context.Context, string, string, string, string) (*domain.Consent, error)) *MockAllStatementsGetConsentCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -5655,6 +5772,45 @@ func (c *MockAllStatementsHasActiveOwningTeamGrantCall) DoAndReturn(f func(conte
 	return c
 }
 
+// HasActiveTeamMember mocks base method.
+func (m *MockAllStatements) HasActiveTeamMember(ctx context.Context, projectID, teamID string) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "HasActiveTeamMember", ctx, projectID, teamID)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// HasActiveTeamMember indicates an expected call of HasActiveTeamMember.
+func (mr *MockAllStatementsMockRecorder) HasActiveTeamMember(ctx, projectID, teamID any) *MockAllStatementsHasActiveTeamMemberCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "HasActiveTeamMember", reflect.TypeOf((*MockAllStatements)(nil).HasActiveTeamMember), ctx, projectID, teamID)
+	return &MockAllStatementsHasActiveTeamMemberCall{Call: call}
+}
+
+// MockAllStatementsHasActiveTeamMemberCall wrap *gomock.Call
+type MockAllStatementsHasActiveTeamMemberCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsHasActiveTeamMemberCall) Return(arg0 bool, arg1 error) *MockAllStatementsHasActiveTeamMemberCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsHasActiveTeamMemberCall) Do(f func(context.Context, string, string) (bool, error)) *MockAllStatementsHasActiveTeamMemberCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsHasActiveTeamMemberCall) DoAndReturn(f func(context.Context, string, string) (bool, error)) *MockAllStatementsHasActiveTeamMemberCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // HasAuthzProjectFoothold mocks base method.
 func (m *MockAllStatements) HasAuthzProjectFoothold(ctx context.Context, projectID, homeProjectID string, principalType domain.AuthzPrincipalType, principalID string) (bool, error) {
 	m.ctrl.T.Helper()
@@ -5956,6 +6112,45 @@ func (c *MockAllStatementsLinkDeploymentVariableSetCall) Do(f func(context.Conte
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockAllStatementsLinkDeploymentVariableSetCall) DoAndReturn(f func(context.Context, string, string, string) error) *MockAllStatementsLinkDeploymentVariableSetCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// ListActiveAuthzAssignmentsByPrincipal mocks base method.
+func (m *MockAllStatements) ListActiveAuthzAssignmentsByPrincipal(ctx context.Context, principalType domain.AuthzPrincipalType, principalID string) ([]*domain.AuthzAssignment, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListActiveAuthzAssignmentsByPrincipal", ctx, principalType, principalID)
+	ret0, _ := ret[0].([]*domain.AuthzAssignment)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListActiveAuthzAssignmentsByPrincipal indicates an expected call of ListActiveAuthzAssignmentsByPrincipal.
+func (mr *MockAllStatementsMockRecorder) ListActiveAuthzAssignmentsByPrincipal(ctx, principalType, principalID any) *MockAllStatementsListActiveAuthzAssignmentsByPrincipalCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListActiveAuthzAssignmentsByPrincipal", reflect.TypeOf((*MockAllStatements)(nil).ListActiveAuthzAssignmentsByPrincipal), ctx, principalType, principalID)
+	return &MockAllStatementsListActiveAuthzAssignmentsByPrincipalCall{Call: call}
+}
+
+// MockAllStatementsListActiveAuthzAssignmentsByPrincipalCall wrap *gomock.Call
+type MockAllStatementsListActiveAuthzAssignmentsByPrincipalCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsListActiveAuthzAssignmentsByPrincipalCall) Return(arg0 []*domain.AuthzAssignment, arg1 error) *MockAllStatementsListActiveAuthzAssignmentsByPrincipalCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsListActiveAuthzAssignmentsByPrincipalCall) Do(f func(context.Context, domain.AuthzPrincipalType, string) ([]*domain.AuthzAssignment, error)) *MockAllStatementsListActiveAuthzAssignmentsByPrincipalCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsListActiveAuthzAssignmentsByPrincipalCall) DoAndReturn(f func(context.Context, domain.AuthzPrincipalType, string) ([]*domain.AuthzAssignment, error)) *MockAllStatementsListActiveAuthzAssignmentsByPrincipalCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -7403,6 +7598,45 @@ func (c *MockAllStatementsListTokensCall) DoAndReturn(f func(context.Context, *d
 	return c
 }
 
+// ListUserConsents mocks base method.
+func (m *MockAllStatements) ListUserConsents(ctx context.Context, projectID, userID string) ([]*domain.Consent, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListUserConsents", ctx, projectID, userID)
+	ret0, _ := ret[0].([]*domain.Consent)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListUserConsents indicates an expected call of ListUserConsents.
+func (mr *MockAllStatementsMockRecorder) ListUserConsents(ctx, projectID, userID any) *MockAllStatementsListUserConsentsCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListUserConsents", reflect.TypeOf((*MockAllStatements)(nil).ListUserConsents), ctx, projectID, userID)
+	return &MockAllStatementsListUserConsentsCall{Call: call}
+}
+
+// MockAllStatementsListUserConsentsCall wrap *gomock.Call
+type MockAllStatementsListUserConsentsCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsListUserConsentsCall) Return(arg0 []*domain.Consent, arg1 error) *MockAllStatementsListUserConsentsCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsListUserConsentsCall) Do(f func(context.Context, string, string) ([]*domain.Consent, error)) *MockAllStatementsListUserConsentsCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsListUserConsentsCall) DoAndReturn(f func(context.Context, string, string) ([]*domain.Consent, error)) *MockAllStatementsListUserConsentsCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // ListUserPasskeys mocks base method.
 func (m *MockAllStatements) ListUserPasskeys(ctx context.Context, filter *database.ListOptions[domain.UserPasskeyField]) (*database.ListResult[*domain.UserPasskey], error) {
 	m.ctrl.T.Helper()
@@ -8097,6 +8331,44 @@ func (c *MockAllStatementsPersistCatalogVersionCall) DoAndReturn(f func(context.
 	return c
 }
 
+// PutConsent mocks base method.
+func (m *MockAllStatements) PutConsent(ctx context.Context, consent *domain.Consent) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "PutConsent", ctx, consent)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// PutConsent indicates an expected call of PutConsent.
+func (mr *MockAllStatementsMockRecorder) PutConsent(ctx, consent any) *MockAllStatementsPutConsentCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PutConsent", reflect.TypeOf((*MockAllStatements)(nil).PutConsent), ctx, consent)
+	return &MockAllStatementsPutConsentCall{Call: call}
+}
+
+// MockAllStatementsPutConsentCall wrap *gomock.Call
+type MockAllStatementsPutConsentCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsPutConsentCall) Return(arg0 error) *MockAllStatementsPutConsentCall {
+	c.Call = c.Call.Return(arg0)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsPutConsentCall) Do(f func(context.Context, *domain.Consent) error) *MockAllStatementsPutConsentCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsPutConsentCall) DoAndReturn(f func(context.Context, *domain.Consent) error) *MockAllStatementsPutConsentCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // RecordWebhookFailure mocks base method.
 func (m *MockAllStatements) RecordWebhookFailure(ctx context.Context, projectID, id, holder string, at time.Time, status *int32, nextAttemptAt time.Time) error {
 	m.ctrl.T.Helper()
@@ -8437,6 +8709,45 @@ func (c *MockAllStatementsRevokeAuthzAssignmentsByPrincipalCall) Do(f func(conte
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockAllStatementsRevokeAuthzAssignmentsByPrincipalCall) DoAndReturn(f func(context.Context, domain.AuthzPrincipalType, string) ([]*domain.AuthzAssignment, error)) *MockAllStatementsRevokeAuthzAssignmentsByPrincipalCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// RevokeConsent mocks base method.
+func (m *MockAllStatements) RevokeConsent(ctx context.Context, projectID, userID, id string) (*domain.Consent, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RevokeConsent", ctx, projectID, userID, id)
+	ret0, _ := ret[0].(*domain.Consent)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// RevokeConsent indicates an expected call of RevokeConsent.
+func (mr *MockAllStatementsMockRecorder) RevokeConsent(ctx, projectID, userID, id any) *MockAllStatementsRevokeConsentCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RevokeConsent", reflect.TypeOf((*MockAllStatements)(nil).RevokeConsent), ctx, projectID, userID, id)
+	return &MockAllStatementsRevokeConsentCall{Call: call}
+}
+
+// MockAllStatementsRevokeConsentCall wrap *gomock.Call
+type MockAllStatementsRevokeConsentCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsRevokeConsentCall) Return(arg0 *domain.Consent, arg1 error) *MockAllStatementsRevokeConsentCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsRevokeConsentCall) Do(f func(context.Context, string, string, string) (*domain.Consent, error)) *MockAllStatementsRevokeConsentCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsRevokeConsentCall) DoAndReturn(f func(context.Context, string, string, string) (*domain.Consent, error)) *MockAllStatementsRevokeConsentCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -11514,6 +11825,45 @@ func (c *MockTokenStatementsCreateTokenCall) Do(f func(context.Context, *domain.
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockTokenStatementsCreateTokenCall) DoAndReturn(f func(context.Context, *domain.Token) error) *MockTokenStatementsCreateTokenCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// DeletePersonalAccessTokensByUserID mocks base method.
+func (m *MockTokenStatements) DeletePersonalAccessTokensByUserID(ctx context.Context, projectID, userID string, now time.Time) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeletePersonalAccessTokensByUserID", ctx, projectID, userID, now)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// DeletePersonalAccessTokensByUserID indicates an expected call of DeletePersonalAccessTokensByUserID.
+func (mr *MockTokenStatementsMockRecorder) DeletePersonalAccessTokensByUserID(ctx, projectID, userID, now any) *MockTokenStatementsDeletePersonalAccessTokensByUserIDCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeletePersonalAccessTokensByUserID", reflect.TypeOf((*MockTokenStatements)(nil).DeletePersonalAccessTokensByUserID), ctx, projectID, userID, now)
+	return &MockTokenStatementsDeletePersonalAccessTokensByUserIDCall{Call: call}
+}
+
+// MockTokenStatementsDeletePersonalAccessTokensByUserIDCall wrap *gomock.Call
+type MockTokenStatementsDeletePersonalAccessTokensByUserIDCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockTokenStatementsDeletePersonalAccessTokensByUserIDCall) Return(arg0 int64, arg1 error) *MockTokenStatementsDeletePersonalAccessTokensByUserIDCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockTokenStatementsDeletePersonalAccessTokensByUserIDCall) Do(f func(context.Context, string, string, time.Time) (int64, error)) *MockTokenStatementsDeletePersonalAccessTokensByUserIDCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockTokenStatementsDeletePersonalAccessTokensByUserIDCall) DoAndReturn(f func(context.Context, string, string, time.Time) (int64, error)) *MockTokenStatementsDeletePersonalAccessTokensByUserIDCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -15358,6 +15708,45 @@ func (c *MockAuthzAssignmentStatementsIsStatementsCall) DoAndReturn(f func()) *M
 	return c
 }
 
+// ListActiveAuthzAssignmentsByPrincipal mocks base method.
+func (m *MockAuthzAssignmentStatements) ListActiveAuthzAssignmentsByPrincipal(ctx context.Context, principalType domain.AuthzPrincipalType, principalID string) ([]*domain.AuthzAssignment, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListActiveAuthzAssignmentsByPrincipal", ctx, principalType, principalID)
+	ret0, _ := ret[0].([]*domain.AuthzAssignment)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListActiveAuthzAssignmentsByPrincipal indicates an expected call of ListActiveAuthzAssignmentsByPrincipal.
+func (mr *MockAuthzAssignmentStatementsMockRecorder) ListActiveAuthzAssignmentsByPrincipal(ctx, principalType, principalID any) *MockAuthzAssignmentStatementsListActiveAuthzAssignmentsByPrincipalCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListActiveAuthzAssignmentsByPrincipal", reflect.TypeOf((*MockAuthzAssignmentStatements)(nil).ListActiveAuthzAssignmentsByPrincipal), ctx, principalType, principalID)
+	return &MockAuthzAssignmentStatementsListActiveAuthzAssignmentsByPrincipalCall{Call: call}
+}
+
+// MockAuthzAssignmentStatementsListActiveAuthzAssignmentsByPrincipalCall wrap *gomock.Call
+type MockAuthzAssignmentStatementsListActiveAuthzAssignmentsByPrincipalCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAuthzAssignmentStatementsListActiveAuthzAssignmentsByPrincipalCall) Return(arg0 []*domain.AuthzAssignment, arg1 error) *MockAuthzAssignmentStatementsListActiveAuthzAssignmentsByPrincipalCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAuthzAssignmentStatementsListActiveAuthzAssignmentsByPrincipalCall) Do(f func(context.Context, domain.AuthzPrincipalType, string) ([]*domain.AuthzAssignment, error)) *MockAuthzAssignmentStatementsListActiveAuthzAssignmentsByPrincipalCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAuthzAssignmentStatementsListActiveAuthzAssignmentsByPrincipalCall) DoAndReturn(f func(context.Context, domain.AuthzPrincipalType, string) ([]*domain.AuthzAssignment, error)) *MockAuthzAssignmentStatementsListActiveAuthzAssignmentsByPrincipalCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // ListActiveAuthzAssignmentsByRelation mocks base method.
 func (m *MockAuthzAssignmentStatements) ListActiveAuthzAssignmentsByRelation(ctx context.Context, projectID, objectType, relation string) ([]*domain.AuthzAssignment, error) {
 	m.ctrl.T.Helper()
@@ -15847,6 +16236,45 @@ func (c *MockAuthzMembershipEdgeStatementsGetAuthzMembershipEdgeCall) DoAndRetur
 	return c
 }
 
+// HasActiveTeamMember mocks base method.
+func (m *MockAuthzMembershipEdgeStatements) HasActiveTeamMember(ctx context.Context, projectID, teamID string) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "HasActiveTeamMember", ctx, projectID, teamID)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// HasActiveTeamMember indicates an expected call of HasActiveTeamMember.
+func (mr *MockAuthzMembershipEdgeStatementsMockRecorder) HasActiveTeamMember(ctx, projectID, teamID any) *MockAuthzMembershipEdgeStatementsHasActiveTeamMemberCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "HasActiveTeamMember", reflect.TypeOf((*MockAuthzMembershipEdgeStatements)(nil).HasActiveTeamMember), ctx, projectID, teamID)
+	return &MockAuthzMembershipEdgeStatementsHasActiveTeamMemberCall{Call: call}
+}
+
+// MockAuthzMembershipEdgeStatementsHasActiveTeamMemberCall wrap *gomock.Call
+type MockAuthzMembershipEdgeStatementsHasActiveTeamMemberCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAuthzMembershipEdgeStatementsHasActiveTeamMemberCall) Return(arg0 bool, arg1 error) *MockAuthzMembershipEdgeStatementsHasActiveTeamMemberCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAuthzMembershipEdgeStatementsHasActiveTeamMemberCall) Do(f func(context.Context, string, string) (bool, error)) *MockAuthzMembershipEdgeStatementsHasActiveTeamMemberCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAuthzMembershipEdgeStatementsHasActiveTeamMemberCall) DoAndReturn(f func(context.Context, string, string) (bool, error)) *MockAuthzMembershipEdgeStatementsHasActiveTeamMemberCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // IsStatements mocks base method.
 func (m *MockAuthzMembershipEdgeStatements) IsStatements() {
 	m.ctrl.T.Helper()
@@ -16313,6 +16741,45 @@ func (c *MockAuthzResolverStatementsCheckPlatformOperatorCall) Do(f func(context
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockAuthzResolverStatementsCheckPlatformOperatorCall) DoAndReturn(f func(context.Context, domain.AuthzPlatformCheckParams) (bool, error)) *MockAuthzResolverStatementsCheckPlatformOperatorCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// CheckSessionUser mocks base method.
+func (m *MockAuthzResolverStatements) CheckSessionUser(ctx context.Context, params domain.AuthzSessionUserParams) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CheckSessionUser", ctx, params)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CheckSessionUser indicates an expected call of CheckSessionUser.
+func (mr *MockAuthzResolverStatementsMockRecorder) CheckSessionUser(ctx, params any) *MockAuthzResolverStatementsCheckSessionUserCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CheckSessionUser", reflect.TypeOf((*MockAuthzResolverStatements)(nil).CheckSessionUser), ctx, params)
+	return &MockAuthzResolverStatementsCheckSessionUserCall{Call: call}
+}
+
+// MockAuthzResolverStatementsCheckSessionUserCall wrap *gomock.Call
+type MockAuthzResolverStatementsCheckSessionUserCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAuthzResolverStatementsCheckSessionUserCall) Return(arg0 bool, arg1 error) *MockAuthzResolverStatementsCheckSessionUserCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAuthzResolverStatementsCheckSessionUserCall) Do(f func(context.Context, domain.AuthzSessionUserParams) (bool, error)) *MockAuthzResolverStatementsCheckSessionUserCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAuthzResolverStatementsCheckSessionUserCall) DoAndReturn(f func(context.Context, domain.AuthzSessionUserParams) (bool, error)) *MockAuthzResolverStatementsCheckSessionUserCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -19923,6 +20390,45 @@ func (c *MockApplicationServiceListCall) Do(f func(context.Context, service.List
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockApplicationServiceListCall) DoAndReturn(f func(context.Context, service.ListApplicationsInput) (*service.ListApplicationsOutput, error)) *MockApplicationServiceListCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// RotateClientSecret mocks base method.
+func (m *MockApplicationService) RotateClientSecret(ctx context.Context, input service.RotateClientSecretInput) (*service.RotateClientSecretOutput, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RotateClientSecret", ctx, input)
+	ret0, _ := ret[0].(*service.RotateClientSecretOutput)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// RotateClientSecret indicates an expected call of RotateClientSecret.
+func (mr *MockApplicationServiceMockRecorder) RotateClientSecret(ctx, input any) *MockApplicationServiceRotateClientSecretCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RotateClientSecret", reflect.TypeOf((*MockApplicationService)(nil).RotateClientSecret), ctx, input)
+	return &MockApplicationServiceRotateClientSecretCall{Call: call}
+}
+
+// MockApplicationServiceRotateClientSecretCall wrap *gomock.Call
+type MockApplicationServiceRotateClientSecretCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockApplicationServiceRotateClientSecretCall) Return(arg0 *service.RotateClientSecretOutput, arg1 error) *MockApplicationServiceRotateClientSecretCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockApplicationServiceRotateClientSecretCall) Do(f func(context.Context, service.RotateClientSecretInput) (*service.RotateClientSecretOutput, error)) *MockApplicationServiceRotateClientSecretCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockApplicationServiceRotateClientSecretCall) DoAndReturn(f func(context.Context, service.RotateClientSecretInput) (*service.RotateClientSecretOutput, error)) *MockApplicationServiceRotateClientSecretCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
