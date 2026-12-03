@@ -101,6 +101,13 @@ default flow's switch between sign-in and sign-up (its JSDoc has the rules).
   resolves, then answers normally; `reset()` clears both.
 - `failNextSessionReadWithNetworkError()` makes the next `GET /sessions/me` fail as a network error
   (the caller's `fetch` rejects) once; use it for every unreachable-backend case. `reset()` clears it.
+- A seeded session signs out as on the server: `GET /sessions/me/csrf` hands out its token, and
+  `DELETE /sessions/me` with that token answers 204 and clears the session; without it, 403 and the
+  session is kept. A session of another project is refused the same way.
+- `failNextSignOutWithNetworkError()` makes the next `DELETE /sessions/me` fail as a network error
+  once, leaving the session. `reset()` clears it.
+- `refuseNextSignOut(status, body)` makes the next `DELETE /sessions/me` answer that status and body
+  once, leaving the session; use it for every server-error case on sign-out. `reset()` clears it.
 - Seed the `project_id` of the project the test configured. A reader counts a session of another
   project as signed out, which is the case to seed deliberately rather than by accident.
 - It is the one seam every framework's session read tests through, so a new SDK that gains

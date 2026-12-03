@@ -60,6 +60,7 @@ export type {
   ZitadelFlowRedirectDetail,
   ZitadelFlowStepDetail,
   ZitadelSignoutDetail,
+  ZitadelSessionErrorDetail,
 } from "./types.js";
 
 /*
@@ -519,7 +520,13 @@ export const ZitadelLogout = component$<ZitadelLogoutProps>((props) => {
       track(() => ({ ...props }));
       bindLogoutConfig(el, props);
       const onSignout = (event: Event): void => withDetail(event, props.onSignout$);
-      cleanup(listenWithReplay(el, { "zitadel-signout": onSignout }));
+      const onSessionError = (event: Event): void => withDetail(event, props.onSessionError$);
+      cleanup(
+        listenWithReplay(el, {
+          "zitadel-signout": onSignout,
+          "zitadel-session-error": onSessionError,
+        }),
+      );
     },
     { strategy: "document-ready" },
   );
@@ -599,7 +606,13 @@ export const ZitadelSession = component$<ZitadelSessionProps>((props) => {
       track(() => ({ ...props }));
       bindSessionConfig(el, props);
       const onSignout = (event: Event): void => withDetail(event, props.onSignout$);
-      cleanup(listenWithReplay(el, { "zitadel-signout": onSignout }));
+      const onSessionError = (event: Event): void => withDetail(event, props.onSessionError$);
+      cleanup(
+        listenWithReplay(el, {
+          "zitadel-signout": onSignout,
+          "zitadel-session-error": onSessionError,
+        }),
+      );
     },
     { strategy: "document-ready" },
   );

@@ -76,8 +76,8 @@ func connectMCPAt(t *testing.T, server *httptest.Server, below string, project *
 	return session
 }
 
-// mcpText is a result's answer: its first block. A note may follow it, as
-// beside an empty page of a project the call left out.
+// mcpText is a result's answer: its first block, which carries any note the
+// endpoint adds under _notes.
 func mcpText(t *testing.T, result *sdk.CallToolResult) string {
 	t.Helper()
 	require.NotEmpty(t, result.Content)

@@ -697,6 +697,7 @@ func (s *server) handler(op operation) sdk.ToolHandler {
 		if recorded.succeeded() && op.defaultsProject(args) {
 			readDefaultProject(op, result, body, from.credential.ProjectID)
 		}
+		foldNotes(result)
 		return result, nil
 	}
 }
@@ -1134,6 +1135,66 @@ func structured(body []byte) *sdk.CallToolResult {
 func isObject(body []byte) bool {
 	trimmed := bytes.TrimSpace(body)
 	return len(trimmed) > 0 && trimmed[0] == '{' && json.Valid(trimmed)
+}
+
+// notesKey names, in an answer that is a JSON object, the notes the endpoint
+// adds about the call: a fields path that matched nothing, the project an
+// empty page was read in. No field the API declares begins with an
+// underscore, but a map keyed by names its users choose may hold this one: a
+// project's variables.
+const notesKey = "_notes"
+
+// foldNotes moves the notes written beside an answer into it, under _notes,
+// when the answer is a JSON object. A client may show its model only one of
+// a result's representations: Claude Code shows the structuredContent alone,
+// and a note in a second text would never reach the agent it is meant for.
+// The JSON text is rewritten to match, so every client reads the same
+// answer, notes included. The rest of the answer keeps the bytes it came
+// with. An answer that is no object, or one that already holds _notes,
+// keeps its notes as texts beside it: a second key of that name would read
+// as the first's value to most decoders.
+func foldNotes(result *sdk.CallToolResult) {
+	whole, ok := result.StructuredContent.(json.RawMessage)
+	if !ok || len(result.Content) < 2 {
+		return
+	}
+	var keys map[string]json.RawMessage
+	if json.Unmarshal(whole, &keys) != nil {
+		return
+	}
+	if _, taken := keys[notesKey]; taken {
+		return
+	}
+	notes := make([]string, 0, len(result.Content)-1)
+	for _, content := range result.Content[1:] {
+		note, ok := content.(*sdk.TextContent)
+		if !ok {
+			return
+		}
+		notes = append(notes, note.Text)
+	}
+	encoded, err := encode(notes)
+	if err != nil {
+		return
+	}
+	trimmed := bytes.TrimSpace(whole)
+	inner := bytes.TrimSpace(trimmed[:len(trimmed)-1])
+	var folded bytes.Buffer
+	folded.Write(inner)
+	if !bytes.Equal(inner, []byte("{")) {
+		folded.WriteByte(',')
+	}
+	folded.WriteString(`"` + notesKey + `":`)
+	folded.WriteString(encoded)
+	folded.WriteByte('}')
+	*result = *structuredMeta(folded.Bytes(), result.Meta)
+}
+
+// structuredMeta is structured, keeping the _meta a result already carries.
+func structuredMeta(body []byte, meta sdk.Meta) *sdk.CallToolResult {
+	result := structured(body)
+	result.Meta = meta
+	return result
 }
 
 // failure is an error result that says, as JSON, what went wrong.
