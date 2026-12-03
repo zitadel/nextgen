@@ -90,6 +90,16 @@ const clientCache = new WeakMap<ZitadelProject, ZitadelClient>();
 export { DEFAULT_PROXY_PATH };
 
 /**
+ * The event {@link configureZitadel} dispatches on `document` the first time it stores a
+ * configuration.
+ *
+ * @remarks
+ * A browser read that ran before the app configured itself listens for it, so it can read again
+ * instead of keeping its missing-project answer.
+ */
+export const ZITADEL_CONFIGURED_EVENT = "zitadel-configured";
+
+/**
  * Initializes app-wide SDK configuration and returns the frozen
  * {@link ZitadelProject} handle.
  *
@@ -125,6 +135,9 @@ export function configureZitadel(config: ZitadelConfig): ZitadelProject {
     publishableKey: config.publishableKey,
   });
   writeSlot(project);
+  if (typeof document !== "undefined") {
+    document.dispatchEvent(new Event(ZITADEL_CONFIGURED_EVENT));
+  }
   return project;
 }
 
