@@ -1,11 +1,12 @@
-import { it } from "@zitadel/api-mock/vitest-browser";
+import { it as mockIt } from "@zitadel/api-mock/vitest-browser";
+import { sessionStore, userStore } from "@zitadel/sdk-core/session";
 import { commands } from "vitest/browser";
 import { ApplicationRef, Component } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { render, screen, waitFor } from "@testing-library/angular";
 import { applySession } from "@zitadel/api-mock";
 import { configureZitadel } from "@zitadel/sdk-core/config";
-import { afterEach, describe, expect, vi } from "vitest";
+import { describe, expect, vi } from "vitest";
 
 import { injectUser, type ZitadelUserResult } from "../../public-api";
 
@@ -50,16 +51,29 @@ class StatusGroup {}
 class NameGroup {}
 
 /**
- * Destroys every component and waits out the holds: the user view holds one second, then releases the session, which holds one second more, so the next test starts from loading.
+ * `it` that leaves the session store forgotten after each test, so the next test starts from loading.
+ *
+ * A test releases its subscribers on real timers, which starts the store's one-second hold there, and the user view's after it.
+ * Holding and releasing the store again on fake timers starts the hold anew, and advancing past it
+ * forgets the answer without waiting.
  */
-afterEach(async () => {
-  if (!vi.isFakeTimers()) {
-    vi.useFakeTimers();
-  }
-  applySession(null);
-  TestBed.resetTestingModule();
-  await vi.advanceTimersByTimeAsync(2000);
-  vi.useRealTimers();
+const it = mockIt.extend<{ forgetSession: undefined }>({
+  forgetSession: [
+    // biome-ignore lint/correctness/noEmptyPattern: Vitest fixture signature requires the destructuring pattern
+    async ({}, use) => {
+      await use(undefined);
+      vi.useFakeTimers();
+      applySession(null);
+      TestBed.resetTestingModule();
+      const releaseUser = userStore().subscribe(() => {});
+      const releaseSession = sessionStore().subscribe(() => {});
+      releaseUser();
+      releaseSession();
+      await vi.advanceTimersByTimeAsync(2000);
+      vi.useRealTimers();
+    },
+    { auto: true },
+  ],
 });
 
 describe("injectUser()", () => {

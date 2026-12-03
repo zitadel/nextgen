@@ -1,8 +1,9 @@
-import { it } from "@zitadel/api-mock/vitest-browser";
+import { it as mockIt } from "@zitadel/api-mock/vitest-browser";
+import { sessionStore, userStore } from "@zitadel/sdk-core/session";
 import { render, waitFor } from "@testing-library/vue";
 import { configureZitadel } from "@zitadel/sdk-core/config";
 import { applySession } from "@zitadel/api-mock";
-import { afterEach, describe, expect, vi } from "vitest";
+import { describe, expect, vi } from "vitest";
 import { createSSRApp, defineComponent, effectScope, h } from "vue";
 import { renderToString } from "vue/server-renderer";
 
@@ -33,17 +34,28 @@ const Name = defineComponent({
 });
 
 /**
- * Stops every component and waits out the holds, so the next test starts from loading. The user view
- * is a computed store over the session, so it holds for one second and then releases the session,
- * which holds for one second more.
+ * `it` that leaves the session store forgotten after each test, so the next test starts from loading.
+ *
+ * A test releases its subscribers on real timers, which starts the store's one-second hold there, and the user view's after it.
+ * Holding and releasing the store again on fake timers starts the hold anew, and advancing past it
+ * forgets the answer without waiting.
  */
-afterEach(async () => {
-  applySession(null);
-  if (!vi.isFakeTimers()) {
-    vi.useFakeTimers();
-  }
-  await vi.advanceTimersByTimeAsync(2000);
-  vi.useRealTimers();
+const it = mockIt.extend<{ forgetSession: undefined }>({
+  forgetSession: [
+    // biome-ignore lint/correctness/noEmptyPattern: Vitest fixture signature requires the destructuring pattern
+    async ({}, use) => {
+      await use(undefined);
+      vi.useFakeTimers();
+      applySession(null);
+      const releaseUser = userStore().subscribe(() => {});
+      const releaseSession = sessionStore().subscribe(() => {});
+      releaseUser();
+      releaseSession();
+      await vi.advanceTimersByTimeAsync(2000);
+      vi.useRealTimers();
+    },
+    { auto: true },
+  ],
 });
 
 describe("useUser()", () => {
