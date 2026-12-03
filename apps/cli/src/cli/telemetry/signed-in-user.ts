@@ -52,7 +52,7 @@ export class SignedInUser {
       return undefined;
     }
     const entry = SignInEntrySchema.safeParse(file.data.servers[new URL(this.server).origin]);
-    if (!entry.success || entry.data.user_id === "") {
+    if (!entry.success || entry.data.user_id.trim() === "") {
       return undefined;
     }
     return entry.data.user_id;
