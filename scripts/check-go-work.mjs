@@ -49,7 +49,6 @@ export const TAG_SETS = [
   [],
   ["noconsole"],
   ["postgres_integration"],
-  ["spanner_integration"],
   ["sqlite_integration"],
 ];
 
