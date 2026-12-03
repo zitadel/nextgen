@@ -23,6 +23,7 @@ const PASSKEYS_URL = "*/api/v1/users/me/passkeys";
 const PASSWORD_URL = "*/api/v1/users/me/password";
 const LINKS_URL = "*/api/v1/users/me/identity_links";
 const CONSENTS_URL = "*/api/v1/users/me/consents";
+const TOKENS_URL = "*/api/v1/users/me/personal_access_tokens";
 
 /** The shipped default: email only, nothing designated for display. */
 const DEFAULT_SCHEMA = {
@@ -433,29 +434,73 @@ describe("connected apps", () => {
     expect(screen.getByText("Could not be loaded")).toBeInTheDocument();
   });
 
-  it("revokes an app after asking, then reads the list again", async () => {
-    let listed = [consent()];
-    let revoked: string | undefined;
+  it("revokes an app after asking: each of its consents and the tokens it created", async () => {
+    // One app, allowed for two APIs, that created a personal access token.
+    let listed = [
+      consent({ id: "consent_2", resource: "https://zitadel.example.com/api/v1/mcp" }),
+      consent(),
+    ];
+    const revoked: string[] = [];
     server.use(
       http.get(CONSENTS_URL, () => HttpResponse.json({ consents: listed })),
+      http.get(TOKENS_URL, () =>
+        HttpResponse.json({
+          personal_access_tokens: revoked.includes("tkn_1")
+            ? []
+            : [
+                {
+                  id: "tkn_1",
+                  name: "nightly sync",
+                  scopes: ["project.read"],
+                  created_at: "2026-11-21T10:00:00Z",
+                  expires_at: "2099-01-01T10:00:00Z",
+                  client_id: consent().client_id,
+                },
+              ],
+        }),
+      ),
+      http.delete(`${TOKENS_URL}/:tokenId`, ({ params }) => {
+        revoked.push(String(params.tokenId));
+        return new HttpResponse(null, { status: 204 });
+      }),
       http.delete(`${CONSENTS_URL}/:consentId`, ({ params }) => {
-        revoked = String(params.consentId);
-        listed = [];
+        revoked.push(String(params.consentId));
+        listed = listed.filter((c) => c.id !== params.consentId);
         return new HttpResponse(null, { status: 204 });
       }),
     );
     await renderAt("/account");
 
-    await userEvent.click(await screen.findByRole("button", { name: "Revoke agent.example.com" }));
+    // One row for the app, naming what it holds.
+    expect(await screen.findAllByRole("button", { name: "Revoke agent.example.com" })).toHaveLength(
+      1,
+    );
+    expect(screen.getByText("Created 1 personal access token")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Revoke agent.example.com" }));
     const dialog = await screen.findByRole("alertdialog");
     expect(within(dialog).getByText("Revoke agent.example.com?")).toBeInTheDocument();
+    expect(within(dialog).getByText(/\(nightly sync\) is revoked with it/)).toBeInTheDocument();
     // Nothing is sent until the person confirms.
-    expect(revoked).toBeUndefined();
+    expect(revoked).toEqual([]);
 
     await userEvent.click(within(dialog).getByRole("button", { name: "Revoke access" }));
-    await waitFor(() => expect(revoked).toBe("consent_1"));
+    await waitFor(() => expect(revoked).toEqual(["tkn_1", "consent_2", "consent_1"]));
     expect(
       await screen.findByText("You have not allowed any app to act for you."),
+    ).toBeInTheDocument();
+  });
+
+  it("says when the tokens an app created could not be read", async () => {
+    server.use(
+      http.get(CONSENTS_URL, () => HttpResponse.json({ consents: [consent()] })),
+      http.get(TOKENS_URL, () => HttpResponse.json({ code: "internal" }, { status: 500 })),
+    );
+    await renderAt("/account");
+
+    await userEvent.click(await screen.findByRole("button", { name: "Revoke agent.example.com" }));
+    expect(
+      within(await screen.findByRole("alertdialog")).getByText(/any this app created keep working/),
     ).toBeInTheDocument();
   });
 

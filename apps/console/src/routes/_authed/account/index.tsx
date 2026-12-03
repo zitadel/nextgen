@@ -16,7 +16,7 @@ import { api } from "@/api/zitadel";
 import { consoleSessionProject } from "@/auth/session";
 import { fetchAllIdps, fetchMyIdentityLinks } from "@/features/authentication/api";
 import { fetchMyPasskeys, fetchMyPasswordSetAt } from "@/features/authentication/api";
-import { fetchMyConsents } from "@/features/consents/api";
+import { fetchMyConsents, fetchMyPersonalAccessTokens } from "@/features/consents/api";
 import { ConnectedApps } from "@/features/consents/components/connected-apps";
 import { passwordState } from "@/features/authentication/model";
 import { displayValue, field } from "@/lib/record";
@@ -49,7 +49,9 @@ import {
  * self-service endpoint yet.
  *
  * Last, the apps and agents the person allowed to act for them
- * (`/users/me/consents`), each with Revoke, which ends its refresh tokens.
+ * (`/users/me/consents`), one row per app with the personal access tokens it
+ * created, each with Revoke, which ends its approvals, refresh tokens and
+ * those personal access tokens.
  */
 export const Route = createFileRoute("/_authed/account/")({
   // No sidebar row: the account menu's first row opens it, as Vercel's account
@@ -57,22 +59,24 @@ export const Route = createFileRoute("/_authed/account/")({
   loader: async () => {
     // A failed schema read leaves the identifier alone (below), and a failed
     // sign-in method read costs its list, never the screen.
-    const [user, schema, passwordSetAt, passkeys, identityLinks, consents] = await Promise.all([
-      api.getMyUser(consoleSessionProject()),
-      readOwnUserSchema().catch(() => undefined),
-      // `null`: no password; `undefined`: it could not be read.
-      fetchMyPasswordSetAt().catch(() => undefined),
-      fetchMyPasskeys().catch(() => undefined),
-      fetchMyIdentityLinks().catch(() => undefined),
-      fetchMyConsents().catch(() => undefined),
-    ]);
+    const [user, schema, passwordSetAt, passkeys, identityLinks, consents, tokens] =
+      await Promise.all([
+        api.getMyUser(consoleSessionProject()),
+        readOwnUserSchema().catch(() => undefined),
+        // `null`: no password; `undefined`: it could not be read.
+        fetchMyPasswordSetAt().catch(() => undefined),
+        fetchMyPasskeys().catch(() => undefined),
+        fetchMyIdentityLinks().catch(() => undefined),
+        fetchMyConsents().catch(() => undefined),
+        fetchMyPersonalAccessTokens().catch(() => undefined),
+      ]);
     // A link names its connection by id; the connections give it a name. They
     // need `idp.read` in the person's own project, which a platform user does
     // not hold, so the id stands in when they cannot be read.
     const projectId = consoleSessionProject()?.project_id;
     const idps =
       projectId && identityLinks?.length ? await fetchAllIdps(projectId).catch(() => null) : null;
-    return { user, schema, passwordSetAt, passkeys, identityLinks, idps, consents };
+    return { user, schema, passwordSetAt, passkeys, identityLinks, idps, consents, tokens };
   },
   component: ProfileScreen,
 });
@@ -89,7 +93,7 @@ function identifierFallback(user: Record<string, unknown>): ValueField[] {
 }
 
 function ProfileScreen() {
-  const { user, schema, passwordSetAt, passkeys, identityLinks, idps, consents } =
+  const { user, schema, passwordSetAt, passkeys, identityLinks, idps, consents, tokens } =
     Route.useLoaderData();
   const router = useRouter();
   const record = user as Record<string, unknown>;
@@ -187,7 +191,11 @@ function ProfileScreen() {
           description="Apps and agents you allowed to act for you, and what you allowed each to do. Revoke one to end its access."
         >
           <Card className={DETAIL_CARD}>
-            <ConnectedApps consents={consents} onRevoked={() => void router.invalidate()} />
+            <ConnectedApps
+              consents={consents}
+              tokens={tokens}
+              onRevoked={() => void router.invalidate()}
+            />
           </Card>
         </SettingsSection>
       </SettingsColumn>

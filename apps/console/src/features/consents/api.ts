@@ -1,7 +1,10 @@
+import { ApiError } from "@zitadel/api/runtime/fetch";
+
 import { api } from "@/api/zitadel";
 import { consoleSessionProject } from "@/auth/session";
+import { errorCode } from "@/lib/api-error";
 import { MAX_PAGE_SIZE, readAllPages } from "@/lib/paging";
-import type { Consent } from "./model";
+import type { Consent, ConnectedApp, PersonalAccessToken } from "./model";
 
 /**
  * The signed-in person's consents, the last answered first, read with the
@@ -19,10 +22,51 @@ export function fetchMyConsents(): Promise<Consent[]> {
 }
 
 /**
- * Revokes one of the person's consents (`DELETE /users/me/consents/{id}`),
- * which ends every refresh token its client holds for them. An access token
- * the client already holds lasts until it expires, within minutes.
+ * The signed-in person's personal access tokens, newest first
+ * (`GET /users/me/personal_access_tokens`). Only a person homed in the
+ * platform project holds any; anyone else is answered
+ * `tkn.pat_owner_not_platform`, which reads as none.
  */
-export async function revokeMyConsent(consentId: string): Promise<void> {
-  await api.revokeMyConsent(consentId, consoleSessionProject());
+export async function fetchMyPersonalAccessTokens(): Promise<PersonalAccessToken[]> {
+  try {
+    return await readAllPages(async (pageToken) => {
+      const page = await api.listMyPersonalAccessTokens({
+        limit: MAX_PAGE_SIZE,
+        page_token: pageToken,
+      });
+      return { items: page.personal_access_tokens, next: page.next_page_token };
+    });
+  } catch (cause) {
+    if (errorCode(cause) === "tkn.pat_owner_not_platform") return [];
+    throw cause;
+  }
+}
+
+/**
+ * Revokes an app: each personal access token it created
+ * (`DELETE /users/me/personal_access_tokens/{id}`), then each of its consents
+ * (`DELETE /users/me/consents/{id}`), the first of which ends every refresh
+ * token the client holds for the person. An access token the client already
+ * holds lasts until it expires, within minutes.
+ *
+ * Tokens go first: should a call fail, the app keeps a consent and stays
+ * listed, so Revoke can be tried again. One already gone (404) counts as
+ * revoked.
+ */
+export async function revokeConnectedApp(app: ConnectedApp): Promise<void> {
+  for (const token of app.tokens ?? []) {
+    await goneIsDone(api.revokeMyPersonalAccessToken(token.id));
+  }
+  for (const consent of app.consents) {
+    await goneIsDone(api.revokeMyConsent(consent.id, consoleSessionProject()));
+  }
+}
+
+async function goneIsDone(call: Promise<void>): Promise<void> {
+  try {
+    await call;
+  } catch (cause) {
+    if (cause instanceof ApiError && cause.status === 404) return;
+    throw cause;
+  }
 }
