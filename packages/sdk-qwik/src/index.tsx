@@ -18,7 +18,7 @@ import type {
  */
 import "@zitadel/components";
 import { component$, useSignal, useVisibleTask$, type QRL, type Signal } from "@qwik.dev/core";
-import { standardAttributes } from "@zitadel/sdk-core/types";
+import { standardAttributes, withDetail } from "@zitadel/sdk-core/types";
 import {
   configureZitadel,
   getApi,
@@ -414,11 +414,11 @@ export const ZitadelLogin = component$<ZitadelLoginProps>((props) => {
   return (
     <zitadel-login
       {...attributes}
-      onZitadel-flow-step$={(event: CustomEvent) => props.onFlowStep$?.(event.detail)}
-      onZitadel-flow-input$={(event: CustomEvent) => props.onFlowInput$?.(event.detail)}
-      onZitadel-flow-complete$={(event: CustomEvent) => props.onFlowComplete$?.(event.detail)}
-      onZitadel-flow-redirect$={(event: CustomEvent) => props.onFlowRedirect$?.(event.detail)}
-      onZitadel-flow-error$={(event: CustomEvent) => props.onFlowError$?.(event.detail)}
+      onZitadel-flow-step$={(event) => withDetail(event, props.onFlowStep$)}
+      onZitadel-flow-input$={(event) => withDetail(event, props.onFlowInput$)}
+      onZitadel-flow-complete$={(event) => withDetail(event, props.onFlowComplete$)}
+      onZitadel-flow-redirect$={(event) => withDetail(event, props.onFlowRedirect$)}
+      onZitadel-flow-error$={(event) => withDetail(event, props.onFlowError$)}
       ref={(el) => {
         host.value = el;
         if (props.ref) {
@@ -504,8 +504,8 @@ export const ZitadelLogout = component$<ZitadelLogoutProps>((props) => {
   return (
     <zitadel-logout
       {...attributes}
-      onZitadel-signout$={(event: CustomEvent) => props.onSignout$?.(event.detail)}
-      onZitadel-session-error$={(event: CustomEvent) => props.onSessionError$?.(event.detail)}
+      onZitadel-signout$={(event) => withDetail(event, props.onSignout$)}
+      onZitadel-session-error$={(event) => withDetail(event, props.onSessionError$)}
       ref={(el) => {
         host.value = el;
         if (props.ref) {
@@ -581,8 +581,8 @@ export const ZitadelSession = component$<ZitadelSessionProps>((props) => {
   return (
     <zitadel-session
       {...attributes}
-      onZitadel-signout$={(event: CustomEvent) => props.onSignout$?.(event.detail)}
-      onZitadel-session-error$={(event: CustomEvent) => props.onSessionError$?.(event.detail)}
+      onZitadel-signout$={(event) => withDetail(event, props.onSignout$)}
+      onZitadel-session-error$={(event) => withDetail(event, props.onSessionError$)}
       ref={(el) => {
         host.value = el;
         if (props.ref) {
