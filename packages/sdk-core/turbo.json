@@ -22,9 +22,15 @@
     // config, every SDK's manifest, docs, public-api.json and sources (the public API standard,
     // the doc-comment rule and the API-import rule read them) and the demo apps' manifests and sources
     // to check that apps go through their SDK, skipping what that check skips
-    // (dependencies, build output and Next's next-env.d.ts).
+    // (dependencies, build output and Next's next-env.d.ts). The session specs
+    // import @zitadel/api-mock from its dist.
     "test": {
-      "dependsOn": ["install-browsers", "@zitadel/components#build", "build"],
+      "dependsOn": [
+        "install-browsers",
+        "@zitadel/components#build",
+        "@zitadel/api-mock#build",
+        "build"
+      ],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/packages/vitest-config/src/vitest.shared.mjs",
