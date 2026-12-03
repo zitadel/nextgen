@@ -133,8 +133,6 @@ never longer than the session its grant was given in
 A refresh token lasts 30 days from each rotation (idle), and the grant 90
 days from when it was given (absolute), whichever ends first
 ([ADR 082](082-oauth-and-oidc-server.md#amendment-2026-12-03-what-ends-a-grant)).
-Until the platform's issuer has a login-only host, its grants keep ending
-with their session.
 
 [RFC7009 for token revocation](https://datatracker.ietf.org/doc/html/rfc7009#section-2.1)
 states:

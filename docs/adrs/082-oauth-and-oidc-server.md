@@ -109,7 +109,8 @@
 > otherwise only when its user is deleted or deactivated, its consent or the
 > grant is revoked, a replaced token is reused, a password is set for the
 > person, or its client is gone. Signing out and changing one's own password
-> end none. The platform's issuer needs a login-only host first.
+> end none. The Console origin's content security policy, not a login-only
+> host, replaces §9's reliance on the session.
 
 ## TL;DR
 
@@ -1189,15 +1190,23 @@ gets a refresh token (§2).
   does: revoking every consent, and so every grant and unredeemed code,
   beside the per-app revoke of the connected-apps view. A password a person
   changes for themselves ends nothing, and the change offers this action.
-- **Before a grant outlives its session on the platform's issuer**, that
-  issuer serves its sign-in from a login-only host, with the strict content
-  security policy and `frame-ancestors 'none'` that dynamic registration
-  asks (§9). §9 admitted client documents there without one because a grant
-  ended with the session, so a script on the Console's origin that approved
-  a client gained nothing it did not hold already. Once a grant outlives
-  the session that argument is gone. Until the login-only host ships, a
-  grant on the platform's issuer keeps ending with its session; a customer
-  project whose issuer is login-only gets the new lifetimes at once.
+- **The platform's issuer keeps serving its sign-in from the Console's
+  origin.** §9 admitted client documents there without a login-only host
+  because a grant ended with the session, so a script on that origin that
+  approved a client gained nothing it did not hold already. Once a grant
+  outlives the session that argument no longer holds, and the origin's
+  content security policy carries it instead: the Console's enforced policy
+  allows scripts only from its own origin and by the hash of its inline
+  ones, with `object-src 'none'`, `base-uri 'self'` and
+  `frame-ancestors 'none'`, from the server and from the hosted cloud's
+  console service alike, which a test holds equal; the docs and the website
+  on the same host enforce theirs by hash too. An injected script therefore
+  does not run, and one that runs is first-party code we ship. What remains
+  is a flaw in that code, which already holds the person's session and
+  everything it reaches, and the hosted cloud's allowance for Vercel's
+  toolbar script. A login-only host stays the stronger design, as §9 says,
+  and is not a precondition: an application served from one origin, as the
+  hosted cloud is, gets the same protection from its policy.
 
 The standards leave the rest to us: RFC 9700 §4.14.2 says a refresh token
 SHOULD expire when its client has been inactive, and the server MAY revoke
