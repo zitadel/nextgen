@@ -56,6 +56,8 @@ export class VercelSink implements TelemetrySink {
   }
 
   /** Web Analytics has no profiles. */
+  alias(): void {}
+
   profile(): void {}
 
   flush(timeoutMs: number): Promise<void> {

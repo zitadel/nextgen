@@ -17,6 +17,9 @@ export type MixpanelSettings = {
 };
 
 /** Sends events and profiles to the Mixpanel project a token names. */
+/** Mixpanel's own event that links two distinct ids as one person (its `alias` call sends this). */
+const MIXPANEL_ALIAS_EVENT = "$create_alias";
+
 export class MixpanelSink implements TelemetrySink {
   readonly destination = "mixpanel" as const;
 
@@ -52,6 +55,14 @@ export class MixpanelSink implements TelemetrySink {
     this.outbox.add(
       this.deliver((done) => {
         this.client.track(event, payload, done);
+      }),
+    );
+  }
+
+  alias(distinctId: string, alias: string): void {
+    this.outbox.add(
+      this.deliver((done) => {
+        this.client.track(MIXPANEL_ALIAS_EVENT, { distinct_id: distinctId, alias }, done);
       }),
     );
   }
