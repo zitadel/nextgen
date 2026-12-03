@@ -2927,11 +2927,12 @@ func (c *MockAllStatementsDeleteVariableCall) DoAndReturn(f func(context.Context
 }
 
 // EndUserGrants mocks base method.
-func (m *MockAllStatements) EndUserGrants(ctx context.Context, projectID, userID string) error {
+func (m *MockAllStatements) EndUserGrants(ctx context.Context, projectID, userID string) (int64, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "EndUserGrants", ctx, projectID, userID)
-	ret0, _ := ret[0].(error)
-	return ret0
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
 }
 
 // EndUserGrants indicates an expected call of EndUserGrants.
@@ -2947,19 +2948,19 @@ type MockAllStatementsEndUserGrantsCall struct {
 }
 
 // Return rewrite *gomock.Call.Return
-func (c *MockAllStatementsEndUserGrantsCall) Return(arg0 error) *MockAllStatementsEndUserGrantsCall {
-	c.Call = c.Call.Return(arg0)
+func (c *MockAllStatementsEndUserGrantsCall) Return(grants int64, err error) *MockAllStatementsEndUserGrantsCall {
+	c.Call = c.Call.Return(grants, err)
 	return c
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockAllStatementsEndUserGrantsCall) Do(f func(context.Context, string, string) error) *MockAllStatementsEndUserGrantsCall {
+func (c *MockAllStatementsEndUserGrantsCall) Do(f func(context.Context, string, string) (int64, error)) *MockAllStatementsEndUserGrantsCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockAllStatementsEndUserGrantsCall) DoAndReturn(f func(context.Context, string, string) error) *MockAllStatementsEndUserGrantsCall {
+func (c *MockAllStatementsEndUserGrantsCall) DoAndReturn(f func(context.Context, string, string) (int64, error)) *MockAllStatementsEndUserGrantsCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }

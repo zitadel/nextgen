@@ -123,15 +123,21 @@ func (s consentStatements) RevokeConsent(ctx context.Context, projectID, userID,
 }
 
 // EndUserGrants implements [service.ConsentStatements].
-func (s consentStatements) EndUserGrants(ctx context.Context, projectID, userID string) error {
-	return withTransaction(ctx, s.client, func(ctx context.Context, tx queryExecutor) error {
-		for _, stmt := range []string{deleteUserConsentsStmt, deleteUserUnredeemedCodesStmt, deleteUserRefreshGrantsStmt} {
+func (s consentStatements) EndUserGrants(ctx context.Context, projectID, userID string) (grants int64, err error) {
+	err = withTransaction(ctx, s.client, func(ctx context.Context, tx queryExecutor) error {
+		for _, stmt := range []string{deleteUserConsentsStmt, deleteUserUnredeemedCodesStmt} {
 			if _, err := tx.Exec(ctx, stmt, projectID, userID); err != nil {
 				return wrapError(err)
 			}
 		}
+		tag, err := tx.Exec(ctx, deleteUserRefreshGrantsStmt, projectID, userID)
+		if err != nil {
+			return wrapError(err)
+		}
+		grants = tag.RowsAffected()
 		return nil
 	})
+	return grants, err
 }
 
 // consentScopesArg is the scopes column's value: never NULL.

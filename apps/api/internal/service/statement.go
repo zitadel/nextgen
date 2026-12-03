@@ -926,9 +926,9 @@ type ConsentStatements interface {
 	// EndUserGrants deletes every consent and refresh grant of userID, and
 	// every authorization request for userID whose code is not redeemed
 	// yet, whichever client holds it: a client that never asked for consent
-	// loses its grant too (ADR 082, amendment of 2026-12-03). A person with
-	// none is no error.
-	EndUserGrants(ctx context.Context, projectID, userID string) error
+	// loses its grant too (ADR 082, amendment of 2026-12-03), and returns how
+	// many refresh grants ended. A person with none is no error.
+	EndUserGrants(ctx context.Context, projectID, userID string) (grants int64, err error)
 }
 
 // InvitationStatements persists invitations (ADR 086). A pending invitation

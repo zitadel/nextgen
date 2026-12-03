@@ -390,63 +390,6 @@ func TestRefreshService_RefreshLosesTheRotation(t *testing.T) {
 	assert.Equal(t, "tkn_winner", next.TokenID, "both requests hold the grant's one current token")
 }
 
-// End deletes the grant a token belongs to, for a client that is gone, and
-// writes auth.token.revoked. A grant that is gone already, or another's, is
-// left as it is.
-func TestRefreshService_End(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name      string
-		stored    func(f refreshFixture) (*domain.RefreshGrant, error)
-		wantEnded bool
-	}{
-		{
-			name:      "ends_the_grant",
-			stored:    func(f refreshFixture) (*domain.RefreshGrant, error) { return f.grant, nil },
-			wantEnded: true,
-		},
-		{
-			name:   "grant_gone",
-			stored: func(refreshFixture) (*domain.RefreshGrant, error) { return nil, database.NewNoRowFoundError(nil) },
-		},
-		{
-			name: "another_clients_grant",
-			stored: func(f refreshFixture) (*domain.RefreshGrant, error) {
-				other := *f.grant
-				other.ClientID = "other"
-				return &other, nil
-			},
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			ctrl := gomock.NewController(t)
-			pool := servicemocks.NewMockPool(ctrl)
-			stmts := servicemocks.NewMockAllStatements(ctrl)
-			statementer := servicemocks.NewMockStatementer[service.AllStatements](ctrl)
-			pool.EXPECT().Transaction(gomock.Any(), gomock.Any()).DoAndReturn(
-				func(ctx context.Context, fn func(context.Context, service.Statementer[service.AllStatements]) error) error {
-					return fn(ctx, statementer)
-				},
-			)
-			statementer.EXPECT().Statements().Return(stmts).AnyTimes()
-			fixture := newRefreshFixture(time.Hour)
-			stmts.EXPECT().GetRefreshGrant(gomock.Any(), "proj_1", "refresh_1").Return(tt.stored(fixture))
-			if tt.wantEnded {
-				stmts.EXPECT().DeleteRefreshGrant(gomock.Any(), "proj_1", "refresh_1").Return(nil)
-				stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, event *domain.Event) error {
-					assert.Equal(t, domain.EventTypeAuthTokenRevoked, event.EventType)
-					return nil
-				})
-			}
-
-			err := service.NewRefreshService(service.NewPool(pool), nil).End(t.Context(), &fixture.current)
-			require.NoError(t, err)
-		})
-	}
-}
-
 // Without its keys a refresh stops before its transaction, so the grant is
 // not touched.
 func TestRefreshService_RefreshWithoutKeys(t *testing.T) {

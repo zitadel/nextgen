@@ -109554,6 +109554,7 @@ type RevokeMyConsentsErrorResponse struct {
 	Type                RevokeMyConsentsErrorResponseType
 	AuthCsrfInvalid     AuthCsrfInvalid
 	AuthUnauthorized    AuthUnauthorized
+	EvtInvalid          EvtInvalid
 	Internal            Internal
 	NotImplemented      NotImplemented
 	ReqInvalid          ReqInvalid
@@ -109568,6 +109569,7 @@ type RevokeMyConsentsErrorResponseType string
 const (
 	AuthCsrfInvalidRevokeMyConsentsErrorResponse     RevokeMyConsentsErrorResponseType = "auth.csrf_invalid"
 	AuthUnauthorizedRevokeMyConsentsErrorResponse    RevokeMyConsentsErrorResponseType = "auth.unauthorized"
+	EvtInvalidRevokeMyConsentsErrorResponse          RevokeMyConsentsErrorResponseType = "evt.invalid"
 	InternalRevokeMyConsentsErrorResponse            RevokeMyConsentsErrorResponseType = "internal"
 	NotImplementedRevokeMyConsentsErrorResponse      RevokeMyConsentsErrorResponseType = "not_implemented"
 	ReqInvalidRevokeMyConsentsErrorResponse          RevokeMyConsentsErrorResponseType = "req.invalid"
@@ -109583,6 +109585,11 @@ func (s RevokeMyConsentsErrorResponse) IsAuthCsrfInvalid() bool {
 // IsAuthUnauthorized reports whether RevokeMyConsentsErrorResponse is AuthUnauthorized.
 func (s RevokeMyConsentsErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedRevokeMyConsentsErrorResponse
+}
+
+// IsEvtInvalid reports whether RevokeMyConsentsErrorResponse is EvtInvalid.
+func (s RevokeMyConsentsErrorResponse) IsEvtInvalid() bool {
+	return s.Type == EvtInvalidRevokeMyConsentsErrorResponse
 }
 
 // IsInternal reports whether RevokeMyConsentsErrorResponse is Internal.
@@ -109649,6 +109656,27 @@ func (s RevokeMyConsentsErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized
 func NewAuthUnauthorizedRevokeMyConsentsErrorResponse(v AuthUnauthorized) RevokeMyConsentsErrorResponse {
 	var s RevokeMyConsentsErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetEvtInvalid sets RevokeMyConsentsErrorResponse to EvtInvalid.
+func (s *RevokeMyConsentsErrorResponse) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidRevokeMyConsentsErrorResponse
+	s.EvtInvalid = v
+}
+
+// GetEvtInvalid returns EvtInvalid and true boolean if RevokeMyConsentsErrorResponse is EvtInvalid.
+func (s RevokeMyConsentsErrorResponse) GetEvtInvalid() (v EvtInvalid, ok bool) {
+	if !s.IsEvtInvalid() {
+		return v, false
+	}
+	return s.EvtInvalid, true
+}
+
+// NewEvtInvalidRevokeMyConsentsErrorResponse returns new RevokeMyConsentsErrorResponse from EvtInvalid.
+func NewEvtInvalidRevokeMyConsentsErrorResponse(v EvtInvalid) RevokeMyConsentsErrorResponse {
+	var s RevokeMyConsentsErrorResponse
+	s.SetEvtInvalid(v)
 	return s
 }
 

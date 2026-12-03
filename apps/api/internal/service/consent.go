@@ -6,6 +6,7 @@ import (
 	"errors"
 	"slices"
 
+	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
@@ -118,10 +119,29 @@ type endUserGrantsAction struct {
 func (a *endUserGrantsAction) Prepare(context.Context) error { return nil }
 
 func (a *endUserGrantsAction) Apply(ctx context.Context, stmts AllStatements) error {
-	if err := stmts.EndUserGrants(ctx, a.ProjectID, a.UserID); err != nil {
+	return endUserGrants(ctx, stmts, a.ProjectID, a.UserID, domain.AuthTokenRevokedReasonPasswordSet)
+}
+
+// endUserGrants ends every grant, unredeemed code and consent of a person
+// and writes one auth.token.revoked with reason and the number of grants
+// that ended, so a person who fears someone got in leaves a trail. Ending
+// none writes nothing.
+func endUserGrants(ctx context.Context, stmts AllStatements, projectID, userID, reason string) error {
+	ended, err := stmts.EndUserGrants(ctx, projectID, userID)
+	if err != nil {
 		return domain.ErrInternal(err).WithMessage("failed to end the person's grants")
 	}
-	return nil
+	if ended == 0 {
+		return nil
+	}
+	return audit.Emit(ctx, stmts, audit.EmitSpec{
+		Type:       domain.EventTypeAuthTokenRevoked,
+		Category:   domain.EventCategoryAuth,
+		ProjectID:  projectID,
+		EntityType: refreshGrantEntity,
+		UserID:     userID,
+		Payload:    domain.AuthTokenRevokedPayload{Reason: reason, Count: ended},
+	})
 }
 
 // RevokeAllMine implements [ConsentService].
@@ -129,9 +149,15 @@ func (s *consentService) RevokeAllMine(ctx context.Context, input RevokeAllMyCon
 	ctx, end := startSpan(ctx, "ConsentService.RevokeAllMine")
 	defer end(&err)
 
-	if err := s.db.Statements().EndUserGrants(ctx, input.ProjectID, input.UserID); err != nil {
-		if mapped := mapStorageError(err); mapped != err {
-			return mapped
+	err = s.db.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
+		return endUserGrants(ctx, tx.Statements(), input.ProjectID, input.UserID, domain.AuthTokenRevokedReasonAppsDisconnected)
+	})
+	if err != nil {
+		if _, ok := errors.AsType[*database.UnavailableError](err); ok {
+			return domain.ErrUnavailable().WithParent(err)
+		}
+		if _, ok := errors.AsType[domain.Error](err); ok {
+			return err
 		}
 		return domain.ErrInternal(err).WithMessage("failed to end the grants")
 	}

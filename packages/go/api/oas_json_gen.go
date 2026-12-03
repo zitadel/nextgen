@@ -159943,6 +159943,22 @@ func (s RevokeMyConsentsErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case EvtInvalidRevokeMyConsentsErrorResponse:
+		e.FieldStart("code")
+		e.Str("evt.invalid")
+		{
+			s := s.EvtInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case InternalRevokeMyConsentsErrorResponse:
 		e.FieldStart("code")
 		e.Str("internal")
@@ -160055,6 +160071,9 @@ func (s *RevokeMyConsentsErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedRevokeMyConsentsErrorResponse
 					found = true
+				case "evt.invalid":
+					s.Type = EvtInvalidRevokeMyConsentsErrorResponse
+					found = true
 				case "internal":
 					s.Type = InternalRevokeMyConsentsErrorResponse
 					found = true
@@ -160090,6 +160109,10 @@ func (s *RevokeMyConsentsErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedRevokeMyConsentsErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case EvtInvalidRevokeMyConsentsErrorResponse:
+		if err := s.EvtInvalid.Decode(d); err != nil {
 			return err
 		}
 	case InternalRevokeMyConsentsErrorResponse:

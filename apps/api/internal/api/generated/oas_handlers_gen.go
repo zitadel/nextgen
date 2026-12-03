@@ -21962,9 +21962,9 @@ func (s *Server) handleRemoveProjectPreviewRequest(args [1]string, argsEscaped b
 // Revokes one of the signed-in user's consents, by the `id` that `listMyConsents`
 // (`GET /users/me/consents`) lists, and ends every refresh token its client holds for the user.
 //
-// The client is asked for consent again at its next sign-in. An access token it was issued with a
-// refresh token is refused from its next call; one issued without stays valid until it expires, within
-// minutes. The user's sessions are not touched, and neither is a personal access token the user
+// The client is asked for consent again at its next sign-in. An access token the client was issued
+// with a refresh token is refused from its next call; one issued without stays valid until it expires,
+// within minutes. The user's sessions are not touched, and neither is a personal access token the user
 // created through the client. `revokeMyConsents` (`DELETE /users/me/consents`) revokes all of them at
 // once.
 //

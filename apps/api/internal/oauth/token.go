@@ -27,7 +27,6 @@ const maxDeploymentIDLength = 64
 type RefreshStore interface {
 	Open(ctx context.Context, projectID, sealed string) (*domain.RefreshToken, error)
 	Refresh(ctx context.Context, input service.RefreshInput) (service.IssuedTokens, error)
-	End(ctx context.Context, token *domain.RefreshToken) error
 }
 
 // VerifyClient finds the client of a token request and authenticates it: a
@@ -109,32 +108,12 @@ func (s opServer) VerifyClient(ctx context.Context, r *op.Request[op.ClientCrede
 	}
 	doc, err := s.tokenClientDocument(ctx, projectID, deploymentID, r.Data.ClientID, r.Data.ClientSecret, refused)
 	if err != nil {
-		// A grant whose client is gone ends, rather than being refused and
-		// kept, so a client that comes back asks again (ADR 082, amendment
-		// of 2026-12-03). Only the client the token was issued to tells:
-		// another client ID names no client of this grant.
-		if refreshing != nil && refreshing.ClientID == r.Data.ClientID && clientGone(err) {
-			if endErr := s.refreshTokens.End(ctx, refreshing); endErr != nil {
-				return nil, op.NewStatusError(oidc.ErrServerError().WithParent(endErr), http.StatusInternalServerError)
-			}
-		}
 		return nil, err
 	}
 	c := newClient(r.Data.ClientID, doc)
 	c.projectID = projectID
 	c.refreshing = refreshing
 	return c, nil
-}
-
-// clientGone reports whether a client lookup's refusal says the client is no
-// longer there: deleted with its application, dropped from the release that
-// declared it, or no longer admitted by the project's policy. A wrong
-// secret, a document that does not parse, a release that is not deployed
-// and a host that does not answer say nothing about that.
-func clientGone(err error) bool {
-	return errors.Is(err, domain.ErrApplicationClientNotFound()) ||
-		errors.Is(err, domain.ErrApplicationNotFound()) ||
-		errors.Is(err, domain.ErrClientDocumentNotAdmitted())
 }
 
 // tokenClientDocument resolves the client of a token request once. Without

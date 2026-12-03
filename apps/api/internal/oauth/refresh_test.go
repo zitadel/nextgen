@@ -25,12 +25,6 @@ type refreshes struct {
 	refreshErr error
 	opened     []string
 	got        []service.RefreshInput
-	ended      []domain.RefreshToken
-}
-
-func (f *refreshes) End(_ context.Context, token *domain.RefreshToken) error {
-	f.ended = append(f.ended, *token)
-	return nil
 }
 
 func (f *refreshes) Open(_ context.Context, projectID, sealed string) (*domain.RefreshToken, error) {
@@ -438,99 +432,6 @@ func TestTokenRefusesTheRefresh(t *testing.T) {
 				assert.Len(t, store.got, 1)
 			} else {
 				assert.Empty(t, store.got, "the grant is not touched")
-			}
-		})
-	}
-}
-
-// A grant whose client is gone ends at its next refresh, rather than being
-// refused and kept, so a client that comes back asks again (ADR 082,
-// amendment of 2026-12-03). Only the client the token was issued to ends
-// it, and only an answer that says the client is gone: a wrong secret, a
-// host that does not answer or a release that is not deployed end nothing.
-func TestTokenEndsTheGrantOfAGoneClient(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name           string
-		tokenClient    string
-		set            map[string]string
-		user, password string
-		clients        ClientResolver
-		wantStatus     int
-		wantEnded      bool
-	}{
-		{
-			name:        "client_deleted",
-			tokenClient: "gone",
-			set:         map[string]string{"client_id": "gone"},
-			clients:     refreshers,
-			wantStatus:  http.StatusUnauthorized,
-			wantEnded:   true,
-		},
-		{
-			name:        "confidential_client_deleted",
-			tokenClient: "gone",
-			user:        "gone",
-			password:    clientSecret,
-			clients:     refreshers,
-			wantStatus:  http.StatusUnauthorized,
-			wantEnded:   true,
-		},
-		{
-			name:        "client_no_longer_admitted",
-			tokenClient: "https://agent.example.com/client.json",
-			set:         map[string]string{"client_id": "https://agent.example.com/client.json"},
-			clients:     failing{err: domain.ErrClientDocumentNotAdmitted()},
-			wantStatus:  http.StatusUnauthorized,
-			wantEnded:   true,
-		},
-		{
-			// Another client ID names no client of this grant.
-			name:        "another_client",
-			tokenClient: "native",
-			set:         map[string]string{"client_id": "nobody"},
-			clients:     refreshers,
-			wantStatus:  http.StatusUnauthorized,
-		},
-		{
-			name:        "wrong_secret",
-			tokenClient: "web",
-			user:        "web",
-			password:    "not-the-secret",
-			clients:     refreshers,
-			wantStatus:  http.StatusUnauthorized,
-		},
-		{
-			name:        "document_host_unavailable",
-			tokenClient: "https://agent.example.com/client.json",
-			set:         map[string]string{"client_id": "https://agent.example.com/client.json"},
-			clients:     failing{err: domain.ErrClientDocumentUnavailable("")},
-			wantStatus:  http.StatusServiceUnavailable,
-		},
-		{
-			name:        "release_not_deployed",
-			tokenClient: "shop",
-			user:        "shop",
-			password:    clientSecret,
-			clients:     failing{err: domain.ErrReleaseNotDeployed(nil)},
-			wantStatus:  http.StatusUnauthorized,
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			granted := domain.RefreshToken{ClientID: tt.tokenClient, Issuer: "https://app.example.com/oauth/proj_123", Scopes: []string{"offline_access"}}
-			store := &refreshes{granted: granted, tokens: refreshed}
-			mux := newMux(t, Config{Settings: deployed, Clients: tt.clients, RefreshTokens: store})
-
-			rec := postToken(t, mux, http.MethodPost, tokenPath, refreshForm(tt.set), tt.user, tt.password)
-
-			assert.Equal(t, tt.wantStatus, rec.Code, rec.Body.String())
-			assert.Empty(t, store.got, "nothing is refreshed")
-			if tt.wantEnded {
-				assert.Equal(t, []domain.RefreshToken{granted}, store.ended)
-			} else {
-				assert.Empty(t, store.ended)
 			}
 		})
 	}

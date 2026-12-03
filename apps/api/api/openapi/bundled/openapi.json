@@ -1603,7 +1603,7 @@
         "operationId": "revokeMyConsent",
         "x-zitadel-self": true,
         "summary": "Revoke my consent",
-        "description": "Revokes one of the signed-in user's consents, by the `id` that\n`listMyConsents` (`GET /users/me/consents`) lists, and ends every refresh\ntoken its client holds for the user.\n\nThe client is asked for consent again at its next sign-in. An access token\nit was issued with a refresh token is refused from its next call; one\nissued without stays valid until it expires, within minutes. The user's\nsessions are not touched, and neither is a personal access token the user\ncreated through the client. `revokeMyConsents`\n(`DELETE /users/me/consents`) revokes all of them at once.\n\nWith `project_id`, the consent is revoked only when the session belongs to\nthat project. Cookie requests follow the `sessionCookie` scheme's CSRF\nrules. Only the person's session revokes a consent: a token issued to a\nclient does not, as it does not end a session either.\n",
+        "description": "Revokes one of the signed-in user's consents, by the `id` that\n`listMyConsents` (`GET /users/me/consents`) lists, and ends every refresh\ntoken its client holds for the user.\n\nThe client is asked for consent again at its next sign-in. An access token\nthe client was issued with a refresh token is refused from its next call;\none issued without stays valid until it expires, within minutes. The user's\nsessions are not touched, and neither is a personal access token the user\ncreated through the client. `revokeMyConsents`\n(`DELETE /users/me/consents`) revokes all of them at once.\n\nWith `project_id`, the consent is revoked only when the session belongs to\nthat project. Cookie requests follow the `sessionCookie` scheme's CSRF\nrules. Only the person's session revokes a consent: a token issued to a\nclient does not, as it does not end a session either.\n",
         "tags": [
           "Users"
         ],
@@ -32283,6 +32283,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
                   "$ref": "#/components/schemas/internal"
                 },
                 {
@@ -32303,6 +32306,7 @@
                 "mapping": {
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
                   "req.invalid": "#/components/schemas/req-invalid",
@@ -32317,6 +32321,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
               },
               "internal": {
                 "$ref": "#/components/examples/internal"

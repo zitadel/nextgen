@@ -345,7 +345,9 @@ func TestConsentStatements_EndUserGrants(t *testing.T) {
 		ended := code(consentUser, "code-ended")
 		kept := code(consentOther, "code-kept")
 
-		require.NoError(t, d.stmts.EndUserGrants(t.Context(), projectID, consentUser))
+		grants, err := d.stmts.EndUserGrants(t.Context(), projectID, consentUser)
+		require.NoError(t, err)
+		assert.Equal(t, int64(2), grants, "the person's two grants ended")
 
 		consents, err := d.stmts.ListUserConsents(t.Context(), projectID, consentUser)
 		require.NoError(t, err)
@@ -364,6 +366,8 @@ func TestConsentStatements_EndUserGrants(t *testing.T) {
 		_, err = d.stmts.RedeemAuthRequestCode(t.Context(), projectID, kept.CodeHash)
 		assert.NoError(t, err, "another person's code stays")
 
-		require.NoError(t, d.stmts.EndUserGrants(t.Context(), projectID, consentUser), "a person with nothing left is no error")
+		grants, err = d.stmts.EndUserGrants(t.Context(), projectID, consentUser)
+		require.NoError(t, err, "a person with nothing left is no error")
+		assert.Zero(t, grants)
 	})
 }

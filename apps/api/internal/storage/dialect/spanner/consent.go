@@ -139,15 +139,18 @@ func (s consentStatements) RevokeConsent(ctx context.Context, projectID, userID,
 }
 
 // EndUserGrants implements [service.ConsentStatements].
-func (s consentStatements) EndUserGrants(ctx context.Context, projectID, userID string) error {
-	return withTransaction(ctx, s.db, func(ctx context.Context, tx queryExecutor) error {
-		for _, stmt := range []string{deleteUserConsentsStmt, deleteUserUnredeemedCodesStmt, deleteUserRefreshGrantsStmt} {
+func (s consentStatements) EndUserGrants(ctx context.Context, projectID, userID string) (grants int64, err error) {
+	err = withTransaction(ctx, s.db, func(ctx context.Context, tx queryExecutor) error {
+		for _, stmt := range []string{deleteUserConsentsStmt, deleteUserUnredeemedCodesStmt} {
 			if _, err := tx.Update(ctx, buildStatement(stmt, projectID, userID).statement()); err != nil {
 				return err
 			}
 		}
-		return nil
+		var err error
+		grants, err = tx.Update(ctx, buildStatement(deleteUserRefreshGrantsStmt, projectID, userID).statement())
+		return err
 	})
+	return grants, err
 }
 
 // nonNilScopes is a scopes column's value: never NULL.
