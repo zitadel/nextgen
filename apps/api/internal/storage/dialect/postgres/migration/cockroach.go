@@ -74,13 +74,60 @@ func applyCockroachBaseline(ctx context.Context, db *sql.DB, conn *sql.Conn) err
 		return fmt.Errorf("check goose version table: %w", err)
 	}
 	if exists {
-		return nil
+		var versions int
+		if err := conn.QueryRowContext(ctx, "SELECT count(*) FROM "+SchemaName+".goose_db_version").Scan(&versions); err != nil {
+			return fmt.Errorf("count goose versions: %w", err)
+		}
+		if versions > 0 {
+			return nil
+		}
+		// A baseline that never recorded its versions did not finish: start
+		// over. Nothing but an unfinished baseline leaves the table empty.
+		if _, err := conn.ExecContext(ctx, "DROP SCHEMA "+SchemaName+" CASCADE"); err != nil {
+			return fmt.Errorf("drop unfinished cockroach baseline: %w", err)
+		}
 	}
-	for i, stmt := range splitSQL(cockroachBaseline) {
-		if _, err := conn.ExecContext(ctx, stmt); err != nil {
+
+	// One transaction: tables created in it need no schema-change jobs, which
+	// on a multi-region cluster take seconds each (40 s instead of 11 min for
+	// the baseline on a simulated 3-region cluster). CREATE TRIGGER needs the
+	// declarative schema changer, which does not run inside such a
+	// transaction, so triggers follow the commit.
+	var body, triggers []string
+	for _, stmt := range splitSQL(cockroachBaseline) {
+		if strings.HasPrefix(stmt, "CREATE TRIGGER") {
+			triggers = append(triggers, stmt)
+			continue
+		}
+		body = append(body, stmt)
+	}
+	if _, err := conn.ExecContext(ctx, "SET autocommit_before_ddl = false"); err != nil {
+		return err
+	}
+	defer func() { _, _ = conn.ExecContext(context.WithoutCancel(ctx), "RESET autocommit_before_ddl") }()
+	tx, err := conn.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, "CREATE SCHEMA IF NOT EXISTS "+SchemaName); err != nil {
+		_ = tx.Rollback()
+		return err
+	}
+	for i, stmt := range body {
+		if _, err := tx.ExecContext(ctx, stmt); err != nil {
+			_ = tx.Rollback()
 			return fmt.Errorf("cockroach baseline statement %d: %w\n%s", i+1, err, stmt)
 		}
 	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit cockroach baseline: %w", err)
+	}
+	for _, stmt := range triggers {
+		if _, err := conn.ExecContext(ctx, stmt); err != nil {
+			return fmt.Errorf("cockroach baseline trigger: %w\n%s", err, stmt)
+		}
+	}
+
 	p, err := newProvider(db, cockroachSessionLocker{})
 	if err != nil {
 		return err
@@ -123,6 +170,10 @@ func splitSQL(script string) []string {
 	return stmts
 }
 
+// cockroachLockTable lives outside the nextgen schema, so that restarting an
+// unfinished baseline can drop the schema while holding the lock.
+const cockroachLockTable = "public.zitadel_nextgen_migration_lock"
+
 // cockroachLockLease bounds how long a crashed migrator blocks the next one.
 const cockroachLockLease = 10 * time.Minute
 
@@ -130,10 +181,8 @@ func ensureCockroachLockTable(ctx context.Context, db *sql.DB) error {
 	var err error
 	// Concurrent first runs can conflict on the schema change; retry briefly.
 	for attempt := 0; attempt < 5; attempt++ {
-		if _, err = db.ExecContext(ctx, "CREATE SCHEMA IF NOT EXISTS "+SchemaName); err == nil {
-			_, err = db.ExecContext(ctx, "CREATE TABLE IF NOT EXISTS "+SchemaName+
-				".migration_lock (id INT8 PRIMARY KEY, locked_at TIMESTAMPTZ NOT NULL)")
-		}
+		_, err = db.ExecContext(ctx, "CREATE TABLE IF NOT EXISTS "+cockroachLockTable+
+			" (id INT8 PRIMARY KEY, locked_at TIMESTAMPTZ NOT NULL)")
 		if err == nil {
 			return nil
 		}
@@ -154,9 +203,9 @@ func (cockroachSessionLocker) SessionLock(ctx context.Context, conn *sql.Conn) e
 	defer retry.Stop()
 	for {
 		res, err := conn.ExecContext(ctx,
-			"INSERT INTO "+SchemaName+".migration_lock (id, locked_at) VALUES ($1, now()) "+
+			"INSERT INTO "+cockroachLockTable+" (id, locked_at) VALUES ($1, now()) "+
 				"ON CONFLICT (id) DO UPDATE SET locked_at = now() "+
-				"WHERE migration_lock.locked_at < now() - $2::INTERVAL",
+				"WHERE zitadel_nextgen_migration_lock.locked_at < now() - $2::INTERVAL",
 			migrationLockID, cockroachLockLease.String())
 		if err != nil {
 			return fmt.Errorf("acquire cockroach migration lock: %w", err)
@@ -173,7 +222,7 @@ func (cockroachSessionLocker) SessionLock(ctx context.Context, conn *sql.Conn) e
 }
 
 func (cockroachSessionLocker) SessionUnlock(ctx context.Context, conn *sql.Conn) error {
-	_, err := conn.ExecContext(ctx, "DELETE FROM "+SchemaName+".migration_lock WHERE id = $1", migrationLockID)
+	_, err := conn.ExecContext(ctx, "DELETE FROM "+cockroachLockTable+" WHERE id = $1", migrationLockID)
 	if err != nil {
 		return fmt.Errorf("release cockroach migration lock: %w", err)
 	}
