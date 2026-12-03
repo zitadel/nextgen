@@ -116,6 +116,13 @@ properties:
       Tell us you need it, and `v4_sign_in` and `v4_register` Zitadel v4's
       own sign-in and registration.
 
+  feature:
+    type: string
+    description: >-
+      The Planned feature a `feature_request` click asks for, as its slug in
+      the website's platform.ts, such as `scim`. Counted per feature, it is a
+      vote for what to build next, whether or not the person then writes.
+
   # Attribution
   utm_source:
     type: string
@@ -844,7 +851,7 @@ components:
           Planned page's Tell us you need it, or Connect your agent on the
           homepage or Events page.
         destinations: [vercel]
-        properties: [page, target, placement]
+        properties: [page, target, placement, feature]
       selected_tab:
         status: emitted
         trigger: >-

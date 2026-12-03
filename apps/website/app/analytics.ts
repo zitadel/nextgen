@@ -138,7 +138,8 @@ export function snippetOf(command: string): Snippet | undefined {
 
 type Events = {
   copied_command: { snippet: Snippet; placement: Placement };
-  clicked_link: { target: Target; placement: Placement };
+  /** `feature`: the Planned feature a `feature_request` asks for, its platform.ts slug. */
+  clicked_link: { target: Target; placement: Placement; feature?: string };
   selected_tab: { tab: Tab; placement: Placement };
 };
 

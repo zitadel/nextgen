@@ -210,7 +210,11 @@ export function FeatureRequest({ slug, name }: { slug: string; name: string }) {
         <a
           href={`${links.contact}?feature=${encodeURIComponent(slug)}`}
           onClick={() =>
-            trackEvent("clicked_link", { target: "feature_request", placement: "planned" })
+            trackEvent("clicked_link", {
+              target: "feature_request",
+              placement: "planned",
+              feature: slug,
+            })
           }
           className={`${BUTTON} ${OUTLINED} shrink-0 self-start sm:self-auto`}
         >
