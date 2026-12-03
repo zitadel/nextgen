@@ -28,7 +28,8 @@ dialect/{postgres,spanner,sqlite}/  # migrations + claim SQL
 | `jobs` | Queued work + terminal queued rows. PK `job_…`. |
 
 Periodic Complete/Fail only sets `run_at = now() + period` (skip missed beats).
-No new row per period.
+No new row per period. On the hosted cloud, a ~1m Vercel cron wake plus a 1m
+schedule often means about every-other-minute effective cadence (see ADR 065).
 
 ## One iteration
 
@@ -124,4 +125,3 @@ resource, Path A durable outbox (can Enqueue later on this ledger).
 ## Related
 
 - [ADR 028](../../adrs/028-storage-v2-statements-and-dialects.md), [041](../../adrs/041-storage-statement-contract-tests.md), [047](../../adrs/047-dialect-id-generation.md), [048](../../adrs/048-wide-events-internal-audit-primitive.md), [049](../../adrs/049-events-api-retention-export.md)
-- Acceptance: [e2e/acceptance/background-jobs/](../../../e2e/acceptance/background-jobs/README.md)
