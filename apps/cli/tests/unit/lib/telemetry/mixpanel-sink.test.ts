@@ -105,6 +105,35 @@ const tracking = fixtures.extend<{ collector: { queries: URLSearchParams[]; port
   },
 });
 
+describe("MixpanelSink.profile", () => {
+  tracking("writes the profile under the install's device key", async ({ collector }) => {
+    const sink = MixpanelSink.connect({
+      env: {},
+      token: "a-token",
+      distinctId: "an-install",
+      debug: false,
+      init: (token) => {
+        const config = {
+          host: `127.0.0.1:${collector.port}`,
+          path: "/engage",
+          protocol: "http",
+          keepAlive: false,
+          geolocate: false,
+        };
+        return initMixpanel(token, config);
+      },
+    });
+    sink?.profile({ os: "linux" }, { $ip: 0 });
+    await sink?.flush(3000);
+
+    const sent = JSON.parse(
+      Buffer.from(collector.queries[0]?.get("data") ?? "", "base64").toString("utf8"),
+    );
+
+    expect(sent).toMatchObject({ $distinct_id: "$device:an-install", $set: { os: "linux" } });
+  });
+});
+
 describe("MixpanelSink.track", () => {
   tracking(
     "sends a signed-in event keyed by the hash, with the install id as its device",

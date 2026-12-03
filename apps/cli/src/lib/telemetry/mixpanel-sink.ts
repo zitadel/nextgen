@@ -91,13 +91,23 @@ export class MixpanelSink implements TelemetrySink {
     );
   }
 
+  /**
+   * Writes the install's profile under its device key. Under simplified ID merge Mixpanel files an
+   * anonymous event under `$device:<id>`, so the profile has to be keyed the same way to join those
+   * events. The profile stays with the install even when a run holds a sign-in.
+   *
+   * @param payload - The profile's properties, written with `people.set`.
+   * @param modifiers - Modifiers such as `$ip`.
+   * @param once - Properties written with `people.set_once`, only where the profile lacks them.
+   */
   profile(payload: Properties, modifiers: Modifiers, once: Properties = {}): void {
+    const profileId = `$device:${this.distinctId}`;
     trace(this.debug, () => {
       return `people.set ${JSON.stringify(payload)}`;
     });
     this.outbox.add(
       this.deliver((done) => {
-        this.client.people.set(this.distinctId, payload, modifiers, done);
+        this.client.people.set(profileId, payload, modifiers, done);
       }),
     );
     if (Object.keys(once).length === 0) {
@@ -108,7 +118,7 @@ export class MixpanelSink implements TelemetrySink {
     });
     this.outbox.add(
       this.deliver((done) => {
-        this.client.people.set_once(this.distinctId, once, modifiers, done);
+        this.client.people.set_once(profileId, once, modifiers, done);
       }),
     );
   }
