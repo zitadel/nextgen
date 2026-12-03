@@ -41,6 +41,7 @@ describe("sitemapXml", () => {
       "https://preview.zitadel.com/platform/self-hosting",
       "https://preview.zitadel.com/changelog",
       "https://preview.zitadel.com/choose-version",
+      "https://preview.zitadel.com/zitadel-v4",
       "https://preview.zitadel.com/changelog/newer",
       "https://preview.zitadel.com/changelog/older",
     ]);

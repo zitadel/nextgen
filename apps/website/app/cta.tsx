@@ -158,18 +158,66 @@ export function TalkLink({ placement, className }: { placement: Placement; class
 }
 
 /**
- * The header's one primary button, to the docs' quickstart, filled, at the
- * bar's height. A click reports `clicked_link`: the docs' page views cannot
- * say that the header sent the visitor.
+ * The header's Sign in, a quiet link to the console's sign-in beside Get
+ * started. A Zitadel v4 customer who follows it finds v4's own sign-in under
+ * the widget (apps/cloud-console's SignInNote).
+ */
+export function SignInLink() {
+  return (
+    <a
+      href={links.signIn}
+      onClick={() => trackEvent("clicked_link", { target: "sign_in", placement: "header" })}
+      className="inline-flex h-9 shrink-0 items-center rounded-xl px-2.5 font-semibold text-sm text-text-secondary transition-colors hover:text-text-primary max-sm:hidden"
+    >
+      Sign in
+    </a>
+  );
+}
+
+/**
+ * The header's one primary button, to the cloud's sign-up, filled, at the
+ * bar's height: most people expect an account first, and the console's first
+ * screen then offers the agent's prompt and the CLI. A click reports
+ * `clicked_link`: the console's page views cannot say that the header sent
+ * the visitor.
  */
 export function GetStartedButton() {
   return (
     <a
-      href={links.quickstart}
-      onClick={() => trackEvent("clicked_link", { target: "quickstart", placement: "header" })}
+      href={links.signUp}
+      onClick={() => trackEvent("clicked_link", { target: "sign_up", placement: "header" })}
       className="ml-1 inline-flex h-9 shrink-0 items-center rounded-xl bg-text-primary px-3 font-semibold text-background text-sm transition-opacity hover:opacity-85 sm:px-3.5"
     >
       Get started
     </a>
+  );
+}
+
+/**
+ * A Planned page's request line (feature-story.tsx' FeatureFrame), over its
+ * closing: what people ask for decides what ships next, so the page asks.
+ * It opens zitadel.com's contact page with the feature named; a click reports
+ * `clicked_link` to `feature_request`.
+ */
+export function FeatureRequest({ slug, name }: { slug: string; name: string }) {
+  return (
+    <section aria-label={`Request ${name}`} className="px-6 pb-14 md:pb-20">
+      <div className="mx-auto flex max-w-6xl flex-col gap-4 rounded-xl border border-window-border bg-tint/[0.03] p-6 sm:flex-row sm:items-center sm:justify-between md:p-8">
+        <p className="max-w-2xl text-pretty text-[0.9375rem] text-text-secondary leading-6">
+          <strong className="font-medium text-text-primary">Need {name}?</strong> What people ask
+          for decides what we build next. Tell us what you would use it for.
+        </p>
+        <a
+          href={`${links.contact}?feature=${encodeURIComponent(slug)}`}
+          onClick={() =>
+            trackEvent("clicked_link", { target: "feature_request", placement: "planned" })
+          }
+          className={`${BUTTON} ${OUTLINED} shrink-0 self-start sm:self-auto`}
+        >
+          Tell us you need it
+          <Arrow />
+        </a>
+      </div>
+    </section>
   );
 }

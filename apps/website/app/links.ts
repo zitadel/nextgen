@@ -12,6 +12,16 @@ export const links = {
   // The cloud's sign-up, the console's unlisted page for it
   // (docs/runbooks/cloud.md, apps/cloud-console/src/screens/sign-up.tsx).
   signUp: "/console/signup",
+  // The console's sign-in, for the header's Sign in.
+  signIn: "/console/login",
+  // Zitadel v4 keeps its own sign-in, registration and docs on zitadel.com's
+  // current paths (projects' launch plan): absolute, since the v4 app, not this
+  // one, answers them.
+  v4SignIn: "https://zitadel.com/signin",
+  v4Register: "https://zitadel.com/register",
+  v4Docs: "https://zitadel.com/docs",
+  // The page for Zitadel v4 customers (zitadel-v4/page.tsx).
+  forV4: "/zitadel-v4",
   // Talking to Zitadel's team, on zitadel.com.
   contact: "https://zitadel.com/contact",
   llms: "/llms.txt",

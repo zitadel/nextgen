@@ -8,6 +8,7 @@ import { billingScreen } from "./screens/billing";
 import { emailScreen } from "./screens/email";
 import { signUpScreen } from "./screens/sign-up";
 import { supportScreen } from "./screens/support";
+import { SignInNote } from "./sign-in-note";
 
 /**
  * What waits for its functions to go live or for its check on a preview
@@ -40,6 +41,7 @@ export const addon: ConsoleAddon = unreleased
       track,
       screens: [billingScreen, supportScreen, emailScreen],
       signedOutScreens: [signUpScreen],
+      SignInNote,
       signInApiBase: SIGN_IN_PREFIX,
     }
   : {
@@ -47,4 +49,5 @@ export const addon: ConsoleAddon = unreleased
       track,
       screens: [billingScreen, supportScreen],
       signedOutScreens: [signUpScreen],
+      SignInNote,
     };

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { Ask, RunsFold } from "./blocks";
-import { ConnectAgentLink, StartButtons } from "./cta";
+import { ConnectAgentLink, FeatureRequest, StartButtons } from "./cta";
 import { SECTION_TITLE } from "./feature-sections";
 import { pageMetadata } from "./page-metadata";
 import { type FeatureSlug, featureOf, featurePath } from "./platform";
@@ -275,6 +275,8 @@ export function FeatureFrame({
         />
 
         {children}
+
+        {feature.status === "planned" && <FeatureRequest slug={slug} name={feature.name} />}
 
         <Closing slug={slug} docs={docs} wide={wide} connectAgent={connectAgent} />
       </main>

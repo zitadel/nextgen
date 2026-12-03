@@ -61,7 +61,7 @@ export default function ChooseVersionPage() {
           </h1>
           <p className="mt-4 text-base text-text-secondary leading-7 md:text-lg md:leading-8">
             What the next version of Zitadel has today, next to{" "}
-            <a href={links.zitadel} className={LINK}>
+            <a href={links.forV4} className={LINK}>
               Zitadel v4
             </a>
             . If the features you need are already here, go ahead and start with the next version:
@@ -88,12 +88,20 @@ export default function ChooseVersionPage() {
               title="Choose Zitadel v4 if"
               reasons={CHOOSE.v4}
               action={
-                <a
-                  href={links.zitadel}
-                  className={`${BUTTON} border border-border-secondary text-text-primary hover:bg-tint/[0.06]`}
-                >
-                  Go to zitadel.com
-                </a>
+                // v4 keeps its own registration and sign-in on zitadel.com's
+                // current paths: this page is the one place that links them
+                // for someone choosing (AGENTS.md).
+                <div className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-2">
+                  <a
+                    href={links.v4Register}
+                    className={`${BUTTON} border border-border-secondary text-text-primary hover:bg-tint/[0.06]`}
+                  >
+                    Create a Zitadel v4 account
+                  </a>
+                  <a href={links.v4SignIn} className={`text-sm ${LINK}`}>
+                    Sign in to v4
+                  </a>
+                </div>
               }
             />
           </div>

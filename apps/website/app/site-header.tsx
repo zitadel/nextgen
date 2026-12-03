@@ -1,6 +1,6 @@
 import { entryPath, readChangelog } from "./changelog/entries";
 import { DATE } from "./changelog/entry";
-import { GetStartedButton } from "./cta";
+import { GetStartedButton, SignInLink } from "./cta";
 import { Disclosure } from "./disclosure";
 import { GitHubMark } from "./github-mark";
 import { links } from "./links";
@@ -207,6 +207,7 @@ export function SiteHeader({ current }: { current?: "changelog" | FeatureSlug })
           >
             <GitHubMark className="size-[1.125rem]" />
           </a>
+          <SignInLink />
           <GetStartedButton />
           <nav aria-label="Main" className="lg:hidden">
             <Disclosure

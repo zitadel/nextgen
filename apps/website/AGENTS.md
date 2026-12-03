@@ -91,8 +91,19 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
 - Show a figure only where it was measured, with the measurement beside it.
 - The ways to start (`app/cta.tsx`) are two buttons, Start in our cloud and
   Copy prompt for your agent, and quiet links; never more than three buttons
-  in a row. Run it yourself and the header's Get started open the docs'
-  quickstart.
+  in a row. Run it yourself opens the docs' quickstart.
+- The header ends in Sign in, a quiet link to the console's sign-in, and
+  Get started, the cloud's sign-up: most people expect an account first,
+  and the console's first screen offers the agent's prompt and the CLI.
+  Under the console's sign-in and sign-up, a line points Zitadel v4
+  customers to v4's own sign-in (`apps/cloud-console`'s `SignInNote`).
+- A Planned page ends, over its closing, in Tell us you need it
+  (`FeatureRequest`, `app/cta.tsx`): what people ask for decides what ships
+  next. It names no date and no older product.
+- `/zitadel-v4` is the page for Zitadel v4 customers: where they sign in,
+  their docs, that their setup keeps working, and how to try the new Zitadel.
+  It says only what is true on launch day. Choose a version and this page are
+  the only pages that link v4's sign-in and registration.
 - Send existing-project visitors to `links.connectAgent`; the Events page's
   closing offers that connection instead of the app-setup prompt.
 - What Zitadel Next is lives in `app/message.ts` as `SENTENCE`: the share

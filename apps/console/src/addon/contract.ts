@@ -28,6 +28,12 @@ export interface ConsoleAddon {
    * server, as the hosted cloud's bot check does. Every other call stays direct.
    */
   signInApiBase?: `/${string}`;
+  /**
+   * A quiet line under the sign-in widget, on `/login` and on the add-on's
+   * signed-out screens that use the sign-in screen: the hosted cloud's points
+   * Zitadel v4 customers to v4's own sign-in.
+   */
+  SignInNote?: ComponentType<{ purpose: "login" | "register" }>;
 }
 
 /**

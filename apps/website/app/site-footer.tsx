@@ -38,7 +38,7 @@ const COLUMNS: readonly Column[] = [
       { label: "Discord", href: links.discord },
       { label: "Changelog", href: links.changelog },
       { label: "Choose a version", href: links.chooseVersion },
-      { label: "zitadel.com", href: links.zitadel },
+      { label: "Zitadel v4", href: links.forV4 },
       // The way to talk to us, on every page (the header has none).
       { label: "Talk to us", href: links.contact },
     ],
