@@ -49,8 +49,9 @@ component's JSX, not built at render time from a tag name. What happens where:
   `zitadel-signout` without waiting for it. Async work in a callback, such as a
   handoff-token exchange, can therefore be cut off when the page changes, and an
   event that fires before the wrapper attaches its listeners can be missed.
-  Callbacks that only update your own state, or that run synchronously, are not
-  affected. This is a known limit of this SDK and is not buffered yet.
+  This applies to every callback, including ones that only update state or run
+  synchronously, because each handler's QRL must load before it can run. This is
+  a known limit of this SDK and is not buffered yet.
 
 ## Edge runtimes
 
