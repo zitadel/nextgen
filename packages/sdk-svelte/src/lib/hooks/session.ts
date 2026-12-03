@@ -8,10 +8,9 @@ import type { ZitadelSessionResult } from "./types.js";
  * Reads whether a user is signed in, and who, for an app's own UI. The store reads the project that
  * `configureZitadel()` set up, so the function takes no options.
  *
- * The readable starts at `loading` and takes the store's answer one microtask after its first
- * subscriber, so a page hydrates from the same `loading` the server rendered. A one-shot
- * `get(zitadelSession())` therefore returns `loading`; read `sessionStore().getSnapshot()` for the
- * current answer outside a component.
+ * Inside a component the readable starts at `loading`, the value the server rendered, and takes the
+ * store's answer one microtask later, so the page hydrates. Outside a component it starts at the
+ * store's current answer, so a one-shot `get(zitadelSession())` returns it.
  *
  * @returns A readable of the session, with `refresh`.
  */

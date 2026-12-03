@@ -43,4 +43,26 @@ describe("bindResource()", () => {
     unmount(app);
     host.remove();
   });
+
+  it("hydrates from the server's loading even when the store already holds an answer", async () => {
+    applySession(SIGNED_IN);
+    const warm = sessionStore();
+    const unwarm = warm.subscribe(() => {});
+    await warm.refresh();
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    host.innerHTML = await commands.renderBindHarness();
+    const rendered = host.querySelector("span");
+
+    const app = hydrate(BindHarness, { target: host, props: {} });
+
+    expect(host.textContent).toBe("loading");
+    await vi.waitFor(() => {
+      expect(host.textContent).toBe("authenticated");
+    });
+    expect(host.querySelector("span")).toBe(rendered);
+    unmount(app);
+    unwarm();
+    host.remove();
+  });
 });
