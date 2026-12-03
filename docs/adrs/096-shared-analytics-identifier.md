@@ -13,7 +13,7 @@ The CLI sends its product analytics under a random install id that is never link
 
 1. A CLI run that holds a sign-in for its server sends the SHA-256 of the signed-in user's id as the `user_hash` dimension of its outcome events. The console sends the same value for the same user. Nothing else about the person is sent, and never the id itself.
 2. Mixpanel receives the install id as `$device_id` on every event, and the hashed user id as `$user_id` on events from a run that holds a sign-in, so Mixpanel's simplified ID merge joins them to one person. No alias or identify call is sent. The sign-in is governed by the telemetry opt-out, which already decides whether any event is sent.
-3. `distinct_id` stays the install id. With Mixpanel's simplified ID merge, an event that carries both `$device_id` and `$user_id` joins the install to the user. Events from before sign-in stay under the install id, and this change does not join them to the user.
+3. A signed-in event is keyed by the hash: `distinct_id` and `$user_id` are the hashed user id, and `$device_id` is the install id. Events from before sign-in stay keyed by the install id, and this change does not join them to the user.
 4. The telemetry rules in `apps/cli/AGENTS.md` and the event catalog in `docs/product-analytics-events.yaml` name `user_hash` as the exception to the rule against identifying values.
 
 ## Consequences

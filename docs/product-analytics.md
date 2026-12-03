@@ -86,7 +86,7 @@ For example: `action_completed` with `{ action: "enable", resource_type: "authen
 
 Our goal is to understand developer and administrator journeys across interfaces, where the applicable consent and identification rules allow it.
 
-The CLI currently uses an anonymous installation ID that is not linked to an account. These guidelines do not change that behaviour. Linking CLI activity to a developer requires an explicit implementation decision, appropriate consent, and updates to the CLI’s telemetry rules and user notice.
+The CLI uses an anonymous installation ID, sent as `$device_id`. A run that holds a sign-in is keyed by a hash of its user ID instead (ADR 096), so its events link to the person. Linking CLI activity to a developer requires an explicit implementation decision, appropriate consent, and updates to the CLI’s telemetry rules and user notice.
 
 Decided (ADR 096): a run that holds a sign-in sends the SHA-256 of the signed-in user's id as `user_hash`, and Mixpanel receives it as `$user_id` with the install id as `$device_id`, so its simplified ID merge joins the two. The same value is computed on the console for the same user. Nothing else about the person is sent, and the telemetry opt-out decides whether any event is sent.
 

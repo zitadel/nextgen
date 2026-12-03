@@ -1,10 +1,20 @@
+import { createHash } from "node:crypto";
+import { mkdir, writeFile } from "node:fs/promises";
+import { dirname } from "node:path";
+
 import { describe, expect, vi } from "vitest";
 
 import { type FlowReport, Telemetered } from "@/cli/telemetry/telemetered";
 import { ZitadelError } from "@/lib/errors";
 import { BaseCommand, type Facts } from "@/cli/core/base";
 import type { Telemetry, TelemetryDeps } from "@/lib/telemetry";
-import { loadOrCreateIdentity, markNoticed, type StoredIdentity } from "@/lib/telemetry/identity";
+import {
+  loadOrCreateIdentity,
+  markNoticed,
+  type StoredIdentity,
+  telemetryConfigDir,
+} from "@/lib/telemetry/identity";
+import { signInsPath } from "@/lib/sign-in/store";
 import type { RunWatcher } from "@/lib/wizard";
 import { it as fixtures } from "@tests/fixtures";
 import { aConfigAt } from "@tests/helpers/suggestions";
@@ -113,8 +123,8 @@ class TestCommand extends Telemetered(BaseCommand) {
     throw new Error("unused");
   }
 
-  public async open(flags: Record<string, unknown> = {}): Promise<void> {
-    await this.toMeta(flags, { source: "mock" });
+  public async open(flags: Record<string, unknown> = {}, source = "mock"): Promise<void> {
+    await this.toMeta(flags, { source });
   }
 
   public complete(): void {
@@ -499,3 +509,67 @@ describe("Telemetered wizard flow", () => {
     expect(cmd.recorder.sent.at(-1)?.properties).toMatchObject({ provider_type: "google" });
   });
 });
+
+describe("Telemetered user hash", () => {
+  const SERVER = "https://zitadel.example";
+
+  it("tags the completed event with the hash of the signed-in user", async ({ configHome }) => {
+    await aSignInAt(configHome, SERVER, "user_dev");
+    const cmd = makeCommand();
+    await cmd.open({}, SERVER);
+    cmd.complete();
+
+    expect(cmd.recorder.sent.at(-1)?.properties.user_hash).toBe(sha256("user_dev"));
+  });
+
+  it("tags the failed event with the hash too", async ({ configHome }) => {
+    await aSignInAt(configHome, SERVER, "user_dev");
+    const cmd = makeCommand();
+    await cmd.open({}, SERVER);
+    await cmd.failWith(new Error("boom"));
+
+    expect(cmd.recorder.sent.at(-1)?.properties.user_hash).toBe(sha256("user_dev"));
+  });
+
+  it("sends no hash for a run with no sign-in at its server", async ({ configHome }) => {
+    await aSignInAt(configHome, "https://other.example", "user_dev");
+    const cmd = makeCommand();
+    await cmd.open({}, SERVER);
+    cmd.complete();
+
+    expect(cmd.recorder.sent.at(-1)?.properties.user_hash).toBeUndefined();
+  });
+
+  it("sends nothing at all when telemetry is opted out", async ({ configHome }) => {
+    await aSignInAt(configHome, SERVER, "user_dev");
+    const cmd = makeCommand();
+    cmd.optOut = true;
+    await cmd.open({}, SERVER);
+    cmd.complete();
+
+    expect(names(cmd)).toEqual([]);
+  });
+});
+
+/**
+ * Writes a sign-in for `user` at `server` into the test's config home, where the CLI keeps them.
+ *
+ * @param configHome - The test's XDG config home.
+ * @param server - The server the sign-in is for.
+ * @param user - The user id the sign-in holds.
+ */
+async function aSignInAt(configHome: string, server: string, user: string): Promise<void> {
+  const path = signInsPath(telemetryConfigDir({ XDG_CONFIG_HOME: configHome }) ?? "");
+  await mkdir(dirname(path), { recursive: true });
+  await writeFile(path, JSON.stringify({ version: 1, servers: { [server]: { user_id: user } } }));
+}
+
+/**
+ * The SHA-256 of a value, as the user hash dimension computes it.
+ *
+ * @param value - The value to hash.
+ * @returns The hex digest.
+ */
+function sha256(value: string): string {
+  return createHash("sha256").update(value).digest("hex");
+}

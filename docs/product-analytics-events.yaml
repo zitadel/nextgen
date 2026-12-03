@@ -542,7 +542,7 @@ components:
         status: emitted
         trigger: A command failed.
         destinations: [mixpanel, vercel]
-        properties: [status, reason, exit_code, duration_ms]
+        properties: [status, reason, exit_code, duration_ms, user_hash]
       invitation_created:
         status: emitted
         trigger: >-

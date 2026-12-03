@@ -62,7 +62,7 @@ Run a command with `--debug` to see each event on stderr before it is sent.
 | `invocation_channel` | The package manager that started it: `npm`, `pnpm`, `yarn`, `bun` or `unknown`. |
 | `server_kind` | The kind of server it talked to: `cloud`, `local`, `self_hosted`, `none` for a command that talks to no server, or `unknown`, never its URL. |
 | `invocation_id` | A random ID that ties one run's events together. |
-| `distinct_id` | The [install ID](#the-install-id). |
+| `distinct_id` | The [install ID](#the-install-id) before sign-in, and the hashed user ID after it. The install ID is still sent as `$device_id`. |
 | `user_hash` | Only when the run holds a sign-in for the server it talked to: the SHA-256 of your user ID, never the ID itself. It lets the CLI's events be joined with the Console's events for the same person. See [the signed-in user](#the-signed-in-user). |
 
 Some commands add what they did, as counts and fixed values:
@@ -96,7 +96,7 @@ Nothing that identifies you or your machine: no name, email address, server URL,
 
 ## The signed-in user
 
-A run that holds a sign-in for the server it talked to adds `user_hash` to its completed event: the SHA-256 of your user ID, read from the sign-in `zitadel login` keeps in your config directory. The Console will send the same value once its side ships, so the two can then be joined; until then the hash is only in CLI events. A run with no sign-in sends no `user_hash`, and events from before you signed in stay as they are. Vercel does not get it. The hash stays on a run's events until you sign out, even if the session has expired.
+A run that holds a sign-in for the server it talked to adds `user_hash` to its completed event: the SHA-256 of your user ID, read from the sign-in `zitadel login` keeps in your config directory. The Console will send the same value once its side ships, so the two can then be joined; until then the hash is only in CLI events. A run with no sign-in sends no `user_hash`, and events from before you signed in stay as they are. Vercel does not get it. The hash stays on a run's events until you sign out, even if the session has expired. Profile attributes, such as your operating system and country, are still written to the install's profile, not to your user's profile.
 
 ## The install ID
 
