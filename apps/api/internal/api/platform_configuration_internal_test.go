@@ -72,7 +72,7 @@ var platformUnlistedWrites = []gateRow{
 // The configuration writes that ask editor on a project, and so ask admin on
 // top of it on the reserved platform project. RemoveProjectOrigin asks admin anywhere.
 var platformAdminOnlyOperations = []string{
-	"PublishApplication",
+	"PublishApplication", "RotateApplicationClientSecret",
 	"PublishBranding",
 	"CreateDeployment", "RollbackDeployment", "RemoveProjectPreview",
 	"PublishFlowDefinition",

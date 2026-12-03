@@ -2,6 +2,13 @@
   "$schema": "https://turborepo.dev/schema.json",
   "extends": ["//"],
   "tasks": {
+    // The API reference (docs/design/build/turborepo.md, "Layout"): TypeDoc
+    // compiles what `build` compiles and writes dist/api-docs. Never cached,
+    // so every run prints its whole output.
+    "docs:api": {
+      "cache": false,
+      "dependsOn": ["build"]
+    },
     // The specs run the cases of @zitadel/client-sdk-contract; its typecheck edge
     // puts their source in the typecheck and test hashes.
     "typecheck": {

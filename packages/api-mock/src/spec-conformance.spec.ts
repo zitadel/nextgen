@@ -5019,6 +5019,92 @@ describe("api-mock teams, users and grants", () => {
   });
 });
 
+describe("api-mock personal access tokens", () => {
+  const PATS = `${API}/users/me/personal_access_tokens`;
+
+  /** A request with `bearer` as the person's credential. */
+  const as = (bearer: string, init: RequestInit = {}): RequestInit => ({
+    ...init,
+    headers: {
+      authorization: `Bearer ${bearer}`,
+      "content-type": "application/json",
+      ...init.headers,
+    },
+  });
+
+  const inDays = (days: number) => new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
+
+  const create = (bearer: string, body: Record<string, unknown> = {}) =>
+    fetch(
+      PATS,
+      as(bearer, {
+        method: "POST",
+        body: JSON.stringify({
+          name: "Deploy from CI",
+          scopes: ["project.read"],
+          expires_at: inDays(30),
+          ...body,
+        }),
+      }),
+    );
+
+  test("creates one with its token, shown once, and lists it without", async () => {
+    const created = (await (await create("person_a")).json()) as { id: string; token: string };
+
+    const listed = (await (await fetch(PATS, as("person_a"))).json()) as {
+      personal_access_tokens: Record<string, unknown>[];
+    };
+
+    expect({
+      token: created.token,
+      listed: listed.personal_access_tokens.map((token) => [token.id, "token" in token]),
+    }).toEqual({ token: expect.stringMatching(/^zpat_/), listed: [[created.id, false]] });
+  });
+
+  test("lists and revokes only the caller's own", async () => {
+    const theirs = (await (await create("person_b")).json()) as { id: string };
+
+    const revoked = await fetch(`${PATS}/${theirs.id}`, as("person_c", { method: "DELETE" }));
+    const listed = (await (await fetch(PATS, as("person_c"))).json()) as {
+      personal_access_tokens: unknown[];
+    };
+
+    expect([revoked.status, listed.personal_access_tokens]).toEqual([404, []]);
+  });
+
+  test("revokes one, after which it is not listed", async () => {
+    const created = (await (await create("person_d")).json()) as { id: string };
+
+    const revoked = await fetch(`${PATS}/${created.id}`, as("person_d", { method: "DELETE" }));
+    const listed = (await (await fetch(PATS, as("person_d"))).json()) as {
+      personal_access_tokens: unknown[];
+    };
+
+    expect([revoked.status, listed.personal_access_tokens]).toEqual([204, []]);
+  });
+
+  test.each([
+    ["an expiry past 90 days", { expires_at: inDays(91) }],
+    ["the create scope", { scopes: ["personal_access_token.create"] }],
+  ])("refuses %s", async (_, body) => {
+    const res = await create("person_e", body);
+
+    expect(res.status).toBe(400);
+  });
+
+  test("refuses a PAT creating a PAT", async () => {
+    const res = await create("zpat_abc_def");
+
+    expect(res.status).toBe(401);
+  });
+
+  test("refuses a request without a credential", async () => {
+    const res = await fetch(PATS);
+
+    expect(res.status).toBe(401);
+  });
+});
+
 describe("api-mock route coverage — every handler answers by the contract", () => {
   const app = createMockApp({ issuer: BASE });
   const routes = mockRoutes(app);

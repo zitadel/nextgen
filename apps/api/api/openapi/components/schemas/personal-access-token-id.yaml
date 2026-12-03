@@ -1,0 +1,8 @@
+type: string
+pattern: '^tkn_[a-zA-Z0-9_-]+$'
+x-zitadel-pattern-message: "must be a token ID: tkn_ followed by letters, digits, _ or -"
+description: |
+  The personal access token's ID (`tkn_<opaque>`): the `id` that
+  `createMyPersonalAccessToken` (`POST /users/me/personal_access_tokens`)
+  returns or `listMyPersonalAccessTokens` lists. It is not the token.
+example: tkn_01JD3B7K2M9P4R6T8V0X2Z4C6E
