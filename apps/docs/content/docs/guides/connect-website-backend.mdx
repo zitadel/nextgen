@@ -1,0 +1,178 @@
+---
+title: Connect a website with a backend
+description: Declare a confidential web Application, set its secret, deploy, wire issuer/client/secret in your backend, and read the user ID from a verified access token.
+---
+
+Connect an existing website that has a backend so users can sign in with your project's OAuth authorization server. This guide registers a **relying-party website** with `zitadel application create` and `deploy`. It does not run `setup` into your codebase — that path is [Add Zitadel to an existing app](/docs/get-started/existing-app).
+
+The client is a confidential **web** Application only. Sign-in uses OAuth access tokens today (OpenID Connect / ID tokens come later).
+
+## Before you start
+
+This guide does not scaffold these. Meet each row before the first command, or follow its recovery and return:
+
+| Prerequisite | Where it comes from | If you don't have it |
+| --- | --- | --- |
+| A project and CLI auth for that project | [Quickstart](/docs/get-started/quickstart) / `zitadel setup`; `ZITADEL_PROJECT_ID` | Follow the Quickstart or run `zitadel setup`, then return here |
+| Login / starter app already running on a server SDK (Next.js, Nuxt, SvelteKit, SolidStart, TanStack Start, or Qwik Router) | The starter app **is** the login app; issuer on a **primary** app origin. SPA/dev proxies do not forward OAuth paths yet ([zitadel/nextgen#560](https://github.com/zitadel/nextgen/issues/560)) | Scaffold or patch a server SDK app with the [Quickstart](/docs/get-started/quickstart) or [Add Zitadel to an existing app](/docs/get-started/existing-app), then return. Run create and deploy from that app's `.zitadel/` checkout, not necessarily from the website repo |
+| `ZITADEL_ISSUER` set to that app origin | `.env` / setup output (`application create` refuses if missing) | Set it to the login app origin, or run setup again |
+| CLI that includes `application create` | A release that ships declared-web create (`npm view @zitadel/cli dist-tags`) | Install the latest CLI release |
+| Primary origin for the login issuer | `origin list` / `origin add --kind primary` ([Origins and previews](/docs/concepts/origins-and-previews)) | Add one with `origin add <url> --kind primary`. If OAuth is still off, create enables it locally and deploy ships it, or follow [Turn on the OAuth authorization server](/docs/guides/enable-oauth) first |
+
+## Declare the Application
+
+Find the command:
+
+```sh
+npx @zitadel/cli@latest application --help
+npx @zitadel/cli@latest application create --help
+```
+
+`application create` declares a web Application and confidential Client in the project, then points you at set-secret and deploy.
+
+Interactive (asks only for values you did not pass):
+
+```sh
+npx @zitadel/cli@latest application create
+```
+
+Or pass every flag:
+
+```sh
+npx @zitadel/cli@latest application create \
+  --name "Acme Dashboard" \
+  --preset web \
+  --redirect-uri http://localhost:3000/auth/callback
+```
+
+Repeat `--redirect-uri` for more callbacks. `--preset web` is Website with a backend (confidential client).
+
+Create writes `.zitadel/applications/<slug>.json` only. It does **not** call `POST /applications`. Commit the file and any oauth meta create wrote. Flag tables: [application create](/docs/reference/cli/application/create).
+
+A successful run prints a shape like this (`<client-id>` and `<project-id>` are yours):
+
+```text
+Declared Application Acme Dashboard locally
+
+Saved              .zitadel/applications/acme-dashboard.json
+Client             <client-id>  (confidential)
+
+OAuth issuer       http://localhost:3000/__nextgen/oauth/<project-id>
+Client ID          <client-id>
+Sign-in callback   http://localhost:3000/auth/callback
+
+Enabled the OAuth authorization server in local project config (takes effect on deploy).
+
+The client secret is a project variable — set it next (not printed here):
+  ACME_DASHBOARD_WEB_CLIENT_SECRET
+
+Saved locally. Preview and deploy, then test sign-in after deploy.
+To change the callback later, edit the file and redeploy.
+Use authorization code with PKCE in your login SDK.
+
+Next:
+  Set the client secret as a project variable.
+  Preview the release, then deploy.
+  Test sign-in after deploy.
+  $ npx @zitadel/cli@latest variable set ACME_DASHBOARD_WEB_CLIENT_SECRET --secret
+  $ npx @zitadel/cli@latest deploy --dry-run
+  $ npx @zitadel/cli@latest deploy --message '<what changed>'
+```
+
+If OAuth was already on locally, the oauth line says it was already enabled instead.
+
+The Application file holds `secret: ${{ ACME_DASHBOARD_WEB_CLIENT_SECRET }}` (your slug's name), never a plaintext secret. The OAuth issuer is `<ZITADEL_ISSUER>/__nextgen/oauth/<project-id>` ([OAuth issuer and metadata](/docs/sdks/proxy#oauth-issuer-and-metadata)).
+
+## Set the Client secret
+
+Run the exact `variable set` create printed:
+
+```sh
+npx @zitadel/cli@latest variable set ACME_DASHBOARD_WEB_CLIENT_SECRET --secret
+```
+
+Choose a secret value. Store the **same** value in the website backend. Never put the plaintext secret in the Application file.
+
+## Preview and deploy
+
+Preview, then deploy ([Deploy](/docs/guides/deploy)):
+
+```sh
+npx @zitadel/cli@latest deploy --dry-run
+npx @zitadel/cli@latest deploy -m "Add Acme Dashboard web Application"
+```
+
+If create enabled oauth locally, the dry-run diff includes oauth and the new application. Sign-in stays unverified until after deploy.
+
+## Configure the website backend
+
+From the create print, put these in the website backend's config:
+
+- **OAuth issuer** — for example `http://localhost:3000/__nextgen/oauth/<project-id>`
+- **Client ID** — the opaque UUID create printed
+- **Client secret** — the same value you set with `variable set … --secret`
+- **Redirect URI(s)** — the sign-in callback(s) you declared
+
+Start the authorization code flow toward the issuer:
+
+1. Generate a session-bound `state`, store it server-side, and send it on authorize.
+2. Create a PKCE verifier and S256 `code_challenge`; send the challenge on authorize (create says to use authorization code with PKCE).
+3. On the callback, refuse the request if `state` does not match what you stored.
+
+At the token endpoint, authenticate as the confidential client with form fields (`client_secret_post`): send `client_id`, `client_secret`, the authorization `code`, the same `redirect_uri`, and the PKCE `code_verifier`. You receive an **access token**. Prefer a library that form-encodes these; do not put the secret in HTTP Basic without form-encoding each credential first.
+
+Verify the access token (JWKS / your library) against the issuer. Require `aud` to equal **this** Client ID and reject an expired token. Project clients share signing keys, so issuer and signature alone are not enough. Only then read claim **`sub`** as the user ID.
+
+Sketch of the token exchange (replace placeholders; keep the secret out of logs and the repo):
+
+```sh
+curl -sS -X POST "<token-endpoint>" \
+  --data-urlencode "grant_type=authorization_code" \
+  --data-urlencode "code=<authorization-code>" \
+  --data-urlencode "redirect_uri=http://localhost:3000/auth/callback" \
+  --data-urlencode "client_id=<client-id>" \
+  --data-urlencode "client_secret=<client-secret>" \
+  --data-urlencode "code_verifier=<pkce-verifier>"
+```
+
+Then verify the access token (`aud`, expiry) and read `sub`. This is OAuth only — ID tokens and the `openid` scope are not the path yet.
+
+Registered Applications via the API are a separate path ([Applications API](/docs/reference/api/applications)); this guide is the declared file + deploy path.
+
+## Check it works
+
+1. From the website, start sign-in (authorize with `state` and PKCE).
+2. Complete login on the hosted login app.
+3. Return to the callback; refuse a mismatched `state`.
+4. The backend exchanges the code, verifies the access token (`aud` = Client ID, not expired), and logs or returns `sub`.
+
+Until that check succeeds after deploy, treat sign-in as unverified.
+
+## Update the Application
+
+Edit `.zitadel/applications/<slug>.json` (especially `redirect_uris`). Preview, then deploy:
+
+```sh
+npx @zitadel/cli@latest deploy --dry-run
+npx @zitadel/cli@latest deploy -m "Update Acme Dashboard redirects"
+```
+
+[Configuration as code](/docs/concepts/repo-config) describes Application file validation on deploy.
+
+If create refuses because the slug file already exists, choose another product name or edit that file and redeploy. Create never revises an existing file in place.
+
+## Login approach and hosting
+
+| Part | Who |
+| --- | --- |
+| Login UI (`<zitadel-login>` in the starter/login app) | You host and deploy |
+| Authorization server / issuer on a primary origin | Project config + login app origin; [SDK proxy](/docs/sdks/proxy) |
+| Relying-party website backend | Holds the client secret; runs the code exchange; verifies the access token; reads `sub` |
+| Declared Application file | In the **login/project** repo under `.zitadel/applications/`; shipped with `deploy` |
+
+## If something fails
+
+- **Missing `ZITADEL_ISSUER` or `ZITADEL_PROJECT_ID`:** set them for the environment create uses, or run setup first.
+- **Slug / file already exists:** pick another name, or edit `.zitadel/applications/<slug>.json` and deploy.
+- **Missing secret variable at deploy (`E_CREDENTIAL_MISSING`):** run `variable set <NAME> --secret` for the name create printed.
+- **OAuth still off on the server / no primary origin:** [Turn on the OAuth authorization server](/docs/guides/enable-oauth) and [Origins and previews](/docs/concepts/origins-and-previews).
