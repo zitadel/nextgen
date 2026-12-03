@@ -146,9 +146,25 @@ export class ZitadelSession extends ZitadelSurface {
     { onSessionMissing: () => this.leaveWithoutSession() },
   );
 
-  /** Navigates to `postSignOutUrl` when one is set; reports whether it did. */
+  /**
+   * Navigates to `postSignOutUrl` when one is set and it uses `http:` or `https:`;
+   * any other scheme (`javascript:`, `data:`, ...) is refused and shown as the error.
+   * Reports whether it navigated.
+   */
   private leave(): boolean {
     if (!this.postSignOutUrl || typeof window === "undefined") return false;
+    let allowed = false;
+    try {
+      const { protocol } = new URL(this.postSignOutUrl, document.baseURI);
+      allowed = protocol === "http:" || protocol === "https:";
+    } catch {
+      allowed = false;
+    }
+    if (!allowed) {
+      this.session.errorMessage = "Refused to navigate: the target URL must use http or https.";
+      this.requestUpdate();
+      return false;
+    }
     window.location.assign(this.postSignOutUrl);
     return true;
   }

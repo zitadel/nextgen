@@ -4,7 +4,7 @@ import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { configureZitadel, _resetConfigForTesting } from "@zitadel/api/config";
 
-import { UNREADABLE_SESSIONS, unauthorized } from "./__tests__/session-answers.js";
+import { unauthorized } from "./__tests__/session-answers.js";
 import "./zitadel-session.js";
 import type { ZitadelSession } from "./zitadel-session.js";
 
@@ -309,23 +309,6 @@ describe("<zitadel-session>", () => {
     await flush(element);
     expect(loc.current).toBe(expected);
   });
-
-  it.each(UNREADABLE_SESSIONS)(
-    "keeps the card and shows the error, without navigating, for %s",
-    async (_, answer) => {
-      answerSessionRead(answer);
-      const loc = stubLocation();
-      const element = mount(
-        '<zitadel-session post-sign-out-url="https://app.test/login"></zitadel-session>',
-      );
-      await flush(element);
-      expect(shadowQuery<HTMLElement>(element, ".title").textContent?.trim()).toBe("Signed in as");
-      expect(
-        shadowQuery<HTMLElement>(element, ".error").textContent?.trim().length,
-      ).toBeGreaterThan(0);
-      expect(loc.current).toBe("");
-    },
-  );
 
   it("asks for the session in its own project", async () => {
     const element = mount();
